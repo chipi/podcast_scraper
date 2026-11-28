@@ -49,6 +49,8 @@ from podcast_scraper.db.schema import (
     content_items,
     entities,
     evidence,
+    identity_builds,
+    identity_clusters,
     insight_support,
     insights,
     item_cards,
@@ -375,10 +377,11 @@ def item_entities_of(
     ``about`` (``item_entities``, CRFC-005 §3.4), and the item's hosts and guests
     (``person_roles``, roles ``host`` and ``guest``), whether or not their KG node has an edge
     (operator, 2026-11-28). One row per item, entity and role, with the entity's written id, type
-    and label, ordered by item, role and label; ``roles`` keeps only those roles. A person's label
-    is its canonical's, the name the identity import gave the person's group; any other entity's
-    is its own. That is not always the spelling the files show for that episode
-    (``person_display``). One statement."""
+    and label, ordered by item, role and label; ``roles`` keeps only those roles. A person shows
+    its group's display name where the identity ledger chose one (the published build's
+    ``identity_clusters`` row with ``display_evidence``), else its own label, as ``person_display``
+    does on files (operator, 2026-11-28: "Match files"); any other entity shows its own label.
+    ``normalized_label`` is the entity's own. One statement."""
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
@@ -389,12 +392,24 @@ def item_entities_of(
         person_roles.c.item_id, person_roles.c.role, person_roles.c.person_id.label("entity_id")
     ).where(person_roles.c.item_id.in_(keys), person_roles.c.role.in_(PERSON_ITEM_ROLES))
     taken = union_all(carried, hosted).subquery("taken")
-    canon = entities.alias("canon")
+    published = (
+        select(identity_builds.c.build_id)
+        .where(identity_builds.c.state == "published")
+        .scalar_subquery()
+    )
+    chosen = (
+        select(identity_clusters.c.cluster_id, identity_clusters.c.display_name)
+        .where(
+            identity_clusters.c.build_id == published,
+            identity_clusters.c.scope == "person",
+            identity_clusters.c.display_name.is_not(None),
+            identity_clusters.c.display_evidence != literal({}, JSONB),
+        )
+        .subquery("chosen")
+    )
     person = entities.c.type == "person"
-    label = case((person, func.coalesce(canon.c.label, entities.c.label)), else_=entities.c.label)
-    normalized = case(
-        (person, func.coalesce(canon.c.normalized_label, entities.c.normalized_label)),
-        else_=entities.c.normalized_label,
+    label = case(
+        (person, func.coalesce(chosen.c.display_name, entities.c.label)), else_=entities.c.label
     )
     conditions = [] if roles is None else [taken.c.role.in_(sorted(roles))]
     statement = (
@@ -405,15 +420,15 @@ def item_entities_of(
             entities.c.natural_id,
             entities.c.type,
             label.label("label"),
-            normalized.label("normalized_label"),
+            entities.c.normalized_label,
         )
         .select_from(
             taken.join(entities, entities.c.entity_id == taken.c.entity_id).outerjoin(
-                canon, canon.c.entity_id == entities.c.canonical_id
+                chosen, and_(person, chosen.c.cluster_id == entities.c.canonical_id)
             )
         )
         .where(and_(true(), *conditions))
-        .order_by(taken.c.item_id, taken.c.role, normalized)
+        .order_by(taken.c.item_id, taken.c.role, func.lower(label), entities.c.natural_id)
     )
     return _rows(conn, statement)
 

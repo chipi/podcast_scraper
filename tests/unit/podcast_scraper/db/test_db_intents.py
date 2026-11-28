@@ -14,6 +14,7 @@ from podcast_scraper.db import intents
 from podcast_scraper.db.schema import (
     entities,
     evidence,
+    identity_clusters,
     insight_support,
     insights,
     item_cards,
@@ -23,6 +24,7 @@ from podcast_scraper.db.schema import (
     segments,
 )
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
+    _build,
     _document,
     _item,
     _source,
@@ -347,20 +349,32 @@ def test_item_entities_of_are_one_row_per_role_in_one_statement(
     conn.rollback()
 
 
-def test_item_entities_of_include_hosts_and_guests_under_the_canonicals_label(
+def test_item_entities_of_include_hosts_and_guests_under_the_ledgers_display_name(
     conn: Connection,  # noqa: F811
 ) -> None:
     """Operator, 2026-11-28: an item's hosts and guests come from ``person_roles``, edges or not
-    (``mentioned`` is the KG's own ``MENTIONS``), and a person shows its canonical's label, the
-    ledger's display name; a topic shows its own."""
+    (``mentioned`` is the KG's own ``MENTIONS``). A person shows its group's display name only
+    where the published identity build's ledger chose one ("Match files"); in a tie, or in a build
+    not published, it keeps its own label. A topic shows its own label."""
     source = _source(conn)
     item = _item(conn, source, "1", published_at=T0)
     shown = _typed(conn, "person:tom-holland", "person", "Tom Holland")
     written = _typed(conn, "person:tom", "person", "tom", canonical_id=shown)
-    guest = _typed(conn, "person:dominic", "person", "Dominic Sandbrook")
+    tied = _typed(conn, "person:chip-nguyen", "person", "Chip Nguyen")
+    guest = _typed(conn, "person:chip-huyen", "person", "Chip Huyen", canonical_id=tied)
     aside = _typed(conn, "person:ann", "person", "Ann")
     merged = _typed(conn, "topic:rome", "topic", "Rome")
     topic = _typed(conn, "topic:roma", "topic", "Roma", canonical_id=merged)
+    served, old = _build(conn, "published"), _build(conn, "retired")
+    conn.execute(
+        insert(identity_clusters),
+        [
+            _named(served, shown, "Tom Holland", {"rule": "publisher"}),
+            _named(served, tied, None, {}),
+            _named(old, tied, "Chip Nguyen", {"rule": "frequency"}),
+            _named(served, merged, "Rome", {"rule": "frequency"}, scope="topic"),
+        ],
+    )
     conn.execute(
         insert(person_roles),
         [
@@ -374,15 +388,35 @@ def test_item_entities_of_include_hosts_and_guests_under_the_canonicals_label(
     with _statements(conn) as seen:
         got = intents.item_entities_of(conn, [item])
     assert len(seen) == 1
-    assert [(r["role"], r["natural_id"], r["type"], r["label"]) for r in got] == [
-        ("contributes_to", "person:tom", "person", "Tom Holland"),
-        ("guest", "person:dominic", "person", "Dominic Sandbrook"),
-        ("host", "person:tom", "person", "Tom Holland"),
-        ("mentions", "topic:roma", "topic", "Roma"),
+    assert [
+        (r["role"], r["natural_id"], r["type"], r["label"], r["normalized_label"]) for r in got
+    ] == [
+        ("contributes_to", "person:tom", "person", "Tom Holland", "tom"),
+        ("guest", "person:chip-huyen", "person", "Chip Huyen", "chip huyen"),
+        ("host", "person:tom", "person", "Tom Holland", "tom"),
+        ("mentions", "topic:roma", "topic", "Roma", "roma"),
     ]
     hosts = intents.item_entities_of(conn, [item], roles={"host", "guest"})
-    assert [r["natural_id"] for r in hosts] == ["person:dominic", "person:tom"]
+    assert [r["natural_id"] for r in hosts] == ["person:chip-huyen", "person:tom"]
     conn.rollback()
+
+
+def _named(
+    build_id: int,
+    canonical_id: int,
+    display_name: Optional[str],
+    display_evidence: dict[str, Any],
+    scope: str = "person",
+) -> dict[str, Any]:
+    return {
+        "build_id": build_id,
+        "cluster_id": canonical_id,
+        "scope": scope,
+        "canonical_id": canonical_id,
+        "display_name": display_name,
+        "display_evidence": display_evidence,
+        "member_count": 2,
+    }
 
 
 def test_entity_items_reach_every_member_of_the_canonical_once_newest_first(
