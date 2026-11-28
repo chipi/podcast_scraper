@@ -14,7 +14,9 @@ and silently picks the run_id's timestamp the moment one contains a date.
 
 from __future__ import annotations
 
+import calendar
 import time
+from datetime import datetime, timezone
 
 import pytest
 
@@ -23,7 +25,7 @@ from podcast_scraper.utils import filesystem
 
 
 def _epoch(ts: str) -> float:
-    return time.mktime(time.strptime(ts, filesystem.TIMESTAMP_FORMAT))
+    return float(calendar.timegm(time.strptime(ts, filesystem.TIMESTAMP_FORMAT)))
 
 
 @pytest.mark.parametrize(
@@ -85,3 +87,18 @@ def test_uuid_prefixed_and_plain_runs_are_ordered_by_time_not_lexicography(tmp_p
     plain_run = run_recency_epoch(b, "run_20260822-222441_h")
     assert plain_run > uuid_run
     assert uuid_run == pytest.approx(_epoch("20260814-055303"), abs=2)
+
+
+def test_a_run_folders_stamp_is_read_as_utc_whatever_the_host_zone(tmp_path, monkeypatch):
+    """t-utc: the folder name is written in UTC (``time.gmtime``) and read back as UTC, so the
+    run's instant does not move with the host's TZ."""
+    f = tmp_path / "x.metadata.json"
+    f.write_text("{}", encoding="utf-8")
+    want = datetime(2026, 8, 14, 5, 53, 3, tzinfo=timezone.utc).timestamp()
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        assert run_recency_epoch(f, "run_20260814-055303_h") == want
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()

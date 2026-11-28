@@ -28,7 +28,7 @@ import { buildLibrarySearchHandoffQuery } from '../../utils/corpusSearchHandoff'
 import { digestRowFeedLabelWithCatalog } from '../../utils/digestRowDisplay'
 import { feedNameHoverWithCatalogLookup } from '../../utils/feedHoverTitle'
 import { formatDurationSeconds } from '../../utils/formatDuration'
-import { formatPublishDayForDisplay } from '../../utils/formatting'
+import { formatDateTimeForDisplay, formatPublishDayForDisplay } from '../../utils/formatting'
 import { normalizeFeedIdForViewer } from '../../utils/feedId'
 import {
   SEARCH_RESULT_COPY_TITLE_CHIP_CLASS,
@@ -179,7 +179,10 @@ const detailDiagnosticsEntries = computed(() => {
       rows.push({ label: 'Total vectors', value: String(st.total_vectors) })
       rows.push({ label: 'Embedding model', value: st.embedding_model || '—' })
       rows.push({ label: 'Embedding dim', value: String(st.embedding_dim) })
-      rows.push({ label: 'Index last updated', value: st.last_updated || '—' })
+      rows.push({
+        label: 'Index last updated',
+        value: st.last_updated ? formatDateTimeForDisplay(st.last_updated) : '—',
+      })
     }
   } else {
     rows.push({
