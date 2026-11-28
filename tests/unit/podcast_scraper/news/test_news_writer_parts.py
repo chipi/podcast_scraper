@@ -146,12 +146,18 @@ def test_fetch_body_skips_what_robots_txt_refuses(
 def test_an_unreadable_robots_txt_makes_the_item_wait_and_is_asked_again(
     robots: List[Tuple[int, bytes]], monkeypatch: pytest.MonkeyPatch, status: int
 ) -> None:
-    """A 5xx or an unreachable host: the item waits for the next run (transient), and the
-    origin's robots.txt is not remembered, so the next item asks again and is fetched."""
+    """A 5xx or an unreachable host: the item waits for the next run (transient). The origin's
+    other items wait too without asking again, until ``ROBOTS_UNAVAILABLE_S`` has passed; then
+    robots.txt is asked for again and the item is fetched."""
     robots.extend([(status, b""), (200, b"User-agent: *\nAllow: /\n")])
     monkeypatch.setattr(downloader, "fetch_url", lambda *a, **k: None)
     item = ct.SourceItem(item_id="g", url="https://news.test/a")
     assert fetch.fetch_body(item, None) == ct.NotFetched("robots_unavailable", transient=True)
+    other = ct.SourceItem(item_id="h", url="https://news.test/b")
+    assert fetch.fetch_body(other, None) == ct.NotFetched("robots_unavailable", transient=True)
+    assert len(robots) == 1  # the second item did not ask
+    now = fetch.time.monotonic()
+    monkeypatch.setattr(fetch.time, "monotonic", lambda: now + fetch.ROBOTS_UNAVAILABLE_S + 1)
     assert fetch.robots_allow("https://news.test/a", "agent")
     assert robots == []
 

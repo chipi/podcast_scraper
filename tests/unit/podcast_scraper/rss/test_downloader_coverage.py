@@ -473,3 +473,65 @@ class TestContentLengthGuard(unittest.TestCase):
             )
             self.assertTrue(ok)
             self.assertEqual(size, len(b"data-without-length"))
+
+
+def _client_answering(answer: object) -> Mock:
+    client = Mock(spec=httpx.Client)
+    client.build_request.side_effect = lambda method, url, headers=None, timeout=None: (
+        httpx.Request(method, url, headers=headers or {})
+    )
+    if isinstance(answer, Exception):
+        client.send.side_effect = answer
+    else:
+        client.send.return_value = answer
+    return client
+
+
+@pytest.mark.parametrize(
+    "answer, status, transient",
+    [
+        (httpx.Response(404, request=httpx.Request("GET", "https://x.example/a")), 404, False),
+        (httpx.Response(503, request=httpx.Request("GET", "https://x.example/a")), 503, True),
+        (httpx.ConnectError("refused"), downloader.FAILURE_UNREACHABLE, True),
+    ],
+)
+def test_fetch_url_hands_back_a_failed_requests_status(
+    answer: object, status: int, transient: bool
+) -> None:
+    """``fetch_url(failure=[])``: what the news fetch classifies with ``is_transient_failure``."""
+    http_policy.configure_http_policy()
+    failure: list = []
+    with patch.object(
+        downloader, "_get_thread_request_client", return_value=_client_answering(answer)
+    ):
+        assert downloader.fetch_url("https://x.example/a", "ua", 5, failure=failure) is None
+    assert failure == [status]
+    assert downloader.is_transient_failure(status) is transient
+
+
+def test_fetch_url_hands_back_an_open_circuit_and_a_refused_target() -> None:
+    http_policy.configure_http_policy(circuit_breaker_enabled=True)
+    try:
+        cb = http_policy._STATE.circuit
+        assert cb is not None
+        for _ in range(5):
+            cb.record_failure("https://x.example/a", 500)
+        failure: list = []
+        assert downloader.fetch_url("https://x.example/a", "ua", 5, failure=failure) is None
+        assert failure == [downloader.FAILURE_CIRCUIT_OPEN]
+        assert downloader.is_transient_failure(downloader.FAILURE_CIRCUIT_OPEN)
+    finally:
+        http_policy.configure_http_policy()
+    refused: list = []
+    assert downloader.fetch_url("http://169.254.169.254/x", "ua", 5, failure=refused) is None
+    assert refused == [downloader.FAILURE_REFUSED]
+    assert not downloader.is_transient_failure(downloader.FAILURE_REFUSED)
+
+
+def test_a_successful_fetch_hands_back_nothing() -> None:
+    http_policy.configure_http_policy()
+    ok = httpx.Response(200, request=httpx.Request("GET", "https://x.example/a"))
+    failure: list = []
+    with patch.object(downloader, "_get_thread_request_client", return_value=_client_answering(ok)):
+        assert downloader.fetch_url("https://x.example/a", "ua", 5, failure=failure) is ok
+    assert failure == []

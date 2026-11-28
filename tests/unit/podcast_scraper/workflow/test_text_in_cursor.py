@@ -6,7 +6,7 @@ were passed by their sources' cursors and never listed again)."""
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Optional
 
 import pytest
 
@@ -82,7 +82,7 @@ def test_cursor_values_compare_by_the_transports_key_not_as_text() -> None:
 
 def _jobs(
     tmp_path: Path, items: List[ct.SourceItem], cap: Optional[int], written: List[str]
-) -> tuple:
+) -> Any:
     ids = {ct.item_id(TEXT, i): [tmp_path / f"{i.item_id}.metadata.json"] for i in items}
     on_disk = {k: v for k, v in ids.items() if k.rsplit(":", 1)[-1] in written}
     return text_in._jobs_for_items(

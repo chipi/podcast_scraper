@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from ..content_types import SourceItem, Transport
 from ..rss import downloader
+from ..utils.log_redaction import redact_for_log
 from .fetch import source_spec, TIMEOUT_S, user_agent
 
 logger = logging.getLogger(__name__)
@@ -40,11 +41,13 @@ def list_items(source: Any, cursor: Optional[str]) -> Tuple[List[SourceItem], Op
     resp = downloader.fetch_url(url, user_agent(source), TIMEOUT_S)
     if resp is None:
         # As a podcast feed's (stages/scraping.py): a soft feed incident, the cursor kept.
-        raise ValueError(f"Failed to fetch RSS feed. (news hn: {url})")
+        raise ValueError(f"Failed to fetch RSS feed. (news hn: {redact_for_log(url)})")
     try:
         hits = resp.json().get("hits") or []
     except ValueError as exc:
-        raise ValueError(f"Failed to parse RSS XML: news hn: {url} did not answer JSON") from exc
+        raise ValueError(
+            f"Failed to parse RSS XML: news hn: {redact_for_log(url)} did not answer JSON"
+        ) from exc
     spec = source_spec(source)
     include = re.compile(spec.include_url_pattern) if spec.include_url_pattern else None
     exclude = re.compile(spec.exclude_url_pattern) if spec.exclude_url_pattern else None

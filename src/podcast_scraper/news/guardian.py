@@ -6,8 +6,9 @@ the variable the source's ``api_key_env`` names, else ``GUARDIAN_API_KEY``, and 
 log (the shared downloader redacts ``api-key`` in every URL it logs). Without a key the source
 lists nothing, and says so (naming the source, not the variable). An article's cursor value is its
 ``webPublicationDate``; the run moves the cursor only past articles that wrote
-(``workflow.text_in``). One request asks for the API's largest page, oldest first: an article
-past it is newer than all listed, so the cursor never passes it.
+(``workflow.text_in``). One request asks for the API's largest page. With a cursor it is oldest
+first: an article past it is newer than all listed, so the cursor never passes it. Without one (a
+new source) it is the newest page, so a first run does not start at the archive's oldest articles.
 """
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ PAGE_SIZE = 200
 def _request_url(source: Any, page_size: int, cursor: Optional[str], key: str) -> str:
     base = str(getattr(source, "url", "") or "")
     params: Dict[str, Any] = {
-        "order-by": "oldest",
+        "order-by": "oldest" if cursor else "newest",
         "page-size": page_size,
         "show-fields": FIELDS,
         "api-key": key,
@@ -78,7 +79,8 @@ def _item(result: Dict[str, Any], source: Any) -> Optional[SourceItem]:
 
 def list_items(source: Any, cursor: Optional[str]) -> Tuple[List[SourceItem], Optional[str]]:
     """The articles published after ``cursor``, oldest first, one page of them: an article past
-    the page is newer than every one listed, so the cursor never passes it. The run caps what it
+    the page is newer than every one listed, so the cursor never passes it. Without a cursor, the
+    newest page. The run caps what it
     writes at the source's ``max_items``, counting only articles not yet written."""
     key_env = source_spec(source).api_key_env or KEY_ENV
     key = os.environ.get(key_env, "").strip()

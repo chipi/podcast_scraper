@@ -18,6 +18,7 @@ import html as html_lib
 import logging
 import re
 import threading
+import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
@@ -36,7 +37,12 @@ logger = logging.getLogger(__name__)
 TIMEOUT_S = 30
 
 _ROBOTS: Dict[str, Optional[RobotFileParser]] = {}
+#: origin -> monotonic time until which its unreadable robots.txt is not asked for again.
+_ROBOTS_UNAVAILABLE: Dict[str, float] = {}
 _ROBOTS_LOCK = threading.Lock()
+#: How long an unreadable robots.txt is remembered: the origin's other items in this run wait
+#: without each asking (and retrying) again, and a later run asks afresh.
+ROBOTS_UNAVAILABLE_S = 300.0
 
 
 def source_spec(source: Any) -> NewsSourceSpec:
@@ -52,12 +58,14 @@ def user_agent(source: Any) -> str:
 
 def _robots(origin: str, agent: str) -> Optional[RobotFileParser]:
     """The origin's parsed robots.txt; an empty parser (allow all) for a 4xx, ``None`` (disallow
-    all, RFC 9309 §2.3.1) for a 5xx or an unreachable host. Only a parsed answer is remembered:
-    an unreadable robots.txt is asked for again by the next item, so an outage of one run does
-    not refuse the origin for the rest of the process."""
+    all, RFC 9309 §2.3.1) for a 5xx or an unreachable host. A parsed answer is remembered for
+    the process; an unreadable one for ``ROBOTS_UNAVAILABLE_S``, so an outage of one run does not
+    refuse the origin for the rest of the process."""
     with _ROBOTS_LOCK:
         if origin in _ROBOTS:
             return _ROBOTS[origin]
+        if _ROBOTS_UNAVAILABLE.get(origin, 0.0) > time.monotonic():
+            return None
     status, body = downloader.http_get_any_status(origin + "/robots.txt", agent, TIMEOUT_S)
     parser = RobotFileParser()
     if 200 <= status < 300:
@@ -65,8 +73,11 @@ def _robots(origin: str, agent: str) -> Optional[RobotFileParser]:
     elif 400 <= status < 500:
         parser.parse([])
     else:
+        with _ROBOTS_LOCK:
+            _ROBOTS_UNAVAILABLE[origin] = time.monotonic() + ROBOTS_UNAVAILABLE_S
         return None
     with _ROBOTS_LOCK:
+        _ROBOTS_UNAVAILABLE.pop(origin, None)
         _ROBOTS[origin] = parser
     return parser
 
@@ -75,6 +86,7 @@ def reset_robots_cache() -> None:
     """Forget every origin's robots.txt (tests, and a long-running service between runs)."""
     with _ROBOTS_LOCK:
         _ROBOTS.clear()
+        _ROBOTS_UNAVAILABLE.clear()
 
 
 def robots_allow(url: str, agent: str) -> bool:

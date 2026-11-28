@@ -290,11 +290,14 @@ DATED = [
 ]
 
 
-def _dated_transport(listed: List[Optional[str]], cap: Optional[int] = None) -> ct.Transport:
+def _dated_transport(
+    listed: List[Optional[str]], cap: Optional[int] = None, oldest_first: bool = False
+) -> ct.Transport:
     def list_items(source: Any, cursor: Optional[str]) -> Tuple[List[ct.SourceItem], str]:
         listed.append(cursor)
         after = int(cursor) if cursor else 0
-        return [i for i in DATED if int(i.cursor or 0) > after], "11"
+        items = [i for i in DATED if int(i.cursor or 0) > after]
+        return (items[::-1] if oldest_first else items), "11"
 
     return ct.Transport(
         name="fixture_feed",
@@ -401,6 +404,27 @@ def test_a_capped_item_and_a_failed_one_in_one_run_hold_the_cursor_below_both(
         assert _cursor(corpus) is None
         ct.run_source(_cfg(corpus, entry), entry)
         ct.run_source(_cfg(corpus, entry), entry)
+    assert _guids(corpus) == ["n10", "n11", "n8", "n9"]
+    assert _cursor(corpus) == "11"
+
+
+def test_oldest_first_a_failed_item_under_the_cap_holds_the_cursor_at_the_one_below_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Oldest first (guardian's order), cap 2 over 8, 9, 10, 11: 8 writes, 9 fails, 10 and 11
+    wait past the cap. The cursor moves to 8, below the failed 9, not past it."""
+    corpus = tmp_path / "corpus"
+    entry = RssFeedEntry(url="https://example.com/fixture-source", content_type="test_text_item")
+    listed: List[Optional[str]] = []
+    with use_extensions([_ext(_dated_transport(listed, cap=2, oldest_first=True))]):
+        with monkeypatch.context() as m:
+            _fail_for(m, ["Item 9"])
+            ct.run_source(_cfg(corpus, entry), entry)
+        assert _guids(corpus) == ["n8"]
+        assert _cursor(corpus) == "8"
+        ct.run_source(_cfg(corpus, entry), entry)
+        ct.run_source(_cfg(corpus, entry), entry)
+    assert listed[:2] == [None, "8"]
     assert _guids(corpus) == ["n10", "n11", "n8", "n9"]
     assert _cursor(corpus) == "11"
 
@@ -515,6 +539,32 @@ def test_an_item_whose_fetch_keeps_failing_is_parked_as_a_podcast_episode_is(
     assert _guids(corpus) == ["u13", "u14", "u15"]
     assert _cursor(corpus) == "15"
     assert any(r["exception_type"] == "EpisodeParked" for r in _incidents(corpus))
+
+
+def test_an_item_whose_fetch_passes_and_whose_metadata_fails_is_parked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """u12's page is fetched in every batch and its summary fails in every batch. Its fetch pass
+    clears only fetch failures, so its two metadata failures count and park it."""
+    from podcast_scraper.workflow import episode_park
+
+    episode_park._reset_for_tests()
+    corpus = tmp_path / "corpus"
+    corpus.mkdir()
+    log = str(corpus / "corpus_incidents.jsonl")
+    entry = RssFeedEntry(url="https://example.com/fixture-source", content_type="test_text_item")
+    _fail_for(monkeypatch, ["Url 12"])
+    feed = [_url_item(13), _url_item(12)]
+    with use_extensions([_with(_fetching_type({}), _feed_transport(feed))]):
+        ct.run_source(_batch_cfg(corpus, entry), entry)
+        assert episode_park.commit_batch(log)["parked"] == []
+        feed.insert(0, _url_item(14))
+        ct.run_source(_batch_cfg(corpus, entry), entry)
+        assert episode_park.commit_batch(log)["parked"] == [ct.item_id(TEXT, _url_item(12))]
+    entry_12 = episode_park.parked_entry(log, ct.item_id(TEXT, _url_item(12)))
+    assert entry_12 is not None
+    assert [f["stage"] for f in entry_12["failures"]] == ["metadata", "metadata"]
+    assert _guids(corpus) == ["u13", "u14"]
 
 
 def test_a_batch_where_no_fetch_passed_counts_no_fetch_failure(tmp_path: Path) -> None:

@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 from ..content_types import SourceItem, Transport
 from ..rss import downloader
+from ..utils.log_redaction import redact_for_log
 from .fetch import source_spec, TIMEOUT_S, user_agent
 
 logger = logging.getLogger(__name__)
@@ -54,7 +55,7 @@ def list_items(source: Any, cursor: Optional[str]) -> Tuple[List[SourceItem], Op
     if resp is None:
         # As a podcast feed's (stages/scraping.py): the batch records a soft feed incident, and
         # the source's cursor is kept since the run stops before writing it.
-        raise ValueError(f"Failed to fetch RSS feed. (news rss: {url})")
+        raise ValueError(f"Failed to fetch RSS feed. (news rss: {redact_for_log(url)})")
     parsed = feedparser.parse(resp.content)
     feed_language = (parsed.feed.get("language") or "").split("-")[0].lower() or None
     spec = source_spec(source)

@@ -186,8 +186,7 @@ def commit_batch(
             stage,
             ", ".join(sorted(eids)),
         )
-    cleared_ids = set().union(*passed.values()) if passed else set()
-    if not failures and not cleared_ids:
+    if not failures and not any(passed.values()):
         return result
     try:
         doc = _load(path)
@@ -195,10 +194,22 @@ def commit_batch(
         logger.error("parked-episodes state unreadable, this batch not counted: %s", exc)
         return result
     episodes = doc["episodes"]
-    for eid in sorted(cleared_ids):
-        if eid in episodes and not episodes[eid].get("parked_at"):
-            del episodes[eid]
-            result["cleared"].append(eid)
+    # A pass clears only that stage's failures: a text item whose fetch passed and whose
+    # metadata failed keeps counting its metadata failures.
+    for stage, passed_ids in sorted(passed.items()):
+        for eid in sorted(passed_ids):
+            entry = episodes.get(eid)
+            if entry is None or entry.get("parked_at"):
+                continue
+            kept = [f for f in entry["failures"] if (f.get("stage") or TRANSCRIPTION) != stage]
+            if len(kept) == len(entry["failures"]):
+                continue
+            if kept:
+                entry["failures"] = kept
+            else:
+                del episodes[eid]
+            if eid not in result["cleared"]:
+                result["cleared"].append(eid)
     for eid, failure in sorted(failures.items()):
         entry = episodes.setdefault(
             eid, {"feed_url": failure.get("feed_url"), "failures": [], "parked_at": None}
