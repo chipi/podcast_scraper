@@ -187,6 +187,37 @@ def test_the_clustering_files_become_one_published_build_of_groups(
     conn.rollback()
 
 
+def test_derived_off_leaves_the_groupings_to_import_derived_which_sees_later_entities(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The cut-over's order: import_corpus with derived off, then the identity and GI imports
+    write their entities, then import_derived publishes the groupings. A member that names an
+    entity only those imports write is kept, not refused."""
+    from sqlalchemy import insert
+
+    from podcast_scraper.db.corpus_entities import entity_row
+    from podcast_scraper.db.importers.corpus_items import import_derived
+    from podcast_scraper.db.schema import entities
+
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, derived=False)
+    assert (report.groups, report.group_members, report.enrichment_outputs) == (0, 0, 0)
+    assert _rows(conn, "SELECT count(*) FROM corpus.cluster_builds") == [(0,)]
+    # As the identity or GI import would: the entity the topic clusters' file names.
+    conn.execute(insert(entities).values(entity_row("topic:nowhere", "nowhere")))
+    derived = import_derived(conn, tmp_path)
+    assert (derived.items, derived.documents) == (0, 0)
+    assert (derived.groups, derived.group_members) == (3, 5)
+    assert not [r for r in derived.refused if "topic:nowhere" in r[1]]
+    assert ("tc:ai", "topic:nowhere") in _rows(
+        conn,
+        "SELECT i.natural_id, e.natural_id FROM corpus.cluster_members m"
+        " JOIN corpus.cluster_ids i USING (cluster_id) JOIN corpus.entities e USING (entity_id)",
+    )
+    conn.rollback()
+
+
 def test_a_second_import_writes_no_group_or_output_twice(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
