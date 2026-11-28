@@ -201,6 +201,65 @@ def test_an_episodes_kg_gives_its_entities_edges_and_roles(
     conn.rollback()
 
 
+def _kg_rows(conn: Connection) -> dict[str, Any]:  # noqa: F811
+    def rows(sql: str) -> list[tuple[Any, ...]]:
+        return [tuple(r) for r in conn.execute(text(sql)).all()]
+
+    return {
+        "nodes": rows(
+            "SELECT e.natural_id, n.position, n.props ->> 'label' FROM corpus.item_nodes n "
+            "JOIN corpus.entities e USING (entity_id) ORDER BY n.position"
+        ),
+        "edges": rows(
+            "SELECT e.natural_id, ie.role FROM corpus.item_entities ie "
+            "JOIN corpus.entities e USING (entity_id) ORDER BY 1, 2"
+        ),
+        "roles": rows(
+            "SELECT e.natural_id, r.role FROM corpus.person_roles r "
+            "JOIN corpus.entities e ON e.entity_id = r.person_id ORDER BY 1, 2"
+        ),
+    }
+
+
+def test_an_items_kg_nodes_keep_their_order_and_a_new_file_replaces_the_items_rows(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """corpus_0019: every entity node is an ``item_nodes`` row with its index in the file (the
+    extraction's strongest-first order) and its own properties, an edge or not. An item imported
+    again is replaced (database, 2026-11-28): nodes, roles and edges the new file dropped go, the
+    new order is taken, and the bridge's ``about`` rows, another writer's, stay."""
+    _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
+    kg = _kg("flightcast:01")
+    _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert _kg_rows(conn) == {
+        "nodes": [("person:ann", 2, None), ("topic:ai", 3, "AI"), ("topic:ml", 4, "ML")],
+        "edges": [
+            ("person:ann", "contributes_to"),
+            ("person:ann", "mentions"),
+            ("topic:ai", "mentions"),
+        ],
+        "roles": [("person:ann", "host")],
+    }
+    conn.execute(
+        text(
+            "INSERT INTO corpus.item_entities (item_id, entity_id, role, content_type) "
+            "SELECT i.item_id, e.entity_id, 'about', 'podcast' FROM corpus.content_items i, "
+            "corpus.entities e WHERE e.natural_id = 'topic:ml'"
+        )
+    )
+    kg["nodes"] = [kg["nodes"][0], kg["nodes"][1], kg["nodes"][4], kg["nodes"][3]]
+    kg["edges"] = [e for e in kg["edges"] if e["from"] != "person:ann"]
+    _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert _kg_rows(conn) == {
+        "nodes": [("topic:ml", 2, "ML"), ("topic:ai", 3, "AI")],
+        "edges": [("topic:ai", "mentions"), ("topic:ml", "about")],
+        "roles": [],
+    }
+    conn.rollback()
+
+
 def test_a_kg_written_before_2164_reads_its_mentions_from_the_item(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

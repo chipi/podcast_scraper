@@ -15,6 +15,7 @@ from podcast_scraper.db.schema import (
     entities,
     evidence,
     identity_clusters,
+    item_nodes,
     insight_support,
     insights,
     item_cards,
@@ -338,9 +339,10 @@ def test_item_entities_of_are_one_row_per_role_in_one_statement(
     with _statements(conn) as seen:
         got = intents.item_entities_of(conn, [one, two, one])
     assert len(seen) == 1
+    # No KG nodes here, so each item's rows go by label, then written id and role.
     assert [(r["item_id"], r["role"], r["natural_id"]) for r in got] == [
-        (one, "about", "topic:zeta"),
         (one, "mentions", "person:alpha"),
+        (one, "about", "topic:zeta"),
         (one, "mentions", "topic:zeta"),
         (two, "mentions", "topic:zeta"),
     ]
@@ -391,13 +393,53 @@ def test_item_entities_of_include_hosts_and_guests_under_the_ledgers_display_nam
     assert [
         (r["role"], r["natural_id"], r["type"], r["label"], r["normalized_label"]) for r in got
     ] == [
-        ("contributes_to", "person:tom", "person", "Tom Holland", "tom"),
         ("guest", "person:chip-huyen", "person", "Chip Huyen", "chip huyen"),
-        ("host", "person:tom", "person", "Tom Holland", "tom"),
         ("mentions", "topic:roma", "topic", "Roma", "roma"),
+        ("contributes_to", "person:tom", "person", "Tom Holland", "tom"),
+        ("host", "person:tom", "person", "Tom Holland", "tom"),
     ]
     hosts = intents.item_entities_of(conn, [item], roles={"host", "guest"})
     assert [r["natural_id"] for r in hosts] == ["person:chip-huyen", "person:tom"]
+    conn.rollback()
+
+
+def test_item_entities_of_follow_the_kg_files_order_within_an_item(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """corpus_0019 (player, 2026-11-28): the extraction lists entities strongest first and the
+    episode page shows them in that order, so an item's rows follow its ``item_nodes.position``, a
+    host from ``person_roles`` among them; rows with no KG node (the bridge's ``about``) come last,
+    by label."""
+    source = _source(conn)
+    one, two = _item(conn, source, "1", published_at=T0), _item(conn, source, "2")
+    zeta = _typed(conn, "topic:zeta", "topic", "Zeta")
+    alpha = _typed(conn, "topic:alpha", "topic", "Alpha")
+    host = _typed(conn, "person:bo", "person", "Bo")
+    aside = _typed(conn, "topic:aside", "topic", "Aside")
+    _carry(conn, one, zeta, "mentions", T0)
+    _carry(conn, one, alpha, "mentions", T0)
+    _carry(conn, one, aside, "about", T0)
+    _carry(conn, two, alpha, "mentions", None)
+    conn.execute(insert(person_roles).values(item_id=one, person_id=host, role="host"))
+    conn.execute(
+        insert(item_nodes),
+        [
+            {"item_id": one, "entity_id": zeta, "position": 2},
+            {"item_id": one, "entity_id": host, "position": 3},
+            {"item_id": one, "entity_id": alpha, "position": 5},
+            {"item_id": two, "entity_id": alpha, "position": 1},
+        ],
+    )
+    with _statements(conn) as seen:
+        got = intents.item_entities_of(conn, [two, one])
+    assert len(seen) == 1
+    assert [(r["item_id"], r["natural_id"], r["position"]) for r in got] == [
+        (one, "topic:zeta", 2),
+        (one, "person:bo", 3),
+        (one, "topic:alpha", 5),
+        (one, "topic:aside", None),
+        (two, "topic:alpha", 1),
+    ]
     conn.rollback()
 
 

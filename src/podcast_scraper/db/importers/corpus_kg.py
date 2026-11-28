@@ -11,7 +11,14 @@ writes, in the caller's transaction:
   ``contributes_to`` row for each ``CONTRIBUTES_TO`` edge from an entity (a host or guest of the
   show), with the item's ``published_at`` and ``content_type`` copied on (§3.4, run 2);
 - ``person_roles``: each Person node's ``role`` when it is one ``kg.speaker_coherence`` knows
-  (host, guest, mentioned), the value ``app_momentum``'s people list reads today.
+  (host, guest, mentioned), the value ``app_momentum``'s people list reads today;
+- ``item_nodes``: every entity node, with or without an edge, with its index in the file's node
+  list (the extraction lists entities strongest first, ``kg/llm_extract.py``) and its own
+  properties in this item, which the search index embeds (corpus_0019).
+
+An item imported again is replaced, not added to: its ``item_nodes``, ``person_roles`` and the
+``item_entities`` rows this importer writes go first. The bridge's ``about`` rows are another
+writer's (Common's GI sync) and stay.
 
 A node whose id is no entity id, or that has no label, is refused with the whole item: nothing of
 it is guessed. An edge naming a node the file does not hold is refused too.
@@ -25,13 +32,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.corpus_entities import entity_row, NotAnEntity
 from podcast_scraper.db.importers.corpus_documents import DocumentRefused
-from podcast_scraper.db.schema import entities, item_entities, person_roles
+from podcast_scraper.db.schema import entities, item_entities, item_nodes, person_roles
 from podcast_scraper.kg.as_v3 import kg_as_v3
 
 #: The KG 3.0 node types that are entities.
@@ -51,9 +58,13 @@ class KgWritten:
     roles: int
 
 
-def _label(node: Mapping[str, Any]) -> str:
+def _props(node: Mapping[str, Any]) -> dict[str, Any]:
     props = node.get("properties")
-    props = props if isinstance(props, Mapping) else {}
+    return dict(props) if isinstance(props, Mapping) else {}
+
+
+def _label(node: Mapping[str, Any]) -> str:
+    props = _props(node)
     for key in ("label", "name"):
         value = props.get(key)
         if isinstance(value, str) and value.strip():
@@ -83,6 +94,10 @@ def import_kg(
     """Write the entities, ``item_entities`` and ``person_roles`` of ``kg`` (KG 3.0) for the item
     ``item_id``; returns what was written."""
     nodes = {n["id"]: n for n in kg.get("nodes") or [] if isinstance(n, Mapping) and n.get("id")}
+    position: dict[str, int] = {}
+    for index, node in enumerate(kg.get("nodes") or []):
+        if isinstance(node, Mapping) and node.get("id"):
+            position.setdefault(node["id"], index)
     rows: dict[str, dict[str, Any]] = {}
     for written_id, node in nodes.items():
         if node.get("type") not in ENTITY_NODES:
@@ -121,6 +136,14 @@ def import_kg(
         if row["type"] == "person" and role in PERSON_ROLES:
             roles.add((written_id, role))
 
+    conn.execute(delete(item_nodes).where(item_nodes.c.item_id == item_id))
+    conn.execute(delete(person_roles).where(person_roles.c.item_id == item_id))
+    conn.execute(
+        delete(item_entities).where(
+            item_entities.c.item_id == item_id,
+            item_entities.c.role.in_(sorted(EDGE_ROLES.values())),
+        )
+    )
     if not rows:
         return KgWritten(0, 0, 0)
     inserted = conn.execute(
@@ -135,6 +158,19 @@ def import_kg(
                 entities.c.natural_id.in_(sorted(rows))
             )
         ).all()
+    )
+    conn.execute(
+        insert(item_nodes).values(
+            [
+                {
+                    "item_id": item_id,
+                    "entity_id": ids[written_id],
+                    "position": position[written_id],
+                    "props": _props(nodes[written_id]),
+                }
+                for written_id in sorted(rows)
+            ]
+        )
     )
     if edges:
         conn.execute(
