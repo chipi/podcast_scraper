@@ -126,8 +126,9 @@ def _instant(raw: Any) -> Optional[datetime]:
     A time stored with no offset is UTC. A podcast's ``published_date`` lost its marker where
     ``email.utils.parsedate_to_datetime`` returns a naive datetime for the zone ``-0000``, which
     RFC 5322 defines as UTC (953 of the 958 such episodes on snapshot-prod-20261124 equal their
-    live pubDate). ``processing_timestamp`` is ``datetime.now()`` in a container with no TZ set,
-    whose clock is UTC (database, 2026-11-26, against each item's ``licence.retrieved_at``).
+    live pubDate). ``processing_timestamp`` was ``datetime.now()`` in a container with no TZ set,
+    whose clock is UTC (database, 2026-11-26, against each item's ``licence.retrieved_at``), until
+    the pipeline wrote it with ``Z`` (#2588); older files keep the naive form.
     """
     text = _str(raw)
     if text is None:

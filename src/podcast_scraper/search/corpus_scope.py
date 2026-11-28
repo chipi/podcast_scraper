@@ -6,6 +6,7 @@ collisions when multiple feeds share a corpus parent.
 
 from __future__ import annotations
 
+import calendar
 import glob as _glob
 import json
 import logging
@@ -239,13 +240,15 @@ def run_recency_epoch(meta_path: Path, run_seg: str) -> float:
     backup-restore / rsync mtime churn, which matters for a production corpus. Fall back to the
     metadata file's mtime ONLY for timestamp-less run dirs (``run_append_<hash>``, #444) — those
     sort lexicographically after every timestamped run, so a lexicographic rule would let a stale
-    append copy win forever; real recency (mtime) breaks the tie correctly. Both axes are compared
-    as local-epoch seconds (``time.mktime`` ∘ ``strptime`` vs ``st_mtime``).
+    append copy win forever; real recency (mtime) breaks the tie correctly. Both axes are epoch
+    seconds: the folder name is UTC (``calendar.timegm`` ∘ ``strptime``), as ``st_mtime`` is. Prod's
+    containers have always run in UTC, so names written before the folder stamp was UTC read the
+    same.
     """
     m = _RUN_TS_RE.match(run_seg or "")
     if m:
         try:
-            return time.mktime(time.strptime(m.group(1), filesystem.TIMESTAMP_FORMAT))
+            return float(calendar.timegm(time.strptime(m.group(1), filesystem.TIMESTAMP_FORMAT)))
         except (ValueError, OverflowError):
             pass
     try:

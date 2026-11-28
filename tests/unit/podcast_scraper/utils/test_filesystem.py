@@ -952,3 +952,21 @@ class TestNamesTheSameEpisodeAcrossRuns:
         """Stripping a guid would discard what distinguishes two episodes of one feed."""
         stem = "0006 - Some Title_0abbdc7e-4cb3-11f1-bb0f-9b67bad2c789"
         assert filesystem._strip_run_identifier(stem) == stem
+
+
+def test_a_run_folder_is_stamped_in_utc_whatever_the_host_zone(tmp_path, monkeypatch):
+    """t-utc: the ``run_..._YYYYMMDD-HHMMSS`` stamp is UTC, as ``search.corpus_scope`` reads it."""
+    import time
+
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        before = time.strftime(filesystem.TIMESTAMP_FORMAT, time.gmtime())
+        cfg = podcast_scraper.Config(rss_url=TEST_FEED_URL, output_dir=str(tmp_path))
+        output_dir, _suffix, _ = filesystem.setup_output_directory(cfg)
+        after = time.strftime(filesystem.TIMESTAMP_FORMAT, time.gmtime())
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()
+    stamp = next(p for p in Path(output_dir).name.split("_") if p[:8].isdigit() and "-" in p)
+    assert before <= stamp <= after

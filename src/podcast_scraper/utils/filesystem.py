@@ -441,7 +441,7 @@ def setup_output_directory(cfg: config.Config) -> Tuple[str, Optional[str], Opti
             run_id_safe = sanitize_filename(cfg.run_id)
             run_suffix = f"{run_id_safe}_{run_suffix}"
     else:
-        timestamp = time.strftime(TIMESTAMP_FORMAT)
+        timestamp = time.strftime(TIMESTAMP_FORMAT, time.gmtime())
 
         if full_config_string:
             # Generate 8-character hash from full config string

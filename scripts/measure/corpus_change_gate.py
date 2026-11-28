@@ -29,7 +29,6 @@ import json
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -51,6 +50,7 @@ from podcast_scraper.upgrade import outcome_hook  # noqa: E402
 from podcast_scraper.upgrade.migration import MigrationContext  # noqa: E402
 from podcast_scraper.upgrade.registry import get_migrations  # noqa: E402
 from podcast_scraper.upgrade.state import FilesystemStateStore  # noqa: E402
+from podcast_scraper.utils.utc import utc_iso, utc_now  # noqa: E402
 
 
 def _hashes(root: Path) -> Dict[str, str]:
@@ -148,7 +148,7 @@ def rows_gate(migration: Any, database_url: str, snapshot: str, out: Path) -> in
     finally:
         engine.dispose()
     report.update(
-        measured_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),
+        measured_at=utc_iso(utc_now().replace(microsecond=0)),
         clone=make_url(normalize_url(database_url)).render_as_string(hide_password=True),
         code={"sha": _git("rev-parse", "HEAD"), "dirty": bool(_git("status", "--porcelain"))},
     )
@@ -235,7 +235,7 @@ def main() -> int:
         by_suffix[suffix] = by_suffix.get(suffix, 0) + 1
     report = {
         "migration": args.migration,
-        "measured_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),
+        "measured_at": utc_iso(utc_now().replace(microsecond=0)),
         "computed_class": computed,
         "why": (reasons[:20] + [f"gating number moved: {k} {v:+d}" for k, v in moves.items()])
         or ["no content file or key written, no gating number moved"],
