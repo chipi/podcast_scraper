@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import create_engine, insert, select, text
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.db import leases, projections
+from podcast_scraper.db import intents, leases, projections
 from podcast_scraper.db.schema import (
     cluster_builds,
     cluster_ids,
@@ -31,6 +31,7 @@ from podcast_scraper.db.settings import normalize_url
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_graph import _one, conn, Corpus  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_intents import _statements
 
 SUNDAY_LATE = datetime(2026, 11, 15, 23, 30, tzinfo=timezone.utc)
 
@@ -237,11 +238,9 @@ def test_person_rankings_count_the_insights_a_persons_quotes_support_under_the_c
     assert list(ranks) == [1, 2]
 
 
-def test_person_top_topics_are_the_summed_about_confidence_of_their_quoted_insights(
-    conn: Connection,  # noqa: F811
-) -> None:
-    # Common's _topics_for_insights on rows: each quoted insight once, each ABOUT edge
-    # round(confidence * 10000) with no confidence as 1.0, the top three, ties by natural id.
+def _ranked_corpus(conn: Connection) -> Corpus:  # noqa: F811
+    """bob quotes n1 and n3 under topics ai (20000), c and other (10000 each), b (2500) and an
+    org; ann quotes only n2, which has no ABOUT edge."""
     c = Corpus(conn)
     for natural_id in ("topic:b", "topic:c"):
         c.entity(natural_id)
@@ -271,6 +270,15 @@ def test_person_top_topics_are_the_summed_about_confidence_of_their_quoted_insig
     c.quote(c.items["2"], "person:bob", c.n3, "b3")
     # ann's only quoted insight has no ABOUT edge.
     c.quote(c.items["1"], "person:ann", c.n2, "a2")
+    return c
+
+
+def test_person_top_topics_are_the_summed_about_confidence_of_their_quoted_insights(
+    conn: Connection,  # noqa: F811
+) -> None:
+    # Common's _topics_for_insights on rows: each quoted insight once, each ABOUT edge
+    # round(confidence * 10000) with no confidence as 1.0, the top three, ties by natural id.
+    c = _ranked_corpus(conn)
     built = projections.build_in(conn)
     rows = conn.execute(
         select(entities.c.natural_id, person_rankings.c.insights, person_rankings.c.top_topic_ids)
@@ -283,6 +291,29 @@ def test_person_top_topics_are_the_summed_about_confidence_of_their_quoted_insig
         "person:bob": (2, ["topic:ai", "topic:c", "topic:other"]),
         "person:ann": (1, []),
     }
+
+
+def test_top_persons_reads_the_published_build_in_rank_order_in_one_statement(
+    conn: Connection,  # noqa: F811
+) -> None:
+    _ranked_corpus(conn)
+    assert intents.top_persons(conn) == {"graph_build_id": None, "total": 0, "persons": []}
+    built = projections.build_in(conn)
+    with _statements(conn) as seen:
+        got = intents.top_persons(conn)
+    assert len(seen) == 1
+    assert got["graph_build_id"] == built.build_id and got["total"] == 2
+    assert [
+        (p["natural_id"], p["label"], p["items"], p["insights"], p["rank"], p["top_topics"])
+        for p in got["persons"]
+    ] == [
+        ("person:bob", "Person:Bob", 2, 2, 1, ["topic:ai", "topic:c", "topic:other"]),
+        ("person:ann", "Person:Ann", 1, 1, 2, []),
+    ]
+    first = intents.top_persons(conn, limit=1)
+    assert [p["natural_id"] for p in first["persons"]] == ["person:bob"] and first["total"] == 2
+    with pytest.raises(ValueError, match="between 1 and"):
+        intents.top_persons(conn, limit=0)
 
 
 def test_the_placeholder_test_is_the_file_codes_on_the_speakers_own_id(

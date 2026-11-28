@@ -28,7 +28,7 @@ from datetime import datetime
 from typing import Any, Collection, Optional, Sequence, Tuple
 
 from sqlalchemy import and_, any_, case, cast, func, literal, or_, select, Text, true, tuple_
-from sqlalchemy.dialects.postgresql import aggregate_order_by, JSONB
+from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, JSONB
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.graph import _insight_ok, _quote_ok
@@ -40,7 +40,9 @@ from podcast_scraper.db.schema import (
     insights,
     item_cards,
     item_entities,
+    person_rankings,
     person_roles,
+    projection_builds,
     search_chunks,
     segments,
     sources,
@@ -522,3 +524,67 @@ def person_items(
         conditions.append(person_roles.c.role.in_(sorted(roles)))
     taking_part = select(person_roles.c.item_id).where(and_(*conditions))
     return _page(conn, [content_items.c.item_id.in_(taking_part)], after, limit)
+
+
+def top_persons(conn: Connection, limit: int = 20) -> dict[str, Any]:
+    """persons/top from the published projections build (``person_rankings``, CRFC-005 §5): the
+    first ``limit`` ranked people in rank order, each with its written id, label, ``items``,
+    ``insights`` and ``top_topics`` (its topics' written ids in rank order), and ``total``, how
+    many the build ranked. ``graph_build_id`` is the build read: ``None`` before the first one is
+    published, when nobody is ranked. One statement."""
+    if not 1 <= limit <= MAX_PAGE:
+        raise ValueError(f"limit {limit} is not between 1 and {MAX_PAGE}")
+    built = (
+        select(projection_builds.c.build_id)
+        .where(projection_builds.c.state == "published")
+        .scalar_subquery()
+    )
+    pr, person, topic = person_rankings.alias("pr"), entities.alias("p"), entities.alias("t")
+    listed = (
+        func.unnest(pr.c.top_topic_ids)
+        .table_valued("topic_id", with_ordinality="n")
+        .render_derived()
+    )
+    top_topics = (
+        select(
+            func.coalesce(
+                func.array_agg(aggregate_order_by(topic.c.natural_id, listed.c.n)),
+                cast(literal([], ARRAY(Text)), ARRAY(Text)),
+            )
+        )
+        .select_from(listed.join(topic, topic.c.entity_id == listed.c.topic_id))
+        .scalar_subquery()
+    )
+    ranked = (
+        select(
+            person.c.natural_id,
+            person.c.label,
+            pr.c["items"],
+            pr.c.insights,
+            pr.c.rank,
+            top_topics.label("top_topics"),
+            func.count().over().label("total"),
+        )
+        .select_from(pr.join(person, person.c.entity_id == pr.c.entity_id))
+        .where(pr.c.build_id == built)
+        .order_by(pr.c.rank)
+        .limit(limit)
+        .subquery("ranked")
+    )
+    build = select(built.label("graph_build_id")).subquery("build")
+    statement = (
+        select(build.c.graph_build_id, *[c for c in ranked.c])
+        .select_from(build.outerjoin(ranked, true()))
+        .order_by(ranked.c.rank)
+    )
+    rows = _rows(conn, statement)
+    persons = [
+        {k: v for k, v in row.items() if k not in ("graph_build_id", "total")}
+        for row in rows
+        if row["natural_id"] is not None
+    ]
+    return {
+        "graph_build_id": rows[0]["graph_build_id"],
+        "total": rows[0]["total"] or 0,
+        "persons": persons,
+    }
