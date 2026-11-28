@@ -21,6 +21,7 @@ from podcast_scraper.db.schema import (
     entities,
     entity_item_counts,
     entity_weeks,
+    insight_mentions,
     person_rankings,
     projection_builds,
     topic_relations,
@@ -234,6 +235,54 @@ def test_person_rankings_count_the_insights_a_persons_quotes_support_under_the_c
         .order_by(person_rankings.c.rank)
     ).scalars()
     assert list(ranks) == [1, 2]
+
+
+def test_person_top_topics_are_the_summed_about_confidence_of_their_quoted_insights(
+    conn: Connection,  # noqa: F811
+) -> None:
+    # Common's _topics_for_insights on rows: each quoted insight once, each ABOUT edge
+    # round(confidence * 10000) with no confidence as 1.0, the top three, ties by natural id.
+    c = Corpus(conn)
+    for natural_id in ("topic:b", "topic:c"):
+        c.entity(natural_id)
+    item1, _ = c.items["1"]
+    item2, _ = c.items["2"]
+    for insight, item, natural_id, confidence in (
+        (c.n1, item1, "topic:other", 0.5),
+        (c.n3, item2, "topic:other", 0.5),
+        (c.n1, item1, "topic:c", 1.0),
+        (c.n1, item1, "topic:b", 0.25),
+        (c.n1, item1, "org:acme", 1.0),
+    ):
+        conn.execute(
+            insert(insight_mentions).values(
+                insight_id=insight,
+                entity_id=c.e[natural_id],
+                kind="ABOUT",
+                item_id=item,
+                rank=0,
+                confidence=confidence,
+            )
+        )
+    # bob: n1 (the fixture's q1, and a second quote that must not count it twice) and n3.
+    # topic:ai is n1's ai and n3's ai-2 at 1.0 each (20000); topic:c and topic:other tie at
+    # 10000 and go by natural id; topic:b (2500) is fourth; org:acme is not a topic.
+    c.quote(c.items["1"], "person:bob", c.n1, "b1")
+    c.quote(c.items["2"], "person:bob", c.n3, "b3")
+    # ann's only quoted insight has no ABOUT edge.
+    c.quote(c.items["1"], "person:ann", c.n2, "a2")
+    built = projections.build_in(conn)
+    rows = conn.execute(
+        select(entities.c.natural_id, person_rankings.c.insights, person_rankings.c.top_topic_ids)
+        .join(entities, entities.c.entity_id == person_rankings.c.entity_id)
+        .where(person_rankings.c.build_id == built.build_id)
+    ).all()
+    names = {v: k for k, v in c.e.items()}
+    got = {r.natural_id: (r.insights, [names[t] for t in r.top_topic_ids]) for r in rows}
+    assert got == {
+        "person:bob": (2, ["topic:ai", "topic:c", "topic:other"]),
+        "person:ann": (1, []),
+    }
 
 
 def test_the_placeholder_test_is_the_file_codes_on_the_speakers_own_id(

@@ -1816,7 +1816,7 @@ def test_the_edge_tables_vacuum_and_analyse_at_crfc_005s_scale_factors(conn: Con
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0017_insight_fields"]
+    assert scripts.get_heads() == ["corpus_0018_person_top_topics"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -1835,8 +1835,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0015_news_recheck",
         "corpus_0016_rankings",
         "corpus_0017_insight_fields",
+        "corpus_0018_person_top_topics",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0017_insight_fields"
+    assert migrate.head_revision("corpus") == "corpus_0018_person_top_topics"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2044,9 +2045,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0015_news_recheck",
             "corpus_0016_rankings",
             "corpus_0017_insight_fields",
+            "corpus_0018_person_top_topics",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=17)
+        rows = migrate.history_rows(url, "corpus", limit=18)
         assert [r["revision"] for r in rows] == [
+            "corpus_0018_person_top_topics",
             "corpus_0017_insight_fields",
             "corpus_0016_rankings",
             "corpus_0015_news_recheck",
@@ -2126,8 +2129,8 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 17]
-        assert len(migrate.history_rows(url, "corpus", limit=17)) == 17
+        assert sorted(len(r) for r in results) == [0, 18]
+        assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()
         migrate.upgrade(url, "operator")
@@ -2175,8 +2178,8 @@ def test_the_two_plane_upgrades_prod_runs_apply_corpus_once(url: str) -> None:
             assert f"schema corpus: {head} (head {head})" in done.stdout
             first = plane == "player"
             assert ("corpus_0001_bookkeeping" in done.stdout.split("schema corpus:")[1]) is first
-        revisions = [r["revision"] for r in migrate.history_rows(url, "corpus", limit=18)]
-        assert len(revisions) == 17
+        revisions = [r["revision"] for r in migrate.history_rows(url, "corpus", limit=19)]
+        assert len(revisions) == 18
     finally:
         admin.dispose()
         migrate.upgrade(url, "operator")

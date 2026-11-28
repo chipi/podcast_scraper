@@ -1591,6 +1591,9 @@ person_rankings = Table(
     Column("items", Integer, nullable=False),
     Column("insights", Integer, nullable=False),
     Column("rank", Integer, nullable=False),
+    # The three topics by summed ABOUT confidence of the quoted insights, in rank order
+    # (corpus_0018); NULL until a projection build writes the row.
+    Column("top_topic_ids", ARRAY(BigInteger), nullable=True),
     PrimaryKeyConstraint("build_id", "entity_id", name="person_rankings_pkey"),
     _projection_build_fk("person_rankings"),
     ForeignKeyConstraint(
