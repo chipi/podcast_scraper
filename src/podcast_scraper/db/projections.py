@@ -83,7 +83,7 @@ from sqlalchemy import (
     union_all,
     update,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, distinct_on
+from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, distinct_on
 from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper.db import leases
@@ -126,6 +126,8 @@ KEEP = 2
 RELATED_PER_TOPIC = 200
 #: ``topic_relations.kind`` for two topics ABOUT the same insight.
 SHARES_INSIGHT = "shares_insight"
+#: A ranked person's topics kept (persons/top's ``top_topics``; the file code's ``most_common(3)``).
+TOP_TOPICS = 3
 
 
 @dataclass(frozen=True)
@@ -336,22 +338,27 @@ def _placeholder_speakers(conn: Connection) -> list[int]:
 
 
 def _write_person_rankings(conn: Connection, build_id: int) -> int:
+    """persons/top on rows: per canonical person, the insights their quotes support (each once),
+    the items those insights are in, the rank by insight count then natural id, and
+    ``top_topic_ids``. That is the person's three topics by the summed ABOUT confidence of those
+    insights, each edge as ``round(confidence * 10000)`` with a missing confidence counted as
+    1.0, and ties by topic natural id. That is the file code's rule (Common
+    ``corpus_persons._topics_for_insights``, ``most_common(3)``), with a fixed tie order where
+    the file has none; topics are the GI and KG ids' canonical, where the file keeps GI's own."""
     sp = entities.alias("sp")
     k = entities.alias("pk")
     s = insight_support.alias("s")
     ev = evidence.alias("ev")
     i = insights.alias("i")
     placeholders = _placeholder_speakers(conn)
-    insight_count = func.count(distinct(i.c.insight_id))
-    ranked = (
+    quoted = (
         select(
-            k.c.entity_id.label("entity_id"),
-            func.count(distinct(i.c.item_id)).label("items"),
-            insight_count.label("insights"),
-            func.row_number()
-            .over(order_by=(insight_count.desc(), k.c.natural_id.asc()))
-            .label("rank"),
+            k.c.entity_id.label("person_id"),
+            k.c.natural_id.label("natural_id"),
+            i.c.insight_id.label("insight_id"),
+            i.c.item_id.label("item_id"),
         )
+        .distinct()
         .select_from(
             s.join(ev, ev.c.evidence_id == s.c.evidence_id)
             .join(sp, sp.c.entity_id == ev.c.speaker_id)
@@ -363,18 +370,63 @@ def _write_person_rankings(conn: Connection, build_id: int) -> int:
             _none_of(sp.c.entity_id, placeholders),
             _insight_ok(i),
         )
-        .group_by(k.c.entity_id, k.c.natural_id)
+        .cte("quoted")
+    )
+    insight_count = func.count(quoted.c.insight_id)
+    ranked = (
+        select(
+            quoted.c.person_id.label("entity_id"),
+            func.count(distinct(quoted.c.item_id)).label("items"),
+            insight_count.label("insights"),
+            func.row_number()
+            .over(order_by=(insight_count.desc(), quoted.c.natural_id.asc()))
+            .label("rank"),
+        )
+        .group_by(quoted.c.person_id, quoted.c.natural_id)
         .subquery("ranked")
     )
+    m = insight_mentions.alias("tm")
+    te, tk = entities.alias("te"), entities.alias("tk")
+    weight = func.sum(cast(func.round(func.coalesce(m.c.confidence, 1.0) * 10000), BigInteger))
+    scored = (
+        select(
+            quoted.c.person_id.label("person_id"),
+            tk.c.entity_id.label("topic_id"),
+            func.row_number()
+            .over(
+                partition_by=quoted.c.person_id,
+                order_by=(weight.desc(), tk.c.natural_id.asc()),
+            )
+            .label("n"),
+        )
+        .select_from(
+            quoted.join(m, and_(m.c.insight_id == quoted.c.insight_id, m.c.kind == "ABOUT"))
+            .join(te, te.c.entity_id == m.c.entity_id)
+            .join(tk, tk.c.entity_id == te.c.canonical_id)
+        )
+        .where(te.c.type == "topic")
+        .group_by(quoted.c.person_id, tk.c.entity_id, tk.c.natural_id)
+        .subquery("scored")
+    )
+    tops = (
+        select(
+            scored.c.person_id,
+            func.array_agg(aggregate_order_by(scored.c.topic_id, scored.c.n)).label("topic_ids"),
+        )
+        .where(scored.c.n <= TOP_TOPICS)
+        .group_by(scored.c.person_id)
+        .subquery("tops")
+    )
     statement = insert(person_rankings).from_select(
-        ["build_id", "entity_id", "items", "insights", "rank"],
+        ["build_id", "entity_id", "items", "insights", "rank", "top_topic_ids"],
         select(
             literal(build_id, BigInteger),
             ranked.c.entity_id,
             ranked.c["items"],
             ranked.c.insights,
             ranked.c.rank,
-        ),
+            func.coalesce(tops.c.topic_ids, literal([], ARRAY(BigInteger))),
+        ).select_from(ranked.outerjoin(tops, tops.c.person_id == ranked.c.entity_id)),
     )
     return _written(conn, statement)
 
