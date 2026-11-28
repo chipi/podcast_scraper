@@ -27,7 +27,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Collection, Optional, Sequence, Tuple
 
-from sqlalchemy import and_, any_, case, func, literal, or_, select, true, tuple_
+from sqlalchemy import and_, any_, case, cast, func, literal, or_, select, Text, true, tuple_
 from sqlalchemy.dialects.postgresql import aggregate_order_by, JSONB
 from sqlalchemy.engine import Connection
 
@@ -464,7 +464,12 @@ def item_insights(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, A
         .scalar_subquery()
     )
     statement = (
-        select(*[i.c[name] for name in INSIGHT_COLUMNS], quotes.label("quotes"))
+        select(
+            *[i.c[name] for name in INSIGHT_COLUMNS if name != "position_hint"],
+            # REAL is float4: as text Postgres prints its shortest form ("0.3"), the GI string.
+            cast(i.c.position_hint, Text).label("position_hint"),
+            quotes.label("quotes"),
+        )
         .where(i.c.item_id.in_(keys), _insight_ok(i))
         .order_by(i.c.item_id, i.c.rank, i.c.insight_id)
     )

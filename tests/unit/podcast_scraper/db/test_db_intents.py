@@ -439,7 +439,7 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
     canon = _typed(conn, "person:ada-lovelace", "Person", "Ada Lovelace")
     alias = _typed(conn, "person:ada", "Person", "Ada", canonical_id=canon)
     second = _insight(conn, item, newer, "b", 2, salience=0.4)
-    first = _insight(conn, item, newer, "a", 1, salience=0.9)
+    first = _insight(conn, item, newer, "a", 1, salience=0.9, position_hint=0.3)
     _insight(conn, item, newer, "hidden", 0, visible=False)
     _insight(conn, item, doc, "old", 0)
     _quote(conn, item, newer, "q2", first, 2, start_ms=2000, end_ms=3000)
@@ -457,6 +457,7 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
     ]
     assert got[0]["quotes"][0]["start_ms"] == 1000 and got[0]["salience"] == pytest.approx(0.9)
     assert got[1]["quotes"] == []
+    assert got[0]["position_hint"] == "0.3" and got[1]["position_hint"] is None
     assert intents.item_insights(conn, []) == []
     conn.rollback()
 
