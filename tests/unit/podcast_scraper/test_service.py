@@ -6,21 +6,13 @@ defaults, equality, and string representation. These tests don't require
 HTTP mocking or E2E server - they're pure unit tests.
 """
 
+# Import service module directly (not via __getattr__) to avoid recursion
+import importlib
 import json
 import os
-import sys
 import tempfile
 import unittest
 from unittest.mock import patch
-
-# Allow importing the package when tests run from within the package directory.
-PACKAGE_ROOT = os.path.dirname(os.path.abspath(__file__))
-PROJECT_ROOT = os.path.dirname(PACKAGE_ROOT)
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
-
-# Import service module directly (not via __getattr__) to avoid recursion
-import importlib
 
 import pytest
 
