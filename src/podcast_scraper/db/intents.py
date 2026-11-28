@@ -376,8 +376,9 @@ def item_entities_of(
     (``person_roles``, roles ``host`` and ``guest``), whether or not their KG node has an edge
     (operator, 2026-11-28). One row per item, entity and role, with the entity's written id, type
     and label, ordered by item, role and label; ``roles`` keeps only those roles. A person's label
-    is its canonical's (the identity import gives it the ledger's display name, the one spelling
-    ``person_display`` shows on files); any other entity's is its own. One statement."""
+    is its canonical's, the name the identity import gave the person's group; any other entity's
+    is its own. That is not always the spelling the files show for that episode
+    (``person_display``). One statement."""
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
