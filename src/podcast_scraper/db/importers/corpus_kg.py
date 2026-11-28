@@ -6,7 +6,8 @@ writes, in the caller's transaction:
 - an ``entities`` row for each Person, Organization, Topic and Object node
   (``corpus_entities.entity_row``), inserted only when its written id has none: the identity
   import, which runs after every entity-writing importer, merges them;
-- ``item_entities``: a ``mentions`` row for each ``MENTIONS`` edge from an entity to the item, a
+- ``item_entities``: a ``mentions`` row for each ``MENTIONS`` edge between an entity and the item
+  (from the entity, ontology v3's direction, or from the item, the pipeline's before #2164), a
   ``contributes_to`` row for each ``CONTRIBUTES_TO`` edge from an entity (a host or guest of the
   show), with the item's ``published_at`` and ``content_type`` copied on (§3.4, run 2);
 - ``person_roles``: each Person node's ``role`` when it is one ``kg.speaker_coherence`` knows
@@ -104,6 +105,9 @@ def import_kg(
         source, target = edge.get("from"), edge.get("to")
         if source not in nodes or target not in nodes:
             raise DocumentRefused(f"KG edge {source} -> {target} names a node the file lacks")
+        # Until #2164 (2026-09-28) the pipeline wrote MENTIONS from the item to the entity.
+        if role == "mentions" and source in items:
+            source, target = target, source
         if source not in rows:
             continue
         if role == "mentions" and target not in items:
