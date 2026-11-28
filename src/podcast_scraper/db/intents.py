@@ -27,7 +27,20 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Collection, Optional, Sequence, Tuple
 
-from sqlalchemy import and_, any_, case, cast, func, literal, or_, select, Text, true, tuple_
+from sqlalchemy import (
+    and_,
+    any_,
+    case,
+    cast,
+    func,
+    literal,
+    or_,
+    select,
+    Text,
+    true,
+    tuple_,
+    union_all,
+)
 from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, JSONB
 from sqlalchemy.engine import Connection
 
@@ -36,6 +49,8 @@ from podcast_scraper.db.schema import (
     content_items,
     entities,
     evidence,
+    identity_builds,
+    identity_clusters,
     insight_support,
     insights,
     item_cards,
@@ -340,6 +355,8 @@ def cursor_of(row: dict[str, Any]) -> Cursor:
 # --- entities (CRFC-005 §3.3): written ids in and out; a canonical id resolves, never serialises
 
 ENTITY_COLUMNS = ("entity_id", "natural_id", "type", "label", "normalized_label")
+#: The ``person_roles`` roles an item's entities include (``mentioned`` is the KG's ``MENTIONS``).
+PERSON_ITEM_ROLES = ("host", "guest")
 
 _ENTITY = [entities.c[name] for name in ENTITY_COLUMNS]
 
@@ -356,20 +373,62 @@ def entities_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> lis
 def item_entities_of(
     conn: Connection, item_ids: Sequence[int], roles: Optional[Collection[str]] = None
 ) -> list[dict[str, Any]]:
-    """The entities these items carry (KG ``MENTIONS``, ``CONTRIBUTES_TO`` and the bridge's
-    ``about``, CRFC-005 §3.4): one row per item, entity and role, with the entity's written id,
-    type and label, ordered by item, role and label. ``roles`` keeps only those roles."""
+    """The entities these items carry: the KG's ``MENTIONS``, ``CONTRIBUTES_TO`` and the bridge's
+    ``about`` (``item_entities``, CRFC-005 §3.4), and the item's hosts and guests
+    (``person_roles``, roles ``host`` and ``guest``), whether or not their KG node has an edge
+    (operator, 2026-11-28). One row per item, entity and role, with the entity's written id, type
+    and label, ordered by item, role and label; ``roles`` keeps only those roles. A person shows
+    its group's display name where the identity ledger chose one (the published build's
+    ``identity_clusters`` row with ``display_evidence``), else its own label, as ``person_display``
+    does on files (operator, 2026-11-28: "Match files"); any other entity shows its own label.
+    ``normalized_label`` is the entity's own. One statement."""
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
-    conditions = [item_entities.c.item_id.in_(keys)]
-    if roles is not None:
-        conditions.append(item_entities.c.role.in_(sorted(roles)))
+    carried = select(
+        item_entities.c.item_id, item_entities.c.role, item_entities.c.entity_id
+    ).where(item_entities.c.item_id.in_(keys))
+    hosted = select(
+        person_roles.c.item_id, person_roles.c.role, person_roles.c.person_id.label("entity_id")
+    ).where(person_roles.c.item_id.in_(keys), person_roles.c.role.in_(PERSON_ITEM_ROLES))
+    taken = union_all(carried, hosted).subquery("taken")
+    published = (
+        select(identity_builds.c.build_id)
+        .where(identity_builds.c.state == "published")
+        .scalar_subquery()
+    )
+    chosen = (
+        select(identity_clusters.c.cluster_id, identity_clusters.c.display_name)
+        .where(
+            identity_clusters.c.build_id == published,
+            identity_clusters.c.scope == "person",
+            identity_clusters.c.display_name.is_not(None),
+            identity_clusters.c.display_evidence != literal({}, JSONB),
+        )
+        .subquery("chosen")
+    )
+    person = entities.c.type == "person"
+    label = case(
+        (person, func.coalesce(chosen.c.display_name, entities.c.label)), else_=entities.c.label
+    )
+    conditions = [] if roles is None else [taken.c.role.in_(sorted(roles))]
     statement = (
-        select(item_entities.c.item_id, item_entities.c.role, *_ENTITY)
-        .join(entities, entities.c.entity_id == item_entities.c.entity_id)
-        .where(and_(*conditions))
-        .order_by(item_entities.c.item_id, item_entities.c.role, entities.c.normalized_label)
+        select(
+            taken.c.item_id,
+            taken.c.role,
+            entities.c.entity_id,
+            entities.c.natural_id,
+            entities.c.type,
+            label.label("label"),
+            entities.c.normalized_label,
+        )
+        .select_from(
+            taken.join(entities, entities.c.entity_id == taken.c.entity_id).outerjoin(
+                chosen, and_(person, chosen.c.cluster_id == entities.c.canonical_id)
+            )
+        )
+        .where(and_(true(), *conditions))
+        .order_by(taken.c.item_id, taken.c.role, func.lower(label), entities.c.natural_id)
     )
     return _rows(conn, statement)
 
