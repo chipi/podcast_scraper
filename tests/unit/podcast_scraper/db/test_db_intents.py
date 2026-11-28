@@ -370,7 +370,7 @@ def test_item_entities_of_include_hosts_and_guests_under_the_ledgers_display_nam
         insert(identity_clusters),
         [
             _named(served, shown, "Tom Holland", {"rule": "publisher"}),
-            _named(served, tied, None, {}),
+            _named(served, tied, "Chip Nguyen", {}),
             _named(old, tied, "Chip Nguyen", {"rule": "frequency"}),
             _named(served, merged, "Rome", {"rule": "frequency"}, scope="topic"),
         ],
