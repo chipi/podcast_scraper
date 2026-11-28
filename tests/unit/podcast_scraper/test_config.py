@@ -2,18 +2,11 @@
 """Tests for Config cross-field validation."""
 
 import os
-import sys
 import unittest
 import warnings
 from datetime import date
 from types import SimpleNamespace
 from unittest.mock import patch
-
-# Allow importing the package when tests run from within the package directory.
-PACKAGE_ROOT = os.path.dirname(os.path.abspath(__file__))
-PROJECT_ROOT = os.path.dirname(PACKAGE_ROOT)
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
 
 import pytest
 from pydantic import ValidationError
