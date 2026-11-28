@@ -296,7 +296,7 @@ def test_person_top_topics_are_the_summed_about_confidence_of_their_quoted_insig
 def test_top_persons_reads_the_published_build_in_rank_order_in_one_statement(
     conn: Connection,  # noqa: F811
 ) -> None:
-    _ranked_corpus(conn)
+    c = _ranked_corpus(conn)
     assert intents.top_persons(conn) == {"graph_build_id": None, "total": 0, "persons": []}
     built = projections.build_in(conn)
     with _statements(conn) as seen:
@@ -312,6 +312,18 @@ def test_top_persons_reads_the_published_build_in_rank_order_in_one_statement(
     ]
     first = intents.top_persons(conn, limit=1)
     assert [p["natural_id"] for p in first["persons"]] == ["person:bob"] and first["total"] == 2
+    # A second build, with the first kept: ann now quotes n1 and n3 too, so she ranks first. The
+    # intent reads the published build, not the older one.
+    c.quote(c.items["1"], "person:ann", c.n1, "a1")
+    c.quote(c.items["2"], "person:ann", c.n3, "a3")
+    rebuilt = projections.build_in(conn)
+    assert rebuilt.build_id != built.build_id
+    again = intents.top_persons(conn)
+    assert again["graph_build_id"] == rebuilt.build_id
+    assert [(p["natural_id"], p["items"], p["insights"], p["rank"]) for p in again["persons"]] == [
+        ("person:ann", 2, 3, 1),
+        ("person:bob", 2, 2, 2),
+    ]
     with pytest.raises(ValueError, match="between 1 and"):
         intents.top_persons(conn, limit=0)
 
