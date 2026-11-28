@@ -34,7 +34,9 @@ FIELDS = "body,byline,trailText,lang"
 
 # After a cursor the API is read oldest first from the cursor's day (``from-date`` takes a day, not
 # a time), so the articles of that day up to the cursor come first and are skipped here: it pages
-# on until it has listed the cap's worth of new articles, at most this many pages a run.
+# to the last page, at most this many pages a run. It does not stop at the cap: the run caps, and
+# counts only the articles not yet written (``workflow.text_in``), so an article that holds the
+# cursor does not keep the newer ones off the listing.
 PAGE_SIZE_AFTER_CURSOR = 50
 MAX_PAGES = 5
 
@@ -185,7 +187,7 @@ def list_items(source: Any, cursor: Optional[str]) -> Tuple[List[SourceItem], Op
             if published and (newest is None or published > newest):
                 newest = published
         read_all = page >= int(body.get("pages") or 1)
-        if len(items) >= spec.max_items or read_all:
+        if read_all:
             break
     # The API lists everything from the cursor's day, so nothing falls out of a window here; a
     # listing that stopped before the last page reports its backlog as a lower bound.

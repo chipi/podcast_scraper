@@ -213,7 +213,8 @@ def test_the_guardian_after_a_cursor_reads_oldest_first_and_pages_past_the_curso
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Next-cycle item 24. ``from-date`` takes a day, so the day's articles up to the cursor come
-    first in an oldest-first listing; the run pages on until its cap is filled."""
+    first in an oldest-first listing. It pages to the last page whatever the cap: the run caps,
+    counting only what is not yet written (database's review of #2666)."""
     monkeypatch.setenv(guardian.KEY_ENV, "FAKEKEYFAKEKEY")
     pages = {
         1: [_result(1, "2026-11-18T07:00:00Z"), _result(2, "2026-11-18T08:00:00Z")],
@@ -231,10 +232,10 @@ def test_the_guardian_after_a_cursor_reads_oldest_first_and_pages_past_the_curso
     monkeypatch.setattr(downloader, "fetch_url", fake)
     source = _Source("https://guardian.test/search")
     items, cursor = guardian.list_items(source, "2026-11-18T08:00:00Z")
-    assert [i.metadata["title"] for i in items] == ["R3", "R4"]  # cap 2; R1, R2 at or before it
-    assert cursor == "2026-11-18T10:00:00Z"
-    assert len(seen) == 2 and "order-by=oldest" in seen[0] and "from-date=2026-11-18" in seen[0]
-    items, cursor = guardian.list_items(source, cursor)
+    assert [i.metadata["title"] for i in items] == ["R3", "R4", "R5"]  # R1, R2 at or before it
+    assert cursor == "2026-11-18T11:00:00Z"
+    assert len(seen) == 3 and "order-by=oldest" in seen[0] and "from-date=2026-11-18" in seen[0]
+    items, cursor = guardian.list_items(source, "2026-11-18T10:00:00Z")
     assert [i.metadata["title"] for i in items] == ["R5"]
 
 
