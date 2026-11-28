@@ -326,6 +326,10 @@ def test_top_persons_reads_the_published_build_in_rank_order_in_one_statement(
     ]
     with pytest.raises(ValueError, match="between 1 and"):
         intents.top_persons(conn, limit=0)
+    # Common's route reads up to 1000 (#1654); past that it is refused.
+    assert len(intents.top_persons(conn, limit=intents.MAX_TOP_PERSONS)["persons"]) == 2
+    with pytest.raises(ValueError, match="between 1 and 1000"):
+        intents.top_persons(conn, limit=intents.MAX_TOP_PERSONS + 1)
 
 
 def test_the_placeholder_test_is_the_file_codes_on_the_speakers_own_id(
