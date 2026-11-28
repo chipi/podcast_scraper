@@ -201,6 +201,41 @@ def test_an_episodes_kg_gives_its_entities_edges_and_roles(
     conn.rollback()
 
 
+def test_a_kg_written_before_2164_reads_its_mentions_from_the_item(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    # Until #2164 (2026-09-28) the pipeline wrote MENTIONS from the episode to the entity; ontology
+    # v3 writes it from the entity to the item. Both are one mention of the entity in the item
+    # (55 of 62 KG files in tests/fixtures/app-validation-corpus/v3 are the old direction).
+    _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
+    natural_id = "flightcast:01"
+    kg = _kg(natural_id)
+    episode = f"episode:{natural_id}"
+    for edge in kg["edges"]:
+        if edge["type"] == "MENTIONS" and edge["to"] == episode:
+            edge["from"], edge["to"] = episode, edge["from"]
+    # A mention both ways is still one row; an item-to-show MENTIONS is no entity's; only MENTIONS
+    # was ever written the other way, so a CONTRIBUTES_TO from the item is not turned round.
+    kg["edges"].append({"type": "MENTIONS", "from": "topic:ai", "to": episode, "properties": {}})
+    kg["edges"].append({"type": "MENTIONS", "from": episode, "to": "podcast:show"})
+    kg["edges"].append({"type": "CONTRIBUTES_TO", "from": episode, "to": "topic:ml"})
+    _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert (report.entities, report.entity_edges, report.person_roles) == (3, 3, 1)
+    edges = conn.execute(
+        text(
+            "SELECT e.natural_id, ie.role FROM corpus.item_entities ie "
+            "JOIN corpus.entities e USING (entity_id) ORDER BY 1, 2"
+        )
+    ).all()
+    assert [tuple(r) for r in edges] == [
+        ("person:ann", "contributes_to"),
+        ("person:ann", "mentions"),
+        ("topic:ai", "mentions"),
+    ]
+    conn.rollback()
+
+
 def test_a_kg_node_with_no_label_refuses_its_item(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
