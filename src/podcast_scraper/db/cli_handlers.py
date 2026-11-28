@@ -1,5 +1,5 @@
 """CLI for the database (ADR-169): ``podcast_scraper db upgrade | status | check | import |
-import-corpus``.
+import-corpus | build-projections``.
 
 - ``upgrade --plane P``: bring ``shared``, ``corpus`` and plane ``P``'s schema to head. The prod
   migrate step; the API never does this at start. ``--sql`` prints the SQL it would run (from the
@@ -13,10 +13,15 @@ import-corpus``.
 - ``import --from-files DIR --plane P [--only STORE] [--dry-run]``: read the file stores into the
   database through the registered importers and report every file under DIR by class. Exit 1 on
   any mismatch or any UNCLAIMED file (a dry run included).
-- ``import-corpus --root DIR [--dry-run]``: write the file corpus at DIR into the ``corpus``
-  schema with ``importers.corpus_items.import_corpus`` in one transaction, and print what it wrote
-  and refused (``--dry-run`` rolls the transaction back). Exit 0 when it ran, refusals included:
-  they are printed for the caller's own assertions.
+- ``import-corpus --root DIR [--dry-run] [--no-derived]``: write the file corpus at DIR into the
+  ``corpus`` schema with ``importers.corpus_items.import_corpus`` in one transaction, and print
+  what it wrote and refused (``--dry-run`` rolls the transaction back). Exit 0 when it ran,
+  refusals included: they are printed for the caller's own assertions. ``--no-derived`` leaves
+  the enricher outputs and groupings to Common's ``import-intelligence``, which writes them after
+  the identity and GI imports (the cut-over's order).
+- ``build-projections [--dry-run]``: build and publish one projections build
+  (``db.projections.build``, its leases taken), and print its id and counts. ``--dry-run`` builds
+  it in a transaction rolled back, with no lease (the cut-over runs with every writer stopped).
 
 The database is ``PODCAST_DATABASE_URL`` (the migrating role in the migrate step).
 """
@@ -85,6 +90,17 @@ def parse_db_argv(argv: Sequence[str]) -> argparse.Namespace:
     corpus = sub.add_parser("import-corpus", help="Import a file corpus into the corpus schema")
     corpus.add_argument("--root", required=True, type=Path, help="The corpus root to read.")
     corpus.add_argument(
+        "--dry-run", action="store_true", help="Roll the transaction back; report only."
+    )
+    corpus.add_argument(
+        "--no-derived",
+        action="store_true",
+        help="Leave the enricher outputs and groupings to import-intelligence (the cut-over).",
+    )
+    projections = sub.add_parser(
+        "build-projections", help="Build and publish one projections build (CRFC-005 §5)"
+    )
+    projections.add_argument(
         "--dry-run", action="store_true", help="Roll the transaction back; report only."
     )
     args = parser.parse_args(list(argv))
@@ -225,7 +241,9 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     try:
         with engine.connect() as conn:
             tx = conn.begin()
-            report = import_corpus(conn, root.resolve(), registry=load_registry())
+            report = import_corpus(
+                conn, root.resolve(), registry=load_registry(), derived=not args.no_derived
+            )
             # The search rows hydration reads, chunked as the pipeline's build chunks them.
             chunks = import_search_chunks(conn, root.resolve())
             if args.dry_run:
@@ -248,6 +266,28 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     return 0
 
 
+def _build_projections(args: argparse.Namespace, log: logging.Logger) -> int:
+    from podcast_scraper.db import projections
+
+    engine = create_engine(
+        DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args()
+    )
+    try:
+        if args.dry_run:
+            with engine.connect() as conn:
+                tx = conn.begin()
+                built = projections.build_in(conn)
+                tx.rollback()
+        else:
+            built = projections.build(engine)
+    finally:
+        engine.dispose()
+    verb = "would publish" if args.dry_run else "published"
+    counts = ", ".join(f"{k} {built.stats[k]}" for k in sorted(built.stats))
+    print(f"projections: {verb} build {built.build_id}: {counts}")
+    return 0
+
+
 def run_db_cli(args: argparse.Namespace, log: logging.Logger) -> int:
     """Run one ``db`` subcommand; 0 on success, 1 on error, 2 for ``status`` or ``check`` when
     behind."""
@@ -257,6 +297,7 @@ def run_db_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         "check": _check,
         "import": _import,
         "import-corpus": _import_corpus,
+        "build-projections": _build_projections,
     }
     try:
         return handlers[args.db_subcommand](args, log)

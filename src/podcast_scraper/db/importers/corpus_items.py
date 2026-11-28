@@ -22,7 +22,11 @@ transaction:
   the items in that feed's directory (``importers.corpus_fingerprints.import_fingerprints``).
 - The enrichers' outputs (``importers.corpus_enrichments.import_enrichments``) and the clustering's
   groups (``importers.corpus_groupings.import_groupings``), each one published build. An insight
-  cluster's members are insights, so they need the GI rows written first.
+  cluster's members are insights and a theme's are topics, and an enricher output names
+  entities, so they need the identity and GI rows written first: the cut-over runs
+  ``import_corpus(..., derived=False)``, then the identity and GI imports, then
+  :func:`import_derived` (Common's ``import-intelligence``). Written here as well by default,
+  for a corpus whose groupings and enrichers name only what this import writes (the tests).
 
 What cannot be written is refused, never guessed: an item whose keys cannot be derived, whose
 documents cannot be named one way or do not cut, or whose slug or ``(source, external id)`` another
@@ -40,7 +44,7 @@ import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping, Optional
+from typing import Any, Iterable, Mapping, Optional
 
 from sqlalchemy import insert, select, update
 from sqlalchemy.engine import Connection
@@ -264,10 +268,15 @@ def _source_id(conn: Connection, row: dict[str, Any]) -> tuple[int, bool]:
 
 
 def import_corpus(
-    conn: Connection, corpus_root: Path, *, registry: Optional[Registry] = None
+    conn: Connection,
+    corpus_root: Path,
+    *,
+    registry: Optional[Registry] = None,
+    derived: bool = True,
 ) -> ImportReport:
     """Write the corpus at ``corpus_root`` as sources, items and documents, in the caller's
-    transaction; returns what was written and refused."""
+    transaction; returns what was written and refused. ``derived`` False leaves the enricher
+    outputs and the groupings to :func:`import_derived`, run after the identity and GI imports."""
     root = Path(corpus_root)
     report = ImportReport()
     members, report.refused = _members(root)
@@ -330,7 +339,35 @@ def import_corpus(
     fingerprints = import_fingerprints(conn, root, sources_by_relpath)
     report.fingerprints = fingerprints.rows
     report.refused.extend(fingerprints.refused)
-    enrichments = import_enrichments(conn, root, sources_by_relpath)
+    if derived:
+        _write_derived(conn, root, sources_by_relpath, report)
+    return report
+
+
+def import_derived(conn: Connection, corpus_root: Path) -> ImportReport:
+    """The enricher outputs and the groupings of the corpus at ``corpus_root``, in the caller's
+    transaction, over the same metadata files :func:`import_corpus` selects (each one whose
+    source key derives). Run after ``import_corpus(..., derived=False)`` and the identity and GI
+    imports, so every entity and insight they name has its row. The report holds only the
+    derived counts and their refusals."""
+    root = Path(corpus_root)
+    report = ImportReport()
+    members, _ = _members(root)
+    selected = []
+    for member in members:
+        try:
+            source_natural_id(member.doc)
+        except KeyNotDerivable:
+            continue
+        selected.append(member.relpath)
+    _write_derived(conn, root, selected, report)
+    return report
+
+
+def _write_derived(
+    conn: Connection, root: Path, metadata_relpaths: Iterable[str], report: ImportReport
+) -> None:
+    enrichments = import_enrichments(conn, root, metadata_relpaths)
     report.enrichment_outputs = sum(enrichments.outputs.values())
     report.entity_pairs = sum(enrichments.pairs.values())
     report.refused.extend(enrichments.refused)
@@ -338,4 +375,3 @@ def import_corpus(
     report.groups = sum(groupings.groups.values())
     report.group_members = groupings.members
     report.refused.extend(groupings.refused)
-    return report

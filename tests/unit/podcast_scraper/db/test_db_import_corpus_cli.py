@@ -109,3 +109,29 @@ def test_it_writes_the_search_chunks_and_a_dry_run_leaves_none(
     assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(tmp_path)]), LOG) == 0
     assert "search chunks: written 1" in capsys.readouterr().out
     assert _chunks(_database_url) > before
+
+
+def test_no_derived_writes_no_groupings_and_build_projections_publishes_one_build(
+    tmp_path: Path, _database_url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from podcast_scraper.db.schema import cluster_builds, projection_builds
+
+    args = parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path)), "--no-derived"])
+    assert run_db_cli(args, LOG) == 0
+    assert "groups 0, group_members 0" in capsys.readouterr().out
+    engine = create_engine(_database_url)
+    try:
+        with engine.connect() as conn:
+            assert conn.execute(select(func.count()).select_from(cluster_builds)).scalar_one() == 0
+        assert run_db_cli(parse_db_argv(["build-projections", "--dry-run"]), LOG) == 0
+        assert "projections: would publish build" in capsys.readouterr().out
+        with engine.connect() as conn:
+            count = select(func.count()).select_from(projection_builds)
+            assert conn.execute(count).scalar_one() == 0
+        assert run_db_cli(parse_db_argv(["build-projections"]), LOG) == 0
+        assert "projections: published build" in capsys.readouterr().out
+        with engine.connect() as conn:
+            states = conn.execute(select(projection_builds.c.state)).scalars().all()
+        assert states == ["published"]
+    finally:
+        engine.dispose()
