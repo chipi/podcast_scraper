@@ -9,17 +9,11 @@ These tests verify filesystem utility functions work correctly:
 """
 
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import pytest
-
-# Allow importing the package when tests run from within the package directory.
-PACKAGE_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-if PACKAGE_ROOT not in sys.path:
-    sys.path.insert(0, PACKAGE_ROOT)
 
 from podcast_scraper import config
 from podcast_scraper.utils import filesystem

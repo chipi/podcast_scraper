@@ -1,20 +1,63 @@
 """What one listing of a news source left behind: the backlog over its cap, how far its cursor is
 behind, and items that fell out of its feed before they were taken (next-cycle item 24).
 
-Each transport calls :func:`report` once per listing. The event ``news_source_listing`` goes to the
-log stream (VictoriaLogs), so a source over its cap shows a backlog night after night and its
-catch-up is read from the same events. A feed whose oldest entry is already newer than the cursor
-lost whatever was published in between (nothing only when exactly its whole window was published
-since the cursor): that is a warning, so it reaches GlitchTip as well.
+The run caps a source at its ``max_items`` (``workflow.text_in``), so the report has two
+halves: the transport records what only it knows (:func:`listed`: the feed's oldest entry, whether
+it saw everything after the cursor), and after the run :func:`report_run` adds what the run took
+and reports it, through each news transport's ``report_listing``. The event
+``news_source_listing`` goes to the log stream (VictoriaLogs), so a source over its cap shows a
+backlog night after night and its catch-up is read from the same events. A feed whose oldest
+entry is already newer than the cursor lost whatever was published in between (nothing only when
+exactly its whole window was published since the cursor): that is a warning, so it reaches
+GlitchTip as well.
 """
 
 from __future__ import annotations
 
 import logging
+import threading
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Dict, Optional, Tuple
 
 logger = logging.getLogger(__name__)
+
+#: Each source's last listing, ``(transport, url) -> (oldest_listed, complete)``, until its run
+#: reports it.
+_LISTED: Dict[Tuple[str, str], Tuple[Optional[str], bool]] = {}
+_LOCK = threading.Lock()
+
+
+def listed(transport: str, source: Any, *, oldest_listed: Optional[str], complete: bool) -> None:
+    """What the transport saw in one listing, kept for :func:`report_run`."""
+    with _LOCK:
+        _LISTED[(transport, str(getattr(source, "url", "") or ""))] = (oldest_listed, complete)
+
+
+def report_run(
+    transport: str,
+    source: Any,
+    cursor_before: Optional[str],
+    cursor_after: Optional[str],
+    waiting: int,
+    taken: int,
+) -> None:
+    """After a run: :func:`report` with this source's last listing. Nothing is reported when the
+    transport recorded no listing for it (it raised before the end)."""
+    with _LOCK:
+        facts = _LISTED.pop((transport, str(getattr(source, "url", "") or "")), None)
+    if facts is None:
+        return
+    oldest_listed, complete = facts
+    report(
+        transport,
+        source,
+        cursor_before=cursor_before,
+        cursor_after=cursor_after,
+        waiting=waiting,
+        taken=taken,
+        oldest_listed=oldest_listed,
+        complete=complete,
+    )
 
 
 def _hours_since(iso: Optional[str], now: datetime) -> Optional[float]:

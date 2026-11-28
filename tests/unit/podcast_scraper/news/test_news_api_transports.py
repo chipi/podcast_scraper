@@ -47,13 +47,19 @@ HITS = {
 }
 
 
-def test_hn_lists_linked_stories_newest_first_up_to_the_cap(
+def test_hn_lists_every_linked_story_newest_first_with_its_cursor_value(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Every story is listed, past the source's cap of 2: the run applies the cap, counting only
+    stories not yet written. Each carries its ``created_at_i``, compared as a number."""
     seen: List[str] = []
     _serve(monkeypatch, HITS, seen)
     items, cursor = hn.list_items(_Source("https://hn.test/api"), None)
-    assert [i.metadata["title"] for i in items] == ["C", "B"]  # no link: no article; cap 2
+    assert [i.metadata["title"] for i in items] == ["C", "B", "A"]  # no link: no article
+    assert [i.cursor for i in items] == ["300", "200", "100"]
+    assert hn.TRANSPORT.cursor_key("99") < hn.TRANSPORT.cursor_key("100")
+    assert hn.TRANSPORT.max_items is not None
+    assert hn.TRANSPORT.max_items(_Source("https://hn.test/api")) == 2
     assert items[0].url == "https://c.test/a" and items[0].text is None  # the page is fetched
     assert items[0].metadata["transport_ids"] == {"hn": "3"}
     assert items[0].metadata["published_at"] == "1970-01-01T00:05:00Z"
@@ -68,16 +74,15 @@ def test_hn_lists_only_what_is_newer_than_its_cursor(monkeypatch: pytest.MonkeyP
     assert cursor == "300"
 
 
-def test_hn_after_a_cursor_takes_the_oldest_first_so_none_is_skipped(
+def test_hn_after_a_cursor_lists_the_oldest_first_and_every_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Next-cycle item 24: over the cap, the newest-first listing moved the cursor past the rest."""
+    """Next-cycle item 24: after a cursor the oldest come first, so the run's cap (2 here) takes
+    them first; the transport itself caps nothing (the run counts only items not yet written)."""
     _serve(monkeypatch, HITS, [])
-    first, cursor = hn.list_items(_Source("https://hn.test/api"), "50")
-    assert [i.metadata["title"] for i in first] == ["A", "B"]
-    assert cursor == "200"
-    second, cursor = hn.list_items(_Source("https://hn.test/api"), cursor)
-    assert [i.metadata["title"] for i in second] == ["C"]
+    listed, cursor = hn.list_items(_Source("https://hn.test/api"), "50")
+    assert [i.metadata["title"] for i in listed] == ["A", "B", "C"]
+    assert [i.cursor for i in listed] == ["100", "200", "300"]
     assert cursor == "300"
 
 
@@ -175,6 +180,12 @@ def test_the_guardians_items_carry_their_text_and_record(
     items, cursor = guardian.list_items(_Source("https://guardian.test/search"), None)
     assert [i.metadata["title"] for i in items] == ["A"]  # no body: nothing to write
     item = items[0]
+    assert item.cursor == "2026-11-18T09:00:00Z"
+    # A first run reads the newest cap's worth (2 for this source); after a cursor, pages of 50.
+    assert "page-size=2" in seen[0] and "order-by=newest" in seen[0]
+    guardian.list_items(_Source("https://guardian.test/search"), "2026-11-17T00:00:00Z")
+    assert "order-by=oldest" in seen[1] and "from-date=2026-11-17" in seen[1]
+    assert guardian.TRANSPORT.max_items is not None
     assert item.text is not None and item.text.startswith("Paragraph 0 of the report")
     assert len(item.text.split("\n\n")) == 12
     assert item.raw_suffix == ".json" and json.loads(item.raw or "")["id"] == item.item_id
