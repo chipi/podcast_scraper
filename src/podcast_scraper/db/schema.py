@@ -904,7 +904,6 @@ insights = Table(
     # corpus_0017: the GI view's own fields, filled by the GI writers.
     Column("confidence", REAL, nullable=True),
     Column("speaker_voice_type", Text, nullable=True),
-    Column("translated_from", Text, nullable=True),
     UniqueConstraint("natural_id", name="insights_natural_id_key"),
     ForeignKeyConstraint(
         ["item_id", "document_id"],

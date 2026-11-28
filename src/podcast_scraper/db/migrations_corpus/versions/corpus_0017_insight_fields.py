@@ -17,15 +17,15 @@ def upgrade() -> None:
     """Add what Common's GI view serves and the rows did not hold, each nullable and filled by the
     GI writers: ``insights.confidence`` (the node's own, beside ``grounding_confidence``),
     ``insights.speaker_voice_type`` (the unattributed fallback never shows a commercial read),
-    ``translated_from`` on ``insights`` and ``evidence`` (the source language of a translated
-    text), and ``evidence.char_start`` / ``char_end`` (the quote's span in its document's body,
+    ``evidence.translated_from`` (the source language of a translated quote; an insight's is its
+    first translated supporting quote's, as the GI view reads it, so it is not stored twice), and
+    ``evidence.char_start`` / ``char_end`` (the quote's span in its document's body,
     the same span its segment range names)."""
     schema = context.config.attributes["plane"]
     op.add_column("insights", sa.Column("confidence", sa.REAL(), nullable=True), schema=schema)
     op.add_column(
         "insights", sa.Column("speaker_voice_type", sa.Text(), nullable=True), schema=schema
     )
-    op.add_column("insights", sa.Column("translated_from", sa.Text(), nullable=True), schema=schema)
     op.add_column("evidence", sa.Column("translated_from", sa.Text(), nullable=True), schema=schema)
     op.add_column("evidence", sa.Column("char_start", sa.Integer(), nullable=True), schema=schema)
     op.add_column("evidence", sa.Column("char_end", sa.Integer(), nullable=True), schema=schema)
