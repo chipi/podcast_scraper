@@ -347,6 +347,44 @@ def test_item_entities_of_are_one_row_per_role_in_one_statement(
     conn.rollback()
 
 
+def test_item_entities_of_include_hosts_and_guests_under_the_canonicals_label(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Operator, 2026-11-28: an item's hosts and guests come from ``person_roles``, edges or not
+    (``mentioned`` is the KG's own ``MENTIONS``), and a person shows its canonical's label, the
+    ledger's display name; a topic shows its own."""
+    source = _source(conn)
+    item = _item(conn, source, "1", published_at=T0)
+    shown = _typed(conn, "person:tom-holland", "person", "Tom Holland")
+    written = _typed(conn, "person:tom", "person", "tom", canonical_id=shown)
+    guest = _typed(conn, "person:dominic", "person", "Dominic Sandbrook")
+    aside = _typed(conn, "person:ann", "person", "Ann")
+    merged = _typed(conn, "topic:rome", "topic", "Rome")
+    topic = _typed(conn, "topic:roma", "topic", "Roma", canonical_id=merged)
+    conn.execute(
+        insert(person_roles),
+        [
+            {"item_id": item, "person_id": written, "role": "host"},
+            {"item_id": item, "person_id": guest, "role": "guest"},
+            {"item_id": item, "person_id": aside, "role": "mentioned"},
+        ],
+    )
+    _carry(conn, item, written, "contributes_to", T0)
+    _carry(conn, item, topic, "mentions", T0)
+    with _statements(conn) as seen:
+        got = intents.item_entities_of(conn, [item])
+    assert len(seen) == 1
+    assert [(r["role"], r["natural_id"], r["type"], r["label"]) for r in got] == [
+        ("contributes_to", "person:tom", "person", "Tom Holland"),
+        ("guest", "person:dominic", "person", "Dominic Sandbrook"),
+        ("host", "person:tom", "person", "Tom Holland"),
+        ("mentions", "topic:roma", "topic", "Roma"),
+    ]
+    hosts = intents.item_entities_of(conn, [item], roles={"host", "guest"})
+    assert [r["natural_id"] for r in hosts] == ["person:dominic", "person:tom"]
+    conn.rollback()
+
+
 def test_entity_items_reach_every_member_of_the_canonical_once_newest_first(
     conn: Connection,  # noqa: F811
 ) -> None:

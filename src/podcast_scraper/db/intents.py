@@ -27,7 +27,20 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Collection, Optional, Sequence, Tuple
 
-from sqlalchemy import and_, any_, case, cast, func, literal, or_, select, Text, true, tuple_
+from sqlalchemy import (
+    and_,
+    any_,
+    case,
+    cast,
+    func,
+    literal,
+    or_,
+    select,
+    Text,
+    true,
+    tuple_,
+    union_all,
+)
 from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, JSONB
 from sqlalchemy.engine import Connection
 
@@ -340,6 +353,8 @@ def cursor_of(row: dict[str, Any]) -> Cursor:
 # --- entities (CRFC-005 §3.3): written ids in and out; a canonical id resolves, never serialises
 
 ENTITY_COLUMNS = ("entity_id", "natural_id", "type", "label", "normalized_label")
+#: The ``person_roles`` roles an item's entities include (``mentioned`` is the KG's ``MENTIONS``).
+PERSON_ITEM_ROLES = ("host", "guest")
 
 _ENTITY = [entities.c[name] for name in ENTITY_COLUMNS]
 
@@ -356,20 +371,48 @@ def entities_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> lis
 def item_entities_of(
     conn: Connection, item_ids: Sequence[int], roles: Optional[Collection[str]] = None
 ) -> list[dict[str, Any]]:
-    """The entities these items carry (KG ``MENTIONS``, ``CONTRIBUTES_TO`` and the bridge's
-    ``about``, CRFC-005 §3.4): one row per item, entity and role, with the entity's written id,
-    type and label, ordered by item, role and label. ``roles`` keeps only those roles."""
+    """The entities these items carry: the KG's ``MENTIONS``, ``CONTRIBUTES_TO`` and the bridge's
+    ``about`` (``item_entities``, CRFC-005 §3.4), and the item's hosts and guests
+    (``person_roles``, roles ``host`` and ``guest``), whether or not their KG node has an edge
+    (operator, 2026-11-28). One row per item, entity and role, with the entity's written id, type
+    and label, ordered by item, role and label; ``roles`` keeps only those roles. A person's label
+    is its canonical's (the identity import gives it the ledger's display name, the one spelling
+    ``person_display`` shows on files); any other entity's is its own. One statement."""
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
-    conditions = [item_entities.c.item_id.in_(keys)]
-    if roles is not None:
-        conditions.append(item_entities.c.role.in_(sorted(roles)))
+    carried = select(
+        item_entities.c.item_id, item_entities.c.role, item_entities.c.entity_id
+    ).where(item_entities.c.item_id.in_(keys))
+    hosted = select(
+        person_roles.c.item_id, person_roles.c.role, person_roles.c.person_id.label("entity_id")
+    ).where(person_roles.c.item_id.in_(keys), person_roles.c.role.in_(PERSON_ITEM_ROLES))
+    taken = union_all(carried, hosted).subquery("taken")
+    canon = entities.alias("canon")
+    person = entities.c.type == "person"
+    label = case((person, func.coalesce(canon.c.label, entities.c.label)), else_=entities.c.label)
+    normalized = case(
+        (person, func.coalesce(canon.c.normalized_label, entities.c.normalized_label)),
+        else_=entities.c.normalized_label,
+    )
+    conditions = [] if roles is None else [taken.c.role.in_(sorted(roles))]
     statement = (
-        select(item_entities.c.item_id, item_entities.c.role, *_ENTITY)
-        .join(entities, entities.c.entity_id == item_entities.c.entity_id)
-        .where(and_(*conditions))
-        .order_by(item_entities.c.item_id, item_entities.c.role, entities.c.normalized_label)
+        select(
+            taken.c.item_id,
+            taken.c.role,
+            entities.c.entity_id,
+            entities.c.natural_id,
+            entities.c.type,
+            label.label("label"),
+            normalized.label("normalized_label"),
+        )
+        .select_from(
+            taken.join(entities, entities.c.entity_id == taken.c.entity_id).outerjoin(
+                canon, canon.c.entity_id == entities.c.canonical_id
+            )
+        )
+        .where(and_(true(), *conditions))
+        .order_by(taken.c.item_id, taken.c.role, normalized)
     )
     return _rows(conn, statement)
 
