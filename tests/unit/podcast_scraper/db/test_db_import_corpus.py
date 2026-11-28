@@ -295,6 +295,22 @@ def test_a_kg_written_before_2164_reads_its_mentions_from_the_item(
     conn.rollback()
 
 
+def test_a_kg_with_a_node_id_twice_refuses_its_item(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """A node id twice would leave no one position and one set of properties for it (#2669's
+    review): the item is refused, as the file's other faults are."""
+    _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
+    kg = _kg("flightcast:01")
+    kg["nodes"].append({"id": "topic:ai", "type": "Topic", "properties": {"label": "AI again"}})
+    _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert report.items == 0
+    assert [reason for _, reason in report.refused] == ["KG node topic:ai is in the file twice"]
+    assert _kg_rows(conn) == {"nodes": [], "edges": [], "roles": []}
+    conn.rollback()
+
+
 def test_a_kg_node_with_no_label_refuses_its_item(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

@@ -21,7 +21,8 @@ An item imported again is replaced, not added to: its ``item_nodes``, ``person_r
 writer's (Common's GI sync) and stay.
 
 A node whose id is no entity id, or that has no label, is refused with the whole item: nothing of
-it is guessed. An edge naming a node the file does not hold is refused too.
+it is guessed. An edge naming a node the file does not hold is refused too, and so is a file that
+holds one node id twice, which would leave no one position and one set of properties for it.
 """
 
 from __future__ import annotations
@@ -93,11 +94,15 @@ def import_kg(
 ) -> KgWritten:
     """Write the entities, ``item_entities`` and ``person_roles`` of ``kg`` (KG 3.0) for the item
     ``item_id``; returns what was written."""
-    nodes = {n["id"]: n for n in kg.get("nodes") or [] if isinstance(n, Mapping) and n.get("id")}
+    nodes: dict[str, Mapping[str, Any]] = {}
     position: dict[str, int] = {}
     for index, node in enumerate(kg.get("nodes") or []):
-        if isinstance(node, Mapping) and node.get("id"):
-            position.setdefault(node["id"], index)
+        if not isinstance(node, Mapping) or not node.get("id"):
+            continue
+        if node["id"] in nodes:
+            raise DocumentRefused(f"KG node {node['id']} is in the file twice")
+        nodes[node["id"]] = node
+        position[node["id"]] = index
     rows: dict[str, dict[str, Any]] = {}
     for written_id, node in nodes.items():
         if node.get("type") not in ENTITY_NODES:
