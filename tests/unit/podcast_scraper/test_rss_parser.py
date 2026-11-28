@@ -1,15 +1,6 @@
 #!/usr/bin/env python3
 """Tests for RSS parsing functionality."""
 
-import os
-import sys
-
-# Allow importing the package when tests run from within the package directory.
-PACKAGE_ROOT = os.path.dirname(os.path.abspath(__file__))
-PROJECT_ROOT = os.path.dirname(PACKAGE_ROOT)
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
-
 # Import from parent conftest explicitly to avoid conflicts
 import importlib.util
 

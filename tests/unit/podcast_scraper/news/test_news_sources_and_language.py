@@ -16,6 +16,14 @@ from podcast_scraper.rss.feeds_spec import FeedsSpecDocument, NewsSourceSpec, Rs
 
 pytestmark = pytest.mark.unit
 
+
+def _fetched(item: ct.SourceItem, source: Any) -> ct.SourceItem:
+    """``fetch_body`` for an item that must come back with its text."""
+    got = fetch.fetch_body(item, source)
+    assert isinstance(got, ct.SourceItem), got
+    return got
+
+
 EN = (
     "The central bank said on Tuesday that it would keep rates where they are for now, and that "
     "the board would look again at the data before its next meeting in the spring of the year."
@@ -91,7 +99,7 @@ def test_an_item_in_a_language_we_do_not_ingest_is_skipped(page: List[str]) -> N
 
 def test_an_enabled_language_is_written_with_its_source(page: List[str]) -> None:
     page.append(_html("es", ES))
-    got = fetch.fetch_body(ct.SourceItem(item_id="g", url="https://news.test/a"), _Source())
+    got = _fetched(ct.SourceItem(item_id="g", url="https://news.test/a"), _Source())
     assert got is not None
     assert (got.metadata["language"], got.metadata["language_source"]) == ("es", "page")
 
@@ -111,7 +119,7 @@ def test_the_source_writes_its_rights_text_status_and_live_blogs(page: List[str]
         editorial_type="opinion",
         live_blog_url_pattern="/live/",
     )
-    got = fetch.fetch_body(ct.SourceItem(item_id="g", url="https://news.test/live/a"), src)
+    got = _fetched(ct.SourceItem(item_id="g", url="https://news.test/live/a"), src)
     assert got is not None
     m = got.metadata
     assert (m["serveable"], m["mineable"], m["licence"], m["paywalled"]) == (
@@ -139,7 +147,7 @@ def test_a_roundup_is_marked_by_its_title(page: List[str], title: str, roundup: 
     src = _Source()
     src.news = NewsSourceSpec(roundup_title_pattern="^The Download:")
     item = ct.SourceItem(item_id="g", url="https://news.test/a", metadata={"title": title})
-    got = fetch.fetch_body(item, src)
+    got = _fetched(item, src)
     assert got is not None
     assert got.metadata.get("roundup") is roundup
 
@@ -155,13 +163,13 @@ def test_a_non_full_item_is_classified_and_a_full_one_is_not(page: List[str]) ->
     (``news_classify``); only a ``news_summary`` is shown, and a full article is not classified."""
     page.append(f'<html lang="en"><body><article><h1>T</h1><p>{SHORT}</p></article></body></html>')
     item = ct.SourceItem(item_id="t", url="https://news.test/t", metadata={"title": "Bridge shut"})
-    teaser = fetch.fetch_body(item, _Source())
+    teaser = _fetched(item, _Source())
     assert teaser is not None and teaser.metadata["text_status"] == "teaser"
     assert teaser.metadata["item_class"] == "small_teaser"
     page.clear()
     page.append(_html("en", EN))
     item = ct.SourceItem(item_id="f", url="https://news.test/f", metadata={"title": "Full"})
-    full = fetch.fetch_body(item, _Source())
+    full = _fetched(item, _Source())
     assert full is not None and full.metadata["text_status"] == "full"
     assert "item_class" not in full.metadata
 
@@ -172,7 +180,7 @@ def test_a_title_with_markup_is_written_as_plain_text(page: List[str]) -> None:
     page.append(_html("en", EN))
     raw = "<b>The climate is in </b><b>crisis</b><b> &mdash; here&#39;s four things</b>"
     item = ct.SourceItem(item_id="h", url="https://news.test/h", metadata={"title": raw})
-    got = fetch.fetch_body(item, _Source())
+    got = _fetched(item, _Source())
     assert got is not None
     assert got.metadata["title"] == "The climate is in crisis — here's four things"
 
@@ -183,7 +191,7 @@ def test_a_title_about_markup_keeps_its_words(page: List[str]) -> None:
     page.append(_html("en", EN))
     raw = "Hide your slop PR descriptions behind <details><summary>"
     item = ct.SourceItem(item_id="d", url="https://news.test/d", metadata={"title": raw})
-    got = fetch.fetch_body(item, _Source())
+    got = _fetched(item, _Source())
     assert got is not None and got.metadata["title"] == raw
 
 
@@ -217,27 +225,35 @@ def feed(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def test_the_listing_filters_by_url_and_keeps_the_newest_up_to_the_cap(feed: None) -> None:
+def test_the_listing_filters_by_url_and_lists_every_article_newest_first(feed: None) -> None:
+    """D is listed although the source's cap is 2: the run applies the cap, counting only
+    articles not yet written, so an article past it is listed again next run."""
     src = _Source()
     src.news = NewsSourceSpec(
         max_items=2, include_url_pattern="/articles/d", exclude_url_pattern="/video/"
     )
     items, cursor = rss.list_items(src, None)
-    assert [i.metadata["title"] for i in items] == ["E", "A"]  # newest first, D past the cap
+    assert [i.metadata["title"] for i in items] == ["E", "A", "D"]
+    assert [i.cursor for i in items] == [
+        "2026-11-17T10:00:00Z",
+        "2026-11-17T09:00:00Z",
+        "2026-11-17T06:00:00Z",
+    ]
     assert cursor == "2026-11-17T10:00:00Z"
+    assert rss.TRANSPORT.max_items is not None and rss.TRANSPORT.max_items(src) == 2
 
 
-def test_after_a_cursor_items_over_the_cap_are_taken_by_the_next_runs(feed: None) -> None:
+def test_after_a_cursor_every_item_is_listed_oldest_first(feed: None) -> None:
     """Next-cycle item 24 (2026-11-23: 7 of 20 feeds published more a day than their caps): the
-    cursor moved to the newest item listed, so the ones over the cap were never taken."""
+    cursor moved to the newest item listed, so the ones over the cap were never taken. Now the
+    feed lists every item after the cursor, oldest first, each with its own cursor value; the run
+    takes its cap from the front and moves the cursor only past what wrote."""
     src = _Source()
     src.news = NewsSourceSpec(max_items=2, include_url_pattern="/articles/")
-    first, cursor = rss.list_items(src, "2026-11-17T05:00:00Z")
-    assert [i.metadata["title"] for i in first] == ["D", "C paper"]
-    assert cursor == "2026-11-17T07:00:00Z"
-    second, cursor = rss.list_items(src, cursor)
-    assert [i.metadata["title"] for i in second] == ["A", "E"]
-    assert cursor == "2026-11-17T10:00:00Z"
+    listed, cursor = rss.list_items(src, "2026-11-17T05:00:00Z")
+    assert [i.metadata["title"] for i in listed] == ["D", "C paper", "A", "E"]
+    cursors = [i.cursor or "" for i in listed]
+    assert cursors == sorted(cursors) and cursor == "2026-11-17T10:00:00Z"
     assert rss.list_items(src, cursor) == ([], cursor)
 
 
@@ -332,7 +348,7 @@ def test_a_source_whose_text_is_the_feeds_never_fetches_the_page(
         url="https://news.test/a",
         metadata={"feed_html": f"<p>{EN}</p>", "byline_raw": "Ana Example"},
     )
-    got = fetch.fetch_body(item, src)
+    got = _fetched(item, src)
     assert got is not None
     assert (got.text, got.metadata["extraction"], got.metadata["text_status"]) == (
         EN,
@@ -349,7 +365,8 @@ def test_a_feed_text_source_with_no_feed_text_is_skipped_without_a_fetch(
     monkeypatch.setattr(downloader, "http_get_any_status", lambda *a: pytest.fail("robots read"))
     src = _Source()
     src.news = NewsSourceSpec(text_from="feed")
-    assert fetch.fetch_body(ct.SourceItem(item_id="g", url="https://news.test/a"), src) is None
+    got = fetch.fetch_body(ct.SourceItem(item_id="g", url="https://news.test/a"), src)
+    assert got == ct.NotFetched("no_text", transient=False)
 
 
 def test_the_feed_text_keeps_the_words_outside_its_blocks() -> None:

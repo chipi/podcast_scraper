@@ -282,3 +282,39 @@ def test_the_other_repeat_failures_are_parked_too(monkeypatch, corpus: Path, fai
     assert entry is not None
     expected = make().__class__.__name__
     assert entry["failures"][-1]["exception_type"] == expected
+
+
+def test_a_pass_at_one_stage_keeps_the_failures_of_another(corpus: Path) -> None:
+    """A text item whose fetch passes every batch while its metadata fails (an rss article):
+    the fetch pass clears only fetch failures, so the metadata failures count and park it. Y
+    passing both stages lets X's failures count (the outage rule)."""
+    log = str(corpus / "corpus_incidents.jsonl")
+    for batch in (1, 2):
+        episode_park.note_passed(log, "X", "fetch")
+        episode_park.note_failure(
+            log, "X", feed_url=None, exception_type="NotWritten", message="m", stage="metadata"
+        )
+        episode_park.note_passed(log, "Y", "fetch")
+        episode_park.note_passed(log, "Y", "metadata")
+        result = episode_park.commit_batch(log, 2)
+        assert result["parked"] == ([] if batch == 1 else ["X"])
+    entry = episode_park.parked_entry(log, "X")
+    assert entry is not None and [f["stage"] for f in entry["failures"]] == ["metadata"] * 2
+
+
+def test_a_pass_at_the_stage_that_failed_clears_only_that_stage(corpus: Path) -> None:
+    log = str(corpus / "corpus_incidents.jsonl")
+    episode_park.note_failure(
+        log, "X", feed_url=None, exception_type="NotFetched", message="503", stage="fetch"
+    )
+    episode_park.note_passed(log, "Y", "fetch")
+    episode_park.commit_batch(log, 3)
+    episode_park.note_failure(
+        log, "X", feed_url=None, exception_type="NotWritten", message="m", stage="metadata"
+    )
+    episode_park.note_passed(log, "Y", "metadata")
+    episode_park.commit_batch(log, 3)
+    episode_park.note_passed(log, "X", "fetch")
+    assert episode_park.commit_batch(log, 3)["cleared"] == ["X"]
+    failures = episode_park.list_episodes(str(corpus))["episodes"]["X"]["failures"]
+    assert [f["stage"] for f in failures] == ["metadata"]

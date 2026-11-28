@@ -22,6 +22,7 @@ else:
     RssFeed = models.RssFeed  # type: ignore[assignment]
     TranscriptionJob = models.TranscriptionJob  # type: ignore[assignment]
 from ...providers.capabilities import get_provider_capabilities, is_local_provider
+from ...providers.resilience import ResilienceFuseOpenError
 from ...utils import correlation, filesystem, otel_init, progress
 from ...utils.log_redaction import format_exception_for_log, redact_for_log
 from .. import metrics
@@ -322,6 +323,10 @@ def process_transcription_jobs(
                                 pipeline_metrics=pipeline_metrics,
                                 nlp=nlp,  # Pass spaCy model for reuse (Issue #387)
                             )
+            except ResilienceFuseOpenError:
+                # ADR-122: halt the batch, as the processing stage does. This loop runs on the
+                # main thread, so the raise reaches process_episodes.
+                raise
             except Exception as exc:  # pragma: no cover
                 update_metric_safely(pipeline_metrics, "errors_total", 1)
                 logger.error(
