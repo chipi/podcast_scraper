@@ -462,6 +462,42 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
     conn.rollback()
 
 
+def test_item_insights_carry_the_gi_views_remaining_fields(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """corpus_0017's fields: the insight's confidence and voice type; each quote's character span
+    and source language; the insight's source language is its first translated served quote's in
+    ``ord`` order (``gi_view.insights_from_gi``), and ``None`` when no quote is translated."""
+    source = _source(conn)
+    item = _item(conn, source, "1", served=1)
+    doc = _document(conn, item)
+    newer = _document(conn, item, version=2, supersedes_id=doc)
+    told = _insight(conn, item, newer, "a", 1, confidence=0.75, speaker_voice_type="host")
+    plain = _insight(conn, item, newer, "b", 2)
+    # A quote on the superseded document is not served, so its language is not the insight's.
+    _quote(conn, item, doc, "old", told, 0, translated_from="es")
+    _quote(conn, item, newer, "q1", told, 1, char_start=0, char_end=5)
+    _quote(conn, item, newer, "q2", told, 2, translated_from="de", char_start=10, char_end=20)
+    _quote(conn, item, newer, "q3", told, 3, translated_from="fr")
+    _quote(conn, item, newer, "q4", plain, 1)
+    with _statements(conn) as seen:
+        got = {r["insight_id"]: r for r in intents.item_insights(conn, [item])}
+    assert len(seen) == 1
+    a, b = got[told], got[plain]
+    assert a["confidence"] == pytest.approx(0.75) and a["speaker_voice_type"] == "host"
+    assert [
+        (q["natural_id"], q["char_start"], q["char_end"], q["translated_from"]) for q in a["quotes"]
+    ] == [
+        ("quote:q1", 0, 5, None),
+        ("quote:q2", 10, 20, "de"),
+        ("quote:q3", None, None, "fr"),
+    ]
+    assert a["translated_from"] == "de"
+    assert b["translated_from"] is None and b["confidence"] is None
+    assert b["speaker_voice_type"] is None
+    conn.rollback()
+
+
 def test_person_items_reach_every_member_once_of_the_roles_asked(
     conn: Connection,  # noqa: F811
 ) -> None:

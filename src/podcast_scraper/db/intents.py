@@ -406,6 +406,8 @@ INSIGHT_COLUMNS = (
     "grounded",
     "tier",
     "grounding_confidence",
+    "confidence",
+    "speaker_voice_type",
     "position_hint",
     "text",
 )
@@ -413,12 +415,13 @@ INSIGHT_COLUMNS = (
 
 def item_insights(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, Any]]:
     """The current, visible insights of these items, by item then ``rank`` (the stored display
-    order), each with ``attributed`` (Common's read-time rule, :func:`_attribute`) and ``quotes``:
-    its supporting quotes in ``ord`` order, each with its text, times,
-    segment range, and its speaker's written id and the canonical's label (one spelling per joined
-    person), or ``None`` when no speaker is named. ``drop``-tagged insights are rows like any
-    other: the surface decides what it shows (ADR-135). One statement, the quotes aggregated per
-    insight; the rule for current and visible is the graph engine's."""
+    order), each with ``attributed`` (Common's read-time rule, :func:`_attribute`),
+    ``translated_from`` (its first translated quote's, as ``gi_view.insights_from_gi`` reads it) and
+    ``quotes``: its supporting quotes in ``ord`` order, each with its text, times, segment range,
+    character span, source language, and its speaker's written id and the canonical's label (one
+    spelling per joined person), or ``None`` when no speaker is named. ``drop``-tagged insights
+    are rows like any other: the surface decides what it shows (ADR-135). One statement, the
+    quotes aggregated per insight; the rule for current and visible is the graph engine's."""
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
@@ -441,6 +444,12 @@ def item_insights(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, A
         ev.c.end_seq,
         "end_offset",
         ev.c.end_offset,
+        "char_start",
+        ev.c.char_start,
+        "char_end",
+        ev.c.char_end,
+        "translated_from",
+        ev.c.translated_from,
         "speaker_natural_id",
         spk.c.natural_id,
         "speaker",
@@ -476,6 +485,9 @@ def item_insights(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, A
     rows = _rows(conn, statement)
     for row in rows:
         _attribute(row)
+        row["translated_from"] = next(
+            (q["translated_from"] for q in row["quotes"] if q["translated_from"]), None
+        )
     return rows
 
 
