@@ -53,6 +53,9 @@ from podcast_scraper.graph_id_utils import is_raw_speaker_label
 MAX_KEYS = 500
 #: The longest page a list intent returns.
 MAX_PAGE = 200
+#: persons/top's ceiling, Common's route's: a corpus-wide person statistic reads every ranked
+#: person (#1654, about 850 people), and the intent reads one table.
+MAX_TOP_PERSONS = 1000
 
 ITEM_COLUMNS = (
     "item_id",
@@ -532,8 +535,8 @@ def top_persons(conn: Connection, limit: int = 20) -> dict[str, Any]:
     ``insights`` and ``top_topics`` (its topics' written ids in rank order), and ``total``, how
     many the build ranked. ``graph_build_id`` is the build read: ``None`` before the first one is
     published, when nobody is ranked. One statement."""
-    if not 1 <= limit <= MAX_PAGE:
-        raise ValueError(f"limit {limit} is not between 1 and {MAX_PAGE}")
+    if not 1 <= limit <= MAX_TOP_PERSONS:
+        raise ValueError(f"limit {limit} is not between 1 and {MAX_TOP_PERSONS}")
     built = (
         select(projection_builds.c.build_id)
         .where(projection_builds.c.state == "published")
