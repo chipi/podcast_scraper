@@ -23,10 +23,11 @@ def test_an_open_fuse_from_an_episodes_metadata_halts_the_loop(
     jobs: "queue.Queue[Any]" = queue.Queue()
     for idx in (1, 2):
         jobs.put(SimpleNamespace(idx=idx))
-    resources = SimpleNamespace(transcription_jobs=jobs, transcription_provider=None)
-    cfg = SimpleNamespace(transcribe_missing=True, dry_run=False, generate_metadata=True)
-    episodes = [SimpleNamespace(idx=1), SimpleNamespace(idx=2)]
-    calls: list = []
+    resources: Any = SimpleNamespace(transcription_jobs=jobs, transcription_provider=None)
+    cfg: Any = SimpleNamespace(transcribe_missing=True, dry_run=False, generate_metadata=True)
+    episodes: Any = [SimpleNamespace(idx=1), SimpleNamespace(idx=2)]
+    calls: list[int] = []
+    none: Any = None
 
     def metadata(**kwargs: Any) -> None:
         calls.append(kwargs["episode"].idx)
@@ -40,6 +41,6 @@ def test_an_open_fuse_from_an_episodes_metadata_halts_the_loop(
     monkeypatch.setattr(transcription.metadata_stage, "call_generate_metadata", metadata)
     with pytest.raises(ResilienceFuseOpenError):
         transcription.process_transcription_jobs(
-            resources, [], episodes, None, cfg, "out", None, None, None, metrics.Metrics()
+            resources, [], episodes, none, cfg, "out", None, none, none, metrics.Metrics()
         )
     assert calls == [1]
