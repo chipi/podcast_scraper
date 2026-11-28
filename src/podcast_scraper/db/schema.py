@@ -1084,6 +1084,9 @@ item_entities = Table(
     Column("role", Text, nullable=False),
     Column("published_at", DateTime(timezone=True), nullable=True),
     Column("content_type", Text, nullable=False),
+    # The entity's node index in the item's KG, its importance order (corpus_0019); NULL without
+    # a KG node (the bridge's ``about``, news).
+    Column("position", Integer, nullable=True),
     PrimaryKeyConstraint("item_id", "entity_id", "role", name="item_entities_pkey"),
     ForeignKeyConstraint(
         ["item_id"], ["content_items.item_id"], name="item_entities_item_fkey", ondelete="CASCADE"
@@ -1106,6 +1109,8 @@ person_roles = Table(
     Column("item_id", BigInteger, nullable=False),
     Column("person_id", BigInteger, nullable=False),
     Column("role", Text, nullable=False),
+    # As ``item_entities.position``: the person's node index in the item's KG (corpus_0019).
+    Column("position", Integer, nullable=True),
     PrimaryKeyConstraint("item_id", "person_id", "role", name="person_roles_pkey"),
     ForeignKeyConstraint(
         ["item_id"], ["content_items.item_id"], name="person_roles_item_fkey", ondelete="CASCADE"
