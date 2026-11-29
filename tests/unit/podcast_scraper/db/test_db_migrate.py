@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy import create_engine, MetaData, text
@@ -477,3 +478,43 @@ def _kernel_rows(rows: list[dict[str, object]]) -> list[dict[str, object]]:
         f"{ext.database.name}_" for ext in load_extensions() if ext.database is not None
     )
     return [r for r in rows if not str(r["revision"]).startswith(prefixes)]
+
+
+def test_create_database_replaces_one_of_that_name_with_every_plane_at_head(url: str) -> None:
+    from podcast_scraper.db.schema import CORPUS_SCHEMA
+    from podcast_scraper.db.settings import PLANES
+
+    server = os.environ["PODCAST_TEST_DATABASE_URL"]
+    name = f"podcast_test_create_{os.getpid()}"
+    made = migrate.create_database(server, name)
+    engine = create_engine(normalize_url(made))
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(f'CREATE TABLE "{CORPUS_SCHEMA}".left_behind (x int)'))
+        engine.dispose()
+        assert migrate.create_database(server, name) == made
+        with engine.connect() as conn:
+            assert (
+                conn.execute(
+                    text("SELECT to_regclass(:t)"), {"t": f'"{CORPUS_SCHEMA}".left_behind'}
+                ).scalar()
+                is None
+            )
+            for schema in (*PLANES, CORPUS_SCHEMA):
+                assert migrate.readiness(conn, schema)[0] == "at_head", schema
+    finally:
+        engine.dispose()
+        admin = create_engine(normalize_url(server), isolation_level="AUTOCOMMIT")
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        admin.dispose()
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["podcast", "postgres", 'podcast_test_x"; DROP DATABASE podcast; --', "acceptance_", "test_x"],
+)
+def test_create_database_refuses_a_name_outside_the_throwaway_ones(name: str) -> None:
+    with patch.object(migrate, "create_engine", side_effect=AssertionError("nothing connects")):
+        with pytest.raises(ValueError, match="throwaway"):
+            migrate.create_database("postgresql://u:p@127.0.0.1:1/postgres", name)

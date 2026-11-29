@@ -19,7 +19,7 @@ import psycopg.types.json  # noqa: F401
 import pytest
 import sqlalchemy.dialects.postgresql.psycopg  # noqa: F401
 from sqlalchemy import create_engine, event, text
-from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.engine import Engine
 
 from podcast_scraper.db import (
     engines as _engines,
@@ -60,24 +60,7 @@ def _database_name() -> str:
 
 def _create_worker_database(base_url: str) -> str:
     name = _database_name()
-    admin = create_engine(normalize_url(base_url), isolation_level="AUTOCOMMIT")
-    try:
-        with admin.connect() as conn:
-            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
-            conn.execute(text(f'CREATE DATABASE "{name}"'))
-    finally:
-        admin.dispose()
-    url = make_url(normalize_url(base_url)).set(database=name)
-    rendered = url.render_as_string(hide_password=False)
-    # Infra creates the extension in prod (ADR-184); a revision never does.
-    fresh = create_engine(url, isolation_level="AUTOCOMMIT")
-    try:
-        with fresh.connect() as conn:
-            conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
-    finally:
-        fresh.dispose()
-    for plane in PLANES:
-        migrate.upgrade(rendered, plane)
+    rendered = migrate.create_database(base_url, name)
     _state["admin_url"] = base_url
     _state["name"] = name
     return rendered

@@ -342,3 +342,53 @@ class TestApplyPerRunWallBudgetFailure:
         _apply_per_run_wall_budget_failure(rd, 600)
         assert rd["exit_code"] == 0
         assert rd.get("per_run_wall_budget_exceeded") is False
+
+
+@pytest.mark.unit
+class TestRunDatabase:
+    """Each acceptance run's pipeline gets a database of its own (the index is built from rows)."""
+
+    def test_a_run_gets_a_database_named_for_it_and_its_child_gets_the_url(self, monkeypatch):
+        import run_acceptance_tests as rat
+
+        from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
+
+        monkeypatch.setenv(ENV_PIPELINE_RW_URL, "")
+        monkeypatch.setenv("PODCAST_TEST_DATABASE_URL", "postgresql://u:p@h:5432/postgres")
+        made = []
+
+        def fake_create(server, name):
+            made.append((server, name))
+            return f"postgresql://u:p@h:5432/{name}"
+
+        monkeypatch.setattr("podcast_scraper.db.migrate.create_database", fake_create)
+        one = rat._run_database_url("fast_dev_single_session_1")
+        two = rat._run_database_url("fast_dev_single_session_2")
+        assert one != two
+        assert [server for server, _ in made] == ["postgresql://u:p@h:5432/postgres"] * 2
+        assert all(name.startswith("acceptance_") and len(name) <= 63 for _, name in made)
+        assert rat._acceptance_subprocess_env(one)[ENV_PIPELINE_RW_URL] == one
+
+    def test_an_explicit_pipeline_url_is_left_alone(self, monkeypatch):
+        import run_acceptance_tests as rat
+
+        from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
+
+        monkeypatch.setenv(ENV_PIPELINE_RW_URL, "postgresql://u:p@h:5432/mine")
+        monkeypatch.setenv("PODCAST_TEST_DATABASE_URL", "postgresql://u:p@h:5432/postgres")
+        monkeypatch.setattr(
+            "podcast_scraper.db.migrate.create_database",
+            MagicMock(side_effect=AssertionError("no database is made")),
+        )
+        assert rat._run_database_url("any") is None
+        env = rat._acceptance_subprocess_env(None)
+        assert env[ENV_PIPELINE_RW_URL] == "postgresql://u:p@h:5432/mine"
+
+    def test_without_a_server_no_database_is_made(self, monkeypatch):
+        import run_acceptance_tests as rat
+
+        from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
+
+        monkeypatch.setenv(ENV_PIPELINE_RW_URL, "")
+        monkeypatch.setenv("PODCAST_TEST_DATABASE_URL", "")
+        assert rat._run_database_url("any") is None
