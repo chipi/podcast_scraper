@@ -21,7 +21,7 @@ the undo deletes a seeded row only while it still holds that text hash.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Set, Tuple
 
 from sqlalchemy import and_, select
 
@@ -31,15 +31,9 @@ from ..rows import RowContext, RowMigration, RowResult, RowsRefused
 
 MIGRATION_ID = "0055_seed_embeddings_from_lance"
 PODCAST = "podcast_episode"
-#: The index tier a document type's rows are in (the English transcript tier holds the vectors).
-_TIER = {"transcript": "segment", "insight": "insight"}
 _COLUMNS = ("id", "text", "embedding")
 
 Key = Tuple[str, str]
-
-
-def _tier(doc_type: Optional[str]) -> str:
-    return _TIER.get(str(doc_type), "aux")
 
 
 def _index_rows(backend: Any, item: str, tiers: Set[str]) -> Dict[str, Tuple[str, List[float]]]:
@@ -81,7 +75,7 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
         from ...search.backends.lancedb_backend import LanceDBBackend
         from ...search.rows_source import item_docs_from_rows
         from ...search.two_tier_indexer import DEFAULT_OVERLAP_TOKENS, DEFAULT_TARGET_TOKENS
-        from ...search.two_tier_rows import embedding_key
+        from ...search.two_tier_rows import embedding_key, logical_tier
 
         path = ctx.options.get("search_index")
         if not path:
@@ -119,7 +113,8 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
                     continue
                 if key not in wanted:
                     wanted[key] = (doc_id, text)
-                    tiers.add(_tier(doc_meta.get("doc_type")))
+                    # The English transcript tier (``segment``) holds the vectors.
+                    tiers.add(logical_tier(doc_meta.get("doc_type")))
             if not wanted:
                 continue
             indexed = _index_rows(backend, str(natural_id), tiers)
