@@ -45,8 +45,9 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db.corpus_entities import entity_row, NotAnEntity
 from podcast_scraper.db.importers.corpus_documents import DocumentRefused
 from podcast_scraper.db.schema import entities, item_entities, item_nodes, person_roles
-from podcast_scraper.kg.as_v3 import is_v3
 
+#: The one KG version imported (kg.v3.schema.json).
+KG_VERSION = "3.0"
 #: The KG 3.0 node types that are entities.
 ENTITY_NODES = frozenset({"Person", "Organization", "Topic", "Object"})
 #: ``item_entities.role`` of each KG edge type it keeps.
@@ -89,8 +90,15 @@ def read_kg(path: Path) -> dict[str, Any]:
         raise DocumentRefused(f"unreadable KG {path.name}: {exc}") from exc
     if not isinstance(doc, dict):
         raise DocumentRefused(f"KG {path.name} is not an object")
-    if not is_v3(doc):
-        raise DocumentRefused(f"KG {path.name} is schema {doc.get('schema_version')!r}, not 3.0")
+    if doc.get("schema_version") != KG_VERSION:
+        raise DocumentRefused(
+            f"KG {path.name} is schema {doc.get('schema_version')!r}, not {KG_VERSION}"
+        )
+    for edge in doc.get("edges") or []:
+        if isinstance(edge, Mapping) and ("source" in edge or "target" in edge):
+            raise DocumentRefused(
+                f"KG {path.name} is 3.0 but names an edge's ends source/target, not from/to"
+            )
     return doc
 
 

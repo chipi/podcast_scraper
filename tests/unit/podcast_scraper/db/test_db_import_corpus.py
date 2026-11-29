@@ -324,6 +324,18 @@ def test_an_items_kg_nodes_keep_their_order_and_a_new_file_replaces_the_items_ro
             id="a KG 2.x file",
         ),
         pytest.param(
+            lambda kg, ep: kg.update(schema_version="3.1"),
+            "KG 0001 - One.kg.json is schema '3.1', not 3.0",
+            id="a KG version other than 3.0",
+        ),
+        pytest.param(
+            lambda kg, ep: kg["edges"].append(
+                {"type": "MENTIONS", "source": "topic:ml", "target": ep}
+            ),
+            "KG 0001 - One.kg.json is 3.0 but names an edge's ends source/target, not from/to",
+            id="a 3.0 file with source/target edge ends",
+        ),
+        pytest.param(
             lambda kg, ep: kg["edges"].append({"type": "MENTIONS", "from": ep, "to": "topic:ml"}),
             "KG MENTIONS episode:flightcast:01 -> topic:ml is not from an entity to the item",
             id="MENTIONS from the item, the pipeline's before #2164",
