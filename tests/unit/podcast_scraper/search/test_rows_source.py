@@ -19,12 +19,16 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper import builtin_stage_hooks, stage_hooks
 from podcast_scraper.db.importers.corpus_items import import_corpus
-from podcast_scraper.db.schema import content_items, documents, insights
+from podcast_scraper.db.schema import content_items, documents, insights, segments
 from podcast_scraper.extensions import Extension, use_extensions
 from podcast_scraper.publishers import Registry
 from podcast_scraper.search.corpus_scope import episode_root_from_metadata_path
 from podcast_scraper.search.indexer import _collect_docs_for_episode
-from podcast_scraper.search.rows_source import episode_docs_from_rows, item_docs_from_rows
+from podcast_scraper.search.rows_source import (
+    _body_and_times,
+    episode_docs_from_rows,
+    item_docs_from_rows,
+)
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 
@@ -235,6 +239,103 @@ def test_the_chunks_are_timed_from_the_segments(
         starts = [m["timestamp_start_ms"] for _, _, m in found if m["doc_type"] == "transcript"]
         assert starts[0] == 0 and None not in starts
         assert starts == sorted(starts)
+    conn.rollback()
+
+
+def _lines(body: str) -> list[tuple[str, Optional[int], Optional[int]]]:
+    return [(line, None, None) for line in body.splitlines(keepends=True)]
+
+
+def _version(
+    conn: Connection,  # noqa: F811
+    item_id: int,
+    version: int,
+    supersedes: int,
+    cuts: list[tuple[str, Optional[int], Optional[int]]],
+) -> int:
+    """A new ``raw`` transcript version of the item superseding ``supersedes``, cut as given."""
+    document_id = int(
+        conn.execute(
+            insert(documents)
+            .values(
+                item_id=item_id,
+                kind="transcript",
+                variant="raw",
+                version=version,
+                supersedes_id=supersedes,
+                change_kind="retranscribed",
+            )
+            .returning(documents.c.document_id)
+        ).scalar_one()
+    )
+    conn.execute(
+        insert(segments),
+        [
+            {
+                "item_id": item_id,
+                "document_id": document_id,
+                "seq": n,
+                "text": text,
+                "start_ms": start_ms,
+                "end_ms": end_ms,
+            }
+            for n, (text, start_ms, end_ms) in enumerate(cuts)
+        ],
+    )
+    return document_id
+
+
+def test_the_chunked_document_is_the_one_nothing_supersedes_not_the_highest_version(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Database, 2026-11-29: the served document is the end of the supersedes chain. Here version
+    2 supersedes version 3, which supersedes the imported version 1, so the highest version is
+    not the served one."""
+    _write(tmp_path, "0001 - One", _full_doc(), body=_transcript())
+    item_id = _imported_item(conn, tmp_path)
+    first = conn.execute(
+        select(documents.c.document_id).where(documents.c.item_id == item_id)
+    ).scalar_one()
+
+    stale = "A superseded body that must not be indexed, sentence one.\n" * 6
+    served = "The served body of the chain's end, the one search must hold.\n" * 6
+    _version(conn, item_id, 2, _version(conn, item_id, 3, first, _lines(stale)), _lines(served))
+    rows = episode_docs_from_rows(conn, item_id, target_tokens=_TARGET, overlap_tokens=_OVERLAP)
+    chunked = "".join(t for _, t, m in rows if m["doc_type"] == "transcript")
+    assert "the one search must hold" in chunked
+    assert "must not be indexed" not in chunked and _SENTENCES[0] not in chunked
+    conn.rollback()
+
+
+def test_a_cr_ending_one_segment_and_a_lf_starting_the_next_shift_no_time_span(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The joined body reads ``\\r\\n`` as one newline; each segment's time span must index the
+    joined body, so the second segment's span starts at its own text, not one char after it."""
+    _write(tmp_path, "0001 - One", _full_doc(), body=_transcript())
+    item_id = _imported_item(conn, tmp_path)
+    first = conn.execute(
+        select(documents.c.document_id).where(documents.c.item_id == item_id)
+    ).scalar_one()
+    document_id = _version(
+        conn,
+        item_id,
+        2,
+        first,
+        [
+            ("Hello there.\r", 0, 1000),
+            ("\nSecond line here.", 1000, 2000),
+            ("  Third part.\n", 2000, 3000),
+        ],
+    )
+    body, times = _body_and_times(conn, item_id, document_id)
+    assert body == "Hello there.\nSecond line here.  Third part.\n"
+    assert times is not None
+    assert [body[t["char_start"] : t["char_end"]] for t in times] == [
+        "Hello there.",
+        "Second line here.",
+        "Third part.",
+    ]
     conn.rollback()
 
 

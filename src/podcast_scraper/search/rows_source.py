@@ -35,6 +35,7 @@ from sqlalchemy import select
 from sqlalchemy.engine import Connection
 
 from podcast_scraper import stage_hooks
+from podcast_scraper.db.graph import _current
 from podcast_scraper.db.importers.corpus_documents import joined_body, TRANSCRIPT
 from podcast_scraper.db.schema import (
     content_items,
@@ -90,11 +91,12 @@ def _kg_rows(
 
 
 def _served_variants(conn: Connection, item_id: int) -> Dict[str, int]:
-    """``variant -> document_id`` of the item's newest transcript document of each variant."""
+    """``variant -> document_id`` of the item's served transcript document of each variant: the
+    one nothing supersedes (``graph._current``), not the highest version."""
     found = conn.execute(
-        select(documents.c.variant, documents.c.document_id)
-        .where(documents.c.item_id == item_id, documents.c.kind == TRANSCRIPT)
-        .order_by(documents.c.version)
+        select(documents.c.variant, documents.c.document_id).where(
+            documents.c.item_id == item_id, documents.c.kind == TRANSCRIPT, _current(documents)
+        )
     ).all()
     return {variant: document_id for variant, document_id in found}
 
@@ -118,8 +120,13 @@ def _body_and_times(
     ).all()
     times: List[Dict[str, Any]] = []
     cursor = 0
+    after_cr = False
     for text, start_ms, end_ms in cuts:
-        cut = _universal_newlines(text)
+        # A ``\r`` ending one segment and a ``\n`` starting the next are one newline in the joined
+        # body, and the ``\r`` already counted it; translating each cut alone would count two.
+        raw = text[1:] if after_cr and text.startswith("\n") else text
+        after_cr = text.endswith("\r")
+        cut = _universal_newlines(raw)
         # A cut carries the separator before its segment (a newline, a speaker label); the file
         # build times the segment's own text, so the span drops the whitespace around it.
         start = cursor + len(cut) - len(cut.lstrip())
