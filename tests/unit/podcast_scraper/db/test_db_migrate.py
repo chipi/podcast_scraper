@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy import create_engine, MetaData, text
@@ -507,3 +508,13 @@ def test_create_database_replaces_one_of_that_name_with_every_plane_at_head(url:
         with admin.connect() as conn:
             conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
         admin.dispose()
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["podcast", "postgres", 'podcast_test_x"; DROP DATABASE podcast; --', "acceptance_", "test_x"],
+)
+def test_create_database_refuses_a_name_outside_the_throwaway_ones(name: str) -> None:
+    with patch.object(migrate, "create_engine", side_effect=AssertionError("nothing connects")):
+        with pytest.raises(ValueError, match="throwaway"):
+            migrate.create_database("postgresql://u:p@127.0.0.1:1/postgres", name)

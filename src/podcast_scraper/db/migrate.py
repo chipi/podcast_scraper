@@ -312,10 +312,19 @@ def upgrade(url: str, plane: str, revision: str = "head") -> list[str]:
         engine.dispose()
 
 
+#: The only names :func:`create_database` drops and creates: the test helper's
+#: (``podcast_test_<pid>_<worker>``) and the acceptance harness's (``acceptance_<hash>``). It drops
+#: with FORCE, so a prod database's name must never reach it (database's review of #2696).
+THROWAWAY_DATABASE_NAME = re.compile(r"^(podcast_test_|acceptance_)[a-z0-9_]{1,48}$")
+
+
 def create_database(server_url: str, name: str) -> str:
     """A fresh database ``name`` on the server ``server_url`` reaches, dropped first when it
     exists, with every plane at head; its URL. For tests and the acceptance harness: each gets a
-    database of its own on one throwaway server."""
+    database of its own on one throwaway server. A name outside :data:`THROWAWAY_DATABASE_NAME` is
+    refused with ``ValueError`` before anything connects."""
+    if not THROWAWAY_DATABASE_NAME.fullmatch(name):
+        raise ValueError(f"create_database drops and recreates only throwaway names, not {name!r}")
     admin = create_engine(normalize_url(server_url), isolation_level="AUTOCOMMIT")
     try:
         with admin.connect() as conn:
