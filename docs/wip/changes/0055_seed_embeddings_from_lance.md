@@ -170,8 +170,44 @@ The review had returned by then; the record had not yet said so.
 
 ## 7. Measure
 
-_TODO_: the gate report `0055_seed_embeddings_from_lance.gate.json`, from database's run on
-snapshot-prod-20261129 with Common e6b6918, and the undo on the copy.
+**First measurement, before the verify existed.** database's gate on 09e380304 with Common
+6c7c8fc, on `podcast_test_gate0055` (snapshot-prod-20261129 imported): EXIT 0 in 22m20s
+(20:39:05Z to 21:01:25Z). Report
+`/work/closelistening/snapshots/gate-0055/gate-0055-report-6c7c8fc.json`: code dirty false,
+code_digest 28c1b193fb83, plan_sha256 3da3a1efca29. It is not the shipped report: its verify was
+"no verification defined", and the head it measured has no `verify_rows`. The gate runs again on
+the head that has one.
+
+Against section 4:
+
+| Row | Predicted | Measured | |
+| --- | --- | --- | --- |
+| Seeded, N | 251,757 to 725,856 | 725,210 | held |
+| Per kind, at most the index's rows | transcript 124,916; insight 161,053; quote 312,973; kg_entity 51,224; kg_topic 35,859; summary 29,002; episode_title 3,610; episode_description 3,610; summary_short 3,609; storyline 0 | transcript 124,880; insight 160,767; quote 312,686; kg_entity 51,199; kg_topic 35,847; summary 29,002; episode_title 3,610; episode_description 3,610; summary_short 3,609; storyline 0 | held |
+| Insight + quote | at least 470,000 | 473,453 | held |
+| Kinds without the hook, seeded | 251,757 exactly | 251,757 | held |
+| Their text_differs + not_in_index | 73 | 44 (text_differs: transcript 36, kg_entity 8; not_in_index 0) | missed |
+| stored_already, duplicate_key | 0, 0 | 0, 0 | held |
+| no_vector_kind | the non-English chunks | 0 | held (every served item is English) |
+| Only `embeddings` written | one table | `{"embeddings": 725210}` | held |
+| gating_moves | {} | {} | held |
+| computed_class | full | full | held |
+| `why` | one line | two: "725210 row(s) of embeddings written", "no row scoreboard registered: gated on the plan only" | missed |
+| Rate | none predicted | 1.85 ms a row (1,340 s over 725,210 rows), against 5 to 25 ms before the `ANALYZE` | |
+
+The misses:
+
+- **73 against 44.** 73 was the index's rows of the kinds without the hook (251,830) less those
+  seeded. But `not_in_index` counts a document absent from the index, not an index row the build no
+  longer makes. So 29 index rows (251,830 − 251,757 − 44) are counted nowhere: rows the file build
+  left that no document has now. The prediction conflated the two. Those are the stale rows a rows
+  build prunes (`two_tier_rows._prune_exactly`); database's after-build count measures them.
+- **`why`.** No row scoreboard is registered, so the gate says it is gated on the plan only. That is
+  why database asked for a verify (the next run's `verify` carries the checks).
+
+Not measured yet: the undo on the copy, a second apply, the stale kg_topic count after a rows
+build, the embedding work the build saves, and the 44 `text_differs` documents themselves (the
+ids are in the report's plan).
 
 ## 8. Verdict
 

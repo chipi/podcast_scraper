@@ -24,6 +24,7 @@ from podcast_scraper.upgrade.rows import (  # noqa: E402
     RowsRefused,
     run_migration,
     undo_migration,
+    VerifyFailed,
 )
 from tests._database import worker_database_url  # noqa: E402
 from tests.integration.search.test_two_tier_rows import (  # noqa: E402,F401
@@ -251,3 +252,65 @@ def test_each_kind_is_counted_and_a_vector_of_other_dims_is_refused(
         by_kind
     )
     assert counts["duplicate_key"] == 0
+
+
+def test_the_verify_holds_a_seed_whose_rows_are_its_documents(
+    engine: Engine, migrator: Engine, tmp_path: Path  # noqa: F811
+) -> None:
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    built = _as_the_file_build_left_it(engine, root, lance)
+    outcome = run_migration(
+        migrator, SeedEmbeddingsFromLanceMigration(), options={"search_index": str(lance)}
+    )
+    verify = outcome.result["verify"]
+    assert verify["ok"] and f"{len(built)} seeded rows present" in verify["message"]
+
+
+class _Corrupted(SeedEmbeddingsFromLanceMigration):
+    """The seed, then one fault the verify must find: ``extra`` row, ``text`` hash, ``dims``."""
+
+    def __init__(self, fault: str) -> None:
+        super().__init__()
+        self.fault = fault
+
+    def apply_rows(self, ctx: Any) -> Any:
+        result = super().apply_rows(ctx)
+        key = sorted(self._seeded)[0]
+        if self.fault == "extra":
+            ctx.rows.insert(
+                "embeddings",
+                {
+                    "kind": "episode_title",
+                    "object_id": "not-an-item",
+                    "model": self._model,
+                    "text_hash": "0" * 64,
+                    "dims": _DIM,
+                    "vector": [0.0] * _DIM,
+                },
+            )
+        elif self.fault == "text":
+            self._seeded[key] = "f" * 64
+            ctx.conn.execute(
+                update(embeddings)
+                .where(embeddings.c.kind == key[0], embeddings.c.object_id == key[1])
+                .values(text_hash="f" * 64)
+            )
+        else:
+            self._dims = _DIM + 1
+        return result
+
+
+@pytest.mark.parametrize(
+    ("fault", "named"),
+    [("extra", "expected"), ("text", "another text"), ("dims", "other dims")],
+)
+def test_the_verify_refuses_a_seed_that_is_not_its_documents(
+    engine: Engine, migrator: Engine, tmp_path: Path, fault: str, named: str  # noqa: F811
+) -> None:
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    _as_the_file_build_left_it(engine, root, lance)
+    with pytest.raises(VerifyFailed, match=named):
+        run_migration(migrator, _Corrupted(fault), options={"search_index": str(lance)})
+    assert _vectors(engine) == {}
