@@ -70,7 +70,7 @@ def db(url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:  # noqa: F81
     engines.reset_engines()
 
 
-def _item_with_documents(engine: Any, run: Path, doc: dict[str, Any]) -> int:
+def _item_with_documents(engine: Any, run: Path, doc: dict[str, Any], language: str = "en") -> int:
     with engine.begin() as c:
         source_id = c.execute(
             insert(sources)
@@ -89,7 +89,7 @@ def _item_with_documents(engine: Any, run: Path, doc: dict[str, Any]) -> int:
             )
             .returning(content_items.c.item_id)
         ).scalar_one()
-        files = transcript_files(run / "transcripts", BASE, "en")
+        files = transcript_files(run / "transcripts", BASE, language)
         sync_documents(c, item_id, files, change_kind=RETRANSCRIBED)
     return item_id
 
@@ -149,6 +149,27 @@ def test_a_second_sync_of_the_same_chunks_changes_nothing(
     conn.rollback()
     assert sync_episode_chunks(doc, bodies, "en") == "unchanged"
     assert conn.execute(select(search_chunks.c.chunk_id)).scalars().all() == first
+
+
+def test_an_untranslated_item_in_another_language_is_cut_against_its_raw_document(
+    db: Any, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The importer names a never-translated item's body ``raw`` (``file_variant``); the chunks
+    must find it there, not look for an ``en`` document that does not exist and go stale."""
+    run, meta, doc = _episode(tmp_path)
+    doc["episode"]["language"] = doc["feed"]["language"] = "es"
+    meta.write_text(json.dumps(doc), encoding="utf-8")
+    assert [f.variant for f in transcript_files(run / "transcripts", BASE, "es")] == ["raw"]
+    item_id = _item_with_documents(db, run, doc, "es")
+    rows, transcript = _chunks(run, meta, doc)
+    bodies = chunked_bodies(run, meta, doc, rows)
+    assert bodies and transcript
+    assert sync_episode_chunks(doc, bodies, "es") == "written"
+    assert (
+        conn.execute(select(search_chunks.c.natural_id).where(search_chunks.c.item_id == item_id))
+        .scalars()
+        .all()
+    )
 
 
 def test_a_body_the_pipeline_has_not_synced_is_stale_and_not_cut(

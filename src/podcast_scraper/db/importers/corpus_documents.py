@@ -1,6 +1,7 @@
 """An item's transcript or article files as ``documents`` and ``segments`` rows (CRFC-005 §3.5).
 
-The variant of each file is ``kg.as_v3.document_variant``'s, the rule the pipeline writes by. A
+The variant of each file is :func:`file_variant`'s: ``kg.as_v3.document_variant``'s, the rule the
+pipeline writes by, with a never-translated item's body ``raw``. A
 file's body becomes its document's segments through ``document_cut.cut_body`` (with the file's own
 ``.segments.json`` when it has one, else one cut per line), so the segments joined in ``seq``
 order are the file byte for byte; :func:`import_documents` asserts that per document after it
@@ -11,8 +12,8 @@ What is refused, never guessed (the item is listed and nothing of it is written)
 - ``<base>.cleaned.adfree.txt``: a stacked variant (none on snapshot-prod-20261124);
 - ``<base>.<lang>.txt`` without ``<base>.translation.json``: a source text nothing says was
   translated;
-- an ``en`` document (a non-English item's ``<base>.txt``) with no ``<base>.<lang>.txt`` beside
-  it: the rule assumes a translation swap that did not happen, so the file is the source text;
+- an ``en`` document (a translated item's ``<base>.txt``) with no ``<base>.<lang>.txt`` beside
+  it: the translation says the source moved there, and it is not there;
 - an ``en`` document with no ``.segments.json`` while its ``<base>.<lang>.txt`` has one: a swap
   that stopped between its renames;
 - a body that does not cut (a ``.segments.json`` that is not JSON, or cuts that do not join back);
@@ -87,6 +88,20 @@ def _segments_path(body: Path) -> Optional[Path]:
     return path if path.is_file() else None
 
 
+def file_variant(path: Path, language: Optional[str] = None) -> str:
+    """The variant of the transcript file at ``path``: ``document_variant``'s, except that a
+    ``<base>.txt`` is the English render (``en``) only once ``<base>.translation.json`` says a
+    translation was made. An item that was never translated has one body, in its own language,
+    and it is ``raw`` (database, 2026-11-29)."""
+    variant = document_variant(path.name, language)
+    if (
+        variant == "en"
+        and not path.with_name(f"{path.name[: -len('.txt')]}.translation.json").is_file()
+    ):
+        return "raw"
+    return variant
+
+
 def transcript_files(
     transcripts_dir: Path, base: str, language: Optional[str] = None
 ) -> list[TranscriptFile]:
@@ -104,7 +119,7 @@ def transcript_files(
     files: list[TranscriptFile] = []
     seen: dict[str, Path] = {}
     for path in candidates:
-        variant = document_variant(path.name, language)
+        variant = file_variant(path, language)
         if variant == "en" and not lang_files:
             raise DocumentRefused(
                 f"{base}: {path.name} reads as the English render of a {language} item, but no "

@@ -51,7 +51,11 @@ def _episode(**episode: Any) -> dict[str, Any]:
             "licence": {"status": "declared"},
         },
         "episode": block,
-        "content": {"media_url": "https://cdn.example/ep1.mp3", "media_type": "audio/mpeg"},
+        "content": {
+            "media_url": "https://cdn.example/ep1.mp3",
+            "media_type": "audio/mpeg",
+            "media_id": "m-0001",
+        },
         "processing": {"processing_timestamp": "2026-11-21T02:00:00.5"},
     }
 
@@ -90,6 +94,7 @@ def test_an_episode_row_carries_the_catalogs_values() -> None:
     assert (row["withheld"], row["unusable"]) == (False, False)
     assert row["editorial_type"] is None
     assert row["type_attrs"]["media_url"] == "https://cdn.example/ep1.mp3"
+    assert row["type_attrs"]["media_id"] == "m-0001"  # player reads it per item (database)
     assert "published_at_raw" not in row["type_attrs"]
 
 

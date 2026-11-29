@@ -9,9 +9,9 @@ Each chunk the index build cuts (``search.indexer``) is written with:
 
 - ``natural_id``: its LanceDB id (``chunk:<scope>:<n>``, a source-layer chunk ``…:src``);
 - ``document_id``: the served transcript document of the variant its body file names
-  (``kg.as_v3.document_variant``), and only when that document's ``body_sha256`` is the hash of
-  the text that was chunked: a body the pipeline has not synced yet is skipped (``stale``), never
-  cut against another text;
+  (``corpus_documents.file_variant``, the importer's rule), and only when that document's
+  ``body_sha256`` is the hash of the text that was chunked: a body the pipeline has not synced
+  yet is skipped (``stale``), never cut against another text;
 - the range: ``cut_range`` over the document's segments, in ``seq`` order;
 - ``speakers``: the distinct ``segments.speaker_id`` of the range (empty until the identity
   writers set them).
@@ -42,10 +42,10 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import leases
 from podcast_scraper.db.corpus_keys import item_natural_id, KeyNotDerivable, source_natural_id
+from podcast_scraper.db.importers.corpus_documents import file_variant
 from podcast_scraper.db.schema import content_items, documents, search_chunks, segments
 from podcast_scraper.db.settings import pipeline_is_configured
 from podcast_scraper.document_cut import Cut, cut_range
-from podcast_scraper.kg.as_v3 import document_variant
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +116,7 @@ def chunk_rows(
     for body in bodies:
         if not body.spans:
             continue
-        served = _served_document(conn, item_id, document_variant(body.path.name, language))
+        served = _served_document(conn, item_id, file_variant(body.path, language))
         digest = hashlib.sha256(body.text.encode("utf-8")).hexdigest()
         if served is None or served[1] != digest:
             stale += 1
