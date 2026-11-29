@@ -2124,9 +2124,9 @@ def _maybe_spawn_enrichment_after_pipeline(cfg: config.Config, effective_output_
     The job runs the same ``enrich`` main-CLI verb as a manual / scheduled run
     (#1069 consistency).
 
-    The pipeline doesn't block on enrichment. The row lands QUEUED in
-    ``<effective_output_dir>/.viewer/jobs.jsonl`` and the API server promotes it
-    when a slot frees, so it must be the corpus root the API serves. A multi-feed
+    The pipeline doesn't block on enrichment. The row lands QUEUED in the
+    ``corpus.jobs`` table (one database serves one corpus); the API server promotes it
+    when a slot frees, so the database must be the one the API serves. A multi-feed
     batch child does not call this; ``finalize_multi_feed_batch`` calls it once at
     the corpus root.
 

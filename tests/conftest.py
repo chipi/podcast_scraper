@@ -107,6 +107,7 @@ from tests._corpus_rows import (  # noqa: E402
 from tests._database import (
     database_fixture as _database_fixture,
     drop_worker_database as _drop_worker_database,
+    job_store_fixture as _job_store_fixture,
 )
 
 #: Git exports these repo-context vars into a hook's environment (see ``git rev-parse
@@ -1100,3 +1101,13 @@ def _corpus_rows_session():
 def _corpus_rows(_app_database):
     """Empty catalog caches around each test (``tests._corpus_rows``)."""
     yield from _corpus_rows_fixture()
+
+
+@pytest.fixture
+def job_store_db(monkeypatch):
+    """The job registry's database (``corpus.jobs``): empty before and after the test.
+
+    The directories whose tests enqueue jobs or read the registry turn it on for every test
+    (their ``conftest.py`` has an autouse wrapper); anything else asks for it by name.
+    """
+    yield from _job_store_fixture(monkeypatch)

@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
+from podcast_scraper.server.pipeline_job_registry import read_jobs
 
 pytestmark = pytest.mark.integration
 
@@ -76,9 +77,7 @@ def test_force_flag_reaches_the_job_argv(client: TestClient, tmp_path: Path) -> 
     (tmp_path / "viewer_operator.yaml").write_text("profile: airgapped_thin\n", encoding="utf-8")
     r = client.post("/api/jobs/enrichment", json={"force": True, "corpus_only": True})
     assert r.status_code == 202, r.text
-    reg = tmp_path / ".viewer" / "jobs.jsonl"
-    rows = [json.loads(ln) for ln in reg.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    mine = [row for row in rows if row.get("command_type") == "corpus_enrichment"]
+    mine = [row for row in read_jobs(tmp_path) if row.get("command_type") == "corpus_enrichment"]
     assert mine and "--force" in str(mine[-1]["argv_summary"])
 
 
@@ -87,7 +86,5 @@ def test_default_submit_has_no_force(client: TestClient, tmp_path: Path) -> None
     (tmp_path / "viewer_operator.yaml").write_text("profile: airgapped_thin\n", encoding="utf-8")
     r = client.post("/api/jobs/enrichment", json={"corpus_only": True})
     assert r.status_code == 202, r.text
-    reg = tmp_path / ".viewer" / "jobs.jsonl"
-    rows = [json.loads(ln) for ln in reg.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    mine = [row for row in rows if row.get("command_type") == "corpus_enrichment"]
+    mine = [row for row in read_jobs(tmp_path) if row.get("command_type") == "corpus_enrichment"]
     assert mine and "--force" not in str(mine[-1]["argv_summary"])

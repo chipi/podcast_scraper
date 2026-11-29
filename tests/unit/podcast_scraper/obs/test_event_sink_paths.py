@@ -26,13 +26,14 @@ from pathlib import Path
 import pytest
 
 from podcast_scraper.obs import events
-from podcast_scraper.server import pipeline_job_registry as registry
 
 # Files (corpus-relative) owned by a writer that REWRITES them. Anything appending here loses
-# data and corrupts the owner's parse.
+# data and corrupts the owner's parse. The job registry is the corpus.jobs table now, so no code
+# writes these two any more; they stay listed because corpora made before the move still hold
+# them, and the ``.viewer/`` prefix guard below is the one that covers whatever is added next.
 REWRITTEN_WHOLE = {
-    f"{registry.VIEWER_DIR}/{registry.JOBS_FILE}",
-    f"{registry.VIEWER_DIR}/{registry.LOCK_NAME}",
+    ".viewer/jobs.jsonl",
+    ".viewer/jobs.jsonl.lock",
 }
 
 
@@ -72,11 +73,9 @@ def test_no_event_type_writes_anywhere_under_the_viewer_registry_dir():
     offenders = {
         event_type: rel
         for event_type, rel in events._FILE_FOR.items()
-        if _norm(rel).startswith(f"{registry.VIEWER_DIR}/")
+        if _norm(rel).startswith(".viewer/")
     }
-    assert (
-        not offenders
-    ), f"event type(s) {offenders} write inside the mutable {registry.VIEWER_DIR}/ dir"
+    assert not offenders, f"event type(s) {offenders} write inside the mutable .viewer/ dir"
 
 
 def test_an_unmapped_type_falls_back_to_an_append_only_events_file(tmp_path: Path):
@@ -96,13 +95,3 @@ def test_every_mapped_path_is_relative_and_stays_inside_the_corpus(event_type: s
     rel = events._FILE_FOR[event_type]
     assert not Path(rel).is_absolute(), f"{event_type} maps to an absolute path"
     assert ".." not in Path(rel).parts, f"{event_type} climbs out of the corpus"
-
-
-def test_the_registry_still_owns_the_path_this_guard_is_written_against():
-    """If the registry moves its file, this guard must move with it rather than silently pass.
-
-    The constants are imported from the registry for that reason; this asserts they still
-    describe the location the docstring claims, so the guard cannot rot into a no-op.
-    """
-    assert registry.VIEWER_DIR == ".viewer"
-    assert registry.JOBS_FILE == "jobs.jsonl"

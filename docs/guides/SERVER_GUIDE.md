@@ -560,11 +560,15 @@ and [ADR-064 addendum](../adr/ADR-064-canonical-server-layer-with-feature-flagge
 Configuration tab writes when the file is missing, because the pipeline reads it
 (`_ensure_default_viewer_operator_yaml` in `routes/operator_config.py`, called from `routes/jobs.py`).
 
-**Job runner operations note:** the job registry is `<corpus>/.viewer/jobs.jsonl`, guarded by a
-file lock, so the worker processes of one `serve --workers N` share it; the cron scheduler and
-the queue sweeper run in one leader per host (`server/leader.py`). Hosts that do not share the
-corpus directory do not share job state. **Cancel** is **POSIX-first** (`SIGTERM` to the child);
-Windows semantics differ.
+**Job runner operations note:** the job registry is the `corpus.jobs` table
+(`server/pipeline_job_registry.py`). Every read-modify-write takes one transaction-scoped
+advisory lock, so the worker processes of one `serve --workers N`, and any process given the same
+database, share it. Without `PODCAST_DATABASE_PIPELINE_RW_URL` the jobs API and the pipeline's
+enqueue refuse (`JobStoreNotConfigured`); there is no file fallback. A job the reconcile finds
+dead (`stale`, or `failed` with `exit_code` -1) closes its running `ingestion_runs` rows as
+`stale` in the same transaction. The cron scheduler and the queue sweeper run in one leader per
+host (`server/leader.py`). **Cancel** is **POSIX-first** (`SIGTERM` to the child); Windows
+semantics differ.
 
 **Still reserved:** `routes/platform/` and `enable_platform` are an unmounted stub and a
 retained no-op ([ADR-064](../adr/ADR-064-canonical-server-layer-with-feature-flagged-routes.md)).

@@ -21,10 +21,11 @@ from __future__ import annotations
 import collections
 import json
 import logging
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping, Optional, Sequence, Union
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper.db.corpus_keys import KeyNotDerivable, source_natural_id
 from podcast_scraper.db.corpus_writer import _strict, SyncFailed
@@ -120,3 +121,32 @@ def record_run(
 def _count(outcome: str) -> str:
     OUTCOMES[outcome] += 1
     return outcome
+
+
+def mark_job_runs_stale(db: Union[Connection, Engine], job_ids: Sequence[str]) -> int:
+    """Close the ``running`` runs of the given jobs as ``stale``: the job reconcile found their
+    process dead (or past the wall clock), so none is left to write the run's end. A run's
+    ``natural_id`` begins ``<job_id>:`` (the job's run id, then the feed's source). Pass the
+    job-store's connection to do it in the transaction that marks the job; an engine opens its
+    own. Returns the number of runs closed."""
+    ids = [j for j in job_ids if j]
+    if not ids:
+        return 0
+    match = or_(
+        *[
+            or_(
+                ingestion_runs.c.natural_id == job_id,
+                ingestion_runs.c.natural_id.startswith(f"{job_id}:", autoescape=True),
+            )
+            for job_id in ids
+        ]
+    )
+    stmt = (
+        update(ingestion_runs)
+        .where(ingestion_runs.c.status == RUNNING, match)
+        .values(status=STALE, finished_at=func.now())
+    )
+    if isinstance(db, Engine):
+        with db.begin() as conn:
+            return conn.execute(stmt).rowcount
+    return db.execute(stmt).rowcount

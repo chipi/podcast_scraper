@@ -6,6 +6,7 @@ import json
 import os
 import time
 
+from podcast_scraper.server.pipeline_job_registry import write_jobs_atomic
 from podcast_scraper.server.pipeline_run_prometheus import (
     _command_type_label,
     _KNOWN_COMMAND_TYPES,
@@ -16,12 +17,8 @@ from podcast_scraper.server.pipeline_run_prometheus import (
 
 
 def _registry(corpus_root, rows) -> None:
-    """Write a job registry the way ``pipeline_job_registry`` does."""
-    vdir = corpus_root / ".viewer"
-    vdir.mkdir(parents=True, exist_ok=True)
-    (vdir / "jobs.jsonl").write_text(
-        "".join(json.dumps(r, sort_keys=True) + "\n" for r in rows), encoding="utf-8"
-    )
+    """Fill the job registry (the ``corpus.jobs`` table) the way the server does."""
+    write_jobs_atomic(corpus_root, rows)
 
 
 def test_parse_iso_utc_z_z_suffix() -> None:
@@ -173,7 +170,7 @@ def test_never_succeeded_is_absent_not_zero(tmp_path) -> None:
     """Zero would read as 'succeeded just now' and invert the alert."""
     _registry(tmp_path, [])
     assert last_success_age_seconds(tmp_path, now=_NOW) == {}
-    # A corpus with no registry file at all must behave the same way, not raise.
+    # The registry is the database's, so a corpus root that does not exist reads the same.
     assert last_success_age_seconds(tmp_path / "nonexistent", now=_NOW) == {}
 
 

@@ -181,3 +181,29 @@ def _exists(conn: object, plane: str, table: str) -> bool:
         text("SELECT to_regclass(:name)"), {"name": f'"{plane}".{table}'}
     ).scalar()
     return found is not None
+
+
+def _empty_job_tables(url: str) -> None:
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM corpus.jobs"))
+            conn.execute(text("DELETE FROM corpus.ingestion_runs"))
+    finally:
+        engine.dispose()
+
+
+def job_store_fixture(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Give the job registry (``corpus.jobs``) this process's test database, empty before and
+    after: the registry refuses without ``PODCAST_DATABASE_PIPELINE_RW_URL``. A test that opts
+    out sets nothing and gets ``JobStoreNotConfigured``."""
+    url = worker_database_url()
+    if url is None:
+        yield
+        return
+    from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
+
+    monkeypatch.setenv(ENV_PIPELINE_RW_URL, url)
+    _empty_job_tables(url)
+    yield
+    _empty_job_tables(url)
