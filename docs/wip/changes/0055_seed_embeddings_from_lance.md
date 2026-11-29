@@ -53,3 +53,9 @@ undo deletes what it seeded.
 - Run time and transaction size on prod's corpus: one transaction for every item; not measured.
 - Storylines (scope `storyline`) are not seeded: the build embeds them from the corpus files, and
   they are few.
+- News documents are not seeded: the seed reads served `podcast_episode` items only, so the first
+  build on prod embeds every served `news_article` document again (database's review, 2026-11-29).
+  The count is not measured: this session has no access to prod's database. The gate report on the
+  clone records it (served `news_article` items and their documents in the snapshot).
+- The prod run's outcome record must name the index copy's path and the snapshot id it was
+  measured against (database's review, 2026-11-29).
