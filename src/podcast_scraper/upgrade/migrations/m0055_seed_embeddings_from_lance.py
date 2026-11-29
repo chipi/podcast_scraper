@@ -68,10 +68,14 @@ def _stored(conn: Any, model: str, keys: Set[Key]) -> Set[Key]:
 
 
 class SeedEmbeddingsFromLanceMigration(RowMigration):
+    """The 0055 seed: ``embeddings`` rows from the vectors a LanceDB index holds."""
+
     id = MIGRATION_ID
     description = "Seed corpus.embeddings from the vectors the LanceDB index already holds"
 
     def apply_rows(self, ctx: RowContext) -> RowResult:
+        """Seed every served item's vectors whose index text is the document's text, and count
+        the rest (``ctx.options["search_index"]`` names the index; refused without it)."""
         from ...search.backends.lancedb_backend import LanceDBBackend
         from ...search.rows_source import item_docs_from_rows
         from ...search.two_tier_indexer import DEFAULT_OVERLAP_TOKENS, DEFAULT_TARGET_TOKENS

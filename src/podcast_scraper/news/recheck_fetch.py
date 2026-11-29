@@ -38,6 +38,7 @@ class Validators:
     last_modified: Optional[str] = None
 
     def request_headers(self) -> Dict[str, str]:
+        """The conditional headers for the validators this holds (none when it holds none)."""
         headers: Dict[str, str] = {}
         if self.etag:
             headers["If-None-Match"] = self.etag
