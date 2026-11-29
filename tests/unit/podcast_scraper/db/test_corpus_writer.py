@@ -37,6 +37,7 @@ from podcast_scraper.db.schema import (
     corpus_revision,
     documents,
     evidence,
+    insight_support,
     insights,
     item_cards,
     search_chunks,
@@ -136,7 +137,7 @@ def test_a_podcasts_new_body_replaces_its_document_and_everything_cut_from_the_o
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     """The operator, 2026-11-29: a podcast keeps no versions. The same row takes the new body and
-    its segments; the chunks that pointed into the old body are gone. Its insights and evidence
+    its segments; the chunks and evidence that pointed into the old body are gone. Its insights
     are left to the GI sync, which rewrites them keeping their ids."""
     _write(tmp_path, BASE + ".txt", "Old words.\n")
     item = _item(conn, _source(conn))
@@ -156,7 +157,7 @@ def test_a_podcasts_new_body_replaces_its_document_and_everything_cut_from_the_o
         "segments": new.segments,
         "search_chunks": 0,
         "insights": 1,
-        "evidence": 1,
+        "evidence": 0,
     }
     conn.rollback()
 
@@ -165,7 +166,8 @@ def test_a_replace_keeps_the_items_insights_in_the_published_insight_cluster(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     """database's review of #2689: ``cluster_members.insight_id`` cascades, so a replace that
-    deleted the insights dropped them from the published build, which never got them back."""
+    deleted the insights dropped them from the published build, which never got them back. The
+    evidence goes (its char ranges name the old body), and its support rows with it."""
     _write(tmp_path, BASE + ".txt", "Old words.\n")
     item = _item(conn, _source(conn))
     [old] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
@@ -173,6 +175,10 @@ def test_a_replace_keeps_the_items_insights_in_the_published_insight_cluster(
     insight = conn.execute(
         select(insights.c.insight_id).where(insights.c.natural_id == "insight:a")
     ).scalar_one()
+    quote = conn.execute(
+        select(evidence.c.evidence_id).where(evidence.c.natural_id == "quote:a")
+    ).scalar_one()
+    conn.execute(insert(insight_support).values(insight_id=insight, evidence_id=quote, ord=0))
     build = conn.execute(
         insert(cluster_builds)
         .values(rule_version="t", state="published")
@@ -196,6 +202,11 @@ def test_a_replace_keeps_the_items_insights_in_the_published_insight_cluster(
         select(cluster_members.c.insight_id).where(cluster_members.c.build_id == build)
     ).scalars()
     assert list(members) == [insight]
+    kept = conn.execute(select(insights.c.insight_id).where(insights.c.item_id == item)).scalars()
+    assert list(kept) == [insight]
+    assert _cut_from(conn, item, new.document_id)["evidence"] == 0
+    support = conn.execute(select(func.count()).select_from(insight_support)).scalar_one()
+    assert support == 0
     conn.rollback()
 
 
