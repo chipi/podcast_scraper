@@ -217,6 +217,9 @@ class TwoTierIndexStats:
     # Nonzero on an incremental build means the corpus had reprocessed episodes whose old
     # content-keyed rows were still being served by search.
     stale_rows_pruned: int = 0
+    # The rows build only: ``embeddings`` rows deleted because a re-indexed item no longer has
+    # their object (a dropped chunk or bullet).
+    stale_vectors_deleted: int = 0
 
 
 def _dedupe_rows_by_id(tier: str, buf: List) -> None:
@@ -807,8 +810,10 @@ class _TierWriter:
     def _ensure_backend(self, buf: List[Any]) -> LanceDBBackend:
         if self.backend is None:
             # A non-English segment carries no vector (the router drops it), so the size is the
-            # first row's that has one.
-            vec_len = next((len(r.embedding) for r in buf if r.embedding), 0)
+            # first row's that has one, in any buffer: a segment flush of non-English rows only
+            # would otherwise size every tier 0.
+            rows = [*buf, *(r for b in self.buffers.values() for r in b)]
+            vec_len = next((len(r.embedding) for r in rows if r.embedding), 0)
             self.backend = LanceDBBackend(self.lance_path, embed_dim=self.embed_dim or vec_len)
         return self.backend
 

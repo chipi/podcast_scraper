@@ -31,8 +31,11 @@ from podcast_scraper.db.schema import (  # noqa: E402
     segments,
 )
 from podcast_scraper.db.settings import normalize_url  # noqa: E402
+from podcast_scraper.search import two_tier_rows  # noqa: E402
 from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend  # noqa: E402
+from podcast_scraper.search.two_tier_indexer import _TierWriter  # noqa: E402
 from podcast_scraper.search.two_tier_rows import (  # noqa: E402
+    _indexed_keys,
     build_two_tier_index_from_rows,
     embedding_key,
 )
@@ -40,6 +43,7 @@ from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: E402,F401
 from tests.unit.podcast_scraper.search.test_rows_source import (  # noqa: E402
     _full_doc,
     _REGISTRY,
+    _SPANISH,
     _transcript,
     _write,
 )
@@ -97,6 +101,31 @@ def _ids(lance: Path, tier: str, episode_id: str) -> set:
         return set()
     ep = backend._sql_str(episode_id)
     return {r["id"] for r in table.search().where(f"episode_id = '{ep}'").limit(100000).to_list()}
+
+
+def _keys(lance: Path, episode_id: str) -> set:
+    return _indexed_keys(LanceDBBackend(str(lance), embed_dim=_DIM), episode_id)
+
+
+def _vectors(engine: Engine) -> set:
+    with engine.connect() as c:
+        return set(c.execute(select(embeddings.c.kind, embeddings.c.object_id)).tuples().all())
+
+
+def _item_id(engine: Engine, natural_id: str) -> int:
+    with engine.connect() as c:
+        return int(
+            c.execute(
+                select(content_items.c.item_id).where(content_items.c.natural_id == natural_id)
+            ).scalar_one()
+        )
+
+
+def _unserve(engine: Engine, natural_id: str) -> None:
+    with engine.begin() as c:
+        c.execute(
+            update(content_items).where(content_items.c.natural_id == natural_id).values(served=0)
+        )
 
 
 def _fingerprints(engine: Engine) -> dict:
@@ -228,6 +257,10 @@ def test_a_reindexed_item_is_pruned_to_exactly_what_it_emitted(
         )
     stats = _build(engine, root, lance, embed)
     assert stats.stale_rows_pruned >= 3
+    # "(untitled)" emits no title row either, so its vector goes with the bullets'.
+    vectors = _vectors(engine)
+    assert not {(k, o) for k, o in vectors if k in ("summary", "summary_short", "episode_title")}
+    assert ("episode_description", "ep-1") in vectors
     left = _ids(lance, "aux", "ep-1")
     assert not {i for i in left if i.startswith(("bullet:", "summary_short:", "episode_title:"))}
     assert left < aux
@@ -253,6 +286,157 @@ def test_an_item_no_longer_served_loses_its_rows_and_fingerprint_when_nothing_el
         assert _ids(lance, tier, "ep-2") == set(), tier
     assert _ids(lance, "segment", "ep-1")
     assert set(_fingerprints(engine)) == {"ep-1"}
+
+
+def test_a_withdrawn_item_loses_every_vector_and_the_others_keep_theirs(
+    engine: Engine, tmp_path: Path
+) -> None:
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    gone, kept = _keys(lance, "ep-2"), _keys(lance, "ep-1")
+    assert gone and kept and gone <= _vectors(engine)
+    _unserve(engine, "ep-2")
+    _build(engine, root, lance, embed)
+    assert not gone & _vectors(engine)
+    assert kept <= _vectors(engine)
+
+
+def test_an_item_withdrawn_after_a_first_build_that_wrote_no_fingerprint_loses_its_rows(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """Its rows are in the index with no fingerprint (a build that failed after the flush)."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    with engine.begin() as c:
+        c.execute(index_fingerprints.delete().where(index_fingerprints.c.object_id == "ep-2"))
+    _unserve(engine, "ep-2")
+    _build(engine, root, lance, embed)
+    for tier in ("segment", "insight", "aux"):
+        assert _ids(lance, tier, "ep-2") == set(), tier
+
+
+def test_a_withdrawal_whose_index_cannot_be_opened_keeps_the_fingerprints(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Forgetting them would leave the rows searchable with nothing left to say they are there."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    _unserve(engine, "ep-2")
+    monkeypatch.setattr(_TierWriter, "open_existing", lambda self: None)
+    _build(engine, root, lance, embed)
+    assert set(_fingerprints(engine)) == {"ep-1", "ep-2"}
+    assert _ids(lance, "segment", "ep-2")
+
+
+def test_a_limited_walk_withdraws_nothing(engine: Engine, tmp_path: Path) -> None:
+    """It has not seen what is served, so an item outside it is not taken for withdrawn."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    _unserve(engine, "ep-2")
+    stats = _build(engine, root, lance, embed, limit_episodes=1)
+    assert stats.episodes == 1
+    assert _ids(lance, "segment", "ep-2")
+    assert set(_fingerprints(engine)) == {"ep-1", "ep-2"}
+
+
+def test_a_changed_item_that_now_emits_nothing_loses_every_row_and_vector_with_nothing_flushed(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The one re-indexed item emits nothing in any tier, so no flush opens the index; the prune
+    still runs before its new fingerprint is written."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    old = _keys(lance, "ep-2")
+    assert old
+    emptied = _item_id(engine, "ep-2")
+    real = two_tier_rows.item_docs_from_rows
+
+    def _docs(conn: Any, item_id: int, **kw: Any) -> Any:
+        return [] if item_id == emptied else real(conn, item_id, **kw)
+
+    monkeypatch.setattr(two_tier_rows, "item_docs_from_rows", _docs)
+    stats = _build(engine, root, lance, embed)
+    assert stats.episodes_skipped_unchanged == 1
+    assert stats.stale_rows_pruned > 0
+    assert stats.stale_vectors_deleted == len(old)
+    for tier in ("segment", "insight", "aux"):
+        assert _ids(lance, tier, "ep-2") == set(), tier
+    assert not old & _vectors(engine)
+
+
+def test_each_item_is_read_in_one_repeatable_read_transaction(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    seen: List[str] = []
+    real = two_tier_rows.item_docs_from_rows
+
+    def _docs(conn: Any, item_id: int, **kw: Any) -> Any:
+        seen.append(conn.get_isolation_level())
+        return real(conn, item_id, **kw)
+
+    monkeypatch.setattr(two_tier_rows, "item_docs_from_rows", _docs)
+    _build(engine, root, lance, _Embed())
+    assert seen == ["REPEATABLE READ", "REPEATABLE READ"]
+
+
+def test_a_failed_index_write_writes_no_fingerprint(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The vectors are stored, but the rows never reached LanceDB: the next build must index the
+    items again, so their fingerprints are written only after the flush."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+
+    def _refuse(self: Any, tier: str, rows: Any) -> None:
+        raise OSError("LanceDB is full")
+
+    monkeypatch.setattr(LanceDBBackend, "_upsert_many", _refuse)
+    monkeypatch.setattr(LanceDBBackend, "_replace_many", _refuse)
+    with pytest.raises(OSError, match="LanceDB is full"):
+        _build(engine, root, lance, _Embed())
+    assert _fingerprints(engine) == {}
+    assert _vectors(engine)
+
+
+def test_a_reindexed_item_in_another_language_keeps_its_untranslated_rows(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """Its chunks are ``segment_nonen`` rows, recorded as the item's segments: re-indexing it for
+    a new title prunes nothing it still emits."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _write(
+        root,
+        "0001 - Episode 1",
+        _full_doc(episode_id="ep-1", guid="guid-1", title="Episodio 1", language="es"),
+        body=_SPANISH,
+    )
+    with engine.begin() as c:
+        import_corpus(c, root, registry=_REGISTRY)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    nonen = _ids(lance, "segment_nonen", "ep-1")
+    assert nonen
+    with engine.begin() as c:
+        c.execute(
+            update(content_items)
+            .where(content_items.c.natural_id == "ep-1")
+            .values(title="Episodio 1, otra vez")
+        )
+    stats = _build(engine, root, lance, embed)
+    assert stats.episodes_skipped_unchanged == 0
+    assert _ids(lance, "segment_nonen", "ep-1") == nonen
 
 
 def test_a_build_that_fails_writes_no_fingerprint_for_what_it_did_not_index(

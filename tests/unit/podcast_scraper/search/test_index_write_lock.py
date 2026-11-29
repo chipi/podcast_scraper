@@ -105,6 +105,7 @@ def test_the_index_time_limit_is_two_hours_unless_overridden(env, expected, monk
 
 def test_the_subprocess_uses_the_resolved_limit(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("PODCAST_INDEX_TIMEOUT_SECONDS", "123")
+    monkeypatch.setenv("PODCAST_DATABASE_PIPELINE_RW_URL", "postgresql://u:p@db/corpus")
     seen: dict = {}
 
     class Done:

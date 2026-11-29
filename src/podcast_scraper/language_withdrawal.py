@@ -137,7 +137,10 @@ def format_plan(plan: WithdrawalPlan) -> str:
         lines.append("  NOTE: no search index on disk, so there is nothing to remove from")
     lines.append("")
     lines.append("  Removes their rows from the search index ONLY. The corpus is untouched, so")
-    lines.append("  this is undone by a reindex: `cli index-two-tier --output-dir <corpus>`.")
+    lines.append("  this is undone by a reindex from the corpus rows:")
+    lines.append(
+        "  `PODCAST_DATABASE_PIPELINE_RW_URL=<url> cli index-two-tier --output-dir <corpus>`."
+    )
     lines.append("  Direct links and library entries keep playing — see the module docstring.")
     return "\n".join(lines)
 

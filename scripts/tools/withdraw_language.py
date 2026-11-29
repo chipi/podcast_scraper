@@ -8,11 +8,13 @@ listeners can find and the reversal — a reindex — costs real time on a large
 
 Reversal, in full:
 
-    python -m podcast_scraper.cli index-two-tier --output-dir <corpus>
+    PODCAST_DATABASE_PIPELINE_RW_URL=<url> \
+        python -m podcast_scraper.cli index-two-tier --output-dir <corpus>
 
 That works because withdrawal removes SEARCH INDEX rows only and the index is derived from the
-corpus. See src/podcast_scraper/language_withdrawal.py for what a listener does and does not still
-see afterwards — notably that direct links keep playing.
+corpus rows (the index build reads the corpus database as pipeline_rw). See
+src/podcast_scraper/language_withdrawal.py for what a listener does and does not still see
+afterwards — notably that direct links keep playing.
 """
 
 from __future__ import annotations
@@ -63,7 +65,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"\nWithdrew {len(result.episodes)} episode(s), {result.total_rows} index row(s):")
     for tier, n in sorted(result.rows_removed.items()):
         print(f"  {tier}: {n}")
-    print("\nUndo with:\n" f"  python -m podcast_scraper.cli index-two-tier --output-dir {corpus}")
+    print(
+        "\nUndo with (the index is built from the corpus rows):\n"
+        f"  PODCAST_DATABASE_PIPELINE_RW_URL=<url> python -m podcast_scraper.cli index-two-tier"
+        f" --output-dir {corpus}"
+    )
     return 0
 
 

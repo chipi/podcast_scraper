@@ -18,7 +18,7 @@ import threading
 import time
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, TYPE_CHECKING
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, TYPE_CHECKING
 
 logger = logging.getLogger(__name__)
 
@@ -886,6 +886,30 @@ class LanceDBBackend:
         except Exception:  # noqa: BLE001 - a count failure must not fail the build
             logger.warning("count_episode_rows failed for tier=%s episode_id=%s", tier, episode_id)
             return 0
+
+    def episode_rows(self, tier: str, episode_id: str, columns: Sequence[str]) -> List[dict]:
+        """``columns`` of every row of *episode_id* in *tier*; empty when the tier does not
+        exist. For a caller that must know what a prune is about to remove."""
+        table = self._open_if_exists(tier)
+        if table is None:
+            return []
+        where = f"episode_id = '{self._sql_str(episode_id)}'"
+        count = int(table.count_rows(where))
+        if not count:
+            return []
+        return list(table.search().where(where).select(list(columns)).limit(count).to_list())
+
+    def episode_ids(self, tier: str) -> set[str]:
+        """Every ``episode_id`` with a row in *tier* (that column only is read); empty when the
+        tier does not exist."""
+        table = self._open_if_exists(tier)
+        if table is None:
+            return set()
+        count = int(table.count_rows())
+        if not count:
+            return set()
+        found = table.search().select(["episode_id"]).limit(count).to_arrow()
+        return {str(v) for v in found.column("episode_id").to_pylist() if v}
 
     def prune_episode_rows(self, tier: str, episode_id: str, keep_ids: set[str]) -> int:
         """Delete rows for *episode_id* in *tier* whose id is NOT in *keep_ids* (#1969).

@@ -16,7 +16,10 @@ What differs from the file build, by database's design:
 - a re-indexed item is pruned to exactly what it emitted, in every tier it can have rows in,
   ``segment_nonen`` too. The file build's partial-artifact guard (#2158) is not applied: an item
   read in one transaction cannot be half-written, so a smaller set is the item's real set;
-- an item that is no longer served, or no longer exists, loses its rows and its fingerprint.
+- an item that is no longer served, or no longer exists, loses its rows, its vectors and its
+  fingerprint, whether or not it has a fingerprint (a first build that failed leaves rows with
+  none); a re-indexed item loses the vectors of the objects it no longer has (a dropped chunk or
+  bullet), read from the rows the index holds for it.
 
 Storylines and news are still built from the corpus directory by the file build's own functions
 (their own steps of nf-w-public-search), so this needs ``corpus_dir`` for them.
@@ -33,10 +36,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection, Engine
 
 from .. import stage_hooks as _stage_hooks
-from ..db.embeddings import get_or_embed
+from ..db.embeddings import delete_embeddings, get_or_embed
 from ..db.engines import pipeline_rw_engine
 from ..db.schema import content_items, index_fingerprints
-from ..db.settings import pipeline_is_configured
+from ..db.settings import (  # noqa: F401 - NoCorpusDatabase is this module's to raise
+    NoCorpusDatabase,
+    require_pipeline_for_index,
+)
 from ..language_withdrawal import EPISODE_TIERS
 from ..languages import primary_language, TARGET_LANGUAGE
 from .backends.lancedb_backend import LanceDBBackend
@@ -81,7 +87,16 @@ _LOGICAL_TIER = {
     "aux": "aux",
 }
 
+#: The columns of an index row its ``embeddings`` key is read from, by physical tier.
+_KEY_COLUMNS = {
+    "segment": ("id", "episode_id"),
+    "segment_nonen": ("id", "episode_id"),
+    "insight": ("id", "episode_id", "source_id"),
+    "aux": ("id", "episode_id", "doc_type", "source_id"),
+}
+
 Embed = Callable[[List[str]], Sequence[Sequence[float]]]
+Key = Tuple[str, str]
 
 
 def embedding_key(doc_id: str, meta: dict, item_natural_id: str) -> Optional[Tuple[str, str]]:
@@ -101,6 +116,47 @@ def embedding_key(doc_id: str, meta: dict, item_natural_id: str) -> Optional[Tup
     if doc_type in _ENTITY_KINDS:
         return str(doc_type), f"{item_natural_id}#{meta['source_id']}"
     raise ValueError(f"{doc_id}: doc type {doc_type!r} has no embeddings kind")
+
+
+def _row_key(tier: str, row: Dict[str, Any]) -> Optional[Key]:
+    """The ``embeddings`` key of an index row, by :func:`embedding_key` on what the row stores;
+    ``None`` for a row with no vector (``segment_nonen``) or too little to name its object."""
+    if tier == "segment_nonen":
+        return None
+    doc_type = {"segment": "transcript", "insight": "insight"}.get(tier) or row.get("doc_type")
+    source_id = row.get("source_id")
+    if doc_type not in _ITEM_KINDS and doc_type != "transcript" and source_id is None:
+        return None
+    try:
+        return embedding_key(
+            str(row["id"]),
+            {"doc_type": doc_type, "source_id": source_id},
+            str(row["episode_id"]),
+        )
+    except ValueError:
+        return None
+
+
+def _indexed_keys(backend: Optional[LanceDBBackend], item: str) -> Set[Key]:
+    """The ``embeddings`` keys of every row the index holds for ``item``."""
+    if backend is None:
+        return set()
+    keys: Set[Key] = set()
+    for tier in EPISODE_TIERS:
+        for row in backend.episode_rows(tier, item, _KEY_COLUMNS[tier]):
+            key = _row_key(tier, row)
+            if key is not None:
+                keys.add(key)
+    return keys
+
+
+def _delete_vectors(conn: Connection, model_id: str, keys: Set[Key]) -> int:
+    by_kind: Dict[str, Set[str]] = {}
+    for kind, object_id in keys:
+        by_kind.setdefault(kind, set()).add(object_id)
+    return sum(
+        delete_embeddings(conn, kind, ids, model_id) for kind, ids in sorted(by_kind.items())
+    )
 
 
 def item_vectors(
@@ -177,13 +233,18 @@ def _prune_exactly(
 ) -> int:
     """Delete every row of each item in ``item_ids`` that this build did not emit, in every tier
     an item's rows can be in; an item that emitted nothing in a tier loses all its rows there."""
-    if writer.backend is None or not item_ids:
+    if not item_ids:
+        return 0
+    # The backend opens on a flush: a save whose items emitted nothing at all opens the index here,
+    # or their old rows would stay while their new fingerprints are written.
+    backend = writer.open_existing()
+    if backend is None:
         return 0
     pruned = 0
     for item in sorted(item_ids):
         for tier in EPISODE_TIERS:
             keep = emitted_ids[_LOGICAL_TIER[tier]].get(item, set())
-            pruned += int(writer.backend.prune_episode_rows(tier, item, set(keep)))
+            pruned += int(backend.prune_episode_rows(tier, item, set(keep)))
     return pruned
 
 
@@ -224,19 +285,42 @@ class _Pending:
 def _withdraw(
     writer: _TierWriter, engine: Engine, model_id: str, gone: Set[str], clear_requested: bool
 ) -> int:
-    """Every row and the fingerprint of each item indexed before that is not served now. The
-    index is opened for it even when nothing else changed, or the rows would outlive their
-    fingerprint and stay searchable for good."""
+    """Every row, vector and fingerprint of each item in ``gone``. The index is opened for it
+    even when nothing else changed, or the rows would outlive their fingerprint and stay
+    searchable for good; and when an index is there but cannot be opened, the fingerprints stay
+    too, so a later build still knows to withdraw the rows."""
     removed = 0
-    backend = writer.open_existing() if gone and not clear_requested else None
+    if not gone:
+        return 0
+    backend = None if clear_requested else writer.open_existing()
+    if backend is None and not clear_requested and Path(writer.lance_path).exists():
+        logger.warning(
+            "two-tier index (rows): %d item(s) to withdraw, but the index at %s cannot be opened",
+            len(gone),
+            writer.lance_path,
+        )
+        return 0
     if backend is not None:
         for item in sorted(gone):
+            with engine.begin() as conn:
+                _delete_vectors(conn, model_id, _indexed_keys(backend, item))
             for tier in EPISODE_TIERS:
                 removed += int(backend.prune_episode_rows(tier, item, keep_ids=set()))
     _forget_fingerprints(engine, ITEM, model_id, gone)
     if removed:
         logger.info("two-tier index (rows): withdrew %d row(s) of %d item(s)", removed, len(gone))
     return removed
+
+
+def _indexed_items(writer: _TierWriter, clear_requested: bool) -> Set[str]:
+    """Every item with a row in the index, fingerprinted or not."""
+    backend = None if clear_requested else writer.open_existing()
+    if backend is None:
+        return set()
+    found: Set[str] = set()
+    for tier in EPISODE_TIERS:
+        found |= backend.episode_ids(tier)
+    return found
 
 
 def _storylines(
@@ -351,6 +435,14 @@ def build_two_tier_index_from_rows(
                     stats.episodes_skipped_unchanged += 1
                     continue
                 vectors = item_vectors(conn, rows, natural_id, model_id, embed_batch)
+                if not clear_requested:
+                    current = {
+                        key
+                        for doc_id, _t, meta in rows
+                        if (key := embedding_key(doc_id, meta, natural_id)) is not None
+                    }
+                    stale = _indexed_keys(writer.open_existing(), natural_id) - current
+                    stats.stale_vectors_deleted += _delete_vectors(conn, model_id, stale)
                 grounding_text, grounding = _stage_hooks.insight_grounding_from_rows(conn, item_id)
         if backbone_changed_relpaths is not None:
             relpath = next((m.get("source_metadata_relative_path") for _, _, m in rows), None)
@@ -383,7 +475,11 @@ def build_two_tier_index_from_rows(
     stats.stale_rows_pruned += _prune_orphaned_storylines(
         writer.backend, storyline_ids, clear_requested
     )
-    gone = set() if limit_episodes is not None else set(stored) - {n for _, n in served}
+    gone = (
+        set()
+        if limit_episodes is not None
+        else (set(stored) | _indexed_items(writer, clear_requested)) - {n for _, n in served}
+    )
     stats.stale_rows_pruned += _withdraw(writer, engine, model_id, gone, clear_requested)
 
     _finalize_index_build(
@@ -399,20 +495,13 @@ def build_two_tier_index_from_rows(
     return stats
 
 
-class NoCorpusDatabase(RuntimeError):
-    """The index is built from rows, and this process was given no ``pipeline_rw`` database."""
-
-
 def build_index_from_corpus_rows(
     corpus_dir: str | Path, lance_path: str | Path, **kwargs: Any
 ) -> TwoTierIndexStats:
     """:func:`build_two_tier_index_from_rows` on this process's ``pipeline_rw`` engine: the one
     entry ``index_corpus`` and ``index-two-tier`` build through. Raises :class:`NoCorpusDatabase`
     when none is configured, rather than build an index from nothing."""
-    if not pipeline_is_configured():
-        raise NoCorpusDatabase(
-            "the search index is built from the corpus rows: set the pipeline_rw database URL"
-        )
+    require_pipeline_for_index()
     return build_two_tier_index_from_rows(
         corpus_dir, lance_path, engine=pipeline_rw_engine(), **kwargs
     )
