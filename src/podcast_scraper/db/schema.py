@@ -839,7 +839,7 @@ search_chunks = Table(
 
 _EMBEDDING_KINDS = (
     "'insight', 'quote', 'transcript', 'summary', 'summary_short', 'kg_topic', 'kg_entity', "
-    "'episode_title', 'episode_description'"
+    "'episode_title', 'episode_description', 'storyline', 'news', 'topic_label'"
 )
 
 # Keyed by the object's natural id (most kinds have no table yet); ``text_hash`` lets a re-index
@@ -861,6 +861,21 @@ embeddings = Table(
         name="embeddings_dims_check",
     ),
     Index("embeddings_model_idx", "model"),
+)
+
+# The search index build's last fingerprint per indexed object and model (corpus_0019): an object
+# whose fingerprint from rows equals it is not indexed again. ``scope`` 'item' is a content item's
+# natural id, 'storyline' a storyline's.
+index_fingerprints = Table(
+    "index_fingerprints",
+    corpus_metadata,
+    Column("scope", Text, nullable=False),
+    Column("object_id", Text, nullable=False),
+    Column("model", Text, nullable=False),
+    Column("fingerprint", Text, nullable=False),
+    Column("indexed_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    PrimaryKeyConstraint("scope", "object_id", "model", name="index_fingerprints_pkey"),
+    CheckConstraint("scope IN ('item', 'storyline')", name="index_fingerprints_scope_check"),
 )
 
 # One row (id 1), bumped last in every content transaction (DECISIONS rule 7); corpus_0007 seeds it.
@@ -1098,6 +1113,26 @@ item_entities = Table(
         "item_id",
     ),
     postgresql_with=_EDGE_STORAGE,
+)
+
+# Each node of an item's KG (corpus_0019): its index in the file's node list, the extractor's
+# importance order (strongest first), and the node's own properties as the file has them (its label,
+# name and description in this item, which the search index embeds). Every node has a row, with an
+# edge or without one.
+item_nodes = Table(
+    "item_nodes",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("entity_id", BigInteger, nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("props", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    PrimaryKeyConstraint("item_id", "entity_id", name="item_nodes_pkey"),
+    ForeignKeyConstraint(
+        ["item_id"], ["content_items.item_id"], name="item_nodes_item_fkey", ondelete="CASCADE"
+    ),
+    ForeignKeyConstraint(["entity_id"], ["entities.entity_id"], name="item_nodes_entity_fkey"),
+    CheckConstraint("position >= 0", name="item_nodes_position_check"),
+    Index("item_nodes_entity_idx", "entity_id", "item_id"),
 )
 
 person_roles = Table(

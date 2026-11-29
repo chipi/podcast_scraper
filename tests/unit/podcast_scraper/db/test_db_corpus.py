@@ -63,6 +63,8 @@ TABLES = {
     "insight_attribution",
     "item_entities",
     "person_roles",
+    "item_nodes",
+    "index_fingerprints",
     "topic_relations",
     "audio_fingerprints",
     "news_recheck_sources",
@@ -132,6 +134,7 @@ INDEXES = {
     "item_entities_entity_published_idx",
     "item_entities_entity_type_published_idx",
     "person_roles_person_idx",
+    "item_nodes_entity_idx",
     "topic_relations_a_idx",
     "topic_relations_b_idx",
     "audio_fingerprints_item_idx",
@@ -1103,6 +1106,14 @@ def test_an_embedding_is_one_per_object_and_model(conn: Connection) -> None:
     conn.rollback()
 
 
+@pytest.mark.parametrize("kind", ["storyline", "news", "topic_label"])
+def test_an_embedding_takes_the_kinds_the_index_and_the_enrichers_write(
+    conn: Connection, kind: str
+) -> None:
+    _embedding(conn, kind=kind, object_id=f"{kind}:1")
+    conn.rollback()
+
+
 @pytest.mark.parametrize(
     "fields",
     [
@@ -1751,6 +1762,42 @@ def test_a_person_role_is_one_per_item_person_and_role_of_a_known_role(conn: Con
     conn.rollback()
 
 
+def test_an_item_node_is_one_per_item_and_entity_at_a_position_and_goes_with_its_item(
+    conn: Connection,
+) -> None:
+    item, entity = _item(conn, _source(conn)), _entity(conn)
+    table = corpus_metadata.tables["corpus.item_nodes"]
+    values = {"item_id": item, "entity_id": entity, "position": 0, "props": {"label": "AI"}}
+    conn.execute(insert(table).values(values))
+    with pytest.raises(sa_exc.IntegrityError, match="item_nodes_pkey"):
+        conn.execute(insert(table).values({**values, "position": 1}))
+    conn.rollback()
+    item, entity = _item(conn, _source(conn)), _entity(conn)
+    with pytest.raises(sa_exc.IntegrityError, match="item_nodes_position_check"):
+        conn.execute(
+            insert(table).values({**values, "item_id": item, "entity_id": entity, "position": -1})
+        )
+    conn.rollback()
+    item, entity = _item(conn, _source(conn)), _entity(conn)
+    conn.execute(insert(table).values({**values, "item_id": item, "entity_id": entity}))
+    conn.execute(text("DELETE FROM corpus.content_items WHERE item_id = :i"), {"i": item})
+    assert conn.execute(text("SELECT count(*) FROM corpus.item_nodes")).scalar_one() == 0
+    conn.rollback()
+
+
+def test_an_index_fingerprint_is_one_per_scope_object_and_model(conn: Connection) -> None:
+    table = corpus_metadata.tables["corpus.index_fingerprints"]
+    values = {"scope": "item", "object_id": "episode:1", "model": "m", "fingerprint": "f"}
+    conn.execute(insert(table).values(values))
+    conn.execute(insert(table).values({**values, "scope": "storyline"}))
+    with pytest.raises(sa_exc.IntegrityError, match="index_fingerprints_pkey"):
+        conn.execute(insert(table).values(values))
+    conn.rollback()
+    with pytest.raises(sa_exc.IntegrityError, match="index_fingerprints_scope_check"):
+        conn.execute(insert(table).values({**values, "scope": "episode"}))
+    conn.rollback()
+
+
 def test_a_topic_relation_is_per_build_and_kind_between_two_distinct_topics(
     conn: Connection,
 ) -> None:
@@ -1816,7 +1863,7 @@ def test_the_edge_tables_vacuum_and_analyse_at_crfc_005s_scale_factors(conn: Con
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0018_person_top_topics"]
+    assert scripts.get_heads() == ["corpus_0019_item_nodes"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -1836,8 +1883,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0016_rankings",
         "corpus_0017_insight_fields",
         "corpus_0018_person_top_topics",
+        "corpus_0019_item_nodes",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0018_person_top_topics"
+    assert migrate.head_revision("corpus") == "corpus_0019_item_nodes"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -1906,6 +1954,15 @@ def restore_corpus(conn: Connection) -> Iterator[None]:
     yield
     conn.rollback()
     conn.execute(text("DELETE FROM corpus.schema_history WHERE revision LIKE '9999%'"))
+    # A test that deletes the head's history row takes the upgrade's own with it: put one back, or
+    # the next test on this worker reads a corpus ahead of this code as "unknown".
+    conn.execute(
+        text(
+            "INSERT INTO corpus.schema_history (revision) SELECT CAST(:r AS text) WHERE NOT EXISTS "
+            "(SELECT 1 FROM corpus.schema_history WHERE revision = :r)"
+        ),
+        {"r": head},
+    )
     _set_corpus_revision(conn, head)
 
 
@@ -2046,9 +2103,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0016_rankings",
             "corpus_0017_insight_fields",
             "corpus_0018_person_top_topics",
+            "corpus_0019_item_nodes",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=18)
+        rows = migrate.history_rows(url, "corpus", limit=19)
         assert [r["revision"] for r in rows] == [
+            "corpus_0019_item_nodes",
             "corpus_0018_person_top_topics",
             "corpus_0017_insight_fields",
             "corpus_0016_rankings",
@@ -2129,7 +2188,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 18]
+        assert sorted(len(r) for r in results) == [0, 19]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()
@@ -2178,8 +2237,8 @@ def test_the_two_plane_upgrades_prod_runs_apply_corpus_once(url: str) -> None:
             assert f"schema corpus: {head} (head {head})" in done.stdout
             first = plane == "player"
             assert ("corpus_0001_bookkeeping" in done.stdout.split("schema corpus:")[1]) is first
-        revisions = [r["revision"] for r in migrate.history_rows(url, "corpus", limit=19)]
-        assert len(revisions) == 18
+        revisions = [r["revision"] for r in migrate.history_rows(url, "corpus", limit=20)]
+        assert len(revisions) == 19
     finally:
         admin.dispose()
         migrate.upgrade(url, "operator")
