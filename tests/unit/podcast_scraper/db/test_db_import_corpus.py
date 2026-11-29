@@ -201,6 +201,61 @@ def test_an_episodes_kg_gives_its_entities_edges_and_roles(
     conn.rollback()
 
 
+def test_a_byline_author_is_a_person_role_from_its_participates_in_edge(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """corpus_0021: news/graph.py writes a byline author as a Person with no role and a
+    PARTICIPATES_IN edge with role author, which news_items.item_kg reads. Only that shape is an
+    author: another role on the edge, or a non-person source, is not."""
+    from podcast_scraper.db import intents
+
+    _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
+    natural_id = "flightcast:01"
+    kg = _kg(natural_id)
+    item = f"episode:{natural_id}"
+    kg["nodes"] += [
+        {"id": "person:bo", "type": "Person", "properties": {"name": "Bo"}},
+        {"id": "person:cy", "type": "Person", "properties": {"name": "Cy"}},
+    ]
+    kg["edges"] += [
+        {
+            "type": "PARTICIPATES_IN",
+            "from": "person:bo",
+            "to": item,
+            "properties": {"role": "author"},
+        },
+        {
+            "type": "PARTICIPATES_IN",
+            "from": "person:cy",
+            "to": item,
+            "properties": {"role": "speaker"},
+        },
+        {
+            "type": "PARTICIPATES_IN",
+            "from": "topic:ai",
+            "to": item,
+            "properties": {"role": "author"},
+        },
+        {
+            "type": "PARTICIPATES_IN",
+            "from": "person:cy",
+            "to": "podcast:show",
+            "properties": {"role": "author"},
+        },
+    ]
+    _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert report.person_roles == 2
+    assert _kg_rows(conn)["roles"] == [("person:ann", "host"), ("person:bo", "author")]
+    item_id = conn.execute(text("SELECT item_id FROM corpus.content_items")).scalar_one()
+    carried = {
+        (r["natural_id"], r["role"])
+        for r in intents.item_entities_of(conn, [item_id], roles=["author"])
+    }
+    assert carried == {("person:bo", "author")}
+    conn.rollback()
+
+
 def _kg_rows(conn: Connection) -> dict[str, Any]:  # noqa: F811
     def rows(sql: str) -> list[tuple[Any, ...]]:
         return [tuple(r) for r in conn.execute(text(sql)).all()]

@@ -11,7 +11,9 @@ writes, in the caller's transaction:
   ``contributes_to`` row for each ``CONTRIBUTES_TO`` edge from an entity (a host or guest of the
   show), with the item's ``published_at`` and ``content_type`` copied on (§3.4, run 2);
 - ``person_roles``: each Person node's ``role`` when it is one ``kg.speaker_coherence`` knows
-  (host, guest, mentioned), the value ``app_momentum``'s people list reads today;
+  (host, guest, mentioned), the value ``app_momentum``'s people list reads today, and ``author``
+  for a news byline: a Person whose ``PARTICIPATES_IN`` edge to the item carries
+  ``role: author`` (corpus_0021);
 - ``item_nodes``: every entity node, with or without an edge, with its index in the file's node
   list (the extraction lists entities strongest first, ``kg/llm_extract.py``) and its own
   properties in this item, which the search index embeds (corpus_0019).
@@ -48,6 +50,8 @@ ENTITY_NODES = frozenset({"Person", "Organization", "Topic", "Object"})
 EDGE_ROLES = {"MENTIONS": "mentions", "CONTRIBUTES_TO": "contributes_to"}
 #: ``kg/speaker_coherence.py`` KNOWN_ROLES (corpus_0009's ``person_roles_role_check``).
 PERSON_ROLES = frozenset({"host", "guest", "mentioned"})
+#: A news byline's role, carried on its ``PARTICIPATES_IN`` edge, not on the node (corpus_0021).
+AUTHOR = "author"
 
 
 @dataclass(frozen=True)
@@ -84,6 +88,19 @@ def read_kg(path: Path, language: Optional[str] = None) -> dict[str, Any]:
     return kg_as_v3(doc, language=language)
 
 
+def _is_byline(
+    edge: Mapping[str, Any], rows: Mapping[str, Mapping[str, Any]], items: set[str]
+) -> bool:
+    """A news article's byline: ``PARTICIPATES_IN`` with ``role: author`` from a Person to the
+    item, as ``news/graph.py`` writes it and ``news_items.item_kg`` reads it."""
+    if edge.get("type") != "PARTICIPATES_IN" or edge.get("to") not in items:
+        return False
+    props = edge.get("properties")
+    role = str((props if isinstance(props, Mapping) else {}).get("role") or "").strip().lower()
+    row = rows.get(str(edge.get("from")))
+    return role == AUTHOR and row is not None and row["type"] == "person"
+
+
 def import_kg(
     conn: Connection,
     item_id: int,
@@ -116,8 +133,12 @@ def import_kg(
     # The item is the file's ContentItem node: its id is the root ``item_id`` with the type's
     # prefix (``episode:...``), so the root value is not compared.
     items = {i for i, n in nodes.items() if n.get("type") == "ContentItem"}
+    authors: set[tuple[str, str]] = set()
     for edge in kg.get("edges") or []:
         if not isinstance(edge, Mapping):
+            continue
+        if _is_byline(edge, rows, items):
+            authors.add((str(edge["from"]), AUTHOR))
             continue
         role = EDGE_ROLES.get(str(edge.get("type")))
         if role is None:
@@ -134,7 +155,7 @@ def import_kg(
             continue
         edges.add((source, role))
 
-    roles: set[tuple[str, str]] = set()
+    roles: set[tuple[str, str]] = set(authors)
     for written_id, row in rows.items():
         props = nodes[written_id].get("properties")
         role = str((props or {}).get("role") or "").strip().lower()

@@ -1023,7 +1023,7 @@ corpus_revision = Table(
 _EDGE_STORAGE = {"autovacuum_vacuum_scale_factor": 0.01, "autovacuum_analyze_scale_factor": 0.005}
 _INSIGHT_TYPES = "'claim', 'recommendation', 'observation', 'question', 'unknown'"
 _MENTION_KINDS = "'ABOUT', 'MENTIONS_PERSON', 'MENTIONS_ORG', 'MENTIONS_OBJECT'"
-_PERSON_ROLES = "'host', 'guest', 'mentioned'"
+_PERSON_ROLES = "'host', 'guest', 'mentioned', 'author'"
 _ROUTING_TAGS = "'surface', 'connect', 'drop'"
 
 insights = Table(
