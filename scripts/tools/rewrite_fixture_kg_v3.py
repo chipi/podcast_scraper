@@ -127,10 +127,12 @@ def write_kg(path: Path, kg: Mapping[str, Any], language: Optional[str]) -> List
 
 
 def write_extracted_topics(corpus: Path, found: Mapping[str, List[str]]) -> None:
-    """The corpus's ``ground_truth/extracted_topics.json``, one entry per KG file with any."""
+    """The corpus's ``ground_truth/extracted_topics.json``, one entry per KG file with any: a file
+    with no extracted topic has no entry, as the rewrite above writes it."""
     path = corpus / EXTRACTED_TOPICS
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(dump_json(dict(sorted(found.items()))), encoding="utf-8")
+    kept = {key: ids for key, ids in sorted(found.items()) if ids}
+    path.write_text(dump_json(kept), encoding="utf-8")
 
 
 def _extracted_file(corpus: Path, found: Dict[str, List[str]]) -> Dict[str, List[str]]:
