@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Iterator, List, Sequence
 
 import pytest
-from sqlalchemy import create_engine, select, text, update
+from sqlalchemy import create_engine, delete, select, update
 from sqlalchemy.engine import Engine
 
 pytestmark = [pytest.mark.integration]
@@ -24,8 +24,11 @@ from podcast_scraper.db.schema import (  # noqa: E402
     content_items,
     corpus_metadata,
     corpus_revision,
+    documents,
     embeddings,
     index_fingerprints,
+    search_chunks,
+    segments,
 )
 from podcast_scraper.db.settings import normalize_url  # noqa: E402
 from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend  # noqa: E402
@@ -194,8 +197,8 @@ def test_an_item_that_emits_nothing_in_a_tier_loses_every_row_it_had_there(
         item_id = c.execute(
             select(content_items.c.item_id).where(content_items.c.natural_id == "ep-1")
         ).scalar_one()
-        for table in ("search_chunks", "segments", "documents"):
-            c.execute(text(f"DELETE FROM corpus.{table} WHERE item_id = :i"), {"i": item_id})
+        for table in (search_chunks, segments, documents):
+            c.execute(delete(table).where(table.c.item_id == item_id))
     _build(engine, root, lance, embed)
     assert _ids(lance, "segment", "ep-1") == set()
     assert _ids(lance, "aux", "ep-1")
