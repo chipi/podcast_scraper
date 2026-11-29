@@ -72,6 +72,7 @@ from podcast_scraper.db.importers.corpus_enrichments import import_enrichments
 from podcast_scraper.db.importers.corpus_fingerprints import import_fingerprints
 from podcast_scraper.db.importers.corpus_groupings import import_groupings
 from podcast_scraper.db.importers.corpus_kg import import_kg, KgWritten, read_kg
+from podcast_scraper.db.importers.corpus_meta import import_corpus_meta
 from podcast_scraper.db.importers.podcast_modules import (
     import_item_sidecars,
     import_podcast_modules,
@@ -105,6 +106,7 @@ class ImportReport:
     word_timings: int = 0
     ad_maps: int = 0
     sidecars: int = 0
+    meta_keys: int = 0
     by_kind: collections.Counter[str] = field(default_factory=collections.Counter)
     refused: list[tuple[str, str]] = field(default_factory=list)
     #: Optional per-item files left out, with why; their item was imported.
@@ -373,6 +375,9 @@ def import_corpus(
     fingerprints = import_fingerprints(conn, root, sources_by_relpath)
     report.fingerprints = fingerprints.rows
     report.refused.extend(fingerprints.refused)
+    meta = import_corpus_meta(conn, root)
+    report.meta_keys = len(meta.keys)
+    report.refused.extend(meta.refused)
     if derived:
         from podcast_scraper import stage_hooks
 
