@@ -389,17 +389,26 @@ class MissingInsightRowsHook(NoCorpusDatabase):
     it fails rather than skips (database, 2026-11-29)."""
 
 
-def _require_insight_rows_hook(engine: Engine) -> None:
+def missing_insight_rows_hook(conn: Connection) -> Optional[str]:
+    """Why the documents made from rows would leave out the corpus's insights and quotes: it has
+    GI rows and no loaded stage provides ``index_rows_from_rows``; ``None`` when they would not.
+    The build refuses on it (and the 0055 seed)."""
     if _stage_hooks.provides_index_rows_from_rows():
-        return
+        return None
+    if conn.execute(select(insights.c.insight_id).limit(1)).first() is None:
+        return None
+    return (
+        "the corpus has GI rows, and no installed extension provides the "
+        "index_rows_from_rows stage hook: the documents would hold no insights or quotes "
+        "(install the extension that owns GI, so its entry point registers the hook)"
+    )
+
+
+def _require_insight_rows_hook(engine: Engine) -> None:
     with engine.connect() as conn:
-        has_gi = conn.execute(select(insights.c.insight_id).limit(1)).first() is not None
-    if has_gi:
-        raise MissingInsightRowsHook(
-            "the corpus has GI rows, and no installed extension provides the "
-            "index_rows_from_rows stage hook: the index would hold no insights or quotes "
-            "(install the extension that owns GI, so its entry point registers the hook)"
-        )
+        why = missing_insight_rows_hook(conn)
+    if why is not None:
+        raise MissingInsightRowsHook(why)
 
 
 def build_two_tier_index_from_rows(
