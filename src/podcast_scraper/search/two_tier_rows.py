@@ -147,7 +147,10 @@ def _sweep_vectors(engine: Engine, model_id: str, live: Set[Key], started: Any) 
     The live set is every key the full walk made, skipped items included, so what goes does not
     depend on what the index held: a deleted or cleared index (``index-two-tier`` always clears)
     loses nothing it needed and keeps nothing it does not. A vector written since ``started`` is
-    kept: another writer may have stored it for an item this walk has not seen."""
+    kept: another writer may have stored it for an item this walk has not seen.
+
+    The one narrow loss: an item that becomes served after ``_served_items`` is read, with vectors
+    stored before ``started``, loses them here; the next build embeds them again."""
     dead: Set[Key] = set()
     with engine.connect() as conn:
         found = conn.execution_options(stream_results=True, yield_per=10000).execute(
