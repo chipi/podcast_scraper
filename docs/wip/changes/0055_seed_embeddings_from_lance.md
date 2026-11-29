@@ -340,6 +340,7 @@ Verdict: GO WITH CONDITIONS
 - **Condition 4:** section 10 done before the prod apply.
 
 **Outcome (2026-11-30):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 3a525cc59 (clean tree): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome 41ce3cc6110f6f8dc397441303a1c2749f576254b50d21cd5623b0b0204a4d90.
+`make ci-fast` on 5aa9fbb1c, the commit holding it: `MAKE_EXIT=0`, `11578 passed, 86 skipped` (log `/work/closelistening/.pytest-tmp/ci-fast-0055-5aa9fbb1.log`).
 
 ## 9. Operator review
 
