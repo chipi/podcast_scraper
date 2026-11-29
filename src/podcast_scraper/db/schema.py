@@ -252,6 +252,13 @@ def _surrogate(name: str) -> Column[int]:
     return Column(name, BigInteger, Identity(), primary_key=True)
 
 
+_VOICE_TYPES = "'person', 'cameo', 'commercial', 'unknown', 'unidentified'"
+_SIDECAR_KINDS = (
+    "'speaker_diagnostics', 'asr', 'translation', 'context', 'turns', 'audioref', "
+    "'audio_time_map'"
+)
+
+
 # Which migration ran, its dry run included, and the rows it changed: the undo reads the receipts.
 corpus_migrations = Table(
     "corpus_migrations",
@@ -333,6 +340,7 @@ ingestion_runs = Table(
     Column("status", Text, nullable=False, server_default=text("'running'")),
     Column("finished_at", DateTime(timezone=True), nullable=True),
     _created_at(),
+    Column("summary", JSONB, nullable=True),
     UniqueConstraint("natural_id", name="ingestion_runs_natural_id_key"),
     Index("ingestion_runs_created_idx", text("created_at DESC")),
     Index("ingestion_runs_source_idx", "source_id"),
@@ -375,7 +383,17 @@ processing_stages = Table(
     Column("git_sha", Text, nullable=True),
     Column("run_id", BigInteger, ForeignKey("ingestion_runs.run_id"), nullable=True),
     _created_at(),
+    # An item's processing manifest is its stage rows (corpus_0020).
+    Column(
+        "item_id",
+        BigInteger,
+        ForeignKey("content_items.item_id", name="processing_stages_item_fkey", ondelete="CASCADE"),
+        nullable=True,
+    ),
+    Column("status", Text, nullable=True),
+    Column("detail", JSONB, nullable=True),
     Index("processing_stages_run_idx", "run_id"),
+    Index("processing_stages_item_idx", "item_id", "stage"),
 )
 
 enrichment_runs = Table(
@@ -387,6 +405,7 @@ enrichment_runs = Table(
     Column("status", Text, nullable=False, server_default=text("'running'")),
     Column("finished_at", DateTime(timezone=True), nullable=True),
     _created_at(),
+    Column("summary", JSONB, nullable=True),
     UniqueConstraint("natural_id", name="enrichment_runs_natural_id_key"),
     Index("enrichment_runs_created_idx", text("created_at DESC")),
 )
@@ -402,6 +421,8 @@ jobs = Table(
     Column("cursor", JSONB, nullable=True),
     _created_at(),
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("detail", JSONB, nullable=True),
+    Column("finished_at", DateTime(timezone=True), nullable=True),
     UniqueConstraint("natural_id", name="jobs_natural_id_key"),
     Index("jobs_created_idx", text("created_at DESC")),
 )
@@ -787,6 +808,12 @@ segments = Table(
     Column("end_ms", Integer, nullable=True),
     Column("speaker_id", BigInteger, nullable=True),
     Column("text", Text, nullable=False),
+    # What Player shows per segment (corpus_0020): the voice's label and type, its role, and the
+    # segment's id in its source list.
+    Column("speaker_label", Text, nullable=True),
+    Column("voice_type", Text, nullable=True),
+    Column("speaker_role", Text, nullable=True),
+    Column("source_segment_id", Text, nullable=True),
     PrimaryKeyConstraint("item_id", "document_id", "seq", name="segments_pkey"),
     ForeignKeyConstraint(
         ["item_id", "document_id"],
@@ -799,6 +826,9 @@ segments = Table(
     ),
     CheckConstraint(
         "start_ms IS NULL OR end_ms IS NULL OR end_ms >= start_ms", name="segments_span_check"
+    ),
+    CheckConstraint(
+        f"voice_type IS NULL OR voice_type IN ({_VOICE_TYPES})", name="segments_voice_type_check"
     ),
     Index("segments_speaker_idx", "speaker_id"),
     postgresql_partition_by="HASH (item_id)",
@@ -876,6 +906,105 @@ index_fingerprints = Table(
     Column("indexed_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     PrimaryKeyConstraint("scope", "object_id", "model", name="index_fingerprints_pkey"),
     CheckConstraint("scope IN ('item', 'storyline')", name="index_fingerprints_scope_check"),
+)
+
+# An item's document a stage reads whole, one per item and kind (corpus_0020): what its JSON
+# sidecar file held.
+item_sidecars = Table(
+    "item_sidecars",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("body", JSONB, nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    PrimaryKeyConstraint("item_id", "kind", name="item_sidecars_pkey"),
+    ForeignKeyConstraint(
+        ["item_id"], ["content_items.item_id"], name="item_sidecars_item_fkey", ondelete="CASCADE"
+    ),
+    CheckConstraint(f"kind IN ({_SIDECAR_KINDS})", name="item_sidecars_kind_check"),
+)
+
+# A run's or an item's failure as ``corpus_incidents.jsonl`` held it (corpus_0020).
+corpus_incidents = Table(
+    "corpus_incidents",
+    corpus_metadata,
+    _surrogate("incident_id"),
+    Column(
+        "run_id",
+        BigInteger,
+        ForeignKey("ingestion_runs.run_id", name="corpus_incidents_run_fkey", ondelete="SET NULL"),
+        nullable=True,
+    ),
+    Column("scope", Text, nullable=False),
+    Column("category", Text, nullable=False),
+    Column("stage", Text, nullable=True),
+    Column("exception_type", Text, nullable=True),
+    Column("message", Text, nullable=True),
+    Column("feed_url", Text, nullable=True),
+    Column("episode_id", Text, nullable=True),
+    _created_at(),
+    Index("corpus_incidents_created_idx", text("created_at DESC")),
+    Index("corpus_incidents_run_idx", "run_id"),
+)
+
+# An item parked after repeated failures, until it is released (``parked_episodes.json``).
+parked_items = Table(
+    "parked_items",
+    corpus_metadata,
+    Column("park_key", Text, primary_key=True),
+    Column("feed_url", Text, nullable=True),
+    Column("stage", Text, nullable=True),
+    Column("failures", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("parked_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("released_at", DateTime(timezone=True), nullable=True),
+)
+
+# A source's events, which ``show_metadata`` reads (``show_events/*.jsonl``).
+source_events = Table(
+    "source_events",
+    corpus_metadata,
+    _surrogate("event_id"),
+    Column(
+        "source_id",
+        BigInteger,
+        ForeignKey("sources.source_id", name="source_events_source_fkey", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column(
+        "run_id",
+        BigInteger,
+        ForeignKey("ingestion_runs.run_id", name="source_events_run_fkey", ondelete="SET NULL"),
+        nullable=True,
+    ),
+    Column("event", JSONB, nullable=False),
+    _created_at(),
+    Index("source_events_source_idx", "source_id", "created_at"),
+    Index("source_events_run_idx", "run_id"),
+)
+
+# One search, its time and type only (``search/query_log.jsonl``).
+search_queries = Table(
+    "search_queries",
+    corpus_metadata,
+    _surrogate("query_id"),
+    Column("at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("query_type", Text, nullable=False),
+    Index("search_queries_at_idx", "at"),
+)
+
+# Topic consensus's pair cache (``topic_consensus.pairs_cache.json``): one insight pair's cosine
+# and contradiction per model, the pair keyed by the insights' natural ids as the cache keys it.
+# A null contradiction is a pair that never reached NLI.
+nli_scores = Table(
+    "nli_scores",
+    corpus_metadata,
+    Column("insight_a", Text, nullable=False),
+    Column("insight_b", Text, nullable=False),
+    Column("model", Text, nullable=False),
+    Column("cosine", REAL, nullable=False),
+    Column("contradiction", REAL, nullable=True),
+    _created_at(),
+    PrimaryKeyConstraint("insight_a", "insight_b", "model", name="nli_scores_pkey"),
 )
 
 # One row (id 1), bumped last in every content transaction (DECISIONS rule 7); corpus_0007 seeds it.

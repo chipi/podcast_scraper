@@ -65,6 +65,12 @@ TABLES = {
     "person_roles",
     "item_nodes",
     "index_fingerprints",
+    "item_sidecars",
+    "corpus_incidents",
+    "parked_items",
+    "source_events",
+    "search_queries",
+    "nli_scores",
     "topic_relations",
     "audio_fingerprints",
     "news_recheck_sources",
@@ -96,6 +102,12 @@ INDEXES = {
     "run_item_outcomes_run_idx",
     "run_item_outcomes_item_idx",
     "processing_stages_run_idx",
+    "processing_stages_item_idx",
+    "corpus_incidents_created_idx",
+    "corpus_incidents_run_idx",
+    "source_events_source_idx",
+    "source_events_run_idx",
+    "search_queries_at_idx",
     "enrichment_runs_created_idx",
     "jobs_created_idx",
     "job_leases_expires_idx",
@@ -1798,6 +1810,84 @@ def test_an_index_fingerprint_is_one_per_scope_object_and_model(conn: Connection
     conn.rollback()
 
 
+def test_an_item_sidecar_is_one_per_item_and_kind_and_goes_with_its_item(
+    conn: Connection,
+) -> None:
+    item = _item(conn, _source(conn))
+    table = corpus_metadata.tables["corpus.item_sidecars"]
+    values = {"item_id": item, "kind": "translation", "body": {"status": "done"}}
+    conn.execute(insert(table).values(values))
+    conn.execute(insert(table).values({**values, "kind": "audio_time_map"}))
+    with pytest.raises(sa_exc.IntegrityError, match="item_sidecars_pkey"):
+        conn.execute(insert(table).values(values))
+    conn.rollback()
+    item = _item(conn, _source(conn))
+    with pytest.raises(sa_exc.IntegrityError, match="item_sidecars_kind_check"):
+        conn.execute(insert(table).values({**values, "item_id": item, "kind": "manifest"}))
+    conn.rollback()
+    item = _item(conn, _source(conn))
+    conn.execute(insert(table).values({**values, "item_id": item}))
+    conn.execute(text("DELETE FROM corpus.content_items WHERE item_id = :i"), {"i": item})
+    assert conn.execute(text("SELECT count(*) FROM corpus.item_sidecars")).scalar_one() == 0
+    conn.rollback()
+
+
+def test_a_processing_stage_row_is_an_items_manifest_entry_and_goes_with_its_item(
+    conn: Connection,
+) -> None:
+    item = _item(conn, _source(conn))
+    table = corpus_metadata.tables["corpus.processing_stages"]
+    conn.execute(
+        insert(table).values(
+            {"stage": "summary", "item_id": item, "status": "ok", "detail": {"ms": 12}}
+        )
+    )
+    conn.execute(text("DELETE FROM corpus.content_items WHERE item_id = :i"), {"i": item})
+    assert conn.execute(text("SELECT count(*) FROM corpus.processing_stages")).scalar_one() == 0
+    conn.rollback()
+
+
+def test_a_segment_voice_type_is_one_of_the_five_or_null(conn: Connection) -> None:
+    columns = corpus_metadata.tables["corpus.segments"].c
+    assert {"speaker_label", "voice_type", "speaker_role", "source_segment_id"} <= set(
+        columns.keys()
+    )
+    check = conn.execute(
+        text(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+            "WHERE conname = 'segments_voice_type_check' "
+            "AND conrelid = 'corpus.segments'::regclass"
+        )
+    ).scalar_one()
+    for value in ("person", "cameo", "commercial", "unknown", "unidentified"):
+        assert f"'{value}'" in check
+    assert "IS NULL" in check
+
+
+def test_a_source_event_goes_with_its_source_and_outlives_its_run(conn: Connection) -> None:
+    source = _source(conn)
+    run = conn.execute(
+        text("INSERT INTO corpus.ingestion_runs (natural_id) VALUES ('r1') RETURNING run_id")
+    ).scalar_one()
+    table = corpus_metadata.tables["corpus.source_events"]
+    conn.execute(insert(table).values({"source_id": source, "run_id": run, "event": {"e": 1}}))
+    conn.execute(text("DELETE FROM corpus.ingestion_runs WHERE run_id = :r"), {"r": run})
+    assert conn.execute(text("SELECT run_id FROM corpus.source_events")).scalar_one() is None
+    conn.execute(text("DELETE FROM corpus.sources WHERE source_id = :s"), {"s": source})
+    assert conn.execute(text("SELECT count(*) FROM corpus.source_events")).scalar_one() == 0
+    conn.rollback()
+
+
+def test_an_nli_score_is_one_per_pair_and_model(conn: Connection) -> None:
+    table = corpus_metadata.tables["corpus.nli_scores"]
+    values = {"insight_a": "i:1", "insight_b": "i:2", "model": "m@1", "cosine": 0.9}
+    conn.execute(insert(table).values(values))
+    conn.execute(insert(table).values({**values, "model": "m@2", "contradiction": 0.1}))
+    with pytest.raises(sa_exc.IntegrityError, match="nli_scores_pkey"):
+        conn.execute(insert(table).values(values))
+    conn.rollback()
+
+
 def test_a_topic_relation_is_per_build_and_kind_between_two_distinct_topics(
     conn: Connection,
 ) -> None:
@@ -1863,7 +1953,7 @@ def test_the_edge_tables_vacuum_and_analyse_at_crfc_005s_scale_factors(conn: Con
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0019_item_nodes"]
+    assert scripts.get_heads() == ["corpus_0020_no_files"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -1884,8 +1974,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0017_insight_fields",
         "corpus_0018_person_top_topics",
         "corpus_0019_item_nodes",
+        "corpus_0020_no_files",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0019_item_nodes"
+    assert migrate.head_revision("corpus") == "corpus_0020_no_files"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2104,9 +2195,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0017_insight_fields",
             "corpus_0018_person_top_topics",
             "corpus_0019_item_nodes",
+            "corpus_0020_no_files",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=19)
+        rows = migrate.history_rows(url, "corpus", limit=20)
         assert [r["revision"] for r in rows] == [
+            "corpus_0020_no_files",
             "corpus_0019_item_nodes",
             "corpus_0018_person_top_topics",
             "corpus_0017_insight_fields",
@@ -2188,7 +2281,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 19]
+        assert sorted(len(r) for r in results) == [0, 20]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()
@@ -2237,8 +2330,8 @@ def test_the_two_plane_upgrades_prod_runs_apply_corpus_once(url: str) -> None:
             assert f"schema corpus: {head} (head {head})" in done.stdout
             first = plane == "player"
             assert ("corpus_0001_bookkeeping" in done.stdout.split("schema corpus:")[1]) is first
-        revisions = [r["revision"] for r in migrate.history_rows(url, "corpus", limit=20)]
-        assert len(revisions) == 19
+        revisions = [r["revision"] for r in migrate.history_rows(url, "corpus", limit=21)]
+        assert len(revisions) == 20
     finally:
         admin.dispose()
         migrate.upgrade(url, "operator")
