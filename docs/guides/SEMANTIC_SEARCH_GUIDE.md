@@ -54,6 +54,13 @@ no fallback).
     served item or storyline has any more, and that was stored before the build started, is
     deleted, whatever the index held (a deleted or cleared index leaves no dead vector behind).
     The build logs the size of that key set and the peak RSS after each walk.
+  - The insight and quote documents come only from an extension's `index_rows_from_rows` stage
+    hook, which its package entry point registers. A corpus with GI rows and no package
+    providing that hook is refused with `MissingInsightRowsHook` (exit 2 from `index-two-tier`,
+    an error from the pipeline's index step) before anything is written. The alternative would
+    be an index with no insights or quotes. Install the GI extension as a package; a checkout on
+    `PYTHONPATH` alone registers no entry point. A corpus with no GI rows (public alone) builds
+    without it.
   - Derive the relational edges into the corpus (`Person→Insight`, `MENTIONS`, `HAS_EPISODE`; #874):
     `make enrich-relational-edges CORPUS_DIR=<corpus>`, a target of the extension's Makefile (not in
     this repository's Makefile).
