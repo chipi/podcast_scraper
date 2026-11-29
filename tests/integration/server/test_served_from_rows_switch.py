@@ -95,6 +95,76 @@ def test_on_the_catalog_is_served_with_the_corpus_dir_absent(
     assert not missing.exists()
 
 
+def test_on_the_app_starts_and_stops_with_the_corpus_dir_absent_and_serves_ops_usage(
+    missing: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lifespan runs (startup and shutdown), with the operator APIs on as a deployment has
+    them; ``/ops/corpus/usage`` walked the directory and raised on its absence."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setenv("APP_DATA_DIR", str(missing.parent / "app-data"))
+    app = create_app(
+        missing,
+        static_dir=False,
+        enable_feeds_api=True,
+        enable_operator_config_api=True,
+        enable_jobs_api=True,
+    )
+    with corpus_rows_settled(), TestClient(app, raise_server_exceptions=False) as client:
+        usage = client.get("/api/ops/corpus/usage")
+        episodes = client.get("/api/corpus/episodes", params={"path": str(missing)})
+    assert usage.status_code == 200, usage.text
+    assert usage.json()["total_bytes"] == 0
+    assert episodes.status_code == 200, episodes.text
+
+
+def test_on_ops_usage_is_empty_with_the_corpus_dir_absent(
+    missing: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``/ops/corpus/usage`` walks the directory; absent, it raised (a 500)."""
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    client = TestClient(create_app(missing, static_dir=False), raise_server_exceptions=False)
+    r = client.get("/api/ops/corpus/usage")
+    assert not missing.exists()
+    assert r.status_code == 200, r.text
+    assert r.json() == {"total_bytes": 0, "by_directory": []}
+
+
+def test_off_the_cache_token_is_still_the_corpus_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    (tmp_path / "corpus_run_summary.json").write_text("{}", encoding="utf-8")
+    os.utime(tmp_path / "corpus_run_summary.json", (1_000_000, 1_000_000))
+    assert perf_cache.corpus_mtime(tmp_path) == 1_000_000
+
+
+def test_on_the_news_token_still_moves_with_a_news_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The corpus token is a hash up to 2**52 served from rows: combined by ``max`` with folder
+    times (about 1.7e9) it always won, and a news item's rights changing never showed."""
+    import os
+    import time
+
+    from podcast_scraper.server import news_access
+
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(perf_cache, "corpus_mtime", lambda _root: float(2**51))
+    meta = tmp_path / "sources" / "news_article" / "pub" / "run_1" / "metadata"
+    meta.mkdir(parents=True)
+    # Later than the publisher registry file's own time, which is a stamp too.
+    later = time.time() + 1000
+    os.utime(meta, (later, later))
+    before = news_access._news_token(tmp_path)
+    os.utime(meta, (later + 1000, later + 1000))
+    assert news_access._news_token(tmp_path) != before
+
+
 def test_on_the_cache_token_is_the_rows_and_a_revision_bump_moves_it(
     missing: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
