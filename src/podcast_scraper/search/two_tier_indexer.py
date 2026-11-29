@@ -477,22 +477,31 @@ def _append_storyline_rows(
         logger.debug("storylines unchanged (%d row(s)) — skipping embed", len(rows))
         return 0, ids
 
-    for doc_id, text, meta in rows:
-        aux_buf.append(
-            AuxDocument(
-                id=doc_id,
-                text=text,
-                show_id="",
-                episode_id="",
-                doc_type=str(meta["doc_type"]),
-                publish_date=None,
-                source_id=meta.get("source_id"),
-                embedding=_embed(text, model_id, allow_download=allow_download),
-            )
+    aux_buf.extend(
+        storyline_documents(
+            rows, lambda _doc_id, text, _meta: _embed(text, model_id, allow_download=allow_download)
         )
+    )
     if rows:
         logger.info("indexed %d storyline row(s)", len(rows))
     return len(rows), ids
+
+
+def storyline_documents(rows: List[Tuple[str, str, dict]], vector: "Vector") -> List[AuxDocument]:
+    """The storyline rows as aux documents: one corpus-wide row each, no ``episode_id``."""
+    return [
+        AuxDocument(
+            id=doc_id,
+            text=text,
+            show_id="",
+            episode_id="",
+            doc_type=str(meta["doc_type"]),
+            publish_date=None,
+            source_id=meta.get("source_id"),
+            embedding=vector(doc_id, text, meta),
+        )
+        for doc_id, text, meta in rows
+    ]
 
 
 def _record_emitted_ids(
@@ -801,6 +810,16 @@ class _TierWriter:
             # first row's that has one.
             vec_len = next((len(r.embedding) for r in buf if r.embedding), 0)
             self.backend = LanceDBBackend(self.lance_path, embed_dim=self.embed_dim or vec_len)
+        return self.backend
+
+    def open_existing(self) -> Optional[LanceDBBackend]:
+        """The backend of the index already at ``lance_path``, sized as it was built, for a
+        build that deletes rows without writing any; ``None`` when there is no index."""
+        if self.backend is None and Path(self.lance_path).exists():
+            meta = LanceDBBackend(self.lance_path).read_index_meta() or {}
+            dim = self.embed_dim or meta.get("embed_dim")
+            if dim:
+                self.backend = LanceDBBackend(self.lance_path, embed_dim=int(dim))
         return self.backend
 
     def flush(self, tier: str) -> None:
