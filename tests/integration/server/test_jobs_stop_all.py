@@ -146,7 +146,7 @@ def test_running_lists_only_what_is_executing(tmp_path: Path) -> None:
         _queued_row("q-1"),
         {
             "job_id": "done-1",
-            "status": "completed",
+            "status": "succeeded",
             "created_at": "2026-08-25T00:00:00Z",
             "argv_summary": "pipeline",
         },

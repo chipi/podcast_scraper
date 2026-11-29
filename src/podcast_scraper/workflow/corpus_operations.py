@@ -632,8 +632,9 @@ def finalize_multi_feed_batch(
     # The bug this closes: each per-feed pipeline step ALSO calls
     # ``_maybe_spawn_enrichment_after_pipeline``, but for a multi-feed batch that step's
     # ``_corpus_finalize_dir`` resolves to the per-feed run scratch dir
-    # (``<corpus>/feeds/<slug>/run_<id>/``), so the enqueue lands in THAT dir's
-    # ``.viewer/jobs.jsonl`` — a registry the API server never drains. Box-confirmed
+    # (``<corpus>/feeds/<slug>/run_<id>/``), so the enqueue landed in THAT dir's
+    # ``.viewer/jobs.jsonl``, a registry the API server never drained (the registry is the
+    # ``corpus.jobs`` table now, one per database, so that split cannot recur). Box-confirmed
     # (2026-08-23): the 2026-08-22 reprocess logged ~17 "enqueued corpus_enrichment" lines,
     # every one of them orphaned in a per-run registry, and the drainable corpus-root
     # registry gained zero enrichment rows — so the 127-incident re-enrichment silently

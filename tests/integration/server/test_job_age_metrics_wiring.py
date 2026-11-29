@@ -14,10 +14,11 @@ improvement, so the installation is what these tests exercise.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
+
+from podcast_scraper.server.pipeline_job_registry import write_jobs_atomic
 
 pytest.importorskip("prometheus_client")
 pytest.importorskip("fastapi")
@@ -41,11 +42,7 @@ def _build(tmp_path: Path, monkeypatch, *, metrics: bool = True, jobs: list | No
     out = tmp_path / "output"
     (out / ".app").mkdir(parents=True, exist_ok=True)
     if jobs is not None:
-        vdir = out / ".viewer"
-        vdir.mkdir(parents=True, exist_ok=True)
-        (vdir / "jobs.jsonl").write_text(
-            "".join(json.dumps(r, sort_keys=True) + "\n" for r in jobs), encoding="utf-8"
-        )
+        write_jobs_atomic(out, jobs)
 
     # Isolated registry — the global one persists across the session, and a duplicate
     # registration would silently no-op and hide the thing under test.
@@ -86,19 +83,16 @@ def test_gauge_reads_the_registry_at_scrape_time(tmp_path: Path, monkeypatch) ->
     assert _collected(reg)["podcast_pipeline_last_success_age_seconds"] == []
 
     # Write a success AFTER the app was built; the next scrape must see it.
-    vdir = Path(app.state.output_dir) / ".viewer"
-    vdir.mkdir(parents=True, exist_ok=True)
-    (vdir / "jobs.jsonl").write_text(
-        json.dumps(
+    write_jobs_atomic(
+        Path(app.state.output_dir),
+        [
             {
                 "job_id": "late",
                 "command_type": "full_incremental_pipeline",
                 "status": "succeeded",
                 "ended_at": "2026-01-01T00:00:00Z",
             }
-        )
-        + "\n",
-        encoding="utf-8",
+        ],
     )
     samples = _collected(reg)["podcast_pipeline_last_success_age_seconds"]
     assert [s.labels["command_type"] for s in samples] == ["full_incremental_pipeline"]
@@ -139,12 +133,11 @@ def test_app_builds_even_if_the_install_raises(tmp_path: Path, monkeypatch) -> N
 
 
 def test_an_unreadable_registry_does_not_break_the_scrape(tmp_path: Path, monkeypatch) -> None:
-    """A corrupt registry must degrade to 'no sample', not raise inside /metrics — a scrape
-    that 500s takes down every other metric on the endpoint too."""
-    app, reg = _build(tmp_path, monkeypatch, jobs=[])
-    vdir = Path(app.state.output_dir) / ".viewer"
-    vdir.mkdir(parents=True, exist_ok=True)
-    (vdir / "jobs.jsonl").write_bytes(b"\xff\xfe not json at all\n")
+    """A registry the process cannot read (no database URL) must degrade to 'no sample', not
+    raise inside /metrics — a scrape that 500s takes down every other metric on the endpoint
+    too."""
+    _, reg = _build(tmp_path, monkeypatch, jobs=[])
+    monkeypatch.delenv("PODCAST_DATABASE_PIPELINE_RW_URL")
     assert _collected(reg)["podcast_pipeline_last_success_age_seconds"] == []
 
 
