@@ -1,4 +1,4 @@
-"""0052: corpus.embeddings seeded from the vectors a LanceDB index already holds."""
+"""0055: corpus.embeddings seeded from the vectors a LanceDB index already holds."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ pytest.importorskip("lancedb")
 from podcast_scraper.db.importers.corpus_items import import_corpus  # noqa: E402
 from podcast_scraper.db.schema import content_items, embeddings, index_fingerprints  # noqa: E402
 from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend  # noqa: E402
-from podcast_scraper.upgrade.migrations.m0052_seed_embeddings_from_lance import (  # noqa: E402
+from podcast_scraper.upgrade.migrations.m0055_seed_embeddings_from_lance import (  # noqa: E402
     SeedEmbeddingsFromLanceMigration,
 )
 from podcast_scraper.upgrade.rows import (  # noqa: E402

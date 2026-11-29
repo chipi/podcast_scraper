@@ -1,15 +1,15 @@
 ---
-id: 0052_seed_embeddings_from_lance
+id: 0055_seed_embeddings_from_lance
 class: light
 status: open
 issue: none
 touches:
-  - src/podcast_scraper/upgrade/migrations/m0052_seed_embeddings_from_lance.py
+  - src/podcast_scraper/upgrade/migrations/m0055_seed_embeddings_from_lance.py
   - src/podcast_scraper/upgrade/rows.py
   - src/podcast_scraper/upgrade/cli_handlers.py
 ---
 
-# 0052_seed_embeddings_from_lance — the vectors already in the LanceDB index, as `embeddings` rows
+# 0055_seed_embeddings_from_lance — the vectors already in the LanceDB index, as `embeddings` rows
 
 Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md), light class.
 
@@ -38,7 +38,7 @@ can move.
 Effect on landed outcomes: no migration on rows is registered yet, so none moves. This one is not
 registered either until its gate report is measured (below).
 
-Measured by `tests/integration/upgrade/test_m0052_seed_embeddings.py` on a fixture index built by
+Measured by `tests/integration/upgrade/test_m0055_seed_embeddings.py` on a fixture index built by
 the rows build: a seed of an index whose rows match inserts one row per embedded document; a
 later build embeds nothing; a changed text, an existing key, a document absent from the index and
 a non-English chunk are each skipped and counted; a run without `--search-index` is refused; the
@@ -49,7 +49,7 @@ undo deletes what it seeded.
 - The gate report on a clone: it needs a copy of prod's `search/lance_index` beside the database
   snapshot, which waits on the operator's go (database, 2026-11-29). Until then the migration is
   not registered, so `upgrade run --database` never picks it.
-- The id 0052: free in this repository; not checked against the extensions' own migration ids.
+- The id: 0055, since 0052 to 0054 are Common's (database, 2026-11-29; prod's ledger holds 0052_kg_prompt_example_entities_removed).
 - Run time and transaction size on prod's corpus: one transaction for every item; not measured.
 - Storylines (scope `storyline`) are not seeded: the build embeds them from the corpus files, and
   they are few.

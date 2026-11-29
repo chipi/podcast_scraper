@@ -101,7 +101,7 @@ def parse_upgrade_argv(argv: Sequence[str]) -> argparse.Namespace:
         type=Path,
         default=None,
         help="With --database: the LanceDB index directory a migration on rows reads "
-        "(0052 seeds the embeddings table from its vectors).",
+        "(0055 seeds the embeddings table from its vectors).",
     )
 
     undo_p = subparsers.add_parser(

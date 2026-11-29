@@ -1,4 +1,4 @@
-"""0052 — the vectors already in the LanceDB index, as ``embeddings`` rows (a migration on rows).
+"""0055 — the vectors already in the LanceDB index, as ``embeddings`` rows (a migration on rows).
 
 The index is built from rows (nf-w-public-search) and takes every vector through
 ``db.embeddings.get_or_embed``, so its first build on a corpus indexed by the file build would
@@ -29,7 +29,7 @@ from ...db.embeddings import text_hash
 from ...db.schema import content_items, embeddings
 from ..rows import RowContext, RowMigration, RowResult, RowsRefused
 
-MIGRATION_ID = "0052_seed_embeddings_from_lance"
+MIGRATION_ID = "0055_seed_embeddings_from_lance"
 PODCAST = "podcast_episode"
 #: The index tier a document type's rows are in (the English transcript tier holds the vectors).
 _TIER = {"transcript": "segment", "insight": "insight"}

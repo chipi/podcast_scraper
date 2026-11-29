@@ -180,7 +180,7 @@ def main() -> int:
         type=Path,
         default=None,
         help="with --database-url: the copy of prod's LanceDB index taken with the dump, for a "
-        "migration on rows that reads it (0052)",
+        "migration on rows that reads it (0055)",
     )
     ap.add_argument("--out", required=True, type=Path, help="gate report JSON")
     ap.add_argument("--snapshot", required=True, help="the snapshot id the clone was made from")

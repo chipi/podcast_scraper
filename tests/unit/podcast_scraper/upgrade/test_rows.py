@@ -845,7 +845,7 @@ def test_cli_dry_run_apply_then_undo(
 def test_cli_search_index_reaches_the_migration_as_an_option(
     engine: Engine, shipped: Retitle, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """0052 reads the index it seeds from as ``ctx.options["search_index"]``."""
+    """0055 reads the index it seeds from as ``ctx.options["search_index"]``."""
     seen: list[dict[str, Any]] = []
     real = rows_mod.run_migration
 
