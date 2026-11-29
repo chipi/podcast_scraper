@@ -187,6 +187,38 @@ def test_version_one_is_created_and_a_re_import_compares_the_newest_version(
     conn.rollback()
 
 
+def test_a_re_import_compares_the_document_nothing_supersedes_not_the_highest_version(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Version 2 supersedes version 3, which supersedes version 1: version 2 is served."""
+    _write(tmp_path, BASE + ".txt", "one\n")
+    item = _item(conn, _source(conn))
+    first = import_documents(conn, item, transcript_files(tmp_path, BASE, "en"))[0]
+
+    def _version(version: int, supersedes: int, body: str) -> int:
+        return int(
+            conn.execute(
+                text(
+                    "INSERT INTO corpus.documents (item_id, kind, variant, version, supersedes_id,"
+                    " change_kind, body_sha256) VALUES (:i, 'transcript', 'raw', :v, :s,"
+                    " 'retranscribed', :h) RETURNING document_id"
+                ),
+                {
+                    "i": item,
+                    "v": version,
+                    "s": supersedes,
+                    "h": hashlib.sha256(body.encode("utf-8")).hexdigest(),
+                },
+            ).scalar_one()
+        )
+
+    served = _version(2, _version(3, first.document_id, "other\n"), "served\n")
+    _write(tmp_path, BASE + ".txt", "served\n")
+    again = import_documents(conn, item, transcript_files(tmp_path, BASE, "en"))
+    assert [(d.document_id, d.inserted) for d in again] == [(served, False)]
+    conn.rollback()
+
+
 def test_an_unfinished_translation_swap_is_refused(tmp_path: Path) -> None:
     _write(tmp_path, BASE + ".txt", "Hello\n")
     _write(tmp_path, BASE + ".es.txt", "Hola\n")

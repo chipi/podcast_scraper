@@ -39,6 +39,7 @@ from typing import Any, Optional, Sequence
 from sqlalchemy import and_, func, insert, select
 from sqlalchemy.engine import Connection
 
+from podcast_scraper.db.graph import not_superseded
 from podcast_scraper.db.schema import documents, segments
 from podcast_scraper.document_cut import cut_body, DocumentCutError, paragraph_cuts
 from podcast_scraper.kg.as_v3 import document_variant
@@ -158,22 +159,25 @@ def read_segments(path: Optional[Path]) -> Optional[Sequence[Any]]:
     return found if isinstance(found, list) else None
 
 
-def _existing(
+def served_document(
     conn: Connection, item_id: int, kind: str, variant: str
-) -> Optional[tuple[int, Optional[str]]]:
+) -> Optional[tuple[int, int, Optional[str]]]:
+    """``(document_id, version, body_sha256)`` of the item's served ``kind`` / ``variant``: the one
+    nothing supersedes, which need not be the highest version (database, 2026-11-29)."""
     row = conn.execute(
-        select(documents.c.document_id, documents.c.body_sha256)
+        select(documents.c.document_id, documents.c.version, documents.c.body_sha256)
         .where(
             and_(
                 documents.c.item_id == item_id,
                 documents.c.kind == kind,
                 documents.c.variant == variant,
+                not_superseded(documents),
             )
         )
         .order_by(documents.c.version.desc())
         .limit(1)
     ).first()
-    return (row[0], row[1]) if row else None
+    return (row[0], row[1], row[2]) if row else None
 
 
 def joined_body(conn: Connection, item_id: int, document_id: int) -> str:
@@ -214,9 +218,9 @@ def import_documents(
             raise DocumentRefused(
                 f"{file.path.name}: its sha256 is not the metadata's body_sha256 {body_sha256}"
             )
-        existing = _existing(conn, item_id, kind, file.variant)
+        existing = served_document(conn, item_id, kind, file.variant)
         if existing is not None:
-            document_id, stored = existing
+            document_id, _, stored = existing
             if stored != digest:
                 raise DocumentRefused(
                     f"{file.path.name}: item {item_id} already has a {file.variant} {kind} "
