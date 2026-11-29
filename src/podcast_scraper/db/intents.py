@@ -21,7 +21,9 @@ AP-04, AP-23):
   one variant, an item's sidecars by kind, and the corpus revision as the cache token;
 - enrichment outputs of each enricher's published build: the corpus output, an item's, an
   entity's (``person_web``, ``org_web``), and the entity pairs touching some entities
-  (``topic_similarity``, ``guest_coappearance``, ``topic_cooccurrence_corpus``).
+  (``topic_similarity``, ``guest_coappearance``, ``topic_cooccurrence_corpus``);
+- the published cluster build (player's storyline and theme reads): the clusters of one kind, the
+  clusters some topics belong to, and the build's id changes.
 
 Results are plain dicts keyed by column name. No heavy column is read unless named: ``type_attrs``
 is not in :data:`ITEM_COLUMNS`.
@@ -51,6 +53,11 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.graph import _insight_ok, _quote_ok
 from podcast_scraper.db.schema import (
+    cluster_builds,
+    cluster_id_history as cluster_id_changes,
+    cluster_ids,
+    cluster_members,
+    clusters,
     content_items,
     corpus_revision,
     documents,
@@ -878,5 +885,130 @@ def entity_pairs_of(
             or_(a.c.natural_id.in_(keys), b.c.natural_id.in_(keys)),
         )
         .order_by(a.c.natural_id, b.c.natural_id)
+    )
+    return _rows(conn, statement)
+
+
+#: The cluster kinds whose members are topics.
+TOPIC_CLUSTER_KINDS = ("theme", "storyline", "super_theme")
+
+
+def _published_build() -> Any:
+    return (
+        select(cluster_builds.c.build_id)
+        .where(cluster_builds.c.state == "published")
+        .scalar_subquery()
+    )
+
+
+def _clusters(conn: Connection, kind: str, chosen: Any) -> list[dict[str, Any]]:
+    """The published build's clusters of ``kind`` whose cluster id is in ``chosen`` (``None``:
+    all), each with its members; two statements."""
+    if kind not in TOPIC_CLUSTER_KINDS:
+        raise ValueError(f"{kind!r} is not one of {TOPIC_CLUSTER_KINDS}")
+    build = _published_build()
+    own, parent = cluster_ids.alias("own"), cluster_ids.alias("parent")
+    anchor = entities.alias("anchor")
+    where = [clusters.c.build_id == build, clusters.c.kind == kind]
+    if chosen is not None:
+        where.append(clusters.c.cluster_id.in_(chosen))
+    statement = (
+        select(
+            clusters.c.cluster_id,
+            own.c.natural_id,
+            clusters.c.label,
+            clusters.c.member_count,
+            clusters.c.state,
+            clusters.c.aliases,
+            clusters.c.created_at,
+            clusters.c.last_active_at,
+            anchor.c.natural_id.label("anchor"),
+            parent.c.natural_id.label("parent"),
+            clusters.c.detail,
+        )
+        .select_from(
+            clusters.join(own, own.c.cluster_id == clusters.c.cluster_id)
+            .outerjoin(parent, parent.c.cluster_id == clusters.c.parent_id)
+            .outerjoin(anchor, anchor.c.entity_id == clusters.c.anchor_entity_id)
+        )
+        .where(and_(*where))
+        .order_by(own.c.natural_id)
+    )
+    found = _rows(conn, statement)
+    if not found:
+        return []
+    by_id = {row.pop("cluster_id"): row for row in found}
+    members = select(
+        cluster_members.c.cluster_id,
+        entities.c.natural_id.label("topic_id"),
+        entities.c.label,
+        cluster_members.c.is_anchor,
+        cluster_members.c.lift_to_cluster,
+        cluster_members.c.strength,
+    ).select_from(
+        cluster_members.join(entities, entities.c.entity_id == cluster_members.c.entity_id)
+    )
+    rows = _rows(
+        conn,
+        members.where(
+            cluster_members.c.build_id == build, cluster_members.c.cluster_id.in_(sorted(by_id))
+        ).order_by(cluster_members.c.cluster_id, entities.c.natural_id),
+    )
+    for row in by_id.values():
+        row["detail"] = dict(row["detail"] or {})
+        row["member_items"] = row["detail"].pop("member_items", None) or {}
+        row["members"] = []
+    for m in rows:
+        cluster = by_id[m.pop("cluster_id")]
+        lists = cluster["member_items"].get(m["topic_id"]) or {}
+        m["episode_ids"] = list(lists.get("episode_ids") or [])
+        m["news_item_ids"] = list(lists.get("news_item_ids") or [])
+        cluster["members"].append(m)
+    for row in by_id.values():
+        del row["member_items"]
+    return found
+
+
+def clusters_of_kind(conn: Connection, kind: str) -> list[dict[str, Any]]:
+    """Every cluster of ``kind`` (``theme``, ``storyline``, ``super_theme``) in the published
+    cluster build, by natural id: ``natural_id`` (``tc:``, ``thc:``, ``sth:``), ``label`` (the
+    file's ``canonical_label``), ``member_count``, ``state``, ``aliases``, ``created_at``,
+    ``last_active_at``, ``anchor`` (a theme's ``cil_alias_target_topic_id``, a storyline's anchor
+    member, as topic natural ids), ``parent`` (a storyline's super theme), ``detail`` (the file's
+    other keys: a theme's ``news_members``, a storyline's ``news_scores``) and ``members``: each
+    member's ``topic_id``, ``label`` (the entity's), ``is_anchor``, ``lift_to_cluster``,
+    ``strength`` and the file's ``episode_ids`` and ``news_item_ids``, by topic id. No build
+    published: no clusters. Two statements."""
+    return _clusters(conn, kind, None)
+
+
+def clusters_of_topics(
+    conn: Connection, kind: str, topic_ids: Sequence[str]
+) -> list[dict[str, Any]]:
+    """The clusters of ``kind`` in the published build with any of these topics (written ids) as
+    a member, shaped as :func:`clusters_of_kind`'s with all their members. Two statements, none
+    for no topics."""
+    keys = _keys(topic_ids, "topic ids")
+    if not keys:
+        return []
+    chosen = (
+        select(cluster_members.c.cluster_id)
+        .join(entities, entities.c.entity_id == cluster_members.c.entity_id)
+        .where(cluster_members.c.build_id == _published_build(), entities.c.natural_id.in_(keys))
+    )
+    return _clusters(conn, kind, chosen)
+
+
+def cluster_id_history(conn: Connection) -> list[dict[str, Any]]:
+    """The published cluster build's id changes: ``old_natural_id``, ``new_natural_id`` (``None``
+    when gone) and ``change`` (``successor`` or ``gone``), by old id. One statement."""
+    statement = (
+        select(
+            cluster_id_changes.c.old_natural_id,
+            cluster_id_changes.c.new_natural_id,
+            cluster_id_changes.c.change,
+        )
+        .where(cluster_id_changes.c.build_id == _published_build())
+        .order_by(cluster_id_changes.c.old_natural_id)
     )
     return _rows(conn, statement)
