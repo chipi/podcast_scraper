@@ -101,9 +101,9 @@ export default defineConfig({
       // the server exited 2 on a corpus directory that did not exist yet.
       // No identity ledger step: `identity-ledger` is a stage's command since E04 (public has no
       // such command without that stage installed, and read the word as a feed URL).
-      // The catalog reads the corpus rows (r-intents): the seeded corpus is imported after the
-      // upgrade and before the API starts.
-      command: `node e2e/prepare-corpus.mjs && ${pythonBin} -m podcast_scraper.cli db upgrade --plane player && ${pythonBin} -m podcast_scraper.cli db import-corpus --root .e2e-corpus/v3 && ${pythonBin} -m podcast_scraper.cli serve --output-dir .e2e-corpus/v3 --port ${API_PORT} --host 127.0.0.1`,
+      // The catalog and the search index read the corpus rows (r-intents): prepare-corpus.mjs
+      // upgrades the database and imports the seeded corpus before it builds the index.
+      command: `node e2e/prepare-corpus.mjs && ${pythonBin} -m podcast_scraper.cli serve --output-dir .e2e-corpus/v3 --port ${API_PORT} --host 127.0.0.1`,
       cwd: __dirname,
       url: `http://127.0.0.1:${API_PORT}/api/health`,
       env: {
