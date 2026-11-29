@@ -253,14 +253,16 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
             log.error("import-corpus refused: %s", exc)
             return 1
         try:
-            with engine.connect() as conn:
+            # The import is one transaction that can outlast the lease's TTL: the beats commit
+            # on their own connection, and the import checks the lease only before its commit.
+            with leases.kept_alive(engine, holder, held), engine.connect() as conn:
                 tx = conn.begin()
-                leases.heartbeat(conn, holder, held)
                 report = import_corpus(
                     conn, root.resolve(), registry=load_registry(), derived=not args.no_derived
                 )
                 # The search rows hydration reads, chunked as the pipeline's build chunks them.
                 chunks = import_search_chunks(conn, root.resolve())
+                leases.heartbeat(conn, holder, held)
                 if args.dry_run:
                     tx.rollback()
                 else:

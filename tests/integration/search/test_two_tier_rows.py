@@ -417,6 +417,19 @@ def test_the_storylines_vectors_are_live_and_kept_while_their_rows_are_unchanged
     }
 
 
+def test_the_walk_logs_its_key_set_size_and_peak_rss_for_the_rehearsal(
+    engine: Engine, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    with caplog.at_level("INFO", logger=two_tier_rows.__name__):
+        _build(engine, root, lance, _Embed())
+    keys = len(_keys(engine, "ep-1") | _keys(engine, "ep-2"))
+    lines = [r.getMessage() for r in caplog.records if "current vector key(s)" in r.getMessage()]
+    assert len(lines) == 1
+    assert f"walked 2 item(s); {keys} current vector key(s); peak RSS " in lines[0]
+
+
 def test_a_limited_walk_sweeps_no_vector(engine: Engine, tmp_path: Path) -> None:
     root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
     _corpus(engine, root)

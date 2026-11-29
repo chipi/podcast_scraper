@@ -31,6 +31,7 @@ Storylines and news are still built from the corpus directory by the file build'
 from __future__ import annotations
 
 import logging
+import resource
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -501,6 +502,14 @@ def build_two_tier_index_from_rows(
     if limit_episodes is None:
         live.update((STORYLINE, doc_id) for doc_id in storyline_ids)
         stats.stale_vectors_deleted += _sweep_vectors(engine, model_id, live, started)
+    # The rehearsal measures the walk at prod's size (database, 2026-11-29): the key set the sweep
+    # holds, and the process's peak RSS (``ru_maxrss`` is KiB on Linux, where the pipeline runs).
+    logger.info(
+        "two-tier index (rows): walked %d item(s); %d current vector key(s); peak RSS %d MiB",
+        stats.episodes,
+        len(live),
+        resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
+    )
 
     _finalize_index_build(
         writer.backend,

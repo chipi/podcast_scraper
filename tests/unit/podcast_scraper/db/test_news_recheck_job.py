@@ -512,10 +512,44 @@ def test_a_long_write_keeps_the_runs_leases_and_a_lost_one_is_raised(
             )
 
     first = beats()
-    with recheck_job._kept_alive(engine, "h:t", held, every_s=0.05):
+    with leases.kept_alive(engine, "h:t", held, every_s=0.05):
         time.sleep(0.3)
     assert beats() != first
     with pytest.raises(leases.LeaseLost):
-        with recheck_job._kept_alive(engine, "h:t", held, every_s=0.05):
+        with leases.kept_alive(engine, "h:t", held, every_s=0.05):
             leases.release(engine, "h:t")
             time.sleep(0.3)
+
+
+def test_the_beats_commit_while_one_long_transaction_of_a_one_connection_engine_is_open(
+    engine: Engine,
+) -> None:
+    """Another session sees the lease extended during the transaction, not only at its commit:
+    the beats run on an engine of their own (a migrator engine has one connection)."""
+    import time
+
+    from podcast_scraper.db.engines import migrator_engine
+    from podcast_scraper.db.schema import job_leases
+
+    one = migrator_engine(engine.url.render_as_string(hide_password=False))
+    other = create_engine(engine.url)
+    try:
+        held = leases.acquire(one, [leases.LeaseRequest(leases.CORPUS, leases.EXCLUSIVE)], "m:1")
+
+        def expires() -> Any:
+            with other.connect() as c:
+                return c.execute(
+                    select(job_leases.c.expires_at).where(job_leases.c.holder == "m:1")
+                ).scalar_one()
+
+        before = expires()
+        with leases.kept_alive(one, "m:1", held, every_s=0.05):
+            with one.connect() as long_tx, long_tx.begin():
+                time.sleep(0.4)
+                seen = expires()
+                leases.heartbeat(long_tx, "m:1", held)
+        assert seen > before
+    finally:
+        leases.release(other, "m:1")
+        one.dispose()
+        other.dispose()

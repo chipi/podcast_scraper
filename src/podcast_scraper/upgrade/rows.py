@@ -687,8 +687,14 @@ def run_migration(
         # The except clauses run after the connection is back in the pool: a migrator engine has
         # one connection, and recording the refusal or failure needs it.
         try:
-            with engine.connect() as conn, conn.begin() as tx:
-                leases.heartbeat(conn, holder, held)
+            # The beats commit on their own connection, so the lease is seen alive however long
+            # the one transaction runs; inside it the lease is checked only before the commit,
+            # since a heartbeat there holds the lease row until then.
+            with (
+                leases.kept_alive(engine, holder, held),
+                engine.connect() as conn,
+                conn.begin() as tx,
+            ):
                 run_id, result, items = _apply_in(conn, migration, kind, dry_run, regime, plan)
                 # A long apply must still hold the lease when it commits.
                 leases.heartbeat(conn, holder, held)
@@ -840,8 +846,12 @@ def undo_migration(engine: Engine, natural_id: str, *, dry_run: bool = False) ->
     holder, held = _lease(engine, natural_id, kind)
     try:
         try:
-            with engine.connect() as conn, conn.begin() as tx:
-                leases.heartbeat(conn, holder, held)
+            # As the apply: beats on their own connection, the lease checked before the commit.
+            with (
+                leases.kept_alive(engine, holder, held),
+                engine.connect() as conn,
+                conn.begin() as tx,
+            ):
                 row = _ledger_row(conn, natural_id)
                 if row is None or row.status != "applied":
                     raise RowsRefused(f"{natural_id} is not applied")
