@@ -355,6 +355,9 @@ web/workbench/coverage-tmp/
 
 # Upgrade migration lock (runtime, never committed)
 tests/fixtures/**/upgrade_ledger.json.lock
+# Index write lock (runtime): index-two-tier takes it since #2681, so a fixture index build left it
+# untracked in the corpus.
+tests/fixtures/**/search/.index-write.lock
 scripts/eval/rolling_cache_*.json
 
 # Disposable corpus copy the viewer e2e stack serves from (#1619). The operator plane WRITES into
