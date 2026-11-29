@@ -185,7 +185,9 @@ _TODO_
 
 _TODO_: the run names the index copy's path and the snapshot id it was measured against
 (database's review, 2026-11-29); the cut-over runbook checks that Common's entry point registers
-`index_rows_from_rows` before the rows build (and #2698 makes the build refuse otherwise).
+`index_rows_from_rows` before the rows build (and #2698 makes the build refuse otherwise); and
+`SELECT tableowner FROM pg_tables WHERE schemaname='corpus' AND tablename='embeddings'` returns
+`migrator`, so the run's `ANALYZE` is allowed (database, 2026-11-29).
 
 ## Not covered
 
@@ -196,8 +198,10 @@ _TODO_: the run names the index copy's path and the snapshot id it was measured 
   run's 1.7 ms a row, 725,856 rows is about 20 minutes on database's machine; not measured with the
   fix.
 - The `ANALYZE` needs the `MAINTAIN` privilege on `corpus.embeddings` (or ownership). Without it,
-  `Rows` refuses at the first `ANALYZE` instead of running quadratic. Whether prod's `migrator`
-  role holds it is not checked.
+  `Rows` refuses at the first `ANALYZE` instead of running quadratic. By design `migrator` owns it:
+  infra's `infra/postgres/roles.sql:61` creates schema `corpus` with `AUTHORIZATION migrator`, the
+  only role the migrate step uses (database, 2026-11-29). The live prod database's owner is not
+  checked; section 10's pre-apply step does.
 - Storylines are not seeded: the build embeds them from the corpus files (115 in the index).
 - News is not seeded: the first build on prod embeds the served `news_article` documents again
   (44,788 rows in the copy's `news` and `news_aux` tables).
