@@ -202,9 +202,16 @@ def run_serve(args: Namespace, log: logging.Logger) -> int:
         return 1
 
     out = Path(args.output_dir).expanduser().resolve()
-    if not out.is_dir():
-        log.error("Output directory does not exist or is not a directory: %s", out)
+    if out.exists() and not out.is_dir():
+        log.error("Output directory is not a directory: %s", out)
         return 2
+    if not out.exists():
+        from podcast_scraper.db.settings import corpus_served_from_rows
+
+        if not corpus_served_from_rows():
+            log.error("Output directory does not exist: %s", out)
+            return 2
+        log.info("Output directory %s does not exist; the corpus is served from its rows", out)
 
     _ensure_app_logging()
     _sync_reload_environ(args, out)

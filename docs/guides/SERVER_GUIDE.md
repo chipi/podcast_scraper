@@ -311,6 +311,7 @@ documented with that extension.
 | `PODCAST_SERVE_WARM_SEARCH` | Set to `0` to skip the best-effort search warm-up at startup. |
 | `PODCAST_SERVE_WORKERS` | Default for `--workers`. |
 | `PODCAST_SCHEDULER_TZ` | Timezone for the in-process feed-sweep scheduler (#708). Defaults to `TZ` env, then `UTC`. |
+| `PODCAST_CORPUS_SERVED_FROM_ROWS` | `1` once the corpus is served from its rows (the cut-over). `serve` then starts without the `--output-dir` directory, a `path=` naming the root passes the gate with it absent, and the caches keyed on `perf_cache.corpus_mtime` key on the catalog's row token. Off, all three behave as before. The readers still on files move to rows one PR at a time. |
 
 ### CLI entry point
 

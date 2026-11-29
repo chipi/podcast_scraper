@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from podcast_scraper.corpus_version import CORPUS_MANIFEST_FILE, parse_produced_by_from_manifest_doc
+from podcast_scraper.db.settings import corpus_served_from_rows
 
 
 class CorpusPathRequestError(Exception):
@@ -82,7 +83,8 @@ def resolve_corpus_path_param(
     # path unguarded and the taint survives. So the anchor itself is answered first, from the
     # trusted ``anchor_str``, and everything else must pass the bare ``startswith`` check.
     if normed == anchor_str:
-        if must_be_dir and not os.path.isdir(anchor_str):
+        # Served from rows, the root names the corpus and no reader opens it: it may be absent.
+        if must_be_dir and not os.path.isdir(anchor_str) and not corpus_served_from_rows():
             raise CorpusPathRequestError(status_code=400, detail=f"Not a directory: {anchor_str}")
         return Path(anchor_str)
     if not normed.startswith(safe_prefix):

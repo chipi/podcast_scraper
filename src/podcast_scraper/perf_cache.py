@@ -296,7 +296,16 @@ _IDENTITY_LEDGER_NAME = "identity_ledger.json"
 
 def corpus_mtime(root: Path | str) -> float:
     """Ingest signal: the corpus run-summary mtime (rewritten each run), falling
-    back to the manifest, then the corpus dir mtime. Includes the identity ledger."""
+    back to the manifest, then the corpus dir mtime. Includes the identity ledger.
+
+    Served from rows there are no such files, and this token would never move: it is the
+    catalog's row token instead (item rows written, or a row migration's revision bump)."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        from podcast_scraper.server.catalog_cache import catalog_token
+
+        return catalog_token()
     return _stamp_mtime(Path(root), _CONTENT_STAMP_NAMES + (_IDENTITY_LEDGER_NAME,), True)
 
 
