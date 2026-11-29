@@ -300,6 +300,13 @@ def source_row_for(
     return {"natural_id": first["natural_id"], "content_type": first["content_type"], **merged}
 
 
+def _summary_short(doc: Mapping[str, Any]) -> Optional[str]:
+    """``summary.short_summary`` stripped, ``None`` when it has no text: the search index's
+    ``summary_short`` row (``search.rows_source``). ``summary_text`` is ``raw_text`` first, so it
+    cannot stand in for it."""
+    return _str(_block(doc, "summary").get("short_summary"))
+
+
 def _catalog_type_attrs(
     doc: Mapping[str, Any], metadata_relpath: str, has_bridge: Optional[bool]
 ) -> dict[str, Any]:
@@ -311,6 +318,7 @@ def _catalog_type_attrs(
         "summary_title": summary_title,
         "summary_bullets": summary_bullets or None,
         "summary_text": _summary_body_text(podcast),
+        "summary_short": _summary_short(doc),
         "has_bridge": has_bridge,
         "episode_image_url": _optional_image_url(episode.get("image_url")),
         "episode_description": _episode_description(podcast),

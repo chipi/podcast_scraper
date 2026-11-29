@@ -1,0 +1,229 @@
+"""One item's search documents read from corpus rows, the file build's ``(doc_id, text, meta)``.
+
+:func:`episode_docs_from_rows` returns, for the kinds the public repo owns, the rows
+``search.indexer._collect_docs_for_episode`` returns for the same episode, in the same order, with
+the same ``(doc_id, text)``: the per-episode fingerprint hashes those pairs, so a difference
+re-embeds the episode. Every text and id is made by the function the file build calls
+(``indexer._kg_vector_row``, ``_episode_text_rows``, ``_transcript_chunk_rows``); only where their
+inputs come from differs.
+
+What is read, and from where:
+
+- ``kg_topic`` / ``kg_entity``: ``item_nodes`` (each node's own properties in this item, in the
+  file's node order) joined to ``entities`` for the written id and type;
+- ``episode_title``: ``content_items.title``, none when it is the catalog's ``(untitled)`` fallback;
+- ``episode_description``, ``summary_short`` and the summary bullets: ``content_items.type_attrs``;
+- transcript chunks: the segments of the item's served analysis document joined in ``seq`` order,
+  chunked as the file build chunks its body. The document is the one the file build's file maps
+  to: ``<base>.adfree.txt`` (variant ``adfree``) when the item has it, else ``<base>.txt`` (``raw``,
+  or ``en`` for a translated episode);
+- the source-language layer of a translated episode: the ``raw`` document.
+
+Not here: the rows the extension's hooks make (``stage_hooks.index_rows``: insight and quote rows,
+and ``_attach_grounding_confidence`` on them), storylines and news. They come from the extension.
+This module is not wired into the index build, which still reads files.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional, Tuple
+
+from sqlalchemy import select
+from sqlalchemy.engine import Connection
+
+from podcast_scraper.db.importers.corpus_documents import joined_body, TRANSCRIPT
+from podcast_scraper.db.schema import (
+    content_items,
+    documents,
+    entities,
+    item_nodes,
+    segments,
+    sources,
+)
+from podcast_scraper.kg.as_v3 import document_variant
+from podcast_scraper.languages import primary_language, TARGET_LANGUAGE
+from podcast_scraper.search.corpus_scope import normalize_feed_id, vector_doc_scope_tag
+from podcast_scraper.search.indexer import (
+    _episode_text_rows,
+    _kg_vector_row,
+    _rows_with_text_metadata,
+    _transcript_chunk_rows,
+)
+
+Row = Tuple[str, str, Dict[str, Any]]
+
+#: ``content_items.title`` of an episode whose metadata names none (``server.corpus_catalog``'s
+#: ``_episode_title``); the file build emits no title row for it.
+UNTITLED = "(untitled)"
+
+#: The KG 2.x node type of an ``entities.type``, the names ``indexer._kg_vector_row`` reads.
+_NODE_TYPE = {"person": "Person", "org": "Organization", "topic": "Topic", "object": "Object"}
+
+#: The ``<base>.txt`` name only ``document_variant`` reads it for: with the item's language it says
+#: whether the canonical body is ``raw`` or the ``en`` render of a translated episode.
+_CANONICAL_NAME = "transcript.txt"
+
+
+def _kg_rows(
+    conn: Connection, item_id: int, scope_tag: str, episode_id: str, feed_id: Any, published: Any
+) -> List[Row]:
+    found = conn.execute(
+        select(entities.c.natural_id, entities.c.type, item_nodes.c.props)
+        .select_from(item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id))
+        .where(item_nodes.c.item_id == item_id)
+        .order_by(item_nodes.c.position)
+    ).all()
+    rows: List[Row] = []
+    for natural_id, kind, props in found:
+        row = _kg_vector_row(
+            _NODE_TYPE.get(kind),
+            natural_id,
+            props if isinstance(props, dict) else {},
+            scope_tag,
+            episode_id,
+            feed_id,
+            published,
+        )
+        if row is not None:
+            rows.append(row)
+    return rows
+
+
+def _served_variants(conn: Connection, item_id: int) -> Dict[str, int]:
+    """``variant -> document_id`` of the item's newest transcript document of each variant."""
+    found = conn.execute(
+        select(documents.c.variant, documents.c.document_id)
+        .where(documents.c.item_id == item_id, documents.c.kind == TRANSCRIPT)
+        .order_by(documents.c.version)
+    ).all()
+    return {variant: document_id for variant, document_id in found}
+
+
+def _universal_newlines(text: str) -> str:
+    """``Path.read_text``'s newline translation, which the file build reads its bodies through and
+    ``corpus_documents.read_body`` (exact bytes) does not."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _body_and_times(
+    conn: Connection, item_id: int, document_id: int
+) -> Tuple[str, Optional[List[Dict[str, Any]]]]:
+    """The document's text as the file build reads it, and its char span -> time list in the
+    chunker's shape (``indexer.body_timestamps``): one entry per segment with both times."""
+    body = _universal_newlines(joined_body(conn, item_id, document_id))
+    cuts = conn.execute(
+        select(segments.c.text, segments.c.start_ms, segments.c.end_ms)
+        .where(segments.c.item_id == item_id, segments.c.document_id == document_id)
+        .order_by(segments.c.seq)
+    ).all()
+    times: List[Dict[str, Any]] = []
+    cursor = 0
+    for text, start_ms, end_ms in cuts:
+        cut = _universal_newlines(text)
+        # A cut carries the separator before its segment (a newline, a speaker label); the file
+        # build times the segment's own text, so the span drops the whitespace around it.
+        start = cursor + len(cut) - len(cut.lstrip())
+        end = cursor + len(cut.rstrip())
+        if start_ms is not None and end_ms is not None and end > start:
+            times.append(
+                {"char_start": start, "char_end": end, "start_ms": start_ms, "end_ms": end_ms}
+            )
+        cursor += len(cut)
+    return body, times or None
+
+
+def episode_docs_from_rows(
+    conn: Connection, item_id: int, *, target_tokens: int, overlap_tokens: int
+) -> List[Row]:
+    """The search documents of the item ``item_id`` that the public repo owns, read from rows
+    (this module's docstring), as ``(doc_id, text, meta)`` with ``meta["text"]`` set as the file
+    build leaves it. Empty for an unknown item."""
+    item = conn.execute(
+        select(
+            content_items.c.natural_id,
+            content_items.c.title,
+            content_items.c.published_at,
+            content_items.c.language,
+            content_items.c.type_attrs,
+            sources.c.raw_feed_id,
+            sources.c.title.label("source_title"),
+        )
+        .select_from(content_items.join(sources, sources.c.source_id == content_items.c.source_id))
+        .where(content_items.c.item_id == item_id)
+    ).first()
+    if item is None:
+        return []
+    episode_id = item.natural_id
+    feed_id = item.raw_feed_id
+    published = item.published_at.isoformat() if item.published_at is not None else None
+    attrs = item.type_attrs or {}
+    scope_tag = vector_doc_scope_tag(normalize_feed_id(feed_id), episode_id)
+    episode_language = primary_language(item.language) or None
+
+    rows = _kg_rows(conn, item_id, scope_tag, episode_id, feed_id, published)
+    has_title = item.title != UNTITLED
+    rows.extend(
+        _episode_text_rows(
+            scope_tag,
+            episode_id,
+            feed_id,
+            published,
+            title=item.title if has_title else None,
+            description=attrs.get("episode_description"),
+            short_summary=attrs.get("summary_short"),
+            bullets=attrs.get("summary_bullets"),
+        )
+    )
+
+    variants = _served_variants(conn, item_id)
+    # A translated episode's source body is the ``raw`` document (``<base>.<lang>.txt``); its
+    # presence is the swap having happened (``translation.artifacts.translation_swap_happened``).
+    source_document = (
+        variants.get("raw") if episode_language not in (None, TARGET_LANGUAGE) else None
+    )
+    chunk_language = TARGET_LANGUAGE if source_document is not None else episode_language
+
+    analysis = variants.get("adfree") or variants.get(
+        document_variant(_CANONICAL_NAME, episode_language)
+    )
+    if analysis is not None:
+        text, times = _body_and_times(conn, item_id, analysis)
+        if text.strip():
+            rows.extend(
+                _transcript_chunk_rows(
+                    text,
+                    scope_tag,
+                    episode_id,
+                    feed_id,
+                    published,
+                    language=chunk_language,
+                    target_tokens=target_tokens,
+                    overlap_tokens=overlap_tokens,
+                    timestamps=times,
+                )
+            )
+    if source_document is not None and chunk_language == TARGET_LANGUAGE:
+        text, times = _body_and_times(conn, item_id, source_document)
+        if text.strip():
+            rows.extend(
+                _transcript_chunk_rows(
+                    text,
+                    scope_tag,
+                    episode_id,
+                    feed_id,
+                    published,
+                    language=episode_language,
+                    target_tokens=target_tokens,
+                    overlap_tokens=overlap_tokens,
+                    timestamps=times,
+                    source_layer=True,
+                )
+            )
+
+    for _, _, meta in rows:
+        meta["source_metadata_relative_path"] = attrs.get("metadata_relative_path") or ""
+        if has_title:
+            meta["episode_title"] = item.title
+        if item.source_title:
+            meta["feed_title"] = item.source_title
+    return _rows_with_text_metadata(rows)

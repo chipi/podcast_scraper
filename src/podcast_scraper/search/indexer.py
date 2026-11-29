@@ -245,6 +245,63 @@ def _kg_embed_text_entity(props: Dict[str, Any]) -> Optional[str]:
     return " ".join(parts) if parts else None
 
 
+def _kg_vector_row(
+    nt: Any,
+    nid: str,
+    props: Dict[str, Any],
+    scope_tag: str,
+    episode_id: str,
+    feed_id: Any,
+    published: Any,
+) -> Optional[Tuple[str, str, Dict[str, Any]]]:
+    """The vector row of one KG node of type ``nt`` (KG 2.x names), or ``None`` when it has none
+    (not a Topic or entity node, or no text). The one place a node becomes a row: the file build
+    and ``search.rows_source`` both call it."""
+    if nt == "Topic":
+        ktext = _kg_embed_text_topic(props)
+        if not ktext:
+            return None
+        return (
+            f"kg_topic:{scope_tag}:{nid}",
+            ktext,
+            {
+                "doc_type": "kg_topic",
+                "episode_id": episode_id,
+                "feed_id": feed_id,
+                "publish_date": published,
+                "source_id": nid,
+            },
+        )
+    if nt not in ("Entity", "Person", "Organization", "Object"):
+        return None
+    # RFC-097: v1.x Entity + v2.0 Person/Organization all index as kg_entity.
+    ktext = _kg_embed_text_entity(props)
+    if not ktext:
+        return None
+    if nt == "Person":
+        ek: Optional[str] = "person"
+    elif nt == "Organization":
+        ek = "organization"
+    elif nt == "Object":
+        # v2.1 (#2057). Without this an Object indexed with kind=None, so a
+        # kind-filtered search silently could not reach it.
+        ek = "object"
+    else:
+        ek = _kg_entity_kind_for_meta(props)
+    return (
+        f"kg_entity:{scope_tag}:{nid}",
+        ktext,
+        {
+            "doc_type": "kg_entity",
+            "episode_id": episode_id,
+            "feed_id": feed_id,
+            "publish_date": published,
+            "source_id": nid,
+            "entity_kind": ek if isinstance(ek, str) else None,
+        },
+    )
+
+
 def _kg_vector_rows_from_path(
     kg_disk: Path,
     scope_tag: str,
@@ -264,56 +321,14 @@ def _kg_vector_rows_from_path(
     for n in kg_artifact.get("nodes") or []:
         if not isinstance(n, dict):
             continue
-        nt = n.get("type")
         nid = n.get("id")
         if not isinstance(nid, str):
             continue
         raw_props = n.get("properties")
         props = raw_props if isinstance(raw_props, dict) else {}
-        if nt == "Topic":
-            ktext = _kg_embed_text_topic(props)
-            if ktext:
-                rows.append(
-                    (
-                        f"kg_topic:{scope_tag}:{nid}",
-                        ktext,
-                        {
-                            "doc_type": "kg_topic",
-                            "episode_id": episode_id,
-                            "feed_id": feed_id,
-                            "publish_date": published,
-                            "source_id": nid,
-                        },
-                    )
-                )
-        elif nt in ("Entity", "Person", "Organization", "Object"):
-            # RFC-097: v1.x Entity + v2.0 Person/Organization all index as kg_entity.
-            ktext = _kg_embed_text_entity(props)
-            if ktext:
-                if nt == "Person":
-                    ek: Optional[str] = "person"
-                elif nt == "Organization":
-                    ek = "organization"
-                elif nt == "Object":
-                    # v2.1 (#2057). Without this an Object indexed with kind=None, so a
-                    # kind-filtered search silently could not reach it.
-                    ek = "object"
-                else:
-                    ek = _kg_entity_kind_for_meta(props)
-                rows.append(
-                    (
-                        f"kg_entity:{scope_tag}:{nid}",
-                        ktext,
-                        {
-                            "doc_type": "kg_entity",
-                            "episode_id": episode_id,
-                            "feed_id": feed_id,
-                            "publish_date": published,
-                            "source_id": nid,
-                            "entity_kind": ek if isinstance(ek, str) else None,
-                        },
-                    )
-                )
+        row = _kg_vector_row(n.get("type"), nid, props, scope_tag, episode_id, feed_id, published)
+        if row is not None:
+            rows.append(row)
     return rows
 
 
@@ -558,6 +573,108 @@ def chunked_bodies(
     return bodies
 
 
+def _episode_text_rows(
+    scope_tag: str,
+    episode_id: str,
+    feed_id: Any,
+    published: Any,
+    *,
+    title: Any,
+    description: Any,
+    short_summary: Any,
+    bullets: Any,
+) -> List[Tuple[str, str, Dict[str, Any]]]:
+    """The episode-level metadata rows: title, description, short summary, then one per summary
+    bullet, each only when it has text. A bullet's id is its index in ``bullets`` as given, empty
+    ones included. The one place these become rows: the file build and ``search.rows_source`` both
+    call it."""
+    rows: List[Tuple[str, str, Dict[str, Any]]] = []
+    for doc_type, matched_field, source_id, raw in (
+        ("episode_title", "title", episode_id, title),
+        ("episode_description", "description", episode_id, description),
+        ("summary_short", "summary", "short_summary", short_summary),
+    ):
+        if isinstance(raw, str) and raw.strip():
+            rows.append(
+                (
+                    f"{doc_type}:{scope_tag}",
+                    raw.strip(),
+                    {
+                        "doc_type": doc_type,
+                        "matched_field": matched_field,
+                        "episode_id": episode_id,
+                        "feed_id": feed_id,
+                        "publish_date": published,
+                        "source_id": source_id,
+                    },
+                )
+            )
+    if isinstance(bullets, list):
+        for i, b in enumerate(bullets):
+            if isinstance(b, str) and b.strip():
+                rows.append(
+                    (
+                        f"bullet:{scope_tag}:{i}",
+                        b.strip(),
+                        {
+                            "doc_type": "summary",
+                            "matched_field": "summary_bullet",
+                            "episode_id": episode_id,
+                            "feed_id": feed_id,
+                            "publish_date": published,
+                            "source_id": str(i),
+                        },
+                    )
+                )
+    return rows
+
+
+def _transcript_chunk_rows(
+    text: str,
+    scope_tag: str,
+    episode_id: str,
+    feed_id: Any,
+    published: Any,
+    *,
+    language: Optional[str],
+    target_tokens: int,
+    overlap_tokens: int,
+    timestamps: Optional[List[Dict[str, Any]]],
+    source_layer: bool = False,
+) -> List[Tuple[str, str, Dict[str, Any]]]:
+    """``text`` chunked into transcript rows, the analysis layer or (``source_layer``) the
+    source-language one. The one place a chunk becomes a row: the file build and
+    ``search.rows_source`` both call it."""
+    rows: List[Tuple[str, str, Dict[str, Any]]] = []
+    for ch in chunk_transcript(
+        text,
+        target_tokens=target_tokens,
+        overlap_tokens=overlap_tokens,
+        timestamps=timestamps,
+    ):
+        meta: Dict[str, Any] = {
+            "doc_type": "transcript",
+            "episode_id": episode_id,
+            "feed_id": feed_id,
+            "publish_date": published,
+            "language": language,
+        }
+        if source_layer:
+            meta[INDEX_LAYER_KEY] = INDEX_LAYER_SOURCE
+        meta.update(
+            {
+                "source_id": str(ch.chunk_index),
+                "char_start": ch.char_start,
+                "char_end": ch.char_end,
+                "timestamp_start_ms": ch.timestamp_start_ms,
+                "timestamp_end_ms": ch.timestamp_end_ms,
+            }
+        )
+        suffix = f":{_SOURCE_LAYER_ID_SUFFIX}" if source_layer else ""
+        rows.append((f"chunk:{scope_tag}:{ch.chunk_index}{suffix}", ch.text, meta))
+    return rows
+
+
 def _collect_docs_for_episode(  # noqa: C901
     episode_root: Path,
     metadata_path: Path,
@@ -608,79 +725,25 @@ def _collect_docs_for_episode(  # noqa: C901
     # bullets (one per bullet) and transcript chunks (many per episode).
     # These carry ``matched_field`` in metadata so the client can render
     # "matched: Title / Description / Summary" chips next to the hit.
-    ep_title_raw = ep.get("title")
-    if isinstance(ep_title_raw, str) and ep_title_raw.strip():
-        rows.append(
-            (
-                f"episode_title:{scope_tag}",
-                ep_title_raw.strip(),
-                {
-                    "doc_type": "episode_title",
-                    "matched_field": "title",
-                    "episode_id": episode_id,
-                    "feed_id": raw_feed_id,
-                    "publish_date": published,
-                    "source_id": episode_id,
-                },
-            )
-        )
-    ep_desc_raw = ep.get("description")
-    if isinstance(ep_desc_raw, str) and ep_desc_raw.strip():
-        rows.append(
-            (
-                f"episode_description:{scope_tag}",
-                ep_desc_raw.strip(),
-                {
-                    "doc_type": "episode_description",
-                    "matched_field": "description",
-                    "episode_id": episode_id,
-                    "feed_id": raw_feed_id,
-                    "publish_date": published,
-                    "source_id": episode_id,
-                },
-            )
-        )
-
     summary = doc.get("summary")
     chunk_ts: Optional[List[Dict[str, Any]]] = None
     if isinstance(summary, dict):
         ts_raw = summary.get("timestamps")
         if isinstance(ts_raw, list):
             chunk_ts = [cast(Dict[str, Any], x) for x in ts_raw if isinstance(x, dict)]
-        short_summary = summary.get("short_summary")
-        if isinstance(short_summary, str) and short_summary.strip():
-            rows.append(
-                (
-                    f"summary_short:{scope_tag}",
-                    short_summary.strip(),
-                    {
-                        "doc_type": "summary_short",
-                        "matched_field": "summary",
-                        "episode_id": episode_id,
-                        "feed_id": raw_feed_id,
-                        "publish_date": published,
-                        "source_id": "short_summary",
-                    },
-                )
-            )
-        bullets = summary.get("bullets") or []
-        if isinstance(bullets, list):
-            for i, b in enumerate(bullets):
-                if isinstance(b, str) and b.strip():
-                    rows.append(
-                        (
-                            f"bullet:{scope_tag}:{i}",
-                            b.strip(),
-                            {
-                                "doc_type": "summary",
-                                "matched_field": "summary_bullet",
-                                "episode_id": episode_id,
-                                "feed_id": raw_feed_id,
-                                "publish_date": published,
-                                "source_id": str(i),
-                            },
-                        )
-                    )
+    summary_block: Dict[str, Any] = summary if isinstance(summary, dict) else {}
+    rows.extend(
+        _episode_text_rows(
+            scope_tag,
+            episode_id,
+            raw_feed_id,
+            published,
+            title=ep.get("title"),
+            description=ep.get("description"),
+            short_summary=summary_block.get("short_summary"),
+            bullets=summary_block.get("bullets") or [],
+        )
+    )
 
     tpath = _transcript_path(episode_root, doc)
     if tpath is not None:
@@ -690,30 +753,19 @@ def _collect_docs_for_episode(  # noqa: C901
             logger.warning("Transcript read failed %s: %s", tpath, exc)
             ttext = ""
         if ttext.strip():
-            for ch in chunk_transcript(
-                ttext,
-                target_tokens=target_tokens,
-                overlap_tokens=overlap_tokens,
-                timestamps=chunk_ts or _chunk_timestamps_from_segments(episode_root, doc),
-            ):
-                rows.append(
-                    (
-                        f"chunk:{scope_tag}:{ch.chunk_index}",
-                        ch.text,
-                        {
-                            "doc_type": "transcript",
-                            "episode_id": episode_id,
-                            "feed_id": raw_feed_id,
-                            "publish_date": published,
-                            "language": chunk_language,
-                            "source_id": str(ch.chunk_index),
-                            "char_start": ch.char_start,
-                            "char_end": ch.char_end,
-                            "timestamp_start_ms": ch.timestamp_start_ms,
-                            "timestamp_end_ms": ch.timestamp_end_ms,
-                        },
-                    )
+            rows.extend(
+                _transcript_chunk_rows(
+                    ttext,
+                    scope_tag,
+                    episode_id,
+                    raw_feed_id,
+                    published,
+                    language=chunk_language,
+                    target_tokens=target_tokens,
+                    overlap_tokens=overlap_tokens,
+                    timestamps=chunk_ts or _chunk_timestamps_from_segments(episode_root, doc),
                 )
+            )
 
     # RFC-124 §6.2, the source layer. Emitted only for a TRANSLATED episode (see
     # `_source_layer_body`), so an English or untranslated episode produces byte-identical rows
@@ -734,33 +786,22 @@ def _collect_docs_for_episode(  # noqa: C901
             logger.warning("Source-language transcript read failed %s: %s", source_path, exc)
             stext = ""
         if stext.strip():
-            for ch in chunk_transcript(
-                stext,
-                target_tokens=target_tokens,
-                overlap_tokens=overlap_tokens,
-                # Its OWN segments: the source body's char offsets index the source text, so
-                # only that text's segments can turn them into time (operator 2026-10-10).
-                timestamps=source_body_timestamps(source_path, stext) or chunk_ts,
-            ):
-                rows.append(
-                    (
-                        f"chunk:{scope_tag}:{ch.chunk_index}:{_SOURCE_LAYER_ID_SUFFIX}",
-                        ch.text,
-                        {
-                            "doc_type": "transcript",
-                            "episode_id": episode_id,
-                            "feed_id": raw_feed_id,
-                            "publish_date": published,
-                            "language": source_language,
-                            INDEX_LAYER_KEY: INDEX_LAYER_SOURCE,
-                            "source_id": str(ch.chunk_index),
-                            "char_start": ch.char_start,
-                            "char_end": ch.char_end,
-                            "timestamp_start_ms": ch.timestamp_start_ms,
-                            "timestamp_end_ms": ch.timestamp_end_ms,
-                        },
-                    )
+            rows.extend(
+                _transcript_chunk_rows(
+                    stext,
+                    scope_tag,
+                    episode_id,
+                    raw_feed_id,
+                    published,
+                    language=source_language,
+                    target_tokens=target_tokens,
+                    overlap_tokens=overlap_tokens,
+                    # Its OWN segments: the source body's char offsets index the source text, so
+                    # only that text's segments can turn them into time (operator 2026-10-10).
+                    timestamps=source_body_timestamps(source_path, stext) or chunk_ts,
+                    source_layer=True,
                 )
+            )
 
     _attach_grounding_confidence(rows, episode_root, metadata_path, doc)
     episode_title, feed_title = _scope_display_titles(doc, ep, feed)
