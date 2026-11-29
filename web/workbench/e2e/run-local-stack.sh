@@ -89,18 +89,29 @@ docker exec "$CONTAINER-seed" rm -rf /w/search/lance_index /w/search/metadata.js
 docker exec "$CONTAINER-seed" chown -R 1000:1000 /w
 docker rm -f "$CONTAINER-seed" >/dev/null
 
-# The corpus the native path serves (playwright.config.ts webServer): prepare-corpus.mjs builds
-# the two-tier search index, then the identity ledger is written. Without them /api/search,
-# the corpus path hints (they point at the directory holding search/lance_index) and every
+# The database first: the catalog and the search index both read the corpus rows, so the copy is
+# imported before the index is built from them, as prepare-corpus.mjs does on the native path.
+docker network create "$NETWORK" >/dev/null
+db up >/dev/null
+DB_URL="$(db docker-url)"
+
+# The corpus the native path serves (playwright.config.ts webServer): prepare-corpus.mjs imports
+# the copy and builds the two-tier search index from its rows. Without the index /api/search, the
+# corpus path hints (they point at the directory holding search/lance_index) and every
 # cross-episode join are missing, and the specs that need them fail as if the app were broken.
-echo "building the search index and the identity ledger in the corpus copy"
+echo "importing the corpus copy and building the search index from its rows"
 docker run --rm --name "$CONTAINER-prep" --memory "$API_MEMORY" \
   -v "$CORPUS_VOLUME:/corpus" \
+  --network "$NETWORK" \
+  -e PODCAST_DATABASE_URL="$DB_URL" \
+  -e PODCAST_DATABASE_PIPELINE_RW_URL="$DB_URL" \
   -e HF_HUB_OFFLINE=1 \
   -e TRANSFORMERS_OFFLINE=1 \
   -e PODCAST_SEARCH_EXACT_VECTORS=1 \
   --entrypoint sh "$IMAGE" -c \
-  'python -m podcast_scraper.cli index-two-tier --output-dir /corpus'
+  'python -m podcast_scraper.cli db upgrade --plane player &&
+   python -m podcast_scraper.cli db import-corpus --root /corpus &&
+   python -m podcast_scraper.cli index-two-tier --output-dir /corpus'
 
 # ── Env the suite actually needs ───────────────────────────────────────────────────────────────
 #
@@ -117,10 +128,6 @@ docker run --rm --name "$CONTAINER-prep" --memory "$API_MEMORY" \
 #   PODCAST_SERVE_ENABLE_JOBS_API               likewise /api/jobs + /api/scheduled-jobs.
 #
 # Mounting them is safe here because the corpus is a throwaway copy (see above).
-docker network create "$NETWORK" >/dev/null
-db up >/dev/null
-DB_URL="$(db docker-url)"
-
 docker run -d --name "$CONTAINER" --memory "$API_MEMORY" \
   -p "127.0.0.1::$API_PORT" \
   -v "$CORPUS_VOLUME:/corpus" \
