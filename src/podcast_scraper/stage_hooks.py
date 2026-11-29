@@ -412,6 +412,11 @@ def index_rows(
     return rows
 
 
+def provides_index_rows_from_rows() -> bool:
+    """Whether any loaded stage, built-in or an extension's, adds ``index_rows_from_rows`` rows."""
+    return any(hooks.index_rows_from_rows for hooks in _all())
+
+
 def index_rows_from_rows(
     conn: Any,
     item_id: int,

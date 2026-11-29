@@ -42,7 +42,7 @@ from sqlalchemy.engine import Connection, Engine
 from .. import stage_hooks as _stage_hooks
 from ..db.embeddings import delete_embeddings, get_or_embed
 from ..db.engines import pipeline_rw_engine
-from ..db.schema import content_items, embeddings, index_fingerprints
+from ..db.schema import content_items, embeddings, index_fingerprints, insights
 from ..db.settings import (  # noqa: F401 - NoCorpusDatabase is this module's to raise
     NoCorpusDatabase,
     require_pipeline_for_index,
@@ -383,6 +383,25 @@ def _save_storyline_fingerprints(engine: Engine, model_id: str, fps: Dict[str, s
     _write_fingerprints(engine, STORYLINE, model_id, fps)
 
 
+class MissingInsightRowsHook(NoCorpusDatabase):
+    """The corpus has GI rows and no loaded stage adds their index rows: a build would write an
+    index with no insights or quotes. A misconfiguration, like a missing ``pipeline_rw`` URL, so
+    it fails rather than skips (database, 2026-11-29)."""
+
+
+def _require_insight_rows_hook(engine: Engine) -> None:
+    if _stage_hooks.provides_index_rows_from_rows():
+        return
+    with engine.connect() as conn:
+        has_gi = conn.execute(select(insights.c.insight_id).limit(1)).first() is not None
+    if has_gi:
+        raise MissingInsightRowsHook(
+            "the corpus has GI rows, and no installed extension provides the "
+            "index_rows_from_rows stage hook: the index would hold no insights or quotes "
+            "(install the extension that owns GI, so its entry point registers the hook)"
+        )
+
+
 def build_two_tier_index_from_rows(
     corpus_dir: str | Path,
     lance_path: str | Path,
@@ -407,6 +426,7 @@ def build_two_tier_index_from_rows(
     nothing, since it has not seen what is served. ``backbone_changed_relpaths`` (RFC-118) counts,
     as the file build does, a re-indexed item whose metadata path the backbone delta called
     unchanged (``backbone_disagreements``, observational)."""
+    _require_insight_rows_hook(engine)
     out = Path(corpus_dir)
     clear_reason, pre_existing_tiers = _plan_reindex_clear(Path(lance_path), drop_existing)
     clear_requested = bool(clear_reason)

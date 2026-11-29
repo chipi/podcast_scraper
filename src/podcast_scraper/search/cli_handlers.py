@@ -1115,6 +1115,9 @@ def run_index_two_tier_cli(args: Namespace, logger: logging.Logger) -> int:
             drop_existing=True,
             upsert_batch_size=getattr(args, "upsert_batch_size", None) or DEFAULT_UPSERT_BATCH_SIZE,
         )
+    except NoCorpusDatabase as exc:
+        logger.error("index-two-tier: %s", exc)
+        return EXIT_INVALID_ARGS
     finally:
         lock.release()
     print(

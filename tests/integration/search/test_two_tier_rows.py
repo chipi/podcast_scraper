@@ -690,3 +690,62 @@ def test_each_row_kind_has_the_object_id_of_databases_verdicts() -> None:
     )
     with pytest.raises(ValueError, match="has no embeddings kind"):
         embedding_key("x", {"doc_type": "mystery"}, item)
+
+
+def _with_hooks(*hooks: Any) -> Any:
+    from contextlib import ExitStack
+    from unittest.mock import patch
+
+    from podcast_scraper import builtin_stage_hooks, stage_hooks
+    from podcast_scraper.extensions import Extension, use_extensions
+
+    stack = ExitStack()
+    stack.enter_context(
+        patch.object(builtin_stage_hooks, "BUILTIN", stage_hooks.PipelineHooks(name="b"))
+    )
+    owner = Extension(
+        name="gi", pipeline_hooks=stage_hooks.PipelineHooks(name="gi", index_rows_from_rows=hooks)
+    )
+    stack.enter_context(use_extensions([owner] if hooks else []))
+    return stack
+
+
+def _one_insight(engine: Engine) -> None:
+    from tests.unit.podcast_scraper.search.test_rows_source import _add_insight
+
+    with engine.begin() as c:
+        item = c.execute(select(content_items.c.item_id).limit(1)).scalar_one()
+        _add_insight(c, item, "insight:one", 0.5)
+
+
+def test_a_corpus_with_gi_rows_and_no_hook_for_them_is_refused_before_anything_is_written(
+    engine: Engine, tmp_path: Path
+) -> None:
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    _one_insight(engine)
+    embed = _Embed()
+    with _with_hooks(), pytest.raises(two_tier_rows.MissingInsightRowsHook, match="index_rows"):
+        _build(engine, root, lance, embed)
+    assert embed.texts == [] and not lance.exists()
+
+
+def test_a_corpus_with_gi_rows_builds_when_a_stage_adds_their_rows(
+    engine: Engine, tmp_path: Path
+) -> None:
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    _one_insight(engine)
+
+    def _no_rows(conn: Any, item_id: int, **kw: Any) -> list:
+        return []
+
+    with _with_hooks(_no_rows):
+        assert _build(engine, root, lance, _Embed()).episodes == 2
+
+
+def test_a_corpus_with_no_gi_rows_builds_with_no_hook(engine: Engine, tmp_path: Path) -> None:
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    with _with_hooks():
+        assert _build(engine, root, lance, _Embed()).episodes == 2

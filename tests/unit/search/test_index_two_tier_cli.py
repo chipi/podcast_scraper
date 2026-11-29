@@ -88,3 +88,18 @@ def test_run_requires_output_dir():
     args = parse_index_two_tier_argv(["--output-dir", "/c"])
     args.output_dir = None  # simulate missing
     assert run_index_two_tier_cli(args, log) == EXIT_INVALID_ARGS
+
+
+def test_run_refuses_a_build_with_no_hook_for_the_corpus_gi_rows(tmp_path, monkeypatch, caplog):
+    """The build's refusal (``MissingInsightRowsHook``) exits non-zero naming the hook, rather
+    than writing an index with no insights or quotes (database, 2026-11-29)."""
+    monkeypatch.setenv("PODCAST_DATABASE_PIPELINE_RW_URL", "postgresql://u@h/d")
+
+    def _refuse(corpus, lance, **k):
+        raise two_tier_rows.MissingInsightRowsHook("no index_rows_from_rows stage hook")
+
+    monkeypatch.setattr(two_tier_rows, "build_index_from_corpus_rows", _refuse)
+    args = parse_index_two_tier_argv(["--output-dir", str(tmp_path)])
+    with caplog.at_level(logging.ERROR):
+        assert run_index_two_tier_cli(args, log) == EXIT_INVALID_ARGS
+    assert "index_rows_from_rows" in caplog.text
