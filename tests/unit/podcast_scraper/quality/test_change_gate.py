@@ -8,6 +8,7 @@ import json
 import shutil
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -302,9 +303,6 @@ def test_the_gate_loads_on_a_python_with_no_podcast_scraper() -> None:
     import only the standard library. #2658's ``from podcast_scraper.utils.utc import as_utc`` made
     every content-code write in a checkout of that tree fail with "the gate itself failed
     (ModuleNotFoundError: No module named 'podcast_scraper')" (2026-11-29)."""
-    import subprocess
-    import sys
-
     gate = REPO / "src" / "podcast_scraper" / "quality" / "change_gate.py"
     load = (
         "import importlib.util, sys\n"
@@ -319,6 +317,20 @@ def test_the_gate_loads_on_a_python_with_no_podcast_scraper() -> None:
         [sys.executable, "-I", "-S", "-c", load], capture_output=True, text=True, check=False
     )
     assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        datetime(2026, 11, 29, 10, 0),
+        datetime(2026, 11, 29, 11, 0, tzinfo=timezone(timedelta(hours=1))),
+    ],
+)
+def test_the_gates_own_as_utc_is_the_packages(value: datetime) -> None:
+    from podcast_scraper.utils.utc import as_utc
+
+    assert cg.as_utc(value) == as_utc(value)
+    assert cg.as_utc(value).tzinfo == timezone.utc
 
 
 def test_the_hook_judges_a_file_by_its_own_checkout(tmp_path: Path) -> None:
