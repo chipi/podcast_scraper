@@ -377,8 +377,9 @@ def cursor_of(row: dict[str, Any]) -> Cursor:
 # --- entities (CRFC-005 §3.3): written ids in and out; a canonical id resolves, never serialises
 
 ENTITY_COLUMNS = ("entity_id", "natural_id", "type", "label", "normalized_label")
-#: The ``person_roles`` roles an item's entities include (``mentioned`` is the KG's ``MENTIONS``).
-PERSON_ITEM_ROLES = ("host", "guest")
+#: The ``person_roles`` roles an item's entities include (``mentioned`` is the KG's ``MENTIONS``;
+#: ``author`` is a news byline).
+PERSON_ITEM_ROLES = ("host", "guest", "author")
 
 _ENTITY = [entities.c[name] for name in ENTITY_COLUMNS]
 
@@ -396,12 +397,13 @@ def item_entities_of(
     conn: Connection, item_ids: Sequence[int], roles: Optional[Collection[str]] = None
 ) -> list[dict[str, Any]]:
     """The entities these items carry: the KG's ``MENTIONS``, ``CONTRIBUTES_TO`` and the bridge's
-    ``about`` (``item_entities``, CRFC-005 §3.4), and the item's hosts and guests
-    (``person_roles``, roles ``host`` and ``guest``), whether or not their KG node has an edge
-    (operator, 2026-11-28). One row per item, entity and role, with the entity's written id, type,
-    label and ``position``. Within an item the rows follow the KG file's node order, the
-    extraction's strongest first (``item_nodes.position``, corpus_0019); rows with no KG node (the
-    bridge's ``about``, news) come after, by label. ``roles`` keeps only those roles. A person shows
+    ``about`` (``item_entities``, CRFC-005 §3.4), and the item's hosts, guests and a news
+    article's byline authors (``person_roles``, roles ``host``, ``guest`` and ``author``), whether
+    or not their KG node has an edge (operator, 2026-11-28). One row per item, entity and role,
+    with the entity's written id, type, label and ``position``. Within an item the rows follow the
+    KG file's node order, the extraction's strongest first (``item_nodes.position``, corpus_0019);
+    rows with no KG node (the bridge's ``about``, news) come after, by label. ``roles`` keeps only
+    those roles. A person shows
     its group's display name where the identity ledger chose one (the published build's
     ``identity_clusters`` row with ``display_evidence``), else its own label, as ``person_display``
     does on files (operator, 2026-11-28: "Match files"); any other entity shows its own label.

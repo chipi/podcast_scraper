@@ -129,7 +129,8 @@ Ref = tuple[str, int]
 #: ``entities.type`` as an ontology v3 node type.
 ENTITY_TYPES = {"person": "Person", "org": "Organization", "topic": "Topic", "object": "Object"}
 NODE_TYPES = {ITEM: "ContentItem", SOURCE: "Source", INSIGHT: "Insight", EVIDENCE: "Quote"}
-_PARTICIPANT_ROLES = ("host", "guest")
+#: A person's ``PARTICIPATES_IN`` roles: a show's host or guest, and a news article's byline author.
+_PARTICIPANT_ROLES = ("host", "guest", "author")
 
 T = TypeVar("T")
 #: ``slice_recent`` takes a ``sources`` filter, so the table has a second name there.
