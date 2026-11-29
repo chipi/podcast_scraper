@@ -260,11 +260,38 @@ index, `index_fingerprints` and every file are untouched. database, 2026-11-29: 
 `corpus.embeddings` is `db/embeddings.get_or_embed`, called by the rows build
 (`search/two_tier_rows.py`); Common at 6c7c8fc does not import `podcast_scraper.db.embeddings`.
 
-Not measured yet: the second apply and the undo on the clone (running, database, started
-22:58:18Z; the gate rolls its apply back, so they run after an apply committed with
-`rows.run_migration`), the stale kg_topic count after a rows build, and the embedding work the build saves. The 44
-`text_differs` documents are counted per kind; the per-item plan does not name them, so reading
-them needs a query over the clone.
+**The apply, the second apply and the undo** (database, on `podcast_test_gate0055` after the gate,
+public 3a525cc59 with Common 6c7c8fc, through `rows.run_migration` and `undo_migration`,
+`/work/t/undo0055.py`; EXIT 0 at 23:35:06Z after 36m48s). The gate rolls its own apply back, so
+this one is committed first.
+- Before: embeddings 0, receipts 0, ledger `[]`, pending True.
+- Apply (run 8): receipts 725,210; seeded 725,210, stored_already 0, text_differs 44,
+  not_in_index 0, no_vector_kind 0, duplicate_key 0; verify ok with the same message. After:
+  embeddings 725,210, ledger `[('applied', 8)]`, pending False.
+- Second apply: `RowsRefused: 0055_seed_embeddings_from_lance is applied already`. After:
+  embeddings 725,210, receipts 725,210, ledger `[('applied', 8)]`. Nothing written.
+- Undo (run 10): restored 725,210, kept 0. After: embeddings 0, ledger `[('undone', 10)]`,
+  pending True, so the migration reads pending again. The receipts are kept, not deleted:
+  `[(8, 'apply', 725210)]`; the undo is the ledger's `undone` row.
+- `upgrade verify` was not run: it covers the file runner only (`cli_handlers._cmd_verify`); the
+  pending state above is the rows ledger's `DbStateStore.applied_migration_ids()`.
+
+**`make ci-fast` on the committed tree** (4bc9aaeba, the gate report and this section's code; the
+later commits touch this record only): `1 failed, 11577 passed, 86 skipped` in 4m15s. The one
+failure is `test_every_registered_migration_under_the_regime_is_allowed_to_land`, refusing on
+"step 8: not done (still _TODO_)" and the missing GO: the landing test this record turns green.
+Log: `/work/closelistening/.pytest-tmp/ci-fast-0055-4bc9aaeb.log`.
+
+Not measured: the stale kg_topic count after a rows build, and the embedding work the build saves.
+The 44 `text_differs` documents are counted per kind; the per-item plan does not name them, so
+reading them needs a query over the clone.
+
+**Builder: GO.** Deciding numbers: every count the prediction states holds on the shipped gate
+(seeded 725,210, the same per kind; every refusal count 0; text_differs 44 as predicted after the
+first measurement); verify ok; the plan is per item (3,610 entries) and the report passes the
+secrets scan; the second apply writes nothing; the undo restores 725,210 and the ledger reads
+pending again. Not deciding but open: the stale kg_topic count and the saved embedding work are
+unmeasured, and the 44 text_differs documents are counted, not read.
 
 ## 8. Verdict
 
