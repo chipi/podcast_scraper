@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from sqlalchemy import and_, delete, select
 from sqlalchemy.dialects.postgresql import insert
@@ -34,7 +34,9 @@ from sqlalchemy.engine import Connection, Engine
 
 from .. import stage_hooks as _stage_hooks
 from ..db.embeddings import get_or_embed
+from ..db.engines import pipeline_rw_engine
 from ..db.schema import content_items, index_fingerprints
+from ..db.settings import pipeline_is_configured
 from ..language_withdrawal import EPISODE_TIERS
 from ..languages import primary_language, TARGET_LANGUAGE
 from .backends.lancedb_backend import LanceDBBackend
@@ -292,10 +294,17 @@ def build_two_tier_index_from_rows(
     drop_existing: bool = False,
     upsert_batch_size: int = DEFAULT_UPSERT_BATCH_SIZE,
     embed: Optional[Embed] = None,
+    limit_episodes: Optional[int] = None,
+    backbone_changed_relpaths: Optional[Set[str]] = None,
 ) -> TwoTierIndexStats:
     """Build the two-tier LanceDB index at ``lance_path`` from the served podcast items' rows
     (this module's docstring), with ``engine`` a ``pipeline_rw`` engine. ``embed`` embeds a batch
-    of texts (the configured model by default). Returns the same counts as the file build."""
+    of texts (the configured model by default). Returns the same counts as the file build.
+
+    ``limit_episodes`` caps the walk at the first items by ``item_id``; a limited walk withdraws
+    nothing, since it has not seen what is served. ``backbone_changed_relpaths`` (RFC-118) counts,
+    as the file build does, a re-indexed item whose metadata path the backbone delta called
+    unchanged (``backbone_disagreements``, observational)."""
     out = Path(corpus_dir)
     clear_reason, pre_existing_tiers = _plan_reindex_clear(Path(lance_path), drop_existing)
     clear_requested = bool(clear_reason)
@@ -326,7 +335,8 @@ def build_two_tier_index_from_rows(
     pending = _Pending(engine, model_id, writer, emitted_ids)
 
     served = _served_items(engine)
-    for item_id, natural_id in served:
+    walked = served if limit_episodes is None else served[: max(0, limit_episodes)]
+    for item_id, natural_id in walked:
         stats.episodes += 1
         with engine.connect() as raw:
             conn = raw.execution_options(isolation_level="REPEATABLE READ")
@@ -342,6 +352,10 @@ def build_two_tier_index_from_rows(
                     continue
                 vectors = item_vectors(conn, rows, natural_id, model_id, embed_batch)
                 grounding_text, grounding = _stage_hooks.insight_grounding_from_rows(conn, item_id)
+        if backbone_changed_relpaths is not None:
+            relpath = next((m.get("source_metadata_relative_path") for _, _, m in rows), None)
+            if relpath not in backbone_changed_relpaths:
+                stats.backbone_disagreements += 1
         seg_docs, ins_docs, aux_docs, linked = _episode_documents(
             rows,
             lambda doc_id, _t, _m: vectors.get(doc_id, []),
@@ -369,7 +383,7 @@ def build_two_tier_index_from_rows(
     stats.stale_rows_pruned += _prune_orphaned_storylines(
         writer.backend, storyline_ids, clear_requested
     )
-    gone = set(stored) - {natural_id for _, natural_id in served}
+    gone = set() if limit_episodes is not None else set(stored) - {n for _, n in served}
     stats.stale_rows_pruned += _withdraw(writer, engine, model_id, gone, clear_requested)
 
     _finalize_index_build(
@@ -383,3 +397,22 @@ def build_two_tier_index_from_rows(
     )
     _build_news_rows(writer.backend, lance_path, out, model_id, allow_download)
     return stats
+
+
+class NoCorpusDatabase(RuntimeError):
+    """The index is built from rows, and this process was given no ``pipeline_rw`` database."""
+
+
+def build_index_from_corpus_rows(
+    corpus_dir: str | Path, lance_path: str | Path, **kwargs: Any
+) -> TwoTierIndexStats:
+    """:func:`build_two_tier_index_from_rows` on this process's ``pipeline_rw`` engine: the one
+    entry ``index_corpus`` and ``index-two-tier`` build through. Raises :class:`NoCorpusDatabase`
+    when none is configured, rather than build an index from nothing."""
+    if not pipeline_is_configured():
+        raise NoCorpusDatabase(
+            "the search index is built from the corpus rows: set the pipeline_rw database URL"
+        )
+    return build_two_tier_index_from_rows(
+        corpus_dir, lance_path, engine=pipeline_rw_engine(), **kwargs
+    )

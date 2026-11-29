@@ -1076,17 +1076,14 @@ def run_index_two_tier_cli(args: Namespace, logger: logging.Logger) -> int:
         logger.error("index-two-tier: --output-dir is required")
         return EXIT_INVALID_ARGS
 
-    from podcast_scraper.search.two_tier_indexer import (
-        build_two_tier_index,
-        DEFAULT_MODEL,
-        DEFAULT_UPSERT_BATCH_SIZE,
-    )
+    from podcast_scraper.search.two_tier_indexer import DEFAULT_MODEL, DEFAULT_UPSERT_BATCH_SIZE
+    from podcast_scraper.search.two_tier_rows import build_index_from_corpus_rows
 
     lance_path = getattr(args, "lance_path", None) or str(
         Path(output_dir) / "search" / "lance_index"
     )
     model_id = getattr(args, "embedding_model", None) or DEFAULT_MODEL
-    stats = build_two_tier_index(
+    stats = build_index_from_corpus_rows(
         output_dir,
         lance_path,
         model_id=model_id,
