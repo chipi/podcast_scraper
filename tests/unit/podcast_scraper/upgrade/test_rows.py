@@ -842,6 +842,24 @@ def test_cli_dry_run_apply_then_undo(
     assert _runs(engine) == [("dry_run", "ok"), ("apply", "ok"), ("dry_run", "ok"), ("undo", "ok")]
 
 
+def test_cli_search_index_reaches_the_migration_as_an_option(
+    engine: Engine, shipped: Retitle, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """0052 reads the index it seeds from as ``ctx.options["search_index"]``."""
+    seen: list[dict[str, Any]] = []
+    real = rows_mod.run_migration
+
+    def _run(*a: Any, **k: Any) -> Any:
+        seen.append(dict(k.get("options") or {}))
+        return real(*a, **k)
+
+    monkeypatch.setattr(rows_mod, "run_migration", _run)
+    index = tmp_path / "lance_index"
+    assert cli("run", "--database", "--dry-run", "--search-index", str(index)) == 0
+    assert cli("run", "--database", "--dry-run") == 0
+    assert seen == [{"search_index": str(index)}, {}]
+
+
 def test_cli_after_commit_failure_exits_6_and_names_the_rerun(
     engine: Engine,
     shipped: Retitle,

@@ -1,0 +1,55 @@
+---
+id: 0052_seed_embeddings_from_lance
+class: light
+status: open
+issue: none
+touches:
+  - src/podcast_scraper/upgrade/migrations/m0052_seed_embeddings_from_lance.py
+  - src/podcast_scraper/upgrade/rows.py
+  - src/podcast_scraper/upgrade/cli_handlers.py
+---
+
+# 0052_seed_embeddings_from_lance — the vectors already in the LanceDB index, as `embeddings` rows
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md), light class.
+
+## 0. Why light
+
+The index is built from rows (nf-w-public-search, #2681) and takes every vector through
+`db.embeddings.get_or_embed`, so its first build on prod would embed every text the corpus holds
+again. Database's option (b), 2026-11-29: seed `embeddings` from the vectors the current LanceDB
+index already holds, so that build embeds only what changed.
+
+For each served podcast item, the migration makes the item's documents from rows exactly as the
+build does (`rows_source.item_docs_from_rows`), keys each one as the build does
+(`two_tier_rows.embedding_key`), and looks the document up by id in the index's tiers. It inserts
+an `embeddings` row only when the index row's text is the document's text, because a vector is
+only valid for the text it was made from. The model is the index's own (`index_meta.json`
+`embedding_model`). A key already stored (`get_or_embed` wrote it first) is skipped and counted,
+never written over. The index path comes from `upgrade run --database --search-index PATH` in
+`RowContext.options`, and the run is refused without it.
+
+What it writes: `embeddings` rows only. Their receipts are the projection #2680 added (kind,
+object_id, model, text_hash, dims), so the undo deletes a seeded row only while it still holds
+that text hash. Nothing a listener or reader is shown reads `embeddings`: the index build reads
+it, and the vector it hands the index is the one the index already holds. No scoreboard number
+can move.
+
+Effect on landed outcomes: no migration on rows is registered yet, so none moves. This one is not
+registered either until its gate report is measured (below).
+
+Measured by `tests/integration/upgrade/test_m0052_seed_embeddings.py` on a fixture index built by
+the rows build: a seed of an index whose rows match inserts one row per embedded document; a
+later build embeds nothing; a changed text, an existing key, a document absent from the index and
+a non-English chunk are each skipped and counted; a run without `--search-index` is refused; the
+undo deletes what it seeded.
+
+## Not covered
+
+- The gate report on a clone: it needs a copy of prod's `search/lance_index` beside the database
+  snapshot, which waits on the operator's go (database, 2026-11-29). Until then the migration is
+  not registered, so `upgrade run --database` never picks it.
+- The id 0052: free in this repository; not checked against the extensions' own migration ids.
+- Run time and transaction size on prod's corpus: one transaction for every item; not measured.
+- Storylines (scope `storyline`) are not seeded: the build embeds them from the corpus files, and
+  they are few.

@@ -369,12 +369,14 @@ _DEPENDENTS = text("""
 
 @dataclass
 class RowContext:
-    """What ``apply_rows`` gets: the open transaction's connection and :class:`Rows`."""
+    """What ``apply_rows`` gets: the open transaction's connection and :class:`Rows`, and the
+    run's ``options`` (``upgrade run --database``'s inputs, e.g. ``search_index``)."""
 
     conn: Connection
     rows: Rows
     dry_run: bool
     logger: logging.Logger = field(default_factory=lambda: logging.getLogger("upgrade.rows"))
+    options: Mapping[str, Any] = field(default_factory=dict)
 
 
 class RowMigration(Migration):
@@ -613,6 +615,7 @@ def _apply_in(
     dry_run: bool,
     regime: Optional[Regime],
     plan: list[dict[str, Any]],
+    options: Optional[Mapping[str, Any]] = None,
 ) -> Tuple[int, dict[str, Any], frozenset[int]]:
     """The apply inside the caller's transaction: ledger and run rows, the rows and receipts, the
     plan (into ``plan``, kept for a refusal's record), the in-transaction surfaces, the measure,
@@ -634,7 +637,9 @@ def _apply_in(
     # so a migration on rows is never left applied and unmeasured.
     scored = board.score_items(conn) if board is not None else {}
     rows = Rows(conn, migration_id, run_id)
-    res = migration.apply_rows(RowContext(conn=conn, rows=rows, dry_run=dry_run))
+    res = migration.apply_rows(
+        RowContext(conn=conn, rows=rows, dry_run=dry_run, options=dict(options or {}))
+    )
     plan[:] = rows.plan()
     diff = _check_plan(migration, regime, plan) if regime is not None else []
     items = frozenset(res.item_ids)
@@ -667,8 +672,10 @@ def run_migration(
     *,
     dry_run: bool = False,
     regime: Optional[Regime] = None,
+    options: Optional[Mapping[str, Any]] = None,
 ) -> RunOutcome:
     """Apply ``migration``, or dry-run it, under the exclusive ``corpus`` lease (RFC-135 §3).
+    ``options`` reach ``apply_rows`` as ``ctx.options``.
 
     Raises :class:`RowsRefused` when it is applied already, the lease is held or a write is one
     ``Rows`` cannot undo, :class:`VerifyFailed` when ``verify_rows`` fails, and the outcome
@@ -695,7 +702,9 @@ def run_migration(
                 engine.connect() as conn,
                 conn.begin() as tx,
             ):
-                run_id, result, items = _apply_in(conn, migration, kind, dry_run, regime, plan)
+                run_id, result, items = _apply_in(
+                    conn, migration, kind, dry_run, regime, plan, options
+                )
                 # A long apply must still hold the lease when it commits.
                 leases.heartbeat(conn, holder, held)
                 if dry_run:
@@ -732,14 +741,20 @@ def run_migration(
         leases.release(engine, holder)
 
 
-def gate_report(engine: Engine, migration: RowMigration, *, snapshot: str) -> dict[str, Any]:
+def gate_report(
+    engine: Engine,
+    migration: RowMigration,
+    *,
+    snapshot: str,
+    options: Optional[Mapping[str, Any]] = None,
+) -> dict[str, Any]:
     """The change gate on rows (``scripts/measure/corpus_change_gate.py --database-url``): the
     apply on a restored copy of prod's dump, measured and then rolled back, so the copy is never
     written. The report carries the keys ``build_outcome.py`` copies into the shipped outcome."""
     applied = DbStateStore(engine).applied_migration_ids()
     plan: list[dict[str, Any]] = []
     with engine.connect() as conn, conn.begin() as tx:
-        _run_id, result, _items = _apply_in(conn, migration, "dry_run", True, None, plan)
+        _run_id, result, _items = _apply_in(conn, migration, "dry_run", True, None, plan, options)
         tx.rollback()
     measured = result["measure"]
     before = measured.get("totals_before", {})

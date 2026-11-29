@@ -96,6 +96,13 @@ def parse_upgrade_argv(argv: Sequence[str]) -> argparse.Namespace:
         help="Apply the first pending migration on rows (RFC-135) as migrator, under the "
         "exclusive corpus lease; no snapshot (the pg_dump before the one-shot is the backstop).",
     )
+    run_p.add_argument(
+        "--search-index",
+        type=Path,
+        default=None,
+        help="With --database: the LanceDB index directory a migration on rows reads "
+        "(0052 seeds the embeddings table from its vectors).",
+    )
 
     undo_p = subparsers.add_parser(
         "undo", help="Undo a migration on rows from its receipts, all or nothing (RFC-135 §4)"
@@ -570,7 +577,10 @@ def _cmd_run_rows(args: argparse.Namespace, log: logging.Logger) -> int:
 
         def call() -> RunOutcome:
             regime = prepare_regime(mig, applied, [m.id for m in pending], accept_file=accept)
-            return run_migration(engine, mig, dry_run=args.dry_run, regime=regime)
+            options = {}
+            if getattr(args, "search_index", None) is not None:
+                options["search_index"] = str(args.search_index)
+            return run_migration(engine, mig, dry_run=args.dry_run, regime=regime, options=options)
 
         outcome, code = _rows_call(call, log)
         if outcome is None:
