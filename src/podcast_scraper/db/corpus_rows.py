@@ -105,7 +105,7 @@ NOT_SERVED = 0
 SERVED = 1
 
 _EPISODE_TEXT_ATTRS = ("description", "link", "image_url")
-_CONTENT_TEXT_ATTRS = ("media_url", "media_type")
+_CONTENT_TEXT_ATTRS = ("media_url", "media_type", "media_id")
 _NEWS_TEXT_ATTRS = (F_TEXT_STATUS, F_ITEM_CLASS)
 #: The news writer's run time, top level on the item (``news.document``).
 _F_INGESTED_AT = "ingested_at"

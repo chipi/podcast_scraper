@@ -64,12 +64,23 @@ def test_a_translated_item_has_its_source_raw_and_its_english_render_en(tmp_path
     assert _variants(tmp_path, "es") == {"en": BASE + ".txt", "raw": BASE + ".es.txt"}
 
 
+def test_an_untranslated_item_in_another_language_has_its_body_raw_and_no_en(
+    tmp_path: Path,
+) -> None:
+    """Database, 2026-11-29: a non-English item that was never translated has one body, its
+    source, so it is ``raw`` and no ``en`` document exists; it used to be refused as an English
+    render with no source, so it never reached the rows."""
+    _write(tmp_path, BASE + ".txt", "Hola\n")
+    _write(tmp_path, BASE + ".adfree.txt", "Hola\n")
+    assert _variants(tmp_path, "es") == {"raw": BASE + ".txt", "adfree": BASE + ".adfree.txt"}
+
+
 @pytest.mark.parametrize(
     "names, language, refusal",
     [
         ([".txt", ".cleaned.adfree.txt"], "en", "stacked"),
         ([".txt", ".es.txt"], "es", "with no .*translation.json"),
-        ([".txt"], "es", "English render of a es item"),
+        ([".txt", ".translation.json"], "es", "English render of a es item"),
         ([".txt", ".es.txt", ".fr.txt", ".translation.json"], "es", "both variant raw"),
     ],
 )
