@@ -174,8 +174,11 @@ The review had returned by then; the record had not yet said so.
   go in git. Now:
   - `Rows.insert`, `update` and `delete` take an `item` (a `content_items.item_id`), the plan item
     for a table with no `item_id`; 0055 passes the item it walks.
-  - Every plan entry carries `keys`, the sha256 of the sorted keys of the rows written under it, so
-    an item with the same counts but other rows differs in `keys` alone and stops the apply.
+  - Every plan entry carries `written_sha256`, the sha256 of the sorted keys of the rows written
+    under it, so an item with the same counts but other rows differs in `written_sha256` alone and
+    stops the apply. The field was first named `keys`; gitleaks' generic-api-key matched every
+    entry of the third gate's report (3,604 findings, all `"keys": "<sha256>"`), so it was renamed
+    and the gate run again (see section 7).
   - Tests: `test_rows.py` (planned under the named item; same counts, other keys, stopped, nothing
     written), `test_m0055_seed_embeddings.py` (one plan entry per served item, summing to the
     seeded rows).
@@ -219,9 +222,38 @@ The misses:
 - **`why`.** No row scoreboard is registered, so the gate says it is gated on the plan only. That is
   why database asked for a verify (the next run's `verify` carries the checks).
 
-Not measured yet: the undo on the copy, a second apply, the stale kg_topic count after a rows
-build, the embedding work the build saves, and the 44 `text_differs` documents themselves (the
-ids are in the report's plan).
+**Second measurement, with the verify** (database's gate on 068b24f25, 21:10:22Z to 21:37:05Z, EXIT
+0): the same counts as the first, row for row, and `verify` ok. plan_sha256 3da3a1efca29 was the
+first run's, so the verify changed nothing in the apply. Its report was 157,035,833 bytes, of
+which the per-row plan was 125,124,804, too big for git. So the plan became per item (section 6).
+
+**Third measurement, per-item plan, not shipped.** database's gate on 199349b51 with Common 6c7c8fc,
+on `podcast_test_gate0055` (snapshot-prod-20261129, embeddings and receipts at 0 to start). EXIT 0
+in 24m28s (21:55:54Z to 22:20:22Z). The secrets scan refused its report (the `keys` field name,
+section 6), so the field was renamed and the gate runs again on the new head. Its numbers:
+- 790,215 bytes; code dirty false; code_digest d3061f43270b, which equals `change_gate.current_digest`
+  on that tree; plan_sha256 66aaee9b0257.
+- plan: 3,610 entries, one per served item.
+- Every count in the table above holds unchanged: seeded 725,210 and the same per kind;
+  `text_differs` 44 (transcript 36, kg_entity 8); `not_in_index`, `stored_already`,
+  `duplicate_key` and `no_vector_kind` 0; rows_changed_by_table `{"embeddings": 725210}`;
+  gating_moves `{}`; computed_class full.
+- verify ok: "725210 seeded rows present, each a document the build makes, with its text's hash,
+  model sentence-transformers/all-MiniLM-L6-v2 and 384 dims".
+
+Derived-surface census: `embeddings` is the only table written. What derives from it is the next
+rows build, which embeds nothing for a seeded key
+(`test_a_seed_stores_every_vector_the_index_holds_and_the_next_build_embeds_nothing`). The LanceDB
+index, `index_fingerprints` and every file are untouched. database, 2026-11-29: the only reader of
+`corpus.embeddings` is `db/embeddings.get_or_embed`, called by the rows build
+(`search/two_tier_rows.py`); Common at 6c7c8fc does not import `podcast_scraper.db.embeddings`.
+
+Not measured yet: the shipped gate on the renamed field, the second apply and the undo on the
+clone (asked of database, 2026-11-29; the gate rolls its apply back, so they run after an apply
+committed with `rows.run_migration`), the
+stale kg_topic count after a rows build, and the embedding work the build saves. The 44
+`text_differs` documents are counted per kind; the per-item plan does not name them, so reading
+them needs a query over the clone.
 
 ## 8. Verdict
 

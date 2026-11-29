@@ -341,8 +341,9 @@ class Rows:
         """The run's plan in the outcome hook's shape: one row per item it read or wrote, keyed by
         the item's natural id (the row scoreboard's key), with the receipts per table (``counts``),
         the sha256 of each row read (``inputs``) and the sha256 of the sorted keys of the rows
-        written (``keys``): two plans that write the same number of rows for an item but not the
-        same rows differ in ``keys`` alone."""
+        written (``written_sha256``): two plans that write the same number of rows for an item but
+        not the same rows differ in ``written_sha256`` alone. (Not ``keys``: a field named for a
+        key holding 64 hex characters is gitleaks' generic-api-key, in every report and outcome.)"""
         keys = set(self.reads) | set(self.writes)
         ids = [int(k[len(_ITEM) :]) for k in keys if k.startswith(_ITEM)]
         items = _table("content_items")
@@ -362,7 +363,7 @@ class Rows:
                 "meta": meta(k),
                 "counts": dict(sorted(self.writes.get(k, {}).items())),
                 "inputs": dict(sorted(self.reads.get(k, {}).items())),
-                "keys": hashlib.sha256(
+                "written_sha256": hashlib.sha256(
                     "\n".join(sorted(self.written.get(k, []))).encode("utf-8")
                 ).hexdigest(),
             }

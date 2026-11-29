@@ -1274,7 +1274,7 @@ def test_rows_of_a_table_with_no_item_column_are_planned_under_the_item_they_nam
         ("item:1", {"embeddings": 2}),
         ("item:2", {"embeddings": 1}),
     ]
-    assert plan[0]["keys"] != plan[1]["keys"]
+    assert plan[0]["written_sha256"] != plan[1]["written_sha256"]
 
 
 def test_a_plan_that_writes_other_rows_for_an_item_in_the_same_number_is_stopped(
@@ -1287,7 +1287,9 @@ def test_a_plan_that_writes_other_rows_for_an_item_in_the_same_number_is_stopped
     )
     with pytest.raises(PlanStopped) as caught:
         run_migration(engine, prod, regime=regime)
-    assert caught.value.diff == [{"meta": "item:1", "kind": "differs", "fields": ["keys"]}]
+    assert caught.value.diff == [
+        {"meta": "item:1", "kind": "differs", "fields": ["written_sha256"]}
+    ]
     assert "item:1" in str(caught.value)
     assert _embedding_keys(engine) == []
     assert _receipts(engine) == []
