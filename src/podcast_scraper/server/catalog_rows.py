@@ -108,6 +108,9 @@ def catalog_row(corpus_root: Path, item: Mapping[str, Any]) -> Optional[CatalogE
         feed_licence_json=_text(stated, "licence"),
         episode_licence_json=_text(attrs, "episode_licence_json"),
         published_at=utc_iso(item["published_at"]) if item.get("published_at") else None,
+        item_id=item.get("item_id"),
+        has_transcript=bool(item.get("has_transcript")),
+        has_moments=bool(item.get("has_moments")),
     )
 
 

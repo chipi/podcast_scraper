@@ -364,6 +364,12 @@ class CatalogEpisodeRow:
     #: None when the metadata stores no time of day (operator, 2026-11-26: UTC in the data, local
     #: time only on display).
     published_at: Optional[str] = None
+    #: From the corpus rows (``catalog_rows``); None on a row built from files. ``has_transcript``
+    #: is the item's: a transcript document exists. ``has_moments`` is the item's flag the card
+    #: writer sets.
+    item_id: Optional[int] = None
+    has_transcript: Optional[bool] = None
+    has_moments: Optional[bool] = None
 
     def sort_key(self) -> tuple[int, int, str]:
         """Newest-first: dated episodes before undated; then by ordinal desc; then path."""
