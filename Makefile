@@ -2440,19 +2440,17 @@ build-app-validation-index:
 	# The builder no longer overwrites it: _write_topic_clusters_scaffold keeps any file whose
 	# `model` is not "synthetic-app-validation-corpus".
 	#
-	# Clearing search/episode_fingerprints.json first is the load-bearing step. That ledger
-	# records which episodes are already indexed, so with it in place the indexer treats a GROWN
-	# corpus as fully covered, writes nothing, and exits 0. The corpus went 36 -> 40, so a build
-	# without this yields a 40-episode corpus with a 36-episode index and no complaint.
+	# It used to clear search/episode_fingerprints.json first: with that ledger in place a GROWN
+	# corpus read as fully covered (36 -> 40 episodes gave a 36-episode index and exit 0). The
+	# index is built from rows now, and the fingerprints are rows of the throwaway database
+	# INDEX_FIXTURE_CORPUS makes, so every build starts from none and there is no ledger to clear.
 	#
-	# Then it COUNTS, because `index-two-tier` exits 0 either way and the exit code is not
+	# It still COUNTS, because `index-two-tier` exits 0 either way and the exit code is not
 	# evidence.
-	@echo "=== 1/3 Clearing the incremental ledger at $(APP_IDX_CORPUS)/search ==="
-	@rm -f "$(APP_IDX_CORPUS)/search/episode_fingerprints.json"
-	@echo "=== 2/3 Building the LanceDB two-tier index at $(APP_IDX_CORPUS)/search/lance_index ==="
+	@echo "=== 1/2 Building the LanceDB two-tier index at $(APP_IDX_CORPUS)/search/lance_index ==="
 	@$(call INDEX_FIXTURE_CORPUS,$(APP_IDX_CORPUS))
 	@echo ""
-	@echo "=== 3/3 Verifying the index covers the corpus ==="
+	@echo "=== 2/2 Verifying the index covers the corpus ==="
 	@$(PYTHON) scripts/tools/count_indexed_episodes.py "$(APP_IDX_CORPUS)"
 
 # ONE threshold for both corpora. It lived only inside the recipe below, so the number that
