@@ -167,6 +167,20 @@ The review had returned by then; the record had not yet said so.
   written. The undo deletes what it seeded.
 - The refusal without the hook is the build's own check (`two_tier_rows.missing_insight_rows_hook`,
   from #2698), not a second one.
+- **The plan is per item** (database's design, 2026-11-29). The second gate's report on 068b24f25 was
+  157,035,833 bytes, 125,124,804 of them the plan: one entry per row, 725,210 entries, because
+  `corpus.embeddings` has no `item_id` column for `Rows` to group by. Neither the gate report nor
+  the shipped outcome (which `build_outcome.py` copies the plan into, and prod's apply diffs) could
+  go in git. Now:
+  - `Rows.insert`, `update` and `delete` take an `item` (a `content_items.item_id`), the plan item
+    for a table with no `item_id`; 0055 passes the item it walks.
+  - Every plan entry carries `keys`, the sha256 of the sorted keys of the rows written under it, so
+    an item with the same counts but other rows differs in `keys` alone and stops the apply.
+  - Tests: `test_rows.py` (planned under the named item; same counts, other keys, stopped, nothing
+    written), `test_m0055_seed_embeddings.py` (one plan entry per served item, summing to the
+    seeded rows).
+  - Both `rows.py` and `outcome_hook.py` are in 0055's 529-module import closure, and the per-row
+    plan is gone, so the code digest and `plan_sha256` both move: the gate runs again.
 
 ## 7. Measure
 

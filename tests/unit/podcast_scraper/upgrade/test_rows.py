@@ -1234,3 +1234,60 @@ def test_a_role_that_cannot_analyze_the_table_is_refused(
     with pytest.raises(RowsRefused, match="GRANT MAINTAIN"):
         run_migration(engine, SeedMany(1))
     assert _embedding_keys(engine) == []
+
+
+class SeedPerItem(RowMigration):
+    """Inserts embeddings rows named for the item they came from (``objects``: item number to
+    object ids), as 0055 does for every document of a served item."""
+
+    id = "9005_test_seed_per_item"
+    to_version = "9.0.5"
+
+    def __init__(self, items: dict[str, int], objects: dict[str, list[str]]) -> None:
+        self.items = items
+        self.objects = objects
+
+    def apply_rows(self, ctx: RowContext) -> RowResult:
+        for n, object_ids in self.objects.items():
+            for object_id in object_ids:
+                ctx.rows.insert(
+                    "embeddings",
+                    {
+                        "kind": "transcript",
+                        "object_id": object_id,
+                        "model": "m",
+                        "text_hash": hashlib.sha256(object_id.encode()).hexdigest(),
+                        "dims": 3,
+                        "vector": [0.1, 0.2, 0.3],
+                    },
+                    item=self.items[n],
+                )
+        return RowResult(item_ids=set(), message="seeded", counts={})
+
+
+def test_rows_of_a_table_with_no_item_column_are_planned_under_the_item_they_name(
+    engine: Engine, items: dict[str, int]
+) -> None:
+    """0055's plan had a row per embedding (725,210, 125 MB): the plan is per item instead."""
+    plan = _clone_plan(engine, SeedPerItem(items, {"1": ["a", "b"], "2": ["c"]}))
+    assert [(p["meta"], p["counts"]) for p in plan] == [
+        ("item:1", {"embeddings": 2}),
+        ("item:2", {"embeddings": 1}),
+    ]
+    assert plan[0]["keys"] != plan[1]["keys"]
+
+
+def test_a_plan_that_writes_other_rows_for_an_item_in_the_same_number_is_stopped(
+    engine: Engine, items: dict[str, int], tmp_path: Path
+) -> None:
+    clone = _clone_plan(engine, SeedPerItem(items, {"1": ["a", "b"], "2": ["c"]}))
+    prod = SeedPerItem(items, {"1": ["a", "x"], "2": ["c"]})
+    regime = prepare_regime(
+        prod, set(), [prod.id], outcome_file=_write(tmp_path, "o.json", outcome_for(prod, clone))
+    )
+    with pytest.raises(PlanStopped) as caught:
+        run_migration(engine, prod, regime=regime)
+    assert caught.value.diff == [{"meta": "item:1", "kind": "differs", "fields": ["keys"]}]
+    assert "item:1" in str(caught.value)
+    assert _embedding_keys(engine) == []
+    assert _receipts(engine) == []

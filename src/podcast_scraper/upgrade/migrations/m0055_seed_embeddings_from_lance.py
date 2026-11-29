@@ -73,6 +73,7 @@ def _stored(conn: Any, model: str, keys: Set[Key]) -> Set[Key]:
 class _ItemDocs:
     """One served item's documents as the build keys them: the first document of each key."""
 
+    item_id: int
     natural_id: str
     wanted: Dict[Key, Tuple[str, str]]
     tiers: Set[str]
@@ -99,7 +100,7 @@ def _served_item_docs(conn: Any) -> Iterator[_ItemDocs]:
             target_tokens=DEFAULT_TARGET_TOKENS,
             overlap_tokens=DEFAULT_OVERLAP_TOKENS,
         )
-        item = _ItemDocs(str(natural_id), {}, set(), 0, 0)
+        item = _ItemDocs(int(item_id), str(natural_id), {}, set(), 0, 0)
         for doc_id, text, doc_meta in docs:
             key = embedding_key(doc_id, doc_meta, item.natural_id)
             if key is None:
@@ -203,6 +204,8 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
                         "dims": len(vector),
                         "vector": vector,
                     },
+                    # The plan is per item, not per row (725,210 rows, 125 MB of plan on prod).
+                    item=item.item_id,
                 )
                 self._seeded[(kind, object_id)] = text_hash(text)
                 _count("seeded", kind)

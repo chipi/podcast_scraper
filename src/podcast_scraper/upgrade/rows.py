@@ -159,9 +159,13 @@ def _row_name(table: Table, key: Mapping[str, Any]) -> str:
 _ITEM = "item_id:"
 
 
-def _meta(table: Table, key: Mapping[str, Any], state: Mapping[str, Any]) -> str:
-    """The plan row a row belongs to: its item, else the row itself."""
-    item = state.get("item_id")
+def _meta(
+    table: Table, key: Mapping[str, Any], state: Mapping[str, Any], item: Optional[int] = None
+) -> str:
+    """The plan row a row belongs to: the item the migration named for it (a table with no
+    ``item_id`` column, ``corpus.embeddings``), else the row's own item, else the row itself."""
+    if item is None:
+        item = state.get("item_id")
     return f"{_ITEM}{item}" if isinstance(item, int) else _row_name(table, key)
 
 
@@ -223,6 +227,7 @@ class Rows:
         # what was written, each under the item it belongs to.
         self.reads: dict[str, dict[str, str]] = {}
         self.writes: dict[str, dict[str, int]] = {}
+        self.written: dict[str, list[str]] = {}
         self._seen: Set[str] = set()
         self._dependents: dict[str, list[Tuple[str, str, list[str], list[str]]]] = {}
         self._inserted: dict[str, int] = {}
@@ -244,24 +249,34 @@ class Rows:
             raise RowsRefused(f"{t.name}: this role cannot ANALYZE {name} (GRANT MAINTAIN)")
         self.conn.execute(text(f'ANALYZE "{t.schema}"."{t.name}"'))
 
-    def _read(self, t: Table, key: Mapping[str, Any]) -> Optional[dict[str, Any]]:
+    def _read(
+        self, t: Table, key: Mapping[str, Any], item: Optional[int] = None
+    ) -> Optional[dict[str, Any]]:
         state = _state(self.conn, t, key)
         name = _row_name(t, key)
         # The first read is the input; later reads of the same row see this run's own writes.
         if state is not None and name not in self._seen:
             self._seen.add(name)
-            self.reads.setdefault(_meta(t, key, state), {})[name] = _sha(state)
+            self.reads.setdefault(_meta(t, key, state, item), {})[name] = _sha(state)
         return state
 
     def get(self, table: str, **key: Any) -> Optional[dict[str, Any]]:
         """The row's state (locked), or ``None``."""
         return self._read(_table(table), key)
 
-    def update(self, table: str, key: Mapping[str, Any], values: Mapping[str, Any]) -> bool:
-        """Update one row; ``False``, and no receipt, when nothing changed."""
+    def update(
+        self,
+        table: str,
+        key: Mapping[str, Any],
+        values: Mapping[str, Any],
+        *,
+        item: Optional[int] = None,
+    ) -> bool:
+        """Update one row; ``False``, and no receipt, when nothing changed. ``item`` (a
+        ``content_items.item_id``) is the plan item of a row whose table has no ``item_id``."""
         t = _table(table)
         _refuse_projected(t, "row it updated")
-        before = self._read(t, key)
+        before = self._read(t, key, item)
         if before is None:
             raise LookupError(f"{table} {dict(key)}: no such row")
         changed = sorted(n for n in _pk(t) if n in values and values[n] != before[n])
@@ -271,11 +286,13 @@ class Rows:
         after = _state(self.conn, t, key)
         if after == before:
             return False
-        self._receipt(t, key, before, after)
+        self._receipt(t, key, before, after, item)
         return True
 
-    def insert(self, table: str, values: Mapping[str, Any]) -> dict[str, Any]:
-        """Insert one row; returns its primary key."""
+    def insert(
+        self, table: str, values: Mapping[str, Any], *, item: Optional[int] = None
+    ) -> dict[str, Any]:
+        """Insert one row; returns its primary key. ``item`` as for :meth:`update`."""
         t = _table(table)
         pk = list(t.primary_key.columns)
         got = self.conn.execute(insert(t).values(**values).returning(*pk)).one()
@@ -283,19 +300,19 @@ class Rows:
         # A row this run made is not an input: a later read of it must not enter the plan.
         self._seen.add(_row_name(t, key))
         self._analyze_as_it_grows(t)
-        self._receipt(t, key, None, _state(self.conn, t, key))
+        self._receipt(t, key, None, _state(self.conn, t, key), item)
         return key
 
-    def delete(self, table: str, key: Mapping[str, Any]) -> bool:
-        """Delete one row; ``False`` when it was absent."""
+    def delete(self, table: str, key: Mapping[str, Any], *, item: Optional[int] = None) -> bool:
+        """Delete one row; ``False`` when it was absent. ``item`` as for :meth:`update`."""
         t = _table(table)
         _refuse_projected(t, "row it deleted")
-        before = self._read(t, key)
+        before = self._read(t, key, item)
         if before is None:
             return False
         self._refuse_dependents(t, key, before)
         self.conn.execute(delete(t).where(_where(t, key)))
-        self._receipt(t, key, before, None)
+        self._receipt(t, key, before, None, item)
         return True
 
     def _refuse_dependents(
@@ -322,8 +339,10 @@ class Rows:
 
     def plan(self) -> list[dict[str, Any]]:
         """The run's plan in the outcome hook's shape: one row per item it read or wrote, keyed by
-        the item's natural id (the row scoreboard's key), with the receipts per table (``counts``)
-        and the sha256 of each row read (``inputs``)."""
+        the item's natural id (the row scoreboard's key), with the receipts per table (``counts``),
+        the sha256 of each row read (``inputs``) and the sha256 of the sorted keys of the rows
+        written (``keys``): two plans that write the same number of rows for an item but not the
+        same rows differ in ``keys`` alone."""
         keys = set(self.reads) | set(self.writes)
         ids = [int(k[len(_ITEM) :]) for k in keys if k.startswith(_ITEM)]
         items = _table("content_items")
@@ -343,6 +362,9 @@ class Rows:
                 "meta": meta(k),
                 "counts": dict(sorted(self.writes.get(k, {}).items())),
                 "inputs": dict(sorted(self.reads.get(k, {}).items())),
+                "keys": hashlib.sha256(
+                    "\n".join(sorted(self.written.get(k, []))).encode("utf-8")
+                ).hexdigest(),
             }
             for k in keys
         ]
@@ -354,11 +376,14 @@ class Rows:
         key: Mapping[str, Any],
         before: Optional[dict[str, Any]],
         after: Optional[dict[str, Any]],
+        item: Optional[int] = None,
     ) -> None:
         self.receipts += 1
         self.by_table[table.name] = self.by_table.get(table.name, 0) + 1
-        counts = self.writes.setdefault(_meta(table, key, before or after or {}), {})
+        meta = _meta(table, key, before or after or {}, item)
+        counts = self.writes.setdefault(meta, {})
         counts[table.name] = counts.get(table.name, 0) + 1
+        self.written.setdefault(meta, []).append(_row_name(table, key))
         self.conn.execute(
             insert(migration_receipts).values(
                 migration_id=self._migration_id,

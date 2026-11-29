@@ -14,7 +14,12 @@ pytestmark = [pytest.mark.integration]
 pytest.importorskip("lancedb")
 
 from podcast_scraper.db.importers.corpus_items import import_corpus  # noqa: E402
-from podcast_scraper.db.schema import content_items, embeddings, index_fingerprints  # noqa: E402
+from podcast_scraper.db.schema import (  # noqa: E402
+    content_items,
+    embeddings,
+    index_fingerprints,
+    migration_runs,
+)
 from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend  # noqa: E402
 from podcast_scraper.upgrade.migrations.m0055_seed_embeddings_from_lance import (  # noqa: E402
     SeedEmbeddingsFromLanceMigration,
@@ -98,6 +103,32 @@ def test_a_seed_stores_every_vector_the_index_holds_and_the_next_build_embeds_no
     embed = _Embed()
     _build(engine, root, lance, embed)
     assert embed.texts == []
+
+
+def test_the_plan_has_one_entry_per_served_item_not_one_per_row(
+    engine: Engine, migrator: Engine, tmp_path: Path  # noqa: F811
+) -> None:
+    """On prod's copy the per-row plan was 725,210 entries (125 MB), too big for git."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    built = _as_the_file_build_left_it(engine, root, lance)
+    outcome = run_migration(
+        migrator,
+        SeedEmbeddingsFromLanceMigration(),
+        dry_run=True,
+        options={"search_index": str(lance)},
+    )
+    with engine.connect() as c:
+        plan = c.execute(
+            select(migration_runs.c.plan).where(migration_runs.c.run_id == outcome.run_id)
+        ).scalar_one()
+        served = sorted(
+            c.execute(
+                select(content_items.c.natural_id).where(content_items.c.served > 0)
+            ).scalars()
+        )
+    assert [p["meta"] for p in plan] == served
+    assert sum(p["counts"]["embeddings"] for p in plan) == len(built)
 
 
 def test_a_document_whose_text_changed_since_the_index_is_left_for_the_build(
