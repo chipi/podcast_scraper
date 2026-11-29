@@ -8,6 +8,11 @@ or not at all. A dry run is the same apply rolled back, then recorded as a ``dry
 :func:`undo_migration` restores the last apply's receipts, all or nothing: a row that no longer
 holds its receipt's ``after`` refuses the whole undo. Both hold the ``corpus`` lease exclusively
 and refuse, never wait, while anyone else holds it.
+
+A table in :data:`PROJECTED_RECEIPTS` keeps only the named columns in its receipts, where a whole
+row would make the receipts larger than the table (an ``embeddings`` row is its vector; database,
+2026-11-29). A migration may only insert into such a table, so its undo only deletes; a row that
+no longer holds its receipt's projection was rewritten since by its own writer and is kept.
 """
 
 from __future__ import annotations
@@ -165,6 +170,28 @@ def _sha(state: Mapping[str, Any]) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+#: Tables whose receipts hold these columns only (insert-only for a migration; see the docstring).
+PROJECTED_RECEIPTS: dict[str, Tuple[str, ...]] = {
+    "embeddings": ("kind", "object_id", "model", "text_hash", "dims"),
+}
+
+
+def _receipt_state(table: Table, state: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    """``state`` as a receipt keeps it: whole, or the table's projection."""
+    columns = PROJECTED_RECEIPTS.get(table.name)
+    if state is None or columns is None:
+        return state
+    return {c: state.get(c) for c in columns}
+
+
+def _refuse_projected(table: Table, what: str) -> None:
+    if table.name in PROJECTED_RECEIPTS:
+        raise RowsRefused(
+            f"{table.name}: a migration only inserts into it (its receipts keep "
+            f"{', '.join(PROJECTED_RECEIPTS[table.name])}, which cannot restore a {what})"
+        )
+
+
 def _state(conn: Connection, table: Table, key: Mapping[str, Any]) -> Optional[dict[str, Any]]:
     """The row's whole state, locked for the rest of the transaction; ``None`` when absent."""
     _key_values(table, key)  # refuses a key that is not the table's primary key
@@ -209,6 +236,7 @@ class Rows:
     def update(self, table: str, key: Mapping[str, Any], values: Mapping[str, Any]) -> bool:
         """Update one row; ``False``, and no receipt, when nothing changed."""
         t = _table(table)
+        _refuse_projected(t, "row it updated")
         before = self._read(t, key)
         if before is None:
             raise LookupError(f"{table} {dict(key)}: no such row")
@@ -236,6 +264,7 @@ class Rows:
     def delete(self, table: str, key: Mapping[str, Any]) -> bool:
         """Delete one row; ``False`` when it was absent."""
         t = _table(table)
+        _refuse_projected(t, "row it deleted")
         before = self._read(t, key)
         if before is None:
             return False
@@ -312,8 +341,8 @@ class Rows:
                 seq=self.receipts,
                 target_table=table.name,
                 target_key=json.dumps(_key_values(table, key), separators=(",", ":"), default=str),
-                before=before,
-                after=after,
+                before=_receipt_state(table, before),
+                after=_receipt_state(table, after),
             )
         )
 
@@ -823,15 +852,20 @@ def undo_migration(engine: Engine, natural_id: str, *, dry_run: bool = False) ->
                 ).all()
                 refused: list[str] = []
                 restored = 0
+                kept: list[str] = []
                 items: set[int] = set()
                 for r in receipts:
                     table = _table(r.target_table)
                     key = dict(zip(_pk(table), json.loads(r.target_key)))
-                    now = _state(conn, table, key)
+                    now = _receipt_state(table, _state(conn, table, key))
                     if now == r.before:
                         restored += 1
                         continue
                     if now != r.after:
+                        if table.name in PROJECTED_RECEIPTS:
+                            # Rewritten since by its own writer (another text): not this run's.
+                            kept.append(f"{r.target_table} {r.target_key}")
+                            continue
                         refused.append(f"{r.target_table} {r.target_key}")
                         continue
                     _restore(conn, table, key, r.before, exists=now is not None)
@@ -850,6 +884,8 @@ def undo_migration(engine: Engine, natural_id: str, *, dry_run: bool = False) ->
                     "of": "undo",
                     "receipts": len(receipts),
                     "restored": restored,
+                    "kept": len(kept),
+                    "kept_keys": kept,
                     "items": len(frozen),
                     "item_ids": sorted(frozen),
                     "undid_run": row.last_run_id,
