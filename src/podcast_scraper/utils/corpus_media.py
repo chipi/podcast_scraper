@@ -18,6 +18,11 @@ CORPUS_MEDIA_DIR = "media"
 # Ordered so the common podcast formats resolve first.
 AUDIO_MEDIA_EXTENSIONS = (".mp3", ".m4a", ".aac", ".opus", ".ogg", ".wav", ".flac", ".mp4", ".webm")
 
+# What a lookup probes, last of all ``.bin``: the name a download gets when its URL has no
+# extension (``audio_cache``). The metadata resolver must find it too, or the archive's eviction
+# never sees the file and it stays on disk after cold offload (prod 2026-11-29, iono.fm).
+AUDIO_LOOKUP_EXTENSIONS = AUDIO_MEDIA_EXTENSIONS + (".bin",)
+
 
 def audio_relpath_for_transcript(transcript_relpath: str, media_ext: str = ".mp3") -> str:
     """Derive ``media/<stem><ext>`` from a ``transcripts/…/*.txt`` relpath.
@@ -134,7 +139,7 @@ def resolve_audio_relpath_for_metadata(
     # known audio extension for the transcript stem rather than assuming .mp3.
     norm = transcript_file_path.strip().replace("\\", "/").lstrip("/")
     stem = Path(norm).stem
-    for ext in AUDIO_MEDIA_EXTENSIONS:
+    for ext in AUDIO_LOOKUP_EXTENSIONS:
         relpath = f"{CORPUS_MEDIA_DIR}/{stem}{ext}"
         if os.path.isfile(os.path.join(effective_output_dir, relpath)):
             return relpath

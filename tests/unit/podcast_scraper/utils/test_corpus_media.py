@@ -47,6 +47,24 @@ def test_resolve_audio_relpath_finds_non_mp3_extension(tmp_path: Path) -> None:
     assert resolved == "media/ep.m4a"
 
 
+def test_persist_and_resolve_agree_on_audio_saved_with_no_extension(tmp_path: Path) -> None:
+    """A download whose URL has no extension is cached and persisted as ``.bin``
+    (``audio_cache``); the metadata resolver must report it, or the archive's eviction never sees
+    the file and it stays on disk after cold offload (prod, 2026-11-29: every iono.fm episode)."""
+    src = tmp_path / "dl.bin"
+    src.write_bytes(b"\xff\xfb")
+    rel = persist_episode_media(str(src), str(tmp_path), "transcripts/show_ep.txt")
+    assert rel == "media/show_ep.bin"
+    assert resolve_audio_relpath_for_metadata(str(tmp_path), "transcripts/show_ep.txt") == rel
+
+
+def test_a_known_audio_extension_wins_over_bin(tmp_path: Path) -> None:
+    (tmp_path / "media").mkdir()
+    (tmp_path / "media" / "ep.bin").write_bytes(b"\x00")
+    (tmp_path / "media" / "ep.m4a").write_bytes(b"ftyp")
+    assert resolve_audio_relpath_for_metadata(str(tmp_path), "transcripts/ep.txt") == "media/ep.m4a"
+
+
 def test_persist_and_resolve_agree_on_non_mp3(tmp_path: Path) -> None:
     """What persist writes is exactly what the metadata resolver reports (G1)."""
     src = tmp_path / "dl.m4a"
