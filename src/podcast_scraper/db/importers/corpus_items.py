@@ -72,7 +72,11 @@ from podcast_scraper.db.importers.corpus_enrichments import import_enrichments
 from podcast_scraper.db.importers.corpus_fingerprints import import_fingerprints
 from podcast_scraper.db.importers.corpus_groupings import import_groupings
 from podcast_scraper.db.importers.corpus_kg import import_kg, KgWritten, read_kg
-from podcast_scraper.db.importers.podcast_modules import import_podcast_modules
+from podcast_scraper.db.importers.podcast_modules import (
+    import_item_sidecars,
+    import_podcast_modules,
+    read_time_maps,
+)
 from podcast_scraper.db.schema import content_items, item_cards, sources
 from podcast_scraper.languages import episode_language
 from podcast_scraper.publishers import load_registry, Registry
@@ -100,6 +104,7 @@ class ImportReport:
     entity_pairs: int = 0
     word_timings: int = 0
     ad_maps: int = 0
+    sidecars: int = 0
     by_kind: collections.Counter[str] = field(default_factory=collections.Counter)
     refused: list[tuple[str, str]] = field(default_factory=list)
 
@@ -204,6 +209,14 @@ def _own_str(doc: Mapping[str, Any], name: str) -> Optional[str]:
     return value if isinstance(value, str) and value else None
 
 
+def _write_sidecars(conn: Connection, item_id: int, member: _Member, time_map: Any) -> int:
+    """An episode's ``item_sidecars`` rows (:func:`import_item_sidecars`); 0 for news."""
+    if is_news(member.doc):
+        return 0
+    directory, base = _transcripts_of(member)
+    return import_item_sidecars(conn, item_id, directory, base, member.path, time_map)
+
+
 def _write_documents(
     conn: Connection, item_id: int, member: _Member
 ) -> tuple[int, int, str, tuple[int, int]]:
@@ -289,6 +302,7 @@ def import_corpus(
     report = ImportReport()
     members, report.refused = _members(root)
     registry = registry if registry is not None else load_registry()
+    time_maps = read_time_maps(root)
 
     sources_by_relpath: dict[str, int] = {}
     by_source: dict[str, list[_Member]] = collections.defaultdict(list)
@@ -327,6 +341,7 @@ def import_corpus(
                 item["source_attrs"] = source_attrs(member.doc, registry=registry)
                 item_id = _upsert_item(conn, item)
                 documents, segments, kind, modules = _write_documents(conn, item_id, member)
+                sidecars = _write_sidecars(conn, item_id, member, time_maps.get(member.relpath))
                 mark_has_transcript(conn, item_id)
                 report.cards += _write_card(conn, root, member, item_id, item)
                 written_kg = _write_kg(conn, member, item_id, item)
@@ -340,6 +355,7 @@ def import_corpus(
             report.segments += segments
             report.word_timings += modules[0]
             report.ad_maps += modules[1]
+            report.sidecars += sidecars
             if written_kg is not None:
                 report.entities += written_kg.entities
                 report.entity_edges += written_kg.edges
