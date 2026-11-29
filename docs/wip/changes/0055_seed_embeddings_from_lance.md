@@ -241,6 +241,18 @@ section 6), so the field was renamed and the gate runs again on the new head. It
 - verify ok: "725210 seeded rows present, each a document the build makes, with its text's hash,
   model sentence-transformers/all-MiniLM-L6-v2 and 384 dims".
 
+**The shipped measurement** (`0055_seed_embeddings_from_lance.gate.json`): database's gate on
+3a525cc59 with Common 6c7c8fc, on the same clean clone. EXIT 0 in 29m53s (22:28:25Z to 22:58:18Z),
+under a machine load of about 38 on 32 cores.
+- 826,315 bytes; code dirty false; code_digest e41689e0b8d2, which equals
+  `change_gate.current_digest` on the committed tree; plan_sha256 901e580ddd45. The secrets scan
+  passes on it.
+- plan: 3,610 entries, each with `counts`, `inputs`, `meta` and `written_sha256`; no `keys`.
+- Every count equals the third measurement's: seeded 725,210; `text_differs` 44 (transcript 36,
+  kg_entity 8); `not_in_index`, `stored_already`, `duplicate_key` and `no_vector_kind` 0;
+  rows_changed 725,210; gating_moves `{}`; computed_class full.
+- verify ok, with the same message.
+
 Derived-surface census: `embeddings` is the only table written. What derives from it is the next
 rows build, which embeds nothing for a seeded key
 (`test_a_seed_stores_every_vector_the_index_holds_and_the_next_build_embeds_nothing`). The LanceDB
@@ -248,10 +260,9 @@ index, `index_fingerprints` and every file are untouched. database, 2026-11-29: 
 `corpus.embeddings` is `db/embeddings.get_or_embed`, called by the rows build
 (`search/two_tier_rows.py`); Common at 6c7c8fc does not import `podcast_scraper.db.embeddings`.
 
-Not measured yet: the shipped gate on the renamed field, the second apply and the undo on the
-clone (asked of database, 2026-11-29; the gate rolls its apply back, so they run after an apply
-committed with `rows.run_migration`), the
-stale kg_topic count after a rows build, and the embedding work the build saves. The 44
+Not measured yet: the second apply and the undo on the clone (running, database, started
+22:58:18Z; the gate rolls its apply back, so they run after an apply committed with
+`rows.run_migration`), the stale kg_topic count after a rows build, and the embedding work the build saves. The 44
 `text_differs` documents are counted per kind; the per-item plan does not name them, so reading
 them needs a query over the clone.
 
