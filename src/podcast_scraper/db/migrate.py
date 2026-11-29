@@ -21,6 +21,7 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from alembic.util import CommandError
 from sqlalchemy import Connection, create_engine, Engine, MetaData, select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.schema import CreateSchema
 
 from podcast_scraper import build_info
@@ -31,7 +32,7 @@ from podcast_scraper.db.schema import (
     schema_history,
     SHARED_SCHEMA,
 )
-from podcast_scraper.db.settings import normalize_url, validate_plane
+from podcast_scraper.db.settings import normalize_url, PLANES, validate_plane
 
 _HERE = Path(__file__).parent
 _PLANE_SCRIPTS = _HERE / "migrations"
@@ -309,6 +310,31 @@ def upgrade(url: str, plane: str, revision: str = "head") -> list[str]:
         return _upgrade_schema(engine, plane, revision)
     finally:
         engine.dispose()
+
+
+def create_database(server_url: str, name: str) -> str:
+    """A fresh database ``name`` on the server ``server_url`` reaches, dropped first when it
+    exists, with every plane at head; its URL. For tests and the acceptance harness: each gets a
+    database of its own on one throwaway server."""
+    admin = create_engine(normalize_url(server_url), isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+            conn.execute(text(f'CREATE DATABASE "{name}"'))
+    finally:
+        admin.dispose()
+    url = make_url(normalize_url(server_url)).set(database=name)
+    rendered = url.render_as_string(hide_password=False)
+    # Infra creates the extension in prod (ADR-184); a revision never does.
+    fresh = create_engine(url, isolation_level="AUTOCOMMIT")
+    try:
+        with fresh.connect() as conn:
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+    finally:
+        fresh.dispose()
+    for plane in PLANES:
+        upgrade(rendered, plane)
+    return rendered
 
 
 def upgrade_shared(url: str) -> list[str]:
