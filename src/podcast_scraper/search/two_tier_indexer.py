@@ -1054,6 +1054,10 @@ def build_two_tier_index(
         backend, emitted_ids, reindexed_episode_ids, clear_requested
     )
     stats.stale_rows_pruned += _prune_orphaned_storylines(backend, storyline_ids, clear_requested)
+    if backend is None and not clear_requested and withheld_ids - served_ids:
+        # A build whose only change is a withdrawal flushed nothing, so no backend is open; without
+        # one the withheld episode's rows stayed searchable while the catalog hid it (#2677).
+        backend = writer.open_existing()
     stats.stale_rows_pruned += _prune_withheld(backend, served_ids, withheld_ids, clear_requested)
 
     _finalize_index_build(
