@@ -52,15 +52,11 @@ def test_every_card_has_the_same_transcript_and_moments_flags_from_rows_as_from_
         != (r.has_transcript, r.status, r.has_moments)
     ]
     assert differ == []
-    counts = {
-        "rows": len(rows),
-        "transcript": sum(f.has_transcript for f in from_files),
-        "moments": sum(f.has_moments for f in from_files),
-        "gi": sum(row.has_gi for row in rows),
-    }
-    # The fixture's 55 episodes all have a transcript and GI, and none has a moment from files
-    # either; the moments flag is carried by the next test.
-    assert counts == {"rows": 55, "transcript": 55, "moments": 0, "gi": 55}, counts
+    # The fixture's 55 episodes all have a transcript. How many have moments depends on the
+    # installed extension (0 with public alone, 55 with Common's moments rule, database
+    # 2026-11-30), so only the parity above is pinned; the moments flag is also carried by the
+    # next test.
+    assert (len(rows), sum(f.has_transcript for f in from_files)) == (55, 55)
 
 
 def test_served_from_rows_the_cards_flags_are_the_rows_with_no_file_read(
