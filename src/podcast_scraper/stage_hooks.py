@@ -56,6 +56,10 @@ RunFinalizedHook = Callable[[str, str], None]
 #: ``(episode_root, metadata_path, doc, *, scope_tag, episode_id, raw_feed_id, published) ->
 #: [(doc_id, text, metadata)]``: search-index rows a stage adds for its own artifacts.
 IndexRowsHook = Callable[..., List[Tuple[str, str, Dict[str, Any]]]]
+#: ``(conn, item_id, *, scope_tag, episode_id, raw_feed_id, published) -> [(doc_id, text,
+#: metadata)]``: the rows ``IndexRowsHook`` makes, read from the item's corpus rows instead of its
+#: files (``search.rows_source``).
+IndexRowsFromRowsHook = Callable[..., List[Tuple[str, str, Dict[str, Any]]]]
 #: ``(episode_root, metadata_path, doc) -> [path]``: a stage's artifacts the search index is built
 #: from, so a newer one makes the index stale.
 IndexSourcePathsHook = Callable[[Path, Path, Dict[str, Any]], List[Path]]
@@ -66,6 +70,12 @@ EnrichEdges = Callable[[Any, Any], int]
 #: ``(episode_root, metadata_path, doc) -> (quote_text_by_insight, quote_times_by_insight)``.
 InsightGrounding = Callable[
     [Path, Path, Dict[str, Any]],
+    Tuple[Dict[str, str], Dict[str, Tuple[float, Optional[float]]]],
+]
+#: ``(conn, item_id) -> (quote_text_by_insight, quote_times_by_insight)``: ``InsightGrounding``
+#: read from the item's corpus rows.
+InsightGroundingFromRows = Callable[
+    [Any, int],
     Tuple[Dict[str, str], Dict[str, Tuple[float, Optional[float]]]],
 ]
 #: ``(cfg, output_dir)``. After every episode of the run is finalized and on disk, before the
@@ -254,6 +264,8 @@ class PipelineHooks:
     run_finalized: Sequence[RunFinalizedHook] = field(default_factory=tuple)
     index_rows: Sequence[IndexRowsHook] = field(default_factory=tuple)
     insight_grounding: Optional[InsightGrounding] = None
+    index_rows_from_rows: Sequence[IndexRowsFromRowsHook] = field(default_factory=tuple)
+    insight_grounding_from_rows: Optional[InsightGroundingFromRows] = None
     enrich_edges: Optional[EnrichEdges] = None
     artifact_kinds: Sequence[ArtifactKind] = field(default_factory=tuple)
     index_source_paths: Sequence[IndexSourcePathsHook] = field(default_factory=tuple)
@@ -394,6 +406,34 @@ def index_rows(
     return rows
 
 
+def index_rows_from_rows(
+    conn: Any,
+    item_id: int,
+    *,
+    scope_tag: str,
+    episode_id: str,
+    raw_feed_id: Any,
+    published: Any,
+) -> List[Tuple[str, str, Dict[str, Any]]]:
+    """Every ``index_rows_from_rows`` stage hook's rows, the built-in ones first, then each
+    extension's, in load order; without a stage that adds rows, none (the index holds public's
+    own)."""
+    rows: List[Tuple[str, str, Dict[str, Any]]] = []
+    for hooks in _all():
+        for hook in hooks.index_rows_from_rows:
+            rows.extend(
+                hook(
+                    conn,
+                    item_id,
+                    scope_tag=scope_tag,
+                    episode_id=episode_id,
+                    raw_feed_id=raw_feed_id,
+                    published=published,
+                )
+            )
+    return rows
+
+
 def index_source_paths(episode_root: Path, metadata_path: Path, doc: Dict[str, Any]) -> List[Path]:
     """Every ``index_source_paths`` stage hook's paths, built-in first, then each extension's;
     without one, none (staleness follows public's own artifacts)."""
@@ -427,6 +467,18 @@ def insight_grounding(
     for hooks in _all():
         if hooks.insight_grounding is not None:
             return hooks.insight_grounding(episode_root, metadata_path, doc)
+    return {}, {}
+
+
+def insight_grounding_from_rows(
+    conn: Any, item_id: int
+) -> Tuple[Dict[str, str], Dict[str, Tuple[float, Optional[float]]]]:
+    """Each insight's grounding quote read from the item's corpus rows, as
+    :func:`insight_grounding` returns it: the first owner that sets it answers; without one, none
+    (no insight is linked)."""
+    for hooks in _all():
+        if hooks.insight_grounding_from_rows is not None:
+            return hooks.insight_grounding_from_rows(conn, item_id)
     return {}, {}
 
 
@@ -1009,8 +1061,10 @@ __all__ = [
     "batch_finalized",
     "enrich_edges",
     "index_rows",
+    "index_rows_from_rows",
     "index_source_paths",
     "insight_grounding",
+    "insight_grounding_from_rows",
     "bundled_naming",
     "carry_speaker_identity",
     "corpus_derived",
