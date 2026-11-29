@@ -7,12 +7,18 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.importers.corpus_items import import_corpus
-from podcast_scraper.db.importers.podcast_modules import file_words
-from podcast_scraper.db.schema import documents, podcast_ad_maps, podcast_word_timings
+from podcast_scraper.db.importers.podcast_modules import file_words, read_time_maps
+from podcast_scraper.db.schema import (
+    documents,
+    item_sidecars,
+    podcast_ad_maps,
+    podcast_word_timings,
+)
 from podcast_scraper.publishers import Registry
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
@@ -123,3 +129,59 @@ def test_an_episode_with_no_adfree_base_has_no_ad_map(
     report = import_corpus(conn, tmp_path, registry=_REGISTRY)
     assert (report.word_timings, report.ad_maps) == (1, 0)
     conn.rollback()
+
+
+ASR = {"language": "en", "segments": 2}
+TURNS = [{"speaker": "SPEAKER_00", "start": 0.0, "end": 1.2}]
+CONTEXT = {"hosts": ["Maya"]}
+ANCHORS = {"anchors": [[0.0, 0.0], [600.0, 30.5]]}
+
+
+def _sidecars(conn: Connection) -> dict[str, Any]:  # noqa: F811
+    return {r["kind"]: r["body"] for r in conn.execute(select(item_sidecars)).mappings()}
+
+
+def test_an_episodes_sidecars_are_one_row_per_kind_each_its_file_whole(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    t = _write(tmp_path)
+    (t / f"{BASE}.asr.json").write_text(json.dumps(ASR), encoding="utf-8")
+    (t / f"{BASE}.turns.json").write_text(json.dumps(TURNS), encoding="utf-8")
+    (t / f"{BASE}.audioref.json").write_text("{}", encoding="utf-8")
+    meta = t.parent / "metadata"
+    (meta / f"{BASE}.context.json").write_text(json.dumps(CONTEXT), encoding="utf-8")
+    relpath = f"feeds/rss_example/run_20261101-000000/metadata/{BASE}.metadata.json"
+    (tmp_path / "audio_time_maps.json").write_text(json.dumps({relpath: ANCHORS}), "utf-8")
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert report.refused == [] and report.sidecars == 4
+    assert _sidecars(conn) == {
+        "asr": ASR,
+        "turns": TURNS,
+        "context": CONTEXT,
+        "audio_time_map": ANCHORS,
+    }
+    again = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert (again.sidecars, again.refused) == (0, [])
+    conn.rollback()
+
+
+def test_a_changed_or_unreadable_sidecar_refuses_the_item(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    t = _write(tmp_path)
+    (t / f"{BASE}.turns.json").write_text(json.dumps(TURNS), encoding="utf-8")
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    (t / f"{BASE}.turns.json").write_text(json.dumps(TURNS + TURNS), encoding="utf-8")
+    again = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert len(again.refused) == 1 and "turns sidecar" in again.refused[0][1]
+    (t / f"{BASE}.turns.json").write_text("[not json", encoding="utf-8")
+    broken = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert "not JSON" in broken.refused[0][1]
+    conn.rollback()
+
+
+def test_a_time_maps_file_that_is_not_an_object_refuses_the_import(tmp_path: Path) -> None:
+    (tmp_path / "audio_time_maps.json").write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="not an object"):
+        read_time_maps(tmp_path)
+    assert read_time_maps(tmp_path / "absent") == {}

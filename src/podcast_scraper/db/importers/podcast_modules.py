@@ -22,7 +22,7 @@ from podcast_scraper.db.importers.corpus_documents import (
     read_segments,
     TranscriptFile,
 )
-from podcast_scraper.db.schema import podcast_ad_maps, podcast_word_timings
+from podcast_scraper.db.schema import item_sidecars, podcast_ad_maps, podcast_word_timings
 from podcast_scraper.document_cut import seconds_to_ms
 
 RAW = "raw"
@@ -67,6 +67,79 @@ def _put(conn: Connection, table: Any, column: str, key: Mapping[str, int], valu
     if stored[0] != value:
         raise DocumentRefused(f"document {key['document_id']} already has another {table.name} row")
     return False
+
+
+#: ``item_sidecars`` kinds read whole from a file beside the raw transcript, by suffix.
+TRANSCRIPT_SIDECARS = {
+    "asr": ".asr.json",
+    "speaker_diagnostics": ".speakers.diagnostics.json",
+    "turns": ".turns.json",
+    "translation": ".translation.json",
+}
+TIME_MAPS_FILE = "audio_time_maps.json"
+
+
+def read_time_maps(corpus_root: Path) -> dict[str, Any]:
+    """``audio_time_maps.json`` at the corpus root, by episode metadata path; ``{}`` when absent.
+    A file that is not a JSON object refuses the whole import: its maps would be lost."""
+    path = Path(corpus_root) / TIME_MAPS_FILE
+    if not path.is_file():
+        return {}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValueError(f"{TIME_MAPS_FILE}: not JSON: {exc}") from exc
+    if not isinstance(doc, dict):
+        raise ValueError(f"{TIME_MAPS_FILE}: not an object")
+    return doc
+
+
+def _put_sidecar(conn: Connection, item_id: int, kind: str, body: Any) -> bool:
+    stored = conn.execute(
+        select(item_sidecars.c.body).where(
+            and_(item_sidecars.c.item_id == item_id, item_sidecars.c.kind == kind)
+        )
+    ).first()
+    if stored is None:
+        conn.execute(insert(item_sidecars).values(item_id=item_id, kind=kind, body=body))
+        return True
+    if stored[0] != body:
+        raise DocumentRefused(f"item {item_id} already has another {kind} sidecar")
+    return False
+
+
+def _json_file(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise DocumentRefused(f"{path.name}: not JSON: {exc}") from exc
+
+
+def import_item_sidecars(
+    conn: Connection,
+    item_id: int,
+    transcripts: Path,
+    base: str,
+    metadata_path: Path,
+    time_map: Optional[Any] = None,
+) -> int:
+    """Write an episode's sidecars as ``item_sidecars`` rows, one per kind, each the file's JSON
+    whole: the four of :data:`TRANSCRIPT_SIDECARS` beside ``<transcripts>/<base>.txt``, the
+    ``context`` beside its metadata, and its entry of ``audio_time_maps.json``. A missing file
+    writes nothing; ``audioref`` waits for its smaller form (closelistening-common#121). Returns
+    the rows written. Raises :class:`DocumentRefused` on a file that is not JSON or a row that
+    differs from the stored one."""
+    found: list[tuple[str, Any]] = []
+    for kind, suffix in TRANSCRIPT_SIDECARS.items():
+        path = transcripts / f"{base}{suffix}"
+        if path.is_file():
+            found.append((kind, _json_file(path)))
+    context = metadata_path.with_name(metadata_path.name.replace(".metadata.json", ".context.json"))
+    if context != metadata_path and context.is_file():
+        found.append(("context", _json_file(context)))
+    if time_map is not None:
+        found.append(("audio_time_map", time_map))
+    return sum(_put_sidecar(conn, item_id, kind, body) for kind, body in found)
 
 
 def import_podcast_modules(
