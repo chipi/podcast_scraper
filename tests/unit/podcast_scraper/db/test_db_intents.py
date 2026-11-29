@@ -734,3 +734,59 @@ def test_item_sidecars_are_read_by_item_and_kind_and_the_revision_is_the_cache_t
     conn.execute(text("UPDATE corpus.corpus_revision SET revision = revision + 1"))
     assert intents.revision(conn) == before + 1
     conn.rollback()
+
+
+def _enrichment_build(c: Connection, enricher: str, state: str = "published") -> int:
+    from podcast_scraper.db.schema import enrichment_builds
+
+    build: int = c.execute(
+        insert(enrichment_builds)
+        .values(enricher_id=enricher, enricher_version="v1", state=state)
+        .returning(enrichment_builds.c.build_id)
+    ).scalar_one()
+    return build
+
+
+def test_enrichment_intents_read_the_published_builds_outputs_in_one_statement_each(
+    conn: Connection,  # noqa: F811
+) -> None:
+    from podcast_scraper.db.schema import enrichment_outputs, entity_pairs
+
+    source = _source(conn)
+    item = _item(conn, source, "1")
+    a, b, c = _entity(conn, "a"), _entity(conn, "b"), _entity(conn, "c")
+    live = _enrichment_build(conn, "guest_coappearance")
+    old = _enrichment_build(conn, "guest_coappearance", state="retired")
+    density = _enrichment_build(conn, "insight_density")
+    web = _enrichment_build(conn, "person_web")
+
+    def output(build: int, enricher: str, scope: str, data: dict, **key: Any) -> None:
+        conn.execute(
+            insert(enrichment_outputs).values(
+                build_id=build, enricher_id=enricher, scope=scope, output=data, **key
+            )
+        )
+
+    output(live, "guest_coappearance", "corpus", {"n": 2})
+    output(old, "guest_coappearance", "corpus", {"n": 1})
+    output(density, "insight_density", "episode", {"d": 0.5}, item_id=item)
+    output(web, "person_web", "entity", {"bio": "x"}, entity_id=a)
+    for build, x, y, score in ((live, a, b, 2.0), (live, b, c, 1.0), (old, a, c, 9.0)):
+        conn.execute(
+            insert(entity_pairs).values(
+                build_id=build, enricher_id="guest_coappearance", a=x, b=y, score=score
+            )
+        )
+    with _statements(conn) as seen:
+        corpus = intents.corpus_enrichments(conn)
+        one = intents.item_enrichments(conn, [item], ["insight_density", "topic_x"])
+        person = intents.entity_enrichments(conn, "person_web", ["a", "b"])
+        pairs = intents.entity_pairs_of(conn, "guest_coappearance", ["a"])
+    assert len(seen) == 4
+    assert [(r["enricher_id"], r["output"]) for r in corpus] == [("guest_coappearance", {"n": 2})]
+    assert [(r["item_id"], r["output"]) for r in one] == [(item, {"d": 0.5})]
+    assert [(r["natural_id"], r["output"]) for r in person] == [("a", {"bio": "x"})]
+    assert [(r["a"], r["b"], r["score"]) for r in pairs] == [("a", "b", 2.0)]
+    assert intents.corpus_enrichments(conn, []) == []
+    assert [r["enricher_id"] for r in intents.corpus_enrichments(conn, ["insight_density"])] == []
+    conn.rollback()

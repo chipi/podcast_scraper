@@ -18,7 +18,10 @@ AP-04, AP-23):
   an item carries, an entity's or a person's newest items over every member of its canonical
   (CRFC-005 §3.3), and an item's current insights with their quotes and speakers;
 - the Player's transcript reads (nf-r-player): the segments of an item's served transcript of
-  one variant, an item's sidecars by kind, and the corpus revision as the cache token.
+  one variant, an item's sidecars by kind, and the corpus revision as the cache token;
+- enrichment outputs of each enricher's published build: the corpus output, an item's, an
+  entity's (``person_web``, ``org_web``), and the entity pairs touching some entities
+  (``topic_similarity``, ``guest_coappearance``, ``topic_cooccurrence_corpus``).
 
 Results are plain dicts keyed by column name. No heavy column is read unless named: ``type_attrs``
 is not in :data:`ITEM_COLUMNS`.
@@ -51,7 +54,10 @@ from podcast_scraper.db.schema import (
     content_items,
     corpus_revision,
     documents,
+    enrichment_builds,
+    enrichment_outputs,
     entities,
+    entity_pairs,
     evidence,
     identity_builds,
     identity_clusters,
@@ -762,3 +768,115 @@ def revision(conn: Connection) -> int:
     keys on in place of file times (0 before the first write). One statement."""
     found = conn.execute(select(corpus_revision.c.revision)).scalar_one_or_none()
     return int(found or 0)
+
+
+_ENRICHMENT = (
+    enrichment_outputs.c.enricher_id,
+    enrichment_builds.c.enricher_version,
+    enrichment_builds.c.computed_at,
+    enrichment_outputs.c.output,
+)
+
+
+def _published_outputs(scope: str) -> Any:
+    return (
+        select(*_ENRICHMENT)
+        .select_from(
+            enrichment_outputs.join(
+                enrichment_builds, enrichment_builds.c.build_id == enrichment_outputs.c.build_id
+            )
+        )
+        .where(enrichment_builds.c.state == "published", enrichment_outputs.c.scope == scope)
+    )
+
+
+def corpus_enrichments(
+    conn: Connection, enricher_ids: Optional[Collection[str]] = None
+) -> list[dict[str, Any]]:
+    """The corpus output of each enricher's published build (``enricher_id``,
+    ``enricher_version``, ``computed_at``, ``output``), of these enrichers or, with ``None``,
+    of every one, by enricher id. The parts read per entity or per pair are not in ``output``:
+    :func:`entity_enrichments`, :func:`entity_pairs_of`. One statement."""
+    statement = _published_outputs("corpus").order_by(enrichment_outputs.c.enricher_id)
+    if enricher_ids is not None:
+        wanted = sorted(set(enricher_ids))
+        if not wanted:
+            return []
+        statement = statement.where(enrichment_outputs.c.enricher_id.in_(wanted))
+    return _rows(conn, statement)
+
+
+def item_enrichments(
+    conn: Connection, item_ids: Sequence[int], enricher_ids: Collection[str]
+) -> list[dict[str, Any]]:
+    """The per-item outputs (``insight_density``, ``insight_sentiment``, ...) of these items
+    and enrichers from each enricher's published build: ``item_id`` with the columns of
+    :func:`corpus_enrichments`, by item then enricher. One statement."""
+    keys = _keys(item_ids, "item ids")
+    wanted = sorted(set(enricher_ids))
+    if not keys or not wanted:
+        return []
+    statement = (
+        _published_outputs("episode")
+        .add_columns(enrichment_outputs.c.item_id)
+        .where(
+            enrichment_outputs.c.item_id.in_(keys),
+            enrichment_outputs.c.enricher_id.in_(wanted),
+        )
+        .order_by(enrichment_outputs.c.item_id, enrichment_outputs.c.enricher_id)
+    )
+    return _rows(conn, statement)
+
+
+def entity_enrichments(
+    conn: Connection, enricher_id: str, natural_ids: Sequence[str]
+) -> list[dict[str, Any]]:
+    """One enricher's per-entity outputs (``person_web``'s person, ``org_web``'s org) for these
+    entities from its published build: ``natural_id`` with the columns of
+    :func:`corpus_enrichments`. An entity with no output is left out. One statement."""
+    keys = _keys(natural_ids, "natural ids")
+    if not keys:
+        return []
+    statement = (
+        _published_outputs("entity")
+        .add_columns(entities.c.natural_id)
+        .join(entities, entities.c.entity_id == enrichment_outputs.c.entity_id)
+        .where(enrichment_outputs.c.enricher_id == enricher_id, entities.c.natural_id.in_(keys))
+        .order_by(entities.c.natural_id)
+    )
+    return _rows(conn, statement)
+
+
+def entity_pairs_of(
+    conn: Connection, enricher_id: str, natural_ids: Sequence[str]
+) -> list[dict[str, Any]]:
+    """One enricher's pairs from its published build that touch any of these entities: ``a`` and
+    ``b`` (natural ids), ``score`` and ``detail``. A symmetric enricher stores each pair once with
+    ``a < b`` by entity id; ``topic_similarity`` is directed, ``a`` to ``b``. Written ids, not
+    canonicals: a caller that merges a person's members maps them. One statement."""
+    keys = _keys(natural_ids, "natural ids")
+    if not keys:
+        return []
+    a, b = entities.alias("a"), entities.alias("b")
+    statement = (
+        select(
+            a.c.natural_id.label("a"),
+            b.c.natural_id.label("b"),
+            entity_pairs.c.score,
+            entity_pairs.c.detail,
+        )
+        .select_from(
+            entity_pairs.join(
+                enrichment_builds, enrichment_builds.c.build_id == entity_pairs.c.build_id
+            )
+            .join(a, a.c.entity_id == entity_pairs.c.a)
+            .join(b, b.c.entity_id == entity_pairs.c.b)
+        )
+        .where(
+            enrichment_builds.c.state == "published",
+            entity_pairs.c.enricher_id == enricher_id,
+            or_(a.c.natural_id.in_(keys), b.c.natural_id.in_(keys)),
+        )
+        .order_by(a.c.natural_id, b.c.natural_id)
+    )
+    return _rows(conn, statement)
