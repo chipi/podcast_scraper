@@ -55,6 +55,7 @@ from podcast_scraper.db.schema import (
     insights,
     item_cards,
     item_entities,
+    item_nodes,
     person_rankings,
     person_roles,
     projection_builds,
@@ -376,8 +377,10 @@ def item_entities_of(
     """The entities these items carry: the KG's ``MENTIONS``, ``CONTRIBUTES_TO`` and the bridge's
     ``about`` (``item_entities``, CRFC-005 §3.4), and the item's hosts and guests
     (``person_roles``, roles ``host`` and ``guest``), whether or not their KG node has an edge
-    (operator, 2026-11-28). One row per item, entity and role, with the entity's written id, type
-    and label, ordered by item, role and label; ``roles`` keeps only those roles. A person shows
+    (operator, 2026-11-28). One row per item, entity and role, with the entity's written id, type,
+    label and ``position``. Within an item the rows follow the KG file's node order, the
+    extraction's strongest first (``item_nodes.position``, corpus_0019); rows with no KG node (the
+    bridge's ``about``, news) come after, by label. ``roles`` keeps only those roles. A person shows
     its group's display name where the identity ledger chose one (the published build's
     ``identity_clusters`` row with ``display_evidence``), else its own label, as ``person_display``
     does on files (operator, 2026-11-28: "Match files"); any other entity shows its own label.
@@ -421,14 +424,27 @@ def item_entities_of(
             entities.c.type,
             label.label("label"),
             entities.c.normalized_label,
+            item_nodes.c.position,
         )
         .select_from(
-            taken.join(entities, entities.c.entity_id == taken.c.entity_id).outerjoin(
-                chosen, and_(person, chosen.c.cluster_id == entities.c.canonical_id)
+            taken.join(entities, entities.c.entity_id == taken.c.entity_id)
+            .outerjoin(chosen, and_(person, chosen.c.cluster_id == entities.c.canonical_id))
+            .outerjoin(
+                item_nodes,
+                and_(
+                    item_nodes.c.item_id == taken.c.item_id,
+                    item_nodes.c.entity_id == taken.c.entity_id,
+                ),
             )
         )
         .where(and_(true(), *conditions))
-        .order_by(taken.c.item_id, taken.c.role, func.lower(label), entities.c.natural_id)
+        .order_by(
+            taken.c.item_id,
+            item_nodes.c.position.asc().nulls_last(),
+            func.lower(label),
+            entities.c.natural_id,
+            taken.c.role,
+        )
     )
     return _rows(conn, statement)
 
