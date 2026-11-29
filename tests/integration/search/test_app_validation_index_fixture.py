@@ -12,9 +12,11 @@ import pytest
 from sqlalchemy import create_engine, func, select
 
 from podcast_scraper.db.corpus_rows import SERVED
+from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.schema import content_items
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.search.corpus_scope import discover_metadata_files
+from tests._corpus_rows import _empty_corpus_tables
 from tests._database import worker_database_url
 
 pytestmark = [pytest.mark.integration]
@@ -33,14 +35,20 @@ def test_the_fixture_index_covers_every_episode_the_import_served(
     url = worker_database_url()
     assert url
     engine = create_engine(normalize_url(url))
+    # The import is this test's own, rolled back: only the xdist worker that builds the index
+    # imports the corpus, so another worker's database (or a re-run's, the index already on disk)
+    # holds none of it, or another test's corpus.
     try:
-        with engine.connect() as conn:
+        with engine.connect() as conn, conn.begin() as tx:
+            _empty_corpus_tables(conn)
+            import_corpus(conn, app_validation_search_index)
             served = conn.execute(
                 select(func.count()).where(
                     content_items.c.served == SERVED,
                     content_items.c.content_type == "podcast_episode",
                 )
             ).scalar_one()
+            tx.rollback()
     finally:
         engine.dispose()
     on_disk = len(discover_metadata_files(app_validation_search_index))
