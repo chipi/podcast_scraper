@@ -6,8 +6,9 @@ Every enricher writes an envelope (``enricher_id``, ``enricher_version``, ``comp
 item's metadata under ``metadata/enrichments/<stem>.<enricher>.json``. An envelope's ``data`` is
 written whole as an ``enrichment_outputs`` row, except for the parts read per entity or per pair:
 
-- ``person_web`` and ``org_web``: one ``entity`` row per person or organisation, the rest as the
-  corpus row;
+- ``person_web``, ``org_web`` and ``temporal_velocity``: one ``entity`` row per person,
+  organisation or topic, the rest as the corpus row (``temporal_velocity``'s velocities and trend
+  scores are the enricher's own; ``entity_weeks`` counts weeks but does not hold them);
 - ``topic_similarity`` (directed, a to b), ``guest_coappearance`` and ``topic_cooccurrence_corpus``
   (symmetric, once with ``a < b``): ``entity_pairs`` rows, the rest as the corpus row.
 
@@ -15,7 +16,7 @@ An episode-scope output is read only beside the metadata the item import selecte
 per episode), and written under the item its ``data`` names. A row naming an item or entity the
 corpus has no row for is refused and counted per file, never guessed. An envelope whose status is
 not ``ok`` is refused. Not read here: ``topic_theme_clusters`` (``importers.corpus_groupings``),
-``temporal_velocity`` (``entity_weeks``, with the projections), the run summary, the registry
+the run summary, the registry
 copies, the ``*.delta_cursor.json`` and ``*.vectors_cache.json`` files, and the raw page and image
 directories.
 """
@@ -43,12 +44,15 @@ from podcast_scraper.db.schema import (
 CORPUS, EPISODE, ENTITY = "corpus", "episode", "entity"
 _NOT_OUTPUTS = {
     "topic_theme_clusters.json",
-    "temporal_velocity.json",
     "run_summary.json",
     "storyline_registry.json",
     "storyline_registry.seed.json",
 }
-_PER_ENTITY = {"person_web": ("persons", "person_id"), "org_web": ("orgs", "org_id")}
+_PER_ENTITY = {
+    "person_web": ("persons", "person_id"),
+    "org_web": ("orgs", "org_id"),
+    "temporal_velocity": ("topics", "topic_id"),
+}
 _SUFFIX = ".metadata.json"
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 

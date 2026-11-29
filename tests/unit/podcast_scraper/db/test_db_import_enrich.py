@@ -415,7 +415,10 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
     _json(
         tmp_path,
         "enrichments/grounding_rate.json",
-        _envelope("grounding_rate", {"corpus_rate": 0.98}),
+        _envelope(
+            "grounding_rate",
+            {"corpus_rate": 0.98, "consensus": [{"person_a_id": "person:ann", "agree": 9}]},
+        ),
     )
     _json(
         tmp_path,
@@ -467,7 +470,35 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
             },
         ),
     )
-    _json(tmp_path, "enrichments/temporal_velocity.json", _envelope("temporal_velocity", {}))
+    _json(
+        tmp_path,
+        "enrichments/temporal_velocity.json",
+        _envelope(
+            "temporal_velocity",
+            {
+                "alpha": 3,
+                "topics": [
+                    {"topic_id": "topic:ai", "trend_score": 1.5, "total": 4},
+                    {"topic_id": "topic:gone", "trend_score": 0.1, "total": 1},
+                ],
+            },
+        ),
+    )
+    _json(
+        tmp_path,
+        "enrichments/topic_consensus.json",
+        _envelope(
+            "topic_consensus",
+            {
+                "consensus": [
+                    {"person_a_id": "person:bob", "person_b_id": "person:ann", "agree": 2},
+                    {"person_a_id": "person:bob", "person_b_id": "person:cy", "agree": 1},
+                    {"person_a_id": "person:ann", "person_b_id": "person:cy", "agree": 3},
+                ],
+                "model": "nli",
+            },
+        ),
+    )
     _json(tmp_path, "enrichments/topic_similarity.delta_cursor.json", {"x": 1})
     _json(tmp_path, "enrichments/broken.json", _envelope("broken", None, status="error"))
     _json(
@@ -482,8 +513,20 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
         " FROM corpus.enrichment_outputs o LEFT JOIN corpus.content_items i USING (item_id)"
         " LEFT JOIN corpus.entities e USING (entity_id) ORDER BY 1, 2",
     )
+    consensus_text = conn.execute(
+        text(
+            "SELECT output::text FROM corpus.enrichment_outputs"
+            " WHERE enricher_id = 'topic_consensus'"
+        )
+    ).scalar_one()
     assert outputs == [
-        ("grounding_rate", "corpus", None, None, '{"corpus_rate": 0.98}'),
+        (
+            "grounding_rate",
+            "corpus",
+            None,
+            None,
+            '{"consensus": [{"agree": 9, "person_a_id": "person:ann"}], "corpus_rate": 0.98}',
+        ),
         ("insight_density", "episode", _EP, None, '{"episode_id": "ep-1", "total_insights": 3}'),
         ("person_web", "corpus", None, None, '{"provider": "wikidata"}'),
         (
@@ -493,6 +536,15 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
             "person:ann",
             '{"bio": "Ann writes.", "person_id": "person:ann"}',
         ),
+        ("temporal_velocity", "corpus", None, None, '{"alpha": 3}'),
+        (
+            "temporal_velocity",
+            "entity",
+            None,
+            "topic:ai",
+            '{"total": 4, "topic_id": "topic:ai", "trend_score": 1.5}',
+        ),
+        ("topic_consensus", "corpus", None, None, consensus_text),
         ("topic_cooccurrence_corpus", "corpus", None, None, '{"episode_count": 1}'),
         ("topic_similarity", "corpus", None, None, '{"top_k": 7}'),
     ]
@@ -523,6 +575,8 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
         ("grounding_rate", "published"),
         ("insight_density", "published"),
         ("person_web", "published"),
+        ("temporal_velocity", "published"),
+        ("topic_consensus", "published"),
         ("topic_cooccurrence_corpus", "published"),
         ("topic_similarity", "published"),
     ]
@@ -531,6 +585,25 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
         "enrichments/person_web.json",
         "1 rows name an entity the corpus has no row for, e.g. person:nobody",
     ) in report.refused
+    assert (
+        "enrichments/temporal_velocity.json",
+        "1 rows name an entity the corpus has no row for, e.g. topic:gone",
+    ) in report.refused
+    with _statements(conn) as seen:
+        velocity = intents.entity_enrichments(conn, "temporal_velocity", ["topic:ai", "topic:ml"])
+        consensus = intents.corpus_list_rows(conn, "topic_consensus", ["person:ann"])
+    assert len(seen) == 2
+    assert [(r["natural_id"], r["output"]["trend_score"]) for r in velocity] == [("topic:ai", 1.5)]
+    assert [r["row"]["agree"] for r in consensus] == [2, 3]  # either side, in the file's order
+    assert [
+        r["row"]["agree"] for r in intents.corpus_list_rows(conn, "topic_consensus", ["person:cy"])
+    ] == [1, 3]
+    assert intents.corpus_list_rows(conn, "topic_consensus", []) == []
+    assert intents.corpus_list_rows(conn, "topic_consensus", ["person:none"]) == []
+    with pytest.raises(ValueError):
+        intents.corpus_list_rows(conn, "person_web", ["person:ann"])
+    conn.execute(text("UPDATE corpus.enrichment_builds SET state = 'retired'"))
+    assert intents.corpus_list_rows(conn, "topic_consensus", ["person:ann"]) == []
     conn.rollback()
 
 
