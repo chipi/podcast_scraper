@@ -16,7 +16,9 @@ AP-04, AP-23):
   time;
 - entities (r-intents, for the Player's GI and KG reads): entity rows by written id, the entities
   an item carries, an entity's or a person's newest items over every member of its canonical
-  (CRFC-005 §3.3), and an item's current insights with their quotes and speakers.
+  (CRFC-005 §3.3), and an item's current insights with their quotes and speakers;
+- the Player's transcript reads (nf-r-player): the segments of an item's served transcript of
+  one variant, an item's sidecars by kind, and the corpus revision as the cache token.
 
 Results are plain dicts keyed by column name. No heavy column is read unless named: ``type_attrs``
 is not in :data:`ITEM_COLUMNS`.
@@ -47,6 +49,8 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db.graph import _insight_ok, _quote_ok
 from podcast_scraper.db.schema import (
     content_items,
+    corpus_revision,
+    documents,
     entities,
     evidence,
     identity_builds,
@@ -56,6 +60,7 @@ from podcast_scraper.db.schema import (
     item_cards,
     item_entities,
     item_nodes,
+    item_sidecars,
     person_rankings,
     person_roles,
     projection_builds,
@@ -666,3 +671,94 @@ def top_persons(conn: Connection, limit: int = 20) -> dict[str, Any]:
         "total": rows[0]["total"] or 0,
         "persons": persons,
     }
+
+
+#: The transcript variants a segment read takes (``documents_variant_check``).
+VARIANTS = ("raw", "cleaned", "adfree", "en")
+
+SEGMENT_COLUMNS = (
+    "item_id",
+    "seq",
+    "start_ms",
+    "end_ms",
+    "text",
+    "speaker",
+    "speaker_label",
+    "voice_type",
+    "speaker_role",
+    "source_segment_id",
+)
+
+
+def item_segments(conn: Connection, item_ids: Sequence[int], variant: str) -> list[dict[str, Any]]:
+    """The segments of each item's served transcript of ``variant`` (the document nothing
+    supersedes), by item then ``seq``: :data:`SEGMENT_COLUMNS`, where ``speaker`` is the
+    canonical natural id of the segment's speaker (null when it has none). A translated item's
+    source-language text is ``raw``, its English ``en``. An item with no such document has no
+    rows. One statement."""
+    if variant not in VARIANTS:
+        raise ValueError(f"variant {variant!r} is not one of {VARIANTS}")
+    keys = _keys(item_ids, "item ids")
+    if not keys:
+        return []
+    d, newer, s = documents.alias("d"), documents.alias("newer"), segments.alias("s")
+    e, k = entities.alias("e"), entities.alias("k")
+    statement = (
+        select(
+            s.c.item_id,
+            s.c.seq,
+            s.c.start_ms,
+            s.c.end_ms,
+            s.c.text,
+            k.c.natural_id.label("speaker"),
+            s.c.speaker_label,
+            s.c.voice_type,
+            s.c.speaker_role,
+            s.c.source_segment_id,
+        )
+        .select_from(
+            d.join(s, and_(s.c.item_id == d.c.item_id, s.c.document_id == d.c.document_id))
+            .outerjoin(e, e.c.entity_id == s.c.speaker_id)
+            .outerjoin(k, k.c.entity_id == e.c.canonical_id)
+        )
+        .where(
+            d.c.item_id.in_(keys),
+            s.c.item_id.in_(keys),
+            d.c.kind == "transcript",
+            d.c.variant == variant,
+            ~select(newer.c.document_id)
+            .where(newer.c.item_id == d.c.item_id, newer.c.supersedes_id == d.c.document_id)
+            .exists(),
+        )
+        .order_by(s.c.item_id, s.c.seq)
+    )
+    return _rows(conn, statement)
+
+
+def item_sidecars_of(
+    conn: Connection, item_ids: Sequence[int], kinds: Collection[str]
+) -> list[dict[str, Any]]:
+    """The ``item_sidecars`` rows (``item_id``, ``kind``, ``body``, ``updated_at``) of these
+    items and kinds; a missing one is left out. One statement."""
+    keys = _keys(item_ids, "item ids")
+    wanted = sorted(set(kinds))
+    if not keys or not wanted:
+        return []
+    return _rows(
+        conn,
+        select(
+            item_sidecars.c.item_id,
+            item_sidecars.c.kind,
+            item_sidecars.c.body,
+            item_sidecars.c.updated_at,
+        )
+        .where(item_sidecars.c.item_id.in_(keys), item_sidecars.c.kind.in_(wanted))
+        .order_by(item_sidecars.c.item_id, item_sidecars.c.kind),
+    )
+
+
+def revision(conn: Connection) -> int:
+    """The corpus revision, bumped last in every content transaction: the cache token a reader
+    keys on in place of file times (0 before the first write). One statement."""
+    found = conn.execute(select(corpus_revision.c.revision)).scalar_one_or_none()
+    return int(found or 0)

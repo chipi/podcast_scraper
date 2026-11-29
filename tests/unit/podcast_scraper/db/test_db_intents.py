@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Iterator, Optional
 
 import pytest
-from sqlalchemy import event, insert
+from sqlalchemy import event, insert, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
@@ -662,4 +662,75 @@ def test_item_insights_apply_commons_read_time_attribution_rule(
     assert [q["speaker"] for q in got["insight:mixed"]["quotes"]] == [None, "Ada"]
     assert got["insight:unsurfaceable"]["attributed"] is False
     assert got["insight:quoteless"]["attributed"] is True
+    conn.rollback()
+
+
+def _segment(c: Connection, item: int, document: int, seq: int, **fields: Any) -> None:
+    c.execute(
+        insert(segments).values(
+            {"item_id": item, "document_id": document, "seq": seq, "text": f"s{seq}", **fields}
+        )
+    )
+
+
+def test_item_segments_read_the_served_document_of_one_variant_in_one_statement(
+    conn: Connection,  # noqa: F811
+) -> None:
+    source = _source(conn)
+    one, two = _item(conn, source, "1"), _item(conn, source, "2")
+    old = _document(conn, one, variant="raw")
+    new = _document(conn, one, variant="raw", version=2, supersedes_id=old)
+    english = _document(conn, one, variant="en")
+    _segment(conn, one, old, 0, text="stale")
+    _segment(conn, one, new, 1, text="b", start_ms=10, end_ms=20, voice_type="commercial")
+    _segment(
+        conn,
+        one,
+        new,
+        0,
+        text="a",
+        speaker_label="SPEAKER_00",
+        voice_type="person",
+        speaker_role="host",
+        source_segment_id="seg-0",
+    )
+    _segment(conn, one, english, 0, text="english")
+    with _statements(conn) as seen:
+        rows = intents.item_segments(conn, [one, two], "raw")
+    assert len(seen) == 1
+    assert [(r["seq"], r["text"]) for r in rows] == [(0, "a"), (1, "b")]
+    assert rows[0]["speaker_label"] == "SPEAKER_00" and rows[0]["speaker_role"] == "host"
+    assert rows[0]["source_segment_id"] == "seg-0" and rows[1]["voice_type"] == "commercial"
+    assert rows[0]["speaker"] is None
+    assert set(rows[0]) == set(intents.SEGMENT_COLUMNS)
+    assert [r["text"] for r in intents.item_segments(conn, [one], "en")] == ["english"]
+    assert intents.item_segments(conn, [two], "raw") == []
+    with pytest.raises(ValueError, match="variant"):
+        intents.item_segments(conn, [one], "fr")
+    conn.rollback()
+
+
+def test_item_sidecars_are_read_by_item_and_kind_and_the_revision_is_the_cache_token(
+    conn: Connection,  # noqa: F811
+) -> None:
+    from podcast_scraper.db.schema import item_sidecars
+
+    source = _source(conn)
+    one = _item(conn, source, "1")
+    conn.execute(
+        insert(item_sidecars).values(
+            [
+                {"item_id": one, "kind": "translation", "body": {"status": "done"}},
+                {"item_id": one, "kind": "audioref", "body": {"long": []}},
+            ]
+        )
+    )
+    with _statements(conn) as seen:
+        rows = intents.item_sidecars_of(conn, [one], ["translation", "asr"])
+    assert len(seen) == 1
+    assert [(r["kind"], r["body"]) for r in rows] == [("translation", {"status": "done"})]
+    assert intents.item_sidecars_of(conn, [one], []) == []
+    before = intents.revision(conn)
+    conn.execute(text("UPDATE corpus.corpus_revision SET revision = revision + 1"))
+    assert intents.revision(conn) == before + 1
     conn.rollback()
