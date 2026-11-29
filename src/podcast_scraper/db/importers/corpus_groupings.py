@@ -13,8 +13,10 @@ The files, as the clustering writes them today:
 A group's durable id is allocated once per natural id in ``cluster_ids``. A member is written by
 its row: a topic by ``entities.natural_id``, an insight by ``insights.natural_id``. A member the
 corpus has no row for is refused and counted per file, never guessed, so this runs after the KG and
-GI imports. Episode lists and the quotes copied into the insight-cluster file are not stored:
-``item_entities`` and ``insight_support`` give them. A missing file writes no group of its kind.
+GI imports. A topic member's ``episode_ids`` and ``news_item_ids`` are kept in its cluster's
+``detail["member_items"]``: a storyline's news lists come from scored matches no row keeps. The
+insight clusters' episode lists and copied quotes are not stored: ``insight_support`` gives them.
+A missing file writes no group of its kind.
 
 ``storyline_registry.json`` (a copy of the registry) and its ``.seed.json`` are not read.
 """
@@ -215,6 +217,24 @@ def _topic_rows(
     return list(rows.values())
 
 
+def _member_items(members: Iterable[Any]) -> dict[str, dict[str, list[str]]]:
+    """Each topic member's ``episode_ids`` and ``news_item_ids`` as the file lists them, kept in
+    the cluster's ``detail["member_items"]`` by topic id, empty lists left out. The storyline's
+    news lists come from scored matches no row keeps, so they cannot be rebuilt from rows."""
+    kept: dict[str, dict[str, list[str]]] = {}
+    for m in members:
+        if not isinstance(m, dict) or not isinstance(m.get("topic_id"), str):
+            continue
+        lists = {
+            key: [str(v) for v in m[key]]
+            for key in ("episode_ids", "news_item_ids")
+            if isinstance(m.get(key), list) and m[key]
+        }
+        if lists:
+            kept.setdefault(m["topic_id"], lists)
+    return kept
+
+
 def _themes(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]) -> None:
     missing: list[str] = []
     for c in doc["clusters"]:
@@ -229,7 +249,10 @@ def _themes(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]) ->
             str(c.get("canonical_label") or natural_id),
             member_count=c.get("member_count"),
             anchor_entity_id=topic_ids.get(anchor) if isinstance(anchor, str) else None,
-            detail={k: v for k, v in c.items() if k not in _THEME_KEYS},
+            detail={
+                **{k: v for k, v in c.items() if k not in _THEME_KEYS},
+                "member_items": _member_items(c.get("members") or []),
+            },
         )
         w.members(cluster_id, _topic_rows(c.get("members") or [], topic_ids, missing))
     _refuse_missing(w.written, THEMES, "topic", missing)
@@ -265,7 +288,10 @@ def _storylines(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]
             aliases=[str(a) for a in c.get("aliases") or []],
             created_at=_instant(c.get("created_at")),
             last_active_at=_instant(c.get("last_active_at")),
-            detail={k: v for k, v in c.items() if k not in _STORYLINE_KEYS},
+            detail={
+                **{k: v for k, v in c.items() if k not in _STORYLINE_KEYS},
+                "member_items": _member_items(c.get("members") or []),
+            },
         )
         w.members(cluster_id, _topic_rows(c.get("members") or [], topic_ids, missing))
     _refuse_missing(w.written, STORYLINES, "topic", missing)

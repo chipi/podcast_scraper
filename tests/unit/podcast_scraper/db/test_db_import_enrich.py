@@ -7,9 +7,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from sqlalchemy import select, text
 from sqlalchemy.engine import Connection
 
+from podcast_scraper.db import intents
 from podcast_scraper.db.importers.corpus_enrichments import publish_enrichments
 from podcast_scraper.db.importers.corpus_groupings import publish_groupings
 from podcast_scraper.db.importers.corpus_items import import_corpus
@@ -17,6 +19,7 @@ from podcast_scraper.db.schema import content_items, documents
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_import_corpus import _kg, _REGISTRY, _write, _write_kg
+from tests.unit.podcast_scraper.db.test_db_intents import _statements
 
 _RUN = "run_20261101-000000"
 _ITEM = "flightcast:01"
@@ -101,12 +104,15 @@ def _groupings(root: Path) -> None:
                                 "strength": 1.0,
                                 "anchor": True,
                                 "lift_to_cluster": 5.0,
+                                "episode_ids": [_ITEM],
+                                "news_item_ids": ["news:2", "news:1"],
                             },
                             {
                                 "topic_id": "topic:ml",
                                 "strength": 0.5,
                                 "anchor": False,
                                 "lift_to_cluster": 2.0,
+                                "news_item_ids": [],
                             },
                         ],
                         "state": "active",
@@ -184,6 +190,88 @@ def test_the_clustering_files_become_one_published_build_of_groups(
         "SELECT old_natural_id, new_natural_id, change FROM corpus.cluster_id_history ORDER BY 1",
     )
     assert history == [("tc:gone", None, "gone"), ("tc:old-ai", "tc:ai", "successor")]
+    conn.rollback()
+
+
+def test_the_cluster_intents_read_the_files_clusters_with_their_members_lists(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert publish_groupings(conn, tmp_path).build_id is not None  # a retired build stays beside
+    stored = _rows(
+        conn,
+        "SELECT c.detail->'member_items' FROM corpus.clusters c JOIN corpus.cluster_ids i"
+        " USING (cluster_id) JOIN corpus.cluster_builds b USING (build_id)"
+        " WHERE b.state = 'published' AND i.natural_id = 'thc:machines'",
+    )
+    assert stored == [
+        ({"topic:ai": {"episode_ids": [_ITEM], "news_item_ids": ["news:2", "news:1"]}},)
+    ]
+    with _statements(conn) as seen:
+        storylines = intents.clusters_of_kind(conn, "storyline")
+    assert len(seen) == 2
+    [sl] = storylines
+    assert {k: sl[k] for k in ("natural_id", "label", "member_count", "state", "aliases")} == {
+        "natural_id": "thc:machines",
+        "label": "machines",
+        "member_count": 2,
+        "state": "active",
+        "aliases": ["thinking machines"],
+    }
+    assert (sl["anchor"], sl["parent"], sl["detail"]) == (
+        "topic:ai",
+        "sth:tech",
+        {"renamed_from": "computers"},
+    )
+    assert sl["last_active_at"] is not None and sl["created_at"] is not None
+    assert [
+        (m["topic_id"], m["is_anchor"], m["lift_to_cluster"], m["episode_ids"], m["news_item_ids"])
+        for m in sl["members"]
+    ] == [
+        ("topic:ai", True, 5.0, [_ITEM], ["news:2", "news:1"]),
+        ("topic:ml", False, 2.0, [], []),
+    ]
+    assert all(isinstance(m["label"], str) and m["label"] for m in sl["members"])
+    [theme] = intents.clusters_of_kind(conn, "theme")
+    assert (theme["natural_id"], theme["anchor"], theme["parent"]) == ("tc:ai", "topic:ai", None)
+    assert theme["detail"] == {"news_members": []}
+    assert [(m["topic_id"], m["episode_ids"]) for m in theme["members"]] == [
+        ("topic:ai", [_ITEM]),
+        ("topic:ml", [_ITEM]),
+    ]
+    assert [c["natural_id"] for c in intents.clusters_of_kind(conn, "super_theme")] == ["sth:tech"]
+    with _statements(conn) as seen:
+        by_topic = intents.clusters_of_topics(conn, "storyline", ["topic:ml", "topic:none"])
+        none = intents.clusters_of_topics(conn, "theme", ["topic:none"])
+        empty = intents.clusters_of_topics(conn, "theme", [])
+    assert len(seen) == 3
+    assert [c["natural_id"] for c in by_topic] == ["thc:machines"]
+    assert [m["topic_id"] for m in by_topic[0]["members"]] == ["topic:ai", "topic:ml"]
+    assert (none, empty) == ([], [])
+    with _statements(conn) as seen:
+        history = intents.cluster_id_history(conn)
+    assert len(seen) == 1
+    assert [(h["old_natural_id"], h["new_natural_id"], h["change"]) for h in history] == [
+        ("tc:gone", None, "gone"),
+        ("tc:old-ai", "tc:ai", "successor"),
+    ]
+    with pytest.raises(ValueError):
+        intents.clusters_of_kind(conn, "insight")
+    conn.rollback()
+
+
+def test_the_cluster_intents_read_only_the_published_build(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    conn.execute(text("UPDATE corpus.cluster_builds SET state = 'retired'"))
+    assert intents.clusters_of_kind(conn, "storyline") == []
+    assert intents.clusters_of_topics(conn, "storyline", ["topic:ai"]) == []
+    assert intents.cluster_id_history(conn) == []
     conn.rollback()
 
 
