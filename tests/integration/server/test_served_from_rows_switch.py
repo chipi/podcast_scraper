@@ -99,7 +99,8 @@ def test_on_the_app_starts_and_stops_with_the_corpus_dir_absent_and_serves_ops_u
     missing: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The lifespan runs (startup and shutdown), with the operator APIs on as a deployment has
-    them; ``/ops/corpus/usage`` walked the directory and raised on its absence."""
+    them, and creates no corpus directory: the file job registry's startup reconcile wrote
+    ``.viewer/jobs.jsonl`` before the registry became the ``corpus.jobs`` table (#2701)."""
     from tests._corpus_rows import corpus_rows_settled
 
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
@@ -116,8 +117,9 @@ def test_on_the_app_starts_and_stops_with_the_corpus_dir_absent_and_serves_ops_u
         usage = client.get("/api/ops/corpus/usage")
         episodes = client.get("/api/corpus/episodes", params={"path": str(missing)})
     assert usage.status_code == 200, usage.text
-    assert usage.json()["total_bytes"] == 0
+    assert usage.json() == {"total_bytes": 0, "by_directory": []}
     assert episodes.status_code == 200, episodes.text
+    assert not missing.exists()
 
 
 def test_on_ops_usage_is_empty_with_the_corpus_dir_absent(
