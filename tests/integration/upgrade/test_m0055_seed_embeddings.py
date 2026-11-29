@@ -211,3 +211,43 @@ def test_the_undo_deletes_what_the_seed_wrote(
     assert _vectors(engine)
     undo_migration(migrator, SeedEmbeddingsFromLanceMigration().id)
     assert _vectors(engine) == {}
+
+
+def test_a_corpus_with_gi_rows_and_no_hook_for_them_is_refused_and_nothing_seeded(
+    engine: Engine, migrator: Engine, tmp_path: Path  # noqa: F811
+) -> None:
+    from tests.integration.search.test_two_tier_rows import _one_insight, _with_hooks
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    _as_the_file_build_left_it(engine, root, lance)
+    _one_insight(engine)
+    with _with_hooks(), pytest.raises(RowsRefused, match="index_rows_from_rows"):
+        _seed(migrator, lance)
+    assert _vectors(engine) == {}
+
+
+def test_each_kind_is_counted_and_a_vector_of_other_dims_is_refused(
+    engine: Engine, migrator: Engine, tmp_path: Path  # noqa: F811
+) -> None:
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    built = _as_the_file_build_left_it(engine, root, lance)
+    backend = LanceDBBackend(str(lance))
+    meta = backend.read_index_meta() or {}
+    by_kind: Dict[str, int] = {}
+    for kind, _object_id in built:
+        by_kind[kind] = by_kind.get(kind, 0) + 1
+    meta_path = lance / "index_meta.json"
+    import json
+
+    meta_path.write_text(json.dumps({**meta, "embed_dim": _DIM + 1}), encoding="utf-8")
+    with pytest.raises(RowsRefused, match="dims"):
+        _seed(migrator, lance)
+    assert _vectors(engine) == {}
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+    counts = _seed(migrator, lance)
+    assert {k[len("seeded: ") :]: v for k, v in counts.items() if k.startswith("seeded: ")} == (
+        by_kind
+    )
+    assert counts["duplicate_key"] == 0

@@ -392,7 +392,7 @@ class MissingInsightRowsHook(NoCorpusDatabase):
 def missing_insight_rows_hook(conn: Connection) -> Optional[str]:
     """Why the documents made from rows would leave out the corpus's insights and quotes: it has
     GI rows and no loaded stage provides ``index_rows_from_rows``; ``None`` when they would not.
-    The build refuses on it (and the 0055 seed)."""
+    The build and the 0055 seed both refuse on it."""
     if _stage_hooks.provides_index_rows_from_rows():
         return None
     if conn.execute(select(insights.c.insight_id).limit(1)).first() is None:

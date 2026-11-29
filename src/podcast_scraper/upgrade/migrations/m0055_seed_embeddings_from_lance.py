@@ -81,7 +81,11 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
         from ...search.backends.lancedb_backend import LanceDBBackend
         from ...search.rows_source import item_docs_from_rows
         from ...search.two_tier_indexer import DEFAULT_OVERLAP_TOKENS, DEFAULT_TARGET_TOKENS
-        from ...search.two_tier_rows import embedding_key, logical_tier
+        from ...search.two_tier_rows import (
+            embedding_key,
+            logical_tier,
+            missing_insight_rows_hook,
+        )
 
         path = ctx.options.get("search_index")
         if not path:
@@ -91,13 +95,25 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
         model = meta.get("embedding_model")
         if not model:
             raise RowsRefused(f"{self.id}: {path} has no index_meta.json embedding_model")
+        dims = meta.get("embed_dim")
+        # Without the hook the documents hold no insight or quote, so their vectors would be left
+        # for the build without a word (database's first gate run, 2026-11-29).
+        why = missing_insight_rows_hook(ctx.conn)
+        if why is not None:
+            raise RowsRefused(f"{self.id}: {why}")
         counts = {
             "seeded": 0,
             "stored_already": 0,
             "text_differs": 0,
             "not_in_index": 0,
             "no_vector_kind": 0,
+            "duplicate_key": 0,
         }
+
+        def _count(name: str, kind: str) -> None:
+            counts[name] += 1
+            counts[f"{name}: {kind}"] = counts.get(f"{name}: {kind}", 0) + 1
+
         items = ctx.conn.execute(
             select(content_items.c.item_id, content_items.c.natural_id)
             .where(and_(content_items.c.content_type == PODCAST, content_items.c.served > 0))
@@ -117,26 +133,32 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
                 if key is None:
                     counts["no_vector_kind"] += 1
                     continue
-                if key not in wanted:
-                    wanted[key] = (doc_id, text)
-                    # The English transcript tier (``segment``) holds the vectors.
-                    tiers.add(logical_tier(doc_meta.get("doc_type")))
+                if key in wanted:
+                    counts["duplicate_key"] += 1
+                    continue
+                wanted[key] = (doc_id, text)
+                # The English transcript tier (``segment``) holds the vectors.
+                tiers.add(logical_tier(doc_meta.get("doc_type")))
             if not wanted:
                 continue
             indexed = _index_rows(backend, str(natural_id), tiers)
             stored = _stored(ctx.conn, str(model), set(wanted))
             for (kind, object_id), (doc_id, text) in sorted(wanted.items()):
                 if (kind, object_id) in stored:
-                    counts["stored_already"] += 1
+                    _count("stored_already", kind)
                     continue
                 hit = indexed.get(doc_id)
                 if hit is None:
-                    counts["not_in_index"] += 1
+                    _count("not_in_index", kind)
                     continue
                 if hit[0] != text:
-                    counts["text_differs"] += 1
+                    _count("text_differs", kind)
                     continue
                 vector = hit[1]
+                if dims is not None and len(vector) != int(dims):
+                    raise RowsRefused(
+                        f"{self.id}: {doc_id} has {len(vector)} dims, the index says {dims}"
+                    )
                 ctx.rows.insert(
                     "embeddings",
                     {
@@ -148,7 +170,7 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
                         "vector": vector,
                     },
                 )
-                counts["seeded"] += 1
+                _count("seeded", kind)
         return RowResult(
             message=f"seeded {counts['seeded']} vector(s) of {len(items)} item(s) from {path}",
             counts=counts,

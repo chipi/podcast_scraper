@@ -28,7 +28,7 @@ table, an independent reviewer and the operator's go, so the full path adds no s
 - The model: prod's `index_meta.json` names `sentence-transformers/all-MiniLM-L6-v2`, dim 384,
   which is `DEFAULT_EMBEDDING_MODEL` (config.py). Prod's environment override is not checked.
 - The first gate run (database, 2026-11-29, code 27e0b33, Common b0c439a without
-  `index_rows_from_rows`): 251,757 rows seeded over 3,610 items, verify ok, `gating_moves` {}.
+  `index_rows_from_rows`): 251,757 rows seeded over 3,610 items, verify "no verification defined", `gating_moves` {}.
   It is not the measurement: without Common's hook the build makes no insight or quote documents,
   so the seed could not match them. #2698 makes the build refuse that configuration.
 
@@ -80,15 +80,77 @@ Dated: 2026-11-29, on snapshot-prod-20261129, gate code 7159971 with Common e6b6
 - **Left for the first build:** news 44,788 index rows and storylines 115, plus the podcast
   documents counted as not seeded.
 - **Must not move:** `gating_moves` {}. No table but `embeddings` written
-  (`rows_changed_by_table` has one key). Verify ok. The undo on the copy deletes N rows and
-  leaves 0 seeded rows.
+  (`rows_changed_by_table` has one key). The undo is predicted below.
 - **Population:** reached, the 3,610 served podcast items. Not reached: the served `news_article`
   items, storylines, unserved items.
 
+Restated after step 5 with every row it added (the counts by kind come from the seed's own
+`apply_counts`, `seeded: <kind>`, `not_in_index: <kind>`, `text_differs: <kind>`):
+
+- **By kind, seeded at most the index's rows of that kind:** transcript 124,916; insight 161,053;
+  quote 312,973; kg_entity 51,224; kg_topic 35,859; summary 29,002; episode_title 3,610;
+  episode_description 3,610; summary_short 3,609; storyline 0.
+- **The hook's kinds are matched:** `seeded: insight` + `seeded: quote` at least 470,000 of the
+  474,026 index rows. If their ids differ from the ones the file build wrote, every one is
+  `not_in_index`, and this row fails.
+- **The kinds without the hook reproduce the first run exactly:** seeded over transcript,
+  kg_entity, kg_topic, summary, episode_title, episode_description and summary_short is 251,757,
+  and their `text_differs` + `not_in_index` is 73. The assumption: 7159971 makes the same documents
+  for these kinds as 27e0b33 did, over the same 3,610 served items.
+- **Model and dims:** every seeded row has model `sentence-transformers/all-MiniLM-L6-v2` and
+  dims 384, one distinct pair. The seed refuses a vector whose length is not the index's
+  `embed_dim`.
+- **Verify is no check:** the migration defines no `verify_rows`, so the report says
+  `"no verification defined"`. The check is step 7's SQL: `count(*)` on `corpus.embeddings` equals
+  N, and the rows whose model or dims differ from the pair above are 0.
+- **The sum:** seeded + stored_already + text_differs + not_in_index is the number of distinct
+  keys over the items. `duplicate_key` counts a second document of an item with the same key, and
+  `no_vector_kind` counts the non-English transcript chunks (the index has no `segment_nonen` table,
+  so none of them can be seeded). The apply completes: a document type with no kind would raise.
+- **The report's own keys:** `computed_class` "full"; `why` is the one line "N row(s) of
+  embeddings written", with no "gating number moved" line.
+- **The undo on the copy:** receipts N, restored N, kept 0, items 0 (an `embeddings` row has no
+  item), the corpus revision bumped, and `count(*)` on `corpus.embeddings` 0 after it.
+- **A second apply on the copy:** seeded 0, stored_already N, text_differs, not_in_index and
+  no_vector_kind as the first run's, nothing written, `computed_class` "light".
+- **Without Common's hook:** the seed refuses ("index_rows_from_rows") when the corpus has GI rows,
+  and writes nothing (database, 2026-11-29).
+
 ## 5. Acceptance
 
-_TODO_: a fresh reviewer reads section 4 before the gate report is read, and adds rows or writes
-"complete".
+Fresh reviewer (advisor, 2026-11-29, minutes 5). It read sections 1 to 4, the migration and
+`rows.gate_report`, and no gate report. All its rows are added to section 4 above:
+
+1. The split by kind, with a floor for insights and quotes, a ceiling for each kind, and storyline 0.
+2. One model and dims pair over the seeded rows. The seed did not check dims, so it now refuses a
+   vector whose length is not the index's `embed_dim`.
+3. Verify is vacuous ("no verification defined", rows.py); a real check is named for step 7.
+4. The sum counts distinct keys. A second document with the same key was dropped silently, and is
+   now counted as `duplicate_key`.
+5. The undo as `undo_migration` reports it.
+6. A second apply.
+7. The report keys `gate_report` derives.
+8. The 73 as an exact split over the kinds that need no hook.
+
+Spot checks for step 8:
+- one transcript row: the index row's text, its sha256 against the receipt's `text_hash`, and a
+  re-embedding with all-MiniLM-L6-v2 against the stored vector;
+- one insight and one quote: the object id is the node's `source_id`, and a node shared by two
+  items would abort the run on the key;
+- one summary (`natural_id#b…`) and one kg_entity (`natural_id#…`);
+- one of the 73 misses: the index row exists with a different text, and nothing was written for it;
+- `SELECT DISTINCT model, dims` on the copy after the apply, against the model prod's rows build
+  passes (config and its env override), not only `index_meta.json`.
+
+Corrections it found, made above: "verify ok" claimed a check that does not exist; the sum
+missed the dedupe; the undo prediction lacked `kept`.
+
+Not read by the reviewer: `rows_source._docs` for the hook's id scheme, and where the rows build's
+`model_id` comes from on prod.
+
+MISSED: the code changes made from rows 2 and 4, and the refusal without the hook, were first
+written to the tree before this section was filled, by a script the change-gate hook did not see.
+The review had returned by then; the record had not yet said so.
 
 ## 6. Build
 
@@ -97,10 +159,14 @@ _TODO_: a fresh reviewer reads section 4 before the gate report is read, and add
 - `rows.gate_report` copies `RowResult.counts` into the report as `apply_counts` (database's ask,
   2026-11-29).
 - Scenario tests: `tests/integration/upgrade/test_m0055_seed_embeddings.py`, on a fixture index
-  built by the rows build. A seed of an index whose rows match inserts one row per embedded
-  document, and a later build embeds nothing. A changed text, an existing key, a document absent
-  from the index and a non-English chunk are each skipped and counted. A run without
-  `--search-index` is refused. The undo deletes what it seeded.
+  built by the rows build. A seed of an index whose rows match inserts one row per distinct key,
+  counted by kind, and a later build embeds nothing. A changed text, an existing key, a document
+  absent from the index and a non-English chunk are each skipped and counted. A run without
+  `--search-index` is refused, and so is a vector whose length is not the index's `embed_dim`.
+  A corpus with GI rows and no provider of `index_rows_from_rows` is refused, with nothing
+  written. The undo deletes what it seeded.
+- The refusal without the hook is the build's own check (`two_tier_rows.missing_insight_rows_hook`,
+  from #2698), not a second one.
 
 ## 7. Measure
 
