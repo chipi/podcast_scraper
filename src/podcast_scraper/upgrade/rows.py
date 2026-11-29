@@ -204,6 +204,12 @@ def _state(conn: Connection, table: Table, key: Mapping[str, Any]) -> Optional[d
     return state
 
 
+#: Inserts into one table after which :meth:`Rows.insert` runs ``ANALYZE`` on it, then every
+#: ``_ANALYZE_EVERY``.
+_ANALYZE_AT = frozenset({1_000, 16_000, 128_000})
+_ANALYZE_EVERY = 128_000
+
+
 class Rows:
     """The only way a row migration writes: every change leaves a receipt (RFC-135 §1)."""
 
@@ -219,6 +225,24 @@ class Rows:
         self.writes: dict[str, dict[str, int]] = {}
         self._seen: Set[str] = set()
         self._dependents: dict[str, list[Tuple[str, str, list[str], list[str]]]] = {}
+        self._inserted: dict[str, int] = {}
+
+    def _analyze_as_it_grows(self, t: Table) -> None:
+        """``ANALYZE`` a table this run fills, at growing counts. Its statistics are the ones from
+        before the transaction: for a table that was empty, the planner looks a receipt's row up
+        by a one-column index and filters the rest, so each insert walks every row inserted so far
+        (0055's gate, 2026-11-29: 5 to 25 ms a row, quadratic). ``ANALYZE`` in the transaction
+        sees its own rows (as Common's GI import does)."""
+        n = self._inserted[t.name] = self._inserted.get(t.name, 0) + 1
+        if n not in _ANALYZE_AT and n % _ANALYZE_EVERY:
+            return
+        name = f"{t.schema}.{t.name}"
+        if not self.conn.execute(
+            text("SELECT has_table_privilege(:t, 'MAINTAIN')"), {"t": name}
+        ).scalar_one():
+            # Without the privilege ANALYZE skips the table with a warning only.
+            raise RowsRefused(f"{t.name}: this role cannot ANALYZE {name} (GRANT MAINTAIN)")
+        self.conn.execute(text(f'ANALYZE "{t.schema}"."{t.name}"'))
 
     def _read(self, t: Table, key: Mapping[str, Any]) -> Optional[dict[str, Any]]:
         state = _state(self.conn, t, key)
@@ -258,6 +282,7 @@ class Rows:
         key = {c.name: getattr(got, c.name) for c in pk}
         # A row this run made is not an input: a later read of it must not enter the plan.
         self._seen.add(_row_name(t, key))
+        self._analyze_as_it_grows(t)
         self._receipt(t, key, None, _state(self.conn, t, key))
         return key
 

@@ -189,7 +189,15 @@ _TODO_: the run names the index copy's path and the snapshot id it was measured 
 
 ## Not covered
 
-- Run time and transaction size on prod: one transaction for every item; not measured.
+- Run time and transaction size on prod: one transaction for every item. The gate on 7159971 was
+  quadratic and database stopped it after 40 minutes. The receipt's lookup used
+  `embeddings_model_idx` on a table analyzed while empty, at 5 to 25 ms a row. `Rows.insert` now
+  runs `ANALYZE` on the table it fills at 1k, 16k and 128k rows, then every 128k. At the unhooked
+  run's 1.7 ms a row, 725,856 rows is about 20 minutes on database's machine; not measured with the
+  fix.
+- The `ANALYZE` needs the `MAINTAIN` privilege on `corpus.embeddings` (or ownership). Without it,
+  `Rows` refuses at the first `ANALYZE` instead of running quadratic. Whether prod's `migrator`
+  role holds it is not checked.
 - Storylines are not seeded: the build embeds them from the corpus files (115 in the index).
 - News is not seeded: the first build on prod embeds the served `news_article` documents again
   (44,788 rows in the copy's `news` and `news_aux` tables).
