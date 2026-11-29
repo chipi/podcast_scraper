@@ -1,38 +1,38 @@
 {
   "edges": [
     {
-      "from": "insight:1a240ee286eda0af",
+      "from": "insight:22ff06c4e337d030",
       "to": "topic:maintenance",
       "type": "ABOUT"
     },
     {
-      "from": "insight:1a240ee286eda0af",
+      "from": "insight:22ff06c4e337d030",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:fc759377ce3b1866",
+      "from": "insight:be6832d713154a6a",
       "to": "topic:maintenance",
       "type": "ABOUT"
     },
     {
-      "from": "insight:fc759377ce3b1866",
+      "from": "insight:be6832d713154a6a",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-2e3fcd5d8c418fb4",
-      "to": "insight:186a06f0e5a3242d",
+      "to": "insight:22ff06c4e337d030",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-2e3fcd5d8c418fb4",
-      "to": "insight:1a240ee286eda0af",
+      "to": "insight:be6832d713154a6a",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-2e3fcd5d8c418fb4",
-      "to": "insight:fc759377ce3b1866",
+      "to": "insight:cd2ef98918da69de",
       "type": "HAS_INSIGHT"
     },
     {
@@ -51,18 +51,18 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:186a06f0e5a3242d",
+      "from": "insight:22ff06c4e337d030",
+      "to": "person:camille-dubois",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:be6832d713154a6a",
+      "to": "person:camille-dubois",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:cd2ef98918da69de",
       "to": "person:mathieu-lefevre",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:1a240ee286eda0af",
-      "to": "person:camille-dubois",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:fc759377ce3b1866",
-      "to": "person:camille-dubois",
       "type": "MENTIONS_PERSON"
     },
     {
@@ -81,18 +81,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:186a06f0e5a3242d",
-      "to": "quote:654c1789b0ebe719",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:1a240ee286eda0af",
+      "from": "insight:22ff06c4e337d030",
       "to": "quote:7e7940d46718a488",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:fc759377ce3b1866",
+      "from": "insight:be6832d713154a6a",
       "to": "quote:709f633b6b2f4abf",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:cd2ef98918da69de",
+      "to": "quote:654c1789b0ebe719",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -132,7 +132,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:1a240ee286eda0af",
+      "id": "insight:22ff06c4e337d030",
       "properties": {
         "episode_id": "ep-2e3fcd5d8c418fb4",
         "grounded": true,
@@ -146,7 +146,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:186a06f0e5a3242d",
+      "id": "insight:cd2ef98918da69de",
       "properties": {
         "episode_id": "ep-2e3fcd5d8c418fb4",
         "grounded": true,
@@ -160,7 +160,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:fc759377ce3b1866",
+      "id": "insight:be6832d713154a6a",
       "properties": {
         "episode_id": "ep-2e3fcd5d8c418fb4",
         "grounded": true,

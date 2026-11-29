@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:2c1a7c3926e33f30",
+      "from": "insight:146a85958da40549",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:b39864ca42f543aa",
+      "from": "insight:9f8a4e42d4ade23d",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:c51f06353ae883fb",
+      "from": "insight:df7d688d634fecdf",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-a1342cd495b1165b",
-      "to": "insight:2c1a7c3926e33f30",
+      "to": "insight:146a85958da40549",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a1342cd495b1165b",
-      "to": "insight:b39864ca42f543aa",
+      "to": "insight:9f8a4e42d4ade23d",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a1342cd495b1165b",
-      "to": "insight:c51f06353ae883fb",
+      "to": "insight:df7d688d634fecdf",
       "type": "HAS_INSIGHT"
     },
     {
@@ -46,17 +46,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:2c1a7c3926e33f30",
+      "from": "insight:146a85958da40549",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:b39864ca42f543aa",
+      "from": "insight:9f8a4e42d4ade23d",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:c51f06353ae883fb",
+      "from": "insight:df7d688d634fecdf",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:2c1a7c3926e33f30",
+      "from": "insight:146a85958da40549",
+      "to": "quote:95f030860f034ed0",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:9f8a4e42d4ade23d",
       "to": "quote:12f425b0524a4b05",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:b39864ca42f543aa",
+      "from": "insight:df7d688d634fecdf",
       "to": "quote:2314f145647a6d3d",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:c51f06353ae883fb",
-      "to": "quote:95f030860f034ed0",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:2c1a7c3926e33f30",
+      "id": "insight:9f8a4e42d4ade23d",
       "properties": {
         "episode_id": "ep-a1342cd495b1165b",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:c51f06353ae883fb",
+      "id": "insight:146a85958da40549",
       "properties": {
         "episode_id": "ep-a1342cd495b1165b",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:b39864ca42f543aa",
+      "id": "insight:df7d688d634fecdf",
       "properties": {
         "episode_id": "ep-a1342cd495b1165b",
         "grounded": true,

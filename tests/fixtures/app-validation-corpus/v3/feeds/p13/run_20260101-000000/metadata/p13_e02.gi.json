@@ -1,28 +1,28 @@
 {
   "edges": [
     {
-      "from": "insight:377b669da4390e44",
+      "from": "insight:50fa4f709e65054e",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:f0b48000fc67a378",
+      "from": "insight:6d1131671de00bae",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "insight:377b669da4390e44",
+      "to": "insight:50fa4f709e65054e",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "insight:9b50b4751f5febaa",
+      "to": "insight:6d1131671de00bae",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "insight:f0b48000fc67a378",
+      "to": "insight:ec25d6b0a26de3f7",
       "type": "HAS_INSIGHT"
     },
     {
@@ -41,18 +41,18 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:377b669da4390e44",
+      "from": "insight:50fa4f709e65054e",
       "to": "person:katrin-vogel",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:9b50b4751f5febaa",
-      "to": "person:katrin-vogel",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:f0b48000fc67a378",
+      "from": "insight:6d1131671de00bae",
       "to": "person:lena-hofmann",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:ec25d6b0a26de3f7",
+      "to": "person:katrin-vogel",
       "type": "MENTIONS_PERSON"
     },
     {
@@ -71,18 +71,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:377b669da4390e44",
+      "from": "insight:50fa4f709e65054e",
       "to": "quote:f8da80b8ea8991ad",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:9b50b4751f5febaa",
-      "to": "quote:0cb0577611666d04",
+      "from": "insight:6d1131671de00bae",
+      "to": "quote:173164fc7a2d7e1f",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:f0b48000fc67a378",
-      "to": "quote:173164fc7a2d7e1f",
+      "from": "insight:ec25d6b0a26de3f7",
+      "to": "quote:0cb0577611666d04",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -122,7 +122,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:377b669da4390e44",
+      "id": "insight:50fa4f709e65054e",
       "properties": {
         "episode_id": "ep-ca65ab78f4c50f2a",
         "grounded": true,
@@ -136,7 +136,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:f0b48000fc67a378",
+      "id": "insight:6d1131671de00bae",
       "properties": {
         "episode_id": "ep-ca65ab78f4c50f2a",
         "grounded": true,
@@ -150,7 +150,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:9b50b4751f5febaa",
+      "id": "insight:ec25d6b0a26de3f7",
       "properties": {
         "episode_id": "ep-ca65ab78f4c50f2a",
         "grounded": true,

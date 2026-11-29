@@ -120,6 +120,10 @@ def stable_feed_id(rss_basename: str) -> str:
     return "sha256:" + hashlib.sha256(rss_basename.encode("utf-8")).hexdigest()
 
 
+# Insight ids as the pipeline mints them (episode, index, text): a text-only hash gave a templated
+# line one id in every episode that used it, and the rows import refuses an id two items share.
+from podcast_scraper.graph_id_utils import gil_insight_node_id  # noqa: E402
+
 # The fixture generators normalize exactly as the pipeline does, so a fixture cannot
 # disagree with production about what a tag means (#2185).
 from podcast_scraper.languages import normalize_language_tag  # noqa: E402
@@ -685,7 +689,7 @@ def build_gi(
     # topic label's significant tokens appear in the insight text; capped at ABOUT_EDGE top-2.
     insight_ids: list[str] = []
     for ii, txt in enumerate(excerpts["insights"]):
-        iid = f"insight:{short_hash(txt)}"
+        iid = gil_insight_node_id(episode_id, ii, txt)
         insight_ids.append(iid)
         nodes.append(
             {

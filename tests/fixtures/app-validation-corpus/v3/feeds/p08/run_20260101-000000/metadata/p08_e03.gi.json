@@ -1,38 +1,38 @@
 {
   "edges": [
     {
-      "from": "insight:16ab7f0c5943a59f",
+      "from": "insight:0482380e9e42d537",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:4c16af5d407280a4",
+      "from": "insight:2e9e180d694a8799",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:4c16af5d407280a4",
+      "from": "insight:2e9e180d694a8799",
       "to": "topic:second-order-effects",
       "type": "ABOUT"
     },
     {
-      "from": "insight:641561d0d2786ae5",
+      "from": "insight:fc99a01c04124caf",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "insight:16ab7f0c5943a59f",
+      "to": "insight:0482380e9e42d537",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "insight:4c16af5d407280a4",
+      "to": "insight:2e9e180d694a8799",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "insight:641561d0d2786ae5",
+      "to": "insight:fc99a01c04124caf",
       "type": "HAS_INSIGHT"
     },
     {
@@ -56,17 +56,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:16ab7f0c5943a59f",
+      "from": "insight:0482380e9e42d537",
       "to": "person:renee-montagne-park",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:4c16af5d407280a4",
+      "from": "insight:2e9e180d694a8799",
       "to": "person:renee-montagne-park",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:641561d0d2786ae5",
+      "from": "insight:fc99a01c04124caf",
       "to": "person:renee-montagne-park",
       "type": "MENTIONS_PERSON"
     },
@@ -86,18 +86,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:16ab7f0c5943a59f",
-      "to": "quote:c2de0180709f83f4",
+      "from": "insight:0482380e9e42d537",
+      "to": "quote:f26fd37480528ebf",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:4c16af5d407280a4",
+      "from": "insight:2e9e180d694a8799",
       "to": "quote:37a8411555d86806",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:641561d0d2786ae5",
-      "to": "quote:f26fd37480528ebf",
+      "from": "insight:fc99a01c04124caf",
+      "to": "quote:c2de0180709f83f4",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -144,7 +144,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:641561d0d2786ae5",
+      "id": "insight:0482380e9e42d537",
       "properties": {
         "episode_id": "ep-b3570c1ceb5eca41",
         "grounded": true,
@@ -158,7 +158,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:16ab7f0c5943a59f",
+      "id": "insight:fc99a01c04124caf",
       "properties": {
         "episode_id": "ep-b3570c1ceb5eca41",
         "grounded": true,
@@ -172,7 +172,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:4c16af5d407280a4",
+      "id": "insight:2e9e180d694a8799",
       "properties": {
         "episode_id": "ep-b3570c1ceb5eca41",
         "grounded": true,

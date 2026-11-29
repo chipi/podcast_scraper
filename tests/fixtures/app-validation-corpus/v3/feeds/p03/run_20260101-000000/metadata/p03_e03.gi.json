@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:141f8e7ab6b9a12f",
+      "from": "insight:10c56fd53ca8a2ca",
       "to": "topic:reef-conservation",
       "type": "ABOUT"
     },
     {
-      "from": "insight:149be35a939e40cb",
+      "from": "insight:3c0f4f91258dfd25",
+      "to": "topic:reef-conservation",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:eb9aa4686b4f2c95",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:eaabf34ef9742990",
-      "to": "topic:reef-conservation",
-      "type": "ABOUT"
-    },
-    {
       "from": "episode:ep-a884b153355070f0",
-      "to": "insight:141f8e7ab6b9a12f",
+      "to": "insight:10c56fd53ca8a2ca",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a884b153355070f0",
-      "to": "insight:149be35a939e40cb",
+      "to": "insight:3c0f4f91258dfd25",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a884b153355070f0",
-      "to": "insight:eaabf34ef9742990",
+      "to": "insight:eb9aa4686b4f2c95",
       "type": "HAS_INSIGHT"
     },
     {
@@ -46,17 +46,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:141f8e7ab6b9a12f",
+      "from": "insight:10c56fd53ca8a2ca",
       "to": "person:hanna-crebo-rediker",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:149be35a939e40cb",
+      "from": "insight:3c0f4f91258dfd25",
       "to": "person:hanna-crebo-rediker",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:eaabf34ef9742990",
+      "from": "insight:eb9aa4686b4f2c95",
       "to": "person:hanna-crebo-rediker",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:141f8e7ab6b9a12f",
+      "from": "insight:10c56fd53ca8a2ca",
       "to": "quote:2f00ff3583c2508e",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:149be35a939e40cb",
-      "to": "quote:246991415090e01b",
+      "from": "insight:3c0f4f91258dfd25",
+      "to": "quote:0d30538ff00f6d93",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:eaabf34ef9742990",
-      "to": "quote:0d30538ff00f6d93",
+      "from": "insight:eb9aa4686b4f2c95",
+      "to": "quote:246991415090e01b",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:141f8e7ab6b9a12f",
+      "id": "insight:10c56fd53ca8a2ca",
       "properties": {
         "episode_id": "ep-a884b153355070f0",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:149be35a939e40cb",
+      "id": "insight:eb9aa4686b4f2c95",
       "properties": {
         "episode_id": "ep-a884b153355070f0",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:eaabf34ef9742990",
+      "id": "insight:3c0f4f91258dfd25",
       "properties": {
         "episode_id": "ep-a884b153355070f0",
         "grounded": true,

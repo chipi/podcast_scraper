@@ -1,13 +1,13 @@
 {
   "edges": [
     {
-      "from": "insight:ae4361058ac53839",
+      "from": "insight:f903f7560fe13528",
       "to": "topic:edge-cases",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-0c46a67a56b05689",
-      "to": "insight:ae4361058ac53839",
+      "to": "insight:f903f7560fe13528",
       "type": "HAS_INSIGHT"
     },
     {
@@ -21,7 +21,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:ae4361058ac53839",
+      "from": "insight:f903f7560fe13528",
       "to": "person:maya",
       "type": "MENTIONS_PERSON"
     },
@@ -31,7 +31,7 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:ae4361058ac53839",
+      "from": "insight:f903f7560fe13528",
       "to": "quote:5ab47e4f1e194c1f",
       "type": "SUPPORTED_BY"
     }
@@ -65,7 +65,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:ae4361058ac53839",
+      "id": "insight:f903f7560fe13528",
       "properties": {
         "episode_id": "ep-0c46a67a56b05689",
         "grounded": true,

@@ -2,17 +2,17 @@
   "edges": [
     {
       "from": "episode:ep-2a703b6f57d9020f",
-      "to": "insight:7eef2b7f4b64517f",
+      "to": "insight:1c8937961e44252e",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-2a703b6f57d9020f",
-      "to": "insight:99f6f11e1d75bbca",
+      "to": "insight:7926ea7564c4d92b",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-2a703b6f57d9020f",
-      "to": "insight:b0b3df244ff167a6",
+      "to": "insight:e4ffea75ed24ce7e",
       "type": "HAS_INSIGHT"
     },
     {
@@ -31,17 +31,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:7eef2b7f4b64517f",
+      "from": "insight:1c8937961e44252e",
       "to": "person:marco-silva",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:99f6f11e1d75bbca",
+      "from": "insight:7926ea7564c4d92b",
       "to": "person:marco-silva",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:b0b3df244ff167a6",
+      "from": "insight:e4ffea75ed24ce7e",
       "to": "person:marco-silva",
       "type": "MENTIONS_PERSON"
     },
@@ -61,17 +61,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:7eef2b7f4b64517f",
-      "to": "quote:100d7689104587a1",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:99f6f11e1d75bbca",
+      "from": "insight:1c8937961e44252e",
       "to": "quote:b5466f7aec808040",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:b0b3df244ff167a6",
+      "from": "insight:7926ea7564c4d92b",
+      "to": "quote:100d7689104587a1",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:e4ffea75ed24ce7e",
       "to": "quote:6ba1ec3e9d6d846f",
       "type": "SUPPORTED_BY"
     }
@@ -112,7 +112,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:7eef2b7f4b64517f",
+      "id": "insight:7926ea7564c4d92b",
       "properties": {
         "episode_id": "ep-2a703b6f57d9020f",
         "grounded": true,
@@ -126,7 +126,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:b0b3df244ff167a6",
+      "id": "insight:e4ffea75ed24ce7e",
       "properties": {
         "episode_id": "ep-2a703b6f57d9020f",
         "grounded": true,
@@ -140,7 +140,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:99f6f11e1d75bbca",
+      "id": "insight:1c8937961e44252e",
       "properties": {
         "episode_id": "ep-2a703b6f57d9020f",
         "grounded": true,

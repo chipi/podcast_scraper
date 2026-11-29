@@ -1,13 +1,13 @@
 {
   "edges": [
     {
-      "from": "insight:07dcf9af0368ccff",
-      "to": "topic:systems-thinking",
+      "from": "insight:5280c6251d03f81d",
+      "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:87d008bfa722a799",
-      "to": "topic:reliability",
+      "from": "insight:7b9ed68ab4ec4ffa",
+      "to": "topic:systems-thinking",
       "type": "ABOUT"
     },
     {
@@ -27,17 +27,17 @@
     },
     {
       "from": "episode:ep-18ede6ffbd63f18f",
-      "to": "insight:07dcf9af0368ccff",
+      "to": "insight:46986aa85250b68d",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-18ede6ffbd63f18f",
-      "to": "insight:87d008bfa722a799",
+      "to": "insight:5280c6251d03f81d",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-18ede6ffbd63f18f",
-      "to": "insight:aa0b1ec0ef608c72",
+      "to": "insight:7b9ed68ab4ec4ffa",
       "type": "HAS_INSIGHT"
     },
     {
@@ -61,18 +61,18 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:07dcf9af0368ccff",
+      "from": "insight:46986aa85250b68d",
+      "to": "person:ethan",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:5280c6251d03f81d",
+      "to": "person:ethan",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:7b9ed68ab4ec4ffa",
       "to": "person:priya-nair",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:87d008bfa722a799",
-      "to": "person:ethan",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:aa0b1ec0ef608c72",
-      "to": "person:ethan",
       "type": "MENTIONS_PERSON"
     },
     {
@@ -111,18 +111,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:07dcf9af0368ccff",
-      "to": "quote:124280557b476791",
+      "from": "insight:46986aa85250b68d",
+      "to": "quote:fd2e2410694d06ef",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:87d008bfa722a799",
+      "from": "insight:5280c6251d03f81d",
       "to": "quote:821a1ce578bc0dff",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:aa0b1ec0ef608c72",
-      "to": "quote:fd2e2410694d06ef",
+      "from": "insight:7b9ed68ab4ec4ffa",
+      "to": "quote:124280557b476791",
       "type": "SUPPORTED_BY"
     },
     {
@@ -179,7 +179,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:87d008bfa722a799",
+      "id": "insight:5280c6251d03f81d",
       "properties": {
         "episode_id": "ep-18ede6ffbd63f18f",
         "grounded": true,
@@ -193,7 +193,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:07dcf9af0368ccff",
+      "id": "insight:7b9ed68ab4ec4ffa",
       "properties": {
         "episode_id": "ep-18ede6ffbd63f18f",
         "grounded": true,
@@ -207,7 +207,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:aa0b1ec0ef608c72",
+      "id": "insight:46986aa85250b68d",
       "properties": {
         "episode_id": "ep-18ede6ffbd63f18f",
         "grounded": true,

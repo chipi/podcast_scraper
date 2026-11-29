@@ -13,15 +13,15 @@
     "has_timing": false,
     "insight_segments": [
       {
-        "insight_id": "insight:3be44d7d620fad29",
+        "insight_id": "insight:84d2cede3a91dd87",
         "segment": "early"
       },
       {
-        "insight_id": "insight:7e8bebf1c1c40238",
+        "insight_id": "insight:ac96318c840c7a16",
         "segment": "mid"
       },
       {
-        "insight_id": "insight:2d38e58131eeeab4",
+        "insight_id": "insight:115087b79dfbf8c6",
         "segment": "late"
       }
     ],

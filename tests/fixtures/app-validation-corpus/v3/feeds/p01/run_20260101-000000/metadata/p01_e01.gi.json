@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:283eb3d0ae80c495",
+      "from": "insight:242fc362f7d9d309",
       "to": "topic:land-stewardship",
       "type": "ABOUT"
     },
     {
-      "from": "insight:bf9b3bf4a21ee6f8",
+      "from": "insight:40f91b3526db5854",
       "to": "topic:land-stewardship",
       "type": "ABOUT"
     },
     {
-      "from": "insight:c22b9683f882c837",
+      "from": "insight:91d52e02dcef0d96",
       "to": "topic:land-stewardship",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-db8f44d2e07a22bd",
-      "to": "insight:283eb3d0ae80c495",
+      "to": "insight:242fc362f7d9d309",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-db8f44d2e07a22bd",
-      "to": "insight:bf9b3bf4a21ee6f8",
+      "to": "insight:40f91b3526db5854",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-db8f44d2e07a22bd",
-      "to": "insight:c22b9683f882c837",
+      "to": "insight:91d52e02dcef0d96",
       "type": "HAS_INSIGHT"
     },
     {
@@ -46,17 +46,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:283eb3d0ae80c495",
+      "from": "insight:242fc362f7d9d309",
       "to": "person:liam-verbeek",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:bf9b3bf4a21ee6f8",
+      "from": "insight:40f91b3526db5854",
       "to": "person:liam-verbeek",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:c22b9683f882c837",
+      "from": "insight:91d52e02dcef0d96",
       "to": "person:liam-verbeek",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:283eb3d0ae80c495",
-      "to": "quote:42777d20ebd724e1",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:bf9b3bf4a21ee6f8",
+      "from": "insight:242fc362f7d9d309",
       "to": "quote:40009322e9bb2513",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:c22b9683f882c837",
+      "from": "insight:40f91b3526db5854",
       "to": "quote:d699951d3cd39b62",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:91d52e02dcef0d96",
+      "to": "quote:42777d20ebd724e1",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:bf9b3bf4a21ee6f8",
+      "id": "insight:242fc362f7d9d309",
       "properties": {
         "episode_id": "ep-db8f44d2e07a22bd",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:c22b9683f882c837",
+      "id": "insight:40f91b3526db5854",
       "properties": {
         "episode_id": "ep-db8f44d2e07a22bd",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:283eb3d0ae80c495",
+      "id": "insight:91d52e02dcef0d96",
       "properties": {
         "episode_id": "ep-db8f44d2e07a22bd",
         "grounded": true,

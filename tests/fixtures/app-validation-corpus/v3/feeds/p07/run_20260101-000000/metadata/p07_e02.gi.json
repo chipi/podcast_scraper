@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:7a8b2bd11d3e7b9c",
+      "from": "insight:30a4795b5d9a17b8",
       "to": "topic:systems-thinking",
       "type": "ABOUT"
     },
     {
-      "from": "insight:a4d557ec1ddf9ecb",
-      "to": "topic:systems-thinking",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:e7ac419ad5a412ef",
+      "from": "insight:9299dac4eee94acb",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
+      "from": "insight:d3d0ab6c3c663d92",
+      "to": "topic:systems-thinking",
+      "type": "ABOUT"
+    },
+    {
       "from": "episode:ep-2cd5c6d11325a312",
-      "to": "insight:7a8b2bd11d3e7b9c",
+      "to": "insight:30a4795b5d9a17b8",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-2cd5c6d11325a312",
-      "to": "insight:a4d557ec1ddf9ecb",
+      "to": "insight:9299dac4eee94acb",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-2cd5c6d11325a312",
-      "to": "insight:e7ac419ad5a412ef",
+      "to": "insight:d3d0ab6c3c663d92",
       "type": "HAS_INSIGHT"
     },
     {
@@ -46,17 +46,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:7a8b2bd11d3e7b9c",
+      "from": "insight:30a4795b5d9a17b8",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:a4d557ec1ddf9ecb",
+      "from": "insight:9299dac4eee94acb",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:e7ac419ad5a412ef",
+      "from": "insight:d3d0ab6c3c663d92",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:7a8b2bd11d3e7b9c",
-      "to": "quote:1bb5bfcd6f21b027",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:a4d557ec1ddf9ecb",
+      "from": "insight:30a4795b5d9a17b8",
       "to": "quote:f78a40de9d85911f",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:e7ac419ad5a412ef",
+      "from": "insight:9299dac4eee94acb",
       "to": "quote:a7ce070362f1ef6c",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:d3d0ab6c3c663d92",
+      "to": "quote:1bb5bfcd6f21b027",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:a4d557ec1ddf9ecb",
+      "id": "insight:30a4795b5d9a17b8",
       "properties": {
         "episode_id": "ep-2cd5c6d11325a312",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:e7ac419ad5a412ef",
+      "id": "insight:9299dac4eee94acb",
       "properties": {
         "episode_id": "ep-2cd5c6d11325a312",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:7a8b2bd11d3e7b9c",
+      "id": "insight:d3d0ab6c3c663d92",
       "properties": {
         "episode_id": "ep-2cd5c6d11325a312",
         "grounded": true,

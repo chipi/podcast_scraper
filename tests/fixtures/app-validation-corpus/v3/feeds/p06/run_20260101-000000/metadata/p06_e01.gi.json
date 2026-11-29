@@ -1,28 +1,28 @@
 {
   "edges": [
     {
-      "from": "insight:36e47c2eb3647d13",
+      "from": "insight:1e5909a394b87507",
       "to": "topic:long-form",
       "type": "ABOUT"
     },
     {
-      "from": "insight:597daa173ce51d89",
+      "from": "insight:ba7463cfc271fcb0",
       "to": "topic:dialogue",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-a89e6a42509c9af0",
-      "to": "insight:36e47c2eb3647d13",
+      "to": "insight:1e5909a394b87507",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a89e6a42509c9af0",
-      "to": "insight:510254a60310a8d3",
+      "to": "insight:ba7463cfc271fcb0",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a89e6a42509c9af0",
-      "to": "insight:597daa173ce51d89",
+      "to": "insight:dd5e931408c97b58",
       "type": "HAS_INSIGHT"
     },
     {
@@ -41,17 +41,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:36e47c2eb3647d13",
+      "from": "insight:1e5909a394b87507",
       "to": "person:jordan-park",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:510254a60310a8d3",
+      "from": "insight:ba7463cfc271fcb0",
       "to": "person:cam",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:597daa173ce51d89",
+      "from": "insight:dd5e931408c97b58",
       "to": "person:cam",
       "type": "MENTIONS_PERSON"
     },
@@ -71,18 +71,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:36e47c2eb3647d13",
+      "from": "insight:1e5909a394b87507",
       "to": "quote:5f96d13faa284f47",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:510254a60310a8d3",
-      "to": "quote:f963f7c39e0f4581",
+      "from": "insight:ba7463cfc271fcb0",
+      "to": "quote:51f7d4e1eeb5dacd",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:597daa173ce51d89",
-      "to": "quote:51f7d4e1eeb5dacd",
+      "from": "insight:dd5e931408c97b58",
+      "to": "quote:f963f7c39e0f4581",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -122,7 +122,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:597daa173ce51d89",
+      "id": "insight:ba7463cfc271fcb0",
       "properties": {
         "episode_id": "ep-a89e6a42509c9af0",
         "grounded": true,
@@ -136,7 +136,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:36e47c2eb3647d13",
+      "id": "insight:1e5909a394b87507",
       "properties": {
         "episode_id": "ep-a89e6a42509c9af0",
         "grounded": false,
@@ -150,7 +150,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:510254a60310a8d3",
+      "id": "insight:dd5e931408c97b58",
       "properties": {
         "episode_id": "ep-a89e6a42509c9af0",
         "grounded": true,

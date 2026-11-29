@@ -1,23 +1,23 @@
 {
   "edges": [
     {
-      "from": "insight:8c09dca3d4c8912d",
+      "from": "insight:470ca52f04889266",
       "to": "topic:drainage-design",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-c0ab3bfb1ebdab6d",
-      "to": "insight:546fd61344b09ece",
+      "to": "insight:470ca52f04889266",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-c0ab3bfb1ebdab6d",
-      "to": "insight:8c09dca3d4c8912d",
+      "to": "insight:a76a5def8bfc542a",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-c0ab3bfb1ebdab6d",
-      "to": "insight:9b50b4751f5febaa",
+      "to": "insight:e060c76cb81d5796",
       "type": "HAS_INSIGHT"
     },
     {
@@ -36,17 +36,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:546fd61344b09ece",
-      "to": "person:stefan-brandt",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:8c09dca3d4c8912d",
+      "from": "insight:470ca52f04889266",
       "to": "person:katrin-vogel",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:9b50b4751f5febaa",
+      "from": "insight:a76a5def8bfc542a",
+      "to": "person:stefan-brandt",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:e060c76cb81d5796",
       "to": "person:katrin-vogel",
       "type": "MENTIONS_PERSON"
     },
@@ -66,17 +66,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:546fd61344b09ece",
-      "to": "quote:e431bb3da66e2fff",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:8c09dca3d4c8912d",
+      "from": "insight:470ca52f04889266",
       "to": "quote:50853e98b84fcb26",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:9b50b4751f5febaa",
+      "from": "insight:a76a5def8bfc542a",
+      "to": "quote:e431bb3da66e2fff",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:e060c76cb81d5796",
       "to": "quote:94746af9cadecf1f",
       "type": "SUPPORTED_BY"
     }
@@ -117,7 +117,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:8c09dca3d4c8912d",
+      "id": "insight:470ca52f04889266",
       "properties": {
         "episode_id": "ep-c0ab3bfb1ebdab6d",
         "grounded": true,
@@ -131,7 +131,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:546fd61344b09ece",
+      "id": "insight:a76a5def8bfc542a",
       "properties": {
         "episode_id": "ep-c0ab3bfb1ebdab6d",
         "grounded": true,
@@ -145,7 +145,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:9b50b4751f5febaa",
+      "id": "insight:e060c76cb81d5796",
       "properties": {
         "episode_id": "ep-c0ab3bfb1ebdab6d",
         "grounded": true,

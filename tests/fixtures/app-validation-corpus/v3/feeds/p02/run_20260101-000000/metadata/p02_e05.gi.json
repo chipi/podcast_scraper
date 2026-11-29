@@ -2,17 +2,17 @@
   "edges": [
     {
       "from": "episode:ep-a05e37624721d37c",
-      "to": "insight:03a39d403becf912",
+      "to": "insight:40cd99be61019cb8",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a05e37624721d37c",
-      "to": "insight:6c7a41616d8f80ad",
+      "to": "insight:8e37d37a862dfa31",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a05e37624721d37c",
-      "to": "insight:f79b30771333b04b",
+      "to": "insight:933d05948c6ac563",
       "type": "HAS_INSIGHT"
     },
     {
@@ -26,18 +26,18 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:03a39d403becf912",
+      "from": "insight:40cd99be61019cb8",
       "to": "person:ethan",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:6c7a41616d8f80ad",
-      "to": "person:ethan",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:f79b30771333b04b",
+      "from": "insight:8e37d37a862dfa31",
       "to": "person:priya-nair",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:933d05948c6ac563",
+      "to": "person:ethan",
       "type": "MENTIONS_PERSON"
     },
     {
@@ -56,18 +56,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:03a39d403becf912",
+      "from": "insight:40cd99be61019cb8",
       "to": "quote:7e84bdbe39f272a3",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:6c7a41616d8f80ad",
-      "to": "quote:6594691ae36f1a98",
+      "from": "insight:8e37d37a862dfa31",
+      "to": "quote:48370bf999e8a89d",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:f79b30771333b04b",
-      "to": "quote:48370bf999e8a89d",
+      "from": "insight:933d05948c6ac563",
+      "to": "quote:6594691ae36f1a98",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -100,7 +100,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:6c7a41616d8f80ad",
+      "id": "insight:933d05948c6ac563",
       "properties": {
         "episode_id": "ep-a05e37624721d37c",
         "grounded": true,
@@ -114,7 +114,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:f79b30771333b04b",
+      "id": "insight:8e37d37a862dfa31",
       "properties": {
         "episode_id": "ep-a05e37624721d37c",
         "grounded": true,
@@ -128,7 +128,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:03a39d403becf912",
+      "id": "insight:40cd99be61019cb8",
       "properties": {
         "episode_id": "ep-a05e37624721d37c",
         "grounded": true,

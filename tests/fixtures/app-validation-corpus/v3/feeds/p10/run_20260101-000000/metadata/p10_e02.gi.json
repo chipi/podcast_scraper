@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:593532d2d8eaa9ba",
+      "from": "insight:0d74bba4c7063106",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:a441022ef9dc09f7",
+      "from": "insight:4e7c3287a9e36da4",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:af06db6dad8f0a3a",
+      "from": "insight:d6b19308ba5357c3",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-7fd3ec879c8c2b44",
-      "to": "insight:593532d2d8eaa9ba",
+      "to": "insight:0d74bba4c7063106",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-7fd3ec879c8c2b44",
-      "to": "insight:a441022ef9dc09f7",
+      "to": "insight:4e7c3287a9e36da4",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-7fd3ec879c8c2b44",
-      "to": "insight:af06db6dad8f0a3a",
+      "to": "insight:d6b19308ba5357c3",
       "type": "HAS_INSIGHT"
     },
     {
@@ -46,17 +46,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:593532d2d8eaa9ba",
+      "from": "insight:0d74bba4c7063106",
       "to": "person:marta-solis",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:a441022ef9dc09f7",
+      "from": "insight:4e7c3287a9e36da4",
       "to": "person:marta-solis",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:af06db6dad8f0a3a",
+      "from": "insight:d6b19308ba5357c3",
       "to": "person:marta-solis",
       "type": "MENTIONS_PERSON"
     },
@@ -76,17 +76,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:593532d2d8eaa9ba",
-      "to": "quote:d6916ecc87b5771f",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:a441022ef9dc09f7",
+      "from": "insight:0d74bba4c7063106",
       "to": "quote:b11d861b761b173d",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:af06db6dad8f0a3a",
+      "from": "insight:4e7c3287a9e36da4",
+      "to": "quote:d6916ecc87b5771f",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:d6b19308ba5357c3",
       "to": "quote:00e65bf95cbe7d47",
       "type": "SUPPORTED_BY"
     }
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:593532d2d8eaa9ba",
+      "id": "insight:4e7c3287a9e36da4",
       "properties": {
         "episode_id": "ep-7fd3ec879c8c2b44",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:a441022ef9dc09f7",
+      "id": "insight:0d74bba4c7063106",
       "properties": {
         "episode_id": "ep-7fd3ec879c8c2b44",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:af06db6dad8f0a3a",
+      "id": "insight:d6b19308ba5357c3",
       "properties": {
         "episode_id": "ep-7fd3ec879c8c2b44",
         "grounded": true,

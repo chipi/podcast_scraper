@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:3fdb1323e80168d6",
+      "from": "insight:150d41aa5069e0f2",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:9fe300a12ea2d8f3",
+      "from": "insight:cae8b50a11f979a9",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:beb933353a828b08",
+      "from": "insight:d3a90656d51dcfde",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-88fec846e9003e86",
-      "to": "insight:3fdb1323e80168d6",
+      "to": "insight:150d41aa5069e0f2",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-88fec846e9003e86",
-      "to": "insight:9fe300a12ea2d8f3",
+      "to": "insight:cae8b50a11f979a9",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-88fec846e9003e86",
-      "to": "insight:beb933353a828b08",
+      "to": "insight:d3a90656d51dcfde",
       "type": "HAS_INSIGHT"
     },
     {
@@ -46,17 +46,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:3fdb1323e80168d6",
+      "from": "insight:150d41aa5069e0f2",
       "to": "person:ines-carvalho",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:9fe300a12ea2d8f3",
+      "from": "insight:cae8b50a11f979a9",
       "to": "person:ines-carvalho",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:beb933353a828b08",
+      "from": "insight:d3a90656d51dcfde",
       "to": "person:ines-carvalho",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:3fdb1323e80168d6",
-      "to": "quote:d5448e237679ccd2",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:9fe300a12ea2d8f3",
+      "from": "insight:150d41aa5069e0f2",
       "to": "quote:de9e9a15198fa108",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:beb933353a828b08",
+      "from": "insight:cae8b50a11f979a9",
       "to": "quote:6bfb5bb834fd3f39",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:d3a90656d51dcfde",
+      "to": "quote:d5448e237679ccd2",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:beb933353a828b08",
+      "id": "insight:cae8b50a11f979a9",
       "properties": {
         "episode_id": "ep-88fec846e9003e86",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:3fdb1323e80168d6",
+      "id": "insight:d3a90656d51dcfde",
       "properties": {
         "episode_id": "ep-88fec846e9003e86",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:9fe300a12ea2d8f3",
+      "id": "insight:150d41aa5069e0f2",
       "properties": {
         "episode_id": "ep-88fec846e9003e86",
         "grounded": true,

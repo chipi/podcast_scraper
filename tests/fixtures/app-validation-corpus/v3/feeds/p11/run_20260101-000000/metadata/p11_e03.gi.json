@@ -1,48 +1,48 @@
 {
   "edges": [
     {
-      "from": "insight:470dc9c74f84e138",
+      "from": "insight:0c37f613761d3a77",
       "to": "topic:maintenance",
       "type": "ABOUT"
     },
     {
-      "from": "insight:470dc9c74f84e138",
+      "from": "insight:0c37f613761d3a77",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:8ed6e95dff95ecaa",
+      "from": "insight:d30e8bb7e63f55cd",
       "to": "topic:maintenance",
       "type": "ABOUT"
     },
     {
-      "from": "insight:8ed6e95dff95ecaa",
+      "from": "insight:d30e8bb7e63f55cd",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:ec97a16800b77800",
+      "from": "insight:e006a406b1721969",
       "to": "topic:maintenance",
       "type": "ABOUT"
     },
     {
-      "from": "insight:ec97a16800b77800",
+      "from": "insight:e006a406b1721969",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-ec0bf35da3719170",
-      "to": "insight:470dc9c74f84e138",
+      "to": "insight:0c37f613761d3a77",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-ec0bf35da3719170",
-      "to": "insight:8ed6e95dff95ecaa",
+      "to": "insight:d30e8bb7e63f55cd",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-ec0bf35da3719170",
-      "to": "insight:ec97a16800b77800",
+      "to": "insight:e006a406b1721969",
       "type": "HAS_INSIGHT"
     },
     {
@@ -61,17 +61,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:470dc9c74f84e138",
+      "from": "insight:0c37f613761d3a77",
       "to": "person:luca-moretti",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:8ed6e95dff95ecaa",
+      "from": "insight:d30e8bb7e63f55cd",
       "to": "person:luca-moretti",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:ec97a16800b77800",
+      "from": "insight:e006a406b1721969",
       "to": "person:luca-moretti",
       "type": "MENTIONS_PERSON"
     },
@@ -91,17 +91,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:470dc9c74f84e138",
-      "to": "quote:4d69b6434bc32682",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:8ed6e95dff95ecaa",
+      "from": "insight:0c37f613761d3a77",
       "to": "quote:f9a597d2c37926a8",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:ec97a16800b77800",
+      "from": "insight:d30e8bb7e63f55cd",
+      "to": "quote:4d69b6434bc32682",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:e006a406b1721969",
       "to": "quote:dc639facfb2fa01b",
       "type": "SUPPORTED_BY"
     }
@@ -142,7 +142,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:470dc9c74f84e138",
+      "id": "insight:d30e8bb7e63f55cd",
       "properties": {
         "episode_id": "ep-ec0bf35da3719170",
         "grounded": true,
@@ -156,7 +156,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:8ed6e95dff95ecaa",
+      "id": "insight:0c37f613761d3a77",
       "properties": {
         "episode_id": "ep-ec0bf35da3719170",
         "grounded": true,
@@ -170,7 +170,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:ec97a16800b77800",
+      "id": "insight:e006a406b1721969",
       "properties": {
         "episode_id": "ep-ec0bf35da3719170",
         "grounded": true,

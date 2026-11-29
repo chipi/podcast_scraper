@@ -2,17 +2,17 @@
   "edges": [
     {
       "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "insight:6874463f5b7f4934",
+      "to": "insight:578b5d811811ecf7",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "insight:8e7b63ae8b5204cb",
+      "to": "insight:b121e6aae32611d8",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "insight:d5a264d508b11355",
+      "to": "insight:dd30edc33ff89363",
       "type": "HAS_INSIGHT"
     },
     {
@@ -31,17 +31,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:6874463f5b7f4934",
+      "from": "insight:578b5d811811ecf7",
       "to": "person:hanna-crebo-rediker",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:8e7b63ae8b5204cb",
+      "from": "insight:b121e6aae32611d8",
       "to": "person:hanna-crebo-rediker",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:d5a264d508b11355",
+      "from": "insight:dd30edc33ff89363",
       "to": "person:hanna-crebo-rediker",
       "type": "MENTIONS_PERSON"
     },
@@ -61,18 +61,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:6874463f5b7f4934",
+      "from": "insight:578b5d811811ecf7",
       "to": "quote:e7665d0e1a00aa32",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:8e7b63ae8b5204cb",
-      "to": "quote:32c5b7a90fba22b7",
+      "from": "insight:b121e6aae32611d8",
+      "to": "quote:db0fb920895fd9de",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:d5a264d508b11355",
-      "to": "quote:db0fb920895fd9de",
+      "from": "insight:dd30edc33ff89363",
+      "to": "quote:32c5b7a90fba22b7",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -112,7 +112,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:d5a264d508b11355",
+      "id": "insight:b121e6aae32611d8",
       "properties": {
         "episode_id": "ep-a0a7f86b34a4de26",
         "grounded": true,
@@ -126,7 +126,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:6874463f5b7f4934",
+      "id": "insight:578b5d811811ecf7",
       "properties": {
         "episode_id": "ep-a0a7f86b34a4de26",
         "grounded": true,
@@ -140,7 +140,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:8e7b63ae8b5204cb",
+      "id": "insight:dd30edc33ff89363",
       "properties": {
         "episode_id": "ep-a0a7f86b34a4de26",
         "grounded": true,

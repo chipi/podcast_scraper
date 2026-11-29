@@ -1,38 +1,38 @@
 {
   "edges": [
     {
-      "from": "insight:1cfcc1789448e217",
+      "from": "insight:308779d1cfe3ba43",
+      "to": "topic:systems-thinking",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:3ca8e90132895e6e",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:1cfcc1789448e217",
+      "from": "insight:3ca8e90132895e6e",
       "to": "topic:sustainability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:b2c39e2d8cb074c5",
-      "to": "topic:systems-thinking",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:c466751e0792324f",
+      "from": "insight:67108ca9e38bc17d",
       "to": "topic:systems-thinking",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-1abf911df5bea2c3",
-      "to": "insight:1cfcc1789448e217",
+      "to": "insight:308779d1cfe3ba43",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-1abf911df5bea2c3",
-      "to": "insight:b2c39e2d8cb074c5",
+      "to": "insight:3ca8e90132895e6e",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-1abf911df5bea2c3",
-      "to": "insight:c466751e0792324f",
+      "to": "insight:67108ca9e38bc17d",
       "type": "HAS_INSIGHT"
     },
     {
@@ -51,17 +51,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:1cfcc1789448e217",
+      "from": "insight:308779d1cfe3ba43",
       "to": "person:dr-elena-fischer",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:b2c39e2d8cb074c5",
+      "from": "insight:3ca8e90132895e6e",
       "to": "person:dr-elena-fischer",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:c466751e0792324f",
+      "from": "insight:67108ca9e38bc17d",
       "to": "person:dr-elena-fischer",
       "type": "MENTIONS_PERSON"
     },
@@ -81,17 +81,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:1cfcc1789448e217",
-      "to": "quote:260ba2e389207935",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:b2c39e2d8cb074c5",
+      "from": "insight:308779d1cfe3ba43",
       "to": "quote:a9ab680bc8a651e2",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:c466751e0792324f",
+      "from": "insight:3ca8e90132895e6e",
+      "to": "quote:260ba2e389207935",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:67108ca9e38bc17d",
       "to": "quote:3b4b85f3d0ded687",
       "type": "SUPPORTED_BY"
     }
@@ -132,7 +132,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:c466751e0792324f",
+      "id": "insight:67108ca9e38bc17d",
       "properties": {
         "episode_id": "ep-1abf911df5bea2c3",
         "grounded": true,
@@ -146,7 +146,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:1cfcc1789448e217",
+      "id": "insight:3ca8e90132895e6e",
       "properties": {
         "episode_id": "ep-1abf911df5bea2c3",
         "grounded": true,
@@ -160,7 +160,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:b2c39e2d8cb074c5",
+      "id": "insight:308779d1cfe3ba43",
       "properties": {
         "episode_id": "ep-1abf911df5bea2c3",
         "grounded": true,
