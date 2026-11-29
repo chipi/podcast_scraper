@@ -1064,3 +1064,83 @@ def test_an_apply_that_changes_nothing_does_not_bump_the_revision(
     assert out.receipts == 0
     assert out.result["corpus_revision_bumped"] is False
     assert _revision(engine) == revision
+
+
+EMBEDDINGS = corpus_metadata.tables["corpus.embeddings"]
+_SEED = [("item:1", "first text"), ("item:2", "second text")]
+
+
+class SeedEmbeddings(RowMigration):
+    """Inserts two embeddings rows; ``then`` is "update" or "delete" for a write it may not do."""
+
+    id = "9003_test_seed_embeddings"
+    to_version = "9.0.3"
+
+    def __init__(self, then: str = "") -> None:
+        self.then = then
+
+    def apply_rows(self, ctx: RowContext) -> RowResult:
+        for object_id, text_ in _SEED:
+            ctx.rows.insert(
+                "embeddings",
+                {
+                    "kind": "episode_title",
+                    "object_id": object_id,
+                    "model": "m",
+                    "text_hash": hashlib.sha256(text_.encode()).hexdigest(),
+                    "dims": 3,
+                    "vector": [0.1, 0.2, 0.3],
+                },
+            )
+        key = {"kind": "episode_title", "object_id": "item:1", "model": "m"}
+        if self.then == "update":
+            ctx.rows.update("embeddings", key, {"dims": 3})
+        elif self.then == "delete":
+            ctx.rows.delete("embeddings", key)
+        return RowResult(item_ids=set(), message="seeded", counts={"embeddings": len(_SEED)})
+
+
+def _embedding_keys(engine: Engine) -> list[str]:
+    with engine.connect() as conn:
+        return sorted(conn.execute(select(EMBEDDINGS.c.object_id)).scalars())
+
+
+def test_an_embeddings_receipt_keeps_the_key_and_text_hash_not_the_vector(engine: Engine) -> None:
+    run_migration(engine, SeedEmbeddings())
+    receipts = _receipts(engine)
+    assert len(receipts) == 2
+    for r in receipts:
+        assert r.before is None
+        assert sorted(r.after) == ["dims", "kind", "model", "object_id", "text_hash"]
+
+
+def test_a_seed_is_undone_by_deleting_the_rows_it_inserted(engine: Engine) -> None:
+    run_migration(engine, SeedEmbeddings())
+    assert _embedding_keys(engine) == ["item:1", "item:2"]
+    undone = undo_migration(engine, SeedEmbeddings.id)
+    assert (undone.result["restored"], undone.result["kept"]) == (2, 0)
+    assert _embedding_keys(engine) == []
+
+
+def test_undo_keeps_a_seeded_row_its_writer_rewrote_since_and_names_it(engine: Engine) -> None:
+    """Database, 2026-11-29: get_or_embed re-embedded item:2's new text after the seed; the undo
+    deletes item:1 only, keeps item:2, and lists it by key."""
+    run_migration(engine, SeedEmbeddings())
+    with engine.begin() as conn:
+        conn.execute(
+            EMBEDDINGS.update()
+            .where(EMBEDDINGS.c.object_id == "item:2")
+            .values(text_hash=hashlib.sha256(b"a newer text").hexdigest())
+        )
+    undone = undo_migration(engine, SeedEmbeddings.id)
+    assert (undone.status, undone.result["restored"], undone.result["kept"]) == ("ok", 1, 1)
+    assert undone.result["kept_keys"] == ['embeddings ["episode_title","item:2","m"]']
+    assert _embedding_keys(engine) == ["item:2"]
+
+
+@pytest.mark.parametrize("then", ["update", "delete"])
+def test_a_migration_may_not_update_or_delete_an_embeddings_row(engine: Engine, then: str) -> None:
+    with pytest.raises(RowsRefused, match="a migration only inserts into it"):
+        run_migration(engine, SeedEmbeddings(then))
+    assert _embedding_keys(engine) == []
+    assert _receipts(engine) == []
