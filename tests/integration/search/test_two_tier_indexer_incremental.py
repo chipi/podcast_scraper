@@ -188,3 +188,15 @@ def test_an_episode_withheld_on_a_build_that_changes_nothing_else_loses_its_rows
     assert backend.count_episode_rows("segment", "ep2") == 0
     assert backend.count_episode_rows("insight", "ep2") == 0
     assert backend.count_episode_rows("segment", "ep1") == 1
+
+
+def test_the_existing_backend_is_none_without_an_index_and_sized_as_built_with_one(
+    tmp_path, monkeypatch
+):
+    counter = _EmbedCounter()
+    corpus = _install_corpus(monkeypatch, tmp_path, {"ep1": "a"}, counter)
+    lance = corpus / "search" / "lance_index"
+    assert tti._existing_backend(lance, None) is None
+    tti.build_two_tier_index(corpus, lance, drop_existing=True)
+    assert tti._existing_backend(lance, None).embed_dim == _EMBED_DIM
+    assert tti._existing_backend(lance, 16).embed_dim == 16
