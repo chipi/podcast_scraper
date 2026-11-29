@@ -1,51 +1,53 @@
 {
   "edges": [
     {
-      "from": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
-      "to": "topic:systems-thinking",
+      "from": "topic:systems-thinking",
+      "to": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
-      "to": "topic:enduro-racing",
+      "from": "topic:enduro-racing",
+      "to": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
-      "to": "topic:outdoor-activities",
+      "from": "topic:outdoor-activities",
+      "to": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
-      "to": "topic:gear",
+      "from": "topic:gear",
+      "to": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
-      "to": "topic:science-research",
+      "from": "topic:science-research",
+      "to": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
   "extraction": {
     "extracted_at": "2026-09-24T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p01_e04.txt"
+    "document_ref": "transcripts/p01_e04.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
       "properties": {
-        "podcast_id": "sha256:9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea",
-        "publish_date": "2026-09-24T12:00:00",
-        "title": "Singletrack Sessions \u2014 Episode 4"
+        "title": "Singletrack Sessions — Episode 4",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2569265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea",
+        "feed_id": "sha256:9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea",
+        "published_at": "2026-09-24T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:risk-management",
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "4a626fea-ed45-5ce0-a5c1-4e39d22beaad",
+  "content_type": "podcast_episode"
 }

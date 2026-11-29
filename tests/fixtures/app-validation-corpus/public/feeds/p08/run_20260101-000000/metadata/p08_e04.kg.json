@@ -1,91 +1,95 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-d428e906f5affc60",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-d428e906f5affc60",
-      "to": "topic:corrections-policy",
+      "from": "topic:corrections-policy",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-d428e906f5affc60",
-      "to": "topic:journalism",
+      "from": "topic:journalism",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-d428e906f5affc60",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d428e906f5affc60",
-      "target": "topic:correction-as-reliability-signal",
+      "from": "topic:correction-as-reliability-signal",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d428e906f5affc60",
-      "target": "topic:decision-making-under-uncertainty",
+      "from": "topic:decision-making-under-uncertainty",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d428e906f5affc60",
-      "target": "topic:feedback-driven-development",
+      "from": "topic:feedback-driven-development",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d428e906f5affc60",
-      "target": "topic:iteration-over-reconstruction",
+      "from": "topic:iteration-over-reconstruction",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d428e906f5affc60",
-      "target": "topic:long-term-system-design",
+      "from": "topic:long-term-system-design",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d428e906f5affc60",
-      "target": "topic:public-failure-management",
+      "from": "topic:public-failure-management",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d428e906f5affc60",
-      "target": "topic:rebuilding-from-scratch",
+      "from": "topic:rebuilding-from-scratch",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d428e906f5affc60",
-      "target": "topic:risk-of-being-wrong-in-public",
+      "from": "topic:risk-of-being-wrong-in-public",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d428e906f5affc60",
-      "target": "topic:trust-in-public-systems",
+      "from": "topic:trust-in-public-systems",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d428e906f5affc60",
-      "target": "topic:underrated-reliability",
+      "from": "topic:underrated-reliability",
+      "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-d428e906f5affc60",
   "extraction": {
+    "document_ref": "transcripts/p08_e04.txt",
     "extracted_at": "2026-01-05T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p08_e04.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-d428e906f5affc60",
   "nodes": [
     {
       "id": "episode:ep-d428e906f5affc60",
       "properties": {
-        "podcast_id": "p08",
-        "publish_date": "2026-01-05T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p08",
+        "published_at": "2026-01-05T00:00:00",
+        "source_id": "podcast:p08",
         "title": "Corrections, Trust, and the Long Game"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:reliability",
@@ -123,7 +127,7 @@
       "id": "topic:correction-as-reliability-signal",
       "properties": {
         "label": "correction as reliability signal",
-        "topic_source": "extracted"
+        "slug": "correction-as-reliability-signal"
       },
       "type": "Topic"
     },
@@ -131,7 +135,7 @@
       "id": "topic:decision-making-under-uncertainty",
       "properties": {
         "label": "decision making under uncertainty",
-        "topic_source": "extracted"
+        "slug": "decision-making-under-uncertainty"
       },
       "type": "Topic"
     },
@@ -139,7 +143,7 @@
       "id": "topic:feedback-driven-development",
       "properties": {
         "label": "feedback driven development",
-        "topic_source": "extracted"
+        "slug": "feedback-driven-development"
       },
       "type": "Topic"
     },
@@ -147,7 +151,7 @@
       "id": "topic:iteration-over-reconstruction",
       "properties": {
         "label": "iteration over reconstruction",
-        "topic_source": "extracted"
+        "slug": "iteration-over-reconstruction"
       },
       "type": "Topic"
     },
@@ -155,7 +159,7 @@
       "id": "topic:long-term-system-design",
       "properties": {
         "label": "long term system design",
-        "topic_source": "extracted"
+        "slug": "long-term-system-design"
       },
       "type": "Topic"
     },
@@ -163,7 +167,7 @@
       "id": "topic:public-failure-management",
       "properties": {
         "label": "public failure management",
-        "topic_source": "extracted"
+        "slug": "public-failure-management"
       },
       "type": "Topic"
     },
@@ -171,7 +175,7 @@
       "id": "topic:rebuilding-from-scratch",
       "properties": {
         "label": "rebuilding from scratch",
-        "topic_source": "extracted"
+        "slug": "rebuilding-from-scratch"
       },
       "type": "Topic"
     },
@@ -179,7 +183,7 @@
       "id": "topic:risk-of-being-wrong-in-public",
       "properties": {
         "label": "risk of being wrong in public",
-        "topic_source": "extracted"
+        "slug": "risk-of-being-wrong-in-public"
       },
       "type": "Topic"
     },
@@ -187,7 +191,7 @@
       "id": "topic:trust-in-public-systems",
       "properties": {
         "label": "trust in public systems",
-        "topic_source": "extracted"
+        "slug": "trust-in-public-systems"
       },
       "type": "Topic"
     },
@@ -195,10 +199,10 @@
       "id": "topic:underrated-reliability",
       "properties": {
         "label": "underrated reliability",
-        "topic_source": "extracted"
+        "slug": "underrated-reliability"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

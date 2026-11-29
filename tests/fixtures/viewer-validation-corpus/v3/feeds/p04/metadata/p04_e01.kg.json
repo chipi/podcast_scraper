@@ -1,51 +1,53 @@
 {
   "edges": [
     {
-      "from": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
-      "to": "topic:underwater-photography",
+      "from": "topic:underwater-photography",
+      "to": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
-      "to": "topic:frame",
+      "from": "topic:frame",
+      "to": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
-      "to": "topic:strobe-lighting",
+      "from": "topic:strobe-lighting",
+      "to": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
-      "to": "topic:gear",
+      "from": "topic:gear",
+      "to": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
-      "to": "topic:science-research",
+      "from": "topic:science-research",
+      "to": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "09ead36d-954f-5cbb-ae3f-6f0d5985233d",
   "extraction": {
     "extracted_at": "2026-09-21T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p04_e01.txt"
+    "document_ref": "transcripts/p04_e01.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
       "properties": {
-        "podcast_id": "sha256:bc193c384cef2911f2202fdb5f0d8f96abf7e2a26d957bac0ec0c1d13825f34d",
-        "publish_date": "2026-09-21T12:00:00",
-        "title": "Frame & Light \u2014 Episode 1"
+        "title": "Frame & Light — Episode 1",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256bc193c384cef2911f2202fdb5f0d8f96abf7e2a26d957bac0ec0c1d13825f34d",
+        "feed_id": "sha256:bc193c384cef2911f2202fdb5f0d8f96abf7e2a26d957bac0ec0c1d13825f34d",
+        "published_at": "2026-09-21T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:underwater-photography",
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "09ead36d-954f-5cbb-ae3f-6f0d5985233d",
+  "content_type": "podcast_episode"
 }

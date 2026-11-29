@@ -1,81 +1,85 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-7ccfb108302b3faa",
-      "to": "topic:enduro-racing",
+      "from": "topic:enduro-racing",
+      "to": "episode:ep-7ccfb108302b3faa",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-7ccfb108302b3faa",
-      "to": "topic:soil-erosion",
+      "from": "topic:soil-erosion",
+      "to": "episode:ep-7ccfb108302b3faa",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-7ccfb108302b3faa",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:ep-7ccfb108302b3faa",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7ccfb108302b3faa",
-      "target": "topic:braking-technique",
+      "from": "topic:braking-technique",
+      "to": "episode:ep-7ccfb108302b3faa",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7ccfb108302b3faa",
-      "target": "topic:tire-pressure-selection",
+      "from": "topic:tire-pressure-selection",
+      "to": "episode:ep-7ccfb108302b3faa",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7ccfb108302b3faa",
-      "target": "topic:erosion-patterns",
+      "from": "topic:erosion-patterns",
+      "to": "episode:ep-7ccfb108302b3faa",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7ccfb108302b3faa",
-      "target": "topic:suspension-tuning",
+      "from": "topic:suspension-tuning",
+      "to": "episode:ep-7ccfb108302b3faa",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7ccfb108302b3faa",
-      "target": "topic:frame-design",
+      "from": "topic:frame-design",
+      "to": "episode:ep-7ccfb108302b3faa",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7ccfb108302b3faa",
-      "target": "topic:second-order-effects",
+      "from": "topic:second-order-effects",
+      "to": "episode:ep-7ccfb108302b3faa",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7ccfb108302b3faa",
-      "target": "topic:practice-vs-race-conditions",
+      "from": "topic:practice-vs-race-conditions",
+      "to": "episode:ep-7ccfb108302b3faa",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7ccfb108302b3faa",
-      "target": "topic:equipment-ecosystem",
+      "from": "topic:equipment-ecosystem",
+      "to": "episode:ep-7ccfb108302b3faa",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7ccfb108302b3faa",
-      "target": "topic:compliance-automation",
+      "from": "topic:compliance-automation",
+      "to": "episode:ep-7ccfb108302b3faa",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-7ccfb108302b3faa",
   "extraction": {
+    "document_ref": "transcripts/p11_e02.txt",
     "extracted_at": "2024-11-15T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p11_e02.txt"
+    "variant": "en"
   },
+  "item_id": "ep-7ccfb108302b3faa",
   "nodes": [
     {
       "id": "episode:ep-7ccfb108302b3faa",
       "properties": {
-        "podcast_id": "p11",
-        "publish_date": "2024-11-15T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p11",
+        "published_at": "2024-11-15T00:00:00",
+        "source_id": "podcast:p11",
         "title": "Tecnica Enduro Senza Clamore"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:enduro-racing",
@@ -105,7 +109,7 @@
       "id": "topic:braking-technique",
       "properties": {
         "label": "braking technique",
-        "topic_source": "extracted"
+        "slug": "braking-technique"
       },
       "type": "Topic"
     },
@@ -113,7 +117,7 @@
       "id": "topic:tire-pressure-selection",
       "properties": {
         "label": "tire pressure selection",
-        "topic_source": "extracted"
+        "slug": "tire-pressure-selection"
       },
       "type": "Topic"
     },
@@ -121,7 +125,7 @@
       "id": "topic:erosion-patterns",
       "properties": {
         "label": "erosion patterns",
-        "topic_source": "extracted"
+        "slug": "erosion-patterns"
       },
       "type": "Topic"
     },
@@ -129,7 +133,7 @@
       "id": "topic:suspension-tuning",
       "properties": {
         "label": "suspension tuning",
-        "topic_source": "extracted"
+        "slug": "suspension-tuning"
       },
       "type": "Topic"
     },
@@ -137,7 +141,7 @@
       "id": "topic:frame-design",
       "properties": {
         "label": "frame design",
-        "topic_source": "extracted"
+        "slug": "frame-design"
       },
       "type": "Topic"
     },
@@ -145,7 +149,7 @@
       "id": "topic:second-order-effects",
       "properties": {
         "label": "second order effects",
-        "topic_source": "extracted"
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
@@ -153,7 +157,7 @@
       "id": "topic:practice-vs-race-conditions",
       "properties": {
         "label": "practice vs race conditions",
-        "topic_source": "extracted"
+        "slug": "practice-vs-race-conditions"
       },
       "type": "Topic"
     },
@@ -161,7 +165,7 @@
       "id": "topic:equipment-ecosystem",
       "properties": {
         "label": "equipment ecosystem",
-        "topic_source": "extracted"
+        "slug": "equipment-ecosystem"
       },
       "type": "Topic"
     },
@@ -169,10 +173,10 @@
       "id": "topic:compliance-automation",
       "properties": {
         "label": "compliance automation",
-        "topic_source": "extracted"
+        "slug": "compliance-automation"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

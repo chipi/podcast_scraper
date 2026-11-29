@@ -1,46 +1,48 @@
 {
   "edges": [
     {
-      "from": "episode:9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
-      "to": "topic:documentary-photography",
+      "from": "topic:documentary-photography",
+      "to": "episode:9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
-      "to": "topic:frame",
+      "from": "topic:frame",
+      "to": "episode:9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
-      "to": "topic:editing-workflow",
+      "from": "topic:editing-workflow",
+      "to": "episode:9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
-      "to": "topic:gear",
+      "from": "topic:gear",
+      "to": "episode:9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
   "extraction": {
     "extracted_at": "2026-09-19T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p04_e02.txt"
+    "document_ref": "transcripts/p04_e02.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
       "properties": {
-        "podcast_id": "sha256:bc193c384cef2911f2202fdb5f0d8f96abf7e2a26d957bac0ec0c1d13825f34d",
-        "publish_date": "2026-09-19T12:00:00",
-        "title": "Frame & Light \u2014 Episode 2"
+        "title": "Frame & Light — Episode 2",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256bc193c384cef2911f2202fdb5f0d8f96abf7e2a26d957bac0ec0c1d13825f34d",
+        "feed_id": "sha256:bc193c384cef2911f2202fdb5f0d8f96abf7e2a26d957bac0ec0c1d13825f34d",
+        "published_at": "2026-09-19T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:documentary-photography",
@@ -83,5 +85,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "9833b47e-0cc8-50b9-a6da-65dc0f6d053f",
+  "content_type": "podcast_episode"
 }

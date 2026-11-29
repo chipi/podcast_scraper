@@ -1,91 +1,95 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-d8cc458a5f0049a8",
-      "to": "topic:security-design",
+      "from": "topic:security-design",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-d8cc458a5f0049a8",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-d8cc458a5f0049a8",
-      "to": "topic:frame",
+      "from": "topic:frame",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-d8cc458a5f0049a8",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d8cc458a5f0049a8",
-      "target": "topic:authn-authz-separation",
+      "from": "topic:authn-authz-separation",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d8cc458a5f0049a8",
-      "target": "topic:compliance-vs-real-security",
+      "from": "topic:compliance-vs-real-security",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d8cc458a5f0049a8",
-      "target": "topic:decision-framing",
+      "from": "topic:decision-framing",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d8cc458a5f0049a8",
-      "target": "topic:embedded-ownership",
+      "from": "topic:embedded-ownership",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d8cc458a5f0049a8",
-      "target": "topic:operational-angle",
+      "from": "topic:operational-angle",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d8cc458a5f0049a8",
-      "target": "topic:reliability-incidents",
+      "from": "topic:reliability-incidents",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d8cc458a5f0049a8",
-      "target": "topic:second-order-effects",
+      "from": "topic:second-order-effects",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d8cc458a5f0049a8",
-      "target": "topic:security-incidents",
+      "from": "topic:security-incidents",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d8cc458a5f0049a8",
-      "target": "topic:threat-modeling",
+      "from": "topic:threat-modeling",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-d8cc458a5f0049a8",
-      "target": "topic:tooling-visibility",
+      "from": "topic:tooling-visibility",
+      "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-d8cc458a5f0049a8",
   "extraction": {
+    "document_ref": "transcripts/p02_e03.txt",
     "extracted_at": "2024-08-26T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p02_e03.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-d8cc458a5f0049a8",
   "nodes": [
     {
       "id": "episode:ep-d8cc458a5f0049a8",
       "properties": {
-        "podcast_id": "p02",
-        "publish_date": "2024-08-26T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p02",
+        "published_at": "2024-08-26T00:00:00",
+        "source_id": "podcast:p02",
         "title": "Frame the Decision: Pragmatic Threat Models"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:security-design",
@@ -123,7 +127,7 @@
       "id": "topic:authn-authz-separation",
       "properties": {
         "label": "authn authz separation",
-        "topic_source": "extracted"
+        "slug": "authn-authz-separation"
       },
       "type": "Topic"
     },
@@ -131,7 +135,7 @@
       "id": "topic:compliance-vs-real-security",
       "properties": {
         "label": "compliance vs real security",
-        "topic_source": "extracted"
+        "slug": "compliance-vs-real-security"
       },
       "type": "Topic"
     },
@@ -139,7 +143,7 @@
       "id": "topic:decision-framing",
       "properties": {
         "label": "decision framing",
-        "topic_source": "extracted"
+        "slug": "decision-framing"
       },
       "type": "Topic"
     },
@@ -147,7 +151,7 @@
       "id": "topic:embedded-ownership",
       "properties": {
         "label": "embedded ownership",
-        "topic_source": "extracted"
+        "slug": "embedded-ownership"
       },
       "type": "Topic"
     },
@@ -155,7 +159,7 @@
       "id": "topic:operational-angle",
       "properties": {
         "label": "operational angle",
-        "topic_source": "extracted"
+        "slug": "operational-angle"
       },
       "type": "Topic"
     },
@@ -163,7 +167,7 @@
       "id": "topic:reliability-incidents",
       "properties": {
         "label": "reliability incidents",
-        "topic_source": "extracted"
+        "slug": "reliability-incidents"
       },
       "type": "Topic"
     },
@@ -171,7 +175,7 @@
       "id": "topic:second-order-effects",
       "properties": {
         "label": "second order effects",
-        "topic_source": "extracted"
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
@@ -179,7 +183,7 @@
       "id": "topic:security-incidents",
       "properties": {
         "label": "security incidents",
-        "topic_source": "extracted"
+        "slug": "security-incidents"
       },
       "type": "Topic"
     },
@@ -187,7 +191,7 @@
       "id": "topic:threat-modeling",
       "properties": {
         "label": "threat modeling",
-        "topic_source": "extracted"
+        "slug": "threat-modeling"
       },
       "type": "Topic"
     },
@@ -195,10 +199,10 @@
       "id": "topic:tooling-visibility",
       "properties": {
         "label": "tooling visibility",
-        "topic_source": "extracted"
+        "slug": "tooling-visibility"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

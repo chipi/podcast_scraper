@@ -1,51 +1,53 @@
 {
   "edges": [
     {
-      "from": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
-      "to": "topic:lighting-design",
+      "from": "topic:lighting-design",
+      "to": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
-      "to": "topic:strobe-lighting",
+      "from": "topic:strobe-lighting",
+      "to": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
-      "to": "topic:frame",
+      "from": "topic:frame",
+      "to": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
-      "to": "topic:gear",
+      "from": "topic:gear",
+      "to": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
-      "to": "topic:business-markets",
+      "from": "topic:business-markets",
+      "to": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "e1743bda-76ff-5586-9e39-3fa45e41ef9a",
   "extraction": {
     "extracted_at": "2026-09-23T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p04_e03.txt"
+    "document_ref": "transcripts/p04_e03.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
       "properties": {
-        "podcast_id": "sha256:bc193c384cef2911f2202fdb5f0d8f96abf7e2a26d957bac0ec0c1d13825f34d",
-        "publish_date": "2026-09-23T12:00:00",
-        "title": "Frame & Light \u2014 Episode 3"
+        "title": "Frame & Light — Episode 3",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256bc193c384cef2911f2202fdb5f0d8f96abf7e2a26d957bac0ec0c1d13825f34d",
+        "feed_id": "sha256:bc193c384cef2911f2202fdb5f0d8f96abf7e2a26d957bac0ec0c1d13825f34d",
+        "published_at": "2026-09-23T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:lighting-design",
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "e1743bda-76ff-5586-9e39-3fa45e41ef9a",
+  "content_type": "podcast_episode"
 }

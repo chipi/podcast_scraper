@@ -1,51 +1,53 @@
 {
   "edges": [
     {
-      "from": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
-      "to": "topic:drivetrain-mechanics",
+      "from": "topic:drivetrain-mechanics",
+      "to": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
-      "to": "topic:maintenance",
+      "from": "topic:maintenance",
+      "to": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
-      "to": "topic:outdoor-activities",
+      "from": "topic:outdoor-activities",
+      "to": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
-      "to": "topic:gear",
+      "from": "topic:gear",
+      "to": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
-      "to": "topic:business-markets",
+      "from": "topic:business-markets",
+      "to": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "f6f1df34-2251-5301-b1c7-68ee8468bf65",
   "extraction": {
     "extracted_at": "2026-09-20T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p01_e03.txt"
+    "document_ref": "transcripts/p01_e03.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
       "properties": {
-        "podcast_id": "sha256:9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea",
-        "publish_date": "2026-09-20T12:00:00",
-        "title": "Singletrack Sessions \u2014 Episode 3"
+        "title": "Singletrack Sessions — Episode 3",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2569265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea",
+        "feed_id": "sha256:9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea",
+        "published_at": "2026-09-20T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:drivetrain-mechanics",
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "f6f1df34-2251-5301-b1c7-68ee8468bf65",
+  "content_type": "podcast_episode"
 }

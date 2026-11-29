@@ -74,6 +74,7 @@ from build_synthetic_validation_corpus import (  # noqa: E402
     build_gi,
     build_kg,
     episode_topics_for,
+    fixture_kg,
     format_screenplay_with_offsets,
     is_greeting_or_filler,
     normalize_language_tag,
@@ -294,7 +295,7 @@ def _captured_topics_for(ep_label: str, version: str) -> list[str]:
     shows, and with the ground-truth topics 57 — so the stamps are gone (see the note where they
     were defined).
 
-    Labelled: see `topic_source` on the KG node.
+    Labelled: the corpus's `ground_truth/extracted_topics.json` lists them per KG file.
     """
     path = CAPTURED_KG_DIR / version / f"{ep_label}.json"
     if not path.is_file():
@@ -312,11 +313,13 @@ def _captured_topics_for(ep_label: str, version: str) -> list[str]:
 
 
 def _add_extracted_topics(kg: dict[str, Any], topic_ids: list[str], episode_id: str) -> int:
-    """Add REAL extracted topics to the KG, marked `topic_source: "extracted"`.
+    """Add REAL extracted topics to the KG, marked `topic_source: "extracted"` while it is built.
 
-    The authored ones carry no such marker, so the two are always tellable apart in the committed
-    artifact. That matters more than it sounds: a reader who cannot tell which topics a model
-    produced from which a human wrote cannot use this corpus to measure extraction at all, and
+    The authored ones carry no such marker. KG 3.0 has no such property, so the writer
+    (`fixture_kg().write_kg`) takes it off the node and the build writes the split to the corpus's
+    `ground_truth/extracted_topics.json`: the two stay tellable apart in the committed corpus.
+    That matters more than it sounds: a reader who cannot tell which topics a model produced from
+    which a human wrote cannot use this corpus to measure extraction at all, and
     the mix would quietly become "the fixture's topics" to everyone downstream.
 
     Returns how many were added.
@@ -333,7 +336,7 @@ def _add_extracted_topics(kg: dict[str, Any], topic_ids: list[str], episode_id: 
                 "type": "Topic",
                 "properties": {
                     "label": tid.split(":", 1)[-1].replace("-", " "),
-                    #: Marks model output. Absent on the authored (ground-truth) topics.
+                    #: Marks model output until the KG is written (see the docstring).
                     "topic_source": "extracted",
                 },
             }
@@ -2501,6 +2504,9 @@ def main() -> int:
     # garbled spelling → canonical name, so one guest is one Person across the corpus (#obs-9).
     name_variants = _load_name_variants(gt_dir.parent / "manifest.json")
     episode_index: list[dict[str, Any]] = []  # for the regenerate-summary print
+    kg_writer = fixture_kg()
+    #: Each KG file's model-extracted topic ids (``ground_truth/extracted_topics.json``).
+    extracted_topics: dict[str, list[str]] = {}
     # Real pipeline summaries, keyed by episode label; empty when --pipeline-run is not given.
     pipeline_outputs = _load_pipeline_outputs(args.pipeline_run) if args.pipeline_run else {}
     allow_synthesized = bool(args.allow_synthesized_summaries)
@@ -2669,8 +2675,9 @@ def main() -> int:
             (run_meta_dir / f"{ep_label}.gi.json").write_text(
                 json.dumps(gi, indent=2, sort_keys=True) + "\n", encoding="utf-8"
             )
-            (run_meta_dir / f"{ep_label}.kg.json").write_text(
-                json.dumps(kg, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            kg_file = run_meta_dir / f"{ep_label}.kg.json"
+            extracted_topics[kg_file.relative_to(out).as_posix()[: -len(".kg.json")]] = (
+                kg_writer.write_kg(kg_file, kg, normalize_language_tag(feed_meta.get("language")))
             )
             # CIL bridge — unblocks the #1146 perspectives surface (see
             # _bridge_from_gi). Sibling of the .gi.json so iter_cil_episode_bundles
@@ -2981,6 +2988,7 @@ def main() -> int:
     # for a reason that has nothing to do with the apps. It happened exactly once, in review.
     art_patched = _apply_cover_art(out)
     total_size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
+    kg_writer.write_extracted_topics(out, extracted_topics)
     print(f"\napp validation corpus written to {out}")
     print(f"  shows: {len(shows)}  episodes: {len(episode_index)}  clusters: {len(clusters)}")
     print(f"  cover art: {art_patched}")

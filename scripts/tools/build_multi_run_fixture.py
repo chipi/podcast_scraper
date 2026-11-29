@@ -41,6 +41,8 @@ import json
 import shutil
 from pathlib import Path
 
+from podcast_scraper.kg.v3_file import to_v3_file
+
 # Stable seed-derived base time so the fixture is reproducible.
 BASE_TIME = dt.datetime(2026, 1, 1, 12, 0, 0, tzinfo=dt.timezone.utc)
 
@@ -536,7 +538,8 @@ def _write_run(
         kg_path = metadata_dir / metadata_name.replace(".metadata.json", ".kg.json")
         bridge_path = metadata_dir / metadata_name.replace(".metadata.json", ".bridge.json")
         gi_path.write_text(json.dumps(gi_doc, indent=2))
-        kg_path.write_text(json.dumps(kg_doc, indent=2))
+        # KG 3.0, as the writer stores it (kg/io.py converts what is built in older names).
+        kg_path.write_text(json.dumps(to_v3_file(kg_doc), indent=2))
         bridge_path.write_text(json.dumps(bridge_doc, indent=2))
 
         # Synthetic transcript so transcripts_dir is realistic.

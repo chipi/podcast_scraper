@@ -1,51 +1,53 @@
 {
   "edges": [
     {
-      "from": "episode:ep-0c46a67a56b05689",
-      "to": "topic:edge-cases",
+      "from": "topic:edge-cases",
+      "to": "episode:ep-0c46a67a56b05689",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-0c46a67a56b05689",
-      "to": "topic:stage-directions",
+      "from": "topic:stage-directions",
+      "to": "episode:ep-0c46a67a56b05689",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-0c46a67a56b05689",
-      "target": "topic:edge-case-validation",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:edge-case-validation",
+      "to": "episode:ep-0c46a67a56b05689"
     },
     {
-      "source": "episode:ep-0c46a67a56b05689",
-      "target": "topic:parser-robustness-testing",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:parser-robustness-testing",
+      "to": "episode:ep-0c46a67a56b05689"
     },
     {
-      "source": "episode:ep-0c46a67a56b05689",
-      "target": "topic:processor-reliability",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:processor-reliability",
+      "to": "episode:ep-0c46a67a56b05689"
     },
     {
-      "from": "episode:ep-0c46a67a56b05689",
-      "to": "person:maya",
+      "from": "person:maya",
+      "to": "episode:ep-0c46a67a56b05689",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-0c46a67a56b05689",
   "extraction": {
     "extracted_at": "2026-04-18T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e05.txt"
+    "document_ref": "transcripts/p06_e05.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-0c46a67a56b05689",
       "properties": {
-        "podcast_id": "p06",
-        "publish_date": "2026-04-18T00:00:00",
-        "title": "Stage Directions"
+        "title": "Stage Directions",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p06",
+        "feed_id": "p06",
+        "published_at": "2026-04-18T00:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:edge-cases",
@@ -67,7 +69,7 @@
       "id": "topic:edge-case-validation",
       "properties": {
         "label": "edge case validation",
-        "topic_source": "extracted"
+        "slug": "edge-case-validation"
       },
       "type": "Topic"
     },
@@ -75,7 +77,7 @@
       "id": "topic:parser-robustness-testing",
       "properties": {
         "label": "parser robustness testing",
-        "topic_source": "extracted"
+        "slug": "parser-robustness-testing"
       },
       "type": "Topic"
     },
@@ -83,7 +85,7 @@
       "id": "topic:processor-reliability",
       "properties": {
         "label": "processor reliability",
-        "topic_source": "extracted"
+        "slug": "processor-reliability"
       },
       "type": "Topic"
     },
@@ -96,5 +98,7 @@
       "type": "Person"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "ep-0c46a67a56b05689",
+  "content_type": "podcast_episode"
 }

@@ -1,46 +1,48 @@
 {
   "edges": [
     {
-      "from": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
-      "to": "topic:index-investing",
+      "from": "topic:index-investing",
+      "to": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
-      "to": "topic:frame",
+      "from": "topic:frame",
+      "to": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
-      "to": "topic:science-research",
+      "from": "topic:science-research",
+      "to": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
   "extraction": {
     "extracted_at": "2026-09-20T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p05_e01.txt"
+    "document_ref": "transcripts/p05_e01.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
       "properties": {
-        "podcast_id": "sha256:db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13",
-        "publish_date": "2026-09-20T12:00:00",
-        "title": "Long Horizon Notes \u2014 Episode 1"
+        "title": "Long Horizon Notes — Episode 1",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13",
+        "feed_id": "sha256:db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13",
+        "published_at": "2026-09-20T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:index-investing",
@@ -83,5 +85,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
+  "content_type": "podcast_episode"
 }

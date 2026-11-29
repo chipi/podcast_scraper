@@ -11,6 +11,7 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
 
+from podcast_scraper.kg.v3_file import to_v3_file
 from podcast_scraper.server.app import create_app
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
@@ -35,7 +36,7 @@ def _write_minimal_corpus(
     mdir.mkdir(parents=True, exist_ok=True)
     (mdir / "one.metadata.json").write_text(json.dumps(meta), encoding="utf-8")
     (mdir / "one.gi.json").write_text("{}", encoding="utf-8")
-    (mdir / "one.kg.json").write_text("{}", encoding="utf-8")
+    (mdir / "one.kg.json").write_text(json.dumps(to_v3_file({})), encoding="utf-8")
     bridge = {
         "identities": [
             {"id": "topic:alpha", "display_name": "Alpha"},

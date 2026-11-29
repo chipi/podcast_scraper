@@ -1,86 +1,88 @@
 {
   "edges": [
     {
-      "from": "episode:ep-26eaa57651247221",
-      "to": "topic:edge-cases",
+      "from": "topic:edge-cases",
+      "to": "episode:ep-26eaa57651247221",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-26eaa57651247221",
-      "to": "topic:code-switching",
+      "from": "topic:code-switching",
+      "to": "episode:ep-26eaa57651247221",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:canonical-labeling",
+      "type": "MENTIONS",
+      "from": "topic:canonical-labeling",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:edge-case-episode",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:language-alternation",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:multilingual-input",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:parser-robustness",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:processor-testing",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:robustness-testing",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:system-validation",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:transcription-robustness",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "from": "person:maya",
+      "to": "episode:ep-26eaa57651247221",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:edge-case-episode",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:language-alternation",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:multilingual-input",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:parser-robustness",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:processor-testing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:robustness-testing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:system-validation",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:transcription-robustness",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-26eaa57651247221",
-      "to": "person:maya",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-26eaa57651247221",
-      "to": "person:liam",
+      "from": "person:liam",
+      "to": "episode:ep-26eaa57651247221",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-26eaa57651247221",
   "extraction": {
     "extracted_at": "2026-06-20T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e06.txt"
+    "document_ref": "transcripts/p06_e06.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-26eaa57651247221",
       "properties": {
-        "podcast_id": "p06",
-        "publish_date": "2026-06-20T00:00:00",
-        "title": "Mixed Languages"
+        "title": "Mixed Languages",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p06",
+        "feed_id": "p06",
+        "published_at": "2026-06-20T00:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:edge-cases",
@@ -102,7 +104,7 @@
       "id": "topic:canonical-labeling",
       "properties": {
         "label": "canonical labeling",
-        "topic_source": "extracted"
+        "slug": "canonical-labeling"
       },
       "type": "Topic"
     },
@@ -110,7 +112,7 @@
       "id": "topic:edge-case-episode",
       "properties": {
         "label": "edge case episode",
-        "topic_source": "extracted"
+        "slug": "edge-case-episode"
       },
       "type": "Topic"
     },
@@ -118,7 +120,7 @@
       "id": "topic:language-alternation",
       "properties": {
         "label": "language alternation",
-        "topic_source": "extracted"
+        "slug": "language-alternation"
       },
       "type": "Topic"
     },
@@ -126,7 +128,7 @@
       "id": "topic:multilingual-input",
       "properties": {
         "label": "multilingual input",
-        "topic_source": "extracted"
+        "slug": "multilingual-input"
       },
       "type": "Topic"
     },
@@ -134,7 +136,7 @@
       "id": "topic:parser-robustness",
       "properties": {
         "label": "parser robustness",
-        "topic_source": "extracted"
+        "slug": "parser-robustness"
       },
       "type": "Topic"
     },
@@ -142,7 +144,7 @@
       "id": "topic:processor-testing",
       "properties": {
         "label": "processor testing",
-        "topic_source": "extracted"
+        "slug": "processor-testing"
       },
       "type": "Topic"
     },
@@ -150,7 +152,7 @@
       "id": "topic:robustness-testing",
       "properties": {
         "label": "robustness testing",
-        "topic_source": "extracted"
+        "slug": "robustness-testing"
       },
       "type": "Topic"
     },
@@ -158,7 +160,7 @@
       "id": "topic:system-validation",
       "properties": {
         "label": "system validation",
-        "topic_source": "extracted"
+        "slug": "system-validation"
       },
       "type": "Topic"
     },
@@ -166,7 +168,7 @@
       "id": "topic:transcription-robustness",
       "properties": {
         "label": "transcription robustness",
-        "topic_source": "extracted"
+        "slug": "transcription-robustness"
       },
       "type": "Topic"
     },
@@ -187,5 +189,7 @@
       "type": "Person"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "ep-26eaa57651247221",
+  "content_type": "podcast_episode"
 }

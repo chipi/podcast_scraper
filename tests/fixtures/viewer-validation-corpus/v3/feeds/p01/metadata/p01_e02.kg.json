@@ -1,51 +1,53 @@
 {
   "edges": [
     {
-      "from": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
-      "to": "topic:enduro-racing",
+      "from": "topic:enduro-racing",
+      "to": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
-      "to": "topic:soil-erosion",
+      "from": "topic:soil-erosion",
+      "to": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
-      "to": "topic:outdoor-activities",
+      "from": "topic:outdoor-activities",
+      "to": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
-      "to": "topic:gear",
+      "from": "topic:gear",
+      "to": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "799ba6c0-3117-50e1-8c97-c2d8b695cce4",
   "extraction": {
     "extracted_at": "2026-09-22T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p01_e02.txt"
+    "document_ref": "transcripts/p01_e02.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
       "properties": {
-        "podcast_id": "sha256:9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea",
-        "publish_date": "2026-09-22T12:00:00",
-        "title": "Singletrack Sessions \u2014 Episode 2"
+        "title": "Singletrack Sessions — Episode 2",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2569265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea",
+        "feed_id": "sha256:9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea",
+        "published_at": "2026-09-22T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:enduro-racing",
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "799ba6c0-3117-50e1-8c97-c2d8b695cce4",
+  "content_type": "podcast_episode"
 }

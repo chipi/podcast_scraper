@@ -166,4 +166,7 @@ def test_every_fixture_kg_reads_through_the_adapter() -> None:
         assert all(e["type"] in _V3_EDGES and e["from"] and e["to"] for e in view["edges"]), path
         if "extraction" in kg:
             validate_artifact(view, strict=False)
-    assert checked_v2 > 50, checked_v2
+    # The served fixture corpora are KG 3.0 since rewrite_fixture_kg_v3.py (2026-11-29); the 2.x
+    # files left are the ones kept as 2.x on purpose. 9 say 2.0 or 2.1: connectivity-multi-show
+    # (6), gil_kg_ci_enforce (1) and kg/ (minimal.kg.json, p14_e03.v2.kg.json).
+    assert checked_v2 >= 9, checked_v2

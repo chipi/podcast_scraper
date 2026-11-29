@@ -1,81 +1,85 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-8dce4ec000757097",
-      "to": "topic:trail-building",
+      "from": "topic:trail-building",
+      "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-8dce4ec000757097",
-      "to": "topic:soil-erosion",
+      "from": "topic:soil-erosion",
+      "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-8dce4ec000757097",
-      "to": "topic:land-stewardship",
+      "from": "topic:land-stewardship",
+      "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:construction-trade-offs",
+      "from": "topic:construction-trade-offs",
+      "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:drainage-design",
+      "from": "topic:drainage-design",
+      "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:failure-mode-identification",
+      "from": "topic:failure-mode-identification",
+      "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:land-management",
+      "from": "topic:land-management",
+      "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:machine-vs-hand-built-trails",
+      "from": "topic:machine-vs-hand-built-trails",
+      "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:second-order-effects",
+      "from": "topic:second-order-effects",
+      "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:slope-steepness",
+      "from": "topic:slope-steepness",
+      "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:territory-management",
+      "from": "topic:territory-management",
+      "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:trail-benching",
+      "from": "topic:trail-benching",
+      "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-8dce4ec000757097",
   "extraction": {
+    "document_ref": "transcripts/p12_e01.txt",
     "extracted_at": "2024-11-01T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p12_e01.txt"
+    "variant": "en"
   },
+  "item_id": "ep-8dce4ec000757097",
   "nodes": [
     {
       "id": "episode:ep-8dce4ec000757097",
       "properties": {
-        "podcast_id": "p12",
-        "publish_date": "2024-11-01T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p12",
+        "published_at": "2024-11-01T00:00:00",
+        "source_id": "podcast:p12",
         "title": "Construire Des Sentiers Qui Durent"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:trail-building",
@@ -105,7 +109,7 @@
       "id": "topic:construction-trade-offs",
       "properties": {
         "label": "construction trade offs",
-        "topic_source": "extracted"
+        "slug": "construction-trade-offs"
       },
       "type": "Topic"
     },
@@ -113,7 +117,7 @@
       "id": "topic:drainage-design",
       "properties": {
         "label": "drainage design",
-        "topic_source": "extracted"
+        "slug": "drainage-design"
       },
       "type": "Topic"
     },
@@ -121,7 +125,7 @@
       "id": "topic:failure-mode-identification",
       "properties": {
         "label": "failure mode identification",
-        "topic_source": "extracted"
+        "slug": "failure-mode-identification"
       },
       "type": "Topic"
     },
@@ -129,7 +133,7 @@
       "id": "topic:land-management",
       "properties": {
         "label": "land management",
-        "topic_source": "extracted"
+        "slug": "land-management"
       },
       "type": "Topic"
     },
@@ -137,7 +141,7 @@
       "id": "topic:machine-vs-hand-built-trails",
       "properties": {
         "label": "machine vs hand built trails",
-        "topic_source": "extracted"
+        "slug": "machine-vs-hand-built-trails"
       },
       "type": "Topic"
     },
@@ -145,7 +149,7 @@
       "id": "topic:second-order-effects",
       "properties": {
         "label": "second order effects",
-        "topic_source": "extracted"
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
@@ -153,7 +157,7 @@
       "id": "topic:slope-steepness",
       "properties": {
         "label": "slope steepness",
-        "topic_source": "extracted"
+        "slug": "slope-steepness"
       },
       "type": "Topic"
     },
@@ -161,7 +165,7 @@
       "id": "topic:territory-management",
       "properties": {
         "label": "territory management",
-        "topic_source": "extracted"
+        "slug": "territory-management"
       },
       "type": "Topic"
     },
@@ -169,10 +173,10 @@
       "id": "topic:trail-benching",
       "properties": {
         "label": "trail benching",
-        "topic_source": "extracted"
+        "slug": "trail-benching"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

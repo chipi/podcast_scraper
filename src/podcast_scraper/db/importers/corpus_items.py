@@ -135,11 +135,10 @@ def _write_kg(
     path = member.path.with_name(member.path.name[: -len(_SUFFIX)] + ".kg.json")
     if not path.is_file():
         return None
-    language = None if is_news(member.doc) else episode_language(dict(member.doc))
     return import_kg(
         conn,
         item_id,
-        read_kg(path, language),
+        read_kg(path),
         published_at=item["published_at"],
         content_type=item["content_type"],
     )

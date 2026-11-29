@@ -1,81 +1,85 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-fb2bb5f0f4044f1d",
-      "to": "topic:documentary-photography",
+      "from": "topic:documentary-photography",
+      "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-fb2bb5f0f4044f1d",
-      "to": "topic:frame",
+      "from": "topic:frame",
+      "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-fb2bb5f0f4044f1d",
-      "to": "topic:editing-workflow",
+      "from": "topic:editing-workflow",
+      "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:capture-one-workflow",
+      "from": "topic:capture-one-workflow",
+      "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:color-grading",
+      "from": "topic:color-grading",
+      "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:documentary-essay",
+      "from": "topic:documentary-essay",
+      "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:documentary-frames",
+      "from": "topic:documentary-frames",
+      "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:frame-positioning",
+      "from": "topic:frame-positioning",
+      "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:operational-angle",
+      "from": "topic:operational-angle",
+      "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:peak-design-slings",
+      "from": "topic:peak-design-slings",
+      "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:platform-integration",
+      "from": "topic:platform-integration",
+      "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:second-order-effect",
+      "from": "topic:second-order-effect",
+      "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-fb2bb5f0f4044f1d",
   "extraction": {
+    "document_ref": "transcripts/p04_e02.txt",
     "extracted_at": "2024-10-04T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p04_e02.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-fb2bb5f0f4044f1d",
   "nodes": [
     {
       "id": "episode:ep-fb2bb5f0f4044f1d",
       "properties": {
-        "podcast_id": "p04",
-        "publish_date": "2024-10-04T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p04",
+        "published_at": "2024-10-04T00:00:00",
+        "source_id": "podcast:p04",
         "title": "Documentary Workflow in the Field"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:documentary-photography",
@@ -105,7 +109,7 @@
       "id": "topic:capture-one-workflow",
       "properties": {
         "label": "capture one workflow",
-        "topic_source": "extracted"
+        "slug": "capture-one-workflow"
       },
       "type": "Topic"
     },
@@ -113,7 +117,7 @@
       "id": "topic:color-grading",
       "properties": {
         "label": "color grading",
-        "topic_source": "extracted"
+        "slug": "color-grading"
       },
       "type": "Topic"
     },
@@ -121,7 +125,7 @@
       "id": "topic:documentary-essay",
       "properties": {
         "label": "documentary essay",
-        "topic_source": "extracted"
+        "slug": "documentary-essay"
       },
       "type": "Topic"
     },
@@ -129,7 +133,7 @@
       "id": "topic:documentary-frames",
       "properties": {
         "label": "documentary frames",
-        "topic_source": "extracted"
+        "slug": "documentary-frames"
       },
       "type": "Topic"
     },
@@ -137,7 +141,7 @@
       "id": "topic:frame-positioning",
       "properties": {
         "label": "frame positioning",
-        "topic_source": "extracted"
+        "slug": "frame-positioning"
       },
       "type": "Topic"
     },
@@ -145,7 +149,7 @@
       "id": "topic:operational-angle",
       "properties": {
         "label": "operational angle",
-        "topic_source": "extracted"
+        "slug": "operational-angle"
       },
       "type": "Topic"
     },
@@ -153,7 +157,7 @@
       "id": "topic:peak-design-slings",
       "properties": {
         "label": "peak design slings",
-        "topic_source": "extracted"
+        "slug": "peak-design-slings"
       },
       "type": "Topic"
     },
@@ -161,7 +165,7 @@
       "id": "topic:platform-integration",
       "properties": {
         "label": "platform integration",
-        "topic_source": "extracted"
+        "slug": "platform-integration"
       },
       "type": "Topic"
     },
@@ -169,10 +173,10 @@
       "id": "topic:second-order-effect",
       "properties": {
         "label": "second order effect",
-        "topic_source": "extracted"
+        "slug": "second-order-effect"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

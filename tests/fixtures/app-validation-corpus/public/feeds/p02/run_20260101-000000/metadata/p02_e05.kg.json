@@ -1,56 +1,60 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-a05e37624721d37c",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-a05e37624721d37c",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-a05e37624721d37c",
-      "to": "topic:on-call",
+      "from": "topic:on-call",
+      "to": "episode:ep-a05e37624721d37c",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a05e37624721d37c",
-      "target": "topic:actionable-alerts",
+      "from": "topic:actionable-alerts",
+      "to": "episode:ep-a05e37624721d37c",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a05e37624721d37c",
-      "target": "topic:alert-fatigue",
+      "from": "topic:alert-fatigue",
+      "to": "episode:ep-a05e37624721d37c",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a05e37624721d37c",
-      "target": "topic:alert-tuning",
+      "from": "topic:alert-tuning",
+      "to": "episode:ep-a05e37624721d37c",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a05e37624721d37c",
-      "target": "topic:noise-problem",
+      "from": "topic:noise-problem",
+      "to": "episode:ep-a05e37624721d37c",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a05e37624721d37c",
-      "target": "topic:real-incident-detection",
+      "from": "topic:real-incident-detection",
+      "to": "episode:ep-a05e37624721d37c",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-a05e37624721d37c",
   "extraction": {
+    "document_ref": "transcripts/p02_e05.txt",
     "extracted_at": "2025-03-09T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p02_e05.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-a05e37624721d37c",
   "nodes": [
     {
       "id": "episode:ep-a05e37624721d37c",
       "properties": {
-        "podcast_id": "p02",
-        "publish_date": "2025-03-09T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p02",
+        "published_at": "2025-03-09T00:00:00",
+        "source_id": "podcast:p02",
         "title": "Reliability, Live"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:reliability",
@@ -72,7 +76,7 @@
       "id": "topic:actionable-alerts",
       "properties": {
         "label": "actionable alerts",
-        "topic_source": "extracted"
+        "slug": "actionable-alerts"
       },
       "type": "Topic"
     },
@@ -80,7 +84,7 @@
       "id": "topic:alert-fatigue",
       "properties": {
         "label": "alert fatigue",
-        "topic_source": "extracted"
+        "slug": "alert-fatigue"
       },
       "type": "Topic"
     },
@@ -88,7 +92,7 @@
       "id": "topic:alert-tuning",
       "properties": {
         "label": "alert tuning",
-        "topic_source": "extracted"
+        "slug": "alert-tuning"
       },
       "type": "Topic"
     },
@@ -96,7 +100,7 @@
       "id": "topic:noise-problem",
       "properties": {
         "label": "noise problem",
-        "topic_source": "extracted"
+        "slug": "noise-problem"
       },
       "type": "Topic"
     },
@@ -104,10 +108,10 @@
       "id": "topic:real-incident-detection",
       "properties": {
         "label": "real incident detection",
-        "topic_source": "extracted"
+        "slug": "real-incident-detection"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

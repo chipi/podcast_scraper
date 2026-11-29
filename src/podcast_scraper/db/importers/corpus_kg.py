@@ -1,13 +1,14 @@
 """An item's KG file as rows: its entities, ``item_entities`` and ``person_roles`` (CRFC-005 §3.4).
 
-:func:`import_kg` reads one ``*.kg.json`` the way the readers do (``kg.as_v3.kg_as_v3``) and
-writes, in the caller's transaction:
+:func:`import_kg` reads one ``*.kg.json``, which must be KG 3.0 (every served file is since
+migration 0051, and the fixtures since ``scripts/tools/rewrite_fixture_kg_v3.py``), and writes, in
+the caller's transaction:
 
 - an ``entities`` row for each Person, Organization, Topic and Object node
   (``corpus_entities.entity_row``), inserted only when its written id has none: the identity
   import, which runs after every entity-writing importer, merges them;
-- ``item_entities``: a ``mentions`` row for each ``MENTIONS`` edge between an entity and the item
-  (from the entity, ontology v3's direction, or from the item, the pipeline's before #2164), a
+- ``item_entities``: a ``mentions`` row for each ``MENTIONS`` edge from an entity to the item
+  (ontology v3's direction, the only one any KG file holds), a
   ``contributes_to`` row for each ``CONTRIBUTES_TO`` edge from an entity (a host or guest of the
   show), with the item's ``published_at`` and ``content_type`` copied on (§3.4, run 2);
 - ``person_roles``: each Person node's ``role`` when it is one ``kg.speaker_coherence`` knows
@@ -24,7 +25,9 @@ writer's (Common's GI sync) and stay.
 
 A node whose id is no entity id, or that has no label, is refused with the whole item: nothing of
 it is guessed. An edge naming a node the file does not hold is refused too, and so is a file that
-holds one node id twice, which would leave no one position and one set of properties for it.
+holds one node id twice, which would leave no one position and one set of properties for it. A
+file that is not KG 3.0, or a MENTIONS edge that does not run from an entity to the item, is
+refused as well: no older shape is adapted (database and ingestion's census, 2026-11-29).
 """
 
 from __future__ import annotations
@@ -42,7 +45,7 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db.corpus_entities import entity_row, NotAnEntity
 from podcast_scraper.db.importers.corpus_documents import DocumentRefused
 from podcast_scraper.db.schema import entities, item_entities, item_nodes, person_roles
-from podcast_scraper.kg.as_v3 import kg_as_v3
+from podcast_scraper.kg.as_v3 import is_v3
 
 #: The KG 3.0 node types that are entities.
 ENTITY_NODES = frozenset({"Person", "Organization", "Topic", "Object"})
@@ -77,15 +80,18 @@ def _label(node: Mapping[str, Any]) -> str:
     return ""
 
 
-def read_kg(path: Path, language: Optional[str] = None) -> dict[str, Any]:
-    """The KG file at ``path`` as KG 3.0; :class:`DocumentRefused` when it cannot be read."""
+def read_kg(path: Path) -> dict[str, Any]:
+    """The KG 3.0 file at ``path``; :class:`DocumentRefused` when it cannot be read or is not 3.0
+    (no older shape is adapted: nothing that is imported holds one)."""
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise DocumentRefused(f"unreadable KG {path.name}: {exc}") from exc
     if not isinstance(doc, dict):
         raise DocumentRefused(f"KG {path.name} is not an object")
-    return kg_as_v3(doc, language=language)
+    if not is_v3(doc):
+        raise DocumentRefused(f"KG {path.name} is schema {doc.get('schema_version')!r}, not 3.0")
+    return doc
 
 
 def _is_byline(
@@ -146,12 +152,12 @@ def import_kg(
         source, target = edge.get("from"), edge.get("to")
         if source not in nodes or target not in nodes:
             raise DocumentRefused(f"KG edge {source} -> {target} names a node the file lacks")
-        # Until #2164 (2026-09-28) the pipeline wrote MENTIONS from the item to the entity.
-        if role == "mentions" and source in items:
-            source, target = target, source
+        # Ontology v3: MENTIONS runs from an entity to the item, and no file holds another shape.
+        if role == "mentions" and (source not in rows or target not in items):
+            raise DocumentRefused(
+                f"KG MENTIONS {source} -> {target} is not from an entity to the item"
+            )
         if source not in rows:
-            continue
-        if role == "mentions" and target not in items:
             continue
         edges.add((source, role))
 

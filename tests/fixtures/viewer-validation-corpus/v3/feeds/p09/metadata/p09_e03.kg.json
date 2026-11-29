@@ -1,51 +1,53 @@
 {
   "edges": [
     {
-      "from": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
-      "to": "topic:labor-markets",
+      "from": "topic:labor-markets",
+      "to": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
-      "to": "topic:systems-thinking",
+      "from": "topic:systems-thinking",
+      "to": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
-      "to": "topic:health",
+      "from": "topic:health",
+      "to": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
-      "to": "topic:business-markets",
+      "from": "topic:business-markets",
+      "to": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
   "extraction": {
     "extracted_at": "2026-09-24T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p09_e03.txt"
+    "document_ref": "transcripts/p09_e03.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
       "properties": {
-        "podcast_id": "sha256:255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8",
-        "publish_date": "2026-09-24T12:00:00",
-        "title": "The Long View: Biohacking \u2014 Episode 3"
+        "title": "The Long View: Biohacking — Episode 3",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8",
+        "feed_id": "sha256:255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8",
+        "published_at": "2026-09-24T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:labor-markets",
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
+  "content_type": "podcast_episode"
 }

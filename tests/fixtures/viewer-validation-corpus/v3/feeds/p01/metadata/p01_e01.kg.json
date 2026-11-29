@@ -1,51 +1,53 @@
 {
   "edges": [
     {
-      "from": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
-      "to": "topic:trail-building",
+      "from": "topic:trail-building",
+      "to": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
-      "to": "topic:soil-erosion",
+      "from": "topic:soil-erosion",
+      "to": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
-      "to": "topic:land-stewardship",
+      "from": "topic:land-stewardship",
+      "to": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
-      "to": "topic:outdoor-activities",
+      "from": "topic:outdoor-activities",
+      "to": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
-      "to": "topic:gear",
+      "from": "topic:gear",
+      "to": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
-      "to": "topic:science-research",
+      "from": "topic:science-research",
+      "to": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "5b39965f-22a2-54c9-9c42-e7a19d8da2da",
   "extraction": {
     "extracted_at": "2026-09-24T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p01_e01.txt"
+    "document_ref": "transcripts/p01_e01.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
       "properties": {
-        "podcast_id": "sha256:9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea",
-        "publish_date": "2026-09-24T12:00:00",
-        "title": "Singletrack Sessions \u2014 Episode 1"
+        "title": "Singletrack Sessions — Episode 1",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2569265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea",
+        "feed_id": "sha256:9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea",
+        "published_at": "2026-09-24T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:trail-building",
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "5b39965f-22a2-54c9-9c42-e7a19d8da2da",
+  "content_type": "podcast_episode"
 }

@@ -1,36 +1,38 @@
 {
   "edges": [
     {
-      "from": "episode:ae754f41-0909-500a-bcb4-14199e04f20d",
-      "to": "topic:edge-cases",
+      "from": "topic:edge-cases",
+      "to": "episode:ae754f41-0909-500a-bcb4-14199e04f20d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ae754f41-0909-500a-bcb4-14199e04f20d",
-      "to": "topic:code-switching",
+      "from": "topic:code-switching",
+      "to": "episode:ae754f41-0909-500a-bcb4-14199e04f20d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ae754f41-0909-500a-bcb4-14199e04f20d",
-      "to": "topic:business-markets",
+      "from": "topic:business-markets",
+      "to": "episode:ae754f41-0909-500a-bcb4-14199e04f20d",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ae754f41-0909-500a-bcb4-14199e04f20d",
   "extraction": {
     "extracted_at": "2026-09-21T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e06.txt"
+    "document_ref": "transcripts/p06_e06.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ae754f41-0909-500a-bcb4-14199e04f20d",
       "properties": {
-        "podcast_id": "sha256:c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
-        "publish_date": "2026-09-21T12:00:00",
-        "title": "The Drift \u2014 Episode 6"
+        "title": "The Drift — Episode 6",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
+        "feed_id": "sha256:c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
+        "published_at": "2026-09-21T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:edge-cases",
@@ -57,5 +59,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "ae754f41-0909-500a-bcb4-14199e04f20d",
+  "content_type": "podcast_episode"
 }

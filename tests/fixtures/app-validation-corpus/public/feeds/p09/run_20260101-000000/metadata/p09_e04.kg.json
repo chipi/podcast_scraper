@@ -1,76 +1,80 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-4d94c63887afbd1a",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-4d94c63887afbd1a",
-      "to": "topic:systems-thinking",
+      "from": "topic:systems-thinking",
+      "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-4d94c63887afbd1a",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-4d94c63887afbd1a",
-      "target": "topic:coupling-vs-components",
+      "from": "topic:coupling-vs-components",
+      "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-4d94c63887afbd1a",
-      "target": "topic:cross-cutting-trade-offs",
+      "from": "topic:cross-cutting-trade-offs",
+      "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-4d94c63887afbd1a",
-      "target": "topic:framing-risks",
+      "from": "topic:framing-risks",
+      "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-4d94c63887afbd1a",
-      "target": "topic:ipcc-teams",
+      "from": "topic:ipcc-teams",
+      "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-4d94c63887afbd1a",
-      "target": "topic:iterative-improvement",
+      "from": "topic:iterative-improvement",
+      "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-4d94c63887afbd1a",
-      "target": "topic:measured-systems-behavior",
+      "from": "topic:measured-systems-behavior",
+      "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-4d94c63887afbd1a",
-      "target": "topic:reliability-trade-offs",
+      "from": "topic:reliability-trade-offs",
+      "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-4d94c63887afbd1a",
-      "target": "topic:slow-correlated-risks",
+      "from": "topic:slow-correlated-risks",
+      "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-4d94c63887afbd1a",
   "extraction": {
+    "document_ref": "transcripts/p09_e04.txt",
     "extracted_at": "2026-07-16T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p09_e04.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-4d94c63887afbd1a",
   "nodes": [
     {
       "id": "episode:ep-4d94c63887afbd1a",
       "properties": {
-        "podcast_id": "p09",
-        "publish_date": "2026-07-16T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p09",
+        "published_at": "2026-07-16T00:00:00",
+        "source_id": "podcast:p09",
         "title": "Risk Is a Systems Property"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:risk-management",
@@ -100,7 +104,7 @@
       "id": "topic:coupling-vs-components",
       "properties": {
         "label": "coupling vs components",
-        "topic_source": "extracted"
+        "slug": "coupling-vs-components"
       },
       "type": "Topic"
     },
@@ -108,7 +112,7 @@
       "id": "topic:cross-cutting-trade-offs",
       "properties": {
         "label": "cross cutting trade offs",
-        "topic_source": "extracted"
+        "slug": "cross-cutting-trade-offs"
       },
       "type": "Topic"
     },
@@ -116,7 +120,7 @@
       "id": "topic:framing-risks",
       "properties": {
         "label": "framing risks",
-        "topic_source": "extracted"
+        "slug": "framing-risks"
       },
       "type": "Topic"
     },
@@ -124,7 +128,7 @@
       "id": "topic:ipcc-teams",
       "properties": {
         "label": "ipcc teams",
-        "topic_source": "extracted"
+        "slug": "ipcc-teams"
       },
       "type": "Topic"
     },
@@ -132,7 +136,7 @@
       "id": "topic:iterative-improvement",
       "properties": {
         "label": "iterative improvement",
-        "topic_source": "extracted"
+        "slug": "iterative-improvement"
       },
       "type": "Topic"
     },
@@ -140,7 +144,7 @@
       "id": "topic:measured-systems-behavior",
       "properties": {
         "label": "measured systems behavior",
-        "topic_source": "extracted"
+        "slug": "measured-systems-behavior"
       },
       "type": "Topic"
     },
@@ -148,7 +152,7 @@
       "id": "topic:reliability-trade-offs",
       "properties": {
         "label": "reliability trade offs",
-        "topic_source": "extracted"
+        "slug": "reliability-trade-offs"
       },
       "type": "Topic"
     },
@@ -156,10 +160,10 @@
       "id": "topic:slow-correlated-risks",
       "properties": {
         "label": "slow correlated risks",
-        "topic_source": "extracted"
+        "slug": "slow-correlated-risks"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

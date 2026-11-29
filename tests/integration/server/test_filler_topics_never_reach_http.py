@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from podcast_scraper.kg.v3_file import to_v3_file
 from podcast_scraper.server import app_sessions
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.app_access import AccessPolicy
@@ -51,31 +52,33 @@ def _corpus(root: Path) -> None:
         )
         (meta / f"{stem}.kg.json").write_text(
             json.dumps(
-                {
-                    "nodes": [
-                        {
-                            "type": "Episode",
-                            "id": f"episode:{eid}",
-                            "properties": {"publish_date": "2026-06-15T00:00:00Z"},
-                        },
-                        {
-                            "type": "Topic",
-                            "id": _FILLER_ID,
-                            "properties": {"label": "welcome back to"},
-                        },
-                        {
-                            "type": "Topic",
-                            "id": _TRUNCATED_ID,
-                            "properties": {"label": _TRUNCATED_LABEL},
-                        },
-                        {
-                            "type": "Topic",
-                            "id": _REAL_ID,
-                            "properties": {"label": "ai regulation"},
-                        },
-                    ],
-                    "edges": [],
-                }
+                to_v3_file(
+                    {
+                        "nodes": [
+                            {
+                                "type": "Episode",
+                                "id": f"episode:{eid}",
+                                "properties": {"publish_date": "2026-06-15T00:00:00Z"},
+                            },
+                            {
+                                "type": "Topic",
+                                "id": _FILLER_ID,
+                                "properties": {"label": "welcome back to"},
+                            },
+                            {
+                                "type": "Topic",
+                                "id": _TRUNCATED_ID,
+                                "properties": {"label": _TRUNCATED_LABEL},
+                            },
+                            {
+                                "type": "Topic",
+                                "id": _REAL_ID,
+                                "properties": {"label": "ai regulation"},
+                            },
+                        ],
+                        "edges": [],
+                    }
+                )
             ),
             encoding="utf-8",
         )

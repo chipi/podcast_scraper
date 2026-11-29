@@ -80,8 +80,10 @@ def test_the_kg_has_no_seated_people_and_validates() -> None:
 
     for kg_path in _PUBLIC.rglob("*.kg.json"):
         kg = json.loads(kg_path.read_text(encoding="utf-8"))
-        # Minimal validation: the strict 2.x schema refuses v3's own fixture KGs (``topic_source``).
-        validate_artifact(kg, strict=False)
+        # Strict: the fixtures are in the writer's KG 3.0 shape (rewrite_fixture_kg_v3.py), so a
+        # file that drifts off it fails here.
+        assert kg.get("schema_version") == "3.0", kg_path
+        validate_artifact(kg, strict=True)
         roles = {
             (n.get("properties") or {}).get("role")
             for n in kg.get("nodes") or []
