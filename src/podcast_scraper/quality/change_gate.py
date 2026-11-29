@@ -34,7 +34,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from podcast_scraper.utils.utc import as_utc
+
+def as_utc(value: datetime) -> datetime:
+    """``utils.utc.as_utc``, kept here: the hook loads this file by path on the system Python, so
+    it imports the standard library only (``scripts/hooks/corpus_change_gate_hook.py``)."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
 
 CONFIG_PATH = Path("config") / "corpus_change_gate.json"
 TODO = "_TODO_"

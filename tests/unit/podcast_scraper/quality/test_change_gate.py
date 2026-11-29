@@ -8,6 +8,7 @@ import json
 import shutil
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -295,6 +296,41 @@ def test_the_hook_sees_shell_writes_and_not_reads(
     assert bool(targets) is written
     if written:
         assert targets == [(root.resolve(), MIG)]
+
+
+def test_the_gate_loads_on_a_python_with_no_podcast_scraper() -> None:
+    """The hook runs on the system Python and loads this file by path (``_gate``), so the gate may
+    import only the standard library. #2658's ``from podcast_scraper.utils.utc import as_utc`` made
+    every content-code write in a checkout of that tree fail with "the gate itself failed
+    (ModuleNotFoundError: No module named 'podcast_scraper')" (2026-11-29)."""
+    gate = REPO / "src" / "podcast_scraper" / "quality" / "change_gate.py"
+    load = (
+        "import importlib.util, sys\n"
+        f"spec = importlib.util.spec_from_file_location('gate', {str(gate)!r})\n"
+        "mod = importlib.util.module_from_spec(spec)\n"
+        "sys.modules['gate'] = mod\n"
+        "spec.loader.exec_module(mod)\n"
+    )
+    # -I: no PYTHONPATH, user site or script directory; -S: no site-packages (the editable
+    # install's .pth lives there), as on a Python that never had the package installed.
+    done = subprocess.run(
+        [sys.executable, "-I", "-S", "-c", load], capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        datetime(2026, 11, 29, 10, 0),
+        datetime(2026, 11, 29, 11, 0, tzinfo=timezone(timedelta(hours=1))),
+    ],
+)
+def test_the_gates_own_as_utc_is_the_packages(value: datetime) -> None:
+    from podcast_scraper.utils.utc import as_utc
+
+    assert cg.as_utc(value) == as_utc(value)
+    assert cg.as_utc(value).tzinfo == timezone.utc
 
 
 def test_the_hook_judges_a_file_by_its_own_checkout(tmp_path: Path) -> None:
