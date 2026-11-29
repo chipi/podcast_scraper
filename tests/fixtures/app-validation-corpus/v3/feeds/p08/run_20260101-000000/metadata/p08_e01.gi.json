@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:2d38e58131eeeab4",
+      "from": "insight:115087b79dfbf8c6",
       "to": "topic:public-radio",
       "type": "ABOUT"
     },
     {
-      "from": "insight:3be44d7d620fad29",
+      "from": "insight:84d2cede3a91dd87",
       "to": "topic:public-radio",
       "type": "ABOUT"
     },
     {
-      "from": "insight:7e8bebf1c1c40238",
+      "from": "insight:ac96318c840c7a16",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-efc13989b676df9d",
-      "to": "insight:2d38e58131eeeab4",
+      "to": "insight:115087b79dfbf8c6",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-efc13989b676df9d",
-      "to": "insight:3be44d7d620fad29",
+      "to": "insight:84d2cede3a91dd87",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-efc13989b676df9d",
-      "to": "insight:7e8bebf1c1c40238",
+      "to": "insight:ac96318c840c7a16",
       "type": "HAS_INSIGHT"
     },
     {
@@ -51,17 +51,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:2d38e58131eeeab4",
+      "from": "insight:115087b79dfbf8c6",
       "to": "person:renee-montagne-park",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:3be44d7d620fad29",
+      "from": "insight:84d2cede3a91dd87",
       "to": "person:renee-montagne-park",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:7e8bebf1c1c40238",
+      "from": "insight:ac96318c840c7a16",
       "to": "person:renee-montagne-park",
       "type": "MENTIONS_PERSON"
     },
@@ -81,17 +81,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:2d38e58131eeeab4",
+      "from": "insight:115087b79dfbf8c6",
       "to": "quote:e9fb82da90f471d7",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:3be44d7d620fad29",
+      "from": "insight:84d2cede3a91dd87",
       "to": "quote:9527954f155d8920",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:7e8bebf1c1c40238",
+      "from": "insight:ac96318c840c7a16",
       "to": "quote:d87a382e80258dc1",
       "type": "SUPPORTED_BY"
     }
@@ -139,7 +139,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:3be44d7d620fad29",
+      "id": "insight:84d2cede3a91dd87",
       "properties": {
         "episode_id": "ep-efc13989b676df9d",
         "grounded": true,
@@ -153,7 +153,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:7e8bebf1c1c40238",
+      "id": "insight:ac96318c840c7a16",
       "properties": {
         "episode_id": "ep-efc13989b676df9d",
         "grounded": true,
@@ -167,7 +167,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:2d38e58131eeeab4",
+      "id": "insight:115087b79dfbf8c6",
       "properties": {
         "episode_id": "ep-efc13989b676df9d",
         "grounded": true,

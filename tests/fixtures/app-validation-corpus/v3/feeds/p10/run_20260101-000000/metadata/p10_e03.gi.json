@@ -1,38 +1,38 @@
 {
   "edges": [
     {
-      "from": "insight:80d4a56f20c59a8e",
+      "from": "insight:31f5aa56d25a128a",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:80d4a56f20c59a8e",
+      "from": "insight:31f5aa56d25a128a",
       "to": "topic:second-order-effects",
       "type": "ABOUT"
     },
     {
-      "from": "insight:c2fde42ce8284885",
+      "from": "insight:59bfae3288707cd2",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:cf241200b8bc190a",
+      "from": "insight:73c1c61a7cade275",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-a341174daaf88193",
-      "to": "insight:80d4a56f20c59a8e",
+      "to": "insight:31f5aa56d25a128a",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a341174daaf88193",
-      "to": "insight:c2fde42ce8284885",
+      "to": "insight:59bfae3288707cd2",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a341174daaf88193",
-      "to": "insight:cf241200b8bc190a",
+      "to": "insight:73c1c61a7cade275",
       "type": "HAS_INSIGHT"
     },
     {
@@ -51,17 +51,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:80d4a56f20c59a8e",
+      "from": "insight:31f5aa56d25a128a",
       "to": "person:diego-ferrer",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:c2fde42ce8284885",
+      "from": "insight:59bfae3288707cd2",
       "to": "person:diego-ferrer",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:cf241200b8bc190a",
+      "from": "insight:73c1c61a7cade275",
       "to": "person:diego-ferrer",
       "type": "MENTIONS_PERSON"
     },
@@ -81,18 +81,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:80d4a56f20c59a8e",
+      "from": "insight:31f5aa56d25a128a",
       "to": "quote:25497eaa196f100c",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:c2fde42ce8284885",
-      "to": "quote:c27d3090fb027732",
+      "from": "insight:59bfae3288707cd2",
+      "to": "quote:370ab3e35442ceb3",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:cf241200b8bc190a",
-      "to": "quote:370ab3e35442ceb3",
+      "from": "insight:73c1c61a7cade275",
+      "to": "quote:c27d3090fb027732",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -132,7 +132,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:c2fde42ce8284885",
+      "id": "insight:73c1c61a7cade275",
       "properties": {
         "episode_id": "ep-a341174daaf88193",
         "grounded": true,
@@ -146,7 +146,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:cf241200b8bc190a",
+      "id": "insight:59bfae3288707cd2",
       "properties": {
         "episode_id": "ep-a341174daaf88193",
         "grounded": true,
@@ -160,7 +160,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:80d4a56f20c59a8e",
+      "id": "insight:31f5aa56d25a128a",
       "properties": {
         "episode_id": "ep-a341174daaf88193",
         "grounded": true,

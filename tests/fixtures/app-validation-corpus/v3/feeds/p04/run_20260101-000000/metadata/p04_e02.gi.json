@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:5c083cf36ddfaaaf",
+      "from": "insight:1a8aff0324e764f9",
       "to": "topic:frame",
       "type": "ABOUT"
     },
     {
-      "from": "insight:a6e8f00671f19f16",
+      "from": "insight:5362600c03a52d5d",
       "to": "topic:frame",
       "type": "ABOUT"
     },
     {
-      "from": "insight:c238fd416f3f4baf",
+      "from": "insight:579666cbe6842775",
       "to": "topic:frame",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-fb2bb5f0f4044f1d",
-      "to": "insight:5c083cf36ddfaaaf",
+      "to": "insight:1a8aff0324e764f9",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-fb2bb5f0f4044f1d",
-      "to": "insight:a6e8f00671f19f16",
+      "to": "insight:5362600c03a52d5d",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-fb2bb5f0f4044f1d",
-      "to": "insight:c238fd416f3f4baf",
+      "to": "insight:579666cbe6842775",
       "type": "HAS_INSIGHT"
     },
     {
@@ -46,17 +46,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:5c083cf36ddfaaaf",
+      "from": "insight:1a8aff0324e764f9",
       "to": "person:tariq-hassan",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:a6e8f00671f19f16",
+      "from": "insight:5362600c03a52d5d",
       "to": "person:tariq-hassan",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:c238fd416f3f4baf",
+      "from": "insight:579666cbe6842775",
       "to": "person:tariq-hassan",
       "type": "MENTIONS_PERSON"
     },
@@ -76,17 +76,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:5c083cf36ddfaaaf",
-      "to": "quote:f774a6d5c59b7c09",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:a6e8f00671f19f16",
+      "from": "insight:1a8aff0324e764f9",
       "to": "quote:f2fe9fba19149bf6",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:c238fd416f3f4baf",
+      "from": "insight:5362600c03a52d5d",
+      "to": "quote:f774a6d5c59b7c09",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:579666cbe6842775",
       "to": "quote:495572b5cc8b6f74",
       "type": "SUPPORTED_BY"
     }
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:c238fd416f3f4baf",
+      "id": "insight:579666cbe6842775",
       "properties": {
         "episode_id": "ep-fb2bb5f0f4044f1d",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:a6e8f00671f19f16",
+      "id": "insight:1a8aff0324e764f9",
       "properties": {
         "episode_id": "ep-fb2bb5f0f4044f1d",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:5c083cf36ddfaaaf",
+      "id": "insight:5362600c03a52d5d",
       "properties": {
         "episode_id": "ep-fb2bb5f0f4044f1d",
         "grounded": true,

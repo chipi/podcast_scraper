@@ -1,23 +1,23 @@
 {
   "edges": [
     {
-      "from": "insight:5cc24d0bffa08f0c",
+      "from": "insight:153b076c1d1cf534",
       "to": "topic:drainage-design",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-8dce4ec000757097",
-      "to": "insight:5cc24d0bffa08f0c",
+      "to": "insight:153b076c1d1cf534",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-8dce4ec000757097",
-      "to": "insight:9e6fb3b6d2b83f6d",
+      "to": "insight:99b1dde216db3ecb",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-8dce4ec000757097",
-      "to": "insight:d3e92fbac0f31905",
+      "to": "insight:c83e1452a70e3e60",
       "type": "HAS_INSIGHT"
     },
     {
@@ -36,18 +36,18 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:5cc24d0bffa08f0c",
+      "from": "insight:153b076c1d1cf534",
       "to": "person:camille-dubois",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:9e6fb3b6d2b83f6d",
-      "to": "person:camille-dubois",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:d3e92fbac0f31905",
+      "from": "insight:99b1dde216db3ecb",
       "to": "person:julien-mercier",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:c83e1452a70e3e60",
+      "to": "person:camille-dubois",
       "type": "MENTIONS_PERSON"
     },
     {
@@ -66,18 +66,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:5cc24d0bffa08f0c",
+      "from": "insight:153b076c1d1cf534",
       "to": "quote:622c49977b18a36f",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:9e6fb3b6d2b83f6d",
-      "to": "quote:a58a83663be4a55b",
+      "from": "insight:99b1dde216db3ecb",
+      "to": "quote:03a9247fad988477",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:d3e92fbac0f31905",
-      "to": "quote:03a9247fad988477",
+      "from": "insight:c83e1452a70e3e60",
+      "to": "quote:a58a83663be4a55b",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -117,7 +117,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:5cc24d0bffa08f0c",
+      "id": "insight:153b076c1d1cf534",
       "properties": {
         "episode_id": "ep-8dce4ec000757097",
         "grounded": true,
@@ -131,7 +131,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:d3e92fbac0f31905",
+      "id": "insight:99b1dde216db3ecb",
       "properties": {
         "episode_id": "ep-8dce4ec000757097",
         "grounded": true,
@@ -145,7 +145,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:9e6fb3b6d2b83f6d",
+      "id": "insight:c83e1452a70e3e60",
       "properties": {
         "episode_id": "ep-8dce4ec000757097",
         "grounded": true,

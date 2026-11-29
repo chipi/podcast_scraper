@@ -91,7 +91,7 @@ def _values(root: Path) -> Dict[str, List[Any]]:
         "topic": [_TOPIC],
         "person": [_PERSON],
         "entity": [_PERSON, "org:daily-example"],
-        "insight": ["insight:bf9b3bf4a21ee6f8"],
+        "insight": ["insight:242fc362f7d9d309"],
         "episode": [_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM, "ep-db8f44d2e07a22bd"],
         "podcast": [_SOURCE, "p01"],
         "feed_id": [_SOURCE, "p01"],

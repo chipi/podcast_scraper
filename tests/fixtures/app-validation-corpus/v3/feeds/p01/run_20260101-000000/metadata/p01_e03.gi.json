@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:1677c578da3fecdd",
+      "from": "insight:c26fa12f2bab591c",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:4a9a3e0ba970e2c5",
+      "from": "insight:e144ae9891abdfbe",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:b97e8d18848190b3",
+      "from": "insight:ed7da96c4e8d8f2b",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-0d9100843ee555f8",
-      "to": "insight:1677c578da3fecdd",
+      "to": "insight:c26fa12f2bab591c",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-0d9100843ee555f8",
-      "to": "insight:4a9a3e0ba970e2c5",
+      "to": "insight:e144ae9891abdfbe",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-0d9100843ee555f8",
-      "to": "insight:b97e8d18848190b3",
+      "to": "insight:ed7da96c4e8d8f2b",
       "type": "HAS_INSIGHT"
     },
     {
@@ -46,17 +46,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:1677c578da3fecdd",
+      "from": "insight:c26fa12f2bab591c",
       "to": "person:noah-brier",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:4a9a3e0ba970e2c5",
+      "from": "insight:e144ae9891abdfbe",
       "to": "person:noah-brier",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:b97e8d18848190b3",
+      "from": "insight:ed7da96c4e8d8f2b",
       "to": "person:noah-brier",
       "type": "MENTIONS_PERSON"
     },
@@ -76,17 +76,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:1677c578da3fecdd",
-      "to": "quote:f6594c5f27b618e7",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:4a9a3e0ba970e2c5",
+      "from": "insight:c26fa12f2bab591c",
       "to": "quote:36b244ce844381f8",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:b97e8d18848190b3",
+      "from": "insight:e144ae9891abdfbe",
+      "to": "quote:f6594c5f27b618e7",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:ed7da96c4e8d8f2b",
       "to": "quote:0a861b538508e499",
       "type": "SUPPORTED_BY"
     }
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:b97e8d18848190b3",
+      "id": "insight:ed7da96c4e8d8f2b",
       "properties": {
         "episode_id": "ep-0d9100843ee555f8",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:4a9a3e0ba970e2c5",
+      "id": "insight:c26fa12f2bab591c",
       "properties": {
         "episode_id": "ep-0d9100843ee555f8",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:1677c578da3fecdd",
+      "id": "insight:e144ae9891abdfbe",
       "properties": {
         "episode_id": "ep-0d9100843ee555f8",
         "grounded": true,

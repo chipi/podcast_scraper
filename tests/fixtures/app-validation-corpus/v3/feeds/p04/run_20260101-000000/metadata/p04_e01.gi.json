@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:31287a748fde62be",
+      "from": "insight:36c21c1cf43bc2d1",
       "to": "topic:frame",
       "type": "ABOUT"
     },
     {
-      "from": "insight:b6e485c825f94b1a",
+      "from": "insight:5a1a70c818a89f3a",
       "to": "topic:frame",
       "type": "ABOUT"
     },
     {
-      "from": "insight:e1cac8889a8e10d6",
+      "from": "insight:c2d5712fed0ce5bf",
       "to": "topic:frame",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-febd9a8f53bf3a3a",
-      "to": "insight:31287a748fde62be",
+      "to": "insight:36c21c1cf43bc2d1",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-febd9a8f53bf3a3a",
-      "to": "insight:b6e485c825f94b1a",
+      "to": "insight:5a1a70c818a89f3a",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-febd9a8f53bf3a3a",
-      "to": "insight:e1cac8889a8e10d6",
+      "to": "insight:c2d5712fed0ce5bf",
       "type": "HAS_INSIGHT"
     },
     {
@@ -46,17 +46,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:31287a748fde62be",
+      "from": "insight:36c21c1cf43bc2d1",
       "to": "person:ava-lemoine",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:b6e485c825f94b1a",
+      "from": "insight:5a1a70c818a89f3a",
       "to": "person:ava-lemoine",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:e1cac8889a8e10d6",
+      "from": "insight:c2d5712fed0ce5bf",
       "to": "person:ava-lemoine",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:31287a748fde62be",
+      "from": "insight:36c21c1cf43bc2d1",
+      "to": "quote:3931f85f4f2b7e5e",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:5a1a70c818a89f3a",
       "to": "quote:6f0885718df76ad0",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:b6e485c825f94b1a",
+      "from": "insight:c2d5712fed0ce5bf",
       "to": "quote:218ec0212da3e8bd",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:e1cac8889a8e10d6",
-      "to": "quote:3931f85f4f2b7e5e",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:31287a748fde62be",
+      "id": "insight:5a1a70c818a89f3a",
       "properties": {
         "episode_id": "ep-febd9a8f53bf3a3a",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:e1cac8889a8e10d6",
+      "id": "insight:36c21c1cf43bc2d1",
       "properties": {
         "episode_id": "ep-febd9a8f53bf3a3a",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:b6e485c825f94b1a",
+      "id": "insight:c2d5712fed0ce5bf",
       "properties": {
         "episode_id": "ep-febd9a8f53bf3a3a",
         "grounded": true,

@@ -1,38 +1,38 @@
 {
   "edges": [
     {
-      "from": "insight:5ce0f0d1f93a8cc9",
+      "from": "insight:51a8fdf92733200e",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:83da6a33821dac95",
+      "from": "insight:c3fa209502ba2d91",
       "to": "topic:risk-management",
       "type": "ABOUT"
     },
     {
-      "from": "insight:83da6a33821dac95",
+      "from": "insight:c3fa209502ba2d91",
       "to": "topic:second-order-effects",
       "type": "ABOUT"
     },
     {
-      "from": "insight:bee7604302efaa3d",
+      "from": "insight:c7e1ef96e05e1aeb",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-1e526e495918fb27",
-      "to": "insight:5ce0f0d1f93a8cc9",
+      "to": "insight:51a8fdf92733200e",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-1e526e495918fb27",
-      "to": "insight:83da6a33821dac95",
+      "to": "insight:c3fa209502ba2d91",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-1e526e495918fb27",
-      "to": "insight:bee7604302efaa3d",
+      "to": "insight:c7e1ef96e05e1aeb",
       "type": "HAS_INSIGHT"
     },
     {
@@ -51,17 +51,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:5ce0f0d1f93a8cc9",
+      "from": "insight:51a8fdf92733200e",
       "to": "person:richard-clarida",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:83da6a33821dac95",
+      "from": "insight:c3fa209502ba2d91",
       "to": "person:richard-clarida",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:bee7604302efaa3d",
+      "from": "insight:c7e1ef96e05e1aeb",
       "to": "person:richard-clarida",
       "type": "MENTIONS_PERSON"
     },
@@ -81,17 +81,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:5ce0f0d1f93a8cc9",
+      "from": "insight:51a8fdf92733200e",
       "to": "quote:b3ef52989895f939",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:83da6a33821dac95",
+      "from": "insight:c3fa209502ba2d91",
       "to": "quote:70a81b4d849f49ac",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:bee7604302efaa3d",
+      "from": "insight:c7e1ef96e05e1aeb",
       "to": "quote:964a3e6370097f41",
       "type": "SUPPORTED_BY"
     }
@@ -132,7 +132,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:83da6a33821dac95",
+      "id": "insight:c3fa209502ba2d91",
       "properties": {
         "episode_id": "ep-1e526e495918fb27",
         "grounded": true,
@@ -146,7 +146,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:bee7604302efaa3d",
+      "id": "insight:c7e1ef96e05e1aeb",
       "properties": {
         "episode_id": "ep-1e526e495918fb27",
         "grounded": true,
@@ -160,7 +160,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:5ce0f0d1f93a8cc9",
+      "id": "insight:51a8fdf92733200e",
       "properties": {
         "episode_id": "ep-1e526e495918fb27",
         "grounded": true,

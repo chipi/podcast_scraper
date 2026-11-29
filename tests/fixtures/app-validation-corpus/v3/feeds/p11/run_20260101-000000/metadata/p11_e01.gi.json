@@ -1,23 +1,23 @@
 {
   "edges": [
     {
-      "from": "insight:da3888c1595e902e",
+      "from": "insight:80fa4a2e9499a59d",
       "to": "topic:drainage-design",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-e2231244311ca964",
-      "to": "insight:293196864151186f",
+      "to": "insight:55746412511ff8f6",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-e2231244311ca964",
-      "to": "insight:da3888c1595e902e",
+      "to": "insight:6f7deb4f5623ad1c",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-e2231244311ca964",
-      "to": "insight:dda88ea423270723",
+      "to": "insight:80fa4a2e9499a59d",
       "type": "HAS_INSIGHT"
     },
     {
@@ -36,17 +36,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:293196864151186f",
+      "from": "insight:55746412511ff8f6",
       "to": "person:marco-bellini",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:da3888c1595e902e",
+      "from": "insight:6f7deb4f5623ad1c",
       "to": "person:marco-bellini",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:dda88ea423270723",
+      "from": "insight:80fa4a2e9499a59d",
       "to": "person:marco-bellini",
       "type": "MENTIONS_PERSON"
     },
@@ -66,18 +66,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:293196864151186f",
+      "from": "insight:55746412511ff8f6",
+      "to": "quote:579de23bad9d1285",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:6f7deb4f5623ad1c",
       "to": "quote:d3d2e98ebaeb998f",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:da3888c1595e902e",
+      "from": "insight:80fa4a2e9499a59d",
       "to": "quote:416d56160e4aef71",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:dda88ea423270723",
-      "to": "quote:579de23bad9d1285",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -117,7 +117,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:da3888c1595e902e",
+      "id": "insight:80fa4a2e9499a59d",
       "properties": {
         "episode_id": "ep-e2231244311ca964",
         "grounded": true,
@@ -131,7 +131,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:293196864151186f",
+      "id": "insight:6f7deb4f5623ad1c",
       "properties": {
         "episode_id": "ep-e2231244311ca964",
         "grounded": true,
@@ -145,7 +145,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:dda88ea423270723",
+      "id": "insight:55746412511ff8f6",
       "properties": {
         "episode_id": "ep-e2231244311ca964",
         "grounded": true,

@@ -1,11 +1,6 @@
 {
   "edges": [
     {
-      "from": "insight:81318986adbd8e69",
-      "to": "topic:risk-management",
-      "type": "ABOUT"
-    },
-    {
       "from": "insight:authored-p01_e04-0",
       "to": "topic:risk-management",
       "type": "ABOUT"
@@ -16,18 +11,23 @@
       "type": "ABOUT"
     },
     {
+      "from": "insight:ca6610d3ab849d9e",
+      "to": "topic:risk-management",
+      "type": "ABOUT"
+    },
+    {
       "from": "episode:ep-de59d003651d9e5d",
-      "to": "insight:5e35fb7106d60df7",
+      "to": "insight:6c754be9a8acfacd",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-de59d003651d9e5d",
-      "to": "insight:81318986adbd8e69",
+      "to": "insight:b8f9a38d119dd517",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-de59d003651d9e5d",
-      "to": "insight:ad8ec142fe95887e",
+      "to": "insight:ca6610d3ab849d9e",
       "type": "HAS_INSIGHT"
     },
     {
@@ -46,17 +46,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:5e35fb7106d60df7",
-      "to": "person:maya",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:81318986adbd8e69",
-      "to": "person:sophie-laurent",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:ad8ec142fe95887e",
+      "from": "insight:6c754be9a8acfacd",
       "to": "person:maya",
       "type": "MENTIONS_PERSON"
     },
@@ -67,6 +57,16 @@
     },
     {
       "from": "insight:authored-p01_e04-1",
+      "to": "person:sophie-laurent",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:b8f9a38d119dd517",
+      "to": "person:maya",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:ca6610d3ab849d9e",
       "to": "person:sophie-laurent",
       "type": "MENTIONS_PERSON"
     },
@@ -96,18 +96,8 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:5e35fb7106d60df7",
+      "from": "insight:6c754be9a8acfacd",
       "to": "quote:8f87874856617d80",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:81318986adbd8e69",
-      "to": "quote:c689c41c5bef3446",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:ad8ec142fe95887e",
-      "to": "quote:a319096bc89d13cb",
       "type": "SUPPORTED_BY"
     },
     {
@@ -118,6 +108,16 @@
     {
       "from": "insight:authored-p01_e04-1",
       "to": "quote:authored-p01_e04-1",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:b8f9a38d119dd517",
+      "to": "quote:a319096bc89d13cb",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:ca6610d3ab849d9e",
+      "to": "quote:c689c41c5bef3446",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -157,7 +157,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:5e35fb7106d60df7",
+      "id": "insight:6c754be9a8acfacd",
       "properties": {
         "episode_id": "ep-de59d003651d9e5d",
         "grounded": true,
@@ -171,7 +171,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:81318986adbd8e69",
+      "id": "insight:ca6610d3ab849d9e",
       "properties": {
         "episode_id": "ep-de59d003651d9e5d",
         "grounded": true,
@@ -185,7 +185,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:ad8ec142fe95887e",
+      "id": "insight:b8f9a38d119dd517",
       "properties": {
         "episode_id": "ep-de59d003651d9e5d",
         "grounded": true,

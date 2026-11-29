@@ -1,23 +1,23 @@
 {
   "edges": [
     {
-      "from": "insight:a972e2200ca36410",
+      "from": "insight:e6c8b18badc34c5d",
       "to": "topic:drainage-design",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-28614332add8c2ae",
-      "to": "insight:a972e2200ca36410",
+      "to": "insight:7cbcab36ac0412cf",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-28614332add8c2ae",
-      "to": "insight:e152f3189fddfd70",
+      "to": "insight:e6c8b18badc34c5d",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-28614332add8c2ae",
-      "to": "insight:ef420f21bc9cd67c",
+      "to": "insight:f785240168784971",
       "type": "HAS_INSIGHT"
     },
     {
@@ -36,17 +36,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:a972e2200ca36410",
+      "from": "insight:7cbcab36ac0412cf",
       "to": "person:rafael-vasconcelos",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:e152f3189fddfd70",
+      "from": "insight:e6c8b18badc34c5d",
       "to": "person:rafael-vasconcelos",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:ef420f21bc9cd67c",
+      "from": "insight:f785240168784971",
       "to": "person:rafael-vasconcelos",
       "type": "MENTIONS_PERSON"
     },
@@ -66,17 +66,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:a972e2200ca36410",
-      "to": "quote:2871417c57adbe83",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:e152f3189fddfd70",
+      "from": "insight:7cbcab36ac0412cf",
       "to": "quote:f22b3d54c1ae5192",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:ef420f21bc9cd67c",
+      "from": "insight:e6c8b18badc34c5d",
+      "to": "quote:2871417c57adbe83",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:f785240168784971",
       "to": "quote:987b307ecd364f38",
       "type": "SUPPORTED_BY"
     }
@@ -117,7 +117,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:a972e2200ca36410",
+      "id": "insight:e6c8b18badc34c5d",
       "properties": {
         "episode_id": "ep-28614332add8c2ae",
         "grounded": true,
@@ -131,7 +131,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:ef420f21bc9cd67c",
+      "id": "insight:f785240168784971",
       "properties": {
         "episode_id": "ep-28614332add8c2ae",
         "grounded": true,
@@ -145,7 +145,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:e152f3189fddfd70",
+      "id": "insight:7cbcab36ac0412cf",
       "properties": {
         "episode_id": "ep-28614332add8c2ae",
         "grounded": true,

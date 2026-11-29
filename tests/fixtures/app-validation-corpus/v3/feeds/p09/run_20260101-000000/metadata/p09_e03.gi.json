@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:8b3f1e28aa50a40e",
+      "from": "insight:a3af9432472e8e34",
       "to": "topic:labor-markets",
       "type": "ABOUT"
     },
     {
-      "from": "insight:90ae1acc06309c16",
+      "from": "insight:be0da702656a37bc",
       "to": "topic:labor-markets",
       "type": "ABOUT"
     },
     {
-      "from": "insight:b6a08ff88d833801",
+      "from": "insight:e144308179553a09",
       "to": "topic:labor-markets",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-919c77e84ad37664",
-      "to": "insight:8b3f1e28aa50a40e",
+      "to": "insight:a3af9432472e8e34",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-919c77e84ad37664",
-      "to": "insight:90ae1acc06309c16",
+      "to": "insight:be0da702656a37bc",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-919c77e84ad37664",
-      "to": "insight:b6a08ff88d833801",
+      "to": "insight:e144308179553a09",
       "type": "HAS_INSIGHT"
     },
     {
@@ -46,17 +46,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:8b3f1e28aa50a40e",
+      "from": "insight:a3af9432472e8e34",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:90ae1acc06309c16",
+      "from": "insight:be0da702656a37bc",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:b6a08ff88d833801",
+      "from": "insight:e144308179553a09",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:8b3f1e28aa50a40e",
-      "to": "quote:cbc6c2b83732be27",
+      "from": "insight:a3af9432472e8e34",
+      "to": "quote:9aefd1c2419e51c1",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:90ae1acc06309c16",
+      "from": "insight:be0da702656a37bc",
       "to": "quote:d2613e0c070960b0",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:b6a08ff88d833801",
-      "to": "quote:9aefd1c2419e51c1",
+      "from": "insight:e144308179553a09",
+      "to": "quote:cbc6c2b83732be27",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:90ae1acc06309c16",
+      "id": "insight:be0da702656a37bc",
       "properties": {
         "episode_id": "ep-919c77e84ad37664",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:8b3f1e28aa50a40e",
+      "id": "insight:e144308179553a09",
       "properties": {
         "episode_id": "ep-919c77e84ad37664",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:b6a08ff88d833801",
+      "id": "insight:a3af9432472e8e34",
       "properties": {
         "episode_id": "ep-919c77e84ad37664",
         "grounded": true,
