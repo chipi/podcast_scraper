@@ -38,7 +38,9 @@ on:
   # publishes images only after this workflow succeeds on the same sha.
   workflow_dispatch:
   push:
-    branches: [ "main", "release/2.4", "release/2.5", "release/2.6" ]
+    # feat/*-release: a feature-release branch's integration-only tests (Postgres + LanceDB rows,
+    # row migrations) run in no PR job, so the full test-integration runs on its pushes.
+    branches: [ "main", "release/2.4", "release/2.5", "release/2.6", "feat/*-release" ]
     paths:
       # A regime migration's shipped outcome and its change record: the landing test
       # (quality/test_change_gate.py) refuses a stale or unbound one, so a commit that rebuilds
@@ -899,7 +901,8 @@ jobs:
       HF_HUB_CACHE: /home/runner/.cache/huggingface/hub
     if: |
       github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6') &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6' ||
+       (startsWith(github.ref, 'refs/heads/feat/') && endsWith(github.ref, '-release'))) &&
       needs.detect-changes.outputs.python == 'true'
     steps:
     - uses: actions/checkout@v7
