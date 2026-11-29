@@ -9,6 +9,8 @@ import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.engine import Engine
 
+pytestmark = [pytest.mark.integration]
+
 pytest.importorskip("lancedb")
 
 from podcast_scraper.db.importers.corpus_items import import_corpus  # noqa: E402
