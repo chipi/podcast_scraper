@@ -127,6 +127,42 @@ class TestItEnqueuesRatherThanSpawning:
         monkeypatch.setattr(jobs_mod, "enqueue_enrichment_job", _boom)
         _maybe_spawn_enrichment_after_pipeline(_cfg(enrichment={"enabled": True}), str(tmp_path))
 
+    def test_a_run_with_no_job_store_returns_and_says_so(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """No pipeline_rw URL is a supported state: the run did its work and must not exit
+        non-zero at the end-of-run enqueue. The real registry raises here, nothing stands in."""
+        from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
+
+        monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
+        with caplog.at_level("WARNING", logger="podcast_scraper.workflow.orchestration"):
+            _maybe_spawn_enrichment_after_pipeline(
+                _cfg(enrichment={"enabled": True}), str(tmp_path)
+            )
+        assert "could not enqueue the follow-up pass" in caplog.text
+
+    @pytest.mark.parametrize("which", ["not_ready", "operational", "pool_timeout"])
+    def test_a_database_failure_at_enqueue_never_breaks_the_pipeline(
+        self, which: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The table registry fails as the database does, and none of these is an OSError."""
+        import sqlalchemy.exc
+
+        import podcast_scraper.server.jobs as jobs_mod
+        from podcast_scraper.db.engines import DatabaseNotReady
+
+        errors = {
+            "not_ready": DatabaseNotReady("schema behind"),
+            "operational": sqlalchemy.exc.OperationalError("SELECT 1", {}, Exception("gone")),
+            "pool_timeout": sqlalchemy.exc.TimeoutError("QueuePool limit"),
+        }
+
+        def _boom(*_a: Any, **_k: Any) -> dict[str, Any]:
+            raise errors[which]
+
+        monkeypatch.setattr(jobs_mod, "enqueue_enrichment_job", _boom)
+        _maybe_spawn_enrichment_after_pipeline(_cfg(enrichment={"enabled": True}), str(tmp_path))
+
 
 class TestArgvInputs:
     def test_top_level_profile_is_passed(

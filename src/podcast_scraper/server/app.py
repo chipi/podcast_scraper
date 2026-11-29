@@ -730,11 +730,14 @@ def _install_exception_handlers(app: FastAPI) -> None:
         request: Request, exc: JobStoreNotConfigured
     ) -> JSONResponse:
         """The job registry is the ``corpus.jobs`` table and this process has no ``pipeline_rw``
-        URL: a deployment state the client cannot fix, so a 503 naming it, not a 500."""
+        URL: a deployment state the client cannot fix, so a 503, not a 500. The setting's name
+        goes to the log, not to the client."""
         logger.warning(
             "job store not configured on %s %s: %s", request.method, request.url.path, exc
         )
-        return JSONResponse(status_code=503, content={"detail": str(exc)})
+        return JSONResponse(
+            status_code=503, content={"detail": "The job store is not configured on this server."}
+        )
 
     @app.exception_handler(JobRegistryBusy)
     async def _job_registry_busy(request: Request, exc: JobRegistryBusy) -> JSONResponse:

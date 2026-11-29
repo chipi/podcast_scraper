@@ -282,6 +282,27 @@ def test_callers_behind_a_holder_slower_than_the_pool_timeout_all_get_in(
     assert not errors
 
 
+def test_a_registry_another_process_holds_past_the_timeout_is_busy_not_a_database_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another process's hold ends in lock_timeout (55P03) on the advisory lock: a retryable
+    state the API answers 503, not an OperationalError that reaches the client as a 500."""
+    from podcast_scraper.server import pipeline_job_registry as registry
+
+    monkeypatch.setattr(registry, "LOCK_TIMEOUT_S", 0.2)
+    url = worker_database_url()
+    assert url is not None
+    other = create_engine(normalize_url(url))
+    try:
+        with other.begin() as conn:
+            conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": registry.JOBS_LOCK_KEY})
+            with pytest.raises(registry.JobRegistryBusy, match="another process"):
+                with_jobs_locked_read(tmp_path, len)
+    finally:
+        other.dispose()
+    assert with_jobs_locked_read(tmp_path, len) == 0
+
+
 def _seed_runs(*natural_ids: str) -> None:
     for natural_id in natural_ids:
         assert record_run(natural_id, None, status="running") == "written"

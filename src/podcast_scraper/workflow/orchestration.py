@@ -2192,15 +2192,24 @@ def _maybe_spawn_enrichment_after_pipeline(cfg: config.Config, effective_output_
     # the child, the same code path does a full corpus pass — unqueued and uncancellable, and
     # potentially concurrent with the very repair that is rewriting its inputs.
     #
-    # The registry is a lock-guarded JSONL under ``<corpus>/.viewer/`` shared by every
-    # container, so this process can enqueue even though only the API server may spawn. It
-    # lands as QUEUED for exactly that reason (``force_queued``): RUNNING is a promise that a
-    # process was started, and this process cannot keep it. The API server drains the queue
-    # when a job finishes — including when THIS pipeline job finishes — so the chain still
+    # The registry is the ``corpus.jobs`` table, shared by every container through the
+    # pipeline_rw database, so this process can enqueue even though only the API server may
+    # spawn. It lands as QUEUED for exactly that reason (``force_queued``): RUNNING is a promise
+    # that a process was started, and this process cannot keep it. The API server drains the
+    # queue when a job finishes — including when THIS pipeline job finishes — so the chain still
     # fires, just visibly and in order.
     try:
         from podcast_scraper.server.jobs import enqueue_enrichment_job
-
+        from podcast_scraper.server.pipeline_job_registry import STORE_ERRORS
+    except ImportError as exc:
+        logger.warning(
+            "enrichment: could not enqueue the follow-up pass (%s); the pipeline returns "
+            "normally and enrichment must be queued manually",
+            exc,
+        )
+        return
+    not_enqueued: tuple[type[Exception], ...] = (OSError, ValueError, *STORE_ERRORS)
+    try:
         operator_yaml = _operator_yaml_for_enrichment(cfg, effective_output_dir)
         rec = enqueue_enrichment_job(
             Path(effective_output_dir),
@@ -2217,9 +2226,10 @@ def _maybe_spawn_enrichment_after_pipeline(cfg: config.Config, effective_output_
             profile,
             operator_yaml,
         )
-    except (ImportError, OSError, ValueError) as exc:
+    except not_enqueued as exc:
         # Never break the pipeline over the follow-up pass — but say so at WARNING, because a
-        # silent failure here is precisely what hid the old spawn for months.
+        # silent failure here is precisely what hid the old spawn for months. A run with no
+        # pipeline_rw URL is a supported state: its work is done, so it must not exit non-zero.
         logger.warning(
             "enrichment: could not enqueue the follow-up pass (%s); the pipeline returns "
             "normally and enrichment must be queued manually",

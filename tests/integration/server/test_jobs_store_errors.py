@@ -34,14 +34,15 @@ def client(tmp_path: Path) -> TestClient:
     return TestClient(app, raise_server_exceptions=False)
 
 
-def test_without_a_pipeline_database_the_jobs_api_answers_503_naming_it(
+def test_without_a_pipeline_database_the_jobs_api_answers_503_without_naming_the_setting(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
     engines.reset_engines()
     r = client.get("/api/jobs")
     assert r.status_code == 503
-    assert ENV_PIPELINE_RW_URL in r.json()["detail"]
+    assert r.json()["detail"] == "The job store is not configured on this server."
+    assert ENV_PIPELINE_RW_URL not in r.text
 
 
 def test_a_registry_held_past_its_timeout_answers_503(

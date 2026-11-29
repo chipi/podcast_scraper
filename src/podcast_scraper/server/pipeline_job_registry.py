@@ -23,7 +23,9 @@ from typing import Any, Callable, Iterator, Optional, TypeVar
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
+from podcast_scraper.db.engines import DatabaseNotReady
 from podcast_scraper.db.ingestion_runs import mark_job_runs_stale
 from podcast_scraper.db.schema import jobs as jobs_table
 from podcast_scraper.db.settings import (
@@ -53,7 +55,16 @@ class JobStoreNotConfigured(NoCorpusDatabase):
 
 
 class JobRegistryBusy(TimeoutError):
-    """Another caller in this process held the registry for ``LOCK_TIMEOUT_S``."""
+    """Another caller, in this process or another, held the registry for ``LOCK_TIMEOUT_S``."""
+
+
+#: What a registry call raises when the store cannot take the write: no ``pipeline_rw`` URL, a
+#: schema behind the code, or the database itself (``SQLAlchemyError`` covers a lost connection
+#: and the pool's timeout). A caller that must not fail over a job write catches these.
+STORE_ERRORS: tuple[type[Exception], ...] = (NoCorpusDatabase, DatabaseNotReady, SQLAlchemyError)
+
+#: Postgres ``lock_not_available``: ``lock_timeout`` ran out waiting on the advisory lock.
+_LOCK_NOT_AVAILABLE = "55P03"
 
 
 def _engine() -> Engine:
@@ -126,7 +137,12 @@ def _select_all(conn: Connection) -> list[dict[str, Any]]:
 
 def _lock(conn: Connection) -> None:
     conn.execute(text(f"SET LOCAL lock_timeout = '{int(LOCK_TIMEOUT_S * 1000)}ms'"))
-    conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": JOBS_LOCK_KEY})
+    try:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": JOBS_LOCK_KEY})
+    except OperationalError as exc:
+        if getattr(exc.orig, "sqlstate", None) != _LOCK_NOT_AVAILABLE:
+            raise
+        raise JobRegistryBusy(f"another process held the job registry {LOCK_TIMEOUT_S}s") from exc
 
 
 @contextmanager
