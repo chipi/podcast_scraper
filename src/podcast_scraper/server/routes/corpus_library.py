@@ -585,13 +585,9 @@ def corpus_episode_detail(
     bridge_partition = (
         _load_bridge_partition_summary(root, r.bridge_relative_path) if r.has_bridge else None
     )
-    # Served from rows there is no metadata file to name the transcript; its handle comes with the
-    # transcript reader's move to rows.
-    transcript_relative_path = (
-        None
-        if corpus_served_from_rows()
-        else _read_transcript_relative_path(target, r.metadata_relative_path)
-    )
+    # The metadata file names the transcript; with the corpus served from rows and the file absent
+    # this is None (it reads as no transcript) until the transcript reader moves to rows.
+    transcript_relative_path = _read_transcript_relative_path(target, r.metadata_relative_path)
     return CorpusEpisodeDetailResponse(
         path=str(root),
         metadata_relative_path=r.metadata_relative_path,
