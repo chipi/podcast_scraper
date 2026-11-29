@@ -5,14 +5,44 @@ without a pipeline URL, so the fixture's build failed only in Player's suite (95
 4f0e4c9ae, 2026-11-29). This test is its public consumer.
 """
 
+import json
 from pathlib import Path
 
 import pytest
+from sqlalchemy import create_engine, func, select
+
+from podcast_scraper.db.corpus_rows import SERVED
+from podcast_scraper.db.schema import content_items
+from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.search.corpus_scope import discover_metadata_files
+from tests._database import worker_database_url
 
 pytestmark = [pytest.mark.integration]
 
 
-def test_the_fixture_index_is_built(app_validation_search_index: Path) -> None:
+def test_the_fixture_index_covers_every_episode_the_import_served(
+    app_validation_search_index: Path,
+) -> None:
+    """An index built before the corpus was imported is built from zero items and still writes
+    ``lance_index/`` and ``metadata.json`` (database's review of #2692), so the episodes are
+    counted: the index's, the served podcast items the import wrote, and the episodes on disk."""
     search = app_validation_search_index / "search"
     assert (search / "lance_index").is_dir()
-    assert (search / "metadata.json").is_file()
+    docs = json.loads((search / "metadata.json").read_text(encoding="utf-8"))
+    indexed = {str(d.get("episode_id")) for d in docs.values() if d.get("episode_id")}
+    url = worker_database_url()
+    assert url
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as conn:
+            served = conn.execute(
+                select(func.count()).where(
+                    content_items.c.served == SERVED,
+                    content_items.c.content_type == "podcast_episode",
+                )
+            ).scalar_one()
+    finally:
+        engine.dispose()
+    on_disk = len(discover_metadata_files(app_validation_search_index))
+    assert served > 0
+    assert len(indexed) == served == on_disk, (len(indexed), served, on_disk)
