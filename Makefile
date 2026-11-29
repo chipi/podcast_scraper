@@ -31,6 +31,24 @@ PACKAGE = podcast_scraper
 # loaded once, stopped when the API stops. No docker. A set PODCAST_DATABASE_URL is used as is.
 DEV_DB_RUN = $(PYTHON) scripts/tools/dev_db.py run --
 
+# The search index is built from the corpus rows (nf-w-public-search), so a fixture corpus is
+# imported into a database first: a throwaway one dev_db.py starts in a temporary data dir, with no
+# dev fixtures, stopped and removed afterwards. In CI the job's PODCAST_DATABASE_URL (a service
+# container) is used as is. Outside CI a set PODCAST_DATABASE_URL is refused: `db import-corpus`
+# writes into whatever database it is given, and that one may hold a corpus of its own.
+#   $(call INDEX_FIXTURE_CORPUS,<corpus dir>)
+INDEX_FIXTURE_CORPUS = \
+	if [ -n "$${PODCAST_DATABASE_URL:-}" ] && [ "$${CI:-}" != "true" ]; then \
+		echo "unset PODCAST_DATABASE_URL: the index build imports $(1) into a throwaway database"; \
+		exit 1; \
+	fi; \
+	DBDIR=$$(mktemp -d "$${TMPDIR:-/tmp}/podcast-index-db.XXXXXX"); \
+	trap 'rm -rf "$$DBDIR"' EXIT; \
+	PODCAST_DEV_DB_DIR="$$DBDIR" PODCAST_DEV_DB_FIXTURES=0 $(DEV_DB_RUN) sh -c \
+		'"$$0" -m podcast_scraper.cli db import-corpus --root "$$1" && \
+		PODCAST_DATABASE_PIPELINE_RW_URL="$$PODCAST_DATABASE_URL" \
+		"$$0" -m podcast_scraper.cli index-two-tier --output-dir "$$1"' "$(PYTHON)" "$(1)"
+
 # Fixture version: resolved from tests/fixtures/FIXTURES_VERSION (single source of truth).
 # Versioned fixture subdirs: tests/fixtures/{transcripts,audio}/$(FIXTURES_VERSION)/...
 FIXTURES_VERSION ?= $(shell cat tests/fixtures/FIXTURES_VERSION 2>/dev/null | tr -d '[:space:]')
@@ -1108,10 +1126,10 @@ index-two-tier:
 # named volume, indexed there, and copied back out. The REPO's src is mounted and put on
 # PYTHONPATH so the index is built by the working tree's code, not whatever the image baked in.
 #
-# Deleting episode_fingerprints.json alongside lance_index is NOT optional: the indexer skips
-# episodes whose fingerprint is unchanged, so leaving it behind yields a SILENTLY EMPTY index
-# ("episodes=36 segments=0 insights=0 aux=0") that still exits 0. The per-tier counts are checked
-# below rather than trusted.
+# The index is built from the corpus rows, so the copy is imported into a throwaway Postgres
+# (scripts/tools/test_db.sh, on a network of this run's own) that the build reads as pipeline_rw;
+# the trap removes it with the container. Its fingerprints are rows of that database, so every
+# run starts from none. The per-tier counts are still checked below rather than trusted.
 #
 #   make index-two-tier-docker CORPUS_DIR=tests/fixtures/app-validation-corpus/v3
 INDEX_DOCKER_IMAGE ?= podcast-scraper-stack-pipeline-llm:latest
@@ -1120,16 +1138,24 @@ index-two-tier-docker:
 	test -d "$${CORPUS_DIR}" || { echo "CORPUS_DIR does not exist: $${CORPUS_DIR}"; exit 1; }; \
 	set -e; \
 	VOL=podcast-index-$$$$; CT=podcast-index-ct-$$$$; LOG=/tmp/podcast-index-$$$$.log; \
-	trap 'docker rm -f $$CT >/dev/null 2>&1 || true; docker volume rm $$VOL >/dev/null 2>&1 || true' EXIT INT TERM; \
+	NET=podcast-index-net-$$$$; DB=podcast-index-db-$$$$; \
+	trap 'docker rm -f $$CT >/dev/null 2>&1 || true; docker volume rm $$VOL >/dev/null 2>&1 || true; \
+		PODCAST_TEST_DB_NAME=$$DB bash scripts/tools/test_db.sh down >/dev/null 2>&1 || true; \
+		docker network rm $$NET >/dev/null 2>&1 || true' EXIT INT TERM; \
+	echo "--> a throwaway database: the index is built from the corpus rows"; \
+	docker network create $$NET >/dev/null; \
+	PODCAST_TEST_DB_NAME=$$DB PODCAST_TEST_DB_NETWORK=$$NET bash scripts/tools/test_db.sh up >/dev/null; \
+	DB_URL=$$(PODCAST_TEST_DB_NAME=$$DB bash scripts/tools/test_db.sh docker-url); \
 	docker volume create $$VOL >/dev/null; \
-	docker run -d --name $$CT --user root -v $$VOL:/w -v "$(CURDIR)":/repo:ro \
+	docker run -d --name $$CT --user root --network $$NET -v $$VOL:/w -v "$(CURDIR)":/repo:ro \
+		-e PODCAST_DATABASE_URL="$$DB_URL" -e PODCAST_DATABASE_PIPELINE_RW_URL="$$DB_URL" \
 		--entrypoint sleep $(INDEX_DOCKER_IMAGE) 7200 >/dev/null; \
 	docker exec $$CT sh -c 'mkdir -p /w/corpus'; \
 	docker cp "$${CORPUS_DIR}/." $$CT:/w/corpus; \
-	echo "--> dropping stale index + fingerprint sidecar (else the rebuild indexes nothing)"; \
+	echo "--> dropping the copy's stale index and its old sidecars"; \
 	docker exec $$CT sh -c 'rm -rf /w/corpus/search/lance_index /w/corpus/search/episode_fingerprints.json /w/corpus/search/metadata.json'; \
 	echo "--> building index in $(INDEX_DOCKER_IMAGE) (detached; polling)"; \
-	docker exec -d $$CT sh -c 'PYTHONPATH=/repo/src python -u -m podcast_scraper.cli index-two-tier --output-dir /w/corpus --allow-download > /w/idx.log 2>&1; echo "rc=$$?" >> /w/idx.log; echo BUILD_DONE >> /w/idx.log'; \
+	docker exec -d $$CT sh -c 'export PYTHONPATH=/repo/src; { python -u -m podcast_scraper.cli db upgrade --plane player && python -u -m podcast_scraper.cli db import-corpus --root /w/corpus && python -u -m podcast_scraper.cli index-two-tier --output-dir /w/corpus --allow-download; } > /w/idx.log 2>&1; echo "rc=$$?" >> /w/idx.log; echo BUILD_DONE >> /w/idx.log'; \
 	i=0; \
 	while [ $$i -lt 120 ]; do \
 		docker cp $$CT:/w/idx.log $$LOG 2>/dev/null || true; \
@@ -2424,7 +2450,7 @@ build-app-validation-index:
 	@echo "=== 1/3 Clearing the incremental ledger at $(APP_IDX_CORPUS)/search ==="
 	@rm -f "$(APP_IDX_CORPUS)/search/episode_fingerprints.json"
 	@echo "=== 2/3 Building the LanceDB two-tier index at $(APP_IDX_CORPUS)/search/lance_index ==="
-	@$(PYTHON) -m podcast_scraper.cli index-two-tier --output-dir "$(APP_IDX_CORPUS)"
+	@$(call INDEX_FIXTURE_CORPUS,$(APP_IDX_CORPUS))
 	@echo ""
 	@echo "=== 3/3 Verifying the index covers the corpus ==="
 	@$(PYTHON) scripts/tools/count_indexed_episodes.py "$(APP_IDX_CORPUS)"
@@ -2449,8 +2475,7 @@ build-validation-index:
 	# is committed — so a clean clone has it already and needs no ML to run them.
 	@CORPUS=$(if $(CORPUS),$(CORPUS),$(VIEWER_VALIDATION_CORPUS)); \
 	echo "=== Building LanceDB two-tier index at $$CORPUS/search/lance_index ==="; \
-	$(PYTHON) -m podcast_scraper.cli index-two-tier \
-		--output-dir $$CORPUS
+	$(call INDEX_FIXTURE_CORPUS,$$CORPUS)
 	@echo ""
 	@echo "Done — LanceDB two-tier index built. Now run:"
 	@echo "  make serve-for-validation       (terminal 1)"

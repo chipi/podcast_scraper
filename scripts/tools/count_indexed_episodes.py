@@ -36,6 +36,17 @@ def _episode_id(doc_key: str) -> str | None:
     return episode or None
 
 
+def _is_podcast_episode(path: Path) -> bool:
+    """A news article's metadata is a ``*.metadata.json`` too, but its rows are written by the
+    news build, which records nothing in ``search/metadata.json``: counting it made every corpus
+    with news report a MISMATCH (app corpus, 2026-11-29: 55 of 62, the 7 news articles)."""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    return not (isinstance(doc, dict) and doc.get("content_type") == "news_article")
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print("usage: count_indexed_episodes.py <corpus-dir>", file=sys.stderr)
@@ -45,7 +56,7 @@ def main() -> int:
     # `search/metadata.json` is the INDEX sidecar, not an episode. It does not match
     # `*.metadata.json` (that pattern needs a stem before the suffix), so it is not counted
     # here and must not be subtracted — doing so reported 39 of 40 and a false MISMATCH.
-    on_disk = len(list(corpus.rglob("*.metadata.json")))
+    on_disk = sum(1 for p in corpus.rglob("*.metadata.json") if _is_podcast_episode(p))
     if not meta.is_file():
         print(f"  no index at {meta} — corpus has {on_disk} episode(s)")
         return 1
@@ -63,12 +74,12 @@ def main() -> int:
         return 1
     print(
         f"  {len(docs)} indexed doc(s) across {len(episodes)} episode(s); "
-        f"{on_disk} episode(s) on disk"
+        f"{on_disk} podcast episode(s) on disk"
     )
     if len(episodes) != on_disk:
         print(
-            "  MISMATCH — the index does not cover the corpus. Clear "
-            "search/episode_fingerprints.json and rebuild."
+            "  MISMATCH — the index does not cover the corpus's podcast episodes. The index "
+            "is built from the corpus rows: check `db import-corpus` refused none, then rebuild."
         )
         return 1
     return 0
