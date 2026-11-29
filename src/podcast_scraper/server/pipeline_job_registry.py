@@ -14,9 +14,11 @@ a refused request, so there is no file fallback.
 from __future__ import annotations
 
 import copy
+import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional, TypeVar
+from typing import Any, Callable, Iterator, Optional, TypeVar
 
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -43,9 +45,15 @@ _ORPHAN_EXIT_CODE = -1
 
 _T = TypeVar("_T")
 
+_PROCESS_LOCK = threading.Lock()
+
 
 class JobStoreNotConfigured(NoCorpusDatabase):
     """The job registry is a table, and this process was given no ``pipeline_rw`` database."""
+
+
+class JobRegistryBusy(TimeoutError):
+    """Another caller in this process held the registry for ``LOCK_TIMEOUT_S``."""
 
 
 def _engine() -> Engine:
@@ -121,6 +129,26 @@ def _lock(conn: Connection) -> None:
     conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": JOBS_LOCK_KEY})
 
 
+@contextmanager
+def _locked() -> Iterator[Connection]:
+    """The registry lock: this process's first, then the database's.
+
+    The process lock is taken before a connection, so callers in one process queue here for up
+    to ``LOCK_TIMEOUT_S`` instead of each holding one of pipeline_rw's 1+1 connections while they
+    wait on the advisory lock; a slow holder would otherwise make the third caller fail on the
+    pool's 10 s timeout. The advisory lock serialises processes.
+    """
+    engine = _engine()
+    if not _PROCESS_LOCK.acquire(timeout=LOCK_TIMEOUT_S):
+        raise JobRegistryBusy(f"the job registry stayed locked in this process {LOCK_TIMEOUT_S}s")
+    try:
+        with engine.begin() as conn:
+            _lock(conn)
+            yield conn
+    finally:
+        _PROCESS_LOCK.release()
+
+
 def _ends_runs(before: Optional[dict[str, Any]], after: dict[str, Any]) -> bool:
     """A job just marked stale, or failed with no known exit code (``_ORPHAN_EXIT_CODE``), has no
     process left to close its runs."""
@@ -179,16 +207,14 @@ def write_jobs_atomic(corpus_root: Path, jobs: list[dict[str, Any]]) -> None:
     that reorders the list reads back the old order. A record removed by one call and added by a
     later one goes last.
     """
-    with _engine().begin() as conn:
-        _lock(conn)
+    with _locked() as conn:
         _apply(conn, _select_all(conn), jobs)
 
 
 def with_jobs_locked_mutate(corpus_root: Path, fn: Callable[[list[dict[str, Any]]], _T]) -> _T:
     """Run ``fn(jobs: list[dict]) -> result`` under the registry lock; persist ``jobs`` after
     ``fn`` in the same transaction (nothing is written when ``fn`` raises)."""
-    with _engine().begin() as conn:
-        _lock(conn)
+    with _locked() as conn:
         before = _select_all(conn)
         jobs = copy.deepcopy(before)
         result = fn(jobs)
@@ -198,6 +224,5 @@ def with_jobs_locked_mutate(corpus_root: Path, fn: Callable[[list[dict[str, Any]
 
 def with_jobs_locked_read(corpus_root: Path, fn: Callable[[list[dict[str, Any]]], _T]) -> _T:
     """Run ``fn(jobs)`` under the registry lock without persisting mutations to ``jobs``."""
-    with _engine().begin() as conn:
-        _lock(conn)
+    with _locked() as conn:
         return fn(_select_all(conn))

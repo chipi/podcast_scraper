@@ -8,6 +8,7 @@ A record keeps its shape through the row: ``natural_id`` = ``job_id``, ``kind`` 
 from __future__ import annotations
 
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -245,6 +246,40 @@ def test_two_concurrent_mutates_serialize_with_no_lost_update(tmp_path: Path) ->
         t.join()
     assert not errors
     assert read_jobs(tmp_path)[0]["n"] == workers * rounds
+
+
+def test_callers_behind_a_holder_slower_than_the_pool_timeout_all_get_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """pipeline_rw is 1+1. Callers waiting on the advisory lock each held a connection, so a third
+    one failed on the pool timeout behind a slow holder (3 of 4 raised TimeoutError at 1+1, 2 of
+    4 at 2+1). They wait in the process lock instead, holding none."""
+    monkeypatch.setenv("PODCAST_DB_POOL_TIMEOUT_S", "1")
+    engines.reset_engines()
+    write_jobs_atomic(tmp_path, [_record("a")])
+    holding = threading.Event()
+    errors: list[BaseException] = []
+
+    def slow(jobs: list[dict[str, Any]]) -> None:
+        holding.set()
+        time.sleep(2.5)
+
+    def caller() -> None:
+        try:
+            assert with_jobs_locked_read(tmp_path, len) == 1
+        except BaseException as exc:  # noqa: BLE001 — re-raised below, on the test's thread
+            errors.append(exc)
+
+    holder = threading.Thread(target=with_jobs_locked_mutate, args=(tmp_path, slow))
+    holder.start()
+    assert holding.wait(10)
+    callers = [threading.Thread(target=caller) for _ in range(4)]
+    for t in callers:
+        t.start()
+    for t in [holder, *callers]:
+        t.join()
+    engines.reset_engines()
+    assert not errors
 
 
 def _seed_runs(*natural_ids: str) -> None:
