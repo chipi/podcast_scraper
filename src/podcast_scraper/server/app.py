@@ -26,6 +26,7 @@ from podcast_scraper.server.app_oauth import providers_from_env
 from podcast_scraper.server.app_operator_guard import OperatorWriteGuard
 from podcast_scraper.server.app_user_seed import seed_from_env
 from podcast_scraper.server.pathutil import CorpusPathRequestError
+from podcast_scraper.server.pipeline_job_registry import JobRegistryBusy, JobStoreNotConfigured
 from podcast_scraper.server.routes import (
     app_admin,
     app_auth,
@@ -722,6 +723,25 @@ def _install_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=503,
             content={"detail": "Storage temporarily unavailable (permission denied)."},
+        )
+
+    @app.exception_handler(JobStoreNotConfigured)
+    async def _job_store_not_configured(
+        request: Request, exc: JobStoreNotConfigured
+    ) -> JSONResponse:
+        """The job registry is the ``corpus.jobs`` table and this process has no ``pipeline_rw``
+        URL: a deployment state the client cannot fix, so a 503 naming it, not a 500."""
+        logger.warning(
+            "job store not configured on %s %s: %s", request.method, request.url.path, exc
+        )
+        return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+    @app.exception_handler(JobRegistryBusy)
+    async def _job_registry_busy(request: Request, exc: JobRegistryBusy) -> JSONResponse:
+        """Another caller held the registry past ``LOCK_TIMEOUT_S``: worth retrying shortly."""
+        logger.warning("job registry busy on %s %s: %s", request.method, request.url.path, exc)
+        return JSONResponse(
+            status_code=503, content={"detail": str(exc)}, headers={"Retry-After": "5"}
         )
 
 
