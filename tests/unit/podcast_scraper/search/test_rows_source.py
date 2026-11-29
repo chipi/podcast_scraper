@@ -11,17 +11,20 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any, Optional
+from unittest.mock import patch
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.engine import Connection
 
+from podcast_scraper import builtin_stage_hooks, stage_hooks
 from podcast_scraper.db.importers.corpus_items import import_corpus
-from podcast_scraper.db.schema import content_items
+from podcast_scraper.db.schema import content_items, documents, insights
+from podcast_scraper.extensions import Extension, use_extensions
 from podcast_scraper.publishers import Registry
 from podcast_scraper.search.corpus_scope import episode_root_from_metadata_path
 from podcast_scraper.search.indexer import _collect_docs_for_episode
-from podcast_scraper.search.rows_source import episode_docs_from_rows
+from podcast_scraper.search.rows_source import episode_docs_from_rows, item_docs_from_rows
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 
@@ -86,6 +89,8 @@ def _write(
     doc: dict[str, Any],
     *,
     body: Optional[str] = None,
+    body_bytes: Optional[bytes] = None,
+    path_in_metadata: bool = True,
     adfree: Optional[str] = None,
     kg: Optional[dict[str, Any]] = None,
     with_segments: bool = True,
@@ -93,9 +98,13 @@ def _write(
     run_dir = root / "feeds" / "rss_example" / _RUN
     (run_dir / "metadata").mkdir(parents=True, exist_ok=True)
     (run_dir / "transcripts").mkdir(exist_ok=True)
+    if body_bytes is not None:
+        body = body_bytes.decode("utf-8")
     if body is not None:
-        doc.setdefault("content", {})["transcript_file_path"] = f"transcripts/{base}.txt"
-        (run_dir / "transcripts" / f"{base}.txt").write_text(body, encoding="utf-8")
+        if path_in_metadata:
+            doc.setdefault("content", {})["transcript_file_path"] = f"transcripts/{base}.txt"
+        written = body_bytes if body_bytes is not None else body.encode("utf-8")
+        (run_dir / "transcripts" / f"{base}.txt").write_bytes(written)
         if with_segments:
             (run_dir / "transcripts" / f"{base}.segments.json").write_text(
                 json.dumps(_segments(body)), encoding="utf-8"
@@ -119,10 +128,13 @@ def _pair(rows: list[Any]) -> list[tuple[str, str]]:
     return [(doc_id, text) for doc_id, text, _ in rows]
 
 
-def _both(conn: Connection, root: Path) -> tuple[int, int, list[Any], list[Any]]:  # noqa: F811
+def _both(
+    conn: Connection, root: Path, *, parity: bool = True  # noqa: F811
+) -> tuple[int, int, list[Any], list[Any]]:
     """Every podcast episode under ``root``'s ``feeds/``: the file build's owned rows and the rows
     source's, in the order of the metadata files; returns the episode count too. The importer must
-    refuse no podcast episode."""
+    refuse no podcast episode. ``parity`` asserts each episode's (doc_id, text) are equal; a
+    test of a case where the rows' rule differs from the file build passes it False."""
     report = import_corpus(conn, root, registry=_REGISTRY)
     assert [r for r in report.refused if r[0].startswith("feeds/")] == []
     from_files: list[Any] = []
@@ -144,7 +156,8 @@ def _both(conn: Connection, root: Path) -> tuple[int, int, list[Any], list[Any]]
             metadata_relative_path=path.relative_to(root).as_posix(),
         )
         rows = episode_docs_from_rows(conn, item_id, target_tokens=_TARGET, overlap_tokens=_OVERLAP)
-        assert _pair(_owned(files)) == _pair(rows), path.name
+        if parity:
+            assert _pair(_owned(files)) == _pair(rows), path.name
         from_files.extend(_owned(files))
         from_rows.extend(rows)
         episodes += 1
@@ -281,6 +294,161 @@ def test_a_transcript_without_segments_is_chunked_the_same(
     assert all(
         m["timestamp_start_ms"] is None for _, _, m in files if m["doc_type"] == "transcript"
     )
+    conn.rollback()
+
+
+@pytest.mark.parametrize("newline", ["\r\n", "\r"])
+def test_a_transcript_with_windows_or_mac_line_endings_is_chunked_the_same(
+    conn: Connection, tmp_path: Path, newline: str  # noqa: F811
+) -> None:
+    body = _transcript().replace("\n", newline)
+    _write(tmp_path, "0001 - One", _full_doc(), body_bytes=body.encode("utf-8"))
+    _, _, files, rows = _both(conn, tmp_path)
+    chunks = [text for _, text, m in rows if m["doc_type"] == "transcript"]
+    assert chunks and not any("\r" in text for text in chunks)
+    assert [t for _, t, m in files if m["doc_type"] == "transcript"] == chunks
+    conn.rollback()
+
+
+def test_a_bullet_that_is_empty_or_not_text_is_dropped_and_the_rest_keep_their_order(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The rows' rule: a bullet's id is its position among the kept bullets
+    (``summary_bullets``). The file build numbered by position in ``summary.bullets``, so with a
+    dropped bullet the ids differ from it; harness-20261128 has 0 such episodes among its 4,126
+    podcast metadata files, so no stored fingerprint changes."""
+    doc = _full_doc()
+    doc["summary"]["bullets"] = ["A", "", 7, None, " C "]
+    _write(tmp_path, "0001 - One", doc)
+    _, _, files, rows = _both(conn, tmp_path, parity=False)
+
+    def bullets(found: Any) -> list[tuple[str, str]]:
+        return [
+            (doc_id.rsplit(":", 1)[1], text)
+            for doc_id, text, m in found
+            if m.get("matched_field") == "summary_bullet"
+        ]
+
+    assert bullets(rows) == [("0", "A"), ("1", "C")]
+    assert bullets(files) == [("0", "A"), ("4", "C")]
+    conn.rollback()
+
+
+def test_an_episode_whose_only_title_is_top_level_is_titled_by_it(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The rows' rule: the item's title is its title row, wherever the metadata held it. The file
+    build read ``episode.title`` only and emitted none; harness-20261128 has 0 such podcast
+    episodes."""
+    doc = _full_doc()
+    del doc["episode"]["title"]
+    doc["title"] = "A top-level title"
+    _write(tmp_path, "0001 - One", doc)
+    _, _, files, rows = _both(conn, tmp_path, parity=False)
+    assert [t for _, t, m in rows if m["doc_type"] == "episode_title"] == ["A top-level title"]
+    assert "episode_title" not in {meta["doc_type"] for _, _, meta in files}
+    conn.rollback()
+
+
+def test_a_transcript_the_metadata_does_not_name_is_chunked_from_its_document(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The rows' rule: an item's served transcript document is chunked. The file build chunked only
+    a transcript ``content.transcript_file_path`` named; harness-20261128 has 0 podcast episodes
+    without one."""
+    _write(tmp_path, "0001 - One", _full_doc(), body=_transcript(), path_in_metadata=False)
+    _, _, files, rows = _both(conn, tmp_path, parity=False)
+    assert "transcript" in {meta["doc_type"] for _, _, meta in rows}
+    assert "transcript" not in {meta["doc_type"] for _, _, meta in files}
+    conn.rollback()
+
+
+def _insight_hook(rows: list[Any]) -> Any:
+    def hook(conn_: Any, item_id: int, **context: Any) -> list[Any]:
+        rows.append((item_id, context))
+        return [
+            (
+                f"insight:{context['scope_tag']}:{nid}",
+                f"Claim {nid}.",
+                {"doc_type": "insight", "episode_id": context["episode_id"], "source_id": nid},
+            )
+            for nid in ("insight:a", "insight:b", "insight:c")
+        ]
+
+    return hook
+
+
+def _imported_item(conn: Connection, root: Path) -> int:  # noqa: F811
+    import_corpus(conn, root, registry=_REGISTRY)
+    return int(conn.execute(select(content_items.c.item_id)).scalar_one())
+
+
+def _add_insight(db: Connection, item_id: int, natural_id: str, confidence: Any) -> None:
+    document_id = db.execute(
+        select(documents.c.document_id).where(documents.c.item_id == item_id)
+    ).scalar_one()
+    db.execute(
+        insert(insights).values(
+            natural_id=natural_id,
+            item_id=item_id,
+            document_id=document_id,
+            insight_type="claim",
+            rank=0,
+            routing_tag="surface",
+            text_origin="authored",
+            text="A claim.",
+            grounding_confidence=confidence,
+        )
+    )
+
+
+def test_the_full_documents_put_the_extensions_rows_first_with_grounding_confidence(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    _write(tmp_path, "0001 - One", _full_doc(), body=_transcript())
+    item_id = _imported_item(conn, tmp_path)
+    _add_insight(conn, item_id, "insight:a", 0.75)
+    _add_insight(conn, item_id, "insight:b", None)
+    calls: list[Any] = []
+    owner = Extension(
+        name="x",
+        pipeline_hooks=stage_hooks.PipelineHooks(
+            name="x", index_rows_from_rows=(_insight_hook(calls),)
+        ),
+    )
+    with (
+        patch.object(builtin_stage_hooks, "BUILTIN", stage_hooks.PipelineHooks(name="b")),
+        use_extensions([owner]),
+    ):
+        full = item_docs_from_rows(conn, item_id, target_tokens=_TARGET, overlap_tokens=_OVERLAP)
+        own = episode_docs_from_rows(conn, item_id, target_tokens=_TARGET, overlap_tokens=_OVERLAP)
+    kinds = [m["doc_type"] for _, _, m in full]
+    assert kinds[:3] == ["insight"] * 3 and kinds[3:] == [m["doc_type"] for _, _, m in own]
+    assert _pair(full[3:]) == _pair(own)
+    by_source = {m["source_id"]: m for _, _, m in full[:3]}
+    assert by_source["insight:a"]["grounding_confidence"] == 0.75
+    assert "grounding_confidence" not in by_source["insight:b"]
+    assert "grounding_confidence" not in by_source["insight:c"]
+    assert all(m["source_metadata_relative_path"] for _, _, m in full)
+    assert all(
+        m["episode_title"] == "An episode" and m["feed_title"] == "A show" for _, _, m in full
+    )
+    assert calls[0][0] == item_id and calls[0][1]["raw_feed_id"] == _episode()["feed"]["feed_id"]
+    conn.rollback()
+
+
+def test_the_full_documents_without_an_owner_are_the_public_ones(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    _write(tmp_path, "0001 - One", _full_doc(), body=_transcript())
+    item_id = _imported_item(conn, tmp_path)
+    with (
+        patch.object(builtin_stage_hooks, "BUILTIN", stage_hooks.PipelineHooks(name="b")),
+        use_extensions([]),
+    ):
+        full = item_docs_from_rows(conn, item_id, target_tokens=_TARGET, overlap_tokens=_OVERLAP)
+        own = episode_docs_from_rows(conn, item_id, target_tokens=_TARGET, overlap_tokens=_OVERLAP)
+    assert full == own
     conn.rollback()
 
 

@@ -19,9 +19,12 @@ What is read, and from where:
   or ``en`` for a translated episode);
 - the source-language layer of a translated episode: the ``raw`` document.
 
-Not here: the rows the extension's hooks make (``stage_hooks.index_rows``: insight and quote rows,
-and ``_attach_grounding_confidence`` on them), storylines and news. They come from the extension.
-This module is not wired into the index build, which still reads files.
+:func:`episode_docs_from_rows` returns only those. :func:`item_docs_from_rows` adds what the
+extension's ``stage_hooks.index_rows_from_rows`` makes (insight and quote rows), ahead of them as
+the file build puts ``index_rows`` ahead, and ``indexer._attach_grounding_confidence`` on the
+insight rows, from ``insights.grounding_confidence`` (``insights.natural_id`` is the GI node id).
+Not here: storylines and news. This module is not wired into the index build, which still reads
+files.
 """
 
 from __future__ import annotations
@@ -31,11 +34,13 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy import select
 from sqlalchemy.engine import Connection
 
+from podcast_scraper import stage_hooks
 from podcast_scraper.db.importers.corpus_documents import joined_body, TRANSCRIPT
 from podcast_scraper.db.schema import (
     content_items,
     documents,
     entities,
+    insights,
     item_nodes,
     segments,
     sources,
@@ -132,12 +137,60 @@ def _body_and_times(
     return body, times or None
 
 
+def _attach_grounding_confidence(conn: Connection, item_id: int, rows: List[Row]) -> None:
+    """``indexer._attach_grounding_confidence`` from rows: each insight row without one takes
+    ``insights.grounding_confidence`` of the insight whose ``natural_id`` is the row's
+    ``source_id`` (the GI node id); a NULL leaves no key. Payload only: the fingerprint does not
+    hash it."""
+    pending = [
+        meta
+        for _, _, meta in rows
+        if meta.get("doc_type") == "insight"
+        and meta.get("grounding_confidence") is None
+        and isinstance(meta.get("source_id"), str)
+    ]
+    if not pending:
+        return
+    found = conn.execute(
+        select(insights.c.natural_id, insights.c.grounding_confidence).where(
+            insights.c.item_id == item_id,
+            insights.c.natural_id.in_({meta["source_id"] for meta in pending}),
+            insights.c.grounding_confidence.is_not(None),
+        )
+    ).all()
+    by_id = {natural_id: float(conf) for natural_id, conf in found}
+    for meta in pending:
+        conf = by_id.get(meta["source_id"])
+        if conf is not None:
+            meta["grounding_confidence"] = conf
+
+
 def episode_docs_from_rows(
     conn: Connection, item_id: int, *, target_tokens: int, overlap_tokens: int
 ) -> List[Row]:
     """The search documents of the item ``item_id`` that the public repo owns, read from rows
     (this module's docstring), as ``(doc_id, text, meta)`` with ``meta["text"]`` set as the file
     build leaves it. Empty for an unknown item."""
+    return _docs(
+        conn, item_id, target_tokens=target_tokens, overlap_tokens=overlap_tokens, hooks=False
+    )
+
+
+def item_docs_from_rows(
+    conn: Connection, item_id: int, *, target_tokens: int, overlap_tokens: int
+) -> List[Row]:
+    """Every search document the build would index for the item, read from rows: the extension's
+    ``stage_hooks.index_rows_from_rows`` rows first (where the file build puts ``index_rows``),
+    then :func:`episode_docs_from_rows`' own, with the insight rows' ``grounding_confidence``
+    attached from ``insights``. Empty for an unknown item."""
+    return _docs(
+        conn, item_id, target_tokens=target_tokens, overlap_tokens=overlap_tokens, hooks=True
+    )
+
+
+def _docs(
+    conn: Connection, item_id: int, *, target_tokens: int, overlap_tokens: int, hooks: bool
+) -> List[Row]:
     item = conn.execute(
         select(
             content_items.c.natural_id,
@@ -160,7 +213,19 @@ def episode_docs_from_rows(
     scope_tag = vector_doc_scope_tag(normalize_feed_id(feed_id), episode_id)
     episode_language = primary_language(item.language) or None
 
-    rows = _kg_rows(conn, item_id, scope_tag, episode_id, feed_id, published)
+    rows: List[Row] = []
+    if hooks:
+        rows.extend(
+            stage_hooks.index_rows_from_rows(
+                conn,
+                item_id,
+                scope_tag=scope_tag,
+                episode_id=episode_id,
+                raw_feed_id=feed_id,
+                published=published,
+            )
+        )
+    rows.extend(_kg_rows(conn, item_id, scope_tag, episode_id, feed_id, published))
     has_title = item.title != UNTITLED
     rows.extend(
         _episode_text_rows(
@@ -220,6 +285,8 @@ def episode_docs_from_rows(
                 )
             )
 
+    if hooks:
+        _attach_grounding_confidence(conn, item_id, rows)
     for _, _, meta in rows:
         meta["source_metadata_relative_path"] = attrs.get("metadata_relative_path") or ""
         if has_title:
