@@ -9,35 +9,37 @@ import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.engine import Engine
 
-from podcast_scraper.db.importers.corpus_items import import_corpus
-from podcast_scraper.db.schema import content_items, embeddings, index_fingerprints
-from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend
-from podcast_scraper.upgrade.migrations.m0055_seed_embeddings_from_lance import (
+pytestmark = [pytest.mark.integration]
+
+pytest.importorskip("lancedb")
+
+from podcast_scraper.db.importers.corpus_items import import_corpus  # noqa: E402
+from podcast_scraper.db.schema import content_items, embeddings, index_fingerprints  # noqa: E402
+from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend  # noqa: E402
+from podcast_scraper.upgrade.migrations.m0055_seed_embeddings_from_lance import (  # noqa: E402
     SeedEmbeddingsFromLanceMigration,
 )
-from podcast_scraper.upgrade.rows import (
+from podcast_scraper.upgrade.rows import (  # noqa: E402
     migrator_engine,
     RowsRefused,
     run_migration,
     undo_migration,
 )
-from tests._database import worker_database_url
-from tests.integration.search.test_two_tier_rows import (  # noqa: F401
+from tests._database import worker_database_url  # noqa: E402
+from tests.integration.search.test_two_tier_rows import (  # noqa: E402,F401
     _build,
     _corpus,
     _DIM,
     _Embed,
     engine,
 )
-from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
-from tests.unit.podcast_scraper.search.test_rows_source import (
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: E402,F401
+from tests.unit.podcast_scraper.search.test_rows_source import (  # noqa: E402
     _full_doc,
     _REGISTRY,
     _SPANISH,
     _write,
 )
-
-pytestmark = [pytest.mark.unit]
 
 Vectors = Dict[Tuple[str, str], Tuple[str, list]]
 
