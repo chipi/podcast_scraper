@@ -113,3 +113,13 @@ def test_a_platform_migration_follows_only_the_platform_package() -> None:
     mod = type(registry._MIGRATIONS[0]).__module__
     assert set(outcome_hook._package_roots(mod)) == {"podcast_scraper"}
     assert all(name.split(".")[0] == "podcast_scraper" for name in outcome_hook.module_closure(mod))
+
+
+def test_the_embeddings_seed_is_registered_as_a_migration_on_rows() -> None:
+    """``upgrade run`` and the gate find a migration only through the registry (database's review
+    of #2685: the gate refused 0055 as not registered)."""
+    with use_extensions([]):
+        found = {m.id: m for m in registry.get_migrations()}
+    seed = found.get("0055_seed_embeddings_from_lance")
+    assert seed is not None
+    assert getattr(seed, "kind", None) == "rows"

@@ -7,6 +7,7 @@ touches:
   - src/podcast_scraper/upgrade/migrations/m0055_seed_embeddings_from_lance.py
   - src/podcast_scraper/upgrade/rows.py
   - src/podcast_scraper/upgrade/cli_handlers.py
+  - src/podcast_scraper/upgrade/registry.py
 ---
 
 # 0055_seed_embeddings_from_lance — the vectors already in the LanceDB index, as `embeddings` rows
@@ -35,8 +36,10 @@ that text hash. Nothing a listener or reader is shown reads `embeddings`: the in
 it, and the vector it hands the index is the one the index already holds. No scoreboard number
 can move.
 
-Effect on landed outcomes: no migration on rows is registered yet, so none moves. This one is not
-registered either until its gate report is measured (below).
+Effect on landed outcomes: no migration on rows was registered before this one, so none moves.
+It is registered in `upgrade/registry.py`, since the gate (`corpus_change_gate.py`) runs only a
+registered migration; the landing check refuses it until its gate report is committed beside this
+record.
 
 Measured by `tests/integration/upgrade/test_m0055_seed_embeddings.py` on a fixture index built by
 the rows build: a seed of an index whose rows match inserts one row per embedded document; a
@@ -46,9 +49,9 @@ undo deletes what it seeded.
 
 ## Not covered
 
-- The gate report on a clone: it needs a copy of prod's `search/lance_index` beside the database
-  snapshot, which waits on the operator's go (database, 2026-11-29). Until then the migration is
-  not registered, so `upgrade run --database` never picks it.
+- The gate report on a clone: the operator gave the go (2026-11-29), and database runs it on
+  snapshot-prod-20261129, which holds prod's `search/lance_index` with the corpus. Until the
+  report is committed here, the landing check keeps this PR red.
 - The id: 0055, since 0052 to 0054 are Common's (database, 2026-11-29; prod's ledger holds 0052_kg_prompt_example_entities_removed).
 - Run time and transaction size on prod's corpus: one transaction for every item; not measured.
 - Storylines (scope `storyline`) are not seeded: the build embeds them from the corpus files, and

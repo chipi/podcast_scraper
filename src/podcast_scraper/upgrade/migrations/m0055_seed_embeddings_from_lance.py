@@ -71,6 +71,8 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
     """The 0055 seed: ``embeddings`` rows from the vectors a LanceDB index holds."""
 
     id = MIGRATION_ID
+    # One above 0054's 2.8.4 (an installed extension's): the registry's versions never decrease.
+    to_version = "2.8.5"
     description = "Seed corpus.embeddings from the vectors the LanceDB index already holds"
 
     def apply_rows(self, ctx: RowContext) -> RowResult:
