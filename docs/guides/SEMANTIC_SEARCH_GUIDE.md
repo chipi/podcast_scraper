@@ -45,10 +45,15 @@ no fallback).
     first: `cli db upgrade --plane player`, then `cli db import-corpus --root <corpus>`.
   - Incremental skip: per-item fingerprints are rows of `corpus.index_fingerprints` (scope `item`,
     and `storyline` per storyline). An index directory with no `index_meta` counts as fresh, so
-    deleting `lance_index` rebuilds everything. `index-two-tier` is a full reindex.
+    deleting `lance_index` rebuilds everything. A stored fingerprint is trusted only while the
+    index still has the item's rows in every tier its documents go to. `index-two-tier` is a full
+    reindex, and takes the same index write lock as the pipeline's update (exit 5 when it is held).
   - Vectors live in `corpus.embeddings` and are reused through `db.embeddings.get_or_embed`: a text
-    embedded before is not embedded again. A re-indexed item deletes the vectors of objects it no
-    longer has; an item no longer served loses its rows, vectors and fingerprint.
+    embedded before is not embedded again. An item no longer served loses its index rows and
+    fingerprint. A full walk ends with a sweep: every vector of the build's kinds and model that no
+    served item or storyline has any more, and that was stored before the build started, is
+    deleted, whatever the index held (a deleted or cleared index leaves no dead vector behind).
+    The build logs the size of that key set and the peak RSS after each walk.
   - Derive the relational edges into the corpus (`Person→Insight`, `MENTIONS`, `HAS_EPISODE`; #874):
     `make enrich-relational-edges CORPUS_DIR=<corpus>`, a target of the extension's Makefile (not in
     this repository's Makefile).
