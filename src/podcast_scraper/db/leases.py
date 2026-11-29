@@ -13,7 +13,9 @@ source or build lease), each under a transaction-scoped advisory lock on its res
 takers cannot both see it free, and returns how many leases the holder then holds. Leases are
 taken outside the job's own transactions. A job's chunk transaction starts with :func:`heartbeat`
 given that number: it raises :class:`LeaseLost` unless every one of them is still unexpired, so a
-job that lost any lease (one expired while another was refreshed) stops without committing.
+job that lost any lease (one expired while another was refreshed) stops without committing. A
+job whose one transaction can outlast the TTL (an import, a row migration, a source's re-check)
+runs it inside :func:`kept_alive`, which commits the extensions on a connection of its own.
 
 Who takes what after the cut-over: an ingest of a source, ``corpus`` shared then its
 ``source:`` exclusive; an enricher, ``corpus`` shared; a corpus-wide build, ``corpus`` shared then
@@ -37,14 +39,20 @@ corrects them.
 
 from __future__ import annotations
 
+import logging
+import threading
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Optional, Sequence
+from typing import Iterator, List, Optional, Sequence
 
-from sqlalchemy import and_, delete, func, insert, select, text, update
+from sqlalchemy import and_, create_engine, delete, func, insert, select, text, update
 from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.pool import NullPool
 
 from podcast_scraper.db.schema import job_leases
+
+logger = logging.getLogger(__name__)
 
 CORPUS = "corpus"
 SHARED = "shared"
@@ -162,6 +170,54 @@ def heartbeat(
     ).rowcount
     if extended != held:
         raise LeaseLost(f"{holder}: {extended} of its {held} leases are unexpired")
+
+
+@contextmanager
+def kept_alive(
+    engine: Engine,
+    holder: str,
+    held: int,
+    *,
+    every_s: float = 60.0,
+    ttl: timedelta = timedelta(minutes=10),
+) -> Iterator[None]:
+    """Extend ``holder``'s ``held`` leases every ``every_s`` while the block runs, each beat
+    committed on a connection of its own, so other sessions see the lease alive however long one
+    transaction of the block takes. A heartbeat inside that transaction is not seen until it
+    commits, and its row lock would hold these beats back: inside, call :func:`heartbeat` only
+    just before the commit. A lease found lost is raised when the block exits.
+
+    The beats use their own engine on ``engine``'s URL: a one-connection engine (``migrator``)
+    has no second connection to give them."""
+    beats = create_engine(
+        engine.url,
+        poolclass=NullPool,
+        connect_args={"options": "-c lock_timeout=5000"},
+    )
+    stop = threading.Event()
+    lost: List[LeaseLost] = []
+
+    def beat() -> None:
+        while not stop.wait(every_s):
+            try:
+                with beats.begin() as conn:
+                    heartbeat(conn, holder, held, ttl=ttl)
+            except LeaseLost as exc:
+                lost.append(exc)
+                return
+            except Exception:  # noqa: BLE001 - a missed beat is retried on the next one
+                logger.warning("lease heartbeat of %s failed", holder, exc_info=True)
+
+    thread = threading.Thread(target=beat, name=f"lease-heartbeat-{holder}", daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        thread.join()
+        beats.dispose()
+    if lost:
+        raise lost[0]
 
 
 def release(engine: Engine, holder: str) -> int:

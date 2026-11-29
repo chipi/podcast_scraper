@@ -98,6 +98,21 @@ def pipeline_is_configured() -> bool:
     return bool(_lookup(os.environ, ENV_PIPELINE_RW_URL))
 
 
+class NoCorpusDatabase(RuntimeError):
+    """The search index is built from rows, and this process was given no ``pipeline_rw``
+    database."""
+
+
+def require_pipeline_for_index() -> None:
+    """Raise :class:`NoCorpusDatabase` when no ``pipeline_rw`` URL is set: a process that builds
+    the search index without one is misconfigured, and must fail rather than skip (database,
+    2026-11-29)."""
+    if not pipeline_is_configured():
+        raise NoCorpusDatabase(
+            f"the search index is built from the corpus rows: set {ENV_PIPELINE_RW_URL}"
+        )
+
+
 def corpus_served_from_rows() -> bool:
     """Whether the corpus is served from its rows: the cut-over has happened (s-runbook sets
     :data:`ENV_SERVED_FROM_ROWS`). Every reader with a file path today reads rows instead once it

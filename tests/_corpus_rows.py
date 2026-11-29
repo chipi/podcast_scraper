@@ -129,6 +129,20 @@ def corpus_rows_patch() -> Iterator[None]:
     # A test of the search with no corpus database restores the real one.
     search_rows.__wrapped__ = hydrate  # type: ignore[attr-defined]
 
+    from podcast_scraper.search import two_tier_rows
+
+    build_from_rows = two_tier_rows.build_two_tier_index_from_rows
+
+    def index_rows(corpus_dir: Any, lance_path: Any, **kwargs: Any) -> Any:
+        # The index is built from rows: the corpus a test indexes is imported first, as a catalog
+        # read imports it, and built on the test database.
+        ensure(Path(corpus_dir))
+        return build_from_rows(corpus_dir, lance_path, engine=writer[0], **kwargs)
+
+    # A test of the build's own database check restores the real one.
+    real_build = two_tier_rows.build_index_from_corpus_rows
+    index_rows.__wrapped__ = real_build  # type: ignore[attr-defined]
+
     def current_token() -> float:
         connect()
         if loaded["root"] is not None:
@@ -141,6 +155,7 @@ def corpus_rows_patch() -> Iterator[None]:
         patch.setattr(catalog_cache, "_catalog_rows", rows)
         patch.setattr(catalog_cache, "catalog_token", current_token)
         patch.setattr(corpus_search, "_enrich_lift_and_slice", search_rows)
+        patch.setattr(two_tier_rows, "build_index_from_corpus_rows", index_rows)
         yield
     _REAL.clear()
     for engine in writer:

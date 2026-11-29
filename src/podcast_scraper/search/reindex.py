@@ -72,12 +72,18 @@ def run_index_in_subprocess(
     Never raises for an index failure: a Python error, a non-zero exit, OR a native crash
     (segfault → negative ``returncode``) all resolve to ``False`` so the caller can log it as
     non-fatal. This is what makes a native Arrow/LanceDB crash survivable — it can no longer take
-    the parent process down.
+    the parent process down. The one exception is a process with no ``pipeline_rw`` URL, which
+    raises :class:`~podcast_scraper.db.settings.NoCorpusDatabase` before any subprocess starts:
+    the index is built from rows, so that is a misconfiguration to report, not a failed build to
+    log and carry on past.
 
     ``backbone_changed_relpaths`` (RFC-118) carries the orchestrator's corpus-delta scope across
     the process boundary as a temp JSON file — corpus-root-relative metadata paths of the
     episodes the backbone marked changed. ``None`` (no delta computed) omits the flag entirely.
     """
+    from podcast_scraper.db.settings import require_pipeline_for_index
+
+    require_pipeline_for_index()
     with tempfile.NamedTemporaryFile(
         "w", suffix=".reindex-cfg.json", delete=False, encoding="utf-8"
     ) as fh:

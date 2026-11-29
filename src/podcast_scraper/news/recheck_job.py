@@ -44,14 +44,12 @@ from __future__ import annotations
 import copy
 import json
 import logging
-import threading
 import uuid
 from collections import Counter
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from sqlalchemy import exists, select
 from sqlalchemy.engine import Engine
@@ -281,7 +279,7 @@ def _run_source(
     item_ids = [found.item_id for found, _state, _got in changed]
     before = _served_articles(engine, item_ids)
     try:
-        with _kept_alive(engine, holder, held):
+        with leases.kept_alive(engine, holder, held):
             write(_rederive(source.cfg), source.entry, source.ctype, source.transport, versions)
     except leases.LeaseLost:
         raise
@@ -338,35 +336,6 @@ def _rederive(cfg: Any) -> Any:
     again = copy.copy(cfg)
     setattr(again, "pipeline_stage", REDERIVE_ONLY)
     return again
-
-
-@contextmanager
-def _kept_alive(engine: Engine, holder: str, held: int, every_s: float = 60.0) -> Iterator[None]:
-    """Extend the run's leases every ``every_s`` while a source's write runs: one write can take
-    longer than the leases' 10 minutes. A lease found lost is raised when the write returns."""
-    stop = threading.Event()
-    lost: List[leases.LeaseLost] = []
-
-    def beat() -> None:
-        while not stop.wait(every_s):
-            try:
-                with engine.begin() as conn:
-                    leases.heartbeat(conn, holder, held)
-            except leases.LeaseLost as exc:
-                lost.append(exc)
-                return
-            except Exception:  # noqa: BLE001 - a missed beat is retried on the next one
-                logger.warning("news re-check: a lease heartbeat failed", exc_info=True)
-
-    thread = threading.Thread(target=beat, name="news-recheck-heartbeat", daemon=True)
-    thread.start()
-    try:
-        yield
-    finally:
-        stop.set()
-        thread.join()
-    if lost:
-        raise lost[0]
 
 
 def _record(

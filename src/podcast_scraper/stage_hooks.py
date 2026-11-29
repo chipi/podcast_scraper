@@ -74,6 +74,11 @@ InsightGrounding = Callable[
 ]
 #: ``(conn, item_id) -> (quote_text_by_insight, quote_times_by_insight)``: ``InsightGrounding``
 #: read from the item's corpus rows.
+#: ``(conn, corpus_root) -> None``: an owner's rows of a file corpus (Common's identity and GI
+#: rows), written in the import's transaction after its items and before the enricher outputs and
+#: groupings that name them; raises to roll the import back. Takes no lease: the import's caller
+#: holds what the import needs.
+CorpusRowsImportedHook = Callable[[Any, Path], None]
 InsightGroundingFromRows = Callable[
     [Any, int],
     Tuple[Dict[str, str], Dict[str, Tuple[float, Optional[float]]]],
@@ -266,6 +271,7 @@ class PipelineHooks:
     insight_grounding: Optional[InsightGrounding] = None
     index_rows_from_rows: Sequence[IndexRowsFromRowsHook] = field(default_factory=tuple)
     insight_grounding_from_rows: Optional[InsightGroundingFromRows] = None
+    corpus_rows_imported: Sequence[CorpusRowsImportedHook] = field(default_factory=tuple)
     enrich_edges: Optional[EnrichEdges] = None
     artifact_kinds: Sequence[ArtifactKind] = field(default_factory=tuple)
     index_source_paths: Sequence[IndexSourcePathsHook] = field(default_factory=tuple)
@@ -480,6 +486,13 @@ def insight_grounding_from_rows(
         if hooks.insight_grounding_from_rows is not None:
             return hooks.insight_grounding_from_rows(conn, item_id)
     return {}, {}
+
+
+def corpus_rows_imported(conn: Any, corpus_root: Path) -> None:
+    """Run every ``corpus_rows_imported`` hook on the import's connection, in load order."""
+    for hooks in _all():
+        for hook in hooks.corpus_rows_imported:
+            hook(conn, corpus_root)
 
 
 def run_finalized(corpus_root: str, run_dir: str) -> None:
@@ -1030,6 +1043,7 @@ __all__ = [
     "BundledNamingHook",
     "CarrySpeakerIdentity",
     "CorpusDerivedHook",
+    "CorpusRowsImportedHook",
     "CreateSpeakerDetector",
     "DefaultSpeakerNames",
     "KgGraphPass",
@@ -1068,6 +1082,7 @@ __all__ = [
     "bundled_naming",
     "carry_speaker_identity",
     "corpus_derived",
+    "corpus_rows_imported",
     "create_speaker_detector",
     "default_speaker_names",
     "episode_hosts",

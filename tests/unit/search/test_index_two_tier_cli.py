@@ -6,8 +6,9 @@ import logging
 
 import pytest
 
-from podcast_scraper.search import two_tier_indexer
+from podcast_scraper.search import two_tier_indexer, two_tier_rows
 from podcast_scraper.search.cli_handlers import (
+    EXIT_INDEX_BUSY,
     EXIT_INVALID_ARGS,
     EXIT_SUCCESS,
     parse_index_two_tier_argv,
@@ -25,16 +26,44 @@ def test_parse_sets_command_and_defaults():
 
 
 def test_run_builds_and_reports(tmp_path, monkeypatch):
+    monkeypatch.setenv("PODCAST_DATABASE_PIPELINE_RW_URL", "postgresql://u@h/d")
     captured = {}
 
     def _fake(corpus, lance, **k):
         captured["lance"] = str(lance)
         return two_tier_indexer.TwoTierIndexStats(episodes=2, segments=9, insights=4)
 
-    monkeypatch.setattr(two_tier_indexer, "build_two_tier_index", _fake)
+    monkeypatch.setattr(two_tier_rows, "build_index_from_corpus_rows", _fake)
     args = parse_index_two_tier_argv(["--output-dir", str(tmp_path)])
     assert run_index_two_tier_cli(args, log) == EXIT_SUCCESS
     assert captured["lance"].endswith("search/lance_index")  # default co-located path
+
+
+def test_run_waits_for_the_index_write_lock_and_gives_up_without_building(tmp_path, monkeypatch):
+    """A pipeline run's update or the API's rebuild holds the lock ``index_corpus`` takes."""
+    from podcast_scraper.search import indexer
+
+    built = []
+    monkeypatch.setattr(
+        two_tier_rows, "build_index_from_corpus_rows", lambda *a, **k: built.append(a)
+    )
+    monkeypatch.setenv("PODCAST_INDEX_LOCK_WAIT_SECONDS", "0")
+    monkeypatch.setenv("PODCAST_DATABASE_PIPELINE_RW_URL", "postgresql://u@h/d")
+    held = indexer._index_write_lock(tmp_path)
+    held.acquire()
+    try:
+        args = parse_index_two_tier_argv(["--output-dir", str(tmp_path)])
+        assert run_index_two_tier_cli(args, log) == EXIT_INDEX_BUSY
+    finally:
+        held.release()
+    assert built == []
+    args = parse_index_two_tier_argv(["--output-dir", str(tmp_path)])
+    monkeypatch.setattr(
+        two_tier_rows,
+        "build_index_from_corpus_rows",
+        lambda *a, **k: two_tier_indexer.TwoTierIndexStats(),
+    )
+    assert run_index_two_tier_cli(args, log) == EXIT_SUCCESS
 
 
 def test_every_build_chunks_at_the_configs_sizes_by_default():
@@ -46,9 +75,13 @@ def test_every_build_chunks_at_the_configs_sizes_by_default():
     from podcast_scraper import config
 
     cfg = config.Config()
-    params = inspect.signature(two_tier_indexer.build_two_tier_index).parameters
-    assert params["target_tokens"].default == cfg.vector_chunk_size_tokens
-    assert params["overlap_tokens"].default == cfg.vector_chunk_overlap_tokens
+    for build in (
+        two_tier_indexer.build_two_tier_index,
+        two_tier_rows.build_two_tier_index_from_rows,
+    ):
+        params = inspect.signature(build).parameters
+        assert params["target_tokens"].default == cfg.vector_chunk_size_tokens
+        assert params["overlap_tokens"].default == cfg.vector_chunk_overlap_tokens
 
 
 def test_run_requires_output_dir():

@@ -28,6 +28,7 @@ from podcast_scraper.workflow.transcript_resolution import (
     TranscriptPurpose,
 )
 
+from ..db.settings import NoCorpusDatabase
 from ..languages import primary_language
 
 logger = logging.getLogger(__name__)
@@ -937,18 +938,18 @@ def _index_corpus_locked(
     rebuild: bool,
     backbone_changed_relpaths: Optional[set],
 ) -> IndexRunStats:
-    # ADR-099 / #995: the single search index is the LanceDB two-tier index, built from
-    # corpus artifacts (segment + insight + aux tiers). FAISS is retired. The builder upserts
-    # idempotently (merge on id), so re-running refreshes rows in place.
-    from .two_tier_indexer import (  # lazy: avoids indexer<->two_tier cycle
-        _fingerprints_path,
-        build_two_tier_index,
-    )
+    # ADR-099 / #995: the single search index is the LanceDB two-tier index. It is built from
+    # the corpus rows (nf-w-public-search; the operator, 2026-11-28), incrementally by their
+    # ``index_fingerprints``. The builder upserts idempotently (merge on id).
+    from .two_tier_indexer import _fingerprints_path  # lazy: avoids indexer<->two_tier cycle
+    from .two_tier_rows import build_index_from_corpus_rows
 
     lance_path = out / "search" / "lance_index"
     if rebuild:
         if lance_path.exists():
             shutil.rmtree(lance_path, ignore_errors=True)
+        # The rows build reads its fingerprints from ``index_fingerprints`` and treats an index
+        # with no meta as fresh, so the removal below is enough for it too.
         # #1865: the per-episode fingerprint sidecar lives BESIDE the index
         # (``lance_path.parent/episode_fingerprints.json``), so ``rmtree(lance_path)`` leaves it in
         # place. ``build_two_tier_index`` would then load it (``index_corpus`` never passes
@@ -962,7 +963,7 @@ def _index_corpus_locked(
         # rmtree; clear it too so "rebuild" is genuinely from-scratch, not index+fingerprints only.
         (lance_path.parent / "metadata.json").unlink(missing_ok=True)
     try:
-        tt = build_two_tier_index(
+        tt = build_index_from_corpus_rows(
             out,
             lance_path,
             model_id=cfg.vector_embedding_model,
@@ -972,6 +973,9 @@ def _index_corpus_locked(
             upsert_batch_size=cfg.vector_upsert_batch_size,
             backbone_changed_relpaths=backbone_changed_relpaths,
         )
+    except NoCorpusDatabase:
+        # A process with no corpus database is misconfigured: it fails, it does not skip.
+        raise
     except Exception as exc:  # non-fatal: callers (maybe_index_corpus) log + continue
         stats.errors.append(f"two-tier index build: {exc}")
         return stats
