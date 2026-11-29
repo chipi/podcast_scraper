@@ -53,6 +53,7 @@ from podcast_scraper.server.routes import (
     health,
     index_rebuild,
     index_stats,
+    internal_jobs,
     internal_outbox,
     jobs,
     llm_gateway,
@@ -939,6 +940,9 @@ def create_app(
         # catalogue. Same jobs_api gate as the rest of the enrichment
         # routes.
         app.include_router(enrichment_config_route.router, prefix="/api")
+        # The MCP server's enqueue seam: only a server that runs jobs can queue one.
+        app.state.internal_jobs_token = os.environ.get("INTERNAL_JOBS_TOKEN", "")
+        app.include_router(internal_jobs.router, prefix="/internal")
 
     # #666 review item #8: resolve the pipeline exec mode ONCE at startup
     # and pin it on ``app.state``. Route handlers must read from
