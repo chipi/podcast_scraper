@@ -35,12 +35,14 @@ SearchOperator = Callable[[List[Dict[str, Any]], Path], List[Dict[str, Any]]]
 
 
 def grouping_id(cluster: Mapping[str, Any]) -> Optional[str]:
-    """A theme's or storyline's id as its artifact row stores it: ``graph_compound_parent_id``
-    (v2) or the legacy ``cluster_id`` (v1). A row-schema name, owned by the platform."""
-    for key in ("graph_compound_parent_id", "cluster_id"):
-        v = cluster.get(key)
-        if isinstance(v, str) and v.strip():
-            return v.strip()
+    """A theme's or storyline's id as its artifact row stores it, ``graph_compound_parent_id``. A
+    row-schema name, owned by the platform.
+
+    The v1 ``cluster_id`` is not read: no served cluster file has carried it since v2 (the
+    2026-11-28 prod snapshot has none), so a v1 row has no id and is skipped."""
+    v = cluster.get("graph_compound_parent_id")
+    if isinstance(v, str) and v.strip():
+        return v.strip()
     return None
 
 
