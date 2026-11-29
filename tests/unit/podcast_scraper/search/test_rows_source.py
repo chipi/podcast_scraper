@@ -250,6 +250,42 @@ def test_an_ad_free_body_beside_the_raw_one_is_the_one_chunked(
     conn.rollback()
 
 
+_SPANISH = "".join(
+    f"Bienvenidos al programa, hoy hablamos de senderos, frase {n}.\n" for n in range(12)
+)
+
+
+def _transcript_rows(rows: list[Any]) -> list[dict[str, Any]]:
+    return [m for _, _, m in rows if m["doc_type"] == "transcript"]
+
+
+def test_a_translated_episode_chunks_its_english_render_and_its_source_layer(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    base = "0001 - One"
+    _write(tmp_path, base, _full_doc(language="es"), body=_transcript())
+    transcripts = tmp_path / "feeds" / "rss_example" / _RUN / "transcripts"
+    (transcripts / f"{base}.es.txt").write_text(_SPANISH, encoding="utf-8")
+    (transcripts / f"{base}.translation.json").write_text("{}", encoding="utf-8")
+    _, _, _, rows = _both(conn, tmp_path)
+    layers = {(m["language"], m.get("index_layer")) for m in _transcript_rows(rows)}
+    assert layers == {("en", None), ("es", "source")}
+    conn.rollback()
+
+
+def test_an_untranslated_episode_in_another_language_chunks_its_one_body_in_that_language(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Its body is the ``raw`` document (``corpus_documents.file_variant``): the analysis layer,
+    in Spanish, with no source layer, as the file build indexes it."""
+    _write(tmp_path, "0001 - One", _full_doc(language="es"), body=_SPANISH)
+    _, _, _, rows = _both(conn, tmp_path)
+    chunks = _transcript_rows(rows)
+    assert chunks
+    assert {(m["language"], m.get("index_layer")) for m in chunks} == {("es", None)}
+    conn.rollback()
+
+
 def test_an_episode_with_no_summary_and_no_description_has_neither(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

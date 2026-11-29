@@ -15,8 +15,8 @@ What is read, and from where:
 - ``episode_description``, ``summary_short`` and the summary bullets: ``content_items.type_attrs``;
 - transcript chunks: the segments of the item's served analysis document joined in ``seq`` order,
   chunked as the file build chunks its body. The document is the one the file build's file maps
-  to: ``<base>.adfree.txt`` (variant ``adfree``) when the item has it, else ``<base>.txt`` (``raw``,
-  or ``en`` for a translated episode);
+  to: ``<base>.adfree.txt`` (variant ``adfree``) when the item has it, else ``<base>.txt`` (``en``
+  for a translated episode, else ``raw``, in the episode's own language);
 - the source-language layer of a translated episode: the ``raw`` document.
 
 :func:`episode_docs_from_rows` returns only those. :func:`item_docs_from_rows` adds what the
@@ -45,7 +45,6 @@ from podcast_scraper.db.schema import (
     segments,
     sources,
 )
-from podcast_scraper.kg.as_v3 import document_variant
 from podcast_scraper.languages import primary_language, TARGET_LANGUAGE
 from podcast_scraper.search.corpus_scope import normalize_feed_id, vector_doc_scope_tag
 from podcast_scraper.search.indexer import (
@@ -63,10 +62,6 @@ UNTITLED = "(untitled)"
 
 #: The KG 2.x node type of an ``entities.type``, the names ``indexer._kg_vector_row`` reads.
 _NODE_TYPE = {"person": "Person", "org": "Organization", "topic": "Topic", "object": "Object"}
-
-#: The ``<base>.txt`` name only ``document_variant`` reads it for: with the item's language it says
-#: whether the canonical body is ``raw`` or the ``en`` render of a translated episode.
-_CANONICAL_NAME = "transcript.txt"
 
 
 def _kg_rows(
@@ -241,16 +236,15 @@ def _docs(
     )
 
     variants = _served_variants(conn, item_id)
-    # A translated episode's source body is the ``raw`` document (``<base>.<lang>.txt``); its
-    # presence is the swap having happened (``translation.artifacts.translation_swap_happened``).
-    source_document = (
-        variants.get("raw") if episode_language not in (None, TARGET_LANGUAGE) else None
-    )
-    chunk_language = TARGET_LANGUAGE if source_document is not None else episode_language
+    # An ``en`` document is the swap having happened (``translation_swap_happened``): the English
+    # render is the analysis body and the ``raw`` document (``<base>.<lang>.txt``) the source
+    # layer. A never-translated episode has its one body ``raw`` (``corpus_documents.file_variant``)
+    # in its own language, and no source layer, as the file build indexes it.
+    translated = "en" in variants and episode_language not in (None, TARGET_LANGUAGE)
+    source_document = variants.get("raw") if translated else None
+    chunk_language = TARGET_LANGUAGE if translated else episode_language
 
-    analysis = variants.get("adfree") or variants.get(
-        document_variant(_CANONICAL_NAME, episode_language)
-    )
+    analysis = variants.get("adfree") or variants.get("en" if translated else "raw")
     if analysis is not None:
         text, times = _body_and_times(conn, item_id, analysis)
         if text.strip():
@@ -267,7 +261,7 @@ def _docs(
                     timestamps=times,
                 )
             )
-    if source_document is not None and chunk_language == TARGET_LANGUAGE:
+    if source_document is not None:
         text, times = _body_and_times(conn, item_id, source_document)
         if text.strip():
             rows.extend(
