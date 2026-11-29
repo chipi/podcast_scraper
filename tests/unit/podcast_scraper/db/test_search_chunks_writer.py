@@ -172,6 +172,56 @@ def test_an_untranslated_item_in_another_language_is_cut_against_its_raw_documen
     )
 
 
+def test_the_chunks_are_cut_against_the_document_nothing_supersedes_not_the_highest_version(
+    db: Any, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Version 2 supersedes version 3, which supersedes the synced version 1: the served document
+    is version 2, which holds the chunked body; the highest version holds another."""
+    import hashlib
+
+    from podcast_scraper.db.schema import documents
+
+    run, meta, doc = _episode(tmp_path)
+    item_id = _item_with_documents(db, run, doc)
+
+    def _version(c: Connection, version: int, supersedes: int, body: str) -> int:
+        document_id = int(
+            c.execute(
+                insert(documents)
+                .values(
+                    item_id=item_id,
+                    kind="transcript",
+                    variant="raw",
+                    version=version,
+                    supersedes_id=supersedes,
+                    change_kind=RETRANSCRIBED,
+                    body_sha256=hashlib.sha256(body.encode("utf-8")).hexdigest(),
+                )
+                .returning(documents.c.document_id)
+            ).scalar_one()
+        )
+        c.execute(
+            insert(segments),
+            [
+                {"item_id": item_id, "document_id": document_id, "seq": n, "text": line}
+                for n, line in enumerate(body.splitlines(keepends=True))
+            ],
+        )
+        return document_id
+
+    with db.begin() as c:
+        first = c.execute(
+            select(documents.c.document_id).where(documents.c.item_id == item_id)
+        ).scalar_one()
+        served = _version(c, 2, _version(c, 3, first, "Another body.\n"), BODY)
+    rows, _ = _chunks(run, meta, doc)
+    assert sync_episode_chunks(doc, chunked_bodies(run, meta, doc, rows), "en") == "written"
+    stored = conn.execute(
+        select(search_chunks.c.document_id).where(search_chunks.c.item_id == item_id)
+    ).scalars()
+    assert set(stored) == {served}
+
+
 def test_a_body_the_pipeline_has_not_synced_is_stale_and_not_cut(
     db: Any, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

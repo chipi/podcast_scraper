@@ -42,6 +42,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import leases
 from podcast_scraper.db.corpus_keys import item_natural_id, KeyNotDerivable, source_natural_id
+from podcast_scraper.db.graph import _current
 from podcast_scraper.db.importers.corpus_documents import file_variant
 from podcast_scraper.db.schema import content_items, documents, search_chunks, segments
 from podcast_scraper.db.settings import pipeline_is_configured
@@ -81,17 +82,17 @@ class ChunksFailed(RuntimeError):
 def _served_document(
     conn: Connection, item_id: int, variant: str
 ) -> Optional[tuple[int, Optional[str]]]:
+    # The served document is the one nothing supersedes (``graph._current``), not the highest
+    # version: one served-document rule for every reader (database, 2026-11-29).
     row = conn.execute(
-        select(documents.c.document_id, documents.c.body_sha256)
-        .where(
+        select(documents.c.document_id, documents.c.body_sha256).where(
             and_(
                 documents.c.item_id == item_id,
                 documents.c.kind == TRANSCRIPT,
                 documents.c.variant == variant,
+                _current(documents),
             )
         )
-        .order_by(documents.c.version.desc())
-        .limit(1)
     ).first()
     return (row[0], row[1]) if row else None
 
