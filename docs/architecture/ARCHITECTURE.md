@@ -671,6 +671,7 @@ readers pinned to the prior version keep resolving their fragments through the r
 **Modules (implemented):**
 
 - `search/two_tier_indexer.py` — native two-tier (segment + insight + aux) LanceDB index build
+- `search/two_tier_rows.py` — the build's entry point (`build_index_from_corpus_rows`, `build_two_tier_index_from_rows`): reads each item from the corpus database in one REPEATABLE READ transaction, prunes a re-indexed item to exactly what it emitted, keeps per-item fingerprints in `corpus.index_fingerprints` and vectors in `corpus.embeddings` (reused through `db.embeddings.get_or_embed`). No file build fallback; needs `PODCAST_DATABASE_PIPELINE_RW_URL`
 - `search/backends/lancedb_backend.py` — LanceDB BM25 + vector backend
 - `search/retrieval.py` — `RetrievalLayer` (signals → RRF → compound dedup)
 - `search/hybrid_search.py` — live hybrid bridge (no FAISS fallback; missing index → `no_index`)

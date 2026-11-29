@@ -95,15 +95,14 @@ builder and **not** committed (`metadata.json` is gitignored). They are built at
 test time, once, by `tests/integration/conftest.py` behind a cross-process lock,
 and skipped entirely when the embedding model is unavailable.
 
-If you changed the episode set, delete the incremental ledger first:
-
-```bash
-rm -f tests/fixtures/app-validation-corpus/v3/search/episode_fingerprints.json
-```
-
-With that file in place the indexer treats every episode as already indexed,
-**writes nothing, and exits 0** — so a grown corpus gets an index of the old size
-and nothing reports it.
+The index is built from corpus database rows, not the files: the corpus is imported
+into a database first (`cli db upgrade --plane player`, then `cli db import-corpus
+--root <corpus>`) and `index-two-tier` runs with `PODCAST_DATABASE_PIPELINE_RW_URL`
+set. `make build-app-validation-index` does both in a throwaway database. The
+incremental ledger is the `corpus.index_fingerprints` table (the old
+`search/episode_fingerprints.json` sidecar is gone); if you changed the episode set,
+delete `search/lance_index` (an index directory with no `index_meta` is rebuilt in
+full).
 
 ---
 

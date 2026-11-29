@@ -143,6 +143,13 @@ coupling. The test layers below build it at module setup via
 cleanly if the embedding model isn't available (model-less unit CI). It runs fully in the ML
 tier / locally.
 
+The build reads corpus database rows, not the files, and needs `PODCAST_DATABASE_PIPELINE_RW_URL`
+(without it: `NoCorpusDatabase`). The corpus is imported first: `cli db upgrade --plane player`,
+then `cli db import-corpus --root <corpus>`. `make build-app-validation-index` does both in a
+throwaway database (`scripts/tools/dev_db.py`; outside CI it refuses when `PODCAST_DATABASE_URL`
+is set). `scripts/tools/count_indexed_episodes.py` counts podcast episodes only: news articles
+are indexed by the news build and are not recorded in `search/metadata.json`.
+
 ## Regenerate
 
 ```sh
@@ -171,7 +178,7 @@ and run-log lines alone are not a change). On an up-to-date fixture it reports 0
 
 ```sh
 S=$(mktemp -d); cp -R tests/fixtures/app-validation-corpus/v3 $S/v3
-rm -rf $S/v3/search/lance_index $S/v3/search/episode_fingerprints.json
+rm -rf $S/v3/search/lance_index
 HF_HUB_OFFLINE=1 .venv/bin/python scripts/build_app_validation_corpus.py --output $S
 .venv/bin/python scripts/tools/realign_fixture_gi.py --corpus $S/v3 --apply  # GI + envelopes
 .venv/bin/python scripts/tools/realign_fixture_gi.py --corpus $S/v3          # must change 0

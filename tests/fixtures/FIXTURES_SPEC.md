@@ -311,13 +311,17 @@ platform (`uv pip install lancedb` → "no wheels with a matching platform tag
 `manylinux_2_28_x86_64`, so **`make index-two-tier-docker`** builds it one layer down, in the
 container, against the repo's own `src/` rather than the image's baked copy.
 
-Two traps that target now guards:
+Traps the target guards against:
 
-- **Delete `episode_fingerprints.json` with the index.** The indexer skips episodes whose
-  fingerprint is unchanged, so leaving the sidecar behind yields a silently EMPTY index —
-  `episodes=36 segments=0 insights=0 aux=0` — that still exits 0. This has happened once already.
-  Always read the per-tier counts; a healthy rebuild of this corpus prints
-  `episodes=36 segments=131 insights=124 aux=716`.
+- **The index is built from database rows, not files.** `index-two-tier` needs
+  `PODCAST_DATABASE_PIPELINE_RW_URL`; the corpus is imported first (`cli db upgrade --plane player`,
+  `cli db import-corpus --root <corpus>`), which the target does in a throwaway Postgres on its own
+  docker network. There is no `search/episode_fingerprints.json` sidecar: per-item fingerprints are
+  rows of `corpus.index_fingerprints`, and an index directory with no `index_meta` is treated as
+  fresh, so deleting `lance_index` rebuilds everything.
+- **Read the per-tier counts.** A build can exit 0 on an EMPTY index
+  (`episodes=36 segments=0 insights=0 aux=0`, seen once with the old sidecar). A healthy rebuild of
+  this corpus prints `episodes=36 segments=131 insights=124 aux=716`.
 - **Colima mounts the host read-only**, so the corpus is staged into a named volume and copied
   back, not bind-mounted.
 

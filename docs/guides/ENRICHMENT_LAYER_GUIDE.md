@@ -785,6 +785,10 @@ make topic-clusters CORPUS_DIR=<corpus-dir>       # the extension's Makefile; ne
 make index-two-tier-docker CORPUS_DIR=<corpus-dir>  # if the index itself is stale
 ```
 
+The index is built from the corpus database rows: `index-two-tier` needs
+`PODCAST_DATABASE_PIPELINE_RW_URL`, and `index-two-tier-docker` imports the corpus into a throwaway
+Postgres first.
+
 Leave `THRESHOLD` unset. Unset means the CLI applies
 `search/topic_clusters.DEFAULT_TOPIC_CLUSTER_THRESHOLD`; passing a literal is how
 the 0.75 → 0.70 retune stayed inert for a release (the make target pinned the old
