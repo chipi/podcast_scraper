@@ -342,6 +342,10 @@ ingestion_runs = Table(
     _created_at(),
     Column("summary", JSONB, nullable=True),
     UniqueConstraint("natural_id", name="ingestion_runs_natural_id_key"),
+    # corpus_0022: ``stale`` is a run whose process died before it closed the row.
+    CheckConstraint(
+        "status IN ('running', 'succeeded', 'failed', 'stale')", name="ingestion_runs_status_check"
+    ),
     Index("ingestion_runs_created_idx", text("created_at DESC")),
     Index("ingestion_runs_source_idx", "source_id"),
 )
@@ -424,6 +428,11 @@ jobs = Table(
     Column("detail", JSONB, nullable=True),
     Column("finished_at", DateTime(timezone=True), nullable=True),
     UniqueConstraint("natural_id", name="jobs_natural_id_key"),
+    # corpus_0022: the job registry's statuses (``server/jobs.py``).
+    CheckConstraint(
+        "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'stale')",
+        name="jobs_status_check",
+    ),
     Index("jobs_created_idx", text("created_at DESC")),
 )
 

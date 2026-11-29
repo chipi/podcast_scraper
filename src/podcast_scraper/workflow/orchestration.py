@@ -1796,6 +1796,23 @@ def _finalize_run_index(
         return None, None
 
 
+def _run_key(cfg: config.Config, effective_output_dir: str) -> str:
+    """The run's ``ingestion_runs`` key: its ``--run-id``, else its run directory's name (both
+    known at its start; ``run.json``'s own ``run_id`` is stamped at its end when none was given)."""
+    return cfg.run_id or os.path.basename(os.path.normpath(effective_output_dir))
+
+
+def _open_run_row(cfg: config.Config, effective_output_dir: str) -> None:
+    """The run's row, ``running`` from its start (none for a dry run, as for ``run.json``)."""
+    if cfg.dry_run:
+        return
+    from podcast_scraper.db import ingestion_runs
+
+    ingestion_runs.record_run(
+        _run_key(cfg, effective_output_dir), cfg.rss_url, status=ingestion_runs.RUNNING
+    )
+
+
 def _finalize_run_summary(
     cfg: config.Config,
     run_manifest: Optional[Any],
@@ -1819,6 +1836,14 @@ def _finalize_run_summary(
             output_dir=effective_output_dir,
             run_id=cfg.run_id,
             failure_summary=failure_summary,
+        )
+        from podcast_scraper.db import ingestion_runs
+
+        ingestion_runs.record_run(
+            _run_key(cfg, effective_output_dir),
+            cfg.rss_url,
+            status=ingestion_runs.summary_status(run_summary),
+            summary=run_summary,
         )
         path = save_run_summary(run_summary, effective_output_dir)
         return os.path.abspath(path)
@@ -3187,6 +3212,7 @@ def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
         )
     cfg, effective_output_dir, run_suffix, full_config_string, pipeline_metrics = _begin_run(cfg)
     _corpus_deferred("retry_deferred", cfg.output_dir)
+    _open_run_row(cfg, effective_output_dir)
 
     monitor_proc: Optional[Any] = None
     py_spy_stop: Optional[Callable[[], None]] = None
