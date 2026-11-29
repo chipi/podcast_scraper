@@ -122,3 +122,18 @@ def test_a_status_outside_the_set_is_refused_by_the_database(
     with pytest.raises(IntegrityError, match="jobs_status_check"):
         with db.begin() as conn:
             conn.execute(insert(jobs).values(natural_id="j", kind="corpus_reindex", status="done"))
+
+
+def test_a_summary_value_json_cannot_encode_is_stored_as_run_json_stores_it(db: Engine) -> None:
+    from datetime import datetime, timezone
+    from pathlib import Path
+
+    when = datetime(2026, 11, 29, 21, 0, tzinfo=timezone.utc)
+    body = {**_summary(), "manifest": {"started": when, "output_dir": Path("/corpus/run_1")}}
+    status = ingestion_runs.summary_status(body)
+    assert ingestion_runs.record_run("job-1", FEED, status=status, summary=body) == "written"
+    [row] = _rows(db)
+    assert (row.status, row.summary["manifest"]) == (
+        "succeeded",
+        {"started": str(when), "output_dir": "/corpus/run_1"},
+    )

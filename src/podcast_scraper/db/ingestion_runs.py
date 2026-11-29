@@ -19,6 +19,7 @@ a failure is logged and counted, and raised only with ``PODCAST_CORPUS_WRITE_STR
 from __future__ import annotations
 
 import collections
+import json
 import logging
 from typing import Any, Mapping, Optional
 
@@ -95,7 +96,9 @@ def record_run(
             if source_id is not None:
                 values["source_id"] = source_id
             if summary is not None:
-                values["summary"] = dict(summary)
+                # Encoded as run.json is (``run_summary.save_run_summary``, ``default=str``): a
+                # value JSON cannot encode would fail the end write and leave the row running.
+                values["summary"] = json.loads(json.dumps(summary, default=str))
             if status != RUNNING:
                 values["finished_at"] = func.now()
             stmt = insert(ingestion_runs).values(**values)
