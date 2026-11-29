@@ -38,9 +38,11 @@ The rules, settled with the database session (tracker ``w-public``, ``note_rules
   refused: moving or merging items is a migration.
 - A body that equals the newest version's writes nothing. What a different body does is the
   content type's policy (:data:`DOCUMENT_VERSIONS`, the operator, 2026-11-29): a podcast's
-  replaces its document in place (the same row, its segments cut again, and its search chunks,
-  insights and evidence deleted in the same transaction, since they point into the old body; the
-  GI sync after it writes the GI rows again); a news article's is a new version that supersedes
+  replaces its document in place (the same row, its segments cut again and its search chunks
+  deleted in the same transaction, since they point into the old body). Its insights and evidence
+  are left to the GI sync after it, which rewrites them keeping their ids, so the published
+  insight clusters (``cluster_members``, ON DELETE CASCADE) keep them; a news article's is a new
+  version that supersedes
   it, keeping the old version's segments. ``change_kind`` is ``created`` on version 1 and the
   caller's cause on a later one or a replace; ``version`` counts both.
 - A failure is logged and counted before the cut-over; with ``PODCAST_CORPUS_WRITE_STRICT`` set
@@ -101,8 +103,6 @@ from podcast_scraper.db.importers.corpus_documents import (
 from podcast_scraper.db.schema import (
     content_items,
     documents,
-    evidence,
-    insights,
     item_cards,
     search_chunks,
     segments,
@@ -526,7 +526,7 @@ def artifact_paths(metadata_path: Path) -> tuple[Optional[Path], Optional[Path]]
 DOCUMENT_VERSIONS: Mapping[str, bool] = {PODCAST_EPISODE: False, NEWS_ARTICLE: True}
 
 #: Every table holding rows cut from a document's body, by ``(item_id, document_id)``.
-_CUT_FROM_BODY = (search_chunks, evidence, insights, segments)
+_CUT_FROM_BODY = (search_chunks, segments)
 
 
 def keeps_versions(conn: Connection, item_id: int) -> bool:
@@ -542,9 +542,12 @@ def keeps_versions(conn: Connection, item_id: int) -> bool:
 
 
 def _clear_cut_rows(conn: Connection, item_id: int, document_id: int) -> None:
-    """Delete every row cut from the document's body (its segments, search chunks, insights and
-    evidence), so none points into a body that is replaced. The GI rows are written again by
-    their own sync of the same run (Common's ``artifact_rows`` hook, after this one)."""
+    """Delete the rows the platform cut from the document's body (its segments and search chunks),
+    so none points into a body that is replaced. Insights and evidence are not deleted: deleting
+    an insight drops it from every published insight cluster (``cluster_members`` cascades), and
+    the GI sync of the same run (Common's ``artifact_rows`` hook, after this one, in its own
+    transaction) rewrites them keeping their ids. Until it does, evidence names the old body's
+    segment range."""
     for table in _CUT_FROM_BODY:
         conn.execute(
             delete(table).where(
@@ -686,7 +689,7 @@ def _outcome(synced: Sequence[SyncedDocument]) -> str:
 
 
 #: The outcomes in which the item's rows are written or already right: the artifact hooks run (and
-#: after ``replaced``, Common's GI sync writes again the insights and evidence the replace cleared).
+#: after ``replaced``, Common's GI sync rewrites the insights and evidence the replace kept).
 ROWS_KEPT = ("written", "superseded", "replaced", "unchanged", "no_files")
 
 

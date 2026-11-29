@@ -29,6 +29,10 @@ from podcast_scraper.db.importers.corpus_documents import (
     TranscriptFile,
 )
 from podcast_scraper.db.schema import (
+    cluster_builds,
+    cluster_ids,
+    cluster_members,
+    clusters,
     corpus_metadata,
     corpus_revision,
     documents,
@@ -132,7 +136,8 @@ def test_a_podcasts_new_body_replaces_its_document_and_everything_cut_from_the_o
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     """The operator, 2026-11-29: a podcast keeps no versions. The same row takes the new body and
-    its segments; the chunks, insights and evidence that pointed into the old body are gone."""
+    its segments; the chunks that pointed into the old body are gone. Its insights and evidence
+    are left to the GI sync, which rewrites them keeping their ids."""
     _write(tmp_path, BASE + ".txt", "Old words.\n")
     item = _item(conn, _source(conn))
     [old] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
@@ -150,9 +155,47 @@ def test_a_podcasts_new_body_replaces_its_document_and_everything_cut_from_the_o
     assert _cut_from(conn, item, new.document_id) == {
         "segments": new.segments,
         "search_chunks": 0,
-        "insights": 0,
-        "evidence": 0,
+        "insights": 1,
+        "evidence": 1,
     }
+    conn.rollback()
+
+
+def test_a_replace_keeps_the_items_insights_in_the_published_insight_cluster(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """database's review of #2689: ``cluster_members.insight_id`` cascades, so a replace that
+    deleted the insights dropped them from the published build, which never got them back."""
+    _write(tmp_path, BASE + ".txt", "Old words.\n")
+    item = _item(conn, _source(conn))
+    [old] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    _rows_on(conn, item, old.document_id)
+    insight = conn.execute(
+        select(insights.c.insight_id).where(insights.c.natural_id == "insight:a")
+    ).scalar_one()
+    build = conn.execute(
+        insert(cluster_builds)
+        .values(rule_version="t", state="published")
+        .returning(cluster_builds.c.build_id)
+    ).scalar_one()
+    cluster = conn.execute(
+        insert(cluster_ids)
+        .values(kind="insight", natural_id="ic:t")
+        .returning(cluster_ids.c.cluster_id)
+    ).scalar_one()
+    conn.execute(
+        insert(clusters).values(build_id=build, cluster_id=cluster, kind="insight", label="t")
+    )
+    conn.execute(
+        insert(cluster_members).values(build_id=build, cluster_id=cluster, insight_id=insight)
+    )
+    _write(tmp_path, BASE + ".txt", "New words.\n")
+    [new] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    assert new.replaced
+    members = conn.execute(
+        select(cluster_members.c.insight_id).where(cluster_members.c.build_id == build)
+    ).scalars()
+    assert list(members) == [insight]
     conn.rollback()
 
 
