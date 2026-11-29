@@ -594,6 +594,11 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
         consensus = intents.corpus_list_rows(conn, "topic_consensus", ["person:ann"])
     assert len(seen) == 2
     assert [(r["natural_id"], r["output"]["trend_score"]) for r in velocity] == [("topic:ai", 1.5)]
+    with _statements(conn) as seen:
+        every = intents.entity_enrichments(conn, "temporal_velocity", None)
+    assert len(seen) == 1 and every == velocity
+    assert intents.entity_enrichments(conn, "temporal_velocity", []) == []
+    assert intents.entity_enrichments(conn, "no_such_enricher", None) == []
     assert [r["row"]["agree"] for r in consensus] == [2, 3]  # either side, in the file's order
     assert [
         r["row"]["agree"] for r in intents.corpus_list_rows(conn, "topic_consensus", ["person:cy"])

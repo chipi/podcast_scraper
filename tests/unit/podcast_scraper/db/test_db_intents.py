@@ -185,6 +185,27 @@ def test_catalog_items_are_the_served_items_of_the_types_asked_in_one_statement(
     conn.rollback()
 
 
+def test_an_items_type_attrs_are_read_by_id_in_one_statement(
+    conn: Connection,  # noqa: F811
+) -> None:
+    source = _source(conn, raw_feed_id="feed-a")
+    media = {"media_url": "https://example.test/1.mp3", "media_type": "audio/mpeg"}
+    one = _item(conn, source, "1", served=1, type_attrs=media)
+    two = _item(conn, source, "2", served=0, type_attrs={"media_id": "m-2"})
+    _item(conn, source, "3", served=1, type_attrs={"media_id": "m-3"})
+    with _statements(conn) as seen:
+        found = intents.item_type_attrs(conn, [two, one, 999_999, one])
+    assert len(seen) == 1
+    assert [(r["item_id"], r["slug"], r["type_attrs"]) for r in found] == [
+        (one, "slug-1", media),
+        (two, "slug-2", {"media_id": "m-2"}),
+    ]
+    with _statements(conn) as seen:
+        assert intents.item_type_attrs(conn, []) == []
+    assert seen == []
+    conn.rollback()
+
+
 def _entity(
     conn: Connection, natural_id: str, canonical: Optional[int] = None  # noqa: F811
 ) -> int:
