@@ -9,15 +9,17 @@ A cut ends where its segment's text ends: the characters between two segments (a
 speaker label) belong to the turn after them, text before the first segment to cut 0 and text
 after the last to the last cut. A segment's span is its ``char_start``/``char_end`` when every
 segment has a usable pair (the ad-free base), else where its text is found in the body searching
-forward from the previous one; a segment whose text is not found has no cut of its own, and its
-text joins the next. With no segments, or none found, the body is cut one line per segment with no
-times.
+forward from the previous one, past the turn's speaker label (its ``speaker_label``, or a
+diarization ``SPEAKER_<n>`` when it has none) so a short text is not found inside the label; a
+segment whose text is not found has no cut of its own, and its text joins the next. With no
+segments, or none found, the body is cut one line per segment with no times.
 """
 
 from __future__ import annotations
 
 import bisect
 import math
+import re
 from dataclasses import dataclass
 from typing import Any, Mapping, Optional, Sequence
 
@@ -74,12 +76,34 @@ def _explicit_ends(body: str, segments: Sequence[Mapping[str, Any]]) -> Optional
     return ends
 
 
+_SPACE = re.compile(r"\s*")
+_DIARIZED_LABEL = re.compile(r"SPEAKER(?:_\d+)?: ")
+
+
+def _past_label(body: str, pos: int, label: str) -> int:
+    """``pos`` moved past a turn's ``<label>: `` when the body has one there, else ``pos``.
+
+    A short entry ("on", "A") searched from ``pos`` was found inside the next line's label
+    ("Llion Jones:", "SPEAKER_03:"), and a speaker saying their own name was found in their
+    label: 141 cuts of snapshot-prod-20261129 split a label. A text not found past the label (an
+    entry whose own text starts with one) is searched for from ``pos``, as before."""
+    at = _SPACE.match(body, pos).end()  # type: ignore[union-attr]
+    if label and body.startswith(label + ": ", at):
+        return at + len(label) + 2
+    diarized = _DIARIZED_LABEL.match(body, at)
+    return diarized.end() if diarized else pos
+
+
 def _found_ends(body: str, segments: Sequence[Mapping[str, Any]]) -> list[Optional[int]]:
     ends: list[Optional[int]] = []
     pos = 0
     for segment in segments:
         text = str(segment.get("text") or "").strip()
-        at = body.find(text, pos) if text else -1
+        label = str(segment.get("speaker_label") or "").strip()
+        past = _past_label(body, pos, label)
+        at = body.find(text, past) if text else -1
+        if at < 0 and text and past != pos:
+            at = body.find(text, pos)
         if at < 0:
             ends.append(None)
             continue
