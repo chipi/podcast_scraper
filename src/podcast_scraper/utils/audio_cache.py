@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Optional, TYPE_CHECKING
 
 from .. import config_constants
-from .corpus_media import AUDIO_MEDIA_EXTENSIONS
+from .corpus_media import AUDIO_LOOKUP_EXTENSIONS
 from .path_validation import safe_relpath_under_corpus_root
 
 if TYPE_CHECKING:
@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 IN_CORPUS_AUDIO_CACHE_REL = ".podcast_scraper/audio-cache"
 
 # Extensions probed on lookup (known audio + a generic fallback).
-_LOOKUP_EXTENSIONS = tuple(AUDIO_MEDIA_EXTENSIONS) + (".bin",)
+_LOOKUP_EXTENSIONS = AUDIO_LOOKUP_EXTENSIONS
 
 
 def resolve_cache_root(cfg, effective_output_dir: Optional[str]) -> Optional[Path]:
