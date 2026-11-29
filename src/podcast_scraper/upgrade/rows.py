@@ -776,6 +776,7 @@ def gate_report(
         "rows_changed": receipts,
         "rows_changed_by_table": result["receipts_by_table"],
         "apply_message": result["message"],
+        "apply_counts": result.get("counts", {}),
         "verify": result["verify"],
         "snapshot": snapshot,
         "applied_before": sorted(applied),

@@ -740,6 +740,7 @@ def test_the_gate_measures_and_writes_nothing(
     assert BUILD_OUTCOME_KEYS <= set(report)
     assert (report["computed_class"], report["rows_changed"]) == ("full", 3)
     assert report["rows_changed_by_table"] == {"content_items": 1, "item_cards": 2}
+    assert report["apply_counts"] == {"items": 3}
     assert report["episode_deltas"] == {"item:1": {"titled_one": 1}}
     assert report["gating_moves"] == {"titled_one": 1}
     assert [p["meta"] for p in report["plan"]] == ["item:1", "item:2", "item:3"]
