@@ -20,8 +20,10 @@ AP-04, AP-23):
 - the Player's transcript reads (nf-r-player): the segments of an item's served transcript of
   one variant, an item's sidecars by kind, and the corpus revision as the cache token;
 - enrichment outputs of each enricher's published build: the corpus output, an item's, an
-  entity's (``person_web``, ``org_web``), and the entity pairs touching some entities
-  (``topic_similarity``, ``guest_coappearance``, ``topic_cooccurrence_corpus``);
+  entity's (``person_web``, ``org_web``, ``temporal_velocity``), the entity pairs touching some
+  entities (``topic_similarity``, ``guest_coappearance``, ``topic_cooccurrence_corpus``), and a
+  corpus list's rows naming some entities (``topic_consensus``), which ``/corpus/entity-signals``
+  reads;
 - the published cluster build (player's storyline and theme reads): the clusters of one kind, the
   clusters some topics belong to, and the build's id changes.
 
@@ -39,6 +41,7 @@ from sqlalchemy import (
     any_,
     case,
     cast,
+    column,
     func,
     literal,
     or_,
@@ -885,6 +888,44 @@ def entity_pairs_of(
             or_(a.c.natural_id.in_(keys), b.c.natural_id.in_(keys)),
         )
         .order_by(a.c.natural_id, b.c.natural_id)
+    )
+    return _rows(conn, statement)
+
+
+#: The corpus outputs whose list rows a caller filters by entity: enricher id to the list's key
+#: and the keys that name an entity in a row. Fixed here; no caller names a key.
+CORPUS_LISTS = {"topic_consensus": ("consensus", ("person_a_id", "person_b_id"))}
+
+
+def corpus_list_rows(
+    conn: Connection, enricher_id: str, natural_ids: Sequence[str]
+) -> list[dict[str, Any]]:
+    """The rows of one enricher's published corpus output list (:data:`CORPUS_LISTS`) that name
+    any of these entities (written ids) under one of its entity keys, in the file's order, each as
+    ``row``. Written ids, not canonicals: a caller that merges a person's members passes them all
+    and turns each row, as :func:`entity_pairs_of`'s callers do. One statement."""
+    if enricher_id not in CORPUS_LISTS:
+        raise ValueError(f"{enricher_id!r} has no list read by entity")
+    keys = _keys(natural_ids, "natural ids")
+    if not keys:
+        return []
+    list_key, id_keys = CORPUS_LISTS[enricher_id]
+    listed = enrichment_outputs.c.output[list_key]
+    array = case((func.jsonb_typeof(listed) == "array", listed), else_=literal([], JSONB))
+    elements = (
+        func.jsonb_array_elements(array)
+        .table_valued(column("value", JSONB), with_ordinality="ordinality")
+        .lateral("element")
+    )
+    statement = (
+        _published_outputs("corpus")
+        .with_only_columns(elements.c.value.label("row"))
+        .join(elements, true())
+        .where(
+            enrichment_outputs.c.enricher_id == enricher_id,
+            or_(*[elements.c.value[k].astext.in_(keys) for k in id_keys]),
+        )
+        .order_by(elements.c.ordinality)
     )
     return _rows(conn, statement)
 
