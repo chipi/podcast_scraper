@@ -211,7 +211,8 @@ def _item(conn: Connection, source_id: int, n: str = "1", **fields: object) -> i
         "slug": f"slug-{n}",
         "source_id": source_id,
         "external_item_id": f"ext-{n}",
-        "content_type": "podcast",
+        # The value the writers write (``content_types.item_content_type``).
+        "content_type": "podcast_episode",
         "title": f"Episode {n}",
         **fields,
     }

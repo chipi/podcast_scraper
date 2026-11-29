@@ -155,7 +155,7 @@ def test_newest_items_of_a_content_type(conn: Connection) -> None:  # noqa: F811
     source = _source(conn)
     podcast = _item(conn, source, "p", served=1, published_at=T0)
     _item(conn, source, "n", served=1, published_at=T0, content_type="news_article")
-    found = intents.newest_items(conn, content_type="podcast")
+    found = intents.newest_items(conn, content_type="podcast_episode")
     assert [r["item_id"] for r in found] == [podcast]
     conn.rollback()
 
@@ -175,7 +175,7 @@ def test_catalog_items_are_the_served_items_of_the_types_asked_in_one_statement(
     _item(conn, source, "2", served=0)
     _item(conn, source, "3", served=1, content_type="news_article")
     with _statements(conn) as seen:
-        found = intents.catalog_items(conn, {"podcast"})
+        found = intents.catalog_items(conn, {"podcast_episode"})
     assert len(seen) == 1
     assert [r["item_id"] for r in found] == [served]
     row = found[0]

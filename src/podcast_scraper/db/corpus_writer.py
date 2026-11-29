@@ -36,9 +36,13 @@ The rules, settled with the database session (tracker ``w-public``, ``note_rules
   The other ``has_*`` flags, the publisher and the artwork are their writers'. An item whose
   stored source differs, or whose slug or ``(source_id, external_item_id)`` is another item's, is
   refused: moving or merging items is a migration.
-- A body that equals the newest version's writes nothing. A different body is a new version that
-  supersedes it, keeping the old version's segments; ``change_kind`` is ``created`` on version 1
-  and the caller's cause on the later ones.
+- A body that equals the newest version's writes nothing. What a different body does is the
+  content type's policy (:data:`DOCUMENT_VERSIONS`, the operator, 2026-11-29): a podcast's
+  replaces its document in place (the same row, its segments cut again, and its search chunks,
+  insights and evidence deleted in the same transaction, since they point into the old body; the
+  GI sync after it writes the GI rows again); a news article's is a new version that supersedes
+  it, keeping the old version's segments. ``change_kind`` is ``created`` on version 1 and the
+  caller's cause on a later one or a replace; ``version`` counts both.
 - A failure is logged and counted before the cut-over; with ``PODCAST_CORPUS_WRITE_STRICT`` set
   it fails the item.
 
@@ -63,6 +67,7 @@ from sqlalchemy import and_, delete, exists, func, insert, or_, select, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
+from podcast_scraper.content_types import PODCAST_EPISODE
 from podcast_scraper.db import audio_fingerprints, leases
 from podcast_scraper.db.corpus_cards import card_row, FLAGS
 from podcast_scraper.db.corpus_keys import (
@@ -70,6 +75,7 @@ from podcast_scraper.db.corpus_keys import (
     is_news,
     item_natural_id,
     KeyNotDerivable,
+    NEWS_ARTICLE,
     raw_feed_id,
     source_natural_id,
 )
@@ -92,7 +98,16 @@ from podcast_scraper.db.importers.corpus_documents import (
     transcript_files,
     TranscriptFile,
 )
-from podcast_scraper.db.schema import content_items, documents, item_cards, segments, sources
+from podcast_scraper.db.schema import (
+    content_items,
+    documents,
+    evidence,
+    insights,
+    item_cards,
+    search_chunks,
+    segments,
+    sources,
+)
 from podcast_scraper.db.settings import pipeline_is_configured
 from podcast_scraper.document_cut import cut_body, DocumentCutError, paragraph_cuts
 from podcast_scraper.languages import episode_language
@@ -173,6 +188,8 @@ class SyncedDocument:
     version: int
     segments: int
     written: bool
+    #: Written over its own row, the earlier body gone (a type without versions).
+    replaced: bool = False
 
 
 def _strict() -> bool:
@@ -502,6 +519,40 @@ def artifact_paths(metadata_path: Path) -> tuple[Optional[Path], Optional[Path]]
     )
 
 
+#: Whether a content type keeps its documents' earlier versions (the operator, 2026-11-29): a
+#: podcast's changed transcript replaces its document in place, and a news article's later body
+#: is a new version that supersedes it (CRFC-006). A type not here is refused, so each new type
+#: states its policy when it is added.
+DOCUMENT_VERSIONS: Mapping[str, bool] = {PODCAST_EPISODE: False, NEWS_ARTICLE: True}
+
+#: Every table holding rows cut from a document's body, by ``(item_id, document_id)``.
+_CUT_FROM_BODY = (search_chunks, evidence, insights, segments)
+
+
+def keeps_versions(conn: Connection, item_id: int) -> bool:
+    """:data:`DOCUMENT_VERSIONS` for the item's content type; refuses a type it does not name."""
+    content_type = conn.execute(
+        select(content_items.c.content_type).where(content_items.c.item_id == item_id)
+    ).scalar_one()
+    if content_type not in DOCUMENT_VERSIONS:
+        raise DocumentRefused(
+            f"content type {content_type!r} states no document version policy (DOCUMENT_VERSIONS)"
+        )
+    return DOCUMENT_VERSIONS[content_type]
+
+
+def _clear_cut_rows(conn: Connection, item_id: int, document_id: int) -> None:
+    """Delete every row cut from the document's body (its segments, search chunks, insights and
+    evidence), so none points into a body that is replaced. The GI rows are written again by
+    their own sync of the same run (Common's ``artifact_rows`` hook, after this one)."""
+    for table in _CUT_FROM_BODY:
+        conn.execute(
+            delete(table).where(
+                and_(table.c.item_id == item_id, table.c.document_id == document_id)
+            )
+        )
+
+
 def _segment_count(conn: Connection, item_id: int, document_id: int) -> int:
     count: int = conn.execute(
         select(func.count()).where(
@@ -530,6 +581,7 @@ def sync_documents(
     to the metadata's ``body_sha256`` when one is given, as the importer writes it."""
     if change_kind not in CHANGE_KINDS:
         raise ValueError(f"change_kind {change_kind!r} is not one of {CHANGE_KINDS}")
+    versioned = keeps_versions(conn, item_id)
     synced: list[SyncedDocument] = []
     for file in files:
         body = read_body(file.path)
@@ -553,22 +605,39 @@ def sync_documents(
         except (DocumentCutError, ValueError) as exc:
             raise DocumentRefused(f"{file.path.name}: {exc}") from exc
         version = 1 if newest is None else newest[1] + 1
-        document_id = conn.execute(
-            insert(documents)
-            .values(
-                item_id=item_id,
-                kind=kind,
-                variant=file.variant,
-                version=version,
-                supersedes_id=None if newest is None else newest[0],
-                change_kind=CREATED if newest is None else change_kind,
-                body_sha256=digest,
-                fetched_at=fetched_at,
-                extraction=extraction,
-                extractor_version=extractor_version,
+        if newest is not None and not versioned:
+            # In place: the same row, its version counting the replacements, nothing superseded.
+            document_id = newest[0]
+            _clear_cut_rows(conn, item_id, document_id)
+            conn.execute(
+                update(documents)
+                .where(documents.c.document_id == document_id)
+                .values(
+                    version=version,
+                    change_kind=change_kind,
+                    body_sha256=digest,
+                    fetched_at=fetched_at,
+                    extraction=extraction,
+                    extractor_version=extractor_version,
+                )
             )
-            .returning(documents.c.document_id)
-        ).scalar_one()
+        else:
+            document_id = conn.execute(
+                insert(documents)
+                .values(
+                    item_id=item_id,
+                    kind=kind,
+                    variant=file.variant,
+                    version=version,
+                    supersedes_id=None if newest is None else newest[0],
+                    change_kind=CREATED if newest is None else change_kind,
+                    body_sha256=digest,
+                    fetched_at=fetched_at,
+                    extraction=extraction,
+                    extractor_version=extractor_version,
+                )
+                .returning(documents.c.document_id)
+            ).scalar_one()
         rows = [
             {
                 "item_id": item_id,
@@ -584,7 +653,8 @@ def sync_documents(
             conn.execute(insert(segments), rows[start : start + _SEGMENTS_BATCH])
         if joined_body(conn, item_id, document_id) != body:
             raise DocumentRefused(f"{file.path.name}: the written segments do not join back")
-        synced.append(SyncedDocument(file.variant, document_id, version, len(rows), True))
+        replaced = newest is not None and not versioned
+        synced.append(SyncedDocument(file.variant, document_id, version, len(rows), True, replaced))
     return synced
 
 
@@ -608,13 +678,16 @@ def _base(transcript_path: Path) -> str:
 
 def _outcome(synced: Sequence[SyncedDocument]) -> str:
     written = [d for d in synced if d.written]
+    if any(d.replaced for d in written):
+        return "replaced"
     if any(d.version > 1 for d in written):
         return "superseded"
     return "written" if written else "unchanged"
 
 
-#: The outcomes in which the item's rows are written or already right: the artifact hooks run.
-ROWS_KEPT = ("written", "superseded", "unchanged", "no_files")
+#: The outcomes in which the item's rows are written or already right: the artifact hooks run (and
+#: after ``replaced``, Common's GI sync writes again the insights and evidence the replace cleared).
+ROWS_KEPT = ("written", "superseded", "replaced", "unchanged", "no_files")
 
 
 def sync_episode(

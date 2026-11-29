@@ -8,12 +8,13 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 import pytest
-from sqlalchemy import and_, create_engine, select, text
+from sqlalchemy import and_, create_engine, func, insert, select, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import corpus_writer, engines, leases
 from podcast_scraper.db.corpus_rows import item_row, source_row, source_row_for
 from podcast_scraper.db.corpus_writer import (
+    DOCUMENT_VERSIONS,
     ENV_STRICT,
     OUTCOMES,
     RETRANSCRIBED,
@@ -22,6 +23,7 @@ from podcast_scraper.db.corpus_writer import (
     SyncFailed,
 )
 from podcast_scraper.db.importers.corpus_documents import (
+    DocumentRefused,
     joined_body,
     transcript_files,
     TranscriptFile,
@@ -30,7 +32,10 @@ from podcast_scraper.db.schema import (
     corpus_metadata,
     corpus_revision,
     documents,
+    evidence,
+    insights,
     item_cards,
+    search_chunks,
     segments,
     sources,
 )
@@ -85,18 +90,79 @@ def test_the_same_body_writes_nothing(conn: Connection, tmp_path: Path) -> None:
     conn.rollback()
 
 
-def test_a_new_body_supersedes_and_the_old_segments_stay(
+def _cut_from(conn: Connection, item: int, document_id: int) -> dict:  # noqa: F811
+    """How many rows of each table that is cut from a body point at the document."""
+    counts = {}
+    for table in (segments, search_chunks, insights, evidence):
+        counts[table.name] = conn.execute(
+            select(func.count()).where(
+                and_(table.c.item_id == item, table.c.document_id == document_id)
+            )
+        ).scalar_one()
+    return counts
+
+
+def _rows_on(conn: Connection, item: int, document_id: int) -> None:  # noqa: F811
+    span = {"start_seq": 0, "start_offset": 0, "end_seq": 0, "end_offset": 3}
+    conn.execute(
+        insert(search_chunks).values(
+            natural_id="chunk:s:0", item_id=item, document_id=document_id, **span
+        )
+    )
+    conn.execute(
+        insert(insights).values(
+            natural_id="insight:a",
+            item_id=item,
+            document_id=document_id,
+            insight_type="claim",
+            rank=0,
+            routing_tag="surface",
+            text_origin="authored",
+            text="Old.",
+        )
+    )
+    conn.execute(
+        insert(evidence).values(
+            natural_id="quote:a", item_id=item, document_id=document_id, text="Old", **span
+        )
+    )
+
+
+def test_a_podcasts_new_body_replaces_its_document_and_everything_cut_from_the_old_one(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
+    """The operator, 2026-11-29: a podcast keeps no versions. The same row takes the new body and
+    its segments; the chunks, insights and evidence that pointed into the old body are gone."""
     _write(tmp_path, BASE + ".txt", "Old words.\n")
     item = _item(conn, _source(conn))
     [old] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    _rows_on(conn, item, old.document_id)
     _write(tmp_path, BASE + ".txt", "New words.\nAnd more.\n")
     [new] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
-    assert (new.version, new.written) == (2, True)
-    assert _versions(conn, item) == [(1, "created", False), (2, "retranscribed", True)]
-    assert joined_body(conn, item, old.document_id) == "Old words.\n"
+    assert (new.document_id, new.version, new.written, new.replaced) == (
+        old.document_id,
+        2,
+        True,
+        True,
+    )
+    assert _versions(conn, item) == [(2, "retranscribed", False)]
     assert joined_body(conn, item, new.document_id) == "New words.\nAnd more.\n"
+    assert _cut_from(conn, item, new.document_id) == {
+        "segments": new.segments,
+        "search_chunks": 0,
+        "insights": 0,
+        "evidence": 0,
+    }
+    conn.rollback()
+
+
+def test_a_content_type_with_no_version_policy_is_refused(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    _write(tmp_path, BASE + ".txt", "Words.\n")
+    item = _item(conn, _source(conn), content_type="podcast")
+    with pytest.raises(DocumentRefused, match="states no document version policy"):
+        sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
     conn.rollback()
 
 
@@ -317,7 +383,7 @@ def test_a_new_transcript_version_bumps_the_revision_with_the_item_row_unchanged
     sync_episode(meta, _write(tmp_path, BASE + ".txt", "Hello.\n"))
     before = _row(conn, "content_items", "item:t")["updated_at"]
     start = _revision(conn)
-    assert sync_episode(meta, _write(tmp_path, BASE + ".txt", "Hello again.\n")) == "superseded"
+    assert sync_episode(meta, _write(tmp_path, BASE + ".txt", "Hello again.\n")) == "replaced"
     assert _row(conn, "content_items", "item:t")["updated_at"] == before
     assert _revision(conn) == start + 1
 
@@ -895,16 +961,22 @@ def test_no_transcript_body_is_its_own_outcome(pipeline_db: None, tmp_path: Path
     assert OUTCOMES["no_files"] == 2
 
 
-def test_a_later_version_is_counted_superseded(
+def test_a_podcasts_changed_transcript_is_counted_replaced_with_one_document_row(
     pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     meta = _metadata(tmp_path, "item:s1")
     transcript = _write(tmp_path, BASE + ".txt", "First.\n")
     assert sync_episode(meta, transcript) == "written"
     _write(tmp_path, BASE + ".txt", "Second.\n")
-    assert sync_episode(meta, transcript) == "superseded"
+    assert sync_episode(meta, transcript) == "replaced"
     item = _row(conn, "content_items", "item:s1")["item_id"]
-    assert _versions(conn, item) == [(1, "created", False), (2, "retranscribed", True)]
+    assert _versions(conn, item) == [(2, "retranscribed", False)]
+
+
+def test_every_content_type_the_writers_write_states_its_version_policy() -> None:
+    from podcast_scraper.db.corpus_keys import NEWS_ARTICLE
+
+    assert DOCUMENT_VERSIONS == {"podcast_episode": False, NEWS_ARTICLE: True}
 
 
 def test_anything_else_is_counted_failed(
@@ -1030,10 +1102,10 @@ def test_a_translate_only_rerun_records_its_new_version_as_translated(
         metadata_generation._sync_corpus_rows(
             str(meta), str(tmp_path), BASE + ".txt", "translate_only"
         )
-        == "superseded"
+        == "replaced"
     )
     item = _row(conn, "content_items", "item:t")["item_id"]
-    assert _versions(conn, item) == [(1, "created", False), (2, "translated", True)]
+    assert _versions(conn, item) == [(2, "translated", False)]
 
 
 def test_an_episode_with_no_transcript_still_gets_its_rows(
