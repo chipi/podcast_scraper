@@ -123,3 +123,21 @@ def test_the_subprocess_uses_the_resolved_limit(tmp_path: Path, monkeypatch) -> 
 
     assert reindex.run_index_in_subprocess(str(tmp_path), Cfg())  # type: ignore[arg-type]
     assert seen["timeout"] == 123.0
+
+
+def test_an_update_with_no_corpus_database_fails_rather_than_records_an_error(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Every other build error is non-fatal; a process with no database is misconfigured."""
+    from podcast_scraper import config
+    from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, NoCorpusDatabase
+    from podcast_scraper.search import two_tier_rows
+
+    build = two_tier_rows.build_index_from_corpus_rows
+    monkeypatch.setattr(
+        two_tier_rows, "build_index_from_corpus_rows", getattr(build, "__wrapped__", build)
+    )
+    monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
+    with pytest.raises(NoCorpusDatabase, match=ENV_PIPELINE_RW_URL):
+        indexer.index_corpus(str(tmp_path), cfg=config.Config())
+    assert not (tmp_path / "search" / "lance_index").exists()

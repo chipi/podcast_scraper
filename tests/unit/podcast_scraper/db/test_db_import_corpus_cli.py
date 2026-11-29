@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Callable, Iterator
 
 import pytest
 from sqlalchemy import create_engine, func, select
@@ -80,6 +80,77 @@ def test_a_dry_run_writes_nothing(
     assert run_db_cli(args, LOG) == 0
     assert "would write sources 1, items 2," in capsys.readouterr().out
     assert _items(_database_url) == before
+
+
+def _hooked(monkeypatch: pytest.MonkeyPatch, hook: Callable[[Any, Path], None]) -> None:
+    from podcast_scraper import stage_hooks
+
+    hooks = stage_hooks.PipelineHooks(name="test-gi", corpus_rows_imported=(hook,))
+    real = stage_hooks._all
+    monkeypatch.setattr(stage_hooks, "_all", lambda: iter([*real(), hooks]))
+
+
+def test_the_corpus_rows_hooks_write_in_the_import_after_its_items_and_only_with_derived(
+    tmp_path: Path, _database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Common's identity and GI rows (``corpus_rows_imported``) name the items, and the groupings
+    name them: they are written between the two, in the import's transaction. ``--no-derived``
+    (the cut-over) runs Common's imports itself, so the hooks do not run there."""
+    seen: list[tuple[int, Path, bool]] = []
+
+    def _hook(conn: Any, root: Path) -> None:
+        items = conn.execute(select(func.count()).select_from(content_items)).scalar_one()
+        seen.append((int(items), root, conn.in_transaction()))
+
+    _hooked(monkeypatch, _hook)
+    root = _corpus(tmp_path)
+    assert (
+        run_db_cli(parse_db_argv(["import-corpus", "--root", str(root), "--no-derived"]), LOG) == 0
+    )
+    assert seen == []
+    engine = create_engine(_database_url)
+    try:
+        with engine.begin() as conn:
+            _empty_corpus_tables(conn)
+    finally:
+        engine.dispose()
+    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(root)]), LOG) == 0
+    assert seen == [(2, root.resolve(), True)]
+
+
+def test_a_hook_that_raises_rolls_the_whole_import_back(
+    tmp_path: Path, _database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _refuse(conn: Any, root: Path) -> None:
+        raise RuntimeError("a GI file does not parse")
+
+    _hooked(monkeypatch, _refuse)
+    before = _items(_database_url)
+    args = parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path))])
+    assert run_db_cli(args, LOG) != 0
+    assert _items(_database_url) == before
+
+
+def test_it_is_refused_while_another_holder_has_the_corpus_lease_and_releases_its_own(
+    tmp_path: Path, _database_url: str
+) -> None:
+    from podcast_scraper.db import leases
+    from podcast_scraper.db.schema import job_leases
+
+    engine = create_engine(_database_url)
+    try:
+        leases.acquire(engine, [leases.LeaseRequest(leases.CORPUS, leases.SHARED)], "enricher:1")
+        before = _items(_database_url)
+        args = parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path))])
+        assert run_db_cli(args, LOG) == 1
+        assert _items(_database_url) == before
+        leases.release(engine, "enricher:1")
+        assert run_db_cli(args, LOG) == 0
+        with engine.connect() as conn:
+            assert conn.execute(select(func.count()).select_from(job_leases)).scalar_one() == 0
+    finally:
+        leases.release(engine, "enricher:1")
+        engine.dispose()
 
 
 def test_a_missing_root_is_an_error(tmp_path: Path) -> None:

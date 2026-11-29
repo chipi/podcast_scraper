@@ -33,9 +33,12 @@ from podcast_scraper.db.schema import (  # noqa: E402
 from podcast_scraper.db.settings import normalize_url  # noqa: E402
 from podcast_scraper.search import two_tier_rows  # noqa: E402
 from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend  # noqa: E402
-from podcast_scraper.search.two_tier_indexer import _TierWriter  # noqa: E402
+from podcast_scraper.search.two_tier_indexer import (  # noqa: E402
+    _TierWriter,
+    DEFAULT_OVERLAP_TOKENS,
+    DEFAULT_TARGET_TOKENS,
+)
 from podcast_scraper.search.two_tier_rows import (  # noqa: E402
-    _indexed_keys,
     build_two_tier_index_from_rows,
     embedding_key,
 )
@@ -103,8 +106,16 @@ def _ids(lance: Path, tier: str, episode_id: str) -> set:
     return {r["id"] for r in table.search().where(f"episode_id = '{ep}'").limit(100000).to_list()}
 
 
-def _keys(lance: Path, episode_id: str) -> set:
-    return _indexed_keys(LanceDBBackend(str(lance), embed_dim=_DIM), episode_id)
+def _keys(engine: Engine, natural_id: str) -> set:
+    """The ``embeddings`` keys of the item's documents as its rows make them now."""
+    with engine.connect() as c:
+        rows = two_tier_rows.item_docs_from_rows(
+            c,
+            _item_id(engine, natural_id),
+            target_tokens=DEFAULT_TARGET_TOKENS,
+            overlap_tokens=DEFAULT_OVERLAP_TOKENS,
+        )
+    return {k for d, _t, m in rows if (k := embedding_key(d, m, natural_id)) is not None}
 
 
 def _vectors(engine: Engine) -> set:
@@ -266,6 +277,158 @@ def test_a_reindexed_item_is_pruned_to_exactly_what_it_emitted(
     assert left < aux
 
 
+def _drop_bullets(engine: Engine, natural_id: str) -> None:
+    with engine.begin() as c:
+        attrs = c.execute(
+            select(content_items.c.type_attrs).where(content_items.c.natural_id == natural_id)
+        ).scalar_one()
+        kept = {k: v for k, v in attrs.items() if k != "summary_bullets"}
+        c.execute(
+            update(content_items)
+            .where(content_items.c.natural_id == natural_id)
+            .values(type_attrs=kept)
+        )
+
+
+@pytest.mark.parametrize("lost", ["deleted", "cleared"])
+def test_a_dropped_objects_vector_goes_though_the_index_that_held_it_is_gone(
+    engine: Engine, tmp_path: Path, lost: str
+) -> None:
+    """The sweep reads the live keys from the rows, not the old index: a rebuild into a deleted
+    index, or one ``index-two-tier`` clears (``drop_existing``), leaves no dead vector behind."""
+    import shutil
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    bullets = {(k, o) for k, o in _vectors(engine) if k == "summary" and o.startswith("ep-1#")}
+    assert bullets
+    _drop_bullets(engine, "ep-1")
+    if lost == "deleted":
+        shutil.rmtree(lance)
+    stats = _build(engine, root, lance, embed, drop_existing=lost == "cleared")
+    assert stats.stale_vectors_deleted == len(bullets)
+    assert not bullets & _vectors(engine)
+    assert _keys(engine, "ep-1") | _keys(engine, "ep-2") <= _vectors(engine)
+
+
+def test_the_sweep_leaves_another_model_and_another_writers_kinds_alone(
+    engine: Engine, tmp_path: Path
+) -> None:
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    others = [
+        ("transcript", "chunk:gone:0", "another/model"),
+        ("news", "news:1", two_tier_rows.DEFAULT_MODEL),
+        ("topic_label", "topic:t", two_tier_rows.DEFAULT_MODEL),
+    ]
+    with engine.begin() as c:
+        for kind, object_id, model in others:
+            c.execute(
+                embeddings.insert().values(
+                    kind=kind,
+                    object_id=object_id,
+                    model=model,
+                    text_hash="h",
+                    dims=_DIM,
+                    vector=[0.1] * _DIM,
+                )
+            )
+    _unserve(engine, "ep-2")
+    _build(engine, root, lance, embed)
+    left = _vectors(engine)
+    assert {(k, o) for k, o, _m in others} <= left
+    assert not _keys(engine, "ep-2") & left
+
+
+def test_a_vector_stored_after_the_build_started_is_not_swept(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another writer may store a vector of a build kind for an item this walk has not seen."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    real = two_tier_rows._served_items
+
+    def _served_then_written(eng: Engine) -> Any:
+        with eng.begin() as c:
+            c.execute(
+                embeddings.insert().values(
+                    kind="transcript",
+                    object_id="chunk:new:0",
+                    model=two_tier_rows.DEFAULT_MODEL,
+                    text_hash="h",
+                    dims=_DIM,
+                    vector=[0.1] * _DIM,
+                )
+            )
+        return real(eng)
+
+    monkeypatch.setattr(two_tier_rows, "_served_items", _served_then_written)
+    _build(engine, root, lance, embed)
+    assert ("transcript", "chunk:new:0") in _vectors(engine)
+
+
+def test_an_item_whose_rows_a_tier_lost_is_written_again_with_no_new_embedding(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """Its fingerprint is stored, but the index no longer has its rows in a tier: trusting the
+    fingerprint would leave the item out of that tier for good."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    aux = _ids(lance, "aux", "ep-1")
+    embedded = len(embed.texts)
+    LanceDBBackend(str(lance), embed_dim=_DIM).prune_episode_rows("aux", "ep-1", set())
+    assert _ids(lance, "aux", "ep-1") == set()
+    stats = _build(engine, root, lance, embed)
+    assert stats.episodes_skipped_unchanged == 1
+    assert _ids(lance, "aux", "ep-1") == aux
+    assert len(embed.texts) == embedded
+
+
+def test_the_storylines_vectors_are_live_and_kept_while_their_rows_are_unchanged(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Storylines are an installed grouping's rows; an unchanged set buffers nothing, and its
+    vectors must outlive the sweep of that build all the same."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    rows = [
+        ("storyline:a", "Rates arc", {"doc_type": "storyline", "text": "Rates arc"}),
+        ("storyline:b", "Tariffs arc", {"doc_type": "storyline", "text": "Tariffs arc"}),
+    ]
+    monkeypatch.setattr(two_tier_rows, "storyline_index_rows", lambda _root: list(rows))
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    stored = {(k, o) for k, o in _vectors(engine) if k == "storyline"}
+    assert stored == {("storyline", "storyline:a"), ("storyline", "storyline:b")}
+    _build(engine, root, lance, embed)
+    assert stored <= _vectors(engine)
+    rows.pop()
+    _build(engine, root, lance, embed)
+    assert {(k, o) for k, o in _vectors(engine) if k == "storyline"} == {
+        ("storyline", "storyline:a")
+    }
+
+
+def test_a_limited_walk_sweeps_no_vector(engine: Engine, tmp_path: Path) -> None:
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    before = _vectors(engine)
+    _unserve(engine, "ep-2")
+    stats = _build(engine, root, lance, embed, limit_episodes=1)
+    assert stats.stale_vectors_deleted == 0
+    assert _vectors(engine) == before
+
+
 def test_an_item_no_longer_served_loses_its_rows_and_fingerprint_when_nothing_else_changed(
     engine: Engine, tmp_path: Path
 ) -> None:
@@ -295,7 +458,7 @@ def test_a_withdrawn_item_loses_every_vector_and_the_others_keep_theirs(
     _corpus(engine, root)
     embed = _Embed()
     _build(engine, root, lance, embed)
-    gone, kept = _keys(lance, "ep-2"), _keys(lance, "ep-1")
+    gone, kept = _keys(engine, "ep-2"), _keys(engine, "ep-1")
     assert gone and kept and gone <= _vectors(engine)
     _unserve(engine, "ep-2")
     _build(engine, root, lance, embed)
@@ -356,7 +519,7 @@ def test_a_changed_item_that_now_emits_nothing_loses_every_row_and_vector_with_n
     _corpus(engine, root)
     embed = _Embed()
     _build(engine, root, lance, embed)
-    old = _keys(lance, "ep-2")
+    old = _keys(engine, "ep-2")
     assert old
     emptied = _item_id(engine, "ep-2")
     real = two_tier_rows.item_docs_from_rows

@@ -33,6 +33,8 @@ EXIT_SUCCESS = 0
 EXIT_INVALID_ARGS = 2
 EXIT_NO_ARTIFACTS = 3
 EXIT_LEDGER_FAILED = 4
+#: Another index update held the index write lock for the whole wait.
+EXIT_INDEX_BUSY = 5
 
 _PLACEHOLDER_RSS = "https://example.com/.podcast-scraper/vector-cli-placeholder"
 
@@ -1082,21 +1084,44 @@ def run_index_two_tier_cli(args: Namespace, logger: logging.Logger) -> int:
     lance_path = getattr(args, "lance_path", None) or str(
         Path(output_dir) / "search" / "lance_index"
     )
+    from filelock import Timeout
+
+    from podcast_scraper.db.settings import NoCorpusDatabase, require_pipeline_for_index
+    from podcast_scraper.search.indexer import _index_lock_wait_seconds, _index_write_lock
+
+    try:
+        require_pipeline_for_index()
+    except NoCorpusDatabase as exc:
+        logger.error("index-two-tier: %s", exc)
+        return EXIT_INVALID_ARGS
     model_id = getattr(args, "embedding_model", None) or DEFAULT_MODEL
-    stats = build_index_from_corpus_rows(
-        output_dir,
-        lance_path,
-        model_id=model_id,
-        limit_episodes=getattr(args, "limit_episodes", None),
-        allow_download=bool(getattr(args, "allow_download", False)),
-        # ``index-two-tier`` is a full reindex: start from a clean slate so per-document
-        # upsert fragments can't accumulate across runs (the build compacts at the end).
-        drop_existing=True,
-        upsert_batch_size=getattr(args, "upsert_batch_size", None) or DEFAULT_UPSERT_BATCH_SIZE,
-    )
+    # The lock ``index_corpus`` holds: a pipeline run's update or the API's rebuild must not
+    # write the index, its fingerprints or its vectors while this does.
+    lock = _index_write_lock(Path(output_dir))
+    try:
+        lock.acquire(timeout=_index_lock_wait_seconds())
+    except Timeout:
+        logger.error("index-two-tier: another index update holds %s", lock.lock_file)
+        return EXIT_INDEX_BUSY
+    try:
+        stats = build_index_from_corpus_rows(
+            output_dir,
+            lance_path,
+            model_id=model_id,
+            limit_episodes=getattr(args, "limit_episodes", None),
+            allow_download=bool(getattr(args, "allow_download", False)),
+            # ``index-two-tier`` is a full reindex: start from a clean slate so per-document
+            # upsert fragments can't accumulate across runs (the build compacts at the end).
+            drop_existing=True,
+            upsert_batch_size=getattr(args, "upsert_batch_size", None) or DEFAULT_UPSERT_BATCH_SIZE,
+        )
+    finally:
+        lock.release()
     print(
         f"Two-tier index built at {lance_path}: episodes={stats.episodes} "
-        f"segments={stats.segments} insights={stats.insights} aux={stats.aux}"
+        f"segments={stats.segments} insights={stats.insights} aux={stats.aux} "
+        f"stale_rows_pruned={stats.stale_rows_pruned} "
+        f"stale_vectors_deleted={stats.stale_vectors_deleted}"
     )
     return EXIT_SUCCESS
 

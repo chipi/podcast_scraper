@@ -139,6 +139,10 @@ def corpus_rows_patch() -> Iterator[None]:
         ensure(Path(corpus_dir))
         return build_from_rows(corpus_dir, lance_path, engine=writer[0], **kwargs)
 
+    # A test of the build's own database check restores the real one.
+    real_build = two_tier_rows.build_index_from_corpus_rows
+    index_rows.__wrapped__ = real_build  # type: ignore[attr-defined]
+
     def current_token() -> float:
         connect()
         if loaded["root"] is not None:

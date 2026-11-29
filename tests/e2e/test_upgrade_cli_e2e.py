@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Iterator
 
 import pytest
 
@@ -226,7 +227,7 @@ def _build_real_corpus(root: Path) -> None:
         json.dumps(
             {
                 "episode": {"episode_id": "ep1", "published_date": "2026-01-01"},
-                "feed": {"feed_id": "show1"},
+                "feed": {"feed_id": "show1", "title": "Show 1"},
                 "grounded_insights": {"artifact_path": "ep1.gi.json"},
                 "content": {"transcript_file_path": "ep1.txt"},
             }
@@ -235,26 +236,74 @@ def _build_real_corpus(root: Path) -> None:
     )
 
 
+@pytest.fixture
+def corpus_database(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The per-process test database, its corpus tables empty, as the database both the import
+    and the index build of the CLI write (the index is built from the corpus rows)."""
+    from sqlalchemy import create_engine
+
+    from tests._corpus_rows import _empty_corpus_tables as empty_corpus_tables
+    from tests._database import worker_database_url
+
+    url = worker_database_url()
+    if url is None:
+        pytest.fail("set PODCAST_TEST_DATABASE_URL (make test-db-up)")
+    engine = create_engine(url)
+    try:
+        with engine.begin() as conn:
+            empty_corpus_tables(conn)
+    finally:
+        engine.dispose()
+    monkeypatch.setenv("PODCAST_DATABASE_URL", url)
+    monkeypatch.setenv("PODCAST_DATABASE_PIPELINE_RW_URL", url)
+    yield
+
+
+def _import_corpus(root: Path, cwd: Path) -> None:
+    r = _run_cli(["db", "import-corpus", "--root", str(root)], cwd)
+    assert r.returncode == 0, f"db import-corpus: {r.returncode} {r.stderr!r}"
+    assert "refused: 0" in r.stdout, r.stdout
+
+
+@pytest.mark.usefixtures("corpus_database")
 class TestIndexTwoTierCliE2E:
     @requires("sentence_transformers")  # builds a real index / runs the ML pipeline
     def test_index_two_tier_real_corpus_without_gi(
         self, project_root: Path, tmp_path: Path
     ) -> None:
         """Public's rows only: the transcript's segments. Insight rows come from GI, which an
-        installed extension indexes (its copy of this test checks ``insights=1``)."""
+        installed extension imports and indexes (its copy of this test checks ``insights=1``).
+        ``index-two-tier`` clears the index each run, so a second run indexes the same rows
+        again."""
         corpus = tmp_path / "corpus"
         _build_real_corpus(corpus)
+        _import_corpus(corpus, project_root)
         r = _run_cli(
             ["index-two-tier", "--output-dir", str(corpus), "--allow-download"], project_root
         )
         assert r.returncode == 0, f"index-two-tier: {r.returncode} {r.stderr!r}"
         assert "segments=1" in r.stdout and "insights=0" in r.stdout
         assert (corpus / "search" / "lance_index").exists()
+        again = _run_cli(
+            ["index-two-tier", "--output-dir", str(corpus), "--allow-download"], project_root
+        )
+        assert again.returncode == 0, f"index-two-tier: {again.returncode} {again.stderr!r}"
+        assert "segments=1" in again.stdout, again.stdout
 
     def test_index_two_tier_empty_corpus(self, project_root: Path, tmp_path: Path) -> None:
         r = _run_cli(["index-two-tier", "--output-dir", str(tmp_path)], project_root)
-        assert r.returncode == 0
-        assert "episodes=0" in r.stdout  # empty corpus → nothing indexed, clean exit
+        assert r.returncode == 0, f"index-two-tier: {r.returncode} {r.stderr!r}"
+        assert "episodes=0" in r.stdout  # no served item → nothing indexed, clean exit
+
+    def test_index_two_tier_without_a_database_is_refused(
+        self, project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("PODCAST_DATABASE_PIPELINE_RW_URL")
+        r = _run_cli(["index-two-tier", "--output-dir", str(tmp_path)], project_root)
+        assert r.returncode == 2, r.stderr
+        assert "PODCAST_DATABASE_PIPELINE_RW_URL" in r.stderr
+        assert "Traceback" not in r.stderr
+        assert not (tmp_path / "search").exists()
 
     def test_index_two_tier_requires_output_dir(self, project_root: Path) -> None:
         r = _run_cli(["index-two-tier"], project_root)

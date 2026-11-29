@@ -15,7 +15,8 @@ import-corpus | build-projections``.
   any mismatch or any UNCLAIMED file (a dry run included).
 - ``import-corpus --root DIR [--dry-run] [--no-derived]``: write the file corpus at DIR into the
   ``corpus`` schema with ``importers.corpus_items.import_corpus`` in one transaction, and print
-  what it wrote and refused (``--dry-run`` rolls the transaction back). Exit 0 when it ran,
+  what it wrote and refused (``--dry-run`` rolls the transaction back), holding the ``corpus``
+  lease exclusive; exit 1 when another holder refuses it. Exit 0 when it ran,
   refusals included: they are printed for the caller's own assertions. ``--no-derived`` leaves
   the enricher outputs and groupings to Common's ``import-intelligence``, which writes them after
   the identity and GI imports (the cut-over's order).
@@ -235,21 +236,37 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     if not root.is_dir():
         log.error("not a directory: %s", root)
         return 1
+    from podcast_scraper.db import leases
+
     engine = create_engine(
         DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args()
     )
+    holder = f"import-corpus:{os.getpid()}"
     try:
-        with engine.connect() as conn:
-            tx = conn.begin()
-            report = import_corpus(
-                conn, root.resolve(), registry=load_registry(), derived=not args.no_derived
+        # ``corpus`` exclusive, as a row migration holds it: the identity rows the
+        # ``corpus_rows_imported`` hooks write need nothing else writing the corpus.
+        try:
+            held = leases.acquire(
+                engine, [leases.LeaseRequest(leases.CORPUS, leases.EXCLUSIVE)], holder
             )
-            # The search rows hydration reads, chunked as the pipeline's build chunks them.
-            chunks = import_search_chunks(conn, root.resolve())
-            if args.dry_run:
-                tx.rollback()
-            else:
-                tx.commit()
+        except leases.LeaseRefused as exc:
+            log.error("import-corpus refused: %s", exc)
+            return 1
+        try:
+            with engine.connect() as conn:
+                tx = conn.begin()
+                leases.heartbeat(conn, holder, held)
+                report = import_corpus(
+                    conn, root.resolve(), registry=load_registry(), derived=not args.no_derived
+                )
+                # The search rows hydration reads, chunked as the pipeline's build chunks them.
+                chunks = import_search_chunks(conn, root.resolve())
+                if args.dry_run:
+                    tx.rollback()
+                else:
+                    tx.commit()
+        finally:
+            leases.release(engine, holder)
     finally:
         engine.dispose()
     verb = "would write" if args.dry_run else "wrote"

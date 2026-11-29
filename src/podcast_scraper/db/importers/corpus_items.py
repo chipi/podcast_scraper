@@ -276,7 +276,8 @@ def import_corpus(
 ) -> ImportReport:
     """Write the corpus at ``corpus_root`` as sources, items and documents, in the caller's
     transaction; returns what was written and refused. ``derived`` False leaves the enricher
-    outputs and the groupings to :func:`import_derived`, run after the identity and GI imports."""
+    outputs and the groupings to :func:`import_derived`, run after the identity and GI imports;
+    with ``derived`` the ``corpus_rows_imported`` stage hooks write those (Common's) first."""
     root = Path(corpus_root)
     report = ImportReport()
     members, report.refused = _members(root)
@@ -340,6 +341,9 @@ def import_corpus(
     report.fingerprints = fingerprints.rows
     report.refused.extend(fingerprints.refused)
     if derived:
+        from podcast_scraper import stage_hooks
+
+        stage_hooks.corpus_rows_imported(conn, root)
         _write_derived(conn, root, sources_by_relpath, report)
     return report
 

@@ -16,10 +16,13 @@ What differs from the file build, by database's design:
 - a re-indexed item is pruned to exactly what it emitted, in every tier it can have rows in,
   ``segment_nonen`` too. The file build's partial-artifact guard (#2158) is not applied: an item
   read in one transaction cannot be half-written, so a smaller set is the item's real set;
-- an item that is no longer served, or no longer exists, loses its rows, its vectors and its
-  fingerprint, whether or not it has a fingerprint (a first build that failed leaves rows with
-  none); a re-indexed item loses the vectors of the objects it no longer has (a dropped chunk or
-  bullet), read from the rows the index holds for it.
+- an item that is no longer served, or no longer exists, loses its rows and its fingerprint,
+  whether or not it has a fingerprint (a first build that failed leaves rows with none);
+- a stored fingerprint is trusted only while the index still has the item's rows in every tier
+  its documents go to, so a tier that lost them is written again;
+- a full walk ends with a sweep of ``embeddings``: every vector of this build's kinds and model
+  that no served item or storyline has any more goes (a dropped chunk or bullet, a withdrawn
+  item), whatever the index held, so a deleted or cleared index leaves none behind.
 
 Storylines and news are still built from the corpus directory by the file build's own functions
 (their own steps of nf-w-public-search), so this needs ``corpus_dir`` for them.
@@ -31,14 +34,14 @@ import logging
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
-from sqlalchemy import and_, delete, select
+from sqlalchemy import and_, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection, Engine
 
 from .. import stage_hooks as _stage_hooks
 from ..db.embeddings import delete_embeddings, get_or_embed
 from ..db.engines import pipeline_rw_engine
-from ..db.schema import content_items, index_fingerprints
+from ..db.schema import content_items, embeddings, index_fingerprints
 from ..db.settings import (  # noqa: F401 - NoCorpusDatabase is this module's to raise
     NoCorpusDatabase,
     require_pipeline_for_index,
@@ -87,13 +90,11 @@ _LOGICAL_TIER = {
     "aux": "aux",
 }
 
-#: The columns of an index row its ``embeddings`` key is read from, by physical tier.
-_KEY_COLUMNS = {
-    "segment": ("id", "episode_id"),
-    "segment_nonen": ("id", "episode_id"),
-    "insight": ("id", "episode_id", "source_id"),
-    "aux": ("id", "episode_id", "doc_type", "source_id"),
-}
+#: Every ``embeddings`` kind this build writes (``embedding_key`` and the storylines): the kinds
+#: its sweep owns. Another writer's kinds are never swept.
+BUILD_KINDS = frozenset(
+    {"transcript", "summary", STORYLINE} | _NODE_KINDS | _ITEM_KINDS | _ENTITY_KINDS
+)
 
 Embed = Callable[[List[str]], Sequence[Sequence[float]]]
 Key = Tuple[str, str]
@@ -118,36 +119,10 @@ def embedding_key(doc_id: str, meta: dict, item_natural_id: str) -> Optional[Tup
     raise ValueError(f"{doc_id}: doc type {doc_type!r} has no embeddings kind")
 
 
-def _row_key(tier: str, row: Dict[str, Any]) -> Optional[Key]:
-    """The ``embeddings`` key of an index row, by :func:`embedding_key` on what the row stores;
-    ``None`` for a row with no vector (``segment_nonen``) or too little to name its object."""
-    if tier == "segment_nonen":
-        return None
-    doc_type = {"segment": "transcript", "insight": "insight"}.get(tier) or row.get("doc_type")
-    source_id = row.get("source_id")
-    if doc_type not in _ITEM_KINDS and doc_type != "transcript" and source_id is None:
-        return None
-    try:
-        return embedding_key(
-            str(row["id"]),
-            {"doc_type": doc_type, "source_id": source_id},
-            str(row["episode_id"]),
-        )
-    except ValueError:
-        return None
-
-
-def _indexed_keys(backend: Optional[LanceDBBackend], item: str) -> Set[Key]:
-    """The ``embeddings`` keys of every row the index holds for ``item``."""
-    if backend is None:
-        return set()
-    keys: Set[Key] = set()
-    for tier in EPISODE_TIERS:
-        for row in backend.episode_rows(tier, item, _KEY_COLUMNS[tier]):
-            key = _row_key(tier, row)
-            if key is not None:
-                keys.add(key)
-    return keys
+def logical_tier(doc_type: Any) -> str:
+    """The logical tier a document type's rows are in: ``segment`` (``segment_nonen`` too),
+    ``insight`` or ``aux``."""
+    return {"transcript": "segment", "insight": "insight"}.get(str(doc_type), "aux")
 
 
 def _delete_vectors(conn: Connection, model_id: str, keys: Set[Key]) -> int:
@@ -157,6 +132,58 @@ def _delete_vectors(conn: Connection, model_id: str, keys: Set[Key]) -> int:
     return sum(
         delete_embeddings(conn, kind, ids, model_id) for kind, ids in sorted(by_kind.items())
     )
+
+
+def _build_started(engine: Engine) -> Any:
+    with engine.connect() as conn:
+        return conn.execute(select(func.now())).scalar_one()
+
+
+def _sweep_vectors(engine: Engine, model_id: str, live: Set[Key], started: Any) -> int:
+    """Delete every vector of this build's kinds and model that no served item or storyline has
+    any more, and that was stored before the build started.
+
+    The live set is every key the full walk made, skipped items included, so what goes does not
+    depend on what the index held: a deleted or cleared index (``index-two-tier`` always clears)
+    loses nothing it needed and keeps nothing it does not. A vector written since ``started`` is
+    kept: another writer may have stored it for an item this walk has not seen."""
+    dead: Set[Key] = set()
+    with engine.connect() as conn:
+        found = conn.execution_options(stream_results=True, yield_per=10000).execute(
+            select(embeddings.c.kind, embeddings.c.object_id).where(
+                and_(
+                    embeddings.c.model == model_id,
+                    embeddings.c.kind.in_(sorted(BUILD_KINDS)),
+                    embeddings.c.created_at < started,
+                )
+            )
+        )
+        for kind, object_id in found:
+            if (kind, object_id) not in live:
+                dead.add((str(kind), str(object_id)))
+    if not dead:
+        return 0
+    with engine.begin() as conn:
+        removed = _delete_vectors(conn, model_id, dead)
+    logger.info("two-tier index (rows): deleted %d vector(s) nothing indexes any more", removed)
+    return removed
+
+
+def _items_by_tier(writer: _TierWriter, clear_requested: bool) -> Dict[str, Set[str]]:
+    """Every item with a row in the index, by logical tier, fingerprinted or not."""
+    found: Dict[str, Set[str]] = {"segment": set(), "insight": set(), "aux": set()}
+    backend = None if clear_requested else writer.open_existing()
+    if backend is None:
+        return found
+    for tier in EPISODE_TIERS:
+        found[_LOGICAL_TIER[tier]] |= backend.episode_ids(tier)
+    return found
+
+
+def _rows_present(rows: List[Row], item: str, present: Dict[str, Set[str]]) -> bool:
+    """Whether the index has rows of ``item`` in every tier its documents go to: a stored
+    fingerprint is trusted only then, so a tier that lost the item's rows is written again."""
+    return all(item in present[logical_tier(meta.get("doc_type"))] for _d, _t, meta in rows)
 
 
 def item_vectors(
@@ -285,10 +312,10 @@ class _Pending:
 def _withdraw(
     writer: _TierWriter, engine: Engine, model_id: str, gone: Set[str], clear_requested: bool
 ) -> int:
-    """Every row, vector and fingerprint of each item in ``gone``. The index is opened for it
-    even when nothing else changed, or the rows would outlive their fingerprint and stay
-    searchable for good; and when an index is there but cannot be opened, the fingerprints stay
-    too, so a later build still knows to withdraw the rows."""
+    """Every row and fingerprint of each item in ``gone`` (its vectors are not live, so the sweep
+    takes them). The index is opened for it even when nothing else changed, or the rows would
+    outlive their fingerprint and stay searchable for good; and when an index is there but cannot
+    be opened, the fingerprints stay too, so a later build still knows to withdraw the rows."""
     removed = 0
     if not gone:
         return 0
@@ -302,25 +329,12 @@ def _withdraw(
         return 0
     if backend is not None:
         for item in sorted(gone):
-            with engine.begin() as conn:
-                _delete_vectors(conn, model_id, _indexed_keys(backend, item))
             for tier in EPISODE_TIERS:
                 removed += int(backend.prune_episode_rows(tier, item, keep_ids=set()))
     _forget_fingerprints(engine, ITEM, model_id, gone)
     if removed:
         logger.info("two-tier index (rows): withdrew %d row(s) of %d item(s)", removed, len(gone))
     return removed
-
-
-def _indexed_items(writer: _TierWriter, clear_requested: bool) -> Set[str]:
-    """Every item with a row in the index, fingerprinted or not."""
-    backend = None if clear_requested else writer.open_existing()
-    if backend is None:
-        return set()
-    found: Set[str] = set()
-    for tier in EPISODE_TIERS:
-        found |= backend.episode_ids(tier)
-    return found
 
 
 def _storylines(
@@ -400,6 +414,7 @@ def build_two_tier_index_from_rows(
 
     embed_batch = embed or _embed_texts
     stats = TwoTierIndexStats()
+    started = _build_started(engine)
     stored = _stored_fingerprints(engine, ITEM, model_id)
     # The fingerprints are rows, so they outlive the index: an index that was deleted (``index
     # --rebuild`` removes the directory) or never finished must not be read as current, or every
@@ -417,6 +432,10 @@ def build_two_tier_index_from_rows(
         emitted_ids=emitted_ids,
     )
     pending = _Pending(engine, model_id, writer, emitted_ids)
+    # One scan of the index, before anything is written: what the skip trusts, and what the
+    # withdrawal looks for (the walk adds rows only for served items).
+    present = _items_by_tier(writer, clear_requested)
+    live: Set[Key] = set()
 
     served = _served_items(engine)
     walked = served if limit_episodes is None else served[: max(0, limit_episodes)]
@@ -428,21 +447,22 @@ def build_two_tier_index_from_rows(
                 rows = item_docs_from_rows(
                     conn, item_id, target_tokens=target_tokens, overlap_tokens=overlap_tokens
                 )
+                live.update(
+                    key
+                    for doc_id, _t, meta in rows
+                    if (key := embedding_key(doc_id, meta, natural_id)) is not None
+                )
                 fingerprint = _episode_fingerprint(rows, model_id)
-                if not fresh and stored.get(natural_id) == fingerprint:
+                if (
+                    not fresh
+                    and stored.get(natural_id) == fingerprint
+                    and _rows_present(rows, natural_id, present)
+                ):
                     for doc_id, _text, meta in rows:
                         index_metadata[doc_id] = {k: v for k, v in meta.items() if k != "text"}
                     stats.episodes_skipped_unchanged += 1
                     continue
                 vectors = item_vectors(conn, rows, natural_id, model_id, embed_batch)
-                if not clear_requested:
-                    current = {
-                        key
-                        for doc_id, _t, meta in rows
-                        if (key := embedding_key(doc_id, meta, natural_id)) is not None
-                    }
-                    stale = _indexed_keys(writer.open_existing(), natural_id) - current
-                    stats.stale_vectors_deleted += _delete_vectors(conn, model_id, stale)
                 grounding_text, grounding = _stage_hooks.insight_grounding_from_rows(conn, item_id)
         if backbone_changed_relpaths is not None:
             relpath = next((m.get("source_metadata_relative_path") for _, _, m in rows), None)
@@ -475,12 +495,12 @@ def build_two_tier_index_from_rows(
     stats.stale_rows_pruned += _prune_orphaned_storylines(
         writer.backend, storyline_ids, clear_requested
     )
-    gone = (
-        set()
-        if limit_episodes is not None
-        else (set(stored) | _indexed_items(writer, clear_requested)) - {n for _, n in served}
-    )
+    indexed = set().union(*present.values())
+    gone = set() if limit_episodes is not None else (set(stored) | indexed) - {n for _, n in served}
     stats.stale_rows_pruned += _withdraw(writer, engine, model_id, gone, clear_requested)
+    if limit_episodes is None:
+        live.update((STORYLINE, doc_id) for doc_id in storyline_ids)
+        stats.stale_vectors_deleted += _sweep_vectors(engine, model_id, live, started)
 
     _finalize_index_build(
         writer.backend,

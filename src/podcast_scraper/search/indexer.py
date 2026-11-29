@@ -28,6 +28,7 @@ from podcast_scraper.workflow.transcript_resolution import (
     TranscriptPurpose,
 )
 
+from ..db.settings import NoCorpusDatabase
 from ..languages import primary_language
 
 logger = logging.getLogger(__name__)
@@ -972,6 +973,9 @@ def _index_corpus_locked(
             upsert_batch_size=cfg.vector_upsert_batch_size,
             backbone_changed_relpaths=backbone_changed_relpaths,
         )
+    except NoCorpusDatabase:
+        # A process with no corpus database is misconfigured: it fails, it does not skip.
+        raise
     except Exception as exc:  # non-fatal: callers (maybe_index_corpus) log + continue
         stats.errors.append(f"two-tier index build: {exc}")
         return stats
