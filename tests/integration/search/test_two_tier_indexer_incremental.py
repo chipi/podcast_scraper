@@ -158,3 +158,33 @@ def test_full_rebuild_ignores_fingerprints_and_reembeds_all(tmp_path, monkeypatc
 
     assert counter.calls - baseline == 4, "drop_existing=True must re-embed everything"
     assert stats.episodes_skipped_unchanged == 0
+
+
+def test_an_episode_withheld_on_a_build_that_changes_nothing_else_loses_its_rows(
+    tmp_path, monkeypatch
+):
+    """The withdrawal build writes no rows, so no backend is open from a flush; the withheld
+    episode's rows must still be deleted, not stay searchable while the catalog hides it."""
+    from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend
+
+    counter = _EmbedCounter()
+    corpus = _install_corpus(monkeypatch, tmp_path, {"ep1": "a", "ep2": "a"}, counter)
+    lance = corpus / "search" / "lance_index"
+    tti.build_two_tier_index(corpus, lance, drop_existing=True)
+    backend = LanceDBBackend(str(lance), embed_dim=_EMBED_DIM)
+    assert backend.count_episode_rows("segment", "ep2") == 1
+
+    def _load(p):
+        episode = {"episode_id": p.name.split(".")[0]}
+        if episode["episode_id"] == "ep2":
+            episode.update({"unusable": True, "unusable_reason": "language_refused"})
+        return {"episode": episode}
+
+    monkeypatch.setattr(tti, "_load_metadata_file", _load)
+    stats = tti.build_two_tier_index(corpus, lance, drop_existing=False)
+
+    assert stats.episodes_skipped_unchanged == 1
+    backend = LanceDBBackend(str(lance), embed_dim=_EMBED_DIM)
+    assert backend.count_episode_rows("segment", "ep2") == 0
+    assert backend.count_episode_rows("insight", "ep2") == 0
+    assert backend.count_episode_rows("segment", "ep1") == 1
