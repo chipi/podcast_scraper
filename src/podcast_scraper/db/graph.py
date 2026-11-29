@@ -176,18 +176,18 @@ def _shown(item_id: Any) -> ColumnElement[bool]:
     return exists().where(c.c.item_id == item_id, c.c.served > 0, ~c.c.withheld)
 
 
-def _current(row: Any) -> ColumnElement[bool]:
+def not_superseded(row: Any) -> ColumnElement[bool]:
     """The row was cut from its item's served document: nothing supersedes it."""
     d = documents.alias()
     return ~exists().where(d.c.item_id == row.c.item_id, d.c.supersedes_id == row.c.document_id)
 
 
 def _insight_ok(i: Any) -> ColumnElement[bool]:
-    return and_(i.c.visible, _current(i), _shown(i.c.item_id))
+    return and_(i.c.visible, not_superseded(i), _shown(i.c.item_id))
 
 
 def _quote_ok(ev: Any) -> ColumnElement[bool]:
-    return and_(_current(ev), _shown(ev.c.item_id))
+    return and_(not_superseded(ev), _shown(ev.c.item_id))
 
 
 def _cols(frm: Any, dst: Any, item: Any = None, prop: Any = None) -> list[Any]:
@@ -260,7 +260,7 @@ def _has_insight_out(p: str) -> Select[Any]:
     i = insights.alias("i")
     x = (
         select(i.c.insight_id)
-        .where(i.c.item_id == f.c.id, i.c.visible, _current(i))
+        .where(i.c.item_id == f.c.id, i.c.visible, not_superseded(i))
         .order_by(i.c.rank, i.c.insight_id)
         .limit(FANOUT + 1)
         .lateral("x")

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Callable, Iterator
@@ -217,6 +218,53 @@ def test_a_content_type_with_no_version_policy_is_refused(
     item = _item(conn, _source(conn), content_type="podcast")
     with pytest.raises(DocumentRefused, match="states no document version policy"):
         sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    conn.rollback()
+
+
+def _chained(db: Connection, item: int, version: int, supersedes: int, body: str) -> int:
+    document_id = db.execute(
+        text(
+            "INSERT INTO corpus.documents (item_id, kind, variant, version, supersedes_id,"
+            " change_kind, body_sha256) VALUES (:i, 'transcript', 'raw', :v, :s,"
+            " 'retranscribed', :h) RETURNING document_id"
+        ),
+        {
+            "i": item,
+            "v": version,
+            "s": supersedes,
+            "h": hashlib.sha256(body.encode("utf-8")).hexdigest(),
+        },
+    ).scalar_one()
+    db.execute(
+        text(
+            "INSERT INTO corpus.segments (item_id, document_id, seq, text) VALUES (:i, :d, 0, :t)"
+        ),
+        {"i": item, "d": document_id, "t": body},
+    )
+    return int(document_id)
+
+
+def test_a_sync_compares_and_supersedes_the_document_nothing_supersedes_not_the_highest_version(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Version 2 supersedes version 3, which supersedes version 1: version 2 is served. A news item,
+    since news keeps versions; a podcast's one document is replaced in place."""
+    _write(tmp_path, BASE + ".txt", "Old words.\n")
+    item = _item(conn, _source(conn), content_type="news_article")
+    [first] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    served = _chained(conn, item, 2, _chained(conn, item, 3, first.document_id, "Other.\n"), "B.\n")
+    _write(tmp_path, BASE + ".txt", "B.\n")
+    [same] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    assert (same.document_id, same.version, same.written) == (served, 2, False)
+    _write(tmp_path, BASE + ".txt", "C.\n")
+    [new] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    assert (new.version, new.written) == (4, True)
+    assert (
+        conn.execute(
+            select(documents.c.supersedes_id).where(documents.c.document_id == new.document_id)
+        ).scalar_one()
+        == served
+    )
     conn.rollback()
 
 

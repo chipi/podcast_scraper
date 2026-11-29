@@ -36,14 +36,16 @@ The rules, settled with the database session (tracker ``w-public``, ``note_rules
   The other ``has_*`` flags, the publisher and the artwork are their writers'. An item whose
   stored source differs, or whose slug or ``(source_id, external_item_id)`` is another item's, is
   refused: moving or merging items is a migration.
-- A body that equals the newest version's writes nothing. What a different body does is the
-  content type's policy (:data:`DOCUMENT_VERSIONS`, the operator, 2026-11-29): a podcast's
-  replaces its document in place (the same row, its segments cut again, and its search chunks and
-  evidence deleted in the same transaction, since they point into the old body). Its insights
+- A body that equals the served version's (the one nothing supersedes) writes nothing. What a
+  different body does is the content type's policy (:data:`DOCUMENT_VERSIONS`, the operator,
+  2026-11-29): a podcast's replaces its document in place (the same row, its segments cut again,
+  and its search chunks and evidence deleted in the same transaction, since they point into the
+  old body). Its insights
   stay, for the GI sync after it to rewrite keeping their ids, so the published insight clusters
-  (``cluster_members``, ON DELETE CASCADE) keep them; a news article's is a new version that
-  supersedes it, keeping the old version's segments. ``change_kind`` is ``created`` on version 1
-  and the caller's cause on a later one or a replace; ``version`` counts both.
+  (``cluster_members``, ON DELETE CASCADE) keep them; a news article's is a new version, one above
+  the highest, that supersedes the served one, keeping the old version's segments.
+  ``change_kind`` is ``created`` on version 1 and the caller's cause on a later one or a replace;
+  ``version`` counts both.
 - A failure is logged and counted before the cut-over; with ``PODCAST_CORPUS_WRITE_STRICT`` set
   it fails the item.
 
@@ -95,6 +97,7 @@ from podcast_scraper.db.importers.corpus_documents import (
     joined_body,
     read_body,
     read_segments,
+    served_document,
     TRANSCRIPT,
     transcript_files,
     TranscriptFile,
@@ -235,22 +238,17 @@ def item_id_for(conn: Connection, natural_id: str) -> Optional[int]:
     return found
 
 
-def _newest(
-    conn: Connection, item_id: int, variant: str, kind: str = TRANSCRIPT
-) -> Optional[tuple[int, int, str]]:
-    row = conn.execute(
-        select(documents.c.document_id, documents.c.version, documents.c.body_sha256)
-        .where(
+def _next_version(conn: Connection, item_id: int, variant: str, kind: str) -> int:
+    highest: Optional[int] = conn.execute(
+        select(func.max(documents.c.version)).where(
             and_(
                 documents.c.item_id == item_id,
                 documents.c.kind == kind,
                 documents.c.variant == variant,
             )
         )
-        .order_by(documents.c.version.desc())
-        .limit(1)
-    ).first()
-    return (row[0], row[1], row[2]) if row else None
+    ).scalar_one()
+    return 1 if highest is None else highest + 1
 
 
 def ensure_source(
@@ -579,7 +577,7 @@ def sync_documents(
     extraction: Optional[str] = None,
     extractor_version: Optional[str] = None,
 ) -> list[SyncedDocument]:
-    """Write each file whose body differs from its variant's newest version of ``kind``, in the
+    """Write each file whose body differs from its variant's served version of ``kind``, in the
     caller's transaction. ``change_kind`` names why a later version exists; version 1 is
     ``created``. An ``article`` is cut into paragraphs (``paragraph_cuts``) and carries
     ``fetched_at``, ``extraction`` and ``extractor_version`` (G9), and its ``raw`` body must hash
@@ -595,7 +593,7 @@ def sync_documents(
             raise DocumentRefused(
                 f"{file.path.name}: its sha256 is not the metadata's body_sha256 {body_sha256}"
             )
-        newest = _newest(conn, item_id, file.variant, kind)
+        newest = served_document(conn, item_id, kind, file.variant)
         if newest is not None and newest[2] == digest:
             document_id, version, _ = newest
             count = _segment_count(conn, item_id, document_id)
@@ -609,7 +607,7 @@ def sync_documents(
             )
         except (DocumentCutError, ValueError) as exc:
             raise DocumentRefused(f"{file.path.name}: {exc}") from exc
-        version = 1 if newest is None else newest[1] + 1
+        version = _next_version(conn, item_id, file.variant, kind)
         if newest is not None and not versioned:
             # In place: the same row, its version counting the replacements, nothing superseded.
             document_id = newest[0]

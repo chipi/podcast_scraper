@@ -35,7 +35,7 @@ from sqlalchemy import select
 from sqlalchemy.engine import Connection
 
 from podcast_scraper import stage_hooks
-from podcast_scraper.db.graph import _current
+from podcast_scraper.db.graph import not_superseded
 from podcast_scraper.db.importers.corpus_documents import joined_body, TRANSCRIPT
 from podcast_scraper.db.schema import (
     content_items,
@@ -92,10 +92,12 @@ def _kg_rows(
 
 def _served_variants(conn: Connection, item_id: int) -> Dict[str, int]:
     """``variant -> document_id`` of the item's served transcript document of each variant: the
-    one nothing supersedes (``graph._current``), not the highest version."""
+    one nothing supersedes (``graph.not_superseded``), not the highest version."""
     found = conn.execute(
         select(documents.c.variant, documents.c.document_id).where(
-            documents.c.item_id == item_id, documents.c.kind == TRANSCRIPT, _current(documents)
+            documents.c.item_id == item_id,
+            documents.c.kind == TRANSCRIPT,
+            not_superseded(documents),
         )
     ).all()
     return {variant: document_id for variant, document_id in found}
