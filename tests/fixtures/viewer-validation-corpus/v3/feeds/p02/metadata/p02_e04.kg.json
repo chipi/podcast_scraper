@@ -1,51 +1,53 @@
 {
   "edges": [
     {
-      "from": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
-      "to": "topic:systems-thinking",
+      "from": "topic:systems-thinking",
+      "to": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
-      "to": "topic:incident-response",
+      "from": "topic:incident-response",
+      "to": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
-      "to": "topic:science-research",
+      "from": "topic:science-research",
+      "to": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
   "extraction": {
     "extracted_at": "2026-09-23T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p02_e04.txt"
+    "document_ref": "transcripts/p02_e04.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
       "properties": {
-        "podcast_id": "sha256:992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
-        "publish_date": "2026-09-23T12:00:00",
-        "title": "Practical Systems \u2014 Episode 4"
+        "title": "Practical Systems — Episode 4",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
+        "feed_id": "sha256:992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
+        "published_at": "2026-09-23T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:systems-thinking",
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "8f88b1fc-4adc-5b98-8539-af5f32fef5a4",
+  "content_type": "podcast_episode"
 }

@@ -1,41 +1,43 @@
 {
   "edges": [
     {
-      "from": "episode:78741d49-00ad-5f5f-b127-8fd1c1b6844c",
-      "to": "topic:monetary-policy",
+      "from": "topic:monetary-policy",
+      "to": "episode:78741d49-00ad-5f5f-b127-8fd1c1b6844c",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:78741d49-00ad-5f5f-b127-8fd1c1b6844c",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:78741d49-00ad-5f5f-b127-8fd1c1b6844c",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:78741d49-00ad-5f5f-b127-8fd1c1b6844c",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:78741d49-00ad-5f5f-b127-8fd1c1b6844c",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:78741d49-00ad-5f5f-b127-8fd1c1b6844c",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:78741d49-00ad-5f5f-b127-8fd1c1b6844c",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "78741d49-00ad-5f5f-b127-8fd1c1b6844c",
   "extraction": {
     "extracted_at": "2026-09-24T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p05_e02.txt"
+    "document_ref": "transcripts/p05_e02.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:78741d49-00ad-5f5f-b127-8fd1c1b6844c",
       "properties": {
-        "podcast_id": "sha256:db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13",
-        "publish_date": "2026-09-24T12:00:00",
-        "title": "Long Horizon Notes \u2014 Episode 2"
+        "title": "Long Horizon Notes — Episode 2",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13",
+        "feed_id": "sha256:db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13",
+        "published_at": "2026-09-24T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:monetary-policy",
@@ -70,5 +72,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "78741d49-00ad-5f5f-b127-8fd1c1b6844c",
+  "content_type": "podcast_episode"
 }

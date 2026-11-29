@@ -12,6 +12,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
 from podcast_scraper import perf_cache
+from podcast_scraper.kg.v3_file import to_v3_file
 from podcast_scraper.server.app import create_app
 from podcast_scraper.utils.corpus_walk import corpus_rglob
 
@@ -70,7 +71,9 @@ def _write_ep_with_kg(
         json.dumps(_episode_doc(feed_id=feed_id, episode_id=episode_id, episode_title=stem)),
         encoding="utf-8",
     )
-    (meta / f"{stem}.kg.json").write_text(json.dumps({"nodes": nodes}), encoding="utf-8")
+    (meta / f"{stem}.kg.json").write_text(
+        json.dumps(to_v3_file({"nodes": nodes})), encoding="utf-8"
+    )
 
 
 def test_corpus_feed_signals_aggregates_topics_and_people(tmp_path: Path) -> None:
@@ -767,7 +770,7 @@ def test_corpus_episodes_has_kg_filter(tmp_path: Path) -> None:
         json.dumps(_episode_doc(episode_id="k1", episode_title="With KG")),
         encoding="utf-8",
     )
-    (meta / "kg.kg.json").write_text("{}", encoding="utf-8")
+    (meta / "kg.kg.json").write_text(json.dumps(to_v3_file({})), encoding="utf-8")
     (meta / "bare.metadata.json").write_text(
         json.dumps(_episode_doc(episode_id="b1", episode_title="No KG")),
         encoding="utf-8",

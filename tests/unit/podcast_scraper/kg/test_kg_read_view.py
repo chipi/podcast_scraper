@@ -28,10 +28,10 @@ from podcast_scraper.server.corpus_access import load_json_artifact
 
 pytestmark = pytest.mark.unit
 
-_FIXTURE = (
-    Path(__file__).resolve().parents[3]
-    / "fixtures/app-validation-corpus/v3/feeds/p14/run_20260101-000000/metadata/p14_e03.kg.json"
-)
+#: A KG 2.x file for the view to read: app-validation-corpus/v3's p14_e03 as it was before the
+#: fixtures were rewritten to 3.0 (rewrite_fixture_kg_v3.py, 2026-11-29), kept as the view's
+#: input, with the builder's ``topic_source`` marker swapped for each topic's slug.
+_FIXTURE = Path(__file__).resolve().parents[3] / "fixtures/kg/p14_e03.v2.kg.json"
 _SHOW = "podcast:p14"
 
 

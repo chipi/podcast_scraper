@@ -1,96 +1,98 @@
 {
   "edges": [
     {
-      "from": "episode:ep-2a703b6f57d9020f",
-      "to": "topic:wreck-diving",
+      "from": "topic:wreck-diving",
+      "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-2a703b6f57d9020f",
-      "to": "topic:dive-planning",
+      "from": "topic:dive-planning",
+      "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-2a703b6f57d9020f",
-      "to": "topic:soil-erosion",
+      "from": "topic:soil-erosion",
+      "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-2a703b6f57d9020f",
-      "target": "topic:buoyancy-control",
+      "type": "MENTIONS",
+      "from": "topic:buoyancy-control",
+      "to": "episode:ep-2a703b6f57d9020f"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:dan-safety-stops",
+      "to": "episode:ep-2a703b6f57d9020f"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:equipment-failure",
+      "to": "episode:ep-2a703b6f57d9020f"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:eroded-wreck-sites",
+      "to": "episode:ep-2a703b6f57d9020f"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:finning-technique",
+      "to": "episode:ep-2a703b6f57d9020f"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:planning-and-navigation",
+      "to": "episode:ep-2a703b6f57d9020f"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:silt-out-risk",
+      "to": "episode:ep-2a703b6f57d9020f"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:soil-erosion-impact",
+      "to": "episode:ep-2a703b6f57d9020f"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:technology-integration",
+      "to": "episode:ep-2a703b6f57d9020f"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:wreck-penetration-planning",
+      "to": "episode:ep-2a703b6f57d9020f"
+    },
+    {
+      "from": "person:rina",
+      "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-2a703b6f57d9020f",
-      "target": "topic:dan-safety-stops",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-2a703b6f57d9020f",
-      "target": "topic:equipment-failure",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-2a703b6f57d9020f",
-      "target": "topic:eroded-wreck-sites",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-2a703b6f57d9020f",
-      "target": "topic:finning-technique",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-2a703b6f57d9020f",
-      "target": "topic:planning-and-navigation",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-2a703b6f57d9020f",
-      "target": "topic:silt-out-risk",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-2a703b6f57d9020f",
-      "target": "topic:soil-erosion-impact",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-2a703b6f57d9020f",
-      "target": "topic:technology-integration",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-2a703b6f57d9020f",
-      "target": "topic:wreck-penetration-planning",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-2a703b6f57d9020f",
-      "to": "person:rina",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-2a703b6f57d9020f",
-      "to": "person:marco-silva",
+      "from": "person:marco-silva",
+      "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-2a703b6f57d9020f",
   "extraction": {
     "extracted_at": "2024-05-05T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p03_e01.txt"
+    "document_ref": "transcripts/p03_e01.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-2a703b6f57d9020f",
       "properties": {
-        "podcast_id": "p03",
-        "publish_date": "2024-05-05T00:00:00",
-        "title": "Wreck Diving Fundamentals"
+        "title": "Wreck Diving Fundamentals",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p03",
+        "feed_id": "p03",
+        "published_at": "2024-05-05T00:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:wreck-diving",
@@ -120,7 +122,7 @@
       "id": "topic:buoyancy-control",
       "properties": {
         "label": "buoyancy control",
-        "topic_source": "extracted"
+        "slug": "buoyancy-control"
       },
       "type": "Topic"
     },
@@ -128,7 +130,7 @@
       "id": "topic:dan-safety-stops",
       "properties": {
         "label": "dan safety stops",
-        "topic_source": "extracted"
+        "slug": "dan-safety-stops"
       },
       "type": "Topic"
     },
@@ -136,7 +138,7 @@
       "id": "topic:equipment-failure",
       "properties": {
         "label": "equipment failure",
-        "topic_source": "extracted"
+        "slug": "equipment-failure"
       },
       "type": "Topic"
     },
@@ -144,7 +146,7 @@
       "id": "topic:eroded-wreck-sites",
       "properties": {
         "label": "eroded wreck sites",
-        "topic_source": "extracted"
+        "slug": "eroded-wreck-sites"
       },
       "type": "Topic"
     },
@@ -152,7 +154,7 @@
       "id": "topic:finning-technique",
       "properties": {
         "label": "finning technique",
-        "topic_source": "extracted"
+        "slug": "finning-technique"
       },
       "type": "Topic"
     },
@@ -160,7 +162,7 @@
       "id": "topic:planning-and-navigation",
       "properties": {
         "label": "planning and navigation",
-        "topic_source": "extracted"
+        "slug": "planning-and-navigation"
       },
       "type": "Topic"
     },
@@ -168,7 +170,7 @@
       "id": "topic:silt-out-risk",
       "properties": {
         "label": "silt out risk",
-        "topic_source": "extracted"
+        "slug": "silt-out-risk"
       },
       "type": "Topic"
     },
@@ -176,7 +178,7 @@
       "id": "topic:soil-erosion-impact",
       "properties": {
         "label": "soil erosion impact",
-        "topic_source": "extracted"
+        "slug": "soil-erosion-impact"
       },
       "type": "Topic"
     },
@@ -184,7 +186,7 @@
       "id": "topic:technology-integration",
       "properties": {
         "label": "technology integration",
-        "topic_source": "extracted"
+        "slug": "technology-integration"
       },
       "type": "Topic"
     },
@@ -192,7 +194,7 @@
       "id": "topic:wreck-penetration-planning",
       "properties": {
         "label": "wreck penetration planning",
-        "topic_source": "extracted"
+        "slug": "wreck-penetration-planning"
       },
       "type": "Topic"
     },
@@ -213,5 +215,7 @@
       "type": "Person"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "ep-2a703b6f57d9020f",
+  "content_type": "podcast_episode"
 }

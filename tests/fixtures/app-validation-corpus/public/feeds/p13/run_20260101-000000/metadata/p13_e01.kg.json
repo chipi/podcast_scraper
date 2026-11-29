@@ -1,86 +1,90 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-c0ab3bfb1ebdab6d",
-      "to": "topic:trail-building",
+      "from": "topic:trail-building",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-c0ab3bfb1ebdab6d",
-      "to": "topic:soil-erosion",
+      "from": "topic:soil-erosion",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-c0ab3bfb1ebdab6d",
-      "to": "topic:land-stewardship",
+      "from": "topic:land-stewardship",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-c0ab3bfb1ebdab6d",
-      "target": "topic:curb-design-on-slopes",
+      "from": "topic:curb-design-on-slopes",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-c0ab3bfb1ebdab6d",
-      "target": "topic:drainage-design",
+      "from": "topic:drainage-design",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-c0ab3bfb1ebdab6d",
-      "target": "topic:failure-mode-identification",
+      "from": "topic:failure-mode-identification",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-c0ab3bfb1ebdab6d",
-      "target": "topic:iteration-through-practice",
+      "from": "topic:iteration-through-practice",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-c0ab3bfb1ebdab6d",
-      "target": "topic:land-management-planning",
+      "from": "topic:land-management-planning",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-c0ab3bfb1ebdab6d",
-      "target": "topic:machine-vs-hand-built-trails",
+      "from": "topic:machine-vs-hand-built-trails",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-c0ab3bfb1ebdab6d",
-      "target": "topic:second-order-effects",
+      "from": "topic:second-order-effects",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-c0ab3bfb1ebdab6d",
-      "target": "topic:slope-management",
+      "from": "topic:slope-management",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-c0ab3bfb1ebdab6d",
-      "target": "topic:structural-trade-offs",
+      "from": "topic:structural-trade-offs",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-c0ab3bfb1ebdab6d",
-      "target": "topic:tooling-access",
+      "from": "topic:tooling-access",
+      "to": "episode:ep-c0ab3bfb1ebdab6d",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-c0ab3bfb1ebdab6d",
   "extraction": {
+    "document_ref": "transcripts/p13_e01.txt",
     "extracted_at": "2024-12-01T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p13_e01.txt"
+    "variant": "en"
   },
+  "item_id": "ep-c0ab3bfb1ebdab6d",
   "nodes": [
     {
       "id": "episode:ep-c0ab3bfb1ebdab6d",
       "properties": {
-        "podcast_id": "p13",
-        "publish_date": "2024-12-01T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p13",
+        "published_at": "2024-12-01T00:00:00",
+        "source_id": "podcast:p13",
         "title": "Wege Bauen, Die Bleiben"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:trail-building",
@@ -110,7 +114,7 @@
       "id": "topic:curb-design-on-slopes",
       "properties": {
         "label": "curb design on slopes",
-        "topic_source": "extracted"
+        "slug": "curb-design-on-slopes"
       },
       "type": "Topic"
     },
@@ -118,7 +122,7 @@
       "id": "topic:drainage-design",
       "properties": {
         "label": "drainage design",
-        "topic_source": "extracted"
+        "slug": "drainage-design"
       },
       "type": "Topic"
     },
@@ -126,7 +130,7 @@
       "id": "topic:failure-mode-identification",
       "properties": {
         "label": "failure mode identification",
-        "topic_source": "extracted"
+        "slug": "failure-mode-identification"
       },
       "type": "Topic"
     },
@@ -134,7 +138,7 @@
       "id": "topic:iteration-through-practice",
       "properties": {
         "label": "iteration through practice",
-        "topic_source": "extracted"
+        "slug": "iteration-through-practice"
       },
       "type": "Topic"
     },
@@ -142,7 +146,7 @@
       "id": "topic:land-management-planning",
       "properties": {
         "label": "land management planning",
-        "topic_source": "extracted"
+        "slug": "land-management-planning"
       },
       "type": "Topic"
     },
@@ -150,7 +154,7 @@
       "id": "topic:machine-vs-hand-built-trails",
       "properties": {
         "label": "machine vs hand built trails",
-        "topic_source": "extracted"
+        "slug": "machine-vs-hand-built-trails"
       },
       "type": "Topic"
     },
@@ -158,7 +162,7 @@
       "id": "topic:second-order-effects",
       "properties": {
         "label": "second order effects",
-        "topic_source": "extracted"
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
@@ -166,7 +170,7 @@
       "id": "topic:slope-management",
       "properties": {
         "label": "slope management",
-        "topic_source": "extracted"
+        "slug": "slope-management"
       },
       "type": "Topic"
     },
@@ -174,7 +178,7 @@
       "id": "topic:structural-trade-offs",
       "properties": {
         "label": "structural trade offs",
-        "topic_source": "extracted"
+        "slug": "structural-trade-offs"
       },
       "type": "Topic"
     },
@@ -182,10 +186,10 @@
       "id": "topic:tooling-access",
       "properties": {
         "label": "tooling access",
-        "topic_source": "extracted"
+        "slug": "tooling-access"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

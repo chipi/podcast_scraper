@@ -1,76 +1,80 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-919c77e84ad37664",
-      "to": "topic:labor-markets",
+      "from": "topic:labor-markets",
+      "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-919c77e84ad37664",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-919c77e84ad37664",
-      "to": "topic:systems-thinking",
+      "from": "topic:systems-thinking",
+      "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-919c77e84ad37664",
-      "target": "topic:bloomberg-data-caveats",
+      "from": "topic:bloomberg-data-caveats",
+      "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-919c77e84ad37664",
-      "target": "topic:data-reliability",
+      "from": "topic:data-reliability",
+      "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-919c77e84ad37664",
-      "target": "topic:ipcc-data-integration",
+      "from": "topic:ipcc-data-integration",
+      "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-919c77e84ad37664",
-      "target": "topic:iterative-learning",
+      "from": "topic:iterative-learning",
+      "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-919c77e84ad37664",
-      "target": "topic:labor-market-dynamics",
+      "from": "topic:labor-market-dynamics",
+      "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-919c77e84ad37664",
-      "target": "topic:macroeconomic-abstraction",
+      "from": "topic:macroeconomic-abstraction",
+      "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-919c77e84ad37664",
-      "target": "topic:model-rebuilding",
+      "from": "topic:model-rebuilding",
+      "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-919c77e84ad37664",
-      "target": "topic:portfolio-level-risk",
+      "from": "topic:portfolio-level-risk",
+      "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-919c77e84ad37664",
   "extraction": {
+    "document_ref": "transcripts/p09_e03.txt",
     "extracted_at": "2026-01-07T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p09_e03.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-919c77e84ad37664",
   "nodes": [
     {
       "id": "episode:ep-919c77e84ad37664",
       "properties": {
-        "podcast_id": "p09",
-        "publish_date": "2026-01-07T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p09",
+        "published_at": "2026-01-07T00:00:00",
+        "source_id": "podcast:p09",
         "title": "When the Severe Garble Bites"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:labor-markets",
@@ -100,7 +104,7 @@
       "id": "topic:bloomberg-data-caveats",
       "properties": {
         "label": "bloomberg data caveats",
-        "topic_source": "extracted"
+        "slug": "bloomberg-data-caveats"
       },
       "type": "Topic"
     },
@@ -108,7 +112,7 @@
       "id": "topic:data-reliability",
       "properties": {
         "label": "data reliability",
-        "topic_source": "extracted"
+        "slug": "data-reliability"
       },
       "type": "Topic"
     },
@@ -116,7 +120,7 @@
       "id": "topic:ipcc-data-integration",
       "properties": {
         "label": "ipcc data integration",
-        "topic_source": "extracted"
+        "slug": "ipcc-data-integration"
       },
       "type": "Topic"
     },
@@ -124,7 +128,7 @@
       "id": "topic:iterative-learning",
       "properties": {
         "label": "iterative learning",
-        "topic_source": "extracted"
+        "slug": "iterative-learning"
       },
       "type": "Topic"
     },
@@ -132,7 +136,7 @@
       "id": "topic:labor-market-dynamics",
       "properties": {
         "label": "labor market dynamics",
-        "topic_source": "extracted"
+        "slug": "labor-market-dynamics"
       },
       "type": "Topic"
     },
@@ -140,7 +144,7 @@
       "id": "topic:macroeconomic-abstraction",
       "properties": {
         "label": "macroeconomic abstraction",
-        "topic_source": "extracted"
+        "slug": "macroeconomic-abstraction"
       },
       "type": "Topic"
     },
@@ -148,7 +152,7 @@
       "id": "topic:model-rebuilding",
       "properties": {
         "label": "model rebuilding",
-        "topic_source": "extracted"
+        "slug": "model-rebuilding"
       },
       "type": "Topic"
     },
@@ -156,10 +160,10 @@
       "id": "topic:portfolio-level-risk",
       "properties": {
         "label": "portfolio level risk",
-        "topic_source": "extracted"
+        "slug": "portfolio-level-risk"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

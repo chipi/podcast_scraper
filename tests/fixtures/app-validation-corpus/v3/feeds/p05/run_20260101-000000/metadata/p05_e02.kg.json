@@ -1,96 +1,98 @@
 {
   "edges": [
     {
-      "from": "episode:ep-1e526e495918fb27",
-      "to": "topic:monetary-policy",
+      "from": "topic:monetary-policy",
+      "to": "episode:ep-1e526e495918fb27",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-1e526e495918fb27",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:ep-1e526e495918fb27",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-1e526e495918fb27",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-1e526e495918fb27",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1e526e495918fb27",
-      "target": "topic:decision-making-under-uncertainty",
+      "type": "MENTIONS",
+      "from": "topic:decision-making-under-uncertainty",
+      "to": "episode:ep-1e526e495918fb27"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:forward-guidance-effectiveness",
+      "to": "episode:ep-1e526e495918fb27"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:institutional-credibility",
+      "to": "episode:ep-1e526e495918fb27"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:market-belief-in-policy",
+      "to": "episode:ep-1e526e495918fb27"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:operational-decision-making",
+      "to": "episode:ep-1e526e495918fb27"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:platforms-in-policy-analysis",
+      "to": "episode:ep-1e526e495918fb27"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:policy-signal-reliability",
+      "to": "episode:ep-1e526e495918fb27"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:risk-management-at-central-banks",
+      "to": "episode:ep-1e526e495918fb27"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:second-order-effects",
+      "to": "episode:ep-1e526e495918fb27"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:trade-off-transparency",
+      "to": "episode:ep-1e526e495918fb27"
+    },
+    {
+      "from": "person:nora",
+      "to": "episode:ep-1e526e495918fb27",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1e526e495918fb27",
-      "target": "topic:forward-guidance-effectiveness",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1e526e495918fb27",
-      "target": "topic:institutional-credibility",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1e526e495918fb27",
-      "target": "topic:market-belief-in-policy",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1e526e495918fb27",
-      "target": "topic:operational-decision-making",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1e526e495918fb27",
-      "target": "topic:platforms-in-policy-analysis",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1e526e495918fb27",
-      "target": "topic:policy-signal-reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1e526e495918fb27",
-      "target": "topic:risk-management-at-central-banks",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1e526e495918fb27",
-      "target": "topic:second-order-effects",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1e526e495918fb27",
-      "target": "topic:trade-off-transparency",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-1e526e495918fb27",
-      "to": "person:nora",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-1e526e495918fb27",
-      "to": "person:richard-clarida",
+      "from": "person:richard-clarida",
+      "to": "episode:ep-1e526e495918fb27",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-1e526e495918fb27",
   "extraction": {
     "extracted_at": "2024-10-21T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p05_e02.txt"
+    "document_ref": "transcripts/p05_e02.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-1e526e495918fb27",
       "properties": {
-        "podcast_id": "p05",
-        "publish_date": "2024-10-21T00:00:00",
-        "title": "Nickname Variance: A Fed Vice Chair Reflects"
+        "title": "Nickname Variance: A Fed Vice Chair Reflects",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p05",
+        "feed_id": "p05",
+        "published_at": "2024-10-21T00:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:monetary-policy",
@@ -120,7 +122,7 @@
       "id": "topic:decision-making-under-uncertainty",
       "properties": {
         "label": "decision making under uncertainty",
-        "topic_source": "extracted"
+        "slug": "decision-making-under-uncertainty"
       },
       "type": "Topic"
     },
@@ -128,7 +130,7 @@
       "id": "topic:forward-guidance-effectiveness",
       "properties": {
         "label": "forward guidance effectiveness",
-        "topic_source": "extracted"
+        "slug": "forward-guidance-effectiveness"
       },
       "type": "Topic"
     },
@@ -136,7 +138,7 @@
       "id": "topic:institutional-credibility",
       "properties": {
         "label": "institutional credibility",
-        "topic_source": "extracted"
+        "slug": "institutional-credibility"
       },
       "type": "Topic"
     },
@@ -144,7 +146,7 @@
       "id": "topic:market-belief-in-policy",
       "properties": {
         "label": "market belief in policy",
-        "topic_source": "extracted"
+        "slug": "market-belief-in-policy"
       },
       "type": "Topic"
     },
@@ -152,7 +154,7 @@
       "id": "topic:operational-decision-making",
       "properties": {
         "label": "operational decision making",
-        "topic_source": "extracted"
+        "slug": "operational-decision-making"
       },
       "type": "Topic"
     },
@@ -160,7 +162,7 @@
       "id": "topic:platforms-in-policy-analysis",
       "properties": {
         "label": "platforms in policy analysis",
-        "topic_source": "extracted"
+        "slug": "platforms-in-policy-analysis"
       },
       "type": "Topic"
     },
@@ -168,7 +170,7 @@
       "id": "topic:policy-signal-reliability",
       "properties": {
         "label": "policy signal reliability",
-        "topic_source": "extracted"
+        "slug": "policy-signal-reliability"
       },
       "type": "Topic"
     },
@@ -176,7 +178,7 @@
       "id": "topic:risk-management-at-central-banks",
       "properties": {
         "label": "risk management at central banks",
-        "topic_source": "extracted"
+        "slug": "risk-management-at-central-banks"
       },
       "type": "Topic"
     },
@@ -184,7 +186,7 @@
       "id": "topic:second-order-effects",
       "properties": {
         "label": "second order effects",
-        "topic_source": "extracted"
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
@@ -192,7 +194,7 @@
       "id": "topic:trade-off-transparency",
       "properties": {
         "label": "trade off transparency",
-        "topic_source": "extracted"
+        "slug": "trade-off-transparency"
       },
       "type": "Topic"
     },
@@ -213,5 +215,7 @@
       "type": "Person"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "ep-1e526e495918fb27",
+  "content_type": "podcast_episode"
 }

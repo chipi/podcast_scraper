@@ -1,51 +1,53 @@
 {
   "edges": [
     {
-      "from": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
-      "to": "topic:on-call-rotation",
+      "from": "topic:on-call-rotation",
+      "to": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
-      "to": "topic:incident-response",
+      "from": "topic:incident-response",
+      "to": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
-      "to": "topic:systems-thinking",
+      "from": "topic:systems-thinking",
+      "to": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
-      "to": "topic:science-research",
+      "from": "topic:science-research",
+      "to": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "3d0ec494-98ba-5f71-b2bd-c8559c779786",
   "extraction": {
     "extracted_at": "2026-09-23T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p02_e01.txt"
+    "document_ref": "transcripts/p02_e01.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
       "properties": {
-        "podcast_id": "sha256:992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
-        "publish_date": "2026-09-23T12:00:00",
-        "title": "Practical Systems \u2014 Episode 1"
+        "title": "Practical Systems — Episode 1",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
+        "feed_id": "sha256:992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
+        "published_at": "2026-09-23T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:on-call-rotation",
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "3d0ec494-98ba-5f71-b2bd-c8559c779786",
+  "content_type": "podcast_episode"
 }

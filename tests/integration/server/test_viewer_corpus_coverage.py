@@ -11,6 +11,7 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
 
+from podcast_scraper.kg.v3_file import to_v3_file
 from podcast_scraper.server.app import create_app
 
 pytestmark = [pytest.mark.integration]
@@ -42,7 +43,7 @@ def test_corpus_coverage_counts_and_buckets(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     (stem.with_suffix(".gi.json")).write_text("{}", encoding="utf-8")
-    (stem.with_suffix(".kg.json")).write_text("{}", encoding="utf-8")
+    (stem.with_suffix(".kg.json")).write_text(json.dumps(to_v3_file({})), encoding="utf-8")
 
     stem2 = meta / "two"
     (stem2.with_suffix(".metadata.json")).write_text(

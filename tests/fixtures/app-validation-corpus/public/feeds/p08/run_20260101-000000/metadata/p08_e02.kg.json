@@ -1,91 +1,95 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-64ef09a7ee543045",
-      "to": "topic:public-radio",
+      "from": "topic:public-radio",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-64ef09a7ee543045",
-      "to": "topic:journalism",
+      "from": "topic:journalism",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-64ef09a7ee543045",
-      "to": "topic:pronunciation",
+      "from": "topic:pronunciation",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-64ef09a7ee543045",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:cross-cutting-trade-offs",
+      "from": "topic:cross-cutting-trade-offs",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:iteration-practice",
+      "from": "topic:iteration-practice",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:listener-perception",
+      "from": "topic:listener-perception",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:mispronunciation-signal",
+      "from": "topic:mispronunciation-signal",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:preparation-humility",
+      "from": "topic:preparation-humility",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:public-radio-conventions",
+      "from": "topic:public-radio-conventions",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:second-order-effect",
+      "from": "topic:second-order-effect",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:team-consistency",
+      "from": "topic:team-consistency",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:trade-off-framing",
+      "from": "topic:trade-off-framing",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:voice-reliability",
+      "from": "topic:voice-reliability",
+      "to": "episode:ep-64ef09a7ee543045",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-64ef09a7ee543045",
   "extraction": {
+    "document_ref": "transcripts/p08_e02.txt",
     "extracted_at": "2025-04-25T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p08_e02.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-64ef09a7ee543045",
   "nodes": [
     {
       "id": "episode:ep-64ef09a7ee543045",
       "properties": {
-        "podcast_id": "p08",
-        "publish_date": "2025-04-25T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p08",
+        "published_at": "2025-04-25T00:00:00",
+        "source_id": "podcast:p08",
         "title": "Pronunciation as a Reliability Signal"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:public-radio",
@@ -123,7 +127,7 @@
       "id": "topic:cross-cutting-trade-offs",
       "properties": {
         "label": "cross cutting trade offs",
-        "topic_source": "extracted"
+        "slug": "cross-cutting-trade-offs"
       },
       "type": "Topic"
     },
@@ -131,7 +135,7 @@
       "id": "topic:iteration-practice",
       "properties": {
         "label": "iteration practice",
-        "topic_source": "extracted"
+        "slug": "iteration-practice"
       },
       "type": "Topic"
     },
@@ -139,7 +143,7 @@
       "id": "topic:listener-perception",
       "properties": {
         "label": "listener perception",
-        "topic_source": "extracted"
+        "slug": "listener-perception"
       },
       "type": "Topic"
     },
@@ -147,7 +151,7 @@
       "id": "topic:mispronunciation-signal",
       "properties": {
         "label": "mispronunciation signal",
-        "topic_source": "extracted"
+        "slug": "mispronunciation-signal"
       },
       "type": "Topic"
     },
@@ -155,7 +159,7 @@
       "id": "topic:preparation-humility",
       "properties": {
         "label": "preparation humility",
-        "topic_source": "extracted"
+        "slug": "preparation-humility"
       },
       "type": "Topic"
     },
@@ -163,7 +167,7 @@
       "id": "topic:public-radio-conventions",
       "properties": {
         "label": "public radio conventions",
-        "topic_source": "extracted"
+        "slug": "public-radio-conventions"
       },
       "type": "Topic"
     },
@@ -171,7 +175,7 @@
       "id": "topic:second-order-effect",
       "properties": {
         "label": "second order effect",
-        "topic_source": "extracted"
+        "slug": "second-order-effect"
       },
       "type": "Topic"
     },
@@ -179,7 +183,7 @@
       "id": "topic:team-consistency",
       "properties": {
         "label": "team consistency",
-        "topic_source": "extracted"
+        "slug": "team-consistency"
       },
       "type": "Topic"
     },
@@ -187,7 +191,7 @@
       "id": "topic:trade-off-framing",
       "properties": {
         "label": "trade off framing",
-        "topic_source": "extracted"
+        "slug": "trade-off-framing"
       },
       "type": "Topic"
     },
@@ -195,10 +199,10 @@
       "id": "topic:voice-reliability",
       "properties": {
         "label": "voice reliability",
-        "topic_source": "extracted"
+        "slug": "voice-reliability"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

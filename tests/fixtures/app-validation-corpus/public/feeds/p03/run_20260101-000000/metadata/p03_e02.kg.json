@@ -1,71 +1,75 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "topic:marine-biology",
+      "from": "topic:marine-biology",
+      "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "topic:reef-conservation",
+      "from": "topic:reef-conservation",
+      "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "topic:soil-erosion",
+      "from": "topic:soil-erosion",
+      "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a0a7f86b34a4de26",
-      "target": "topic:anchor-strikes",
+      "from": "topic:anchor-strikes",
+      "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a0a7f86b34a4de26",
-      "target": "topic:coral-bleaching-events",
+      "from": "topic:coral-bleaching-events",
+      "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a0a7f86b34a4de26",
-      "target": "topic:dan-adoption",
+      "from": "topic:dan-adoption",
+      "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a0a7f86b34a4de26",
-      "target": "topic:diving-tooling",
+      "from": "topic:diving-tooling",
+      "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a0a7f86b34a4de26",
-      "target": "topic:heuristic-iteration",
+      "from": "topic:heuristic-iteration",
+      "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a0a7f86b34a4de26",
-      "target": "topic:second-order-effects",
+      "from": "topic:second-order-effects",
+      "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a0a7f86b34a4de26",
-      "target": "topic:sediment-plumes",
+      "from": "topic:sediment-plumes",
+      "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-a0a7f86b34a4de26",
   "extraction": {
+    "document_ref": "transcripts/p03_e02.txt",
     "extracted_at": "2024-09-12T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p03_e02.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-a0a7f86b34a4de26",
   "nodes": [
     {
       "id": "episode:ep-a0a7f86b34a4de26",
       "properties": {
-        "podcast_id": "p03",
-        "publish_date": "2024-09-12T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p03",
+        "published_at": "2024-09-12T00:00:00",
+        "source_id": "podcast:p03",
         "title": "Marine Biology for Divers"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:marine-biology",
@@ -95,7 +99,7 @@
       "id": "topic:anchor-strikes",
       "properties": {
         "label": "anchor strikes",
-        "topic_source": "extracted"
+        "slug": "anchor-strikes"
       },
       "type": "Topic"
     },
@@ -103,7 +107,7 @@
       "id": "topic:coral-bleaching-events",
       "properties": {
         "label": "coral bleaching events",
-        "topic_source": "extracted"
+        "slug": "coral-bleaching-events"
       },
       "type": "Topic"
     },
@@ -111,7 +115,7 @@
       "id": "topic:dan-adoption",
       "properties": {
         "label": "dan adoption",
-        "topic_source": "extracted"
+        "slug": "dan-adoption"
       },
       "type": "Topic"
     },
@@ -119,7 +123,7 @@
       "id": "topic:diving-tooling",
       "properties": {
         "label": "diving tooling",
-        "topic_source": "extracted"
+        "slug": "diving-tooling"
       },
       "type": "Topic"
     },
@@ -127,7 +131,7 @@
       "id": "topic:heuristic-iteration",
       "properties": {
         "label": "heuristic iteration",
-        "topic_source": "extracted"
+        "slug": "heuristic-iteration"
       },
       "type": "Topic"
     },
@@ -135,7 +139,7 @@
       "id": "topic:second-order-effects",
       "properties": {
         "label": "second order effects",
-        "topic_source": "extracted"
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
@@ -143,10 +147,10 @@
       "id": "topic:sediment-plumes",
       "properties": {
         "label": "sediment plumes",
-        "topic_source": "extracted"
+        "slug": "sediment-plumes"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

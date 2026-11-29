@@ -1,51 +1,53 @@
 {
   "edges": [
     {
-      "from": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
-      "to": "topic:systems-thinking",
+      "from": "topic:systems-thinking",
+      "to": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
-      "to": "topic:sustainability",
+      "from": "topic:sustainability",
+      "to": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
-      "to": "topic:health",
+      "from": "topic:health",
+      "to": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
-      "to": "topic:science-research",
+      "from": "topic:science-research",
+      "to": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
   "extraction": {
     "extracted_at": "2026-09-22T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p09_e01.txt"
+    "document_ref": "transcripts/p09_e01.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
       "properties": {
-        "podcast_id": "sha256:255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8",
-        "publish_date": "2026-09-22T12:00:00",
-        "title": "The Long View: Biohacking \u2014 Episode 1"
+        "title": "The Long View: Biohacking — Episode 1",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8",
+        "feed_id": "sha256:255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8",
+        "published_at": "2026-09-22T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:systems-thinking",
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "22aa61d4-d535-5e72-ae9b-d44d9a3054d1",
+  "content_type": "podcast_episode"
 }

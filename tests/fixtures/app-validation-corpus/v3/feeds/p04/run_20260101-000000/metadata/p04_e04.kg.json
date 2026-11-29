@@ -1,91 +1,93 @@
 {
   "edges": [
     {
-      "from": "episode:ep-9b36e2e3b959298d",
-      "to": "topic:roundtable-photography",
+      "from": "topic:roundtable-photography",
+      "to": "episode:ep-9b36e2e3b959298d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-9b36e2e3b959298d",
-      "to": "topic:frame",
+      "from": "topic:frame",
+      "to": "episode:ep-9b36e2e3b959298d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-9b36e2e3b959298d",
-      "to": "topic:strobe-lighting",
+      "from": "topic:strobe-lighting",
+      "to": "episode:ep-9b36e2e3b959298d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-9b36e2e3b959298d",
-      "target": "topic:crowd-shoot-conditions",
+      "type": "MENTIONS",
+      "from": "topic:crowd-shoot-conditions",
+      "to": "episode:ep-9b36e2e3b959298d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:failure-mode-identification",
+      "to": "episode:ep-9b36e2e3b959298d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:frame-and-light-decisions",
+      "to": "episode:ep-9b36e2e3b959298d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:iteration-through-testing",
+      "to": "episode:ep-9b36e2e3b959298d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:post-processing-tools",
+      "to": "episode:ep-9b36e2e3b959298d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:practical-reliability-of-gear",
+      "to": "episode:ep-9b36e2e3b959298d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:second-order-effects",
+      "to": "episode:ep-9b36e2e3b959298d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:strobe-lighting-trade-offs",
+      "to": "episode:ep-9b36e2e3b959298d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:tooling-platforms",
+      "to": "episode:ep-9b36e2e3b959298d"
+    },
+    {
+      "from": "person:leo",
+      "to": "episode:ep-9b36e2e3b959298d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-9b36e2e3b959298d",
-      "target": "topic:failure-mode-identification",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9b36e2e3b959298d",
-      "target": "topic:frame-and-light-decisions",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9b36e2e3b959298d",
-      "target": "topic:iteration-through-testing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9b36e2e3b959298d",
-      "target": "topic:post-processing-tools",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9b36e2e3b959298d",
-      "target": "topic:practical-reliability-of-gear",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9b36e2e3b959298d",
-      "target": "topic:second-order-effects",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9b36e2e3b959298d",
-      "target": "topic:strobe-lighting-trade-offs",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9b36e2e3b959298d",
-      "target": "topic:tooling-platforms",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-9b36e2e3b959298d",
-      "to": "person:leo",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-9b36e2e3b959298d",
-      "to": "person:ava-lemoine",
+      "from": "person:ava-lemoine",
+      "to": "episode:ep-9b36e2e3b959298d",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-9b36e2e3b959298d",
   "extraction": {
     "extracted_at": "2025-06-21T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p04_e04.txt"
+    "document_ref": "transcripts/p04_e04.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-9b36e2e3b959298d",
       "properties": {
-        "podcast_id": "p04",
-        "publish_date": "2025-06-21T00:00:00",
-        "title": "Roundtable: Three Photographers on Light"
+        "title": "Roundtable: Three Photographers on Light",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p04",
+        "feed_id": "p04",
+        "published_at": "2025-06-21T00:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:roundtable-photography",
@@ -115,7 +117,7 @@
       "id": "topic:crowd-shoot-conditions",
       "properties": {
         "label": "crowd shoot conditions",
-        "topic_source": "extracted"
+        "slug": "crowd-shoot-conditions"
       },
       "type": "Topic"
     },
@@ -123,7 +125,7 @@
       "id": "topic:failure-mode-identification",
       "properties": {
         "label": "failure mode identification",
-        "topic_source": "extracted"
+        "slug": "failure-mode-identification"
       },
       "type": "Topic"
     },
@@ -131,7 +133,7 @@
       "id": "topic:frame-and-light-decisions",
       "properties": {
         "label": "frame and light decisions",
-        "topic_source": "extracted"
+        "slug": "frame-and-light-decisions"
       },
       "type": "Topic"
     },
@@ -139,7 +141,7 @@
       "id": "topic:iteration-through-testing",
       "properties": {
         "label": "iteration through testing",
-        "topic_source": "extracted"
+        "slug": "iteration-through-testing"
       },
       "type": "Topic"
     },
@@ -147,7 +149,7 @@
       "id": "topic:post-processing-tools",
       "properties": {
         "label": "post processing tools",
-        "topic_source": "extracted"
+        "slug": "post-processing-tools"
       },
       "type": "Topic"
     },
@@ -155,7 +157,7 @@
       "id": "topic:practical-reliability-of-gear",
       "properties": {
         "label": "practical reliability of gear",
-        "topic_source": "extracted"
+        "slug": "practical-reliability-of-gear"
       },
       "type": "Topic"
     },
@@ -163,7 +165,7 @@
       "id": "topic:second-order-effects",
       "properties": {
         "label": "second order effects",
-        "topic_source": "extracted"
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
@@ -171,7 +173,7 @@
       "id": "topic:strobe-lighting-trade-offs",
       "properties": {
         "label": "strobe lighting trade offs",
-        "topic_source": "extracted"
+        "slug": "strobe-lighting-trade-offs"
       },
       "type": "Topic"
     },
@@ -179,7 +181,7 @@
       "id": "topic:tooling-platforms",
       "properties": {
         "label": "tooling platforms",
-        "topic_source": "extracted"
+        "slug": "tooling-platforms"
       },
       "type": "Topic"
     },
@@ -200,5 +202,7 @@
       "type": "Person"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "ep-9b36e2e3b959298d",
+  "content_type": "podcast_episode"
 }

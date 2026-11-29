@@ -1,91 +1,95 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-efc13989b676df9d",
-      "to": "topic:public-radio",
+      "from": "topic:public-radio",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-efc13989b676df9d",
-      "to": "topic:broadcast-format",
+      "from": "topic:broadcast-format",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-efc13989b676df9d",
-      "to": "topic:journalism",
+      "from": "topic:journalism",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-efc13989b676df9d",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-efc13989b676df9d",
-      "target": "topic:deliberate-style",
+      "from": "topic:deliberate-style",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-efc13989b676df9d",
-      "target": "topic:format-reliability",
+      "from": "topic:format-reliability",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-efc13989b676df9d",
-      "target": "topic:format-vs-content",
+      "from": "topic:format-vs-content",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-efc13989b676df9d",
-      "target": "topic:listener-trust",
+      "from": "topic:listener-trust",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-efc13989b676df9d",
-      "target": "topic:pronunciation-reliability",
+      "from": "topic:pronunciation-reliability",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-efc13989b676df9d",
-      "target": "topic:public-radio-voice",
+      "from": "topic:public-radio-voice",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-efc13989b676df9d",
-      "target": "topic:second-order-effect",
+      "from": "topic:second-order-effect",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-efc13989b676df9d",
-      "target": "topic:team-consistency",
+      "from": "topic:team-consistency",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-efc13989b676df9d",
-      "target": "topic:tooling-failure-mode",
+      "from": "topic:tooling-failure-mode",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-efc13989b676df9d",
-      "target": "topic:trade-off-framing",
+      "from": "topic:trade-off-framing",
+      "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-efc13989b676df9d",
   "extraction": {
+    "document_ref": "transcripts/p08_e01.txt",
     "extracted_at": "2025-03-11T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p08_e01.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-efc13989b676df9d",
   "nodes": [
     {
       "id": "episode:ep-efc13989b676df9d",
       "properties": {
-        "podcast_id": "p08",
-        "publish_date": "2025-03-11T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p08",
+        "published_at": "2025-03-11T00:00:00",
+        "source_id": "podcast:p08",
         "title": "Public Radio Format Conventions"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:public-radio",
@@ -123,7 +127,7 @@
       "id": "topic:deliberate-style",
       "properties": {
         "label": "deliberate style",
-        "topic_source": "extracted"
+        "slug": "deliberate-style"
       },
       "type": "Topic"
     },
@@ -131,7 +135,7 @@
       "id": "topic:format-reliability",
       "properties": {
         "label": "format reliability",
-        "topic_source": "extracted"
+        "slug": "format-reliability"
       },
       "type": "Topic"
     },
@@ -139,7 +143,7 @@
       "id": "topic:format-vs-content",
       "properties": {
         "label": "format vs content",
-        "topic_source": "extracted"
+        "slug": "format-vs-content"
       },
       "type": "Topic"
     },
@@ -147,7 +151,7 @@
       "id": "topic:listener-trust",
       "properties": {
         "label": "listener trust",
-        "topic_source": "extracted"
+        "slug": "listener-trust"
       },
       "type": "Topic"
     },
@@ -155,7 +159,7 @@
       "id": "topic:pronunciation-reliability",
       "properties": {
         "label": "pronunciation reliability",
-        "topic_source": "extracted"
+        "slug": "pronunciation-reliability"
       },
       "type": "Topic"
     },
@@ -163,7 +167,7 @@
       "id": "topic:public-radio-voice",
       "properties": {
         "label": "public radio voice",
-        "topic_source": "extracted"
+        "slug": "public-radio-voice"
       },
       "type": "Topic"
     },
@@ -171,7 +175,7 @@
       "id": "topic:second-order-effect",
       "properties": {
         "label": "second order effect",
-        "topic_source": "extracted"
+        "slug": "second-order-effect"
       },
       "type": "Topic"
     },
@@ -179,7 +183,7 @@
       "id": "topic:team-consistency",
       "properties": {
         "label": "team consistency",
-        "topic_source": "extracted"
+        "slug": "team-consistency"
       },
       "type": "Topic"
     },
@@ -187,7 +191,7 @@
       "id": "topic:tooling-failure-mode",
       "properties": {
         "label": "tooling failure mode",
-        "topic_source": "extracted"
+        "slug": "tooling-failure-mode"
       },
       "type": "Topic"
     },
@@ -195,10 +199,10 @@
       "id": "topic:trade-off-framing",
       "properties": {
         "label": "trade off framing",
-        "topic_source": "extracted"
+        "slug": "trade-off-framing"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

@@ -1,91 +1,95 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-16ff698c1bd21087",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-16ff698c1bd21087",
-      "to": "topic:index-investing",
+      "from": "topic:index-investing",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-16ff698c1bd21087",
-      "to": "topic:systems-thinking",
+      "from": "topic:systems-thinking",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-16ff698c1bd21087",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:account-data-analysis",
+      "from": "topic:account-data-analysis",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:behavioral-risk",
+      "from": "topic:behavioral-risk",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:concentration-risk",
+      "from": "topic:concentration-risk",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:conviction-based-sizing",
+      "from": "topic:conviction-based-sizing",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:correlated-bets",
+      "from": "topic:correlated-bets",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:diversification-strategy",
+      "from": "topic:diversification-strategy",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:portfolio-construction",
+      "from": "topic:portfolio-construction",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:risk-control",
+      "from": "topic:risk-control",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:systematic-risk-management",
+      "from": "topic:systematic-risk-management",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:understanding-vs-ignorance",
+      "from": "topic:understanding-vs-ignorance",
+      "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-16ff698c1bd21087",
   "extraction": {
+    "document_ref": "transcripts/p05_e04.txt",
     "extracted_at": "2025-07-03T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p05_e04.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-16ff698c1bd21087",
   "nodes": [
     {
       "id": "episode:ep-16ff698c1bd21087",
       "properties": {
-        "podcast_id": "p05",
-        "publish_date": "2025-07-03T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p05",
+        "published_at": "2025-07-03T00:00:00",
+        "source_id": "podcast:p05",
         "title": "The Risk Panel: Diversify or Concentrate?"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:risk-management",
@@ -123,7 +127,7 @@
       "id": "topic:account-data-analysis",
       "properties": {
         "label": "account data analysis",
-        "topic_source": "extracted"
+        "slug": "account-data-analysis"
       },
       "type": "Topic"
     },
@@ -131,7 +135,7 @@
       "id": "topic:behavioral-risk",
       "properties": {
         "label": "behavioral risk",
-        "topic_source": "extracted"
+        "slug": "behavioral-risk"
       },
       "type": "Topic"
     },
@@ -139,7 +143,7 @@
       "id": "topic:concentration-risk",
       "properties": {
         "label": "concentration risk",
-        "topic_source": "extracted"
+        "slug": "concentration-risk"
       },
       "type": "Topic"
     },
@@ -147,7 +151,7 @@
       "id": "topic:conviction-based-sizing",
       "properties": {
         "label": "conviction based sizing",
-        "topic_source": "extracted"
+        "slug": "conviction-based-sizing"
       },
       "type": "Topic"
     },
@@ -155,7 +159,7 @@
       "id": "topic:correlated-bets",
       "properties": {
         "label": "correlated bets",
-        "topic_source": "extracted"
+        "slug": "correlated-bets"
       },
       "type": "Topic"
     },
@@ -163,7 +167,7 @@
       "id": "topic:diversification-strategy",
       "properties": {
         "label": "diversification strategy",
-        "topic_source": "extracted"
+        "slug": "diversification-strategy"
       },
       "type": "Topic"
     },
@@ -171,7 +175,7 @@
       "id": "topic:portfolio-construction",
       "properties": {
         "label": "portfolio construction",
-        "topic_source": "extracted"
+        "slug": "portfolio-construction"
       },
       "type": "Topic"
     },
@@ -179,7 +183,7 @@
       "id": "topic:risk-control",
       "properties": {
         "label": "risk control",
-        "topic_source": "extracted"
+        "slug": "risk-control"
       },
       "type": "Topic"
     },
@@ -187,7 +191,7 @@
       "id": "topic:systematic-risk-management",
       "properties": {
         "label": "systematic risk management",
-        "topic_source": "extracted"
+        "slug": "systematic-risk-management"
       },
       "type": "Topic"
     },
@@ -195,10 +199,10 @@
       "id": "topic:understanding-vs-ignorance",
       "properties": {
         "label": "understanding vs ignorance",
-        "topic_source": "extracted"
+        "slug": "understanding-vs-ignorance"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

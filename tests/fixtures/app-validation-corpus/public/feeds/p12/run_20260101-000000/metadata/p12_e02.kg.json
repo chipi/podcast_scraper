@@ -1,81 +1,85 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-16fcdef77d624069",
-      "to": "topic:enduro-racing",
+      "from": "topic:enduro-racing",
+      "to": "episode:ep-16fcdef77d624069",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-16fcdef77d624069",
-      "to": "topic:soil-erosion",
+      "from": "topic:soil-erosion",
+      "to": "episode:ep-16fcdef77d624069",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-16fcdef77d624069",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:ep-16fcdef77d624069",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16fcdef77d624069",
-      "target": "topic:braking-technique",
+      "from": "topic:braking-technique",
+      "to": "episode:ep-16fcdef77d624069",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16fcdef77d624069",
-      "target": "topic:tire-pressure-selection",
+      "from": "topic:tire-pressure-selection",
+      "to": "episode:ep-16fcdef77d624069",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16fcdef77d624069",
-      "target": "topic:erosion-patterns",
+      "from": "topic:erosion-patterns",
+      "to": "episode:ep-16fcdef77d624069",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16fcdef77d624069",
-      "target": "topic:setup-compromises",
+      "from": "topic:setup-compromises",
+      "to": "episode:ep-16fcdef77d624069",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16fcdef77d624069",
-      "target": "topic:reconnaissance-runs",
+      "from": "topic:reconnaissance-runs",
+      "to": "episode:ep-16fcdef77d624069",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16fcdef77d624069",
-      "target": "topic:equipment-brand-impact",
+      "from": "topic:equipment-brand-impact",
+      "to": "episode:ep-16fcdef77d624069",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16fcdef77d624069",
-      "target": "topic:secondary-effects",
+      "from": "topic:secondary-effects",
+      "to": "episode:ep-16fcdef77d624069",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16fcdef77d624069",
-      "target": "topic:compliance-automation",
+      "from": "topic:compliance-automation",
+      "to": "episode:ep-16fcdef77d624069",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-16fcdef77d624069",
-      "target": "topic:iterative-improvement",
+      "from": "topic:iterative-improvement",
+      "to": "episode:ep-16fcdef77d624069",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-16fcdef77d624069",
   "extraction": {
+    "document_ref": "transcripts/p12_e02.txt",
     "extracted_at": "2025-03-11T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p12_e02.txt"
+    "variant": "en"
   },
+  "item_id": "ep-16fcdef77d624069",
   "nodes": [
     {
       "id": "episode:ep-16fcdef77d624069",
       "properties": {
-        "podcast_id": "p12",
-        "publish_date": "2025-03-11T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p12",
+        "published_at": "2025-03-11T00:00:00",
+        "source_id": "podcast:p12",
         "title": "Le Pilotage Enduro Sans le Battage"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:enduro-racing",
@@ -105,7 +109,7 @@
       "id": "topic:braking-technique",
       "properties": {
         "label": "braking technique",
-        "topic_source": "extracted"
+        "slug": "braking-technique"
       },
       "type": "Topic"
     },
@@ -113,7 +117,7 @@
       "id": "topic:tire-pressure-selection",
       "properties": {
         "label": "tire pressure selection",
-        "topic_source": "extracted"
+        "slug": "tire-pressure-selection"
       },
       "type": "Topic"
     },
@@ -121,7 +125,7 @@
       "id": "topic:erosion-patterns",
       "properties": {
         "label": "erosion patterns",
-        "topic_source": "extracted"
+        "slug": "erosion-patterns"
       },
       "type": "Topic"
     },
@@ -129,7 +133,7 @@
       "id": "topic:setup-compromises",
       "properties": {
         "label": "setup compromises",
-        "topic_source": "extracted"
+        "slug": "setup-compromises"
       },
       "type": "Topic"
     },
@@ -137,7 +141,7 @@
       "id": "topic:reconnaissance-runs",
       "properties": {
         "label": "reconnaissance runs",
-        "topic_source": "extracted"
+        "slug": "reconnaissance-runs"
       },
       "type": "Topic"
     },
@@ -145,7 +149,7 @@
       "id": "topic:equipment-brand-impact",
       "properties": {
         "label": "equipment brand impact",
-        "topic_source": "extracted"
+        "slug": "equipment-brand-impact"
       },
       "type": "Topic"
     },
@@ -153,7 +157,7 @@
       "id": "topic:secondary-effects",
       "properties": {
         "label": "secondary effects",
-        "topic_source": "extracted"
+        "slug": "secondary-effects"
       },
       "type": "Topic"
     },
@@ -161,7 +165,7 @@
       "id": "topic:compliance-automation",
       "properties": {
         "label": "compliance automation",
-        "topic_source": "extracted"
+        "slug": "compliance-automation"
       },
       "type": "Topic"
     },
@@ -169,10 +173,10 @@
       "id": "topic:iterative-improvement",
       "properties": {
         "label": "iterative improvement",
-        "topic_source": "extracted"
+        "slug": "iterative-improvement"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

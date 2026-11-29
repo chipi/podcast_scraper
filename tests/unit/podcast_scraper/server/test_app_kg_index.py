@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from podcast_scraper import perf_cache
+from podcast_scraper.kg.v3_file import to_v3_file
 from podcast_scraper.server import kg_index
 
 pytestmark = [pytest.mark.unit]
@@ -26,6 +27,7 @@ def _write_episode(
     episode_id: str,
     persons: list[tuple[str, str]],
     topics: list[tuple[str, str]],
+    extra_nodes: tuple[dict, ...] = (),
 ) -> None:
     (root / "metadata").mkdir(parents=True, exist_ok=True)
     doc = {
@@ -42,8 +44,9 @@ def _write_episode(
     (root / "metadata" / f"{stem}.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
     nodes = [{"id": pid, "type": "Person", "properties": {"name": n}} for pid, n in persons]
     nodes += [{"id": tid, "type": "Topic", "properties": {"label": la}} for tid, la in topics]
+    nodes += list(extra_nodes)
     (root / "metadata" / f"{stem}.kg.json").write_text(
-        json.dumps({"episode_id": episode_id, "nodes": nodes}), encoding="utf-8"
+        json.dumps(to_v3_file({"episode_id": episode_id, "nodes": nodes})), encoding="utf-8"
     )
 
 
@@ -164,19 +167,19 @@ class TestSpellingVariantsCollapseInTheAppIndex:
         production artifacts checked has it; a fixture without it silently disables the merge and
         would make this test pass or fail for the wrong reason.
         """
+        episode = {
+            "id": f"episode:{episode_id}",
+            "type": "Episode",
+            "properties": {"podcast_id": show, "title": episode_id},
+        }
         _write_episode(
-            root, stem=stem, episode_id=episode_id, persons=persons, topics=[("topic:ai", "AI")]
+            root,
+            stem=stem,
+            episode_id=episode_id,
+            persons=persons,
+            topics=[("topic:ai", "AI")],
+            extra_nodes=(episode,),
         )
-        kg_path = root / "metadata" / f"{stem}.kg.json"
-        doc = json.loads(kg_path.read_text(encoding="utf-8"))
-        doc["nodes"].append(
-            {
-                "id": f"episode:{episode_id}",
-                "type": "Episode",
-                "properties": {"podcast_id": show, "title": episode_id},
-            }
-        )
-        kg_path.write_text(json.dumps(doc), encoding="utf-8")
 
     def _two_spellings(self, root: Path) -> None:
         self._episode_on_show(

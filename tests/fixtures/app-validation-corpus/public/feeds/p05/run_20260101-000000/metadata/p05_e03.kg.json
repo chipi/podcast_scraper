@@ -1,86 +1,90 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-8aa4d883afa10fa4",
-      "to": "topic:macro-policy",
+      "from": "topic:macro-policy",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-8aa4d883afa10fa4",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-8aa4d883afa10fa4",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-8aa4d883afa10fa4",
-      "to": "topic:systems-thinking",
+      "from": "topic:systems-thinking",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8aa4d883afa10fa4",
-      "target": "topic:currency-intervention",
+      "from": "topic:currency-intervention",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8aa4d883afa10fa4",
-      "target": "topic:expectations-reliability",
+      "from": "topic:expectations-reliability",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8aa4d883afa10fa4",
-      "target": "topic:macro-policy-tools",
+      "from": "topic:macro-policy-tools",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8aa4d883afa10fa4",
-      "target": "topic:operational-insight",
+      "from": "topic:operational-insight",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8aa4d883afa10fa4",
-      "target": "topic:platform-adoption",
+      "from": "topic:platform-adoption",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8aa4d883afa10fa4",
-      "target": "topic:regime-change-risk",
+      "from": "topic:regime-change-risk",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8aa4d883afa10fa4",
-      "target": "topic:risk-articulation",
+      "from": "topic:risk-articulation",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8aa4d883afa10fa4",
-      "target": "topic:second-order-effects",
+      "from": "topic:second-order-effects",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-8aa4d883afa10fa4",
-      "target": "topic:trade-off-visibility",
+      "from": "topic:trade-off-visibility",
+      "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-8aa4d883afa10fa4",
   "extraction": {
+    "document_ref": "transcripts/p05_e03.txt",
     "extracted_at": "2025-02-28T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p05_e03.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-8aa4d883afa10fa4",
   "nodes": [
     {
       "id": "episode:ep-8aa4d883afa10fa4",
       "properties": {
-        "podcast_id": "p05",
-        "publish_date": "2025-02-28T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p05",
+        "published_at": "2025-02-28T00:00:00",
+        "source_id": "podcast:p05",
         "title": "The Bessent Tape"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:macro-policy",
@@ -118,7 +122,7 @@
       "id": "topic:currency-intervention",
       "properties": {
         "label": "currency intervention",
-        "topic_source": "extracted"
+        "slug": "currency-intervention"
       },
       "type": "Topic"
     },
@@ -126,7 +130,7 @@
       "id": "topic:expectations-reliability",
       "properties": {
         "label": "expectations reliability",
-        "topic_source": "extracted"
+        "slug": "expectations-reliability"
       },
       "type": "Topic"
     },
@@ -134,7 +138,7 @@
       "id": "topic:macro-policy-tools",
       "properties": {
         "label": "macro policy tools",
-        "topic_source": "extracted"
+        "slug": "macro-policy-tools"
       },
       "type": "Topic"
     },
@@ -142,7 +146,7 @@
       "id": "topic:operational-insight",
       "properties": {
         "label": "operational insight",
-        "topic_source": "extracted"
+        "slug": "operational-insight"
       },
       "type": "Topic"
     },
@@ -150,7 +154,7 @@
       "id": "topic:platform-adoption",
       "properties": {
         "label": "platform adoption",
-        "topic_source": "extracted"
+        "slug": "platform-adoption"
       },
       "type": "Topic"
     },
@@ -158,7 +162,7 @@
       "id": "topic:regime-change-risk",
       "properties": {
         "label": "regime change risk",
-        "topic_source": "extracted"
+        "slug": "regime-change-risk"
       },
       "type": "Topic"
     },
@@ -166,7 +170,7 @@
       "id": "topic:risk-articulation",
       "properties": {
         "label": "risk articulation",
-        "topic_source": "extracted"
+        "slug": "risk-articulation"
       },
       "type": "Topic"
     },
@@ -174,7 +178,7 @@
       "id": "topic:second-order-effects",
       "properties": {
         "label": "second order effects",
-        "topic_source": "extracted"
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
@@ -182,10 +186,10 @@
       "id": "topic:trade-off-visibility",
       "properties": {
         "label": "trade off visibility",
-        "topic_source": "extracted"
+        "slug": "trade-off-visibility"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

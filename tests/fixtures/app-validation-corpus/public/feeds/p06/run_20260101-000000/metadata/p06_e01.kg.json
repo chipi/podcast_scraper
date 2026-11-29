@@ -1,81 +1,85 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-a89e6a42509c9af0",
-      "to": "topic:cultural-drift",
+      "from": "topic:cultural-drift",
+      "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-a89e6a42509c9af0",
-      "to": "topic:dialogue",
+      "from": "topic:dialogue",
+      "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-a89e6a42509c9af0",
-      "to": "topic:long-form",
+      "from": "topic:long-form",
+      "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:dialogue-texture",
+      "from": "topic:dialogue-texture",
+      "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:failure-mode",
+      "from": "topic:failure-mode",
+      "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:framing-trade-offs",
+      "from": "topic:framing-trade-offs",
+      "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:iteration-practice",
+      "from": "topic:iteration-practice",
+      "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:long-form-posture",
+      "from": "topic:long-form-posture",
+      "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:operational-angle",
+      "from": "topic:operational-angle",
+      "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:platform-tooling",
+      "from": "topic:platform-tooling",
+      "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:second-order-effect",
+      "from": "topic:second-order-effect",
+      "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:tooling-replacement",
+      "from": "topic:tooling-replacement",
+      "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-a89e6a42509c9af0",
   "extraction": {
+    "document_ref": "transcripts/p06_e01.txt",
     "extracted_at": "2024-11-07T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e01.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-a89e6a42509c9af0",
   "nodes": [
     {
       "id": "episode:ep-a89e6a42509c9af0",
       "properties": {
-        "podcast_id": "p06",
-        "publish_date": "2024-11-07T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p06",
+        "published_at": "2024-11-07T00:00:00",
+        "source_id": "podcast:p06",
         "title": "On Drifting (a meandering conversation)"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:cultural-drift",
@@ -105,7 +109,7 @@
       "id": "topic:dialogue-texture",
       "properties": {
         "label": "dialogue texture",
-        "topic_source": "extracted"
+        "slug": "dialogue-texture"
       },
       "type": "Topic"
     },
@@ -113,7 +117,7 @@
       "id": "topic:failure-mode",
       "properties": {
         "label": "failure mode",
-        "topic_source": "extracted"
+        "slug": "failure-mode"
       },
       "type": "Topic"
     },
@@ -121,7 +125,7 @@
       "id": "topic:framing-trade-offs",
       "properties": {
         "label": "framing trade offs",
-        "topic_source": "extracted"
+        "slug": "framing-trade-offs"
       },
       "type": "Topic"
     },
@@ -129,7 +133,7 @@
       "id": "topic:iteration-practice",
       "properties": {
         "label": "iteration practice",
-        "topic_source": "extracted"
+        "slug": "iteration-practice"
       },
       "type": "Topic"
     },
@@ -137,7 +141,7 @@
       "id": "topic:long-form-posture",
       "properties": {
         "label": "long form posture",
-        "topic_source": "extracted"
+        "slug": "long-form-posture"
       },
       "type": "Topic"
     },
@@ -145,7 +149,7 @@
       "id": "topic:operational-angle",
       "properties": {
         "label": "operational angle",
-        "topic_source": "extracted"
+        "slug": "operational-angle"
       },
       "type": "Topic"
     },
@@ -153,7 +157,7 @@
       "id": "topic:platform-tooling",
       "properties": {
         "label": "platform tooling",
-        "topic_source": "extracted"
+        "slug": "platform-tooling"
       },
       "type": "Topic"
     },
@@ -161,7 +165,7 @@
       "id": "topic:second-order-effect",
       "properties": {
         "label": "second order effect",
-        "topic_source": "extracted"
+        "slug": "second-order-effect"
       },
       "type": "Topic"
     },
@@ -169,10 +173,10 @@
       "id": "topic:tooling-replacement",
       "properties": {
         "label": "tooling replacement",
-        "topic_source": "extracted"
+        "slug": "tooling-replacement"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

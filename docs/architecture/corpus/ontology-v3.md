@@ -180,7 +180,9 @@ corpus to v3. Until then, podcasts keep writing KG 2.x and GI 3.x.
 **The KG half is built** (2026-11-12): `kg/as_v3.py` `kg_as_v3(kg, language=…)`.
 
 - **A view, lossless:** node ids never change (T-8), and every property v3 does not define is
-  kept (`topic_source`, `respelled_from`, a legacy `Entity`).
+  kept (`respelled_from`, a legacy `Entity`). The fixture corpora's `topic_source` marker
+  is gone: `scripts/tools/rewrite_fixture_kg_v3.py` moved the split it recorded to
+  `ground_truth/extracted_topics.json` (2026-11-29).
 - **What it passes:** v3's shape checks (node and edge types, edge ends `from` and `to`, the item
   id, the document reference). It does not pass strict validation: making the files strictly v3
   is R3b's migration, which decides what each extra property becomes.

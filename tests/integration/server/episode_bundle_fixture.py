@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from podcast_scraper.kg.v3_file import to_v3_file
+
 
 def _bundle(
     directory: Path,
@@ -100,7 +102,7 @@ def _bundle(
     if podcast_id is not None:
         kg_nodes.append({"id": podcast_id, "type": "Podcast", "properties": {"title": "Test Show"}})
         kg_edges.append({"type": "HAS_EPISODE", "from": podcast_id, "to": "ep1"})
-    kg = {"schema_version": "2.0", "nodes": kg_nodes, "edges": kg_edges}
+    kg = to_v3_file({"schema_version": "2.0", "nodes": kg_nodes, "edges": kg_edges})
     (directory / f"{stem}.bridge.json").write_text(json.dumps(bridge), encoding="utf-8")
     (directory / f"{stem}.gi.json").write_text(json.dumps(gi), encoding="utf-8")
     (directory / f"{stem}.kg.json").write_text(json.dumps(kg), encoding="utf-8")

@@ -1,41 +1,43 @@
 {
   "edges": [
     {
-      "from": "episode:01835c28-431e-5b5a-adbb-5ec01411a299",
-      "to": "topic:dialogue",
+      "from": "topic:dialogue",
+      "to": "episode:01835c28-431e-5b5a-adbb-5ec01411a299",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:01835c28-431e-5b5a-adbb-5ec01411a299",
-      "to": "topic:cultural-drift",
+      "from": "topic:cultural-drift",
+      "to": "episode:01835c28-431e-5b5a-adbb-5ec01411a299",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:01835c28-431e-5b5a-adbb-5ec01411a299",
-      "to": "topic:long-form",
+      "from": "topic:long-form",
+      "to": "episode:01835c28-431e-5b5a-adbb-5ec01411a299",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:01835c28-431e-5b5a-adbb-5ec01411a299",
-      "to": "topic:business-markets",
+      "from": "topic:business-markets",
+      "to": "episode:01835c28-431e-5b5a-adbb-5ec01411a299",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "01835c28-431e-5b5a-adbb-5ec01411a299",
   "extraction": {
     "extracted_at": "2026-09-21T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e03.txt"
+    "document_ref": "transcripts/p06_e03.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:01835c28-431e-5b5a-adbb-5ec01411a299",
       "properties": {
-        "podcast_id": "sha256:c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
-        "publish_date": "2026-09-21T12:00:00",
-        "title": "The Drift \u2014 Episode 3"
+        "title": "The Drift — Episode 3",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
+        "feed_id": "sha256:c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
+        "published_at": "2026-09-21T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:dialogue",
@@ -70,5 +72,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "01835c28-431e-5b5a-adbb-5ec01411a299",
+  "content_type": "podcast_episode"
 }

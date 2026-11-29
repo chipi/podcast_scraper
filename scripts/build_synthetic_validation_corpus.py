@@ -49,6 +49,19 @@ from typing import Any
 import defusedxml.ElementTree as ET
 
 
+def fixture_kg():
+    """``scripts/tools/rewrite_fixture_kg_v3.py``, the one conversion from the KG these builders
+    construct (2.x names, as the pipeline's builder does) to the writer's KG 3.0 file."""
+    import importlib.util
+
+    path = Path(__file__).resolve().parent / "tools" / "rewrite_fixture_kg_v3.py"
+    spec = importlib.util.spec_from_file_location("rewrite_fixture_kg_v3", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def slug(text: str, max_len: int = 40) -> str:
     """Fixture slugifier — must agree with `podcast_scraper.identity.slugify` on any name.
 
@@ -1077,7 +1090,7 @@ def main() -> int:
             bridge_full = out / bridge_rel
             gi_full.parent.mkdir(parents=True, exist_ok=True)
             gi_full.write_text(json.dumps(gi, indent=2, sort_keys=True) + "\n")
-            kg_full.write_text(json.dumps(kg, indent=2, sort_keys=True) + "\n")
+            fixture_kg().write_kg(kg_full, kg, normalize_language_tag(feed_meta.get("language")))
 
             # Two-artifact transcript (#974): raw screenplay + ad-free sidecars,
             # laid out under <episode_root>/transcripts/ so the indexer's

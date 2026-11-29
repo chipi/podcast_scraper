@@ -1,76 +1,80 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-0d9100843ee555f8",
-      "to": "topic:drivetrain-mechanics",
+      "from": "topic:drivetrain-mechanics",
+      "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-0d9100843ee555f8",
-      "to": "topic:maintenance",
+      "from": "topic:maintenance",
+      "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-0d9100843ee555f8",
-      "to": "topic:risk-management",
+      "from": "topic:risk-management",
+      "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:chain-wear",
+      "from": "topic:chain-wear",
+      "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:component-wear",
+      "from": "topic:component-wear",
+      "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:maintenance-flow",
+      "from": "topic:maintenance-flow",
+      "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:mystery-creaks",
+      "from": "topic:mystery-creaks",
+      "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:predictable-bike-feel",
+      "from": "topic:predictable-bike-feel",
+      "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:service-intervals",
+      "from": "topic:service-intervals",
+      "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:spoke-wrench",
+      "from": "topic:spoke-wrench",
+      "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:suspension-service",
+      "from": "topic:suspension-service",
+      "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-0d9100843ee555f8",
   "extraction": {
+    "document_ref": "transcripts/p01_e03.txt",
     "extracted_at": "2024-07-30T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p01_e03.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-0d9100843ee555f8",
   "nodes": [
     {
       "id": "episode:ep-0d9100843ee555f8",
       "properties": {
-        "podcast_id": "p01",
-        "publish_date": "2024-07-30T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p01",
+        "published_at": "2024-07-30T00:00:00",
+        "source_id": "podcast:p01",
         "title": "The Mechanics of a Quiet, Fast Bike"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:drivetrain-mechanics",
@@ -100,7 +104,7 @@
       "id": "topic:chain-wear",
       "properties": {
         "label": "chain wear",
-        "topic_source": "extracted"
+        "slug": "chain-wear"
       },
       "type": "Topic"
     },
@@ -108,7 +112,7 @@
       "id": "topic:component-wear",
       "properties": {
         "label": "component wear",
-        "topic_source": "extracted"
+        "slug": "component-wear"
       },
       "type": "Topic"
     },
@@ -116,7 +120,7 @@
       "id": "topic:maintenance-flow",
       "properties": {
         "label": "maintenance flow",
-        "topic_source": "extracted"
+        "slug": "maintenance-flow"
       },
       "type": "Topic"
     },
@@ -124,7 +128,7 @@
       "id": "topic:mystery-creaks",
       "properties": {
         "label": "mystery creaks",
-        "topic_source": "extracted"
+        "slug": "mystery-creaks"
       },
       "type": "Topic"
     },
@@ -132,7 +136,7 @@
       "id": "topic:predictable-bike-feel",
       "properties": {
         "label": "predictable bike feel",
-        "topic_source": "extracted"
+        "slug": "predictable-bike-feel"
       },
       "type": "Topic"
     },
@@ -140,7 +144,7 @@
       "id": "topic:service-intervals",
       "properties": {
         "label": "service intervals",
-        "topic_source": "extracted"
+        "slug": "service-intervals"
       },
       "type": "Topic"
     },
@@ -148,7 +152,7 @@
       "id": "topic:spoke-wrench",
       "properties": {
         "label": "spoke wrench",
-        "topic_source": "extracted"
+        "slug": "spoke-wrench"
       },
       "type": "Topic"
     },
@@ -156,10 +160,10 @@
       "id": "topic:suspension-service",
       "properties": {
         "label": "suspension service",
-        "topic_source": "extracted"
+        "slug": "suspension-service"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

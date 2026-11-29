@@ -1,101 +1,103 @@
 {
   "edges": [
     {
-      "from": "episode:ep-4a1a673a7005a6b5",
-      "to": "topic:on-call-rotation",
+      "from": "topic:on-call-rotation",
+      "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-4a1a673a7005a6b5",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-4a1a673a7005a6b5",
-      "to": "topic:incident-response",
+      "from": "topic:incident-response",
+      "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-4a1a673a7005a6b5",
-      "to": "topic:systems-thinking",
+      "from": "topic:systems-thinking",
+      "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-4a1a673a7005a6b5",
-      "target": "topic:alerting-actionability",
+      "type": "MENTIONS",
+      "from": "topic:alerting-actionability",
+      "to": "episode:ep-4a1a673a7005a6b5"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:behavioral-change-through-metrics",
+      "to": "episode:ep-4a1a673a7005a6b5"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:error-budget-effectiveness",
+      "to": "episode:ep-4a1a673a7005a6b5"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:failure-mode-visibility",
+      "to": "episode:ep-4a1a673a7005a6b5"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:incident-response-ownership",
+      "to": "episode:ep-4a1a673a7005a6b5"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:iteration-through-trial",
+      "to": "episode:ep-4a1a673a7005a6b5"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:on-call-rotation-design",
+      "to": "episode:ep-4a1a673a7005a6b5"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:reliability-and-on-call-intersection",
+      "to": "episode:ep-4a1a673a7005a6b5"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:systems-thinking-integration",
+      "to": "episode:ep-4a1a673a7005a6b5"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:tooling-impact-on-reliability",
+      "to": "episode:ep-4a1a673a7005a6b5"
+    },
+    {
+      "from": "person:ethan",
+      "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-4a1a673a7005a6b5",
-      "target": "topic:behavioral-change-through-metrics",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-4a1a673a7005a6b5",
-      "target": "topic:error-budget-effectiveness",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-4a1a673a7005a6b5",
-      "target": "topic:failure-mode-visibility",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-4a1a673a7005a6b5",
-      "target": "topic:incident-response-ownership",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-4a1a673a7005a6b5",
-      "target": "topic:iteration-through-trial",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-4a1a673a7005a6b5",
-      "target": "topic:on-call-rotation-design",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-4a1a673a7005a6b5",
-      "target": "topic:reliability-and-on-call-intersection",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-4a1a673a7005a6b5",
-      "target": "topic:systems-thinking-integration",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-4a1a673a7005a6b5",
-      "target": "topic:tooling-impact-on-reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-4a1a673a7005a6b5",
-      "to": "person:ethan",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-4a1a673a7005a6b5",
-      "to": "person:priya-nair",
+      "from": "person:priya-nair",
+      "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-4a1a673a7005a6b5",
   "extraction": {
     "extracted_at": "2024-03-04T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p02_e01.txt"
+    "document_ref": "transcripts/p02_e01.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-4a1a673a7005a6b5",
       "properties": {
-        "podcast_id": "p02",
-        "publish_date": "2024-03-04T00:00:00",
-        "title": "On-Call That Doesn't Break People"
+        "title": "On-Call That Doesn't Break People",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p02",
+        "feed_id": "p02",
+        "published_at": "2024-03-04T00:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:on-call-rotation",
@@ -133,7 +135,7 @@
       "id": "topic:alerting-actionability",
       "properties": {
         "label": "alerting actionability",
-        "topic_source": "extracted"
+        "slug": "alerting-actionability"
       },
       "type": "Topic"
     },
@@ -141,7 +143,7 @@
       "id": "topic:behavioral-change-through-metrics",
       "properties": {
         "label": "behavioral change through metrics",
-        "topic_source": "extracted"
+        "slug": "behavioral-change-through-metrics"
       },
       "type": "Topic"
     },
@@ -149,7 +151,7 @@
       "id": "topic:error-budget-effectiveness",
       "properties": {
         "label": "error budget effectiveness",
-        "topic_source": "extracted"
+        "slug": "error-budget-effectiveness"
       },
       "type": "Topic"
     },
@@ -157,7 +159,7 @@
       "id": "topic:failure-mode-visibility",
       "properties": {
         "label": "failure mode visibility",
-        "topic_source": "extracted"
+        "slug": "failure-mode-visibility"
       },
       "type": "Topic"
     },
@@ -165,7 +167,7 @@
       "id": "topic:incident-response-ownership",
       "properties": {
         "label": "incident response ownership",
-        "topic_source": "extracted"
+        "slug": "incident-response-ownership"
       },
       "type": "Topic"
     },
@@ -173,7 +175,7 @@
       "id": "topic:iteration-through-trial",
       "properties": {
         "label": "iteration through trial",
-        "topic_source": "extracted"
+        "slug": "iteration-through-trial"
       },
       "type": "Topic"
     },
@@ -181,7 +183,7 @@
       "id": "topic:on-call-rotation-design",
       "properties": {
         "label": "on call rotation design",
-        "topic_source": "extracted"
+        "slug": "on-call-rotation-design"
       },
       "type": "Topic"
     },
@@ -189,7 +191,7 @@
       "id": "topic:reliability-and-on-call-intersection",
       "properties": {
         "label": "reliability and on call intersection",
-        "topic_source": "extracted"
+        "slug": "reliability-and-on-call-intersection"
       },
       "type": "Topic"
     },
@@ -197,7 +199,7 @@
       "id": "topic:systems-thinking-integration",
       "properties": {
         "label": "systems thinking integration",
-        "topic_source": "extracted"
+        "slug": "systems-thinking-integration"
       },
       "type": "Topic"
     },
@@ -205,7 +207,7 @@
       "id": "topic:tooling-impact-on-reliability",
       "properties": {
         "label": "tooling impact on reliability",
-        "topic_source": "extracted"
+        "slug": "tooling-impact-on-reliability"
       },
       "type": "Topic"
     },
@@ -226,5 +228,7 @@
       "type": "Person"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "ep-4a1a673a7005a6b5",
+  "content_type": "podcast_episode"
 }

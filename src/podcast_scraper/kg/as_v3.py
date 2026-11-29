@@ -19,11 +19,10 @@ artifact comes back as it is, and a KG 2.x one in v3's structure:
   ``language`` is not English, when it is the English render (``en``; translation D-44).
 
 It is a view, and lossless: node ids never change (T-8), and every other node, edge and property
-is kept as written, including ones v3 does not define (``topic_source``, ``respelled_from``, a
-legacy ``Entity``). So a view passes the v3 shape checks, not strict validation: making the files
-strictly v3 is R3b's migration, which decides what each extra property becomes. A view carries
-``adapted_from`` (the version it was read from) and is never written back. The input is never
-modified.
+is kept as written, including ones v3 does not define (``respelled_from``, a legacy ``Entity``).
+So a view passes the v3 shape checks, not strict validation: making the files strictly v3 is R3b's
+migration, which decides what each extra property becomes. A view carries ``adapted_from`` (the
+version it was read from) and is never written back. The input is never modified.
 """
 
 from __future__ import annotations
