@@ -873,7 +873,9 @@ _EMBEDDING_KINDS = (
 )
 
 # Keyed by the object's natural id (most kinds have no table yet); ``text_hash`` lets a re-index
-# embed only what changed. ``vector`` is real[] until E09 chooses its type.
+# embed only what changed. ``vector`` is real[] until E09 chooses its type. The search index build
+# owns every row of ``search.two_tier_rows.BUILD_KINDS`` for its model, and its sweep deletes those
+# no served item has: no other writer stores those kinds.
 embeddings = Table(
     "embeddings",
     corpus_metadata,

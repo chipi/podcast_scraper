@@ -189,10 +189,13 @@ def kept_alive(
 
     The beats use their own engine on ``engine``'s URL: a one-connection engine (``migrator``)
     has no second connection to give them."""
+    from podcast_scraper.db.engines import application_name_args
+
     beats = create_engine(
         engine.url,
         poolclass=NullPool,
-        connect_args={"options": "-c lock_timeout=5000"},
+        hide_parameters=True,
+        connect_args={"options": "-c lock_timeout=5000", **application_name_args()},
     )
     stop = threading.Event()
     lost: List[LeaseLost] = []

@@ -430,6 +430,37 @@ def test_the_walk_logs_its_key_set_size_and_peak_rss_for_the_rehearsal(
     assert f"walked 2 item(s); {keys} current vector key(s); peak RSS " in lines[0]
 
 
+def test_a_walk_that_fails_after_an_item_was_embedded_sweeps_nothing(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """The sweep runs only once the whole walk is through: a failure partway leaves every vector,
+    the dead ones included, for the next build that finishes."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    _build(engine, root, lance, _Embed())
+    _drop_bullets(engine, "ep-1")
+    before = _vectors(engine)
+    for natural_id, title in (("ep-1", "Episode 1, retitled"), ("ep-2", "Episode 2, retitled")):
+        with engine.begin() as c:
+            c.execute(
+                update(content_items)
+                .where(content_items.c.natural_id == natural_id)
+                .values(title=title)
+            )
+
+    class _FailsOnTheSecond(_Embed):
+        def __call__(self, texts: List[str]) -> Sequence[Sequence[float]]:
+            if "Episode 2, retitled" in texts:
+                raise RuntimeError("the model went away")
+            return super().__call__(texts)
+
+    embed = _FailsOnTheSecond()
+    with pytest.raises(RuntimeError, match="went away"):
+        _build(engine, root, lance, embed)
+    assert embed.texts == ["Episode 1, retitled"]
+    assert before <= _vectors(engine)
+
+
 def test_a_limited_walk_sweeps_no_vector(engine: Engine, tmp_path: Path) -> None:
     root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
     _corpus(engine, root)
