@@ -16,7 +16,12 @@ AP-04, AP-23):
   time;
 - entities (r-intents, for the Player's GI and KG reads): entity rows by written id, the entities
   an item carries, an entity's or a person's newest items over every member of its canonical
-  (CRFC-005 §3.3), and an item's current insights with their quotes and speakers.
+  (CRFC-005 §3.3), and an item's current insights with their quotes and speakers;
+- the Player's transcript reads (nf-r-player): the segments of an item's served transcript of
+  one variant, an item's sidecars by kind, and the corpus revision as the cache token;
+- enrichment outputs of each enricher's published build: the corpus output, an item's, an
+  entity's (``person_web``, ``org_web``), and the entity pairs touching some entities
+  (``topic_similarity``, ``guest_coappearance``, ``topic_cooccurrence_corpus``).
 
 Results are plain dicts keyed by column name. No heavy column is read unless named: ``type_attrs``
 is not in :data:`ITEM_COLUMNS`.
@@ -47,7 +52,12 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db.graph import _insight_ok, _quote_ok
 from podcast_scraper.db.schema import (
     content_items,
+    corpus_revision,
+    documents,
+    enrichment_builds,
+    enrichment_outputs,
     entities,
+    entity_pairs,
     evidence,
     identity_builds,
     identity_clusters,
@@ -56,6 +66,7 @@ from podcast_scraper.db.schema import (
     item_cards,
     item_entities,
     item_nodes,
+    item_sidecars,
     person_rankings,
     person_roles,
     projection_builds,
@@ -666,3 +677,206 @@ def top_persons(conn: Connection, limit: int = 20) -> dict[str, Any]:
         "total": rows[0]["total"] or 0,
         "persons": persons,
     }
+
+
+#: The transcript variants a segment read takes (``documents_variant_check``).
+VARIANTS = ("raw", "cleaned", "adfree", "en")
+
+SEGMENT_COLUMNS = (
+    "item_id",
+    "seq",
+    "start_ms",
+    "end_ms",
+    "text",
+    "speaker",
+    "speaker_label",
+    "voice_type",
+    "speaker_role",
+    "source_segment_id",
+)
+
+
+def item_segments(conn: Connection, item_ids: Sequence[int], variant: str) -> list[dict[str, Any]]:
+    """The segments of each item's served transcript of ``variant`` (the document nothing
+    supersedes), by item then ``seq``: :data:`SEGMENT_COLUMNS`, where ``speaker`` is the
+    canonical natural id of the segment's speaker (null when it has none). A translated item's
+    source-language text is ``raw``, its English ``en``. An item with no such document has no
+    rows. One statement."""
+    if variant not in VARIANTS:
+        raise ValueError(f"variant {variant!r} is not one of {VARIANTS}")
+    keys = _keys(item_ids, "item ids")
+    if not keys:
+        return []
+    d, newer, s = documents.alias("d"), documents.alias("newer"), segments.alias("s")
+    e, k = entities.alias("e"), entities.alias("k")
+    statement = (
+        select(
+            s.c.item_id,
+            s.c.seq,
+            s.c.start_ms,
+            s.c.end_ms,
+            s.c.text,
+            k.c.natural_id.label("speaker"),
+            s.c.speaker_label,
+            s.c.voice_type,
+            s.c.speaker_role,
+            s.c.source_segment_id,
+        )
+        .select_from(
+            d.join(s, and_(s.c.item_id == d.c.item_id, s.c.document_id == d.c.document_id))
+            .outerjoin(e, e.c.entity_id == s.c.speaker_id)
+            .outerjoin(k, k.c.entity_id == e.c.canonical_id)
+        )
+        .where(
+            d.c.item_id.in_(keys),
+            s.c.item_id.in_(keys),
+            d.c.kind == "transcript",
+            d.c.variant == variant,
+            ~select(newer.c.document_id)
+            .where(newer.c.item_id == d.c.item_id, newer.c.supersedes_id == d.c.document_id)
+            .exists(),
+        )
+        .order_by(s.c.item_id, s.c.seq)
+    )
+    return _rows(conn, statement)
+
+
+def item_sidecars_of(
+    conn: Connection, item_ids: Sequence[int], kinds: Collection[str]
+) -> list[dict[str, Any]]:
+    """The ``item_sidecars`` rows (``item_id``, ``kind``, ``body``, ``updated_at``) of these
+    items and kinds; a missing one is left out. One statement."""
+    keys = _keys(item_ids, "item ids")
+    wanted = sorted(set(kinds))
+    if not keys or not wanted:
+        return []
+    return _rows(
+        conn,
+        select(
+            item_sidecars.c.item_id,
+            item_sidecars.c.kind,
+            item_sidecars.c.body,
+            item_sidecars.c.updated_at,
+        )
+        .where(item_sidecars.c.item_id.in_(keys), item_sidecars.c.kind.in_(wanted))
+        .order_by(item_sidecars.c.item_id, item_sidecars.c.kind),
+    )
+
+
+def revision(conn: Connection) -> int:
+    """The corpus revision, bumped last in every content transaction: the cache token a reader
+    keys on in place of file times (0 before the first write). One statement."""
+    found = conn.execute(select(corpus_revision.c.revision)).scalar_one_or_none()
+    return int(found or 0)
+
+
+_ENRICHMENT = (
+    enrichment_outputs.c.enricher_id,
+    enrichment_builds.c.enricher_version,
+    enrichment_builds.c.computed_at,
+    enrichment_outputs.c.output,
+)
+
+
+def _published_outputs(scope: str) -> Any:
+    return (
+        select(*_ENRICHMENT)
+        .select_from(
+            enrichment_outputs.join(
+                enrichment_builds, enrichment_builds.c.build_id == enrichment_outputs.c.build_id
+            )
+        )
+        .where(enrichment_builds.c.state == "published", enrichment_outputs.c.scope == scope)
+    )
+
+
+def corpus_enrichments(
+    conn: Connection, enricher_ids: Optional[Collection[str]] = None
+) -> list[dict[str, Any]]:
+    """The corpus output of each enricher's published build (``enricher_id``,
+    ``enricher_version``, ``computed_at``, ``output``), of these enrichers or, with ``None``,
+    of every one, by enricher id. The parts read per entity or per pair are not in ``output``:
+    :func:`entity_enrichments`, :func:`entity_pairs_of`. One statement."""
+    statement = _published_outputs("corpus").order_by(enrichment_outputs.c.enricher_id)
+    if enricher_ids is not None:
+        wanted = sorted(set(enricher_ids))
+        if not wanted:
+            return []
+        statement = statement.where(enrichment_outputs.c.enricher_id.in_(wanted))
+    return _rows(conn, statement)
+
+
+def item_enrichments(
+    conn: Connection, item_ids: Sequence[int], enricher_ids: Collection[str]
+) -> list[dict[str, Any]]:
+    """The per-item outputs (``insight_density``, ``insight_sentiment``, ...) of these items
+    and enrichers from each enricher's published build: ``item_id`` with the columns of
+    :func:`corpus_enrichments`, by item then enricher. One statement."""
+    keys = _keys(item_ids, "item ids")
+    wanted = sorted(set(enricher_ids))
+    if not keys or not wanted:
+        return []
+    statement = (
+        _published_outputs("episode")
+        .add_columns(enrichment_outputs.c.item_id)
+        .where(
+            enrichment_outputs.c.item_id.in_(keys),
+            enrichment_outputs.c.enricher_id.in_(wanted),
+        )
+        .order_by(enrichment_outputs.c.item_id, enrichment_outputs.c.enricher_id)
+    )
+    return _rows(conn, statement)
+
+
+def entity_enrichments(
+    conn: Connection, enricher_id: str, natural_ids: Sequence[str]
+) -> list[dict[str, Any]]:
+    """One enricher's per-entity outputs (``person_web``'s person, ``org_web``'s org) for these
+    entities from its published build: ``natural_id`` with the columns of
+    :func:`corpus_enrichments`. An entity with no output is left out. One statement."""
+    keys = _keys(natural_ids, "natural ids")
+    if not keys:
+        return []
+    statement = (
+        _published_outputs("entity")
+        .add_columns(entities.c.natural_id)
+        .join(entities, entities.c.entity_id == enrichment_outputs.c.entity_id)
+        .where(enrichment_outputs.c.enricher_id == enricher_id, entities.c.natural_id.in_(keys))
+        .order_by(entities.c.natural_id)
+    )
+    return _rows(conn, statement)
+
+
+def entity_pairs_of(
+    conn: Connection, enricher_id: str, natural_ids: Sequence[str]
+) -> list[dict[str, Any]]:
+    """One enricher's pairs from its published build that touch any of these entities: ``a`` and
+    ``b`` (natural ids), ``score`` and ``detail``. A symmetric enricher stores each pair once with
+    ``a < b`` by entity id; ``topic_similarity`` is directed, ``a`` to ``b``. Written ids, not
+    canonicals: a caller that merges a person's members maps them. One statement."""
+    keys = _keys(natural_ids, "natural ids")
+    if not keys:
+        return []
+    a, b = entities.alias("a"), entities.alias("b")
+    statement = (
+        select(
+            a.c.natural_id.label("a"),
+            b.c.natural_id.label("b"),
+            entity_pairs.c.score,
+            entity_pairs.c.detail,
+        )
+        .select_from(
+            entity_pairs.join(
+                enrichment_builds, enrichment_builds.c.build_id == entity_pairs.c.build_id
+            )
+            .join(a, a.c.entity_id == entity_pairs.c.a)
+            .join(b, b.c.entity_id == entity_pairs.c.b)
+        )
+        .where(
+            enrichment_builds.c.state == "published",
+            entity_pairs.c.enricher_id == enricher_id,
+            or_(a.c.natural_id.in_(keys), b.c.natural_id.in_(keys)),
+        )
+        .order_by(a.c.natural_id, b.c.natural_id)
+    )
+    return _rows(conn, statement)

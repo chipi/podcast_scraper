@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Iterator, Optional
 
 import pytest
-from sqlalchemy import event, insert
+from sqlalchemy import event, insert, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
@@ -662,4 +662,131 @@ def test_item_insights_apply_commons_read_time_attribution_rule(
     assert [q["speaker"] for q in got["insight:mixed"]["quotes"]] == [None, "Ada"]
     assert got["insight:unsurfaceable"]["attributed"] is False
     assert got["insight:quoteless"]["attributed"] is True
+    conn.rollback()
+
+
+def _segment(c: Connection, item: int, document: int, seq: int, **fields: Any) -> None:
+    c.execute(
+        insert(segments).values(
+            {"item_id": item, "document_id": document, "seq": seq, "text": f"s{seq}", **fields}
+        )
+    )
+
+
+def test_item_segments_read_the_served_document_of_one_variant_in_one_statement(
+    conn: Connection,  # noqa: F811
+) -> None:
+    source = _source(conn)
+    one, two = _item(conn, source, "1"), _item(conn, source, "2")
+    old = _document(conn, one, variant="raw")
+    new = _document(conn, one, variant="raw", version=2, supersedes_id=old)
+    english = _document(conn, one, variant="en")
+    _segment(conn, one, old, 0, text="stale")
+    _segment(conn, one, new, 1, text="b", start_ms=10, end_ms=20, voice_type="commercial")
+    _segment(
+        conn,
+        one,
+        new,
+        0,
+        text="a",
+        speaker_label="SPEAKER_00",
+        voice_type="person",
+        speaker_role="host",
+        source_segment_id="seg-0",
+    )
+    _segment(conn, one, english, 0, text="english")
+    with _statements(conn) as seen:
+        rows = intents.item_segments(conn, [one, two], "raw")
+    assert len(seen) == 1
+    assert [(r["seq"], r["text"]) for r in rows] == [(0, "a"), (1, "b")]
+    assert rows[0]["speaker_label"] == "SPEAKER_00" and rows[0]["speaker_role"] == "host"
+    assert rows[0]["source_segment_id"] == "seg-0" and rows[1]["voice_type"] == "commercial"
+    assert rows[0]["speaker"] is None
+    assert set(rows[0]) == set(intents.SEGMENT_COLUMNS)
+    assert [r["text"] for r in intents.item_segments(conn, [one], "en")] == ["english"]
+    assert intents.item_segments(conn, [two], "raw") == []
+    with pytest.raises(ValueError, match="variant"):
+        intents.item_segments(conn, [one], "fr")
+    conn.rollback()
+
+
+def test_item_sidecars_are_read_by_item_and_kind_and_the_revision_is_the_cache_token(
+    conn: Connection,  # noqa: F811
+) -> None:
+    from podcast_scraper.db.schema import item_sidecars
+
+    source = _source(conn)
+    one = _item(conn, source, "1")
+    conn.execute(
+        insert(item_sidecars).values(
+            [
+                {"item_id": one, "kind": "translation", "body": {"status": "done"}},
+                {"item_id": one, "kind": "audioref", "body": {"long": []}},
+            ]
+        )
+    )
+    with _statements(conn) as seen:
+        rows = intents.item_sidecars_of(conn, [one], ["translation", "asr"])
+    assert len(seen) == 1
+    assert [(r["kind"], r["body"]) for r in rows] == [("translation", {"status": "done"})]
+    assert intents.item_sidecars_of(conn, [one], []) == []
+    before = intents.revision(conn)
+    conn.execute(text("UPDATE corpus.corpus_revision SET revision = revision + 1"))
+    assert intents.revision(conn) == before + 1
+    conn.rollback()
+
+
+def _enrichment_build(c: Connection, enricher: str, state: str = "published") -> int:
+    from podcast_scraper.db.schema import enrichment_builds
+
+    build: int = c.execute(
+        insert(enrichment_builds)
+        .values(enricher_id=enricher, enricher_version="v1", state=state)
+        .returning(enrichment_builds.c.build_id)
+    ).scalar_one()
+    return build
+
+
+def test_enrichment_intents_read_the_published_builds_outputs_in_one_statement_each(
+    conn: Connection,  # noqa: F811
+) -> None:
+    from podcast_scraper.db.schema import enrichment_outputs, entity_pairs
+
+    source = _source(conn)
+    item = _item(conn, source, "1")
+    a, b, c = _entity(conn, "a"), _entity(conn, "b"), _entity(conn, "c")
+    live = _enrichment_build(conn, "guest_coappearance")
+    old = _enrichment_build(conn, "guest_coappearance", state="retired")
+    density = _enrichment_build(conn, "insight_density")
+    web = _enrichment_build(conn, "person_web")
+
+    def output(build: int, enricher: str, scope: str, data: dict, **key: Any) -> None:
+        conn.execute(
+            insert(enrichment_outputs).values(
+                build_id=build, enricher_id=enricher, scope=scope, output=data, **key
+            )
+        )
+
+    output(live, "guest_coappearance", "corpus", {"n": 2})
+    output(old, "guest_coappearance", "corpus", {"n": 1})
+    output(density, "insight_density", "episode", {"d": 0.5}, item_id=item)
+    output(web, "person_web", "entity", {"bio": "x"}, entity_id=a)
+    for build, x, y, score in ((live, a, b, 2.0), (live, b, c, 1.0), (old, a, c, 9.0)):
+        conn.execute(
+            insert(entity_pairs).values(
+                build_id=build, enricher_id="guest_coappearance", a=x, b=y, score=score
+            )
+        )
+    with _statements(conn) as seen:
+        corpus = intents.corpus_enrichments(conn)
+        one = intents.item_enrichments(conn, [item], ["insight_density", "topic_x"])
+        person = intents.entity_enrichments(conn, "person_web", ["a", "b"])
+        pairs = intents.entity_pairs_of(conn, "guest_coappearance", ["a"])
+    assert len(seen) == 4
+    assert [(r["enricher_id"], r["output"]) for r in corpus] == [("guest_coappearance", {"n": 2})]
+    assert [(r["item_id"], r["output"]) for r in one] == [(item, {"d": 0.5})]
+    assert [(r["natural_id"], r["output"]) for r in person] == [("a", {"bio": "x"})]
+    assert [(r["a"], r["b"], r["score"]) for r in pairs] == [("a", "b", 2.0)]
+    assert intents.corpus_enrichments(conn, []) == []
+    assert [r["enricher_id"] for r in intents.corpus_enrichments(conn, ["insight_density"])] == []
     conn.rollback()
