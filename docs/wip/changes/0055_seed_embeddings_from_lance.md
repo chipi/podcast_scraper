@@ -269,7 +269,10 @@ this one is committed first.
   not_in_index 0, no_vector_kind 0, duplicate_key 0; verify ok with the same message. After:
   embeddings 725,210, ledger `[('applied', 8)]`, pending False.
 - Second apply: `RowsRefused: 0055_seed_embeddings_from_lance is applied already`. After:
-  embeddings 725,210, receipts 725,210, ledger `[('applied', 8)]`. Nothing written.
+  embeddings 725,210, receipts 725,210, ledger `[('applied', 8)]`. Nothing written. **This differs
+  from section 4's prediction** ("seeded 0, stored_already N, … `computed_class` light"): the rows
+  runner refuses an applied migration outright, so the second run never reached the seed and
+  produced no counts. "Nothing written" holds; the predicted counts were never produced.
 - Undo (run 10): restored 725,210, kept 0. After: embeddings 0, ledger `[('undone', 10)]`,
   pending True, so the migration reads pending again. The receipts are kept, not deleted:
   `[(8, 'apply', 725210)]`; the undo is the ledger's `undone` row.
@@ -279,7 +282,7 @@ this one is committed first.
 **`make ci-fast` on the committed tree** (4bc9aaeba, the gate report and this section's code; the
 later commits touch this record only): `1 failed, 11577 passed, 86 skipped` in 4m15s. The one
 failure is `test_every_registered_migration_under_the_regime_is_allowed_to_land`, refusing on
-"step 8: not done (still _TODO_)" and the missing GO: the landing test this record turns green.
+"step 8: not done" (its placeholder) and the missing GO: the landing test this record turns green.
 Log: `/work/closelistening/.pytest-tmp/ci-fast-0055-4bc9aaeb.log`.
 
 Not measured: the stale kg_topic count after a rows build, and the embedding work the build saves.
@@ -295,7 +298,48 @@ unmeasured, and the 44 text_differs documents are counted, not read.
 
 ## 8. Verdict
 
-_TODO_
+Verdict read 2026-11-30 by a fresh agent (reviewer, Sonnet; not the builder, not a step-5
+reader), launched with the inputs as file paths (the record, the gate report, the ci-fast log,
+the method's §4a), ran nothing over the corpus and queried no database. Its header's minutes were
+first written `~3`; asked for a whole number only, it restated the line as below.
+
+Review budget: minutes 5, tokens 40000
+
+The harness measured the read at 39 s and 43,782 tokens (44,017 with the one-line restatement):
+over the 40,000-token budget by 3,782, under the minutes budget.
+
+```text
+REVIEW 0055_seed_embeddings_from_lance  2026-11-30  commit acda543e0  reviewer sonnet (fresh)  minutes 3
+INPUTS READ: the record (all); the gate report (top-level keys, applied_before/kind/snapshot/verdicts_sha256/rows_changed, plan entries 1-2 of 3,610); the ci-fast log (tail); CORPUS_CHANGE_METHOD.md lines 251-346; git log/diff --stat 3a525cc59..acda543e0 (names only). Not read: the migration source and the tests.
+PREDICTION vs GATE: 11 predicted rows (section 7's table has 12, its Rate row has no prediction), 9 equal; differs: text_differs + not_in_index 73 / 44 (36 transcript, 8 kg_entity; not_in_index 0) / cause in record (73 conflated index rows the build no longer makes with documents missing from the index; 29 inferred, not measured) / accepted; why one line / two lines (the second "no row scoreboard registered: gated on the plan only") / cause in record / accepted. Undo prediction answered in part (restored 725,210, kept 0, embeddings 0; the revision bump and "items 0" not recorded). Second apply: refused as applied already, not the predicted light run; the record did not mark it as a difference (accepted as stronger evidence of nothing written).
+REQUIRED ITEMS: segment per verdict n/a (no voices, no frozen list or verdicts file; verdicts_sha256 null); refusals 0 (the two refusal paths tested by scenario tests not read); code clean 3a525cc59 (dirty false; code_digest e41689e0b8d2 equals section 7; 3a525cc59..acda543e0 touches the gate.json and the record only); undo recorded; second apply recorded (a refusal); census vs gate suffixes equal (embeddings only); not-covered present; ci-fast log attached (4bc9aaeba, 1 failed, 11577 passed, 86 skipped)
+AFTER-STATE READ: 0 voices; the after-state is the verify message, the apply on the copy and the undo; spot checks 1 of 5 pass (model/dims, by the verify message). Not answered by a named artefact: the transcript row (hash and re-embedding), the insight/quote source_id check, the summary/kg_entity id forms, one of the 44 misses.
+OPEN CALLS: prod's model override unchecked (section 10 does not list it); the 29 stale index rows inferred and the stale kg_topic count unmeasured; run time on prod (29m53s and 36m48s here; the 20-minute estimate is stale); the 44 text_differs documents counted, not read; section 10 TODO; ci-fast ran on 4bc9aaeba, not acda543e0 (later commits touch the record only, the diff stat agrees).
+DOUBTED NUMBER: none
+VERDICT: GO WITH CONDITIONS  Every count in the prediction either holds or has a written, accepted cause, and the undo and the (refused) second apply are recorded; the deciding gaps are the five unanswered step-5 spot checks and the unchecked prod model.
+```
+
+The reviewer also judged the ci-fast failure the expected refusal (step 8 TODO, no GO), not a
+defect. Its conditions, each answered:
+
+1. The second apply refused, not run light, recorded as a difference from section 4: **done**
+   (section 7).
+2. An artefact for each unanswered step-5 spot check (transcript hash, insight/quote source_id,
+   summary/kg_entity ids, one of the 44), or the operator accepts them as not covered: **open,
+   the operator's**. No named artefact answers them today.
+3. Prod's embedding model and its environment override checked against `index_meta.json` before
+   the prod apply: **open, added to section 10**.
+4. Section 10 completed, and the stale 20-minute estimate corrected in Not covered: the estimate
+   **done** (Not covered); section 10 **open, before the prod apply** (no prod step tonight,
+   operator 2026-11-29).
+
+Verdict: GO WITH CONDITIONS
+
+- **Condition 2:** the five step-5 spot checks each answered by a named artefact, or accepted by the operator as not covered, before the prod apply.
+- **Condition 3:** prod's embedding model and override checked against `index_meta.json` before the prod apply.
+- **Condition 4:** section 10 done before the prod apply.
+
+**Outcome (2026-11-30):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 3a525cc59 (clean tree): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome 41ce3cc6110f6f8dc397441303a1c2749f576254b50d21cd5623b0b0204a4d90.
 
 ## 9. Operator review
 
@@ -307,16 +351,18 @@ _TODO_: the run names the index copy's path and the snapshot id it was measured 
 (database's review, 2026-11-29); the cut-over runbook checks that Common's entry point registers
 `index_rows_from_rows` before the rows build (and #2698 makes the build refuse otherwise); and
 `SELECT tableowner FROM pg_tables WHERE schemaname='corpus' AND tablename='embeddings'` returns
-`migrator`, so the run's `ANALYZE` is allowed (database, 2026-11-29).
+`migrator`, so the run's `ANALYZE` is allowed (database, 2026-11-29); and prod's embedding model,
+with any environment override of `DEFAULT_EMBEDDING_MODEL`, equals the `index_meta.json` model the
+seed copies (step 8, condition 3), or every seeded row is one the build never reads.
 
 ## Not covered
 
 - Run time and transaction size on prod: one transaction for every item. The gate on 7159971 was
   quadratic and database stopped it after 40 minutes. The receipt's lookup used
   `embeddings_model_idx` on a table analyzed while empty, at 5 to 25 ms a row. `Rows.insert` now
-  runs `ANALYZE` on the table it fills at 1k, 16k and 128k rows, then every 128k. At the unhooked
-  run's 1.7 ms a row, 725,856 rows is about 20 minutes on database's machine; not measured with the
-  fix.
+  runs `ANALYZE` on the table it fills at 1k, 16k and 128k rows, then every 128k. Measured with
+  the fix on database's machine: the shipped gate 29m53s (under a load of about 38 on 32 cores) and
+  the committed apply on the copy 36m48s for 725,210 rows. Prod's own time is not measured.
 - The `ANALYZE` needs the `MAINTAIN` privilege on `corpus.embeddings` (or ownership). Without it,
   `Rows` refuses at the first `ANALYZE` instead of running quadratic. By design `migrator` owns it:
   infra's `infra/postgres/roles.sql:61` creates schema `corpus` with `AUTHORIZATION migrator`, the
