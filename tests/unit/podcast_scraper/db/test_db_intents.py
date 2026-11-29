@@ -223,6 +223,37 @@ def _entity(
     return entity_id
 
 
+def test_the_entity_id_map_is_each_joined_entity_of_the_types_asked_to_its_canonical(
+    conn: Connection,  # noqa: F811
+) -> None:
+    bob = _entity(conn, "person:bob")
+    _entity(conn, "person:bob-2", canonical=bob)
+    _entity(conn, "person:ann")
+    ai = conn.execute(
+        insert(entities)
+        .values(natural_id="topic:ai", type="topic", label="AI", normalized_label="ai")
+        .returning(entities.c.entity_id)
+    ).scalar_one()
+    conn.execute(
+        insert(entities).values(
+            natural_id="topic:a-i",
+            type="topic",
+            label="A.I.",
+            normalized_label="a i",
+            canonical_id=ai,
+        )
+    )
+    with _statements(conn) as seen:
+        people = intents.entity_id_map(conn, ["person", "org"])
+    assert len(seen) == 1
+    assert people == {"person:bob-2": "person:bob"}
+    assert intents.entity_id_map(conn, ["topic"]) == {"topic:a-i": "topic:ai"}
+    with _statements(conn) as seen:
+        assert intents.entity_id_map(conn, []) == {}
+    assert seen == []
+    conn.rollback()
+
+
 def test_chunks_carry_their_item_range_text_times_and_canonical_speakers_in_one_statement(
     conn: Connection,  # noqa: F811
 ) -> None:

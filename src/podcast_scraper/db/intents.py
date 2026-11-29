@@ -388,6 +388,23 @@ def cursor_of(row: dict[str, Any]) -> Cursor:
     return (row["published_at"], row["item_id"])
 
 
+def entity_id_map(conn: Connection, types: Collection[str]) -> dict[str, str]:
+    """Each joined entity of these types, written id to its canonical's written id
+    (``entities.canonical_id``); an entity that is its own canonical is left out. The served
+    map's rows form (``read_hooks.entity_id_map``, the identity ledger's joins): the Player calls
+    it with ``("person", "org")``. One statement."""
+    wanted = sorted(set(types))
+    if not wanted:
+        return {}
+    canonical = entities.alias("canonical")
+    statement = (
+        select(entities.c.natural_id, canonical.c.natural_id.label("canonical_natural_id"))
+        .join(canonical, canonical.c.entity_id == entities.c.canonical_id)
+        .where(entities.c.canonical_id != entities.c.entity_id, entities.c.type.in_(wanted))
+    )
+    return {written: joined for written, joined in conn.execute(statement).all()}
+
+
 # --- entities (CRFC-005 §3.3): written ids in and out; a canonical id resolves, never serialises
 
 ENTITY_COLUMNS = ("entity_id", "natural_id", "type", "label", "normalized_label")
