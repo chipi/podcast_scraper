@@ -3311,6 +3311,12 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         archive_argv = list(argv[1:]) if len(argv) > 1 else []
         return parse_archive_argv(archive_argv)
 
+    if argv and len(argv) > 0 and argv[0] == "news-recheck":
+        # The pipeline's own arguments, so each source's config is built as the batch loop's.
+        recheck_args = parse_args(list(argv[1:]))
+        recheck_args.command = "news-recheck"
+        return recheck_args
+
     if argv and len(argv) > 0 and argv[0] == "index-two-tier":
         from .search.cli_handlers import parse_index_two_tier_argv
 
@@ -4574,6 +4580,17 @@ def _main(  # noqa: C901 - main function handles multiple command paths
         from .search.cli_handlers import run_index_two_tier_cli
 
         return run_index_two_tier_cli(args, log)
+
+    if hasattr(args, "command") and args.command == "news-recheck":
+        from .news.recheck_cli import run_news_recheck_cli
+
+        apply_log_level_fn(args.log_level, None, getattr(args, "json_logs", False))
+        return run_news_recheck_cli(
+            args,
+            log,
+            resolve_targets=resolve_cli_feed_targets,
+            build_config=_build_config_for_feed_entry,
+        )
 
     if isinstance(getattr(args, "command", None), str):
         from .extensions import cli_command
