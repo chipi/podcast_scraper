@@ -380,16 +380,18 @@ def app_validation_search_index() -> Path:
                         shutil.rmtree(lance, ignore_errors=True)
                         sidecar.unlink(missing_ok=True)
 
-                # Clear the incremental ledger before ANY rebuild. With
-                # episode_fingerprints.json in place the indexer sees all 36 episodes as
-                # already indexed and writes nothing, so a checkout whose index was removed
-                # (or purged as poisoned, above) would skip these tests forever. Same trap as
-                # 90d092285 for prod reindex; verified here by watching a rebuild produce an
-                # empty directory until the ledger was removed.
-                (APP_VALIDATION_CORPUS / "search" / "episode_fingerprints.json").unlink(
-                    missing_ok=True
-                )
-                rc = cli_main(["index-two-tier", "--output-dir", str(APP_VALIDATION_CORPUS)])
+                # The index is built from the corpus rows (#2681): the CLI refuses with no
+                # pipeline URL, so the build is given the test database, which corpus_rows_patch
+                # imports the corpus into first. Its fingerprints are rows there too, so there is
+                # no ledger file to clear.
+                from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
+                from tests._database import worker_database_url
+
+                url = worker_database_url()
+                if not url:
+                    pytest.skip("set PODCAST_TEST_DATABASE_URL (make test-db-up)")
+                with patch.dict(os.environ, {ENV_PIPELINE_RW_URL: url}):
+                    rc = cli_main(["index-two-tier", "--output-dir", str(APP_VALIDATION_CORPUS)])
                 # Stamp the inputs this index was built FROM, before the _present() check below —
                 # which now requires the stamp, so writing it afterwards would make every fresh
                 # build look stale and fail the tests it just enabled.
