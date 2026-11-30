@@ -102,9 +102,9 @@ def test_the_episode_detail_is_served_with_the_corpus_dir_absent(
     files_body, rows_body = on_files.json(), on_rows.json()
     for body in (files_body, rows_body):
         body.pop("path")
-    # Without a metadata file nothing names the transcript yet.
-    assert files_body.pop("transcript_relative_path")
-    assert rows_body.pop("transcript_relative_path") is None
+    # Without a metadata file the path is derived from the metadata path (the text-file route reads
+    # it back from rows); the fixture's metadata names that same path.
+    assert rows_body["transcript_relative_path"] == files_body["transcript_relative_path"]
     # Still read from files, so empty with the directory absent: the CIL pills and the bridge
     # partition (bridge.json, a later reader's move) and the verified artwork path (artwork stays
     # on disk by design, mounted on its own).
