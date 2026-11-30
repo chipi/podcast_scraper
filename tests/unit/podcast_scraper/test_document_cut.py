@@ -99,6 +99,36 @@ def test_a_short_entry_is_found_after_its_speaker_label_not_inside_it(
     assert _join(cuts) == body
 
 
+def test_an_entry_that_starts_with_a_label_is_found_at_pos_not_at_a_later_repeat() -> None:
+    """The fable advisor's review of #2711: searching past the label first skipped an entry whose
+    own text starts with one, found its repeat later on, and swallowed the cuts between (the join
+    still held). The search runs from the previous match; it moves past the label only when the
+    match lies inside it."""
+    body = "S0: ok. SPEAKER_01: Thank you. S0: more. S0: SPEAKER_01: Thank you."
+    texts = ["ok.", "SPEAKER_01: Thank you.", "more.", "SPEAKER_01: Thank you."]
+    cuts = cut_body(body, [{"text": t, "speaker_label": "S0"} for t in texts])
+    assert [c.text for c in cuts] == [
+        "S0: ok.",
+        " SPEAKER_01: Thank you.",
+        " S0: more.",
+        " S0: SPEAKER_01: Thank you.",
+    ]
+
+
+def test_an_entry_found_only_inside_its_label_has_no_cut_of_its_own() -> None:
+    """Advisor's N1: "n" occurs in "Ann:" and nowhere after it, so it joins the next cut rather
+    than split the label."""
+    cuts = cut_body(
+        "Ann: a\nAnn: m",
+        [
+            {"text": "a", "speaker_label": "Ann"},
+            {"text": "n", "speaker_label": "Ann"},
+            {"text": "m", "speaker_label": "Ann"},
+        ],
+    )
+    assert [c.text for c in cuts] == ["Ann: a", "\nAnn: m"]
+
+
 def test_an_entry_whose_own_text_starts_with_a_label_is_found_at_that_label() -> None:
     """ "In Moscow's Shadows" bonus minipod, entry 295: the entry's text holds the body's label
     (``SPEAKER_01: Um, …``, stored label SPEAKER_00). Past the label it is not found, so it is
