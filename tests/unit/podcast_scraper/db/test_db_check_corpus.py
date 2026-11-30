@@ -186,7 +186,9 @@ def _corpus(conn: Connection) -> SimpleNamespace:
         )
     )
     conn.execute(
-        insert(cluster_members).values(build_id=build, cluster_id=cluster, entity_id=topic)
+        insert(cluster_members).values(
+            build_id=build, cluster_id=cluster, entity_id=topic, position=0
+        )
     )
     projection = conn.execute(
         insert(projection_builds)
@@ -414,6 +416,15 @@ BROKEN: list[tuple[str, list[str]]] = [
             _update("item_entities", "content_type = 'news_article'"),
         ],
     ),
+    ("cluster_member_positions", [_update("cluster_members", "position = NULL")]),
+    (
+        "cluster_member_positions",
+        [
+            """INSERT INTO corpus.cluster_members (build_id, cluster_id, entity_id, position)
+            SELECT build_id, cluster_id, :person, position FROM corpus.cluster_members""",
+            _update("clusters", "member_count = member_count + 1"),
+        ],
+    ),
     ("array_entity_ids", [_update("search_chunks", "speakers = ARRAY[:person, 999999999]")]),
     ("array_entity_ids", [_update("person_rankings", "top_topic_ids = ARRAY[:topic, 999999999]")]),
     ("natural_id_refs", _embedding("insight", "insight:ghost")),
@@ -515,7 +526,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 14
+    assert len(set(NAMES)) == len(NAMES) == 15
     assert all(c.why and "corpus." in c.sql and " AS id" in c.sql for c in CHECKS)
 
 

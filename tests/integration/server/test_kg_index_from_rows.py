@@ -64,3 +64,45 @@ def test_the_kg_index_and_umbrella_topics_from_rows_equal_the_files(
     assert _shape(from_rows) == _shape(from_files)
     assert topics_from_rows == topics_from_files
     assert any(topics_from_files)
+
+
+def test_every_shows_feed_signals_from_rows_equal_the_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The show page's signals (``feed_signals.compute_feed_signals``): each show's top topics,
+    people and connectivity from each episode's KG nodes, which served from rows are its
+    item_nodes rows, with no KG file read."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    missing = tmp_path / "no-corpus-here"
+    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    feeds = sorted({r.feed_id for r in rows if r.has_kg and r.feed_id})
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    from_files = {
+        f: feed_signals.compute_feed_signals(APP_VALIDATION_CORPUS, f).model_dump(exclude={"path"})
+        for f in feeds
+    }
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(feed_signals, "_read_kg_artifact", _no_file)
+    with corpus_rows_settled():
+        from_rows = {
+            f: feed_signals.compute_feed_signals(missing, f).model_dump(exclude={"path"})
+            for f in feeds
+        }
+    assert len(feeds) > 3
+    assert all(s["top_topics"] for s in from_files.values())
+    assert any(s["key_people"] for s in from_files.values())
+    differ: list[str] = []
+
+    def walk(path: str, x: Any, y: Any) -> None:
+        if isinstance(x, dict) and isinstance(y, dict):
+            for k in sorted(set(x) | set(y), key=str):
+                walk(f"{path}.{k}", x.get(k), y.get(k))
+        elif isinstance(x, list) and isinstance(y, list) and len(x) == len(y):
+            for i, (xi, yi) in enumerate(zip(x, y)):
+                walk(f"{path}[{i}]", xi, yi)
+        elif x != y:
+            differ.append(f"{path}: rows {x!r} files {y!r}"[:300])
+
+    walk("", from_rows, from_files)
+    assert differ == []

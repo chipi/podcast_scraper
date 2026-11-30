@@ -765,3 +765,39 @@ def test_groups_are_read_in_their_files_order_not_by_id(
     got = [c["natural_id"] for c in intents.clusters_of_kind(conn, "theme")]
     assert got == ["tc:zeta", "tc:alpha"]
     conn.rollback()
+
+
+def test_a_clusters_members_are_served_in_the_files_order_not_by_id(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The members listed against id order in both files: the theme and the storyline serve them
+    in the file's order (``cluster_members.position``, corpus_0026), each at its index in the
+    file's list (a member with no row keeps its index; none takes it)."""
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    for rel, inner in (
+        ("search/topic_clusters.json", False),
+        ("enrichments/topic_theme_clusters.json", True),
+    ):
+        path = tmp_path / rel
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        holder = doc["data"] if inner else doc
+        for cluster in holder["clusters"]:
+            cluster["members"] = list(reversed(cluster["members"]))
+        path.write_text(json.dumps(doc), encoding="utf-8")
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    (theme,) = intents.clusters_of_kind(conn, "theme")
+    (storyline,) = intents.clusters_of_kind(conn, "storyline")
+    assert [m["topic_id"] for m in theme["members"]] == ["topic:ml", "topic:ai"]
+    assert [m["topic_id"] for m in storyline["members"]] == ["topic:ml", "topic:ai"]
+    assert _rows(
+        conn,
+        "SELECT i.natural_id, e.natural_id, m.position FROM corpus.cluster_members m"
+        " JOIN corpus.cluster_ids i USING (cluster_id)"
+        " JOIN corpus.entities e ON e.entity_id = m.entity_id ORDER BY 1, 3",
+    ) == [
+        ("tc:ai", "topic:ml", 1),
+        ("tc:ai", "topic:ai", 2),
+        ("thc:machines", "topic:ml", 0),
+        ("thc:machines", "topic:ai", 1),
+    ]

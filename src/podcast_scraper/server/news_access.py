@@ -157,39 +157,13 @@ def news_items_naming(root: Path, node_id: str) -> List[Dict[str, Any]]:
 _THEMES_FILE = "search/topic_clusters.json"
 
 
-def _holder_from_rows(root: Path, kind: str) -> Dict[str, Any]:
-    """Served from rows, the groupings of ``kind`` in the file's shape this module walks: each
-    cluster's id, its members (``topic_id``, ``news_item_ids``) in their stored order and a
-    theme's ``news_members`` (kept in ``detail``), in the file's cluster order."""
-    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-    from podcast_scraper.db.intents import clusters_of_kind
-
-    def _read() -> Dict[str, Any]:
-        with read_connection(corpus_ro_engine()) as conn:
-            found = clusters_of_kind(conn, kind)
-        return {
-            "clusters": [
-                {
-                    **(c.get("detail") or {}),
-                    "graph_compound_parent_id": c["natural_id"],
-                    "members": c["members"],
-                }
-                for c in found
-            ]
-        }
-
-    holder: Dict[str, Any] = perf_cache.get_or_compute(
-        _NS + "_groupings", f"{root}::{kind}", perf_cache.corpus_mtime(root), _read
-    )
-    return holder
-
-
 def _holder(root: Path, relpath: str, kind: str) -> Dict[str, Any]:
     """The groupings file's clusters holder (``data``, or the document itself); served from rows,
-    :func:`_holder_from_rows`."""
+    ``corpus_access.groupings_from_rows``."""
+    from podcast_scraper.server.corpus_access import cached_json_artifact, groupings_from_rows
+
     if _from_rows():
-        return _holder_from_rows(root, kind)
-    from podcast_scraper.server.corpus_access import cached_json_artifact
+        return groupings_from_rows(root, kind)
 
     doc = cached_json_artifact(root, relpath) or {}
     data = doc.get("data")

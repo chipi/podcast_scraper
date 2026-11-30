@@ -214,7 +214,16 @@ def _dominant_storylines(
     Reads the ``topic_theme_clusters`` artifact, whose FILENAME keeps the old spelling because
     renaming it would force a re-enrichment of every corpus including prod.
     """
-    data = _read_enrichment_data(root, "topic_theme_clusters")
+    from podcast_scraper.db.settings import corpus_served_from_rows
+    from podcast_scraper.server.corpus_access import groupings_from_rows
+
+    # Served from rows the storyline file is the published build's storylines (the import keeps
+    # it as clusters, not as an enricher envelope).
+    data = (
+        groupings_from_rows(Path(root), "storyline")
+        if corpus_served_from_rows()
+        else _read_enrichment_data(root, "topic_theme_clusters")
+    )
     if not data:
         return []
     out: list[FeedSignalStoryline] = []
@@ -522,10 +531,22 @@ def compute_feed_signals(
     person_roles: dict[str, list[str]] = {}
     show_episode_ids: set[str] = set()
     scanned = 0
+    # Served from rows, an episode's nodes are its item_nodes rows, as app_umbrellas and the KG
+    # index read them: the show's signals read only the KG's Topic and Person nodes.
+    from podcast_scraper.db.settings import corpus_served_from_rows
+    from podcast_scraper.server.kg_index import served_kg_nodes
+
+    by_item = served_kg_nodes() if corpus_served_from_rows() else None
     for r in rows[:max_episodes]:
-        if not r.has_kg or not r.kg_relative_path:
+        art: dict[str, Any] | None
+        if by_item is not None:
+            if not r.has_kg or r.item_id is None:
+                continue
+            art = {"nodes": by_item.get(r.item_id, [])}
+        elif not r.has_kg or not r.kg_relative_path:
             continue
-        art = _read_kg_artifact(str(root), r.kg_relative_path)
+        else:
+            art = _read_kg_artifact(str(root), r.kg_relative_path)
         if art is None:
             continue
         scanned += 1

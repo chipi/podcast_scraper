@@ -86,6 +86,37 @@ def _served_envelope(root: Path, relpath: str) -> tuple[bool, dict | None]:
     return True, _envelope_from_rows(root, enricher_id)
 
 
+def groupings_from_rows(root: Path, kind: str) -> dict:
+    """Served from rows, a groupings file's clusters holder in the file's shape, from the published
+    build's clusters of ``kind`` (``theme``, ``storyline``, ``super_theme``;
+    ``intents.clusters_of_kind``), in the file's cluster order: each cluster's other keys (its
+    ``detail``), its ``graph_compound_parent_id`` (the natural id), its ``canonical_label`` and its
+    members (``topic_id``, ``label``, ``episode_ids``, ``news_item_ids`` and the rest). Cached on
+    the corpus mtime as :func:`cached_json_artifact` caches the file."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import clusters_of_kind
+
+    def _read() -> dict:
+        with read_connection(corpus_ro_engine()) as conn:
+            found = clusters_of_kind(conn, kind)
+        return {
+            "clusters": [
+                {
+                    **(c.get("detail") or {}),
+                    "graph_compound_parent_id": c["natural_id"],
+                    "canonical_label": c["label"],
+                    "members": c["members"],
+                }
+                for c in found
+            ]
+        }
+
+    holder: dict = perf_cache.get_or_compute(
+        _ARTIFACT_NS, f"groupings::{root}::{kind}", perf_cache.corpus_mtime(root), _read
+    )
+    return holder
+
+
 def load_json_artifact(root: Path, relpath: str) -> dict | None:
     """Path-safe JSON load of a corpus artifact (GI/KG); ``None`` when missing/unreadable.
     Served from rows, a corpus enrichment envelope is reassembled from its rows."""

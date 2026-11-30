@@ -1557,6 +1557,9 @@ cluster_members = Table(
     Column("strength", REAL, nullable=True),
     Column("lift_to_cluster", REAL, nullable=True),
     Column("is_anchor", Boolean, nullable=False, server_default=text("false")),
+    # The member's index in its cluster's file list (corpus_0026), as clusters.position is the
+    # cluster's.
+    Column("position", Integer, nullable=True),
     ForeignKeyConstraint(
         ["build_id", "cluster_id"],
         ["clusters.build_id", "clusters.cluster_id"],

@@ -296,6 +296,25 @@ CHECKS: tuple[Check, ...] = (
         """,
         params=lambda: {"publisher_ids": _registry_ids()},
     ),
+    Check(
+        "cluster_member_positions",
+        "in a published grouping build every cluster member has its place in the file "
+        "(cluster_members.position, corpus_0026), unique within its cluster: the members are "
+        "served in that order",
+        """
+        SELECT i.natural_id || ' ' || coalesce(m.position::text, 'NULL') AS id
+        FROM corpus.cluster_members m
+        JOIN corpus.cluster_builds b ON b.build_id = m.build_id AND b.state = 'published'
+        JOIN corpus.cluster_ids i ON i.cluster_id = m.cluster_id
+        WHERE m.position IS NULL
+           OR EXISTS (
+               SELECT 1 FROM corpus.cluster_members o
+               WHERE o.build_id = m.build_id AND o.cluster_id = m.cluster_id
+                 AND o.position = m.position
+                 AND (o.entity_id, o.insight_id) IS DISTINCT FROM (m.entity_id, m.insight_id)
+           )
+        """,
+    ),
 )
 
 NAMES = tuple(c.name for c in CHECKS)

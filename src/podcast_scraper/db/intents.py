@@ -1289,7 +1289,11 @@ def _clusters(conn: Connection, kind: str, chosen: Any) -> list[dict[str, Any]]:
         conn,
         members.where(
             cluster_members.c.build_id == build, cluster_members.c.cluster_id.in_(sorted(by_id))
-        ).order_by(cluster_members.c.cluster_id, entities.c.natural_id),
+        ).order_by(
+            cluster_members.c.cluster_id,
+            cluster_members.c.position.asc().nulls_last(),
+            entities.c.natural_id,
+        ),
     )
     for row in by_id.values():
         row["detail"] = dict(row["detail"] or {})

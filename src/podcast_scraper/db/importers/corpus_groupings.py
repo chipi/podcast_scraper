@@ -198,7 +198,7 @@ def _topic_rows(
     members: Iterable[Any], topic_ids: Mapping[str, int], missing: list[str]
 ) -> list[dict[str, Any]]:
     rows: dict[int, dict[str, Any]] = {}
-    for m in members:
+    for position, m in enumerate(members):
         if not isinstance(m, dict) or not isinstance(m.get("topic_id"), str):
             continue
         entity_id = topic_ids.get(m["topic_id"])
@@ -214,6 +214,7 @@ def _topic_rows(
                 strength=strength,
                 lift_to_cluster=m.get("lift_to_cluster"),
                 is_anchor=bool(m.get("anchor")),
+                position=position,
             ),
         )
     return list(rows.values())
@@ -314,7 +315,7 @@ def _insight_clusters(w: _Writer, doc: Mapping[str, Any], insight_ids: Mapping[s
             w.written.refused.append((INSIGHT_CLUSTERS, f"a cluster has no ic: id: {natural_id!r}"))
             continue
         rows: dict[int, dict[str, Any]] = {}
-        for m in c.get("members") or []:
+        for member_position, m in enumerate(c.get("members") or []):
             if not isinstance(m, dict) or not isinstance(m.get("insight_id"), str):
                 continue
             insight_id = insight_ids.get(m["insight_id"])
@@ -329,6 +330,7 @@ def _insight_clusters(w: _Writer, doc: Mapping[str, Any], insight_ids: Mapping[s
                     strength=m.get("similarity_to_centroid"),
                     lift_to_cluster=None,
                     is_anchor=False,
+                    position=member_position,
                 ),
             )
         cluster_id = w.group(
