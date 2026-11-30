@@ -38,7 +38,7 @@ def parse_envelope(path: Path) -> dict[str, Any] | None:
 # carries the speaker: ungrounded insights have no speaker, so total == grounded for everyone.
 # The metric is per-EPISODE now, so there is nothing to project onto a person card.
 _PERSON_ENRICHERS = {"guest_coappearance", "topic_consensus"}
-_TOPIC_ENRICHERS = {"temporal_velocity", "topic_similarity", "topic_cooccurrence_corpus"}
+_TOPIC_ENRICHERS = {"temporal_velocity", "topic_cooccurrence_corpus"}
 _ID_PREFIX_RE = re.compile(r"^(?:g:|k:|kg:)+")
 
 
@@ -141,7 +141,6 @@ def filtered_entity_signals(root: Path, kind: str, id: str) -> dict[str, Any]:
         _person_rows(raw, out, id, read_hooks.served_id_map(root), people)
     else:
         _filtered("temporal_velocity", "topics", lambda r: _hit(r.get("topic_id")))
-        _filtered("topic_similarity", "topics", lambda r: _hit(r.get("topic_id")))
         _filtered(
             "topic_cooccurrence_corpus",
             "pairs",

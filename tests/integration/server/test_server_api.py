@@ -94,33 +94,17 @@ def client(corpus: Path) -> TestClient:
 
 class TestHealth:
 
-    def test_enriched_search_available_flips_true_when_topic_similarity_present(
+    def test_health_names_no_enriched_search_even_with_a_topic_similarity_file(
         self, client: TestClient, corpus: Path
     ) -> None:
-        """The probe is `enrichments/topic_similarity.json` (the exact
-        file the shipped `query_topic_relatedness` enricher reads). Its
-        presence should flip the capability to True so the S5 Enriched
-        chip auto-adopts and the hero renders."""
+        """No surface reads topic_similarity's output (operator, 2026-11-30): the probe that
+        reported its file as "enriched search available" is gone with it."""
         enrich_dir = corpus / "enrichments"
         enrich_dir.mkdir(parents=True, exist_ok=True)
         (enrich_dir / "topic_similarity.json").write_text('{"topics": {}}', encoding="utf-8")
         resp = client.get("/api/health", params={"path": str(corpus)})
         assert resp.status_code == 200
-        assert resp.json().get("enriched_search_available") is True
-
-    def test_enriched_search_available_stays_false_without_the_file(
-        self, client: TestClient, corpus: Path
-    ) -> None:
-        """Absent file → probe returns False (indistinguishable to the
-        client from 'no enrichment configured' — matches the previous
-        default behaviour)."""
-        # Make sure the file does not exist for this test.
-        candidate = corpus / "enrichments" / "topic_similarity.json"
-        if candidate.exists():
-            candidate.unlink()
-        resp = client.get("/api/health", params={"path": str(corpus)})
-        assert resp.status_code == 200
-        assert resp.json().get("enriched_search_available") is False
+        assert "enriched_search_available" not in resp.json()
 
 
 # ---------------------------------------------------------------------------

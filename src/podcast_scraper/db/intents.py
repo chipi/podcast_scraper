@@ -21,7 +21,7 @@ AP-04, AP-23):
   one variant, an item's sidecars by kind, and the corpus revision as the cache token;
 - enrichment outputs of each enricher's published build: the corpus output, an item's, an
   entity's (``person_web``, ``org_web``, ``temporal_velocity``), the entity pairs touching some
-  entities (``topic_similarity``, ``guest_coappearance``, ``topic_cooccurrence_corpus``), and a
+  entities (``guest_coappearance``, ``topic_cooccurrence_corpus``), and a
   corpus list's rows naming some entities (``topic_consensus``), which ``/corpus/entity-signals``
   reads;
 - the published cluster build (player's storyline and theme reads): the clusters of one kind, the
@@ -951,8 +951,8 @@ def entity_pairs_of(
     conn: Connection, enricher_id: str, natural_ids: Sequence[str]
 ) -> list[dict[str, Any]]:
     """One enricher's pairs from its published build that touch any of these entities: ``a`` and
-    ``b`` (natural ids), ``score`` and ``detail``. A symmetric enricher stores each pair once with
-    ``a < b`` by entity id; ``topic_similarity`` is directed, ``a`` to ``b``. Written ids, not
+    ``b`` (natural ids), ``score`` and ``detail``. Each pair is stored once with ``a < b`` by
+    entity id. Written ids, not
     canonicals: a caller that merges a person's members maps them. One statement."""
     keys = _keys(natural_ids, "natural ids")
     if not keys:

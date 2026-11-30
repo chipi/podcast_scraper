@@ -546,7 +546,6 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
         ),
         ("topic_consensus", "corpus", None, None, consensus_text),
         ("topic_cooccurrence_corpus", "corpus", None, None, '{"episode_count": 1}'),
-        ("topic_similarity", "corpus", None, None, '{"top_k": 7}'),
     ]
     pairs = _rows(
         conn,
@@ -569,8 +568,8 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
     co_a, co_b = ("topic:ai", "topic:ml") if ai_first == "topic:ai" else ("topic:ml", "topic:ai")
     assert pairs == [
         ("topic_cooccurrence_corpus", co_a, co_b, 2.5, "0.4"),
-        ("topic_similarity", "topic:ml", "topic:ai", 0.6, None),
     ]
+    # topic_similarity.json is on disk above; its output is not imported (operator, 2026-11-30).
     assert _rows(conn, "SELECT enricher_id, state FROM corpus.enrichment_builds ORDER BY 1") == [
         ("grounding_rate", "published"),
         ("insight_density", "published"),
@@ -578,7 +577,6 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
         ("temporal_velocity", "published"),
         ("topic_consensus", "published"),
         ("topic_cooccurrence_corpus", "published"),
-        ("topic_similarity", "published"),
     ]
     assert ("enrichments/broken.json", "status 'error'") in report.refused
     assert (

@@ -176,10 +176,8 @@ async def search_corpus(
     enrich_results: bool = Query(
         default=False,
         description=(
-            "RFC-088 Phase 4: run the QueryEnricher chain over results. Currently runs "
-            "query_topic_relatedness only (decorates hits with topic_similarity ranks "
-            "when the corpus has an enrichments/topic_similarity.json output). Passing "
-            "through unmodified when no enrichment output is present."
+            "RFC-088 Phase 4: run the installed extensions' QueryEnricher chain over results; "
+            "with none installed the hits pass through unmodified."
         ),
     ),
     operator: str | None = Query(

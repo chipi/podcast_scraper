@@ -9,8 +9,11 @@ written whole as an ``enrichment_outputs`` row, except for the parts read per en
 - ``person_web``, ``org_web`` and ``temporal_velocity``: one ``entity`` row per person,
   organisation or topic, the rest as the corpus row (``temporal_velocity``'s velocities and trend
   scores are the enricher's own; ``entity_weeks`` counts weeks but does not hold them);
-- ``topic_similarity`` (directed, a to b), ``guest_coappearance`` and ``topic_cooccurrence_corpus``
-  (symmetric, once with ``a < b``): ``entity_pairs`` rows, the rest as the corpus row.
+- ``guest_coappearance`` and ``topic_cooccurrence_corpus`` (symmetric, once with ``a < b``):
+  ``entity_pairs`` rows, the rest as the corpus row.
+
+``topic_similarity``'s output is not imported (:data:`NOT_IMPORTED`): no surface reads it
+(operator, 2026-11-30). The enricher still runs and writes its file.
 
 An episode-scope output is read only beside the metadata the item import selected (the newest run
 per episode), and written under the item its ``data`` names. A row naming an item or entity the
@@ -54,6 +57,8 @@ _PER_ENTITY = {
     "temporal_velocity": ("topics", "topic_id"),
 }
 _SUFFIX = ".metadata.json"
+#: Enrichers whose output no surface reads, so it is not imported (operator, 2026-11-30).
+NOT_IMPORTED = frozenset({"topic_similarity"})
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
@@ -150,14 +155,6 @@ def _pairs(env: _Envelope) -> tuple[list[tuple[str, str, float, dict[str, Any]]]
     """The envelope's pairs as ``(a, b, score, detail)`` natural ids, and the rest of its data."""
     data = env.data if isinstance(env.data, dict) else {}
     pairs: list[tuple[str, str, float, dict[str, Any]]]
-    if env.enricher_id == "topic_similarity":
-        pairs = [
-            (t["topic_id"], k["topic_id"], float(k["similarity"]), {})
-            for t in data.get("topics") or []
-            for k in t.get("top_k") or []
-            if isinstance(t, dict) and isinstance(k, dict) and k.get("similarity") is not None
-        ]
-        return pairs, {k: v for k, v in data.items() if k != "topics"}
     if env.enricher_id == "guest_coappearance":
         pairs = [
             (p["person_a_id"], p["person_b_id"], float(p["episode_count"]), {})
@@ -190,7 +187,6 @@ def _write_pairs(
     if not pairs:
         return rest
     ids = _entity_ids(conn, [n for a, b, _, _ in pairs for n in (a, b)])
-    symmetric = env.enricher_id != "topic_similarity"
     rows: dict[tuple[int, int], dict[str, Any]] = {}
     missing: list[str] = []
     for a, b, score, detail in pairs:
@@ -200,7 +196,7 @@ def _write_pairs(
             continue
         if ia == ib:
             continue
-        if symmetric and ia > ib:
+        if ia > ib:
             ia, ib = ib, ia
         rows.setdefault(
             (ia, ib),
@@ -285,11 +281,11 @@ def _envelopes(
     by_enricher: dict[str, list[tuple[str, _Envelope]]] = collections.defaultdict(list)
     for path in _corpus_files(root):
         env = _read(root, path, written)
-        if env is not None:
+        if env is not None and env.enricher_id not in NOT_IMPORTED:
             by_enricher[env.enricher_id].append((CORPUS, env))
     for path in _episode_files(root, metadata_relpaths):
         env = _read(root, path, written)
-        if env is not None:
+        if env is not None and env.enricher_id not in NOT_IMPORTED:
             by_enricher[env.enricher_id].append((EPISODE, env))
     episode_keys = [
         k
