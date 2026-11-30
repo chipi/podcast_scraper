@@ -2687,3 +2687,22 @@ def insight_scope_matches(
             continue
         out.add((str(item), str(insight)))
     return out
+
+
+def undecided_canonicals(conn: Connection) -> set[str]:
+    """The written ids of the canonical entities whose cluster in the published identity build has
+    an undecided display: no ``display_evidence`` (``{}``, the identity writer's marker), which
+    :func:`shown_label` ignores the ``display_name`` of. Every scope; none with no published build.
+    One statement."""
+    cluster, canon = identity_clusters.alias("cluster"), entities.alias("canon")
+    published = (
+        select(identity_builds.c.build_id)
+        .where(identity_builds.c.state == "published")
+        .scalar_subquery()
+    )
+    statement = (
+        select(canon.c.natural_id)
+        .join(cluster, cluster.c.canonical_id == canon.c.entity_id)
+        .where(cluster.c.build_id == published, cluster.c.display_evidence == literal({}, JSONB))
+    )
+    return {natural_id for (natural_id,) in conn.execute(statement)}
