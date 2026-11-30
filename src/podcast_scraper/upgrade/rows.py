@@ -134,7 +134,12 @@ def _table(name: str) -> Table:
 
 
 def _pk(table: Table) -> list[str]:
-    return [c.name for c in table.primary_key.columns]
+    # Without a primary key the key {} matched (set() == set()) and _where built no condition,
+    # so one update or delete reached every row (cluster_members, ingestion 2026-11-30).
+    names = [c.name for c in table.primary_key.columns]
+    if not names:
+        raise RowsRefused(f"rows migrations need a primary key; {table.name} has none")
+    return names
 
 
 def _key_values(table: Table, key: Mapping[str, Any]) -> list[Any]:
@@ -294,7 +299,8 @@ class Rows:
     ) -> dict[str, Any]:
         """Insert one row; returns its primary key. ``item`` as for :meth:`update`."""
         t = _table(table)
-        pk = list(t.primary_key.columns)
+        # Through _pk, so a table without a key is refused before the INSERT (R2's review).
+        pk = [t.c[n] for n in _pk(t)]
         got = self.conn.execute(insert(t).values(**values).returning(*pk)).one()
         key = {c.name: getattr(got, c.name) for c in pk}
         # A row this run made is not an input: a later read of it must not enter the plan.

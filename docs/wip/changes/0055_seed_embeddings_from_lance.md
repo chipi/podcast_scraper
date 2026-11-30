@@ -164,6 +164,33 @@ change gate's edit hook did not see it. The hook refused the next command that n
 for want of this prediction and an acceptance. Nothing was committed, formatted or pushed before
 both were written.
 
+**Revision R2 prediction** (a change to `upgrade/rows.py`, which is in 0055's import closure, after
+the measurement on 01cad3e4 at 13:20Z; found by ingestion, confirmed by database, 2026-11-30):
+
+Dated: 2026-11-30T14:28, on snapshot-prod-20261129, for the re-gate of the readers PR (b) that
+holds it, with the Common pin of that re-gate.
+
+- **The change:** `rows._pk` raises `RowsRefused("rows migrations need a primary key; <table> has
+  none")` for a table with no primary key. Before, `_pk` was `[]` there, a key `{}` passed
+  `_key_values` (`set() == set()`), and `_where` built `and_()` with no condition, so one
+  `Rows.update` or `Rows.delete` reached every row. Every `Rows` path names a row through `_pk`
+  (`get`, `update`, `insert`, `delete`, the receipt and the undo's restore), so each now refuses
+  such a table before any statement runs.
+- **What it can reach:** one corpus table has no primary key, `cluster_members`. No registered
+  migration names it (the 13 under `upgrade/migrations/`, by a scan of their source), and 0055
+  writes only `embeddings`, whose key is `(kind, object_id, model)`.
+- **Every number of the 0055 gate stays as on 01cad3e4:** seeded 725,210; `text_differs` 44
+  (transcript 36, kg_entity 8); `not_in_index`, `stored_already`, `duplicate_key` and
+  `no_vector_kind` 0; rows_changed 725,210 all in `embeddings`; gating_moves `{}`; plan_sha256
+  901e580ddd45; verify ending "384 dims". Only code.sha, code_digest and measured_at move.
+- **The test, red before the change:** `test_a_table_without_a_primary_key_is_refused_and_no_row_changes`
+  seeds two `cluster_members` rows. Before the change, `Rows.update("cluster_members", {}, …)`
+  read both as one row (`MultipleResultsFound`); after it, update, delete and get are refused and
+  every corpus row is unchanged.
+- **Not covered:** a future migration that needs to write `cluster_members` row by row; it would be
+  refused and has to give the table a key first. CADR-003 re-publishes a copied cluster build
+  instead (database, 2026-11-30).
+
 ## 5. Acceptance
 
 Fresh reviewer (advisor, 2026-11-29, minutes 5). It read sections 1 to 4, the migration and
@@ -260,6 +287,44 @@ no count, receipt or plan entry moves. Rows added to those above:
 4. The let-through is stated in section 4: a partly full table with a wrong index, and the empty
    corpus. Its recovery is `undo_migration` (rows.py 922-956). A later tightening, not in R1:
    count the stored keys the index also holds, and refuse when that is 0 too.
+
+**Revision R2 acceptance** (fresh reviewer: advisor, 2026-11-30, about 10 minutes. It read the
+record's sections 1 to 5, rows.py 80-410, 500-530 and 660-999, the new test with its fixtures,
+m0055 185-215 and its imports, and outcome_hook.py 231-259; it ran a SQLAlchemy compile check and
+the no-primary-key enumeration, not the test.)
+
+Dated: 2026-11-30T14:32
+
+ACCEPTANCE R2: ACCEPT WITH ROWS. The prediction's integers are right: the change adds one raise on
+a table with no primary key, and the only such table is `cluster_members` (62 corpus tables);
+`embeddings` keeps `['kind', 'object_id', 'model']`, so every `_pk` call 0055 reaches returns what
+it returned on 01cad3e4, and no count, receipt, plan row or `plan_sha256` moves. `code_digest`
+does move, as m0055 imports `..rows`. m0055 writes only `ctx.rows.insert("embeddings", …)`, and no
+module under `upgrade/migrations/` names `cluster_members`. A `RowsRefused` inside `_apply_in`
+rolls the transaction back, the ledger's "applied" row included, and is recorded as refused. One
+sentence of the prediction is false: `Rows.insert` reads `t.primary_key.columns` itself and runs
+its INSERT before `_row_name` reaches `_pk`, so an insert into such a table failed after the
+statement (rolled back, recorded `failed`), not before it. Rows:
+
+1. `Rows.insert` refuses before its INSERT: it takes its key columns from `_pk(t)`, or the sentence
+   is narrowed. Either way the test adds an insert into `cluster_members` to its refused writes and
+   still ends with every corpus row unchanged.
+2. The commit holding R2 changes `upgrade/rows.py` and `tests/unit/podcast_scraper/upgrade/test_rows.py`
+   and nothing else under `src/`; anything else in the same PR is outside this acceptance.
+3. The test is shown red at the parent commit and green at the R2 commit, by name, with the command
+   and its PASS/FAIL line in section 7.
+4. The gate report of the PR holding R2 differs from 01cad3e4's only in `code.sha`, `code_digest`
+   and `measured_at`, and `rows_changed_by_table` is exactly `{"embeddings": 725210}`.
+5. `make ci-fast` exits 0 on the R2 commit.
+
+Its findings, not blocking:
+- `test_rows.py`'s `items` fixture inserts a source with `content_type="podcast"`, which
+  corpus_0024's `sources_content_type_check` refuses; whoever merges second owns it.
+- `RowsRefused`'s docstring lists three causes; the dims, no-match and no-key refusals are not
+  among them.
+- `undo_migration` now raises from `_pk` for a receipt naming a table without a key; with row 1
+  such a receipt cannot exist, so it is unreachable.
+- `gate_report` has no `RowsRefused` handler; unchanged by R2 and not reachable for `embeddings`.
 
 ## 6. Build
 
