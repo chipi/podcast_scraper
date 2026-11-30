@@ -403,6 +403,17 @@ BROKEN: list[tuple[str, list[str]]] = [
         ],
     ),
     ("cluster_detail_ids", [_update("content_items", "served = 0")]),
+    (
+        "news_publisher_ids",
+        [
+            _update(
+                "content_items",
+                """type_attrs = type_attrs || '{"publisher_id": "no-such-publisher"}'""",
+            ),
+            _update("content_items", "content_type = 'news_article'"),
+            _update("item_entities", "content_type = 'news_article'"),
+        ],
+    ),
     ("array_entity_ids", [_update("search_chunks", "speakers = ARRAY[:person, 999999999]")]),
     ("array_entity_ids", [_update("person_rankings", "top_topic_ids = ARRAY[:topic, 999999999]")]),
     ("natural_id_refs", _embedding("insight", "insight:ghost")),
@@ -504,7 +515,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 13
+    assert len(set(NAMES)) == len(NAMES) == 14
     assert all(c.why and "corpus." in c.sql and " AS id" in c.sql for c in CHECKS)
 
 
@@ -579,3 +590,20 @@ def test_list_names_every_check_and_needs_no_database(
     assert _run(["--list"]) == 0
     out = capsys.readouterr().out.splitlines()
     assert [line.split(":")[0] for line in out] == list(NAMES)
+
+
+def test_a_news_items_publisher_id_of_the_registry_passes(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    from podcast_scraper.publishers import load_registry
+
+    known = load_registry().publishers[0].id
+    conn.execute(
+        text(
+            "UPDATE corpus.content_items SET content_type = 'news_article', "
+            "type_attrs = type_attrs || jsonb_build_object('publisher_id', CAST(:p AS text))"
+        ),
+        {"p": known},
+    )
+    check = next(c for c in CHECKS if c.name == "news_publisher_ids")
+    assert run_check(conn, check).count == 0

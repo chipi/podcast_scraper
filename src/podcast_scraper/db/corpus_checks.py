@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from typing import Iterable, Sequence
+from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
@@ -30,6 +30,8 @@ class Check:
     why: str
     #: Offending rows, one text column named ``id``; distinct per offender.
     sql: str
+    #: The query's bind parameters, read when it runs: facts that live in code, not in rows.
+    params: Optional[Callable[[], Mapping[str, Any]]] = None
 
 
 @dataclass(frozen=True)
@@ -281,9 +283,28 @@ CHECKS: tuple[Check, ...] = (
         GROUP BY enricher_id HAVING count(*) > 1
         """,
     ),
+    Check(
+        "news_publisher_ids",
+        "a news item's type_attrs.publisher_id names a publisher of the shipped registry "
+        "(publishers.load_registry): the served item's publisher is looked up by it",
+        """
+        SELECT x.natural_id || ' ' || (x.type_attrs->>'publisher_id') AS id
+        FROM corpus.content_items x
+        WHERE x.content_type = 'news_article'
+          AND x.type_attrs ? 'publisher_id'
+          AND NOT ((x.type_attrs->>'publisher_id') = ANY(CAST(:publisher_ids AS text[])))
+        """,
+        params=lambda: {"publisher_ids": _registry_ids()},
+    ),
 )
 
 NAMES = tuple(c.name for c in CHECKS)
+
+
+def _registry_ids() -> list[str]:
+    from podcast_scraper.publishers import load_registry
+
+    return [p.id for p in load_registry().publishers]
 
 
 def select_checks(only: Sequence[str] | None) -> list[Check]:
@@ -304,7 +325,8 @@ def run_check(conn: Connection, check: Check) -> CheckResult:
         text(
             f"SELECT q.id, count(*) OVER () AS n FROM ({check.sql}) q "  # nosec B608
             f"ORDER BY q.id LIMIT {EXAMPLES}"
-        )
+        ),
+        dict(check.params()) if check.params else {},
     ).all()
     return CheckResult(
         check.name,

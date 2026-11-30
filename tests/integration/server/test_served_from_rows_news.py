@@ -1,0 +1,129 @@
+"""Served from rows with the corpus directory absent, the news items, their KG nodes and the news of
+each theme and storyline are the files' (database, 2026-11-30: news_access and news_items under
+rows, one builder for both).
+
+Named, not hidden: a news item has no metadata file under rows, so ``metadata_relative_path`` is
+empty and the item's ``kg_relative_path`` is None (no client reads either for news, 2026-11-30).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict, List
+
+import pytest
+from fastapi.testclient import TestClient
+
+from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.server import catalog_cache, news_access
+from podcast_scraper.server.app import create_app
+from tests.integration.conftest import APP_VALIDATION_CORPUS
+
+pytestmark = [pytest.mark.integration, pytest.mark.app]
+
+
+def _cluster_ids(root: Path) -> List[str]:
+    import json
+
+    ids = []
+    for rel in ("search/topic_clusters.json", "enrichments/topic_theme_clusters.json"):
+        doc = json.loads((root / rel).read_text(encoding="utf-8"))
+        holder = doc.get("data") if isinstance(doc.get("data"), dict) else doc
+        ids += [c["graph_compound_parent_id"] for c in holder["clusters"]]
+    return ids
+
+
+def _served(
+    monkeypatch: pytest.MonkeyPatch, rows: bool, root: Path, clusters: List[str]
+) -> Dict[str, Any]:
+    from tests._corpus_rows import corpus_rows_settled
+
+    if rows:
+        monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    else:
+        monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    client = TestClient(create_app(root, static_dir=False), raise_server_exceptions=False)
+    with corpus_rows_settled() if rows else _nothing():
+        p = {"path": str(root)}
+        items = client.get("/api/corpus/news/items", params={**p, "limit": 500})
+        assert items.status_code == 200, items.text
+        listed = items.json()["items"]
+        got: Dict[str, Any] = {
+            "items": listed,
+            "summary": client.get("/api/corpus/news/summary", params=p).json(),
+            "detail": {
+                i["item_id"]: client.get(
+                    "/api/corpus/news/item", params={**p, "item_id": i["item_id"]}
+                ).json()
+                for i in listed
+            },
+            "clusters": {
+                c: [i["item_id"] for i in news_access.news_items_in_cluster(root, c)]
+                for c in clusters
+            },
+            "has_news": news_access.corpus_has_news(root),
+        }
+        nodes = {n["id"] for d in got["detail"].values() for n in d["kg_nodes"]}
+        got["naming"] = {
+            n: [(i["item_id"], i["node_role"]) for i in news_access.news_items_naming(root, n)]
+            for n in sorted(nodes)
+        }
+    return got
+
+
+class _nothing:
+    def __enter__(self) -> None:
+        return None
+
+    def __exit__(self, *_: Any) -> None:
+        return None
+
+
+def _no_paths(item: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: v for k, v in item.items() if k != "metadata_relative_path"}
+
+
+def test_the_news_served_from_rows_is_the_files_with_the_corpus_dir_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(
+        "PODCAST_PUBLISHERS_FILE", str(APP_VALIDATION_CORPUS.parent / "publishers.fixture.yaml")
+    )
+    missing = tmp_path / "no-corpus-here"
+    clusters = _cluster_ids(APP_VALIDATION_CORPUS)
+    files = _served(monkeypatch, False, APP_VALIDATION_CORPUS, clusters)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    rows = _served(monkeypatch, True, missing, clusters)
+    assert not missing.exists()
+
+    # The fixture's equivalents of prod's 962 summaries and 914 own publishers: every served
+    # summary and every publisher an item names itself, not only the shape.
+    summaries = {i["item_id"]: i["summary"] for i in files["items"] if i["summary"]}
+    publishers = {i["item_id"]: i["publisher"] for i in files["items"] if i["publisher"]}
+    assert summaries and publishers
+    assert {i["item_id"]: i["summary"] for i in rows["items"] if i["summary"]} == summaries
+    assert {i["item_id"]: i["publisher"] for i in rows["items"] if i["publisher"]} == publishers
+    assert any(p["id"] == "org:other-wire" for p in publishers.values())
+
+    assert all(i["metadata_relative_path"] == "" for i in rows["items"])
+    assert all(i["metadata_relative_path"] for i in files["items"])
+    by_id = {i["item_id"]: _no_paths(i) for i in rows["items"]}
+    assert by_id == {i["item_id"]: _no_paths(i) for i in files["items"]}
+    published = [i["published_at"] for i in rows["items"]]
+    assert published == sorted(published, reverse=True)
+    assert rows["summary"] == {**files["summary"], "path": rows["summary"]["path"]}
+    assert rows["has_news"] is files["has_news"] is True
+
+    for item_id, f in files["detail"].items():
+        r = rows["detail"][item_id]
+        assert f["kg_relative_path"] and r["kg_relative_path"] is None
+        assert _no_paths(r["item"]) == _no_paths(f["item"])
+        key = lambda n: n["id"]  # noqa: E731
+        assert sorted(r["kg_nodes"], key=key) == sorted(f["kg_nodes"], key=key), item_id
+    assert any(f["kg_nodes"] for f in files["detail"].values())
+
+    assert {c: sorted(v) for c, v in rows["clusters"].items()} == {
+        c: sorted(v) for c, v in files["clusters"].items()
+    }
+    assert any(files["clusters"].values())
+    assert rows["naming"] == files["naming"] and files["naming"]

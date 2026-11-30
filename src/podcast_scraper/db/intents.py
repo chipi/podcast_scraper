@@ -1793,3 +1793,28 @@ def trending(
     for row in ranked:
         row["label"] = labels[row.pop("entity_id")]
     return ranked
+
+
+def served_news_items(conn: Connection) -> list[dict[str, Any]]:
+    """Every served news item (``content_type`` news_article, ``served`` > 0): ``item_id``,
+    ``natural_id`` (the file's ``item_id``), ``title``, ``published_at``, ``language``,
+    ``editorial_type``, ``type_attrs`` (``corpus_rows._news_type_attrs``) and
+    ``source_natural_id`` (the file's ``source_id``), by natural id. What
+    ``news_items.served_item`` reads, so a served news item is built from rows by the file path's
+    own builder. One statement."""
+    statement = (
+        select(
+            content_items.c.item_id,
+            content_items.c.natural_id,
+            content_items.c.title,
+            content_items.c.published_at,
+            content_items.c.language,
+            content_items.c.editorial_type,
+            content_items.c.type_attrs,
+            sources.c.natural_id.label("source_natural_id"),
+        )
+        .join(sources, sources.c.source_id == content_items.c.source_id)
+        .where(and_(content_items.c.content_type == "news_article", content_items.c.served > 0))
+        .order_by(content_items.c.natural_id)
+    )
+    return _rows(conn, statement)
