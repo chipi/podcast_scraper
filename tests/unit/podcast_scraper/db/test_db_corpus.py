@@ -2080,7 +2080,9 @@ def _item_entity(conn: Connection, item: int, entity: int, **fields: object) -> 
     }
     columns = ", ".join(values)
     binds = ", ".join(f":{k}" for k in values)
-    conn.execute(text(f"INSERT INTO corpus.item_entities ({columns}) VALUES ({binds})"), values)
+    # The columns are this helper's own keys, not input.
+    statement = f"INSERT INTO corpus.item_entities ({columns}) VALUES ({binds})"  # nosec B608
+    conn.execute(text(statement), values)
 
 
 def _integrity_names(conn: Connection) -> dict[str, set[str]]:

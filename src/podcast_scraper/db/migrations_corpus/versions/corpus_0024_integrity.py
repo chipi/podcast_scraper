@@ -93,6 +93,8 @@ def upgrade() -> None:
     and only there: a row written before with ``lift`` in ``detail`` takes it from there into
     ``score`` (``detail`` held the file's value; REAL had rounded the column's).
     """
+    # ``schema`` is the plane's name from alembic's config, never input: B608 reads any SQL
+    # f-string as injectable, hence its nosec on each statement here.
     schema = context.config.attributes["plane"]
     op.add_column(
         "item_entities",
@@ -107,7 +109,7 @@ def upgrade() -> None:
     for table in ("enrichment_outputs", "entity_pairs", "clusters"):
         op.add_column(table, sa.Column("position", sa.Integer(), nullable=True), schema=schema)
     op.execute(
-        f"UPDATE {schema}.entity_pairs p SET position = n.position FROM ("
+        f"UPDATE {schema}.entity_pairs p SET position = n.position FROM ("  # nosec B608
         "SELECT p2.build_id, p2.a, p2.b, row_number() OVER ("
         "PARTITION BY p2.build_id ORDER BY ea.natural_id, eb.natural_id) - 1 AS position "
         f"FROM {schema}.entity_pairs p2 "
@@ -116,7 +118,7 @@ def upgrade() -> None:
         "WHERE p.build_id = n.build_id AND p.a = n.a AND p.b = n.b"
     )
     op.execute(
-        f"UPDATE {schema}.clusters c SET position = n.position FROM ("
+        f"UPDATE {schema}.clusters c SET position = n.position FROM ("  # nosec B608
         "SELECT c2.build_id, c2.cluster_id, row_number() OVER ("
         "PARTITION BY c2.build_id, c2.kind ORDER BY i.natural_id) - 1 AS position "
         f"FROM {schema}.clusters c2 JOIN {schema}.cluster_ids i ON i.cluster_id = c2.cluster_id) n "
@@ -132,7 +134,8 @@ def upgrade() -> None:
         schema=schema,
     )
     op.execute(
-        f"UPDATE {schema}.entity_pairs SET score = (detail->>'lift')::double precision, "
+        f"UPDATE {schema}.entity_pairs "  # nosec B608
+        "SET score = (detail->>'lift')::double precision, "
         "detail = detail - 'lift' WHERE enricher_id = 'topic_cooccurrence_corpus' "
         "AND jsonb_typeof(detail->'lift') = 'number'"
     )
@@ -151,7 +154,8 @@ def upgrade() -> None:
     # Deferred, the trigger fires at commit with each change's row, which a later change in the
     # transaction may have undone or deleted: it checks the row as it is now.
     op.execute(
-        f"CREATE FUNCTION {schema}.entities_canonical_is_canonical() RETURNS trigger "
+        f"CREATE FUNCTION {schema}.entities_canonical_is_canonical() "  # nosec B608
+        "RETURNS trigger "
         "LANGUAGE plpgsql AS $$ "
         "DECLARE current bigint; target bigint; "
         "BEGIN "
@@ -221,7 +225,8 @@ def downgrade() -> None:
     for table, name, _expression in reversed(_CHECKS):
         op.drop_constraint(name, table, schema=schema, type_="check")
     op.execute(
-        f"UPDATE {schema}.entity_pairs SET detail = detail || jsonb_build_object('lift', score) "
+        f"UPDATE {schema}.entity_pairs "  # nosec B608
+        "SET detail = detail || jsonb_build_object('lift', score) "
         "WHERE enricher_id = 'topic_cooccurrence_corpus'"
     )
     op.alter_column(
