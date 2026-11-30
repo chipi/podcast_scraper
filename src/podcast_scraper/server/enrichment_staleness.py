@@ -130,6 +130,23 @@ def _operator_disabled_enricher_ids(corpus_root: Path) -> set:
     return off
 
 
+def _newest_artifact_epoch(corpus_root: Path) -> Optional[float]:
+    """The newest GI/KG source's time: the files' newest mtime, or served from rows the newest
+    item's processing time (``intents.newest_item_ingested_at``)."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if not corpus_served_from_rows():
+        from podcast_scraper.search.index_source_mtime import newest_index_source_mtime_epoch
+
+        return newest_index_source_mtime_epoch(corpus_root)
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import newest_item_ingested_at
+
+    with read_connection(corpus_ro_engine()) as conn:
+        newest = newest_item_ingested_at(conn)
+    return newest.timestamp() if newest is not None else None
+
+
 def compute_enrichment_staleness(corpus_root: Path) -> EnrichmentStalenessFields:
     """Per-enricher freshness rows + a rolled-up ``reenrich_recommended`` flag.
 
@@ -139,13 +156,11 @@ def compute_enrichment_staleness(corpus_root: Path) -> EnrichmentStalenessFields
     executor's own input-fingerprint gate, which needs no operator surface.
     """
     from podcast_scraper.enrichment.eval.admission import known_enricher_manifests
-    from podcast_scraper.enrichment.paths import corpus_enrichment_path
-    from podcast_scraper.enrichment.staleness import load_envelope
-    from podcast_scraper.search.index_source_mtime import newest_index_source_mtime_epoch
+    from podcast_scraper.server.corpus_access import load_json_artifact
 
     corpus_root = Path(corpus_root)
     disabled_ids = _operator_disabled_enricher_ids(corpus_root)
-    newest_epoch = newest_index_source_mtime_epoch(corpus_root)
+    newest_epoch = _newest_artifact_epoch(corpus_root)
     run_summary = _load_run_summary(corpus_root)
     per_raw = run_summary.get("per_enricher")
     per_enricher_summary: Dict[str, Any] = per_raw if isinstance(per_raw, dict) else {}
@@ -178,7 +193,8 @@ def compute_enrichment_staleness(corpus_root: Path) -> EnrichmentStalenessFields
             continue
 
         if scope == "corpus":
-            envelope = load_envelope(corpus_enrichment_path(corpus_root, manifest.writes))
+            # Served from rows, the envelope reassembled from its published build.
+            envelope = load_json_artifact(corpus_root, f"enrichments/{manifest.writes}")
             if not isinstance(envelope, dict):
                 reasons.append(REASON_NEVER_RAN)
             else:

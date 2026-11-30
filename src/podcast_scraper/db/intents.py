@@ -1818,3 +1818,14 @@ def served_news_items(conn: Connection) -> list[dict[str, Any]]:
         .order_by(content_items.c.natural_id)
     )
     return _rows(conn, statement)
+
+
+def newest_item_ingested_at(conn: Connection) -> Optional[datetime]:
+    """When the newest item was processed: the largest ``content_items.ingested_at`` (its
+    metadata's processing time, which the writer moves when an item is reprocessed), or None
+    with no item. Served from rows, the enrichment staleness clock the files' newest GI/KG mtime
+    was (database, 2026-11-30). One statement."""
+    value: Optional[datetime] = conn.execute(
+        select(func.max(content_items.c.ingested_at))
+    ).scalar_one()
+    return value
