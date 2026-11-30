@@ -279,3 +279,16 @@ def test_a_quote_speaker_is_a_gi_identity(conn: Connection) -> None:  # noqa: F8
     got = intents.item_identity_partition(conn, [one])
     assert got[one]["person"] == {"kg_only": 0, "gi_only": 2, "both": 0}
     conn.rollback()
+
+
+def test_a_host_with_no_quote_or_mention_is_kg_only_a_role_is_not_gi_evidence(
+    conn: Connection,  # noqa: F811
+) -> None:
+    c = Corpus(conn)
+    two = c.items["2"][0]
+    host = c.entity("person:host-h")
+    _one(conn, item_nodes, item_id=two, entity_id=host, position=0)
+    conn.execute(insert(person_roles).values(item_id=two, person_id=host, role="host"))
+    got = intents.item_identity_partition(conn, [two])
+    assert got[two]["person"] == {"kg_only": 1, "gi_only": 0, "both": 0}
+    conn.rollback()

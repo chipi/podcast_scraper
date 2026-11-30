@@ -1907,7 +1907,9 @@ def item_identity_partition(
 ) -> dict[int, dict[str, dict[str, int]]]:
     """Which layer holds each canonical entity of an item: per item and per type (``topic``,
     ``person``, ``org``, ``object``) the counts ``kg_only``, ``gi_only`` and ``both`` of its
-    canonical entities. The KG holds the entities of its nodes (``item_nodes``); the GI holds the
+    canonical entities. The rule is the rows' own, not the retired bridge.json's (operator,
+    2026-11-30): a host or guest with no GI mention or quote is KG-only, since a role
+    (``person_roles``) is not GI evidence. The KG holds the entities of its nodes (``item_nodes``); the GI holds the
     entities its current insights (``graph._insight_ok``) mention (``insight_mentions``, any kind)
     and the speakers of their current supporting quotes (``graph._quote_ok``). Every requested
     item is a key, with zeros when it holds nothing. One statement, none for no ids."""

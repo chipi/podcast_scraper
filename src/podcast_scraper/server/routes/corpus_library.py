@@ -659,9 +659,12 @@ def corpus_episode_detail(
     desc_by_feed = feed_description_by_feed_id(rows)
     cluster_index = load_topic_cluster_index(root)
     detail_pills = build_cil_digest_topics_for_row(root, r, cluster_index)
-    bridge_partition = (
-        _load_bridge_partition_summary(root, r.bridge_relative_path) if r.has_bridge else None
-    )
+    if corpus_served_from_rows():
+        bridge_partition = _row_bridge_partition(r.item_id)
+    else:
+        bridge_partition = (
+            _load_bridge_partition_summary(root, r.bridge_relative_path) if r.has_bridge else None
+        )
     # The metadata file names the transcript. Served from rows there is no file to read: the path
     # derived from the metadata path is the identifier the text-file route reads back from rows.
     if corpus_served_from_rows() and r.item_id is not None:
@@ -747,6 +750,20 @@ def _read_transcript_relative_path(
             feed_run_root = parent[:idx]
             return f"{feed_run_root}/{raw}"
     return raw
+
+
+def _row_bridge_partition(item_id: int | None) -> BridgePartitionSummary | None:
+    """The identity partition of an item from the rows (``intents.item_identity_partition``),
+    summed over the entity types; no bridge.json is read."""
+    if item_id is None:
+        return None
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        by_type = intents.item_identity_partition(conn, [item_id])[item_id].values()
+    sums = {k: sum(t[k] for t in by_type) for k in ("gi_only", "kg_only", "both")}
+    return BridgePartitionSummary(**sums, total=sum(sums.values()))
 
 
 def _load_bridge_partition_summary(

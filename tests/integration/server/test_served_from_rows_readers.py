@@ -223,3 +223,32 @@ def test_node_episodes_from_rows_are_the_entitys_shown_items_newest_first(
     assert [e["episode_id"] for e in capped["episodes"]] == [body["episodes"][0]["episode_id"]]
     assert capped["truncated"] is True and capped["total_matched"] == len(want)
     assert not missing.exists()
+
+
+def test_episode_detail_bridge_partition_from_rows_is_the_identity_partition_summed(
+    missing: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Served from rows no bridge.json is read: the summary is ``intents.item_identity_partition``
+    summed over the types, ``total`` their sum."""
+    from fastapi.testclient import TestClient
+
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.server.app import create_app
+    from tests._corpus_rows import corpus_rows_settled
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        rows = [r for r in catalog_cache.cached_catalog(missing) if r.has_bridge][:5]
+        assert rows
+        client = TestClient(create_app(missing, static_dir=False))
+        with read_connection(corpus_ro_engine()) as conn:
+            parts = intents.item_identity_partition(conn, [r.item_id for r in rows])
+        for r in rows:
+            got = _detail(client, r, missing).json()["bridge_partition"]
+            want = {
+                k: sum(t[k] for t in parts[r.item_id].values())
+                for k in ("gi_only", "kg_only", "both")
+            }
+            assert got == {**want, "total": sum(want.values())}, r.metadata_relative_path
