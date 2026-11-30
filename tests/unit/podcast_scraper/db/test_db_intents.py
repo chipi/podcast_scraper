@@ -185,6 +185,27 @@ def test_catalog_items_are_the_served_items_of_the_types_asked_in_one_statement(
     conn.rollback()
 
 
+def test_an_items_type_attrs_are_read_by_id_in_one_statement(
+    conn: Connection,  # noqa: F811
+) -> None:
+    source = _source(conn, raw_feed_id="feed-a")
+    media = {"media_url": "https://example.test/1.mp3", "media_type": "audio/mpeg"}
+    one = _item(conn, source, "1", served=1, type_attrs=media)
+    two = _item(conn, source, "2", served=0, type_attrs={"media_id": "m-2"})
+    _item(conn, source, "3", served=1, type_attrs={"media_id": "m-3"})
+    with _statements(conn) as seen:
+        found = intents.item_type_attrs(conn, [two, one, 999_999, one])
+    assert len(seen) == 1
+    assert [(r["item_id"], r["slug"], r["type_attrs"]) for r in found] == [
+        (one, "slug-1", media),
+        (two, "slug-2", {"media_id": "m-2"}),
+    ]
+    with _statements(conn) as seen:
+        assert intents.item_type_attrs(conn, []) == []
+    assert seen == []
+    conn.rollback()
+
+
 def _entity(
     conn: Connection, natural_id: str, canonical: Optional[int] = None  # noqa: F811
 ) -> int:
@@ -200,6 +221,37 @@ def _entity(
         insert(entities).values(values).returning(entities.c.entity_id)
     ).scalar_one()
     return entity_id
+
+
+def test_the_entity_id_map_is_each_joined_entity_of_the_types_asked_to_its_canonical(
+    conn: Connection,  # noqa: F811
+) -> None:
+    bob = _entity(conn, "person:bob")
+    _entity(conn, "person:bob-2", canonical=bob)
+    _entity(conn, "person:ann")
+    ai = conn.execute(
+        insert(entities)
+        .values(natural_id="topic:ai", type="topic", label="AI", normalized_label="ai")
+        .returning(entities.c.entity_id)
+    ).scalar_one()
+    conn.execute(
+        insert(entities).values(
+            natural_id="topic:a-i",
+            type="topic",
+            label="A.I.",
+            normalized_label="a i",
+            canonical_id=ai,
+        )
+    )
+    with _statements(conn) as seen:
+        people = intents.entity_id_map(conn, ["person", "org"])
+    assert len(seen) == 1
+    assert people == {"person:bob-2": "person:bob"}
+    assert intents.entity_id_map(conn, ["topic"]) == {"topic:a-i": "topic:ai"}
+    with _statements(conn) as seen:
+        assert intents.entity_id_map(conn, []) == {}
+    assert seen == []
+    conn.rollback()
 
 
 def test_chunks_carry_their_item_range_text_times_and_canonical_speakers_in_one_statement(
