@@ -7,6 +7,10 @@ FR6.2 "query volume by topic over time" is not achievable without per-query topi
 tagging; this is the supported subset, labelled as search activity, not query-by-topic).
 
 Append is **best-effort**: a logging failure must never break the search read path.
+
+Served from rows (``db.settings.corpus_served_from_rows``) there is no corpus directory: a search
+is a ``corpus.search_queries`` row (``db.search_queries.record_query``), its event goes to the log
+sink only, and the activity is counted from the rows. Rotation is the file's alone.
 """
 
 from __future__ import annotations
@@ -35,7 +39,7 @@ def query_log_path(corpus_dir: Path | str) -> Path:
 
 
 def append_query_event(
-    corpus_dir: Path | str,
+    corpus_dir: Optional[Path | str],
     query_type: str,
     *,
     now: Optional[datetime] = None,
@@ -46,14 +50,25 @@ def append_query_event(
     ``search/query_log.jsonl`` file sink, with the shared ``{ts, schema, event_type}``
     envelope. A shipping agent tails the file → VictoriaLogs (or anywhere).
     """
+    from ..db.settings import corpus_served_from_rows
     from ..obs.events import emit_event
 
-    _rotate_if_oversized(query_log_path(corpus_dir))
+    moment = now or datetime.now(timezone.utc)
+    if corpus_served_from_rows():
+        from ..db.search_queries import record_query
+
+        emit_event("search_query", ts=moment.isoformat(), query_type=str(query_type or ""))
+        record_query(str(query_type or ""), moment)
+        return
+    if corpus_dir is None:
+        return
+    path = query_log_path(corpus_dir)
+    _rotate_if_oversized(path)
     emit_event(
         "search_query",
         sink="file",
-        path=query_log_path(corpus_dir),
-        ts=(now or datetime.now(timezone.utc)).isoformat(),
+        path=path,
+        ts=moment.isoformat(),
         query_type=str(query_type or ""),
     )
 
@@ -118,7 +133,7 @@ def _event_date(line: str) -> Optional[str]:
 
 
 def read_query_activity(
-    corpus_dir: Path | str,
+    corpus_dir: Optional[Path | str],
     *,
     days: int = 30,
     today: Optional[date] = None,
@@ -135,6 +150,13 @@ def read_query_activity(
     counts: Dict[str, int] = {d.isoformat(): 0 for d in window}
 
     oldest = window[0].isoformat()
+    from ..db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        counts.update(_counts_from_rows(window[0], counts))
+        return _activity(window, counts)
+    if corpus_dir is None:
+        return _activity(window, counts)
     path = query_log_path(corpus_dir)
     try:
         for source in (path, _backup_path(path)):
@@ -155,6 +177,29 @@ def read_query_activity(
     except OSError as exc:  # pragma: no cover - disk edge
         logger.debug("query-log read failed for %s: %s", corpus_dir, exc)
 
+    return _activity(window, counts)
+
+
+def _counts_from_rows(oldest: date, window: Dict[str, int]) -> Dict[str, int]:
+    """The window's days' counts from ``search_queries``; none when the rows cannot be read (the
+    file path's best-effort: the dashboard shows zeros, not an error)."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from ..db import intents
+    from ..db.engines import corpus_ro_engine, read_connection
+    from ..db.settings import DatabaseNotConfigured
+
+    since = datetime(oldest.year, oldest.month, oldest.day, tzinfo=timezone.utc)
+    try:
+        with read_connection(corpus_ro_engine()) as conn:
+            found = intents.search_query_counts(conn, since)
+    except (SQLAlchemyError, DatabaseNotConfigured) as exc:
+        logger.warning("search activity rows unreadable: %s", exc)
+        return {}
+    return {day: n for day, n in found.items() if day in window}
+
+
+def _activity(window: List[date], counts: Dict[str, int]) -> Dict[str, Any]:
     buckets: List[Dict[str, Any]] = [
         {"date": d.isoformat(), "count": counts[d.isoformat()]} for d in window
     ]

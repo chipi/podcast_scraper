@@ -94,6 +94,7 @@ from podcast_scraper.db.schema import (
     person_roles,
     projection_builds,
     search_chunks,
+    search_queries,
     segments,
     sources,
     topic_relations,
@@ -1935,3 +1936,15 @@ def ingestion_run_summaries(conn: Connection, limit: int) -> list[dict[str, Any]
         .limit(limit)
     )
     return _rows(conn, statement)
+
+
+def search_query_counts(conn: Connection, since: datetime) -> dict[str, int]:
+    """Searches per UTC day (``YYYY-MM-DD``) from ``since`` on, from ``search_queries``; a day with
+    none is absent. One statement."""
+    day = func.to_char(func.timezone("UTC", search_queries.c.at), "YYYY-MM-DD")
+    statement = (
+        select(day.label("day"), func.count().label("n"))
+        .where(search_queries.c.at >= since)
+        .group_by(day)
+    )
+    return {str(d): int(n) for d, n in conn.execute(statement).all()}
