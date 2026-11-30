@@ -135,6 +135,35 @@ def test_a_body_becomes_segments_that_join_back_byte_for_byte(
     conn.rollback()
 
 
+def test_a_segment_row_stores_its_speaker_fields_and_the_import_counts_what_was_absorbed(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    body = "Maya: Hello there.\nLiam: Hi. Bye.\n"
+    _write(tmp_path, BASE + ".txt", body)
+    _segments(
+        tmp_path,
+        BASE + ".segments.json",
+        [
+            {"text": "Hello there.", "speaker_label": "Maya", "speaker_role": "host"},
+            {"text": "not in the body", "speaker_label": "Liam"},
+            {"text": "Hi. Bye.", "speaker_label": "Liam", "voice_type": "cameo"},
+        ],
+    )
+    item = _item(conn, _source(conn))
+    [raw] = import_documents(conn, item, transcript_files(tmp_path, BASE, "en"))
+    assert (raw.segments, raw.absorbed, raw.absorbed_entries) == (2, 1, 1)
+    assert joined_body(conn, item, raw.document_id) == body
+    rows = conn.execute(
+        text(
+            "SELECT seq, speaker_label, voice_type, speaker_role, source_segment_id"
+            " FROM corpus.segments WHERE document_id = :d ORDER BY seq"
+        ),
+        {"d": raw.document_id},
+    ).all()
+    assert rows == [(0, "Maya", None, "host", "0"), (1, "Liam", "cameo", None, "2")]
+    conn.rollback()
+
+
 def test_a_second_import_writes_nothing_and_another_body_is_refused(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

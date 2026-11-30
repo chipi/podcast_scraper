@@ -13,6 +13,12 @@ forward from the previous one, and again past the turn's speaker label (its ``sp
 or a diarization ``SPEAKER_<n>``) when the match lies inside that label; a segment whose text is
 not found has no cut of its own, and its text joins the next. With no segments, or none found,
 the body is cut one line per segment with no times.
+
+A cut carries what Player shows per segment from the entry that ends it (its anchor): the
+``speaker_label``, ``voice_type`` and ``speaker_role`` the entry states, and ``source_segment_id``,
+the entry's 0-based position in the file (word timings are ``podcast_word_timings.words`` at that
+position). A cut that absorbed entries carries its anchor's fields and counts the entries in
+``absorbed``.
 """
 
 from __future__ import annotations
@@ -20,18 +26,39 @@ from __future__ import annotations
 import bisect
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping, Optional, Sequence
+
+_VOICE_TYPES = frozenset({"person", "cameo", "commercial", "unknown", "unidentified"})
 
 
 @dataclass(frozen=True)
 class Cut:
-    """One ``segments`` row: its position, its text and its times in milliseconds."""
+    """One ``segments`` row: its position, its text, its times in milliseconds and its anchor's
+    speaker fields; ``absorbed`` counts the entries without a cut of their own that joined it."""
 
     seq: int
     text: str
     start_ms: Optional[int]
     end_ms: Optional[int]
+    speaker_label: Optional[str] = None
+    voice_type: Optional[str] = None
+    speaker_role: Optional[str] = None
+    source_segment_id: Optional[str] = None
+    absorbed: int = 0
+
+    def columns(self) -> dict[str, Any]:
+        """The ``segments`` columns this cut fills (the writer adds the item and document)."""
+        return {
+            "seq": self.seq,
+            "start_ms": self.start_ms,
+            "end_ms": self.end_ms,
+            "text": self.text,
+            "speaker_label": self.speaker_label,
+            "voice_type": self.voice_type,
+            "speaker_role": self.speaker_role,
+            "source_segment_id": self.source_segment_id,
+        }
 
 
 class DocumentCutError(ValueError):
@@ -57,6 +84,22 @@ def _times(segment: Mapping[str, Any]) -> tuple[Optional[int], Optional[int]]:
     if start is not None and end is not None and end < start:
         return None, None
     return start, end
+
+
+def _stated(segment: Mapping[str, Any], key: str) -> Optional[str]:
+    value = segment.get(key)
+    return value if isinstance(value, str) and value else None
+
+
+def _anchor_fields(position: int, segment: Mapping[str, Any]) -> dict[str, Optional[str]]:
+    """The entry's speaker fields as stored; a voice type the table does not allow is not."""
+    voice_type = _stated(segment, "voice_type")
+    return {
+        "speaker_label": _stated(segment, "speaker_label"),
+        "voice_type": voice_type if voice_type in _VOICE_TYPES else None,
+        "speaker_role": _stated(segment, "speaker_role"),
+        "source_segment_id": str(position),
+    }
 
 
 def _offset(value: Any) -> Optional[int]:
@@ -129,19 +172,35 @@ def cut_body(body: str, segments: Optional[Sequence[Mapping[str, Any]]]) -> list
     dict_segments = [s for s in (segments or []) if isinstance(s, Mapping)]
     explicit = _explicit_ends(body, dict_segments) if dict_segments else None
     found = explicit if explicit is not None else _found_ends(body, dict_segments)
-    anchors = [(end, seg) for end, seg in zip(found, dict_segments) if end is not None]
-    if not anchors:
+    if all(end is None for end in found):
         cuts = _line_cuts(body)
     else:
-        anchors[-1] = (len(body), anchors[-1][1])
+        last = max(i for i, end in enumerate(found) if end is not None)
         cuts = []
         start = 0
-        for end, segment in anchors:
+        waiting = 0
+        for position, (end, segment) in enumerate(zip(found, dict_segments)):
+            if end is None or position > last:
+                waiting += 1
+                continue
+            end = len(body) if position == last else end
             text = body[start:end]
             if text:
                 start_ms, end_ms = _times(segment)
-                cuts.append(Cut(len(cuts), text, start_ms, end_ms))
+                cuts.append(
+                    Cut(
+                        len(cuts),
+                        text,
+                        start_ms,
+                        end_ms,
+                        **_anchor_fields(position, segment),
+                        absorbed=waiting,
+                    )
+                )
+                waiting = 0
             start = end
+        if waiting and cuts:
+            cuts[-1] = replace(cuts[-1], absorbed=cuts[-1].absorbed + waiting)
     if "".join(cut.text for cut in cuts) != body:
         raise DocumentCutError("the cuts do not join back to the body")
     return cuts

@@ -65,6 +65,7 @@ from podcast_scraper.db.importers.corpus_documents import (
     ARTICLE,
     DocumentRefused,
     import_documents,
+    ImportedDocument,
     TRANSCRIPT,
     transcript_files,
 )
@@ -88,6 +89,10 @@ class ImportReport:
     items: int = 0
     documents: int = 0
     segments: int = 0
+    # Segments that absorbed entries without a cut of their own, and those entries
+    # (``document_cut``): a body that drifted from its segment list shows here.
+    absorbed: int = 0
+    absorbed_entries: int = 0
     cards: int = 0
     entities: int = 0
     entity_edges: int = 0
@@ -201,10 +206,12 @@ def _own_str(doc: Mapping[str, Any], name: str) -> Optional[str]:
     return value if isinstance(value, str) and value else None
 
 
-def _write_documents(conn: Connection, item_id: int, member: _Member) -> tuple[int, int, str]:
+def _write_documents(
+    conn: Connection, item_id: int, member: _Member
+) -> tuple[list[ImportedDocument], str]:
     directory, base = _transcripts_of(member)
     if not directory.is_dir():
-        return 0, 0, ""
+        return [], ""
     if is_news(member.doc):
         files = transcript_files(directory, base, member.doc.get("language"))
         written = import_documents(
@@ -222,7 +229,7 @@ def _write_documents(conn: Connection, item_id: int, member: _Member) -> tuple[i
         files = transcript_files(directory, base, episode_language(dict(member.doc)))
         written = import_documents(conn, item_id, files)
         kind = TRANSCRIPT
-    return len(written), sum(d.segments for d in written), kind
+    return written, kind
 
 
 def _upsert_item(conn: Connection, row: dict[str, Any]) -> int:
@@ -318,7 +325,7 @@ def import_corpus(
                 # from its items' source_attrs, so an imported item must carry its own.
                 item["source_attrs"] = source_attrs(member.doc, registry=registry)
                 item_id = _upsert_item(conn, item)
-                documents, segments, kind = _write_documents(conn, item_id, member)
+                written, kind = _write_documents(conn, item_id, member)
                 mark_has_transcript(conn, item_id)
                 report.cards += _write_card(conn, root, member, item_id, item)
                 written_kg = _write_kg(conn, member, item_id, item)
@@ -328,8 +335,11 @@ def import_corpus(
                 continue
             savepoint.commit()
             report.items += 1
+            documents = len(written)
             report.documents += documents
-            report.segments += segments
+            report.segments += sum(d.segments for d in written)
+            report.absorbed += sum(d.absorbed for d in written)
+            report.absorbed_entries += sum(d.absorbed_entries for d in written)
             if written_kg is not None:
                 report.entities += written_kg.entities
                 report.entity_edges += written_kg.edges

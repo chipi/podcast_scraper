@@ -55,6 +55,22 @@ def test_a_corpus_becomes_one_source_its_items_and_their_documents(
     conn.rollback()
 
 
+def test_the_report_counts_the_segments_that_absorbed_entries_and_the_entries(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    run = "run_20261101-000000"
+    _write(tmp_path, run, "0001 - One", _episode(), "Alpha. Beta. Gamma.\n")
+    (
+        tmp_path / "feeds" / "rss_example" / run / "transcripts" / "0001 - One.segments.json"
+    ).write_text(
+        json.dumps([{"text": "Alpha."}, {"text": "drifted"}, {"text": "lost"}, {"text": "Gamma."}]),
+        encoding="utf-8",
+    )
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert (report.segments, report.absorbed, report.absorbed_entries) == (2, 1, 2)
+    conn.rollback()
+
+
 def test_an_episode_gets_its_card_and_its_flags(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

@@ -641,17 +641,7 @@ def sync_documents(
                 )
                 .returning(documents.c.document_id)
             ).scalar_one()
-        rows = [
-            {
-                "item_id": item_id,
-                "document_id": document_id,
-                "seq": cut.seq,
-                "start_ms": cut.start_ms,
-                "end_ms": cut.end_ms,
-                "text": cut.text,
-            }
-            for cut in cuts
-        ]
+        rows = [{"item_id": item_id, "document_id": document_id, **cut.columns()} for cut in cuts]
         for start in range(0, len(rows), _SEGMENTS_BATCH):
             conn.execute(insert(segments), rows[start : start + _SEGMENTS_BATCH])
         if joined_body(conn, item_id, document_id) != body:
