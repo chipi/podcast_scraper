@@ -154,8 +154,9 @@ def alternate_sources(
 ) -> tuple[list[dict], bool]:
     """An episode's alternates for the app (RFC-136, PRD-049 FR1), each with ``kind`` and
     ``stream``, and whether the episode has video: the enclosure is ``video/*`` or an alternate
-    is. A stream is video when its type says so or it states a height; one with neither is
-    "other". An alternate without a source URI is left out."""
+    is. A stream is video when its type says so, it states a height, or its title says video (The
+    Every Podcast: "HLS Video Stream", no height); one with none of these is "other". An alternate
+    without a source URI is left out."""
     import json
 
     try:
@@ -178,7 +179,8 @@ def alternate_sources(
             continue
         mime = str(alt.get("type") or "").strip().lower()
         stream = _is_stream(mime, uri)
-        if mime.startswith("video/") or (stream and alt.get("height")):
+        titled_video = "video" in str(alt.get("title") or "").lower()
+        if mime.startswith("video/") or (stream and (alt.get("height") or titled_video)):
             kind = "video"
         elif mime.startswith("audio/") and not stream:
             kind = "audio"

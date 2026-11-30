@@ -30,9 +30,42 @@
           "children": [],
           "tag": "transcript",
           "text": null
+        },
+        {
+          "attrs": {
+            "height": "240",
+            "length": "1524897",
+            "title": "Video",
+            "type": "video/mp4"
+          },
+          "children": [
+            {
+              "attrs": {
+                "uri": "/alternates/p09_e03.mp4"
+              },
+              "children": [],
+              "tag": "source",
+              "text": null
+            }
+          ],
+          "tag": "alternateEnclosure",
+          "text": null
         }
       ],
       "fields": {
+        "alternates": [
+          {
+            "height": 240,
+            "length": 1524897,
+            "sources": [
+              {
+                "uri": "/alternates/p09_e03.mp4"
+              }
+            ],
+            "title": "Video",
+            "type": "video/mp4"
+          }
+        ],
         "episode_type": "full",
         "transcripts": [
           {

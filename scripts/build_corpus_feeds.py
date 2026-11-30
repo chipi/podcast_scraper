@@ -110,10 +110,21 @@ FEED_LICENCE: dict[str, dict[str, Any]] = {
         "license": ("cc-by-nc-sa-4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/"),
     },
 }
-#: A smaller audio version of an episode (`podcast:alternateEnclosure`, RFC-136), as BizNews and
-#: The Business of Africa list a 28 kbps "Low quality" file: the Player's audio-version choice
-#: (PRD-049) needs one in the fixture. It points at the same fixture audio, so either plays.
-EPISODE_ALTERNATES: dict[str, int] = {"p09_e04": 28000}
+#: Alternate files (`podcast:alternateEnclosure`, RFC-136; Player PRD-049) in the three shapes the
+#: corpus feeds list (scan 2026-11-30), each a real file under
+#: ``tests/fixtures/alternates/<version>`` written by ``scripts/tools/build_fixture_alternates.py``:
+#: a 28 kbps "Low quality" MP3 (BizNews, The Business of Africa), an MP4 video file (Round Table
+#: China's shape), and an HLS video stream titled "HLS Video Stream" with no height (The Every
+#: Podcast). Each is (file, type, extra attributes).
+EPISODE_ALTERNATES: dict[str, tuple[str, str, str]] = {
+    "p09_e04": ("p09_e04_low.mp3", "audio/mpeg", 'bitrate="28000" title="Low quality"'),
+    "p09_e03": ("p09_e03.mp4", "video/mp4", 'height="240" title="Video"'),
+    "p09_e02": (
+        "p09_e02.m3u8",
+        "application/x-mpegURL",
+        'title="HLS Video Stream" rel="alternate"',
+    ),
+}
 
 EPISODE_LICENCE: dict[str, tuple[str, str]] = {
     "p05_e05": ("cc-by-4.0", "https://creativecommons.org/licenses/by/4.0/"),
@@ -296,6 +307,7 @@ def _render_feed(
         f'    <itunes:image href="/images/{show}_cover.svg"/>',
     ]
 
+    alternates_dir = audio_dir.parents[1] / "alternates" / audio_dir.name
     for index, episode_id in enumerate(episodes, start=1):
         transcript = transcripts_dir / f"{episode_id}.txt"
         audio = audio_dir / f"{episode_id}.mp3"
@@ -334,7 +346,7 @@ def _render_feed(
             # true of three hand-authored p01 feeds and of no generated feed.
             f'      <podcast:transcript url="/transcripts/{episode_id}.vtt" ' f'type="text/vtt"/>',
             *_licence_lines("      ", EPISODE_LICENCE.get(episode_id)),
-            *_alternate_lines("      ", episode_id, EPISODE_ALTERNATES.get(episode_id), seconds),
+            *_alternate_lines("      ", EPISODE_ALTERNATES.get(episode_id), alternates_dir),
             f"      <itunes:episode>{index}</itunes:episode>",
             f"      <itunes:duration>{duration}</itunes:duration>",
             "      <itunes:episodeType>full</itunes:episodeType>",
@@ -346,16 +358,19 @@ def _render_feed(
 
 
 def _alternate_lines(
-    indent: str, episode_id: str, bitrate: int | None, seconds: float | None
+    indent: str, alternate: tuple[str, str, str] | None, alternates_dir: Path
 ) -> list[str]:
-    """The item's smaller-audio alternate, its length what that bitrate gives over the episode."""
-    if not bitrate:
+    """The item's alternate file; a file's length is its size on disk, a stream has none."""
+    if not alternate:
         return []
-    length = f' length="{int((seconds or 0) * bitrate / 8)}"' if seconds else ""
+    name, mime, extra = alternate
+    path = alternates_dir / name
+    if not path.is_file():
+        raise SystemExit(f"missing {path}: run scripts/tools/build_fixture_alternates.py first")
+    length = "" if name.endswith(".m3u8") else f' length="{path.stat().st_size}"'
     return [
-        f'{indent}<podcast:alternateEnclosure type="audio/mpeg"{length} bitrate="{bitrate}" '
-        'title="Low quality">',
-        f'{indent}  <podcast:source uri="/audio/{episode_id}.mp3"/>',
+        f'{indent}<podcast:alternateEnclosure type="{mime}"{length} {extra}>',
+        f'{indent}  <podcast:source uri="/alternates/{name}"/>',
         f"{indent}</podcast:alternateEnclosure>",
     ]
 

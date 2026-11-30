@@ -164,3 +164,19 @@ def test_alternate_sources_none_and_a_video_enclosure() -> None:
     assert app_audio_bridge.alternate_sources(None, "audio/mpeg") == ([], False)
     assert app_audio_bridge.alternate_sources("not json", None) == ([], False)
     assert app_audio_bridge.alternate_sources(None, "video/mp4") == ([], True)
+
+
+def test_an_hls_stream_titled_video_is_video_without_a_height() -> None:
+    """The Every Podcast lists its video as type application/x-mpegURL, title "HLS Video Stream",
+    no height or codecs (feed scan 2026-11-30); the playlist is 480p/240p AVC."""
+    import json
+
+    alt = {
+        "type": "application/x-mpegURL",
+        "title": "HLS Video Stream",
+        "rel": "alternate",
+        "sources": [{"uri": "https://episode.flightcast.com/hls/v/x.m3u8"}],
+    }
+    out, video = app_audio_bridge.alternate_sources(json.dumps([alt]), "audio/mpeg")
+    assert [(a["kind"], a["stream"]) for a in out] == [("video", True)]
+    assert video is True

@@ -52,14 +52,14 @@
         {
           "attrs": {
             "bitrate": "28000",
-            "length": "758415",
+            "length": "650494",
             "title": "Low quality",
             "type": "audio/mpeg"
           },
           "children": [
             {
               "attrs": {
-                "uri": "/audio/p09_e04.mp3"
+                "uri": "/alternates/p09_e04_low.mp3"
               },
               "children": [],
               "tag": "source",
@@ -74,10 +74,10 @@
         "alternates": [
           {
             "bitrate": 28000.0,
-            "length": 758415,
+            "length": 650494,
             "sources": [
               {
-                "uri": "/audio/p09_e04.mp3"
+                "uri": "/alternates/p09_e04_low.mp3"
               }
             ],
             "title": "Low quality",

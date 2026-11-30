@@ -51,7 +51,7 @@ def _read_fixture_version() -> str:
 
 
 _FIXTURE_VERSION = _read_fixture_version()
-_VERSIONED_SUBDIRS: frozenset[str] = frozenset({"audio", "transcripts", "images"})
+_VERSIONED_SUBDIRS: frozenset[str] = frozenset({"audio", "transcripts", "images", "alternates"})
 
 # Extensions each versioned subdir is allowed to serve (defense in depth: a request for
 # /audio/x.svg or /images/x.mp3 is rejected before any path is built).
@@ -64,6 +64,16 @@ _SUBDIR_EXTENSIONS: dict[str, tuple[str, ...]] = {
     "audio": (".mp3",),
     "transcripts": (".txt", ".vtt"),
     "images": (".svg",),
+    "alternates": (".mp3", ".mp4", ".m3u8", ".ts"),
+}
+
+#: Content-Type per alternate-file extension (``scripts/tools/build_fixture_alternates.py``): a
+#: smaller MP3, an MP4 video and an HLS stream, the three shapes the corpus feeds list.
+_ALTERNATE_CONTENT_TYPES: dict[str, str] = {
+    ".mp3": "audio/mpeg",
+    ".mp4": "video/mp4",
+    ".m3u8": "application/vnd.apple.mpegurl",
+    ".ts": "video/mp2t",
 }
 
 #: Content-Type per transcript extension. WebVTT must NOT be served as ``text/plain``: the
@@ -1163,6 +1173,11 @@ class E2EHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             )
             return
 
+        # Route 2a: the episodes' alternate files (podcast:alternateEnclosure, PRD-049)
+        if path.startswith("/alternates/"):
+            self._serve_alternate(path.split("/")[-1], head_only)
+            return
+
         # Route 2b: Direct flat URLs for show cover art
         # /images/p01_cover.svg -> images/<version>/p01_cover.svg
         #
@@ -1245,6 +1260,24 @@ class E2EHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
         # 404 for all other paths
         self.send_error(404, "File not found")
+
+    def _serve_alternate(self, filename: str, head_only: bool) -> None:
+        """One file under ``alternates/<version>``, validated like the audio route."""
+        validation_result = self._validate_and_sanitize_filename("alternates", filename)
+        if validation_result is None:
+            self.send_error(403, "Path traversal not allowed")
+            return
+        validated_subdir, validated_filename = validation_result
+        file_path = self._get_safe_fixture_path(validated_subdir, validated_filename)
+        if file_path is None:
+            self.send_error(404, "File not found")
+            return
+        self._serve_file(
+            file_path,
+            content_type=_ALTERNATE_CONTENT_TYPES[file_path.suffix],
+            support_range=True,
+            head_only=head_only,
+        )
 
     def _serve_wikipedia_mock(self, path: str, head_only: bool) -> bool:
         """Handle the mock Wikipedia routes; True if one matched (person_web full-cycle e2e)."""

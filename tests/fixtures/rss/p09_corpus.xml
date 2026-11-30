@@ -31,6 +31,9 @@
       <description>A practical framework for 2025: how sleep and metabolism interact, what wearables and glucose data can (and cannot) tell you, and how to integrate measurement without obsession.</description>
       <enclosure url="/audio/p09_e02.mp3" length="1696749" type="audio/mpeg"/>
       <podcast:transcript url="/transcripts/p09_e02.vtt" type="text/vtt"/>
+      <podcast:alternateEnclosure type="application/x-mpegURL" title="HLS Video Stream" rel="alternate">
+        <podcast:source uri="/alternates/p09_e02.m3u8"/>
+      </podcast:alternateEnclosure>
       <itunes:episode>2</itunes:episode>
       <itunes:duration>00:03:32</itunes:duration>
       <itunes:episodeType>full</itunes:episodeType>
@@ -43,6 +46,9 @@
       <description>A sober look at what biohacking cannot solve: biological constraints, ethical trade-offs, inequality risks, and how the next decade may normalize—rather than sensationalize—human optimization.</description>
       <enclosure url="/audio/p09_e03.mp3" length="1696958" type="audio/mpeg"/>
       <podcast:transcript url="/transcripts/p09_e03.vtt" type="text/vtt"/>
+      <podcast:alternateEnclosure type="video/mp4" length="1524897" height="240" title="Video">
+        <podcast:source uri="/alternates/p09_e03.mp4"/>
+      </podcast:alternateEnclosure>
       <itunes:episode>3</itunes:episode>
       <itunes:duration>00:03:32</itunes:duration>
       <itunes:episodeType>full</itunes:episodeType>
@@ -55,8 +61,8 @@
       <description>Sam talks with Dr. Elena Fischer: Risk Is a Systems Property.</description>
       <enclosure url="/audio/p09_e04.mp3" length="1734365" type="audio/mpeg"/>
       <podcast:transcript url="/transcripts/p09_e04.vtt" type="text/vtt"/>
-      <podcast:alternateEnclosure type="audio/mpeg" length="758415" bitrate="28000" title="Low quality">
-        <podcast:source uri="/audio/p09_e04.mp3"/>
+      <podcast:alternateEnclosure type="audio/mpeg" length="650494" bitrate="28000" title="Low quality">
+        <podcast:source uri="/alternates/p09_e04_low.mp3"/>
       </podcast:alternateEnclosure>
       <itunes:episode>4</itunes:episode>
       <itunes:duration>00:03:37</itunes:duration>
