@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
 import pytest
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, func, select, text
 
 from podcast_scraper.db.cli_handlers import parse_db_argv, run_db_cli
 from podcast_scraper.db.schema import content_items, search_chunks
 from tests._corpus_rows import _empty_corpus_tables
-from tests._database import worker_database_url
+from tests._database import captured_statements, worker_database_url
 
 LOG = logging.getLogger(__name__)
 
@@ -215,5 +216,74 @@ def test_no_derived_writes_no_groupings_and_build_projections_publishes_one_buil
         with engine.connect() as conn:
             states = conn.execute(select(projection_builds.c.state)).scalars().all()
         assert states == ["published"]
+    finally:
+        engine.dispose()
+
+
+def test_it_analyzes_every_table_it_wrote_after_the_commit(
+    tmp_path: Path, _database_url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Rows a transaction commits have no statistics until ``ANALYZE`` (autovacuum comes later):
+    a served KG read planned at 15.9 s on rows=1 estimates after a bulk re-import."""
+    args = parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path))])
+    with captured_statements() as seen:
+        assert run_db_cli(args, LOG) == 0
+    statements = [sql for sql, _ in seen]
+    analyzed = [i for i, sql in enumerate(statements) if sql.startswith("ANALYZE ")]
+    last_insert = max(i for i, sql in enumerate(statements) if "INSERT INTO corpus." in sql)
+    assert 'ANALYZE "corpus"."content_items"' in [statements[i] for i in analyzed]
+    assert min(analyzed) > last_insert
+    match = re.search(r"^analyzed: (\d+) tables$", capsys.readouterr().out, re.MULTILINE)
+    assert match and int(match.group(1)) == len(analyzed) >= 3
+    engine = create_engine(_database_url)
+    try:
+        with engine.connect() as conn:
+            tuples = conn.execute(
+                text("SELECT reltuples FROM pg_class WHERE oid = 'corpus.content_items'::regclass")
+            ).scalar_one()
+    finally:
+        engine.dispose()
+    assert tuples > 0
+
+
+def test_a_dry_run_analyzes_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    args = parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path)), "--dry-run"])
+    with captured_statements() as seen:
+        assert run_db_cli(args, LOG) == 0
+    assert not [sql for sql, _ in seen if sql.startswith("ANALYZE ")]
+    assert "analyzed:" not in capsys.readouterr().out
+
+
+def test_a_role_that_cannot_analyze_refuses_the_import_before_it_commits(
+    tmp_path: Path,
+    _database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from podcast_scraper.db import analyze
+
+    def refuse(conn: Any, tables: Any) -> None:
+        raise analyze.AnalyzeRefused("this role cannot ANALYZE corpus.content_items")
+
+    monkeypatch.setattr(analyze, "require_maintain", refuse)
+    before = _items(_database_url)
+    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path))]), LOG) == 1
+    assert "this role cannot ANALYZE corpus.content_items" in capsys.readouterr().err
+    assert _items(_database_url) == before
+
+
+def test_require_maintain_names_a_table_the_role_may_not_analyze(_database_url: str) -> None:
+    from podcast_scraper.db import analyze
+
+    engine = create_engine(_database_url)
+    try:
+        with engine.connect() as conn:
+            tx = conn.begin()
+            analyze.require_maintain(conn, ["content_items"])
+            conn.execute(text("CREATE ROLE check_corpus_nomaintain NOLOGIN"))
+            conn.execute(text("SET LOCAL ROLE check_corpus_nomaintain"))
+            with pytest.raises(analyze.AnalyzeRefused, match="corpus.content_items"):
+                analyze.require_maintain(conn, ["content_items"])
+            tx.rollback()
     finally:
         engine.dispose()

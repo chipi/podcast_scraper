@@ -17,9 +17,12 @@ import-corpus | build-projections | check-corpus``.
   ``corpus`` schema with ``importers.corpus_items.import_corpus`` in one transaction, and print
   what it wrote and refused (``--dry-run`` rolls the transaction back), holding the ``corpus``
   lease exclusive; exit 1 when another holder refuses it. Exit 0 when it ran,
-  refusals included: they are printed for the caller's own assertions. ``--no-derived`` leaves
-  the enricher outputs and groupings to Common's ``import-intelligence``, which writes them after
-  the identity and GI imports (the cut-over's order).
+  refusals included: they are printed for the caller's own assertions. After the commit (not a
+  ``--dry-run``) it runs ``ANALYZE`` on every corpus table the transaction wrote, so the planner
+  has statistics for rows autovacuum has not seen, and prints ``analyzed: N tables``; a role that
+  may not ``ANALYZE`` one of them refuses the import before the commit (exit 1).
+  ``--no-derived`` leaves the enricher outputs and groupings to Common's ``import-intelligence``,
+  which writes them after the identity and GI imports (the cut-over's order).
 - ``build-projections [--dry-run]``: build and publish one projections build
   (``db.projections.build``, its leases taken), and print its id and counts. ``--dry-run`` builds
   it in a transaction rolled back, with no lease (the cut-over runs with every writer stopped).
@@ -246,11 +249,12 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     if not root.is_dir():
         log.error("not a directory: %s", root)
         return 1
-    from podcast_scraper.db import leases
+    from podcast_scraper.db import analyze, leases
 
     engine = create_engine(
         DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args()
     )
+    analyzed: int | None = None
     holder = f"import-corpus:{os.getpid()}"
     try:
         # ``corpus`` exclusive, as a row migration holds it: the identity rows the
@@ -276,7 +280,15 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
                 if args.dry_run:
                     tx.rollback()
                 else:
+                    written = analyze.written_tables(conn)
+                    try:
+                        analyze.require_maintain(conn, written)
+                    except analyze.AnalyzeRefused:
+                        tx.rollback()
+                        raise
                     tx.commit()
+                    with conn.begin():
+                        analyzed = analyze.analyze(conn, written)
         finally:
             leases.release(engine, holder)
     finally:
@@ -290,6 +302,8 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     print(f"corpus {root}: {verb} {', '.join(counts)}")
     print(f"refused: {len(report.refused)}, skipped: {len(report.skipped)}")
     print("search chunks: " + ", ".join(f"{k} {chunks[k]}" for k in sorted(chunks)))
+    if analyzed is not None:
+        print(f"analyzed: {analyzed} tables")
     for relpath, reason in report.refused:
         print(f"  REFUSED {relpath}: {reason}")
     for relpath, reason in report.skipped:
