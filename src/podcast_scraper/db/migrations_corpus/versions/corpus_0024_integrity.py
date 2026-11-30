@@ -167,6 +167,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Drop what :func:`upgrade` added, in reverse order."""
     schema = context.config.attributes["plane"]
     op.drop_index("cluster_id_history_new_idx", table_name="cluster_id_history", schema=schema)
     op.drop_constraint(

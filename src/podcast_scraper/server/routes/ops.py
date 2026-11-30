@@ -313,10 +313,8 @@ def _rows_usage() -> dict:
             ),
             {"schema": CORPUS_SCHEMA},
         ).all()
-    by_table = sorted(
-        ({"path": str(name), "bytes": int(size)} for name, size in sizes),
-        key=lambda d: (-d["bytes"], d["path"]),
-    )
+    ordered = sorted(((str(name), int(size)) for name, size in sizes), key=lambda t: (-t[1], t[0]))
+    by_table: list[dict[str, Any]] = [{"path": name, "bytes": size} for name, size in ordered]
     return {
         "total_bytes": sum(d["bytes"] for d in by_table),
         "by_directory": by_table,

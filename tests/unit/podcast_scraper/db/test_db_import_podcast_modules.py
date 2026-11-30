@@ -171,7 +171,7 @@ def test_the_rows_time_maps_are_the_files_once_imported(
 ) -> None:
     """2c: served from rows, an episode's map is its ``audio_time_map`` sidecar, read as the
     file reader reads its entry (sorted, a broken entry left out)."""
-    from podcast_scraper.server.app_audio_drift import MAPS_FILE, _load_maps, maps_from_rows
+    from podcast_scraper.server.app_audio_drift import _load_maps, MAPS_FILE, maps_from_rows
 
     _write(tmp_path)
     relpath = f"feeds/rss_example/run_20261101-000000/metadata/{BASE}.metadata.json"

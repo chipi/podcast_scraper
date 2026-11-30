@@ -73,9 +73,9 @@ def _differences(path: str, a: Any, b: Any, out: List[str]) -> None:
 
 @pytest.fixture(scope="module")
 def rebuilt() -> Dict[str, Any]:
-    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from sqlalchemy import select
 
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.enrichment_envelopes import corpus_envelope
     from podcast_scraper.db.schema import entities
     from tests._corpus_rows import corpus_rows_settled
