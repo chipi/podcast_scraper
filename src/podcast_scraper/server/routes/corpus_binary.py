@@ -10,21 +10,18 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
-from podcast_scraper.utils.corpus_artwork import CORPUS_ART_REL_PREFIX
-from podcast_scraper.utils.path_validation import (
-    resolves_under_root,
-    safe_relpath_under_corpus_root,
-)
+from podcast_scraper.utils.corpus_artwork import art_file, CORPUS_ART_REL_PREFIX
 
 router = APIRouter(tags=["corpus"])
 
 
 def _safe_artwork_target_str(base: Path, relpath: str) -> str:
     norm = relpath.strip().replace("\\", "/").lstrip("/")
-    prefix = f"{CORPUS_ART_REL_PREFIX}/"
-    if norm == CORPUS_ART_REL_PREFIX or not norm.startswith(prefix):
+    if not norm.startswith(f"{CORPUS_ART_REL_PREFIX}/"):
         raise HTTPException(status_code=400, detail="Path is not under corpus artwork store.")
-    safe = safe_relpath_under_corpus_root(base, norm)
+    # In the art store (the corpus's, or the assets root's), and no symlink inside it resolving
+    # out of it, which FileResponse would follow (review 2026-07-17).
+    safe = art_file(base, norm)
     if not safe:
         raise HTTPException(status_code=400, detail="Invalid path.")
     return safe
@@ -59,13 +56,7 @@ def corpus_binary(
 
     target = _safe_artwork_target_str(root, relpath)
 
-    # Symlink-escape guard (review 2026-07-17): the string-level safe_relpath
-    # can't catch a symlink INSIDE the corpus pointing at a host file, which
-    # FileResponse would follow. Reject anything resolving outside the root.
-    if not resolves_under_root(target, str(root)):
-        raise HTTPException(status_code=400, detail="Invalid path.")
-
-    # codeql[py/path-injection] -- target from normpath+startswith in safe_relpath.
+    # codeql[py/path-injection] -- target from normpath+startswith in safe_relpath (art_file).
     if not os.path.isfile(target):
         raise HTTPException(status_code=404, detail="File not found.")
 

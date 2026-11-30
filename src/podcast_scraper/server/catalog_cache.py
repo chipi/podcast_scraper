@@ -98,7 +98,7 @@ def _catalog_rows(root: Path) -> list[CatalogEpisodeRow]:
     from podcast_scraper.server.catalog_rows import catalog_from_rows
 
     with read_connection(corpus_ro_engine()) as conn:
-        return catalog_from_rows(conn, Path(root))
+        return catalog_from_rows(conn)
 
 
 def cached_catalog(root: Path) -> list[CatalogEpisodeRow]:

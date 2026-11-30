@@ -483,6 +483,30 @@ def _corpus_root(metadata_path: Path, metadata_relpath: str) -> Path:
     return metadata_path.parents[len(Path(metadata_relpath).parts) - 1]
 
 
+def _register_artwork(
+    conn: Connection,
+    metadata_path: Path,
+    metadata_relpath: str,
+    doc: Mapping[str, Any],
+    source_id: int,
+    item_id: int,
+) -> None:
+    """The feed's and the episode's art this run stored (``image_local_relpath``), registered as
+    the source's and the item's artwork (plan row 14), in the item's transaction."""
+    from podcast_scraper.db.importers.corpus_assets import register_stored_artwork
+
+    def ref(block: str) -> Optional[str]:
+        found = doc.get(block)
+        value = found.get("image_local_relpath") if isinstance(found, Mapping) else None
+        return value if isinstance(value, str) else None
+
+    register_stored_artwork(
+        conn,
+        _corpus_root(metadata_path, metadata_relpath),
+        [("source", source_id, ref("feed")), ("item", item_id, ref("episode"))],
+    )
+
+
 def artifact_paths(metadata_path: Path) -> tuple[Optional[Path], Optional[Path]]:
     """The item's GI and KG files beside its metadata (the catalog's naming rule), each ``None``
     when it is not there."""
@@ -757,6 +781,8 @@ def sync_rows(
             if not news:
                 audio_fingerprints.link_item(conn, source_id, external_item_id(doc), item_id)
             merge_source(conn, source_id)
+            if not news and relpath is not None:
+                _register_artwork(conn, metadata_path, relpath, doc, source_id, item_id)
             carded = False
             if news:
                 synced = sync_documents(

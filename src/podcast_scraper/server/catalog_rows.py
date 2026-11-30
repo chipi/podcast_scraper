@@ -7,8 +7,9 @@ type_attrs writer and ``corpus_rows.item_row``), so a row equals the one built f
   ``CatalogEpisodeRow`` field each one fills;
 - the feed fields are the ones this item states (``source_attrs``), as the file catalog reads
   them per episode, not the source's merged row;
-- the artwork paths are stored raw and checked on disk here (``_verified_artwork_relpath``), as
-  the file catalog checks them when it reads, so artwork downloaded later shows;
+- the artwork is the item's and its source's ``artwork_asset_id`` (``assets.path``, the art
+  ``db import-assets`` registered), as the ref the artwork URL carries (``art_ref``): a
+  registered asset is local art, with no stat of the disk;
 - the GI, KG and bridge paths are derived from ``metadata_relative_path`` as the file catalog
   derives them; ``has_gi`` and ``has_kg`` are the item's columns.
 
@@ -23,7 +24,6 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any, Collection, Mapping, Optional
 
 from sqlalchemy.engine import Connection
@@ -33,9 +33,9 @@ from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db import intents
 from podcast_scraper.server.corpus_catalog import (
     _gi_kg_relpaths_from_metadata,
-    _verified_artwork_relpath,
     CatalogEpisodeRow,
 )
+from podcast_scraper.utils.corpus_artwork import art_ref
 from podcast_scraper.utils.utc import utc_iso
 
 
@@ -70,7 +70,7 @@ def _publish_date(published_at: Optional[datetime]) -> Optional[str]:
     return published_at.astimezone(timezone.utc).date().isoformat()
 
 
-def catalog_row(corpus_root: Path, item: Mapping[str, Any]) -> Optional[CatalogEpisodeRow]:
+def catalog_row(item: Mapping[str, Any]) -> Optional[CatalogEpisodeRow]:
     """The catalog row of one ``intents.catalog_items`` row, or ``None`` when it names no
     metadata path."""
     attrs: Mapping[str, Any] = item.get("type_attrs") or {}
@@ -100,12 +100,8 @@ def catalog_row(corpus_root: Path, item: Mapping[str, Any]) -> Optional[CatalogE
         episode_image_url=_text(attrs, "image_url"),
         duration_seconds=item.get("duration_s"),
         episode_number=_int(attrs, "episode_number"),
-        feed_image_local_relpath=_verified_artwork_relpath(
-            corpus_root, _text(feed, "feed_image_local_relpath")
-        ),
-        episode_image_local_relpath=_verified_artwork_relpath(
-            corpus_root, _text(attrs, "episode_image_local_relpath")
-        ),
+        feed_image_local_relpath=art_ref(item.get("feed_art_path")),
+        episode_image_local_relpath=art_ref(item.get("episode_art_path")),
         feed_rss_url=_text(feed, "feed_rss_url"),
         feed_description=_text(feed, "feed_description"),
         episode_description=_text(attrs, "description"),
@@ -124,10 +120,10 @@ def catalog_row(corpus_root: Path, item: Mapping[str, Any]) -> Optional[CatalogE
 
 
 def catalog_from_rows(
-    conn: Connection, corpus_root: Path, *, content_types: Collection[str] = PODCAST_ONLY
+    conn: Connection, *, content_types: Collection[str] = PODCAST_ONLY
 ) -> list[CatalogEpisodeRow]:
     """The catalog of the served items of ``content_types``, in the file catalog's order."""
-    rows = [catalog_row(corpus_root, item) for item in intents.catalog_items(conn, content_types)]
+    rows = [catalog_row(item) for item in intents.catalog_items(conn, content_types)]
     out = [row for row in rows if row is not None]
     out.sort(key=lambda r: r.sort_key())
     return out

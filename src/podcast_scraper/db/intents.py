@@ -353,19 +353,26 @@ def _page(
 def catalog_items(conn: Connection, content_types: Collection[str]) -> list[dict[str, Any]]:
     """Every served item of these content types with what a catalog row reads (AP-02): the item
     columns, its ``type_attrs`` and ``source_attrs`` (the source columns this item states, which
-    the file catalog reads per episode) and its source's ``raw_feed_id``. The whole catalog in
-    one statement, as ``catalog_cache`` holds it."""
+    the file catalog reads per episode), its source's ``raw_feed_id``, and the ``assets.path``
+    of its own and its source's artwork (``episode_art_path``, ``feed_art_path``; null with
+    none: ``content_items`` and ``sources`` ``artwork_asset_id``). The whole catalog in one
+    statement, as ``catalog_cache`` holds it."""
     types = sorted(content_types)
     if not types:
         return []
+    episode_art, feed_art = assets.alias("episode_art"), assets.alias("feed_art")
     statement = (
         select(
             *_ITEM,
             content_items.c.type_attrs,
             content_items.c.source_attrs,
             sources.c.raw_feed_id,
+            episode_art.c.path.label("episode_art_path"),
+            feed_art.c.path.label("feed_art_path"),
         )
         .join(sources, sources.c.source_id == content_items.c.source_id)
+        .outerjoin(episode_art, episode_art.c.asset_id == content_items.c.artwork_asset_id)
+        .outerjoin(feed_art, feed_art.c.asset_id == sources.c.artwork_asset_id)
         .where(and_(content_items.c.served > 0, content_items.c.content_type.in_(types)))
     )
     return _rows(conn, statement)

@@ -26,7 +26,7 @@ from podcast_scraper.search.corpus_scope import (
     run_recency_epoch,
     source_dir_and_run_segment_from_relpath,
 )
-from podcast_scraper.utils.corpus_artwork import CORPUS_ART_REL_PREFIX
+from podcast_scraper.utils.corpus_artwork import art_file
 from podcast_scraper.utils.path_validation import (
     normpath_if_under_root,
     safe_relpath_under_corpus_root,
@@ -242,18 +242,13 @@ def _optional_relpath_field(raw: Any) -> Optional[str]:
 
 
 def _verified_artwork_relpath(corpus_root: Path, rel: Optional[str]) -> Optional[str]:
-    """Return ``rel`` only when it points at a file under ``CORPUS_ART_REL_PREFIX``."""
+    """Return ``rel`` only when it points at a file under ``CORPUS_ART_REL_PREFIX``, in the art
+    store the readers serve (``art_store_dir``)."""
     if not rel:
         return None
     norm = rel.strip().replace("\\", "/").lstrip("/")
-    prefix = f"{CORPUS_ART_REL_PREFIX}/"
-    if norm == CORPUS_ART_REL_PREFIX or not norm.startswith(prefix):
-        return None
-    segments = [p for p in norm.split("/") if p]
-    if ".." in segments:
-        return None
-    target_str = safe_relpath_under_corpus_root(corpus_root, norm)
-    # codeql[py/path-injection] -- target_str from normpath+startswith in safe_relpath.
+    target_str = art_file(corpus_root, norm)
+    # codeql[py/path-injection] -- target_str from normpath+startswith in safe_relpath (art_file).
     if not target_str or not os.path.isfile(target_str):
         return None
     return norm

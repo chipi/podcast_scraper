@@ -28,7 +28,7 @@ import os
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, Optional, Sequence
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -41,11 +41,16 @@ from podcast_scraper.db.schema import (
     identity_changes,
     sources,
 )
-from podcast_scraper.utils.corpus_artwork import CORPUS_ART_REL_PREFIX
+from podcast_scraper.utils.corpus_artwork import (
+    art_file,
+    ASSETS_ART_DIR,
+    CORPUS_ART_REL_PREFIX,
+)
+from podcast_scraper.utils.corpus_walk import corpus_rglob
 
 #: Corpus subtree -> its store under the assets root.
 STORES = {
-    CORPUS_ART_REL_PREFIX: "corpus-art",
+    CORPUS_ART_REL_PREFIX: ASSETS_ART_DIR,
     "enrichments/person_images": "person_images",
     "enrichments/org_logos": "org_logos",
 }
@@ -101,7 +106,7 @@ def _binaries(corpus_root: Path) -> Iterator[Path]:
         base = corpus_root / prefix
         if base.is_dir():
             yield from sorted(
-                p for p in base.rglob("*") if p.is_file() and not p.name.endswith(".json")
+                p for p in corpus_rglob(base, "*") if p.is_file() and not p.name.endswith(".json")
             )
 
 
@@ -152,6 +157,15 @@ def _register(
     return int(asset_id)
 
 
+def _link_artwork(conn: Connection, owner_kind: str, owner_id: int, path: str) -> None:
+    """Register ``path`` as the owner's (a source's or an item's) artwork and point the owner's
+    ``artwork_asset_id`` at it."""
+    owners = sources if owner_kind == "source" else content_items
+    id_col = owners.c.source_id if owners is sources else owners.c.item_id
+    asset_id = _register(conn, owner_kind, owner_id, "artwork", path, {})
+    conn.execute(update(owners).where(id_col == owner_id).values(artwork_asset_id=asset_id))
+
+
 def _register_artwork(conn: Connection, held: set[str], written: AssetsWritten) -> None:
     for owner_kind, owners, key in _ART_ATTRS:
         id_col = owners.c.source_id if owners is sources else owners.c.item_id
@@ -168,13 +182,31 @@ def _register_artwork(conn: Connection, held: set[str], written: AssetsWritten) 
             if path not in held:
                 written.refused.append((f"{owner_kind}:{owner_id}", f"{path} is not copied"))
                 continue
-            asset_id = _register(conn, owner_kind, owner_id, "artwork", path, {})
+            _link_artwork(conn, owner_kind, owner_id, path)
             written.rows += 1
-            conn.execute(update(owners).where(id_col == owner_id).values(artwork_asset_id=asset_id))
             if owners is sources:
                 written.sources_linked += 1
             else:
                 written.items_linked += 1
+
+
+def register_stored_artwork(
+    conn: Connection, corpus_root: Path, owners: Sequence[tuple[str, int, Optional[str]]]
+) -> int:
+    """The writer's registration (``corpus_writer.sync_rows``, plan row 14): each ``(owner_kind,
+    owner_id, ref)`` whose art ref names a file in the art store (``art_file``: the corpus's, or
+    the assets root's) becomes that owner's registered artwork, so art a run downloads shows
+    without re-running ``db import-assets``. A ref with no stored file registers nothing (the
+    download failed or never ran). Returns how many it registered."""
+    registered = 0
+    for owner_kind, owner_id, ref in owners:
+        path = asset_path(ref or "")
+        target = art_file(corpus_root, ref or "")
+        if path is None or target is None or not os.path.isfile(target):
+            continue
+        _link_artwork(conn, owner_kind, owner_id, path)
+        registered += 1
+    return registered
 
 
 def _entity_files(corpus_root: Path, prefix: str, suffix: str) -> Iterator[tuple[str, list[Path]]]:
@@ -305,14 +337,26 @@ def _register_entity_images(
 
 
 def import_assets(
-    conn: Connection, corpus_root: Path, assets_root: Path, *, dry_run: bool = False
+    conn: Connection,
+    corpus_root: Path,
+    assets_root: Optional[Path],
+    *,
+    dry_run: bool = False,
 ) -> AssetsWritten:
     """Copy the corpus's binaries to ``assets_root`` and register them in ``conn``'s transaction.
 
     ``dry_run`` copies nothing and registers the rows the copy would allow (the caller rolls
-    them back). A row is registered only for a file the copy holds at the assets root."""
+    them back). A row is registered only for a file the copy holds at the assets root.
+    ``assets_root`` ``None`` (no ``PODCAST_ASSETS_ROOT``: the art store is the corpus's own,
+    ``art_store_dir``) registers the corpus's binaries where they are and copies nothing: the
+    rows a corpus import serves before its binaries move."""
     written = AssetsWritten()
-    held = copy_binaries(corpus_root, assets_root, written, dry_run=dry_run)
+    if assets_root is None:
+        held = {
+            str(asset_path(p.relative_to(corpus_root).as_posix())) for p in _binaries(corpus_root)
+        }
+    else:
+        held = copy_binaries(corpus_root, assets_root, written, dry_run=dry_run)
     _register_artwork(conn, held, written)
     _register_entity_images(conn, corpus_root, held, written)
     return written

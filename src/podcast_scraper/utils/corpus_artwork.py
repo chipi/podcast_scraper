@@ -1,7 +1,10 @@
 """Download podcast feed/episode artwork into the corpus tree.
 
 Files live under ``<corpus>/.podcast_scraper/corpus-art/sha256/…`` and are served by
-``GET /api/corpus/binary`` (allowlisted subtree only).
+``GET /api/corpus/binary`` (allowlisted subtree only). A reference to one is that corpus-relative
+path (the ``ref`` of an artwork URL), whichever store holds the file: once the binaries leave the
+corpus dir (plan row 14, ``PODCAST_ASSETS_ROOT``) the readers find it in
+:func:`art_store_dir`, the one place the setting is read for art.
 """
 
 from __future__ import annotations
@@ -13,13 +16,53 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
 
+from podcast_scraper.db.settings import assets_root
 from podcast_scraper.rss.downloader import http_get
-from podcast_scraper.utils.path_validation import safe_relpath_under_corpus_root
+from podcast_scraper.utils.path_validation import (
+    resolves_under_root,
+    safe_relpath_under_corpus_root,
+)
 
 logger = logging.getLogger(__name__)
 
 # Relative to corpus / output root (POSIX).
 CORPUS_ART_REL_PREFIX = ".podcast_scraper/corpus-art"
+#: The art store's directory under the assets root (``db import-assets`` copies it there).
+ASSETS_ART_DIR = "corpus-art"
+
+
+def art_store_dir(corpus_root: Path) -> Path:
+    """The art store the readers serve: ``<PODCAST_ASSETS_ROOT>/corpus-art`` when the setting is
+    set, else the corpus's own ``.podcast_scraper/corpus-art``."""
+    placed = assets_root()
+    if placed is not None:
+        return placed / ASSETS_ART_DIR
+    return Path(corpus_root) / CORPUS_ART_REL_PREFIX
+
+
+def art_ref(asset_path: Optional[str]) -> Optional[str]:
+    """The art ref (the corpus-relative path an artwork URL carries) of an ``assets.path`` in
+    the art store (``corpus-art/<rest>``); ``None`` for anything else."""
+    prefix = f"{ASSETS_ART_DIR}/"
+    if not asset_path or not asset_path.startswith(prefix):
+        return None
+    return f"{CORPUS_ART_REL_PREFIX}/{asset_path[len(prefix):]}"
+
+
+def art_file(corpus_root: Path, ref: str) -> Optional[str]:
+    """The file an art ref (``.podcast_scraper/corpus-art/<rest>``) names in :func:`art_store_dir`,
+    or ``None`` for a ref outside the store: no ``..``, nothing absolute, and no symlink inside the
+    store that resolves out of it. Whether the file exists is the caller's question."""
+    norm = (ref or "").strip().replace("\\", "/").lstrip("/")
+    prefix = f"{CORPUS_ART_REL_PREFIX}/"
+    if not norm.startswith(prefix):
+        return None
+    store = art_store_dir(corpus_root)
+    target = safe_relpath_under_corpus_root(store, norm[len(prefix) :])
+    if not target or not resolves_under_root(target, store):
+        return None
+    return target
+
 
 # Podcast cover images; reject HTML error pages and runaway responses. 32 MB, not 8 (2026-10-08):
 # originals are stored in full by design, and one show's 3000x3000 PNG cover is 11.9 MB — at 8 MB it
@@ -89,7 +132,9 @@ def download_podcast_artwork(
     rel_dir = f"{CORPUS_ART_REL_PREFIX}/sha256/{digest[:2]}/{digest[2:4]}"
     fname = f"{digest}{ext}"
     rel_posix = f"{rel_dir}/{fname}".replace("\\", "/")
-    dest_str = safe_relpath_under_corpus_root(corpus_root, rel_posix)
+    # Into the art store the readers serve: the corpus's, or the assets root's once the binaries
+    # live outside the corpus dir (plan row 14); the ref is the same either way.
+    dest_str = art_file(corpus_root, rel_posix)
     if not dest_str:
         return None
     dest_parent = os.path.dirname(dest_str)
@@ -124,8 +169,14 @@ MEDIUM_MAX_PX = 1024
 
 
 def _derived_path(corpus_root: Path, original_abs: str, kind: str) -> Path:
+    # Beside the original, in whichever store holds it: the pipeline writes into the corpus's
+    # store (and its downscales with it) until the writer registers assets (row 17), the readers
+    # serve the assets root's.
+    store = art_store_dir(corpus_root)
+    if not resolves_under_root(original_abs, store):
+        store = Path(corpus_root) / CORPUS_ART_REL_PREFIX
     stem = os.path.splitext(os.path.basename(original_abs))[0]
-    return Path(corpus_root) / CORPUS_ART_REL_PREFIX / "derived" / kind / f"{stem}.jpg"
+    return store / "derived" / kind / f"{stem}.jpg"
 
 
 def _write_derived(corpus_root: Path, original_abs: str, kind: str, max_px: int) -> bool:
