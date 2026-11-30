@@ -97,7 +97,12 @@ def _humanize_topic_id(topic_id: str) -> str:
 
 
 def load_topic_cluster_index(corpus_root: Path) -> TopicClusterIndex:
-    """The themes artifact as a membership index; empty when themes are absent or not installed."""
+    """The themes artifact as a membership index; empty when themes are absent or not installed.
+    Served from rows, the published build's themes (:func:`_topic_cluster_index_from_rows`)."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return _topic_cluster_index_from_rows()
     doc = groupings.load_theme_payload(corpus_root.resolve())
     if not isinstance(doc, dict):
         return TopicClusterIndex.empty()
@@ -130,6 +135,32 @@ def load_topic_cluster_index(corpus_root: Path) -> TopicClusterIndex:
                         ep_ids.append(x.strip())
             ep_frozen: frozenset[str] | None = frozenset(ep_ids) if ep_ids else None
             out_rows.append((tid, compound, ep_frozen))
+    return TopicClusterIndex(rows=tuple(out_rows))
+
+
+def _topic_cluster_index_from_rows() -> TopicClusterIndex:
+    """The index :func:`load_topic_cluster_index` builds from the themes file, from the published
+    build's theme clusters (``intents.clusters_of_kind``), in the file's cluster order: a theme's
+    natural id is the file's ``graph_compound_parent_id`` (``importers.corpus_groupings``), and
+    each member keeps the file's ``episode_ids``. Empty with no groupings extension, as the file
+    path is (it reads the themes through the extension)."""
+    if not groupings.available():
+        return TopicClusterIndex.empty()
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        themes = intents.clusters_of_kind(conn, "theme")
+    out_rows: list[tuple[str, str, frozenset[str] | None]] = []
+    for theme in themes:
+        members = theme.get("members") or []
+        if len(members) < 2:
+            continue
+        for m in members:
+            eps = [
+                e.strip() for e in m.get("episode_ids") or [] if isinstance(e, str) and e.strip()
+            ]
+            out_rows.append((str(m["topic_id"]), str(theme["natural_id"]), frozenset(eps) or None))
     return TopicClusterIndex(rows=tuple(out_rows))
 
 
