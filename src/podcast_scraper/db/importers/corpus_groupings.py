@@ -239,7 +239,7 @@ def _member_items(members: Iterable[Any]) -> dict[str, dict[str, list[str]]]:
 
 def _themes(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]) -> None:
     missing: list[str] = []
-    for c in doc["clusters"]:
+    for position, c in enumerate(doc["clusters"]):
         natural_id = c.get("graph_compound_parent_id")
         if not isinstance(natural_id, str) or kind_of(natural_id) != "theme":
             w.written.refused.append((THEMES, f"a cluster has no tc: id: {natural_id!r}"))
@@ -250,6 +250,7 @@ def _themes(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]) ->
             natural_id,
             "theme",
             str(c.get("canonical_label") or natural_id),
+            position=position,
             member_count=len(rows),
             anchor_entity_id=topic_ids.get(anchor) if isinstance(anchor, str) else None,
             detail={
@@ -263,6 +264,7 @@ def _themes(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]) ->
 
 def _storylines(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]) -> None:
     missing: list[str] = []
+    supers = 0
     for c in doc["clusters"]:
         sth = c.get("super_theme_id")
         if isinstance(sth, str) and kind_of(sth) == "super_theme" and sth not in w.cluster_of:
@@ -270,9 +272,11 @@ def _storylines(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]
                 sth,
                 "super_theme",
                 str(c.get("super_theme_label") or sth),
+                position=supers,
                 detail={"long_tail": bool(c.get("super_theme_is_long_tail"))},
             )
-    for c in doc["clusters"]:
+            supers += 1
+    for position, c in enumerate(doc["clusters"]):
         natural_id = c.get("graph_compound_parent_id")
         if not isinstance(natural_id, str) or kind_of(natural_id) != "storyline":
             w.written.refused.append((STORYLINES, f"a cluster has no thc: id: {natural_id!r}"))
@@ -285,6 +289,7 @@ def _storylines(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]
             natural_id,
             "storyline",
             str(c.get("canonical_label") or natural_id),
+            position=position,
             parent_id=w.cluster_of.get(sth) if isinstance(sth, str) else None,
             member_count=len(rows),
             anchor_entity_id=topic_ids.get(anchor) if isinstance(anchor, str) else None,
@@ -303,7 +308,7 @@ def _storylines(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]
 
 def _insight_clusters(w: _Writer, doc: Mapping[str, Any], insight_ids: Mapping[str, int]) -> None:
     missing: list[str] = []
-    for c in doc["clusters"]:
+    for position, c in enumerate(doc["clusters"]):
         natural_id = c.get("cluster_id")
         if not isinstance(natural_id, str) or kind_of(natural_id) != "insight":
             w.written.refused.append((INSIGHT_CLUSTERS, f"a cluster has no ic: id: {natural_id!r}"))
@@ -330,6 +335,7 @@ def _insight_clusters(w: _Writer, doc: Mapping[str, Any], insight_ids: Mapping[s
             natural_id,
             "insight",
             str(c.get("canonical_insight") or natural_id),
+            position=position,
             member_count=len(rows),
             detail={k: v for k, v in c.items() if k not in _INSIGHT_KEYS}
             | {"canonical_insight": c.get("canonical_insight")},

@@ -1515,6 +1515,9 @@ clusters = Table(
     Column("cluster_id", BigInteger, nullable=False),
     Column("kind", Text, nullable=False),
     Column("label", Text, nullable=False),
+    # The group's index in its file list (super-themes: first appearance among the storylines);
+    # NULL for a row written before corpus_0024 (corpus_0024).
+    Column("position", Integer, nullable=True),
     Column("parent_id", BigInteger, nullable=True),
     Column("member_count", Integer, nullable=True),
     Column("anchor_entity_id", BigInteger, nullable=True),
@@ -1690,6 +1693,9 @@ enrichment_outputs = Table(
     Column("item_id", BigInteger, nullable=True),
     Column("entity_id", BigInteger, nullable=True),
     Column("output", JSONB, nullable=False),
+    # A per-entity output's index in its envelope list; NULL for a corpus or episode row and for
+    # a row written before corpus_0024.
+    Column("position", Integer, nullable=True),
     ForeignKeyConstraint(
         ["build_id"],
         ["enrichment_builds.build_id"],
@@ -1734,6 +1740,8 @@ entity_pairs = Table(
     Column("b", BigInteger, nullable=False),
     Column("score", REAL, nullable=False),
     Column("detail", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    # The pair's index in the envelope's ``pairs``; NULL for a row written before corpus_0024.
+    Column("position", Integer, nullable=True),
     PrimaryKeyConstraint("build_id", "a", "b", name="entity_pairs_pkey"),
     ForeignKeyConstraint(
         ["build_id"],

@@ -1064,7 +1064,8 @@ def _clusters(conn: Connection, kind: str, chosen: Any) -> list[dict[str, Any]]:
             .outerjoin(anchor, anchor.c.entity_id == clusters.c.anchor_entity_id)
         )
         .where(and_(*where))
-        .order_by(own.c.natural_id)
+        # The file's order (the enricher's ranking), then the id for rows written before it.
+        .order_by(clusters.c.position.asc().nulls_last(), own.c.natural_id)
     )
     found = _rows(conn, statement)
     if not found:

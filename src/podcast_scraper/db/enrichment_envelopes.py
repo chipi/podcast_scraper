@@ -1,0 +1,96 @@
+"""A corpus-scope enricher's envelope reassembled from its published build's rows.
+
+The import (``importers.corpus_enrichments``) keeps an envelope's ``data`` as the corpus row, less
+the parts read per entity or per pair, which are rows of their own with their list position. This
+reads them back into the envelope's shape: per-entity records and pairs in file order, each
+pair in its written orientation, its entity ids through ``entities``.
+
+Not reassembled, as no row holds them: the run's own fields (``duration_ms``, ``retry_count``,
+``records_written``, ``error``, ``circuit_state``, ``derived``, ``schema_version``), which belong
+to the run, not the output; and an element the import refused (one naming an entity the corpus has
+no row for). ``computed_at`` is the same instant, in one format.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy import and_, select
+from sqlalchemy.engine import Connection
+
+from podcast_scraper.db.importers.corpus_enrichments import (
+    PAIRS,
+    PER_ENTITY,
+    SCORE_KEPT_IN_DETAIL,
+)
+from podcast_scraper.db.schema import (
+    enrichment_builds,
+    enrichment_outputs,
+    entities,
+    entity_pairs,
+)
+
+
+def _per_entity(conn: Connection, build_id: int, key: str) -> List[Dict[str, Any]]:
+    o = enrichment_outputs
+    rows = conn.execute(
+        select(entities.c.natural_id, o.c.output)
+        .select_from(o.join(entities, entities.c.entity_id == o.c.entity_id))
+        .where(o.c.build_id == build_id, o.c.scope == "entity")
+        .order_by(o.c.position.asc().nulls_last(), o.c.entity_id)
+    )
+    return [{key: natural_id, **dict(output or {})} for natural_id, output in rows]
+
+
+def _pairs(conn: Connection, build_id: int, enricher_id: str) -> List[Dict[str, Any]]:
+    a_key, b_key, score_key = PAIRS[enricher_id]
+    ea, eb, p = entities.alias("ea"), entities.alias("eb"), entity_pairs
+    rows = conn.execute(
+        select(ea.c.natural_id, eb.c.natural_id, p.c.score, p.c.detail)
+        .select_from(p.join(ea, ea.c.entity_id == p.c.a).join(eb, eb.c.entity_id == p.c.b))
+        .where(p.c.build_id == build_id)
+        .order_by(p.c.position.asc().nulls_last(), p.c.a, p.c.b)
+    )
+    out = []
+    for a, b, score, detail in rows:
+        rest = dict(detail or {})
+        if rest.pop("swapped", False):
+            a, b = b, a
+        pair: Dict[str, Any] = {a_key: a, b_key: b}
+        if score_key not in SCORE_KEPT_IN_DETAIL:
+            pair[score_key] = int(score) if float(score).is_integer() else float(score)
+        pair.update(rest)
+        out.append(pair)
+    return out
+
+
+def corpus_envelope(conn: Connection, enricher_id: str) -> Optional[Dict[str, Any]]:
+    """The envelope of ``enricher_id``'s published build, or None when it has none."""
+    b = enrichment_builds
+    build = conn.execute(
+        select(b.c.build_id, b.c.enricher_version, b.c.computed_at).where(
+            and_(b.c.enricher_id == enricher_id, b.c.state == "published")
+        )
+    ).first()
+    if build is None:
+        return None
+    corpus_row = conn.execute(
+        select(enrichment_outputs.c.output).where(
+            enrichment_outputs.c.build_id == build.build_id,
+            enrichment_outputs.c.scope == "corpus",
+        )
+    ).scalar_one_or_none()
+    data: Dict[str, Any] = dict(corpus_row or {})
+    if enricher_id in PER_ENTITY:
+        listed, key = PER_ENTITY[enricher_id]
+        data[listed] = _per_entity(conn, build.build_id, key)
+    if enricher_id in PAIRS:
+        data["pairs"] = _pairs(conn, build.build_id, enricher_id)
+    computed = build.computed_at
+    return {
+        "enricher_id": enricher_id,
+        "enricher_version": build.enricher_version,
+        "computed_at": computed.isoformat() if computed is not None else None,
+        "status": "ok",
+        "data": data,
+    }

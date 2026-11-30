@@ -534,7 +534,7 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
             "entity",
             None,
             "person:ann",
-            '{"bio": "Ann writes.", "person_id": "person:ann"}',
+            '{"bio": "Ann writes."}',
         ),
         ("temporal_velocity", "corpus", None, None, '{"alpha": 3}'),
         (
@@ -542,7 +542,7 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
             "entity",
             None,
             "topic:ai",
-            '{"total": 4, "topic_id": "topic:ai", "trend_score": 1.5}',
+            '{"total": 4, "trend_score": 1.5}',
         ),
         ("topic_consensus", "corpus", None, None, consensus_text),
         ("topic_cooccurrence_corpus", "corpus", None, None, '{"episode_count": 1}'),
@@ -724,4 +724,28 @@ def test_a_groups_member_count_is_the_members_written_not_the_files_count(
         " WHERE c.kind <> 'super_theme' ORDER BY 1",
     )
     assert counts == [("tc:ai", 2, 2), ("thc:machines", 2, 2)]
+    conn.rollback()
+
+
+def test_groups_are_read_in_their_files_order_not_by_id(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The order is the clustering's ranking (a storyline's first-match sibling pick reads it):
+    two themes listed z before a come back z before a."""
+    _corpus(tmp_path)
+    _json(
+        tmp_path,
+        "search/topic_clusters.json",
+        {
+            "schema_version": "3",
+            "cluster_count": 2,
+            "clusters": [
+                {"graph_compound_parent_id": "tc:zeta", "canonical_label": "z", "members": []},
+                {"graph_compound_parent_id": "tc:alpha", "canonical_label": "a", "members": []},
+            ],
+        },
+    )
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    got = [c["natural_id"] for c in intents.clusters_of_kind(conn, "theme")]
+    assert got == ["tc:zeta", "tc:alpha"]
     conn.rollback()

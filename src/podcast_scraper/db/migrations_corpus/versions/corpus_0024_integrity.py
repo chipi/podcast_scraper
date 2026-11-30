@@ -80,6 +80,11 @@ def upgrade() -> None:
     Nothing is backfilled: every constraint held on the prod-shaped drill database's data (0
     canonical chains, 0 duplicate series roots, 0 dangling ``publisher_id`` or ``new_natural_id``),
     and ``edge_props`` starts as ``[]`` for the import to fill.
+
+    ``enrichment_outputs.position``, ``entity_pairs.position`` and ``clusters.position`` keep a
+    per-entity output's, a pair's and a group's index in its file list: the order is the
+    enricher's ranking, so a reader serves it, not a re-sort by a guessed key (a storyline's
+    first-match sibling pick depends on it). NULL for rows written before.
     """
     schema = context.config.attributes["plane"]
     op.add_column(
@@ -92,6 +97,8 @@ def upgrade() -> None:
         ),
         schema=schema,
     )
+    for table in ("enrichment_outputs", "entity_pairs", "clusters"):
+        op.add_column(table, sa.Column("position", sa.Integer(), nullable=True), schema=schema)
     for table, name, expression in _CHECKS:
         op.create_check_constraint(name, table, expression, schema=schema)
 
@@ -175,4 +182,6 @@ def downgrade() -> None:
     op.drop_index("documents_series_root_key", table_name="documents", schema=schema)
     for table, name, _expression in reversed(_CHECKS):
         op.drop_constraint(name, table, schema=schema, type_="check")
+    for table in ("clusters", "entity_pairs", "enrichment_outputs"):
+        op.drop_column(table, "position", schema=schema)
     op.drop_column("item_entities", "edge_props", schema=schema)
