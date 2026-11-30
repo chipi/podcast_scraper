@@ -130,7 +130,9 @@ def test_one_person_has_one_label_on_every_intent(conn: Connection) -> None:  # 
 
     cb = _one(conn, cluster_builds, rule_version="test/1", state="published")
     theme = _one(conn, cluster_ids, kind="theme", natural_id="tc:t")
-    conn.execute(insert(clusters).values(build_id=cb, cluster_id=theme, kind="theme", label="T"))
+    conn.execute(
+        insert(clusters).values(build_id=cb, cluster_id=theme, kind="theme", label="T", position=0)
+    )
     conn.execute(
         insert(cluster_members).values(build_id=cb, cluster_id=theme, entity_id=c.e["topic:ai-2"])
     )
@@ -622,7 +624,7 @@ def test_attributed_is_judged_on_the_canonical_person_not_the_written_label(
     got = {r["insight_id"]: r for r in intents.item_insights(conn, [item])}
     assert got[joined]["attributed"] is True
     assert [(q["speaker"], q["speaker_natural_id"]) for q in got[joined]["quotes"]] == [
-        ("Ada Lovelace", "person:speaker-07")
+        ("Ada Lovelace", "person:ada-lovelace")
     ]
     assert got[lost]["attributed"] is False
     assert [q["speaker"] for q in got[lost]["quotes"]] == [None]
