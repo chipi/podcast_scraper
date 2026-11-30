@@ -167,3 +167,59 @@ def test_served_from_rows_a_caption_or_note_by_path_is_not_found(
                 params={"path": str(missing), "relpath": relpath[: -len(".txt")] + suffix},
             )
             assert res.status_code == 404, (suffix, res.text[:200])
+
+
+def test_node_episodes_from_rows_are_the_entitys_shown_items_newest_first(
+    missing: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Served from rows the episodes are ``intents.entity_episodes``: newest first, the relpath
+    fields null (there is no file), ``total_matched`` the count before the cap, and the display
+    fields from the catalog row of the same item."""
+    from fastapi.testclient import TestClient
+    from sqlalchemy import text
+
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.server.app import create_app
+    from tests._corpus_rows import corpus_rows_settled
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        by_item = {r.item_id: r for r in catalog_cache.cached_catalog(missing)}
+        with read_connection(corpus_ro_engine()) as conn:
+            topic = conn.execute(
+                text(
+                    "SELECT e.natural_id FROM corpus.item_entities ie"
+                    " JOIN corpus.entities e ON e.entity_id = ie.entity_id"
+                    " WHERE e.type = 'topic' GROUP BY e.natural_id"
+                    " ORDER BY count(*) DESC, e.natural_id LIMIT 1"
+                )
+            ).scalar_one()
+            want = intents.entity_episodes(conn, topic)
+        assert len(want) >= 2
+        client = TestClient(create_app(missing, static_dir=False))
+        body = client.post(
+            "/api/corpus/node-episodes", json={"path": str(missing), "node_id": f"k:{topic}"}
+        ).json()
+        capped = client.post(
+            "/api/corpus/node-episodes",
+            json={"path": str(missing), "node_id": topic, "max_episodes": 1},
+        ).json()
+    assert body["node_id"] == topic
+    assert [e["metadata_relative_path"] for e in body["episodes"]] == [
+        by_item[r["item_id"]].metadata_relative_path for r in want
+    ]
+    assert all(
+        e["gi_relative_path"] is None
+        and e["kg_relative_path"] is None
+        and e["bridge_relative_path"] is None
+        for e in body["episodes"]
+    )
+    assert [e["episode_title"] for e in body["episodes"]] == [
+        by_item[r["item_id"]].episode_title for r in want
+    ]
+    assert body["truncated"] is False and body["total_matched"] == len(want)
+    assert [e["episode_id"] for e in capped["episodes"]] == [body["episodes"][0]["episode_id"]]
+    assert capped["truncated"] is True and capped["total_matched"] == len(want)
+    assert not missing.exists()

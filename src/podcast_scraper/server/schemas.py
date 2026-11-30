@@ -5111,9 +5111,15 @@ class CorpusNodeEpisodesRequest(BaseModel):
 class CorpusNodeEpisodeItem(BaseModel):
     """One episode whose bridge references the requested CIL id."""
 
-    gi_relative_path: str
-    kg_relative_path: str
-    bridge_relative_path: str
+    gi_relative_path: str | None = Field(
+        description="Null when the corpus is served from rows: there is no file."
+    )
+    kg_relative_path: str | None = Field(
+        description="Null when the corpus is served from rows: there is no file."
+    )
+    bridge_relative_path: str | None = Field(
+        description="Null when the corpus is served from rows: there is no file."
+    )
     episode_id: str | None = None
     # From the catalog row, so a rail lists the episode without reading its files.
     episode_title: str | None = None
