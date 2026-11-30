@@ -72,6 +72,12 @@ from podcast_scraper.db.importers.corpus_enrichments import import_enrichments
 from podcast_scraper.db.importers.corpus_fingerprints import import_fingerprints
 from podcast_scraper.db.importers.corpus_groupings import import_groupings
 from podcast_scraper.db.importers.corpus_kg import import_kg, KgWritten, read_kg
+from podcast_scraper.db.importers.corpus_meta import import_corpus_meta
+from podcast_scraper.db.importers.podcast_modules import (
+    import_item_sidecars,
+    import_podcast_modules,
+    read_time_maps,
+)
 from podcast_scraper.db.schema import content_items, item_cards, sources
 from podcast_scraper.languages import episode_language
 from podcast_scraper.publishers import load_registry, Registry
@@ -97,8 +103,14 @@ class ImportReport:
     group_members: int = 0
     enrichment_outputs: int = 0
     entity_pairs: int = 0
+    word_timings: int = 0
+    ad_maps: int = 0
+    sidecars: int = 0
+    meta_keys: int = 0
     by_kind: collections.Counter[str] = field(default_factory=collections.Counter)
     refused: list[tuple[str, str]] = field(default_factory=list)
+    #: Optional per-item files left out, with why; their item was imported.
+    skipped: list[tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -201,10 +213,25 @@ def _own_str(doc: Mapping[str, Any], name: str) -> Optional[str]:
     return value if isinstance(value, str) and value else None
 
 
-def _write_documents(conn: Connection, item_id: int, member: _Member) -> tuple[int, int, str]:
+def _write_sidecars(
+    conn: Connection, item_id: int, member: _Member, time_map: Any
+) -> tuple[int, list[str]]:
+    """An episode's ``item_sidecars`` rows and skipped sidecars (:func:`import_item_sidecars`);
+    none for news."""
+    if is_news(member.doc):
+        return 0, []
+    directory, base = _transcripts_of(member)
+    return import_item_sidecars(conn, item_id, directory, base, member.path, time_map)
+
+
+def _write_documents(
+    conn: Connection, item_id: int, member: _Member
+) -> tuple[int, int, str, tuple[int, int]]:
+    """``(documents, segments, kind, (word timing rows, ad map rows))`` written for the item."""
     directory, base = _transcripts_of(member)
     if not directory.is_dir():
-        return 0, 0, ""
+        return 0, 0, "", (0, 0)
+    modules = (0, 0)
     if is_news(member.doc):
         files = transcript_files(directory, base, member.doc.get("language"))
         written = import_documents(
@@ -221,8 +248,9 @@ def _write_documents(conn: Connection, item_id: int, member: _Member) -> tuple[i
     else:
         files = transcript_files(directory, base, episode_language(dict(member.doc)))
         written = import_documents(conn, item_id, files)
+        modules = import_podcast_modules(conn, item_id, files, written)
         kind = TRANSCRIPT
-    return len(written), sum(d.segments for d in written), kind
+    return len(written), sum(d.segments for d in written), kind, modules
 
 
 def _upsert_item(conn: Connection, row: dict[str, Any]) -> int:
@@ -281,6 +309,7 @@ def import_corpus(
     report = ImportReport()
     members, report.refused = _members(root)
     registry = registry if registry is not None else load_registry()
+    time_maps = read_time_maps(root)
 
     sources_by_relpath: dict[str, int] = {}
     by_source: dict[str, list[_Member]] = collections.defaultdict(list)
@@ -318,7 +347,10 @@ def import_corpus(
                 # from its items' source_attrs, so an imported item must carry its own.
                 item["source_attrs"] = source_attrs(member.doc, registry=registry)
                 item_id = _upsert_item(conn, item)
-                documents, segments, kind = _write_documents(conn, item_id, member)
+                documents, segments, kind, modules = _write_documents(conn, item_id, member)
+                sidecars, skipped = _write_sidecars(
+                    conn, item_id, member, time_maps.get(member.relpath)
+                )
                 mark_has_transcript(conn, item_id)
                 report.cards += _write_card(conn, root, member, item_id, item)
                 written_kg = _write_kg(conn, member, item_id, item)
@@ -330,6 +362,10 @@ def import_corpus(
             report.items += 1
             report.documents += documents
             report.segments += segments
+            report.word_timings += modules[0]
+            report.ad_maps += modules[1]
+            report.sidecars += sidecars
+            report.skipped.extend((member.relpath, why) for why in skipped)
             if written_kg is not None:
                 report.entities += written_kg.entities
                 report.entity_edges += written_kg.edges
@@ -339,11 +375,20 @@ def import_corpus(
     fingerprints = import_fingerprints(conn, root, sources_by_relpath)
     report.fingerprints = fingerprints.rows
     report.refused.extend(fingerprints.refused)
+    meta = import_corpus_meta(conn, root)
+    report.meta_keys = len(meta.keys)
+    report.refused.extend(meta.refused)
     if derived:
         from podcast_scraper import stage_hooks
 
         stage_hooks.corpus_rows_imported(conn, root)
         _write_derived(conn, root, sources_by_relpath, report)
+    if report.items:
+        from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+        # An item's KG rows are replaced, not compared, so an equal item row can still carry
+        # new nodes: the catalog token reads the revision, and the KG index is cached on it.
+        bump_corpus_revision(conn)
     return report
 
 

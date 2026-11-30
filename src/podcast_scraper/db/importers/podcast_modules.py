@@ -1,0 +1,204 @@
+"""A podcast transcript's word timings and an ad-free transcript's ad map, imported beside its
+documents (s-modules, corpus_0023).
+
+The documents import keeps a segment's text and times; the words inside a ``.segments.json``
+entry and the ad map beside an ad-free base are stored evidence that diarization and the ad-cut
+migrations read. Each is one row per document, written in the caller's transaction, and left as
+it is when an equal row is already there.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Mapping, Optional, Sequence
+
+from sqlalchemy import and_, bindparam, insert, select
+from sqlalchemy.engine import Connection
+from sqlalchemy.exc import DataError
+
+from podcast_scraper.db.importers.corpus_documents import (
+    DocumentRefused,
+    ImportedDocument,
+    read_segments,
+    TranscriptFile,
+)
+from podcast_scraper.db.schema import item_sidecars, podcast_ad_maps, podcast_word_timings
+from podcast_scraper.document_cut import seconds_to_ms
+
+RAW = "raw"
+ADFREE = "adfree"
+
+
+def _word(entry: Mapping[str, Any]) -> list[Any]:
+    return [
+        seconds_to_ms(entry.get("start")),
+        seconds_to_ms(entry.get("end")),
+        entry.get("word"),
+        entry.get("probability"),
+    ]
+
+
+def file_words(segments: Optional[Sequence[Any]]) -> Optional[list[list[list[Any]]]]:
+    """One list of words per entry of a ``.segments.json``, in file order; ``None`` when no entry
+    carries words."""
+    if not segments:
+        return None
+    out: list[list[list[Any]]] = []
+    for segment in segments:
+        words = segment.get("words") if isinstance(segment, Mapping) else None
+        out.append([_word(w) for w in words or [] if isinstance(w, Mapping)])
+    return out if any(out) else None
+
+
+def ad_map_path(adfree_body: Path) -> Path:
+    """``<base>.adfree.admap.json`` beside ``<base>.adfree.txt``."""
+    return adfree_body.with_name(adfree_body.name[: -len(".txt")] + ".admap.json")
+
+
+class NotStorable(DocumentRefused):
+    """A value JSONB cannot hold (NaN, Infinity, ``\\u0000``, a lone surrogate)."""
+
+
+def _store(
+    conn: Connection, table: Any, column: str, key: Mapping[str, Any], value: Any, what: str
+) -> bool:
+    """Insert ``value`` as ``key``'s row; ``False`` when the stored row holds an equal value, as
+    Postgres compares JSONB (a float it returns as an integer is not a change). Raises
+    :class:`DocumentRefused` on a row that differs or a value JSONB cannot hold (NaN, Infinity,
+    ``\\u0000``, a lone surrogate), so the caller's savepoint refuses only this item."""
+    where = and_(*(table.c[k] == v for k, v in key.items()))
+    try:
+        # A typed bind: a bare None would compile to IS NULL, which a stored JSON null is not.
+        probe = table.c[column] == bindparam(None, value, type_=table.c[column].type)
+        same = conn.execute(select(probe).where(where)).first()
+        if same is None:
+            conn.execute(insert(table).values(**key, **{column: value}))
+            return True
+    except DataError as exc:
+        raise NotStorable(f"{what}: JSONB cannot hold it: {exc.orig}") from exc
+    if not same[0]:
+        raise DocumentRefused(f"{what} already has another value")
+    return False
+
+
+def _put(conn: Connection, table: Any, column: str, key: Mapping[str, int], value: Any) -> bool:
+    return _store(
+        conn, table, column, key, value, f"document {key['document_id']}'s {table.name} row"
+    )
+
+
+#: ``item_sidecars`` kinds read whole from a file beside the raw transcript, by suffix.
+TRANSCRIPT_SIDECARS = {
+    "asr": ".asr.json",
+    "speaker_diagnostics": ".speakers.diagnostics.json",
+    "turns": ".turns.json",
+    "translation": ".translation.json",
+}
+TIME_MAPS_FILE = "audio_time_maps.json"
+
+
+def read_time_maps(corpus_root: Path) -> dict[str, Any]:
+    """``audio_time_maps.json`` at the corpus root, by episode metadata path; ``{}`` when absent.
+    A file that is not a JSON object refuses the whole import: its maps would be lost."""
+    path = Path(corpus_root) / TIME_MAPS_FILE
+    if not path.is_file():
+        return {}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValueError(f"{TIME_MAPS_FILE}: not JSON: {exc}") from exc
+    if not isinstance(doc, dict):
+        raise ValueError(f"{TIME_MAPS_FILE}: not an object")
+    return doc
+
+
+def _put_sidecar(conn: Connection, item_id: int, kind: str, body: Any) -> bool:
+    key = {"item_id": item_id, "kind": kind}
+    return _store(conn, item_sidecars, "body", key, body, f"item {item_id}'s {kind} sidecar")
+
+
+def _json_file(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise DocumentRefused(f"{path.name}: not JSON: {exc}") from exc
+
+
+def import_item_sidecars(
+    conn: Connection,
+    item_id: int,
+    transcripts: Path,
+    base: str,
+    metadata_path: Path,
+    time_map: Optional[Any] = None,
+) -> tuple[int, list[str]]:
+    """Write an episode's sidecars as ``item_sidecars`` rows, one per kind, each the file's JSON
+    whole: the four of :data:`TRANSCRIPT_SIDECARS` beside ``<transcripts>/<base>.txt``, the
+    ``context`` beside its metadata, and its entry of ``audio_time_maps.json``. A missing file
+    writes nothing; ``audioref`` waits for its smaller form (Common's #121). Returns the rows
+    written and the sidecars skipped, with why: one that is not JSON or holds a value JSONB
+    cannot is skipped in its own savepoint and the episode kept, as the files serve it with that
+    sidecar's surface empty. Raises :class:`DocumentRefused` on a row that differs from the
+    stored one."""
+    found: list[tuple[str, Path]] = [
+        (kind, transcripts / f"{base}{suffix}") for kind, suffix in TRANSCRIPT_SIDECARS.items()
+    ]
+    context = metadata_path.with_name(metadata_path.name.replace(".metadata.json", ".context.json"))
+    if context != metadata_path:
+        found.append(("context", context))
+    bodies: list[tuple[str, Any]] = []
+    skipped: list[str] = []
+    for kind, path in found:
+        if not path.is_file():
+            continue
+        try:
+            bodies.append((kind, _json_file(path)))
+        except DocumentRefused as exc:
+            skipped.append(f"{kind} sidecar: {exc}")
+    if time_map is not None:
+        bodies.append(("audio_time_map", time_map))
+    written = 0
+    for kind, body in bodies:
+        savepoint = conn.begin_nested()
+        try:
+            written += _put_sidecar(conn, item_id, kind, body)
+        except NotStorable as exc:
+            savepoint.rollback()
+            skipped.append(f"{kind} sidecar: {exc}")
+            continue
+        except BaseException:
+            savepoint.rollback()
+            raise
+        savepoint.commit()
+    return written, skipped
+
+
+def import_podcast_modules(
+    conn: Connection,
+    item_id: int,
+    files: Sequence[TranscriptFile],
+    written: Sequence[ImportedDocument],
+) -> tuple[int, int]:
+    """Write the word timings of the raw transcript and the ad map of the ad-free one;
+    ``(word timing rows, ad map rows)`` written. ``written`` is ``import_documents``'s result for
+    ``files``, in the same order. Raises :class:`DocumentRefused` on a row that differs from one
+    already stored, or an ad map that is not JSON."""
+    timings = ad_maps = 0
+    for file, document in zip(files, written):
+        key = {"item_id": item_id, "document_id": document.document_id}
+        if file.variant == RAW:
+            words = file_words(read_segments(file.segments_path))
+            if words is not None and _put(conn, podcast_word_timings, "words", key, words):
+                timings += 1
+        elif file.variant == ADFREE:
+            path = ad_map_path(file.path)
+            if not path.is_file():
+                continue
+            try:
+                body = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError as exc:
+                raise DocumentRefused(f"{path.name}: not JSON: {exc}") from exc
+            if _put(conn, podcast_ad_maps, "body", key, body):
+                ad_maps += 1
+    return timings, ad_maps

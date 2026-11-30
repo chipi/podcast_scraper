@@ -62,6 +62,7 @@ from podcast_scraper.db.schema import (
     cluster_members,
     clusters,
     content_items,
+    corpus_meta,
     corpus_revision,
     documents,
     enrichment_builds,
@@ -371,7 +372,8 @@ def catalog_items(conn: Connection, content_types: Collection[str]) -> list[dict
 
 def item_type_attrs(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, Any]]:
     """``item_id``, ``slug`` and ``type_attrs`` (an episode's ``media_url``, ``media_type``,
-    ``media_id`` and transcript path) of these items, any ``served``: one item's media without
+    ``media_id``, episode number and licence, as ``corpus_rows._podcast_type_attrs`` writes them;
+    no transcript path) of these items, any ``served``: one item's media without
     the whole :func:`catalog_items` (the Player's audio source and detail routes). Unknown ids
     are left out. One statement."""
     keys = _keys(item_ids, "item ids")
@@ -811,6 +813,21 @@ def revision(conn: Connection) -> int:
     keys on in place of file times (0 before the first write). One statement."""
     found = conn.execute(select(corpus_revision.c.revision)).scalar_one_or_none()
     return int(found or 0)
+
+
+def corpus_meta_values(conn: Connection, keys: Collection[str]) -> dict[str, dict[str, Any]]:
+    """The ``corpus_meta`` rows of these keys (``interest_index``, ``corpus_manifest``,
+    ``ad_signatures``, ...), key to ``value`` and ``updated_at``; a missing key is left out.
+    ``updated_at`` is the reader's cache token for that document. One statement."""
+    wanted = sorted(set(keys))
+    if not wanted:
+        return {}
+    rows = conn.execute(
+        select(corpus_meta.c.key, corpus_meta.c.value, corpus_meta.c.updated_at).where(
+            corpus_meta.c.key.in_(wanted)
+        )
+    ).mappings()
+    return {r["key"]: {"value": r["value"], "updated_at": r["updated_at"]} for r in rows}
 
 
 _ENRICHMENT = (

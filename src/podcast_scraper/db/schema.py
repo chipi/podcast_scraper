@@ -1347,6 +1347,40 @@ audio_fingerprints = Table(
     Index("audio_fingerprints_item_idx", "item_id"),
 )
 
+
+def _document_fkey(name: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["item_id", "document_id"],
+        ["documents.item_id", "documents.document_id"],
+        name=name,
+        ondelete="CASCADE",
+    )
+
+
+# corpus_0023: a raw podcast transcript's word timings, one list per entry of its
+# ``.segments.json`` in file order (a cut does not keep one ``segments`` row per entry), each word
+# ``[start_ms, end_ms, text, probability]``.
+podcast_word_timings = Table(
+    "podcast_word_timings",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("document_id", BigInteger, nullable=False),
+    Column("words", JSONB, nullable=False),
+    PrimaryKeyConstraint("item_id", "document_id", name="podcast_word_timings_pkey"),
+    _document_fkey("podcast_word_timings_document_fkey"),
+)
+
+# corpus_0023: an ad-free transcript's ad map (``<base>.adfree.admap.json``), as written.
+podcast_ad_maps = Table(
+    "podcast_ad_maps",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("document_id", BigInteger, nullable=False),
+    Column("body", JSONB, nullable=False),
+    PrimaryKeyConstraint("item_id", "document_id", name="podcast_ad_maps_pkey"),
+    _document_fkey("podcast_ad_maps_document_fkey"),
+)
+
 # The news re-check (CRFC-006 Part B, G7). A source's window in days; a source with no row has a
 # window of 0 and is never re-checked, which is how W9 ships dark.
 news_recheck_sources = Table(

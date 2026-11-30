@@ -491,7 +491,7 @@ finding.
   - a test pinning that the undo leaves a row that was there before the seed.
 - The first two change the migration, so it was re-gated on the commit holding them.
 
-**Outcome (2026-11-30):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 124472e2 (clean tree; revision R1, re-gated in section 7, every number and plan equal to the 3a525cc59 report the first reviewer read): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome cbaa801ccc756214d0c441cd28bbe812fe164cd32b0625944da7b73a0c16cc96. It replaces outcomes 41ce3cc6 (3a525cc59) and 7a8bfac6 (0526a14a), each made stale by a later code change.
+**Outcome (2026-11-30):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 01cad3e4 (clean tree; #2709's head, which changes the import closure and not the migration; every number and the plan equal to the 124472e2 report of revision R1, only code.sha, code_digest and measured_at differ): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome 13020449fd52c7b98cf140ebc7e490a041c8a15f42c6dcae3d794aba394b5885. It replaces outcomes 41ce3cc6 (3a525cc59), 7a8bfac6 (0526a14a) and cbaa801c (124472e2), each made stale by a later code change. Until 0055 is applied on prod and recorded landed, every merge into its import closure carries a re-gate like this one (operator, 2026-11-30).
 `make ci-fast` on 5aa9fbb1c, the commit holding the first outcome: `MAKE_EXIT=0`, `11578 passed, 86 skipped` (log `/work/closelistening/.pytest-tmp/ci-fast-0055-5aa9fbb1.log`).
 
 ## 9. Operator review
