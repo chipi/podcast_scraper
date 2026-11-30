@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
@@ -72,4 +73,40 @@ def test_the_corpus_import_writes_them_and_counts_them(
     (run / "0001 - One.metadata.json").write_text(json.dumps(_episode()), "utf-8")
     report = import_corpus(conn, root, registry=Registry(publishers=()))
     assert (report.meta_keys, report.refused) == (2, [])
+    conn.rollback()
+
+
+@pytest.mark.parametrize("text", ['{"a": NaN}', '{"a": -Infinity}', '{"a": "x\\u0000"}'])
+def test_a_value_jsonb_cannot_hold_is_refused_and_the_other_keys_are_written(
+    conn: Connection, tmp_path: Path, text: str  # noqa: F811
+) -> None:
+    root = _root(tmp_path)
+    (root / "overrides.json").write_text(text, "utf-8")
+    written = import_corpus_meta(conn, root)
+    assert sorted(written.keys) == ["corpus_manifest", "interest_index"]
+    assert [r for r, _ in written.refused] == ["overrides.json"]
+    assert "JSONB cannot hold it" in written.refused[0][1]
+    assert set(intents.corpus_meta_values(conn, ["corpus_manifest", "overrides"])) == {
+        "corpus_manifest"
+    }
+    conn.rollback()
+
+
+def test_a_float_postgres_returns_as_an_integer_is_not_a_change(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    root = _root(tmp_path)
+    (root / "overrides.json").write_text(json.dumps({"big": 1e23}), "utf-8")
+    import_corpus_meta(conn, root)
+    again = import_corpus_meta(conn, root)
+    assert (again.keys, again.refused) == ([], [])
+    conn.rollback()
+
+
+def test_the_time_maps_are_not_a_corpus_meta_key(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    root = _root(tmp_path)
+    (root / "audio_time_maps.json").write_text("{}", "utf-8")
+    assert "audio_time_maps" not in import_corpus_meta(conn, root).keys
     conn.rollback()
