@@ -1468,7 +1468,10 @@ def person_group_members(conn: Connection, canonical_ids: Sequence[str]) -> list
 
 
 def topic_insights(
-    conn: Connection, topic_ids: Sequence[str], insight_types: Optional[Collection[str]] = None
+    conn: Connection,
+    topic_ids: Sequence[str],
+    insight_types: Optional[Collection[str]] = None,
+    limit: Optional[int] = None,
 ) -> list[dict[str, Any]]:
     """The insights ABOUT these topics (written ids; each resolves to every member of its
     canonical) that a surface may see (``graph._insight_ok``, D5.1), of ``insight_types`` when
@@ -1482,7 +1485,15 @@ def topic_insights(
     ABOUT here is the corpus's stored edge, which the GI writer sets as "the insight's episode
     carries this KG topic" (Common's topic alignment adds it for every KG topic of the episode,
     and 77 of 1.74M edges carry a confidence), not "the insight is about it": a topic's insights
-    are the ones of the episodes that have the topic. One statement."""
+    are the ones of the episodes that have the topic. One statement.
+
+    ``limit`` keeps the first rows of that order (newest item first, then ``rank`` and insight
+    id), none for ``None``. A topic on most of the corpus has an insight on most of its items
+    (1,938 rows for the drill database's busiest), so a caller that serves such a topic passes
+    a ``limit``, and one that must not serve an umbrella leaves it out itself (:func:`umbrella`);
+    this intent does neither on its own."""
+    if limit is not None and limit < 1:
+        raise ValueError(f"limit {limit} is not at least 1")
     keys = _keys(topic_ids, "topic ids")
     if not keys:
         return []
@@ -1532,6 +1543,8 @@ def topic_insights(
             i.c.insight_id,
         )
     )
+    if limit is not None:
+        statement = statement.limit(limit)
     return _with_attribution(_rows(conn, statement))
 
 

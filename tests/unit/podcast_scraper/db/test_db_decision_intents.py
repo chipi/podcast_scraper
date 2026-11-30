@@ -547,6 +547,13 @@ def test_topic_insights_are_those_about_the_canonical_topic_with_the_visibility_
         (r["natural_id"]) for r in intents.topic_insights(conn, ["topic:ai"], ["question"])
     ] == ["insight:n3"]
     assert intents.topic_insights(conn, []) == []
+    # A limit keeps the newest: the umbrella-sized topic's caller asks for a page, not every row.
+    assert [r["natural_id"] for r in intents.topic_insights(conn, ["topic:ai"], limit=1)] == [
+        "insight:n1"
+    ]
+    assert len(intents.topic_insights(conn, ["topic:ai"], limit=5)) == 2
+    with pytest.raises(ValueError):
+        intents.topic_insights(conn, ["topic:ai"], limit=0)
     conn.rollback()
 
 
