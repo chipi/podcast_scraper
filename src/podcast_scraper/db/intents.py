@@ -407,21 +407,32 @@ def entity_id_map(conn: Connection, types: Collection[str]) -> dict[str, str]:
     return {written: joined for written, joined in conn.execute(statement).all()}
 
 
-#: ``entities.type`` to the KG 3.0 node type it was written from (``importers.corpus_kg``).
+#: ``entities.type`` to the KG 3.0 node type it was written from (``importers.corpus_kg``). The
+#: importer writes only these four, so a new type is a ``KeyError`` here, not a guessed node.
 KG_NODE_TYPES = {"person": "Person", "org": "Organization", "topic": "Topic", "object": "Object"}
 
 
-def kg_item_nodes(conn: Connection) -> dict[int, list[dict[str, Any]]]:
-    """Every served item with a KG, item id to its entity nodes as its KG file holds them:
+def kg_item_nodes(
+    conn: Connection, content_types: Collection[str]
+) -> dict[int, list[dict[str, Any]]]:
+    """Every served item of these content types with a KG (the catalog's types,
+    :func:`catalog_items`), item id to its entity nodes as its KG file holds them:
     ``{"id": written id, "type": KG node type, "properties": the node's own properties in this
     item}``, in the file's node order (``item_nodes.position``). The corpus-wide KG index's rows
     form (Player G2): it is built once per catalog token over every KG item, so it takes no keys.
-    One statement."""
+    One statement, none for no types."""
+    types = sorted(content_types)
+    if not types:
+        return {}
     statement = (
         select(item_nodes.c.item_id, entities.c.natural_id, entities.c.type, item_nodes.c.props)
         .join(entities, entities.c.entity_id == item_nodes.c.entity_id)
         .join(content_items, content_items.c.item_id == item_nodes.c.item_id)
-        .where(content_items.c.served > 0, content_items.c.has_kg.is_(True))
+        .where(
+            content_items.c.served > 0,
+            content_items.c.has_kg.is_(True),
+            content_items.c.content_type.in_(types),
+        )
         .order_by(item_nodes.c.item_id, item_nodes.c.position)
     )
     out: dict[int, list[dict[str, Any]]] = {}

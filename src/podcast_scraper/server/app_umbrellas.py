@@ -47,7 +47,8 @@ def corpus_episode_topics(root: Path) -> list[frozenset[str]]:
 
     def build() -> list[frozenset[str]]:
         # Served from rows, an episode's nodes are its item_nodes rows: the same Topic nodes the
-        # file holds, with no filler filter here either (the index's own rule differs).
+        # file holds, with no filler filter, as the file path here has none (the index filters filler through
+        # entities_from_kg).
         by_item = served_kg_nodes() if corpus_served_from_rows() else None
         out: list[frozenset[str]] = []
         for r in cached_catalog(root):
