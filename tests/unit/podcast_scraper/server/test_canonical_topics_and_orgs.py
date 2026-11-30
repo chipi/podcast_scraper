@@ -11,6 +11,7 @@ import pytest
 from podcast_scraper.identity.display import plain_display
 from podcast_scraper.server import app_umbrellas, kg_index
 from podcast_scraper.server.schemas import AppEntity, AppTopic
+from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 
 
 def _org(n: str) -> AppEntity:
@@ -61,21 +62,18 @@ def _episodes(*sets: set[str]) -> list[frozenset[str]]:
     return [frozenset(s) for s in sets]
 
 
-def test_an_umbrella_topic_is_counted_by_its_canonical_id_and_listed_under_every_id(
+def test_from_files_a_topic_written_under_two_ids_is_two_topics_for_the_umbrella_guard(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Ten episodes name the topic as ``topic:a``, eight as ``topic:a-alias``: 18 of 20 under one
-    id, though neither id alone reaches nine tenths."""
+    """Ten episodes name the topic as ``topic:a``, eight as ``topic:a-alias``: neither id alone
+    reaches nine tenths. The files hold one id per topic as written; served from rows the topic
+    is ``intents.umbrella``'s (below)."""
     episodes = _episodes(*([{"topic:a"}] * 10 + [{"topic:a-alias"}] * 8 + [{"topic:z"}] * 2))
     monkeypatch.setattr(app_umbrellas, "corpus_episode_topics", lambda _root: episodes)
     from podcast_scraper.search import groupings
 
     monkeypatch.setattr(groupings, "theme_map_by_topic", lambda _root: {})
     monkeypatch.setattr(groupings, "storyline_map_by_topic", lambda _root: {})
-
-    monkeypatch.setattr(app_umbrellas, "_canonical_topics", lambda: {"topic:a-alias": "topic:a"})
-    assert app_umbrellas.umbrella_tokens(tmp_path / "rows") == {"topic:a", "topic:a-alias"}
-
     monkeypatch.setattr(app_umbrellas, "_canonical_topics", lambda: {})
     assert app_umbrellas.umbrella_tokens(tmp_path / "files") == frozenset()
 
@@ -166,3 +164,79 @@ def test_the_rows_scan_of_a_topic_matches_a_written_id_and_its_canonical_alike(
     assert by_alias == by_canonical
     [(_, _, topics)] = by_alias
     assert [(t.id, t.label) for t in topics] == [("topic:ai", "Artificial Intelligence")]
+
+
+def _rows_umbrella_fixture(monkeypatch: pytest.MonkeyPatch, conn: Any) -> set[int]:  # noqa: F811
+    """The data layer's fixture (20 served KG items, 18 carrying topic:u under two written ids),
+    served to ``app_umbrellas`` as the ``corpus_ro`` engine would."""
+    from contextlib import contextmanager
+
+    from sqlalchemy import insert
+
+    from podcast_scraper.db import engines
+    from podcast_scraper.db.schema import item_nodes
+    from tests.unit.podcast_scraper.db.test_db_corpus import _item, _source
+    from tests.unit.podcast_scraper.db.test_db_intents import _typed
+
+    source = _source(conn)
+    topic = _typed(conn, "topic:u", "topic", "U")
+    alias = _typed(conn, "topic:u-alias", "topic", "U again", canonical_id=topic)
+    for k in range(20):
+        item = _item(conn, source, str(k), served=1, has_kg=True)
+        if k < 18:
+            conn.execute(
+                insert(item_nodes),
+                [
+                    {"item_id": item, "entity_id": topic, "position": 0},
+                    {"item_id": item, "entity_id": alias, "position": 1},
+                ],
+            )
+
+    @contextmanager
+    def served(_engine: Any) -> Any:
+        yield conn
+
+    monkeypatch.setattr(engines, "read_connection", served)
+    monkeypatch.setattr(engines, "corpus_ro_engine", lambda: None)
+    monkeypatch.setattr("podcast_scraper.db.settings.corpus_served_from_rows", lambda: True)
+    monkeypatch.setattr(app_umbrellas, "corpus_episode_topics", lambda _root: [])
+    # The rows token is the catalog's, held for seconds across tests and read through the real
+    # engine: not what this test is about.
+    monkeypatch.setattr(app_umbrellas.perf_cache, "corpus_mtime", lambda _root: 1.0)
+    from podcast_scraper.search import groupings
+
+    monkeypatch.setattr(groupings, "theme_map_by_topic", lambda _root: {})
+    monkeypatch.setattr(groupings, "storyline_map_by_topic", lambda _root: {})
+    monkeypatch.setattr(
+        app_umbrellas, "_canonical_topics", lambda: {"topic:u-alias": "topic:u"}, raising=False
+    )
+    return {topic}
+
+
+def test_served_from_rows_the_umbrella_topics_are_the_data_layers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, conn: Any  # noqa: F811
+) -> None:
+    from podcast_scraper.db import intents
+
+    expected_ids = _rows_umbrella_fixture(monkeypatch, conn)
+    assert intents.umbrella(conn) == expected_ids
+    assert app_umbrellas.umbrella_tokens(tmp_path / "rows-parity") == {"topic:u", "topic:u-alias"}
+    conn.rollback()
+
+
+def test_a_failing_corpus_ro_is_logged_not_swallowed_by_the_umbrella_guard(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    from podcast_scraper.db import engines
+
+    def refuse() -> None:
+        raise RuntimeError("corpus_ro is down")
+
+    monkeypatch.setattr("podcast_scraper.db.settings.corpus_served_from_rows", lambda: True)
+    monkeypatch.setattr(engines, "corpus_ro_engine", refuse)
+    monkeypatch.setattr(app_umbrellas, "corpus_episode_topics", lambda _root: [])
+    monkeypatch.setattr(app_umbrellas, "_canonical_topics", lambda: {})
+    monkeypatch.setattr(app_umbrellas.perf_cache, "corpus_mtime", lambda _root: 1.0)
+    with caplog.at_level("WARNING"):
+        assert app_umbrellas.umbrella_tokens(tmp_path / "rows-down") == frozenset()
+    assert "corpus_ro is down" in caplog.text

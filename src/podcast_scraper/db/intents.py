@@ -1373,6 +1373,19 @@ def umbrella(conn: Connection, content_types: Collection[str] = PODCAST_ONLY) ->
     return {int(entity_id) for (entity_id,) in conn.execute(statement).all()}
 
 
+def umbrella_natural_ids(
+    conn: Connection, content_types: Collection[str] = PODCAST_ONLY
+) -> set[str]:
+    """The written ids (``topic:...``) of the umbrellas of :func:`umbrella`: each umbrella's
+    canonical and every alias of it, for a surface that still holds written ids. Two statements,
+    three with an umbrella."""
+    ids = umbrella(conn, content_types)
+    if not ids:
+        return set()
+    statement = select(entities.c.natural_id).where(entities.c.canonical_id.in_(sorted(ids)))
+    return {natural_id for (natural_id,) in conn.execute(statement).all()}
+
+
 def related_topics(
     conn: Connection, topic_id: str, limit: int = 20, *, exclude: Collection[int] = ()
 ) -> list[dict[str, Any]]:
