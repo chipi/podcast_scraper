@@ -173,14 +173,14 @@
     {
       "id": "quote:a9f74f0a2708c66d",
       "properties": {
-        "char_end": 2321,
-        "char_start": 2157,
+        "char_end": 2028,
+        "char_start": 1864,
         "episode_id": "ep-d005b87f4d3b1c0e",
         "speaker_id": "person:speaker-02",
         "text": "Sure. Service intervals for the suspension are a decision made by the risk management team. If you ignore that, you'll have to rebuild it from scratch a year later.",
         "timestamp_end_ms": 145824,
         "timestamp_start_ms": 135379,
-        "transcript_ref": "transcripts/p13_e03.txt",
+        "transcript_ref": "transcripts/p13_e03.adfree.txt",
         "translation": {
           "en_sha256": "713ea00460310975f1b53133d8e46376e70e16ec5984cf8ac3fe556e5b9489db",
           "model": "google/translategemma-12b-it",
@@ -204,14 +204,14 @@
     {
       "id": "quote:017de168433460cf",
       "properties": {
-        "char_end": 3928,
-        "char_start": 3857,
+        "char_end": 3436,
+        "char_start": 3365,
         "episode_id": "ep-d005b87f4d3b1c0e",
         "speaker_id": "person:speaker-01",
         "text": "That fits.\nThat works.\nThat's perfect.\nThat's right.\nThat's a good fit.",
         "timestamp_end_ms": 248637,
         "timestamp_start_ms": 247910,
-        "transcript_ref": "transcripts/p13_e03.txt",
+        "transcript_ref": "transcripts/p13_e03.adfree.txt",
         "translation": {
           "en_sha256": "713ea00460310975f1b53133d8e46376e70e16ec5984cf8ac3fe556e5b9489db",
           "model": "google/translategemma-12b-it",
@@ -228,14 +228,14 @@
     {
       "id": "quote:a9f55f79097b88ca",
       "properties": {
-        "char_end": 4420,
-        "char_start": 4255,
+        "char_end": 3928,
+        "char_start": 3763,
         "episode_id": "ep-d005b87f4d3b1c0e",
         "speaker_id": "person:speaker-02",
         "text": "That's how I see it. The service intervals for the suspension are a decision made by the risk management team. I have observed this pattern in three different teams.",
         "timestamp_end_ms": 276240,
         "timestamp_start_ms": 265728,
-        "transcript_ref": "transcripts/p13_e03.txt",
+        "transcript_ref": "transcripts/p13_e03.adfree.txt",
         "translation": {
           "en_sha256": "713ea00460310975f1b53133d8e46376e70e16ec5984cf8ac3fe556e5b9489db",
           "model": "google/translategemma-12b-it",

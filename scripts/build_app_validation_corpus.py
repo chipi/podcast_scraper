@@ -1339,14 +1339,13 @@ def authored_quote_anchor(
     return anchor
 
 
-def anchor_quote_spans(gi: dict[str, Any], body: str) -> int:
-    """Point every Quote's span at its text in ``body``; returns the count moved.
+def anchor_quote_spans(gi: dict[str, Any], bodies: dict[str, str]) -> int:
+    """Point every Quote's span at its text in the body its ``transcript_ref`` names; count moved.
 
-    A span is what slices ``body`` to the quote's text, so it is found there rather than carried
-    from whichever text the quote was cut from: a translated episode's quotes are cut from the
-    ad-free English body, and the transcript the corpus serves is the full render, minutes longer.
-    The occurrence nearest the old ``char_start`` wins. A quote whose text is nowhere in ``body``
-    raises: the fixture is wrong and a silent offset would hide it.
+    ``bodies`` maps a ref to that body's text. A span is what slices the declared body to the
+    quote's text, so it is found there rather than carried from whichever text the quote was cut
+    from. The occurrence nearest the old ``char_start`` wins. A quote whose text is nowhere in its
+    body, or whose ref has no body, raises: the fixture is wrong and a silent offset would hide it.
     """
     moved = 0
     for node in gi.get("nodes", []):
@@ -1354,6 +1353,7 @@ def anchor_quote_spans(gi: dict[str, Any], body: str) -> int:
             continue
         props = node["properties"]
         text, start = str(props["text"]), int(props.get("char_start") or 0)
+        body = bodies[str(props["transcript_ref"])]
         if body[start : start + len(text)] == text:
             continue
         at, found = [], body.find(text)
@@ -1368,10 +1368,12 @@ def anchor_quote_spans(gi: dict[str, Any], body: str) -> int:
     return moved
 
 
-def _anchor_written_gi(gi_path: Path, transcript_path: Path) -> None:
-    """Re-anchor a written GI's quotes in the transcript file the corpus serves."""
+def _anchor_written_gi(gi_path: Path, run_dir: Path) -> None:
+    """Re-anchor a written GI's quotes in the transcript files their refs name."""
     gi = json.loads(gi_path.read_text(encoding="utf-8"))
-    if anchor_quote_spans(gi, transcript_path.read_text(encoding="utf-8")):
+    refs = {n["properties"]["transcript_ref"] for n in gi["nodes"] if n["type"] == "Quote"}
+    bodies = {r: (run_dir / r).read_text(encoding="utf-8") for r in refs}
+    if anchor_quote_spans(gi, bodies):
         gi_path.write_text(json.dumps(gi, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
@@ -2682,7 +2684,11 @@ def main() -> int:
                 # and an insight's own filters already keep ads and non-person voices out.
                 quote_segments=en_segments or offset_segs,
                 roster=roster,
-                transcript_ref=transcript_run_rel,
+                # A translated episode's quotes are cut from the English ad-free body (D-44), so
+                # that body is the ref: the quote's document variant is read from the file name.
+                transcript_ref=(
+                    f"transcripts/{ep_label}.adfree.txt" if en_segments else transcript_run_rel
+                ),
                 metadata_relative_path=metadata_rel,
                 duration_seconds=duration_seconds,
             )
@@ -2806,7 +2812,7 @@ def main() -> int:
             # the source body directly), so this is keyed on a captured render existing, not on
             # the episode's language.
             _replay_english_stack(run_tr_dir, ep_label, version)
-            _anchor_written_gi(run_meta_dir / f"{ep_label}.gi.json", run_tr_dir / f"{ep_label}.txt")
+            _anchor_written_gi(run_meta_dir / f"{ep_label}.gi.json", run_tr_dir.parent)
             # Diarization diagnostics next to the transcript — what the diarized-speaker read
             # surfaces (MCP episode_speaker_roster) read (talk-share, roster, host/guest).
             (run_tr_dir / f"{ep_label}.speakers.diagnostics.json").write_text(

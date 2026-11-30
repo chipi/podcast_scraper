@@ -50,15 +50,23 @@ def test_authored_quote_found_verbatim_keeps_its_text() -> None:
     assert _BODY[anchor["char_start"] : anchor["char_end"]] == claim
 
 
+_REF = "transcripts/e.adfree.txt"
+
+
 def _gi(text: str, start: int) -> dict:
-    props = {"text": text, "char_start": start, "char_end": start + len(text)}
+    props = {
+        "text": text,
+        "char_start": start,
+        "char_end": start + len(text),
+        "transcript_ref": _REF,
+    }
     return {"nodes": [{"id": "quote:q", "type": "Quote", "properties": props}]}
 
 
 def test_anchor_quote_spans_moves_a_span_cut_from_a_shorter_body() -> None:
     gi = _gi("Welcome back.", 0)
     body = "Sponsor read. Nora: Welcome back."
-    assert _bavc.anchor_quote_spans(gi, body) == 1
+    assert _bavc.anchor_quote_spans(gi, {_REF: body}) == 1
     p = gi["nodes"][0]["properties"]
     assert body[p["char_start"] : p["char_end"]] == "Welcome back."
 
@@ -66,15 +74,15 @@ def test_anchor_quote_spans_moves_a_span_cut_from_a_shorter_body() -> None:
 def test_anchor_quote_spans_picks_the_occurrence_nearest_the_old_start() -> None:
     gi = _gi("Yes, see.", 300)
     body = "Yes, see. " + "x" * 30 + " Yes, see. " + "y" * 400 + " Yes, see."
-    _bavc.anchor_quote_spans(gi, body)
+    _bavc.anchor_quote_spans(gi, {_REF: body})
     assert gi["nodes"][0]["properties"]["char_start"] == body.rindex("Yes, see.")
 
 
 def test_anchor_quote_spans_leaves_a_slicing_span_alone() -> None:
     gi = _gi("Welcome back.", 6)
-    assert _bavc.anchor_quote_spans(gi, "Nora: Welcome back.") == 0
+    assert _bavc.anchor_quote_spans(gi, {_REF: "Nora: Welcome back."}) == 0
 
 
 def test_anchor_quote_spans_refuses_text_that_is_not_in_the_body() -> None:
     with pytest.raises(ValueError, match="not in the transcript"):
-        _bavc.anchor_quote_spans(_gi("never said", 0), "Nora: Welcome back.")
+        _bavc.anchor_quote_spans(_gi("never said", 0), {_REF: "Nora: Welcome back."})

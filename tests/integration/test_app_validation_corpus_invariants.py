@@ -247,24 +247,23 @@ def _episode_artifacts():
     return out
 
 
-def test_every_quote_slices_its_transcript() -> None:
-    """A Quote's span slices the transcript the episode serves to the quote's text.
+def test_every_quote_slices_the_transcript_its_ref_names() -> None:
+    """A Quote's span slices the body its ``transcript_ref`` declares to the quote's text.
 
-    The GI import refuses a quote whose span does not (``span does not slice to its text``), so a
-    fixture that breaks this is lost under rows while the files still show it. 47 of 178 did.
+    The GI import reads the document variant from that ref's file name and refuses a quote whose
+    span does not slice that document (``span does not slice to its text``), so a fixture that
+    breaks this is lost under rows while the files still show it. 47 of 178 did.
     """
     bad: list[str] = []
     total = 0
     for gi_path in sorted(_V3.glob("feeds/*/run_*/metadata/*.gi.json")):
-        meta = json.loads(
-            gi_path.with_name(gi_path.name.replace(".gi.json", ".metadata.json")).read_text("utf-8")
-        )
-        body = (gi_path.parent.parent / meta["content"]["transcript_file_path"]).read_text("utf-8")
+        run = gi_path.parent.parent
         for node in json.loads(gi_path.read_text("utf-8"))["nodes"]:
             if node["type"] != "Quote":
                 continue
             p = node["properties"]
             total += 1
+            body = (run / p["transcript_ref"]).read_text("utf-8")
             if body[p["char_start"] : p["char_end"]] != p["text"]:
                 bad.append(f"{gi_path.name} {node['id']} {p['char_start']}:{p['char_end']}")
     assert total == 178
