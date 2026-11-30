@@ -1,0 +1,288 @@
+{
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:podcast-flash-0731",
+    "extracted_at": "2026-08-12T06:18:54Z",
+    "document_ref": "transcripts/0003 - The oil reserves dwindle_5d20b36c-a51a-4607-a3b1-4d2770213e79_20260812-061450_285e51f2.adfree.txt",
+    "variant": "adfree"
+  },
+  "nodes": [
+    {
+      "id": "episode:6a0f600080978431dab7fe13",
+      "type": "ContentItem",
+      "properties": {
+        "title": "The oil reserves dwindle",
+        "feed_id": "sha256:bbafc8bf5404721c94cc1e14ee3a14ae0876af05af7aaf00914c3cff28fcf713",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256bbafc8bf5404721c94cc1e14ee3a14ae0876af05af7aaf00914c3cff28fcf713",
+        "published_at": "2026-05-21T20:00:00+00:00"
+      }
+    },
+    {
+      "id": "podcast:sha256bbafc8bf5404721c94cc1e14ee3a14ae0876af05af7aaf00914c3cff28fcf713",
+      "type": "Source",
+      "properties": {
+        "title": "Sha256Bbafc8Bf5404721C94Cc1E14Ee3A14Ae0876Af05Af7Aaf00914C3Cff28Fcf713",
+        "source_kind": "podcast"
+      }
+    },
+    {
+      "id": "topic:oil-reserve-depletion",
+      "type": "Topic",
+      "properties": {
+        "label": "oil reserve depletion",
+        "slug": "oil-reserve-depletion",
+        "description": "The episode discusses how both commercial and government oil reserves are being drawn down during the Iran war, and the risks of running them too low."
+      }
+    },
+    {
+      "id": "topic:oil-futures-curve",
+      "type": "Topic",
+      "properties": {
+        "label": "oil futures curve",
+        "slug": "oil-futures-curve",
+        "description": "The futures curve shows a steep drop from spot prices, which can mislead observers into thinking prices will fall, but it is a hedging tool, not a prediction."
+      }
+    },
+    {
+      "id": "topic:strait-of-hormuz-shipping",
+      "type": "Topic",
+      "properties": {
+        "label": "strait of hormuz shipping",
+        "slug": "strait-of-hormuz-shipping",
+        "description": "Recent passage of tankers through the strait and Iran's new authority to manage traffic are signs of a possible new status quo, but many uncertainties remain."
+      }
+    },
+    {
+      "id": "topic:oil-price-spike-scenarios",
+      "type": "Topic",
+      "properties": {
+        "label": "oil price spike scenarios",
+        "slug": "oil-price-spike-scenarios",
+        "description": "Analysts warn of potential oil prices around $200 per barrel if reserves hit critical lows, though demand destruction above certain levels is uncertain."
+      }
+    },
+    {
+      "id": "topic:jet-fuel-supply-for-europe",
+      "type": "Topic",
+      "properties": {
+        "label": "jet fuel supply for europe",
+        "slug": "jet-fuel-supply-for-europe",
+        "description": "The US is shipping significant jet fuel to Europe, helping to ensure summer holiday flights can continue despite the crisis."
+      }
+    },
+    {
+      "id": "topic:barnacle-accumulation-on-tankers",
+      "type": "Topic",
+      "properties": {
+        "label": "barnacle accumulation on tankers",
+        "slug": "barnacle-accumulation-on-tankers",
+        "description": "Ships trapped in the Gulf are accumulating barnacles and algae, which could affect their speed and maneuverability, though this is a minor concern compared to missiles."
+      }
+    },
+    {
+      "id": "topic:energy-market-stress",
+      "type": "Topic",
+      "properties": {
+        "label": "energy market stress",
+        "slug": "energy-market-stress",
+        "description": "The episode highlights the disconnect between energy market warnings and broader market complacency, with politicians and central banks relying on misleading futures curves."
+      }
+    },
+    {
+      "id": "person:katie-martin",
+      "type": "Person",
+      "properties": {
+        "name": "Katie Martin",
+        "label": "Katie Martin",
+        "role": "host",
+        "description": "Host of the Unhedged podcast, markets columnist at the Financial Times."
+      }
+    },
+    {
+      "id": "person:malcolm-moore",
+      "type": "Person",
+      "properties": {
+        "name": "Malcolm Moore",
+        "label": "Malcolm Moore",
+        "role": "guest",
+        "description": "Energy editor at the Financial Times, guest on the episode."
+      }
+    },
+    {
+      "id": "person:rob-armstrong",
+      "type": "Person",
+      "properties": {
+        "name": "Rob Armstrong",
+        "label": "Rob Armstrong",
+        "role": "mentioned",
+        "description": "Co-host of Unhedged, mentioned as being away."
+      }
+    },
+    {
+      "id": "org:financial-times",
+      "type": "Organization",
+      "properties": {
+        "name": "Financial Times",
+        "label": "Financial Times",
+        "role": "mentioned",
+        "description": "Publisher of the Unhedged podcast and the host's employer."
+      }
+    },
+    {
+      "id": "org:pushkin",
+      "type": "Organization",
+      "properties": {
+        "name": "Pushkin",
+        "label": "Pushkin",
+        "role": "mentioned",
+        "description": "Production company for the Unhedged podcast."
+      }
+    },
+    {
+      "id": "org:standard-chartered",
+      "type": "Organization",
+      "properties": {
+        "name": "Standard Chartered",
+        "label": "Standard Chartered",
+        "role": "mentioned",
+        "description": "Bank mentioned in the context of layoffs and 'lower value human capital' comment."
+      }
+    },
+    {
+      "id": "person:bill-winters",
+      "type": "Person",
+      "properties": {
+        "name": "Bill Winters",
+        "label": "Bill Winters",
+        "role": "mentioned",
+        "description": "CEO of Standard Chartered, made controversial remarks about layoffs."
+      }
+    },
+    {
+      "id": "person:robert-armstrong",
+      "type": "Person",
+      "properties": {
+        "name": "Robert Armstrong",
+        "label": "Robert Armstrong",
+        "role": "mentioned"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "HAS_ITEM",
+      "from": "podcast:sha256bbafc8bf5404721c94cc1e14ee3a14ae0876af05af7aaf00914c3cff28fcf713",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "properties": {}
+    },
+    {
+      "from": "topic:oil-reserve-depletion",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:oil-futures-curve",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:strait-of-hormuz-shipping",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:oil-price-spike-scenarios",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:jet-fuel-supply-for-europe",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:barnacle-accumulation-on-tankers",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:energy-market-stress",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:katie-martin",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:malcolm-moore",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:rob-armstrong",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:financial-times",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:pushkin",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:standard-chartered",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:bill-winters",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:robert-armstrong",
+      "to": "podcast:sha256bbafc8bf5404721c94cc1e14ee3a14ae0876af05af7aaf00914c3cff28fcf713",
+      "type": "CONTRIBUTES_TO",
+      "properties": {
+        "role": "host"
+      }
+    },
+    {
+      "from": "person:robert-armstrong",
+      "to": "episode:6a0f600080978431dab7fe13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:katie-martin",
+      "to": "podcast:sha256bbafc8bf5404721c94cc1e14ee3a14ae0876af05af7aaf00914c3cff28fcf713",
+      "type": "CONTRIBUTES_TO",
+      "properties": {
+        "role": "host"
+      }
+    }
+  ],
+  "item_id": "6a0f600080978431dab7fe13",
+  "content_type": "podcast_episode"
+}

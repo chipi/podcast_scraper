@@ -217,6 +217,44 @@ def test_an_episodes_kg_gives_its_entities_edges_and_roles(
     conn.rollback()
 
 
+def test_each_edges_properties_are_kept_in_file_order_and_an_edge_no_row_holds_is_counted(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """A host who is also a guest of the show is one ``contributes_to`` row with both edges'
+    properties (7 items of snapshot-prod-20261129); an entity-to-entity edge has no row and is
+    counted by type, not dropped unseen (0 in that snapshot). ``HAS_ITEM`` is rebuilt from the
+    item and its source, so it is not counted."""
+    _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    conn.rollback()
+    kg = _kg("flightcast:01")
+    kg["edges"] += [
+        {
+            "type": "CONTRIBUTES_TO",
+            "from": "person:ann",
+            "to": "podcast:show",
+            "properties": {"role": "guest"},
+        },
+        {"type": "RELATED_TO", "from": "topic:ai", "to": "topic:ml", "properties": {"w": 1}},
+        {"type": "RELATED_TO", "from": "topic:ml", "to": "topic:ai", "properties": {}},
+    ]
+    _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert dict(report.kg_edges_unstored) == {"RELATED_TO": 2}
+    props = conn.execute(
+        text(
+            "SELECT e.natural_id, ie.role, ie.edge_props FROM corpus.item_entities ie "
+            "JOIN corpus.entities e USING (entity_id) ORDER BY 1, 2"
+        )
+    ).all()
+    assert [tuple(r) for r in props] == [
+        ("person:ann", "contributes_to", [{"role": "host"}, {"role": "guest"}]),
+        ("person:ann", "mentions", [{}]),
+        ("topic:ai", "mentions", [{}]),
+    ]
+    conn.rollback()
+
+
 def test_a_byline_author_is_a_person_role_from_its_participates_in_edge(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

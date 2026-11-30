@@ -297,9 +297,12 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     counts = [
         f"{f.name} {getattr(report, f.name)}"
         for f in fields(report)
-        if f.name not in ("by_kind", "refused", "skipped")
+        if f.name not in ("by_kind", "kg_edges_unstored", "refused", "skipped")
     ]
     print(f"corpus {root}: {verb} {', '.join(counts)}")
+    if report.kg_edges_unstored:
+        unstored = report.kg_edges_unstored
+        print("KG edges not stored: " + ", ".join(f"{k} {unstored[k]}" for k in sorted(unstored)))
     print(f"refused: {len(report.refused)}, skipped: {len(report.skipped)}")
     print("search chunks: " + ", ".join(f"{k} {chunks[k]}" for k in sorted(chunks)))
     if analyzed is not None:

@@ -38,7 +38,7 @@ def _differences(path: str, a: Any, b: Any, out: List[str]) -> None:
 
 def _as_fixture_shape(rows_kg: Dict[str, Any]) -> Dict[str, Any]:
     """The rebuild with what the fixture's older shape lacks taken off (see the module doc)."""
-    out = json.loads(json.dumps(rows_kg))
+    out: Dict[str, Any] = json.loads(json.dumps(rows_kg))
     out["nodes"] = [n for n in out["nodes"] if n["type"] != "Source"]
     out["edges"] = [e for e in out["edges"] if e["type"] != "HAS_ITEM"]
     for e in out["edges"]:
@@ -69,6 +69,7 @@ def test_every_items_kg_from_rows_is_its_file(
     for r in rows:
         file_kg = json.loads((APP_VALIDATION_CORPUS / r.kg_relative_path).read_text("utf-8"))
         file_kg.pop("extraction")
+        assert r.item_id is not None
         rebuilt = _as_fixture_shape(built[r.item_id])
         key = lambda e: json.dumps(e, sort_keys=True)  # noqa: E731 - edge order is not kept
         file_kg["edges"] = sorted(file_kg["edges"], key=key)
@@ -125,3 +126,78 @@ def test_the_corpus_graph_from_rows_is_the_graph_from_the_files_with_the_corpus_
         if files[part].get(key) != rows[part].get(key)
     ]
     assert differ[:3] == [] and not differ
+
+
+PROD_SHAPE = Path(__file__).resolve().parents[2] / "fixtures" / "kg-prod-shape"
+
+
+@pytest.mark.parametrize("name", ["plain", "org_contributes", "host_and_guest", "role_differs"])
+def test_a_prod_kg_imported_and_rebuilt_from_rows_is_its_file(name: str) -> None:
+    """Prod's shape (tests/fixtures/kg-prod-shape, from snapshot-prod-20261129), imported by
+    ``import_kg`` and rebuilt. Not kept, as nothing served reads them: the ``extraction`` block and
+    the edges' order. Served differently on purpose: the Source title is the source row's, the
+    show's own; prod's files hold the id title-cased (database, 2026-11-30). ``published_at`` is
+    the same instant in UTC: ``content_items`` keeps no offset, and the catalog's publish date is
+    the UTC date too (``catalog_rows._publish_date``)."""
+    from datetime import datetime, timezone
+
+    from sqlalchemy import create_engine, insert
+
+    from podcast_scraper.db.artifacts_from_rows import kg_from_rows
+    from podcast_scraper.db.importers.corpus_kg import import_kg
+    from podcast_scraper.db.schema import content_items, sources
+    from podcast_scraper.db.settings import normalize_url
+    from tests._database import worker_database_url
+
+    kg = json.loads((PROD_SHAPE / f"{name}.kg.json").read_text(encoding="utf-8"))
+    item, source = kg["nodes"][0], kg["nodes"][1]
+    assert (item["type"], source["type"]) == ("ContentItem", "Source")
+    published = datetime.fromisoformat(item["properties"]["published_at"])
+    url = worker_database_url()
+    assert url, "set PODCAST_TEST_DATABASE_URL (make test-db-up)"
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as conn:
+            tx = conn.begin()
+            source_id = conn.execute(
+                insert(sources)
+                .values(
+                    natural_id=source["id"],
+                    raw_feed_id=item["properties"]["feed_id"],
+                    content_type=kg["content_type"],
+                    title="The show's own title",
+                )
+                .returning(sources.c.source_id)
+            ).scalar_one()
+            item_id = conn.execute(
+                insert(content_items)
+                .values(
+                    natural_id=kg["item_id"],
+                    slug=f"prod-shape-{name}",
+                    source_id=source_id,
+                    external_item_id=kg["item_id"],
+                    content_type=kg["content_type"],
+                    title=item["properties"]["title"],
+                    published_at=published,
+                )
+                .returning(content_items.c.item_id)
+            ).scalar_one()
+            written = import_kg(
+                conn, item_id, kg, published_at=published, content_type=kg["content_type"]
+            )
+            rebuilt = kg_from_rows(conn, item_id)
+            tx.rollback()
+    finally:
+        engine.dispose()
+    assert dict(written.unstored) == {}
+    assert rebuilt is not None
+    assert rebuilt["nodes"][1]["properties"]["title"] == "The show's own title"
+    expected = {k: v for k, v in kg.items() if k != "extraction"}
+    expected["nodes"][1]["properties"]["title"] = "The show's own title"
+    expected["nodes"][0]["properties"]["published_at"] = published.astimezone(
+        timezone.utc
+    ).isoformat()
+    order = lambda e: json.dumps(e, sort_keys=True)  # noqa: E731 - edge order is not kept
+    expected["edges"] = sorted(expected["edges"], key=order)
+    rebuilt["edges"] = sorted(rebuilt["edges"], key=order)
+    assert rebuilt == expected

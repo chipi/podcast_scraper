@@ -11,7 +11,8 @@ KG 3.0 from rows, in the order ``kg/v3.py`` writes it:
 - each entity node from ``item_nodes`` (its place in the file, its type from the entity, its own
   properties in this item);
 - a ``MENTIONS`` edge to the item and a ``CONTRIBUTES_TO`` edge to the source from
-  ``item_entities``, and a byline's ``PARTICIPATES_IN`` edge with ``role: author`` from
+  ``item_entities``, one per element of its ``edge_props`` with those properties (a host who is
+  also a guest has two), and a byline's ``PARTICIPATES_IN`` edge with ``role: author`` from
   ``person_roles``.
 
 Not rebuilt: the ``extraction`` block and the edges' order, which nothing served reads (database,
@@ -48,6 +49,17 @@ def _item_node_id(content_type: str, natural_id: str) -> str:
 
 def _iso(value: Optional[datetime]) -> Optional[str]:
     return value.isoformat() if value is not None else None
+
+
+def _source_kind(content_type: str) -> str:
+    """The KG's ``source_kind`` of a source of ``content_type`` (``podcast`` for
+    ``podcast_episode``), as ``kg/v3.py`` is given it; the type itself when none is registered."""
+    from podcast_scraper import content_types
+
+    try:
+        return content_types.content_type(content_type).source_kind or content_type
+    except content_types.UnknownContentType:
+        return content_type
 
 
 def kg_from_rows(conn: Connection, item_id: int) -> Optional[Dict[str, Any]]:
@@ -100,9 +112,14 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
     ):
         nodes_of.setdefault(item_id, []).append((str(written_id), str(kind), dict(props or {})))
         node_of[(item_id, entity_id)] = (position, str(written_id))
-    links: List[Tuple[int, int, str, str]] = []
-    for item_id, entity_id, role in conn.execute(
-        select(item_entities.c.item_id, item_entities.c.entity_id, item_entities.c.role).where(
+    links: List[Tuple[int, int, str, str, List[Dict[str, Any]]]] = []
+    for item_id, entity_id, role, edge_props in conn.execute(
+        select(
+            item_entities.c.item_id,
+            item_entities.c.entity_id,
+            item_entities.c.role,
+            item_entities.c.edge_props,
+        ).where(
             and_(
                 item_entities.c.item_id.in_(keys),
                 item_entities.c.role.in_(("mentions", "contributes_to")),
@@ -110,10 +127,10 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
         )
     ):
         position, written_id = node_of[(item_id, entity_id)]
-        links.append((item_id, position, str(role), written_id))
-    links_of: Dict[int, List[Tuple[str, str]]] = {}
-    for item_id, _position, role, written_id in sorted(links):
-        links_of.setdefault(item_id, []).append((written_id, role))
+        links.append((item_id, position, str(role), written_id, list(edge_props or [])))
+    links_of: Dict[int, List[Tuple[str, str, List[Dict[str, Any]]]]] = {}
+    for item_id, _position, role, written_id, props_list in sorted(links, key=lambda x: x[:4]):
+        links_of.setdefault(item_id, []).append((written_id, role, props_list))
     authors_of: Dict[int, List[str]] = {}
     for item_id, person_id in conn.execute(
         select(person_roles.c.item_id, person_roles.c.person_id).where(
@@ -135,7 +152,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
 def _kg(
     item: Any,
     node_rows: List[Tuple[str, str, Dict[str, Any]]],
-    links: List[Tuple[str, str]],
+    links: List[Tuple[str, str, List[Dict[str, Any]]]],
     authors: List[str],
 ) -> Dict[str, Any]:
     item_node = _item_node_id(str(item.content_type), str(item.natural_id))
@@ -156,7 +173,10 @@ def _kg(
         {
             "id": source_node,
             "type": "Source",
-            "properties": {"title": item.source_title, "source_kind": item.source_kind},
+            "properties": {
+                "title": item.source_title,
+                "source_kind": _source_kind(item.source_kind),
+            },
         },
     ]
     role_of: Dict[str, Any] = {}
@@ -166,20 +186,19 @@ def _kg(
     edges: List[Dict[str, Any]] = [
         {"type": "HAS_ITEM", "from": source_node, "to": item_node, "properties": {}}
     ]
-    for written_id, role in links:
+    for written_id, role, props_list in links:
         if role == "mentions":
-            edges.append(
-                {"from": written_id, "to": item_node, "type": "MENTIONS", "properties": {}}
-            )
+            kind, target = "MENTIONS", item_node
+            written = props_list or [{}]
         else:
+            # A row written before corpus_0024 holds no edge properties: the node's own role,
+            # which is the edge's on 5,962 of 6,113 prod edges.
             node_role = role_of.get(written_id)
+            kind, target = "CONTRIBUTES_TO", source_node
+            written = props_list or [{"role": node_role} if node_role else {}]
+        for props in written:
             edges.append(
-                {
-                    "from": written_id,
-                    "to": source_node,
-                    "type": "CONTRIBUTES_TO",
-                    "properties": {"role": node_role} if node_role else {},
-                }
+                {"from": written_id, "to": target, "type": kind, "properties": dict(props)}
             )
     for written_id in authors:
         edges.append(

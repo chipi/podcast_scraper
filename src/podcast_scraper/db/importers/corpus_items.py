@@ -113,6 +113,8 @@ class ImportReport:
     sidecars: int = 0
     meta_keys: int = 0
     by_kind: collections.Counter[str] = field(default_factory=collections.Counter)
+    #: KG edges of a type no row holds, by type (``corpus_kg.KgWritten.unstored``).
+    kg_edges_unstored: collections.Counter[str] = field(default_factory=collections.Counter)
     refused: list[tuple[str, str]] = field(default_factory=list)
     #: Optional per-item files left out, with why; their item was imported.
     skipped: list[tuple[str, str]] = field(default_factory=list)
@@ -378,6 +380,7 @@ def import_corpus(
                 report.entities += written_kg.entities
                 report.entity_edges += written_kg.edges
                 report.person_roles += written_kg.roles
+                report.kg_edges_unstored.update(written_kg.unstored)
             if kind:
                 report.by_kind[kind] += documents
     fingerprints = import_fingerprints(conn, root, sources_by_relpath)

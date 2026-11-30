@@ -10,7 +10,10 @@ the caller's transaction:
 - ``item_entities``: a ``mentions`` row for each ``MENTIONS`` edge from an entity to the item
   (ontology v3's direction, the only one any KG file holds), a
   ``contributes_to`` row for each ``CONTRIBUTES_TO`` edge from an entity (a host or guest of the
-  show), with the item's ``published_at`` and ``content_type`` copied on (§3.4, run 2);
+  show), with the item's ``published_at`` and ``content_type`` copied on (§3.4, run 2), and in
+  ``edge_props`` each such edge's ``properties`` as written, one element per edge in file order
+  (corpus_0024: a person can be both host and guest of the show, 7 items of
+  snapshot-prod-20261129);
 - ``person_roles``: each Person node's ``role`` when it is one ``kg.speaker_coherence`` knows
   (host, guest, mentioned), the value ``app_momentum``'s people list reads today, and ``author``
   for a news byline: a Person whose ``PARTICIPATES_IN`` edge to the item carries
@@ -33,7 +36,8 @@ refused as well: no older shape is adapted (database and ingestion's census, 202
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping, Optional
@@ -65,6 +69,10 @@ class KgWritten:
     entities: int
     edges: int
     roles: int
+    #: Edges of types no row holds, by type (``HAS_ITEM`` aside: it is rebuilt from the item and
+    #: its source). Today an entity-to-entity edge (``RELATED_TO``, ``PUBLISHED_BY``): 0 in
+    #: snapshot-prod-20261129, and printed when one appears rather than dropped unseen.
+    unstored: Mapping[str, int] = field(default_factory=dict)
 
 
 def _props(node: Mapping[str, Any]) -> dict[str, Any]:
@@ -143,7 +151,8 @@ def import_kg(
         except NotAnEntity as exc:
             raise DocumentRefused(f"KG node {exc}") from exc
 
-    edges: set[tuple[str, str]] = set()
+    edges: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    unstored: Counter[str] = Counter()
     # The item is the file's ContentItem node: its id is the root ``item_id`` with the type's
     # prefix (``episode:...``), so the root value is not compared.
     items = {i for i, n in nodes.items() if n.get("type") == "ContentItem"}
@@ -156,6 +165,8 @@ def import_kg(
             continue
         role = EDGE_ROLES.get(str(edge.get("type")))
         if role is None:
+            if edge.get("type") != "HAS_ITEM":
+                unstored[str(edge.get("type"))] += 1
             continue
         source, target = edge.get("from"), edge.get("to")
         if source not in nodes or target not in nodes:
@@ -166,8 +177,12 @@ def import_kg(
                 f"KG MENTIONS {source} -> {target} is not from an entity to the item"
             )
         if source not in rows:
+            unstored[str(edge.get("type"))] += 1
             continue
-        edges.add((source, role))
+        props = edge.get("properties")
+        edges.setdefault((source, role), []).append(
+            dict(props) if isinstance(props, Mapping) else {}
+        )
 
     roles: set[tuple[str, str]] = set(authors)
     for written_id, row in rows.items():
@@ -185,7 +200,7 @@ def import_kg(
         )
     )
     if not rows:
-        return KgWritten(0, 0, 0)
+        return KgWritten(0, 0, 0, dict(unstored))
     inserted = conn.execute(
         insert(entities)
         .values(list(rows.values()))
@@ -223,6 +238,7 @@ def import_kg(
                         "role": role,
                         "published_at": published_at,
                         "content_type": content_type,
+                        "edge_props": edges[(written_id, role)],
                     }
                     for written_id, role in sorted(edges)
                 ]
@@ -240,4 +256,4 @@ def import_kg(
             )
             .on_conflict_do_nothing()
         )
-    return KgWritten(len(inserted), len(edges), len(roles))
+    return KgWritten(len(inserted), len(edges), len(roles), dict(unstored))
