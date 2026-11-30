@@ -27,16 +27,11 @@ def _database_url(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[s
     monkeypatch.setenv("PODCAST_DATABASE_URL", url)
     monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(tmp_path / "assets"))
     engine = create_engine(url)
-    # ROW15-SHIM: corpus_0027 (plan row 15) adds this column; drop the shim at the rebase onto it.
-    shim = "ALTER TABLE corpus.assets ADD COLUMN IF NOT EXISTS attrs JSONB NOT NULL DEFAULT '{}'"
     try:
-        with engine.begin() as conn:
-            conn.execute(text(shim))
         yield url
         # The command commits; the worker's database is shared with every later test.
         with engine.begin() as conn:
             _empty_corpus_tables(conn)
-            conn.execute(text("ALTER TABLE corpus.assets DROP COLUMN IF EXISTS attrs"))
     finally:
         engine.dispose()
 
@@ -72,7 +67,10 @@ def test_it_copies_registers_and_a_second_run_copies_nothing(
     capsys.readouterr()
     assert run_db_cli(parse_db_argv(["import-assets", "--from", str(root)]), LOG) == 0
     out = capsys.readouterr().out
-    assert "copied 1, present 0, rows 1, sources linked 1, merged 0, skipped 0, refused 0" in out
+    assert (
+        "copied 1, present 0, rows 1, sources linked 1, items linked 0, merged 0, skipped 0, "
+        "refused 0" in out
+    )
     assert _assets(_database_url) == [("source", "corpus-art" + ART.split("corpus-art", 1)[1])]
     assert (tmp_path / "assets" / "corpus-art").is_dir()
     assert run_db_cli(parse_db_argv(["import-assets", "--from", str(root)]), LOG) == 0

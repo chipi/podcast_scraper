@@ -29,10 +29,6 @@ THUMB = ".podcast_scraper/corpus-art/derived/thumb/" + "a" * 64 + ".jpg"
 
 @pytest.fixture
 def conn(_conn: Connection) -> Iterator[Connection]:  # noqa: F811
-    # ROW15-SHIM: corpus_0027 (plan row 15) adds this column; drop the shim at the rebase onto it.
-    _conn.execute(
-        text("ALTER TABLE corpus.assets ADD COLUMN IF NOT EXISTS attrs JSONB NOT NULL DEFAULT '{}'")
-    )
     yield _conn
     _conn.rollback()
 
@@ -78,7 +74,7 @@ def test_the_binaries_are_copied_and_each_owner_gets_its_row(
     assets = tmp_path / "assets"
     written = import_assets(conn, root, assets)
     assert (written.copied, written.present, written.rows, written.refused) == (5, 0, 4, [])
-    assert written.sources_linked == 1
+    assert (written.sources_linked, written.items_linked) == (1, 1)
     assert _rows(conn) == {
         ("source", "artwork"): (asset_path(FEED_ART), "image/jpeg", {}),
         ("item", "artwork"): (asset_path(EPISODE_ART), "image/png", {}),

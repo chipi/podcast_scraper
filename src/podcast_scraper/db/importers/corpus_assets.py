@@ -7,16 +7,16 @@ relative to the assets root (:func:`podcast_scraper.db.settings.assets_root`), i
 layout under three stores: ``corpus-art/`` (content-addressed, its ``derived/`` thumbnails
 included), ``person_images/`` and ``org_logos/``.
 
-Rows, one per owner and role: ``source``/``artwork`` (also ``sources.artwork_asset_id``) and
-``item``/``artwork`` from the feed and episode ``*_image_local_relpath`` the corpus rows hold;
+Rows, one per owner and role: ``source``/``artwork`` and ``item``/``artwork`` (each also its
+owner's ``artwork_asset_id``) from the feed and episode ``*_image_local_relpath`` the corpus
+rows hold;
 ``entity``/``photo`` for ``person:<slug>`` and ``entity``/``logo`` for ``org:<slug>``, resolved
 through ``entities.natural_id``. A slug with no entity of its own takes the canonical entity
 its merge decisions (``identity_changes``) name, of its own kind only, when they name exactly
 one that has no image of its own; otherwise it is skipped and listed (no surface can show an
 image with no owner). A reference to a missing file and an unreadable sidecar are refused and
-listed. A person image's or org logo's sidecar (licence,
-artist) is stored in ``attrs``, not copied: the corpus dir's files are not served after the
-cut-over.
+listed. A person image's or org logo's sidecar (licence, artist) is stored in ``attrs``, not
+copied: the corpus dir's files are not served after the cut-over.
 """
 
 from __future__ import annotations
@@ -30,13 +30,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
-from sqlalchemy import column, or_, select, table, update
-from sqlalchemy.dialects.postgresql import insert, JSONB
+from sqlalchemy import or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.schema import (
+    assets,
     content_items,
-    CORPUS_SCHEMA,
     entities,
     identity_changes,
     sources,
@@ -59,20 +59,6 @@ _ART_ATTRS = (
     ("item", content_items, "episode_image_local_relpath"),
 )
 
-# ROW15-SHIM: corpus_0027 (plan row 15) adds ``attrs``; until ``schema.assets`` has it, the rows
-# are written and read (``intents.owner_assets``) through this lightweight table.
-assets_table = table(
-    "assets",
-    column("asset_id"),
-    column("owner_kind"),
-    column("owner_id"),
-    column("role"),
-    column("path"),
-    column("content_type"),
-    column("attrs", JSONB),
-    schema=CORPUS_SCHEMA,
-)
-
 
 @dataclass
 class AssetsWritten:
@@ -83,6 +69,7 @@ class AssetsWritten:
     present: int = 0
     rows: int = 0
     sources_linked: int = 0
+    items_linked: int = 0
     merged: int = 0
     skipped: list[tuple[str, str]] = field(default_factory=list)
     refused: list[tuple[str, str]] = field(default_factory=list)
@@ -157,10 +144,10 @@ def _register(
 ) -> int:
     values = {"path": path, "content_type": _content_type(path), "attrs": attrs}
     asset_id = conn.execute(
-        insert(assets_table)
+        insert(assets)
         .values(owner_kind=owner_kind, owner_id=owner_id, role=role, **values)
         .on_conflict_do_update(index_elements=["owner_kind", "owner_id", "role"], set_=values)
-        .returning(assets_table.c.asset_id)
+        .returning(assets.c.asset_id)
     ).scalar_one()
     return int(asset_id)
 
@@ -183,13 +170,11 @@ def _register_artwork(conn: Connection, held: set[str], written: AssetsWritten) 
                 continue
             asset_id = _register(conn, owner_kind, owner_id, "artwork", path, {})
             written.rows += 1
+            conn.execute(update(owners).where(id_col == owner_id).values(artwork_asset_id=asset_id))
             if owners is sources:
-                conn.execute(
-                    update(sources)
-                    .where(sources.c.source_id == owner_id)
-                    .values(artwork_asset_id=asset_id)
-                )
                 written.sources_linked += 1
+            else:
+                written.items_linked += 1
 
 
 def _entity_files(corpus_root: Path, prefix: str, suffix: str) -> Iterator[tuple[str, list[Path]]]:

@@ -59,7 +59,6 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db.graph import _insight_ok, _quote_ok, _shown
-from podcast_scraper.db.importers.corpus_assets import assets_table
 from podcast_scraper.db.importers.corpus_documents import (
     ANALYSIS,
     ARTICLE,
@@ -75,6 +74,7 @@ from podcast_scraper.db.projections import (  # noqa: F401
     UMBRELLA_SHARE,
 )
 from podcast_scraper.db.schema import (
+    assets,
     cluster_builds,
     cluster_id_history as cluster_id_changes,
     cluster_ids,
@@ -2124,7 +2124,7 @@ def topic_group_labels(conn: Connection) -> dict[str, list[str]]:
     return {natural_id: sorted(labels) for natural_id, labels in out.items()}
 
 
-_ASSET = (assets_table.c.path, assets_table.c.content_type, assets_table.c.attrs)
+_ASSET = (assets.c.path, assets.c.content_type, assets.c.attrs)
 
 
 def _asset(row: Any) -> dict[str, Any]:
@@ -2141,10 +2141,10 @@ def owner_assets(
     if not wanted:
         return {}
     rows = conn.execute(
-        select(assets_table.c.owner_id, *_ASSET).where(
-            assets_table.c.owner_kind == owner_kind,
-            assets_table.c.role == role,
-            assets_table.c.owner_id.in_(wanted),
+        select(assets.c.owner_id, *_ASSET).where(
+            assets.c.owner_kind == owner_kind,
+            assets.c.role == role,
+            assets.c.owner_id.in_(wanted),
         )
     ).all()
     return {int(r.owner_id): _asset(r) for r in rows}
@@ -2161,10 +2161,10 @@ def entity_assets(
         return {}
     rows = conn.execute(
         select(entities.c.natural_id, *_ASSET)
-        .join(entities, entities.c.entity_id == assets_table.c.owner_id)
+        .join(entities, entities.c.entity_id == assets.c.owner_id)
         .where(
-            assets_table.c.owner_kind == "entity",
-            assets_table.c.role == role,
+            assets.c.owner_kind == "entity",
+            assets.c.role == role,
             entities.c.natural_id.in_(wanted),
         )
     ).all()

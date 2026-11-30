@@ -373,6 +373,7 @@ def _import_assets(args: argparse.Namespace, log: logging.Logger) -> int:
     print(
         f"assets {root} -> {target}: {verb} {written.copied}, present {written.present}, "
         f"rows {written.rows}, sources linked {written.sources_linked}, "
+        f"items linked {written.items_linked}, "
         f"merged {written.merged}, skipped {len(written.skipped)}, "
         f"refused {len(written.refused)}"
     )
