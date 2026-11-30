@@ -174,6 +174,65 @@ def test_a_segment_not_found_in_the_body_joins_the_cut_after_it() -> None:
     assert [c.text for c in cut_body(body, segments)] == ["Alpha.", " Beta. Gamma."]
 
 
+def test_a_cut_carries_its_anchors_speaker_fields_and_position() -> None:
+    body = "Maya: Hello there.\nLiam: Hi."
+    segments = [
+        {
+            "text": "Hello there.",
+            "speaker_label": "Maya",
+            "voice_type": "unknown",
+            "speaker_role": "host",
+        },
+        {"text": "Hi.", "speaker_label": "Liam", "speaker_role": "guest", "speaker": "SPEAKER_01"},
+    ]
+    cuts = cut_body(body, segments)
+    assert [
+        (c.speaker_label, c.voice_type, c.speaker_role, c.source_segment_id, c.absorbed)
+        for c in cuts
+    ] == [("Maya", "unknown", "host", "0", 0), ("Liam", None, "guest", "1", 0)]
+    assert cuts[1].columns() == {
+        "seq": 1,
+        "start_ms": None,
+        "end_ms": None,
+        "text": "\nLiam: Hi.",
+        "speaker_label": "Liam",
+        "voice_type": None,
+        "speaker_role": "guest",
+        "source_segment_id": "1",
+    }
+
+
+def test_a_cut_that_absorbed_entries_counts_them_and_keeps_its_anchors_fields() -> None:
+    """Entries not found join the next found one, and those after the last found one join the
+    last cut; the cut keeps its anchor's position (where its word timings are)."""
+    body = "Alpha. Beta. Gamma. Delta."
+    segments = [
+        {"text": "Alpha.", "speaker_label": "A"},
+        {"text": "missing", "speaker_label": "B"},
+        {"text": "also missing", "speaker_label": "B"},
+        {"text": "Gamma.", "speaker_label": "C"},
+        {"text": "gone", "speaker_label": "D"},
+    ]
+    cuts = cut_body(body, segments)
+    assert [(c.text, c.speaker_label, c.source_segment_id, c.absorbed) for c in cuts] == [
+        ("Alpha.", "A", "0", 0),
+        (" Beta. Gamma. Delta.", "C", "3", 3),
+    ]
+
+
+def test_a_voice_type_the_segments_table_refuses_is_not_stored() -> None:
+    cuts = cut_body("Hi.", [{"text": "Hi.", "voice_type": "robot", "speaker_label": ""}])
+    assert (cuts[0].voice_type, cuts[0].speaker_label) == (None, None)
+
+
+def test_cuts_without_a_found_segment_carry_no_speaker_fields() -> None:
+    cuts = cut_body("one\ntwo\n", [{"text": "absent", "speaker_label": "A"}])
+    assert [(c.text, c.speaker_label, c.source_segment_id, c.absorbed) for c in cuts] == [
+        ("one\n", None, None, 0),
+        ("two\n", None, None, 0),
+    ]
+
+
 def test_zero_length_cuts_are_dropped_and_seq_renumbered() -> None:
     body = "Same. Same."
     segments = [

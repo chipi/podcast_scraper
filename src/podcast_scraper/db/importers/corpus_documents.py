@@ -66,12 +66,16 @@ class TranscriptFile:
 
 @dataclass(frozen=True)
 class ImportedDocument:
-    """A written (or already present) document and its segment count."""
+    """A written (or already present) document, its segment count and, when written, how many of
+    its segments absorbed entries without a cut of their own (``absorbed``) and how many entries
+    they absorbed (``absorbed_entries``)."""
 
     document_id: int
     variant: str
     segments: int
     inserted: bool
+    absorbed: int = 0
+    absorbed_entries: int = 0
 
 
 def _lang_files(transcripts_dir: Path, base: str) -> list[tuple[str, Path]]:
@@ -255,20 +259,19 @@ def import_documents(
             )
             .returning(documents.c.document_id)
         ).scalar_one()
-        rows = [
-            {
-                "item_id": item_id,
-                "document_id": document_id,
-                "seq": cut.seq,
-                "start_ms": cut.start_ms,
-                "end_ms": cut.end_ms,
-                "text": cut.text,
-            }
-            for cut in cuts
-        ]
+        rows = [{"item_id": item_id, "document_id": document_id, **cut.columns()} for cut in cuts]
         for start in range(0, len(rows), _SEGMENTS_BATCH):
             conn.execute(insert(segments), rows[start : start + _SEGMENTS_BATCH])
         if joined_body(conn, item_id, document_id) != body:
             raise DocumentRefused(f"{file.path.name}: the written segments do not join back")
-        imported.append(ImportedDocument(document_id, file.variant, len(rows), True))
+        imported.append(
+            ImportedDocument(
+                document_id,
+                file.variant,
+                len(rows),
+                True,
+                absorbed=sum(1 for cut in cuts if cut.absorbed),
+                absorbed_entries=sum(cut.absorbed for cut in cuts),
+            )
+        )
     return imported
