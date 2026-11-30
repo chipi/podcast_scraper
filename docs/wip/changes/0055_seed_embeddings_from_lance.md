@@ -253,6 +253,19 @@ under a machine load of about 38 on 32 cores.
   rows_changed 725,210; gating_moves `{}`; computed_class full.
 - verify ok, with the same message.
 
+**Re-gated on the rebased branch** (database, Common 6c7c8fc, the same clean clone). Merging
+the release branch's later work into 0055's import closure (531 files under
+`outcome_hook.module_closure`, most of `server/` and `db/`) moved the code digest, so the landing
+test refused the outcome as stale. Twice:
+- on 434a4f87, rebased onto 99114e949: EXIT 0, 07:21:31Z to 07:41:30Z, code_digest 4037e8ce32f2;
+- on 0526a14a, rebased onto 13c88fdb after #2704 and #2707 merged: EXIT 0, 08:09:56Z to
+  08:34:35Z, code_digest 629f054d5dc8, which equals `change_gate.current_digest` on that tree.
+
+Each report against the 3a525cc59 one differs in exactly three keys: code.sha, code_digest and
+measured_at. plan_sha256 is 901e580ddd45 in all three, and every count is equal. The shipped
+`0055_seed_embeddings_from_lance.gate.json` is now the 0526a14a report (826,315 bytes), with no
+other release merge between it and this landing (database and builder, 2026-11-30).
+
 Derived-surface census: `embeddings` is the only table written. What derives from it is the next
 rows build, which embeds nothing for a seeded key
 (`test_a_seed_stores_every_vector_the_index_holds_and_the_next_build_embeds_nothing`). The LanceDB
@@ -339,12 +352,18 @@ Verdict: GO WITH CONDITIONS
 - **Condition 3:** prod's embedding model and override checked against `index_meta.json` before the prod apply.
 - **Condition 4:** section 10 done before the prod apply.
 
-**Outcome (2026-11-30):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 3a525cc59 (clean tree): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome 41ce3cc6110f6f8dc397441303a1c2749f576254b50d21cd5623b0b0204a4d90.
-`make ci-fast` on 5aa9fbb1c, the commit holding it: `MAKE_EXIT=0`, `11578 passed, 86 skipped` (log `/work/closelistening/.pytest-tmp/ci-fast-0055-5aa9fbb1.log`).
+**Outcome (2026-11-30):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 0526a14a (clean tree; the re-gate in section 7, every number and plan equal to the 3a525cc59 report the reviewer read): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome 7a8bfac68afc7cf76874041fe0570b2e5a8ed07649646593bf8835cc4f371333. It replaces outcome 41ce3cc6, built on the 3a525cc59 report, which the landing test refused as stale once the branch was rebased.
+`make ci-fast` on 5aa9fbb1c, the commit holding the first outcome: `MAKE_EXIT=0`, `11578 passed, 86 skipped` (log `/work/closelistening/.pytest-tmp/ci-fast-0055-5aa9fbb1.log`).
 
 ## 9. Operator review
 
-_TODO_
+**Operator, 2026-11-30:** go on step 8's open conditions. Given in the operator's session and
+relayed by database, then confirmed by the operator in this session ("Yes, record my go").
+- Condition 2: the five step-5 spot checks without a named artefact are accepted as not covered.
+- Conditions 3 and 4 stay checks before the apply. They are prod's embedding model and its
+  override against `index_meta.json`, and section 10.
+- The prod apply is a separate act in prod's session, not part of this landing.
+- LanceDB stays a declared on-disk index for now; search gets a closer look at the next deploy.
 
 ## 10. Before apply / deploy
 
