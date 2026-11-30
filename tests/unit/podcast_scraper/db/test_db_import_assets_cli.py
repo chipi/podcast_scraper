@@ -72,7 +72,7 @@ def test_it_copies_registers_and_a_second_run_copies_nothing(
     capsys.readouterr()
     assert run_db_cli(parse_db_argv(["import-assets", "--from", str(root)]), LOG) == 0
     out = capsys.readouterr().out
-    assert "copied 1, present 0, rows 1, sources linked 1, refused 0" in out
+    assert "copied 1, present 0, rows 1, sources linked 1, merged 0, skipped 0, refused 0" in out
     assert _assets(_database_url) == [("source", "corpus-art" + ART.split("corpus-art", 1)[1])]
     assert (tmp_path / "assets" / "corpus-art").is_dir()
     assert run_db_cli(parse_db_argv(["import-assets", "--from", str(root)]), LOG) == 0
@@ -83,13 +83,28 @@ def test_a_refusal_writes_no_rows_and_exits_1(
     tmp_path: Path, _database_url: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _corpus(tmp_path / "corpus")
-    stray = root / "enrichments" / "person_images" / "nobody.png"
-    stray.parent.mkdir(parents=True)
-    stray.write_bytes(b"x")
+    images = root / "enrichments" / "person_images"
+    images.mkdir(parents=True)
+    (images / "nobody.png").write_bytes(b"x")
+    (images / "nobody.image.json").write_text("[not an object]", encoding="utf-8")
     assert run_db_cli(parse_db_argv(["import-assets", "--from", str(root)]), LOG) == 1
     out = capsys.readouterr().out
-    assert "REFUSED enrichments/person_images/nobody.png: no entity person:nobody" in out
+    assert "REFUSED enrichments/person_images/nobody.png: nobody.image.json is not a JSON" in out
     assert _assets(_database_url) == []
+
+
+def test_a_slug_with_no_entity_is_skipped_and_listed_not_refused(
+    tmp_path: Path, _database_url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _corpus(tmp_path / "corpus")
+    images = root / "enrichments" / "person_images"
+    images.mkdir(parents=True)
+    (images / "nobody.png").write_bytes(b"x")
+    assert run_db_cli(parse_db_argv(["import-assets", "--from", str(root)]), LOG) == 0
+    out = capsys.readouterr().out
+    assert "merged 0, skipped 1, refused 0" in out
+    assert "SKIPPED enrichments/person_images/nobody.png: no entity person:nobody" in out
+    assert [kind for kind, _ in _assets(_database_url)] == ["source"]
 
 
 def test_a_dry_run_copies_and_writes_nothing(

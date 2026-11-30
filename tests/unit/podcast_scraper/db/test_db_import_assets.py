@@ -150,13 +150,82 @@ def test_what_cannot_be_registered_is_refused_and_listed(conn: Connection, tmp_p
     assert sorted(written.refused) == sorted(
         [
             (f"item:{item_id}", f"{asset_path(EPISODE_ART)} is not copied"),
-            ("enrichments/person_images/nobody.jpg", "no entity person:nobody"),
-            ("enrichments/person_images/bob.webp", "no entity person:bob"),
             ("enrichments/person_images/two", "2 binaries and no sidecar naming one"),
             ("enrichments/org_logos/acme.svg", "acme.meta.json is not a JSON object"),
         ]
     )
+    # No owner, so no surface can show them: listed, not refused.
+    assert written.skipped == [
+        ("enrichments/person_images/bob.webp", "no entity person:bob"),
+        ("enrichments/person_images/nobody.jpg", "no entity person:nobody"),
+    ]
     assert set(_rows(conn)) == {("source", "artwork"), ("entity", "photo")}
+
+
+def _merge(conn: Connection, a: str, b: str, action: str = "merge") -> None:
+    build_id = conn.execute(
+        text(
+            "INSERT INTO corpus.identity_builds (rule_version, state) VALUES ('t', 'built') "
+            "RETURNING build_id"
+        )
+    ).scalar_one()
+    scope = {"person": "person", "org": "organisation"}[a.split(":")[0]]
+    conn.execute(
+        text(
+            "INSERT INTO corpus.identity_changes (build_id, scope, action, subject_a, subject_b,"
+            " basis, decided_by, decided_at) VALUES (:b, :s, :a, :x, :y, 'rule', 't', now())"
+        ),
+        {"b": build_id, "s": scope, "a": action, "x": a, "y": b},
+    )
+
+
+def test_a_slug_with_no_entity_takes_the_one_entity_of_its_kind_it_was_merged_into(
+    conn: Connection, tmp_path: Path
+) -> None:
+    root = _corpus(tmp_path, conn)
+    conn.execute(insert(entities).values([entity_row("person:cy", "Cy")]))
+    conn.execute(insert(entities).values([entity_row("person:dee", "Dee")]))
+    conn.execute(insert(entities).values([entity_row("person:fair", "Fair")]))
+    conn.execute(insert(entities).values([entity_row("person:cee", "Cee")]))
+    conn.execute(
+        text(
+            "UPDATE corpus.entities SET canonical_id = (SELECT entity_id FROM corpus.entities"
+            " WHERE natural_id = 'person:cy') WHERE natural_id = 'person:cee'"
+        )
+    )
+    # Merged with cee (the slug on either side of the decision), an alias of cy: the photo is
+    # the canonical's, and cy has none of its own.
+    _file(root, "enrichments/person_images/cyrus.jpg", b"cyrus")
+    _merge(conn, "person:cee", "person:cyrus")
+    # Merged into ann, who has her own photo: hers wins.
+    _file(root, "enrichments/person_images/annie.jpg", b"annie")
+    _merge(conn, "person:annie", "person:ann")
+    # Merged into two people: no guess.
+    _file(root, "enrichments/person_images/twin.jpg", b"twin")
+    _merge(conn, "person:twin", "person:dee")
+    _merge(conn, "person:twin", "person:cy")
+    # A rejected merge is no merge.
+    _file(root, "enrichments/person_images/rex.jpg", b"rex")
+    _merge(conn, "person:rex", "person:dee", action="reject")
+    # Never across kinds: an org's logo is not a person's photo.
+    _file(root, "enrichments/org_logos/fair.png", b"fair")
+    _merge(conn, "org:fair", "person:fair")
+    written = import_assets(conn, root, tmp_path / "assets")
+    assert (written.merged, written.refused) == (1, [])
+    assert written.skipped == [
+        (
+            "enrichments/person_images/annie.jpg",
+            "no entity person:annie; the entity it was merged into has its own photo",
+        ),
+        ("enrichments/person_images/rex.jpg", "no entity person:rex"),
+        ("enrichments/person_images/twin.jpg", "no entity person:twin; its merges name 2 entities"),
+        ("enrichments/org_logos/fair.png", "no entity org:fair"),
+    ]
+    photos = intents.entity_assets(conn, "photo", ["person:cy", "person:ann", "person:fair"])
+    assert {k: v["path"] for k, v in photos.items()} == {
+        "person:cy": "person_images/cyrus.jpg",
+        "person:ann": "person_images/ann.png",
+    }
 
 
 def test_a_dry_run_copies_nothing_and_registers_what_the_copy_would_allow(

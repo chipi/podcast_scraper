@@ -28,9 +28,11 @@ import-corpus | import-assets | build-projections | check-corpus``.
   ``corpus.assets`` rows (``importers.corpus_assets.import_assets``) in one transaction,
   holding the ``corpus`` lease exclusive. Idempotent: a file already there with the same size
   and sha256 is left, and no source file is moved or deleted. ``--dry-run`` copies nothing and
-  rolls back. Any refusal (a file that differs at its destination, a missing file, a slug with
-  no entity) is listed, rolls the rows back and exits 1, the files copied staying: the corpus
-  dir is served empty after it, so a binary left behind is a broken image, not a warning.
+  rolls back. Any refusal (a file that differs at its destination, a missing file, an unreadable
+  sidecar) is listed, rolls the rows back and exits 1, the files copied staying: the corpus dir
+  is served empty after it, so a binary left behind is a broken image, not a warning. An image
+  whose slug has no entity, and no single merge target of its kind, is listed as SKIPPED (no
+  surface can show it) and does not change the exit.
 - ``build-projections [--dry-run]``: build and publish one projections build
   (``db.projections.build``, its leases taken), and print its id and counts. ``--dry-run`` builds
   it in a transaction rolled back, with no lease (the cut-over runs with every writer stopped).
@@ -371,10 +373,13 @@ def _import_assets(args: argparse.Namespace, log: logging.Logger) -> int:
     print(
         f"assets {root} -> {target}: {verb} {written.copied}, present {written.present}, "
         f"rows {written.rows}, sources linked {written.sources_linked}, "
+        f"merged {written.merged}, skipped {len(written.skipped)}, "
         f"refused {len(written.refused)}"
     )
     for relpath, reason in written.refused:
         print(f"  REFUSED {relpath}: {reason}")
+    for relpath, reason in written.skipped:
+        print(f"  SKIPPED {relpath}: {reason}")
     return 1 if written.refused else 0
 
 

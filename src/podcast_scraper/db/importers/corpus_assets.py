@@ -10,8 +10,11 @@ included), ``person_images/`` and ``org_logos/``.
 Rows, one per owner and role: ``source``/``artwork`` (also ``sources.artwork_asset_id``) and
 ``item``/``artwork`` from the feed and episode ``*_image_local_relpath`` the corpus rows hold;
 ``entity``/``photo`` for ``person:<slug>`` and ``entity``/``logo`` for ``org:<slug>``, resolved
-through ``entities.natural_id``. A slug with no entity, a reference to a missing file and an
-unreadable sidecar are refused and listed. A person image's or org logo's sidecar (licence,
+through ``entities.natural_id``. A slug with no entity of its own takes the canonical entity
+its merge decisions (``identity_changes``) name, of its own kind only, when they name exactly
+one that has no image of its own; otherwise it is skipped and listed (no surface can show an
+image with no owner). A reference to a missing file and an unreadable sidecar are refused and
+listed. A person image's or org logo's sidecar (licence,
 artist) is stored in ``attrs``, not copied: the corpus dir's files are not served after the
 cut-over.
 """
@@ -27,11 +30,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
-from sqlalchemy import column, select, table, update
+from sqlalchemy import column, or_, select, table, update
 from sqlalchemy.dialects.postgresql import insert, JSONB
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.db.schema import content_items, CORPUS_SCHEMA, entities, sources
+from podcast_scraper.db.schema import (
+    content_items,
+    CORPUS_SCHEMA,
+    entities,
+    identity_changes,
+    sources,
+)
 from podcast_scraper.utils.corpus_artwork import CORPUS_ART_REL_PREFIX
 
 #: Corpus subtree -> its store under the assets root.
@@ -67,12 +76,15 @@ assets_table = table(
 
 @dataclass
 class AssetsWritten:
-    """What :func:`import_assets` copied, registered and refused."""
+    """What :func:`import_assets` copied, registered, skipped and refused. ``merged`` counts
+    the rows registered to the entity a slug was merged into."""
 
     copied: int = 0
     present: int = 0
     rows: int = 0
     sources_linked: int = 0
+    merged: int = 0
+    skipped: list[tuple[str, str]] = field(default_factory=list)
     refused: list[tuple[str, str]] = field(default_factory=list)
 
 
@@ -212,6 +224,42 @@ def _sidecar(path: Path) -> Optional[dict[str, Any]]:
     return body if isinstance(body, dict) else None
 
 
+def _merged_into(conn: Connection, kind: str, natural_ids: list[str]) -> dict[str, set[int]]:
+    """Each of ``natural_ids`` (written ids with no entity) to the canonical entities of ``kind``
+    its merge decisions name. A decision's direction is not fixed (either subject can be the one
+    kept), so the other subject of each is taken, and then its canonical, kept only when it is of
+    ``kind``: an org's logo never becomes a person's photo."""
+    if not natural_ids:
+        return {}
+    wanted = set(natural_ids)
+    decisions = conn.execute(
+        select(identity_changes.c.subject_a, identity_changes.c.subject_b).where(
+            identity_changes.c.action == "merge",
+            or_(
+                identity_changes.c.subject_a.in_(natural_ids),
+                identity_changes.c.subject_b.in_(natural_ids),
+            ),
+        )
+    ).all()
+    others: dict[str, set[str]] = {}
+    for a, b in decisions:
+        for subject, other in ((a, b), (b, a)):
+            if subject in wanted and other:
+                others.setdefault(subject, set()).add(other)
+    canonical = entities.alias("canonical")
+    canon = dict(
+        conn.execute(
+            select(entities.c.natural_id, canonical.c.entity_id)
+            .join(canonical, canonical.c.entity_id == entities.c.canonical_id)
+            .where(
+                entities.c.natural_id.in_(sorted(set().union(*others.values()))),
+                canonical.c.type == kind,
+            )
+        ).all()
+    )
+    return {n: {canon[o] for o in found if o in canon} for n, found in others.items()}
+
+
 def _register_entity_images(
     conn: Connection, corpus_root: Path, held: set[str], written: AssetsWritten
 ) -> None:
@@ -224,6 +272,8 @@ def _register_entity_images(
                 )
             ).all()
         )
+        registered: set[int] = set()
+        unowned: list[tuple[str, str, str, dict[str, Any]]] = []
         for slug, files in found:
             if len(files) != 1:
                 written.refused.append(
@@ -232,10 +282,6 @@ def _register_entity_images(
                 continue
             (binary,) = files
             relpath = binary.relative_to(corpus_root).as_posix()
-            entity_id = ids.get(f"{kind}:{slug}")
-            if entity_id is None:
-                written.refused.append((relpath, f"no entity {kind}:{slug}"))
-                continue
             path = str(asset_path(relpath))
             if path not in held:
                 written.refused.append((relpath, f"{path} is not copied"))
@@ -247,8 +293,30 @@ def _register_entity_images(
             if attrs is None:
                 written.refused.append((relpath, f"{sidecar_path.name} is not a JSON object"))
                 continue
+            entity_id = ids.get(f"{kind}:{slug}")
+            if entity_id is None:
+                unowned.append((f"{kind}:{slug}", relpath, path, attrs))
+                continue
             _register(conn, "entity", entity_id, role, path, attrs)
+            registered.add(entity_id)
             written.rows += 1
+        # After every slug with its own entity: an image of its own wins over a merged one's.
+        merged = _merged_into(conn, kind, [natural_id for natural_id, *_ in unowned])
+        for natural_id, relpath, path, attrs in unowned:
+            targets = merged.get(natural_id, set())
+            if len(targets) == 1 and not targets & registered:
+                (entity_id,) = targets
+                _register(conn, "entity", entity_id, role, path, attrs)
+                registered.add(entity_id)
+                written.rows += 1
+                written.merged += 1
+                continue
+            reason = f"no entity {natural_id}"
+            if len(targets) > 1:
+                reason += f"; its merges name {len(targets)} entities"
+            elif targets:
+                reason += f"; the entity it was merged into has its own {role}"
+            written.skipped.append((relpath, reason))
 
 
 def import_assets(
