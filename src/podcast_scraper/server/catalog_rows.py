@@ -21,6 +21,7 @@ An item with no ``metadata_relative_path`` has no catalog row: every surface key
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Collection, Mapping, Optional
@@ -53,6 +54,14 @@ def _texts(attrs: Mapping[str, Any], key: str) -> tuple[str, ...]:
 def _int(attrs: Mapping[str, Any], key: str) -> Optional[int]:
     value = attrs.get(key)
     return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _licence_json(licence: Any) -> Optional[str]:
+    """The episode's licence record as the file catalog states it (``corpus_catalog.
+    _episode_licence``): the stored record as JSON, keys sorted."""
+    if not isinstance(licence, dict):
+        return None
+    return json.dumps(licence, ensure_ascii=False, sort_keys=True)
 
 
 def _publish_date(published_at: Optional[datetime]) -> Optional[str]:
@@ -88,25 +97,25 @@ def catalog_row(corpus_root: Path, item: Mapping[str, Any]) -> Optional[CatalogE
         has_kg=bool(item.get("has_kg")),
         has_bridge=attrs.get("has_bridge") is True,
         feed_image_url=_text(feed, "feed_image_url"),
-        episode_image_url=_text(attrs, "episode_image_url"),
+        episode_image_url=_text(attrs, "image_url"),
         duration_seconds=item.get("duration_s"),
         episode_number=_int(attrs, "episode_number"),
         feed_image_local_relpath=_verified_artwork_relpath(
-            corpus_root, _text(attrs, "feed_image_local_relpath")
+            corpus_root, _text(feed, "feed_image_local_relpath")
         ),
         episode_image_local_relpath=_verified_artwork_relpath(
             corpus_root, _text(attrs, "episode_image_local_relpath")
         ),
         feed_rss_url=_text(feed, "feed_rss_url"),
         feed_description=_text(feed, "feed_description"),
-        episode_description=_text(attrs, "episode_description"),
+        episode_description=_text(attrs, "description"),
         feed_category=_text(stated, "category"),
         feed_authors=_texts(feed, "feed_authors"),
         feed_language=_text(stated, "language"),
         episode_language=item.get("language"),
         feed_last_updated=_text(feed, "feed_last_updated"),
         feed_licence_json=_text(stated, "licence"),
-        episode_licence_json=_text(attrs, "episode_licence_json"),
+        episode_licence_json=_licence_json(attrs.get("licence")),
         published_at=utc_iso(item["published_at"]) if item.get("published_at") else None,
         item_id=item.get("item_id"),
         has_transcript=bool(item.get("has_transcript")),

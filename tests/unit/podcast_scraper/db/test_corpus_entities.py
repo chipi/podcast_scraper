@@ -21,22 +21,51 @@ from podcast_scraper.search.corpus_search import _normalize_kg_surface_text
 from tests._database import worker_database_url
 
 
-def test_each_type_has_its_identity_scope() -> None:
-    assert [entity_row(f"{t}:x", "X")["scope"] for t in ("person", "org", "topic", "object")] == [
-        "person",
-        "organisation",
-        "topic",
-        "object",
-    ]
+@pytest.mark.parametrize(
+    "written_id, label, placeholder",
+    [
+        ("person:speaker-ep1-03", "SPEAKER_03", True),
+        ("person:unresolved-ilya-ep1", "Ilya", True),
+        ("person:host", "Host", True),
+        ("person:jane-doe", "Jane Doe", False),
+        ("org:acme", "Acme", False),
+        ("topic:speaker-03", "SPEAKER_03", False),
+    ],
+)
+def test_a_person_is_a_placeholder_by_the_one_graph_id_predicate(
+    written_id: str, label: str, placeholder: bool
+) -> None:
+    assert entity_row(written_id, label)["placeholder"] is placeholder
+
+
+@pytest.mark.parametrize(
+    "written_id, label, filler",
+    [
+        ("topic:welcome-back", "Welcome back", True),
+        ("topic:inflation", "Inflation", False),
+        ("person:welcome-back", "Welcome back", False),
+        ("org:welcome-back", "Welcome back", False),
+    ],
+)
+def test_only_a_topic_can_be_filler_by_the_one_kg_predicate(
+    written_id: str, label: str, filler: bool
+) -> None:
+    assert entity_row(written_id, label)["filler"] is filler
+
+
+def test_a_row_has_no_scope_or_flags_blob_the_type_decides_the_scope() -> None:
+    row = entity_row("topic:x", "X")
+    assert "scope" not in row and "flags" not in row
 
 
 def test_a_row_keeps_the_id_and_label_as_written() -> None:
     assert entity_row("org:the-new-york-times", "The  New York\tTimes ") == {
         "natural_id": "org:the-new-york-times",
         "type": "org",
-        "scope": "organisation",
         "label": "The  New York\tTimes ",
         "normalized_label": "the new york times",
+        "placeholder": False,
+        "filler": False,
     }
 
 
@@ -84,10 +113,10 @@ def test_the_row_inserts_and_is_its_own_canonical(engine: Engine) -> None:
             .returning(entities.c.entity_id)
         ).scalar_one()
         row = conn.execute(select(entities).where(entities.c.entity_id == eid)).one()
-    assert (row.natural_id, row.type, row.scope, row.normalized_label, row.canonical_id) == (
+    assert (row.natural_id, row.type, row.normalized_label, row.canonical_id) == (
         "topic:vibe-coding",
-        "topic",
         "topic",
         "vibe coding",
         eid,
     )
+    assert (row.placeholder, row.filler) == (False, False)

@@ -250,7 +250,7 @@ def _docs(
             feed_id,
             published,
             title=item.title if has_title else None,
-            description=attrs.get("episode_description"),
+            description=attrs.get("description"),
             short_summary=attrs.get("summary_short"),
             bullets=attrs.get("summary_bullets"),
         )

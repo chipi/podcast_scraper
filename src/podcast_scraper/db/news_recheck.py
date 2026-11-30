@@ -208,14 +208,16 @@ def withdraw(conn: Connection, item_id: int) -> bool:
     """Withdraw an item whose page answered gone on ``recheck.GONE_CHECKS`` checks in a row
     (CRFC-006 B.1, B.3), in the caller's transaction; returns whether it was served. Each document
     series of the item gets a ``withdraw`` row with no body that supersedes its newest version,
-    so nothing of it is served; the item is ``served`` 0; its ``item_entities``,
-    ``insight_mentions`` and card are deleted and the card's flags cleared; its source's columns
-    are merged again from the items still served (``corpus_writer.merge_source``, the operator,
-    2026-11-28); ``corpus_revision`` is bumped last (DECISIONS rule 7). Insights, evidence and
-    segments are kept, never served (B.3). A second call writes nothing."""
-    from podcast_scraper.db.corpus_cards import FLAGS
+    so nothing of it is served; the item is ``withheld`` and ``served`` 0 (the CHECK's rule: served
+    iff not unusable, not withheld, text kept); its ``item_entities`` and ``insight_mentions`` are
+    deleted and its ``has_*`` flags cleared; its source's columns are merged again from the items
+    still served (``corpus_writer.merge_source``, the operator, 2026-11-28); ``corpus_revision`` is
+    bumped last (DECISIONS rule 7). Insights, evidence and segments are kept, never served (B.3). A
+    second call writes nothing.
+    """
+    from podcast_scraper.db.corpus_flags import FLAGS
     from podcast_scraper.db.corpus_writer import merge_source
-    from podcast_scraper.db.schema import insight_mentions, item_cards, item_entities
+    from podcast_scraper.db.schema import insight_mentions, item_entities
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
     found = conn.execute(
@@ -244,11 +246,10 @@ def withdraw(conn: Connection, item_id: int) -> bool:
     conn.execute(
         update(content_items)
         .where(_ITEM.item_id == item_id)
-        .values(served=0, updated_at=func.now(), **{flag: False for flag in FLAGS})
+        .values(served=0, withheld=True, updated_at=func.now(), **{flag: False for flag in FLAGS})
     )
     conn.execute(item_entities.delete().where(item_entities.c.item_id == item_id))
     conn.execute(insight_mentions.delete().where(insight_mentions.c.item_id == item_id))
-    conn.execute(item_cards.delete().where(item_cards.c.item_id == item_id))
     merge_source(conn, found.source_id)
     bump_corpus_revision(conn)
     return True

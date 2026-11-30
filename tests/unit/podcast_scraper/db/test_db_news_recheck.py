@@ -154,7 +154,11 @@ def test_an_item_withdrawn_from_serving_is_not_due(conn: Connection) -> None:  #
     item_id = _article(conn, source_id, "1", NOW - timedelta(days=1))
     rows.set_window(conn, source_id, 7)
     rows.enrol(conn, NOW)
-    conn.execute(content_items.update().where(content_items.c.item_id == item_id).values(served=0))
+    conn.execute(
+        content_items.update()
+        .where(content_items.c.item_id == item_id)
+        .values(served=0, withheld=True)
+    )
     assert rows.due(conn, NOW) == []
 
 
@@ -208,10 +212,6 @@ def test_a_withdrawn_item_is_served_by_nothing_and_keeps_its_insights(
         ),
         {"i": item_id, "e": topic},
     )
-    conn.execute(
-        text("INSERT INTO corpus.item_cards (item_id, title, source_title) VALUES (:i, 't', 's')"),
-        {"i": item_id},
-    )
     # Another item's rows, which the withdrawal must leave alone.
     other = _item(conn, source_id, "2", content_type="news_article", served=1, has_kg=True)
     other_doc = _document(conn, other, kind="article", variant="cleaned", fetched_at=NOW)
@@ -222,10 +222,6 @@ def test_a_withdrawn_item_is_served_by_nothing_and_keeps_its_insights(
             "VALUES (:i, :e, 'mentions', 'news_article')"
         ),
         {"i": other, "e": topic},
-    )
-    conn.execute(
-        text("INSERT INTO corpus.item_cards (item_id, title, source_title) VALUES (:i, 'o', 's')"),
-        {"i": other},
     )
     before = _revision(conn)
     assert rows.withdraw(conn, item_id) is True
@@ -239,14 +235,17 @@ def test_a_withdrawn_item_is_served_by_nothing_and_keeps_its_insights(
     # One per series, each on the series' newest version; the superseded cleaned v1 gets none.
     assert [tuple(r) for r in written] == [("cleaned", 3, cleaned), ("raw", 2, raw)]
     item = conn.execute(
-        text("SELECT served, has_kg, has_gi FROM corpus.content_items WHERE item_id = :i"),
+        text(
+            "SELECT served, has_kg, has_gi, withheld FROM corpus.content_items WHERE item_id = :i"
+        ),
         {"i": item_id},
     ).one()
-    assert tuple(item) == (0, False, False)
-    for table in ("item_entities", "insight_mentions", "item_cards"):
+    # Withdrawn is withheld: corpus_0027's CHECK allows served 0 only with a reason stored.
+    assert tuple(item) == (0, False, False, True)
+    for table in ("item_entities", "insight_mentions"):
         assert _count(conn, table, item_id) == 0, table
     assert _count(conn, "insights", item_id) == 1
-    for table in ("item_entities", "insight_mentions", "item_cards"):
+    for table in ("item_entities", "insight_mentions"):
         assert _count(conn, table, other) == 1, table
     assert _count(conn, "documents", other) == 1
     other_row = conn.execute(

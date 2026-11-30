@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, event, insert, select, Table, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import graph, projections
+from podcast_scraper.db.corpus_entities import entity_row
 from podcast_scraper.db.schema import (
     cluster_builds,
     cluster_ids,
@@ -155,13 +156,18 @@ class Corpus:
 
     def entity(self, natural_id: str) -> int:
         kind = natural_id.split(":", 1)[0]
+        label = natural_id.title()
+        # The flags the importers set at insert, from the same predicates.
+        written = entity_row(natural_id, label)
         self.e[natural_id] = _one(
             self.conn,
             entities,
             natural_id=natural_id,
             type=kind,
-            label=natural_id.title(),
+            label=label,
             normalized_label=natural_id,
+            placeholder=written["placeholder"],
+            filler=written["filler"],
         )
         return self.e[natural_id]
 
@@ -177,6 +183,7 @@ class Corpus:
             title=f"Episode {n}",
             published_at=published,
             served=served,
+            unusable=not served,
         )
         document = _one(self.conn, documents, item_id=item, kind="transcript", variant="cleaned")
         self._published = getattr(self, "_published", {})
@@ -471,7 +478,9 @@ def test_an_unserved_or_withheld_items_rows_reach_no_walk(conn: Connection) -> N
     c.stated(hidden, "person:ann")
     withheld, _ = c.item("w", T0 - timedelta(hours=1))
     conn.execute(
-        content_items.update().where(content_items.c.item_id == withheld).values(withheld=True)
+        content_items.update()
+        .where(content_items.c.item_id == withheld)
+        .values(withheld=True, served=0)
     )
     c.mention(withheld, "topic:ai")
     topics = graph.slice_neighbourhood(conn, "person:ann", "person.topics")

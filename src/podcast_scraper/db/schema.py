@@ -258,9 +258,7 @@ _VOICE_TYPES = "'person', 'cameo', 'commercial', 'unknown', 'unidentified'"
 _DOCUMENT_CHANGE_KINDS = (
     "'created', 'retranscribed', 'repunctuated', 'translated', 'corrected', 'updated', 'withdraw'"
 )
-_ENTITY_TYPE_SCOPES = (
-    "('person', 'person'), ('org', 'organisation'), ('topic', 'topic'), ('object', 'object')"
-)
+_ENTITY_TYPES = "'person', 'org', 'topic', 'object'"
 _SIDECAR_KINDS = (
     "'speaker_diagnostics', 'asr', 'translation', 'context', 'turns', 'audioref', "
     "'audio_time_map'"
@@ -470,6 +468,8 @@ assets = Table(
     Column("role", Text, nullable=False),
     Column("path", Text, nullable=False),
     Column("content_type", Text, nullable=False),
+    # corpus_0027: the image's licence and attribution sidecar body.
+    Column("attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     _created_at(),
     UniqueConstraint("owner_kind", "owner_id", "role", name="assets_owner_role_key"),
 )
@@ -519,8 +519,9 @@ def _flags() -> list[Column[bool]]:
     ]
 
 
-# ``served`` (0 not served, 1 served, 2 served and in the newest run) replaces the read-time rule
-# for the newest copy of an item; a superseded copy is not a row.
+# ``served`` (0 not served, 1 served) replaces the read-time rule for the newest copy of an item; a
+# superseded copy is not a row. It is the rule over three stored reasons (corpus_0027's CHECK):
+# served iff not ``unusable``, not ``withheld`` and ``text_kept``.
 content_items = Table(
     "content_items",
     corpus_metadata,
@@ -541,19 +542,32 @@ content_items = Table(
     Column("ingested_at", DateTime(timezone=True), nullable=True),
     Column("duration_s", Integer, nullable=True),
     Column("language", Text, nullable=True),
-    Column("served", SmallInteger, nullable=False, server_default=text("0")),
+    Column("served", SmallInteger, nullable=False, server_default=text("1")),
     *_flags(),
+    Column("text_kept", Boolean, nullable=False, server_default=true()),
     Column("type_attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     _created_at(),
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     # corpus_0008: the source columns this item states; the source row is merged from them.
     Column("source_attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    # corpus_0027: the episode's artwork, moved from the dropped item_cards; the assets importer
+    # (row 14) links it.
+    Column(
+        "artwork_asset_id",
+        BigInteger,
+        ForeignKey("assets.asset_id", ondelete="SET NULL"),
+        nullable=True,
+    ),
     UniqueConstraint("natural_id", name="content_items_natural_id_key"),
     UniqueConstraint("slug", name="content_items_slug_key"),
     UniqueConstraint("source_id", "external_item_id", name="content_items_source_external_key"),
-    CheckConstraint("served IN (0, 1, 2)", name="content_items_served_check"),
+    CheckConstraint(
+        "served = CASE WHEN NOT unusable AND NOT withheld AND text_kept THEN 1 ELSE 0 END",
+        name="content_items_served_check",
+    ),
     # No CHECK on content_type: an extension registers a type in code (ADR-177, ADR-181;
     # corpus_0025).
+    Index("content_items_artwork_idx", "artwork_asset_id"),
     Index(
         "content_items_published_idx",
         text("published_at DESC"),
@@ -578,35 +592,6 @@ content_items = Table(
         postgresql_using="gin",
         postgresql_ops={"title": "gin_trgm_ops"},
     ),
-)
-
-# One row per item, written in the item's transaction: the card payload a list reads.
-item_cards = Table(
-    "item_cards",
-    corpus_metadata,
-    Column(
-        "item_id",
-        BigInteger,
-        ForeignKey("content_items.item_id", ondelete="CASCADE"),
-        primary_key=True,
-    ),
-    Column("title", Text, nullable=False),
-    Column("source_title", Text, nullable=False),
-    Column("published_at", DateTime(timezone=True), nullable=True),
-    Column("duration_s", Integer, nullable=True),
-    Column(
-        "artwork_asset_id",
-        BigInteger,
-        ForeignKey("assets.asset_id", ondelete="SET NULL"),
-        nullable=True,
-    ),
-    Column("lede", Text, nullable=True),
-    Column("summary_bullets", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
-    Column("top_topics", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
-    *_flags(),
-    _created_at(),
-    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    Index("item_cards_artwork_idx", "artwork_asset_id"),
 )
 
 # A document is one version of one kind and variant of an item; the served one is the one no row
@@ -685,8 +670,11 @@ entities = Table(
     Column("label", Text, nullable=False),
     Column("normalized_label", Text, nullable=False),
     Column("canonical_id", BigInteger, nullable=False),
-    Column("scope", Text, nullable=True),
-    Column("flags", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    # corpus_0027: set at insert by ``corpus_entities.entity_row`` (the one predicate each).
+    # ``placeholder``: a person that is an unresolved diarization voice; ``filler``: a topic that is
+    # conversational boilerplate.
+    _flag("placeholder"),
+    _flag("filler"),
     _created_at(),
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     UniqueConstraint("natural_id", name="entities_natural_id_key"),
@@ -697,7 +685,7 @@ entities = Table(
         deferrable=True,
         initially="DEFERRED",
     ),
-    CheckConstraint(f"(type, scope) IN ({_ENTITY_TYPE_SCOPES})", name="entities_type_scope_check"),
+    CheckConstraint(f"type IN ({_ENTITY_TYPES})", name="entities_type_check"),
     Index("entities_canonical_idx", "canonical_id"),
     Index("entities_type_label_idx", "type", "normalized_label"),
     Index(
@@ -1777,7 +1765,8 @@ projection_builds = Table(
         postgresql_where=text("state = 'published'"),
     ),
 )
-# A canonical entity's shown items and visible insights.
+# A canonical entity's shown items and visible insights, and whether it is an umbrella topic (on 0.9
+# of the shown KG items, ``intents.umbrella``'s rule; set by the build, corpus_0027).
 entity_item_counts = Table(
     "entity_item_counts",
     corpus_metadata,
@@ -1785,6 +1774,7 @@ entity_item_counts = Table(
     Column("entity_id", BigInteger, nullable=False),
     Column("items", Integer, nullable=False),
     Column("insights", Integer, nullable=False),
+    _flag("umbrella"),
     PrimaryKeyConstraint("build_id", "entity_id", name="entity_item_counts_pkey"),
     ForeignKeyConstraint(
         ["build_id"],

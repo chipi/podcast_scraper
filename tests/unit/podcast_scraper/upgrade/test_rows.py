@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 from collections.abc import Iterator
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -41,8 +42,10 @@ from podcast_scraper.upgrade.rows import (
 from tests._database import worker_database_url
 
 ITEMS = corpus_metadata.tables["corpus.content_items"]
-CARDS = corpus_metadata.tables["corpus.item_cards"]
+# A table keyed by item_id that cascades from content_items, as the item_cards the tests used were.
+CARDS = corpus_metadata.tables["corpus.news_recheck"]
 SOURCES = corpus_metadata.tables["corpus.sources"]
+FETCHED = datetime(2026, 11, 1, tzinfo=timezone.utc)
 
 
 @pytest.fixture
@@ -65,7 +68,7 @@ def engine() -> Iterator[Engine]:
 
 @pytest.fixture
 def items(engine: Engine) -> dict[str, int]:
-    """Three items; the first and third have cards."""
+    """Three items; the first and third have a news_recheck row."""
     with engine.begin() as conn:
         source_id = conn.execute(
             insert(SOURCES)
@@ -87,9 +90,7 @@ def items(engine: Engine) -> dict[str, int]:
                 .returning(ITEMS.c.item_id)
             ).scalar_one()
         for n in ("1", "3"):
-            conn.execute(
-                insert(CARDS).values(item_id=made[n], title=f"Episode {n}", source_title="A")
-            )
+            conn.execute(insert(CARDS).values(item_id=made[n], first_fetched_at=FETCHED, done=True))
     return made
 
 
@@ -108,8 +109,8 @@ class Retitle(RowMigration):
         ctx.rows.update("content_items", {"item_id": one}, {"title": "Episode One"})
         # Unchanged: no receipt.
         ctx.rows.update("content_items", {"item_id": two}, {"title": "Episode 2"})
-        ctx.rows.insert("item_cards", {"item_id": two, "title": "Episode 2", "source_title": "A"})
-        ctx.rows.delete("item_cards", {"item_id": three})
+        ctx.rows.insert("news_recheck", {"item_id": two, "first_fetched_at": FETCHED, "done": True})
+        ctx.rows.delete("news_recheck", {"item_id": three})
         if self.fail:
             raise RuntimeError("boom")
         return RowResult(item_ids={one, two, three}, message="retitled", counts={"items": 3})
@@ -345,11 +346,11 @@ def test_a_dry_run_leaves_every_corpus_table_as_it_was(
     assert [p["meta"] for p in plan] == [one, two, three]
     by_meta = {p["meta"]: p for p in plan}
     assert by_meta[one]["counts"] == {"content_items": 1}
-    assert by_meta[two]["counts"] == {"item_cards": 1}
-    assert by_meta[three]["counts"] == {"item_cards": 1}
+    assert by_meta[two]["counts"] == {"news_recheck": 1}
+    assert by_meta[three]["counts"] == {"news_recheck": 1}
     # Item 2's row was read and left as it was: an input, no receipt.
     assert set(by_meta[two]["inputs"]) == {f"content_items:[{items['2']}]"}
-    assert set(by_meta[three]["inputs"]) == {f"item_cards:[{items['3']}]"}
+    assert set(by_meta[three]["inputs"]) == {f"news_recheck:[{items['3']}]"}
 
 
 def _untimed(snapshot: dict[tuple[str, int], Any]) -> dict[tuple[str, int], Any]:
@@ -739,7 +740,7 @@ def test_the_gate_measures_and_writes_nothing(
     assert _runs(engine) == []
     assert BUILD_OUTCOME_KEYS <= set(report)
     assert (report["computed_class"], report["rows_changed"]) == ("full", 3)
-    assert report["rows_changed_by_table"] == {"content_items": 1, "item_cards": 2}
+    assert report["rows_changed_by_table"] == {"content_items": 1, "news_recheck": 2}
     assert report["apply_counts"] == {"items": 3}
     assert report["episode_deltas"] == {"item:1": {"titled_one": 1}}
     assert report["gating_moves"] == {"titled_one": 1}
@@ -1032,7 +1033,7 @@ class DropItem(RowMigration):
     def apply_rows(self, ctx: RowContext) -> RowResult:
         one = self.items["1"]
         if self.children_first:
-            ctx.rows.delete("item_cards", {"item_id": one})
+            ctx.rows.delete("news_recheck", {"item_id": one})
         ctx.rows.delete("content_items", {"item_id": one})
         return RowResult(item_ids={one}, message="dropped", counts={"items": 1})
 
@@ -1044,7 +1045,7 @@ def test_a_delete_that_would_cascade_is_refused_and_writes_nothing(
     engine: Engine, items: dict[str, int]
 ) -> None:
     before = _snapshot(engine)
-    with pytest.raises(RowsRefused, match="item_cards"):
+    with pytest.raises(RowsRefused, match="news_recheck"):
         run_migration(engine, DropItem(items))
     assert _snapshot(engine) == before
     assert _receipts(engine) == []
@@ -1053,7 +1054,7 @@ def test_a_delete_that_would_cascade_is_refused_and_writes_nothing(
 def test_a_delete_after_its_children_undoes_whole(engine: Engine, items: dict[str, int]) -> None:
     before = _snapshot(engine)
     run_migration(engine, DropItem(items, children_first=True))
-    assert ("item_cards", items["1"]) not in _snapshot(engine)
+    assert ("news_recheck", items["1"]) not in _snapshot(engine)
     undo_migration(engine, DropItem.id)
     assert _snapshot(engine) == before
 

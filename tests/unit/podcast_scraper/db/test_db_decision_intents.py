@@ -302,7 +302,7 @@ def test_a_topic_on_nine_tenths_of_twenty_served_kg_items_is_an_umbrella(
     topic = _kg_items(conn, 20, 18)
     with _statements(conn) as seen:
         assert intents.umbrella(conn) == {topic}
-    assert len(seen) == 2
+    assert len(seen) == 3  # the published-build probe, then the rule's two
     conn.rollback()
 
 
@@ -345,7 +345,7 @@ def test_umbrella_counts_only_shown_items_with_a_kg_of_the_catalogs_types(
     # Neither of these is in the denominator, though the topic is on them.
     outside: list[dict[str, Any]] = [
         {"served": 0},
-        {"served": 1, "withheld": True},
+        {"served": 0, "withheld": True},
         {"has_kg": False},
     ]
     for k, fields in enumerate(outside, start=100):
@@ -406,7 +406,9 @@ def test_person_rankings_test_the_canonical_speaker_by_id_and_label(
     c = Corpus(conn)
     c.entity("person:jane")
     conn.execute(
-        update(entities).where(entities.c.entity_id == c.e["person:jane"]).values(label="Host")
+        update(entities)
+        .where(entities.c.entity_id == c.e["person:jane"])
+        .values(label="Host", placeholder=True)  # as entity_row("person:jane", "Host") sets it
     )
     merged = _one(
         conn,
@@ -415,6 +417,7 @@ def test_person_rankings_test_the_canonical_speaker_by_id_and_label(
         type="person",
         label="SPEAKER_04",
         normalized_label="speaker 04",
+        placeholder=True,
         canonical_id=c.e["person:ann"],
     )
     c.e["person:speaker-04"] = merged
@@ -726,4 +729,40 @@ def test_shown_labels_by_type_names_every_entity_of_the_type_by_its_canonicals_s
     }
     assert intents.shown_labels_by_type(conn, []) == {}
     assert alias
+    conn.rollback()
+
+
+def test_the_umbrella_is_the_published_builds_column_not_a_recount(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """The projections build stores the rule's answer (entity_item_counts.umbrella); the intent
+    reads it: one statement for the probe of the build, one for its rows."""
+    topic = _kg_items(conn, 20, 18)
+    built = projections.build_in(conn)
+    stored = conn.execute(
+        text(
+            "SELECT entity_id FROM corpus.entity_item_counts "
+            "WHERE build_id = :b AND umbrella ORDER BY entity_id"
+        ),
+        {"b": built.build_id},
+    ).scalars()
+    assert list(stored) == [topic]
+    # The rows the rule counts are gone; the published build still says so.
+    conn.execute(text("DELETE FROM corpus.item_nodes"))
+    assert projections.umbrella_rule(conn) == set()
+    with _statements(conn) as seen:
+        assert intents.umbrella(conn) == {topic}
+    assert len(seen) == 2
+    conn.rollback()
+
+
+def test_the_projections_umbrella_is_false_below_the_floor_and_for_a_topic_one_item_short(
+    conn: Connection,  # noqa: F811
+) -> None:
+    _kg_items(conn, 20, 17)
+    built = projections.build_in(conn)
+    assert not conn.execute(
+        text("SELECT count(*) FROM corpus.entity_item_counts WHERE build_id = :b AND umbrella"),
+        {"b": built.build_id},
+    ).scalar_one()
     conn.rollback()

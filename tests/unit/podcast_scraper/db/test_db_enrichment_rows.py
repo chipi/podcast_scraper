@@ -248,7 +248,7 @@ def test_a_left_out_episode_is_checked_again_by_a_retry_that_wrote_nothing(
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
         import_corpus(db, tmp_path, registry=_REGISTRY)
-        db.execute(text("UPDATE corpus.content_items SET served = 0"))
+        db.execute(text("UPDATE corpus.content_items SET served = 0, unusable = true"))
     with caplog.at_level("WARNING", logger=enrichment_rows.__name__):
         got = enrichment_rows.publish_after_run(tmp_path, "episode_note", touched={_META})
     assert got == "left_out"
@@ -259,7 +259,7 @@ def test_a_left_out_episode_is_checked_again_by_a_retry_that_wrote_nothing(
     assert again == "left_out"
     assert enrichment_rows.pending(tmp_path) == {"episode_note"}
     with engine.begin() as db:
-        db.execute(text("UPDATE corpus.content_items SET served = 1"))
+        db.execute(text("UPDATE corpus.content_items SET served = 1, unusable = false"))
     engine.dispose()
     # Served now: the retry that wrote nothing publishes it and clears the entry.
     assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "published"

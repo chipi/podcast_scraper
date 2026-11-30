@@ -40,7 +40,6 @@ from podcast_scraper.db.schema import (
     evidence,
     insight_support,
     insights,
-    item_cards,
     search_chunks,
     segments,
     sources,
@@ -523,51 +522,47 @@ def test_a_new_transcript_version_bumps_the_revision_with_the_item_row_unchanged
     assert _revision(conn) == start + 1
 
 
-def test_a_card_only_change_bumps_the_revision(
+def test_a_flag_only_change_bumps_the_revision(
     pipeline_db: None,  # noqa: F811
     conn: Connection,  # noqa: F811
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Audit of #2617: item_cards is not the item row, so the updated_at fallback cannot see a
-    # card-only change; write_card's return is what bumps it.
-    from podcast_scraper.db import corpus_cards
-
+    # The flags are the item row's own columns, written by write_flags after the item row: a
+    # change in them alone (the item's metadata unchanged) is content, so the revision moves.
     meta = _corpus_episode(tmp_path)
     sync_episode(meta, None)
-    before = _row(conn, "content_items", "item:c")["updated_at"]
     start = _revision(conn)
     sync_episode(meta, None)
     assert _revision(conn) == start
-    real = corpus_cards.card_row
-
-    def relede(*args: object) -> object:
-        card = real(*args)  # type: ignore[arg-type]
-        assert card is not None
-        return {**card, "lede": "A new lede."}
-
-    monkeypatch.setattr(corpus_writer, "card_row", relede)
+    monkeypatch.setattr(
+        corpus_writer,
+        "item_flags",
+        lambda *args: {"has_gi": True, "has_kg": False, "has_moments": False},
+    )
     sync_episode(meta, None)
-    assert _row(conn, "content_items", "item:c")["updated_at"] == before
+    assert _row(conn, "content_items", "item:c")["has_gi"] is True
     assert _revision(conn) == start + 1
 
 
-def test_write_card_returns_whether_it_changed_the_card(
+def test_write_flags_returns_whether_it_changed_a_flag(
     pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     from podcast_scraper.languages import UNUSABLE_FIELD
 
     meta = _corpus_episode(tmp_path)
+    meta.with_name("item_c.gi.json").write_text("{}", encoding="utf-8")
     sync_episode(meta, None)
     rel = "feeds/show/run_20261101-000000/metadata/item_c.metadata.json"
     item_id = _row(conn, "content_items", "item:c")["item_id"]
-    doc = _doc("item:c")
-    same = item_row(doc, metadata_relpath=rel)
-    assert corpus_writer.write_card(conn, tmp_path, rel, item_id, same) is False
+    item = item_row(_doc("item:c"), metadata_relpath=rel)
+    assert corpus_writer.write_flags(conn, tmp_path, rel, item_id, item) is False
+    # The catalog shows no row for an unusable episode, so its flags are cleared.
+    doc = json.loads(meta.read_text())
     doc["episode"][UNUSABLE_FIELD] = {"reason": "silence"}
-    unusable = item_row(doc, metadata_relpath=rel)
-    assert corpus_writer.write_card(conn, tmp_path, rel, item_id, unusable) is True
-    assert corpus_writer.write_card(conn, tmp_path, rel, item_id, unusable) is False
+    meta.write_text(json.dumps(doc), encoding="utf-8")
+    assert corpus_writer.write_flags(conn, tmp_path, rel, item_id, item) is True
+    assert corpus_writer.write_flags(conn, tmp_path, rel, item_id, item) is False
     conn.rollback()
 
 
@@ -653,6 +648,27 @@ def test_an_item_that_stops_being_served_stops_deciding_its_source(
     sync_episode(_metadata(tmp_path, "item:new", new), None)
     assert _row(conn, "sources", _source_of(new))["title"] == "Old name"
     assert _row(conn, "content_items", "item:new")["source_attrs"]["title"] == "New name"
+
+
+def test_merge_source_rebuilds_the_source_from_the_served_items_and_reports_a_change(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    old = _dated("item:old", "2026-01-01", title="Old name", category="Science")
+    new = _dated("item:new", "2026-11-01", title="New name")
+    for doc in (old, new):
+        sync_episode(_metadata(tmp_path, doc["episode"]["episode_id"], doc), None)
+    conn.rollback()
+    source = _row(conn, "sources", _source_of(new))
+    conn.execute(text("UPDATE corpus.sources SET title = 'Drifted', category = NULL"))
+    assert corpus_writer.merge_source(conn, source["source_id"]) is True
+    merged = _row(conn, "sources", _source_of(new))
+    assert (merged["title"], merged["category"]) == ("New name", "Science")
+    assert corpus_writer.merge_source(conn, source["source_id"]) is False
+    conn.execute(text("UPDATE corpus.content_items SET served = 0, unusable = true"))
+    conn.execute(text("UPDATE corpus.sources SET title = 'Kept'"))
+    assert corpus_writer.merge_source(conn, source["source_id"]) is False
+    assert _row(conn, "sources", _source_of(new))["title"] == "Kept"
+    conn.rollback()
 
 
 def test_has_transcript_follows_the_items_transcript_documents(
@@ -833,8 +849,6 @@ def test_a_news_item_writes_its_source_item_and_article(
         "Second paragraph.\n",
     ]
     assert item["has_transcript"] is False
-    count = conn.execute(text("SELECT count(*) FROM corpus.item_cards")).scalar_one()
-    assert count == 0
 
 
 def test_a_changed_article_is_an_updated_version(
@@ -912,42 +926,20 @@ def _corpus_episode(root: Path, episode_id: str = "item:c", **episode: object) -
     return _metadata(run, episode_id, _doc(episode_id, **episode))
 
 
-def test_an_episode_in_a_corpus_gets_its_card_and_flags(
+def test_an_episode_in_a_corpus_gets_its_flags(
     pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
-    from podcast_scraper.db.corpus_cards import card_row
+    from podcast_scraper.db.corpus_flags import item_flags
 
     meta = _corpus_episode(tmp_path)
+    meta.with_name("item_c.gi.json").write_text("{}", encoding="utf-8")
     assert sync_episode(meta, None) == "no_files"
     item = _row(conn, "content_items", "item:c")
-    card = (
-        conn.execute(select(item_cards).where(item_cards.c.item_id == item["item_id"]))
-        .mappings()
-        .one()
-    )
     rel = "feeds/show/run_20261101-000000/metadata/item_c.metadata.json"
-    wanted = card_row(tmp_path, rel, item_row(_doc("item:c"), metadata_relpath=rel))
-    assert wanted is not None
-    for column, value in wanted.items():
-        assert card[column] == value, column
-    for flag in ("has_transcript", "has_gi", "has_kg", "has_moments"):
-        assert item[flag] == wanted[flag], flag
-
-
-def test_an_episode_that_becomes_unusable_loses_its_card(
-    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
-) -> None:
-    meta = _corpus_episode(tmp_path)
-    assert sync_episode(meta, None) == "no_files"
-    doc = json.loads(meta.read_text())
-    doc["processing"] = {"unusable": {"reason": "silence"}}
-    from podcast_scraper.languages import UNUSABLE_FIELD
-
-    doc["episode"][UNUSABLE_FIELD] = {"reason": "silence"}
-    meta.write_text(json.dumps(doc), encoding="utf-8")
-    assert sync_episode(meta, None) == "no_files"
-    count = conn.execute(text("SELECT count(*) FROM corpus.item_cards")).scalar_one()
-    assert count == 0
+    wanted = item_flags(tmp_path, rel)
+    assert wanted is not None and wanted["has_gi"] is True
+    for flag, value in wanted.items():
+        assert item[flag] == value, flag
 
 
 def test_the_artifact_hooks_run_after_a_kept_sync_and_not_after_a_refused_one(
@@ -975,10 +967,10 @@ def test_the_artifact_hooks_run_after_a_kept_sync_and_not_after_a_refused_one(
     assert calls == [(meta, gi, None)]
 
 
-def test_an_episode_that_becomes_unusable_has_its_card_flags_cleared(
+def test_an_episode_that_becomes_unusable_has_its_flags_cleared(
     pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
-    # As the importer leaves an item it writes no card for (review of #2597, point 3).
+    # As the importer leaves an item it writes no flags for (review of #2597, point 3).
     from podcast_scraper.languages import UNUSABLE_FIELD
 
     meta = _corpus_episode(tmp_path)
@@ -994,7 +986,7 @@ def test_an_episode_that_becomes_unusable_has_its_card_flags_cleared(
     assert (item["has_gi"], item["has_kg"], item["has_moments"]) == (False, False, False)
 
 
-def test_a_card_that_cannot_be_read_refuses_the_item_and_is_not_retried(
+def test_flags_that_cannot_be_read_refuse_the_item_and_are_not_retried(
     pipeline_db: None,
     conn: Connection,  # noqa: F811
     tmp_path: Path,
@@ -1004,7 +996,7 @@ def test_a_card_that_cannot_be_read_refuses_the_item_and_is_not_retried(
     def corrupt(*_: object) -> None:
         raise ValueError("gi.json: Expecting value")
 
-    monkeypatch.setattr(corpus_writer, "card_row", corrupt)
+    monkeypatch.setattr(corpus_writer, "item_flags", corrupt)
     meta = _corpus_episode(tmp_path)
     assert sync_episode(meta, None) == "refused"
     assert str(meta) not in corpus_writer._DEFERRED

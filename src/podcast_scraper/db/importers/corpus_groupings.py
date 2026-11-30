@@ -73,7 +73,16 @@ _THEME_KEYS = {
     "member_count",
     "cil_alias_target_topic_id",
 }
-_INSIGHT_KEYS = {"members", "cluster_id", "canonical_insight", "member_count", "episode_ids"}
+# ``canonical_insight`` is the group's ``label`` and ``episode_count`` a count over its members
+# (corpus_0027), so neither is kept in ``detail``.
+_INSIGHT_KEYS = {
+    "members",
+    "cluster_id",
+    "canonical_insight",
+    "member_count",
+    "episode_ids",
+    "episode_count",
+}
 
 
 @dataclass
@@ -346,8 +355,7 @@ def _insight_clusters(w: _Writer, doc: Mapping[str, Any], insight_ids: Mapping[s
             str(c.get("canonical_insight") or natural_id),
             position=position,
             member_count=len(rows),
-            detail={k: v for k, v in c.items() if k not in _INSIGHT_KEYS}
-            | {"canonical_insight": c.get("canonical_insight")},
+            detail={k: v for k, v in c.items() if k not in _INSIGHT_KEYS},
         )
         w.members(cluster_id, list(rows.values()))
     _refuse_missing(w.written, INSIGHT_CLUSTERS, "insight", missing)

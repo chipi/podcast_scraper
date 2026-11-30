@@ -135,7 +135,9 @@ def _item_id(engine: Engine, natural_id: str) -> int:
 def _unserve(engine: Engine, natural_id: str) -> None:
     with engine.begin() as c:
         c.execute(
-            update(content_items).where(content_items.c.natural_id == natural_id).values(served=0)
+            update(content_items)
+            .where(content_items.c.natural_id == natural_id)
+            .values(served=0, unusable=True)
         )
 
 
@@ -485,7 +487,9 @@ def test_an_item_no_longer_served_loses_its_rows_and_fingerprint_when_nothing_el
     assert _ids(lance, "segment", "ep-2")
     with engine.begin() as c:
         c.execute(
-            update(content_items).where(content_items.c.natural_id == "ep-2").values(served=0)
+            update(content_items)
+            .where(content_items.c.natural_id == "ep-2")
+            .values(served=0, unusable=True)
         )
     stats = _build(engine, root, lance, embed)
     assert stats.episodes == 1 and stats.episodes_skipped_unchanged == 1

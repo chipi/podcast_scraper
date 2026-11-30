@@ -30,6 +30,16 @@ TRIM_0027 = (
 )
 
 
+def _untrimmed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Import props as rows written before corpus_0027 hold them: the importer trims at insert, so
+    without this there is nothing left for the migration's trim to do."""
+    from podcast_scraper.db.importers import corpus_kg
+
+    monkeypatch.setattr(
+        corpus_kg, "stored_node_props", lambda props: dict(props) if isinstance(props, dict) else {}
+    )
+
+
 def _trim_0027(conn: Any) -> int:
     """Trim every node's props as corpus_0027 will, in ``conn``'s transaction; the rows changed."""
     from sqlalchemy import text
@@ -125,6 +135,7 @@ def test_every_props_reader_serves_the_same_after_corpus_0027_trims_the_props(
     from tests._corpus_rows import corpus_rows_settled
     from tests._database import worker_database_url
 
+    _untrimmed(monkeypatch)
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
@@ -226,9 +237,12 @@ def _imported_and_rebuilt(
 ) -> Tuple[Any, Optional[Dict[str, Any]], datetime]:
     """``kg`` imported by ``import_kg`` under its own item and source, its props trimmed as
     corpus_0027 will when ``trimmed``, and rebuilt, in a rolled-back transaction."""
+    from unittest import mock
+
     from sqlalchemy import create_engine, insert
 
     from podcast_scraper.db.artifacts_from_rows import kg_from_rows
+    from podcast_scraper.db.corpus_entities import stored_node_props
     from podcast_scraper.db.importers.corpus_kg import import_kg
     from podcast_scraper.db.schema import content_items, sources
     from podcast_scraper.db.settings import normalize_url
@@ -266,9 +280,19 @@ def _imported_and_rebuilt(
                 )
                 .returning(content_items.c.item_id)
             ).scalar_one()
-            written = import_kg(
-                conn, item_id, kg, published_at=published, content_type=kg["content_type"]
-            )
+            # Rows as written before corpus_0027 (untrimmed) when ``trimmed``: the importer trims
+            # at insert now, so the migration's trim has something to do.
+            with mock.patch(
+                "podcast_scraper.db.importers.corpus_kg.stored_node_props",
+                (
+                    (lambda props: dict(props) if isinstance(props, dict) else {})
+                    if trimmed
+                    else stored_node_props
+                ),
+            ):
+                written = import_kg(
+                    conn, item_id, kg, published_at=published, content_type=kg["content_type"]
+                )
             if trimmed:
                 assert _trim_0027(conn) > 0
             rebuilt = kg_from_rows(conn, item_id)

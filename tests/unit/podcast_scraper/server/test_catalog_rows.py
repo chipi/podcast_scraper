@@ -27,10 +27,10 @@ def _item(**fields: Any) -> dict[str, Any]:
             "summary_bullets": ["First.", "Second."],
             "summary_text": "Body.",
             "has_bridge": True,
-            "episode_image_url": "https://img.example/e.jpg",
-            "episode_description": "About one.",
+            "image_url": "https://img.example/e.jpg",
+            "description": "About one.",
             "episode_number": 1,
-            "episode_licence_json": '{"spdx": "CC-BY-4.0"}',
+            "licence": {"spdx": "CC-BY-4.0"},
         },
         "source_attrs": {
             "title": "A show",
@@ -79,13 +79,14 @@ def test_artwork_shows_only_when_its_file_is_on_disk(tmp_path: Path) -> None:
     attrs = {
         **_item()["type_attrs"],
         "episode_image_local_relpath": ".podcast_scraper/corpus-art/sha256/ab/e.jpg",
-        "feed_image_local_relpath": ".podcast_scraper/corpus-art/sha256/ab/f.jpg",
     }
-    bare = catalog_row(tmp_path, _item(type_attrs=attrs))
+    stated = _item()["source_attrs"]
+    stated["type_attrs"]["feed_image_local_relpath"] = ".podcast_scraper/corpus-art/sha256/ab/f.jpg"
+    bare = catalog_row(tmp_path, _item(type_attrs=attrs, source_attrs=stated))
     assert bare is not None and bare.episode_image_local_relpath is None
     art = tmp_path / ".podcast_scraper" / "corpus-art" / "sha256" / "ab"
     art.mkdir(parents=True)
     (art / "e.jpg").write_bytes(b"jpg")
-    row = catalog_row(tmp_path, _item(type_attrs=attrs))
+    row = catalog_row(tmp_path, _item(type_attrs=attrs, source_attrs=stated))
     assert row is not None and row.episode_image_local_relpath is not None
     assert row.feed_image_local_relpath is None
