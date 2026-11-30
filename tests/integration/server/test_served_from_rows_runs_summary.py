@@ -94,6 +94,34 @@ def runs_written(tmp_path: Path) -> Iterator[Path]:
         engine.dispose()
 
 
+def test_a_run_colliding_with_another_runs_key_is_reported_not_dropped(tmp_path: Path) -> None:
+    """Two run directories with one ``--run-id`` name one row: the second is listed in
+    ``skipped`` with its key, never dropped silently; re-importing the same run is still silent
+    (review of #2721, item 7)."""
+    root = _corpus(tmp_path / "corpus")
+    collider = root / "feeds" / "p01" / "run_6f1c0a2e_20261105-000000"
+    collider.mkdir(parents=True)
+    (collider / "run.json").write_text(
+        json.dumps(_run("6f1c0a2e", "2026-11-05T00:10:00Z", errors_total=1)), "utf-8"
+    )
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    url = worker_database_url()
+    assert url is not None
+    engine = create_engine(url)
+    try:
+        with engine.connect() as conn:
+            written, skipped = import_runs(conn, root)
+            assert written == 3
+            reasons = dict(skipped)
+            relpath = "feeds/p01/run_6f1c0a2e_20261105-000000/run.json"
+            assert relpath in reasons, skipped
+            assert f"6f1c0a2e:{SOURCE}" in reasons[relpath]
+            assert import_runs(conn, root) == (0, skipped)
+            conn.rollback()
+    finally:
+        engine.dispose()
+
+
 def _runs(root: Path) -> list[Dict[str, Any]]:
     client = TestClient(create_app(root, static_dir=False), raise_server_exceptions=False)
     got = client.get("/api/corpus/runs/summary", params={"path": str(root)})

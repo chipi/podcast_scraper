@@ -190,7 +190,8 @@ def import_runs(conn: Connection, corpus_root: Path) -> tuple[int, list[tuple[st
     """The corpus import's backfill of ``ingestion_runs`` from every ``run.json`` (database,
     2026-11-30): the row :func:`record_run` writes at a run's end, in the import's transaction.
     A run already written is left as it is, so a second import writes nothing. Returns the rows
-    written and the skipped files (unreadable, or not a JSON object)."""
+    written and the skipped files (unreadable, not a JSON object, or a run whose key another run
+    with a different summary already holds: listed with that key, never dropped silently)."""
     root = Path(corpus_root)
     sources_by_natural: dict[str, int] = {}
     source_of_feed: dict[Path, Optional[str]] = {}
@@ -224,14 +225,24 @@ def import_runs(conn: Connection, corpus_root: Path) -> tuple[int, list[tuple[st
         }
         if source is not None and source in sources_by_natural:
             values["source_id"] = sources_by_natural[source]
-        written += len(
-            conn.execute(
-                insert(ingestion_runs)
-                .values(**values)
-                .on_conflict_do_nothing(index_elements=[ingestion_runs.c.natural_id])
-                .returning(ingestion_runs.c.natural_id)
-            ).all()
-        )
+        inserted = conn.execute(
+            insert(ingestion_runs)
+            .values(**values)
+            .on_conflict_do_nothing(index_elements=[ingestion_runs.c.natural_id])
+            .returning(ingestion_runs.c.natural_id)
+        ).all()
+        if inserted:
+            written += 1
+            continue
+        held = conn.execute(
+            select(ingestion_runs.c.summary).where(
+                ingestion_runs.c.natural_id == values["natural_id"]
+            )
+        ).scalar_one()
+        if held != values["summary"]:
+            skipped.append(
+                (relpath, f"run {values['natural_id']} is already written by another run")
+            )
     return written, skipped
 
 
