@@ -86,7 +86,7 @@ def kg_node_properties(
     """
     out = dict(props or {})
     if kind == "topic":
-        out["slug"] = natural_id.split(":", 1)[1]
+        out["slug"] = natural_id.partition(":")[2] or natural_id
         return out
     if kind == "person" and role is not None:
         out["role"] = role

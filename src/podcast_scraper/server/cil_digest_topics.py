@@ -9,14 +9,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from podcast_scraper.db.intents import TOPIC_PILL_CAP
 from podcast_scraper.search import groupings
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 from podcast_scraper.server.schemas import CilDigestTopicPill
 from podcast_scraper.utils.path_validation import safe_relpath_under_corpus_root
 
 logger = logging.getLogger(__name__)
-
-CIL_TOPIC_PILL_CAP = 5  # intents.TOPIC_PILL_CAP
 
 
 @dataclass(frozen=True)
@@ -184,7 +183,7 @@ def _pills_from_rows(item_ids: Sequence[int]) -> dict[int, list[CilDigestTopicPi
     with read_connection(corpus_ro_engine()) as conn:
         for start in range(0, len(keys), intents.MAX_KEYS):
             found = intents.item_topic_pills(
-                conn, keys[start : start + intents.MAX_KEYS], cap=CIL_TOPIC_PILL_CAP
+                conn, keys[start : start + intents.MAX_KEYS], cap=TOPIC_PILL_CAP
             )
             for item_id, pills in found.items():
                 out[item_id] = [CilDigestTopicPill(**p) for p in pills]
@@ -236,7 +235,7 @@ def build_cil_digest_topics_for_row(
         else:
             rest_block.append(pill)
     merged = cluster_block + rest_block
-    return merged[:CIL_TOPIC_PILL_CAP]
+    return merged[:TOPIC_PILL_CAP]
 
 
 def row_has_cluster_topic(pills: Sequence[CilDigestTopicPill]) -> bool:
