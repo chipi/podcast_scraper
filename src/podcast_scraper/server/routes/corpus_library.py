@@ -7,7 +7,7 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -113,6 +113,29 @@ def _resolve_episode_enrichments_available(
     enrich_dir = meta_path.parent / "enrichments"
     return {
         eid: (enrich_dir / f"{stem}.{eid}.json").is_file() for eid in episode_scope_enricher_ids()
+    }
+
+
+def _episode_enrichments_available_by_item(
+    rows: list[CatalogEpisodeRow],
+) -> Optional[dict[int, dict[str, bool]]]:
+    """Served from rows, each row's ``enrichments_available`` from the published per-item
+    outputs, for a whole page in one statement (``intents.item_enricher_ids``); None from files,
+    where :func:`_resolve_episode_enrichments_available` probes each envelope file."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if not corpus_served_from_rows():
+        return None
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import item_enricher_ids
+
+    item_ids = [r.item_id for r in rows if r.item_id is not None]
+    with read_connection(corpus_ro_engine()) as conn:
+        found = item_enricher_ids(conn, item_ids)
+    have = {(f["item_id"], f["enricher_id"]) for f in found}
+    return {
+        item_id: {eid: (item_id, eid) in have for eid in episode_scope_enricher_ids()}
+        for item_id in item_ids
     }
 
 
@@ -509,6 +532,7 @@ def corpus_episodes(
         filtered = list(reversed(filtered))
     offset = decode_catalog_cursor(cursor)
     page_rows, next_cur = slice_page(filtered, offset, limit)
+    available = _episode_enrichments_available_by_item(page_rows)
     items = [
         CorpusEpisodeListItem(
             metadata_relative_path=r.metadata_relative_path,
@@ -540,8 +564,10 @@ def corpus_episodes(
             kg_relative_path=r.kg_relative_path or "",
             has_gi=r.has_gi,
             has_kg=r.has_kg,
-            enrichments_available=_resolve_episode_enrichments_available(
-                root, r.metadata_relative_path
+            enrichments_available=(
+                available[r.item_id]
+                if available is not None and r.item_id is not None
+                else _resolve_episode_enrichments_available(root, r.metadata_relative_path)
             ),
         )
         for r in page_rows

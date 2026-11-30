@@ -1868,3 +1868,27 @@ def enrichment_runs_since(conn: Connection, cutoff: datetime) -> list[dict[str, 
         .where(enrichment_runs.c.finished_at >= cutoff)
         .order_by(enrichment_runs.c.finished_at, enrichment_runs.c.natural_id),
     )
+
+
+def item_enricher_ids(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, Any]]:
+    """Which enrichers' published builds have a per-item output for these items: ``item_id`` and
+    ``enricher_id``, by item then enricher; no output body (a listing's availability flags,
+    :func:`item_enrichments` reads the outputs). One statement."""
+    keys = _keys(item_ids, "item ids")
+    if not keys:
+        return []
+    statement = (
+        select(enrichment_outputs.c.item_id, enrichment_outputs.c.enricher_id)
+        .select_from(
+            enrichment_outputs.join(
+                enrichment_builds, enrichment_builds.c.build_id == enrichment_outputs.c.build_id
+            )
+        )
+        .where(
+            enrichment_builds.c.state == "published",
+            enrichment_outputs.c.scope == "episode",
+            enrichment_outputs.c.item_id.in_(keys),
+        )
+        .order_by(enrichment_outputs.c.item_id, enrichment_outputs.c.enricher_id)
+    )
+    return _rows(conn, statement)

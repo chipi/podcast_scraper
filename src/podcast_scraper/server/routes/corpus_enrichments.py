@@ -301,6 +301,36 @@ def _spelled(root: Path, enricher_id: str, envelope: dict[str, Any]) -> dict[str
     return envelope
 
 
+def _episode_envelope_from_rows(
+    root: Path, metadata_relpath: str, enricher_id: str
+) -> dict[str, Any]:
+    """Served from rows: the item whose catalog row has this metadata path, and its envelope from
+    its published build (``db.enrichment_envelopes.episode_envelope``); 404 as for a missing
+    file."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.enrichment_envelopes import episode_envelope
+    from podcast_scraper.server.catalog_cache import cached_catalog
+
+    rel = (metadata_relpath or "").strip().replace("\\", "/")
+    if not rel.endswith(".metadata.json"):
+        raise HTTPException(
+            status_code=400, detail="metadata_relpath must point at *.metadata.json"
+        )
+    item_id = next(
+        (r.item_id for r in cached_catalog(root) if r.metadata_relative_path == rel), None
+    )
+    envelope = None
+    if item_id is not None:
+        with read_connection(corpus_ro_engine()) as conn:
+            envelope = episode_envelope(conn, item_id, enricher_id)
+    if envelope is None:
+        stem = Path(rel).name[: -len(".metadata.json")]
+        raise HTTPException(
+            status_code=404, detail=f"enrichment envelope not found at {stem}.{enricher_id}.json"
+        )
+    return envelope
+
+
 @router.get("/corpus/episode/enrichments/{enricher_id}")
 def get_episode_enrichment(
     enricher_id: str,
@@ -320,6 +350,10 @@ def get_episode_enrichment(
     if not re.match(_ENRICHER_ID_PATTERN, enricher_id):
         raise HTTPException(status_code=400, detail="invalid enricher_id")
     root = _resolve_corpus(request, path)
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return _episode_envelope_from_rows(root, metadata_relpath, enricher_id)
     # codeql[py/path-injection] — metadata_relpath is fed through
     # safe_relpath_under_corpus_root which rejects absolute paths,
     # empty paths, and ``..`` segments before any filesystem access.
