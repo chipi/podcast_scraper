@@ -8,7 +8,8 @@ Its id is the graph's ``graph_build_id``: preset caches, ETags and a client's st
 it (§4), not on ``corpus_revision``, which moves hundreds of times a night.
 
 Every projection counts what the graph serves (``db.graph``): shown items (served, not
-withheld), and insights that are visible, current and on a shown item. Entities count under
+withheld), and insights that ``graph._insight_ok`` serves: visible, not routed ``drop``,
+current and on a shown item. Entities count under
 their canonical id, every member's rows included (§3.3).
 
 - :data:`~podcast_scraper.db.schema.entity_item_counts`: per canonical entity, its distinct
@@ -22,11 +23,14 @@ their canonical id, every member's rows included (§3.3).
 - :data:`~podcast_scraper.db.schema.person_rankings` (``GET /api/corpus/persons/top``, the MCP
   ``top_people``; Common's ``_rank_all_persons`` on files): per canonical person, the distinct
   insights a quote the person spoke supports (Insight SUPPORTED_BY Quote SPOKEN_BY Person), the
-  items they are on, and the rank (insights descending, then the canonical natural id). A
-  speaker whose own id is an unresolved diarization voice
-  (``graph_id_utils.is_unresolved_speaker_placeholder``, the file code's test, on the same id)
-  never counts; a person with no such insight has no row. No top topics until
-  ``insight_mentions.confidence`` is filled (corpus_0016), and no ``total_persons``. The file
+  items they are on, and the rank (insights descending, then the canonical natural id). A speaker
+  whose canonical entity is an unresolved diarization voice (``graph_id_utils.
+  is_unresolved_speaker_placeholder`` on the canonical's id and label, the one test here, shared
+  with ``topic_speakers``) never counts; a person with no such insight has no row. Top topics: the
+  person's three topics by how many of their quoted insights are ABOUT each (an explicit count,
+  not a confidence sum: ``insight_mentions.confidence`` has no source, ingestion 2026-11-30), ties
+  by natural id; ABOUT is the stored edge (the insight's episode carries the KG topic), so this is
+  not the file code's confidence-weighted rule. No ``total_persons``. The file
   code counts SPOKEN_BY only, while ``evidence.speaker_id`` also holds an ATTRIBUTED_TO target
   for a quote with no SPOKEN_BY; snapshot-prod-20261127 has no ATTRIBUTED_TO edge in any of its
   4,125 episodes' GI, so the two agree there. Should one appear, ``evidence`` needs the edge it
@@ -45,12 +49,9 @@ their canonical id, every member's rows included (§3.3).
   their items, ranked by insights and then the speaker's natural id. An insight's speaker is its
   first supporting quote's (the lowest ``insight_support.ord``), as the file code takes the first
   SUPPORTED_BY edge; a first quote with no speaker attributes it to no one. A canonical speaker
-  that is an unresolved voice (the file code's predicate, on its id and label) has no row. The
-  name is not quite the file code's: it passes ``person_display.shown`` (the group's spelling of
-  a joined id, else the episode's own name), the rows the entity's label (the first KG file's
-  name for it). The id test alone catches the scoped and numbered voices; the two can differ only
-  for a real-looking id whose name is a bare label (``Host``, ``SPEAKER_03``). What
-  it cannot serve stays per request: ``scope=mine``, the insight-type filter, and a grouping's
+  that is an unresolved voice (the file code's predicate, on its id and label) has no row, the
+  same test ``person_rankings`` applies. What it cannot serve stays per request: ``scope=mine``,
+  the insight-type filter, and a grouping's
   union of topics.
 
 The published build and the one before it are kept, so undo can publish the previous one; older
@@ -87,6 +88,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, distinct_o
 from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper.db import leases
+from podcast_scraper.db.graph import _insight_ok
 from podcast_scraper.db.schema import (
     cluster_builds,
     cluster_members,
@@ -94,7 +96,6 @@ from podcast_scraper.db.schema import (
     clusters,
     content_items,
     corpus_revision,
-    documents,
     entities,
     entity_item_counts,
     entity_weeks,
@@ -149,15 +150,6 @@ def graph_build_id(conn: Connection) -> Optional[int]:
 def _shown(item_id: Any) -> Any:
     c = content_items.alias()
     return exists().where(c.c.item_id == item_id, c.c.served > 0, ~c.c.withheld)
-
-
-def _insight_ok(i: Any) -> Any:
-    d = documents.alias()
-    return and_(
-        i.c.visible,
-        ~exists().where(d.c.item_id == i.c.item_id, d.c.supersedes_id == i.c.document_id),
-        _shown(i.c.item_id),
-    )
 
 
 def _written(conn: Connection, statement: Any) -> int:
@@ -319,38 +311,20 @@ def _none_of(column: Any, ids: list[int]) -> Any:
     return ~(column == any_(literal(ids, ARRAY(BigInteger))))
 
 
-def _placeholder_speakers(conn: Connection) -> list[int]:
-    """The person entities that speak a quote and are unresolved diarization voices. The test is
-    the file code's own predicate in Python, not a copy of its patterns in SQL, so the two cannot
-    drift; it reads one row per distinct speaker."""
-    from podcast_scraper.graph_id_utils import is_unresolved_speaker_placeholder
-
-    e = entities.alias("ps")
-    rows = conn.execute(
-        select(e.c.entity_id, e.c.natural_id)
-        .where(
-            e.c.type == "person",
-            exists().where(evidence.c.speaker_id == e.c.entity_id),
-        )
-        .order_by(e.c.entity_id)
-    )
-    return [int(r.entity_id) for r in rows if is_unresolved_speaker_placeholder(r.natural_id)]
-
-
 def _write_person_rankings(conn: Connection, build_id: int) -> int:
     """persons/top on rows: per canonical person, the insights their quotes support (each once),
     the items those insights are in, the rank by insight count then natural id, and
-    ``top_topic_ids``. That is the person's three topics by the summed ABOUT confidence of those
-    insights, each edge as ``round(confidence * 10000)`` with a missing confidence counted as
-    1.0, and ties by topic natural id. That is the file code's rule (Common
-    ``corpus_persons._topics_for_insights``, ``most_common(3)``), with a fixed tie order where
-    the file has none; topics are the GI and KG ids' canonical, where the file keeps GI's own."""
+    ``top_topic_ids``. That is the person's three topics by the number of their quoted insights
+    ABOUT each (an insight once per canonical topic, however many of its ids it names), ties by
+    topic natural id. The file code weighs each ABOUT edge by its confidence; that column has no
+    source (ingestion, 2026-11-30: 77 of 1.74M edges carry one) and the weight is a count.
+    Topics are the GI and KG ids' canonical, where the file keeps GI's own."""
     sp = entities.alias("sp")
     k = entities.alias("pk")
     s = insight_support.alias("s")
     ev = evidence.alias("ev")
     i = insights.alias("i")
-    placeholders = _placeholder_speakers(conn)
+    placeholders = _placeholder_canonical_speakers(conn)
     quoted = (
         select(
             k.c.entity_id.label("person_id"),
@@ -367,7 +341,7 @@ def _write_person_rankings(conn: Connection, build_id: int) -> int:
         )
         .where(
             sp.c.type == "person",
-            _none_of(sp.c.entity_id, placeholders),
+            _none_of(k.c.entity_id, placeholders),
             _insight_ok(i),
         )
         .cte("quoted")
@@ -387,7 +361,7 @@ def _write_person_rankings(conn: Connection, build_id: int) -> int:
     )
     m = insight_mentions.alias("tm")
     te, tk = entities.alias("te"), entities.alias("tk")
-    weight = func.sum(cast(func.round(func.coalesce(m.c.confidence, 1.0) * 10000), BigInteger))
+    weight = func.count(distinct(quoted.c.insight_id))
     scored = (
         select(
             quoted.c.person_id.label("person_id"),
@@ -478,8 +452,16 @@ def _write_topic_relations(conn: Connection, build_id: int) -> int:
 
 
 def _placeholder_canonical_speakers(conn: Connection) -> list[int]:
-    """The canonical persons of quote speakers that are unresolved voices, tested as the
-    perspectives code tests them: on the canonical id and its name."""
+    """The canonical persons of quote speakers that are unresolved diarization voices: the one
+    test (D2.1), ``is_unresolved_speaker_placeholder`` on the canonical entity's id and label.
+    Every projection that ranks speakers uses it, so persons/top and a topic's perspectives agree
+    on who is a person. The test is the file code's own predicate in Python, not a copy of its
+    patterns in SQL, so the two cannot drift; it reads one row per distinct canonical speaker.
+
+    The question here is "is this a corpus-identified person, for corpus rankings?": an
+    episode-scoped placeholder, judged by its id, is not one. ``intents._attribute`` asks the
+    other question, "is the speaker named?", and counts an episode-scoped "Ilya" as named. The
+    two differ on purpose."""
     from podcast_scraper.graph_id_utils import is_unresolved_speaker_placeholder
 
     sp, k = entities.alias("cs"), entities.alias("ck")

@@ -43,7 +43,8 @@ statement, so ``keep`` can choose among them. ``tests/unit/podcast_scraper/db/te
 asserts each count.
 
 What is never served: an item that is not served or is withheld, an insight that is hidden
-(``visible`` false) or cut from a document something supersedes, a quote cut from such a
+(``visible`` false), routed ``drop`` (``routing_tag``, D5.1: the data layer decides, not each
+surface) or cut from a document something supersedes, a quote cut from such a
 document (CRFC-005 §3.4), and anything of an item that is not served. Node and edge ids in a slice
 are natural ids; an entity's is its canonical row's.
 """
@@ -182,8 +183,17 @@ def not_superseded(row: Any) -> ColumnElement[bool]:
     return ~exists().where(d.c.item_id == row.c.item_id, d.c.supersedes_id == row.c.document_id)
 
 
+def _routed(i: Any) -> ColumnElement[bool]:
+    """The insight's routing tag is not ``drop``."""
+    routed: ColumnElement[bool] = i.c.routing_tag != "drop"
+    return routed
+
+
 def _insight_ok(i: Any) -> ColumnElement[bool]:
-    return and_(i.c.visible, not_superseded(i), _shown(i.c.item_id))
+    """The one rule for an insight a surface may see (architecture review D5.1): current (its
+    document is not superseded), visible (editorial) and not routed ``drop``, on a shown item.
+    ``item_insights``, every graph edge and every projection read it."""
+    return and_(i.c.visible, _routed(i), not_superseded(i), _shown(i.c.item_id))
 
 
 def _quote_ok(ev: Any) -> ColumnElement[bool]:
@@ -260,7 +270,7 @@ def _has_insight_out(p: str) -> Select[Any]:
     i = insights.alias("i")
     x = (
         select(i.c.insight_id)
-        .where(i.c.item_id == f.c.id, i.c.visible, not_superseded(i))
+        .where(i.c.item_id == f.c.id, i.c.visible, _routed(i), not_superseded(i))
         .order_by(i.c.rank, i.c.insight_id)
         .limit(FANOUT + 1)
         .lateral("x")

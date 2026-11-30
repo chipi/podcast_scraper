@@ -273,11 +273,11 @@ def _ranked_corpus(conn: Connection) -> Corpus:  # noqa: F811
     return c
 
 
-def test_person_top_topics_are_the_summed_about_confidence_of_their_quoted_insights(
+def test_person_top_topics_are_the_count_of_their_quoted_insights_about_each(
     conn: Connection,  # noqa: F811
 ) -> None:
-    # Common's _topics_for_insights on rows: each quoted insight once, each ABOUT edge
-    # round(confidence * 10000) with no confidence as 1.0, the top three, ties by natural id.
+    # Each quoted insight once per canonical topic, the top three by that count, ties by natural
+    # id; the edge's confidence weighs nothing (it has no source, ingestion 2026-11-30).
     c = _ranked_corpus(conn)
     built = projections.build_in(conn)
     rows = conn.execute(
@@ -287,8 +287,10 @@ def test_person_top_topics_are_the_summed_about_confidence_of_their_quoted_insig
     ).all()
     names = {v: k for k, v in c.e.items()}
     got = {r.natural_id: (r.insights, [names[t] for t in r.top_topic_ids]) for r in rows}
+    # topic:ai (n1's ai, n3's ai-2) and topic:other (n1, n3) are two insights each; topic:b and
+    # topic:c are one each and b comes first.
     assert got == {
-        "person:bob": (2, ["topic:ai", "topic:c", "topic:other"]),
+        "person:bob": (2, ["topic:ai", "topic:other", "topic:b"]),
         "person:ann": (1, []),
     }
 
@@ -307,7 +309,7 @@ def test_top_persons_reads_the_published_build_in_rank_order_in_one_statement(
         (p["natural_id"], p["label"], p["items"], p["insights"], p["rank"], p["top_topics"])
         for p in got["persons"]
     ] == [
-        ("person:bob", "Person:Bob", 2, 2, 1, ["topic:ai", "topic:c", "topic:other"]),
+        ("person:bob", "Person:Bob", 2, 2, 1, ["topic:ai", "topic:other", "topic:b"]),
         ("person:ann", "Person:Ann", 1, 1, 2, []),
     ]
     first = intents.top_persons(conn, limit=1)
@@ -332,7 +334,7 @@ def test_top_persons_reads_the_published_build_in_rank_order_in_one_statement(
         intents.top_persons(conn, limit=intents.MAX_TOP_PERSONS + 1)
 
 
-def test_the_placeholder_test_is_the_file_codes_on_the_speakers_own_id(
+def test_the_placeholder_test_is_the_file_codes_on_the_canonical_speakers_id_and_label(
     conn: Connection,  # noqa: F811
 ) -> None:
     from podcast_scraper.graph_id_utils import is_unresolved_speaker_placeholder
@@ -345,11 +347,16 @@ def test_the_placeholder_test_is_the_file_codes_on_the_speakers_own_id(
     ):
         c.entity(natural_id)
         c.quote(c.items["2"], natural_id, c.n3, natural_id)
-    got = set(projections._placeholder_speakers(conn))
+    got = set(projections._placeholder_canonical_speakers(conn))
     wanted = {
         c.e[n]
         for n in ("person:speaker-03", "person:speaker-ep1-host", "person:speaker-john-knight")
-        if is_unresolved_speaker_placeholder(n)
+        if is_unresolved_speaker_placeholder(
+            n,
+            c.conn.execute(
+                select(entities.c.label).where(entities.c.entity_id == c.e[n])
+            ).scalar_one(),
+        )
     }
     assert got == wanted and c.e["person:speaker-03"] in got
     assert c.e["person:speaker-john-knight"] not in got

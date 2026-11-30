@@ -222,17 +222,27 @@ def _person_episodes(
     ]
 
 
+def _canonical_entity_id(root: Path, entity_id: str) -> str:
+    """A topic's or org's canonical id (the id the KG index holds its episodes under), or the id
+    itself from files or where it is its own canonical."""
+    return get_kg_index(root).canonical_of.get(entity_id, entity_id)
+
+
 def _topic_episodes(
     root: Path, topic_id: str, rows: Sequence[CatalogEpisodeRow] | None
 ) -> _MatchedEpisodes:
     """Episodes about ``topic_id``, in catalog order (index fast-path, or a ``rows`` scan)."""
+    index = get_kg_index(root)
     if rows is None:
-        return [(e.row, e.persons, e.topics) for e in get_kg_index(root).topic_episodes(topic_id)]
-    return [
-        (row, persons, topics)
-        for row, persons, _orgs, topics in iter_kg_entities(root, rows)
-        if any(t.id == topic_id for t in topics)
-    ]
+        return [(e.row, e.persons, e.topics) for e in index.topic_episodes(topic_id)]
+    # The same canonical ids the index holds, so a written id and its canonical agree here too.
+    wanted = index.canonical_of.get(topic_id, topic_id)
+    found = []
+    for row, persons, _orgs, topics in iter_kg_entities(root, rows):
+        topics = index.canonicalize(topics)
+        if any(t.id == wanted for t in topics):
+            found.append((row, persons, topics))
+    return found
 
 
 def _org_episodes(
@@ -243,15 +253,16 @@ def _org_episodes(
     Unlike the person/topic helpers, this carries ORGS through too, because the org card's
     co-occurrence lists both the people and the other orgs mentioned alongside it.
     """
+    index = get_kg_index(root)
     if rows is None:
-        return [
-            (e.row, e.persons, e.orgs, e.topics) for e in get_kg_index(root).org_episodes(org_id)
-        ]
-    return [
-        (row, persons, orgs, topics)
-        for row, persons, orgs, topics in iter_kg_entities(root, rows)
-        if any(o.id == org_id for o in orgs)
-    ]
+        return [(e.row, e.persons, e.orgs, e.topics) for e in index.org_episodes(org_id)]
+    wanted = index.canonical_of.get(org_id, org_id)
+    found = []
+    for row, persons, orgs, topics in iter_kg_entities(root, rows):
+        orgs = index.canonicalize(orgs)
+        if any(o.id == wanted for o in orgs):
+            found.append((row, persons, orgs, index.canonicalize(topics)))
+    return found
 
 
 # How many storylines the entity resolver indexes. The artifact is small (a corpus has tens of
@@ -726,6 +737,7 @@ def _build_cluster_card(
     labels: dict[str, str] = {}
 
     for tid in member_ids:
+        tid = _canonical_entity_id(root, tid)
         for row, persons, topics in _topic_episodes(root, tid, rows):
             match = next((t for t in topics if t.id == tid), None)
             if match is None:
@@ -986,6 +998,7 @@ def build_topic_card(
     people_by_id: dict[str, AppEntity] = {}
     person_counts: Counter[str] = Counter()
 
+    topic_id = _canonical_entity_id(root, topic_id)
     for row, persons, topics in _topic_episodes(root, topic_id, rows):
         match = next((t for t in topics if t.id == topic_id), None)
         if match is None:
@@ -1209,6 +1222,7 @@ def build_org_card(
     org_counts: Counter[str] = Counter()
     topic_counts: Counter[str] = Counter()
 
+    org_id = _canonical_entity_id(root, org_id)
     for row, persons, orgs, topics in _org_episodes(root, org_id, rows):
         match = next((o for o in orgs if o.id == org_id), None)
         if match is None:

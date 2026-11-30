@@ -34,7 +34,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, Collection, Optional, Sequence
 
 from sqlalchemy import and_, func, insert, select
 from sqlalchemy.engine import Connection
@@ -43,6 +43,7 @@ from podcast_scraper.db.graph import not_superseded
 from podcast_scraper.db.schema import documents, segments
 from podcast_scraper.document_cut import cut_body, DocumentCutError, paragraph_cuts
 from podcast_scraper.kg.as_v3 import document_variant
+from podcast_scraper.languages import TARGET_LANGUAGE
 
 TRANSCRIPT = "transcript"
 ARTICLE = "article"
@@ -105,6 +106,35 @@ def file_variant(path: Path, language: Optional[str] = None) -> str:
     ):
         return "raw"
     return variant
+
+
+#: What a reader of a transcript is for (architecture review D1.3): the text an analysis reads
+#: (search chunks, insights, evidence point at it) or the timeline an audio player follows.
+ANALYSIS = "analysis"
+PLAYBACK = "playback"
+
+
+def variant_for(
+    purpose: str, variants: Collection[str], language: Optional[str] = None
+) -> Optional[str]:
+    """The variant of an item's served transcript a reader of ``purpose`` takes, among the
+    ``variants`` it has (``None``: it has none that purpose can use). The one place the order is
+    decided; every reader names a purpose and never a variant.
+
+    - ``analysis``: ``adfree`` (the ad-free text the insights, evidence and chunks are cut from),
+      else ``en`` when the item was translated (an ``en`` document of an item whose ``language``
+      is not English; for an English or unknown language the swap did not happen), else ``raw``.
+    - ``playback``: ``raw``, the original timeline the audio runs on (``segments_view``).
+    """
+    if purpose == ANALYSIS:
+        if "adfree" in variants:
+            return "adfree"
+        translated = "en" in variants and language not in (None, TARGET_LANGUAGE)
+        want = "en" if translated else "raw"
+        return want if want in variants else None
+    if purpose == PLAYBACK:
+        return "raw" if "raw" in variants else None
+    raise ValueError(f"purpose {purpose!r} is not {ANALYSIS!r} or {PLAYBACK!r}")
 
 
 def transcript_files(
