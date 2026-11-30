@@ -81,6 +81,15 @@ def served_kg_nodes() -> dict[int, list[dict[str, Any]]]:
         return intents.kg_item_nodes(conn, PODCAST_ONLY)
 
 
+def served_entity_id_map(types: tuple[str, ...]) -> dict[str, str]:
+    """Each joined entity of ``types`` (``entities.type``: ``org``, ``topic``), written id to its
+    canonical's written id (``intents.entity_id_map``), over the ``corpus_ro`` engine."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return intents.entity_id_map(conn, types)
+
+
 class EpisodeEntities(NamedTuple):
     """One KG episode's card-relevant entities (persons, topics, and orgs — #2031)."""
 
@@ -155,6 +164,34 @@ def _canonical_person_ids(root: Path) -> dict[str, str]:
 _E = TypeVar("_E", AppEntity, AppTopic)
 
 
+def _canonical_topic_org_ids() -> dict[str, str]:
+    """``{written id: canonical id}`` for topics and orgs, from the rows (``intents.
+    entity_id_map``): the ledger map above covers people only, so served from rows a topic or an
+    org written under a second id (22,475 ``item_nodes`` rows on the drill) was a second entity
+    on every card. ``{}`` from files, or if the rows cannot be read, as for people."""
+    if not corpus_served_from_rows():
+        return {}
+    try:
+        return served_entity_id_map(("org", "topic"))
+    except Exception:  # noqa: BLE001 — a duplicate topic must not cost the reader their cards
+        logger.warning("topic and org canonicalisation unavailable; cards may show duplicates")
+        return {}
+
+
+def _by_canonical(items: list[_E], canonical: dict[str, str]) -> list[_E]:
+    """``items`` under their canonical ids, an entity once however many of its ids the episode
+    names (two written ids of one topic in one episode are one topic on its card)."""
+    seen: set[str] = set()
+    out: list[_E] = []
+    for item in items:
+        cid = canonical.get(item.id, item.id)
+        if cid in seen:
+            continue
+        seen.add(cid)
+        out.append(item if cid == item.id else item.model_copy(update={"id": cid}))
+    return out
+
+
 def _pooled(pool: dict[tuple[type, str], Any], items: list[_E]) -> list[_E]:
     """``items`` with each one replaced by the first equal entity the index already holds.
 
@@ -173,6 +210,7 @@ def build_kg_index(root: Path) -> KgEntityIndex:
     first-seen variant's, so the person card, its related people and the entity refs agree.
     """
     canonical = _canonical_person_ids(root)
+    others = _canonical_topic_org_ids()
     people = person_display(root)
     episodes: list[EpisodeEntities] = []
     person_to_eps: dict[str, list[int]] = defaultdict(list)
@@ -202,6 +240,8 @@ def build_kg_index(root: Path) -> KgEntityIndex:
                 else:
                     rewritten.append(p.model_copy(update={"id": cid, "name": shown}))
             persons = rewritten
+        if others:
+            topics, orgs = _by_canonical(topics, others), _by_canonical(orgs, others)
         persons, topics, orgs = _pooled(pool, persons), _pooled(pool, topics), _pooled(pool, orgs)
         episodes.append(EpisodeEntities(row=row, persons=persons, topics=topics, orgs=orgs))
         for p in persons:

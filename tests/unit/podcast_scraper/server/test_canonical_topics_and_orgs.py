@@ -1,0 +1,87 @@
+"""Served from rows, the KG index and the umbrella guard count a topic or org under its canonical
+id (plan row 12, folded into row 16): a thing written under two ids is one thing on every card."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from podcast_scraper.identity.display import plain_display
+from podcast_scraper.server import app_umbrellas, kg_index
+from podcast_scraper.server.schemas import AppEntity, AppTopic
+
+
+def _org(n: str) -> AppEntity:
+    return AppEntity(id=f"org:{n}", name=n.title(), kind="org")
+
+
+def test_the_kg_index_lists_a_topic_and_an_org_once_under_their_canonical_ids(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(kg_index, "corpus_served_from_rows", lambda: True)
+    monkeypatch.setattr(
+        kg_index,
+        "served_entity_id_map",
+        lambda types: {"topic:ai-2": "topic:ai", "org:acme-inc": "org:acme"},
+    )
+    monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {})
+    monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
+    monkeypatch.setattr(kg_index, "cached_catalog", lambda _root: [])
+    both = [AppTopic(id="topic:ai", label="AI"), AppTopic(id="topic:ai-2", label="AI again")]
+    only_alias = [AppTopic(id="topic:ai-2", label="AI again")]
+    rows: list[Any] = [object(), object()]
+    monkeypatch.setattr(
+        kg_index,
+        "iter_kg_entities",
+        lambda _root, _rows: iter(
+            [
+                (rows[0], [], [_org("acme"), _org("acme-inc")], both),
+                (rows[1], [], [_org("acme-inc")], only_alias),
+            ]
+        ),
+    )
+    index = kg_index.build_kg_index(tmp_path)
+    assert [t.id for t in index.episodes[0].topics] == ["topic:ai"]
+    assert [t.id for t in index.episodes[1].topics] == ["topic:ai"]
+    assert [o.id for o in index.episodes[0].orgs] == ["org:acme"]
+    assert index.topic_to_eps == {"topic:ai": [0, 1]}
+    assert index.org_to_eps == {"org:acme": [0, 1]}
+
+
+def test_the_kg_index_from_files_leaves_topic_and_org_ids_as_written(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(kg_index, "corpus_served_from_rows", lambda: False)
+    assert kg_index._canonical_topic_org_ids() == {}
+
+
+def _episodes(*sets: set[str]) -> list[frozenset[str]]:
+    return [frozenset(s) for s in sets]
+
+
+def test_an_umbrella_topic_is_counted_by_its_canonical_id_and_listed_under_every_id(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Ten episodes name the topic as ``topic:a``, eight as ``topic:a-alias``: 18 of 20 under one
+    id, though neither id alone reaches nine tenths."""
+    episodes = _episodes(*([{"topic:a"}] * 10 + [{"topic:a-alias"}] * 8 + [{"topic:z"}] * 2))
+    monkeypatch.setattr(app_umbrellas, "corpus_episode_topics", lambda _root: episodes)
+    from podcast_scraper.search import groupings
+
+    monkeypatch.setattr(groupings, "theme_map_by_topic", lambda _root: {})
+    monkeypatch.setattr(groupings, "storyline_map_by_topic", lambda _root: {})
+
+    monkeypatch.setattr(app_umbrellas, "_canonical_topics", lambda: {"topic:a-alias": "topic:a"})
+    assert app_umbrellas.umbrella_tokens(tmp_path / "rows") == {"topic:a", "topic:a-alias"}
+
+    monkeypatch.setattr(app_umbrellas, "_canonical_topics", lambda: {})
+    assert app_umbrellas.umbrella_tokens(tmp_path / "files") == frozenset()
+
+
+def test_the_umbrella_constants_are_the_data_layers() -> None:
+    from podcast_scraper.db import intents
+
+    assert app_umbrellas.UMBRELLA_TOPIC_SHARE == intents.UMBRELLA_SHARE == 0.9
+    assert app_umbrellas.UMBRELLA_MIN_EPISODES == intents.UMBRELLA_MIN_ITEMS == 20

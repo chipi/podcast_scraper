@@ -407,9 +407,9 @@ def test_item_entities_of_include_hosts_and_guests_under_the_ledgers_display_nam
     conn: Connection,  # noqa: F811
 ) -> None:
     """Operator, 2026-11-28: an item's hosts and guests come from ``person_roles``, edges or not
-    (``mentioned`` is the KG's own ``MENTIONS``). A person shows its group's display name only
-    where the published identity build's ledger chose one ("Match files"); in a tie, or in a build
-    not published, it keeps its own label. A topic shows its own label."""
+    (``mentioned`` is the KG's own ``MENTIONS``). Every entity shows ``shown_label`` (D2.2): its
+    canonical cluster's published ``display_name``, else the canonical's own label, so an alias
+    never shows its own spelling (it did where the ledger had no evidence, "Match files")."""
     source = _source(conn)
     item = _item(conn, source, "1", published_at=T0)
     shown = _typed(conn, "person:tom-holland", "person", "Tom Holland")
@@ -445,8 +445,8 @@ def test_item_entities_of_include_hosts_and_guests_under_the_ledgers_display_nam
     assert [
         (r["role"], r["natural_id"], r["type"], r["label"], r["normalized_label"]) for r in got
     ] == [
-        ("guest", "person:chip-huyen", "person", "Chip Huyen", "chip huyen"),
-        ("mentions", "topic:roma", "topic", "Roma", "roma"),
+        ("guest", "person:chip-huyen", "person", "Chip Nguyen", "chip huyen"),
+        ("mentions", "topic:roma", "topic", "Rome", "roma"),
         ("contributes_to", "person:tom", "person", "Tom Holland", "tom"),
         ("host", "person:tom", "person", "Tom Holland", "tom"),
     ]
@@ -666,7 +666,7 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
     ]
     assert got[0]["quotes"][0]["start_ms"] == 1000 and got[0]["salience"] == pytest.approx(0.9)
     assert got[1]["quotes"] == []
-    assert got[0]["position_hint"] == "0.3" and got[1]["position_hint"] is None
+    assert got[0]["position_hint"] == 0.3 and got[1]["position_hint"] is None
     assert intents.item_insights(conn, []) == []
     conn.rollback()
 

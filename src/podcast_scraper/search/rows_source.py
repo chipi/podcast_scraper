@@ -36,7 +36,12 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper import stage_hooks
 from podcast_scraper.db.graph import not_superseded
-from podcast_scraper.db.importers.corpus_documents import joined_body, TRANSCRIPT
+from podcast_scraper.db.importers.corpus_documents import (
+    ANALYSIS,
+    joined_body,
+    TRANSCRIPT,
+    variant_for,
+)
 from podcast_scraper.db.schema import (
     content_items,
     documents,
@@ -253,7 +258,8 @@ def _docs(
     source_document = variants.get("raw") if translated else None
     chunk_language = TARGET_LANGUAGE if translated else episode_language
 
-    analysis = variants.get("adfree") or variants.get("en" if translated else "raw")
+    chosen = variant_for(ANALYSIS, variants, episode_language)
+    analysis = variants.get(chosen) if chosen is not None else None
     if analysis is not None:
         text, times = _body_and_times(conn, item_id, analysis)
         if text.strip():
