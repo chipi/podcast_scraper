@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -333,3 +334,23 @@ def test_every_fixture_chunk_span_round_trips_through_its_range() -> None:
             for c in cuts[r.start_seq : r.end_seq + 1]
         )
         assert text == body[chunk.char_start : chunk.char_end]
+
+
+def test_a_cuts_position_counts_every_entry_of_the_file_a_malformed_one_included() -> None:
+    """``podcast_word_timings.words`` is indexed by the file position, a non-dict entry included
+    (database's word-timings importer, as ``segments_view`` numbers), so the cut's must be too."""
+    entries: list[Any] = [{"text": "Alpha."}, None, {"text": "Beta."}]
+    cuts = cut_body("Alpha. Beta.", entries)
+    assert [(c.text, c.source_segment_id) for c in cuts] == [("Alpha.", "0"), (" Beta.", "2")]
+
+
+def test_the_voice_types_a_cut_keeps_are_the_ones_the_segments_table_allows() -> None:
+    from podcast_scraper.db import schema
+    from podcast_scraper.db.migrations_corpus.versions import corpus_0020_no_files
+    from podcast_scraper.document_cut import _VOICE_TYPES
+
+    def allowed(sql_list: str) -> frozenset[str]:
+        return frozenset(v.strip().strip("'") for v in sql_list.split(","))
+
+    assert allowed(schema._VOICE_TYPES) == _VOICE_TYPES
+    assert allowed(corpus_0020_no_files._VOICE_TYPES) == _VOICE_TYPES
