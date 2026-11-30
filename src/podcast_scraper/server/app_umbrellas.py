@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 from podcast_scraper import perf_cache
 from podcast_scraper.server.catalog_cache import cached_catalog
@@ -39,15 +40,26 @@ def corpus_episode_topics(root: Path) -> list[frozenset[str]]:
     cannot be summed from per-topic counts. One pass over the episode KGs, cached per corpus
     version like the catalog. Shared by the show page's distinctiveness and the umbrella guard.
     """
+    from podcast_scraper.db.settings import corpus_served_from_rows
     from podcast_scraper.enrichment.enrichers._loaders import nodes_of_type
     from podcast_scraper.server.feed_signals import _read_kg_artifact
+    from podcast_scraper.server.kg_index import served_kg_nodes
 
     def build() -> list[frozenset[str]]:
+        # Served from rows, an episode's nodes are its item_nodes rows: the same Topic nodes the
+        # file holds, with no filler filter, as the file path here has none (the index filters
+        # filler through entities_from_kg).
+        by_item = served_kg_nodes() if corpus_served_from_rows() else None
         out: list[frozenset[str]] = []
         for r in cached_catalog(root):
-            if not r.has_kg or not r.kg_relative_path:
+            if by_item is not None:
+                if not r.has_kg or r.item_id is None:
+                    continue
+                art: Any = {"nodes": by_item.get(r.item_id, [])}
+            elif not r.has_kg or not r.kg_relative_path:
                 continue
-            art = _read_kg_artifact(str(root), r.kg_relative_path)
+            else:
+                art = _read_kg_artifact(str(root), r.kg_relative_path)
             if art is None:
                 continue
             out.append(

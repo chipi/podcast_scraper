@@ -2680,6 +2680,35 @@ class OutboxStatusResponse(BaseModel):
     status: str = Field(description="Stored status; 'unknown' for an unrecognized id.")
 
 
+class InternalEnrichmentJobBody(BaseModel):
+    """POST /internal/jobs/enrichment body (the MCP server's ``reenrich``)."""
+
+    force: bool = Field(default=False, description="Full re-derive, past every staleness gate.")
+
+
+class InternalReindexJobBody(BaseModel):
+    """POST /internal/jobs/reindex body (the MCP server's ``reindex``)."""
+
+    rebuild: bool = Field(default=False, description="Full drop-and-rebuild of the index.")
+
+
+class InternalJobQueued(BaseModel):
+    """The queued job, as the MCP tools return it."""
+
+    job_id: str = Field(description="The job's id in corpus.jobs.")
+    status: str = Field(description="Its status: queued, or the job it coalesced with.")
+    command_type: str = Field(description="corpus_enrichment or corpus_reindex.")
+
+    @classmethod
+    def from_record(cls, rec: dict[str, Any]) -> "InternalJobQueued":
+        """From a job registry record."""
+        return cls(
+            job_id=str(rec.get("job_id")),
+            status=str(rec.get("status")),
+            command_type=str(rec.get("command_type")),
+        )
+
+
 class PlaybackPosition(BaseModel):
     """Per-user playback position for one episode."""
 

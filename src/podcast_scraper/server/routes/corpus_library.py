@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from podcast_scraper import perf_cache, read_hooks
+from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.kg.pipeline import _podcast_node_id
 from podcast_scraper.search.corpus_similar import episode_scope_key, run_similar_episodes
 from podcast_scraper.server.catalog_cache import current_catalog, current_catalog_last_run
@@ -168,6 +169,25 @@ def _metadata_suffix_ok(name: str) -> bool:
         )
         or lower.endswith(".metadata.yml")
     )
+
+
+def _episode_metadata_target(root: Path, metadata_relpath: str) -> tuple[str, str]:
+    """The sanitised absolute target and the corpus-relative posix path of an episode's metadata.
+
+    Served from rows the path only names the catalog row, so the file need not exist; from files
+    a missing one is a 404."""
+    target = _safe_metadata_path_str(root, metadata_relpath)
+    # codeql[py/path-injection] -- target from normpath+startswith in safe_relpath.
+    if not corpus_served_from_rows() and not os.path.isfile(target):
+        raise HTTPException(status_code=404, detail="Metadata file not found.")
+    # codeql[py/path-injection] -- target sanitized above.
+    if not _metadata_suffix_ok(os.path.basename(target)):
+        raise HTTPException(status_code=400, detail="Not an episode metadata file.")
+    root_s = os.path.normpath(str(root.resolve()))
+    rel_posix = os.path.relpath(target, root_s).replace("\\", "/")
+    if rel_posix.startswith(".."):
+        raise HTTPException(status_code=400, detail="Invalid path.")
+    return target, rel_posix
 
 
 def _resolve_corpus_root(path: str | None, fallback: Path | None) -> Path:
@@ -553,18 +573,7 @@ def corpus_episode_detail(
     """
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
-    target = _safe_metadata_path_str(root, metadata_relpath)
-
-    # codeql[py/path-injection] -- target from normpath+startswith in safe_relpath.
-    if not os.path.isfile(target):
-        raise HTTPException(status_code=404, detail="Metadata file not found.")
-    # codeql[py/path-injection] -- target sanitized above.
-    if not _metadata_suffix_ok(os.path.basename(target)):
-        raise HTTPException(status_code=400, detail="Not an episode metadata file.")
-    root_s = os.path.normpath(str(root.resolve()))
-    rel_posix = os.path.relpath(target, root_s).replace("\\", "/")
-    if rel_posix.startswith(".."):
-        raise HTTPException(status_code=400, detail="Invalid path.")
+    target, rel_posix = _episode_metadata_target(root, metadata_relpath)
     rows = current_catalog_last_run(root)
     r = next((row for row in rows if row.metadata_relative_path == rel_posix), None)
     if r is None:
@@ -576,6 +585,8 @@ def corpus_episode_detail(
     bridge_partition = (
         _load_bridge_partition_summary(root, r.bridge_relative_path) if r.has_bridge else None
     )
+    # The metadata file names the transcript; with the corpus served from rows and the file absent
+    # this is None (it reads as no transcript) until the transcript reader moves to rows.
     transcript_relative_path = _read_transcript_relative_path(target, r.metadata_relative_path)
     return CorpusEpisodeDetailResponse(
         path=str(root),
@@ -718,23 +729,15 @@ def corpus_episodes_similar(
     """
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
-    target = _safe_metadata_path_str(root, metadata_relpath)
-
-    # codeql[py/path-injection] -- target from normpath+startswith in safe_relpath.
-    if not os.path.isfile(target):
-        raise HTTPException(status_code=404, detail="Metadata file not found.")
-    # codeql[py/path-injection] -- target sanitized above.
-    if not _metadata_suffix_ok(os.path.basename(target)):
-        raise HTTPException(status_code=400, detail="Not an episode metadata file.")
-    root_s = os.path.normpath(str(root.resolve()))
-    rel_posix = os.path.relpath(target, root_s).replace("\\", "/")
-    if rel_posix.startswith(".."):
-        raise HTTPException(status_code=400, detail="Invalid path.")
-    r = catalog_row_for_metadata_path(root, rel_posix)
+    _target, rel_posix = _episode_metadata_target(root, metadata_relpath)
+    catalog_rows = current_catalog_last_run(root)
+    if corpus_served_from_rows():
+        r = next((row for row in catalog_rows if row.metadata_relative_path == rel_posix), None)
+    else:
+        r = catalog_row_for_metadata_path(root, rel_posix)
     if r is None:
         raise HTTPException(status_code=404, detail="Metadata not in catalog scan.")
 
-    catalog_rows = current_catalog_last_run(root)
     by_scope = index_rows_by_feed_episode(catalog_rows)
     outcome = run_similar_episodes(
         root,

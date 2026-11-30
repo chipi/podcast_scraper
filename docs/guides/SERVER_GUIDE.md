@@ -311,6 +311,7 @@ documented with that extension.
 | `PODCAST_SERVE_WARM_SEARCH` | Set to `0` to skip the best-effort search warm-up at startup. |
 | `PODCAST_SERVE_WORKERS` | Default for `--workers`. |
 | `PODCAST_SCHEDULER_TZ` | Timezone for the in-process feed-sweep scheduler (#708). Defaults to `TZ` env, then `UTC`. |
+| `PODCAST_CORPUS_SERVED_FROM_ROWS` | `1` once the corpus is served from its rows (the cut-over). `serve` then starts without the `--output-dir` directory, a `path=` naming the root passes the gate with it absent, and the caches keyed on `perf_cache.corpus_mtime` key on the catalog's row token. Off, all three behave as before. The readers still on files move to rows one PR at a time. |
 
 ### CLI entry point
 
@@ -569,6 +570,14 @@ dead (`stale`, or `failed` with `exit_code` -1) closes its running `ingestion_ru
 `stale` in the same transaction. The cron scheduler and the queue sweeper run in one leader per
 host (`server/leader.py`). **Cancel** is **POSIX-first** (`SIGTERM` to the child); Windows
 semantics differ.
+
+**Internal job enqueue:** a process without the pipeline_rw URL (the MCP server's `reenrich` and
+`reindex`) queues a job through `POST /internal/jobs/enrichment` (`{"force": bool}`) or
+`POST /internal/jobs/reindex` (`{"rebuild": bool}`) on an api with the jobs API on
+(`routes/internal_jobs.py`). The `X-Internal-Token` header must equal `INTERNAL_JOBS_TOKEN`: 503
+when it is unset, 401 on a mismatch. A job always lands `queued`, and the drain spawns it. The
+enrichment profile comes from the corpus's operator config, with the same refusal as
+`POST /api/jobs/enrichment`. The answer is the job's `job_id`, `status` and `command_type`.
 
 **Still reserved:** `routes/platform/` and `enable_platform` are an unmounted stub and a
 retained no-op ([ADR-064](../adr/ADR-064-canonical-server-layer-with-feature-flagged-routes.md)).

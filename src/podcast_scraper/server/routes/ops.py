@@ -297,7 +297,9 @@ def ops_corpus_usage(request: Request) -> dict:
     root = _corpus_root(request)
     by_directory: list[dict[str, Any]] = []
     total = 0
-    for entry in sorted(root.iterdir()):
+    # Served from rows the corpus directory may be absent: it then holds nothing on disk.
+    entries = sorted(root.iterdir()) if root.is_dir() else []
+    for entry in entries:
         if entry.is_file():
             size = entry.stat().st_size
         elif entry.is_dir():
