@@ -1,0 +1,103 @@
+"""A transcript's segment entries read back from ``corpus.segments`` (db.transcript_segments)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from sqlalchemy.engine import Connection
+
+from podcast_scraper.db.importers.corpus_documents import import_documents, transcript_files
+from podcast_scraper.db.transcript_segments import raw_segments
+from podcast_scraper.server.segments_view import to_contract_segments
+from tests.unit.podcast_scraper.db.test_db_corpus import _item, _source, conn, url  # noqa: F401
+
+BASE = "0001 - An episode_abc"
+
+
+def _import(conn: Connection, directory: Path, body: str, entries: list) -> int:  # noqa: F811
+    (directory / (BASE + ".txt")).write_text(body, encoding="utf-8")
+    (directory / (BASE + ".segments.json")).write_text(json.dumps(entries), encoding="utf-8")
+    item = _item(conn, _source(conn))
+    import_documents(conn, item, transcript_files(directory, BASE, "en"))
+    return item
+
+
+def test_rows_give_the_contract_the_file_gives_but_ids_by_position(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Option 1 (database, 2026-11-30): the contract's id is ``seg_`` plus the entry's position,
+    also where the file's own ``id`` differs (2,530,385 entries of snapshot-prod-20261129)."""
+    entries = [
+        {"id": 1, "start": 0.0, "end": 1.5, "text": " Hello there.", "speaker_label": "Maya"},
+        {
+            "id": 2,
+            "start": 1.5,
+            "end": 2.25,
+            "text": " Hi.",
+            "speaker_label": "SPEAKER_01",
+            "voice_type": "unidentified",
+            "speaker_role": "guest",
+        },
+    ]
+    item = _import(conn, tmp_path, "Maya: Hello there.\nSPEAKER_01: Hi.\n", entries)
+    from_rows = to_contract_segments(raw_segments(conn, item, "raw"))
+    from_file = to_contract_segments(entries)
+    assert [s.id for s in from_rows] == ["seg_0000", "seg_0001"]
+    assert [s.id for s in from_file] == ["seg_0001", "seg_0002"]
+    strip = [
+        (s.start, s.end, s.text.strip(), s.speaker, s.speaker_kind, s.speaker_index)
+        for s in from_file
+    ]
+    assert [
+        (s.start, s.end, s.text, s.speaker, s.speaker_kind, s.speaker_index) for s in from_rows
+    ] == strip
+    conn.rollback()
+
+
+def test_an_inverted_window_keeps_its_words_at_the_end_of_the_cut_before(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """ "This Is How New York City Takes Out Its Trash", entry 435: end before start, stored with
+    no times (``segments_span_check``)."""
+    entries = [
+        {"start": 1187.49, "end": 1189.57, "text": "Why don't you"},
+        {"start": 1189.77, "end": 1181.51, "text": "rough So the big changes"},
+        {"start": 1203.22, "end": 1206.899, "text": "Those were huge."},
+    ]
+    body = "Why don't you rough So the big changes Those were huge."
+    item = _import(conn, tmp_path, body, entries)
+    got = raw_segments(conn, item, "raw")
+    assert got is not None
+    assert [(e["start"], e["end"], e["text"]) for e in got] == [
+        (1187.49, 1189.57, "Why don't you"),
+        (1189.57, 1189.57, "rough So the big changes"),
+        (1203.22, 1206.899, "Those were huge."),
+    ]
+    conn.rollback()
+
+
+def test_no_served_document_or_no_entry_cuts_is_none(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    item = _item(conn, _source(conn))
+    assert raw_segments(conn, item, "raw") is None
+    (tmp_path / (BASE + ".txt")).write_text("one\ntwo\n", encoding="utf-8")
+    import_documents(conn, item, transcript_files(tmp_path, BASE, "en"))
+    assert raw_segments(conn, item, "raw") is None
+    assert raw_segments(conn, item, "adfree") is None
+    conn.rollback()
+
+
+def test_an_untimed_first_cut_is_a_zero_length_window_at_zero(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    entries = [
+        {"start": 5.0, "end": 2.0, "text": "Inverted first."},
+        {"start": 6.0, "end": 7.5, "text": "Then timed."},
+    ]
+    item = _import(conn, tmp_path, "Inverted first. Then timed.", entries)
+    got = raw_segments(conn, item, "raw")
+    assert got is not None
+    assert [(e["id"], e["start"], e["end"]) for e in got] == [(0, 0.0, 0.0), (1, 6.0, 7.5)]
+    conn.rollback()

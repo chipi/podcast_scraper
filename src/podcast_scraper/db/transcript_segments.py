@@ -1,0 +1,70 @@
+"""A transcript's segment entries from ``corpus.segments``, in the shape ``.segments.json`` holds.
+
+The served readers (``server.app_episode_search``, Player's routes) map a segment list to the
+player's contract with ``segments_view.to_contract_segments``; served from rows they get the same
+list from here, so the contract has one builder. One entry per cut that came from an entry
+(``source_segment_id``), in ``seq`` order:
+
+- ``id``: the entry's position in its file, so the contract's id is ``seg_`` plus the position
+  (database, 2026-11-30, option 1: a file's own ``id`` may differ, and Player re-anchors a saved
+  highlight by time and quote, not by id);
+- ``start`` / ``end``: seconds, from the stored milliseconds;
+- ``text``: :func:`document_cut.turn_text`, the cut without its turn's label;
+- ``speaker_label``, ``voice_type``, ``speaker_role``: as stored.
+
+A cut whose entry had an inverted window is stored with no times; it is served as a zero-length
+window where the cut before it ends, so its words stay in the transcript and anchor nothing.
+A document none of whose cuts came from an entry (no segment list, or rows written before the
+cuts carried one) has no segments: ``None``, as a missing ``.segments.json`` is.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy import and_, select
+from sqlalchemy.engine import Connection
+
+from podcast_scraper.db.importers.corpus_documents import served_document, TRANSCRIPT
+from podcast_scraper.db.schema import segments
+from podcast_scraper.document_cut import turn_text
+
+
+def raw_segments(conn: Connection, item_id: int, variant: str) -> Optional[List[Dict[str, Any]]]:
+    """The segment entries of the item's served ``variant`` transcript, or ``None``."""
+    served = served_document(conn, item_id, TRANSCRIPT, variant)
+    if served is None:
+        return None
+    rows = conn.execute(
+        select(
+            segments.c.text,
+            segments.c.start_ms,
+            segments.c.end_ms,
+            segments.c.speaker_label,
+            segments.c.voice_type,
+            segments.c.speaker_role,
+            segments.c.source_segment_id,
+        )
+        .where(and_(segments.c.item_id == item_id, segments.c.document_id == served[0]))
+        .order_by(segments.c.seq)
+    ).all()
+    entries: List[Dict[str, Any]] = []
+    last_end_ms = 0
+    for text, start_ms, end_ms, label, voice_type, role, position in rows:
+        if position is None:
+            continue
+        if start_ms is None or end_ms is None:
+            start_ms = end_ms = last_end_ms
+        last_end_ms = end_ms
+        entries.append(
+            {
+                "id": int(position),
+                "start": start_ms / 1000,
+                "end": end_ms / 1000,
+                "text": turn_text(text, label),
+                "speaker_label": label,
+                "voice_type": voice_type,
+                "speaker_role": role,
+            }
+        )
+    return entries or None
