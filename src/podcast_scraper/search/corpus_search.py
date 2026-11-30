@@ -474,6 +474,26 @@ def _insight_scopes_from_gi(
     return out
 
 
+def _speaker_id_map(output_dir: Path) -> Dict[str, str]:
+    """Each joined person's written id to its canonical's, for the speaker scopes: served from rows
+    the rows' joins (``kg_index.served_entity_id_map``, cached on the catalog token, one map object
+    per token), else the identity hook's (``read_hooks.entity_id_map``)."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if not corpus_served_from_rows():
+        return read_hooks.entity_id_map(output_dir)
+    from podcast_scraper.server import catalog_cache, kg_index
+
+    id_map: Dict[str, str] = perf_cache.get_or_compute(
+        "search_speaker_id_map",
+        "rows",
+        catalog_cache.catalog_token(),
+        lambda: kg_index.served_entity_id_map(("person",)),
+        stale_ok=True,
+    )
+    return id_map
+
+
 #: ``id(GI path map) -> (that map, its scopes)``; see :func:`_cached_insight_scopes`.
 _SCOPES_BY_PATH_MAP: Dict[int, Tuple[Mapping[str, Any], List["_InsightScope"]]] = {}
 
@@ -491,7 +511,7 @@ def _cached_insight_scopes(output_dir: Path) -> List[_InsightScope]:
     hit = _SCOPES_BY_PATH_MAP.get(id(paths))
     if hit is not None and hit[0] is paths:
         return hit[1]
-    id_map = read_hooks.entity_id_map(output_dir)
+    id_map = _speaker_id_map(output_dir)
     from_rows = is_rows(paths)
     group_labels = getattr(paths, "topic_labels", None)
     rows: List[_InsightScope] = []
@@ -763,7 +783,7 @@ def _filter_and_enrich(
     gi_cache = cached_episode_gi_paths(output_dir)
     rel_by_scope = cached_metadata_relpath_by_scope(output_dir)
     visible = _visible_insights(output_dir)
-    id_map = read_hooks.entity_id_map(output_dir)
+    id_map = _speaker_id_map(output_dir)
     filtered: List[SearchResult] = []
     for h in hits:
         dt = h.metadata.get("doc_type")

@@ -217,3 +217,53 @@ def test_the_prefilter_keeps_a_kg_topic_by_its_slug(_no_scopes: None) -> None:
 @pytest.fixture
 def _no_scopes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(corpus_search, "_cached_insight_scopes", lambda _root: [])
+
+
+class _BuiltGi(RowsEpisodeGi):
+    """A rows GI map over artifacts already built (the rows' shape, through the read view)."""
+
+    def __init__(self, built: Dict[str, Dict[str, Any]]) -> None:
+        super().__init__({e: n for n, e in enumerate(built)}, {})
+        self._built = built
+
+    def __getitem__(self, episode_id: str) -> Dict[str, Any]:
+        return self._built[episode_id]
+
+    def items(self) -> Iterator[tuple[str, Dict[str, Any]]]:  # type: ignore[override]
+        return iter(self._built.items())
+
+
+def test_served_from_rows_the_speaker_groups_are_the_rows_identity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Served from rows the speaker scope's groups come from the rows' joins
+    (``kg_index.served_entity_id_map``), not the file hook, which has none without Common or a
+    ledger (review of #2721, item 6)."""
+    from podcast_scraper import read_hooks
+    from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+    from podcast_scraper.server import catalog_cache, kg_index
+
+    art = {
+        "nodes": [
+            {"id": "insight:i", "type": "Insight", "properties": {"attributed": True}},
+            {"id": "quote:q", "type": "Quote", "properties": {"speaker_id": "person:ada-lovelace"}},
+        ],
+        "edges": [{"type": "SUPPORTED_BY", "from": "insight:i", "to": "quote:q"}],
+    }
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(
+        corpus_search, "cached_episode_gi_paths", lambda _root: _BuiltGi({"e": art})
+    )
+    monkeypatch.setattr(read_hooks, "entity_id_map", lambda _root: {})
+    asked: list[tuple[str, ...]] = []
+
+    def served(types: tuple[str, ...]) -> Dict[str, str]:
+        asked.append(types)
+        return dict(ID_MAP)
+
+    monkeypatch.setattr(kg_index, "served_entity_id_map", served)
+    monkeypatch.setattr(catalog_cache, "catalog_token", lambda: 7.0)
+    scope = corpus_search._tier_scope(Path("/nowhere"), speaker="countess", topic=None)
+    assert scope is not None and scope["insight"] is not None
+    assert scope["insight"]["source_id__in"] == ["insight:i"]
+    assert asked == [("person",)]
