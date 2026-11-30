@@ -62,7 +62,9 @@ def main() -> int:
                 multi += 1
                 note = f"  [MULTI {len(occ)} occurrences {occ}, nearest old start]"
             pat = re.compile(
-                r'("id": "' + re.escape(node["id"]) + r'",\s*"properties": \{\s*"char_end": )'
+                r'("id": "'
+                + re.escape(node["id"])
+                + r'",\s*"properties": \{\s*"char_end": )'
                 + str(ce)
                 + r'(,\s*"char_start": )'
                 + str(cs)

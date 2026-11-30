@@ -241,14 +241,14 @@ def test_episode_detail_bridge_partition_from_rows_is_the_identity_partition_sum
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         rows = [r for r in catalog_cache.cached_catalog(missing) if r.has_bridge][:5]
-        assert rows
+        assert rows and all(r.item_id is not None for r in rows)
         client = TestClient(create_app(missing, static_dir=False))
         with read_connection(corpus_ro_engine()) as conn:
-            parts = intents.item_identity_partition(conn, [r.item_id for r in rows])
+            parts = intents.item_identity_partition(conn, [int(r.item_id or 0) for r in rows])
         for r in rows:
             got = _detail(client, r, missing).json()["bridge_partition"]
             want = {
-                k: sum(t[k] for t in parts[r.item_id].values())
+                k: sum(t[k] for t in parts[int(r.item_id or 0)].values())
                 for k in ("gi_only", "kg_only", "both")
             }
             assert got == {**want, "total": sum(want.values())}, r.metadata_relative_path
