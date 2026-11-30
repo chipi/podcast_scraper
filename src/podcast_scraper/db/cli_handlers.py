@@ -275,13 +275,15 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     counts = [
         f"{f.name} {getattr(report, f.name)}"
         for f in fields(report)
-        if f.name not in ("by_kind", "refused")
+        if f.name not in ("by_kind", "refused", "skipped")
     ]
     print(f"corpus {root}: {verb} {', '.join(counts)}")
-    print(f"refused: {len(report.refused)}")
+    print(f"refused: {len(report.refused)}, skipped: {len(report.skipped)}")
     print("search chunks: " + ", ".join(f"{k} {chunks[k]}" for k in sorted(chunks)))
     for relpath, reason in report.refused:
         print(f"  REFUSED {relpath}: {reason}")
+    for relpath, reason in report.skipped:
+        print(f"  SKIPPED {relpath}: {reason}")
     return 0
 
 

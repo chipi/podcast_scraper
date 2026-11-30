@@ -72,6 +72,17 @@ def test_it_writes_the_corpus_and_prints_what_it_refused(
     assert _items(_database_url) == before + 2
 
 
+def test_it_prints_each_skipped_sidecar_on_its_own_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _corpus(tmp_path)
+    (root / "metadata" / "a.context.json").write_text("[not json", encoding="utf-8")
+    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(root)]), LOG) == 0
+    out = capsys.readouterr().out
+    assert "skipped: 1" in out and "SKIPPED metadata/a.metadata.json: context sidecar" in out
+    assert "skipped [(" not in out
+
+
 def test_a_dry_run_writes_nothing(
     tmp_path: Path, _database_url: str, capsys: pytest.CaptureFixture[str]
 ) -> None:

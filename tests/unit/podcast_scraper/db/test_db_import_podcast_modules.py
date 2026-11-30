@@ -235,6 +235,23 @@ def test_a_float_postgres_returns_as_an_integer_is_not_a_change(
     conn.rollback()
 
 
+def test_a_file_of_json_null_is_stored_and_a_second_import_is_no_change(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``col == None`` compiles to ``IS NULL``, which a stored JSON ``null`` is not: the second
+    import read its own row as another value and refused the episode (fable review,
+    2026-11-30)."""
+    t = _write(tmp_path)
+    (t / f"{BASE}.turns.json").write_text("null", encoding="utf-8")
+    (t / f"{BASE}.adfree.admap.json").write_text("null", encoding="utf-8")
+    first = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert (first.items, first.refused, first.skipped) == (1, [], [])
+    assert _sidecars(conn) == {"turns": None}
+    again = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert (again.items, again.refused, again.sidecars, again.ad_maps) == (1, [], 0, 0)
+    conn.rollback()
+
+
 def test_deleting_an_item_deletes_its_timings_ad_maps_and_sidecars(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
-from sqlalchemy import and_, insert, select
+from sqlalchemy import and_, bindparam, insert, select
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DataError
 
@@ -69,7 +69,9 @@ def _store(
     ``\\u0000``, a lone surrogate), so the caller's savepoint refuses only this item."""
     where = and_(*(table.c[k] == v for k, v in key.items()))
     try:
-        same = conn.execute(select(table.c[column] == value).where(where)).first()
+        # A typed bind: a bare None would compile to IS NULL, which a stored JSON null is not.
+        probe = table.c[column] == bindparam(None, value, type_=table.c[column].type)
+        same = conn.execute(select(probe).where(where)).first()
         if same is None:
             conn.execute(insert(table).values(**key, **{column: value}))
             return True
