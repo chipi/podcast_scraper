@@ -1,0 +1,54 @@
+"""Served from rows, an episode's metadata ``content`` block (what Player's detail, segments,
+audio-source and audio-reference routes read through ``corpus_catalog._load_metadata_doc``) is its
+item row's: no metadata file is read, and it names what the file names (row 19, plan 2026-11-30:
+Player's file-read probe found those four routes reading it on 9002dccb)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.server import app_episode_search, catalog_cache, content_source, corpus_catalog
+from tests.integration.conftest import APP_VALIDATION_CORPUS
+
+pytestmark = [pytest.mark.integration, pytest.mark.app]
+
+KEYS = ("media_url", "media_type", "media_id", "transcript_file_path")
+
+
+def _no_file(*_args: Any, **_kwargs: Any) -> Any:
+    raise AssertionError("a metadata file was read with the corpus served from rows")
+
+
+def test_the_content_block_from_rows_is_the_files_with_the_corpus_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests._corpus_rows import corpus_rows_settled
+
+    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    files = {
+        r.metadata_relative_path: {
+            k: v
+            for k, v in content_source.episode_content_block(APP_VALIDATION_CORPUS, r).items()
+            if k in KEYS
+        }
+        for r in rows
+    }
+    assert any(files.values()) and any("transcript_file_path" in b for b in files.values())
+    missing = tmp_path / "no-corpus-here"
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    for module in (corpus_catalog, content_source, app_episode_search):
+        monkeypatch.setattr(module, "_load_metadata_doc", _no_file)
+    with corpus_rows_settled():
+        served = catalog_cache.cached_catalog(missing)
+        assert len(served) == len(rows)
+        for r in served:
+            assert (
+                content_source.episode_content_block(missing, r) == files[r.metadata_relative_path]
+            )
+            assert app_episode_search.episode_segments_relpath(missing, r) is None
+    assert not missing.exists()

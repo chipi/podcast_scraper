@@ -269,6 +269,9 @@ def time_transcript_hits(results: List[Any], segments: Sequence[Segment]) -> Non
 
 def episode_segments_relpath(root: Path, row: CatalogEpisodeRow) -> Optional[str]:
     """The corpus-relative path of the file :func:`episode_segments` reads, or None."""
+    if _from_rows(row):
+        # No segments file: rows keep the segments (``_rows_timeline``).
+        return None
     doc = _load_metadata_doc(root / row.metadata_relative_path)
     content = doc.get("content") if isinstance(doc, dict) else None
     transcript_rel = transcript_relpath(content if isinstance(content, dict) else {})
