@@ -15,7 +15,7 @@ from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL  # noqa: E402
 from podcast_scraper.server.app import create_app  # noqa: E402
 from podcast_scraper.server.pipeline_job_registry import read_jobs  # noqa: E402
 
-pytestmark = [pytest.mark.integration]
+pytestmark = [pytest.mark.integration, pytest.mark.app]
 
 TOKEN = "t0ken-for-tests"
 
