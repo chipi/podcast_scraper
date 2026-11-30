@@ -499,12 +499,13 @@ def test_kg_item_nodes_are_each_served_kg_items_nodes_as_its_file_holds_them(
     conn: Connection,  # noqa: F811
 ) -> None:
     """Player G2: the corpus KG index's rows form. Each served item with a KG, its nodes in file
-    order with their written id, KG node type and own properties; an unserved item, or one with
-    no KG, is left out. One statement."""
+    order with their written id, KG node type and own properties; an unserved item, one with no
+    KG, or one of another content type is left out. One statement."""
     source = _source(conn)
     one = _item(conn, source, "1", served=1, has_kg=True)
     hidden = _item(conn, source, "2", served=0, has_kg=True)
     bare = _item(conn, source, "3", served=1, has_kg=False)
+    news = _item(conn, source, "4", served=1, has_kg=True, content_type="news_article")
     ai = _typed(conn, "topic:ai", "topic", "AI")
     ann = _typed(conn, "person:ann", "person", "Ann")
     acme = _typed(conn, "org:acme", "org", "Acme")
@@ -516,10 +517,11 @@ def test_kg_item_nodes_are_each_served_kg_items_nodes_as_its_file_holds_them(
             {"item_id": one, "entity_id": ann, "position": 2, "props": {"role": "guest"}},
             {"item_id": hidden, "entity_id": ai, "position": 0, "props": {}},
             {"item_id": bare, "entity_id": ai, "position": 0, "props": {}},
+            {"item_id": news, "entity_id": ai, "position": 0, "props": {}},
         ],
     )
     with _statements(conn) as seen:
-        got = intents.kg_item_nodes(conn)
+        got = intents.kg_item_nodes(conn, ["podcast_episode"])
     assert len(seen) == 1
     assert got == {
         one: [
@@ -528,6 +530,8 @@ def test_kg_item_nodes_are_each_served_kg_items_nodes_as_its_file_holds_them(
             {"id": "org:acme", "type": "Organization", "properties": {"name": "Acme Inc."}},
         ]
     }
+    assert set(intents.kg_item_nodes(conn, ["news_article"])) == {news}
+    assert intents.kg_item_nodes(conn, []) == {}
     conn.rollback()
 
 

@@ -72,12 +72,13 @@ def iter_kg_entities(
 
 
 def served_kg_nodes() -> dict[int, list[dict[str, Any]]]:
-    """Every served KG item's entity nodes, item id to nodes in file order
-    (``intents.kg_item_nodes``), over the ``corpus_ro`` engine."""
+    """Every served KG item's entity nodes, of the catalog's content types, item id to nodes in
+    file order (``intents.kg_item_nodes``), over the ``corpus_ro`` engine."""
+    from podcast_scraper.content_types import PODCAST_ONLY
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
     with read_connection(corpus_ro_engine()) as conn:
-        return intents.kg_item_nodes(conn)
+        return intents.kg_item_nodes(conn, PODCAST_ONLY)
 
 
 class EpisodeEntities(NamedTuple):
