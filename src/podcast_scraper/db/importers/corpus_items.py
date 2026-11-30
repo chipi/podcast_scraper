@@ -107,6 +107,8 @@ class ImportReport:
     sidecars: int = 0
     by_kind: collections.Counter[str] = field(default_factory=collections.Counter)
     refused: list[tuple[str, str]] = field(default_factory=list)
+    #: Optional per-item files left out, with why; their item was imported.
+    skipped: list[tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -209,10 +211,13 @@ def _own_str(doc: Mapping[str, Any], name: str) -> Optional[str]:
     return value if isinstance(value, str) and value else None
 
 
-def _write_sidecars(conn: Connection, item_id: int, member: _Member, time_map: Any) -> int:
-    """An episode's ``item_sidecars`` rows (:func:`import_item_sidecars`); 0 for news."""
+def _write_sidecars(
+    conn: Connection, item_id: int, member: _Member, time_map: Any
+) -> tuple[int, list[str]]:
+    """An episode's ``item_sidecars`` rows and skipped sidecars (:func:`import_item_sidecars`);
+    none for news."""
     if is_news(member.doc):
-        return 0
+        return 0, []
     directory, base = _transcripts_of(member)
     return import_item_sidecars(conn, item_id, directory, base, member.path, time_map)
 
@@ -341,7 +346,9 @@ def import_corpus(
                 item["source_attrs"] = source_attrs(member.doc, registry=registry)
                 item_id = _upsert_item(conn, item)
                 documents, segments, kind, modules = _write_documents(conn, item_id, member)
-                sidecars = _write_sidecars(conn, item_id, member, time_maps.get(member.relpath))
+                sidecars, skipped = _write_sidecars(
+                    conn, item_id, member, time_maps.get(member.relpath)
+                )
                 mark_has_transcript(conn, item_id)
                 report.cards += _write_card(conn, root, member, item_id, item)
                 written_kg = _write_kg(conn, member, item_id, item)
@@ -356,6 +363,7 @@ def import_corpus(
             report.word_timings += modules[0]
             report.ad_maps += modules[1]
             report.sidecars += sidecars
+            report.skipped.extend((member.relpath, why) for why in skipped)
             if written_kg is not None:
                 report.entities += written_kg.entities
                 report.entity_edges += written_kg.edges

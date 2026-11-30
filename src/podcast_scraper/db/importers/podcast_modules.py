@@ -56,6 +56,10 @@ def ad_map_path(adfree_body: Path) -> Path:
     return adfree_body.with_name(adfree_body.name[: -len(".txt")] + ".admap.json")
 
 
+class NotStorable(DocumentRefused):
+    """A value JSONB cannot hold (NaN, Infinity, ``\\u0000``, a lone surrogate)."""
+
+
 def _store(
     conn: Connection, table: Any, column: str, key: Mapping[str, Any], value: Any, what: str
 ) -> bool:
@@ -70,7 +74,7 @@ def _store(
             conn.execute(insert(table).values(**key, **{column: value}))
             return True
     except DataError as exc:
-        raise DocumentRefused(f"{what}: JSONB cannot hold it: {exc.orig}") from exc
+        raise NotStorable(f"{what}: JSONB cannot hold it: {exc.orig}") from exc
     if not same[0]:
         raise DocumentRefused(f"{what} already has another value")
     return False
@@ -126,24 +130,46 @@ def import_item_sidecars(
     base: str,
     metadata_path: Path,
     time_map: Optional[Any] = None,
-) -> int:
+) -> tuple[int, list[str]]:
     """Write an episode's sidecars as ``item_sidecars`` rows, one per kind, each the file's JSON
     whole: the four of :data:`TRANSCRIPT_SIDECARS` beside ``<transcripts>/<base>.txt``, the
     ``context`` beside its metadata, and its entry of ``audio_time_maps.json``. A missing file
-    writes nothing; ``audioref`` waits for its smaller form (Common's #121). Returns
-    the rows written. Raises :class:`DocumentRefused` on a file that is not JSON or a row that
-    differs from the stored one."""
-    found: list[tuple[str, Any]] = []
-    for kind, suffix in TRANSCRIPT_SIDECARS.items():
-        path = transcripts / f"{base}{suffix}"
-        if path.is_file():
-            found.append((kind, _json_file(path)))
+    writes nothing; ``audioref`` waits for its smaller form (Common's #121). Returns the rows
+    written and the sidecars skipped, with why: one that is not JSON or holds a value JSONB
+    cannot is skipped in its own savepoint and the episode kept, as the files serve it with that
+    sidecar's surface empty. Raises :class:`DocumentRefused` on a row that differs from the
+    stored one."""
+    found: list[tuple[str, Path]] = [
+        (kind, transcripts / f"{base}{suffix}") for kind, suffix in TRANSCRIPT_SIDECARS.items()
+    ]
     context = metadata_path.with_name(metadata_path.name.replace(".metadata.json", ".context.json"))
-    if context != metadata_path and context.is_file():
-        found.append(("context", _json_file(context)))
+    if context != metadata_path:
+        found.append(("context", context))
+    bodies: list[tuple[str, Any]] = []
+    skipped: list[str] = []
+    for kind, path in found:
+        if not path.is_file():
+            continue
+        try:
+            bodies.append((kind, _json_file(path)))
+        except DocumentRefused as exc:
+            skipped.append(f"{kind} sidecar: {exc}")
     if time_map is not None:
-        found.append(("audio_time_map", time_map))
-    return sum(_put_sidecar(conn, item_id, kind, body) for kind, body in found)
+        bodies.append(("audio_time_map", time_map))
+    written = 0
+    for kind, body in bodies:
+        savepoint = conn.begin_nested()
+        try:
+            written += _put_sidecar(conn, item_id, kind, body)
+        except NotStorable as exc:
+            savepoint.rollback()
+            skipped.append(f"{kind} sidecar: {exc}")
+            continue
+        except BaseException:
+            savepoint.rollback()
+            raise
+        savepoint.commit()
+    return written, skipped
 
 
 def import_podcast_modules(

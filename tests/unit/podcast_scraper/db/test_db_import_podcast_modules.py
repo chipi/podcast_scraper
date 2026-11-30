@@ -166,18 +166,51 @@ def test_an_episodes_sidecars_are_one_row_per_kind_each_its_file_whole(
     conn.rollback()
 
 
-def test_a_changed_or_unreadable_sidecar_refuses_the_item(
-    conn: Connection, tmp_path: Path  # noqa: F811
-) -> None:
+def test_a_changed_sidecar_refuses_the_item(conn: Connection, tmp_path: Path) -> None:  # noqa: F811
     t = _write(tmp_path)
     (t / f"{BASE}.turns.json").write_text(json.dumps(TURNS), encoding="utf-8")
     import_corpus(conn, tmp_path, registry=_REGISTRY)
     (t / f"{BASE}.turns.json").write_text(json.dumps(TURNS + TURNS), encoding="utf-8")
     again = import_corpus(conn, tmp_path, registry=_REGISTRY)
     assert len(again.refused) == 1 and "turns sidecar" in again.refused[0][1]
-    (t / f"{BASE}.turns.json").write_text("[not json", encoding="utf-8")
-    broken = import_corpus(conn, tmp_path, registry=_REGISTRY)
-    assert "not JSON" in broken.refused[0][1]
+    conn.rollback()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[not json",
+        '[{"speaker": NaN}]',
+        '[{"speaker": Infinity}]',
+        '[{"speaker": "a\\u0000b"}]',
+        '["\\ud800"]',
+    ],
+)
+def test_a_sidecar_that_cannot_be_stored_is_skipped_and_the_episode_imported(
+    conn: Connection, tmp_path: Path, text: str  # noqa: F811
+) -> None:
+    """The files serve such an episode with that sidecar's surface empty (player's translation
+    status test, 2026-11-30), so the rows keep the episode and list the sidecar as skipped."""
+    t = _write(tmp_path)
+    (t / f"{BASE}.turns.json").write_text(text, encoding="utf-8")
+    (t / f"{BASE}.asr.json").write_text(json.dumps(ASR), encoding="utf-8")
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert (report.items, report.refused, report.sidecars) == (1, [], 1)
+    assert [reason.split(":")[0] for _, reason in report.skipped] == ["turns sidecar"]
+    assert _sidecars(conn) == {"asr": ASR}
+    assert (report.word_timings, report.ad_maps) == (1, 1)
+    conn.rollback()
+
+
+def test_an_ad_map_jsonb_cannot_hold_refuses_the_item_and_leaves_no_rows(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    t = _write(tmp_path)
+    (t / f"{BASE}.adfree.admap.json").write_text('{"chars_removed": NaN}', encoding="utf-8")
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert report.items == 0 and len(report.refused) == 1
+    for table in (documents, item_sidecars, podcast_word_timings, podcast_ad_maps):
+        assert conn.execute(select(table)).first() is None
     conn.rollback()
 
 
@@ -186,22 +219,6 @@ def test_a_time_maps_file_that_is_not_an_object_refuses_the_import(tmp_path: Pat
     with pytest.raises(ValueError, match="not an object"):
         read_time_maps(tmp_path)
     assert read_time_maps(tmp_path / "absent") == {}
-
-
-@pytest.mark.parametrize(
-    "text",
-    ['[{"speaker": NaN}]', '[{"speaker": Infinity}]', '[{"speaker": "a\\u0000b"}]', '["\\ud800"]'],
-)
-def test_a_value_jsonb_cannot_hold_refuses_the_item_and_leaves_no_rows(
-    conn: Connection, tmp_path: Path, text: str  # noqa: F811
-) -> None:
-    t = _write(tmp_path)
-    (t / f"{BASE}.turns.json").write_text(text, encoding="utf-8")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
-    assert report.items == 0 and len(report.refused) == 1
-    for table in (documents, item_sidecars, podcast_word_timings, podcast_ad_maps):
-        assert conn.execute(select(table)).first() is None
-    conn.rollback()
 
 
 def test_a_float_postgres_returns_as_an_integer_is_not_a_change(
