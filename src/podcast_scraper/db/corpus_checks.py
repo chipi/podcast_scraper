@@ -137,12 +137,14 @@ CHECKS: tuple[Check, ...] = (
     ),
     Check(
         "cluster_member_count",
-        "clusters.member_count equals the number of its cluster_members rows",
+        "in the published cluster build, clusters.member_count equals the number of its "
+        "cluster_members rows",
         """
         SELECT k.natural_id || ' build ' || c.build_id AS id
         FROM corpus.clusters c
         JOIN corpus.cluster_ids k ON k.cluster_id = c.cluster_id
-        WHERE c.member_count <> (
+        JOIN corpus.cluster_builds b ON b.build_id = c.build_id AND b.state = 'published'
+        WHERE c.member_count IS DISTINCT FROM (
             SELECT count(*) FROM corpus.cluster_members m
             WHERE m.build_id = c.build_id AND m.cluster_id = c.cluster_id
         )
@@ -177,11 +179,13 @@ CHECKS: tuple[Check, ...] = (
     ),
     Check(
         "cluster_detail_ids",
-        "clusters.detail member_items: each topic key is an entity, each episode_ids and "
+        "in the published cluster build, clusters.detail member_items: each topic key is an "
+        "entity, each episode_ids and "
         "news_item_ids element is a served content item",
         """
         SELECT DISTINCT 'topic ' || t.key AS id
         FROM corpus.clusters c
+        JOIN corpus.cluster_builds b ON b.build_id = c.build_id AND b.state = 'published'
         CROSS JOIN LATERAL jsonb_object_keys(
             CASE WHEN jsonb_typeof(c.detail -> 'member_items') = 'object'
                  THEN c.detail -> 'member_items' ELSE '{}'::jsonb END
@@ -190,6 +194,7 @@ CHECKS: tuple[Check, ...] = (
         UNION
         SELECT DISTINCT 'item ' || x.v
         FROM corpus.clusters c
+        JOIN corpus.cluster_builds b ON b.build_id = c.build_id AND b.state = 'published'
         CROSS JOIN LATERAL (
             SELECT jsonb_path_query(c.detail, p::jsonpath) #>> '{}' AS v
             FROM unnest(ARRAY['$.member_items.*.episode_ids[*]',

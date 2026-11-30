@@ -355,6 +355,7 @@ BROKEN: list[tuple[str, list[str]]] = [
     ("item_cards_copies", [_update("item_cards", "has_gi = false")]),
     ("item_cards_copies", [_update("item_cards", "source_title = 'Other show'")]),
     ("cluster_member_count", [_update("clusters", "member_count = 2")]),
+    ("cluster_member_count", [_update("clusters", "member_count = NULL")]),
     (
         "enrichment_json_ids",
         [
@@ -462,6 +463,15 @@ def test_a_broken_row_fails_exactly_its_check(
     assert list(failed) == [name], failed
     result = run_check(conn, next(c for c in CHECKS if c.name == name))
     assert 1 <= len(result.examples) <= corpus_checks.EXAMPLES and result.count >= 1
+
+
+def test_a_retired_cluster_build_is_not_checked(conn: Connection, corpus: SimpleNamespace) -> None:
+    """A retired build is history, not served; an insight a GI rewrite deletes cascades out of its
+    members (corpus_writer), so a retired build's stored counts may disagree."""
+    conn.execute(text("UPDATE corpus.cluster_builds SET state = 'retired', published_at = NULL"))
+    conn.execute(text(_update("clusters", "member_count = 2")))
+    conn.execute(text(_update("clusters", """detail = '{"member_items": {"topic:ghost": {}}}'""")))
+    assert _failed(conn) == {}
 
 
 def test_the_examples_are_capped_and_the_count_is_whole(
