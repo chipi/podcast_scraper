@@ -291,13 +291,51 @@ def ops_corpus_preprocessing(request: Request) -> dict:
     }
 
 
+def _rows_usage() -> dict:
+    """The corpus tables' footprint, each with its indexes and TOAST (a partitioned table with its
+    partitions'), largest first."""
+    from sqlalchemy import text
+
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.schema import CORPUS_SCHEMA
+
+    with read_connection(corpus_ro_engine()) as conn:
+        sizes = conn.execute(
+            text(
+                # A partitioned table holds nothing itself: it is the sum of its partitions,
+                # which are not listed apart.
+                "SELECT c.relname, CASE WHEN c.relkind = 'p' THEN (SELECT"
+                " coalesce(sum(pg_total_relation_size(t.relid)), 0)"
+                " FROM pg_partition_tree(c.oid) t WHERE t.isleaf)"
+                " ELSE pg_total_relation_size(c.oid) END FROM pg_class c"
+                " JOIN pg_namespace n ON n.oid = c.relnamespace"
+                " WHERE n.nspname = :schema AND c.relkind IN ('r', 'p') AND NOT c.relispartition"
+            ),
+            {"schema": CORPUS_SCHEMA},
+        ).all()
+    by_table = sorted(
+        ({"path": str(name), "bytes": int(size)} for name, size in sizes),
+        key=lambda d: (-d["bytes"], d["path"]),
+    )
+    return {
+        "total_bytes": sum(d["bytes"] for d in by_table),
+        "by_directory": by_table,
+        "source": "rows",
+    }
+
+
 @router.get("/ops/corpus/usage")
 def ops_corpus_usage(request: Request) -> dict:
-    """Corpus disk footprint by top-level directory (bytes actually on disk under the root)."""
+    """Corpus disk footprint by top-level directory (bytes actually on disk under the root).
+    Served from rows it is each corpus table's, with ``"source": "rows"`` (database, 2026-11-30):
+    the corpus directory may then be absent."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return _rows_usage()
     root = _corpus_root(request)
     by_directory: list[dict[str, Any]] = []
     total = 0
-    # Served from rows the corpus directory may be absent: it then holds nothing on disk.
     entries = sorted(root.iterdir()) if root.is_dir() else []
     for entry in entries:
         if entry.is_file():

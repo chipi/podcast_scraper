@@ -117,21 +117,31 @@ def test_on_the_app_starts_and_stops_with_the_corpus_dir_absent_and_serves_ops_u
         usage = client.get("/api/ops/corpus/usage")
         episodes = client.get("/api/corpus/episodes", params={"path": str(missing)})
     assert usage.status_code == 200, usage.text
-    assert usage.json() == {"total_bytes": 0, "by_directory": []}
+    assert usage.json()["source"] == "rows"
     assert episodes.status_code == 200, episodes.text
     assert not missing.exists()
 
 
-def test_on_ops_usage_is_empty_with_the_corpus_dir_absent(
+def test_on_ops_usage_is_the_corpus_tables_with_the_corpus_dir_absent(
     missing: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """``/ops/corpus/usage`` walks the directory; absent, it raised (a 500)."""
+    """``/ops/corpus/usage`` walked the directory: absent, it raised (a 500), then said 0 bytes.
+    Served from rows it is each corpus table's size, indexes included, largest first."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     client = TestClient(create_app(missing, static_dir=False), raise_server_exceptions=False)
-    r = client.get("/api/ops/corpus/usage")
+    with corpus_rows_settled():
+        r = client.get("/api/ops/corpus/usage")
     assert not missing.exists()
     assert r.status_code == 200, r.text
-    assert r.json() == {"total_bytes": 0, "by_directory": []}
+    body = r.json()
+    tables = {d["path"]: d["bytes"] for d in body["by_directory"]}
+    assert body["source"] == "rows"
+    assert tables["content_items"] > 0 and tables["segments"] > 0
+    assert body["total_bytes"] == sum(tables.values())
+    assert [d["bytes"] for d in body["by_directory"]] == sorted(tables.values(), reverse=True)
 
 
 def test_off_the_cache_token_is_still_the_corpus_files(
