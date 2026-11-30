@@ -26,3 +26,9 @@ once; no PR against `feat/corpus-database-release`. Whether this joins E06 is th
    from `content_items.type_attrs.podcast_ns`. No screen changes.
 2. Screens that use them (smaller audio for downloads, the Video mark): scoped with the operator
    first, since they change the UI.
+
+## Rule for every Player screen change (the operator, 2026-11-30)
+
+The Player is web, iOS and Android. A screen change is built and checked on all three, with a
+screenshot of each sent to the operator for early feedback, before it counts as done. Workbench and
+Studio views only need to work and be decent; their polish is a separate pass.
