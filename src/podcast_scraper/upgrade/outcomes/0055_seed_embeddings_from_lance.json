@@ -1,8 +1,8 @@
 {
  "applied_before": [],
- "code_digest": "3fcf16b0ee31699b45ed5e9d1a7b5818eae0c63d4b1075a80fb6e37630c1d283",
+ "code_digest": "ff016b9ed3d4d5c3e3f95cb3235bf5182bd11afe652566ed43fe643f0f7c08dc",
  "code_dirty": false,
- "code_sha": "c1e2e6b61bb463b6aef884dabcd80f7d329e5cce",
+ "code_sha": "856f55ddfa707ee2bb2e1d453a53bdcc7e84f093",
  "computed_class": "full",
  "conditions": [
   "- **Condition 2:** the five step-5 spot checks each answered by a named artefact, or accepted by the operator as not covered, before the prod apply.",
