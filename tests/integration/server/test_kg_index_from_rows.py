@@ -71,9 +71,19 @@ def test_every_shows_feed_signals_from_rows_equal_the_files(
 ) -> None:
     """The show page's signals (``feed_signals.compute_feed_signals``): each show's top topics,
     people and connectivity from each episode's KG nodes, which served from rows are its
-    item_nodes rows, with no KG file read."""
+    item_nodes rows, with no KG file read; its themes and storylines from the published cluster
+    build. The files' themes come through the groupings extension, which is stood in for with the
+    fixture's own themes file, so they are compared with or without one installed (with Common
+    8354f46 installed, rows gave none until the themes read the build)."""
+    import json
+
+    from podcast_scraper.search import groupings
     from tests._corpus_rows import corpus_rows_settled
 
+    themes = json.loads(
+        (APP_VALIDATION_CORPUS / "search" / "topic_clusters.json").read_text(encoding="utf-8")
+    )
+    monkeypatch.setattr(groupings, "load_theme_payload", lambda _root: themes)
     missing = tmp_path / "no-corpus-here"
     rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
     feeds = sorted({r.feed_id for r in rows if r.has_kg and r.feed_id})
@@ -84,6 +94,8 @@ def test_every_shows_feed_signals_from_rows_equal_the_files(
     }
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     monkeypatch.setattr(feed_signals, "_read_kg_artifact", _no_file)
+    # The stand-in is the files' only: served from rows no themes file may be read.
+    monkeypatch.setattr(groupings, "load_theme_payload", lambda _root: None)
     with corpus_rows_settled():
         from_rows = {
             f: feed_signals.compute_feed_signals(missing, f).model_dump(exclude={"path"})
@@ -92,6 +104,8 @@ def test_every_shows_feed_signals_from_rows_equal_the_files(
     assert len(feeds) > 3
     assert all(s["top_topics"] for s in from_files.values())
     assert any(s["key_people"] for s in from_files.values())
+    assert any(s["dominant_themes"] for s in from_files.values())
+    assert any(s["dominant_storylines"] for s in from_files.values())
     differ: list[str] = []
 
     def walk(path: str, x: Any, y: Any) -> None:

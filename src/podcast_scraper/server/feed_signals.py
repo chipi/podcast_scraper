@@ -270,9 +270,17 @@ def _dominant_themes(
     The show page had no themes at all (operator 2026-10-12); a theme groups topics that MEAN the
     same thing, so it is the show's subject at one level above its topics.
     """
+    from podcast_scraper.db.settings import corpus_served_from_rows
     from podcast_scraper.search.groupings import grouping_id, load_theme_payload
+    from podcast_scraper.server.corpus_access import groupings_from_rows
 
-    payload = load_theme_payload(root)
+    # Served from rows the published build's themes, whatever extension is installed: the build is
+    # the fact (database, 2026-11-30), as for the topic pills.
+    payload = (
+        groupings_from_rows(Path(root), "theme")
+        if corpus_served_from_rows()
+        else load_theme_payload(root)
+    )
     clusters = payload.get("clusters") if isinstance(payload, dict) else None
     out: list[FeedSignalTheme] = []
     for c in clusters if isinstance(clusters, list) else []:
