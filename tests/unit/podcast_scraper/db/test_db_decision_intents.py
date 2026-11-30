@@ -643,3 +643,25 @@ def test_position_hint_is_the_number_gi_wrote_not_float4s_widening(
     assert hints == [0.3, 0.125, None]
     assert all(h is None or type(h) is float for h in hints)
     conn.rollback()
+
+
+def test_a_role_word_stays_a_speaker_and_an_unresolved_id_is_none(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Common's rule: "Host" is a name; only a raw diarization label, or a canonical whose id is
+    ``person:unresolved-...``, is no speaker."""
+    source = _source(conn)
+    item = _item(conn, source, "1", served=1)
+    doc = _document(conn, item)
+    host = _typed(conn, "person:jo-ellis", "person", "Host")
+    unresolved = _typed(conn, "person:unresolved-ilya-7c125595", "person", "Ilya")
+    said = _insight(conn, item, doc, "said", 1)
+    _quote(conn, item, doc, "s1", said, 1, speaker_id=host)
+    nobody = _insight(conn, item, doc, "nobody", 2)
+    _quote(conn, item, doc, "n1", nobody, 1, speaker_id=unresolved)
+    got = {r["insight_id"]: r for r in intents.item_insights(conn, [item])}
+    assert got[said]["attributed"] is True
+    assert [q["speaker"] for q in got[said]["quotes"]] == ["Host"]
+    assert got[nobody]["attributed"] is False
+    assert [q["speaker"] for q in got[nobody]["quotes"]] == [None]
+    conn.rollback()

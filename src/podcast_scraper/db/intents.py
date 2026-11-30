@@ -742,18 +742,19 @@ def item_insights(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, A
 def _attribute(row: dict[str, Any]) -> None:
     """Common's read-time rule (gi_view.insights_from_gi, RFC-131 S3), on the rows and judged on
     the canonical person, as everything else about a speaker is: a speaker whose canonical's
-    :func:`shown_label` is a raw label (``SPEAKER_07``, ``unknown_guest_1``) or whose canonical id
-    and label are an unresolved diarization voice (``graph_id_utils.
-    is_unresolved_speaker_placeholder``, D2.1) is no speaker; a ``SPEAKER_07`` written id joined to
-    a named person is that person. An insight is unattributed when GI marked it not surfaceable,
-    or when no quote names a speaker and at least one carries a raw one. Common reads
+    :func:`shown_label` is a raw diarization label (``SPEAKER_07``, ``unknown_guest_1``,
+    ``is_raw_speaker_label``) or whose canonical id is an unresolved placeholder
+    (``person:unresolved-...``, ``is_unresolved_speaker_placeholder`` on the id) is no speaker; a
+    ``SPEAKER_07`` written id joined to a named person is that person, and a role word such as
+    "Host" is a name, as in Common's rule. An insight is unattributed when GI marked it not
+    surfaceable, or when no quote names a speaker and at least one carries a raw one. Common reads
     ``attributed`` and does not recompute it."""
     named = raw = 0
     for quote in row["quotes"]:
         canonical_id = quote.pop("canonical_natural_id")
         label = quote["speaker"]
         if canonical_id is not None and (
-            is_raw_speaker_label(label) or is_unresolved_speaker_placeholder(canonical_id, label)
+            is_raw_speaker_label(label) or is_unresolved_speaker_placeholder(canonical_id)
         ):
             quote["speaker"], quote["speaker_natural_id"] = None, None
             raw += 1
