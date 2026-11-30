@@ -50,7 +50,7 @@ from podcast_scraper.db.schema import (
 )
 
 CORPUS, EPISODE, ENTITY = "corpus", "episode", "entity"
-_NOT_OUTPUTS = {
+NOT_OUTPUTS = {
     "topic_theme_clusters.json",
     "run_summary.json",
     "storyline_registry.json",
@@ -117,7 +117,7 @@ def _corpus_files(root: Path) -> list[Path]:
     return [
         p
         for p in sorted((root / "enrichments").glob("*.json"))
-        if p.name not in _NOT_OUTPUTS
+        if p.name not in NOT_OUTPUTS
         and not p.name.endswith((".delta_cursor.json", ".vectors_cache.json"))
     ]
 

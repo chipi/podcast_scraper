@@ -45,10 +45,55 @@ def corpus_root_or_503(request: Request) -> Path:
     return Path(anchor)
 
 
+def rows_envelope_id(relpath: str) -> str | None:
+    """The enricher whose corpus envelope ``relpath`` names when the import keeps it as rows
+    (``enrichments/<id>.json``), else None: bookkeeping files, the groupings' own file and an
+    enricher the import skips stay files (``importers.corpus_enrichments``)."""
+    from podcast_scraper.db.importers.corpus_enrichments import NOT_IMPORTED, NOT_OUTPUTS
+
+    head, _, name = relpath.replace(os.sep, "/").partition("/")
+    if head != "enrichments" or "/" in name or not name.endswith(".json"):
+        return None
+    enricher_id = name[: -len(".json")]
+    if name in NOT_OUTPUTS or enricher_id in NOT_IMPORTED:
+        return None
+    return enricher_id
+
+
+def _envelope_from_rows(root: Path, enricher_id: str) -> dict | None:
+    """Served from rows, the corpus envelope reassembled from its published build
+    (``db.enrichment_envelopes``), cached on the catalog token; None with no build."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.enrichment_envelopes import corpus_envelope
+
+    def _read() -> dict | None:
+        with read_connection(corpus_ro_engine()) as conn:
+            return corpus_envelope(conn, enricher_id)
+
+    cached: dict | None = perf_cache.get_or_compute(
+        _ARTIFACT_NS, f"rows::{enricher_id}", perf_cache.corpus_mtime(root), _read
+    )
+    return cached
+
+
+def _served_envelope(root: Path, relpath: str) -> tuple[bool, dict | None]:
+    """``(True, envelope)`` when ``relpath`` is a corpus envelope served from rows."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    enricher_id = rows_envelope_id(relpath) if relpath else None
+    if enricher_id is None or not corpus_served_from_rows():
+        return False, None
+    return True, _envelope_from_rows(root, enricher_id)
+
+
 def load_json_artifact(root: Path, relpath: str) -> dict | None:
-    """Path-safe JSON load of a corpus artifact (GI/KG); ``None`` when missing/unreadable."""
+    """Path-safe JSON load of a corpus artifact (GI/KG); ``None`` when missing/unreadable.
+    Served from rows, a corpus enrichment envelope is reassembled from its rows."""
     if not relpath:
         return None
+    from_rows, envelope = _served_envelope(root, relpath)
+    if from_rows:
+        return envelope
     safe = safe_relpath_under_corpus_root(root, relpath)
     if not safe:
         return None
@@ -74,8 +119,12 @@ def cached_json_artifact(root: Path, relpath: str) -> dict | None:
     are read by several routes and often multiple times within one request — the momentum layer
     alone loaded ``temporal_velocity.json`` two-to-three times per ``/trending`` call. The returned
     dict is **shared**: treat it read-only (callers derive new structures from it; none mutate it),
-    the same convention as the shared catalog cache.
+    the same convention as the shared catalog cache. Served from rows, a corpus enrichment
+    envelope is reassembled from its rows, cached on the catalog token.
     """
+    from_rows, envelope = _served_envelope(root, relpath)
+    if from_rows:
+        return envelope
     # Sanitize + read INLINE (not via load_json_artifact) with a same-function normpath + prefix
     # guard: CodeQL does not propagate the cross-function safe_relpath_under_corpus_root sanitizer
     # (docs/ci/CODEQL_DISMISSALS.md → py/path-injection), so the target must be guarded next to the

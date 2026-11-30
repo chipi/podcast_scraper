@@ -54,11 +54,18 @@ def read_corpus_signals(root: Path, wanted: set[str]) -> dict[str, Any]:
     just to discard it — now only the wanted files are read. The envelope's ``enricher_id`` keys
     the result, so discovery semantics match the app's ``/corpus/enrichment``.
     """
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
     enrich_dir = root / "enrichments"
     out: dict[str, Any] = {}
-    if not enrich_dir.is_dir():
+    if corpus_served_from_rows():
+        # No directory to list: each wanted envelope is reassembled from its rows.
+        paths = [enrich_dir / f"{w}.json" for w in sorted(wanted)]
+    elif not enrich_dir.is_dir():
         return out
-    for path in sorted(enrich_dir.glob("*.json")):
+    else:
+        paths = sorted(enrich_dir.glob("*.json"))
+    for path in paths:
         if path.name in _SUMMARY_FILES:
             continue
         if path.stem not in wanted:  # filename-first — do not parse files we would only discard

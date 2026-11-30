@@ -94,3 +94,17 @@ def corpus_envelope(conn: Connection, enricher_id: str) -> Optional[Dict[str, An
         "status": "ok",
         "data": data,
     }
+
+
+def corpus_enricher_ids(conn: Connection) -> List[str]:
+    """The enrichers whose published build has a corpus output, by id."""
+    o, b = enrichment_outputs, enrichment_builds
+    return list(
+        conn.execute(
+            select(o.c.enricher_id)
+            .distinct()
+            .select_from(o.join(b, b.c.build_id == o.c.build_id))
+            .where(b.c.state == "published", o.c.scope == "corpus")
+            .order_by(o.c.enricher_id)
+        ).scalars()
+    )
