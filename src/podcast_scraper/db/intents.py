@@ -97,7 +97,7 @@ from podcast_scraper.db.schema import (
     topic_relations,
     topic_speakers,
 )
-from podcast_scraper.graph_id_utils import is_raw_speaker_label, is_unresolved_speaker_placeholder
+from podcast_scraper.graph_id_utils import is_raw_speaker_label
 
 #: The most keys one by-key call takes (AP-01: rails, favourites and world sets reach hundreds).
 MAX_KEYS = 500
@@ -743,19 +743,17 @@ def _attribute(row: dict[str, Any]) -> None:
     """Common's read-time rule (gi_view.insights_from_gi, RFC-131 S3), on the rows and judged on
     the canonical person, as everything else about a speaker is: a speaker whose canonical's
     :func:`shown_label` is a raw diarization label (``SPEAKER_07``, ``unknown_guest_1``,
-    ``is_raw_speaker_label``) or whose canonical id is an unresolved placeholder
-    (``person:unresolved-...``, ``is_unresolved_speaker_placeholder`` on the id) is no speaker; a
-    ``SPEAKER_07`` written id joined to a named person is that person, and a role word such as
-    "Host" is a name, as in Common's rule. An insight is unattributed when GI marked it not
-    surfaceable, or when no quote names a speaker and at least one carries a raw one. Common reads
+    ``is_raw_speaker_label``) is no speaker; a ``SPEAKER_07`` written id joined to a named person
+    is that person, a role word such as "Host" is a name, and so is an episode-scoped person with a
+    real name (``person:unresolved-ilya-...``, "Ilya"), as in Common's rule. An insight is
+    unattributed when GI marked it not surfaceable, or when no quote names a speaker and at least
+    one carries a raw label. Common reads
     ``attributed`` and does not recompute it."""
     named = raw = 0
     for quote in row["quotes"]:
-        canonical_id = quote.pop("canonical_natural_id")
+        quote.pop("canonical_natural_id")
         label = quote["speaker"]
-        if canonical_id is not None and (
-            is_raw_speaker_label(label) or is_unresolved_speaker_placeholder(canonical_id)
-        ):
+        if is_raw_speaker_label(label):
             quote["speaker"], quote["speaker_natural_id"] = None, None
             raw += 1
         elif label is not None:
@@ -1581,8 +1579,8 @@ VELOCITY_MEAN_MONTHS = 6
 VELOCITY_PRIOR_MENTIONS = 3.0
 #: E-folding constant in weeks of the trend score's recency decay (``temporal_velocity``, #1931).
 TREND_DECAY_WEEKS = 12.0
-#: A topic with fewer mentions in the window has no trend and is not listed (the enricher's
-#: ``_DEFAULT_MIN_TOTAL_MENTIONS``, #1930).
+#: A topic with fewer mentions in the window has no trend and is not listed. Copied from the
+#: enricher's ``_DEFAULT_MIN_TOTAL_MENTIONS`` (#1930), not an operator decision.
 TREND_MIN_TOTAL = 2
 
 
@@ -1626,7 +1624,8 @@ def trending(
       / 12)) * log1p(weeks with an item)`` over the topic's whole history, rounded to 4.
     - ``rising``: ``velocity >= RISING_VELOCITY and total >= RISING_MIN_TOTAL``.
 
-    Topics with fewer than :data:`TREND_MIN_TOTAL` items in the window are not listed. Ranked by
+    Topics with fewer than :data:`TREND_MIN_TOTAL` (2, copied from the enricher's floor) items in
+    the window are not listed. Ranked by
     ``trend_score``, then ``velocity``, then natural id (``feed_signals``' order); ``limit`` takes
     the first. ``label`` is :func:`shown_label`'s. Four statements (and one per
     500 labels), one scan of the KG's topic nodes."""
