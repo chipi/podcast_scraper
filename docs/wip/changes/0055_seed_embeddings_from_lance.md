@@ -497,6 +497,20 @@ secrets scan; the second apply writes nothing; the undo restores 725,210 and the
 pending again. Not deciding but open: the stale kg_topic count and the saved embedding work are
 unmeasured, and the 44 text_differs documents are counted, not read.
 
+**Revision R2, its test** (acceptance row 3), 2026-11-30. The test seeds two `cluster_members`
+rows and asks `Rows` to update, delete, get and insert by the key `{}`.
+
+- At the parent, 441f89108, with the R2 commit's `test_rows.py` (a detached worktree):
+  `pytest tests/unit/podcast_scraper/upgrade/test_rows.py -k
+  test_a_table_without_a_primary_key_is_refused_and_no_row_changes` gives `1 failed`, with
+  `sqlalchemy.exc.MultipleResultsFound: Multiple rows were found when one or none was required`
+  (the `{}` key read both rows).
+- At the R2 commit, 4984bb749: `pytest tests/unit/podcast_scraper/upgrade/test_rows.py` gives
+  `62 passed`.
+
+Rows 2, 4 and 5 are for the readers PR's re-gate and CI: the R2 commit changes `upgrade/rows.py`,
+`test_rows.py` and this record only.
+
 ## 8. Verdict
 
 Verdict read 2026-11-30 by a fresh agent (reviewer, Sonnet; not the builder, not a step-5
