@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Iterator
 
 import pytest
 
@@ -14,6 +15,23 @@ from fastapi.testclient import TestClient
 from podcast_scraper.server.app import create_app
 
 pytestmark = [pytest.mark.integration]
+
+
+@pytest.fixture
+def corpus_engine(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """A corpus engine of this test's own on the worker database: the routes open a connection
+    before the stubbed intent runs, and without one they relied on an earlier test's engine."""
+    from podcast_scraper.db import engines
+    from podcast_scraper.db.settings import ENV_CORPUS_RO_URL
+    from tests._database import worker_database_url
+
+    url = worker_database_url()
+    if url is None:
+        pytest.skip("no test database URL")
+    monkeypatch.setenv(ENV_CORPUS_RO_URL, url)
+    engines.reset_engines()
+    yield
+    engines.reset_engines()
 
 
 def _episode_doc(
@@ -244,7 +262,7 @@ def test_corpus_runs_summary_legacy_string_episode_statuses(tmp_path: Path) -> N
 
 
 def test_served_from_rows_the_run_summary_document_is_its_corpus_meta_row(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, corpus_engine: None
 ) -> None:
     """The import keeps ``corpus_run_summary.json`` as the ``corpus_run_summary`` row (#2709);
     served from rows the route returns it with no corpus directory, and answers as the file
@@ -276,7 +294,7 @@ def test_served_from_rows_the_run_summary_document_is_its_corpus_meta_row(
 
 
 def test_served_from_rows_the_manifest_document_is_its_corpus_meta_row(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, corpus_engine: None
 ) -> None:
     """As the run summary, but a corpus with no manifest is a normal state: ``null``, not 404."""
     from podcast_scraper.db import intents
