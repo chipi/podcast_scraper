@@ -241,3 +241,35 @@ def test_corpus_runs_summary_legacy_string_episode_statuses(tmp_path: Path) -> N
     row = r.json()["runs"][0]
     assert row["episode_outcomes"]["ok"] == 1
     assert row["episode_outcomes"]["failed"] == 1
+
+
+def test_served_from_rows_the_run_summary_document_is_its_corpus_meta_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The import keeps ``corpus_run_summary.json`` as the ``corpus_run_summary`` row (#2709);
+    served from rows the route returns it with no corpus directory, and answers as the file
+    route does when the row is missing (404) or not an object (500)."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+
+    missing = tmp_path / "no-corpus-here"
+    stored: dict = {}
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(
+        intents,
+        "corpus_meta_values",
+        lambda _conn, keys: {
+            k: {"value": stored[k], "updated_at": None} for k in keys if k in stored
+        },
+    )
+    client = TestClient(create_app(missing, static_dir=False), raise_server_exceptions=False)
+    url = "/api/corpus/documents/run-summary"
+
+    assert client.get(url, params={"path": str(missing)}).status_code == 404
+    stored["corpus_run_summary"] = {"schema_version": "1.0.0", "overall_ok": True, "feeds": []}
+    ok = client.get(url, params={"path": str(missing)})
+    assert ok.status_code == 200, ok.text
+    assert ok.json() == stored["corpus_run_summary"]
+    stored["corpus_run_summary"] = ["not", "an", "object"]
+    assert client.get(url, params={"path": str(missing)}).status_code == 500
+    assert not missing.exists()

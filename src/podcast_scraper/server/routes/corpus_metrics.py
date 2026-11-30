@@ -218,12 +218,32 @@ def corpus_manifest_document(
     return JSONResponse(content=data_any)
 
 
+def _meta_document(key: str, filename: str) -> JSONResponse:
+    """Served from rows, the corpus-wide document ``filename`` as the import keeps it: the
+    ``corpus_meta`` row ``key``, answered as the file route answers a missing or non-object file."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        row = intents.corpus_meta_values(conn, [key]).get(key)
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"{filename} not found.")
+    if not isinstance(row["value"], dict):
+        raise HTTPException(status_code=500, detail=f"{filename} must be a JSON object.")
+    return JSONResponse(content=row["value"])
+
+
 @router.get("/corpus/documents/run-summary")
 def corpus_run_summary_document(
     request: Request,
     path: str | None = Query(default=None, description="Corpus root."),
 ) -> JSONResponse:
-    """Return ``corpus_run_summary.json`` at corpus root if present."""
+    """Return ``corpus_run_summary.json`` at corpus root if present; served from rows, its
+    ``corpus_run_summary`` row."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return _meta_document("corpus_run_summary", "corpus_run_summary.json")
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
     root_safe = resolved_corpus_root_str(root, anchor)
