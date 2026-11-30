@@ -268,3 +268,26 @@ def test_every_quote_slices_the_transcript_its_ref_names() -> None:
                 bad.append(f"{gi_path.name} {node['id']} {p['char_start']}:{p['char_end']}")
     assert total == 178
     assert not bad, f"{len(bad)} of {total} quotes do not slice their transcript: {bad[:5]}"
+
+
+def test_every_quote_speaker_is_its_spoken_by_person_node() -> None:
+    """A Quote's ``speaker_id`` is the Person its SPOKEN_BY edge points at, and that Person is a
+    node of the file. 162 of 178 named a diarization label (``person:speaker-02``) the file does
+    not have, with the person only on the edge."""
+    bad: list[str] = []
+    total = 0
+    for gi_path in sorted(_V3.glob("feeds/*/run_*/metadata/*.gi.json")):
+        doc = json.loads(gi_path.read_text("utf-8"))
+        persons = {n["id"] for n in doc["nodes"] if n["type"] == "Person"}
+        spoken_by = {e["from"]: e["to"] for e in doc["edges"] if e["type"] == "SPOKEN_BY"}
+        for node in doc["nodes"]:
+            if node["type"] != "Quote" or node["id"] not in spoken_by:
+                continue
+            total += 1
+            speaker = node["properties"].get("speaker_id")
+            if speaker != spoken_by[node["id"]] or speaker not in persons:
+                bad.append(f"{gi_path.name} {node['id']} {speaker}")
+    assert total == 178
+    assert (
+        not bad
+    ), f"{len(bad)} of {total} quotes name a speaker that is not their Person: {bad[:5]}"

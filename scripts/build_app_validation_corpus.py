@@ -1194,6 +1194,19 @@ def _canonicalize_persons_in(
     doc["nodes"] = kept
 
 
+def _speaker_ids_follow_spoken_by(gi: dict[str, Any]) -> None:
+    """A Quote's ``speaker_id`` is the Person its SPOKEN_BY edge points at, as in a real GI.
+
+    ``build_gi`` writes the diarization label (``person:speaker-02``) as ``speaker_id`` and
+    :func:`_canonicalize_persons_in` renames the Person nodes and edges but not that field, so it
+    named a node the file does not have. Run after the canonicalization.
+    """
+    spoken_by = {e["from"]: e["to"] for e in gi.get("edges", []) if e.get("type") == "SPOKEN_BY"}
+    for node in gi.get("nodes", []):
+        if node.get("type") == "Quote" and node["id"] in spoken_by:
+            node["properties"]["speaker_id"] = spoken_by[node["id"]]
+
+
 def _stamp_publish_date(publish_iso: str, *docs: dict[str, Any]) -> None:
     """Set each artifact's Episode node ``properties.publish_date`` (#1148).
 
@@ -2710,6 +2723,7 @@ def main() -> int:
             # cross-episode enrichers (guest_coappearance / grounding_rate) work,
             # and stamp the Episode publish_date so temporal_velocity sees it.
             _canonicalize_persons(gi, kg, name_variants=name_variants)
+            _speaker_ids_follow_spoken_by(gi)
             _stamp_publish_date(publish + _PUBLISH_TIME_OF_DAY, gi, kg)
             _vary_grounding(gi, ep_label, gt_dir)  # #1148: real grounding variation
             # #1148: surface the authored claims (perspectives + opposition) the

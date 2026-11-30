@@ -91,7 +91,7 @@
         "char_end": 82,
         "char_start": 6,
         "episode_id": "ep-0c46a67a56b05689",
-        "speaker_id": "person:speaker-01",
+        "speaker_id": "person:maya",
         "text": "This is an edge-case fixture used for parser and processor robustness tests.",
         "timestamp_end_ms": 5660,
         "timestamp_start_ms": 0,
