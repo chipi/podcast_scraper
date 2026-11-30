@@ -173,6 +173,8 @@ class _Writer:
         return cluster_id
 
     def members(self, cluster_id: int, rows: list[dict[str, Any]]) -> None:
+        # A group's member_count is len(rows), given to group(): the members written, not the
+        # file's count, which also counts members with no row (5,443 on drill 0059, 2026-11-30).
         if rows:
             self.conn.execute(
                 insert(cluster_members),
@@ -243,18 +245,19 @@ def _themes(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]) ->
             w.written.refused.append((THEMES, f"a cluster has no tc: id: {natural_id!r}"))
             continue
         anchor = c.get("cil_alias_target_topic_id")
+        rows = _topic_rows(c.get("members") or [], topic_ids, missing)
         cluster_id = w.group(
             natural_id,
             "theme",
             str(c.get("canonical_label") or natural_id),
-            member_count=c.get("member_count"),
+            member_count=len(rows),
             anchor_entity_id=topic_ids.get(anchor) if isinstance(anchor, str) else None,
             detail={
                 **{k: v for k, v in c.items() if k not in _THEME_KEYS},
                 "member_items": _member_items(c.get("members") or []),
             },
         )
-        w.members(cluster_id, _topic_rows(c.get("members") or [], topic_ids, missing))
+        w.members(cluster_id, rows)
     _refuse_missing(w.written, THEMES, "topic", missing)
 
 
@@ -277,12 +280,13 @@ def _storylines(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]
         sth = c.get("super_theme_id")
         anchors = [m for m in c.get("members") or [] if isinstance(m, dict) and m.get("anchor")]
         anchor = anchors[0].get("topic_id") if anchors else None
+        rows = _topic_rows(c.get("members") or [], topic_ids, missing)
         cluster_id = w.group(
             natural_id,
             "storyline",
             str(c.get("canonical_label") or natural_id),
             parent_id=w.cluster_of.get(sth) if isinstance(sth, str) else None,
-            member_count=c.get("member_count"),
+            member_count=len(rows),
             anchor_entity_id=topic_ids.get(anchor) if isinstance(anchor, str) else None,
             state=c.get("state") if c.get("state") in ("active", "quiet") else None,
             aliases=[str(a) for a in c.get("aliases") or []],
@@ -293,7 +297,7 @@ def _storylines(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]
                 "member_items": _member_items(c.get("members") or []),
             },
         )
-        w.members(cluster_id, _topic_rows(c.get("members") or [], topic_ids, missing))
+        w.members(cluster_id, rows)
     _refuse_missing(w.written, STORYLINES, "topic", missing)
 
 
@@ -304,14 +308,6 @@ def _insight_clusters(w: _Writer, doc: Mapping[str, Any], insight_ids: Mapping[s
         if not isinstance(natural_id, str) or kind_of(natural_id) != "insight":
             w.written.refused.append((INSIGHT_CLUSTERS, f"a cluster has no ic: id: {natural_id!r}"))
             continue
-        cluster_id = w.group(
-            natural_id,
-            "insight",
-            str(c.get("canonical_insight") or natural_id),
-            member_count=c.get("member_count"),
-            detail={k: v for k, v in c.items() if k not in _INSIGHT_KEYS}
-            | {"canonical_insight": c.get("canonical_insight")},
-        )
         rows: dict[int, dict[str, Any]] = {}
         for m in c.get("members") or []:
             if not isinstance(m, dict) or not isinstance(m.get("insight_id"), str):
@@ -330,6 +326,14 @@ def _insight_clusters(w: _Writer, doc: Mapping[str, Any], insight_ids: Mapping[s
                     is_anchor=False,
                 ),
             )
+        cluster_id = w.group(
+            natural_id,
+            "insight",
+            str(c.get("canonical_insight") or natural_id),
+            member_count=len(rows),
+            detail={k: v for k, v in c.items() if k not in _INSIGHT_KEYS}
+            | {"canonical_insight": c.get("canonical_insight")},
+        )
         w.members(cluster_id, list(rows.values()))
     _refuse_missing(w.written, INSIGHT_CLUSTERS, "insight", missing)
 
@@ -489,5 +493,9 @@ def publish_groupings(conn: Connection, corpus_root: Path) -> GroupingsWritten:
                 builds.state == "retired", builds.build_id < newest_retired
             )
         )
+        from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+        # What is served changed: a reader cached on the catalog token must see it (rule 7).
+        bump_corpus_revision(conn)
     _events(conn, root, written)
     return written

@@ -392,4 +392,8 @@ def publish_enrichments(
             mine, builds.state == "retired", builds.build_id < newest_retired
         )
     )
+    from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+    # What is served changed: a reader cached on the catalog token must see it (rule 7).
+    bump_corpus_revision(conn)
     return written

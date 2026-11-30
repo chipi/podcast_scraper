@@ -680,3 +680,48 @@ def test_an_enricher_run_publishes_only_its_own_build(
     )
     assert outputs == [("grounding_rate", '{"r": 2}'), ("topic_consensus", '{"c": 1}')]
     conn.rollback()
+
+
+def _revision(conn: Connection) -> int:  # noqa: F811
+    return int(_rows(conn, "SELECT revision FROM corpus.corpus_revision WHERE id = 1")[0][0])
+
+
+def test_a_publish_bumps_the_corpus_revision_and_one_that_publishes_nothing_does_not(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The catalog token and the graph's slices read the revision (DECISIONS rule 7): a publish
+    changes what they serve, so a reader cached on the token must see it."""
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    _json(tmp_path, "enrichments/grounding_rate.json", _envelope("grounding_rate", {"r": 1}))
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    before = _revision(conn)
+    assert publish_groupings(conn, tmp_path).build_id is not None
+    assert _revision(conn) == before + 1
+    publish_enrichments(conn, tmp_path, [], "grounding_rate")
+    assert _revision(conn) == before + 2
+    assert publish_enrichments(conn, tmp_path, [], "absent_enricher").builds == 0
+    assert publish_groupings(conn, tmp_path / "empty").build_id is None
+    assert _revision(conn) == before + 2
+    conn.rollback()
+
+
+def test_a_groups_member_count_is_the_members_written_not_the_files_count(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``tc:ai``'s file says 3 and lists ``topic:nowhere``, which has no row; an insight cluster
+    lists one insight twice (29 such clusters on snapshot-prod-20261129). A served count must be
+    the members a reader can list: 4,371 groups of drill 0059 said otherwise."""
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    counts = _rows(
+        conn,
+        "SELECT i.natural_id, c.member_count,"
+        " (SELECT count(*) FROM corpus.cluster_members m"
+        "  WHERE m.build_id = c.build_id AND m.cluster_id = c.cluster_id)"
+        " FROM corpus.clusters c JOIN corpus.cluster_ids i USING (cluster_id)"
+        " WHERE c.kind <> 'super_theme' ORDER BY 1",
+    )
+    assert counts == [("tc:ai", 2, 2), ("thc:machines", 2, 2)]
+    conn.rollback()
