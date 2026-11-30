@@ -99,6 +99,20 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
     def __len__(self) -> int:
         return len(self._item_ids)
 
+    def scope_matches(
+        self, *, speaker_key: Optional[str], topic_key: Optional[str]
+    ) -> Set[Tuple[str, str]]:
+        """``(episode id, insight id)`` of the shown insights in a speaker or topic scope
+        (:func:`~podcast_scraper.db.intents.insight_scope_matches`), of this map's episodes: no
+        episode's GI is built to find them."""
+        from podcast_scraper.db import intents
+
+        with self._connect() as conn:
+            found = intents.insight_scope_matches(
+                conn, speaker_key=speaker_key, topic_key=topic_key
+            )
+        return {(e, i) for e, i in found if e in self._item_ids}
+
     def items(self) -> Iterator[Tuple[str, Dict[str, Any]]]:  # type: ignore[override]
         from podcast_scraper.db import intents
 

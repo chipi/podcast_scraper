@@ -684,13 +684,19 @@ def _quote_fields(ev: Any, canon: Any) -> list[tuple[str, Any]]:
     ]
 
 
-def _quotes_of(i: Any) -> Any:
+def _quotes_of(i: Any, fields: Optional[Collection[str]] = None) -> Any:
     """The scalar subquery of an insight's supporting quotes as a JSON array in ``ord`` order, each
-    with its speaker (the canonical's id and :func:`shown_label`'s label), correlated to ``i``."""
+    with its speaker (the canonical's id and :func:`shown_label`'s label), correlated to ``i``;
+    ``fields`` limits the quote fields (:func:`_quote_fields`) packed."""
     ev, sup = evidence.alias("ev"), insight_support.alias("sup")
     spk, canon = entities.alias("spk"), entities.alias("canon")
     quote = func.jsonb_build_object(
-        *[part for name, expr in _quote_fields(ev, canon) for part in (name, expr)],
+        *[
+            part
+            for name, expr in _quote_fields(ev, canon)
+            if fields is None or name in fields
+            for part in (name, expr)
+        ],
         "canonical_natural_id",
         canon.c.natural_id,
     )
@@ -2544,3 +2550,140 @@ def entity_assets(
         )
     ).all()
     return {r.natural_id: _asset(r) for r in rows}
+
+
+#: The content types search serves GI for (``search.episode_gi.rows_episode_gi``).
+GI_CONTENT_TYPES = ("podcast_episode", "news_article")
+
+
+def _topic_key_of(value: Any) -> Any:
+    """``search.episode_gi.topic_key`` in SQL: lowercased, hyphens as spaces, whitespace runs as
+    one space."""
+    return func.lower(
+        func.btrim(func.regexp_replace(func.replace(value, "-", " "), r"\s+", " ", "g"))
+    )
+
+
+def _speaker_canonicals(conn: Connection, key: str) -> set[str]:
+    """The written ids of the person canonicals whose group (the canonical and every id joined to
+    it, ``entity_id_map``'s members) has an id containing ``key``, lowercased: the people a speaker
+    scope finds."""
+    canon, member = entities.alias("canon"), entities.alias("member")
+    in_group = (
+        select(literal(1))
+        .where(
+            member.c.canonical_id == canon.c.entity_id,
+            member.c.type == "person",
+            func.strpos(func.lower(member.c.natural_id), key) > 0,
+        )
+        .exists()
+    )
+    statement = select(canon.c.natural_id).where(
+        canon.c.type == "person", canon.c.canonical_id == canon.c.entity_id, in_group
+    )
+    return {natural_id for (natural_id,) in conn.execute(statement)}
+
+
+def _about_topic_matching(i: Any, key: str) -> Any:
+    """Whether insight ``i`` is ABOUT a topic whose id, label or canonical group's label contains
+    ``key``, all compared as ``topic_key``s. The matching topics are found once, over the entities
+    (a group by its members' labels), then joined to the mentions."""
+    m, w, g = insight_mentions.alias("m"), entities.alias("w"), entities.alias("g")
+    groups = select(g.c.canonical_id).where(
+        g.c.type == "topic", func.strpos(_topic_key_of(g.c.label), key) > 0
+    )
+    topics = select(w.c.entity_id).where(
+        func.left(w.c.natural_id, 6) == "topic:",
+        or_(
+            func.strpos(_topic_key_of(w.c.natural_id), key) > 0,
+            func.strpos(_topic_key_of(w.c.label), key) > 0,
+            and_(w.c.type == "topic", w.c.canonical_id.in_(groups)),
+        ),
+    )
+    return (
+        select(literal(1))
+        .where(m.c.insight_id == i.c.insight_id, m.c.kind == "ABOUT", m.c.entity_id.in_(topics))
+        .exists()
+    )
+
+
+def _spoken_by_any(i: Any, canonicals: Collection[str]) -> Any:
+    """Whether insight ``i`` has a supporting quote whose speaker's canonical is one of these
+    written ids."""
+    ev, sup = evidence.alias("ev"), insight_support.alias("sup")
+    spk, canon = entities.alias("spk"), entities.alias("canon")
+    return (
+        select(literal(1))
+        .select_from(
+            sup.join(ev, ev.c.evidence_id == sup.c.evidence_id)
+            .join(spk, spk.c.entity_id == ev.c.speaker_id)
+            .join(canon, canon.c.entity_id == spk.c.canonical_id)
+        )
+        .where(
+            sup.c.insight_id == i.c.insight_id,
+            _quote_ok(ev),
+            canon.c.natural_id == any_(literal(sorted(canonicals), ARRAY(Text))),
+        )
+        .exists()
+    )
+
+
+def insight_scope_matches(
+    conn: Connection, *, speaker_key: Optional[str] = None, topic_key: Optional[str] = None
+) -> set[tuple[str, str]]:
+    """``(item natural id, insight natural id)`` of every insight search shows in a speaker or
+    topic scope (both given: both hold), over the items search serves GI for
+    (:data:`GI_CONTENT_TYPES`, served): the insights of :func:`item_insights`
+    (``graph._insight_ok``) that are ``attributed`` (:func:`_attribute`, on the same quote
+    speakers) and
+
+    - for ``speaker_key`` (lowercased by the caller, a substring): have a supporting quote whose
+      speaker's canonical group (the canonical's id and every id joined to it) has an id
+      containing it, as ``search.episode_gi.speaker_ids`` reads them;
+    - for ``topic_key`` (``search.episode_gi.topic_key`` of the scope, a substring): are ABOUT a
+      topic whose id, label or canonical group's label contains it, hyphen- and
+      whitespace-insensitively (:func:`_topic_key_of`).
+
+    Search builds GI only for the items this returns, not for the whole corpus. Two statements
+    for a speaker scope, one for a topic scope; none for neither."""
+    if speaker_key is None and topic_key is None:
+        return set()
+    canonicals: set[str] = set()
+    i, c = insights.alias("i"), content_items.alias("c")
+    where = []
+    if speaker_key is not None:
+        canonicals = _speaker_canonicals(conn, speaker_key)
+        if not canonicals:
+            return set()
+        where.append(_spoken_by_any(i, canonicals))
+    if topic_key is not None:
+        where.append(_about_topic_matching(i, topic_key))
+    statement = (
+        select(
+            c.c.natural_id.label("item"),
+            i.c.natural_id.label("insight"),
+            i.c.surfaceable,
+            _quotes_of(i, ("speaker_natural_id", "speaker")).label("quotes"),
+        )
+        .select_from(i.join(c, c.c.item_id == i.c.item_id))
+        .where(
+            _insight_ok(i),
+            c.c.has_gi,
+            c.c.served > 0,
+            c.c.content_type.in_(GI_CONTENT_TYPES),
+            *where,
+        )
+    )
+    out: set[tuple[str, str]] = set()
+    for item, insight, surfaceable, quotes in conn.execute(statement):
+        row = {"surfaceable": surfaceable, "quotes": quotes}
+        _attribute(row)
+        if not row["attributed"]:
+            continue
+        # Judged after _attribute, which drops a raw diarization label's speaker.
+        if speaker_key is not None and not any(
+            q["speaker_natural_id"] in canonicals for q in quotes
+        ):
+            continue
+        out.add((str(item), str(insight)))
+    return out
