@@ -106,9 +106,9 @@ def test_the_episode_detail_is_served_with_the_corpus_dir_absent(
     # it back from rows); the fixture's metadata names that same path.
     assert rows_body["transcript_relative_path"] == files_body["transcript_relative_path"]
     # The CIL pills are intents.item_topic_pills' rule (operator, 2026-11-30: one answer for an
-    # episode's topics), not the bridge's; the bridge partition is None until plan row 19 derives
-    # it from rows. The artwork is the registered asset (plan row 14), the same ref with the corpus
-    # dir absent.
+    # episode's topics), not the bridge's; the bridge partition is the rows' own rule
+    # (intents.item_identity_partition): counts, not equal to the retired bridge.json's. The artwork
+    # is the registered asset (plan row 14), the same ref with the corpus dir absent.
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
@@ -117,8 +117,10 @@ def test_the_episode_detail_is_served_with_the_corpus_dir_absent(
         rule = intents.item_topic_pills(conn, [row.item_id])
     assert files_body["cil_digest_topics"] and files_body["bridge_partition"]
     assert rows_body.pop("cil_digest_topics") == rule[row.item_id]
-    assert rows_body.pop("bridge_partition") is None
     files_body.pop("cil_digest_topics")
+    partition = rows_body.pop("bridge_partition")
+    assert partition["total"] == partition["gi_only"] + partition["kg_only"] + partition["both"]
+    assert partition["total"] > 0
     assert files_body.pop("bridge_partition")
     assert files_body["feed_image_local_relpath"]
     assert rows_body == files_body
