@@ -169,6 +169,9 @@ def cut_body(body: str, segments: Optional[Sequence[Mapping[str, Any]]]) -> list
 
     Raises ``DocumentCutError`` if the cuts would not join back to ``body``.
     """
+    # An entry's position is its place in the file, a malformed entry counted: word timings are
+    # indexed that way (``podcast_word_timings.words``), as ``segments_view`` numbers the contract.
+    file_positions = [i for i, s in enumerate(segments or []) if isinstance(s, Mapping)]
     dict_segments = [s for s in (segments or []) if isinstance(s, Mapping)]
     explicit = _explicit_ends(body, dict_segments) if dict_segments else None
     found = explicit if explicit is not None else _found_ends(body, dict_segments)
@@ -193,7 +196,7 @@ def cut_body(body: str, segments: Optional[Sequence[Mapping[str, Any]]]) -> list
                         text,
                         start_ms,
                         end_ms,
-                        **_anchor_fields(position, segment),
+                        **_anchor_fields(file_positions[position], segment),
                         absorbed=waiting,
                     )
                 )
