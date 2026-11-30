@@ -2,8 +2,6 @@
 
 A QueryEnricher decorates a search response in-flight. Examples:
 
-* ``query_topic_relatedness`` (chunk 5) — adds precomputed
-  ``topic_similarity`` ranks to each hit's topic metadata.
 * future LLM-tier query enrichers (separate RFC) — rerank, summarise,
   add follow-up questions.
 

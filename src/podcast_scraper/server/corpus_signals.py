@@ -38,7 +38,7 @@ def parse_envelope(path: Path) -> dict[str, Any] | None:
 # carries the speaker: ungrounded insights have no speaker, so total == grounded for everyone.
 # The metric is per-EPISODE now, so there is nothing to project onto a person card.
 _PERSON_ENRICHERS = {"guest_coappearance", "topic_consensus"}
-_TOPIC_ENRICHERS = {"temporal_velocity", "topic_similarity", "topic_cooccurrence_corpus"}
+_TOPIC_ENRICHERS = {"temporal_velocity", "topic_cooccurrence_corpus"}
 _ID_PREFIX_RE = re.compile(r"^(?:g:|k:|kg:)+")
 
 
@@ -54,11 +54,18 @@ def read_corpus_signals(root: Path, wanted: set[str]) -> dict[str, Any]:
     just to discard it — now only the wanted files are read. The envelope's ``enricher_id`` keys
     the result, so discovery semantics match the app's ``/corpus/enrichment``.
     """
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
     enrich_dir = root / "enrichments"
     out: dict[str, Any] = {}
-    if not enrich_dir.is_dir():
+    if corpus_served_from_rows():
+        # No directory to list: each wanted envelope is reassembled from its rows.
+        paths = [enrich_dir / f"{w}.json" for w in sorted(wanted)]
+    elif not enrich_dir.is_dir():
         return out
-    for path in sorted(enrich_dir.glob("*.json")):
+    else:
+        paths = sorted(enrich_dir.glob("*.json"))
+    for path in paths:
         if path.name in _SUMMARY_FILES:
             continue
         if path.stem not in wanted:  # filename-first — do not parse files we would only discard
@@ -141,7 +148,6 @@ def filtered_entity_signals(root: Path, kind: str, id: str) -> dict[str, Any]:
         _person_rows(raw, out, id, read_hooks.served_id_map(root), people)
     else:
         _filtered("temporal_velocity", "topics", lambda r: _hit(r.get("topic_id")))
-        _filtered("topic_similarity", "topics", lambda r: _hit(r.get("topic_id")))
         _filtered(
             "topic_cooccurrence_corpus",
             "pairs",

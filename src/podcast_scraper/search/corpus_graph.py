@@ -30,7 +30,7 @@ import threading
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 from .. import read_hooks
 from ..graph_id_utils import (
@@ -426,21 +426,10 @@ class CorpusGraph:
         (e.g. from entity canonicalization) applied at ingest so cross-episode
         spelling variants collapse to one node.
         """
-        from ..kg.corpus import (
-            iter_kg_artifacts,
-            newest_run_artifact_paths,
-            scan_kg_artifact_paths,
-        )
-
         corpus_dir = Path(corpus_dir)
         graph = cls(identity_map=identity_map, people=people)
         # KG first, then GI: GI payloads win on overlap (see _upsert_node).
-        # Newest run per episode, matching the catalog's membership rule — a superseded run
-        # must not shape the graph the API serves (see `newest_run_artifact_paths`).
-        _kg_paths = newest_run_artifact_paths(
-            corpus_dir, scan_kg_artifact_paths(corpus_dir), ".kg.json"
-        )
-        for _path, data in iter_kg_artifacts(_kg_paths, validate=validate):
+        for data in _kg_artifacts(corpus_dir, validate=validate):
             graph._ingest(data, "kg")
         for source, data in read_hooks.graph_artifacts(corpus_dir, validate=validate):
             graph._ingest(data, source)
@@ -538,6 +527,34 @@ class CorpusGraph:
 # expensive to build and reused across searches. Keyed by resolved corpus path.
 _corpus_graphs: Dict[tuple[str, bool, bool, bool, float], CorpusGraph] = {}
 _corpus_graphs_lock = threading.Lock()
+
+
+def _kg_artifacts(corpus_dir: Path, *, validate: bool) -> Iterator[Dict[str, Any]]:
+    """Each served item's KG artifact: from the files, the newest run's per episode, matching the
+    catalog's membership rule (a superseded run must not shape the graph the API serves); served
+    from rows, the catalog's items rebuilt from rows."""
+    from ..db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        from ..db.artifacts_from_rows import kg_artifacts_from_rows
+        from ..db.engines import corpus_ro_engine, read_connection
+        from ..kg.corpus import kg_read_view
+        from ..server.catalog_cache import cached_catalog
+
+        item_ids = [r.item_id for r in cached_catalog(corpus_dir) if r.item_id is not None]
+        with read_connection(corpus_ro_engine()) as conn:
+            built = kg_artifacts_from_rows(conn, item_ids)
+        yield from (kg_read_view(built[i]) for i in item_ids if i in built)
+        return
+    from ..kg.corpus import (
+        iter_kg_artifacts,
+        newest_run_artifact_paths,
+        scan_kg_artifact_paths,
+    )
+
+    paths = newest_run_artifact_paths(corpus_dir, scan_kg_artifact_paths(corpus_dir), ".kg.json")
+    for _path, data in iter_kg_artifacts(paths, validate=validate):
+        yield data
 
 
 def get_corpus_graph(

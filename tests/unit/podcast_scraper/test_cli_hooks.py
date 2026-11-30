@@ -42,7 +42,11 @@ def test_the_batch_refresh_runs_the_built_in_then_each_extension() -> None:
 
 
 def test_without_a_ledger_stage_the_refresh_has_nothing_to_do() -> None:
-    with patch.object(builtin_cli_hooks, "LEDGER_REFRESH", None):
+    """No built-in refresh and no extension: an installed Common owns a refresh of its own, so the
+    test names the extensions it means (none) instead of discovering them."""
+    from podcast_scraper.extensions import use_extensions
+
+    with patch.object(builtin_cli_hooks, "LEDGER_REFRESH", None), use_extensions([]):
         assert cli_hooks.ledger_refresh("/c", after="enrichment") is True
 
 

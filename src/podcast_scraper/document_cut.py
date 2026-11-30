@@ -65,17 +65,27 @@ class DocumentCutError(ValueError):
     """The cuts do not join back to the body."""
 
 
-def seconds_to_ms(value: Any) -> Optional[int]:
-    """``floor(s * 1000 + 0.5)``; None for a missing or non-numeric time."""
+def _finite(value: Any) -> Optional[float]:
     if value is None or isinstance(value, bool):
         return None
     try:
-        seconds = float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return None
-    if not math.isfinite(seconds):
-        return None
-    return math.floor(seconds * 1000 + 0.5)
+    return number if math.isfinite(number) else None
+
+
+def seconds_to_ms(value: Any) -> Optional[int]:
+    """``floor(s * 1000 + 0.5)``; None for a missing or non-numeric time."""
+    seconds = _finite(value)
+    return None if seconds is None else math.floor(seconds * 1000 + 0.5)
+
+
+def ms_half_up(value: Any) -> Optional[int]:
+    """A time already in milliseconds, ``floor(ms + 0.5)``: through seconds, ``2003.5`` came back
+    as 2003.4999… and rounded down. None for a missing or non-numeric time."""
+    ms = _finite(value)
+    return None if ms is None else math.floor(ms + 0.5)
 
 
 def _times(segment: Mapping[str, Any]) -> tuple[Optional[int], Optional[int]]:

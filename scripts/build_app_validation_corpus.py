@@ -2968,9 +2968,9 @@ def main() -> int:
         encoding="utf-8",
     )
 
-    # topic_similarity — the operator EnrichmentEdges "similar" surface + consumer "Similar topics".
-    # The real enricher is embedding-cosine (ML, runs separately --with-ml); the fixture authors a
-    # no-ML shared-episode-Jaccard proxy so the surface renders + pivots on committed data.
+    # topic_similarity: the enricher still runs, so the fixture carries its output, but no surface
+    # reads it (operator, 2026-11-30). The real enricher is embedding-cosine (ML, --with-ml); the
+    # fixture authors a no-ML shared-episode-Jaccard proxy.
     similarity = _topic_similarity_data(corpus_topic_episodes)
     (corpus_enrich_dir / "topic_similarity.json").write_text(
         json.dumps(_enrichment_envelope("topic_similarity", similarity), indent=2, sort_keys=True)

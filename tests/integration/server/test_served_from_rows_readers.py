@@ -1,0 +1,169 @@
+"""Served from rows: the remaining per-episode readers read no file.
+
+The app-validation corpus is imported into the test database (``tests._corpus_rows``); with
+``PODCAST_CORPUS_SERVED_FROM_ROWS`` on, each reader is answered against a corpus directory that does
+not exist, with the file readers patched to raise, and compared with the files' answer.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.server import app_moments, catalog_cache
+from tests.integration.conftest import APP_VALIDATION_CORPUS
+
+pytestmark = [pytest.mark.integration, pytest.mark.app]
+
+
+@pytest.fixture()
+def missing(tmp_path: Path) -> Path:
+    return tmp_path / "no-corpus-here"
+
+
+def _no_file(*_args: Any, **_kwargs: Any) -> Any:
+    raise AssertionError("a file was read with the corpus served from rows")
+
+
+def test_every_episodes_moments_flag_from_rows_is_the_files(
+    missing: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests._corpus_rows import corpus_rows_settled
+
+    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    files = {
+        r.metadata_relative_path: app_moments.episode_has_moments(APP_VALIDATION_CORPUS, r)
+        for r in rows
+    }
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(app_moments, "load_json_artifact", _no_file)
+    with corpus_rows_settled():
+        from_rows = {
+            r.metadata_relative_path: app_moments.episode_has_moments(missing, r)
+            for r in catalog_cache.cached_catalog(missing)
+        }
+    assert from_rows == files
+    assert not missing.exists()
+
+
+def test_the_moments_flag_from_rows_is_the_rows_flag_and_reads_no_file(
+    missing: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fixture has no episode with a timed quote (all 55 answer False), so the parity above
+    cannot tell a flag read from the row from a constant: the answer follows the row's flag both
+    ways."""
+    from dataclasses import replace
+
+    from tests._corpus_rows import corpus_rows_settled
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(app_moments, "load_json_artifact", _no_file)
+    with corpus_rows_settled():
+        row = next(r for r in catalog_cache.cached_catalog(missing) if r.has_gi)
+    assert app_moments.episode_has_moments(missing, replace(row, has_moments=True)) is True
+    assert app_moments.episode_has_moments(missing, replace(row, has_moments=False)) is False
+
+
+def _detail(client: Any, row: Any, root: Path) -> Any:
+    return client.get(
+        "/api/corpus/episodes/detail",
+        params={"metadata_relpath": row.metadata_relative_path, "path": str(root)},
+    )
+
+
+def test_every_transcript_and_its_segments_are_served_by_path_from_rows(
+    missing: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Detail hands out the transcript path derived from the metadata path (2b); the text-file
+    route serves that path from rows: the body byte for byte, and the segments with the files'
+    times and count. The fixture's metadata names the derived path, so the paths are equal too."""
+    import json
+
+    from fastapi.testclient import TestClient
+
+    from podcast_scraper.server.app import create_app
+    from tests._corpus_rows import corpus_rows_settled
+
+    rows = [r for r in catalog_cache.cached_catalog(APP_VALIDATION_CORPUS) if r.has_transcript]
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    files_client = TestClient(create_app(APP_VALIDATION_CORPUS, static_dir=False))
+    files: dict[str, Any] = {}
+    for r in rows:
+        relpath = _detail(files_client, r, APP_VALIDATION_CORPUS).json()["transcript_relative_path"]
+        body = files_client.get(
+            "/api/corpus/text-file", params={"path": str(APP_VALIDATION_CORPUS), "relpath": relpath}
+        )
+        segs = files_client.get(
+            "/api/corpus/text-file",
+            params={
+                "path": str(APP_VALIDATION_CORPUS),
+                "relpath": relpath[: -len(".txt")] + ".segments.json",
+            },
+        )
+        files[r.metadata_relative_path] = (relpath, body.text, segs)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        client = TestClient(create_app(missing, static_dir=False))
+        served = {}
+        for r in catalog_cache.cached_catalog(missing):
+            if r.metadata_relative_path not in files:
+                continue
+            relpath = _detail(client, r, missing).json()["transcript_relative_path"]
+            body = client.get(
+                "/api/corpus/text-file", params={"path": str(missing), "relpath": relpath}
+            )
+            segs = client.get(
+                "/api/corpus/text-file",
+                params={
+                    "path": str(missing),
+                    "relpath": relpath[: -len(".txt")] + ".segments.json",
+                },
+            )
+            served[r.metadata_relative_path] = (relpath, body, segs)
+    assert set(served) == set(files)
+    with_segments = 0
+    for key, (relpath, body, segs) in served.items():
+        f_relpath, f_body, f_segs = files[key]
+        assert relpath == f_relpath, key
+        assert body.status_code == 200, (key, body.text[:200])
+        assert body.text == f_body, key
+        assert segs.status_code == f_segs.status_code, (key, segs.text[:200])
+        if f_segs.status_code == 200:
+            with_segments += 1
+            mine, theirs = json.loads(segs.text), json.loads(f_segs.text)
+            theirs = theirs.get("segments", theirs) if isinstance(theirs, dict) else theirs
+            assert [(s["start"], s["end"]) for s in mine] == [
+                (round(float(s["start"]), 3), round(float(s["end"]), 3))
+                for s in theirs
+                if isinstance(s, dict)
+            ], key
+    assert with_segments > 0
+    assert not missing.exists()
+
+
+def test_served_from_rows_a_caption_or_note_by_path_is_not_found(
+    missing: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a transcript's text and segments are rows; .md, .vtt and .srt answer 404 (2b)."""
+    from fastapi.testclient import TestClient
+
+    from podcast_scraper.server.app import create_app
+    from tests._corpus_rows import corpus_rows_settled
+
+    row = next(r for r in catalog_cache.cached_catalog(APP_VALIDATION_CORPUS) if r.has_transcript)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        client = TestClient(create_app(missing, static_dir=False))
+        relpath = _detail(client, row, missing).json()["transcript_relative_path"]
+        assert relpath
+        for suffix in (".md", ".vtt", ".srt"):
+            res = client.get(
+                "/api/corpus/text-file",
+                params={"path": str(missing), "relpath": relpath[: -len(".txt")] + suffix},
+            )
+            assert res.status_code == 404, (suffix, res.text[:200])

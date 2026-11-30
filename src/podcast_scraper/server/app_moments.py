@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import AbstractSet, Any, Sequence, TYPE_CHECKING
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.read_hooks import insights_from_gi
 from podcast_scraper.server.corpus_access import load_json_artifact
 from podcast_scraper.utils.path_validation import safe_relpath_under_corpus_root
@@ -389,7 +390,13 @@ def episode_has_moments(root: Path, row: "CatalogEpisodeRow") -> bool:
     """:func:`has_moments` for a catalog row, cached until its GI file changes (~1 ms cold).
 
     Every "Moments" door in a list reads this instead of ``has_gi``: an insights file existing is
-    not the same as the episode having a moment to play (operator 2026-10-10)."""
+    not the same as the episode having a moment to play (operator 2026-10-10).
+
+    With the corpus served from rows it is the row's ``has_moments``, which the import set from this
+    function over the files (``db.corpus_cards``). A row built from files carries none and is read
+    from its GI file, as the import itself does."""
+    if corpus_served_from_rows() and row.has_moments is not None:
+        return bool(row.has_moments)
     if not row.has_gi or not row.gi_relative_path:
         return False
     safe = safe_relpath_under_corpus_root(root, row.gi_relative_path)

@@ -10,9 +10,11 @@ import sys
 import threading
 import uuid
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
@@ -22,6 +24,7 @@ from sqlalchemy.engine import Connection, make_url
 
 from podcast_scraper.db import init_engines, migrate, reset_engines, rw_engine
 from podcast_scraper.db.cli_handlers import parse_db_argv, run_db_cli
+from podcast_scraper.db.corpus_writer import CHANGE_KINDS, DOCUMENT_CHANGE_KINDS, WITHDRAW
 from podcast_scraper.db.engines import corpus_ro_engine, DatabaseNotReady, init_corpus_engine
 from podcast_scraper.db.schema import corpus_metadata
 from podcast_scraper.db.settings import CorpusSettings, DatabaseSettings, normalize_url
@@ -115,6 +118,7 @@ INDEXES = {
     "job_leases_expires_idx",
     "job_leases_job_idx",
     "sources_artwork_idx",
+    "sources_publisher_idx",
     "content_items_published_idx",
     "content_items_source_published_idx",
     "content_items_type_published_idx",
@@ -137,6 +141,8 @@ INDEXES = {
     "insight_attribution_item_idx",
     "segments_speaker_idx",
     "documents_supersedes_idx",
+    "documents_series_root_key",
+    "cluster_id_history_new_idx",
     "identity_members_cluster_idx",
     "identity_members_decision_idx",
     "corpus_migrations_last_run_idx",
@@ -199,7 +205,7 @@ def conn(url: str) -> Iterator[Connection]:
 
 
 def _source(conn: Connection, natural_id: str = "source:a", **fields: object) -> int:
-    values = {"natural_id": natural_id, "content_type": "podcast", "title": "A", **fields}
+    values = {"natural_id": natural_id, "content_type": "podcast_episode", "title": "A", **fields}
     table = corpus_metadata.tables["corpus.sources"]
     source_id: int = conn.execute(
         insert(table).values(values).returning(table.c.source_id)
@@ -584,12 +590,13 @@ def _segment(conn: Connection, item_id: int, document_id: int, seq: int, **field
 
 def test_a_document_is_unique_by_item_kind_variant_and_version(conn: Connection) -> None:
     item = _item(conn, _source(conn))
-    _document(conn, item)
+    first = _document(conn, item)
     _document(conn, item, variant="raw")
     _document(conn, item, kind="article")
-    _document(conn, item, version=2)
+    second = _document(conn, item, version=2, supersedes_id=first)
+    third = _document(conn, item, version=3, supersedes_id=second)
     with pytest.raises(sa_exc.IntegrityError, match="documents_item_kind_variant_version_key"):
-        _document(conn, item)
+        _document(conn, item, version=2, supersedes_id=third)
     conn.rollback()
 
 
@@ -832,9 +839,12 @@ def test_the_canonical_trigger_exists_on_entities_only_for_inserts(conn: Connect
         )
     ).all()
     assert [(r[0], r[1]) for r in rows] == [
-        ("entities_canonical_default", "entities_canonical_default")
+        ("entities_canonical_default", "entities_canonical_default"),
+        ("entities_canonical_is_canonical", "entities_canonical_is_canonical"),
     ]
     assert "BEFORE INSERT" in rows[0][2]
+    assert "AFTER INSERT OR UPDATE OF canonical_id" in rows[1][2]
+    assert "DEFERRABLE INITIALLY DEFERRED" in rows[1][2]
 
 
 def test_a_member_keeps_the_canonical_it_names(conn: Connection) -> None:
@@ -957,12 +967,12 @@ def test_an_identity_change_gets_a_uuid_and_is_accepted_by_default(conn: Connect
 def test_a_cluster_refuses_a_bad_scope_or_an_empty_member_count(conn: Connection) -> None:
     build, entity = _build(conn), _entity(conn)
     table = corpus_metadata.tables["corpus.identity_clusters"]
-    values = {"build_id": build, "cluster_id": 1, "canonical_id": entity}
+    values = {"build_id": build, "cluster_id": entity, "canonical_id": entity}
     with pytest.raises(sa_exc.IntegrityError, match="identity_clusters_scope_check"):
         conn.execute(insert(table).values(**values, scope="place", member_count=1))
     conn.rollback()
     build, entity = _build(conn), _entity(conn)
-    values = {"build_id": build, "cluster_id": 1, "canonical_id": entity}
+    values = {"build_id": build, "cluster_id": entity, "canonical_id": entity}
     with pytest.raises(sa_exc.IntegrityError, match="identity_clusters_member_count_check"):
         conn.execute(insert(table).values(**values, scope="person", member_count=0))
     conn.rollback()
@@ -971,30 +981,30 @@ def test_a_cluster_refuses_a_bad_scope_or_an_empty_member_count(conn: Connection
 def test_a_member_must_name_a_cluster_of_its_own_build(conn: Connection) -> None:
     first, second = _build(conn), _build(conn)
     canonical, other = _entity(conn), _entity(conn, "2")
-    _cluster(conn, first, 1, canonical)
-    _member(conn, first, 1, canonical)
+    _cluster(conn, first, canonical, canonical)
+    _member(conn, first, canonical, canonical)
     with pytest.raises(sa_exc.IntegrityError, match="identity_members_cluster_fkey"):
-        _member(conn, second, 1, other)
+        _member(conn, second, canonical, other)
     conn.rollback()
 
 
 def test_a_member_is_of_its_clusters_scope(conn: Connection) -> None:
     build = _build(conn)
     canonical, other = _entity(conn), _entity(conn, "2")
-    _cluster(conn, build, 1, canonical)
+    _cluster(conn, build, canonical, canonical)
     with pytest.raises(sa_exc.IntegrityError, match="identity_members_cluster_fkey"):
-        _member(conn, build, 1, other, scope="topic")
+        _member(conn, build, canonical, other, scope="topic")
     conn.rollback()
 
 
 def test_a_written_id_is_in_one_cluster_per_build(conn: Connection) -> None:
     build = _build(conn)
     canonical, other = _entity(conn), _entity(conn, "2")
-    _cluster(conn, build, 1, canonical)
-    _cluster(conn, build, 2, other)
-    _member(conn, build, 1, canonical)
+    _cluster(conn, build, canonical, canonical)
+    _cluster(conn, build, other, other)
+    _member(conn, build, canonical, canonical)
     with pytest.raises(sa_exc.IntegrityError, match="identity_members_pkey"):
-        _member(conn, build, 2, canonical)
+        _member(conn, build, other, canonical)
     conn.rollback()
 
 
@@ -1002,8 +1012,8 @@ def test_deleting_a_build_deletes_its_clusters_members_and_changes(conn: Connect
     build = _build(conn)
     canonical = _entity(conn)
     decision = _decision(conn, build)
-    _cluster(conn, build, 1, canonical)
-    _member(conn, build, 1, canonical, decision_id=decision)
+    _cluster(conn, build, canonical, canonical)
+    _member(conn, build, canonical, canonical, decision_id=decision)
     conn.execute(text("DELETE FROM corpus.identity_builds WHERE build_id = :b"), {"b": build})
     for name in ("identity_changes", "identity_clusters", "identity_members"):
         table = corpus_metadata.tables[f"corpus.{name}"]
@@ -1214,7 +1224,7 @@ def _group(conn: Connection, build: int, natural_id: str, kind: str = "storyline
     ).scalar_one()
     conn.execute(
         insert(corpus_metadata.tables["corpus.clusters"]).values(
-            build_id=build, cluster_id=cluster, kind=kind, label=natural_id
+            build_id=build, cluster_id=cluster, kind=kind, label=natural_id, position=0
         )
     )
     return cluster
@@ -1363,7 +1373,9 @@ def test_a_group_id_is_durable_across_builds_and_a_parent_is_in_the_same_build(
         .values(parent_id=parent)
     )
     conn.execute(
-        insert(clusters).values(build_id=second, cluster_id=child, kind="storyline", label="x")
+        insert(clusters).values(
+            position=0, build_id=second, cluster_id=child, kind="storyline", label="x"
+        )
     )
     with pytest.raises(sa_exc.IntegrityError, match="cluster_ids_natural_id_key"):
         _group(conn, second, "thc:agents")
@@ -1383,6 +1395,7 @@ def test_a_group_id_is_durable_across_builds_and_a_parent_is_in_the_same_build(
 def test_an_id_change_is_a_successor_with_its_new_id_or_gone_without_one(conn: Connection) -> None:
     history = corpus_metadata.tables["corpus.cluster_id_history"]
     build = _cluster_build(conn)
+    _group(conn, build, "tc:b")
     conn.execute(
         insert(history).values(
             build_id=build, old_natural_id="tc:a", new_natural_id="tc:b", change="successor"
@@ -1956,7 +1969,7 @@ def test_the_edge_tables_vacuum_and_analyse_at_crfc_005s_scale_factors(conn: Con
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0023_podcast_word_timings"]
+    assert scripts.get_heads() == ["corpus_0024_integrity"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -1981,8 +1994,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0021_author_role",
         "corpus_0022_run_job_status",
         "corpus_0023_podcast_word_timings",
+        "corpus_0024_integrity",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0023_podcast_word_timings"
+    assert migrate.head_revision("corpus") == "corpus_0024_integrity"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2035,6 +2049,395 @@ def test_the_offline_sql_creates_the_corpus_tables_without_schema_or_extension()
     assert not re.search(r"CREATE (SCHEMA|EXTENSION)|GRANT", corpus, re.I)
     assert not re.search(r"INSERT INTO \"?corpus\"?\.schema_history", corpus)
     assert out.index("-- schema shared:") < out.index("-- schema corpus:")
+
+
+# --- corpus_0024: the integrity the rows hold themselves ---------------------------------------
+
+_INTEGRITY = "corpus_0024_integrity"
+_BEFORE_INTEGRITY = "corpus_0023_podcast_word_timings"
+
+
+@contextmanager
+def _refuses(conn: Connection, constraint: str) -> Iterator[None]:
+    """The statement inside is refused by ``constraint``; the transaction goes on without it."""
+    with pytest.raises(sa_exc.IntegrityError, match=constraint):
+        with conn.begin_nested():
+            yield
+
+
+def _refused(conn: Connection, constraint: str, sql: str, **params: object) -> None:
+    with _refuses(conn, constraint):
+        conn.execute(text(sql), params)
+
+
+def _item_entity(conn: Connection, item: int, entity: int, **fields: object) -> None:
+    values = {
+        "item_id": item,
+        "entity_id": entity,
+        "role": "mentions",
+        "content_type": "podcast_episode",
+        **fields,
+    }
+    columns = ", ".join(values)
+    binds = ", ".join(f":{k}" for k in values)
+    # The columns are this helper's own keys, not input.
+    statement = f"INSERT INTO corpus.item_entities ({columns}) VALUES ({binds})"  # nosec B608
+    conn.execute(text(statement), values)
+
+
+def _integrity_names(conn: Connection) -> dict[str, set[str]]:
+    return {
+        "constraints": {
+            r[0]
+            for r in conn.execute(
+                text(
+                    "SELECT conname FROM pg_constraint c JOIN pg_namespace n "
+                    "ON n.oid = c.connamespace WHERE n.nspname = 'corpus'"
+                )
+            )
+        },
+        "indexes": {
+            r[0]
+            for r in conn.execute(
+                text("SELECT indexname FROM pg_indexes WHERE schemaname = 'corpus'")
+            )
+        },
+        "triggers": {
+            r[0]
+            for r in conn.execute(
+                text(
+                    "SELECT tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
+                    "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE n.nspname = 'corpus' AND NOT tgisinternal"
+                )
+            )
+        },
+        "functions": {
+            r[0]
+            for r in conn.execute(
+                text(
+                    "SELECT proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+                    "WHERE n.nspname = 'corpus'"
+                )
+            )
+        },
+        "columns": {
+            r[0]
+            for r in conn.execute(
+                text(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = 'corpus' AND table_name = 'item_entities'"
+                )
+            )
+        },
+    }
+
+
+_INTEGRITY_CONSTRAINTS = {
+    "item_entities_edge_props_check",
+    "item_entities_role_check",
+    "entities_type_scope_check",
+    "sources_content_type_check",
+    "sources_publisher_fkey",
+    "content_items_content_type_check",
+    "documents_change_kind_check",
+    "enrichment_outputs_scope_check",
+    "identity_clusters_cluster_id_check",
+    "insights_speaker_voice_type_check",
+    "cluster_id_history_new_natural_id_fkey",
+}
+
+
+def test_the_integrity_revision_downgrades_and_upgrades_again(url: str) -> None:
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as c:
+            before = _integrity_names(c)
+            assert _INTEGRITY_CONSTRAINTS <= before["constraints"]
+            assert "documents_series_root_key" in before["indexes"]
+            assert "sources_publisher_idx" in before["indexes"]
+            assert "entities_canonical_is_canonical" in before["triggers"]
+            assert "entities_canonical_is_canonical" in before["functions"]
+            assert "edge_props" in before["columns"]
+            try:
+                command.downgrade(migrate._config("corpus", c), _BEFORE_INTEGRITY)
+                c.commit()
+                gone = _integrity_names(c)
+                assert not _INTEGRITY_CONSTRAINTS & gone["constraints"]
+                assert not {"documents_series_root_key", "sources_publisher_idx"} & gone["indexes"]
+                assert "entities_canonical_is_canonical" not in gone["triggers"]
+                assert "entities_canonical_is_canonical" not in gone["functions"]
+                assert "edge_props" not in gone["columns"]
+            finally:
+                c.rollback()
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.commit()
+            assert _integrity_names(c) == before
+    finally:
+        engine.dispose()
+
+
+def test_an_item_entity_edge_props_is_an_array_and_defaults_to_empty(conn: Connection) -> None:
+    item = _item(conn, _source(conn, content_type="podcast_episode"))
+    entity = _entity(conn, "a")
+    _item_entity(conn, item, entity)
+    assert conn.execute(text("SELECT edge_props FROM corpus.item_entities")).scalar_one() == []
+    _item_entity(conn, item, entity, role="contributes_to", edge_props='[{"role": "host"}, {}]')
+    _refused(
+        conn,
+        "item_entities_edge_props_check",
+        "UPDATE corpus.item_entities SET edge_props = '{}'::jsonb",
+    )
+
+
+def test_an_item_entity_role_is_one_of_the_three(conn: Connection) -> None:
+    item = _item(conn, _source(conn, content_type="podcast_episode"))
+    entity = _entity(conn, "a")
+    for role in ("mentions", "contributes_to", "about"):
+        _item_entity(conn, item, entity, role=role)
+    with _refuses(conn, "item_entities_role_check"):
+        _item_entity(conn, item, entity, role="hosts")
+
+
+def test_an_entity_type_and_scope_agree(conn: Connection) -> None:
+    for n, (type_, scope) in enumerate(
+        (("person", "person"), ("org", "organisation"), ("topic", "topic"), ("object", "object"))
+    ):
+        _entity(conn, str(n), type=type_, scope=scope)
+    for type_, scope in (("person", "topic"), ("org", "org"), ("place", "place")):
+        with _refuses(conn, "entities_type_scope_check"):
+            _entity(conn, f"{type_}-{scope}", type=type_, scope=scope)
+
+
+def test_a_content_type_is_a_writer_value_on_a_source_and_an_item(conn: Connection) -> None:
+    for n, content_type in enumerate(("podcast_episode", "news_article")):
+        source = _source(conn, f"source:{n}", content_type=content_type)
+        _item(conn, source, str(n), content_type=content_type)
+    with _refuses(conn, "sources_content_type_check"):
+        _source(conn, "source:bad", content_type="podcast")
+    with _refuses(conn, "content_items_content_type_check"):
+        _item(conn, source, "bad", content_type="podcast")
+
+
+def test_a_document_change_kind_is_created_or_a_later_versions_kind(conn: Connection) -> None:
+    item = _item(conn, _source(conn, content_type="podcast_episode"))
+    first = _document(conn, item, change_kind="created")
+    _document(conn, item, change_kind=None, variant="raw")
+    previous = first
+    for version, kind in enumerate((*CHANGE_KINDS, WITHDRAW), start=2):
+        previous = _document(conn, item, change_kind=kind, version=version, supersedes_id=previous)
+    with _refuses(conn, "documents_change_kind_check"):
+        _document(conn, item, change_kind="rewritten", variant="en")
+
+
+def test_the_schema_check_on_change_kind_is_the_writers_list() -> None:
+    constraint = next(
+        c
+        for c in corpus_metadata.tables["corpus.documents"].constraints
+        if c.name == "documents_change_kind_check"
+    )
+    assert str(constraint.sqltext) == (
+        "change_kind IN (" + ", ".join(f"'{k}'" for k in DOCUMENT_CHANGE_KINDS) + ")"
+    )
+
+
+def test_an_enrichment_output_has_the_null_pattern_of_its_scope(conn: Connection) -> None:
+    item = _item(conn, _source(conn, content_type="podcast_episode"))
+    entity = _entity(conn, "a")
+    build = conn.execute(
+        text(
+            "INSERT INTO corpus.enrichment_builds (enricher_id, state) VALUES ('e', 'built') "
+            "RETURNING build_id"
+        )
+    ).scalar_one()
+    insert_sql = (
+        "INSERT INTO corpus.enrichment_outputs (build_id, enricher_id, scope, item_id, entity_id, "
+        "output) VALUES (:b, 'e', :s, :i, :e, '{}')"
+    )
+    for scope, item_id, entity_id in (
+        ("corpus", None, None),
+        ("entity", None, entity),
+        ("episode", item, None),
+    ):
+        conn.execute(text(insert_sql), {"b": build, "s": scope, "i": item_id, "e": entity_id})
+    for scope, item_id, entity_id in (
+        ("corpus", item, None),
+        ("corpus", None, entity),
+        ("entity", None, None),
+        ("entity", item, entity),
+        ("episode", None, None),
+        ("episode", item, entity),
+        ("other", None, None),
+    ):
+        _refused(
+            conn,
+            "enrichment_outputs_scope_check",
+            insert_sql,
+            b=build,
+            s=scope,
+            i=item_id,
+            e=entity_id,
+        )
+
+
+def test_an_identity_cluster_is_numbered_by_its_canonical(conn: Connection) -> None:
+    entity = _entity(conn, "a")
+    build = conn.execute(
+        text(
+            "INSERT INTO corpus.identity_builds (rule_version, state) VALUES ('r', 'built') "
+            "RETURNING build_id"
+        )
+    ).scalar_one()
+    sql = (
+        "INSERT INTO corpus.identity_clusters (build_id, cluster_id, scope, canonical_id, "
+        "member_count) VALUES (:b, :c, 'person', :e, 1)"
+    )
+    conn.execute(text(sql), {"b": build, "c": entity, "e": entity})
+    _refused(conn, "identity_clusters_cluster_id_check", sql, b=1, c=2, e=1)
+
+
+def test_an_insight_voice_type_is_null_or_a_voice_type(conn: Connection) -> None:
+    item = _item(conn, _source(conn, content_type="podcast_episode"))
+    document = _document(conn, item)
+    sql = (
+        "INSERT INTO corpus.insights (natural_id, item_id, document_id, insight_type, rank, "
+        "routing_tag, text_origin, text, speaker_voice_type) VALUES (:n, :i, :d, 'claim', 0, "
+        "'surface', 'authored', 't', :v)"
+    )
+    for n, voice in enumerate((None, "person", "cameo", "commercial", "unknown", "unidentified")):
+        conn.execute(text(sql), {"n": f"i{n}", "i": item, "d": document, "v": voice})
+    _refused(conn, "insights_speaker_voice_type_check", sql, n="bad", i=item, d=document, v="host")
+
+
+def test_a_second_served_document_of_a_series_is_refused(conn: Connection) -> None:
+    item = _item(conn, _source(conn, content_type="podcast_episode"))
+    first = _document(conn, item)
+    _document(conn, item, version=2, supersedes_id=first, change_kind="corrected")
+    _document(conn, item, variant="raw")
+    with _refuses(conn, "documents_series_root_key"):
+        _document(conn, item, version=3)
+
+
+def test_a_canonical_chain_is_refused_at_commit(conn: Connection) -> None:
+    root = _entity(conn, "root")
+    member = _entity(conn, "member", canonical_id=root)
+    _entity(conn, "chained", canonical_id=member)
+    with pytest.raises(sa_exc.IntegrityError, match="not canonical"):
+        conn.commit()
+    conn.rollback()
+    assert conn.execute(text("SELECT count(*) FROM corpus.entities")).scalar_one() == 0
+
+
+def test_pointing_at_a_committed_alias_row_is_refused_at_commit(conn: Connection) -> None:
+    """CADR-003's alias row: A and its alias Y (Y -> A) are committed; a later transaction that
+    points X at Y builds a chain and is refused at its commit (review of #2718, item 3)."""
+    a = _entity(conn, "a")
+    y = _entity(conn, "y", canonical_id=a)
+    conn.commit()
+    try:
+        _entity(conn, "x", canonical_id=y)
+        with pytest.raises(sa_exc.IntegrityError, match="not canonical"):
+            conn.commit()
+        conn.rollback()
+        assert (
+            conn.execute(
+                text("SELECT count(*) FROM corpus.entities WHERE natural_id = 'person:px'")
+            ).scalar_one()
+            == 0
+        )
+    finally:
+        conn.rollback()
+        for entity in (y, a):
+            conn.execute(text("DELETE FROM corpus.entities WHERE entity_id = :e"), {"e": entity})
+        conn.commit()
+
+
+def test_making_a_row_non_canonical_while_others_point_at_it_is_refused(conn: Connection) -> None:
+    root = _entity(conn, "root")
+    other = _entity(conn, "other")
+    _entity(conn, "member", canonical_id=root)
+    conn.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+    with pytest.raises(sa_exc.IntegrityError, match="still point at it"):
+        conn.execute(
+            text("UPDATE corpus.entities SET canonical_id = :o WHERE entity_id = :r"),
+            {"o": other, "r": root},
+        )
+    conn.rollback()
+
+
+def test_a_merge_that_repoints_the_whole_group_in_one_transaction_is_accepted(
+    conn: Connection,
+) -> None:
+    root = _entity(conn, "root")
+    member = _entity(conn, "member", canonical_id=root)
+    other = _entity(conn, "other")
+    conn.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+    conn.execute(
+        text("UPDATE corpus.entities SET canonical_id = :o WHERE entity_id IN (:r, :m)"),
+        {"o": other, "r": root, "m": member},
+    )
+    conn.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+    conn.rollback()
+
+
+def test_the_canonical_check_reads_the_row_as_it_is_at_commit_not_as_each_change_left_it(
+    conn: Connection,
+) -> None:
+    """A deferred trigger fires with each change's row: a change undone, or a row deleted, later
+    in the transaction must not refuse a final state that holds."""
+    root = _entity(conn, "root")
+    other = _entity(conn, "other")
+    member = _entity(conn, "member", canonical_id=root)
+    repoint = text("UPDATE corpus.entities SET canonical_id = :c WHERE entity_id = :e")
+    conn.execute(repoint, {"c": other, "e": root})
+    conn.execute(repoint, {"c": root, "e": root})
+    chained = _entity(conn, "chained", canonical_id=member)
+    conn.execute(text("DELETE FROM corpus.entities WHERE entity_id = :e"), {"e": chained})
+    conn.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+    conn.rollback()
+
+
+def test_deleting_a_publisher_entity_clears_the_source_publisher(conn: Connection) -> None:
+    publisher = _entity(conn, "pub", type="org", scope="organisation")
+    source = _source(conn, content_type="podcast_episode", publisher_id=publisher)
+    conn.execute(text("DELETE FROM corpus.entities WHERE entity_id = :e"), {"e": publisher})
+    assert (
+        conn.execute(
+            text("SELECT publisher_id FROM corpus.sources WHERE source_id = :s"), {"s": source}
+        ).scalar_one()
+        is None
+    )
+    with _refuses(conn, "sources_publisher_fkey"):
+        _source(conn, "source:dangling", content_type="podcast_episode", publisher_id=987654321)
+
+
+def test_a_cluster_id_history_successor_is_a_live_cluster_id_and_the_old_id_is_free(
+    conn: Connection,
+) -> None:
+    build = conn.execute(
+        text(
+            "INSERT INTO corpus.cluster_builds (rule_version, state) VALUES ('r', 'built') "
+            "RETURNING build_id"
+        )
+    ).scalar_one()
+    conn.execute(
+        text("INSERT INTO corpus.cluster_ids (kind, natural_id) VALUES ('theme', 'tc:new')")
+    )
+    sql = (
+        "INSERT INTO corpus.cluster_id_history (build_id, old_natural_id, new_natural_id, change) "
+        "VALUES (:b, :o, :n, :c)"
+    )
+    conn.execute(text(sql), {"b": build, "o": "tc:retired", "n": "tc:new", "c": "successor"})
+    conn.execute(text(sql), {"b": build, "o": "tc:gone", "n": None, "c": "gone"})
+    _refused(
+        conn,
+        "cluster_id_history_new_natural_id_fkey",
+        sql,
+        b=build,
+        o="tc:x",
+        n="tc:nowhere",
+        c="successor",
+    )
 
 
 # --- readiness ---------------------------------------------------------------------------------
@@ -2205,9 +2608,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0021_author_role",
             "corpus_0022_run_job_status",
             "corpus_0023_podcast_word_timings",
+            "corpus_0024_integrity",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=23)
+        rows = migrate.history_rows(url, "corpus", limit=24)
         assert [r["revision"] for r in rows] == [
+            "corpus_0024_integrity",
             "corpus_0023_podcast_word_timings",
             "corpus_0022_run_job_status",
             "corpus_0021_author_role",
@@ -2293,7 +2698,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 23]
+        assert sorted(len(r) for r in results) == [0, 24]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()
@@ -2343,7 +2748,7 @@ def test_the_two_plane_upgrades_prod_runs_apply_corpus_once(url: str) -> None:
             first = plane == "player"
             assert ("corpus_0001_bookkeeping" in done.stdout.split("schema corpus:")[1]) is first
         revisions = [r["revision"] for r in migrate.history_rows(url, "corpus", limit=24)]
-        assert len(revisions) == 23
+        assert len(revisions) == 24
     finally:
         admin.dispose()
         migrate.upgrade(url, "operator")
@@ -2394,3 +2799,107 @@ def test_upgrade_creates_pg_trgm_only_when_it_is_missing(url: str) -> None:
         with admin.connect() as c:
             c.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
         admin.dispose()
+
+
+def test_the_integrity_revision_numbers_rows_written_before_and_keeps_a_lift_exactly(
+    url: str,
+) -> None:
+    """Rows written before corpus_0024 have no position: a pair is numbered in the order it was
+    served then (its entities' natural ids), a group by its own within build and kind, so no
+    reader's order changes. A pair's lift moves from ``detail`` (the file's value) into ``score``,
+    now double precision, so it is kept once and exactly; a downgrade puts it back."""
+    lift = 1.2345678901234
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as c:
+            command.downgrade(migrate._config("corpus", c), _BEFORE_INTEGRITY)
+            c.commit()
+            e: dict[str, int] = {}
+            build = groups = None
+            made: list[int] = []
+            try:
+                e = {n: _entity(c, n) for n in ("topic:z", "topic:a", "topic:m")}
+                build = c.execute(
+                    text(
+                        "INSERT INTO corpus.enrichment_builds (enricher_id, state) "
+                        "VALUES ('topic_cooccurrence_corpus', 'built') RETURNING build_id"
+                    )
+                ).scalar_one()
+                pairs = [("topic:z", "topic:m"), ("topic:a", "topic:z"), ("topic:a", "topic:m")]
+                for x, y in pairs:
+                    a, b = sorted((e[x], e[y]))
+                    c.execute(
+                        text(
+                            "INSERT INTO corpus.entity_pairs (build_id, enricher_id, a, b, score,"
+                            " detail) VALUES (:build, 'topic_cooccurrence_corpus', :a, :b, :lift,"
+                            " CAST(:detail AS jsonb))"
+                        ),
+                        dict(build=build, a=a, b=b, lift=lift, detail=f'{{"lift": {lift}}}'),
+                    )
+                groups = c.execute(
+                    text(
+                        "INSERT INTO corpus.cluster_builds (rule_version, state) "
+                        "VALUES ('r', 'built') RETURNING build_id"
+                    )
+                ).scalar_one()
+                for natural_id, kind in (
+                    ("tc:b", "theme"),
+                    ("tc:a", "theme"),
+                    ("thc:c", "storyline"),
+                ):
+                    cluster = c.execute(
+                        text(
+                            "INSERT INTO corpus.cluster_ids (kind, natural_id) "
+                            "VALUES (:kind, :n) RETURNING cluster_id"
+                        ),
+                        dict(kind=kind, n=natural_id),
+                    ).scalar_one()
+                    made.append(cluster)
+                    c.execute(
+                        text(
+                            "INSERT INTO corpus.clusters (build_id, cluster_id, kind, label) "
+                            "VALUES (:build, :cluster, :kind, :n)"
+                        ),
+                        dict(build=groups, cluster=cluster, kind=kind, n=natural_id),
+                    )
+                c.commit()
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.commit()
+                served = c.execute(
+                    text(
+                        "SELECT ea.natural_id, eb.natural_id, p.position, p.score, p.detail "
+                        "FROM corpus.entity_pairs p "
+                        "JOIN corpus.entities ea ON ea.entity_id = p.a "
+                        "JOIN corpus.entities eb ON eb.entity_id = p.b ORDER BY p.position"
+                    )
+                ).all()
+                assert len(served) == 3
+                assert [(r[0], r[1]) for r in served] == sorted((r[0], r[1]) for r in served)
+                assert [r[2] for r in served] == [0, 1, 2]
+                assert [(r[3], r[4]) for r in served] == [(lift, {})] * 3
+                assert c.execute(
+                    text(
+                        "SELECT i.natural_id, c.position FROM corpus.clusters c JOIN"
+                        " corpus.cluster_ids i USING (cluster_id) ORDER BY i.natural_id"
+                    )
+                ).all() == [("tc:a", 0), ("tc:b", 1), ("thc:c", 0)]
+                command.downgrade(migrate._config("corpus", c), _BEFORE_INTEGRITY)
+                c.commit()
+                assert c.execute(
+                    text("SELECT DISTINCT (detail->>'lift')::float8 FROM corpus.entity_pairs")
+                ).all() == [(lift,)]
+            finally:
+                c.rollback()
+                # Only this test's rows: the worker database is shared with the other tests.
+                for statement, ids in (
+                    ("DELETE FROM corpus.enrichment_builds WHERE build_id = ANY(:ids)", [build]),
+                    ("DELETE FROM corpus.cluster_builds WHERE build_id = ANY(:ids)", [groups]),
+                    ("DELETE FROM corpus.cluster_ids WHERE cluster_id = ANY(:ids)", made),
+                    ("DELETE FROM corpus.entities WHERE entity_id = ANY(:ids)", list(e.values())),
+                ):
+                    c.execute(text(statement), {"ids": [i for i in ids if i is not None]})
+                c.commit()
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.commit()
+    finally:
+        engine.dispose()

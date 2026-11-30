@@ -115,6 +115,10 @@ def list_corpus_enrichments(
     the same failure mode that let a 3 ms enrichment no-op pass for a working pass.
     """
     root = _resolve_corpus(request, path)
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return _list_from_rows(root)
     enrichments_dir = root / "enrichments"
     if not enrichments_dir.is_dir():
         return {"enrichments": []}
@@ -190,6 +194,37 @@ def list_corpus_enrichments(
     return result
 
 
+def _list_from_rows(root: Path) -> dict[str, Any]:
+    """Served from rows, each enricher with a published corpus build, as its reassembled envelope.
+    ``schema_version`` is not kept by any row (None), and with no run summary in rows yet
+    ``produced_by_latest_run`` is unknown (None)."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.enrichment_envelopes import corpus_enricher_ids
+    from podcast_scraper.server.corpus_access import _envelope_from_rows, rows_envelope_id
+
+    with read_connection(corpus_ro_engine()) as conn:
+        ids = corpus_enricher_ids(conn)
+    items: list[dict[str, Any]] = []
+    for enricher_id in ids:
+        if rows_envelope_id(f"enrichments/{enricher_id}.json") is None:
+            continue
+        envelope = _envelope_from_rows(root, enricher_id)
+        if envelope is None:
+            continue
+        items.append(
+            {
+                "enricher_id": enricher_id,
+                "enricher_version": envelope.get("enricher_version"),
+                "schema_version": None,
+                "file": f"{enricher_id}.json",
+                "size_bytes": len(json.dumps(envelope, ensure_ascii=False).encode("utf-8")),
+                "computed_at": envelope.get("computed_at"),
+                "produced_by_latest_run": None,
+            }
+        )
+    return {"enrichments": items}
+
+
 def _enricher_ids_from_summary(summary: dict[str, Any]) -> set[str] | None:
     """Enricher ids recorded in an already-parsed run summary; None when it says nothing.
 
@@ -220,6 +255,15 @@ def get_corpus_enrichment(
     if not re.match(_ENRICHER_ID_PATTERN, enricher_id):
         raise HTTPException(status_code=400, detail="invalid enricher_id")
     root = _resolve_corpus(request, path)
+    from podcast_scraper.db.settings import corpus_served_from_rows
+    from podcast_scraper.server.corpus_access import _envelope_from_rows, rows_envelope_id
+
+    kept = rows_envelope_id(f"enrichments/{enricher_id}.json")
+    if kept is not None and corpus_served_from_rows():
+        from_rows = _envelope_from_rows(root, kept)
+        if from_rows is None:
+            raise HTTPException(status_code=404, detail=f"no published build of {enricher_id}")
+        return _spelled(root, enricher_id, from_rows)
     # codeql[py/path-injection] — enricher_id passes the strict
     # ^[a-zA-Z0-9_]+$ regex above; safe_relpath_under_corpus_root then
     # normalises and rejects anything that would escape the corpus root.
@@ -246,6 +290,10 @@ def get_corpus_enrichment(
         token,
         lambda: _read_envelope(envelope_path),
     )
+    return _spelled(root, enricher_id, envelope)
+
+
+def _spelled(root: Path, enricher_id: str, envelope: dict[str, Any]) -> dict[str, Any]:
     if isinstance(envelope, dict) and enricher_id in PERSON_PAIR_ENRICHERS:
         spelled = spell_enrichment_people(enricher_id, envelope.get("data"), person_display(root))
         if spelled is not envelope.get("data"):

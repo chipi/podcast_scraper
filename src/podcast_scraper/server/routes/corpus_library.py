@@ -41,6 +41,7 @@ from podcast_scraper.server.corpus_catalog import (
 )
 from podcast_scraper.server.feed_signals import compute_feed_signals
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
+from podcast_scraper.server.rows_transcript_files import derived_transcript_relpath
 from podcast_scraper.server.schemas import (
     BridgePartitionSummary,
     CorpusEpisodeDetailResponse,
@@ -585,9 +586,14 @@ def corpus_episode_detail(
     bridge_partition = (
         _load_bridge_partition_summary(root, r.bridge_relative_path) if r.has_bridge else None
     )
-    # The metadata file names the transcript; with the corpus served from rows and the file absent
-    # this is None (it reads as no transcript) until the transcript reader moves to rows.
-    transcript_relative_path = _read_transcript_relative_path(target, r.metadata_relative_path)
+    # The metadata file names the transcript. Served from rows there is no file to read: the path
+    # derived from the metadata path is the identifier the text-file route reads back from rows.
+    if corpus_served_from_rows() and r.item_id is not None:
+        transcript_relative_path = (
+            derived_transcript_relpath(r.metadata_relative_path) if r.has_transcript else None
+        )
+    else:
+        transcript_relative_path = _read_transcript_relative_path(target, r.metadata_relative_path)
     return CorpusEpisodeDetailResponse(
         path=str(root),
         metadata_relative_path=r.metadata_relative_path,

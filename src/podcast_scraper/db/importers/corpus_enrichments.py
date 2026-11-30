@@ -9,8 +9,16 @@ written whole as an ``enrichment_outputs`` row, except for the parts read per en
 - ``person_web``, ``org_web`` and ``temporal_velocity``: one ``entity`` row per person,
   organisation or topic, the rest as the corpus row (``temporal_velocity``'s velocities and trend
   scores are the enricher's own; ``entity_weeks`` counts weeks but does not hold them);
-- ``topic_similarity`` (directed, a to b), ``guest_coappearance`` and ``topic_cooccurrence_corpus``
-  (symmetric, once with ``a < b``): ``entity_pairs`` rows, the rest as the corpus row.
+- ``guest_coappearance`` and ``topic_cooccurrence_corpus`` (symmetric, once with ``a < b``):
+  ``entity_pairs`` rows, the rest as the corpus row.
+
+Each list element keeps its index (``position``) and holds only what no column holds: a pair's
+entity ids are ``a`` and ``b`` (``swapped`` when stored the other way round) and its count is
+``score``; a per-entity record's id is its ``entity_id``. ``db.enrichment_envelopes`` reassembles
+the envelope from them.
+
+``topic_similarity``'s output is not imported (:data:`NOT_IMPORTED`): no surface reads it
+(operator, 2026-11-30). The enricher still runs and writes its file.
 
 An episode-scope output is read only beside the metadata the item import selected (the newest run
 per episode), and written under the item its ``data`` names. A row naming an item or entity the
@@ -42,18 +50,20 @@ from podcast_scraper.db.schema import (
 )
 
 CORPUS, EPISODE, ENTITY = "corpus", "episode", "entity"
-_NOT_OUTPUTS = {
+NOT_OUTPUTS = {
     "topic_theme_clusters.json",
     "run_summary.json",
     "storyline_registry.json",
     "storyline_registry.seed.json",
 }
-_PER_ENTITY = {
+PER_ENTITY = {
     "person_web": ("persons", "person_id"),
     "org_web": ("orgs", "org_id"),
     "temporal_velocity": ("topics", "topic_id"),
 }
 _SUFFIX = ".metadata.json"
+#: Enrichers whose output no surface reads, so it is not imported (operator, 2026-11-30).
+NOT_IMPORTED = frozenset({"topic_similarity"})
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
@@ -107,7 +117,7 @@ def _corpus_files(root: Path) -> list[Path]:
     return [
         p
         for p in sorted((root / "enrichments").glob("*.json"))
-        if p.name not in _NOT_OUTPUTS
+        if p.name not in NOT_OUTPUTS
         and not p.name.endswith((".delta_cursor.json", ".vectors_cache.json"))
     ]
 
@@ -146,41 +156,37 @@ def _missing(written: EnrichmentsWritten, relpath: str, what: str, missing: list
         )
 
 
-def _pairs(env: _Envelope) -> tuple[list[tuple[str, str, float, dict[str, Any]]], dict[str, Any]]:
-    """The envelope's pairs as ``(a, b, score, detail)`` natural ids, and the rest of its data."""
+#: A paired enricher's pair keys: its two entity ids and the measure in ``entity_pairs.score``
+#: (double precision, so a lift is kept exactly).
+PAIRS = {
+    "guest_coappearance": ("person_a_id", "person_b_id", "episode_count"),
+    "topic_cooccurrence_corpus": ("topic_a_id", "topic_b_id", "lift"),
+}
+
+
+def _pairs(
+    env: _Envelope,
+) -> tuple[list[tuple[int, str, str, float, dict[str, Any]]], dict[str, Any]]:
+    """The envelope's pairs as ``(position, a, b, score, detail)``, natural ids as written, and
+    the rest of its data. ``detail`` holds the pair's keys no column holds (corpus_0024: one fact
+    in one place); a pair with no score is left out, as ``score`` cannot be NULL."""
     data = env.data if isinstance(env.data, dict) else {}
-    pairs: list[tuple[str, str, float, dict[str, Any]]]
-    if env.enricher_id == "topic_similarity":
-        pairs = [
-            (t["topic_id"], k["topic_id"], float(k["similarity"]), {})
-            for t in data.get("topics") or []
-            for k in t.get("top_k") or []
-            if isinstance(t, dict) and isinstance(k, dict) and k.get("similarity") is not None
-        ]
-        return pairs, {k: v for k, v in data.items() if k != "topics"}
-    if env.enricher_id == "guest_coappearance":
-        pairs = [
-            (p["person_a_id"], p["person_b_id"], float(p["episode_count"]), {})
-            for p in data.get("pairs") or []
-            if isinstance(p, dict)
-        ]
-        return pairs, {k: v for k, v in data.items() if k != "pairs"}
-    if env.enricher_id == "topic_cooccurrence_corpus":
-        measures = (
-            "episode_count",
-            "topic_a_episode_count",
-            "topic_b_episode_count",
-            "lift",
-            "pmi",
-            "npmi",
+    if env.enricher_id not in PAIRS:
+        return [], data
+    a_key, b_key, score_key = PAIRS[env.enricher_id]
+    dropped = {a_key, b_key, score_key}
+    pairs = [
+        (
+            position,
+            p[a_key],
+            p[b_key],
+            float(p[score_key]),
+            {k: v for k, v in p.items() if k not in dropped},
         )
-        pairs = [
-            (p["topic_a_id"], p["topic_b_id"], float(p["lift"]), {m: p.get(m) for m in measures})
-            for p in data.get("pairs") or []
-            if isinstance(p, dict) and p.get("lift") is not None
-        ]
-        return pairs, {k: v for k, v in data.items() if k != "pairs"}
-    return [], data
+        for position, p in enumerate(data.get("pairs") or [])
+        if isinstance(p, dict) and p.get(score_key) is not None
+    ]
+    return pairs, {k: v for k, v in data.items() if k != "pairs"}
 
 
 def _write_pairs(
@@ -189,19 +195,19 @@ def _write_pairs(
     pairs, rest = _pairs(env)
     if not pairs:
         return rest
-    ids = _entity_ids(conn, [n for a, b, _, _ in pairs for n in (a, b)])
-    symmetric = env.enricher_id != "topic_similarity"
+    ids = _entity_ids(conn, [n for _, a, b, _, _ in pairs for n in (a, b)])
     rows: dict[tuple[int, int], dict[str, Any]] = {}
     missing: list[str] = []
-    for a, b, score, detail in pairs:
+    for position, a, b, score, detail in pairs:
         ia, ib = ids.get(a), ids.get(b)
         if ia is None or ib is None:
             missing.append(a if ia is None else b)
             continue
         if ia == ib:
             continue
-        if symmetric and ia > ib:
-            ia, ib = ib, ia
+        if ia > ib:
+            # Stored once with a < b; the written orientation is restored on reading.
+            ia, ib, detail = ib, ia, {**detail, "swapped": True}
         rows.setdefault(
             (ia, ib),
             dict(
@@ -211,6 +217,7 @@ def _write_pairs(
                 b=ib,
                 score=score,
                 detail=detail,
+                position=position,
             ),
         )
     _missing(written, env.relpath, "an entity", missing)
@@ -224,14 +231,16 @@ def _write_entities(
     conn: Connection, build_id: int, env: _Envelope, written: EnrichmentsWritten
 ) -> dict[str, Any]:
     data = env.data if isinstance(env.data, dict) else {}
-    listed, key = _PER_ENTITY[env.enricher_id]
+    listed, key = PER_ENTITY[env.enricher_id]
     records = [
-        r for r in data.get(listed) or [] if isinstance(r, dict) and isinstance(r.get(key), str)
+        (position, r)
+        for position, r in enumerate(data.get(listed) or [])
+        if isinstance(r, dict) and isinstance(r.get(key), str)
     ]
-    ids = _entity_ids(conn, [r[key] for r in records])
+    ids = _entity_ids(conn, [r[key] for _, r in records])
     rows: dict[int, dict[str, Any]] = {}
     missing = []
-    for r in records:
+    for position, r in records:
         entity_id = ids.get(r[key])
         if entity_id is None:
             missing.append(r[key])
@@ -244,7 +253,9 @@ def _write_entities(
                 scope=ENTITY,
                 item_id=None,
                 entity_id=entity_id,
-                output=r,
+                # The entity's id is the row's entity_id: not kept twice.
+                output={k: v for k, v in r.items() if k != key},
+                position=position,
             ),
         )
     _missing(written, env.relpath, "an entity", missing)
@@ -285,11 +296,11 @@ def _envelopes(
     by_enricher: dict[str, list[tuple[str, _Envelope]]] = collections.defaultdict(list)
     for path in _corpus_files(root):
         env = _read(root, path, written)
-        if env is not None:
+        if env is not None and env.enricher_id not in NOT_IMPORTED:
             by_enricher[env.enricher_id].append((CORPUS, env))
     for path in _episode_files(root, metadata_relpaths):
         env = _read(root, path, written)
-        if env is not None:
+        if env is not None and env.enricher_id not in NOT_IMPORTED:
             by_enricher[env.enricher_id].append((EPISODE, env))
     episode_keys = [
         k
@@ -318,7 +329,7 @@ def _write_enricher(
     for scope, env in envs:
         if scope == CORPUS:
             data: Any = env.data
-            if enricher_id in _PER_ENTITY:
+            if enricher_id in PER_ENTITY:
                 data = _write_entities(conn, build_id, env, written)
             else:
                 data = _write_pairs(conn, build_id, env, written)
@@ -396,4 +407,8 @@ def publish_enrichments(
             mine, builds.state == "retired", builds.build_id < newest_retired
         )
     )
+    from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+    # What is served changed: a reader cached on the catalog token must see it (rule 7).
+    bump_corpus_revision(conn)
     return written

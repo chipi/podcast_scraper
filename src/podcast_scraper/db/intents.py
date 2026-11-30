@@ -21,7 +21,7 @@ AP-04, AP-23):
   one variant, an item's sidecars by kind, and the corpus revision as the cache token;
 - enrichment outputs of each enricher's published build: the corpus output, an item's, an
   entity's (``person_web``, ``org_web``, ``temporal_velocity``), the entity pairs touching some
-  entities (``topic_similarity``, ``guest_coappearance``, ``topic_cooccurrence_corpus``), and a
+  entities (``guest_coappearance``, ``topic_cooccurrence_corpus``), and a
   corpus list's rows naming some entities (``topic_consensus``), which ``/corpus/entity-signals``
   reads;
 - the published cluster build (player's storyline and theme reads): the clusters of one kind, the
@@ -47,6 +47,7 @@ from sqlalchemy import (
     or_,
     select,
     Text,
+    text,
     true,
     tuple_,
     union_all,
@@ -64,6 +65,7 @@ from podcast_scraper.db.schema import (
     content_items,
     corpus_meta,
     corpus_revision,
+    CORPUS_SCHEMA,
     documents,
     enrichment_builds,
     enrichment_outputs,
@@ -590,8 +592,9 @@ def item_insights(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, A
     order), each with ``attributed`` (Common's read-time rule, :func:`_attribute`),
     ``translated_from`` (its first translated quote's, as ``gi_view.insights_from_gi`` reads it) and
     ``quotes``: its supporting quotes in ``ord`` order, each with its text, times, segment range,
-    character span, source language, and its speaker's written id and the canonical's label (one
-    spelling per joined person), or ``None`` when no speaker is named. ``drop``-tagged insights
+    character span, source language, and its speaker's canonical id and label (one id and one
+    spelling per joined person, as :func:`item_segments` names a speaker), or ``None`` when no
+    speaker is named. ``drop``-tagged insights
     are rows like any other: the surface decides what it shows (ADR-135). One statement, the
     quotes aggregated per insight; the rule for current and visible is the graph engine's."""
     keys = _keys(item_ids, "item ids")
@@ -623,7 +626,7 @@ def item_insights(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, A
         "translated_from",
         ev.c.translated_from,
         "speaker_natural_id",
-        spk.c.natural_id,
+        canon.c.natural_id,
         "speaker",
         canon.c.label,
         "written_label",
@@ -851,6 +854,25 @@ def revision(conn: Connection) -> int:
     return int(found or 0)
 
 
+def corpus_table_sizes(conn: Connection) -> list[tuple[str, int]]:
+    """Each corpus table's footprint in bytes, with its indexes and TOAST, largest first, then
+    by name. A partitioned table holds nothing itself: it is the sum of its partitions, which are
+    not listed apart. One statement."""
+    sizes = conn.execute(
+        text(
+            "SELECT c.relname, CASE WHEN c.relkind = 'p' THEN (SELECT"
+            " coalesce(sum(pg_total_relation_size(t.relid)), 0)"
+            " FROM pg_partition_tree(c.oid) t WHERE t.isleaf)"
+            " ELSE pg_total_relation_size(c.oid) END AS bytes FROM pg_class c"
+            " JOIN pg_namespace n ON n.oid = c.relnamespace"
+            " WHERE n.nspname = :schema AND c.relkind IN ('r', 'p') AND NOT c.relispartition"
+            " ORDER BY bytes DESC, c.relname"
+        ),
+        {"schema": CORPUS_SCHEMA},
+    ).all()
+    return [(str(name), int(size)) for name, size in sizes]
+
+
 def corpus_meta_values(conn: Connection, keys: Collection[str]) -> dict[str, dict[str, Any]]:
     """The ``corpus_meta`` rows of these keys (``interest_index``, ``corpus_manifest``,
     ``ad_signatures``, ...), key to ``value`` and ``updated_at``; a missing key is left out.
@@ -948,15 +970,13 @@ def entity_enrichments(
 
 
 def entity_pairs_of(
-    conn: Connection, enricher_id: str, natural_ids: Sequence[str]
+    conn: Connection, enricher_id: str, natural_ids: Optional[Sequence[str]] = None
 ) -> list[dict[str, Any]]:
-    """One enricher's pairs from its published build that touch any of these entities: ``a`` and
-    ``b`` (natural ids), ``score`` and ``detail``. A symmetric enricher stores each pair once with
-    ``a < b`` by entity id; ``topic_similarity`` is directed, ``a`` to ``b``. Written ids, not
-    canonicals: a caller that merges a person's members maps them. One statement."""
-    keys = _keys(natural_ids, "natural ids")
-    if not keys:
-        return []
+    """One enricher's pairs from its published build, all of them or those that touch any of
+    these entities, in the enricher's order: ``a`` and ``b`` (natural ids, as the enricher wrote
+    them), ``score`` and ``detail`` (the pair's other keys). A pair is stored once with ``a < b``
+    by entity id; its written orientation is restored here. Written ids, not canonicals: a caller
+    that merges a person's members maps them. One statement."""
     a, b = entities.alias("a"), entities.alias("b")
     statement = (
         select(
@@ -975,11 +995,21 @@ def entity_pairs_of(
         .where(
             enrichment_builds.c.state == "published",
             entity_pairs.c.enricher_id == enricher_id,
-            or_(a.c.natural_id.in_(keys), b.c.natural_id.in_(keys)),
         )
-        .order_by(a.c.natural_id, b.c.natural_id)
+        .order_by(entity_pairs.c.position, a.c.natural_id, b.c.natural_id)
     )
-    return _rows(conn, statement)
+    if natural_ids is not None:
+        keys = _keys(natural_ids, "natural ids")
+        if not keys:
+            return []
+        statement = statement.where(or_(a.c.natural_id.in_(keys), b.c.natural_id.in_(keys)))
+    out = []
+    for row in _rows(conn, statement):
+        detail = dict(row["detail"] or {})
+        if detail.pop("swapped", False):
+            row["a"], row["b"] = row["b"], row["a"]
+        out.append({**row, "detail": detail})
+    return out
 
 
 #: The corpus outputs whose list rows a caller filters by entity: enricher id to the list's key
@@ -1063,7 +1093,8 @@ def _clusters(conn: Connection, kind: str, chosen: Any) -> list[dict[str, Any]]:
             .outerjoin(anchor, anchor.c.entity_id == clusters.c.anchor_entity_id)
         )
         .where(and_(*where))
-        .order_by(own.c.natural_id)
+        # The file's order (the enricher's ranking), then the id for rows written before it.
+        .order_by(clusters.c.position, own.c.natural_id)
     )
     found = _rows(conn, statement)
     if not found:

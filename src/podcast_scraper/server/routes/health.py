@@ -90,26 +90,6 @@ def _graph_api(request: Request) -> bool:
     return bool(getattr(request.app.state, "graph_api_enabled", False))
 
 
-def _probe_enriched_search_available(corpus_dir: Path | None) -> bool:
-    """Return True when the corpus has the enrichment output that the
-    ``/api/search?enrich_results=true`` chain actually consumes.
-
-    Ground truth: ``query_topic_relatedness`` (the chunk-5 QueryEnricher
-    the /api/search chain runs) reads ``enrichments/topic_similarity.json``
-    — its absence makes the enricher pass through unmodified, which is
-    indistinguishable to the client from "no enrichment configured". This
-    probe checks for the file so the S5 Enriched chip (which auto-adopts
-    the capability) enables when there's actually something to show.
-    """
-    if corpus_dir is None:
-        return False
-    candidate = corpus_dir / "enrichments" / "topic_similarity.json"
-    try:
-        return candidate.is_file()
-    except OSError:
-        return False
-
-
 def player_client_health(st: Any) -> dict[str, Any]:
     """The health facts the PLAYER app acts on — and nothing else.
 
@@ -252,7 +232,6 @@ async def health(
             "corpus_produced_by": corpus_produced_by,
             "corpus_code_version": corpus_ver,
             "corpus_version_warning": warning,
-            "enriched_search_available": _probe_enriched_search_available(corpus_dir),
             "feeds_api": bool(getattr(st, "feeds_api_enabled", False)),
             "operator_config_api": bool(getattr(st, "operator_config_api_enabled", False)),
             "jobs_api": bool(getattr(st, "jobs_api_enabled", False)),

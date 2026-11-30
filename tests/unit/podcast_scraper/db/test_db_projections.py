@@ -46,7 +46,7 @@ def _group(c: Corpus, build: int, kind: str, n: str, parent: int | None = None) 
     cluster = _one(c.conn, cluster_ids, kind=kind, natural_id=n)
     c.conn.execute(
         insert(clusters).values(
-            build_id=build, cluster_id=cluster, kind=kind, label=n, parent_id=parent
+            position=0, build_id=build, cluster_id=cluster, kind=kind, label=n, parent_id=parent
         )
     )
     return cluster

@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Any, Dict, Iterable, Optional, Tuple
 
 DRIFT_FILE = "audio_timing_drift.json"
 
@@ -25,6 +25,16 @@ _MAPS_NS = "audio_time_maps"
 Anchors = Tuple[Tuple[float, float], ...]
 
 
+def _anchors(entry: Any) -> Optional[Anchors]:
+    """One episode's entry of the maps file, sorted; ``None`` when it holds no readable anchor."""
+    anchors = entry.get("anchors") if isinstance(entry, dict) else None
+    try:
+        pairs = tuple(sorted((float(a), float(o)) for a, o in anchors or []))
+    except (TypeError, ValueError):
+        return None
+    return pairs or None
+
+
 def _load_maps(path: Path) -> Dict[str, Anchors]:
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -32,22 +42,51 @@ def _load_maps(path: Path) -> Dict[str, Anchors]:
         return {}
     out: Dict[str, Anchors] = {}
     for rel, entry in (doc.items() if isinstance(doc, dict) else []):
-        anchors = entry.get("anchors") if isinstance(entry, dict) else None
-        try:
-            pairs = tuple(sorted((float(a), float(o)) for a, o in anchors or []))
-        except (TypeError, ValueError):
-            continue
+        pairs = _anchors(entry)
         if pairs:
             out[str(rel)] = pairs
     return out
 
 
+def maps_from_rows(conn: Any, served: Iterable[Tuple[str, int]]) -> Dict[str, Anchors]:
+    """The maps of the served episodes ``(metadata path, item id)`` from their ``audio_time_map``
+    sidecars, which the import keeps as each episode's entry of the maps file."""
+    from podcast_scraper.db import intents
+
+    path_of = {item_id: rel for rel, item_id in served}
+    out: Dict[str, Anchors] = {}
+    for row in intents.item_sidecars_of(conn, sorted(path_of), ["audio_time_map"]):
+        pairs = _anchors(row["body"])
+        if pairs:
+            out[path_of[row["item_id"]]] = pairs
+    return out
+
+
+def _maps_of_rows(root: Path) -> Dict[str, Anchors]:
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.server.catalog_cache import cached_catalog
+
+    served = [
+        (r.metadata_relative_path, r.item_id) for r in cached_catalog(root) if r.item_id is not None
+    ]
+    with read_connection(corpus_ro_engine()) as conn:
+        return maps_from_rows(conn, served)
+
+
 def time_maps(root: Path) -> Dict[str, Anchors]:
     """Per episode (metadata path), anchors ``(transcript_s, offset_s)`` written by ``build-maps``
     (``python -m podcast_scraper.audio_sync``): from ``transcript_s`` on, the served stream runs
-    ``offset_s`` seconds later than the transcript. Absent or unreadable file means no maps."""
+    ``offset_s`` seconds later than the transcript. Absent or unreadable file means no maps.
+    Served from rows they are the episodes' ``audio_time_map`` sidecars, cached on the catalog
+    token."""
     from podcast_scraper import perf_cache
+    from podcast_scraper.db.settings import corpus_served_from_rows
 
+    if corpus_served_from_rows():
+        rows: Dict[str, Anchors] = perf_cache.get_or_compute(
+            _MAPS_NS, str(Path(root)), perf_cache.corpus_mtime(root), lambda: _maps_of_rows(root)
+        )
+        return rows
     path = Path(root) / MAPS_FILE
     try:
         token = os.stat(path).st_mtime

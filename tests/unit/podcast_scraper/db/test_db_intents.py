@@ -361,7 +361,7 @@ def _carry(
 def test_entities_by_natural_ids_carry_their_own_labels_in_one_statement(
     conn: Connection,  # noqa: F811
 ) -> None:
-    topic = _typed(conn, "topic:ai-safety", "Topic", "AI Safety")
+    topic = _typed(conn, "topic:ai-safety", "topic", "AI Safety")
     with _statements(conn) as seen:
         found = intents.entities_by_natural_ids(conn, ["topic:ai-safety", "topic:missing"])
     assert len(seen) == 1
@@ -369,7 +369,7 @@ def test_entities_by_natural_ids_carry_their_own_labels_in_one_statement(
         {
             "entity_id": topic,
             "natural_id": "topic:ai-safety",
-            "type": "Topic",
+            "type": "topic",
             "label": "AI Safety",
             "normalized_label": "ai safety",
         }
@@ -382,8 +382,8 @@ def test_item_entities_of_are_one_row_per_role_in_one_statement(
 ) -> None:
     source = _source(conn)
     one, two = _item(conn, source, "1", published_at=T0), _item(conn, source, "2")
-    zeta = _typed(conn, "topic:zeta", "Topic", "Zeta")
-    alpha = _typed(conn, "person:alpha", "Person", "Alpha")
+    zeta = _typed(conn, "topic:zeta", "topic", "Zeta")
+    alpha = _typed(conn, "person:alpha", "person", "Alpha")
     _carry(conn, one, zeta, "mentions", T0)
     _carry(conn, one, zeta, "about", T0)
     _carry(conn, one, alpha, "mentions", T0)
@@ -562,9 +562,9 @@ def test_entity_items_reach_every_member_of_the_canonical_once_newest_first(
     """GI and KG write one topic under two ids (CRFC-005 §3.3): asked by either, the list holds
     the items of both, each once, newest first, and pages without repeats."""
     source = _source(conn)
-    kg = _typed(conn, "topic:recursive-self-improvement", "Topic", "RSI")
-    gi = _typed(conn, "topic:improvement-recursive-self", "Topic", "RSI", canonical_id=kg)
-    other = _typed(conn, "topic:other", "Topic", "Other")
+    kg = _typed(conn, "topic:recursive-self-improvement", "topic", "RSI")
+    gi = _typed(conn, "topic:improvement-recursive-self", "topic", "RSI", canonical_id=kg)
+    other = _typed(conn, "topic:other", "topic", "Other")
     items = [
         _item(conn, source, str(n), served=1, published_at=T0 + timedelta(days=n)) for n in range(4)
     ]
@@ -645,8 +645,8 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
     item = _item(conn, source, "1", served=1)
     doc = _document(conn, item)
     newer = _document(conn, item, version=2, supersedes_id=doc)
-    canon = _typed(conn, "person:ada-lovelace", "Person", "Ada Lovelace")
-    alias = _typed(conn, "person:ada", "Person", "Ada", canonical_id=canon)
+    canon = _typed(conn, "person:ada-lovelace", "person", "Ada Lovelace")
+    alias = _typed(conn, "person:ada", "person", "Ada", canonical_id=canon)
     second = _insight(conn, item, newer, "b", 2, salience=0.4)
     first = _insight(conn, item, newer, "a", 1, salience=0.9, position_hint=0.3)
     _insight(conn, item, newer, "hidden", 0, visible=False)
@@ -661,7 +661,7 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
         (second, "insight:b"),
     ]
     assert [(q["natural_id"], q["speaker"], q["speaker_natural_id"]) for q in got[0]["quotes"]] == [
-        ("quote:q1", "Ada Lovelace", "person:ada"),
+        ("quote:q1", "Ada Lovelace", "person:ada-lovelace"),
         ("quote:q2", None, None),
     ]
     assert got[0]["quotes"][0]["start_ms"] == 1000 and got[0]["salience"] == pytest.approx(0.9)
@@ -681,7 +681,7 @@ def test_item_insights_carry_the_gi_views_remaining_fields(
     item = _item(conn, source, "1", served=1)
     doc = _document(conn, item)
     newer = _document(conn, item, version=2, supersedes_id=doc)
-    told = _insight(conn, item, newer, "a", 1, confidence=0.75, speaker_voice_type="host")
+    told = _insight(conn, item, newer, "a", 1, confidence=0.75, speaker_voice_type="person")
     plain = _insight(conn, item, newer, "b", 2)
     # A quote on the superseded document is not served, so its language is not the insight's.
     _quote(conn, item, doc, "old", told, 0, translated_from="es")
@@ -693,7 +693,7 @@ def test_item_insights_carry_the_gi_views_remaining_fields(
         got = {r["insight_id"]: r for r in intents.item_insights(conn, [item])}
     assert len(seen) == 1
     a, b = got[told], got[plain]
-    assert a["confidence"] == pytest.approx(0.75) and a["speaker_voice_type"] == "host"
+    assert a["confidence"] == pytest.approx(0.75) and a["speaker_voice_type"] == "person"
     assert [
         (q["natural_id"], q["char_start"], q["char_end"], q["translated_from"]) for q in a["quotes"]
     ] == [
@@ -711,8 +711,8 @@ def test_person_items_reach_every_member_once_of_the_roles_asked(
     conn: Connection,  # noqa: F811
 ) -> None:
     source = _source(conn)
-    canon = _typed(conn, "person:ada-lovelace", "Person", "Ada Lovelace")
-    alias = _typed(conn, "person:ada", "Person", "Ada", canonical_id=canon)
+    canon = _typed(conn, "person:ada-lovelace", "person", "Ada Lovelace")
+    alias = _typed(conn, "person:ada", "person", "Ada", canonical_id=canon)
     old = _item(conn, source, "old", served=1, published_at=T0)
     new = _item(conn, source, "new", served=1, published_at=T0 + timedelta(days=1))
     conn.execute(
@@ -740,8 +740,8 @@ def test_item_insights_apply_commons_read_time_attribution_rule(
     source = _source(conn)
     item = _item(conn, source, "1", served=1)
     doc = _document(conn, item)
-    raw = _typed(conn, "person:speaker-07", "Person", "SPEAKER_07")
-    named = _typed(conn, "person:ada", "Person", "Ada")
+    raw = _typed(conn, "person:speaker-07", "person", "SPEAKER_07")
+    named = _typed(conn, "person:ada", "person", "Ada")
     only_raw = _insight(conn, item, doc, "raw", 1)
     _quote(conn, item, doc, "r1", only_raw, 1, speaker_id=raw)
     mixed = _insight(conn, item, doc, "mixed", 2)
@@ -866,10 +866,21 @@ def test_enrichment_intents_read_the_published_builds_outputs_in_one_statement_e
     output(old, "guest_coappearance", "corpus", {"n": 1})
     output(density, "insight_density", "episode", {"d": 0.5}, item_id=item)
     output(web, "person_web", "entity", {"bio": "x"}, entity_id=a)
-    for build, x, y, score in ((live, a, b, 2.0), (live, b, c, 1.0), (old, a, c, 9.0)):
+    # (b, c) is stored with a < b but written c first ("swapped"), and listed before (a, b).
+    for build, x, y, score, position, detail in (
+        (live, a, b, 2.0, 1, {}),
+        (live, b, c, 1.0, 0, {"swapped": True, "shared": 3}),
+        (old, a, c, 9.0, 0, {}),
+    ):
         conn.execute(
             insert(entity_pairs).values(
-                build_id=build, enricher_id="guest_coappearance", a=x, b=y, score=score
+                position=position,
+                build_id=build,
+                enricher_id="guest_coappearance",
+                a=x,
+                b=y,
+                score=score,
+                detail=detail,
             )
         )
     with _statements(conn) as seen:
@@ -882,6 +893,13 @@ def test_enrichment_intents_read_the_published_builds_outputs_in_one_statement_e
     assert [(r["item_id"], r["output"]) for r in one] == [(item, {"d": 0.5})]
     assert [(r["natural_id"], r["output"]) for r in person] == [("a", {"bio": "x"})]
     assert [(r["a"], r["b"], r["score"]) for r in pairs] == [("a", "b", 2.0)]
+    # Every pair of the published build, in the enricher's order and its written orientation;
+    # "swapped" is the storage's and never leaves db/ (review of #2718, item 7).
+    every = intents.entity_pairs_of(conn, "guest_coappearance")
+    assert [(r["a"], r["b"], r["score"], r["detail"]) for r in every] == [
+        ("c", "b", 1.0, {"shared": 3}),
+        ("a", "b", 2.0, {}),
+    ]
     assert intents.corpus_enrichments(conn, []) == []
     assert [r["enricher_id"] for r in intents.corpus_enrichments(conn, ["insight_density"])] == []
     conn.rollback()

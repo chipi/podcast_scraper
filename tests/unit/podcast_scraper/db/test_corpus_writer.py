@@ -220,7 +220,9 @@ def test_a_replace_keeps_the_items_insights_in_the_published_insight_cluster(
         .returning(cluster_ids.c.cluster_id)
     ).scalar_one()
     conn.execute(
-        insert(clusters).values(build_id=build, cluster_id=cluster, kind="insight", label="t")
+        insert(clusters).values(
+            position=0, build_id=build, cluster_id=cluster, kind="insight", label="t"
+        )
     )
     conn.execute(
         insert(cluster_members).values(build_id=build, cluster_id=cluster, insight_id=insight)
@@ -241,10 +243,12 @@ def test_a_replace_keeps_the_items_insights_in_the_published_insight_cluster(
 
 
 def test_a_content_type_with_no_version_policy_is_refused(
-    conn: Connection, tmp_path: Path  # noqa: F811
+    conn: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:
     _write(tmp_path, BASE + ".txt", "Words.\n")
-    item = _item(conn, _source(conn), content_type="podcast")
+    # The content-type CHECK allows only types with a policy, so the policy loses one instead.
+    monkeypatch.setattr(corpus_writer, "DOCUMENT_VERSIONS", {"podcast_episode": False})
+    item = _item(conn, _source(conn), content_type="news_article")
     with pytest.raises(DocumentRefused, match="states no document version policy"):
         sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
     conn.rollback()

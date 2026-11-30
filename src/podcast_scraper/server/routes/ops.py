@@ -291,13 +291,34 @@ def ops_corpus_preprocessing(request: Request) -> dict:
     }
 
 
+def _rows_usage() -> dict:
+    """The corpus tables' footprint, each with its indexes and TOAST (a partitioned table with its
+    partitions'), largest first."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import corpus_table_sizes
+
+    with read_connection(corpus_ro_engine()) as conn:
+        sizes = corpus_table_sizes(conn)
+    by_table: list[dict[str, Any]] = [{"path": name, "bytes": size} for name, size in sizes]
+    return {
+        "total_bytes": sum(d["bytes"] for d in by_table),
+        "by_directory": by_table,
+        "source": "rows",
+    }
+
+
 @router.get("/ops/corpus/usage")
 def ops_corpus_usage(request: Request) -> dict:
-    """Corpus disk footprint by top-level directory (bytes actually on disk under the root)."""
+    """Corpus disk footprint by top-level directory (bytes actually on disk under the root).
+    Served from rows it is each corpus table's, with ``"source": "rows"`` (database, 2026-11-30):
+    the corpus directory may then be absent."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return _rows_usage()
     root = _corpus_root(request)
     by_directory: list[dict[str, Any]] = []
     total = 0
-    # Served from rows the corpus directory may be absent: it then holds nothing on disk.
     entries = sorted(root.iterdir()) if root.is_dir() else []
     for entry in entries:
         if entry.is_file():

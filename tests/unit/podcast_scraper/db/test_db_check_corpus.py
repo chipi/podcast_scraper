@@ -88,7 +88,7 @@ def _corpus(conn: Connection) -> SimpleNamespace:
     """One consistent corpus: every table a check reads has a row, and each row agrees."""
     source = conn.execute(
         insert(sources)
-        .values(natural_id="podcast:s1", content_type="podcast", title="A show")
+        .values(natural_id="podcast:s1", content_type="podcast_episode", title="A show")
         .returning(sources.c.source_id)
     ).scalar_one()
     item = conn.execute(
@@ -176,6 +176,7 @@ def _corpus(conn: Connection) -> SimpleNamespace:
     ).scalar_one()
     conn.execute(
         insert(clusters).values(
+            position=0,
             build_id=build,
             cluster_id=cluster,
             kind="theme",
@@ -328,8 +329,12 @@ BROKEN: list[tuple[str, list[str]]] = [
     (
         "one_served_document",
         [
+            # corpus_0024's documents_series_root_key refuses this row at write time; the check
+            # stays for a database that predates it, so the index is dropped in the rolled-back
+            # transaction to build the row.
+            "DROP INDEX corpus.documents_series_root_key",
             "INSERT INTO corpus.documents (item_id, kind, variant, version)"
-            " VALUES (:item, 'transcript', 'raw', 2)"
+            " VALUES (:item, 'transcript', 'raw', 2)",
         ],
     ),
     (

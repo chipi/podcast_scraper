@@ -217,6 +217,105 @@ def test_an_episodes_kg_gives_its_entities_edges_and_roles(
     conn.rollback()
 
 
+def test_each_edges_properties_are_kept_in_file_order_and_an_edge_no_row_holds_is_counted(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """A host who is also a guest of the show is one ``contributes_to`` row with both edges'
+    properties (7 items of snapshot-prod-20261129); an entity-to-entity edge has no row and is
+    counted by type, not dropped unseen (0 in that snapshot). ``HAS_ITEM`` is rebuilt from the
+    item and its source, so it is not counted."""
+    _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    conn.rollback()
+    kg = _kg("flightcast:01")
+    kg["edges"] += [
+        {
+            "type": "CONTRIBUTES_TO",
+            "from": "person:ann",
+            "to": "podcast:show",
+            "properties": {"role": "guest"},
+        },
+        {"type": "RELATED_TO", "from": "topic:ai", "to": "topic:ml", "properties": {"w": 1}},
+        {"type": "RELATED_TO", "from": "topic:ml", "to": "topic:ai", "properties": {}},
+    ]
+    _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert dict(report.kg_edges_unstored) == {"RELATED_TO": 2}
+    props = conn.execute(
+        text(
+            "SELECT e.natural_id, ie.role, ie.edge_props FROM corpus.item_entities ie "
+            "JOIN corpus.entities e USING (entity_id) ORDER BY 1, 2"
+        )
+    ).all()
+    assert [tuple(r) for r in props] == [
+        ("person:ann", "contributes_to", [{"role": "host"}, {"role": "guest"}]),
+        ("person:ann", "mentions", [{}]),
+        ("topic:ai", "mentions", [{}]),
+    ]
+    conn.rollback()
+
+
+def test_an_edge_with_no_stored_properties_is_served_with_none_not_its_nodes_role(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """A row written before corpus_0024 has ``edge_props`` ``[]``: the KG rebuilt from rows
+    serves its edge with ``{}``, not a role taken from the node (review of #2718, item 2)."""
+    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
+
+    _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    conn.rollback()
+    _write_kg(tmp_path, "run_20261101-000000", "0001 - One", _kg("flightcast:01"))
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    conn.execute(text("UPDATE corpus.item_entities SET edge_props = '[]'::jsonb"))
+    item_id = conn.execute(select(content_items.c.item_id)).scalar_one()
+    kg = kg_artifacts_from_rows(conn, [item_id])[item_id]
+    ann = [n for n in kg["nodes"] if n["id"] == "person:ann"]
+    assert ann[0]["properties"]["role"] == "host"
+    served = sorted(
+        (e["type"], json.dumps(e["properties"])) for e in kg["edges"] if e["from"] == "person:ann"
+    )
+    assert served == [("CONTRIBUTES_TO", "{}"), ("MENTIONS", "{}")]
+    conn.rollback()
+
+
+def test_a_bylines_properties_beyond_its_role_are_counted_as_not_stored(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """A byline is kept as its author role (``person_roles``) only: any other property on its
+    ``PARTICIPATES_IN`` edge is counted, not dropped unseen (review of #2718, item 8)."""
+    _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
+    natural_id = "flightcast:01"
+    kg = _kg(natural_id)
+    kg["nodes"] += [
+        {"id": "person:bo", "type": "Person", "properties": {"name": "Bo"}},
+        {"id": "person:cy", "type": "Person", "properties": {"name": "Cy"}},
+    ]
+    kg["edges"] += [
+        {
+            "type": "PARTICIPATES_IN",
+            "from": "person:bo",
+            "to": f"episode:{natural_id}",
+            "properties": {"role": "author", "order": 1},
+        },
+        {
+            "type": "PARTICIPATES_IN",
+            "from": "person:cy",
+            "to": f"episode:{natural_id}",
+            "properties": {"role": "author"},
+        },
+    ]
+    _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert dict(report.kg_edges_unstored) == {"PARTICIPATES_IN properties": 1}
+    assert _kg_rows(conn)["roles"] == [
+        ("person:ann", "host"),
+        ("person:bo", "author"),
+        ("person:cy", "author"),
+    ]
+    conn.rollback()
+
+
 def test_a_byline_author_is_a_person_role_from_its_participates_in_edge(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

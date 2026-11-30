@@ -387,6 +387,8 @@ def test_an_insight_cluster_member_is_its_insight_row_and_one_with_no_row_is_ref
                             "supporting_quotes": [],
                         },
                         {"insight_id": "insight:gone", "similarity_to_centroid": 0.9},
+                        # A repeated member is one member (review of #2718, item 4).
+                        {"insight_id": "insight:a", "similarity_to_centroid": 0.95},
                     ],
                 }
             ]
@@ -401,6 +403,14 @@ def test_an_insight_cluster_member_is_its_insight_row_and_one_with_no_row_is_ref
         " JOIN corpus.insights i USING (insight_id)",
     )
     assert got == [("A claim.", "false", "insight:a")]
+    counted = _rows(
+        conn,
+        "SELECT i.natural_id, c.member_count, count(m.insight_id) FROM corpus.clusters c"
+        " JOIN corpus.cluster_ids i USING (cluster_id)"
+        " JOIN corpus.cluster_members m USING (build_id, cluster_id)"
+        " GROUP BY i.natural_id, c.member_count",
+    )
+    assert counted == [("ic:a-claim", 1, 1)]
     assert (
         "search/insight_clusters.json",
         "1 members name a insight the corpus has no row for, e.g. insight:gone",
@@ -534,7 +544,7 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
             "entity",
             None,
             "person:ann",
-            '{"bio": "Ann writes.", "person_id": "person:ann"}',
+            '{"bio": "Ann writes."}',
         ),
         ("temporal_velocity", "corpus", None, None, '{"alpha": 3}'),
         (
@@ -542,11 +552,10 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
             "entity",
             None,
             "topic:ai",
-            '{"total": 4, "topic_id": "topic:ai", "trend_score": 1.5}',
+            '{"total": 4, "trend_score": 1.5}',
         ),
         ("topic_consensus", "corpus", None, None, consensus_text),
         ("topic_cooccurrence_corpus", "corpus", None, None, '{"episode_count": 1}'),
-        ("topic_similarity", "corpus", None, None, '{"top_k": 7}'),
     ]
     pairs = _rows(
         conn,
@@ -569,8 +578,8 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
     co_a, co_b = ("topic:ai", "topic:ml") if ai_first == "topic:ai" else ("topic:ml", "topic:ai")
     assert pairs == [
         ("topic_cooccurrence_corpus", co_a, co_b, 2.5, "0.4"),
-        ("topic_similarity", "topic:ml", "topic:ai", 0.6, None),
     ]
+    # topic_similarity.json is on disk above; its output is not imported (operator, 2026-11-30).
     assert _rows(conn, "SELECT enricher_id, state FROM corpus.enrichment_builds ORDER BY 1") == [
         ("grounding_rate", "published"),
         ("insight_density", "published"),
@@ -578,7 +587,6 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
         ("temporal_velocity", "published"),
         ("topic_consensus", "published"),
         ("topic_cooccurrence_corpus", "published"),
-        ("topic_similarity", "published"),
     ]
     assert ("enrichments/broken.json", "status 'error'") in report.refused
     assert (
@@ -681,4 +689,73 @@ def test_an_enricher_run_publishes_only_its_own_build(
         " JOIN corpus.enrichment_builds b USING (build_id) WHERE b.state = 'published' ORDER BY 1",
     )
     assert outputs == [("grounding_rate", '{"r": 2}'), ("topic_consensus", '{"c": 1}')]
+    conn.rollback()
+
+
+def _revision(conn: Connection) -> int:  # noqa: F811
+    return int(_rows(conn, "SELECT revision FROM corpus.corpus_revision WHERE id = 1")[0][0])
+
+
+def test_a_publish_bumps_the_corpus_revision_and_one_that_publishes_nothing_does_not(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The catalog token and the graph's slices read the revision (DECISIONS rule 7): a publish
+    changes what they serve, so a reader cached on the token must see it."""
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    _json(tmp_path, "enrichments/grounding_rate.json", _envelope("grounding_rate", {"r": 1}))
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    before = _revision(conn)
+    assert publish_groupings(conn, tmp_path).build_id is not None
+    assert _revision(conn) == before + 1
+    publish_enrichments(conn, tmp_path, [], "grounding_rate")
+    assert _revision(conn) == before + 2
+    assert publish_enrichments(conn, tmp_path, [], "absent_enricher").builds == 0
+    assert publish_groupings(conn, tmp_path / "empty").build_id is None
+    assert _revision(conn) == before + 2
+    conn.rollback()
+
+
+def test_a_groups_member_count_is_the_members_written_not_the_files_count(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``tc:ai``'s file says 3 and lists ``topic:nowhere``, which has no row; an insight cluster
+    lists one insight twice (29 such clusters on snapshot-prod-20261129). A served count must be
+    the members a reader can list: 4,371 groups of drill 0059 said otherwise."""
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    counts = _rows(
+        conn,
+        "SELECT i.natural_id, c.member_count,"
+        " (SELECT count(*) FROM corpus.cluster_members m"
+        "  WHERE m.build_id = c.build_id AND m.cluster_id = c.cluster_id)"
+        " FROM corpus.clusters c JOIN corpus.cluster_ids i USING (cluster_id)"
+        " WHERE c.kind <> 'super_theme' ORDER BY 1",
+    )
+    assert counts == [("tc:ai", 2, 2), ("thc:machines", 2, 2)]
+    conn.rollback()
+
+
+def test_groups_are_read_in_their_files_order_not_by_id(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The order is the clustering's ranking (a storyline's first-match sibling pick reads it):
+    two themes listed z before a come back z before a."""
+    _corpus(tmp_path)
+    _json(
+        tmp_path,
+        "search/topic_clusters.json",
+        {
+            "schema_version": "3",
+            "cluster_count": 2,
+            "clusters": [
+                {"graph_compound_parent_id": "tc:zeta", "canonical_label": "z", "members": []},
+                {"graph_compound_parent_id": "tc:alpha", "canonical_label": "a", "members": []},
+            ],
+        },
+    )
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    got = [c["natural_id"] for c in intents.clusters_of_kind(conn, "theme")]
+    assert got == ["tc:zeta", "tc:alpha"]
     conn.rollback()

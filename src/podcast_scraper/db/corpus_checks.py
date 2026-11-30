@@ -297,6 +297,8 @@ def select_checks(only: Sequence[str] | None) -> list[Check]:
 
 
 def run_check(conn: Connection, check: Check) -> CheckResult:
+    """Run one check's query on ``conn``: how many rows violate it, the first ``EXAMPLES`` of
+    their ids by id, and the seconds it took."""
     started = time.monotonic()
     rows = conn.execute(
         text(

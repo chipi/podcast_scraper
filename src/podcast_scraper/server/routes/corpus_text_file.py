@@ -13,10 +13,12 @@ import os
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
+from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.news_items import is_news_item_file
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
+from podcast_scraper.server.rows_transcript_files import rows_text_file
 from podcast_scraper.utils.path_validation import (
     normpath_if_under_root,
     resolves_under_root,
@@ -157,7 +159,7 @@ def corpus_text_file(
         ...,
         description="File path relative to corpus root (POSIX). Must end with a text suffix.",
     ),
-) -> FileResponse:
+) -> Response:
     """Return a small text-oriented file for browser viewing (transcript, captions, notes)."""
     anchor = getattr(request.app.state, "output_dir", None)
     if path is not None and str(path).strip():
@@ -173,6 +175,12 @@ def corpus_text_file(
     norm = relpath.strip().replace("\\", "/").lstrip("/")
     if not norm:
         raise HTTPException(status_code=400, detail="relpath is required.")
+    if corpus_served_from_rows():
+        served = rows_text_file(root, norm)
+        if served is None:
+            raise HTTPException(status_code=404, detail="File not found.")
+        content, media_type = served
+        return Response(content=content, media_type=media_type)
 
     root_sd = safe_resolve_directory(root)
     if root_sd is None:

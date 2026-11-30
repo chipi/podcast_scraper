@@ -69,7 +69,7 @@ def items(engine: Engine) -> dict[str, int]:
     with engine.begin() as conn:
         source_id = conn.execute(
             insert(SOURCES)
-            .values(natural_id="source:a", content_type="podcast", title="A")
+            .values(natural_id="source:a", content_type="podcast_episode", title="A")
             .returning(SOURCES.c.source_id)
         ).scalar_one()
         made: dict[str, int] = {}
@@ -81,7 +81,7 @@ def items(engine: Engine) -> dict[str, int]:
                     slug=f"slug-{n}",
                     source_id=source_id,
                     external_item_id=f"ext-{n}",
-                    content_type="podcast",
+                    content_type="podcast_episode",
                     title=f"Episode {n}",
                 )
                 .returning(ITEMS.c.item_id)
@@ -1293,3 +1293,62 @@ def test_a_plan_that_writes_other_rows_for_an_item_in_the_same_number_is_stopped
     assert "item:1" in str(caught.value)
     assert _embedding_keys(engine) == []
     assert _receipts(engine) == []
+
+
+def test_a_table_without_a_primary_key_is_refused_and_no_row_changes(
+    engine: Engine, items: dict[str, int]
+) -> None:
+    """``cluster_members`` has no primary key: with ``_pk`` empty a key ``{}`` matched it, and
+    ``_where`` built no condition, so one update or delete reached every row (ingestion,
+    2026-11-30)."""
+    from podcast_scraper.db.corpus_entities import entity_row
+
+    members = corpus_metadata.tables["corpus.cluster_members"]
+    assert not list(members.primary_key.columns)
+    tables = {n: corpus_metadata.tables[f"corpus.{n}"] for n in ("cluster_builds", "cluster_ids")}
+    clusters, entities = (corpus_metadata.tables[f"corpus.{n}"] for n in ("clusters", "entities"))
+    with engine.begin() as conn:
+        builds, ids = tables["cluster_builds"], tables["cluster_ids"]
+        build = conn.execute(
+            insert(builds).values(rule_version="t", state="built").returning(builds.c.build_id)
+        ).scalar_one()
+        group = conn.execute(
+            insert(ids).values(kind="theme", natural_id="theme:t").returning(ids.c.cluster_id)
+        ).scalar_one()
+        conn.execute(
+            insert(clusters).values(
+                position=0, build_id=build, cluster_id=group, kind="theme", label="T"
+            )
+        )
+        for name in ("a", "b"):
+            row = entity_row(f"topic:{name}", name)
+            entity = conn.execute(
+                insert(entities)
+                .values(
+                    **row,
+                    canonical_id=text(
+                        "currval(pg_get_serial_sequence('corpus.entities', 'entity_id'))"
+                    ),
+                )
+                .returning(entities.c.entity_id)
+            ).scalar_one()
+            conn.execute(
+                insert(members).values(
+                    build_id=build, cluster_id=group, entity_id=entity, strength=0.5
+                )
+            )
+    before = _every_corpus_row(engine)
+    assert len(before["cluster_members"]) == 2
+    with engine.begin() as conn:
+        rows = rows_mod.Rows(conn, migration_id=0, run_id=0)
+        for write in (
+            lambda: rows.update("cluster_members", {}, {"strength": 1.0}),
+            lambda: rows.delete("cluster_members", {}),
+            lambda: rows.get("cluster_members"),
+            lambda: rows.insert(
+                "cluster_members", {"build_id": build, "cluster_id": group, "entity_id": entity}
+            ),
+        ):
+            with pytest.raises(RowsRefused, match="rows migrations need a primary key"):
+                write()
+    assert _every_corpus_row(engine) == before
