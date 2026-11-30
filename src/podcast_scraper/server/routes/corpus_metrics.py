@@ -88,10 +88,6 @@ def _parse_run_json(path_str: str, root_safe: str) -> CorpusRunSummaryItem | Non
         return None
     if not isinstance(raw_any, dict):
         return None
-    raw: dict[str, Any] = raw_any
-    metrics_any = raw.get("metrics")
-    m: dict[str, Any] = metrics_any if isinstance(metrics_any, dict) else {}
-
     rel = os.path.relpath(path_str, root_safe).replace("\\", "/")
     if rel.startswith(".."):
         rel = os.path.basename(path_str)
@@ -109,7 +105,14 @@ def _parse_run_json(path_str: str, root_safe: str) -> CorpusRunSummaryItem | Non
         candidate = parts[idx + 1].strip()
         if candidate:
             feed_id = candidate
+    return _run_item(raw_any, rel, feed_id)
 
+
+def _run_item(raw: dict[str, Any], rel: str, feed_id: str | None) -> CorpusRunSummaryItem:
+    """A run's compact row from its ``run.json`` body (a file's, or the ``ingestion_runs`` row's
+    ``summary``)."""
+    metrics_any = raw.get("metrics")
+    m: dict[str, Any] = metrics_any if isinstance(metrics_any, dict) else {}
     rid = raw.get("run_id")
     cat = raw.get("created_at")
     return CorpusRunSummaryItem(
@@ -277,6 +280,31 @@ def corpus_run_summary_document(
     return JSONResponse(content=data_any)
 
 
+def _runs_from_rows(root: Path) -> list[CorpusRunSummaryItem]:
+    """Served from rows, the newest runs' rows from ``ingestion_runs`` (database, 2026-11-30):
+    ``relative_path`` is the run's natural id (there is no file) and ``feed_id`` its source's feed
+    id, the catalog's, so a run names a feed ``/corpus/feeds`` lists. Cached on the corpus
+    token."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import ingestion_run_summaries
+
+    def _read() -> list[CorpusRunSummaryItem]:
+        with read_connection(corpus_ro_engine()) as conn:
+            found = ingestion_run_summaries(conn, _MAX_RUN_JSON_FILES)
+        items = [
+            _run_item(r["summary"], r["natural_id"], r["raw_feed_id"])
+            for r in found
+            if isinstance(r["summary"], dict)
+        ]
+        items.sort(key=lambda x: (x.created_at or "", x.relative_path), reverse=True)
+        return items
+
+    runs: list[CorpusRunSummaryItem] = perf_cache.get_or_compute(
+        "corpus_runs_summary", "rows", perf_cache.corpus_mtime(root), _read
+    )
+    return list(runs)
+
+
 @router.get("/corpus/runs/summary", response_model=CorpusRunsSummaryResponse)
 def corpus_runs_summary(
     request: Request,
@@ -290,6 +318,10 @@ def corpus_runs_summary(
     """
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return CorpusRunsSummaryResponse(path=str(root), runs=_runs_from_rows(root))
     root_safe = resolved_corpus_root_str(root, anchor)
 
     def _compute() -> list[CorpusRunSummaryItem]:

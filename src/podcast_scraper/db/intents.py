@@ -81,6 +81,7 @@ from podcast_scraper.db.schema import (
     evidence,
     identity_builds,
     identity_clusters,
+    ingestion_runs,
     insight_attribution,
     insight_mentions,
     insight_support,
@@ -1890,5 +1891,29 @@ def item_enricher_ids(conn: Connection, item_ids: Sequence[int]) -> list[dict[st
             enrichment_outputs.c.item_id.in_(keys),
         )
         .order_by(enrichment_outputs.c.item_id, enrichment_outputs.c.enricher_id)
+    )
+    return _rows(conn, statement)
+
+
+def ingestion_run_summaries(conn: Connection, limit: int) -> list[dict[str, Any]]:
+    """The newest ``limit`` ingestion runs that have a summary (``run.json``'s body):
+    ``natural_id``, ``summary``, ``finished_at`` and ``raw_feed_id`` (the run's source's feed id,
+    the catalog's ``feed_id``; None for a run with no source), newest ``finished_at`` first. One
+    statement."""
+    statement = (
+        select(
+            ingestion_runs.c.natural_id,
+            ingestion_runs.c.summary,
+            ingestion_runs.c.finished_at,
+            sources.c.raw_feed_id,
+        )
+        .select_from(
+            ingestion_runs.outerjoin(sources, sources.c.source_id == ingestion_runs.c.source_id)
+        )
+        .where(ingestion_runs.c.summary.is_not(None))
+        .order_by(
+            ingestion_runs.c.finished_at.desc().nulls_last(), ingestion_runs.c.natural_id.desc()
+        )
+        .limit(limit)
     )
     return _rows(conn, statement)

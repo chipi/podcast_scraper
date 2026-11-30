@@ -109,6 +109,7 @@ class ImportReport:
     enrichment_outputs: int = 0
     entity_pairs: int = 0
     enrichment_runs: int = 0
+    runs: int = 0
     word_timings: int = 0
     ad_maps: int = 0
     sidecars: int = 0
@@ -435,6 +436,10 @@ def _write_derived(
 
     report.enrichment_runs, refused_runs = import_run_summary(conn, root)
     report.refused.extend(refused_runs)
+    from podcast_scraper.db.ingestion_runs import import_runs
+
+    report.runs, skipped_runs = import_runs(conn, root)
+    report.skipped.extend(skipped_runs)
     groupings = import_groupings(conn, root)
     report.groups = sum(groupings.groups.values())
     report.group_members = groupings.members
