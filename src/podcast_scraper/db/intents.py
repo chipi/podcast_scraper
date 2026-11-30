@@ -34,7 +34,7 @@ is not in :data:`ITEM_COLUMNS`.
 from __future__ import annotations
 
 import math
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Collection, Optional, Sequence, Tuple
 
 from sqlalchemy import (
@@ -1563,3 +1563,179 @@ def person_topics(conn: Connection, person_id: str, limit: int = 20) -> list[dic
         .limit(limit)
     )
     return _rows(conn, statement)
+
+
+# --- trending: one owner, a rising flag and a ranked list (operator, 2026-11-30) ---------------
+
+#: A topic is rising when its velocity is at least this and its total at least
+#: :data:`RISING_MIN_TOTAL`: one gate for every surface (operator decision, 2026-11-30, D4.1; it
+#: was the digest's and Studio's, the strictest of nine answers).
+RISING_VELOCITY = 1.5
+#: See :data:`RISING_VELOCITY` (operator decision, 2026-11-30).
+RISING_MIN_TOTAL = 3
+#: The calendar months ``total`` and the velocity's series cover (``temporal_velocity``'s window).
+TREND_WINDOW_MONTHS = 12
+#: The trailing months the velocity's mean covers, the last one included.
+VELOCITY_MEAN_MONTHS = 6
+#: Pseudo-count pulling a sparse velocity toward 1.0 (``temporal_velocity``, #1931).
+VELOCITY_PRIOR_MENTIONS = 3.0
+#: E-folding constant in weeks of the trend score's recency decay (``temporal_velocity``, #1931).
+TREND_DECAY_WEEKS = 12.0
+#: A topic with fewer mentions in the window has no trend and is not listed (the enricher's
+#: ``_DEFAULT_MIN_TOTAL_MENTIONS``, #1930).
+TREND_MIN_TOTAL = 2
+
+
+def _velocity(series: list[int], last: int) -> float:
+    """``temporal_velocity._velocity``: the count of month ``last`` over the mean of the six months
+    ending there, shrunk toward 1.0 by ``total / (total + prior)``; 1.0 is flat."""
+    lo = max(0, last - (VELOCITY_MEAN_MONTHS - 1))
+    window = series[lo : last + 1]
+    total = sum(window)
+    mean = total / len(window)
+    if mean == 0:
+        return 0.0
+    raw = series[last] / mean
+    weight = total / (total + VELOCITY_PRIOR_MENTIONS)
+    return round(1.0 + weight * (raw - 1.0), 4)
+
+
+def trending(
+    conn: Connection,
+    kind: str = "topic",
+    limit: Optional[int] = None,
+    *,
+    now: Optional[datetime] = None,
+    content_types: Collection[str] = PODCAST_ONLY,
+) -> list[dict[str, Any]]:
+    """The topics the corpus is talking about now, ranked by trend score, each with ``velocity``,
+    ``total``, ``trend_score`` and ``rising`` (D4.1: one owner; every surface renders these).
+
+    Reproduces ``temporal_velocity`` over the rows. A topic is mentioned in an item when the item's
+    KG has a node for it (``item_nodes``, of the shown items with a KG of ``content_types``), on
+    the item's UTC ``published_at``; the node is not filler (``kg.filters.is_filler_topic`` on its
+    written id and label, applied here until ``entities.filler`` exists: TODO corpus_0025). A
+    topic counts under its canonical id, an item once (the enricher counts the written ids of a
+    topic apart).
+
+    - ``total``: its items in the 12 calendar months ending with ``now``'s (UTC).
+    - ``velocity``: the count of the last month over the mean of the 6 months ending there, shrunk
+      toward 1.0 by ``total6 / (total6 + 3)``. The last month is the latest in the window in which
+      any topic was mentioned, so a stale or partial current month does not zero every topic.
+    - ``trend_score``: ``sum(items in a week * exp(-weeks before the corpus's newest KG item's week
+      / 12)) * log1p(weeks with an item)`` over the topic's whole history, rounded to 4.
+    - ``rising``: ``velocity >= RISING_VELOCITY and total >= RISING_MIN_TOTAL``.
+
+    Topics with fewer than :data:`TREND_MIN_TOTAL` items in the window are not listed. Ranked by
+    ``trend_score``, then ``velocity``, then natural id (``feed_signals``' order); ``limit`` takes
+    the first. ``label`` is :func:`shown_label`'s. Four statements (and one per
+    500 labels), one scan of the KG's topic nodes."""
+    from podcast_scraper.kg.filters import is_filler_topic
+
+    if kind != "topic":
+        raise ValueError(f"trending is over topics, not {kind!r}")
+    if limit is not None and limit < 1:
+        raise ValueError(f"limit {limit} is less than 1")
+    types = sorted(set(content_types))
+    if not types:
+        return []
+    at = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    months: list[str] = []
+    year, month = at.year, at.month
+    for _ in range(TREND_WINDOW_MONTHS):
+        months.append(f"{year:04d}-{month:02d}")
+        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
+    months.reverse()
+    slot = {key: n for n, key in enumerate(months)}
+
+    with_kg = and_(
+        content_items.c.served > 0,
+        ~content_items.c.withheld,
+        content_items.c.has_kg.is_(True),
+        content_items.c.content_type.in_(types),
+        content_items.c.published_at.is_not(None),
+    )
+    newest = conn.execute(
+        select(func.max(content_items.c.published_at)).where(with_kg)
+    ).scalar_one()
+    if newest is None:
+        return []
+    newest_day = newest.astimezone(timezone.utc).date()
+    newest_week = newest_day - timedelta(days=newest_day.weekday())
+
+    member = entities.alias("member")
+    statement = (
+        select(
+            member.c.canonical_id,
+            member.c.natural_id,
+            item_nodes.c.props["label"].astext,
+            item_nodes.c.props["name"].astext,
+            item_nodes.c.item_id,
+            content_items.c.published_at,
+        )
+        .select_from(
+            item_nodes.join(content_items, content_items.c.item_id == item_nodes.c.item_id).join(
+                member, member.c.entity_id == item_nodes.c.entity_id
+            )
+        )
+        .where(with_kg, member.c.type == "topic")
+    )
+    filler: dict[tuple[str, str], bool] = {}
+    monthly: dict[int, dict[int, set[int]]] = {}
+    weekly: dict[int, dict[Any, set[int]]] = {}
+    for canonical, written, label, name, item_id, published in conn.execute(statement):
+        text_of = label or name or written
+        key = (text_of, written)
+        if key not in filler:
+            filler[key] = is_filler_topic(text_of, written)
+        if filler[key]:
+            continue
+        day = published.astimezone(timezone.utc).date()
+        weekly.setdefault(canonical, {}).setdefault(day - timedelta(days=day.weekday()), set()).add(
+            item_id
+        )
+        n = slot.get(f"{day.year:04d}-{day.month:02d}")
+        if n is not None:
+            monthly.setdefault(canonical, {}).setdefault(n, set()).add(item_id)
+
+    active = {n for by_month in monthly.values() for n in by_month}
+    last = max(active) if active else TREND_WINDOW_MONTHS - 1
+    ranked: list[dict[str, Any]] = []
+    for canonical, by_month in monthly.items():
+        series = [len(by_month.get(n, ())) for n in range(TREND_WINDOW_MONTHS)]
+        total = sum(series)
+        if total < TREND_MIN_TOTAL:
+            continue
+        decayed, spread = 0.0, 0
+        for week, items_ in weekly[canonical].items():
+            spread += 1
+            decayed += len(items_) * math.exp(-((newest_week - week).days // 7) / TREND_DECAY_WEEKS)
+        velocity = _velocity(series, last)
+        ranked.append(
+            {
+                "entity_id": canonical,
+                "velocity": velocity,
+                "total": total,
+                "trend_score": round(decayed * math.log1p(spread), 4),
+                "rising": velocity >= RISING_VELOCITY and total >= RISING_MIN_TOTAL,
+            }
+        )
+    names = {
+        eid: nid
+        for eid, nid in conn.execute(
+            select(entities.c.entity_id, entities.c.natural_id).where(
+                entities.c.entity_id.in_([r["entity_id"] for r in ranked])
+            )
+        )
+    }
+    for row in ranked:
+        row["natural_id"] = names[row["entity_id"]]
+    ranked.sort(key=lambda r: (-r["trend_score"], -r["velocity"], r["natural_id"]))
+    if limit is not None:
+        ranked = ranked[:limit]
+    labels: dict[int, str] = {}
+    for start in range(0, len(ranked), MAX_KEYS):
+        labels.update(shown_label(conn, [r["entity_id"] for r in ranked[start : start + MAX_KEYS]]))
+    for row in ranked:
+        row["label"] = labels[row.pop("entity_id")]
+    return ranked
