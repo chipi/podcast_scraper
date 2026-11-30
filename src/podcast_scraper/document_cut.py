@@ -123,6 +123,29 @@ _SPACE = re.compile(r"\s*")
 _DIARIZED_LABEL = re.compile(r"SPEAKER(?:_\d+)?: ")
 
 
+_DIARIZED_ID = re.compile(r"SPEAKER(?:_\d+)?")
+
+
+def turn_text(text: str, speaker_label: Optional[str]) -> str:
+    """What the speaker said in a cut: its text without the turn's leading ``<label>: ``.
+
+    The label is the cut's ``speaker_label``. When it has none, a leading diarization label
+    (``SPEAKER: ``, ``SPEAKER_01: ``) is the turn's; when it is itself a diarization id
+    (``SPEAKER_03``), a leading bare ``SPEAKER: `` is (3 cuts of snapshot-prod-20261129), but a
+    numbered one is not: an entry's own text may start with one (``SPEAKER_01: Um, …`` under
+    SPEAKER_00). Whitespace is stripped on both sides (database's rule b-iii, 2026-11-30)."""
+    spoken = text.lstrip()
+    if speaker_label and spoken.startswith(speaker_label + ": "):
+        return spoken[len(speaker_label) + 2 :].strip()
+    if not speaker_label:
+        diarized = _DIARIZED_LABEL.match(spoken)
+        if diarized:
+            spoken = spoken[diarized.end() :]
+    elif _DIARIZED_ID.fullmatch(speaker_label) and spoken.startswith("SPEAKER: "):
+        spoken = spoken[len("SPEAKER: ") :]
+    return spoken.strip()
+
+
 def _past_label(body: str, pos: int, label: str) -> int:
     """``pos`` moved past a turn's ``<label>: `` when the body has one there, else ``pos``.
 

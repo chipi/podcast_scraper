@@ -16,6 +16,7 @@ from podcast_scraper.document_cut import (
     DocumentCutError,
     paragraph_cuts,
     seconds_to_ms,
+    turn_text,
 )
 
 _FIXTURE = (
@@ -354,3 +355,32 @@ def test_the_voice_types_a_cut_keeps_are_the_ones_the_segments_table_allows() ->
 
     assert allowed(schema._VOICE_TYPES) == _VOICE_TYPES
     assert allowed(corpus_0020_no_files._VOICE_TYPES) == _VOICE_TYPES
+
+
+@pytest.mark.parametrize(
+    ("text", "label", "spoken"),
+    [
+        ("\nMaya: Hello there. ", "Maya", "Hello there."),
+        (" Hello there.", "Maya", "Hello there."),
+        # An unlabelled entry under a diarized body (21,567 cuts of snapshot-prod-20261129).
+        ("\nSPEAKER_01: A deal.", None, "A deal."),
+        ("\nSPEAKER: A deal.", None, "A deal."),
+        # The body's bare SPEAKER against a stored diarized id ("Brazil: The Emperor's Anthem",
+        # entries 629 and 1159; "The Netherlands", entry 329): database 2026-11-30.
+        (
+            "\nSPEAKER: Which I think is not very admirable.",
+            "SPEAKER_03",
+            "Which I think is not very admirable.",
+        ),
+        # A numbered label under another diarized id is the entry's own text ("In Moscow's
+        # Shadows" bonus minipod, entry 295).
+        ("\nSPEAKER_01: Um, and", "SPEAKER_00", "SPEAKER_01: Um, and"),
+        # A named speaker's turn keeps a diarized-looking start: it is what they said.
+        ("\nMaya: SPEAKER: is a word.", "Maya", "SPEAKER: is a word."),
+        ("SPEAKER_01: x", "Maya", "SPEAKER_01: x"),
+    ],
+)
+def test_a_turns_spoken_text_is_its_cut_without_the_speaker_label(
+    text: str, label: str | None, spoken: str
+) -> None:
+    assert turn_text(text, label) == spoken
