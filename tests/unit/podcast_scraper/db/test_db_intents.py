@@ -495,6 +495,42 @@ def test_item_entities_of_follow_the_kg_files_order_within_an_item(
     conn.rollback()
 
 
+def test_kg_item_nodes_are_each_served_kg_items_nodes_as_its_file_holds_them(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Player G2: the corpus KG index's rows form. Each served item with a KG, its nodes in file
+    order with their written id, KG node type and own properties; an unserved item, or one with
+    no KG, is left out. One statement."""
+    source = _source(conn)
+    one = _item(conn, source, "1", served=1, has_kg=True)
+    hidden = _item(conn, source, "2", served=0, has_kg=True)
+    bare = _item(conn, source, "3", served=1, has_kg=False)
+    ai = _typed(conn, "topic:ai", "topic", "AI")
+    ann = _typed(conn, "person:ann", "person", "Ann")
+    acme = _typed(conn, "org:acme", "org", "Acme")
+    conn.execute(
+        insert(item_nodes),
+        [
+            {"item_id": one, "entity_id": acme, "position": 4, "props": {"name": "Acme Inc."}},
+            {"item_id": one, "entity_id": ai, "position": 1, "props": {"label": "AI"}},
+            {"item_id": one, "entity_id": ann, "position": 2, "props": {"role": "guest"}},
+            {"item_id": hidden, "entity_id": ai, "position": 0, "props": {}},
+            {"item_id": bare, "entity_id": ai, "position": 0, "props": {}},
+        ],
+    )
+    with _statements(conn) as seen:
+        got = intents.kg_item_nodes(conn)
+    assert len(seen) == 1
+    assert got == {
+        one: [
+            {"id": "topic:ai", "type": "Topic", "properties": {"label": "AI"}},
+            {"id": "person:ann", "type": "Person", "properties": {"role": "guest"}},
+            {"id": "org:acme", "type": "Organization", "properties": {"name": "Acme Inc."}},
+        ]
+    }
+    conn.rollback()
+
+
 def _named(
     build_id: int,
     canonical_id: int,
