@@ -925,3 +925,51 @@ def test_enrichment_intents_read_the_published_builds_outputs_in_one_statement_e
     assert intents.corpus_enrichments(conn, []) == []
     assert [r["enricher_id"] for r in intents.corpus_enrichments(conn, ["insight_density"])] == []
     conn.rollback()
+
+
+def test_cluster_build_meta_is_the_published_builds_fields_for_the_kinds_file(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """A theme reads the topic-clusters file's stats and inputs; a storyline and a super-theme the
+    storyline file's, with its registry; a retired build is not read; none published is None."""
+    from podcast_scraper.db.schema import cluster_builds
+
+    themes, story = "search/topic_clusters.json", "enrichments/topic_theme_clusters.json"
+    stats = {
+        themes: {"model": "m", "threshold": 0.7, "singletons": 3, "fingerprint": "f"},
+        story: {"topic_count": 9, "cluster_count": 2},
+    }
+    assert intents.cluster_build_meta(conn, "theme") is None
+    # One insert each: a multi-row insert takes its columns from the first row.
+    conn.execute(
+        insert(cluster_builds).values(
+            rule_version="files", state="retired", stats={themes: {"model": "old"}}
+        )
+    )
+    conn.execute(
+        insert(cluster_builds).values(
+            rule_version="files",
+            state="published",
+            inputs={themes: {"sha256": "a"}, story: {"sha256": "b"}},
+            registry_state={"storylines": {"s1": {}}},
+            stats=stats,
+        )
+    )
+    theme = intents.cluster_build_meta(conn, "theme")
+    assert theme is not None
+    assert (theme["stats"], theme["inputs"], theme["registry_state"]) == (
+        stats[themes],
+        {"sha256": "a"},
+        {},
+    )
+    for kind in ("storyline", "super_theme"):
+        got = intents.cluster_build_meta(conn, kind)
+        assert got is not None
+        assert (got["stats"], got["registry_state"]) == (
+            stats[story],
+            {"storylines": {"s1": {}}},
+        )
+    assert intents.cluster_build_meta(conn, "insight") is None
+    with pytest.raises(ValueError):
+        intents.cluster_build_meta(conn, "topic")
+    conn.rollback()

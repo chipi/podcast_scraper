@@ -1948,3 +1948,43 @@ def search_query_counts(conn: Connection, since: datetime) -> dict[str, int]:
         .group_by(day)
     )
     return {str(d): int(n) for d, n in conn.execute(statement).all()}
+
+
+def cluster_build_meta(conn: Connection, kind: str) -> Optional[dict[str, Any]]:
+    """The published cluster build's document-level fields for the file ``kind``'s clusters are
+    written from (``importers.corpus_groupings``): ``stats`` (the file's scalar keys: ``model``,
+    ``threshold``, ``singletons``, ``fingerprint``, ``topic_count`` and the rest), ``inputs`` (its
+    ``sha256``), ``registry_state`` (the storyline registry; ``{}`` for a theme or insight
+    cluster) and ``built_at``. None with no published build, or one without that file. The raw
+    clustering routes' doc-level keys (database, 2026-11-30). One statement."""
+    from podcast_scraper.db.importers.corpus_groupings import (
+        INSIGHT_CLUSTERS,
+        STORYLINES,
+        THEMES,
+    )
+
+    files = {
+        "theme": THEMES,
+        "storyline": STORYLINES,
+        "super_theme": STORYLINES,
+        "insight": INSIGHT_CLUSTERS,
+    }
+    if kind not in files:
+        raise ValueError(f"{kind!r} is not one of {sorted(files)}")
+    rel = files[kind]
+    row = conn.execute(
+        select(
+            cluster_builds.c.inputs,
+            cluster_builds.c.stats,
+            cluster_builds.c.registry_state,
+            cluster_builds.c.built_at,
+        ).where(cluster_builds.c.state == "published")
+    ).first()
+    if row is None or rel not in (row.stats or {}):
+        return None
+    return {
+        "stats": dict(row.stats[rel]),
+        "inputs": dict((row.inputs or {}).get(rel) or {}),
+        "registry_state": dict(row.registry_state or {}) if rel == STORYLINES else {},
+        "built_at": row.built_at,
+    }
