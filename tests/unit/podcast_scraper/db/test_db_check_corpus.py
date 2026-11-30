@@ -333,7 +333,7 @@ BROKEN: list[tuple[str, list[str]]] = [
             # transaction to build the row.
             "DROP INDEX corpus.documents_series_root_key",
             "INSERT INTO corpus.documents (item_id, kind, variant, version)"
-            " VALUES (:item, 'transcript', 'raw', 2)"
+            " VALUES (:item, 'transcript', 'raw', 2)",
         ],
     ),
     (
