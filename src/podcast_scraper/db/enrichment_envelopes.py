@@ -18,17 +18,9 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import and_, select
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.db.importers.corpus_enrichments import (
-    PAIRS,
-    PER_ENTITY,
-    SCORE_KEPT_IN_DETAIL,
-)
-from podcast_scraper.db.schema import (
-    enrichment_builds,
-    enrichment_outputs,
-    entities,
-    entity_pairs,
-)
+from podcast_scraper.db.importers.corpus_enrichments import PAIRS, PER_ENTITY
+from podcast_scraper.db.intents import entity_pairs_of
+from podcast_scraper.db.schema import enrichment_builds, enrichment_outputs, entities
 
 
 def _per_entity(conn: Connection, build_id: int, key: str) -> List[Dict[str, Any]]:
@@ -42,24 +34,17 @@ def _per_entity(conn: Connection, build_id: int, key: str) -> List[Dict[str, Any
     return [{key: natural_id, **dict(output or {})} for natural_id, output in rows]
 
 
-def _pairs(conn: Connection, build_id: int, enricher_id: str) -> List[Dict[str, Any]]:
+def _pairs(conn: Connection, enricher_id: str) -> List[Dict[str, Any]]:
     a_key, b_key, score_key = PAIRS[enricher_id]
-    ea, eb, p = entities.alias("ea"), entities.alias("eb"), entity_pairs
-    rows = conn.execute(
-        select(ea.c.natural_id, eb.c.natural_id, p.c.score, p.c.detail)
-        .select_from(p.join(ea, ea.c.entity_id == p.c.a).join(eb, eb.c.entity_id == p.c.b))
-        .where(p.c.build_id == build_id)
-        .order_by(p.c.position.asc().nulls_last(), p.c.a, p.c.b)
-    )
     out = []
-    for a, b, score, detail in rows:
-        rest = dict(detail or {})
-        if rest.pop("swapped", False):
-            a, b = b, a
-        pair: Dict[str, Any] = {a_key: a, b_key: b}
-        if score_key not in SCORE_KEPT_IN_DETAIL:
-            pair[score_key] = int(score) if float(score).is_integer() else float(score)
-        pair.update(rest)
+    for row in entity_pairs_of(conn, enricher_id):
+        score = float(row["score"])
+        pair: Dict[str, Any] = {
+            a_key: row["a"],
+            b_key: row["b"],
+            score_key: int(score) if score.is_integer() else score,
+        }
+        pair.update(row["detail"])
         out.append(pair)
     return out
 
@@ -85,7 +70,7 @@ def corpus_envelope(conn: Connection, enricher_id: str) -> Optional[Dict[str, An
         listed, key = PER_ENTITY[enricher_id]
         data[listed] = _per_entity(conn, build.build_id, key)
     if enricher_id in PAIRS:
-        data["pairs"] = _pairs(conn, build.build_id, enricher_id)
+        data["pairs"] = _pairs(conn, enricher_id)
     computed = build.computed_at
     return {
         "enricher_id": enricher_id,

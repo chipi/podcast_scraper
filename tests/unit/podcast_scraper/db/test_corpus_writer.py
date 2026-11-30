@@ -220,7 +220,9 @@ def test_a_replace_keeps_the_items_insights_in_the_published_insight_cluster(
         .returning(cluster_ids.c.cluster_id)
     ).scalar_one()
     conn.execute(
-        insert(clusters).values(build_id=build, cluster_id=cluster, kind="insight", label="t")
+        insert(clusters).values(
+            position=0, build_id=build, cluster_id=cluster, kind="insight", label="t"
+        )
     )
     conn.execute(
         insert(cluster_members).values(build_id=build, cluster_id=cluster, insight_id=insight)

@@ -1224,7 +1224,7 @@ def _group(conn: Connection, build: int, natural_id: str, kind: str = "storyline
     ).scalar_one()
     conn.execute(
         insert(corpus_metadata.tables["corpus.clusters"]).values(
-            build_id=build, cluster_id=cluster, kind=kind, label=natural_id
+            build_id=build, cluster_id=cluster, kind=kind, label=natural_id, position=0
         )
     )
     return cluster
@@ -1373,7 +1373,9 @@ def test_a_group_id_is_durable_across_builds_and_a_parent_is_in_the_same_build(
         .values(parent_id=parent)
     )
     conn.execute(
-        insert(clusters).values(build_id=second, cluster_id=child, kind="storyline", label="x")
+        insert(clusters).values(
+            position=0, build_id=second, cluster_id=child, kind="storyline", label="x"
+        )
     )
     with pytest.raises(sa_exc.IntegrityError, match="cluster_ids_natural_id_key"):
         _group(conn, second, "thc:agents")
@@ -2324,6 +2326,30 @@ def test_a_canonical_chain_is_refused_at_commit(conn: Connection) -> None:
     assert conn.execute(text("SELECT count(*) FROM corpus.entities")).scalar_one() == 0
 
 
+def test_pointing_at_a_committed_alias_row_is_refused_at_commit(conn: Connection) -> None:
+    """CADR-003's alias row: A and its alias Y (Y -> A) are committed; a later transaction that
+    points X at Y builds a chain and is refused at its commit (review of #2718, item 3)."""
+    a = _entity(conn, "a")
+    y = _entity(conn, "y", canonical_id=a)
+    conn.commit()
+    try:
+        _entity(conn, "x", canonical_id=y)
+        with pytest.raises(sa_exc.IntegrityError, match="not canonical"):
+            conn.commit()
+        conn.rollback()
+        assert (
+            conn.execute(
+                text("SELECT count(*) FROM corpus.entities WHERE natural_id = 'person:px'")
+            ).scalar_one()
+            == 0
+        )
+    finally:
+        conn.rollback()
+        for entity in (y, a):
+            conn.execute(text("DELETE FROM corpus.entities WHERE entity_id = :e"), {"e": entity})
+        conn.commit()
+
+
 def test_making_a_row_non_canonical_while_others_point_at_it_is_refused(conn: Connection) -> None:
     root = _entity(conn, "root")
     other = _entity(conn, "other")
@@ -2771,3 +2797,107 @@ def test_upgrade_creates_pg_trgm_only_when_it_is_missing(url: str) -> None:
         with admin.connect() as c:
             c.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
         admin.dispose()
+
+
+def test_the_integrity_revision_numbers_rows_written_before_and_keeps_a_lift_exactly(
+    url: str,
+) -> None:
+    """Rows written before corpus_0024 have no position: a pair is numbered in the order it was
+    served then (its entities' natural ids), a group by its own within build and kind, so no
+    reader's order changes. A pair's lift moves from ``detail`` (the file's value) into ``score``,
+    now double precision, so it is kept once and exactly; a downgrade puts it back."""
+    lift = 1.2345678901234
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as c:
+            command.downgrade(migrate._config("corpus", c), _BEFORE_INTEGRITY)
+            c.commit()
+            e: dict[str, int] = {}
+            build = groups = None
+            made: list[int] = []
+            try:
+                e = {n: _entity(c, n) for n in ("topic:z", "topic:a", "topic:m")}
+                build = c.execute(
+                    text(
+                        "INSERT INTO corpus.enrichment_builds (enricher_id, state) "
+                        "VALUES ('topic_cooccurrence_corpus', 'built') RETURNING build_id"
+                    )
+                ).scalar_one()
+                pairs = [("topic:z", "topic:m"), ("topic:a", "topic:z"), ("topic:a", "topic:m")]
+                for x, y in pairs:
+                    a, b = sorted((e[x], e[y]))
+                    c.execute(
+                        text(
+                            "INSERT INTO corpus.entity_pairs (build_id, enricher_id, a, b, score,"
+                            " detail) VALUES (:build, 'topic_cooccurrence_corpus', :a, :b, :lift,"
+                            " CAST(:detail AS jsonb))"
+                        ),
+                        dict(build=build, a=a, b=b, lift=lift, detail=f'{{"lift": {lift}}}'),
+                    )
+                groups = c.execute(
+                    text(
+                        "INSERT INTO corpus.cluster_builds (rule_version, state) "
+                        "VALUES ('r', 'built') RETURNING build_id"
+                    )
+                ).scalar_one()
+                for natural_id, kind in (
+                    ("tc:b", "theme"),
+                    ("tc:a", "theme"),
+                    ("thc:c", "storyline"),
+                ):
+                    cluster = c.execute(
+                        text(
+                            "INSERT INTO corpus.cluster_ids (kind, natural_id) "
+                            "VALUES (:kind, :n) RETURNING cluster_id"
+                        ),
+                        dict(kind=kind, n=natural_id),
+                    ).scalar_one()
+                    made.append(cluster)
+                    c.execute(
+                        text(
+                            "INSERT INTO corpus.clusters (build_id, cluster_id, kind, label) "
+                            "VALUES (:build, :cluster, :kind, :n)"
+                        ),
+                        dict(build=groups, cluster=cluster, kind=kind, n=natural_id),
+                    )
+                c.commit()
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.commit()
+                served = c.execute(
+                    text(
+                        "SELECT ea.natural_id, eb.natural_id, p.position, p.score, p.detail "
+                        "FROM corpus.entity_pairs p "
+                        "JOIN corpus.entities ea ON ea.entity_id = p.a "
+                        "JOIN corpus.entities eb ON eb.entity_id = p.b ORDER BY p.position"
+                    )
+                ).all()
+                assert len(served) == 3
+                assert [(r[0], r[1]) for r in served] == sorted((r[0], r[1]) for r in served)
+                assert [r[2] for r in served] == [0, 1, 2]
+                assert [(r[3], r[4]) for r in served] == [(lift, {})] * 3
+                assert c.execute(
+                    text(
+                        "SELECT i.natural_id, c.position FROM corpus.clusters c JOIN"
+                        " corpus.cluster_ids i USING (cluster_id) ORDER BY i.natural_id"
+                    )
+                ).all() == [("tc:a", 0), ("tc:b", 1), ("thc:c", 0)]
+                command.downgrade(migrate._config("corpus", c), _BEFORE_INTEGRITY)
+                c.commit()
+                assert c.execute(
+                    text("SELECT DISTINCT (detail->>'lift')::float8 FROM corpus.entity_pairs")
+                ).all() == [(lift,)]
+            finally:
+                c.rollback()
+                # Only this test's rows: the worker database is shared with the other tests.
+                for statement, ids in (
+                    ("DELETE FROM corpus.enrichment_builds WHERE build_id = ANY(:ids)", [build]),
+                    ("DELETE FROM corpus.cluster_builds WHERE build_id = ANY(:ids)", [groups]),
+                    ("DELETE FROM corpus.cluster_ids WHERE cluster_id = ANY(:ids)", made),
+                    ("DELETE FROM corpus.entities WHERE entity_id = ANY(:ids)", list(e.values())),
+                ):
+                    c.execute(text(statement), {"ids": [i for i in ids if i is not None]})
+                c.commit()
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.commit()
+    finally:
+        engine.dispose()

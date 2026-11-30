@@ -32,7 +32,7 @@ from sqlalchemy import (
     true,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, DOUBLE_PRECISION, JSONB, UUID
 
 metadata = MetaData()
 
@@ -1515,9 +1515,9 @@ clusters = Table(
     Column("cluster_id", BigInteger, nullable=False),
     Column("kind", Text, nullable=False),
     Column("label", Text, nullable=False),
-    # The group's index in its file list (super-themes: first appearance among the storylines);
-    # NULL for a row written before corpus_0024 (corpus_0024).
-    Column("position", Integer, nullable=True),
+    # The group's index in its file list (super-themes: first appearance among the storylines)
+    # (corpus_0024).
+    Column("position", Integer, nullable=False),
     Column("parent_id", BigInteger, nullable=True),
     Column("member_count", Integer, nullable=True),
     Column("anchor_entity_id", BigInteger, nullable=True),
@@ -1738,10 +1738,11 @@ entity_pairs = Table(
     Column("enricher_id", Text, nullable=False),
     Column("a", BigInteger, nullable=False),
     Column("b", BigInteger, nullable=False),
-    Column("score", REAL, nullable=False),
+    # Double precision: a lift is kept here exactly, and only here (corpus_0024).
+    Column("score", DOUBLE_PRECISION, nullable=False),
     Column("detail", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
-    # The pair's index in the envelope's ``pairs``; NULL for a row written before corpus_0024.
-    Column("position", Integer, nullable=True),
+    # The pair's index in the envelope's ``pairs`` (corpus_0024).
+    Column("position", Integer, nullable=False),
     PrimaryKeyConstraint("build_id", "a", "b", name="entity_pairs_pkey"),
     ForeignKeyConstraint(
         ["build_id"],

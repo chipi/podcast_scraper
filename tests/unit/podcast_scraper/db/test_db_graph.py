@@ -593,6 +593,7 @@ def test_nodes_carry_their_groups_and_the_slice_a_catalogue_with_their_parents(
         cluster = _one(conn, cluster_ids, kind=kind, natural_id=natural_id)
         conn.execute(
             insert(clusters).values(
+                position=0,
                 build_id=build,
                 cluster_id=cluster,
                 kind=kind,
@@ -656,7 +657,11 @@ def test_with_no_published_cluster_build_nodes_are_in_no_group(conn: Connection)
     c = Corpus(conn)
     old = _one(conn, cluster_builds, rule_version="test/1", state="retired")
     cluster = _one(conn, cluster_ids, kind="theme", natural_id="tc:old")
-    conn.execute(insert(clusters).values(build_id=old, cluster_id=cluster, kind="theme", label="x"))
+    conn.execute(
+        insert(clusters).values(
+            position=0, build_id=old, cluster_id=cluster, kind="theme", label="x"
+        )
+    )
     conn.execute(
         insert(cluster_members).values(build_id=old, cluster_id=cluster, entity_id=c.e["topic:ai"])
     )
@@ -673,6 +678,7 @@ def _groups_build(c: Corpus) -> dict[str, int]:
         cluster = _one(conn, cluster_ids, kind=kind, natural_id=natural_id)
         conn.execute(
             insert(clusters).values(
+                position=0,
                 build_id=build,
                 cluster_id=cluster,
                 kind=kind,
@@ -758,7 +764,9 @@ def test_a_group_with_more_topics_than_the_budget_still_shows_its_items(
     build = conn.execute(select(cluster_builds.c.build_id)).scalar_one()
     wide = _one(conn, cluster_ids, kind="storyline", natural_id="thc:wide")
     conn.execute(
-        insert(clusters).values(build_id=build, cluster_id=wide, kind="storyline", label="w")
+        insert(clusters).values(
+            position=0, build_id=build, cluster_id=wide, kind="storyline", label="w"
+        )
     )
     for name in ("topic:ai-2", "topic:other", "person:ann"):
         conn.execute(
@@ -839,7 +847,9 @@ def test_groups_summary_is_every_group_of_a_kind_with_children_and_link_weights(
     ).scalar_one()
     other = _one(conn, cluster_ids, kind="super_theme", natural_id="sth:y")
     conn.execute(
-        insert(clusters).values(build_id=build, cluster_id=other, kind="super_theme", label="Y")
+        insert(clusters).values(
+            position=0, build_id=build, cluster_id=other, kind="super_theme", label="Y"
+        )
     )
     a, b = sorted((made["sth:x"], other))
     conn.execute(
@@ -849,7 +859,9 @@ def test_groups_summary_is_every_group_of_a_kind_with_children_and_link_weights(
     old = _one(conn, cluster_builds, rule_version="test/1", state="retired")
     gone = _one(conn, cluster_ids, kind="super_theme", natural_id="sth:old")
     conn.execute(
-        insert(clusters).values(build_id=old, cluster_id=gone, kind="super_theme", label="old")
+        insert(clusters).values(
+            position=0, build_id=old, cluster_id=gone, kind="super_theme", label="old"
+        )
     )
     with _statements(conn) as seen:
         got = graph.groups_summary(conn, "super_theme")

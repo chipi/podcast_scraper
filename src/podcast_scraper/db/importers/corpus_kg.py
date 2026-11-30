@@ -71,7 +71,9 @@ class KgWritten:
     roles: int
     #: Edges of types no row holds, by type (``HAS_ITEM`` aside: it is rebuilt from the item and
     #: its source). Today an entity-to-entity edge (``RELATED_TO``, ``PUBLISHED_BY``): 0 in
-    #: snapshot-prod-20261129, and printed when one appears rather than dropped unseen.
+    #: snapshot-prod-20261129, and printed when one appears rather than dropped unseen. A byline
+    #: is kept as its author role only, so a byline edge with other properties counts too, as
+    #: ``PARTICIPATES_IN properties``.
     unstored: Mapping[str, int] = field(default_factory=dict)
 
 
@@ -162,6 +164,8 @@ def import_kg(
             continue
         if _is_byline(edge, rows, items):
             authors.add((str(edge["from"]), AUTHOR))
+            if set(edge.get("properties") or {}) - {"role"}:
+                unstored[f"{edge['type']} properties"] += 1
             continue
         role = EDGE_ROLES.get(str(edge.get("type")))
         if role is None:

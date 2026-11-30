@@ -84,7 +84,14 @@ def upgrade() -> None:
     ``enrichment_outputs.position``, ``entity_pairs.position`` and ``clusters.position`` keep a
     per-entity output's, a pair's and a group's index in its file list: the order is the
     enricher's ranking, so a reader serves it, not a re-sort by a guessed key (a storyline's
-    first-match sibling pick depends on it). NULL for rows written before.
+    first-match sibling pick depends on it). A pair and a group always have one: rows written
+    before are numbered in the order they were served then (a pair by its entities' natural ids,
+    a group by its own, within its build and kind), so no reader's order changes; an entity output
+    may still have none (NULL, read last).
+
+    ``entity_pairs.score`` becomes double precision, so a pair's ``lift`` is kept there exactly
+    and only there: a row written before with ``lift`` in ``detail`` takes it from there into
+    ``score`` (``detail`` held the file's value; REAL had rounded the column's).
     """
     schema = context.config.attributes["plane"]
     op.add_column(
@@ -99,6 +106,36 @@ def upgrade() -> None:
     )
     for table in ("enrichment_outputs", "entity_pairs", "clusters"):
         op.add_column(table, sa.Column("position", sa.Integer(), nullable=True), schema=schema)
+    op.execute(
+        f"UPDATE {schema}.entity_pairs p SET position = n.position FROM ("
+        "SELECT p2.build_id, p2.a, p2.b, row_number() OVER ("
+        "PARTITION BY p2.build_id ORDER BY ea.natural_id, eb.natural_id) - 1 AS position "
+        f"FROM {schema}.entity_pairs p2 "
+        f"JOIN {schema}.entities ea ON ea.entity_id = p2.a "
+        f"JOIN {schema}.entities eb ON eb.entity_id = p2.b) n "
+        "WHERE p.build_id = n.build_id AND p.a = n.a AND p.b = n.b"
+    )
+    op.execute(
+        f"UPDATE {schema}.clusters c SET position = n.position FROM ("
+        "SELECT c2.build_id, c2.cluster_id, row_number() OVER ("
+        "PARTITION BY c2.build_id, c2.kind ORDER BY i.natural_id) - 1 AS position "
+        f"FROM {schema}.clusters c2 JOIN {schema}.cluster_ids i ON i.cluster_id = c2.cluster_id) n "
+        "WHERE c.build_id = n.build_id AND c.cluster_id = n.cluster_id"
+    )
+    for table in ("entity_pairs", "clusters"):
+        op.alter_column(table, "position", nullable=False, schema=schema)
+    op.alter_column(
+        "entity_pairs",
+        "score",
+        type_=postgresql.DOUBLE_PRECISION(),
+        existing_nullable=False,
+        schema=schema,
+    )
+    op.execute(
+        f"UPDATE {schema}.entity_pairs SET score = (detail->>'lift')::double precision, "
+        "detail = detail - 'lift' WHERE enricher_id = 'topic_cooccurrence_corpus' "
+        "AND jsonb_typeof(detail->'lift') = 'number'"
+    )
     for table, name, expression in _CHECKS:
         op.create_check_constraint(name, table, expression, schema=schema)
 
@@ -183,6 +220,13 @@ def downgrade() -> None:
     op.drop_index("documents_series_root_key", table_name="documents", schema=schema)
     for table, name, _expression in reversed(_CHECKS):
         op.drop_constraint(name, table, schema=schema, type_="check")
+    op.execute(
+        f"UPDATE {schema}.entity_pairs SET detail = detail || jsonb_build_object('lift', score) "
+        "WHERE enricher_id = 'topic_cooccurrence_corpus'"
+    )
+    op.alter_column(
+        "entity_pairs", "score", type_=sa.REAL(), existing_nullable=False, schema=schema
+    )
     for table in ("clusters", "entity_pairs", "enrichment_outputs"):
         op.drop_column(table, "position", schema=schema)
     op.drop_column("item_entities", "edge_props", schema=schema)

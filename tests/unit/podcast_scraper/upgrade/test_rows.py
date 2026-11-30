@@ -1316,7 +1316,9 @@ def test_a_table_without_a_primary_key_is_refused_and_no_row_changes(
             insert(ids).values(kind="theme", natural_id="theme:t").returning(ids.c.cluster_id)
         ).scalar_one()
         conn.execute(
-            insert(clusters).values(build_id=build, cluster_id=group, kind="theme", label="T")
+            insert(clusters).values(
+                position=0, build_id=build, cluster_id=group, kind="theme", label="T"
+            )
         )
         for name in ("a", "b"):
             row = entity_row(f"topic:{name}", name)

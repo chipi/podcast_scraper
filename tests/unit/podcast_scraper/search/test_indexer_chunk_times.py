@@ -93,3 +93,11 @@ def test_a_segments_seconds_are_rounded_half_up_as_the_rows_store_them() -> None
     stamps = body_timestamps("one two three", segments) or []
     assert [(s["start_ms"], s["end_ms"]) for s in stamps] == [(1001, 3000), (3001, 4000)]
     assert stamps[0]["start_ms"] == seconds_to_ms(1.0005)
+
+
+def test_a_millisecond_time_is_rounded_half_up_on_its_own_scale() -> None:
+    """``2003.5`` ms is 2004 half-up; through seconds (``* 0.001`` then ``* 1000``) the float
+    came back as 2003.4999… and rounded to 2003 (review of #2718, item 10)."""
+    segments = [{"text": "one", "start_ms": 2003.5, "end_ms": 2007.5}]
+    stamps = body_timestamps("one", segments) or []
+    assert [(s["start_ms"], s["end_ms"]) for s in stamps] == [(2004, 2008)]

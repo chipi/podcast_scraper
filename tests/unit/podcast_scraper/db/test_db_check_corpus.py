@@ -176,6 +176,7 @@ def _corpus(conn: Connection) -> SimpleNamespace:
     ).scalar_one()
     conn.execute(
         insert(clusters).values(
+            position=0,
             build_id=build,
             cluster_id=cluster,
             kind="theme",

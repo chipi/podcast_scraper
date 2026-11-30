@@ -89,13 +89,21 @@ def _graph_state(graph: Any) -> Dict[str, Any]:
 def test_the_corpus_graph_from_rows_is_the_graph_from_the_files_with_the_corpus_dir_absent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Reconciled as the relational routes build it. The fixture's KG files predate the writer's
-    shape (kg/v3.py): they have no Source node, so the rows' graph has, beyond the files', each
-    show's source node and its HAS_ITEM (read as HAS_EPISODE) edges, and an episode's ``published_at`` carries its UTC
-    offset (and its read-view copy ``publish_date``). Everything else is equal."""
+    """The KG layer, reconciled as the relational routes build it. The GI half is not compared:
+    with an insight stage installed it still comes from the GI files through
+    ``read_hooks.graph_artifacts``, which rows replace in row 13 (Common's GI from rows), so with
+    the corpus dir absent it is empty. Both graphs are built without it, so this compares the same
+    layer whether or not Common is installed.
+
+    The fixture's KG files predate the writer's shape (kg/v3.py): they have no Source node, so the
+    rows' graph has, beyond the files', each show's source node and its HAS_ITEM (read as
+    HAS_EPISODE) edges, and an episode's ``published_at`` carries its UTC offset (and its read-view
+    copy ``publish_date``). Those are taken off; nothing else of the KG layer may differ."""
+    from podcast_scraper import read_hooks
     from podcast_scraper.search.corpus_graph import CorpusGraph
     from tests._corpus_rows import corpus_rows_settled
 
+    monkeypatch.setattr(read_hooks, "graph_artifacts", lambda *_a, **_k: ())
     missing = tmp_path / "no-corpus-here"
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     files = _graph_state(CorpusGraph.build(APP_VALIDATION_CORPUS, reconcile_hosts=True))

@@ -294,27 +294,12 @@ def ops_corpus_preprocessing(request: Request) -> dict:
 def _rows_usage() -> dict:
     """The corpus tables' footprint, each with its indexes and TOAST (a partitioned table with its
     partitions'), largest first."""
-    from sqlalchemy import text
-
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-    from podcast_scraper.db.schema import CORPUS_SCHEMA
+    from podcast_scraper.db.intents import corpus_table_sizes
 
     with read_connection(corpus_ro_engine()) as conn:
-        sizes = conn.execute(
-            text(
-                # A partitioned table holds nothing itself: it is the sum of its partitions,
-                # which are not listed apart.
-                "SELECT c.relname, CASE WHEN c.relkind = 'p' THEN (SELECT"
-                " coalesce(sum(pg_total_relation_size(t.relid)), 0)"
-                " FROM pg_partition_tree(c.oid) t WHERE t.isleaf)"
-                " ELSE pg_total_relation_size(c.oid) END FROM pg_class c"
-                " JOIN pg_namespace n ON n.oid = c.relnamespace"
-                " WHERE n.nspname = :schema AND c.relkind IN ('r', 'p') AND NOT c.relispartition"
-            ),
-            {"schema": CORPUS_SCHEMA},
-        ).all()
-    ordered = sorted(((str(name), int(size)) for name, size in sizes), key=lambda t: (-t[1], t[0]))
-    by_table: list[dict[str, Any]] = [{"path": name, "bytes": size} for name, size in ordered]
+        sizes = corpus_table_sizes(conn)
+    by_table: list[dict[str, Any]] = [{"path": name, "bytes": size} for name, size in sizes]
     return {
         "total_bytes": sum(d["bytes"] for d in by_table),
         "by_directory": by_table,

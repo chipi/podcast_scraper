@@ -387,6 +387,8 @@ def test_an_insight_cluster_member_is_its_insight_row_and_one_with_no_row_is_ref
                             "supporting_quotes": [],
                         },
                         {"insight_id": "insight:gone", "similarity_to_centroid": 0.9},
+                        # A repeated member is one member (review of #2718, item 4).
+                        {"insight_id": "insight:a", "similarity_to_centroid": 0.95},
                     ],
                 }
             ]
@@ -401,6 +403,14 @@ def test_an_insight_cluster_member_is_its_insight_row_and_one_with_no_row_is_ref
         " JOIN corpus.insights i USING (insight_id)",
     )
     assert got == [("A claim.", "false", "insight:a")]
+    counted = _rows(
+        conn,
+        "SELECT i.natural_id, c.member_count, count(m.insight_id) FROM corpus.clusters c"
+        " JOIN corpus.cluster_ids i USING (cluster_id)"
+        " JOIN corpus.cluster_members m USING (build_id, cluster_id)"
+        " GROUP BY i.natural_id, c.member_count",
+    )
+    assert counted == [("ic:a-claim", 1, 1)]
     assert (
         "search/insight_clusters.json",
         "1 members name a insight the corpus has no row for, e.g. insight:gone",

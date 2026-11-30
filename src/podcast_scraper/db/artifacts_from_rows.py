@@ -179,24 +179,18 @@ def _kg(
             },
         },
     ]
-    role_of: Dict[str, Any] = {}
     for written_id, kind, props in node_rows:
-        role_of[written_id] = props.get("role")
         nodes.append({"id": written_id, "type": _NODE_TYPE.get(kind, kind), "properties": props})
     edges: List[Dict[str, Any]] = [
         {"type": "HAS_ITEM", "from": source_node, "to": item_node, "properties": {}}
     ]
     for written_id, role, props_list in links:
-        if role == "mentions":
-            kind, target = "MENTIONS", item_node
-            written = props_list or [{}]
-        else:
-            # A row written before corpus_0024 holds no edge properties: the node's own role,
-            # which is the edge's on 5,962 of 6,113 prod edges.
-            node_role = role_of.get(written_id)
-            kind, target = "CONTRIBUTES_TO", source_node
-            written = props_list or [{"role": node_role} if node_role else {}]
-        for props in written:
+        kind, target = (
+            ("MENTIONS", item_node) if role == "mentions" else ("CONTRIBUTES_TO", source_node)
+        )
+        # The edge's properties as stored, one edge per element; none stored (a row written
+        # before corpus_0024) serves the edge with none: a reader does not infer a role.
+        for props in props_list or [{}]:
             edges.append(
                 {"from": written_id, "to": target, "type": kind, "properties": dict(props)}
             )

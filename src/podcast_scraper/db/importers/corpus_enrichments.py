@@ -156,14 +156,12 @@ def _missing(written: EnrichmentsWritten, relpath: str, what: str, missing: list
         )
 
 
-#: A paired enricher's pair keys: its two entity ids and the measure in ``entity_pairs.score``.
-#: ``lift`` stays in ``detail`` too: ``score`` is REAL (float4), which would round the file's
-#: value; an episode count is exact in it.
+#: A paired enricher's pair keys: its two entity ids and the measure in ``entity_pairs.score``
+#: (double precision, so a lift is kept exactly).
 PAIRS = {
     "guest_coappearance": ("person_a_id", "person_b_id", "episode_count"),
     "topic_cooccurrence_corpus": ("topic_a_id", "topic_b_id", "lift"),
 }
-SCORE_KEPT_IN_DETAIL = {"lift"}
 
 
 def _pairs(
@@ -176,7 +174,7 @@ def _pairs(
     if env.enricher_id not in PAIRS:
         return [], data
     a_key, b_key, score_key = PAIRS[env.enricher_id]
-    dropped = {a_key, b_key} | ({score_key} - SCORE_KEPT_IN_DETAIL)
+    dropped = {a_key, b_key, score_key}
     pairs = [
         (
             position,

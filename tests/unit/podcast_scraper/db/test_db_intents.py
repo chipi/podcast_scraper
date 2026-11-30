@@ -866,10 +866,21 @@ def test_enrichment_intents_read_the_published_builds_outputs_in_one_statement_e
     output(old, "guest_coappearance", "corpus", {"n": 1})
     output(density, "insight_density", "episode", {"d": 0.5}, item_id=item)
     output(web, "person_web", "entity", {"bio": "x"}, entity_id=a)
-    for build, x, y, score in ((live, a, b, 2.0), (live, b, c, 1.0), (old, a, c, 9.0)):
+    # (b, c) is stored with a < b but written c first ("swapped"), and listed before (a, b).
+    for build, x, y, score, position, detail in (
+        (live, a, b, 2.0, 1, {}),
+        (live, b, c, 1.0, 0, {"swapped": True, "shared": 3}),
+        (old, a, c, 9.0, 0, {}),
+    ):
         conn.execute(
             insert(entity_pairs).values(
-                build_id=build, enricher_id="guest_coappearance", a=x, b=y, score=score
+                position=position,
+                build_id=build,
+                enricher_id="guest_coappearance",
+                a=x,
+                b=y,
+                score=score,
+                detail=detail,
             )
         )
     with _statements(conn) as seen:
@@ -882,6 +893,13 @@ def test_enrichment_intents_read_the_published_builds_outputs_in_one_statement_e
     assert [(r["item_id"], r["output"]) for r in one] == [(item, {"d": 0.5})]
     assert [(r["natural_id"], r["output"]) for r in person] == [("a", {"bio": "x"})]
     assert [(r["a"], r["b"], r["score"]) for r in pairs] == [("a", "b", 2.0)]
+    # Every pair of the published build, in the enricher's order and its written orientation;
+    # "swapped" is the storage's and never leaves db/ (review of #2718, item 7).
+    every = intents.entity_pairs_of(conn, "guest_coappearance")
+    assert [(r["a"], r["b"], r["score"], r["detail"]) for r in every] == [
+        ("c", "b", 1.0, {"shared": 3}),
+        ("a", "b", 2.0, {}),
+    ]
     assert intents.corpus_enrichments(conn, []) == []
     assert [r["enricher_id"] for r in intents.corpus_enrichments(conn, ["insight_density"])] == []
     conn.rollback()
