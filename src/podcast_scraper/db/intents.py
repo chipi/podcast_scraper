@@ -372,7 +372,8 @@ def catalog_items(conn: Connection, content_types: Collection[str]) -> list[dict
 
 def item_type_attrs(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, Any]]:
     """``item_id``, ``slug`` and ``type_attrs`` (an episode's ``media_url``, ``media_type``,
-    ``media_id`` and transcript path) of these items, any ``served``: one item's media without
+    ``media_id``, episode number and licence, as ``corpus_rows._podcast_type_attrs`` writes them;
+    no transcript path) of these items, any ``served``: one item's media without
     the whole :func:`catalog_items` (the Player's audio source and detail routes). Unknown ids
     are left out. One statement."""
     keys = _keys(item_ids, "item ids")

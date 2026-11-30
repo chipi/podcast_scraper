@@ -50,7 +50,7 @@ def import_corpus_meta(conn: Connection, corpus_root: Path) -> MetaWritten:
     the caller's transaction, each in its own savepoint. A missing file writes nothing; an equal row
     (as Postgres compares JSONB) is left as it is. A file that is not JSON, holds a value JSONB
     cannot (NaN, Infinity, ``\\u0000``), or whose key already holds another value, is refused and
-    listed, and the stored row is kept."""
+    listed, and the stored row is kept. Any key written bumps ``corpus_revision``."""
     out = MetaWritten()
     root = Path(corpus_root)
     for key, relpath in CORPUS_META_FILES.items():
@@ -78,4 +78,10 @@ def import_corpus_meta(conn: Connection, corpus_root: Path) -> MetaWritten:
             out.keys.append(key)
         elif not same[0]:
             out.refused.append((relpath, f"corpus_meta {key} already holds another value"))
+    if out.keys:
+        from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+        # The catalog token reads the revision, so a reader caching a corpus_meta value on it
+        # (the Player's interest index) sees a write without reading the value per request.
+        bump_corpus_revision(conn)
     return out

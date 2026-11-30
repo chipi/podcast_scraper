@@ -110,3 +110,25 @@ def test_the_time_maps_are_not_a_corpus_meta_key(
     (root / "audio_time_maps.json").write_text("{}", "utf-8")
     assert "audio_time_maps" not in import_corpus_meta(conn, root).keys
     conn.rollback()
+
+
+def test_a_written_key_moves_the_corpus_revision_and_an_equal_one_does_not(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The catalog token reads the revision, so the Player caches the interest index on it
+    instead of reading the value per request (player, G7, 2026-11-30)."""
+    from sqlalchemy import select
+
+    from podcast_scraper.db.schema import corpus_revision
+
+    def revision() -> int:
+        return int(conn.execute(select(corpus_revision.c.revision)).scalar_one())
+
+    root = _root(tmp_path)
+    before = revision()
+    import_corpus_meta(conn, root)
+    after = revision()
+    assert after > before
+    import_corpus_meta(conn, root)
+    assert revision() == after
+    conn.rollback()
