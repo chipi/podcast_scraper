@@ -476,7 +476,8 @@ def entities_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> lis
 
 def _display_name(canonical_id: Any) -> Any:
     """The published identity build's ``display_name`` of the cluster whose canonical entity is
-    ``canonical_id`` (``cluster_id`` is the canonical's entity id), or null."""
+    ``canonical_id`` (``cluster_id`` is the canonical's entity id), or null: also null where the
+    cluster has no ``display_evidence``, an undecided display (operator, 2026-11-28)."""
     published = (
         select(identity_builds.c.build_id)
         .where(identity_builds.c.state == "published")
@@ -485,7 +486,11 @@ def _display_name(canonical_id: Any) -> Any:
     cluster = identity_clusters.alias()
     return (
         select(cluster.c.display_name)
-        .where(cluster.c.build_id == published, cluster.c.cluster_id == canonical_id)
+        .where(
+            cluster.c.build_id == published,
+            cluster.c.cluster_id == canonical_id,
+            cluster.c.display_evidence != literal({}, JSONB),
+        )
         .scalar_subquery()
     )
 
@@ -499,7 +504,10 @@ def _shown_label_of(canonical: Any) -> Any:
 def shown_label(conn: Connection, entity_ids: Collection[int]) -> dict[int, str]:
     """The one label every surface shows for a person, topic or organisation (D2.2: one thing,
     one label): the published identity build's ``identity_clusters.display_name`` of the entity's
-    canonical cluster, else the canonical entity's own ``entities.label``. An alias shows its
+    canonical cluster where its ``display_evidence`` is non-empty (a decided display), else the
+    canonical entity's own ``entities.label``. The guard keeps the operator's 2026-11-28 "match
+    files" rule for every entity type: an undecided display_name (a title added to a person, a
+    topic's punctuation) is not shown. An alias shows its
     canonical's label, never its own spelling; an entity id not in ``entities`` is left out. Ids,
     not natural ids, so a caller that already holds rows does not resolve twice. One statement,
     none for no ids."""

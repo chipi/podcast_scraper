@@ -53,7 +53,7 @@ def _people(conn: Connection) -> tuple[int, int, int]:  # noqa: F811
     canon = _typed(conn, "person:ada-lovelace", "person", "Ada Lovelace")
     alias = _typed(conn, "person:ada", "person", "ada", canonical_id=canon)
     build = _build(conn, "published")
-    conn.execute(insert(identity_clusters).values(_named(build, canon, "Ada, Countess", {})))
+    conn.execute(insert(identity_clusters).values(_named(build, canon, "Ada, Countess", {"rule": "t"})))
     return canon, alias, build
 
 
@@ -75,6 +75,32 @@ def test_shown_label_is_the_published_display_name_of_the_canonical_else_its_lab
         plain: "Rome",
     }
     assert intents.shown_label(conn, []) == {}
+    conn.rollback()
+
+
+def test_shown_label_uses_a_display_name_only_where_it_is_a_decided_display(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Operator, 2026-11-28 ("match files"): a cluster's display_name with no display_evidence
+    is the ledger's default spelling, not a decided display; the canonical's label shows."""
+    undecided = _typed(conn, "person:x", "person", "X")
+    decided = _typed(conn, "person:y", "person", "Y")
+    topic = _typed(conn, "topic:t", "topic", "Tea Time")
+    build = _build(conn, "published")
+    conn.execute(
+        insert(identity_clusters).values(
+            [
+                _named(build, undecided, "Prof X", {}),
+                _named(build, decided, "Prof Y", {"rule": "title"}),
+                _named(build, topic, "Tea time.", {}, scope="topic"),
+            ]
+        )
+    )
+    assert intents.shown_label(conn, [undecided, decided, topic]) == {
+        undecided: "X",
+        decided: "Prof Y",
+        topic: "Tea Time",
+    }
     conn.rollback()
 
 
@@ -104,7 +130,7 @@ def test_one_person_has_one_label_on_every_intent(conn: Connection) -> None:  # 
         canonical_id=bob,
     )
     build = _build(conn, "published")
-    conn.execute(insert(identity_clusters).values(_named(build, bob, "Robert Bobson", {})))
+    conn.execute(insert(identity_clusters).values(_named(build, bob, "Robert Bobson", {"rule": "t"})))
     item, _ = c.items["1"]
     conn.execute(
         text("UPDATE corpus.evidence SET speaker_id = :s WHERE natural_id = 'quote:1'"),
@@ -466,7 +492,7 @@ def test_person_group_members_count_each_written_members_shown_items(
     )
     c.e["person:bob-2"] = bob_2
     build = _build(conn, "published")
-    conn.execute(insert(identity_clusters).values(_named(build, c.e["person:bob"], "Bob B.", {})))
+    conn.execute(insert(identity_clusters).values(_named(build, c.e["person:bob"], "Bob B.", {"rule": "t"})))
     c.mention(c.items["1"][0], "person:bob")
     c.mention(c.items["1"][0], "person:bob-2")
     c.mention(c.items["2"][0], "person:bob-2")
