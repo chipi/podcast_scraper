@@ -456,7 +456,12 @@ def _placeholder_canonical_speakers(conn: Connection) -> list[int]:
     test (D2.1), ``is_unresolved_speaker_placeholder`` on the canonical entity's id and label.
     Every projection that ranks speakers uses it, so persons/top and a topic's perspectives agree
     on who is a person. The test is the file code's own predicate in Python, not a copy of its
-    patterns in SQL, so the two cannot drift; it reads one row per distinct canonical speaker."""
+    patterns in SQL, so the two cannot drift; it reads one row per distinct canonical speaker.
+
+    The question here is "is this a corpus-identified person, for corpus rankings?": an
+    episode-scoped placeholder, judged by its id, is not one. ``intents._attribute`` asks the
+    other question, "is the speaker named?", and counts an episode-scoped "Ilya" as named. The
+    two differ on purpose."""
     from podcast_scraper.graph_id_utils import is_unresolved_speaker_placeholder
 
     sp, k = entities.alias("cs"), entities.alias("ck")

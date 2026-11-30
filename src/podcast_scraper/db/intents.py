@@ -772,7 +772,12 @@ def _attribute(row: dict[str, Any]) -> None:
     real name (``person:unresolved-ilya-...``, "Ilya"), as in Common's rule. An insight is
     unattributed when GI marked it not surfaceable, or when no quote names a speaker and at least
     one carries a raw label. Common reads
-    ``attributed`` and does not recompute it."""
+    ``attributed`` and does not recompute it.
+
+    The question here is "is the speaker named?", not "is this a corpus-identified person?": an
+    episode-scoped "Ilya" is named, so the quote is attributed to them. The projections ask the
+    other question (``projections._placeholder_canonical_speakers``: for corpus rankings, an
+    episode-scoped placeholder by id is excluded). The two differ on purpose."""
     named = raw = 0
     for quote in row["quotes"]:
         quote.pop("canonical_natural_id")
