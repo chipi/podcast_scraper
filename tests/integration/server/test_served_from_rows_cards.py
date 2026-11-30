@@ -21,7 +21,7 @@ from podcast_scraper.server.app import create_app  # noqa: E402
 from podcast_scraper.server.content_source import row_to_summary  # noqa: E402
 from tests.integration.conftest import APP_VALIDATION_CORPUS  # noqa: E402
 
-pytestmark = [pytest.mark.integration]
+pytestmark = [pytest.mark.integration, pytest.mark.app]
 
 
 @pytest.fixture()
