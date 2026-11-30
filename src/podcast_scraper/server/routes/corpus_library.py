@@ -140,6 +140,20 @@ def _episode_enrichments_available_by_item(
     }
 
 
+def _row_enrichments_available(
+    corpus_root: Path, row: Any, available: Optional[dict[int, dict[str, bool]]]
+) -> dict[str, bool]:
+    """One row's ``enrichments_available``: served from rows (``available`` given) the rows'
+    answer, none for a row without an item or without outputs, never a probe of the files; from
+    files, :func:`_resolve_episode_enrichments_available`."""
+    if available is None:
+        return _resolve_episode_enrichments_available(corpus_root, row.metadata_relative_path)
+    none = {eid: False for eid in episode_scope_enricher_ids()}
+    if row.item_id is None:
+        return none
+    return available.get(row.item_id, none)
+
+
 def _safe_metadata_path_str(base: Path, relpath: str) -> str:
     rel = relpath.strip().replace("\\", "/")
     if not rel or rel.startswith("/"):
@@ -566,11 +580,7 @@ def corpus_episodes(
             kg_relative_path=r.kg_relative_path or "",
             has_gi=r.has_gi,
             has_kg=r.has_kg,
-            enrichments_available=(
-                available[r.item_id]
-                if available is not None and r.item_id is not None
-                else _resolve_episode_enrichments_available(root, r.metadata_relative_path)
-            ),
+            enrichments_available=_row_enrichments_available(root, r, available),
         )
         for r, pills in zip(page_rows, pills_by_row)
     ]
