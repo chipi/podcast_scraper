@@ -80,41 +80,49 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
         )
     }
     nodes_of: Dict[int, List[Tuple[str, str, Dict[str, Any]]]] = {}
-    for item_id, written_id, kind, props in conn.execute(
-        select(item_nodes.c.item_id, entities.c.natural_id, entities.c.type, item_nodes.c.props)
+    # Every edge's and byline's entity is one of the item's nodes (corpus_kg refuses an edge from
+    # no node and writes a node for each entity), so the edges and bylines are read alone and named
+    # from the nodes. Joined in SQL, a planner on stale statistics nested three loops over them:
+    # 15.9 s for 754 edges (auto_explain, 2026-11-30).
+    node_of: Dict[Tuple[int, int], Tuple[int, str]] = {}
+    for item_id, entity_id, position, written_id, kind, props in conn.execute(
+        select(
+            item_nodes.c.item_id,
+            item_nodes.c.entity_id,
+            item_nodes.c.position,
+            entities.c.natural_id,
+            entities.c.type,
+            item_nodes.c.props,
+        )
         .join(entities, entities.c.entity_id == item_nodes.c.entity_id)
         .where(item_nodes.c.item_id.in_(keys))
         .order_by(item_nodes.c.item_id, item_nodes.c.position)
     ):
         nodes_of.setdefault(item_id, []).append((str(written_id), str(kind), dict(props or {})))
-    links_of: Dict[int, List[Tuple[str, str]]] = {}
-    for item_id, written_id, role in conn.execute(
-        select(item_entities.c.item_id, entities.c.natural_id, item_entities.c.role)
-        .join(entities, entities.c.entity_id == item_entities.c.entity_id)
-        .join(
-            item_nodes,
-            and_(
-                item_nodes.c.item_id == item_entities.c.item_id,
-                item_nodes.c.entity_id == item_entities.c.entity_id,
-            ),
-        )
-        .where(
+        node_of[(item_id, entity_id)] = (position, str(written_id))
+    links: List[Tuple[int, int, str, str]] = []
+    for item_id, entity_id, role in conn.execute(
+        select(item_entities.c.item_id, item_entities.c.entity_id, item_entities.c.role).where(
             and_(
                 item_entities.c.item_id.in_(keys),
                 item_entities.c.role.in_(("mentions", "contributes_to")),
             )
         )
-        .order_by(item_entities.c.item_id, item_nodes.c.position, item_entities.c.role)
     ):
-        links_of.setdefault(item_id, []).append((str(written_id), str(role)))
+        position, written_id = node_of[(item_id, entity_id)]
+        links.append((item_id, position, str(role), written_id))
+    links_of: Dict[int, List[Tuple[str, str]]] = {}
+    for item_id, _position, role, written_id in sorted(links):
+        links_of.setdefault(item_id, []).append((written_id, role))
     authors_of: Dict[int, List[str]] = {}
-    for item_id, written_id in conn.execute(
-        select(person_roles.c.item_id, entities.c.natural_id)
-        .join(entities, entities.c.entity_id == person_roles.c.person_id)
-        .where(and_(person_roles.c.item_id.in_(keys), person_roles.c.role == "author"))
-        .order_by(person_roles.c.item_id, entities.c.natural_id)
+    for item_id, person_id in conn.execute(
+        select(person_roles.c.item_id, person_roles.c.person_id).where(
+            and_(person_roles.c.item_id.in_(keys), person_roles.c.role == "author")
+        )
     ):
-        authors_of.setdefault(item_id, []).append(str(written_id))
+        authors_of.setdefault(item_id, []).append(node_of[(item_id, person_id)][1])
+    for names in authors_of.values():
+        names.sort()
     out: Dict[int, Dict[str, Any]] = {}
     for item_id, item in items.items():
         if item_id in nodes_of:

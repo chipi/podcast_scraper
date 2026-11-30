@@ -1,13 +1,14 @@
-"""An item's KG artifact rebuilt from rows, against its file, over the whole app-validation corpus.
+"""An item's KG artifact rebuilt from rows, against its file, over the whole app-validation corpus,
+and the corpus graph built from it.
 
-First a measurement (database, 2026-11-30): every difference between the file and the rebuild,
-by kind, so what the rows do not keep is listed before the viewer graph and the corpus graph read
-the rebuild.
+Not rebuilt, as nothing served reads them (database, 2026-11-30): the ``extraction`` block and the
+edges' order. The fixture's KG files predate the writer's shape (``kg/v3.py``): they hold no
+Source node, no HAS_ITEM edge and no edge ``properties``, and ``published_at`` with no offset
+(stored as UTC). Those are taken off the rebuild before comparing; nothing else may differ.
 """
 
 from __future__ import annotations
 
-import collections
 import json
 from pathlib import Path
 from typing import Any, Dict, List
@@ -35,37 +36,25 @@ def _differences(path: str, a: Any, b: Any, out: List[str]) -> None:
         out.append(f"differs {path}")
 
 
-def _kg_differences(file_kg: Dict[str, Any], rows_kg: Dict[str, Any]) -> List[str]:
-    out: List[str] = []
-    top = {k: v for k, v in file_kg.items() if k not in ("nodes", "edges")}
-    _differences("", top, {k: v for k, v in rows_kg.items() if k not in ("nodes", "edges")}, out)
-    f_nodes, r_nodes = file_kg.get("nodes") or [], rows_kg.get("nodes") or []
-    if [n.get("id") for n in f_nodes] != [n.get("id") for n in r_nodes]:
-        out.append("differs nodes order or ids")
-    by_id = {n.get("id"): n for n in r_nodes}
-    for n in f_nodes:
-        r = by_id.get(n.get("id"))
-        if r is None:
-            out.append(f"missing node of type {n.get('type')}")
-            continue
-        _differences(f"node[{n.get('type')}]", n, r, out)
-    f_edges = {json.dumps(e, sort_keys=True) for e in file_kg.get("edges") or []}
-    r_edges = {json.dumps(e, sort_keys=True) for e in rows_kg.get("edges") or []}
-    for e in sorted(f_edges - r_edges):
-        out.append(f"missing edge {json.loads(e).get('type')}")
-    for e in sorted(r_edges - f_edges):
-        out.append(f"extra edge {json.loads(e).get('type')}")
-    if [json.dumps(e, sort_keys=True) for e in file_kg.get("edges") or []] != [
-        json.dumps(e, sort_keys=True) for e in rows_kg.get("edges") or []
-    ] and f_edges == r_edges:
-        out.append("differs edge order")
+def _as_fixture_shape(rows_kg: Dict[str, Any]) -> Dict[str, Any]:
+    """The rebuild with what the fixture's older shape lacks taken off (see the module doc)."""
+    out = json.loads(json.dumps(rows_kg))
+    out["nodes"] = [n for n in out["nodes"] if n["type"] != "Source"]
+    out["edges"] = [e for e in out["edges"] if e["type"] != "HAS_ITEM"]
+    for e in out["edges"]:
+        if not e.get("properties"):
+            e.pop("properties", None)
+    for n in out["nodes"]:
+        props = n["properties"]
+        if n["type"] == "ContentItem" and props.get("published_at", "").endswith("+00:00"):
+            props["published_at"] = props["published_at"][: -len("+00:00")]
     return out
 
 
-def test_measure_every_items_kg_from_rows_against_its_file(
+def test_every_items_kg_from_rows_is_its_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from podcast_scraper.db.artifacts_from_rows import kg_from_rows
+    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from tests._corpus_rows import corpus_rows_settled
 
@@ -73,28 +62,20 @@ def test_measure_every_items_kg_from_rows_against_its_file(
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         rows = [r for r in catalog_cache.cached_catalog(tmp_path / "none") if r.kg_relative_path]
-    counts: collections.Counter = collections.Counter()
-    examples: Dict[str, str] = {}
-    compared = 0
     with read_connection(corpus_ro_engine()) as conn:
-        for r in rows:
-            file_path = APP_VALIDATION_CORPUS / r.kg_relative_path
-            if not file_path.is_file() or r.item_id is None:
-                continue
-            file_kg = json.loads(file_path.read_text(encoding="utf-8"))
-            rebuilt = kg_from_rows(conn, r.item_id)
-            compared += 1
-            if rebuilt is None:
-                counts["no rebuild"] += 1
-                continue
-            for d in set(_kg_differences(file_kg, rebuilt)):
-                counts[d] += 1
-                examples.setdefault(d, r.kg_relative_path)
-    report = [f"compared {compared} KG files"] + [
-        f"{n:4d}  {d}   e.g. {examples.get(d, '')}" for d, n in counts.most_common()
-    ]
-    print("\n".join(report))
-    assert compared > 0
+        built = kg_artifacts_from_rows(conn, [r.item_id for r in rows if r.item_id is not None])
+    assert len(rows) == len(built) == 55
+    differ = []
+    for r in rows:
+        file_kg = json.loads((APP_VALIDATION_CORPUS / r.kg_relative_path).read_text("utf-8"))
+        file_kg.pop("extraction")
+        rebuilt = _as_fixture_shape(built[r.item_id])
+        key = lambda e: json.dumps(e, sort_keys=True)  # noqa: E731 - edge order is not kept
+        file_kg["edges"] = sorted(file_kg["edges"], key=key)
+        rebuilt["edges"] = sorted(rebuilt["edges"], key=key)
+        if rebuilt != file_kg:
+            differ.append(r.kg_relative_path)
+    assert differ == []
 
 
 def _graph_state(graph: Any) -> Dict[str, Any]:
