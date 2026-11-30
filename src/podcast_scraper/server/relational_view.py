@@ -1095,34 +1095,6 @@ def _cluster_member_topic_ids(
     return label, sorted(members)
 
 
-def _perspective_groups(
-    root: Path,
-    topic_ids: Sequence[str],
-    *,
-    keep_episode_ids: set[str] | None,
-    slug_by_episode: dict[str, str],
-) -> list[dict[str, Any]]:
-    """The topics' insights grouped by speaker: served from rows, built from the insight rows
-    (``rows_perspectives``), else the insight stage's walk over the corpus files."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if corpus_served_from_rows():
-        from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-        from podcast_scraper.server import rows_perspectives
-
-        with read_connection(corpus_ro_engine()) as conn:
-            return rows_perspectives.topic_perspectives(
-                conn,
-                topic_ids,
-                cached_catalog(root),
-                keep_episode_ids=keep_episode_ids,
-                slug_by_episode=slug_by_episode,
-            )
-    return read_hooks.topic_perspectives(
-        root, topic_ids, keep_episode_ids=keep_episode_ids, slug_by_episode=slug_by_episode
-    )
-
-
 def build_cluster_perspectives(
     root: Path,
     cluster_id: str,
@@ -1156,7 +1128,7 @@ def build_cluster_perspectives(
             if r.episode_id and slug_for_row(r) in mine_slugs
         }
     slug_by_episode = {r.episode_id: slug_for_row(r) for r in cached_catalog(root) if r.episode_id}
-    groups = _perspective_groups(
+    groups = read_hooks.topic_perspectives(
         root, members, keep_episode_ids=keep, slug_by_episode=slug_by_episode
     )
     if not groups:
@@ -1315,7 +1287,7 @@ def build_topic_perspectives(
         keep = {r.episode_id for r in rows if r.episode_id and slug_for_row(r) in mine_slugs}
     # episode id -> slug, so each perspective insight can carry a jump-to-moment link (#2032).
     slug_by_episode = {r.episode_id: slug_for_row(r) for r in cached_catalog(root) if r.episode_id}
-    groups = _perspective_groups(
+    groups = read_hooks.topic_perspectives(
         root, [topic_id], keep_episode_ids=keep, slug_by_episode=slug_by_episode
     )
     if not groups:
