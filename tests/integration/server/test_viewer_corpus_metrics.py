@@ -273,3 +273,33 @@ def test_served_from_rows_the_run_summary_document_is_its_corpus_meta_row(
     stored["corpus_run_summary"] = ["not", "an", "object"]
     assert client.get(url, params={"path": str(missing)}).status_code == 500
     assert not missing.exists()
+
+
+def test_served_from_rows_the_manifest_document_is_its_corpus_meta_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As the run summary, but a corpus with no manifest is a normal state: ``null``, not 404."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+
+    missing = tmp_path / "no-corpus-here"
+    stored: dict = {}
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(
+        intents,
+        "corpus_meta_values",
+        lambda _conn, keys: {
+            k: {"value": stored[k], "updated_at": None} for k in keys if k in stored
+        },
+    )
+    client = TestClient(create_app(missing, static_dir=False), raise_server_exceptions=False)
+    url = "/api/corpus/documents/manifest"
+
+    none = client.get(url, params={"path": str(missing)})
+    assert (none.status_code, none.json()) == (200, None)
+    stored["corpus_manifest"] = {"schema_version": "1.0.0", "feeds": [{"stable_feed_dir": "f1"}]}
+    ok = client.get(url, params={"path": str(missing)})
+    assert (ok.status_code, ok.json()) == (200, stored["corpus_manifest"])
+    stored["corpus_manifest"] = "not an object"
+    assert client.get(url, params={"path": str(missing)}).status_code == 500
+    assert not missing.exists()
