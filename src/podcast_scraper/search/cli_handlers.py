@@ -9,15 +9,21 @@ import os
 from argparse import Namespace
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, cast, Dict, List, Optional, Sequence, Tuple
+from typing import Any, cast, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from podcast_scraper import config
-from podcast_scraper.grounded_insights_view import gi_read_view
 from podcast_scraper.search.corpus_scope import (
     discover_metadata_files,
     gi_map_lookup_key_from_vector_meta,
     index_fingerprint_scope_key,
     normalize_feed_id,
+)
+from podcast_scraper.search.episode_gi import (
+    episode_gi,
+    is_rows,
+    speaker_ids,
+    topic_key,
+    topic_keys,
 )
 from podcast_scraper.search.indexer import _scope_display_titles, index_corpus
 from podcast_scraper.search.protocol import SearchResult
@@ -268,10 +274,15 @@ def _quotes_for_insight(
     return quotes
 
 
-def _speaker_matches(sid: Any, key: str, id_map: Optional[Dict[str, str]]) -> bool:
-    """A speaker scope matches the id, or its group's canonical id."""
+def _speaker_matches(
+    sid: Any, key: str, id_map: Optional[Dict[str, str]], rows: bool = False
+) -> bool:
+    """A speaker scope matches the id, or its group's canonical id; served from rows, where a
+    quote names the canonical only, also every id joined to it."""
     if not isinstance(sid, str):
         return False
+    if rows:
+        return any(key in i.lower() for i in speaker_ids(sid, id_map))
     canonical = (id_map or {}).get(sid) or ""
     return key in sid.lower() or (bool(canonical) and key in canonical.lower())
 
@@ -281,10 +292,11 @@ def _insight_passes_speaker_filter(
     insight_id: str,
     speaker_key: str,
     id_map: Optional[Dict[str, str]] = None,
+    rows: bool = False,
 ) -> bool:
     key = speaker_key.lower()
     for q in _quotes_for_insight(artifact, insight_id):
-        if _speaker_matches(q.get("speaker_id"), key, id_map):
+        if _speaker_matches(q.get("speaker_id"), key, id_map, rows):
             return True
     return False
 
@@ -292,30 +304,28 @@ def _insight_passes_speaker_filter(
 def _quote_hit_passes_speaker_filter(
     meta: Dict[str, Any],
     key: str,
-    gi_by_episode: Dict[str, Path],
+    gi_by_episode: Mapping[str, Any],
     id_map: Optional[Dict[str, str]] = None,
 ) -> bool:
     # The LanceDB aux table stores no speaker_id, so a quote hit from the hybrid path carries
     # none: the speaker is read from the episode's GI, as the insight branch does.
-    if _speaker_matches(meta.get("speaker_id"), key, id_map):
+    rows = is_rows(gi_by_episode)
+    if _speaker_matches(meta.get("speaker_id"), key, id_map, rows):
         return True
-    ep, qid = meta.get("episode_id"), meta.get("source_id")
-    gpath = gi_by_episode.get(ep) if isinstance(ep, str) else None
-    if not isinstance(qid, str) or not gpath or not gpath.is_file():
-        return False
-    try:
-        art = cast(Dict[str, Any], gi_read_view(json.loads(gpath.read_text(encoding="utf-8"))))
-    except json.JSONDecodeError:
+    qid = meta.get("source_id")
+    art = episode_gi(gi_by_episode, meta.get("episode_id"))
+    if not isinstance(qid, str) or art is None:
         return False
     for n in art.get("nodes") or []:
         if isinstance(n, dict) and n.get("id") == qid and n.get("type") == "Quote":
-            if _speaker_matches((n.get("properties") or {}).get("speaker_id"), key, id_map):
+            sid = (n.get("properties") or {}).get("speaker_id")
+            if _speaker_matches(sid, key, id_map, rows):
                 return True
     return any(
         isinstance(e, dict)
         and e.get("type") == "SPOKEN_BY"
         and e.get("from") == qid
-        and _speaker_matches(e.get("to"), key, id_map)
+        and _speaker_matches(e.get("to"), key, id_map, rows)
         for e in art.get("edges") or []
     )
 
@@ -323,39 +333,25 @@ def _quote_hit_passes_speaker_filter(
 def _insight_passes_topic_filter(
     artifact: Dict[str, Any],
     insight_id: str,
-    topic_key: str,
+    topic_substr: str,
+    group_labels: Optional[Mapping[str, Sequence[str]]] = None,
 ) -> bool:
-    """True when the insight ABOUTs a topic whose id or label contains ``topic_key``.
+    """True when the insight ABOUTs a topic whose id or label (or, given, a label of its
+    canonical group) contains ``topic_substr``, compared as :func:`topic_key`s.
 
     Server-side equivalent of the client-side filter that shipped in the Search v3
     §S1 merge; folds SearchTopicChip out of client-side-only territory.
     """
-    key = topic_key.lower()
-    topic_ids: set[str] = set()
+    key = topic_key(topic_substr)
+    topic_ids: List[str] = []
     for e in artifact.get("edges", []) or []:
         if not isinstance(e, dict):
             continue
         if e.get("type") == "ABOUT" and e.get("from") == insight_id:
             to = e.get("to")
-            if isinstance(to, str) and to.startswith("topic:"):
-                topic_ids.add(to)
-    if not topic_ids:
-        return False
-    for nid in topic_ids:
-        if key in nid.lower():
-            return True
-    for n in artifact.get("nodes", []) or []:
-        if not isinstance(n, dict):
-            continue
-        if n.get("id") not in topic_ids:
-            continue
-        props = n.get("properties")
-        if isinstance(props, dict):
-            for field in ("label", "name", "display_name"):
-                v = props.get(field)
-                if isinstance(v, str) and key in v.lower():
-                    return True
-    return False
+            if isinstance(to, str) and to.startswith("topic:") and to not in topic_ids:
+                topic_ids.append(to)
+    return any(key in k for k in topic_keys(artifact, topic_ids, group_labels))
 
 
 def _parse_since(s: str) -> Optional[datetime]:
@@ -375,7 +371,7 @@ def _hit_passes_cli_filters(
     topic_substr: Optional[str] = None,
     episode_id: Optional[str] = None,
     grounded_only: bool,
-    gi_by_episode: Dict[str, Path],
+    gi_by_episode: Mapping[str, Any],
     id_map: Optional[Dict[str, str]] = None,
 ) -> bool:
     meta = hit.metadata
@@ -417,20 +413,12 @@ def _hit_passes_cli_filters(
             return False
 
     if speaker_substr and meta.get("doc_type") == "insight":
-        ep = meta.get("episode_id")
-        if not isinstance(ep, str):
-            return False
-        gpath = gi_by_episode.get(ep)
-        if not gpath or not gpath.is_file():
-            return False
-        try:
-            art = cast(Dict[str, Any], gi_read_view(json.loads(gpath.read_text(encoding="utf-8"))))
-        except json.JSONDecodeError:
-            return False
+        art = episode_gi(gi_by_episode, meta.get("episode_id"))
         src = meta.get("source_id")
-        if not isinstance(src, str):
+        if art is None or not isinstance(src, str):
             return False
-        if not _insight_passes_speaker_filter(art, src, speaker_substr, id_map):
+        rows = is_rows(gi_by_episode)
+        if not _insight_passes_speaker_filter(art, src, speaker_substr, id_map, rows):
             return False
 
     # Topic substring filter (extracted to keep complexity below flake8's C901 ceiling).
@@ -443,7 +431,7 @@ def _hit_passes_cli_filters(
 def _hit_passes_topic_filter(
     meta: Dict[str, Any],
     topic_substr: str,
-    gi_by_episode: Dict[str, Path],
+    gi_by_episode: Mapping[str, Any],
 ) -> bool:
     """Topic filter branch for _hit_passes_cli_filters (Search v3 §S1 follow-up).
 
@@ -455,24 +443,18 @@ def _hit_passes_topic_filter(
     if dt == "kg_topic":
         src = meta.get("source_id")
         label = meta.get("topic_label") or meta.get("label") or ""
-        key = topic_substr.lower()
+        key = topic_key(topic_substr)
         return bool(
-            (isinstance(src, str) and key in src.lower())
-            or (isinstance(label, str) and key in label.lower())
+            (isinstance(src, str) and key in topic_key(src))
+            or (isinstance(label, str) and key in topic_key(label))
         )
     if dt == "insight":
-        ep = meta.get("episode_id")
         src = meta.get("source_id")
-        if not isinstance(ep, str) or not isinstance(src, str):
+        art = episode_gi(gi_by_episode, meta.get("episode_id"))
+        if art is None or not isinstance(src, str):
             return False
-        gpath = gi_by_episode.get(ep)
-        if not gpath or not gpath.is_file():
-            return False
-        try:
-            art = cast(Dict[str, Any], gi_read_view(json.loads(gpath.read_text(encoding="utf-8"))))
-        except json.JSONDecodeError:
-            return False
-        return _insight_passes_topic_filter(art, src, topic_substr)
+        group_labels = getattr(gi_by_episode, "topic_labels", None)
+        return _insight_passes_topic_filter(art, src, topic_substr, group_labels)
     # Segments / quotes / aux rows don't carry topic linkage; drop when set (same shape as speaker).
     return False
 
@@ -521,7 +503,7 @@ def _backfill_display_titles_from_corpus(
 
 def _enrich_hit(
     hit: SearchResult,
-    gi_by_episode: Dict[str, Path],
+    gi_by_episode: Mapping[str, Any],
     *,
     metadata_relpath_by_scope: Optional[Dict[str, str]] = None,
     corpus_root: Optional[Path] = None,
@@ -566,19 +548,12 @@ def _enrich_hit(
     src = meta.get("source_id")
     if not isinstance(ep, str) or not isinstance(src, str):
         return row
-    gpath = gi_by_episode.get(ep)
-    if not gpath or not gpath.is_file():
-        return row
-    key = str(gpath)
-    if docs is not None and key in docs:
-        art = docs[key]
+    if docs is not None and ep in docs:
+        art = docs[ep]
     else:
-        try:
-            art = cast(Dict[str, Any], gi_read_view(json.loads(gpath.read_text(encoding="utf-8"))))
-        except json.JSONDecodeError:
-            art = None
+        art = episode_gi(gi_by_episode, ep)
         if docs is not None:
-            docs[key] = art
+            docs[ep] = art
     if not isinstance(art, dict):
         return row
     row["supporting_quotes"] = _quotes_for_insight(art, src, people)

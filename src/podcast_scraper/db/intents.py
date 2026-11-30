@@ -2142,3 +2142,21 @@ def items_with_cluster_topic(conn: Connection) -> set[int]:
         )
     )
     return {int(item_id) for (item_id,) in conn.execute(statement).all()}
+
+
+def topic_group_labels(conn: Connection) -> dict[str, list[str]]:
+    """Each topic's written id to the labels of every topic in its canonical's group (itself
+    included), sorted: a topic scope matched against a topic finds it by any of its group's
+    spellings (search's topic filter served from rows; database, 2026-11-30: a topic is its
+    canonical group). One statement."""
+    member = entities.alias("member")
+    statement = (
+        select(entities.c.natural_id, member.c.label)
+        .join(member, member.c.canonical_id == entities.c.canonical_id)
+        .where(entities.c.type == "topic", member.c.type == "topic")
+    )
+    out: dict[str, set[str]] = {}
+    for natural_id, label in conn.execute(statement).all():
+        if label:
+            out.setdefault(natural_id, set()).add(label)
+    return {natural_id: sorted(labels) for natural_id, labels in out.items()}

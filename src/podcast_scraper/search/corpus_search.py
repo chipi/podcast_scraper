@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import collections
-import json
 import logging
 import re
 from dataclasses import dataclass, field
@@ -17,6 +16,7 @@ from typing import (
     Dict,
     Iterator,
     List,
+    Mapping,
     NamedTuple,
     Optional,
     Sequence,
@@ -25,13 +25,22 @@ from typing import (
 )
 
 from podcast_scraper import perf_cache, read_hooks
-from podcast_scraper.grounded_insights_view import gi_read_view
 from podcast_scraper.search.cli_handlers import (
     _enrich_hit,
     _hit_passes_cli_filters,
     _metadata_relpath_by_scope_from_corpus,
     _parse_since,
     merged_episode_gi_paths,
+)
+from podcast_scraper.search.episode_gi import (
+    file_gi_paths,
+    gi_view,
+    is_rows,
+    rows_episode_gi,
+    shown_insight_ids,
+    speaker_ids,
+    topic_key,
+    topic_keys,
 )
 from podcast_scraper.search.groupings import (
     load_theme_enrichment_map,
@@ -304,7 +313,7 @@ def _visible_in(visible: Container[Any], episode_id: str) -> Callable[[str], boo
 def _enrich_lift_and_slice(
     filtered: List[SearchResult],
     output_dir: Path,
-    gi_cache: Dict[str, Path],
+    gi_cache: Mapping[str, Any],
     rel_by_scope: Dict[str, str],
     *,
     top_k: int,
@@ -332,10 +341,12 @@ def _enrich_lift_and_slice(
         ]
         # Before the lift, so a lifted hit is lifted from the text it serves.
         enriched = _hydrate_transcript_hits(enriched)
+        # The lift reads GI files itself: served from rows it has none and lifts nothing until
+        # its hook takes the GI map (plan rows 19 and 13).
         read_hooks.lift_transcript_hits(
             enriched,
             output_dir,
-            gi_cache,
+            file_gi_paths(gi_cache),
             visible_for=None if visible is None else partial(_visible_in, visible),
             people=people,
         )
@@ -412,8 +423,8 @@ class _InsightScope(NamedTuple):
     #: ``speaker_id`` of every Quote it is SUPPORTED_BY, lowercased
     #: (``_insight_passes_speaker_filter``).
     speakers: tuple[str, ...]
-    #: Every ``topic:`` id it is ABOUT, and those topics' label / name / display_name, lowercased
-    #: (``_insight_passes_topic_filter``).
+    #: Every ``topic:`` id it is ABOUT, and those topics' label / name / display_name (served from
+    #: rows also their groups' labels), as ``topic_key``s (``_insight_passes_topic_filter``).
     topics: tuple[str, ...]
     #: Whether the episode view shows it (``insights_from_gi``'s default call):
     #: search returns only what the episode view shows.
@@ -421,12 +432,15 @@ class _InsightScope(NamedTuple):
 
 
 def _insight_scopes_from_gi(
-    episode_id: str, artifact: Dict[str, Any], id_map: Optional[Dict[str, str]] = None
+    episode_id: str,
+    artifact: Dict[str, Any],
+    id_map: Optional[Dict[str, str]] = None,
+    *,
+    rows: bool = False,
+    group_labels: Optional[Mapping[str, Sequence[str]]] = None,
 ) -> List[_InsightScope]:
-    from podcast_scraper.read_hooks import insights_from_gi
-
     nodes = {n.get("id"): n for n in artifact.get("nodes") or [] if isinstance(n, dict)}
-    shown = {i.id for i in insights_from_gi(artifact)}
+    shown = shown_insight_ids(artifact, rows)
     quotes_of: Dict[Any, List[Any]] = {}
     topics_of: Dict[Any, List[str]] = {}
     for e in artifact.get("edges") or []:
@@ -441,32 +455,27 @@ def _insight_scopes_from_gi(
     for nid, node in nodes.items():
         if node.get("type") != "Insight" or not isinstance(nid, str):
             continue
-        speakers = []
+        speakers: List[str] = []
         for qid in quotes_of.get(nid, []):
             q = nodes.get(qid)
             sid = ((q or {}).get("properties") or {}).get("speaker_id")
             if q and q.get("type") == "Quote" and isinstance(sid, str):
+                if rows:
+                    speakers.extend(i.lower() for i in speaker_ids(sid, id_map))
+                    continue
                 speakers.append(sid.lower())
                 canonical = (id_map or {}).get(sid)
                 if canonical and canonical != sid:
                     # The group's canonical id too: a speaker scope by any of a person's ids finds
                     # the group.
                     speakers.append(canonical.lower())
-        topics = []
-        for tid in topics_of.get(nid, []):
-            topics.append(tid.lower())
-            props = (nodes.get(tid) or {}).get("properties")
-            if isinstance(props, dict):
-                for key in ("label", "name", "display_name"):
-                    v = props.get(key)
-                    if isinstance(v, str):
-                        topics.append(v.lower())
+        topics = topic_keys(artifact, topics_of.get(nid, []), group_labels)
         out.append(_InsightScope(episode_id, nid, tuple(speakers), tuple(topics), nid in shown))
     return out
 
 
 #: ``id(GI path map) -> (that map, its scopes)``; see :func:`_cached_insight_scopes`.
-_SCOPES_BY_PATH_MAP: Dict[int, Tuple[Dict[str, Path], List["_InsightScope"]]] = {}
+_SCOPES_BY_PATH_MAP: Dict[int, Tuple[Mapping[str, Any], List["_InsightScope"]]] = {}
 
 
 def _cached_insight_scopes(output_dir: Path) -> List[_InsightScope]:
@@ -483,33 +492,30 @@ def _cached_insight_scopes(output_dir: Path) -> List[_InsightScope]:
     if hit is not None and hit[0] is paths:
         return hit[1]
     id_map = read_hooks.entity_id_map(output_dir)
+    from_rows = is_rows(paths)
+    group_labels = getattr(paths, "topic_labels", None)
     rows: List[_InsightScope] = []
-    for episode_id, path in paths.items():
-        try:
-            artifact = gi_read_view(json.loads(Path(path).read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            continue
-        if isinstance(artifact, dict):
-            rows.extend(_insight_scopes_from_gi(episode_id, artifact, id_map))
+    for episode_id, value in paths.items():
+        artifact = gi_view(value)
+        if artifact is not None:
+            rows.extend(
+                _insight_scopes_from_gi(
+                    episode_id, artifact, id_map, rows=from_rows, group_labels=group_labels
+                )
+            )
     if len(_SCOPES_BY_PATH_MAP) >= 4:  # old generations: their maps are gone from perf_cache
         _SCOPES_BY_PATH_MAP.clear()
     _SCOPES_BY_PATH_MAP[id(paths)] = (paths, rows)
     return rows
 
 
-def _visible_in_episode(path: Optional[Path]) -> frozenset:
-    """Ids of the Insight nodes one episode's view shows; empty when its GI cannot be read."""
-    from podcast_scraper.read_hooks import insights_from_gi
-
-    if path is None:
+def _visible_in_episode(value: Any, rows: bool = False) -> frozenset:
+    """Ids of the Insight nodes one episode's view shows (served from rows, the ``attributed``
+    ones); empty when its GI cannot be read."""
+    artifact = gi_view(value)
+    if artifact is None:
         return frozenset()
-    try:
-        artifact = gi_read_view(json.loads(Path(path).read_text(encoding="utf-8")))
-    except (OSError, ValueError):
-        return frozenset()
-    if not isinstance(artifact, dict):
-        return frozenset()
-    shown = {i.id for i in insights_from_gi(artifact)}
+    shown = shown_insight_ids(artifact, rows)
     return frozenset(
         n.get("id")
         for n in artifact.get("nodes") or []
@@ -529,14 +535,15 @@ class _VisibleInsights:
     reads every episode, for callers that need the whole set.
     """
 
-    def __init__(self, paths: Dict[str, Path]) -> None:
+    def __init__(self, paths: Mapping[str, Any]) -> None:
         self._paths = paths
+        self._rows = is_rows(paths)
         self._by_episode: Dict[str, frozenset] = {}
 
     def _episode(self, episode_id: str) -> frozenset:
         got = self._by_episode.get(episode_id)
         if got is None:
-            got = _visible_in_episode(self._paths.get(episode_id))
+            got = _visible_in_episode(self._paths.get(episode_id), self._rows)
             self._by_episode[episode_id] = got
         return got
 
@@ -553,7 +560,7 @@ class _VisibleInsights:
 
 
 #: ``id(GI path map) -> (that map, its visible-insight set)``.
-_VISIBLE_BY_PATH_MAP: Dict[int, Tuple[Dict[str, Path], _VisibleInsights]] = {}
+_VISIBLE_BY_PATH_MAP: Dict[int, Tuple[Mapping[str, Any], _VisibleInsights]] = {}
 
 
 def _visible_insights(output_dir: Path) -> _VisibleInsights:
@@ -588,7 +595,7 @@ def _tier_scope(
     """
     if not speaker and not topic:
         return None
-    s_key, t_key = (speaker or "").lower(), (topic or "").lower()
+    s_key, t_key = (speaker or "").lower(), topic_key(topic or "")
     matched = [
         r
         for r in _cached_insight_scopes(output_dir)
@@ -606,7 +613,9 @@ def _tier_scope(
         )
     }
     if topic:
-        scope["aux"] = {"doc_type": "kg_topic", "source_id__contains": topic}
+        # A topic id is a slug: the scope's words joined by hyphens, as the result filter compares
+        # them (``topic_key``).
+        scope["aux"] = {"doc_type": "kg_topic", "source_id__contains": t_key.replace(" ", "-")}
         scope["segment"] = None
         scope["segment_nonen"] = None
     return scope
@@ -688,8 +697,10 @@ def run_corpus_search(
     )
 
 
-def cached_episode_gi_paths(output_dir: Path) -> Dict[str, Path]:
-    """:func:`merged_episode_gi_paths`, cached per corpus generation (``corpus_mtime``).
+def cached_episode_gi_paths(output_dir: Path) -> Mapping[str, Any]:
+    """:func:`merged_episode_gi_paths`, cached per corpus generation (``corpus_mtime``); served from
+    rows, :func:`~podcast_scraper.search.episode_gi.rows_episode_gi` (each episode's GI built from
+    rows, cached on the catalog token).
 
     Every search read these two maps by walking the WHOLE corpus (``discover_metadata_files``
     plus one JSON read per episode) -- twice per request, and most of a search's time: on prod
@@ -699,6 +710,10 @@ def cached_episode_gi_paths(output_dir: Path) -> Dict[str, Path]:
     the same search took 186-195 s until the warmer finished, and the player post-deploy smoke
     failed on 504s. Read-only maps; callers only ``.get`` from them.
     """
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return rows_episode_gi()
     root = Path(output_dir)
     paths: Dict[str, Path] = perf_cache.get_or_compute(
         "search_episode_gi_paths",
