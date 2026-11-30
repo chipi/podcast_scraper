@@ -406,3 +406,51 @@ def test_a_shows_type_attrs_take_each_key_from_its_newest_item_that_states_it() 
 
 def test_source_attrs_stored_before_type_attrs_merge_as_none_stated() -> None:
     assert merge_source_attrs([{"title": "A show"}])["type_attrs"] == {}
+
+
+def test_the_podcasting_2_0_blocks_reach_the_rows_and_both_catalogs_alike(tmp_path) -> None:
+    """RFC-136: the channel block lands in ``sources.type_attrs.feed_podcast_ns``, the item's in
+    ``content_items.type_attrs.podcast_ns``; the rows catalog reads them as the file catalog does.
+    """
+    from podcast_scraper.server.catalog_rows import catalog_row
+
+    channel = {
+        "elements": [{"tag": "guid", "attrs": {}, "text": "g-1", "children": []}],
+        "fields": {"podcast_guid": "g-1"},
+    }
+    item = {
+        "elements": [
+            {"tag": "transcript", "attrs": {"url": "u"}, "text": None, "children": []},
+            {"tag": "chapters", "attrs": {"url": "c"}, "text": None, "children": []},
+        ],
+        "fields": {"chapters": {"url": "c"}},
+    }
+    doc = _episode()
+    doc["feed"]["podcast_ns"] = channel
+    doc["episode"]["podcast_ns"] = item
+    rel = "metadata/ep1.metadata.json"
+    path = tmp_path / rel
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+    row = item_row(doc, metadata_relpath=rel)
+    stated = source_attrs(doc)
+    assert row["type_attrs"]["podcast_ns"] == item
+    assert stated["type_attrs"]["feed_podcast_ns"] == channel
+    assert source_row(doc)["type_attrs"]["feed_podcast_ns"] == channel
+
+    from_files = catalog_row_for_metadata_path(tmp_path, rel)
+    from_rows = catalog_row(
+        tmp_path,
+        {**row, "raw_feed_id": _FEED_ID, "external_item_id": "ep-1", "source_attrs": stated},
+    )
+    assert from_files is not None and from_rows is not None
+    assert from_rows.podcast_ns_tags == from_files.podcast_ns_tags == ("chapters", "transcript")
+    assert from_rows.feed_podcast_ns_json == from_files.feed_podcast_ns_json
+    assert json.loads(from_files.feed_podcast_ns_json or "null") == channel
+
+
+def test_an_item_without_the_namespace_writes_no_block() -> None:
+    doc = _episode()
+    assert "podcast_ns" not in item_row(doc, metadata_relpath="m.json")["type_attrs"]
+    assert "feed_podcast_ns" not in source_attrs(doc)["type_attrs"]

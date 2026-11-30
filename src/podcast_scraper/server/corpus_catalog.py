@@ -18,6 +18,7 @@ from podcast_scraper.languages import (
     episode_language as _episode_language,
     feed_language as _feed_language,
 )
+from podcast_scraper.rss.podcast_ns import tag_names
 from podcast_scraper.search.corpus_scope import (
     discover_all_metadata_files,
     discover_metadata_files,
@@ -217,6 +218,21 @@ def _episode_licence(doc: dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _feed_podcast_ns(doc: dict[str, Any]) -> Optional[str]:
+    """The channel's Podcasting 2.0 block (RFC-136) as JSON, so the frozen row stays hashable."""
+    feed = doc.get("feed")
+    if isinstance(feed, dict) and isinstance(feed.get("podcast_ns"), dict):
+        return json.dumps(feed["podcast_ns"], ensure_ascii=False, sort_keys=True)
+    return None
+
+
+def _episode_podcast_ns_tags(doc: dict[str, Any]) -> tuple[str, ...]:
+    """The Podcasting 2.0 tag names of the episode's item (RFC-136)."""
+    episode = doc.get("episode")
+    block = episode.get("podcast_ns") if isinstance(episode, dict) else None
+    return tuple(tag_names(block))
+
+
 def _optional_image_url(raw: Any) -> Optional[str]:
     if isinstance(raw, str) and raw.strip():
         return raw.strip()
@@ -355,6 +371,10 @@ class CatalogEpisodeRow:
     feed_licence_json: Optional[str] = None
     #: The episode's own licence record (#2325) as JSON, or None (not checked).
     episode_licence_json: Optional[str] = None
+    #: The channel's Podcasting 2.0 block (RFC-136) as JSON, or None (none, or not read yet).
+    feed_podcast_ns_json: Optional[str] = None
+    #: The Podcasting 2.0 tag names this episode's item carries (RFC-136), sorted.
+    podcast_ns_tags: tuple[str, ...] = ()
     #: The full publish instant, ISO 8601 UTC with ``Z`` (``publish_date`` is its UTC day), or
     #: None when the metadata stores no time of day (operator, 2026-11-26: UTC in the data, local
     #: time only on display).
@@ -488,6 +508,8 @@ def build_catalog_rows(
                 feed_last_updated=feed_updated,
                 feed_licence_json=_feed_licence(doc),
                 episode_licence_json=_episode_licence(doc),
+                feed_podcast_ns_json=_feed_podcast_ns(doc),
+                podcast_ns_tags=_episode_podcast_ns_tags(doc),
             )
         )
     rows.sort(key=lambda r: r.sort_key())
@@ -600,6 +622,8 @@ def build_catalog_rows_cumulative(
                 feed_last_updated=feed_updated,
                 feed_licence_json=_feed_licence(doc),
                 episode_licence_json=_episode_licence(doc),
+                feed_podcast_ns_json=_feed_podcast_ns(doc),
+                podcast_ns_tags=_episode_podcast_ns_tags(doc),
             )
         )
 
@@ -722,6 +746,8 @@ def catalog_row_for_metadata_path(
         feed_last_updated=feed_updated,
         feed_licence_json=_feed_licence(doc),
         episode_licence_json=_episode_licence(doc),
+        feed_podcast_ns_json=_feed_podcast_ns(doc),
+        podcast_ns_tags=_episode_podcast_ns_tags(doc),
     )
 
 
@@ -768,6 +794,8 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
                 "last_updated": None,
                 "licence": None,
                 "licence_history": [],
+                "podcast_ns": None,
+                "podcast_ns_episode_tags": {},
             },
         )
         bucket["episode_count"] = int(bucket["episode_count"]) + 1
@@ -793,6 +821,13 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
         # Licence (#2325): the newest episode's record is the show's; every distinct set of
         # declarations seen across episodes is kept with the dates it was read, so a change in
         # what the publisher declares stays visible.
+        # RFC-136: the newest episode's channel block is the show's; each item tag counted once
+        # per episode that carries it.
+        if bucket["podcast_ns"] is None and row.feed_podcast_ns_json:
+            bucket["podcast_ns"] = json.loads(row.feed_podcast_ns_json)
+        for tag in row.podcast_ns_tags:
+            counts = bucket["podcast_ns_episode_tags"]
+            counts[tag] = counts.get(tag, 0) + 1
         if row.feed_licence_json:
             record = json.loads(row.feed_licence_json)
             if bucket["licence"] is None:

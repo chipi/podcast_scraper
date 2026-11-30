@@ -19,6 +19,7 @@ import { useSubjectStore } from '../../stores/subject'
 import { StaleGeneration } from '../../utils/staleGeneration'
 import { formatCalendarDateForDisplay } from '../../utils/formatting'
 import PodcastCover from '../shared/PodcastCover.vue'
+import PodcastingTagsPanel from './PodcastingTagsPanel.vue'
 
 const props = withDefaults(defineProps<{ subjectIdOverride?: string }>(), {
   subjectIdOverride: '',
@@ -144,6 +145,7 @@ function openEpisode(ep: CorpusEpisodeListItem): void {
     >
       {{ feed.description }}
     </p>
+    <PodcastingTagsPanel v-if="feed" :feed="feed" />
 
     <div class="mb-1 mt-3 flex items-center justify-between gap-2">
       <h3 class="text-[10px] font-semibold uppercase tracking-wider text-muted">Episodes</h3>

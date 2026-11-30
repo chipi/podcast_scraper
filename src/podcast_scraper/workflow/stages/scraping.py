@@ -100,7 +100,7 @@ def fetch_and_parse_feed(cfg: config.Config) -> tuple[RssFeed, bytes]:  # type: 
     # back to `base`. Every new episode also recorded `language_source: profile_default`, which
     # is the "measured the configuration, not the corpus" signature the arc §3.1 warns about.
     from ...rss.licence import channel_licence_from_bytes
-    from ...rss.parser import _channel_description, _channel_language
+    from ...rss.parser import _channel_description, _channel_language, _channel_podcast_ns
 
     feed = RssFeed(
         title=feed_title,
@@ -111,6 +111,7 @@ def fetch_and_parse_feed(cfg: config.Config) -> tuple[RssFeed, bytes]:  # type: 
         language=_channel_language(rss_bytes),
         # #2325: what the publisher declares about licence and copyright, as evidence.
         licence=channel_licence_from_bytes(rss_bytes, feed_base_url, cfg.rss_url),
+        podcast_ns=_channel_podcast_ns(rss_bytes),
     )
     logger.debug("Fetched RSS feed title=%s (%s items)", feed.title, len(feed.items))
 

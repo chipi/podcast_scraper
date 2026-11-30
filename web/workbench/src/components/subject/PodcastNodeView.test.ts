@@ -16,7 +16,20 @@ const feeds = {
   path: '/c',
   feeds: [
     { feed_id: 'nyt-daily', source_id: 'podcast:nyt-daily', display_title: 'The Daily', episode_count: 2 },
-    { feed_id: 'other', source_id: 'podcast:other', display_title: 'Planet Money', episode_count: 1 },
+    {
+      feed_id: 'other',
+      source_id: 'podcast:other',
+      display_title: 'Planet Money',
+      episode_count: 3,
+      podcast_ns: {
+        elements: [
+          { tag: 'guid', attrs: {}, text: 'abc-123', children: [] },
+          { tag: 'funding', attrs: { url: 'https://example.org/support' }, text: 'Support us', children: [] },
+        ],
+        fields: { podcast_guid: 'abc-123', funding: [{ url: 'https://example.org/support', text: 'Support us' }] },
+      },
+      podcast_ns_episode_tags: { transcript: 2, alternateEnclosure: 1 },
+    },
   ],
 }
 
@@ -41,5 +54,20 @@ describe('PodcastNodeView finds its show', () => {
     mount(PodcastNodeView, { props: { subjectIdOverride: 'g:podcast:planet-money' } })
     await flushPromises()
     expect(fetchCorpusEpisodes).toHaveBeenCalledWith('/c', { feedId: 'other', limit: 500 })
+  })
+
+  it('shows the show\'s Podcasting 2.0 tags (RFC-136)', async () => {
+    const w = mount(PodcastNodeView, { props: { subjectIdOverride: 'k:podcast:other' } })
+    await flushPromises()
+    expect(w.get('[data-testid="podcast-ns-fields"]').text()).toContain('podcast_guid')
+    expect(w.get('[data-testid="podcast-ns-fields"]').text()).toContain('url: https://example.org/support · text: Support us')
+    expect(w.get('[data-testid="podcast-ns-episode-tags"]').text()).toContain('transcript · 2 of 3')
+    expect(w.get('[data-testid="podcast-ns-elements"]').text()).toContain('<podcast:funding url="https://example.org/support">Support us')
+  })
+
+  it('says so when a show has none', async () => {
+    const w = mount(PodcastNodeView, { props: { subjectIdOverride: 'k:podcast:nyt-daily' } })
+    await flushPromises()
+    expect(w.find('[data-testid="podcast-ns-none"]').exists()).toBe(true)
   })
 })

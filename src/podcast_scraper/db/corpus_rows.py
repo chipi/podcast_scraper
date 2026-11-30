@@ -216,6 +216,7 @@ SOURCE_TYPE_ATTRS = (
     "feed_last_updated",
     "feed_image_url",
     "feed_image_local_relpath",
+    "feed_podcast_ns",
 )
 
 
@@ -228,6 +229,9 @@ def _source_type_attrs(podcast: dict[str, Any]) -> dict[str, Any]:
         "feed_last_updated": _feed_last_updated(podcast),
         "feed_image_url": _optional_image_url(feed.get("image_url")),
         "feed_image_local_relpath": _optional_relpath_field(feed.get("image_local_relpath")),
+        "feed_podcast_ns": (
+            dict(feed["podcast_ns"]) if isinstance(feed.get("podcast_ns"), Mapping) else None
+        ),
     }
     return {key: value for key, value in stated.items() if value is not None}
 
@@ -360,6 +364,8 @@ def _podcast_type_attrs(
                 attrs[name] = value
     if isinstance(episode.get("licence"), Mapping):
         attrs["licence"] = dict(episode["licence"])
+    if isinstance(episode.get("podcast_ns"), Mapping):
+        attrs["podcast_ns"] = dict(episode["podcast_ns"])
     return attrs
 
 

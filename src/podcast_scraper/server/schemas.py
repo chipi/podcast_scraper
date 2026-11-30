@@ -4266,6 +4266,21 @@ class CorpusFeedItem(BaseModel):
         default=None,
         description="RSS / feed URL from ``feed.url`` in metadata when present.",
     )
+    podcast_ns: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "The show's Podcasting 2.0 tags (RFC-136): ``elements`` (every ``podcast:`` element "
+            "of the channel as the feed gave it) and ``fields`` (the typed values). Null when the "
+            "feed has none or was not read since capture began."
+        ),
+    )
+    podcast_ns_episode_tags: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "RFC-136: for each Podcasting 2.0 tag the show's items carry, how many of its "
+            "episodes in the corpus carry it."
+        ),
+    )
     description: str | None = Field(
         default=None,
         description="Feed description from ``feed.description`` in metadata when present.",
