@@ -454,7 +454,12 @@ def test_the_run_writes_its_enrichment_runs_row_with_the_file_summary(
     from podcast_scraper.db import enrichment_runs
 
     recorded: list[dict] = []
-    monkeypatch.setattr(enrichment_runs, "record_run", lambda s: recorded.append(s) or "written")
+
+    def _record(summary: dict) -> str:
+        recorded.append(summary)
+        return "written"
+
+    monkeypatch.setattr(enrichment_runs, "record_run", _record)
     enr = ScriptedEnricher(
         manifest=manifest("row_check"),
         script=Script(steps=[EnricherResult(status=STATUS_OK, data={"k": 1})]),

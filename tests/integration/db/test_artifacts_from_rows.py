@@ -10,8 +10,8 @@ Source node, no HAS_ITEM edge and no edge ``properties``, and ``published_at`` w
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import pytest
@@ -40,7 +40,10 @@ def _trim_0027(conn: Any) -> int:
         text(TRIM_0027.format(table=item_nodes.fullname) + " WHERE props ?| array['role','slug']")
     ).rowcount
     left = conn.execute(
-        text(f"SELECT count(*) FROM {item_nodes.fullname} WHERE props ?| array['role','slug']")
+        text(
+            f"SELECT count(*) FROM {item_nodes.fullname}"  # nosec B608
+            " WHERE props ?| array['role','slug']"
+        )
     ).scalar_one()
     assert left == 0
     return int(changed)
