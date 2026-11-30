@@ -132,6 +132,7 @@ def _groupings(root: Path) -> None:
                     "candidates": [],
                     "seeded_from": "x",
                 },
+                "registry_health": {"source": "artifact", "vanished": ["sl:gone"], "ok": False},
             },
         ),
     )
@@ -147,6 +148,11 @@ def test_the_clustering_files_become_one_published_build_of_groups(
     assert _rows(
         conn, "SELECT state, registry_state->>'seeded_from' FROM corpus.cluster_builds"
     ) == [("published", "x")]
+    assert _rows(
+        conn,
+        "SELECT stats->'enrichments/topic_theme_clusters.json'->'registry_health'"
+        " FROM corpus.cluster_builds",
+    ) == [({"source": "artifact", "vanished": ["sl:gone"], "ok": False},)]
     groups = _rows(
         conn,
         "SELECT i.natural_id, c.kind, c.label, p.natural_id, a.natural_id, c.state, c.aliases,"

@@ -75,6 +75,35 @@ def test_a_search_is_a_row_and_the_activity_counts_it(
     assert body.json()["total"] == 1
 
 
+def test_a_refused_row_is_a_warning_and_the_search_still_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rows: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A role without INSERT on search_queries (a grant missing in chipi/infra) refuses the row:
+    the search answers 200 and a warning is logged, under the strict write mode too."""
+    from sqlalchemy.exc import ProgrammingError
+
+    from podcast_scraper.db import search_queries as module
+
+    class _Refusing:
+        def begin(self) -> Any:
+            raise ProgrammingError("INSERT", {}, Exception("permission denied for table"))
+
+    monkeypatch.setenv("PODCAST_CORPUS_WRITE_STRICT", "1")
+    monkeypatch.setattr(engines, "pipeline_rw_engine", lambda: _Refusing())
+    monkeypatch.setattr(
+        "podcast_scraper.search.capability.run_corpus_search",
+        lambda *_a, **_k: CorpusSearchOutcome(results=[]),
+    )
+    failed = module.QUERY_ROWS["failed"]
+    missing = tmp_path / "no-corpus-here"
+    client = TestClient(create_app(missing, static_dir=False))
+    with caplog.at_level("WARNING", logger="podcast_scraper.db.search_queries"):
+        got = client.get("/api/search", params={"q": "climate", "path": str(missing)})
+    assert got.status_code == 200, got.text
+    assert module.QUERY_ROWS["failed"] == failed + 1
+    assert "permission denied" in caplog.text
+
+
 def test_the_activity_is_bucketed_by_utc_day_within_the_window(
     rows: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

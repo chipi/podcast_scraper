@@ -3,9 +3,10 @@ intent (``query_type``), never the query text (PRD-033 FR6.2). The rows form of
 ``search/query_log.jsonl``: served from rows, the search route writes this row in its place and the
 dashboard's search activity counts these rows (``search.query_log``; database, 2026-11-30).
 
-The conventions of ``ingestion_runs.record_run``: ``not_configured`` with no pipeline database URL;
-a failure is logged and counted, and raised only with ``PODCAST_CORPUS_WRITE_STRICT`` set. A search
-never fails over its activity row.
+The conventions of ``ingestion_runs.record_run`` but one: ``not_configured`` with no pipeline
+database URL, and a failure (a refused grant included) is logged and counted, but never raised, not
+even with ``PODCAST_CORPUS_WRITE_STRICT`` set: a search never fails over its activity row
+(database, 2026-11-30).
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ import collections
 import logging
 from datetime import datetime
 
-from podcast_scraper.db.corpus_writer import _strict, SyncFailed
 from podcast_scraper.db.schema import search_queries
 from podcast_scraper.db.settings import pipeline_is_configured
 
@@ -40,9 +40,6 @@ def record_query(query_type: str, at: datetime) -> str:
         with pipeline_rw_engine().begin() as conn:
             conn.execute(search_queries.insert().values(at=at, query_type=query_type))
     except Exception as exc:
-        _count("failed")
         logger.warning("search activity row failed: %s", exc)
-        if _strict():
-            raise SyncFailed(f"search activity row: {exc}") from exc
-        return "failed"
+        return _count("failed")
     return _count("written")

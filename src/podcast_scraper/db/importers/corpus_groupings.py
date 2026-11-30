@@ -432,16 +432,22 @@ def _write_build(conn: Connection, root: Path, written: GroupingsWritten, state:
         )
         storylines = present.get(STORYLINES) or {}
         registry = storylines.get("registry")
+        stats = {
+            rel: _scalars({k: v for k, v in doc.items() if k != "registry"})
+            for rel, doc in present.items()
+        }
+        # The storyline registry's health, which /corpus/clustering/health serves: one object, kept
+        # whole. Its ``vanished`` list is a snapshot of that run's health, never looked up by id.
+        health = storylines.get("registry_health")
+        if STORYLINES in present and isinstance(health, dict):
+            stats[STORYLINES]["registry_health"] = health
         build_id = conn.execute(
             insert(cluster_builds)
             .values(
                 rule_version="files",
                 inputs={rel: {"sha256": _sha256(root / rel)} for rel in present},
                 registry_state=registry if isinstance(registry, dict) else {},
-                stats={
-                    rel: _scalars({k: v for k, v in doc.items() if k != "registry"})
-                    for rel, doc in present.items()
-                },
+                stats=stats,
                 state=state,
                 published_at=func.now() if state == "published" else None,
             )
