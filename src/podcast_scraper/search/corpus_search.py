@@ -33,6 +33,7 @@ from podcast_scraper.search.cli_handlers import (
     merged_episode_gi_paths,
 )
 from podcast_scraper.search.episode_gi import (
+    episode_gi,
     file_gi_paths,
     gi_view,
     is_rows,
@@ -341,14 +342,15 @@ def _enrich_lift_and_slice(
         ]
         # Before the lift, so a lifted hit is lifted from the text it serves.
         enriched = _hydrate_transcript_hits(enriched)
-        # The lift reads GI files itself: served from rows it has none and lifts nothing until
-        # its hook takes the GI map (plan rows 19 and 13).
+        # Served from rows there are no GI files to read: the lift is handed each episode's GI
+        # view built from the rows instead.
         read_hooks.lift_transcript_hits(
             enriched,
             output_dir,
             file_gi_paths(gi_cache),
             visible_for=None if visible is None else partial(_visible_in, visible),
             people=people,
+            gi_for=partial(episode_gi, gi_cache) if is_rows(gi_cache) else None,
         )
         if dedupe_kg_surfaces:
             enriched = dedupe_kg_surface_rows(enriched)

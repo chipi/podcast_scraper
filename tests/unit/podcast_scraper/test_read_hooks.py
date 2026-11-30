@@ -61,3 +61,21 @@ def test_without_the_stages_search_reads_kg_alone(tmp_path: Path) -> None:
         assert rows == [{"metadata": {"doc_type": "transcript", "episode_id": "e1"}}]
         assert list(read_hooks.graph_artifacts(tmp_path)) == []
         assert read_hooks.host_variants("Erica Barris", "Erika Barris") is False
+
+
+def test_lift_transcript_hits_hands_the_owner_the_gi_view_only_when_asked(tmp_path: Path) -> None:
+    seen: list[dict] = []
+
+    def lift(rows, corpus_root, gi_paths, **kwargs):  # type: ignore[no-untyped-def]
+        seen.append(kwargs)
+
+    owner = ReadHooks(name="owner", lift_transcript_hits=lift)
+
+    def gi_for(_episode_id: str) -> None:
+        return None
+
+    with patch.object(builtin_read_hooks, "BUILTIN", owner):
+        read_hooks.lift_transcript_hits([], tmp_path, {})
+        read_hooks.lift_transcript_hits([], tmp_path, {}, gi_for=gi_for)
+    assert "gi_for" not in seen[0]
+    assert seen[1]["gi_for"] is gi_for
