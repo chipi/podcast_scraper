@@ -75,8 +75,10 @@ def index_stats(
 
 def _index_stats(request: Request, root: Path, embedding_model: str | None) -> IndexStatsEnvelope:
     rb_prog, rb_err = rebuild_status_snapshot(request.app, root)
+    from podcast_scraper.search.hybrid_search import lance_index_dir
+
     index_dir = (root / "search").resolve()
-    lance_dir = index_dir / "lance_index"
+    lance_dir = lance_index_dir(root.resolve())
     from podcast_scraper.search.lance_index_stats import read_lance_index_stats
 
     read_error_reason: str | None = None
@@ -165,7 +167,9 @@ def index_timeseries(
     if root is None:
         return IndexTimeseriesResponse(available=False)
 
-    lance_dir = (root / "search").resolve() / "lance_index"
+    from podcast_scraper.search.hybrid_search import lance_index_dir
+
+    lance_dir = lance_index_dir(root.resolve())
     from podcast_scraper.search.lance_index_stats import read_lance_doc_type_by_month
 
     try:

@@ -2360,8 +2360,10 @@ def _maybe_build_topic_clusters_after_index(
     live index's, because an embedding-model change re-embeds without changing
     gi/kg content (the one legitimate way the backbone under-reports).
     """
+    from podcast_scraper.search.hybrid_search import lance_index_dir
+
     index_dir = Path(output_dir).resolve() / "search"
-    lance_dir = index_dir / "lance_index"
+    lance_dir = lance_index_dir(Path(output_dir).resolve())
     if not (lance_dir.is_dir() and any(lance_dir.iterdir())):
         logger.warning("topic-clusters: skipped (missing LanceDB index at %s)", lance_dir)
         pipeline_metrics.topic_clusters_built = False

@@ -939,10 +939,11 @@ def _index_corpus_locked(
     # ADR-099 / #995: the single search index is the LanceDB two-tier index. It is built from
     # the corpus rows (nf-w-public-search; the operator, 2026-11-28), incrementally by their
     # ``index_fingerprints``. The builder upserts idempotently (merge on id).
+    from .hybrid_search import lance_index_dir
     from .two_tier_indexer import _fingerprints_path  # lazy: avoids indexer<->two_tier cycle
     from .two_tier_rows import build_index_from_corpus_rows
 
-    lance_path = out / "search" / "lance_index"
+    lance_path = lance_index_dir(out)
     if rebuild:
         if lance_path.exists():
             shutil.rmtree(lance_path, ignore_errors=True)
