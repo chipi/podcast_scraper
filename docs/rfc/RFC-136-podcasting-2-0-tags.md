@@ -188,9 +188,11 @@ The person rule from the spec: item-level people replace channel-level people fo
 Ordered by what our feeds carry and how little it takes.
 
 1. **Downloads and mobile data: the smaller audio.** BizNews and Business of Africa list a 28 kbps
-   `audio/x-m4a` "Low quality" version of every episode. Offer it for downloads and on cellular,
-   same clock as the main file (to be checked per show, as for video). The download cap
-   (`downloads.ts`, 4 GiB default) goes further.
+   `audio/x-m4a` "Low quality" version of every episode. Decided 2026-11-30 (Player PRD-049,
+   "Audio versions"): a Device setting "Smaller audio when the show offers it" (Never default, On
+   mobile data, Always) for streaming and downloads, and a per-episode version choice in the
+   player. Same clock as the main file, measured on 4 episodes of both shows (0 ms offset). The
+   API half is done: `AudioSourceResponse.alternates` and `has_video` (commit 026bac46f).
 2. **Transcripts.** Use `language` to pick the right file when there are several (RFC-124/130);
    add `text/plain` (1,355) and `application/json` (49; the namespace's JSON transcript can carry
    speakers) to what `choose_transcript_url` can normalise, after measuring their quality as the
