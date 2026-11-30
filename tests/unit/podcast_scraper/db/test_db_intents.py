@@ -506,9 +506,12 @@ def test_kg_item_nodes_are_each_served_kg_items_nodes_as_its_file_holds_them(
     hidden = _item(conn, source, "2", served=0, has_kg=True)
     bare = _item(conn, source, "3", served=1, has_kg=False)
     news = _item(conn, source, "4", served=1, has_kg=True, content_type="news_article")
-    ai = _typed(conn, "topic:ai", "topic", "AI")
-    ann = _typed(conn, "person:ann", "person", "Ann")
+    # Created against file order, so entity ids sort opposite to position and only the
+    # position order passes (fable review, 2026-11-30: a mutant ordering by entity id survived).
     acme = _typed(conn, "org:acme", "org", "Acme")
+    ann = _typed(conn, "person:ann", "person", "Ann")
+    ai = _typed(conn, "topic:ai", "topic", "AI")
+    assert acme < ann < ai
     conn.execute(
         insert(item_nodes),
         [
