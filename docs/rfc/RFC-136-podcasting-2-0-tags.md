@@ -255,8 +255,9 @@ the operator's go before it runs on prod.
 - **Its evidence is the feeds, fetched again.** The corpus does not keep the raw RSS of past
   fetches; the RSS conditional cache (`rss/feed_cache.py`), where enabled, holds only each feed's
   latest body. So the migration's plan step reads each source's feed once (HTTP GET, no model, no
-  DGX), parses the namespace with the step 1 parser, and matches items to rows by the item `<guid>`
-  (the same key `generate_episode_id` uses), else by enclosure URL. The fetched bodies and their
+  DGX), parses the namespace with the step 1 parser, and matches items to rows by the item `<guid>`,
+  else by the id `generate_episode_id` derives for an item without one: together that is the
+  `external_item_id` the row holds (record 0063, step 4). The fetched bodies and their
   hashes are kept with the run, so the apply, the verify and an undo work from that stored copy,
   not a second fetch. This is new ingest of fields we never stored, not a correction of stored
   data; the operator's rule for prod fixes (stored evidence only) is named here so the go covers it.
