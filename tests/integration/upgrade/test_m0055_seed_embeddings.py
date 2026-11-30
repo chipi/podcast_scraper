@@ -9,7 +9,9 @@ import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.engine import Engine
 
-pytestmark = [pytest.mark.integration]
+# critical_path: the fast PR suite runs it, so the migration it covers counts toward patch coverage
+# (codecov/patch on #2685: 41% without it, 98% with it).
+pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
 pytest.importorskip("lancedb")
 
