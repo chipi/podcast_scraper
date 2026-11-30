@@ -610,7 +610,9 @@ def corpus_episode_detail(
     cluster_index = load_topic_cluster_index(root)
     detail_pills = build_cil_digest_topics_for_row(root, r, cluster_index)
     bridge_partition = (
-        _load_bridge_partition_summary(root, r.bridge_relative_path) if r.has_bridge else None
+        _load_bridge_partition_summary(root, r.bridge_relative_path, r.item_id)
+        if r.has_bridge
+        else None
     )
     # The metadata file names the transcript. Served from rows there is no file to read: the path
     # derived from the metadata path is the identifier the text-file route reads back from rows.
@@ -700,14 +702,24 @@ def _read_transcript_relative_path(
 
 
 def _load_bridge_partition_summary(
-    root: Path, bridge_relative_path: str | None
+    root: Path, bridge_relative_path: str | None, item_id: Optional[int] = None
 ) -> BridgePartitionSummary | None:
     """Read ``bridge.json`` and count ``gi_only`` / ``kg_only`` / ``both`` identities.
 
     Returns ``None`` on any read / parse failure or when the file is
     missing — callers treat that as "no bridge data", matching the
-    legacy per-episode rendering path. #656 Stage B.
+    legacy per-episode rendering path. #656 Stage B. Served from rows the bridge is the item's
+    ``bridge`` sidecar, which the import stores whole.
     """
+    if corpus_served_from_rows():
+        if item_id is None:
+            return None
+        from podcast_scraper.db import intents
+        from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+        with read_connection(corpus_ro_engine()) as conn:
+            found = intents.item_sidecars_of(conn, [item_id], ["bridge"])
+        return _bridge_partition(found[0]["body"]) if found else None
     if not bridge_relative_path:
         return None
     root_s = os.path.normpath(str(root.resolve()))
@@ -720,6 +732,11 @@ def _load_bridge_partition_summary(
             payload = json.load(fh)
     except (OSError, json.JSONDecodeError):
         return None
+    return _bridge_partition(payload)
+
+
+def _bridge_partition(payload: Any) -> BridgePartitionSummary | None:
+    """A bridge document's identities counted by source; None when it holds no identity list."""
     identities = payload.get("identities") if isinstance(payload, dict) else None
     if not isinstance(identities, list):
         return None

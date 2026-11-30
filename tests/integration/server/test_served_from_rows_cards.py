@@ -105,15 +105,12 @@ def test_the_episode_detail_is_served_with_the_corpus_dir_absent(
     # Without a metadata file the path is derived from the metadata path (the text-file route reads
     # it back from rows); the fixture's metadata names that same path.
     assert rows_body["transcript_relative_path"] == files_body["transcript_relative_path"]
-    # Still read from files, so empty with the directory absent: the CIL pills and the bridge
-    # partition (bridge.json, a later reader's move) and the verified artwork path (artwork stays
-    # on disk by design, mounted on its own).
-    still_files = ("cil_digest_topics", "bridge_partition", "feed_image_local_relpath")
-    assert {k: rows_body.pop(k) for k in still_files} == {
-        "cil_digest_topics": [],
-        "bridge_partition": None,
-        "feed_image_local_relpath": None,
-    }
+    # The CIL pills and the bridge partition read the bridge sidecar (database, 2026-11-30) and
+    # are compared below. Still read from files, so empty with the directory absent: the verified
+    # artwork path (artwork stays on disk by design, mounted on its own).
+    assert files_body["cil_digest_topics"] and files_body["bridge_partition"]
+    still_files = ("feed_image_local_relpath",)
+    assert {k: rows_body.pop(k) for k in still_files} == {"feed_image_local_relpath": None}
     assert all(files_body.pop(k) for k in still_files)
     assert rows_body == files_body
     assert not missing.exists()
