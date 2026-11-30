@@ -1,5 +1,5 @@
 """CLI for the database (ADR-169): ``podcast_scraper db upgrade | status | check | import |
-import-corpus | build-projections``.
+import-corpus | build-projections | check-corpus``.
 
 - ``upgrade --plane P``: bring ``shared``, ``corpus`` and plane ``P``'s schema to head. The prod
   migrate step; the API never does this at start. ``--sql`` prints the SQL it would run (from the
@@ -23,6 +23,11 @@ import-corpus | build-projections``.
 - ``build-projections [--dry-run]``: build and publish one projections build
   (``db.projections.build``, its leases taken), and print its id and counts. ``--dry-run`` builds
   it in a transaction rolled back, with no lease (the cut-over runs with every writer stopped).
+- ``check-corpus [--only NAME,NAME] [--list]``: run ``db.corpus_checks`` (one SQL assertion per
+  invariant of the corpus rows) in one read-only repeatable-read transaction. One line per check,
+  ``PASS name`` or ``FAIL name: N e.g. id, id`` (up to five ids), then ``CHECK-CORPUS: PASS`` or
+  ``CHECK-CORPUS: FAIL``. Exit 0 only when every check passes, 1 on a failure or an unknown name.
+  ``--list`` prints the names and reasons, with no database.
 
 The database is ``PODCAST_DATABASE_URL`` (the migrating role in the migrate step).
 """
@@ -104,6 +109,11 @@ def parse_db_argv(argv: Sequence[str]) -> argparse.Namespace:
     projections.add_argument(
         "--dry-run", action="store_true", help="Roll the transaction back; report only."
     )
+    check = sub.add_parser(
+        "check-corpus", help="Check the corpus rows for consistency (read-only, one query each)"
+    )
+    check.add_argument("--only", default=None, help="Comma-separated check names to run.")
+    check.add_argument("--list", action="store_true", help="Print the check names and exit.")
     args = parser.parse_args(list(argv))
     args.command = "db"
     return args
@@ -309,6 +319,40 @@ def _build_projections(args: argparse.Namespace, log: logging.Logger) -> int:
     return 0
 
 
+def _check_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
+    from podcast_scraper.db import corpus_checks
+
+    if args.list:
+        for check in corpus_checks.CHECKS:
+            print(f"{check.name}: {check.why}")
+        return 0
+    try:
+        selected = corpus_checks.select_checks(
+            [n.strip() for n in args.only.split(",") if n.strip()] if args.only else None
+        )
+    except ValueError as exc:
+        log.error("check-corpus: %s", exc)
+        print(f"check-corpus: {exc}", file=sys.stderr)
+        return 1
+    engine = create_engine(
+        DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args(read_only=True)
+    )
+    try:
+        with engine.connect() as conn:
+            results = corpus_checks.run_checks(conn, selected)
+    finally:
+        engine.dispose()
+    for r in results:
+        if r.passed:
+            print(f"PASS {r.name}")
+        else:
+            print(f"FAIL {r.name}: {r.count} e.g. {', '.join(r.examples)}")
+        log.debug("check-corpus %s: %.1f s", r.name, r.seconds)
+    ok = all(r.passed for r in results)
+    print(f"CHECK-CORPUS: {'PASS' if ok else 'FAIL'}")
+    return 0 if ok else 1
+
+
 def run_db_cli(args: argparse.Namespace, log: logging.Logger) -> int:
     """Run one ``db`` subcommand; 0 on success, 1 on error, 2 for ``status`` or ``check`` when
     behind."""
@@ -319,6 +363,7 @@ def run_db_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         "import": _import,
         "import-corpus": _import_corpus,
         "build-projections": _build_projections,
+        "check-corpus": _check_corpus,
     }
     try:
         return handlers[args.db_subcommand](args, log)

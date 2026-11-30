@@ -1,0 +1,566 @@
+"""``podcast_scraper db check-corpus``: each check passes on a consistent corpus, and one broken row
+fails exactly that check (CRFC-005 §3.2/§3.4)."""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Iterator
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from sqlalchemy import create_engine, insert, text
+from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.exc import InternalError
+
+from podcast_scraper.db import corpus_checks
+from podcast_scraper.db.cli_handlers import parse_db_argv, run_db_cli
+from podcast_scraper.db.corpus_checks import CHECKS, NAMES, run_check, run_checks
+from podcast_scraper.db.corpus_entities import entity_row
+from podcast_scraper.db.schema import (
+    cluster_builds,
+    cluster_ids,
+    cluster_members,
+    clusters,
+    content_items,
+    documents,
+    embeddings,
+    enrichment_builds,
+    enrichment_outputs,
+    entities,
+    index_fingerprints,
+    insight_attribution,
+    insights,
+    item_cards,
+    item_entities,
+    nli_scores,
+    person_rankings,
+    projection_builds,
+    search_chunks,
+    sources,
+)
+from tests._corpus_rows import _empty_corpus_tables
+from tests._database import worker_database_url
+
+LOG = logging.getLogger(__name__)
+PUBLISHED = datetime(2026, 1, 2, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def engine() -> Iterator[Engine]:
+    url = worker_database_url()
+    assert url, "set PODCAST_TEST_DATABASE_URL (make test-db-up)"
+    made = create_engine(url)
+    yield made
+    made.dispose()
+
+
+def _entity(conn: Connection, natural_id: str, label: str) -> int:
+    return int(
+        conn.execute(
+            insert(entities).values(**entity_row(natural_id, label)).returning(entities.c.entity_id)
+        ).scalar_one()
+    )
+
+
+def _insights(conn: Connection, item_id: int, document_id: int, natural_id: str) -> int:
+    return int(
+        conn.execute(
+            insert(insights)
+            .values(
+                natural_id=natural_id,
+                item_id=item_id,
+                document_id=document_id,
+                insight_type="claim",
+                rank=0,
+                routing_tag="surface",
+                text_origin="authored",
+                text="a claim",
+            )
+            .returning(insights.c.insight_id)
+        ).scalar_one()
+    )
+
+
+def _corpus(conn: Connection) -> SimpleNamespace:
+    """One consistent corpus: every table a check reads has a row, and each row agrees."""
+    source = conn.execute(
+        insert(sources)
+        .values(natural_id="podcast:s1", content_type="podcast", title="A show")
+        .returning(sources.c.source_id)
+    ).scalar_one()
+    item = conn.execute(
+        insert(content_items)
+        .values(
+            natural_id="ep-1",
+            slug="ep-1",
+            source_id=source,
+            external_item_id="ep-1",
+            content_type="podcast_episode",
+            title="First",
+            published_at=PUBLISHED,
+            duration_s=60,
+            served=1,
+            has_gi=True,
+        )
+        .returning(content_items.c.item_id)
+    ).scalar_one()
+    conn.execute(
+        insert(item_cards).values(
+            item_id=item,
+            title="First",
+            source_title="A show",
+            published_at=PUBLISHED,
+            duration_s=60,
+            has_gi=True,
+        )
+    )
+    person = _entity(conn, "person:jane-doe", "Jane Doe")
+    topic = _entity(conn, "topic:vibes", "Vibes")
+    alias = _entity(conn, "person:j-doe", "J Doe")
+    conn.execute(
+        text("UPDATE corpus.entities SET canonical_id = :p WHERE entity_id = :a"),
+        dict(p=person, a=alias),
+    )
+    document = conn.execute(
+        insert(documents)
+        .values(item_id=item, kind="transcript", variant="raw")
+        .returning(documents.c.document_id)
+    ).scalar_one()
+    insight = _insights(conn, item, document, "insight:1")
+    conn.execute(
+        insert(insight_attribution).values(insight_id=insight, person_id=person, item_id=item)
+    )
+    conn.execute(
+        insert(item_entities),
+        [
+            dict(
+                item_id=item,
+                entity_id=person,
+                role="about",
+                published_at=PUBLISHED,
+                content_type="podcast_episode",
+            ),
+            dict(
+                item_id=item,
+                entity_id=topic,
+                role="mentions",
+                published_at=PUBLISHED,
+                content_type="podcast_episode",
+            ),
+        ],
+    )
+    conn.execute(
+        insert(search_chunks).values(
+            natural_id="chunk:ep-1:0",
+            item_id=item,
+            document_id=document,
+            start_seq=0,
+            start_offset=0,
+            end_seq=0,
+            end_offset=5,
+            speakers=[person],
+        )
+    )
+    build = conn.execute(
+        insert(cluster_builds)
+        .values(rule_version="t", state="published", published_at=PUBLISHED)
+        .returning(cluster_builds.c.build_id)
+    ).scalar_one()
+    cluster = conn.execute(
+        insert(cluster_ids)
+        .values(kind="theme", natural_id="thc:vibes")
+        .returning(cluster_ids.c.cluster_id)
+    ).scalar_one()
+    conn.execute(
+        insert(clusters).values(
+            build_id=build,
+            cluster_id=cluster,
+            kind="theme",
+            label="Vibes",
+            member_count=1,
+            detail={"member_items": {"topic:vibes": {"episode_ids": ["ep-1"]}}},
+        )
+    )
+    conn.execute(
+        insert(cluster_members).values(build_id=build, cluster_id=cluster, entity_id=topic)
+    )
+    projection = conn.execute(
+        insert(projection_builds)
+        .values(state="published", published_at=PUBLISHED)
+        .returning(projection_builds.c.build_id)
+    ).scalar_one()
+    conn.execute(
+        insert(person_rankings).values(
+            build_id=projection,
+            entity_id=person,
+            items=1,
+            insights=1,
+            rank=1,
+            top_topic_ids=[topic],
+        )
+    )
+    enrichment = conn.execute(
+        insert(enrichment_builds)
+        .values(enricher_id="e", state="published", published_at=PUBLISHED)
+        .returning(enrichment_builds.c.build_id)
+    ).scalar_one()
+    for scope, item_id, entity_id, output in (
+        ("episode", item, None, {"episode_id": "ep-1", "insights": []}),
+        ("entity", None, person, {"person_id": "person:jane-doe"}),
+        (
+            "corpus",
+            None,
+            None,
+            {"communities": [{"member_ids": ["person:jane-doe", "person:j-doe"]}]},
+        ),
+    ):
+        conn.execute(
+            insert(enrichment_outputs).values(
+                build_id=enrichment,
+                enricher_id="e",
+                scope=scope,
+                item_id=item_id,
+                entity_id=entity_id,
+                output=output,
+            )
+        )
+    for kind, object_id in (
+        ("insight", "insight:1"),
+        ("transcript", "chunk:ep-1:0"),
+        ("episode_title", "ep-1"),
+        ("summary", "ep-1#b0"),
+        ("kg_topic", "ep-1#topic:vibes"),
+        ("storyline", "thc:vibes"),
+    ):
+        conn.execute(
+            insert(embeddings).values(
+                kind=kind, object_id=object_id, model="m", text_hash="h", dims=1, vector=[0.5]
+            )
+        )
+    conn.execute(
+        insert(index_fingerprints),
+        [
+            dict(scope="item", object_id="ep-1", model="m", fingerprint="f"),
+            dict(scope="storyline", object_id="thc:vibes", model="m", fingerprint="f"),
+        ],
+    )
+    conn.execute(
+        insert(nli_scores).values(
+            insight_a="insight:1", insight_b="insight:1", model="m", cosine=0.5
+        )
+    )
+    return SimpleNamespace(
+        source=source, item=item, person=person, topic=topic, alias=alias, document=document,
+        insight=insight, build=build, cluster=cluster, projection=projection, enrichment=enrichment,
+    )  # fmt: skip
+
+
+@pytest.fixture
+def conn(engine: Engine) -> Iterator[Connection]:
+    """A connection inside a transaction that is rolled back: nothing a test writes is kept."""
+    with engine.connect() as connection:
+        tx = connection.begin()
+        yield connection
+        tx.rollback()
+
+
+@pytest.fixture
+def corpus(conn: Connection) -> SimpleNamespace:
+    return _corpus(conn)
+
+
+def _failed(conn: Connection) -> dict[str, int]:
+    results = [run_check(conn, c) for c in CHECKS]
+    return {r.name: r.count for r in results if not r.passed}
+
+
+def test_a_consistent_corpus_passes_every_check(conn: Connection, corpus: SimpleNamespace) -> None:
+    assert _failed(conn) == {}
+
+
+def test_an_empty_corpus_passes_every_check(conn: Connection) -> None:
+    assert _failed(conn) == {}
+
+
+def _drop(index: str) -> str:
+    return f"DROP INDEX corpus.{index}"
+
+
+def _update(table: str, assignment: str, where: str = "true") -> str:
+    return f"UPDATE corpus.{table} SET {assignment} WHERE {where}"  # nosec B608
+
+
+_ENTITY_COLUMNS = "natural_id, type, label, normalized_label, scope, canonical_id"
+
+
+def _entity_sql(natural_id: str, canonical: str) -> str:
+    select = f"SELECT '{natural_id}', 'person', 'x', 'x', 'person', entity_id"  # nosec B608
+    where = f"WHERE natural_id = '{canonical}'"
+    return f"INSERT INTO corpus.entities ({_ENTITY_COLUMNS}) {select} FROM corpus.entities {where}"
+
+
+def _embedding(kind: str, object_id: str) -> list[str]:
+    return [_update("embeddings", f"object_id = '{object_id}'", f"kind = '{kind}'")]
+
+
+_ITEM_ENTITY = (
+    "INSERT INTO corpus.item_entities (item_id, entity_id, role, published_at, content_type)"
+)
+_BUILD = "INSERT INTO corpus.{}_builds ({}) VALUES ({})"
+
+# (check, the statements that break one row of the consistent corpus, with ``:name`` binds from
+# the corpus namespace). Each must fail that check and no other.
+BROKEN: list[tuple[str, list[str]]] = [
+    (
+        "canonical_no_chain",
+        [_entity_sql("person:y", "person:j-doe"), _entity_sql("person:z", "person:y")],
+    ),
+    (
+        "canonical_target_same_type",
+        [
+            "INSERT INTO corpus.entities (natural_id, type, label, normalized_label, scope,"
+            " canonical_id) VALUES ('topic:t2', 'topic', 'T2', 't2', 'topic', :person)"
+        ],
+    ),
+    (
+        "one_served_document",
+        [
+            "INSERT INTO corpus.documents (item_id, kind, variant, version)"
+            " VALUES (:item, 'transcript', 'raw', 2)"
+        ],
+    ),
+    (
+        "attribution_on_canonical",
+        [
+            "INSERT INTO corpus.insight_attribution (insight_id, person_id, item_id)"
+            " VALUES (:insight, :alias, :item)"
+        ],
+    ),
+    (
+        "about_on_canonical",
+        [_ITEM_ENTITY + " VALUES (:item, :alias, 'about', :published, 'podcast_episode')"],
+    ),
+    (
+        "item_entities_copies",
+        [_update("item_entities", "content_type = 'news_article'", "role = 'mentions'")],
+    ),
+    (
+        "item_entities_copies",
+        [_update("item_entities", "published_at = NULL", "role = 'mentions'")],
+    ),
+    ("item_cards_copies", [_update("item_cards", "title = 'Other'")]),
+    ("item_cards_copies", [_update("item_cards", "has_gi = false")]),
+    ("item_cards_copies", [_update("item_cards", "source_title = 'Other show'")]),
+    ("cluster_member_count", [_update("clusters", "member_count = 2")]),
+    (
+        "enrichment_json_ids",
+        [
+            _update(
+                "enrichment_outputs",
+                """output = '{"communities": [{"member_ids": ["person:ghost"]}]}'""",
+                "scope = 'corpus'",
+            )
+        ],
+    ),
+    (
+        "enrichment_json_ids",
+        [
+            _update(
+                "enrichment_outputs",
+                """output = '{"person_id": "person:ghost"}'""",
+                "scope = 'entity'",
+            )
+        ],
+    ),
+    (
+        "enrichment_json_ids",
+        [
+            _update(
+                "enrichment_outputs", """output = '{"episode_id": "ghost"}'""", "scope = 'episode'"
+            )
+        ],
+    ),
+    (
+        "cluster_detail_ids",
+        [_update("clusters", """detail = '{"member_items": {"topic:ghost": {}}}'""")],
+    ),
+    (
+        "cluster_detail_ids",
+        [
+            _update(
+                "clusters",
+                """detail = '{"member_items": {"topic:vibes": {"news_item_ids": ["ghost"]}}}'""",
+            )
+        ],
+    ),
+    ("cluster_detail_ids", [_update("content_items", "served = 0")]),
+    ("array_entity_ids", [_update("search_chunks", "speakers = ARRAY[:person, 999999999]")]),
+    ("array_entity_ids", [_update("person_rankings", "top_topic_ids = ARRAY[:topic, 999999999]")]),
+    ("natural_id_refs", _embedding("insight", "insight:ghost")),
+    ("natural_id_refs", _embedding("episode_title", "ghost")),
+    ("natural_id_refs", _embedding("summary", "ghost#b0")),
+    ("natural_id_refs", _embedding("kg_topic", "ep-1#topic:ghost")),
+    ("natural_id_refs", _embedding("kg_topic", "ghost#topic:vibes")),
+    ("natural_id_refs", _embedding("transcript", "chunk:ghost:0")),
+    ("natural_id_refs", _embedding("storyline", "thc:ghost")),
+    ("natural_id_refs", [_update("index_fingerprints", "object_id = 'ghost'", "scope = 'item'")]),
+    (
+        "natural_id_refs",
+        [_update("index_fingerprints", "object_id = 'thc:ghost'", "scope = 'storyline'")],
+    ),
+    ("natural_id_refs", [_update("nli_scores", "insight_b = 'insight:ghost'")]),
+    (
+        "one_published_build",
+        [
+            _drop("cluster_builds_one_published_idx"),
+            _BUILD.format("cluster", "rule_version, state", "'t2', 'published'"),
+        ],
+    ),
+    (
+        "one_published_build",
+        [
+            _drop("identity_builds_one_published_idx"),
+            _BUILD.format("identity", "rule_version, state", "'a', 'published'")
+            + ", ('b', 'published')",
+        ],
+    ),
+    (
+        "one_published_build",
+        [
+            _drop("projection_builds_one_published_idx"),
+            _BUILD.format("projection", "state", "'published'"),
+        ],
+    ),
+    (
+        "one_published_build",
+        [
+            _drop("enrichment_builds_one_published_idx"),
+            _BUILD.format("enrichment", "enricher_id, state", "'e', 'published'"),
+        ],
+    ),
+]
+
+
+def test_every_check_has_a_broken_case() -> None:
+    assert {name for name, _ in BROKEN} == set(NAMES)
+
+
+@pytest.mark.parametrize(
+    "name,statements", BROKEN, ids=[f"{n}-{i}" for i, (n, _) in enumerate(BROKEN)]
+)
+def test_a_broken_row_fails_exactly_its_check(
+    conn: Connection, corpus: SimpleNamespace, name: str, statements: list[str]
+) -> None:
+    binds: dict[str, Any] = {**vars(corpus), "published": PUBLISHED}
+    for statement in statements:
+        used = {k: v for k, v in binds.items() if f":{k}" in statement}
+        conn.execute(text(statement), used)
+    failed = _failed(conn)
+    assert list(failed) == [name], failed
+    result = run_check(conn, next(c for c in CHECKS if c.name == name))
+    assert 1 <= len(result.examples) <= corpus_checks.EXAMPLES and result.count >= 1
+
+
+def test_the_examples_are_capped_and_the_count_is_whole(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    conn.execute(
+        text("UPDATE corpus.enrichment_outputs SET output = :o WHERE scope = 'corpus'"),
+        dict(o=_ghosts(8)),
+    )
+    result = run_check(conn, next(c for c in CHECKS if c.name == "enrichment_json_ids"))
+    assert (result.count, len(result.examples)) == (8, corpus_checks.EXAMPLES)
+
+
+def _ghosts(n: int) -> str:
+    import json
+
+    return json.dumps({"communities": [{"member_ids": [f"person:ghost-{i}" for i in range(n)]}]})
+
+
+def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
+    with engine.connect() as connection:
+        run_checks(connection, [])
+        with pytest.raises(InternalError, match="read-only transaction"):
+            connection.execute(text("UPDATE corpus.corpus_revision SET revision = revision"))
+
+
+def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
+    assert len(set(NAMES)) == len(NAMES) == 13
+    assert all(c.why and "corpus." in c.sql and " AS id" in c.sql for c in CHECKS)
+
+
+# The command, against rows it commits.
+
+
+@pytest.fixture
+def committed(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
+    monkeypatch.setenv(
+        "PODCAST_DATABASE_URL", str(engine.url.render_as_string(hide_password=False))
+    )
+    yield engine
+    with engine.begin() as connection:
+        _empty_corpus_tables(connection)
+
+
+def _run(argv: list[str]) -> int:
+    return run_db_cli(parse_db_argv(["check-corpus", *argv]), LOG)
+
+
+def test_it_exits_0_and_prints_a_line_per_check_on_a_consistent_corpus(
+    committed: Engine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with committed.begin() as connection:
+        _corpus(connection)
+    assert _run([]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines == [*(f"PASS {n}" for n in NAMES), "CHECK-CORPUS: PASS"]
+
+
+def test_it_exits_1_and_names_the_failing_check_with_its_count_and_examples(
+    committed: Engine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with committed.begin() as connection:
+        _corpus(connection)
+        connection.execute(text("UPDATE corpus.clusters SET member_count = 2"))
+    assert _run([]) == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert re.fullmatch(
+        r"FAIL cluster_member_count: 1 e\.g\. thc:vibes build \d+",
+        lines[NAMES.index("cluster_member_count")],
+    )
+    assert lines[-1] == "CHECK-CORPUS: FAIL"
+    assert sum(1 for line in lines if line.startswith("FAIL")) == 1
+
+
+def test_only_runs_the_named_checks(committed: Engine, capsys: pytest.CaptureFixture[str]) -> None:
+    with committed.begin() as connection:
+        _corpus(connection)
+        connection.execute(text("UPDATE corpus.clusters SET member_count = 2"))
+    assert _run(["--only", "canonical_no_chain,one_served_document"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "PASS canonical_no_chain",
+        "PASS one_served_document",
+        "CHECK-CORPUS: PASS",
+    ]
+    assert _run(["--only", "cluster_member_count"]) == 1
+
+
+def test_only_with_an_unknown_name_exits_1_and_runs_nothing(
+    committed: Engine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _run(["--only", "nope"]) == 1
+    captured = capsys.readouterr()
+    assert "unknown check nope" in captured.err and "PASS" not in captured.out
+
+
+def test_list_names_every_check_and_needs_no_database(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("PODCAST_DATABASE_URL", raising=False)
+    assert _run(["--list"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert [line.split(":")[0] for line in out] == list(NAMES)
