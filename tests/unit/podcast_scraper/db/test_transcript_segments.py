@@ -23,11 +23,13 @@ def _import(conn: Connection, directory: Path, body: str, entries: list) -> int:
     return item
 
 
-def test_rows_give_the_contract_the_file_gives_but_ids_by_position(
+def test_rows_and_the_file_give_the_same_contract_ids_by_position(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
-    """Option 1 (database, 2026-11-30): the contract's id is ``seg_`` plus the entry's position,
-    also where the file's own ``id`` differs (2,530,385 entries of snapshot-prod-20261129)."""
+    """The contract's id is ``seg_`` plus the entry's 0-based position in the file on both paths,
+    whatever the file's own ``id`` says (database's decision (a), 2026-11-30: 2,517,146 entries of
+    2,603 files of snapshot-prod-20261129 number from 1 or otherwise not by position). Position is
+    the one segment id: the rows', the file's and the word timings'."""
     entries = [
         {"id": 1, "start": 0.0, "end": 1.5, "text": " Hello there.", "speaker_label": "Maya"},
         {
@@ -44,7 +46,7 @@ def test_rows_give_the_contract_the_file_gives_but_ids_by_position(
     from_rows = to_contract_segments(raw_segments(conn, item, "raw"))
     from_file = to_contract_segments(entries)
     assert [s.id for s in from_rows] == ["seg_0000", "seg_0001"]
-    assert [s.id for s in from_file] == ["seg_0001", "seg_0002"]
+    assert [s.id for s in from_file] == ["seg_0000", "seg_0001"]
     strip = [
         (s.start, s.end, s.text.strip(), s.speaker, s.speaker_kind, s.speaker_index)
         for s in from_file
