@@ -27,7 +27,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 from podcast_scraper import read_hooks
 from podcast_scraper.db.settings import corpus_served_from_rows
@@ -286,26 +286,31 @@ def _from_rows(row: CatalogEpisodeRow) -> bool:
     return corpus_served_from_rows() and row.item_id is not None
 
 
-def _rows_entries(row: CatalogEpisodeRow, variant: str) -> Optional[List[Dict[str, Any]]]:
-    """The episode's ``variant`` transcript entries from rows (``db.transcript_segments``)."""
+class _RowsTimeline(NamedTuple):
+    """An episode's transcript entries from rows (``db.transcript_segments``), read on one
+    connection: those of the transcript the files try first, else the ad-free one's
+    (``adfree_only``), and the ad-free entries, read once."""
+
+    entries: Optional[List[Dict[str, Any]]]
+    adfree_only: bool
+    adfree: Optional[List[Dict[str, Any]]]
+
+
+def _rows_timeline(row: CatalogEpisodeRow) -> _RowsTimeline:
+    """The file is ``<base>.segments.json`` beside the ``<base>.txt`` the metadata names: the
+    English render (``en``) of a translated item, else its ``raw`` body
+    (``corpus_documents.file_variant``); an untranslated item has no ``en`` document."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.transcript_segments import raw_segments
 
     assert row.item_id is not None
     with read_connection(corpus_ro_engine()) as conn:
-        return raw_segments(conn, row.item_id, variant)
-
-
-def _rows_timeline(row: CatalogEpisodeRow) -> Tuple[Optional[List[Dict[str, Any]]], bool]:
-    """The entries of the transcript the files try first, else the ad-free one's; and whether they
-    are the ad-free one's. The file is ``<base>.segments.json`` beside the ``<base>.txt`` the
-    metadata names: the English render (``en``) of a translated item, else its ``raw`` body
-    (``corpus_documents.file_variant``); an untranslated item has no ``en`` document."""
-    for variant in ("en", "raw"):
-        entries = _rows_entries(row, variant)
-        if entries is not None:
-            return entries, False
-    return _rows_entries(row, "adfree"), True
+        adfree = raw_segments(conn, row.item_id, "adfree")
+        for variant in ("en", "raw"):
+            entries = raw_segments(conn, row.item_id, variant)
+            if entries is not None:
+                return _RowsTimeline(entries, False, adfree)
+    return _RowsTimeline(adfree, True, adfree)
 
 
 def _rows_cached(root: Path, namespace: str, row: CatalogEpisodeRow, build: Any) -> Any:
@@ -324,7 +329,7 @@ def episode_segments(root: Path, row: CatalogEpisodeRow) -> Optional[List[Segmen
     ad-free one only as a fallback.
     """
     if _from_rows(row):
-        entries, _ = _rows_timeline(row)
+        entries = _rows_timeline(row).entries
         return None if entries is None else _segments_of(entries)
     safe = episode_segments_relpath(root, row)
     if safe is None:
@@ -415,10 +420,10 @@ def episode_ad_spans(root: Path, row: CatalogEpisodeRow) -> List[Tuple[int, int]
     if _from_rows(row):
 
         def from_rows() -> List[Tuple[int, int]]:
-            entries, adfree_only = _rows_timeline(row)
-            if entries is None or adfree_only:
+            read = _rows_timeline(row)
+            if read.entries is None or read.adfree_only:
                 return []
-            return ad_spans_from_segments(entries, _rows_entries(row, "adfree"))
+            return ad_spans_from_segments(read.entries, read.adfree)
 
         rows_spans: List[Tuple[int, int]] = _rows_cached(
             root, "app_episode_ad_spans", row, from_rows
@@ -457,7 +462,7 @@ def episode_turn_starts(root: Path, row: CatalogEpisodeRow) -> frozenset[int]:
     if _from_rows(row):
 
         def from_rows() -> frozenset[int]:
-            entries, _ = _rows_timeline(row)
+            entries = _rows_timeline(row).entries
             return frozenset() if entries is None else _turn_starts_of(entries)
 
         rows_turns: frozenset[int] = _rows_cached(root, "app_episode_turn_starts", row, from_rows)
@@ -503,13 +508,11 @@ def episode_timeline(
     where each of the three read both files again (2026-10-16: 3 parses of each per episode,
     ~30% of the scoring time)."""
     if _from_rows(row):
-        entries, adfree_only = _rows_timeline(row)
-        if entries is None:
+        read = _rows_timeline(row)
+        if read.entries is None:
             return None, [], frozenset()
-        rows_ads = (
-            [] if adfree_only else ad_spans_from_segments(entries, _rows_entries(row, "adfree"))
-        )
-        return _segments_of(entries), rows_ads, _turn_starts_of(entries)
+        rows_ads = [] if read.adfree_only else ad_spans_from_segments(read.entries, read.adfree)
+        return _segments_of(read.entries), rows_ads, _turn_starts_of(read.entries)
     safe = episode_segments_relpath(root, row)
     if safe is None:
         return None, [], frozenset()

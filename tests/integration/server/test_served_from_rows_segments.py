@@ -65,7 +65,7 @@ def test_every_episodes_timed_transcript_ads_and_turns_from_rows_are_the_files(
             for r in served
         }
     assert set(from_rows) == set(files)
-    timed = differ = with_ads = 0
+    timed = differ = with_ads = rows_with_ads = 0
     for key, (segs, ads, turns, timeline) in files.items():
         r_segs, r_ads, r_turns, r_timeline = from_rows[key]
         if segs is None:
@@ -73,6 +73,7 @@ def test_every_episodes_timed_transcript_ads_and_turns_from_rows_are_the_files(
             continue
         timed += 1
         with_ads += 1 if ads else 0
+        rows_with_ads += 1 if r_ads else 0
         ok = (
             r_segs is not None
             and _segments_close(segs, r_segs)
@@ -84,7 +85,9 @@ def test_every_episodes_timed_transcript_ads_and_turns_from_rows_are_the_files(
         )
         differ += 0 if ok else 1
     assert (timed, differ) == (55, 0)
-    assert with_ads == 15, "the ad comparison needs the ad-free episodes it was measured on"
+    # The ad count is the files' own: 15 with public alone, 46 with Common's ad_reads installed
+    # (review of #2716), so no literal; the comparison needs some.
+    assert rows_with_ads == with_ads > 0
     assert not missing.exists()
 
 
