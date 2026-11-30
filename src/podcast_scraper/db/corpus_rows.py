@@ -383,6 +383,11 @@ def _news_type_attrs(doc: Mapping[str, Any]) -> dict[str, Any]:
             attrs[name] = value
     if own.get("roundup") is True:
         attrs["roundup"] = True
+    # Only false is stored, absent meaning mineable as in the file: the search index leaves an
+    # item the source does not let us mine out (news_index.indexable), and every item stored
+    # before this (all 1,109 of the 11-29 snapshot say true) keeps its row (database, 2026-12-01).
+    if doc.get("mineable") is False:
+        attrs["mineable"] = False
     # Facts only the item holds, which a surface serves: its summary (shown when serveable is
     # summary, news_items.served_item's rule) and the registry id of its own publisher, which wins
     # over its source's (962 and 914 of 1,021 shown items of snapshot-prod-20261129).

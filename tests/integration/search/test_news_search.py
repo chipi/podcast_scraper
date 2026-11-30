@@ -209,7 +209,7 @@ def test_a_failed_rebuild_keeps_the_old_news_table(
     lance = tmp_path / "lance"
     lance.mkdir()
     monkeypatch.setattr(two_tier_indexer, "_embed", _fake_embed)
-    built = build_news_table(lance, root, "fake", allow_download=False)
+    built = build_news_table(lance, news_rows(root), "fake", allow_download=False)
     assert built > 0
 
     calls = {"n": 0}
@@ -222,7 +222,7 @@ def test_a_failed_rebuild_keeps_the_old_news_table(
 
     monkeypatch.setattr(two_tier_indexer, "_embed", flaky)
     with pytest.raises(RuntimeError):
-        build_news_table(lance, root, "fake", allow_download=False)
+        build_news_table(lance, news_rows(root), "fake", allow_download=False)
     assert lancedb.connect(str(lance)).open_table(TABLE).count_rows() == built
 
 

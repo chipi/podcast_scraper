@@ -24,8 +24,11 @@ What differs from the file build, by database's design:
   that no served item or storyline has any more goes (a dropped chunk or bullet, a withdrawn
   item), whatever the index held, so a deleted or cleared index leaves none behind.
 
-Storylines and news are still built from the corpus directory by the file build's own functions
-(their own steps of nf-w-public-search), so this needs ``corpus_dir`` for them.
+News is built from the rows too, through the file build's own row builders
+(``news_index.news_index_rows_from_rows``). Storylines go through Common's
+``storyline_index_rows(corpus_dir)``, which reads the published build's storyline clusters once
+the corpus is served from rows (``corpus_served_from_rows()``, Common's row 13) and the file
+before; so ``corpus_dir`` need not exist once it is.
 """
 
 from __future__ import annotations
@@ -552,7 +555,11 @@ def build_two_tier_index_from_rows(
         index_metadata=index_metadata,
         model_id=model_id,
     )
-    _build_news_rows(writer.backend, lance_path, out, model_id, allow_download)
+    from podcast_scraper.search.news_index import news_index_rows_from_rows
+
+    with engine.connect() as conn:
+        news, topics = news_index_rows_from_rows(conn)
+    _build_news_rows(writer.backend, lance_path, news, topics, model_id, allow_download)
     return stats
 
 

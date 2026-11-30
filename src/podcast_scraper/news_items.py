@@ -278,7 +278,7 @@ def doc_from_row(row: Mapping[str, Any]) -> Dict[str, Any]:
         F_LANGUAGE: row.get("language"),
         NEWS_ARTICLE: own,
     }
-    for key in (F_URL, F_PAYWALLED, F_SERVEABLE, F_SUMMARY, F_PUBLISHER_ID):
+    for key in (F_URL, F_PAYWALLED, F_SERVEABLE, F_SUMMARY, F_PUBLISHER_ID, "mineable"):
         if key in attrs:
             doc[key] = attrs[key]
     return doc

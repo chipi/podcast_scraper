@@ -60,7 +60,12 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db.graph import _insight_ok, _quote_ok, _shown
 from podcast_scraper.db.importers.corpus_assets import assets_table
-from podcast_scraper.db.importers.corpus_documents import ANALYSIS, PLAYBACK, variant_for
+from podcast_scraper.db.importers.corpus_documents import (
+    ANALYSIS,
+    ARTICLE,
+    PLAYBACK,
+    variant_for,
+)
 
 # The umbrella constants stay importable from here (the rule moved to projections).
 from podcast_scraper.db.projections import (  # noqa: F401
@@ -879,6 +884,8 @@ def top_persons(conn: Connection, limit: int = 20) -> dict[str, Any]:
 #: The transcript variants a segment read takes (``documents_variant_check``).
 VARIANTS = ("raw", "cleaned", "adfree", "en")
 
+#: The documents :func:`item_segments` reads: a transcript, or a news item's body.
+DOCUMENT_KINDS = ("transcript", ARTICLE)
 SEGMENT_COLUMNS = (
     "item_id",
     "seq",
@@ -893,16 +900,18 @@ SEGMENT_COLUMNS = (
 )
 
 
-def _served_variants_of(conn: Connection, keys: list[int]) -> dict[int, tuple[Any, dict[str, int]]]:
-    """Per item, its language and each variant of its served transcript to the document id (the
-    document nothing supersedes)."""
+def _served_variants_of(
+    conn: Connection, keys: list[int], kind: str = "transcript"
+) -> dict[int, tuple[Any, dict[str, int]]]:
+    """Per item, its language and each variant of its served document of ``kind`` to the
+    document id (the document nothing supersedes)."""
     d, newer = documents.alias("d"), documents.alias("newer")
     statement = (
         select(d.c.item_id, content_items.c.language, d.c.variant, d.c.document_id)
         .join(content_items, content_items.c.item_id == d.c.item_id)
         .where(
             d.c.item_id.in_(keys),
-            d.c.kind == "transcript",
+            d.c.kind == kind,
             ~select(newer.c.document_id)
             .where(newer.c.item_id == d.c.item_id, newer.c.supersedes_id == d.c.document_id)
             .exists(),
@@ -920,6 +929,7 @@ def item_segments(
     variant: Optional[str] = None,
     *,
     purpose: str = ANALYSIS,
+    kind: str = "transcript",
 ) -> list[dict[str, Any]]:
     """The segments of each item's served transcript (the document nothing supersedes), by item
     then ``seq``: :data:`SEGMENT_COLUMNS`, where ``speaker`` is the canonical natural id of the
@@ -927,7 +937,10 @@ def item_segments(
     statement (a translated item's source-language text is ``raw``, its English ``en``). Without
     one, each item's document is the variant :func:`variant_for` names for ``purpose`` (``analysis``
     by default) among those it has, resolved per item, two statements. An item with no such
-    document has no rows."""
+    document has no rows. ``kind`` ``article`` reads a news item's body instead, one segment a
+    paragraph (``document_cut.paragraph_cuts``), untimed and with no speaker."""
+    if kind not in DOCUMENT_KINDS:
+        raise ValueError(f"kind {kind!r} is not one of {DOCUMENT_KINDS}")
     if variant is not None and variant not in VARIANTS:
         raise ValueError(f"variant {variant!r} is not one of {VARIANTS}")
     if variant is None and purpose not in (ANALYSIS, PLAYBACK):
@@ -940,7 +953,7 @@ def item_segments(
     if variant is not None:
         which = [
             d.c.item_id.in_(keys),
-            d.c.kind == "transcript",
+            d.c.kind == kind,
             d.c.variant == variant,
             ~select(newer.c.document_id)
             .where(newer.c.item_id == d.c.item_id, newer.c.supersedes_id == d.c.document_id)
@@ -948,7 +961,7 @@ def item_segments(
         ]
     else:
         chosen = []
-        for language, served in _served_variants_of(conn, keys).values():
+        for language, served in _served_variants_of(conn, keys, kind).values():
             picked = variant_for(purpose, served, language)
             if picked is not None:
                 chosen.append(served[picked])
