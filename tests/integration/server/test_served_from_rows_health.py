@@ -74,3 +74,24 @@ def test_health_served_from_rows_reads_the_manifest_row_and_the_news_rows(
     assert rows["corpus_produced_by"] == PRODUCED_BY
     assert rows["corpus_code_version"] == "3.0.0"
     assert files["content_types"] == rows["content_types"] == ["podcast_episode", "news_article"]
+
+
+def test_health_with_no_path_and_no_corpus_dir_still_lists_the_news_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Served from rows, a request with no ``?path=`` and an absent output dir still asks the
+    rows whether there is news (review of #2721, item 1)."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.setenv(
+        "PODCAST_PUBLISHERS_FILE", str(APP_VALIDATION_CORPUS.parent / "publishers.fixture.yaml")
+    )
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    missing = tmp_path / "no-corpus-here"
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with manifest_row(), corpus_rows_settled():
+        client = TestClient(create_app(missing, static_dir=False), raise_server_exceptions=False)
+        got = client.get("/api/health")
+    assert not missing.exists()
+    assert got.status_code == 200, got.text
+    assert got.json()["content_types"] == ["podcast_episode", "news_article"]

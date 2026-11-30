@@ -261,22 +261,26 @@ async def health(
             "jobs_api": bool(getattr(st, "jobs_api_enabled", False)),
             **_stage_route_flags(st),
             "artifact_kinds": [kind for kind, _suffix in episode_artifact_kinds()],
-            "content_types": _content_types(corpus_dir),
+            "content_types": _content_types(
+                corpus_dir if corpus_dir is not None or not corpus_served_from_rows() else anchor
+            ),
         }
     )
 
 
 def _content_types(corpus_dir: Any) -> list[str]:
     """``podcast_episode``, plus ``news_article`` when the corpus holds a shown news item (served
-    from rows, a served news row: ``news_access``)."""
+    from rows, a served news row: ``news_access``, asked whether or not the corpus dir exists)."""
     from sqlalchemy.exc import SQLAlchemyError
 
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
     types = ["podcast_episode"]
-    if corpus_dir is not None:
+    if corpus_dir is not None or corpus_served_from_rows():
         from podcast_scraper.server.news_access import corpus_has_news
 
         try:
-            if corpus_has_news(Path(corpus_dir)):
+            if corpus_has_news(Path(corpus_dir) if corpus_dir is not None else Path()):
                 types.append("news_article")
         except OSError:
             pass
