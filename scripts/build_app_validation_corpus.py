@@ -1308,6 +1308,16 @@ def authored_quote_anchor(
         at = transcript.find(text)
         if at >= 0:
             anchor["char_start"], anchor["char_end"] = at, at + len(text)
+            return anchor
+        # Said, but with other casing or punctuation ("A portfolio ...; a handful" against
+        # "a portfolio ... . A handful"). A quote is verbatim speech, so it becomes the
+        # transcript's own substring, never the claim's wording over an offset that does not slice.
+        said = re.search(
+            r"\W+".join(re.escape(w) for w in re.findall(r"\w+", text)), transcript, re.IGNORECASE
+        )
+        if said:
+            anchor["text"] = said.group(0)
+            anchor["char_start"], anchor["char_end"] = said.start(), said.end()
         return anchor
     claim = {w for w in want.split() if len(w) > 3}
     best: tuple[int, dict[str, Any]] | None = None
@@ -1327,6 +1337,42 @@ def authored_quote_anchor(
     if at >= 0:
         anchor["char_start"], anchor["char_end"] = at, at + len(verbatim)
     return anchor
+
+
+def anchor_quote_spans(gi: dict[str, Any], body: str) -> int:
+    """Point every Quote's span at its text in ``body``; returns the count moved.
+
+    A span is what slices ``body`` to the quote's text, so it is found there rather than carried
+    from whichever text the quote was cut from: a translated episode's quotes are cut from the
+    ad-free English body, and the transcript the corpus serves is the full render, minutes longer.
+    The occurrence nearest the old ``char_start`` wins. A quote whose text is nowhere in ``body``
+    raises: the fixture is wrong and a silent offset would hide it.
+    """
+    moved = 0
+    for node in gi.get("nodes", []):
+        if node.get("type") != "Quote":
+            continue
+        props = node["properties"]
+        text, start = str(props["text"]), int(props.get("char_start") or 0)
+        if body[start : start + len(text)] == text:
+            continue
+        at, found = [], body.find(text)
+        while found != -1:
+            at.append(found)
+            found = body.find(text, found + 1)
+        if not at:
+            raise ValueError(f"{node['id']}: its text is not in the transcript: {text[:60]!r}")
+        best = min(at, key=lambda o: abs(o - start))
+        props["char_start"], props["char_end"] = best, best + len(text)
+        moved += 1
+    return moved
+
+
+def _anchor_written_gi(gi_path: Path, transcript_path: Path) -> None:
+    """Re-anchor a written GI's quotes in the transcript file the corpus serves."""
+    gi = json.loads(gi_path.read_text(encoding="utf-8"))
+    if anchor_quote_spans(gi, transcript_path.read_text(encoding="utf-8")):
+        gi_path.write_text(json.dumps(gi, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def _inject_authored_claims(
@@ -2760,6 +2806,7 @@ def main() -> int:
             # the source body directly), so this is keyed on a captured render existing, not on
             # the episode's language.
             _replay_english_stack(run_tr_dir, ep_label, version)
+            _anchor_written_gi(run_meta_dir / f"{ep_label}.gi.json", run_tr_dir / f"{ep_label}.txt")
             # Diarization diagnostics next to the transcript — what the diarized-speaker read
             # surfaces (MCP episode_speaker_roster) read (talk-share, roster, host/guest).
             (run_tr_dir / f"{ep_label}.speakers.diagnostics.json").write_text(
