@@ -18,14 +18,18 @@ from podcast_scraper.news_items import item_kg, served_items
 from podcast_scraper.publishers import load_registry, registry_path
 
 _NS = "news_served_items"
+_TOKEN_BITS = (1 << 52) - 1
 
 
 def _news_token(root: Path) -> float:
     """What the news caches are valid for: the corpus token (an ingest moves it), the newest
     ``metadata/`` folder of any news run (the writer replaces a metadata file by renaming a new one
     into place, which moves its folder's time, so one item's rights changing shows here), and the
-    publisher registry file. Stats one folder per run, not one file per item."""
-    stamps = [perf_cache.corpus_mtime(root)]
+    publisher registry file. Stats one folder per run, not one file per item.
+
+    The three are combined by hash, not ``max``: served from rows the corpus token is a hash of
+    the rows, not a time, and the largest value would hide a newer folder time."""
+    stamps: list[float] = []
     for meta in (root / "sources" / "news_article").glob("*/*/metadata"):
         try:
             stamps.append(meta.stat().st_mtime)
@@ -35,7 +39,8 @@ def _news_token(root: Path) -> float:
         stamps.append(registry_path().stat().st_mtime)
     except OSError:
         pass
-    return max(stamps)
+    newest = max(stamps) if stamps else -1.0
+    return float(hash((perf_cache.corpus_mtime(root), newest)) & _TOKEN_BITS)
 
 
 def cached_served_items(root: Path) -> List[Dict[str, Any]]:
