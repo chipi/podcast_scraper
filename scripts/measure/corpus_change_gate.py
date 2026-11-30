@@ -164,6 +164,17 @@ def rows_gate(
     return 0
 
 
+def missing_earlier(migration: Any, applied: set[str]) -> list[str]:
+    """The files migrations before ``migration`` that the clone's ledger lacks. A rows migration
+    records in the rows store, never in a files ledger (the runner skips it), so it is not
+    asked for here."""
+    return [
+        m.id
+        for m in get_migrations()
+        if m.id < migration.id and getattr(m, "kind", None) != "rows" and m.id not in applied
+    ]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--migration", required=True, help="registered migration id")
@@ -212,7 +223,7 @@ def main() -> int:
     # The outcome records the migrations the clone held; its ledger must say so truthfully (a
     # migration applied directly, as this script applies, is not in the ledger by itself).
     applied = FilesystemStateStore(args.clone).applied_migration_ids()
-    earlier = [m.id for m in get_migrations() if m.id < migration.id and m.id not in applied]
+    earlier = missing_earlier(migration, set(applied))
     if earlier:
         print(f"the clone's ledger lacks {earlier}: record them first", file=sys.stderr)
         return 2
