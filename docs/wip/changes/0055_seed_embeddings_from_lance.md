@@ -374,9 +374,15 @@ test refused the outcome as stale. Twice:
   08:34:35Z, code_digest 629f054d5dc8, which equals `change_gate.current_digest` on that tree.
 
 Each report against the 3a525cc59 one differs in exactly three keys: code.sha, code_digest and
-measured_at. plan_sha256 is 901e580ddd45 in all three, and every count is equal. The shipped
-`0055_seed_embeddings_from_lance.gate.json` is now the 0526a14a report (826,315 bytes), with no
-other release merge between it and this landing (database and builder, 2026-11-30).
+measured_at. plan_sha256 is 901e580ddd45 in all three, and every count is equal.
+
+**Re-gated on revision R1** (the fable review's findings 1 and 2; sections 4 and 5): 124472e2,
+EXIT 0, 09:10:07Z to 09:42:24Z, code_digest ae22d4472881, code dirty false. Against the 0526a14a
+report it differs in the same three keys only. plan_sha256 901e580ddd45, seeded 725,210,
+`text_differs` 44 (transcript 36, kg_entity 8), `stored_already` and `not_in_index` 0, verify
+ending "384 dims", and no refusal. That is every R1 acceptance row a report answers (database
+and builder, 2026-11-30). The shipped `0055_seed_embeddings_from_lance.gate.json` is now the
+124472e2 report.
 
 Derived-surface census: `embeddings` is the only table written. What derives from it is the next
 rows build, which embeds nothing for a seeded key
@@ -485,7 +491,7 @@ finding.
   - a test pinning that the undo leaves a row that was there before the seed.
 - The first two change the migration, so it was re-gated on the commit holding them.
 
-**Outcome (2026-11-30):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 0526a14a (clean tree; the re-gate in section 7, every number and plan equal to the 3a525cc59 report the reviewer read): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome 7a8bfac68afc7cf76874041fe0570b2e5a8ed07649646593bf8835cc4f371333. It replaces outcome 41ce3cc6, built on the 3a525cc59 report, which the landing test refused as stale once the branch was rebased.
+**Outcome (2026-11-30):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 124472e2 (clean tree; revision R1, re-gated in section 7, every number and plan equal to the 3a525cc59 report the first reviewer read): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome cbaa801ccc756214d0c441cd28bbe812fe164cd32b0625944da7b73a0c16cc96. It replaces outcomes 41ce3cc6 (3a525cc59) and 7a8bfac6 (0526a14a), each made stale by a later code change.
 `make ci-fast` on 5aa9fbb1c, the commit holding the first outcome: `MAKE_EXIT=0`, `11578 passed, 86 skipped` (log `/work/closelistening/.pytest-tmp/ci-fast-0055-5aa9fbb1.log`).
 
 ## 9. Operator review
