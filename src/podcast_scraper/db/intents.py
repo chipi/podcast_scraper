@@ -1994,13 +1994,150 @@ def cluster_build_meta(conn: Connection, kind: str) -> Optional[dict[str, Any]]:
     }
 
 
-def sidecars_of_kind(conn: Connection, kind: str) -> dict[int, Any]:
-    """Every served item's ``kind`` sidecar body, by item id: the digest's and library's topic
-    pills read the bridge of every row they filter, so it is read once, not per row. One
-    statement."""
-    statement = (
-        select(item_sidecars.c.item_id, item_sidecars.c.body)
-        .join(content_items, content_items.c.item_id == item_sidecars.c.item_id)
-        .where(item_sidecars.c.kind == kind, content_items.c.served > 0)
+#: The ``item_entities`` roles that make a topic one of an item's topics: the KG's ``mentions``,
+#: ``contributes_to`` and GI's ``about`` (an insight's topic with no KG node).
+TOPIC_PILL_ROLES = ("mentions", "contributes_to", "about")
+#: The most topics an item shows (the digest, the library and the episode detail).
+TOPIC_PILL_CAP = 5
+
+
+def _themes_of_canonical() -> Any:
+    """``(canonical_id, natural_id, position)`` of each published theme with two or more members
+    that has a member whose canonical is ``canonical_id``: the cluster side of
+    :func:`item_topic_pills` and :func:`items_with_cluster_topic`."""
+    member = entities.alias("member")
+    return (
+        select(
+            member.c.canonical_id.label("canonical_id"),
+            cluster_ids.c.natural_id.label("natural_id"),
+            clusters.c.position.label("position"),
+        )
+        .select_from(
+            cluster_members.join(
+                clusters,
+                and_(
+                    clusters.c.build_id == cluster_members.c.build_id,
+                    clusters.c.cluster_id == cluster_members.c.cluster_id,
+                ),
+            )
+            .join(cluster_ids, cluster_ids.c.cluster_id == clusters.c.cluster_id)
+            .join(member, member.c.entity_id == cluster_members.c.entity_id)
+        )
+        .where(
+            clusters.c.build_id == _published_build(),
+            clusters.c.kind == "theme",
+            clusters.c.member_count >= 2,
+        )
     )
-    return {int(item_id): body for item_id, body in conn.execute(statement).all()}
+
+
+def item_topic_pills(
+    conn: Connection, item_ids: Sequence[int], cap: int = TOPIC_PILL_CAP
+) -> dict[int, list[dict[str, Any]]]:
+    """Each item's topics as the listener sees them (operator, 2026-11-30: one answer for an
+    episode's topics; docs/wip/topic-pills-decision-20261130.md), ``item_id`` → at most ``cap``
+    pills ``{topic_id, label, in_topic_cluster, topic_cluster_compound_id}``; an item with none is
+    left out. Two statements, none for no items.
+
+    - The topics are the item's ``item_entities`` rows of :data:`TOPIC_PILL_ROLES` on a topic,
+      one per canonical: the pill's ``topic_id`` is the canonical's natural id, the id the graph
+      serves, never an alias's; ``label`` is :func:`shown_label`'s.
+    - Ordered by the item's KG node position (the lowest of the canonical's members on the item);
+      a topic with no KG node on the item (GI's ``about`` alone) comes after, by label.
+    - A topic is in a cluster when its canonical is the canonical of a member of a theme of the
+      published cluster build: the topic's membership, not the episode's, so no member's
+      ``episode_ids`` are read (database, 2026-11-30).
+    - A theme with fewer than two members is not a cluster (a one-topic theme never showed).
+    - A topic in two or more themes takes the first by ``clusters.position``, the file's order.
+    - Clustered topics first, each block in the order above; then ``cap``.
+    """
+    keys = _keys(item_ids, "item ids")
+    if not keys:
+        return {}
+    written = entities.alias("written")
+    canon = entities.alias("canon")
+    grouped = (
+        select(
+            item_entities.c.item_id,
+            written.c.canonical_id,
+            func.min(item_nodes.c.position).label("position"),
+        )
+        .select_from(
+            item_entities.join(written, written.c.entity_id == item_entities.c.entity_id).outerjoin(
+                item_nodes,
+                and_(
+                    item_nodes.c.item_id == item_entities.c.item_id,
+                    item_nodes.c.entity_id == item_entities.c.entity_id,
+                ),
+            )
+        )
+        .where(
+            item_entities.c.item_id.in_(keys),
+            item_entities.c.role.in_(TOPIC_PILL_ROLES),
+            written.c.type == "topic",
+        )
+        .group_by(item_entities.c.item_id, written.c.canonical_id)
+        .subquery()
+    )
+    found = _rows(
+        conn,
+        select(
+            grouped.c.item_id,
+            grouped.c.canonical_id,
+            grouped.c.position,
+            canon.c.natural_id,
+            _shown_label_of(canon).label("label"),
+        ).join(canon, canon.c.entity_id == grouped.c.canonical_id),
+    )
+    if not found:
+        return {}
+    themes = _themes_of_canonical().subquery()
+    cluster_of: dict[int, str] = {}
+    for canonical_id, natural_id in conn.execute(
+        select(themes.c.canonical_id, themes.c.natural_id)
+        .where(themes.c.canonical_id.in_({row["canonical_id"] for row in found}))
+        .order_by(themes.c.canonical_id, themes.c.position, themes.c.natural_id)
+    ).all():
+        cluster_of.setdefault(int(canonical_id), str(natural_id))
+    by_item: dict[int, list[dict[str, Any]]] = {}
+    for row in found:
+        by_item.setdefault(int(row["item_id"]), []).append(row)
+    out: dict[int, list[dict[str, Any]]] = {}
+    for item_id, topics in by_item.items():
+        topics.sort(
+            key=lambda r: (r["position"] is None, r["position"] or 0, r["label"], r["natural_id"])
+        )
+        pills = [
+            {
+                "topic_id": r["natural_id"],
+                "label": r["label"],
+                "in_topic_cluster": r["canonical_id"] in cluster_of,
+                "topic_cluster_compound_id": cluster_of.get(r["canonical_id"]),
+            }
+            for r in topics
+        ]
+        pills.sort(key=lambda p: not p["in_topic_cluster"])
+        out[item_id] = pills[:cap]
+    return out
+
+
+def items_with_cluster_topic(conn: Connection) -> set[int]:
+    """The served items with a topic in a cluster, by :func:`item_topic_pills`'s rule (the
+    library's "clustered episodes only"): an EXISTS over the same theme join, so the filter and the
+    pills agree on every item, whatever the cap. One statement."""
+    written = entities.alias("written")
+    themes = _themes_of_canonical().subquery()
+    statement = (
+        select(distinct(item_entities.c.item_id))
+        .join(written, written.c.entity_id == item_entities.c.entity_id)
+        .join(content_items, content_items.c.item_id == item_entities.c.item_id)
+        .where(
+            item_entities.c.role.in_(TOPIC_PILL_ROLES),
+            written.c.type == "topic",
+            content_items.c.served > 0,
+            select(themes.c.canonical_id)
+            .where(themes.c.canonical_id == written.c.canonical_id)
+            .exists(),
+        )
+    )
+    return {int(item_id) for (item_id,) in conn.execute(statement).all()}

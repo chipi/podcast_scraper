@@ -17,7 +17,7 @@ from podcast_scraper.graph_id_utils import (
 from podcast_scraper.search.corpus_search import run_corpus_search
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.cil_digest_topics import (
-    build_cil_digest_topics_for_row,
+    cil_digest_topics_for_rows,
     load_topic_cluster_index,
 )
 from podcast_scraper.server.corpus_catalog import (
@@ -279,13 +279,14 @@ def corpus_digest(
     rss_by_feed = feed_rss_url_by_feed_id(catalog)
     desc_by_feed = feed_description_by_feed_id(catalog)
     cluster_index = None if compact else load_topic_cluster_index(root)
+    pills_by_row = (
+        cil_digest_topics_for_rows(root, picked, cluster_index)
+        if cluster_index is not None
+        else [[] for _ in picked]
+    )
     row_models: list[CorpusDigestRow] = []
-    for r in picked:
-        cil_payload: list[dict[str, Any]] = []
-        if cluster_index is not None:
-            cil_payload = [
-                p.model_dump() for p in build_cil_digest_topics_for_row(root, r, cluster_index)
-            ]
+    for r, pills in zip(picked, pills_by_row):
+        cil_payload: list[dict[str, Any]] = [p.model_dump() for p in pills]
         row_models.append(
             CorpusDigestRow(
                 **digest_row_dict(

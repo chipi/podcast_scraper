@@ -17,9 +17,6 @@ from sqlalchemy import and_, bindparam, insert, select
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DataError
 
-from podcast_scraper.builders.bridge_artifact_paths import (
-    bridge_json_path_adjacent_to_metadata,
-)
 from podcast_scraper.db.importers.corpus_documents import (
     DocumentRefused,
     ImportedDocument,
@@ -139,8 +136,7 @@ def import_item_sidecars(
 ) -> tuple[int, list[str]]:
     """Write an episode's sidecars as ``item_sidecars`` rows, one per kind, each the file's JSON
     whole: the four of :data:`TRANSCRIPT_SIDECARS` beside ``<transcripts>/<base>.txt``, the
-    ``context`` and the ``bridge`` beside its metadata, and its entry of
-    ``audio_time_maps.json``. A missing file
+    ``context`` beside its metadata, and its entry of ``audio_time_maps.json``. A missing file
     writes nothing; ``audioref`` waits for its smaller form (Common's #121). Returns the rows
     written and the sidecars skipped, with why: one that is not JSON or holds a value JSONB
     cannot is skipped in its own savepoint and the episode kept, as the files serve it with that
@@ -152,7 +148,6 @@ def import_item_sidecars(
     context = metadata_path.with_name(metadata_path.name.replace(".metadata.json", ".context.json"))
     if context != metadata_path:
         found.append(("context", context))
-    found.append(("bridge", Path(bridge_json_path_adjacent_to_metadata(str(metadata_path)))))
     bodies: list[tuple[str, Any]] = []
     skipped: list[str] = []
     for kind, path in found:

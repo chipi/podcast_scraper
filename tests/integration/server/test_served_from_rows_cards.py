@@ -105,12 +105,23 @@ def test_the_episode_detail_is_served_with_the_corpus_dir_absent(
     # Without a metadata file the path is derived from the metadata path (the text-file route reads
     # it back from rows); the fixture's metadata names that same path.
     assert rows_body["transcript_relative_path"] == files_body["transcript_relative_path"]
-    # The CIL pills and the bridge partition read the bridge sidecar (database, 2026-11-30) and
-    # are compared below. Still read from files, so empty with the directory absent: the verified
-    # artwork path (artwork stays on disk by design, mounted on its own).
+    # The CIL pills are intents.item_topic_pills' rule (operator, 2026-11-30: one answer for an
+    # episode's topics), not the bridge's; the bridge partition is None until plan row 19 derives
+    # it from rows; the verified artwork path stays on disk by design, mounted on its own.
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    assert row.item_id is not None
+    with read_connection(corpus_ro_engine()) as conn:
+        rule = intents.item_topic_pills(conn, [row.item_id])
     assert files_body["cil_digest_topics"] and files_body["bridge_partition"]
-    still_files = ("feed_image_local_relpath",)
-    assert {k: rows_body.pop(k) for k in still_files} == {"feed_image_local_relpath": None}
+    assert rows_body.pop("cil_digest_topics") == rule[row.item_id]
+    still_files = ("bridge_partition", "feed_image_local_relpath")
+    assert {k: rows_body.pop(k) for k in still_files} == {
+        "bridge_partition": None,
+        "feed_image_local_relpath": None,
+    }
+    files_body.pop("cil_digest_topics")
     assert all(files_body.pop(k) for k in still_files)
     assert rows_body == files_body
     assert not missing.exists()

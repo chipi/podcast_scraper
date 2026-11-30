@@ -18,6 +18,7 @@ from podcast_scraper.search.corpus_similar import episode_scope_key, run_similar
 from podcast_scraper.server.catalog_cache import current_catalog, current_catalog_last_run
 from podcast_scraper.server.cil_digest_topics import (
     build_cil_digest_topics_for_row,
+    cil_digest_topics_for_rows,
     load_topic_cluster_index,
     row_matches_library_topic_cluster_filter,
 )
@@ -533,6 +534,11 @@ def corpus_episodes(
     offset = decode_catalog_cursor(cursor)
     page_rows, next_cur = slice_page(filtered, offset, limit)
     available = _episode_enrichments_available_by_item(page_rows)
+    pills_by_row = (
+        cil_digest_topics_for_rows(root, page_rows, cluster_index)
+        if with_cil_topics and cluster_index is not None
+        else [[] for _ in page_rows]
+    )
     items = [
         CorpusEpisodeListItem(
             metadata_relative_path=r.metadata_relative_path,
@@ -555,11 +561,7 @@ def corpus_episodes(
             episode_number=r.episode_number,
             feed_image_local_relpath=r.feed_image_local_relpath,
             episode_image_local_relpath=r.episode_image_local_relpath,
-            cil_digest_topics=(
-                build_cil_digest_topics_for_row(root, r, cluster_index)
-                if with_cil_topics and cluster_index is not None
-                else []
-            ),
+            cil_digest_topics=pills,
             gi_relative_path=r.gi_relative_path or "",
             kg_relative_path=r.kg_relative_path or "",
             has_gi=r.has_gi,
@@ -570,7 +572,7 @@ def corpus_episodes(
                 else _resolve_episode_enrichments_available(root, r.metadata_relative_path)
             ),
         )
-        for r in page_rows
+        for r, pills in zip(page_rows, pills_by_row)
     ]
     feed_echo: str | None = None
     if feed_id is not None:
@@ -610,9 +612,7 @@ def corpus_episode_detail(
     cluster_index = load_topic_cluster_index(root)
     detail_pills = build_cil_digest_topics_for_row(root, r, cluster_index)
     bridge_partition = (
-        _load_bridge_partition_summary(root, r.bridge_relative_path, r.item_id)
-        if r.has_bridge
-        else None
+        _load_bridge_partition_summary(root, r.bridge_relative_path) if r.has_bridge else None
     )
     # The metadata file names the transcript. Served from rows there is no file to read: the path
     # derived from the metadata path is the identifier the text-file route reads back from rows.
@@ -702,24 +702,18 @@ def _read_transcript_relative_path(
 
 
 def _load_bridge_partition_summary(
-    root: Path, bridge_relative_path: str | None, item_id: Optional[int] = None
+    root: Path, bridge_relative_path: str | None
 ) -> BridgePartitionSummary | None:
     """Read ``bridge.json`` and count ``gi_only`` / ``kg_only`` / ``both`` identities.
 
     Returns ``None`` on any read / parse failure or when the file is
     missing — callers treat that as "no bridge data", matching the
-    legacy per-episode rendering path. #656 Stage B. Served from rows the bridge is the item's
-    ``bridge`` sidecar, which the import stores whole.
+    legacy per-episode rendering path. #656 Stage B. Served from rows, None: the bridge is not
+    imported (operator, 2026-11-30), and the partition counts every identity type by its GI and KG
+    sources, which plan row 19 derives from rows (database, 2026-11-30).
     """
     if corpus_served_from_rows():
-        if item_id is None:
-            return None
-        from podcast_scraper.db import intents
-        from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-
-        with read_connection(corpus_ro_engine()) as conn:
-            found = intents.item_sidecars_of(conn, [item_id], ["bridge"])
-        return _bridge_partition(found[0]["body"]) if found else None
+        return None
     if not bridge_relative_path:
         return None
     root_s = os.path.normpath(str(root.resolve()))
