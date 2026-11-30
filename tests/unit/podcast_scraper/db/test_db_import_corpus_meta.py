@@ -76,6 +76,42 @@ def test_the_corpus_import_writes_them_and_counts_them(
     conn.rollback()
 
 
+def test_a_key_of_json_null_is_written_once_and_an_equal_import_is_no_change(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``value == None`` compiled to ``IS NULL`` and refused the key's own row (fable review,
+    2026-11-30)."""
+    root = _root(tmp_path)
+    (root / "overrides.json").write_text("null", "utf-8")
+    assert "overrides" in import_corpus_meta(conn, root).keys
+    again = import_corpus_meta(conn, root)
+    assert (again.keys, again.refused) == ([], [])
+    conn.rollback()
+
+
+def test_a_corpus_import_moves_the_revision_when_it_imported_items(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """An item's KG rows are replaced on every import, so an equal item row can carry new nodes;
+    the KG index is cached on the catalog token, which reads the revision (fable review of
+    #2713, 2026-11-30)."""
+    from sqlalchemy import select
+
+    from podcast_scraper.db.schema import corpus_revision
+
+    def revision() -> int:
+        return int(conn.execute(select(corpus_revision.c.revision)).scalar_one())
+
+    run = tmp_path / "feeds" / "rss_example" / "run_20261101-000000" / "metadata"
+    run.mkdir(parents=True)
+    (run / "0001 - One.metadata.json").write_text(json.dumps(_episode()), "utf-8")
+    import_corpus(conn, tmp_path, registry=Registry(publishers=()))
+    before = revision()
+    again = import_corpus(conn, tmp_path, registry=Registry(publishers=()))
+    assert again.items == 1 and revision() > before
+    conn.rollback()
+
+
 @pytest.mark.parametrize("text", ['{"a": NaN}', '{"a": -Infinity}', '{"a": "x\\u0000"}'])
 def test_a_value_jsonb_cannot_hold_is_refused_and_the_other_keys_are_written(
     conn: Connection, tmp_path: Path, text: str  # noqa: F811

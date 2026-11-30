@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import bindparam, select
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DataError
 
@@ -64,9 +64,9 @@ def import_corpus_meta(conn: Connection, corpus_root: Path) -> MetaWritten:
             continue
         savepoint = conn.begin_nested()
         try:
-            same = conn.execute(
-                select(corpus_meta.c.value == value).where(corpus_meta.c.key == key)
-            ).first()
+            # A typed bind: a bare None would compile to IS NULL, which a stored JSON null is not.
+            probe = corpus_meta.c.value == bindparam(None, value, type_=corpus_meta.c.value.type)
+            same = conn.execute(select(probe).where(corpus_meta.c.key == key)).first()
             if same is None:
                 conn.execute(corpus_meta.insert().values(key=key, value=value))
         except DataError as exc:

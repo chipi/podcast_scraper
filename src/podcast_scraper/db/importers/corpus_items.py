@@ -383,6 +383,12 @@ def import_corpus(
 
         stage_hooks.corpus_rows_imported(conn, root)
         _write_derived(conn, root, sources_by_relpath, report)
+    if report.items:
+        from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+        # An item's KG rows are replaced, not compared, so an equal item row can still carry
+        # new nodes: the catalog token reads the revision, and the KG index is cached on it.
+        bump_corpus_revision(conn)
     return report
 
 
