@@ -355,7 +355,7 @@
         "position_hint": 0.5,
         "routing_tag": "surface",
         "salience": 1.0,
-        "text": "A portfolio is a system of correlated bets; a handful you understand deeply is more robust than a hundred you don't.",
+        "text": "a portfolio is a system of correlated bets. A handful you understand deeply is more robust than a hundred you don't",
         "tier": 3
       },
       "type": "Insight"
@@ -363,11 +363,11 @@
     {
       "id": "quote:authored-p05_e04-1",
       "properties": {
-        "char_end": 116,
-        "char_start": 0,
+        "char_end": 1512,
+        "char_start": 1397,
         "episode_id": "ep-16ff698c1bd21087",
         "speaker_id": "person:scott-bessent",
-        "text": "A portfolio is a system of correlated bets; a handful you understand deeply is more robust than a hundred you don't.",
+        "text": "a portfolio is a system of correlated bets. A handful you understand deeply is more robust than a hundred you don't",
         "timestamp_end_ms": 116483,
         "timestamp_start_ms": 98925,
         "transcript_ref": "transcripts/p05_e04.txt"

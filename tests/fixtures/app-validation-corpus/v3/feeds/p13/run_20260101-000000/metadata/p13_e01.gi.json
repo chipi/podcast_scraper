@@ -168,8 +168,8 @@
     {
       "id": "quote:50853e98b84fcb26",
       "properties": {
-        "char_end": 329,
-        "char_start": 107,
+        "char_end": 769,
+        "char_start": 547,
         "episode_id": "ep-c0ab3bfb1ebdab6d",
         "speaker_id": "person:speaker-02",
         "text": "To be honest, the way you handle drainage is the design decision that has the biggest impact on every project. We've seen this with teams that use the Cascadia Alliance. I've observed this pattern in three different teams.",
@@ -192,8 +192,8 @@
     {
       "id": "quote:e431bb3da66e2fff",
       "properties": {
-        "char_end": 603,
-        "char_start": 450,
+        "char_end": 1048,
+        "char_start": 895,
         "episode_id": "ep-c0ab3bfb1ebdab6d",
         "speaker_id": "person:speaker-02",
         "text": "Yes, see \u2013 a common mistake that new path builders make is digging with too much of a slope. Once you understand that, the other decisions become easier.",
@@ -223,8 +223,8 @@
     {
       "id": "quote:94746af9cadecf1f",
       "properties": {
-        "char_end": 3540,
-        "char_start": 3469,
+        "char_end": 4239,
+        "char_start": 4168,
         "episode_id": "ep-c0ab3bfb1ebdab6d",
         "speaker_id": "person:speaker-01",
         "text": "That fits.\nThat works.\nThat's perfect.\nThat's right.\nThat's a good fit.",

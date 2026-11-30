@@ -173,8 +173,8 @@
     {
       "id": "quote:a9f74f0a2708c66d",
       "properties": {
-        "char_end": 2028,
-        "char_start": 1864,
+        "char_end": 2321,
+        "char_start": 2157,
         "episode_id": "ep-d005b87f4d3b1c0e",
         "speaker_id": "person:speaker-02",
         "text": "Sure. Service intervals for the suspension are a decision made by the risk management team. If you ignore that, you'll have to rebuild it from scratch a year later.",
@@ -204,8 +204,8 @@
     {
       "id": "quote:017de168433460cf",
       "properties": {
-        "char_end": 3436,
-        "char_start": 3365,
+        "char_end": 3928,
+        "char_start": 3857,
         "episode_id": "ep-d005b87f4d3b1c0e",
         "speaker_id": "person:speaker-01",
         "text": "That fits.\nThat works.\nThat's perfect.\nThat's right.\nThat's a good fit.",
@@ -228,8 +228,8 @@
     {
       "id": "quote:a9f55f79097b88ca",
       "properties": {
-        "char_end": 3928,
-        "char_start": 3763,
+        "char_end": 4420,
+        "char_start": 4255,
         "episode_id": "ep-d005b87f4d3b1c0e",
         "speaker_id": "person:speaker-02",
         "text": "That's how I see it. The service intervals for the suspension are a decision made by the risk management team. I have observed this pattern in three different teams.",

@@ -173,8 +173,8 @@
     {
       "id": "quote:c00dab0ed548dfe6",
       "properties": {
-        "char_end": 1401,
-        "char_start": 1156,
+        "char_end": 1692,
+        "char_start": 1447,
         "episode_id": "ep-16fcdef77d624069",
         "speaker_id": "person:speaker-02",
         "text": "Honestly, risk management in racing isn't about avoiding crashes; it's about choosing which crashes are survivable. We've seen this in teams that use Shimano. If you ignore that, you end up having to rebuild everything from scratch a year later.",
@@ -197,8 +197,8 @@
     {
       "id": "quote:b051e8e53723ece8",
       "properties": {
-        "char_end": 3014,
-        "char_start": 2792,
+        "char_end": 3646,
+        "char_start": 3424,
         "episode_id": "ep-16fcdef77d624069",
         "speaker_id": "person:speaker-02",
         "text": "Yes, so \u2013 risk management in racing isn't about avoiding crashes; it's about choosing which crashes are survivable. We've seen this in teams that use RockShox. I've seen this pattern repeat itself in three different teams.",
@@ -228,8 +228,8 @@
     {
       "id": "quote:fadda2aa24506fc9",
       "properties": {
-        "char_end": 4994,
-        "char_start": 4853,
+        "char_end": 5626,
+        "char_start": 5485,
         "episode_id": "ep-16fcdef77d624069",
         "speaker_id": "person:speaker-01",
         "text": "It's settled.\nAlternatively:\nIt's a done deal.\nIt's confirmed.\nIt's arranged.\nIt's agreed.\n(The best option depends on the specific context.)",

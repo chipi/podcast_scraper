@@ -193,8 +193,8 @@
     {
       "id": "quote:4d69b6434bc32682",
       "properties": {
-        "char_end": 2080,
-        "char_start": 1905,
+        "char_end": 2389,
+        "char_start": 2214,
         "episode_id": "ep-ec0bf35da3719170",
         "speaker_id": "person:speaker-02",
         "text": "Certainly. The maintenance intervals for the suspension are a risk management decision. If you ignore it, you'll end up having to rebuild everything from scratch a year later.",
@@ -217,8 +217,8 @@
     {
       "id": "quote:f9a597d2c37926a8",
       "properties": {
-        "char_end": 3929,
-        "char_start": 3762,
+        "char_end": 4445,
+        "char_start": 4278,
         "episode_id": "ep-ec0bf35da3719170",
         "speaker_id": "person:speaker-02",
         "text": "That's how I see it. The maintenance intervals for the suspension system are a risk management decision. I've seen this pattern repeat itself in three different teams.",
@@ -241,8 +241,8 @@
     {
       "id": "quote:dc639facfb2fa01b",
       "properties": {
-        "char_end": 5753,
-        "char_start": 5595,
+        "char_end": 6269,
+        "char_start": 6111,
         "episode_id": "ep-ec0bf35da3719170",
         "speaker_id": "person:speaker-02",
         "text": "Honestly, the maintenance intervals for the suspension are a risk management decision. And the second-order effect is the part that almost everyone overlooks.",

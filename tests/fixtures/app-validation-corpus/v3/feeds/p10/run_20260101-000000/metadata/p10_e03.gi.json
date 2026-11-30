@@ -183,8 +183,8 @@
     {
       "id": "quote:c27d3090fb027732",
       "properties": {
-        "char_end": 2082,
-        "char_start": 1929,
+        "char_end": 2369,
+        "char_start": 2216,
         "episode_id": "ep-a341174daaf88193",
         "speaker_id": "person:speaker-02",
         "text": "Sure. The service intervals for the suspension are a risk management decision. If you ignore that, you'll end up rebuilding it from scratch a year later.",
@@ -207,8 +207,8 @@
     {
       "id": "quote:370ab3e35442ceb3",
       "properties": {
-        "char_end": 3956,
-        "char_start": 3800,
+        "char_end": 4451,
+        "char_start": 4295,
         "episode_id": "ep-a341174daaf88193",
         "speaker_id": "person:speaker-02",
         "text": "That's how I see it. The service intervals for the suspension are a risk management decision. I've seen this pattern repeat itself in three different teams.",
@@ -231,8 +231,8 @@
     {
       "id": "quote:25497eaa196f100c",
       "properties": {
-        "char_end": 5805,
-        "char_start": 5652,
+        "char_end": 6300,
+        "char_start": 6147,
         "episode_id": "ep-a341174daaf88193",
         "speaker_id": "person:speaker-02",
         "text": "Frankly, the service intervals for the suspension are a risk management decision. And the second-order effect is the part that almost everyone overlooks.",
