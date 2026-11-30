@@ -15,6 +15,7 @@ from typing import Any, Mapping, Optional, Sequence
 
 from sqlalchemy import and_, insert, select
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import DataError
 
 from podcast_scraper.db.importers.corpus_documents import (
     DocumentRefused,
@@ -55,18 +56,30 @@ def ad_map_path(adfree_body: Path) -> Path:
     return adfree_body.with_name(adfree_body.name[: -len(".txt")] + ".admap.json")
 
 
-def _put(conn: Connection, table: Any, column: str, key: Mapping[str, int], value: Any) -> bool:
-    stored = conn.execute(
-        select(table.c[column]).where(
-            and_(table.c.item_id == key["item_id"], table.c.document_id == key["document_id"])
-        )
-    ).first()
-    if stored is None:
-        conn.execute(insert(table).values(**key, **{column: value}))
-        return True
-    if stored[0] != value:
-        raise DocumentRefused(f"document {key['document_id']} already has another {table.name} row")
+def _store(
+    conn: Connection, table: Any, column: str, key: Mapping[str, Any], value: Any, what: str
+) -> bool:
+    """Insert ``value`` as ``key``'s row; ``False`` when the stored row holds an equal value, as
+    Postgres compares JSONB (a float it returns as an integer is not a change). Raises
+    :class:`DocumentRefused` on a row that differs or a value JSONB cannot hold (NaN, Infinity,
+    ``\\u0000``, a lone surrogate), so the caller's savepoint refuses only this item."""
+    where = and_(*(table.c[k] == v for k, v in key.items()))
+    try:
+        same = conn.execute(select(table.c[column] == value).where(where)).first()
+        if same is None:
+            conn.execute(insert(table).values(**key, **{column: value}))
+            return True
+    except DataError as exc:
+        raise DocumentRefused(f"{what}: JSONB cannot hold it: {exc.orig}") from exc
+    if not same[0]:
+        raise DocumentRefused(f"{what} already has another value")
     return False
+
+
+def _put(conn: Connection, table: Any, column: str, key: Mapping[str, int], value: Any) -> bool:
+    return _store(
+        conn, table, column, key, value, f"document {key['document_id']}'s {table.name} row"
+    )
 
 
 #: ``item_sidecars`` kinds read whole from a file beside the raw transcript, by suffix.
@@ -95,17 +108,8 @@ def read_time_maps(corpus_root: Path) -> dict[str, Any]:
 
 
 def _put_sidecar(conn: Connection, item_id: int, kind: str, body: Any) -> bool:
-    stored = conn.execute(
-        select(item_sidecars.c.body).where(
-            and_(item_sidecars.c.item_id == item_id, item_sidecars.c.kind == kind)
-        )
-    ).first()
-    if stored is None:
-        conn.execute(insert(item_sidecars).values(item_id=item_id, kind=kind, body=body))
-        return True
-    if stored[0] != body:
-        raise DocumentRefused(f"item {item_id} already has another {kind} sidecar")
-    return False
+    key = {"item_id": item_id, "kind": kind}
+    return _store(conn, item_sidecars, "body", key, body, f"item {item_id}'s {kind} sidecar")
 
 
 def _json_file(path: Path) -> Any:
@@ -126,7 +130,7 @@ def import_item_sidecars(
     """Write an episode's sidecars as ``item_sidecars`` rows, one per kind, each the file's JSON
     whole: the four of :data:`TRANSCRIPT_SIDECARS` beside ``<transcripts>/<base>.txt``, the
     ``context`` beside its metadata, and its entry of ``audio_time_maps.json``. A missing file
-    writes nothing; ``audioref`` waits for its smaller form (closelistening-common#121). Returns
+    writes nothing; ``audioref`` waits for its smaller form (Common's #121). Returns
     the rows written. Raises :class:`DocumentRefused` on a file that is not JSON or a row that
     differs from the stored one."""
     found: list[tuple[str, Any]] = []
