@@ -253,6 +253,15 @@ def _surrogate(name: str) -> Column[int]:
 
 
 _VOICE_TYPES = "'person', 'cameo', 'commercial', 'unknown', 'unidentified'"
+_CONTENT_TYPES = "'podcast_episode', 'news_article'"
+# corpus_writer.DOCUMENT_CHANGE_KINDS, copied: corpus_writer imports this module. A unit test
+# holds the two equal.
+_DOCUMENT_CHANGE_KINDS = (
+    "'created', 'retranscribed', 'repunctuated', 'translated', 'corrected', 'updated', 'withdraw'"
+)
+_ENTITY_TYPE_SCOPES = (
+    "('person', 'person'), ('org', 'organisation'), ('topic', 'topic'), ('object', 'object')"
+)
 _SIDECAR_KINDS = (
     "'speaker_diagnostics', 'asr', 'translation', 'context', 'turns', 'audioref', "
     "'audio_time_map'"
@@ -475,8 +484,12 @@ sources = Table(
     Column("raw_feed_id", Text, nullable=True),
     Column("content_type", Text, nullable=False),
     Column("title", Text, nullable=False),
-    # No foreign key until the entities table exists.
-    Column("publisher_id", BigInteger, nullable=True),
+    Column(
+        "publisher_id",
+        BigInteger,
+        ForeignKey("entities.entity_id", ondelete="SET NULL", name="sources_publisher_fkey"),
+        nullable=True,
+    ),
     Column("language", Text, nullable=True),
     Column("category", Text, nullable=True),
     Column("licence", Text, nullable=True),
@@ -492,7 +505,9 @@ sources = Table(
     Column("type_attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     UniqueConstraint("natural_id", name="sources_natural_id_key"),
     UniqueConstraint("raw_feed_id", name="sources_raw_feed_id_key"),
+    CheckConstraint(f"content_type IN ({_CONTENT_TYPES})", name="sources_content_type_check"),
     Index("sources_artwork_idx", "artwork_asset_id"),
+    Index("sources_publisher_idx", "publisher_id"),
 )
 
 
@@ -540,6 +555,7 @@ content_items = Table(
     UniqueConstraint("slug", name="content_items_slug_key"),
     UniqueConstraint("source_id", "external_item_id", name="content_items_source_external_key"),
     CheckConstraint("served IN (0, 1, 2)", name="content_items_served_check"),
+    CheckConstraint(f"content_type IN ({_CONTENT_TYPES})", name="content_items_content_type_check"),
     Index(
         "content_items_published_idx",
         text("published_at DESC"),
@@ -641,6 +657,18 @@ documents = Table(
         "variant IN ('raw', 'cleaned', 'adfree', 'en')", name="documents_variant_check"
     ),
     CheckConstraint("version >= 1", name="documents_version_check"),
+    CheckConstraint(
+        f"change_kind IN ({_DOCUMENT_CHANGE_KINDS})", name="documents_change_kind_check"
+    ),
+    # One served document per series: the one no row supersedes.
+    Index(
+        "documents_series_root_key",
+        "item_id",
+        "kind",
+        "variant",
+        unique=True,
+        postgresql_where=text("supersedes_id IS NULL"),
+    ),
     Index("documents_supersedes_idx", "item_id", "kind", "variant", "supersedes_id"),
 )
 
@@ -648,7 +676,8 @@ _SCOPES = "'person', 'organisation', 'topic', 'object'"
 
 # Every written id is a row; ``canonical_id`` is the id its identity resolves to (itself for a
 # canonical row, filled by the ``entities_canonical_default`` insert trigger that corpus_0005
-# creates and the metadata cannot describe). Deferred, so a merge can repoint a group in one commit.
+# creates and the metadata cannot describe). Deferred, so a merge can repoint a group in one commit;
+# the deferred ``entities_canonical_is_canonical`` trigger (corpus_0024) refuses a chain at commit.
 entities = Table(
     "entities",
     corpus_metadata,
@@ -670,6 +699,7 @@ entities = Table(
         deferrable=True,
         initially="DEFERRED",
     ),
+    CheckConstraint(f"(type, scope) IN ({_ENTITY_TYPE_SCOPES})", name="entities_type_scope_check"),
     Index("entities_canonical_idx", "canonical_id"),
     Index("entities_type_label_idx", "type", "normalized_label"),
     Index(
@@ -775,6 +805,7 @@ identity_clusters = Table(
     ),
     CheckConstraint(f"scope IN ({_SCOPES})", name="identity_clusters_scope_check"),
     CheckConstraint("member_count >= 1", name="identity_clusters_member_count_check"),
+    CheckConstraint("cluster_id = canonical_id", name="identity_clusters_cluster_id_check"),
     Index("identity_clusters_canonical_idx", "canonical_id"),
 )
 
@@ -1069,6 +1100,10 @@ insights = Table(
     CheckConstraint(f"insight_type IN ({_INSIGHT_TYPES})", name="insights_type_check"),
     CheckConstraint("text_origin IN ('authored')", name="insights_text_origin_check"),
     CheckConstraint("rank >= 0", name="insights_rank_check"),
+    CheckConstraint(
+        f"speaker_voice_type IS NULL OR speaker_voice_type IN ({_VOICE_TYPES})",
+        name="insights_speaker_voice_type_check",
+    ),
     CheckConstraint(f"routing_tag IN ({_ROUTING_TAGS})", name="insights_routing_tag_check"),
     CheckConstraint("tier IS NULL OR tier BETWEEN 0 AND 3", name="insights_tier_check"),
     CheckConstraint(
@@ -1239,7 +1274,14 @@ item_entities = Table(
     Column("role", Text, nullable=False),
     Column("published_at", DateTime(timezone=True), nullable=True),
     Column("content_type", Text, nullable=False),
+    # Each KG edge's ``properties`` as written, one element per edge of this (item, entity, role),
+    # in file order: a person can be both host and guest of one source.
+    Column("edge_props", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
     PrimaryKeyConstraint("item_id", "entity_id", "role", name="item_entities_pkey"),
+    CheckConstraint(
+        "role IN ('mentions', 'contributes_to', 'about')", name="item_entities_role_check"
+    ),
+    CheckConstraint("jsonb_typeof(edge_props) = 'array'", name="item_entities_edge_props_check"),
     ForeignKeyConstraint(
         ["item_id"], ["content_items.item_id"], name="item_entities_item_fkey", ondelete="CASCADE"
     ),
@@ -1565,10 +1607,17 @@ cluster_id_history = Table(
         name="cluster_id_history_build_fkey",
         ondelete="CASCADE",
     ),
+    # No foreign key on ``old_natural_id``: an old id is a retired id, not in ``cluster_ids``.
+    ForeignKeyConstraint(
+        ["new_natural_id"],
+        ["cluster_ids.natural_id"],
+        name="cluster_id_history_new_natural_id_fkey",
+    ),
     CheckConstraint(
         "(change = 'successor') = (new_natural_id IS NOT NULL) AND change IN ('successor', 'gone')",
         name="cluster_id_history_change_check",
     ),
+    Index("cluster_id_history_new_idx", "new_natural_id"),
 )
 
 # One row per clustering run's changes (today's clustering_history.jsonl and its backfill).
@@ -1655,6 +1704,12 @@ enrichment_outputs = Table(
     ),
     ForeignKeyConstraint(
         ["entity_id"], ["entities.entity_id"], name="enrichment_outputs_entity_fkey"
+    ),
+    CheckConstraint(
+        "(scope = 'corpus' AND item_id IS NULL AND entity_id IS NULL) "
+        "OR (scope = 'entity' AND item_id IS NULL AND entity_id IS NOT NULL) "
+        "OR (scope = 'episode' AND entity_id IS NULL AND item_id IS NOT NULL)",
+        name="enrichment_outputs_scope_check",
     ),
     UniqueConstraint(
         "build_id",

@@ -46,7 +46,9 @@ def _one(conn: Connection, table: Table, **values: object) -> int:
 class Corpus:
     def __init__(self, conn: Connection) -> None:
         self.conn = conn
-        self.source = _one(conn, sources, natural_id="source:a", content_type="podcast", title="A")
+        self.source = _one(
+            conn, sources, natural_id="source:a", content_type="podcast_episode", title="A"
+        )
         self.people: dict[str, int] = {}
         self._n = 0
 
@@ -58,7 +60,7 @@ class Corpus:
             slug=f"slug-{n}",
             source_id=self.source,
             external_item_id=f"ext-{n}",
-            content_type="podcast",
+            content_type="podcast_episode",
             title=n,
         )
         document = _one(self.conn, documents, item_id=item, kind="transcript", variant="adfree")

@@ -92,7 +92,7 @@ class Corpus:
             conn,
             sources,
             natural_id="podcast:s",
-            content_type="podcast",
+            content_type="podcast_episode",
             title="The Show",
             publisher_id=self.e["org:acme"],
         )
@@ -173,7 +173,7 @@ class Corpus:
             slug=f"slug-{n}",
             source_id=self.source,
             external_item_id=f"ext-{n}",
-            content_type="podcast",
+            content_type="podcast_episode",
             title=f"Episode {n}",
             published_at=published,
             served=served,

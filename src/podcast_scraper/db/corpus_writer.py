@@ -202,6 +202,10 @@ def _strict() -> bool:
 #: ``documents.change_kind`` of a withdrawal (``db.news_recheck.withdraw``, CRFC-006 B.1).
 WITHDRAW = "withdraw"
 
+#: CHANGE_KINDS are a later version's kinds, a withdrawal is its own, and a series' first version is
+#: CREATED. These are the kinds ``documents_change_kind_check`` allows (corpus_0024).
+DOCUMENT_CHANGE_KINDS = (CREATED, *CHANGE_KINDS, WITHDRAW)
+
 
 def is_withdrawn(conn: Connection, natural_id: str) -> bool:
     """Whether the item's newest version of any document series is a withdrawal: the re-check
