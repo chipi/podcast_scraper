@@ -2128,7 +2128,8 @@ def items_with_cluster_topic(conn: Connection) -> set[int]:
     written = entities.alias("written")
     themes = _themes_of_canonical().subquery()
     statement = (
-        select(distinct(item_entities.c.item_id))
+        select(item_entities.c.item_id)
+        .distinct()
         .join(written, written.c.entity_id == item_entities.c.entity_id)
         .join(content_items, content_items.c.item_id == item_entities.c.item_id)
         .where(
