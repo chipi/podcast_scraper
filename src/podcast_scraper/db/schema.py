@@ -263,7 +263,7 @@ _ENTITY_TYPE_SCOPES = (
 )
 _SIDECAR_KINDS = (
     "'speaker_diagnostics', 'asr', 'translation', 'context', 'turns', 'audioref', "
-    "'audio_time_map'"
+    "'audio_time_map', 'bridge'"
 )
 
 

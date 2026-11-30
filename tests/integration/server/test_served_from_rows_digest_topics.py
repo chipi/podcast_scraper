@@ -67,3 +67,43 @@ def test_no_groupings_extension_is_an_empty_index_from_rows_as_from_files(
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         assert load_topic_cluster_index(tmp_path / "no-corpus-here").rows == ()
+
+
+def test_every_rows_pills_and_library_filter_from_rows_are_the_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bridge is each episode's ``bridge`` sidecar, stored whole by the import (database's
+    decision (a), 2026-11-30): every row's capped pills and the library's topic_cluster_only
+    answer are the files'."""
+    from podcast_scraper.server.cil_digest_topics import (
+        build_cil_digest_topics_for_row,
+        row_matches_library_topic_cluster_filter,
+    )
+    from tests._corpus_rows import corpus_rows_settled
+
+    doc = json.loads(THEMES.read_text(encoding="utf-8"))
+    monkeypatch.setattr(groupings, "available", lambda: True)
+    monkeypatch.setattr(groupings, "load_theme_payload", lambda _root: doc)
+
+    def served(root: Path) -> Dict[str, Any]:
+        index = load_topic_cluster_index(root)
+        return {
+            r.metadata_relative_path: (
+                [p.model_dump() for p in build_cil_digest_topics_for_row(root, r, index)],
+                row_matches_library_topic_cluster_filter(root, r, index),
+            )
+            for r in catalog_cache.cached_catalog(root)
+        }
+
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    files = served(APP_VALIDATION_CORPUS)
+    missing = tmp_path / "no-corpus-here"
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        rows = served(missing)
+    assert not missing.exists()
+    assert len(files) == 55
+    assert sum(1 for pills, _ in files.values() if pills) > 40
+    assert any(any(p["in_topic_cluster"] for p in pills) for pills, _ in files.values())
+    assert any(matched for _, matched in files.values())
+    assert rows == files

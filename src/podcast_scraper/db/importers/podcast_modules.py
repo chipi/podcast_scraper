@@ -17,13 +17,16 @@ from sqlalchemy import and_, bindparam, insert, select
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DataError
 
+from podcast_scraper.builders.bridge_artifact_paths import (
+    bridge_json_path_adjacent_to_metadata,
+)
 from podcast_scraper.db.importers.corpus_documents import (
     DocumentRefused,
     ImportedDocument,
     read_segments,
     TranscriptFile,
 )
-from podcast_scraper.db.schema import item_sidecars, podcast_ad_maps, podcast_word_timings
+from podcast_scraper.db.schema import podcast_ad_maps, podcast_word_timings
 from podcast_scraper.document_cut import seconds_to_ms
 
 RAW = "raw"
@@ -114,8 +117,9 @@ def read_time_maps(corpus_root: Path) -> dict[str, Any]:
 
 
 def _put_sidecar(conn: Connection, item_id: int, kind: str, body: Any) -> bool:
-    key = {"item_id": item_id, "kind": kind}
-    return _store(conn, item_sidecars, "body", key, body, f"item {item_id}'s {kind} sidecar")
+    from podcast_scraper.db.sidecars import put_sidecar
+
+    return put_sidecar(conn, item_id, kind, body, replace=False)
 
 
 def _json_file(path: Path) -> Any:
@@ -135,7 +139,8 @@ def import_item_sidecars(
 ) -> tuple[int, list[str]]:
     """Write an episode's sidecars as ``item_sidecars`` rows, one per kind, each the file's JSON
     whole: the four of :data:`TRANSCRIPT_SIDECARS` beside ``<transcripts>/<base>.txt``, the
-    ``context`` beside its metadata, and its entry of ``audio_time_maps.json``. A missing file
+    ``context`` and the ``bridge`` beside its metadata, and its entry of
+    ``audio_time_maps.json``. A missing file
     writes nothing; ``audioref`` waits for its smaller form (Common's #121). Returns the rows
     written and the sidecars skipped, with why: one that is not JSON or holds a value JSONB
     cannot is skipped in its own savepoint and the episode kept, as the files serve it with that
@@ -147,6 +152,7 @@ def import_item_sidecars(
     context = metadata_path.with_name(metadata_path.name.replace(".metadata.json", ".context.json"))
     if context != metadata_path:
         found.append(("context", context))
+    found.append(("bridge", Path(bridge_json_path_adjacent_to_metadata(str(metadata_path)))))
     bodies: list[tuple[str, Any]] = []
     skipped: list[str] = []
     for kind, path in found:

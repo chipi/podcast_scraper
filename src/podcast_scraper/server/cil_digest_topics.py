@@ -185,21 +185,56 @@ def _bridge_topic_entries(bridge: Mapping[str, Any]) -> list[tuple[str, str]]:
     return out
 
 
+_BRIDGES_NS = "cil_bridge_topics_rows"
+
+
+def _row_bridge_entries(corpus_root: Path, row: CatalogEpisodeRow) -> list[tuple[str, str]]:
+    """The row's bridge topics (:func:`_bridge_topic_entries`); none without a bridge. Served from
+    rows the bridge is the item's ``bridge`` sidecar, which the import stored whole
+    (``importers.podcast_modules``), read for every row at once per catalog token."""
+    if not row.has_bridge:
+        return []
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        if row.item_id is None:
+            return []
+        return _bridge_entries_from_rows().get(row.item_id, [])
+    safe_bridge = safe_relpath_under_corpus_root(corpus_root, row.bridge_relative_path)
+    if not safe_bridge or not os.path.isfile(safe_bridge):
+        return []
+    bridge = _read_json_object(safe_bridge)
+    return _bridge_topic_entries(bridge) if bridge is not None else []
+
+
+def _bridge_entries_from_rows() -> dict[int, list[tuple[str, str]]]:
+    from podcast_scraper import perf_cache
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.server.catalog_cache import catalog_token
+
+    def compute() -> dict[int, list[tuple[str, str]]]:
+        with read_connection(corpus_ro_engine()) as conn:
+            bodies = intents.sidecars_of_kind(conn, "bridge")
+        return {
+            item_id: _bridge_topic_entries(body)
+            for item_id, body in bodies.items()
+            if isinstance(body, dict)
+        }
+
+    found: dict[int, list[tuple[str, str]]] = perf_cache.get_or_compute(
+        _BRIDGES_NS, "rows", catalog_token(), compute
+    )
+    return found
+
+
 def build_cil_digest_topics_for_row(
     corpus_root: Path,
     row: CatalogEpisodeRow,
     index: TopicClusterIndex,
 ) -> list[CilDigestTopicPill]:
     """Build cluster-first capped CIL topic pills for one catalog row."""
-    if not row.has_bridge:
-        return []
-    safe_bridge = safe_relpath_under_corpus_root(corpus_root, row.bridge_relative_path)
-    if not safe_bridge or not os.path.isfile(safe_bridge):
-        return []
-    bridge = _read_json_object(safe_bridge)
-    if bridge is None:
-        return []
-    entries = _bridge_topic_entries(bridge)
+    entries = _row_bridge_entries(corpus_root, row)
     if not entries:
         return []
     cluster_block: list[CilDigestTopicPill] = []
@@ -235,15 +270,7 @@ def row_matches_library_topic_cluster_filter(
     Stricter than digest pills: requires ``episode_ids`` on the matching cluster member
     so the list narrows to episodes that actually appear in cluster membership data.
     """
-    if not row.has_bridge:
-        return False
-    safe_bridge = safe_relpath_under_corpus_root(corpus_root, row.bridge_relative_path)
-    if not safe_bridge or not os.path.isfile(safe_bridge):
-        return False
-    bridge = _read_json_object(safe_bridge)
-    if bridge is None:
-        return False
-    entries = _bridge_topic_entries(bridge)
+    entries = _row_bridge_entries(corpus_root, row)
     if not entries:
         return False
     eid = row.episode_id

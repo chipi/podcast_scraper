@@ -1988,3 +1988,15 @@ def cluster_build_meta(conn: Connection, kind: str) -> Optional[dict[str, Any]]:
         "registry_state": dict(row.registry_state or {}) if rel == STORYLINES else {},
         "built_at": row.built_at,
     }
+
+
+def sidecars_of_kind(conn: Connection, kind: str) -> dict[int, Any]:
+    """Every served item's ``kind`` sidecar body, by item id: the digest's and library's topic
+    pills read the bridge of every row they filter, so it is read once, not per row. One
+    statement."""
+    statement = (
+        select(item_sidecars.c.item_id, item_sidecars.c.body)
+        .join(content_items, content_items.c.item_id == item_sidecars.c.item_id)
+        .where(item_sidecars.c.kind == kind, content_items.c.served > 0)
+    )
+    return {int(item_id): body for item_id, body in conn.execute(statement).all()}

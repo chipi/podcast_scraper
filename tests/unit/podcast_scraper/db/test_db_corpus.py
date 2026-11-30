@@ -2941,22 +2941,31 @@ def test_the_integrity_revision_numbers_rows_written_before_and_keeps_a_lift_exa
 def test_the_enrichment_runs_revision_downgrades_to_a_nullable_enricher_id_and_back(
     url: str,
 ) -> None:
+    """corpus_0026 also lets an item keep its bridge as a sidecar; down, the kinds are
+    corpus_0020's again."""
     has_column = (
         "SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'corpus' "
         "AND table_name = 'enrichment_runs' AND column_name = 'enricher_id'"
+    )
+    kinds = (
+        "SELECT pg_get_constraintdef(oid) LIKE '%''bridge''%' FROM pg_constraint "
+        "WHERE conname = 'item_sidecars_kind_check'"
     )
     engine = create_engine(normalize_url(url))
     try:
         with engine.connect() as c:
             assert c.execute(text(has_column)).scalars().all() == []
+            assert c.execute(text(kinds)).scalars().all() == [True]
             try:
                 command.downgrade(migrate._config("corpus", c), "corpus_0025_content_types")
                 c.commit()
                 assert c.execute(text(has_column)).scalars().all() == ["YES"]
+                assert c.execute(text(kinds)).scalars().all() == [False]
             finally:
                 c.rollback()
                 command.upgrade(migrate._config("corpus", c), "head")
                 c.commit()
             assert c.execute(text(has_column)).scalars().all() == []
+            assert c.execute(text(kinds)).scalars().all() == [True]
     finally:
         engine.dispose()
