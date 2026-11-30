@@ -77,6 +77,26 @@ class SegmentsResponse(BaseModel):
     )
 
 
+class AlternateSource(BaseModel):
+    """One ``podcast:alternateEnclosure`` of an episode, as the feed states it (RFC-136)."""
+
+    url: str = Field(description="The first source URI (origin host; bridge, never rehost).")
+    mime: str | None = Field(default=None, description="The alternate's type attribute.")
+    kind: Literal["audio", "video", "other"] = Field(
+        description="From the type: audio/*, video/* or an HLS/DASH stream with a height is "
+        "video; anything else is other."
+    )
+    stream: bool = Field(
+        description="True for an HLS or DASH playlist (not a file: cannot be downloaded whole)."
+    )
+    title: str | None = Field(default=None, description="The feed's label, e.g. 'Low quality'.")
+    bitrate: float | None = Field(default=None, ge=0, description="Bits per second.")
+    height: int | None = Field(default=None, ge=0, description="Video height in pixels.")
+    length: int | None = Field(default=None, ge=0, description="Bytes, as the feed states.")
+    lang: str | None = Field(default=None, description="Language of this version.")
+    default: bool = Field(default=False, description="The feed marks it the default version.")
+
+
 class AudioSourceResponse(BaseModel):
     """Response for GET /api/app/episodes/{slug}/audio-source (bridge, never rehost)."""
 
@@ -106,6 +126,17 @@ class AudioSourceResponse(BaseModel):
     )
     content_length: int | None = Field(
         default=None, ge=0, description="Content-Length from validation when available."
+    )
+    alternates: list[AlternateSource] = Field(
+        default_factory=list,
+        description=(
+            "Other versions of the episode the feed lists (``podcast:alternateEnclosure``, "
+            "RFC-136): a smaller audio file, a video, another language. Empty when none."
+        ),
+    )
+    has_video: bool = Field(
+        default=False,
+        description="True when the enclosure or an alternate is video (PRD-049 FR1).",
     )
 
 

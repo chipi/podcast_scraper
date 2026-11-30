@@ -34,6 +34,7 @@ from podcast_scraper.db import intents
 from podcast_scraper.rss.podcast_ns import tag_names
 from podcast_scraper.server.corpus_catalog import (
     _gi_kg_relpaths_from_metadata,
+    alternates_json,
     CatalogEpisodeRow,
 )
 from podcast_scraper.utils.corpus_artwork import art_ref
@@ -119,6 +120,7 @@ def catalog_row(item: Mapping[str, Any]) -> Optional[CatalogEpisodeRow]:
             else None
         ),
         podcast_ns_tags=tuple(tag_names(attrs.get("podcast_ns"))),
+        episode_alternates_json=alternates_json(attrs.get("podcast_ns")),
         published_at=utc_iso(item["published_at"]) if item.get("published_at") else None,
         item_id=item.get("item_id"),
         has_transcript=bool(item.get("has_transcript")),

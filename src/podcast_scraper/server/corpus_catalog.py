@@ -233,6 +233,21 @@ def _episode_podcast_ns_tags(doc: dict[str, Any]) -> tuple[str, ...]:
     return tuple(tag_names(block))
 
 
+def alternates_json(block: Any) -> Optional[str]:
+    """A ``podcast_ns`` block's ``fields.alternates`` as JSON (RFC-136), or None when it has none;
+    JSON so the frozen row stays hashable."""
+    fields = block.get("fields") if isinstance(block, dict) else None
+    alternates = fields.get("alternates") if isinstance(fields, dict) else None
+    if not isinstance(alternates, list) or not alternates:
+        return None
+    return json.dumps(alternates, ensure_ascii=False, sort_keys=True)
+
+
+def _episode_alternates(doc: dict[str, Any]) -> Optional[str]:
+    episode = doc.get("episode")
+    return alternates_json(episode.get("podcast_ns") if isinstance(episode, dict) else None)
+
+
 def _optional_image_url(raw: Any) -> Optional[str]:
     if isinstance(raw, str) and raw.strip():
         return raw.strip()
@@ -375,6 +390,8 @@ class CatalogEpisodeRow:
     feed_podcast_ns_json: Optional[str] = None
     #: The Podcasting 2.0 tag names this episode's item carries (RFC-136), sorted.
     podcast_ns_tags: tuple[str, ...] = ()
+    #: The item's ``podcast:alternateEnclosure`` list (RFC-136 typed fields) as JSON, or None.
+    episode_alternates_json: Optional[str] = None
     #: The full publish instant, ISO 8601 UTC with ``Z`` (``publish_date`` is its UTC day), or
     #: None when the metadata stores no time of day (operator, 2026-11-26: UTC in the data, local
     #: time only on display).
@@ -510,6 +527,7 @@ def build_catalog_rows(
                 episode_licence_json=_episode_licence(doc),
                 feed_podcast_ns_json=_feed_podcast_ns(doc),
                 podcast_ns_tags=_episode_podcast_ns_tags(doc),
+                episode_alternates_json=_episode_alternates(doc),
             )
         )
     rows.sort(key=lambda r: r.sort_key())
@@ -624,6 +642,7 @@ def build_catalog_rows_cumulative(
                 episode_licence_json=_episode_licence(doc),
                 feed_podcast_ns_json=_feed_podcast_ns(doc),
                 podcast_ns_tags=_episode_podcast_ns_tags(doc),
+                episode_alternates_json=_episode_alternates(doc),
             )
         )
 
@@ -748,6 +767,7 @@ def catalog_row_for_metadata_path(
         episode_licence_json=_episode_licence(doc),
         feed_podcast_ns_json=_feed_podcast_ns(doc),
         podcast_ns_tags=_episode_podcast_ns_tags(doc),
+        episode_alternates_json=_episode_alternates(doc),
     )
 
 

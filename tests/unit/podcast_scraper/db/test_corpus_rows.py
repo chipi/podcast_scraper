@@ -423,7 +423,10 @@ def test_the_podcasting_2_0_blocks_reach_the_rows_and_both_catalogs_alike(tmp_pa
             {"tag": "transcript", "attrs": {"url": "u"}, "text": None, "children": []},
             {"tag": "chapters", "attrs": {"url": "c"}, "text": None, "children": []},
         ],
-        "fields": {"chapters": {"url": "c"}},
+        "fields": {
+            "chapters": {"url": "c"},
+            "alternates": [{"type": "audio/x-m4a", "sources": [{"uri": "a"}]}],
+        },
     }
     doc = _episode()
     doc["feed"]["podcast_ns"] = channel
@@ -447,6 +450,10 @@ def test_the_podcasting_2_0_blocks_reach_the_rows_and_both_catalogs_alike(tmp_pa
     assert from_files is not None and from_rows is not None
     assert from_rows.podcast_ns_tags == from_files.podcast_ns_tags == ("chapters", "transcript")
     assert from_rows.feed_podcast_ns_json == from_files.feed_podcast_ns_json
+    assert from_rows.episode_alternates_json == from_files.episode_alternates_json
+    assert json.loads(from_files.episode_alternates_json or "null") == [
+        {"type": "audio/x-m4a", "sources": [{"uri": "a"}]}
+    ]
     assert json.loads(from_files.feed_podcast_ns_json or "null") == channel
 
 
