@@ -75,6 +75,7 @@ from podcast_scraper.db.schema import (
     documents,
     enrichment_builds,
     enrichment_outputs,
+    enrichment_runs,
     entities,
     entity_pairs,
     evidence,
@@ -1829,3 +1830,39 @@ def newest_item_ingested_at(conn: Connection) -> Optional[datetime]:
         select(func.max(content_items.c.ingested_at))
     ).scalar_one()
     return value
+
+
+def newest_enrichment_run(conn: Connection) -> Optional[dict[str, Any]]:
+    """The newest enrichment run (``db.enrichment_runs``): ``natural_id``, ``status``,
+    ``finished_at`` and ``summary`` (the run summary), newest ``finished_at`` first; None with no
+    run. One statement."""
+    found = _rows(
+        conn,
+        select(
+            enrichment_runs.c.natural_id,
+            enrichment_runs.c.status,
+            enrichment_runs.c.finished_at,
+            enrichment_runs.c.summary,
+        )
+        .order_by(
+            enrichment_runs.c.finished_at.desc().nulls_last(),
+            enrichment_runs.c.created_at.desc(),
+        )
+        .limit(1),
+    )
+    return found[0] if found else None
+
+
+def enrichment_runs_since(conn: Connection, cutoff: datetime) -> list[dict[str, Any]]:
+    """The enrichment runs that finished at or after ``cutoff``: ``natural_id``, ``finished_at``
+    and ``summary``, oldest first. One statement."""
+    return _rows(
+        conn,
+        select(
+            enrichment_runs.c.natural_id,
+            enrichment_runs.c.finished_at,
+            enrichment_runs.c.summary,
+        )
+        .where(enrichment_runs.c.finished_at >= cutoff)
+        .order_by(enrichment_runs.c.finished_at, enrichment_runs.c.natural_id),
+    )

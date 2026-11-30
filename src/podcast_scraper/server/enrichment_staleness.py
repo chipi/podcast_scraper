@@ -88,15 +88,9 @@ def _epoch_to_iso(epoch: Optional[float]) -> Optional[str]:
 
 
 def _load_run_summary(corpus_root: Path) -> Dict[str, Any]:
-    import json
+    from podcast_scraper.enrichment.run_summary import read_run_summary
 
-    from podcast_scraper.enrichment.paths import enrichment_run_summary_path
-
-    try:
-        raw = json.loads(enrichment_run_summary_path(corpus_root).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return raw if isinstance(raw, dict) else {}
+    return read_run_summary(corpus_root) or {}
 
 
 def _operator_disabled_enricher_ids(corpus_root: Path) -> set:

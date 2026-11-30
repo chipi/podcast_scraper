@@ -413,7 +413,6 @@ enrichment_runs = Table(
     corpus_metadata,
     _surrogate("enrichment_run_id"),
     Column("natural_id", Text, nullable=False),
-    Column("enricher_id", Text, nullable=False),
     Column("status", Text, nullable=False, server_default=text("'running'")),
     Column("finished_at", DateTime(timezone=True), nullable=True),
     _created_at(),

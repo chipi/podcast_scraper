@@ -1969,7 +1969,7 @@ def test_the_edge_tables_vacuum_and_analyse_at_crfc_005s_scale_factors(conn: Con
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0025_content_types"]
+    assert scripts.get_heads() == ["corpus_0026_enrichment_runs"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -1996,8 +1996,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0023_podcast_word_timings",
         "corpus_0024_integrity",
         "corpus_0025_content_types",
+        "corpus_0026_enrichment_runs",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0025_content_types"
+    assert migrate.head_revision("corpus") == "corpus_0026_enrichment_runs"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2638,9 +2639,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0023_podcast_word_timings",
             "corpus_0024_integrity",
             "corpus_0025_content_types",
+            "corpus_0026_enrichment_runs",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=25)
+        rows = migrate.history_rows(url, "corpus", limit=26)
         assert [r["revision"] for r in rows] == [
+            "corpus_0026_enrichment_runs",
             "corpus_0025_content_types",
             "corpus_0024_integrity",
             "corpus_0023_podcast_word_timings",
@@ -2728,7 +2731,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 25]
+        assert sorted(len(r) for r in results) == [0, 26]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()
@@ -2931,5 +2934,29 @@ def test_the_integrity_revision_numbers_rows_written_before_and_keeps_a_lift_exa
                 c.commit()
                 command.upgrade(migrate._config("corpus", c), "head")
                 c.commit()
+    finally:
+        engine.dispose()
+
+
+def test_the_enrichment_runs_revision_downgrades_to_a_nullable_enricher_id_and_back(
+    url: str,
+) -> None:
+    has_column = (
+        "SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'corpus' "
+        "AND table_name = 'enrichment_runs' AND column_name = 'enricher_id'"
+    )
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as c:
+            assert c.execute(text(has_column)).scalars().all() == []
+            try:
+                command.downgrade(migrate._config("corpus", c), "corpus_0025_content_types")
+                c.commit()
+                assert c.execute(text(has_column)).scalars().all() == ["YES"]
+            finally:
+                c.rollback()
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.commit()
+            assert c.execute(text(has_column)).scalars().all() == []
     finally:
         engine.dispose()

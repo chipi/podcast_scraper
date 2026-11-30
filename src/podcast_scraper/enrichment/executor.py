@@ -445,6 +445,9 @@ class EnrichmentExecutor:
             write_run_summary(self._corpus_root, run_summary)
         except OSError as exc:
             logger.warning("enrichment run_summary write failed: %s", exc)
+        from podcast_scraper.db.enrichment_runs import record_run
+
+        record_run(run_summary)
 
         # Terminal completion line (#1811 E5). The run's final status previously lived ONLY in
         # enrichments/run_summary.json on disk — invisible to VictoriaLogs, so an 8-day-stale
