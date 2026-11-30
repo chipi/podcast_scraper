@@ -369,9 +369,40 @@ def catalog_items(conn: Connection, content_types: Collection[str]) -> list[dict
     return _rows(conn, statement)
 
 
+def item_type_attrs(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, Any]]:
+    """``item_id``, ``slug`` and ``type_attrs`` (an episode's ``media_url``, ``media_type``,
+    ``media_id`` and transcript path) of these items, any ``served``: one item's media without
+    the whole :func:`catalog_items` (the Player's audio source and detail routes). Unknown ids
+    are left out. One statement."""
+    keys = _keys(item_ids, "item ids")
+    if not keys:
+        return []
+    statement = select(
+        content_items.c.item_id, content_items.c.slug, content_items.c.type_attrs
+    ).where(content_items.c.item_id.in_(keys))
+    return _rows(conn, statement.order_by(content_items.c.item_id))
+
+
 def cursor_of(row: dict[str, Any]) -> Cursor:
     """The cursor that continues a list after ``row``."""
     return (row["published_at"], row["item_id"])
+
+
+def entity_id_map(conn: Connection, types: Collection[str]) -> dict[str, str]:
+    """Each joined entity of these types, written id to its canonical's written id
+    (``entities.canonical_id``); an entity that is its own canonical is left out. The served
+    map's rows form (``read_hooks.entity_id_map``, the identity ledger's joins): the Player calls
+    it with ``("person", "org")``. One statement."""
+    wanted = sorted(set(types))
+    if not wanted:
+        return {}
+    canonical = entities.alias("canonical")
+    statement = (
+        select(entities.c.natural_id, canonical.c.natural_id.label("canonical_natural_id"))
+        .join(canonical, canonical.c.entity_id == entities.c.canonical_id)
+        .where(entities.c.canonical_id != entities.c.entity_id, entities.c.type.in_(wanted))
+    )
+    return {written: joined for written, joined in conn.execute(statement).all()}
 
 
 # --- entities (CRFC-005 §3.3): written ids in and out; a canonical id resolves, never serialises
@@ -841,21 +872,25 @@ def item_enrichments(
 
 
 def entity_enrichments(
-    conn: Connection, enricher_id: str, natural_ids: Sequence[str]
+    conn: Connection, enricher_id: str, natural_ids: Optional[Sequence[str]]
 ) -> list[dict[str, Any]]:
-    """One enricher's per-entity outputs (``person_web``'s person, ``org_web``'s org) for these
-    entities from its published build: ``natural_id`` with the columns of
-    :func:`corpus_enrichments`. An entity with no output is left out. One statement."""
-    keys = _keys(natural_ids, "natural ids")
-    if not keys:
-        return []
+    """One enricher's per-entity outputs (``person_web``'s person, ``org_web``'s org,
+    ``temporal_velocity``'s topic) from its published build: ``natural_id`` with the columns of
+    :func:`corpus_enrichments`, for these entities or, with ``None``, for every entity it wrote
+    (the Player's hosted photos and its velocity per topic). An entity with no output is left
+    out. One statement."""
     statement = (
         _published_outputs("entity")
         .add_columns(entities.c.natural_id)
         .join(entities, entities.c.entity_id == enrichment_outputs.c.entity_id)
-        .where(enrichment_outputs.c.enricher_id == enricher_id, entities.c.natural_id.in_(keys))
+        .where(enrichment_outputs.c.enricher_id == enricher_id)
         .order_by(entities.c.natural_id)
     )
+    if natural_ids is not None:
+        keys = _keys(natural_ids, "natural ids")
+        if not keys:
+            return []
+        statement = statement.where(entities.c.natural_id.in_(keys))
     return _rows(conn, statement)
 
 
