@@ -14,6 +14,7 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.importers.podcast_modules import file_words, read_time_maps
 from podcast_scraper.db.schema import (
+    content_items,
     documents,
     item_sidecars,
     podcast_ad_maps,
@@ -185,3 +186,45 @@ def test_a_time_maps_file_that_is_not_an_object_refuses_the_import(tmp_path: Pat
     with pytest.raises(ValueError, match="not an object"):
         read_time_maps(tmp_path)
     assert read_time_maps(tmp_path / "absent") == {}
+
+
+@pytest.mark.parametrize(
+    "text",
+    ['[{"speaker": NaN}]', '[{"speaker": Infinity}]', '[{"speaker": "a\\u0000b"}]', '["\\ud800"]'],
+)
+def test_a_value_jsonb_cannot_hold_refuses_the_item_and_leaves_no_rows(
+    conn: Connection, tmp_path: Path, text: str  # noqa: F811
+) -> None:
+    t = _write(tmp_path)
+    (t / f"{BASE}.turns.json").write_text(text, encoding="utf-8")
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert report.items == 0 and len(report.refused) == 1
+    for table in (documents, item_sidecars, podcast_word_timings, podcast_ad_maps):
+        assert conn.execute(select(table)).first() is None
+    conn.rollback()
+
+
+def test_a_float_postgres_returns_as_an_integer_is_not_a_change(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    t = _write(tmp_path)
+    (t / f"{BASE}.adfree.admap.json").write_text(
+        json.dumps({**AD_MAP, "big": 1e23}), encoding="utf-8"
+    )
+    (t / f"{BASE}.turns.json").write_text(json.dumps([{"end": 1e23}]), encoding="utf-8")
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    again = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert again.refused == []
+    conn.rollback()
+
+
+def test_deleting_an_item_deletes_its_timings_ad_maps_and_sidecars(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    t = _write(tmp_path)
+    (t / f"{BASE}.turns.json").write_text(json.dumps(TURNS), encoding="utf-8")
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    conn.execute(content_items.delete())
+    for table in (item_sidecars, podcast_word_timings, podcast_ad_maps):
+        assert conn.execute(select(table)).first() is None
+    conn.rollback()
