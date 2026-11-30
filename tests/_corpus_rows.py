@@ -72,7 +72,7 @@ def _empty_corpus_tables(conn: Connection) -> None:
 
 def corpus_rows_patch() -> Iterator[None]:
     """Register as a session-scoped autouse fixture."""
-    from podcast_scraper.db import engines
+    from podcast_scraper.db import analyze, engines
     from podcast_scraper.db.importers.corpus_items import import_corpus
     from podcast_scraper.db.settings import CorpusSettings
     from podcast_scraper.search import corpus_search
@@ -106,6 +106,11 @@ def corpus_rows_patch() -> Iterator[None]:
                 _empty_corpus_tables(conn)
                 import_corpus(conn, Path(key))
                 import_search_chunks(conn, Path(key))
+                written = analyze.written_tables(conn)
+            # As ``db import-corpus`` does after its commit: a test must not plan on the empty
+            # statistics of tables it has just filled.
+            with writer[0].begin() as conn:
+                analyze.analyze(conn, written)
             loaded.update(root=key, stamp=stamp, token=token())
 
     def key(root: Path) -> str:
