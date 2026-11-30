@@ -17,6 +17,7 @@ from podcast_scraper.corpus_version import (
     assess_corpus_version_compat,
     corpus_code_version,
     MIN_SUPPORTED_CORPUS_CODE_VERSION,
+    parse_produced_by_from_manifest_doc,
 )
 from podcast_scraper.search.corpus_scope import episode_artifact_kinds
 from podcast_scraper.server.app_release_store import load_released_versions, release_dir
@@ -84,6 +85,24 @@ def _read_corpus_revision() -> int | None:
 
 
 _corpus_revision = _RevisionHold()
+
+
+def _rows_produced_by() -> dict[str, Any] | None:
+    """Served from rows, ``produced_by`` of the ``corpus_manifest`` row (the manifest as the import
+    keeps it), read as the file is (``parse_produced_by_from_manifest_doc``); None when there is
+    none or the rows cannot be read, as :func:`_read_corpus_revision` answers."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    try:
+        with read_connection(corpus_ro_engine()) as conn:
+            row = intents.corpus_meta_values(conn, ["corpus_manifest"]).get("corpus_manifest")
+    except (SQLAlchemyError, RuntimeError):
+        logger.warning("health: the corpus manifest row could not be read", exc_info=True)
+        return None
+    return parse_produced_by_from_manifest_doc(row["value"]) if row else None
 
 
 def _graph_api(request: Request) -> bool:
@@ -196,7 +215,12 @@ async def health(
             raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
     else:
         corpus_dir = _corpus_dir_for_health(None, anchor)
-    if corpus_dir is not None and anchor is not None:
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        produced_by_raw = _rows_produced_by()
+        corpus_ver, warning = assess_corpus_version_compat(produced_by_raw)
+    elif corpus_dir is not None and anchor is not None:
         produced_by_raw = read_manifest_produced_by_under_anchor(corpus_dir, anchor)
         corpus_ver, warning = assess_corpus_version_compat(produced_by_raw)
     corpus_produced_by = None
@@ -237,22 +261,31 @@ async def health(
             "jobs_api": bool(getattr(st, "jobs_api_enabled", False)),
             **_stage_route_flags(st),
             "artifact_kinds": [kind for kind, _suffix in episode_artifact_kinds()],
-            "content_types": _content_types(corpus_dir),
+            "content_types": _content_types(
+                corpus_dir if corpus_dir is not None or not corpus_served_from_rows() else anchor
+            ),
         }
     )
 
 
 def _content_types(corpus_dir: Any) -> list[str]:
-    """``podcast_episode``, plus ``news_article`` when the corpus holds a shown news item."""
+    """``podcast_episode``, plus ``news_article`` when the corpus holds a shown news item (served
+    from rows, a served news row: ``news_access``, asked whether or not the corpus dir exists)."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
     types = ["podcast_episode"]
-    if corpus_dir is not None:
+    if corpus_dir is not None or corpus_served_from_rows():
         from podcast_scraper.server.news_access import corpus_has_news
 
         try:
-            if corpus_has_news(Path(corpus_dir)):
+            if corpus_has_news(Path(corpus_dir) if corpus_dir is not None else Path()):
                 types.append("news_article")
         except OSError:
             pass
+        except (SQLAlchemyError, RuntimeError):
+            logger.warning("health: the news rows could not be read", exc_info=True)
     return types
 
 

@@ -13,6 +13,13 @@ snapshot-prod-20261129 name another).
 - the same names with ``.segments.json`` for ``.txt``: the segment entries
   (``db.transcript_segments.raw_segments``).
 - anything else (``.md``, ``.vtt``, ``.srt``, another ``.json``, a news file): not found.
+
+A stem can itself end in what reads as a language (``.ai``, ``.com``): it is the sanitized title,
+which keeps dots, followed by the run suffix only when the run has one
+(``utils.filesystem.build_whisper_output_name``). So the whole name is tried as the stem first,
+and a trailing ``.<lang>`` is read as the language only when the whole name names no item (review
+item 9; snapshot-prod-20261129 has no such stem among 4,150, and no ``.<lang>.txt`` file among
+14,577 transcripts).
 """
 
 from __future__ import annotations
@@ -20,7 +27,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 
@@ -39,15 +46,28 @@ def derived_transcript_relpath(metadata_relpath: str) -> Optional[str]:
     return f"{run}/transcripts/{name[: -len(_METADATA)]}{_TEXT}"
 
 
-def _variants(name: str) -> Optional[Tuple[str, Tuple[str, ...]]]:
-    """``(stem, variants to try)`` for a transcript file name, or None."""
+def _candidates(name: str) -> List[Tuple[str, Tuple[str, ...]]]:
+    """``(stem, variants to try)`` readings of a transcript file name, the first that names an item
+    winning: the whole name as the stem (``en``, else ``raw``), then, when it ends in what reads as
+    a language, the name before it (``raw``)."""
     for suffix, variant in ((".adfree", "adfree"), (".cleaned", "cleaned")):
         if name.endswith(suffix):
-            return name[: -len(suffix)], (variant,)
+            return [(name[: -len(suffix)], (variant,))]
+    found: List[Tuple[str, Tuple[str, ...]]] = [(name, ("en", "raw"))]
     lang = _LANG.search(name)
     if lang:
-        return name[: lang.start()], ("raw",)
-    return name, ("en", "raw")
+        found.append((name[: lang.start()], ("raw",)))
+    return found
+
+
+def _resolve(root: Path, run: str, name: str) -> Optional[Tuple[int, Tuple[str, ...]]]:
+    """``(item id, variants to try)`` for ``<run>/transcripts/<name>``: the first reading of
+    :func:`_candidates` whose metadata path names a catalog item."""
+    for stem, variants in _candidates(name):
+        item_id = _item_id(root, f"{run}/metadata/{stem}{_METADATA}")
+        if item_id is not None:
+            return item_id, variants
+    return None
 
 
 def _item_id(root: Path, metadata_relpath: str) -> Optional[int]:
@@ -85,13 +105,10 @@ def rows_text_file(root: Path, relpath: str) -> Optional[Tuple[str, str]]:
         base, segments = name[: -len(_TEXT)], False
     else:
         return None
-    parsed = _variants(base)
-    if parsed is None:
+    resolved = _resolve(root, run, base)
+    if resolved is None:
         return None
-    stem, variants = parsed
-    item_id = _item_id(root, f"{run}/metadata/{stem}{_METADATA}")
-    if item_id is None:
-        return None
+    item_id, variants = resolved
     with read_connection(corpus_ro_engine()) as conn:
         for variant in variants:
             if segments:

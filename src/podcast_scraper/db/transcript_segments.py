@@ -59,6 +59,7 @@ def raw_segments(conn: Connection, item_id: int, variant: str) -> Optional[List[
         entries.append(
             {
                 "id": int(position),
+                "position": int(position),
                 "start": start_ms / 1000,
                 "end": end_ms / 1000,
                 "text": turn_text(text, label),

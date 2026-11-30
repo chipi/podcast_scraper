@@ -132,6 +132,7 @@ def _groupings(root: Path) -> None:
                     "candidates": [],
                     "seeded_from": "x",
                 },
+                "registry_health": {"source": "artifact", "vanished": ["sl:gone"], "ok": False},
             },
         ),
     )
@@ -147,6 +148,11 @@ def test_the_clustering_files_become_one_published_build_of_groups(
     assert _rows(
         conn, "SELECT state, registry_state->>'seeded_from' FROM corpus.cluster_builds"
     ) == [("published", "x")]
+    assert _rows(
+        conn,
+        "SELECT stats->'enrichments/topic_theme_clusters.json'->'registry_health'"
+        " FROM corpus.cluster_builds",
+    ) == [({"source": "artifact", "vanished": ["sl:gone"], "ok": False},)]
     groups = _rows(
         conn,
         "SELECT i.natural_id, c.kind, c.label, p.natural_id, a.natural_id, c.state, c.aliases,"
@@ -759,3 +765,57 @@ def test_groups_are_read_in_their_files_order_not_by_id(
     got = [c["natural_id"] for c in intents.clusters_of_kind(conn, "theme")]
     assert got == ["tc:zeta", "tc:alpha"]
     conn.rollback()
+
+
+def test_a_clusters_members_are_served_in_the_files_order_not_by_id(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The members listed against id order in both files: the theme and the storyline serve them
+    in the file's order (``cluster_members.position``, corpus_0026), each at its index in the
+    file's list (a member with no row keeps its index; none takes it)."""
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    for rel, inner in (
+        ("search/topic_clusters.json", False),
+        ("enrichments/topic_theme_clusters.json", True),
+    ):
+        path = tmp_path / rel
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        holder = doc["data"] if inner else doc
+        for cluster in holder["clusters"]:
+            cluster["members"] = list(reversed(cluster["members"]))
+        path.write_text(json.dumps(doc), encoding="utf-8")
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    (theme,) = intents.clusters_of_kind(conn, "theme")
+    (storyline,) = intents.clusters_of_kind(conn, "storyline")
+    assert [m["topic_id"] for m in theme["members"]] == ["topic:ml", "topic:ai"]
+    assert [m["topic_id"] for m in storyline["members"]] == ["topic:ml", "topic:ai"]
+    assert _rows(
+        conn,
+        "SELECT i.natural_id, e.natural_id, m.position FROM corpus.cluster_members m"
+        " JOIN corpus.cluster_ids i USING (cluster_id)"
+        " JOIN corpus.entities e ON e.entity_id = m.entity_id ORDER BY 1, 3",
+    ) == [
+        ("tc:ai", "topic:ml", 1),
+        ("tc:ai", "topic:ai", 2),
+        ("thc:machines", "topic:ml", 0),
+        ("thc:machines", "topic:ai", 1),
+    ]
+
+
+def test_a_groupings_files_envelope_is_kept_in_its_builds_stats(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The storyline file's enricher envelope (status, version, time; not its data) is kept in the
+    build's stats, which /enrichment/stats judges the enricher by served from rows; the themes
+    file, a bare document, keeps none."""
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    meta = intents.cluster_build_meta(conn, "storyline")
+    assert meta is not None
+    assert meta["stats"]["envelope"] == {
+        k: v for k, v in _envelope("topic_theme_clusters", None).items() if k != "data"
+    }
+    theme = intents.cluster_build_meta(conn, "theme")
+    assert theme is not None and "envelope" not in theme["stats"]

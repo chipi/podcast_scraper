@@ -9,7 +9,7 @@ KG 3.0 from rows, in the order ``kg/v3.py`` writes it:
 - the item's ``ContentItem`` node and its source's ``Source`` node, from ``content_items`` and
   ``sources``, joined by a ``HAS_ITEM`` edge;
 - each entity node from ``item_nodes`` (its place in the file, its type from the entity, its own
-  properties in this item);
+  properties in this item through :func:`kg_node_properties`);
 - a ``MENTIONS`` edge to the item and a ``CONTRIBUTES_TO`` edge to the source from
   ``item_entities``, one per element of its ``edge_props`` with those properties (a host who is
   also a guest has two), and a byline's ``PARTICIPATES_IN`` edge with ``role: author`` from
@@ -17,6 +17,26 @@ KG 3.0 from rows, in the order ``kg/v3.py`` writes it:
 
 Not rebuilt: the ``extraction`` block and the edges' order, which nothing served reads (database,
 2026-11-30).
+
+GI 4.0 from rows (:func:`gi_artifacts_from_rows`, ported from Common's ``stages/gi/rows_artifact``
+and ``gi_view.gi_from_insight_rows``, plan row 13: the one GI-from-rows builder, which Common
+reuses; database, 2026-11-30), which ``grounded_insights_view.gi_read_view`` maps to 3.1 as it
+maps a file:
+
+- the item's ``ContentItem`` node and a ``HAS_INSIGHT`` edge to each insight;
+- each insight ``intents.item_insights`` serves (current, visible, not ``drop``) as an
+  ``Insight`` node, its properties the row's, ``position_hint`` the file's number, and
+  ``attributed``, the row's (Common's read-time rule, as stored; not a file field);
+- its quotes as ``Quote`` nodes in ``ord`` order with ``SUPPORTED_BY`` edges, a named speaker's
+  quote with ``speaker_id`` (the canonical's id) and a ``SPOKEN_BY`` edge to a ``Person`` node
+  named by :func:`~podcast_scraper.db.intents.shown_label`, and a translated quote's
+  ``translation`` with its source language;
+- each ``insight_mentions`` row as an edge of its kind (``ABOUT``, ``MENTIONS_PERSON``,
+  ``MENTIONS_ORG``, ``MENTIONS_OBJECT``) to a node carrying the written entity's label.
+
+Not rebuilt, as the rows do not hold them: the ``Source`` node and ``HAS_ITEM``, the model and
+prompt versions, a quote's ``document_ref`` and its translation block beyond the source language,
+and the insights the rows do not serve (not current, not visible, or routed ``drop``).
 """
 
 from __future__ import annotations
@@ -26,6 +46,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from sqlalchemy import and_, select
 from sqlalchemy.engine import Connection
+from sqlalchemy.sql.expression import FromClause, Join
 
 from podcast_scraper.db.schema import (
     content_items,
@@ -41,6 +62,56 @@ _NODE_TYPE = {"person": "Person", "org": "Organization", "topic": "Topic", "obje
 _KG_VERSION = "3.0"
 #: ``kg/v3.py`` ITEM_TIMES that ``content_items`` keeps.
 _ITEM_TIMES = ("published_at", "filed_at", "period_start", "period_end")
+
+
+def kg_node_properties(
+    kind: str, natural_id: str, props: Optional[Dict[str, Any]], role: Optional[str]
+) -> Dict[str, Any]:
+    """An entity node's ``properties`` in one item as its KG file holds them, from
+    ``item_nodes.props`` and the rows that hold the rest (database, 2026-11-30, ahead of
+    corpus_0027, which drops what is rebuilt here).
+
+    ``props`` keeps the item's own spelling (``label``; ``name`` only where there is no label or
+    it differs) and what no row holds (``description``, ``respelled_from``). The rest is rebuilt,
+    the same on props from before corpus_0027 that still hold it (podcast_test_drill0059c, 107,882
+    nodes: 0 slugs, 0 person roles differ):
+
+    - a topic's ``slug`` is its natural id's tail;
+    - a person's ``role`` is its one non-author ``person_roles`` role (``role``, from
+      :func:`with_node_role`), with a label or without (the app-validation corpus's older shape
+      holds 112 hosts and guests with a name and no label); a news byline has none;
+    - a node with a label has ``name`` (the label when not kept), and an organization's or
+      object's ``role`` is ``mentioned``;
+    - an organization with no label (a news publisher) is its props alone.
+    """
+    out = dict(props or {})
+    if kind == "topic":
+        out["slug"] = natural_id.partition(":")[2] or natural_id
+        return out
+    if kind == "person" and role is not None:
+        out["role"] = role
+    label = out.get("label")
+    if label is None:
+        return out
+    out.setdefault("name", label)
+    if kind != "person":
+        out["role"] = "mentioned"
+    return out
+
+
+def with_node_role(nodes: FromClause) -> Join:
+    """``nodes`` (a join holding ``item_nodes``) with the node's non-author ``person_roles`` row,
+    for :func:`kg_node_properties`' ``role``. A person has at most one such role in an item
+    (``kg.speaker_coherence`` gives a node one role; a byline is ``author``), so the join adds no
+    row."""
+    return nodes.outerjoin(
+        person_roles,
+        and_(
+            person_roles.c.item_id == item_nodes.c.item_id,
+            person_roles.c.person_id == item_nodes.c.entity_id,
+            person_roles.c.role != "author",
+        ),
+    )
 
 
 def _item_node_id(content_type: str, natural_id: str) -> str:
@@ -97,7 +168,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
     # from the nodes. Joined in SQL, a planner on stale statistics nested three loops over them:
     # 15.9 s for 754 edges (auto_explain, 2026-11-30).
     node_of: Dict[Tuple[int, int], Tuple[int, str]] = {}
-    for item_id, entity_id, position, written_id, kind, props in conn.execute(
+    for item_id, entity_id, position, written_id, kind, props, role in conn.execute(
         select(
             item_nodes.c.item_id,
             item_nodes.c.entity_id,
@@ -105,12 +176,19 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
             entities.c.natural_id,
             entities.c.type,
             item_nodes.c.props,
+            person_roles.c.role,
         )
-        .join(entities, entities.c.entity_id == item_nodes.c.entity_id)
+        .select_from(
+            with_node_role(
+                item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id)
+            )
+        )
         .where(item_nodes.c.item_id.in_(keys))
         .order_by(item_nodes.c.item_id, item_nodes.c.position)
     ):
-        nodes_of.setdefault(item_id, []).append((str(written_id), str(kind), dict(props or {})))
+        nodes_of.setdefault(item_id, []).append(
+            (str(written_id), str(kind), kg_node_properties(kind, written_id, props, role))
+        )
         node_of[(item_id, entity_id)] = (position, str(written_id))
     links: List[Tuple[int, int, str, str, List[Dict[str, Any]]]] = []
     for item_id, entity_id, role, edge_props in conn.execute(
@@ -210,3 +288,144 @@ def _kg(
         "nodes": nodes,
         "edges": edges,
     }
+
+
+_GI_VERSION = "4.0"
+#: ``entities.type`` to the GI node type a mention points at, and the property its label is in.
+_GI_MENTIONED = {
+    "topic": ("Topic", "label"),
+    "person": ("Person", "name"),
+    "org": ("Organization", "name"),
+    "object": ("Object", "name"),
+}
+#: The ``item_insights`` columns an Insight node carries as its GI 4.0 properties.
+_GI_INSIGHT_PROPS = (
+    "text",
+    "insight_type",
+    "salience",
+    "routing_tag",
+    "surfaceable",
+    "grounded",
+    "tier",
+    "grounding_confidence",
+    "confidence",
+    "speaker_voice_type",
+    "position_hint",
+    "attributed",
+)
+#: The quote fields a Quote node carries, by their GI 4.0 names.
+_GI_QUOTE_PROPS = ("text", "start_ms", "end_ms", "char_start", "char_end")
+
+
+def _gi_item_node(item: Any) -> Dict[str, Any]:
+    from podcast_scraper.graph_id_utils import episode_node_id
+
+    props: Dict[str, Any] = {"title": item.title, "content_type": item.content_type}
+    if item.published_at is not None:
+        props["published_at"] = item.published_at.isoformat()
+    if item.duration_s is not None:
+        # The rows hold whole seconds: the file's sub-second part is not served (database,
+        # 2026-11-30: no new column).
+        props["duration_ms"] = int(item.duration_s) * 1000
+    if item.raw_feed_id:
+        props["feed_id"] = item.raw_feed_id
+    return {"id": episode_node_id(str(item.natural_id)), "type": "ContentItem", "properties": props}
+
+
+def _gi_insight_graph(
+    rows: List[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """The Insight and Quote nodes, a Person node per named speaker, and the ``SUPPORTED_BY`` (in
+    ``ord`` order) and ``SPOKEN_BY`` edges of one item's ``item_insights`` rows."""
+    nodes: List[Dict[str, Any]] = []
+    edges: List[Dict[str, Any]] = []
+    people: Dict[str, str] = {}
+    for row in rows:
+        props = {k: row[k] for k in _GI_INSIGHT_PROPS if row.get(k) is not None}
+        if isinstance(props.get("position_hint"), str):
+            props["position_hint"] = float(props["position_hint"])
+        nodes.append({"id": row["natural_id"], "type": "Insight", "properties": props})
+        for quote in row.get("quotes") or []:
+            qp: Dict[str, Any] = {k: quote[k] for k in _GI_QUOTE_PROPS if quote.get(k) is not None}
+            speaker = quote.get("speaker_natural_id")
+            if speaker:
+                qp["speaker_id"] = speaker
+                people.setdefault(speaker, quote.get("speaker") or "")
+            if quote.get("translated_from"):
+                qp["translation"] = {
+                    "translated": True,
+                    "source_language": quote["translated_from"],
+                }
+            nodes.append({"id": quote["natural_id"], "type": "Quote", "properties": qp})
+            edges.append(
+                {"type": "SUPPORTED_BY", "from": row["natural_id"], "to": quote["natural_id"]}
+            )
+            if speaker:
+                edges.append({"type": "SPOKEN_BY", "from": quote["natural_id"], "to": speaker})
+    nodes.extend(
+        {"id": pid, "type": "Person", "properties": {"name": n}} for pid, n in people.items()
+    )
+    return nodes, edges
+
+
+def _gi_artifact(item: Any, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    item_node = _gi_item_node(item)
+    graph_nodes, graph_edges = _gi_insight_graph(rows)
+    nodes: List[Dict[str, Any]] = [item_node, *graph_nodes]
+    edges: List[Dict[str, Any]] = list(graph_edges)
+    have = {n["id"] for n in nodes}
+    for row in rows:
+        edges.append({"type": "HAS_INSIGHT", "from": item_node["id"], "to": row["natural_id"]})
+        for mention in row.get("mentions") or []:
+            target = str(mention["natural_id"])
+            if target not in have:
+                kind, prop = _GI_MENTIONED[mention["type"]]
+                nodes.append({"id": target, "type": kind, "properties": {prop: mention["label"]}})
+                have.add(target)
+            edges.append({"type": mention["kind"], "from": row["natural_id"], "to": target})
+    return {
+        "schema_version": _GI_VERSION,
+        "item_id": str(item.natural_id),
+        "content_type": item.content_type,
+        "nodes": nodes,
+        "edges": edges,
+    }
+
+
+def gi_from_rows(conn: Connection, item_id: int) -> Optional[Dict[str, Any]]:
+    """The item's GI 4.0 artifact from rows, or None when the item has no GI."""
+    return gi_artifacts_from_rows(conn, [item_id]).get(item_id)
+
+
+def gi_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[int, Dict[str, Any]]:
+    """Each item's GI 4.0 artifact from rows, by item id, for the items with GI (``has_gi``),
+    whatever their ``served``, as a file is read whatever the catalog serves; an item with GI and
+    no insight the rows serve has its item node alone. One statement for the items and one per
+    :data:`~podcast_scraper.db.intents.MAX_KEYS` items with GI for their insights."""
+    from podcast_scraper.db import intents
+
+    keys = sorted({int(i) for i in item_ids})
+    if not keys:
+        return {}
+    items = {
+        row.item_id: row
+        for row in conn.execute(
+            select(
+                content_items.c.item_id,
+                content_items.c.natural_id,
+                content_items.c.content_type,
+                content_items.c.title,
+                content_items.c.published_at,
+                content_items.c.duration_s,
+                sources.c.raw_feed_id,
+            )
+            .join(sources, sources.c.source_id == content_items.c.source_id)
+            .where(content_items.c.item_id.in_(keys), content_items.c.has_gi.is_(True))
+        )
+    }
+    with_gi = sorted(items)
+    by_item: Dict[int, List[Dict[str, Any]]] = {}
+    for start in range(0, len(with_gi), intents.MAX_KEYS):
+        for row in intents.item_insights(conn, with_gi[start : start + intents.MAX_KEYS]):
+            by_item.setdefault(int(row["item_id"]), []).append(row)
+    return {item_id: _gi_artifact(items[item_id], by_item.get(item_id, [])) for item_id in with_gi}

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Query, Request
 
+from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.search.query_log import read_query_activity
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.schemas import QueryActivityBucket, QueryActivityResponse
@@ -34,7 +35,7 @@ def query_activity(
     """Daily search counts for the last *days* days (zero-filled, oldest→newest)."""
     fallback = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, fallback)
-    if root is None:
+    if root is None and not corpus_served_from_rows():
         return QueryActivityResponse(error="no_corpus_path")
     data = read_query_activity(root, days=days)
     buckets = [

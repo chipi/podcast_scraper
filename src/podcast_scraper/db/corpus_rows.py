@@ -71,6 +71,8 @@ from podcast_scraper.news_items import (
     F_LANGUAGE,
     F_PAYWALLED,
     F_PUBLISHED_AT,
+    F_PUBLISHER_ID,
+    F_SUMMARY,
     F_TEXT_STATUS,
     F_TITLE,
     F_URL,
@@ -370,6 +372,13 @@ def _news_type_attrs(doc: Mapping[str, Any]) -> dict[str, Any]:
             attrs[name] = value
     if own.get("roundup") is True:
         attrs["roundup"] = True
+    # Facts only the item holds, which a surface serves: its summary (shown when serveable is
+    # summary, news_items.served_item's rule) and the registry id of its own publisher, which wins
+    # over its source's (962 and 914 of 1,021 shown items of snapshot-prod-20261129).
+    for name in (F_SUMMARY, F_PUBLISHER_ID):
+        value = _str(doc.get(name))
+        if value is not None:
+            attrs[name] = value
     return attrs
 
 

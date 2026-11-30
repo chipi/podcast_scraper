@@ -1351,3 +1351,24 @@ def _segment_texts(db: Connection, item_id: int, document_id: int) -> list[str]:
             .order_by(segments.c.seq)
         )
     ]
+
+
+def test_a_reprocessed_item_moves_the_newest_processing_time(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The enrichment staleness clock under rows (intents.newest_item_ingested_at) is the newest
+    item's processing time, so it must move when an item is reprocessed, not only when it is
+    first written (database, 2026-11-30)."""
+    from datetime import datetime, timezone
+
+    from podcast_scraper.db.intents import newest_item_ingested_at
+
+    assert newest_item_ingested_at(conn) is None
+    doc = _doc("item:r")
+    doc["processing"] = {"processing_timestamp": "2026-11-21T02:00:00Z"}
+    sync_episode(_metadata(tmp_path, "item:r", doc), None)
+    assert newest_item_ingested_at(conn) == datetime(2026, 11, 21, 2, tzinfo=timezone.utc)
+    conn.rollback()
+    doc["processing"] = {"processing_timestamp": "2026-11-29T04:00:00Z"}
+    sync_episode(_metadata(tmp_path, "item:r", doc), None)
+    assert newest_item_ingested_at(conn) == datetime(2026, 11, 29, 4, tzinfo=timezone.utc)

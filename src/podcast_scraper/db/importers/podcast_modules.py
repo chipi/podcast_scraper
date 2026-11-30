@@ -23,7 +23,7 @@ from podcast_scraper.db.importers.corpus_documents import (
     read_segments,
     TranscriptFile,
 )
-from podcast_scraper.db.schema import item_sidecars, podcast_ad_maps, podcast_word_timings
+from podcast_scraper.db.schema import podcast_ad_maps, podcast_word_timings
 from podcast_scraper.document_cut import seconds_to_ms
 
 RAW = "raw"
@@ -114,8 +114,9 @@ def read_time_maps(corpus_root: Path) -> dict[str, Any]:
 
 
 def _put_sidecar(conn: Connection, item_id: int, kind: str, body: Any) -> bool:
-    key = {"item_id": item_id, "kind": kind}
-    return _store(conn, item_sidecars, "body", key, body, f"item {item_id}'s {kind} sidecar")
+    from podcast_scraper.db.sidecars import put_sidecar
+
+    return put_sidecar(conn, item_id, kind, body, replace=False)
 
 
 def _json_file(path: Path) -> Any:

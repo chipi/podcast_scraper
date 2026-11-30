@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from podcast_scraper import perf_cache
-from podcast_scraper.news_items import item_kg, served_items
+from podcast_scraper.news_items import item_kg, kg_nodes, served_items, served_items_from_rows
 from podcast_scraper.publishers import load_registry, registry_path
 
 _NS = "news_served_items"
@@ -43,9 +43,51 @@ def _news_token(root: Path) -> float:
     return float(hash((perf_cache.corpus_mtime(root), newest)) & _TOKEN_BITS)
 
 
+def _from_rows() -> bool:
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    return corpus_served_from_rows()
+
+
+def _rows_token(root: Path) -> float:
+    """Served from rows: the corpus token (a hash of the rows) and the publisher registry file."""
+    try:
+        registry = registry_path().stat().st_mtime
+    except OSError:
+        registry = -1.0
+    return float(hash((perf_cache.corpus_mtime(root), registry)) & _TOKEN_BITS)
+
+
+def _token(root: Path) -> float:
+    return _rows_token(root) if _from_rows() else _news_token(root)
+
+
+def _served_rows(root: Path) -> Dict[str, Any]:
+    """Served from rows: the served news items (``items``) and their row ids by item id
+    (``ids``), cached on :func:`_rows_token`."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import served_news_items
+
+    def _read() -> Dict[str, Any]:
+        with read_connection(corpus_ro_engine()) as conn:
+            rows = served_news_items(conn)
+        return {
+            "items": served_items_from_rows(rows, load_registry()),
+            "ids": {r["natural_id"]: int(r["item_id"]) for r in rows},
+        }
+
+    found: Dict[str, Any] = perf_cache.get_or_compute(
+        _NS + "_rows", str(root), _rows_token(root), _read
+    )
+    return found
+
+
 def cached_served_items(root: Path) -> List[Dict[str, Any]]:
     """:func:`served_items` for ``root``, cached until a news item or the registry changes
-    (:func:`_news_token`)."""
+    (:func:`_news_token`); served from rows, the same items built from the rows."""
+    if _from_rows():
+        rows_items: List[Dict[str, Any]] = _served_rows(root)["items"]
+        return rows_items
     items: List[Dict[str, Any]] = perf_cache.get_or_compute(
         _NS,
         str(root),
@@ -55,12 +97,40 @@ def cached_served_items(root: Path) -> List[Dict[str, Any]]:
     return items
 
 
+def _kg_nodes_from_rows(root: Path, item_ids: List[str]) -> Dict[str, List[Dict[str, Any]]]:
+    """Served from rows: each of these served items' KG nodes, by item id, from its KG rows."""
+    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    ids = _served_rows(root)["ids"]
+    wanted = {ids[i]: i for i in item_ids if i in ids}
+    with read_connection(corpus_ro_engine()) as conn:
+        arts = kg_artifacts_from_rows(conn, sorted(wanted))
+    return {item_id: kg_nodes(arts.get(row_id) or {}) for row_id, item_id in wanted.items()}
+
+
+def served_item_kg(root: Path, item: Dict[str, Any]) -> Dict[str, Any]:
+    """A served item's KG as :func:`item_kg` gives it; served from rows, its nodes from its KG
+    rows and no file path."""
+    if _from_rows():
+        nodes = _kg_nodes_from_rows(root, [item["item_id"]]).get(item["item_id"], [])
+        return {"kg_relative_path": None, "kg_nodes": nodes}
+    return item_kg(root, item["metadata_relative_path"])
+
+
 def _node_index(root: Path) -> Dict[str, Dict[str, Optional[str]]]:
     """KG node id -> {item_id: the node's role in it} for the shown news items naming it (topics,
     people, organisations, objects); the role is ``author`` for a byline author, else ``None``."""
     index: Dict[str, Dict[str, Optional[str]]] = {}
-    for item in cached_served_items(root):
-        for node in item_kg(root, item["metadata_relative_path"])["kg_nodes"]:
+    items = cached_served_items(root)
+    from_rows = _kg_nodes_from_rows(root, [i["item_id"] for i in items]) if _from_rows() else None
+    for item in items:
+        nodes = (
+            from_rows.get(item["item_id"], [])
+            if from_rows is not None
+            else item_kg(root, item["metadata_relative_path"])["kg_nodes"]
+        )
+        for node in nodes:
             roles = index.setdefault(str(node["id"]), {})
             role = node.get("role")
             roles[item["item_id"]] = roles.get(item["item_id"]) or (role if role else None)
@@ -72,7 +142,7 @@ def news_items_naming(root: Path, node_id: str) -> List[Dict[str, Any]]:
     with ``node_role``: the node's role in that item (``author`` when it wrote it, else ``None``).
     """
     index: Dict[str, Dict[str, Optional[str]]] = perf_cache.get_or_compute(
-        _NS + "_nodes", str(root), _news_token(root), lambda: _node_index(root)
+        _NS + "_nodes", str(root), _token(root), lambda: _node_index(root)
     )
     roles = index.get(node_id, {})
     return [
@@ -87,13 +157,22 @@ def news_items_naming(root: Path, node_id: str) -> List[Dict[str, Any]]:
 _THEMES_FILE = "search/topic_clusters.json"
 
 
+def _holder(root: Path, relpath: str, kind: str) -> Dict[str, Any]:
+    """The groupings file's clusters holder (``data``, or the document itself); served from rows,
+    ``corpus_access.groupings_from_rows``."""
+    from podcast_scraper.server.corpus_access import cached_json_artifact, groupings_from_rows
+
+    if _from_rows():
+        return groupings_from_rows(root, kind)
+
+    doc = cached_json_artifact(root, relpath) or {}
+    data = doc.get("data")
+    return data if isinstance(data, dict) else doc
+
+
 def _cluster_item_ids(root: Path, cluster_id: str) -> List[str]:
     """A theme's (``tc:``) members' ``news_item_ids``."""
-    from podcast_scraper.server.corpus_access import cached_json_artifact
-
-    doc = cached_json_artifact(root, _THEMES_FILE) or {}
-    data = doc.get("data")
-    holder: Dict[str, Any] = data if isinstance(data, dict) else doc
+    holder = _holder(root, _THEMES_FILE, "theme")
     ids: Dict[str, None] = {}
     for cluster in holder.get("clusters") or []:
         if not isinstance(cluster, dict) or cluster.get("graph_compound_parent_id") != cluster_id:
@@ -110,11 +189,7 @@ def _cluster_item_ids(root: Path, cluster_id: str) -> List[str]:
 
 def _item_ids_by_topic(root: Path) -> Dict[str, List[str]]:
     """``topic_id -> news_item_ids`` from the themes file, the one per-topic source of news."""
-    from podcast_scraper.server.corpus_access import cached_json_artifact
-
-    doc = cached_json_artifact(root, _THEMES_FILE) or {}
-    data = doc.get("data")
-    holder: Dict[str, Any] = data if isinstance(data, dict) else doc
+    holder = _holder(root, _THEMES_FILE, "theme")
     by_topic: Dict[str, Dict[str, None]] = {}
     for cluster in holder.get("clusters") or []:
         if not isinstance(cluster, dict):
@@ -138,11 +213,7 @@ def _storyline_topics(root: Path, storyline_id: str) -> List[str]:
     (each member's ``topic_id``; a topic in two storylines belongs to the last), so the set is the
     one ``relational_view._build_cluster_card`` walks for the episodes, without needing Common
     installed."""
-    from podcast_scraper.server.corpus_access import cached_json_artifact
-
-    doc = cached_json_artifact(root, _STORYLINES_FILE) or {}
-    data = doc.get("data")
-    holder: Dict[str, Any] = data if isinstance(data, dict) else doc
+    holder = _holder(root, _STORYLINES_FILE, "storyline")
     owner: Dict[str, str] = {}
     for cluster in holder.get("clusters") or []:
         gpid = cluster.get("graph_compound_parent_id") if isinstance(cluster, dict) else None

@@ -21,6 +21,7 @@ from __future__ import annotations
 import collections
 import json
 import logging
+from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence, Union
 
 from sqlalchemy import func, or_, select, update
@@ -150,3 +151,109 @@ def mark_job_runs_stale(db: Union[Connection, Engine], job_ids: Sequence[str]) -
         with db.begin() as conn:
             return conn.execute(stmt).rowcount
     return db.execute(stmt).rowcount
+
+
+def backfill_run_key(run_dir_name: str, summary: Mapping[str, Any]) -> str:
+    """The run key the pipeline gave a run, read back from its directory: its ``--run-id`` when
+    one was given (the directory's name carries it, ``run_<id>_<time>``), else the directory's
+    name (``orchestration._run_key``; ``run.json``'s own ``run_id`` is then a time stamped at its
+    end)."""
+    run_id = summary.get("run_id")
+    if isinstance(run_id, str) and run_id.strip() and run_id.strip() in run_dir_name:
+        return run_id.strip()
+    return run_dir_name
+
+
+def _run_dir_source(run_dir: Path) -> Optional[str]:
+    """The run's source natural id from its first readable metadata file (the feed id the
+    pipeline derives from the feed URL, as :func:`run_source_natural_id` does)."""
+    for path in sorted((run_dir / "metadata").glob("*.metadata.json")):
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            return source_natural_id(doc)
+        except (OSError, ValueError, KeyNotDerivable):
+            continue
+    return None
+
+
+def _feed_dir_source(feed_dir: Path) -> Optional[str]:
+    """The source of every run under one feed folder (``feeds/<feed>/``): the first of its runs'
+    metadata that names one. A run that wrote no episode has no metadata of its own (7,251 of
+    8,722 runs on snapshot-prod-20261129); keyed without a source, one API job's ``--run-id``
+    shared by many feeds made 258 runs collide on one natural id."""
+    return next(
+        (s for s in (_run_dir_source(r) for r in sorted(feed_dir.glob("run_*"))) if s), None
+    )
+
+
+def import_runs(conn: Connection, corpus_root: Path) -> tuple[int, list[tuple[str, str]]]:
+    """The corpus import's backfill of ``ingestion_runs`` from every ``run.json`` (database,
+    2026-11-30): the row :func:`record_run` writes at a run's end, in the import's transaction.
+    A run already written is left as it is, so a second import writes nothing. Returns the rows
+    written and the skipped files (unreadable, not a JSON object, or a run whose key another run
+    with a different summary already holds: listed with that key, never dropped silently)."""
+    root = Path(corpus_root)
+    sources_by_natural: dict[str, int] = {}
+    source_of_feed: dict[Path, Optional[str]] = {}
+    written = 0
+    skipped: list[tuple[str, str]] = []
+    for path in sorted(root.glob("feeds/*/run_*/run.json")):
+        relpath = path.relative_to(root).as_posix()
+        try:
+            summary = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            skipped.append((relpath, f"run.json unreadable: {exc}"))
+            continue
+        if not isinstance(summary, dict):
+            skipped.append((relpath, "run.json is not a JSON object"))
+            continue
+        feed_dir = path.parent.parent
+        if feed_dir not in source_of_feed:
+            source_of_feed[feed_dir] = _feed_dir_source(feed_dir)
+        source = source_of_feed[feed_dir]
+        if source is not None and source not in sources_by_natural:
+            found = conn.execute(
+                select(sources.c.source_id).where(sources.c.natural_id == source)
+            ).scalar_one_or_none()
+            if found is not None:
+                sources_by_natural[source] = found
+        values: dict[str, Any] = {
+            "natural_id": run_natural_id(backfill_run_key(path.parent.name, summary), source),
+            "status": summary_status(summary),
+            "summary": json.loads(json.dumps(summary, default=str)),
+            "finished_at": _stamped(summary.get("created_at")),
+        }
+        if source is not None and source in sources_by_natural:
+            values["source_id"] = sources_by_natural[source]
+        inserted = conn.execute(
+            insert(ingestion_runs)
+            .values(**values)
+            .on_conflict_do_nothing(index_elements=[ingestion_runs.c.natural_id])
+            .returning(ingestion_runs.c.natural_id)
+        ).all()
+        if inserted:
+            written += 1
+            continue
+        held = conn.execute(
+            select(ingestion_runs.c.summary).where(
+                ingestion_runs.c.natural_id == values["natural_id"]
+            )
+        ).scalar_one()
+        if held != values["summary"]:
+            skipped.append(
+                (relpath, f"run {values['natural_id']} is already written by another run")
+            )
+    return written, skipped
+
+
+def _stamped(raw: Any) -> Any:
+    """``run.json``'s ``created_at`` (stamped at the run's end) as its end, else now."""
+    from datetime import datetime, timezone
+
+    try:
+        found = datetime.fromisoformat(str(raw).replace("Z", "+00:00")) if raw else None
+    except ValueError:
+        found = None
+    if found is None:
+        return func.now()
+    return found if found.tzinfo else found.replace(tzinfo=timezone.utc)

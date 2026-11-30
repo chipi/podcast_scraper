@@ -17,7 +17,7 @@ import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Mapping, Optional
+from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple
 from urllib.parse import urlsplit
 
 from podcast_scraper.languages import UNUSABLE_FIELD
@@ -25,7 +25,7 @@ from podcast_scraper.news_classify import is_kept
 from podcast_scraper.publishers import load_registry, Registry
 from podcast_scraper.search.corpus_scope import discover_metadata_files
 from podcast_scraper.utils.corpus_walk import SOURCES_DIR
-from podcast_scraper.utils.utc import utc_sort_key
+from podcast_scraper.utils.utc import utc_iso, utc_sort_key
 
 NEWS_ARTICLE = "news_article"
 
@@ -235,17 +235,62 @@ def current_copies(corpus_root: Path) -> Dict[str, NewsItemFile]:
     return {item_id: f for item_id, (_key, f) in best.items()}
 
 
-def served_items(corpus_root: Path, registry: Optional[Registry] = None) -> List[Dict[str, Any]]:
-    """Every news item a surface may show, newest first, once per ``item_id``, as its current copy
-    (:func:`current_copies`) says; an item whose current copy may not be shown is left out."""
-    reg = registry if registry is not None else load_registry()
+def _newest_first(
+    docs: Iterable[Tuple[Mapping[str, Any], str]], registry: Registry
+) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
-    for f in current_copies(corpus_root).values():
-        item = served_item(f.doc, reg, metadata_relative_path=f.relative_path)
+    for doc, relative_path in docs:
+        item = served_item(doc, registry, metadata_relative_path=relative_path)
         if item is not None:
             out.append(item)
     out.sort(key=lambda i: utc_sort_key(i["published_at"]), reverse=True)
     return out
+
+
+def served_items(corpus_root: Path, registry: Optional[Registry] = None) -> List[Dict[str, Any]]:
+    """Every news item a surface may show, newest first, once per ``item_id``, as its current copy
+    (:func:`current_copies`) says; an item whose current copy may not be shown is left out."""
+    reg = registry if registry is not None else load_registry()
+    return _newest_first(
+        ((f.doc, f.relative_path) for f in current_copies(corpus_root).values()), reg
+    )
+
+
+def doc_from_row(row: Mapping[str, Any]) -> Dict[str, Any]:
+    """A served news item's row (``intents.served_news_items``) as the metadata fields
+    :func:`served_item` reads, so rows and files go through one builder. ``published_at`` is the
+    stored instant in the file's form (``2026-11-03T08:00:00Z``)."""
+    attrs: Mapping[str, Any] = row.get("type_attrs") or {}
+    own: Dict[str, Any] = {
+        k: attrs[k] for k in (F_BYLINE, F_TEXT_STATUS, F_ITEM_CLASS) if k in attrs
+    }
+    if row.get("editorial_type"):
+        own[F_EDITORIAL_TYPE] = row["editorial_type"]
+    if attrs.get("roundup") is True:
+        own["roundup"] = True
+    published = row.get("published_at")
+    doc: Dict[str, Any] = {
+        F_CONTENT_TYPE: NEWS_ARTICLE,
+        F_ITEM_ID: row.get("natural_id"),
+        F_TITLE: row.get("title"),
+        F_SOURCE_ID: row.get("source_natural_id"),
+        F_PUBLISHED_AT: utc_iso(published) if published is not None else None,
+        F_LANGUAGE: row.get("language"),
+        NEWS_ARTICLE: own,
+    }
+    for key in (F_URL, F_PAYWALLED, F_SERVEABLE, F_SUMMARY, F_PUBLISHER_ID):
+        if key in attrs:
+            doc[key] = attrs[key]
+    return doc
+
+
+def served_items_from_rows(
+    rows: Iterable[Mapping[str, Any]], registry: Optional[Registry] = None
+) -> List[Dict[str, Any]]:
+    """:func:`served_items` from the served news rows; no metadata file, so
+    ``metadata_relative_path`` is empty (no client reads it, 2026-11-30)."""
+    reg = registry if registry is not None else load_registry()
+    return _newest_first(((doc_from_row(r), "") for r in rows), reg)
 
 
 #: KG node types a news item's card lists (its own Source and ContentItem are the item itself).
@@ -264,6 +309,15 @@ def item_kg(corpus_root: Path, metadata_relative_path: str) -> Dict[str, Any]:
         art = json.loads(kg_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {"kg_relative_path": None, "kg_nodes": []}
+    return {
+        "kg_relative_path": kg_path.relative_to(Path(corpus_root)).as_posix(),
+        "kg_nodes": kg_nodes(art),
+    }
+
+
+def kg_nodes(art: Mapping[str, Any]) -> List[Dict[str, Any]]:
+    """The topics, people, organisations and objects a news item's KG artifact names, as
+    :func:`item_kg` lists them; the artifact read from its file or built from rows."""
     authors = {
         e.get("from")
         for e in art.get("edges") or []
@@ -282,7 +336,4 @@ def item_kg(corpus_root: Path, metadata_relative_path: str) -> Dict[str, Any]:
         if n.get("id") in authors:
             node["role"] = "author"
         nodes.append(node)
-    return {
-        "kg_relative_path": kg_path.relative_to(Path(corpus_root)).as_posix(),
-        "kg_nodes": nodes,
-    }
+    return nodes

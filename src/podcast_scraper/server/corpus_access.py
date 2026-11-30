@@ -76,14 +76,82 @@ def _envelope_from_rows(root: Path, enricher_id: str) -> dict | None:
     return cached
 
 
+#: The storyline groupings file, which the import keeps as the cluster build, not as an output.
+STORYLINES_RELPATH = "enrichments/topic_theme_clusters.json"
+
+
 def _served_envelope(root: Path, relpath: str) -> tuple[bool, dict | None]:
-    """``(True, envelope)`` when ``relpath`` is a corpus envelope served from rows."""
+    """``(True, envelope)`` when ``relpath`` is a corpus envelope served from rows: an enrichment
+    output's (:func:`_envelope_from_rows`) or the storyline file's (:func:`_storylines_from_rows`).
+    """
     from podcast_scraper.db.settings import corpus_served_from_rows
 
-    enricher_id = rows_envelope_id(relpath) if relpath else None
-    if enricher_id is None or not corpus_served_from_rows():
+    if not relpath or not corpus_served_from_rows():
+        return False, None
+    if relpath.replace(os.sep, "/") == STORYLINES_RELPATH:
+        return True, _storylines_from_rows(root)
+    enricher_id = rows_envelope_id(relpath)
+    if enricher_id is None:
         return False, None
     return True, _envelope_from_rows(root, enricher_id)
+
+
+def _storylines_from_rows(root: Path) -> dict | None:
+    """Served from rows, the storyline file: its envelope as the import kept it (the build's
+    ``stats[file]["envelope"]``) over ``data``, the file's other scalars, its registry and registry
+    health, and the published build's storylines (:func:`groupings_from_rows`); None with no
+    build. A build imported before the envelope was kept has none: its status reads as unknown,
+    as a status-less file's does. Cached on the corpus mtime."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import cluster_build_meta
+
+    def _read() -> dict | None:
+        with read_connection(corpus_ro_engine()) as conn:
+            meta = cluster_build_meta(conn, "storyline")
+        if meta is None:
+            return None
+        stats = dict(meta.get("stats") or {})
+        envelope = stats.pop("envelope", None) or {}
+        data: dict = {**stats, "clusters": groupings_from_rows(root, "storyline")["clusters"]}
+        if meta.get("registry_state"):
+            data["registry"] = meta["registry_state"]
+        return {**envelope, "data": data}
+
+    cached: dict | None = perf_cache.get_or_compute(
+        _ARTIFACT_NS, "rows::storylines", perf_cache.corpus_mtime(root), _read
+    )
+    return cached
+
+
+def groupings_from_rows(root: Path, kind: str) -> dict:
+    """Served from rows, a groupings file's clusters holder in the file's shape, from the published
+    build's clusters of ``kind`` (``theme``, ``storyline``, ``super_theme``;
+    ``intents.clusters_of_kind``), in the file's cluster order: each cluster's other keys (its
+    ``detail``), its ``graph_compound_parent_id`` (the natural id), its ``canonical_label`` and its
+    members (``topic_id``, ``label``, ``episode_ids``, ``news_item_ids`` and the rest). Cached on
+    the corpus mtime as :func:`cached_json_artifact` caches the file."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import clusters_of_kind
+
+    def _read() -> dict:
+        with read_connection(corpus_ro_engine()) as conn:
+            found = clusters_of_kind(conn, kind)
+        return {
+            "clusters": [
+                {
+                    **(c.get("detail") or {}),
+                    "graph_compound_parent_id": c["natural_id"],
+                    "canonical_label": c["label"],
+                    "members": c["members"],
+                }
+                for c in found
+            ]
+        }
+
+    holder: dict = perf_cache.get_or_compute(
+        _ARTIFACT_NS, f"groupings::{root}::{kind}", perf_cache.corpus_mtime(root), _read
+    )
+    return holder
 
 
 def load_json_artifact(root: Path, relpath: str) -> dict | None:

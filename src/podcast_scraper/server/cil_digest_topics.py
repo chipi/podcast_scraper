@@ -9,14 +9,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from podcast_scraper.db.intents import TOPIC_PILL_CAP
 from podcast_scraper.search import groupings
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 from podcast_scraper.server.schemas import CilDigestTopicPill
 from podcast_scraper.utils.path_validation import safe_relpath_under_corpus_root
 
 logger = logging.getLogger(__name__)
-
-CIL_TOPIC_PILL_CAP = 5
 
 
 @dataclass(frozen=True)
@@ -97,7 +96,13 @@ def _humanize_topic_id(topic_id: str) -> str:
 
 
 def load_topic_cluster_index(corpus_root: Path) -> TopicClusterIndex:
-    """The themes artifact as a membership index; empty when themes are absent or not installed."""
+    """The themes artifact as a membership index; empty when themes are absent or not installed.
+    Served from rows, empty: the pills and the library filter are ``intents.item_topic_pills``'
+    rule, which joins the published build's themes itself."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return TopicClusterIndex.empty()
     doc = groupings.load_theme_payload(corpus_root.resolve())
     if not isinstance(doc, dict):
         return TopicClusterIndex.empty()
@@ -154,21 +159,65 @@ def _bridge_topic_entries(bridge: Mapping[str, Any]) -> list[tuple[str, str]]:
     return out
 
 
-def build_cil_digest_topics_for_row(
-    corpus_root: Path,
-    row: CatalogEpisodeRow,
-    index: TopicClusterIndex,
-) -> list[CilDigestTopicPill]:
-    """Build cluster-first capped CIL topic pills for one catalog row."""
+def _row_bridge_entries(corpus_root: Path, row: CatalogEpisodeRow) -> list[tuple[str, str]]:
+    """The row's bridge topics (:func:`_bridge_topic_entries`); none without a bridge."""
     if not row.has_bridge:
         return []
     safe_bridge = safe_relpath_under_corpus_root(corpus_root, row.bridge_relative_path)
     if not safe_bridge or not os.path.isfile(safe_bridge):
         return []
     bridge = _read_json_object(safe_bridge)
-    if bridge is None:
-        return []
-    entries = _bridge_topic_entries(bridge)
+    return _bridge_topic_entries(bridge) if bridge is not None else []
+
+
+_CLUSTERED_NS = "cil_clustered_items_rows"
+
+
+def _pills_from_rows(item_ids: Sequence[int]) -> dict[int, list[CilDigestTopicPill]]:
+    """``intents.item_topic_pills`` for these items, in batches of the intent's key cap."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    keys = list(dict.fromkeys(item_ids))
+    out: dict[int, list[CilDigestTopicPill]] = {}
+    with read_connection(corpus_ro_engine()) as conn:
+        for start in range(0, len(keys), intents.MAX_KEYS):
+            found = intents.item_topic_pills(
+                conn, keys[start : start + intents.MAX_KEYS], cap=TOPIC_PILL_CAP
+            )
+            for item_id, pills in found.items():
+                out[item_id] = [CilDigestTopicPill(**p) for p in pills]
+    return out
+
+
+def cil_digest_topics_for_rows(
+    corpus_root: Path,
+    rows: Sequence[CatalogEpisodeRow],
+    index: TopicClusterIndex,
+) -> list[list[CilDigestTopicPill]]:
+    """Each row's pills (:func:`build_cil_digest_topics_for_row`), in ``rows``' order. Served from
+    rows, ``intents.item_topic_pills``' rule for all of them at once (the operator's decision,
+    2026-11-30: an episode's topics have one answer); ``index`` is not read."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        found = _pills_from_rows([r.item_id for r in rows if r.item_id is not None])
+        return [found.get(r.item_id, []) if r.item_id is not None else [] for r in rows]
+    return [build_cil_digest_topics_for_row(corpus_root, r, index) for r in rows]
+
+
+def build_cil_digest_topics_for_row(
+    corpus_root: Path,
+    row: CatalogEpisodeRow,
+    index: TopicClusterIndex,
+) -> list[CilDigestTopicPill]:
+    """Build cluster-first capped CIL topic pills for one catalog row (served from rows,
+    :func:`cil_digest_topics_for_rows`)."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return cil_digest_topics_for_rows(corpus_root, [row], index)[0]
+    entries = _row_bridge_entries(corpus_root, row)
     if not entries:
         return []
     cluster_block: list[CilDigestTopicPill] = []
@@ -186,7 +235,7 @@ def build_cil_digest_topics_for_row(
         else:
             rest_block.append(pill)
     merged = cluster_block + rest_block
-    return merged[:CIL_TOPIC_PILL_CAP]
+    return merged[:TOPIC_PILL_CAP]
 
 
 def row_has_cluster_topic(pills: Sequence[CilDigestTopicPill]) -> bool:
@@ -202,17 +251,16 @@ def row_matches_library_topic_cluster_filter(
     """Library episode-list filter: bridge topic tied to this episode on a cluster member.
 
     Stricter than digest pills: requires ``episode_ids`` on the matching cluster member
-    so the list narrows to episodes that actually appear in cluster membership data.
+    so the list narrows to episodes that actually appear in cluster membership data. Served from
+    rows, the item has a topic in a cluster by ``intents.item_topic_pills``' rule
+    (``intents.items_with_cluster_topic``, every item at once per catalog token), the same
+    predicate as its pills.
     """
-    if not row.has_bridge:
-        return False
-    safe_bridge = safe_relpath_under_corpus_root(corpus_root, row.bridge_relative_path)
-    if not safe_bridge or not os.path.isfile(safe_bridge):
-        return False
-    bridge = _read_json_object(safe_bridge)
-    if bridge is None:
-        return False
-    entries = _bridge_topic_entries(bridge)
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return row.item_id is not None and row.item_id in _clustered_items_from_rows()
+    entries = _row_bridge_entries(corpus_root, row)
     if not entries:
         return False
     eid = row.episode_id
@@ -220,3 +268,19 @@ def row_matches_library_topic_cluster_filter(
         if index.episode_listed_on_cluster_member(tid, eid):
             return True
     return False
+
+
+def _clustered_items_from_rows() -> frozenset[int]:
+    from podcast_scraper import perf_cache
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.server.catalog_cache import catalog_token
+
+    def compute() -> frozenset[int]:
+        with read_connection(corpus_ro_engine()) as conn:
+            return frozenset(intents.items_with_cluster_topic(conn))
+
+    found: frozenset[int] = perf_cache.get_or_compute(
+        _CLUSTERED_NS, "rows", catalog_token(), compute
+    )
+    return found

@@ -500,7 +500,11 @@ def test_kg_item_nodes_are_each_served_kg_items_nodes_as_its_file_holds_them(
 ) -> None:
     """Player G2: the corpus KG index's rows form. Each served item with a KG, its nodes in file
     order with their written id, KG node type and own properties; an unserved item, one with no
-    KG, or one of another content type is left out. One statement."""
+    KG, or one of another content type is left out. One statement.
+
+    The props are as corpus_0027 keeps them (database, 2026-11-30): the rest is rebuilt by
+    ``artifacts_from_rows.kg_node_properties``. Ann is both a byline and a guest of the item, so
+    the non-author role join must not give her two nodes."""
     source = _source(conn)
     one = _item(conn, source, "1", served=1, has_kg=True)
     hidden = _item(conn, source, "2", served=0, has_kg=True)
@@ -511,16 +515,25 @@ def test_kg_item_nodes_are_each_served_kg_items_nodes_as_its_file_holds_them(
     acme = _typed(conn, "org:acme", "org", "Acme")
     ann = _typed(conn, "person:ann", "person", "Ann")
     ai = _typed(conn, "topic:ai", "topic", "AI")
-    assert acme < ann < ai
+    paper = _typed(conn, "org:paper", "org", "The Paper")
+    assert acme < ann < ai < paper
     conn.execute(
         insert(item_nodes),
         [
-            {"item_id": one, "entity_id": acme, "position": 4, "props": {"name": "Acme Inc."}},
+            {"item_id": one, "entity_id": acme, "position": 4, "props": {"label": "Acme Inc."}},
             {"item_id": one, "entity_id": ai, "position": 1, "props": {"label": "AI"}},
-            {"item_id": one, "entity_id": ann, "position": 2, "props": {"role": "guest"}},
+            {"item_id": one, "entity_id": ann, "position": 2, "props": {"label": "Ann"}},
+            {"item_id": one, "entity_id": paper, "position": 5, "props": {"name": "The Paper"}},
             {"item_id": hidden, "entity_id": ai, "position": 0, "props": {}},
             {"item_id": bare, "entity_id": ai, "position": 0, "props": {}},
             {"item_id": news, "entity_id": ai, "position": 0, "props": {}},
+        ],
+    )
+    conn.execute(
+        insert(person_roles),
+        [
+            {"item_id": one, "person_id": ann, "role": "author"},
+            {"item_id": one, "person_id": ann, "role": "guest"},
         ],
     )
     with _statements(conn) as seen:
@@ -528,9 +541,18 @@ def test_kg_item_nodes_are_each_served_kg_items_nodes_as_its_file_holds_them(
     assert len(seen) == 1
     assert got == {
         one: [
-            {"id": "topic:ai", "type": "Topic", "properties": {"label": "AI"}},
-            {"id": "person:ann", "type": "Person", "properties": {"role": "guest"}},
-            {"id": "org:acme", "type": "Organization", "properties": {"name": "Acme Inc."}},
+            {"id": "topic:ai", "type": "Topic", "properties": {"label": "AI", "slug": "ai"}},
+            {
+                "id": "person:ann",
+                "type": "Person",
+                "properties": {"label": "Ann", "name": "Ann", "role": "guest"},
+            },
+            {
+                "id": "org:acme",
+                "type": "Organization",
+                "properties": {"label": "Acme Inc.", "name": "Acme Inc.", "role": "mentioned"},
+            },
+            {"id": "org:paper", "type": "Organization", "properties": {"name": "The Paper"}},
         ]
     }
     assert set(intents.kg_item_nodes(conn, ["news_article"])) == {news}
@@ -902,4 +924,52 @@ def test_enrichment_intents_read_the_published_builds_outputs_in_one_statement_e
     ]
     assert intents.corpus_enrichments(conn, []) == []
     assert [r["enricher_id"] for r in intents.corpus_enrichments(conn, ["insight_density"])] == []
+    conn.rollback()
+
+
+def test_cluster_build_meta_is_the_published_builds_fields_for_the_kinds_file(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """A theme reads the topic-clusters file's stats and inputs; a storyline and a super-theme the
+    storyline file's, with its registry; a retired build is not read; none published is None."""
+    from podcast_scraper.db.schema import cluster_builds
+
+    themes, story = "search/topic_clusters.json", "enrichments/topic_theme_clusters.json"
+    stats = {
+        themes: {"model": "m", "threshold": 0.7, "singletons": 3, "fingerprint": "f"},
+        story: {"topic_count": 9, "cluster_count": 2},
+    }
+    assert intents.cluster_build_meta(conn, "theme") is None
+    # One insert each: a multi-row insert takes its columns from the first row.
+    conn.execute(
+        insert(cluster_builds).values(
+            rule_version="files", state="retired", stats={themes: {"model": "old"}}
+        )
+    )
+    conn.execute(
+        insert(cluster_builds).values(
+            rule_version="files",
+            state="published",
+            inputs={themes: {"sha256": "a"}, story: {"sha256": "b"}},
+            registry_state={"storylines": {"s1": {}}},
+            stats=stats,
+        )
+    )
+    theme = intents.cluster_build_meta(conn, "theme")
+    assert theme is not None
+    assert (theme["stats"], theme["inputs"], theme["registry_state"]) == (
+        stats[themes],
+        {"sha256": "a"},
+        {},
+    )
+    for kind in ("storyline", "super_theme"):
+        got = intents.cluster_build_meta(conn, kind)
+        assert got is not None
+        assert (got["stats"], got["registry_state"]) == (
+            stats[story],
+            {"storylines": {"s1": {}}},
+        )
+    assert intents.cluster_build_meta(conn, "insight") is None
+    with pytest.raises(ValueError):
+        intents.cluster_build_meta(conn, "topic")
     conn.rollback()

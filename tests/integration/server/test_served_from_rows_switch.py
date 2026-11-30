@@ -194,3 +194,21 @@ def test_on_the_cache_token_is_the_rows_and_a_revision_bump_moves_it(
         with rw_engine().begin() as conn:
             assert bump_corpus_revision(conn)
         assert perf_cache.corpus_mtime(missing) != before
+
+
+@pytest.mark.parametrize("audit", ["integrity", "preprocessing"])
+def test_on_the_files_only_ops_audits_say_unavailable_with_the_corpus_dir_absent(
+    missing: Path, monkeypatch: pytest.MonkeyPatch, audit: str
+) -> None:
+    """Both audits walk the corpus files; served from rows they answer UNAVAILABLE with
+    ``"source": "rows"``, never a verdict over a directory that is not the corpus (database,
+    2026-11-30)."""
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    client = TestClient(create_app(missing, static_dir=False), raise_server_exceptions=False)
+    r = client.get(f"/api/ops/corpus/{audit}")
+    assert not missing.exists()
+    assert r.status_code == 200, r.text
+    assert {k: r.json()[k] for k in ("verdict", "source")} == {
+        "verdict": "UNAVAILABLE",
+        "source": "rows",
+    }

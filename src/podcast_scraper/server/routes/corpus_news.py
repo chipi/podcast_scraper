@@ -11,8 +11,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from podcast_scraper.news_items import item_kg
-from podcast_scraper.server.news_access import cached_served_items
+from podcast_scraper.server.news_access import cached_served_items, served_item_kg
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.schemas import (
     NewsItem,
@@ -71,7 +70,7 @@ def corpus_news_item(
     item = next((i for i in cached_served_items(root) if i["item_id"] == item_id), None)
     if item is None:
         raise HTTPException(status_code=404, detail="No shown news item has this id.")
-    kg = item_kg(root, item["metadata_relative_path"])
+    kg = served_item_kg(root, item)
     return NewsItemDetailResponse(
         path=str(root),
         item=NewsItem(**item),

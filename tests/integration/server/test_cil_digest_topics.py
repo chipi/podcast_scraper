@@ -9,8 +9,8 @@ import pytest
 
 from podcast_scraper.server.cil_digest_topics import (
     build_cil_digest_topics_for_row,
-    CIL_TOPIC_PILL_CAP,
     load_topic_cluster_index,
+    TOPIC_PILL_CAP,
 )
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 
@@ -50,13 +50,11 @@ def test_load_topic_cluster_index_missing_file(tmp_path: Path) -> None:
 
 
 def test_cap_respected(tmp_path: Path) -> None:
-    identities = [
-        {"id": f"topic:t{i}", "display_name": f"T{i}"} for i in range(CIL_TOPIC_PILL_CAP + 3)
-    ]
+    identities = [{"id": f"topic:t{i}", "display_name": f"T{i}"} for i in range(TOPIC_PILL_CAP + 3)]
     (tmp_path / "ep.bridge.json").write_text(
         json.dumps({"identities": identities}),
         encoding="utf-8",
     )
     idx = load_topic_cluster_index(tmp_path)
     pills = build_cil_digest_topics_for_row(tmp_path, _row(), idx)
-    assert len(pills) == CIL_TOPIC_PILL_CAP
+    assert len(pills) == TOPIC_PILL_CAP

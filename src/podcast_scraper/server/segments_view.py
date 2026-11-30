@@ -84,8 +84,14 @@ def to_contract_segments(raw_segments: Any) -> list[TranscriptSegment]:
         text = raw.get("text")
         if not isinstance(text, str):
             continue
-        seg_id = raw.get("id")
-        sid = f"seg_{seg_id:04d}" if isinstance(seg_id, int) else f"seg_{idx:04d}"
+        # The id is the entry's 0-based position in its file, on every path: rows say it as
+        # ``position`` (an entry with no cut of its own leaves a gap), a file by its place in the
+        # list. A file's own ``id`` is not it (2,603 files of snapshot-prod-20261129 number from
+        # 1); position is what the word timings and the rows key on (database, 2026-11-30).
+        position = raw.get("position")
+        if not isinstance(position, int) or isinstance(position, bool):
+            position = idx
+        sid = f"seg_{position:04d}"
         kind, speaker = read_hooks.segment_speaker(raw)
         rows.append((start, end, text, sid, kind, speaker, _voice_key(raw)))
     # Sorted before numbering, so "first appearance" is first in time.

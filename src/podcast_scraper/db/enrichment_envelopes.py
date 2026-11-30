@@ -93,3 +93,23 @@ def corpus_enricher_ids(conn: Connection) -> List[str]:
             .order_by(o.c.enricher_id)
         ).scalars()
     )
+
+
+def episode_envelope(conn: Connection, item_id: int, enricher_id: str) -> Optional[Dict[str, Any]]:
+    """The episode-scope envelope of ``enricher_id`` for one item from its published build (the
+    import keeps the file's ``data`` as the output), or None when it has none. ``computed_at`` is
+    the build's: the newest of its envelopes', not this item's own."""
+    from podcast_scraper.db.intents import item_enrichments
+
+    found = item_enrichments(conn, [item_id], [enricher_id])
+    if not found:
+        return None
+    row = found[0]
+    computed = row["computed_at"]
+    return {
+        "enricher_id": enricher_id,
+        "enricher_version": row["enricher_version"],
+        "computed_at": computed.isoformat() if computed is not None else None,
+        "status": "ok",
+        "data": row["output"],
+    }

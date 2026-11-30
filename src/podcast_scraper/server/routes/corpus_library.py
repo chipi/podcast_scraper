@@ -7,7 +7,7 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -18,6 +18,7 @@ from podcast_scraper.search.corpus_similar import episode_scope_key, run_similar
 from podcast_scraper.server.catalog_cache import current_catalog, current_catalog_last_run
 from podcast_scraper.server.cil_digest_topics import (
     build_cil_digest_topics_for_row,
+    cil_digest_topics_for_rows,
     load_topic_cluster_index,
     row_matches_library_topic_cluster_filter,
 )
@@ -114,6 +115,43 @@ def _resolve_episode_enrichments_available(
     return {
         eid: (enrich_dir / f"{stem}.{eid}.json").is_file() for eid in episode_scope_enricher_ids()
     }
+
+
+def _episode_enrichments_available_by_item(
+    rows: list[CatalogEpisodeRow],
+) -> Optional[dict[int, dict[str, bool]]]:
+    """Served from rows, each row's ``enrichments_available`` from the published per-item
+    outputs, for a whole page in one statement (``intents.item_enricher_ids``); None from files,
+    where :func:`_resolve_episode_enrichments_available` probes each envelope file."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if not corpus_served_from_rows():
+        return None
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import item_enricher_ids
+
+    item_ids = [r.item_id for r in rows if r.item_id is not None]
+    with read_connection(corpus_ro_engine()) as conn:
+        found = item_enricher_ids(conn, item_ids)
+    have = {(f["item_id"], f["enricher_id"]) for f in found}
+    return {
+        item_id: {eid: (item_id, eid) in have for eid in episode_scope_enricher_ids()}
+        for item_id in item_ids
+    }
+
+
+def _row_enrichments_available(
+    corpus_root: Path, row: Any, available: Optional[dict[int, dict[str, bool]]]
+) -> dict[str, bool]:
+    """One row's ``enrichments_available``: served from rows (``available`` given) the rows'
+    answer, none for a row without an item or without outputs, never a probe of the files; from
+    files, :func:`_resolve_episode_enrichments_available`."""
+    if available is None:
+        return _resolve_episode_enrichments_available(corpus_root, row.metadata_relative_path)
+    none = {eid: False for eid in episode_scope_enricher_ids()}
+    if row.item_id is None:
+        return none
+    return available.get(row.item_id, none)
 
 
 def _safe_metadata_path_str(base: Path, relpath: str) -> str:
@@ -509,6 +547,12 @@ def corpus_episodes(
         filtered = list(reversed(filtered))
     offset = decode_catalog_cursor(cursor)
     page_rows, next_cur = slice_page(filtered, offset, limit)
+    available = _episode_enrichments_available_by_item(page_rows)
+    pills_by_row = (
+        cil_digest_topics_for_rows(root, page_rows, cluster_index)
+        if with_cil_topics and cluster_index is not None
+        else [[] for _ in page_rows]
+    )
     items = [
         CorpusEpisodeListItem(
             metadata_relative_path=r.metadata_relative_path,
@@ -531,20 +575,14 @@ def corpus_episodes(
             episode_number=r.episode_number,
             feed_image_local_relpath=r.feed_image_local_relpath,
             episode_image_local_relpath=r.episode_image_local_relpath,
-            cil_digest_topics=(
-                build_cil_digest_topics_for_row(root, r, cluster_index)
-                if with_cil_topics and cluster_index is not None
-                else []
-            ),
+            cil_digest_topics=pills,
             gi_relative_path=r.gi_relative_path or "",
             kg_relative_path=r.kg_relative_path or "",
             has_gi=r.has_gi,
             has_kg=r.has_kg,
-            enrichments_available=_resolve_episode_enrichments_available(
-                root, r.metadata_relative_path
-            ),
+            enrichments_available=_row_enrichments_available(root, r, available),
         )
-        for r in page_rows
+        for r, pills in zip(page_rows, pills_by_row)
     ]
     feed_echo: str | None = None
     if feed_id is not None:
@@ -680,8 +718,12 @@ def _load_bridge_partition_summary(
 
     Returns ``None`` on any read / parse failure or when the file is
     missing — callers treat that as "no bridge data", matching the
-    legacy per-episode rendering path. #656 Stage B.
+    legacy per-episode rendering path. #656 Stage B. Served from rows, None: the bridge is not
+    imported (operator, 2026-11-30), and the partition counts every identity type by its GI and KG
+    sources, which plan row 19 derives from rows (database, 2026-11-30).
     """
+    if corpus_served_from_rows():
+        return None
     if not bridge_relative_path:
         return None
     root_s = os.path.normpath(str(root.resolve()))
@@ -694,6 +736,11 @@ def _load_bridge_partition_summary(
             payload = json.load(fh)
     except (OSError, json.JSONDecodeError):
         return None
+    return _bridge_partition(payload)
+
+
+def _bridge_partition(payload: Any) -> BridgePartitionSummary | None:
+    """A bridge document's identities counted by source; None when it holds no identity list."""
     identities = payload.get("identities") if isinstance(payload, dict) else None
     if not isinstance(identities, list):
         return None

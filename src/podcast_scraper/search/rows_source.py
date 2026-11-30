@@ -9,8 +9,9 @@ inputs come from differs.
 
 What is read, and from where:
 
-- ``kg_topic`` / ``kg_entity``: ``item_nodes`` (each node's own properties in this item, in the
-  file's node order) joined to ``entities`` for the written id and type;
+- ``kg_topic`` / ``kg_entity``: ``item_nodes`` (each node's own properties in this item through
+  ``artifacts_from_rows.kg_node_properties``, in the file's node order) joined to ``entities``
+  for the written id and type;
 - ``episode_title``: ``content_items.title``, none when it is the catalog's ``(untitled)`` fallback;
 - ``episode_description``, ``summary_short`` and the summary bullets: ``content_items.type_attrs``;
 - transcript chunks: the segments of the item's served analysis document joined in ``seq`` order,
@@ -35,6 +36,7 @@ from sqlalchemy import select
 from sqlalchemy.engine import Connection
 
 from podcast_scraper import stage_hooks
+from podcast_scraper.db.artifacts_from_rows import kg_node_properties, with_node_role
 from podcast_scraper.db.graph import not_superseded
 from podcast_scraper.db.importers.corpus_documents import (
     ANALYSIS,
@@ -48,6 +50,7 @@ from podcast_scraper.db.schema import (
     entities,
     insights,
     item_nodes,
+    person_roles,
     segments,
     sources,
 )
@@ -74,17 +77,21 @@ def _kg_rows(
     conn: Connection, item_id: int, scope_tag: str, episode_id: str, feed_id: Any, published: Any
 ) -> List[Row]:
     found = conn.execute(
-        select(entities.c.natural_id, entities.c.type, item_nodes.c.props)
-        .select_from(item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id))
+        select(entities.c.natural_id, entities.c.type, item_nodes.c.props, person_roles.c.role)
+        .select_from(
+            with_node_role(
+                item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id)
+            )
+        )
         .where(item_nodes.c.item_id == item_id)
         .order_by(item_nodes.c.position)
     ).all()
     rows: List[Row] = []
-    for natural_id, kind, props in found:
+    for natural_id, kind, props, role in found:
         row = _kg_vector_row(
             _NODE_TYPE.get(kind),
             natural_id,
-            props if isinstance(props, dict) else {},
+            kg_node_properties(kind, natural_id, props if isinstance(props, dict) else {}, role),
             scope_tag,
             episode_id,
             feed_id,

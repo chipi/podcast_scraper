@@ -75,11 +75,13 @@ from podcast_scraper.db.schema import (
     documents,
     enrichment_builds,
     enrichment_outputs,
+    enrichment_runs,
     entities,
     entity_pairs,
     evidence,
     identity_builds,
     identity_clusters,
+    ingestion_runs,
     insight_attribution,
     insight_mentions,
     insight_support,
@@ -92,6 +94,7 @@ from podcast_scraper.db.schema import (
     person_roles,
     projection_builds,
     search_chunks,
+    search_queries,
     segments,
     sources,
     topic_relations,
@@ -430,16 +433,30 @@ def kg_item_nodes(
     """Every served item of these content types with a KG (the catalog's types,
     :func:`catalog_items`), item id to its entity nodes as its KG file holds them:
     ``{"id": written id, "type": KG node type, "properties": the node's own properties in this
-    item}``, in the file's node order (``item_nodes.position``). The corpus-wide KG index's rows
+    item}`` (:func:`~podcast_scraper.db.artifacts_from_rows.kg_node_properties`), in the file's
+    node order (``item_nodes.position``). The corpus-wide KG index's rows
     form (Player G2): it is built once per catalog token over every KG item, so it takes no keys.
     One statement, none for no types."""
     types = sorted(content_types)
     if not types:
         return {}
+    from podcast_scraper.db.artifacts_from_rows import kg_node_properties, with_node_role
+
     statement = (
-        select(item_nodes.c.item_id, entities.c.natural_id, entities.c.type, item_nodes.c.props)
-        .join(entities, entities.c.entity_id == item_nodes.c.entity_id)
-        .join(content_items, content_items.c.item_id == item_nodes.c.item_id)
+        select(
+            item_nodes.c.item_id,
+            entities.c.natural_id,
+            entities.c.type,
+            item_nodes.c.props,
+            person_roles.c.role,
+        )
+        .select_from(
+            with_node_role(
+                item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id).join(
+                    content_items, content_items.c.item_id == item_nodes.c.item_id
+                )
+            )
+        )
         .where(
             content_items.c.served > 0,
             content_items.c.has_kg.is_(True),
@@ -448,9 +465,13 @@ def kg_item_nodes(
         .order_by(item_nodes.c.item_id, item_nodes.c.position)
     )
     out: dict[int, list[dict[str, Any]]] = {}
-    for item_id, natural_id, kind, props in conn.execute(statement).all():
+    for item_id, natural_id, kind, props, role in conn.execute(statement).all():
         out.setdefault(item_id, []).append(
-            {"id": natural_id, "type": KG_NODE_TYPES[kind], "properties": dict(props or {})}
+            {
+                "id": natural_id,
+                "type": KG_NODE_TYPES[kind],
+                "properties": kg_node_properties(kind, natural_id, props, role),
+            }
         )
     return out
 
@@ -1268,7 +1289,11 @@ def _clusters(conn: Connection, kind: str, chosen: Any) -> list[dict[str, Any]]:
         conn,
         members.where(
             cluster_members.c.build_id == build, cluster_members.c.cluster_id.in_(sorted(by_id))
-        ).order_by(cluster_members.c.cluster_id, entities.c.natural_id),
+        ).order_by(
+            cluster_members.c.cluster_id,
+            cluster_members.c.position.asc().nulls_last(),
+            entities.c.natural_id,
+        ),
     )
     for row in by_id.values():
         row["detail"] = dict(row["detail"] or {})
@@ -1793,3 +1818,345 @@ def trending(
     for row in ranked:
         row["label"] = labels[row.pop("entity_id")]
     return ranked
+
+
+def served_news_items(conn: Connection) -> list[dict[str, Any]]:
+    """Every served news item (``content_type`` news_article, ``served`` > 0): ``item_id``,
+    ``natural_id`` (the file's ``item_id``), ``title``, ``published_at``, ``language``,
+    ``editorial_type``, ``type_attrs`` (``corpus_rows._news_type_attrs``) and
+    ``source_natural_id`` (the file's ``source_id``), by natural id. What
+    ``news_items.served_item`` reads, so a served news item is built from rows by the file path's
+    own builder. One statement."""
+    statement = (
+        select(
+            content_items.c.item_id,
+            content_items.c.natural_id,
+            content_items.c.title,
+            content_items.c.published_at,
+            content_items.c.language,
+            content_items.c.editorial_type,
+            content_items.c.type_attrs,
+            sources.c.natural_id.label("source_natural_id"),
+        )
+        .join(sources, sources.c.source_id == content_items.c.source_id)
+        .where(and_(content_items.c.content_type == "news_article", content_items.c.served > 0))
+        .order_by(content_items.c.natural_id)
+    )
+    return _rows(conn, statement)
+
+
+def newest_item_ingested_at(conn: Connection) -> Optional[datetime]:
+    """When the newest item was processed: the largest ``content_items.ingested_at`` (its
+    metadata's processing time), or None with no item. Served from rows, the enrichment staleness
+    clock the files' newest GI/KG mtime was (database, 2026-11-30). After the cut-over the
+    pipeline's writer (``corpus_writer.upsert_item``) is what moves it: it updates a reprocessed
+    item's ``ingested_at``. The one-shot import (``importers.corpus_items``) refuses an item that
+    differs from its row rather than updating it, its rule at the cut-over. One statement."""
+    value: Optional[datetime] = conn.execute(
+        select(func.max(content_items.c.ingested_at))
+    ).scalar_one()
+    return value
+
+
+def newest_enrichment_run(conn: Connection) -> Optional[dict[str, Any]]:
+    """The newest enrichment run (``db.enrichment_runs``): ``natural_id``, ``status``,
+    ``finished_at`` and ``summary`` (the run summary), newest ``finished_at`` first; None with no
+    run. One statement."""
+    found = _rows(
+        conn,
+        select(
+            enrichment_runs.c.natural_id,
+            enrichment_runs.c.status,
+            enrichment_runs.c.finished_at,
+            enrichment_runs.c.summary,
+        )
+        .order_by(
+            enrichment_runs.c.finished_at.desc().nulls_last(),
+            enrichment_runs.c.created_at.desc(),
+        )
+        .limit(1),
+    )
+    return found[0] if found else None
+
+
+def enrichment_runs_since(conn: Connection, cutoff: datetime) -> list[dict[str, Any]]:
+    """The enrichment runs that finished at or after ``cutoff``: ``natural_id``, ``finished_at``
+    and ``summary``, oldest first. One statement."""
+    return _rows(
+        conn,
+        select(
+            enrichment_runs.c.natural_id,
+            enrichment_runs.c.finished_at,
+            enrichment_runs.c.summary,
+        )
+        .where(enrichment_runs.c.finished_at >= cutoff)
+        .order_by(enrichment_runs.c.finished_at, enrichment_runs.c.natural_id),
+    )
+
+
+def item_enricher_ids(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, Any]]:
+    """Which enrichers' published builds have a per-item output for these items: ``item_id`` and
+    ``enricher_id``, by item then enricher; no output body (a listing's availability flags,
+    :func:`item_enrichments` reads the outputs). One statement."""
+    keys = _keys(item_ids, "item ids")
+    if not keys:
+        return []
+    statement = (
+        select(enrichment_outputs.c.item_id, enrichment_outputs.c.enricher_id)
+        .select_from(
+            enrichment_outputs.join(
+                enrichment_builds, enrichment_builds.c.build_id == enrichment_outputs.c.build_id
+            )
+        )
+        .where(
+            enrichment_builds.c.state == "published",
+            enrichment_outputs.c.scope == "episode",
+            enrichment_outputs.c.item_id.in_(keys),
+        )
+        .order_by(enrichment_outputs.c.item_id, enrichment_outputs.c.enricher_id)
+    )
+    return _rows(conn, statement)
+
+
+def ingestion_run_summaries(conn: Connection, limit: int) -> list[dict[str, Any]]:
+    """The newest ``limit`` ingestion runs that have a summary (``run.json``'s body):
+    ``natural_id``, ``summary``, ``finished_at`` and ``raw_feed_id`` (the run's source's feed id,
+    the catalog's ``feed_id``; None for a run with no source), newest ``finished_at`` first. One
+    statement."""
+    statement = (
+        select(
+            ingestion_runs.c.natural_id,
+            ingestion_runs.c.summary,
+            ingestion_runs.c.finished_at,
+            sources.c.raw_feed_id,
+        )
+        .select_from(
+            ingestion_runs.outerjoin(sources, sources.c.source_id == ingestion_runs.c.source_id)
+        )
+        .where(ingestion_runs.c.summary.is_not(None))
+        .order_by(
+            ingestion_runs.c.finished_at.desc().nulls_last(), ingestion_runs.c.natural_id.desc()
+        )
+        .limit(limit)
+    )
+    return _rows(conn, statement)
+
+
+def search_query_counts(conn: Connection, since: datetime) -> dict[str, int]:
+    """Searches per UTC day (``YYYY-MM-DD``) from ``since`` on, from ``search_queries``; a day with
+    none is absent. One statement."""
+    day = func.to_char(func.timezone("UTC", search_queries.c.at), "YYYY-MM-DD")
+    statement = (
+        select(day.label("day"), func.count().label("n"))
+        .where(search_queries.c.at >= since)
+        .group_by(day)
+    )
+    return {str(d): int(n) for d, n in conn.execute(statement).all()}
+
+
+def cluster_build_meta(conn: Connection, kind: str) -> Optional[dict[str, Any]]:
+    """The published cluster build's document-level fields for the file ``kind``'s clusters are
+    written from (``importers.corpus_groupings``): ``stats`` (the file's scalar keys: ``model``,
+    ``threshold``, ``singletons``, ``fingerprint``, ``topic_count`` and the rest), ``inputs`` (its
+    ``sha256``), ``registry_state`` (the storyline registry; ``{}`` for a theme or insight
+    cluster) and ``built_at``. None with no published build, or one without that file. The raw
+    clustering routes' doc-level keys (database, 2026-11-30). One statement."""
+    from podcast_scraper.db.importers.corpus_groupings import (
+        INSIGHT_CLUSTERS,
+        STORYLINES,
+        THEMES,
+    )
+
+    files = {
+        "theme": THEMES,
+        "storyline": STORYLINES,
+        "super_theme": STORYLINES,
+        "insight": INSIGHT_CLUSTERS,
+    }
+    if kind not in files:
+        raise ValueError(f"{kind!r} is not one of {sorted(files)}")
+    rel = files[kind]
+    row = conn.execute(
+        select(
+            cluster_builds.c.inputs,
+            cluster_builds.c.stats,
+            cluster_builds.c.registry_state,
+            cluster_builds.c.built_at,
+        ).where(cluster_builds.c.state == "published")
+    ).first()
+    if row is None or rel not in (row.stats or {}):
+        return None
+    return {
+        "stats": dict(row.stats[rel]),
+        "inputs": dict((row.inputs or {}).get(rel) or {}),
+        "registry_state": dict(row.registry_state or {}) if rel == STORYLINES else {},
+        "built_at": row.built_at,
+    }
+
+
+#: The ``item_entities`` roles that make a topic one of an item's topics: the KG's ``mentions``,
+#: ``contributes_to`` and GI's ``about`` (an insight's topic with no KG node).
+TOPIC_PILL_ROLES = ("mentions", "contributes_to", "about")
+#: The most topics an item shows (the digest, the library and the episode detail).
+TOPIC_PILL_CAP = 5
+
+
+def _themes_of_canonical() -> Any:
+    """``(canonical_id, natural_id, position)`` of each published theme with two or more members
+    that has a member whose canonical is ``canonical_id``: the cluster side of
+    :func:`item_topic_pills` and :func:`items_with_cluster_topic`."""
+    member = entities.alias("member")
+    return (
+        select(
+            member.c.canonical_id.label("canonical_id"),
+            cluster_ids.c.natural_id.label("natural_id"),
+            clusters.c.position.label("position"),
+        )
+        .select_from(
+            cluster_members.join(
+                clusters,
+                and_(
+                    clusters.c.build_id == cluster_members.c.build_id,
+                    clusters.c.cluster_id == cluster_members.c.cluster_id,
+                ),
+            )
+            .join(cluster_ids, cluster_ids.c.cluster_id == clusters.c.cluster_id)
+            .join(member, member.c.entity_id == cluster_members.c.entity_id)
+        )
+        .where(
+            clusters.c.build_id == _published_build(),
+            clusters.c.kind == "theme",
+            clusters.c.member_count >= 2,
+        )
+    )
+
+
+def item_topic_pills(
+    conn: Connection, item_ids: Sequence[int], cap: int = TOPIC_PILL_CAP
+) -> dict[int, list[dict[str, Any]]]:
+    """Each item's topics as the listener sees them (operator, 2026-11-30: one answer for an
+    episode's topics; docs/wip/topic-pills-decision-20261130.md), ``item_id`` → at most ``cap``
+    pills ``{topic_id, label, in_topic_cluster, topic_cluster_compound_id}``; an item with none is
+    left out. Two statements, none for no items.
+
+    - The topics are the item's ``item_entities`` rows of :data:`TOPIC_PILL_ROLES` on a topic,
+      one per canonical: the pill's ``topic_id`` is the canonical's natural id, the id the graph
+      serves, never an alias's; ``label`` is :func:`shown_label`'s.
+    - Ordered by the item's KG node position (the lowest of the canonical's members on the item);
+      a topic with no KG node on the item (GI's ``about`` alone) comes after, by label.
+    - A topic is in a cluster when its canonical is the canonical of a member of a theme of the
+      published cluster build: the topic's membership, not the episode's, so no member's
+      ``episode_ids`` are read (database, 2026-11-30).
+    - A theme with fewer than two members is not a cluster (a one-topic theme never showed).
+    - A topic in two or more themes takes the first by ``clusters.position``, the file's order.
+    - Clustered topics first, each block in the order above; then ``cap``.
+    """
+    keys = _keys(item_ids, "item ids")
+    if not keys:
+        return {}
+    written = entities.alias("written")
+    canon = entities.alias("canon")
+    grouped = (
+        select(
+            item_entities.c.item_id,
+            written.c.canonical_id,
+            func.min(item_nodes.c.position).label("position"),
+        )
+        .select_from(
+            item_entities.join(written, written.c.entity_id == item_entities.c.entity_id).outerjoin(
+                item_nodes,
+                and_(
+                    item_nodes.c.item_id == item_entities.c.item_id,
+                    item_nodes.c.entity_id == item_entities.c.entity_id,
+                ),
+            )
+        )
+        .where(
+            item_entities.c.item_id.in_(keys),
+            item_entities.c.role.in_(TOPIC_PILL_ROLES),
+            written.c.type == "topic",
+        )
+        .group_by(item_entities.c.item_id, written.c.canonical_id)
+        .subquery()
+    )
+    found = _rows(
+        conn,
+        select(
+            grouped.c.item_id,
+            grouped.c.canonical_id,
+            grouped.c.position,
+            canon.c.natural_id,
+            _shown_label_of(canon).label("label"),
+        ).join(canon, canon.c.entity_id == grouped.c.canonical_id),
+    )
+    if not found:
+        return {}
+    themes = _themes_of_canonical().subquery()
+    cluster_of: dict[int, str] = {}
+    for canonical_id, natural_id in conn.execute(
+        select(themes.c.canonical_id, themes.c.natural_id)
+        .where(themes.c.canonical_id.in_({row["canonical_id"] for row in found}))
+        .order_by(themes.c.canonical_id, themes.c.position, themes.c.natural_id)
+    ).all():
+        cluster_of.setdefault(int(canonical_id), str(natural_id))
+    by_item: dict[int, list[dict[str, Any]]] = {}
+    for row in found:
+        by_item.setdefault(int(row["item_id"]), []).append(row)
+    out: dict[int, list[dict[str, Any]]] = {}
+    for item_id, topics in by_item.items():
+        topics.sort(
+            key=lambda r: (r["position"] is None, r["position"] or 0, r["label"], r["natural_id"])
+        )
+        pills = [
+            {
+                "topic_id": r["natural_id"],
+                "label": r["label"],
+                "in_topic_cluster": r["canonical_id"] in cluster_of,
+                "topic_cluster_compound_id": cluster_of.get(r["canonical_id"]),
+            }
+            for r in topics
+        ]
+        pills.sort(key=lambda p: not p["in_topic_cluster"])
+        out[item_id] = pills[:cap]
+    return out
+
+
+def items_with_cluster_topic(conn: Connection) -> set[int]:
+    """The served items with a topic in a cluster, by :func:`item_topic_pills`'s rule (the
+    library's "clustered episodes only"): an EXISTS over the same theme join, so the filter and the
+    pills agree on every item, whatever the cap. One statement."""
+    written = entities.alias("written")
+    themes = _themes_of_canonical().subquery()
+    statement = (
+        select(item_entities.c.item_id)
+        .distinct()
+        .join(written, written.c.entity_id == item_entities.c.entity_id)
+        .join(content_items, content_items.c.item_id == item_entities.c.item_id)
+        .where(
+            item_entities.c.role.in_(TOPIC_PILL_ROLES),
+            written.c.type == "topic",
+            content_items.c.served > 0,
+            select(themes.c.canonical_id)
+            .where(themes.c.canonical_id == written.c.canonical_id)
+            .exists(),
+        )
+    )
+    return {int(item_id) for (item_id,) in conn.execute(statement).all()}
+
+
+def topic_group_labels(conn: Connection) -> dict[str, list[str]]:
+    """Each topic's written id to the labels of every topic in its canonical's group (itself
+    included), sorted: a topic scope matched against a topic finds it by any of its group's
+    spellings (search's topic filter served from rows; database, 2026-11-30: a topic is its
+    canonical group). One statement."""
+    member = entities.alias("member")
+    statement = (
+        select(entities.c.natural_id, member.c.label)
+        .join(member, member.c.canonical_id == entities.c.canonical_id)
+        .where(entities.c.type == "topic", member.c.type == "topic")
+    )
+    out: dict[str, set[str]] = {}
+    for natural_id, label in conn.execute(statement).all():
+        if label:
+            out.setdefault(natural_id, set()).add(label)
+    return {natural_id: sorted(labels) for natural_id, labels in out.items()}

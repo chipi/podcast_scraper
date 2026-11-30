@@ -120,8 +120,13 @@ class TestMatchesProfileMatrix:
 
     def test_no_enricher_in_the_matrix_is_unrepresented(self) -> None:
         from podcast_scraper.enrichment.profile_sets import enricher_set_for_profile
+        from podcast_scraper.extensions import use_extensions
 
-        expected = set(enricher_set_for_profile("homelab_balanced").enabled_enrichers)
+        # Public's enrichers against public's fixture: an installed Common adds its own to the
+        # profile (news_connection, from its 8354f46), which this fixture was not built with and
+        # whose artifacts Common's own tests cover.
+        with use_extensions([]):
+            expected = set(enricher_set_for_profile("homelab_balanced").enabled_enrichers)
         assert expected, "homelab_balanced resolved to an EMPTY enricher set"
         # WEB-tier enrichers (person_web, wave-G) fetch from an external source, which the OFFLINE
         # (airgapped) fixture build has no network for — so they legitimately produce no artifact
