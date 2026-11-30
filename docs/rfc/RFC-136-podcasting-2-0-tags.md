@@ -192,7 +192,7 @@ Ordered by what our feeds carry and how little it takes.
    "Audio versions"): a Device setting "Smaller audio when the show offers it" (Never default, On
    mobile data, Always) for streaming and downloads, and a per-episode version choice in the
    player. Same clock as the main file, measured on 4 episodes of both shows (0 ms offset). The
-   API half is done: `AudioSourceResponse.alternates` and `has_video` (commit 026bac46f).
+   API half is done: `AudioSourceResponse.alternates` and `has_video` (commit 026bac46f); episode cards carry `has_video` too (`AppEpisodeSummary`, from the catalog row's alternates).
 2. **Transcripts.** Use `language` to pick the right file when there are several (RFC-124/130);
    add `text/plain` (1,355) and `application/json` (49; the namespace's JSON transcript can carry
    speakers) to what `choose_transcript_url` can normalise, after measuring their quality as the

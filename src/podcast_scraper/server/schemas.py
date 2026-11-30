@@ -351,6 +351,11 @@ class AppEpisodeSummary(BaseModel):
         "timed quote. Every Moments door reads this, not ``has_gi``.",
     )
     has_bridge: bool = Field(description="Whether a canonical-identity bridge artifact exists.")
+    has_video: bool = Field(
+        default=False,
+        description="Whether the feed lists a video of the episode beside its audio "
+        '(``podcast:alternateEnclosure``; PRD-049 FR1): the card\'s "Video" mark.',
+    )
     color: str | None = Field(
         default=None,
         description="Per-user saved-item colour token, present only on favourited episodes"
