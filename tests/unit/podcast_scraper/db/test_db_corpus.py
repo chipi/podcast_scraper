@@ -1969,7 +1969,7 @@ def test_the_edge_tables_vacuum_and_analyse_at_crfc_005s_scale_factors(conn: Con
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0024_integrity"]
+    assert scripts.get_heads() == ["corpus_0025_content_types"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -1995,8 +1995,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0022_run_job_status",
         "corpus_0023_podcast_word_timings",
         "corpus_0024_integrity",
+        "corpus_0025_content_types",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0024_integrity"
+    assert migrate.head_revision("corpus") == "corpus_0025_content_types"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2137,9 +2138,7 @@ _INTEGRITY_CONSTRAINTS = {
     "item_entities_edge_props_check",
     "item_entities_role_check",
     "entities_type_scope_check",
-    "sources_content_type_check",
     "sources_publisher_fkey",
-    "content_items_content_type_check",
     "documents_change_kind_check",
     "enrichment_outputs_scope_check",
     "identity_clusters_cluster_id_check",
@@ -2209,14 +2208,43 @@ def test_an_entity_type_and_scope_agree(conn: Connection) -> None:
             _entity(conn, f"{type_}-{scope}", type=type_, scope=scope)
 
 
-def test_a_content_type_is_a_writer_value_on_a_source_and_an_item(conn: Connection) -> None:
-    for n, content_type in enumerate(("podcast_episode", "news_article")):
+def test_a_content_type_an_extension_registers_is_stored_on_a_source_and_an_item(
+    conn: Connection,
+) -> None:
+    """corpus_0025: the rows take any content type; which are served is the registry's rule in
+    code (ADR-177, ADR-181), so an extension's type needs no migration."""
+    for n, content_type in enumerate(("podcast_episode", "news_article", "test_text_item")):
         source = _source(conn, f"source:{n}", content_type=content_type)
         _item(conn, source, str(n), content_type=content_type)
-    with _refuses(conn, "sources_content_type_check"):
-        _source(conn, "source:bad", content_type="podcast")
-    with _refuses(conn, "content_items_content_type_check"):
-        _item(conn, source, "bad", content_type="podcast")
+    assert conn.execute(text("SELECT count(*) FROM corpus.content_items")).scalar_one() == 3
+    conn.rollback()
+
+
+def test_the_content_types_revision_downgrades_to_the_checks_and_upgrades_again(
+    url: str,
+) -> None:
+    names = (
+        "SELECT conname FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace "
+        "WHERE n.nspname = 'corpus' AND conname LIKE '%content_type_check' ORDER BY 1"
+    )
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as c:
+            assert c.execute(text(names)).scalars().all() == []
+            try:
+                command.downgrade(migrate._config("corpus", c), _INTEGRITY)
+                c.commit()
+                assert c.execute(text(names)).scalars().all() == [
+                    "content_items_content_type_check",
+                    "sources_content_type_check",
+                ]
+            finally:
+                c.rollback()
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.commit()
+            assert c.execute(text(names)).scalars().all() == []
+    finally:
+        engine.dispose()
 
 
 def test_a_document_change_kind_is_created_or_a_later_versions_kind(conn: Connection) -> None:
@@ -2609,9 +2637,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0022_run_job_status",
             "corpus_0023_podcast_word_timings",
             "corpus_0024_integrity",
+            "corpus_0025_content_types",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=24)
+        rows = migrate.history_rows(url, "corpus", limit=25)
         assert [r["revision"] for r in rows] == [
+            "corpus_0025_content_types",
             "corpus_0024_integrity",
             "corpus_0023_podcast_word_timings",
             "corpus_0022_run_job_status",
@@ -2698,7 +2728,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 24]
+        assert sorted(len(r) for r in results) == [0, 25]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()

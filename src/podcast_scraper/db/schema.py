@@ -253,7 +253,6 @@ def _surrogate(name: str) -> Column[int]:
 
 
 _VOICE_TYPES = "'person', 'cameo', 'commercial', 'unknown', 'unidentified'"
-_CONTENT_TYPES = "'podcast_episode', 'news_article'"
 # corpus_writer.DOCUMENT_CHANGE_KINDS, copied: corpus_writer imports this module. A unit test
 # holds the two equal.
 _DOCUMENT_CHANGE_KINDS = (
@@ -505,7 +504,6 @@ sources = Table(
     Column("type_attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     UniqueConstraint("natural_id", name="sources_natural_id_key"),
     UniqueConstraint("raw_feed_id", name="sources_raw_feed_id_key"),
-    CheckConstraint(f"content_type IN ({_CONTENT_TYPES})", name="sources_content_type_check"),
     Index("sources_artwork_idx", "artwork_asset_id"),
     Index("sources_publisher_idx", "publisher_id"),
 )
@@ -555,7 +553,8 @@ content_items = Table(
     UniqueConstraint("slug", name="content_items_slug_key"),
     UniqueConstraint("source_id", "external_item_id", name="content_items_source_external_key"),
     CheckConstraint("served IN (0, 1, 2)", name="content_items_served_check"),
-    CheckConstraint(f"content_type IN ({_CONTENT_TYPES})", name="content_items_content_type_check"),
+    # No CHECK on content_type: an extension registers a type in code (ADR-177, ADR-181;
+    # corpus_0025).
     Index(
         "content_items_published_idx",
         text("published_at DESC"),
