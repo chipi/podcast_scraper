@@ -3,6 +3,12 @@
 Each document is read whole by its one reader, so it is one row, keyed by name, holding the file's
 JSON as written. ``search/metadata.json`` is not one of them: it is the LanceDB index's own sidecar
 (608 MB on snapshot-prod-20261129, over a JSONB value's 255 MB) and stays beside the index.
+``audio_time_maps.json`` is not one either: it is read one episode at a time, so the items import
+keeps each episode's entry as its ``audio_time_map`` sidecar.
+
+The import is for the cut-over: a key already holding another value is refused and listed, not
+overwritten, so a re-run over a corpus whose manifest or run summary has moved since keeps the
+stored row and says so.
 """
 
 from __future__ import annotations
@@ -14,6 +20,7 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import DataError
 
 from podcast_scraper.db.schema import corpus_meta
 
@@ -27,7 +34,6 @@ CORPUS_META_FILES = {
     "ad_signatures": "search/ad_signatures.json",
     "naming_coverage": "naming_coverage.json",
     "audio_timing_drift": "audio_timing_drift.json",
-    "audio_time_maps": "audio_time_maps.json",
 }
 
 
@@ -41,9 +47,10 @@ class MetaWritten:
 
 def import_corpus_meta(conn: Connection, corpus_root: Path) -> MetaWritten:
     """Write each of :data:`CORPUS_META_FILES` present under ``corpus_root`` as its key's row, in
-    the caller's transaction. A missing file writes nothing; an equal row is left as it is. A file
-    that is not JSON, or whose key already holds another value, is refused and listed, and the
-    stored row is kept."""
+    the caller's transaction, each in its own savepoint. A missing file writes nothing; an equal row
+    (as Postgres compares JSONB) is left as it is. A file that is not JSON, holds a value JSONB
+    cannot (NaN, Infinity, ``\\u0000``), or whose key already holds another value, is refused and
+    listed, and the stored row is kept."""
     out = MetaWritten()
     root = Path(corpus_root)
     for key, relpath in CORPUS_META_FILES.items():
@@ -55,10 +62,20 @@ def import_corpus_meta(conn: Connection, corpus_root: Path) -> MetaWritten:
         except ValueError as exc:
             out.refused.append((relpath, f"not JSON: {exc}"))
             continue
-        stored = conn.execute(select(corpus_meta.c.value).where(corpus_meta.c.key == key)).first()
-        if stored is None:
-            conn.execute(corpus_meta.insert().values(key=key, value=value))
+        savepoint = conn.begin_nested()
+        try:
+            same = conn.execute(
+                select(corpus_meta.c.value == value).where(corpus_meta.c.key == key)
+            ).first()
+            if same is None:
+                conn.execute(corpus_meta.insert().values(key=key, value=value))
+        except DataError as exc:
+            savepoint.rollback()
+            out.refused.append((relpath, f"JSONB cannot hold it: {exc.orig}"))
+            continue
+        savepoint.commit()
+        if same is None:
             out.keys.append(key)
-        elif stored[0] != value:
+        elif not same[0]:
             out.refused.append((relpath, f"corpus_meta {key} already holds another value"))
     return out
