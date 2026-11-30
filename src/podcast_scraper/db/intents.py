@@ -59,6 +59,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db.graph import _insight_ok, _quote_ok, _shown
+from podcast_scraper.db.importers.corpus_assets import assets_table
 from podcast_scraper.db.importers.corpus_documents import ANALYSIS, PLAYBACK, variant_for
 
 # The umbrella constants stay importable from here (the rule moved to projections).
@@ -2108,3 +2109,50 @@ def topic_group_labels(conn: Connection) -> dict[str, list[str]]:
         if label:
             out.setdefault(natural_id, set()).add(label)
     return {natural_id: sorted(labels) for natural_id, labels in out.items()}
+
+
+_ASSET = (assets_table.c.path, assets_table.c.content_type, assets_table.c.attrs)
+
+
+def _asset(row: Any) -> dict[str, Any]:
+    return {"path": row.path, "content_type": row.content_type, "attrs": row.attrs}
+
+
+def owner_assets(
+    conn: Connection, owner_kind: str, role: str, owner_ids: Collection[int]
+) -> dict[int, dict[str, Any]]:
+    """The ``assets`` row of each owner (``source``/``item`` id) in ``role``: owner id to
+    ``path`` (relative to ``settings.assets_root()``), ``content_type`` and ``attrs``; an owner
+    with none is left out. One statement."""
+    wanted = sorted(set(owner_ids))
+    if not wanted:
+        return {}
+    rows = conn.execute(
+        select(assets_table.c.owner_id, *_ASSET).where(
+            assets_table.c.owner_kind == owner_kind,
+            assets_table.c.role == role,
+            assets_table.c.owner_id.in_(wanted),
+        )
+    ).all()
+    return {int(r.owner_id): _asset(r) for r in rows}
+
+
+def entity_assets(
+    conn: Connection, role: str, natural_ids: Collection[str]
+) -> dict[str, dict[str, Any]]:
+    """A person's ``photo`` or an org's ``logo`` by written id (``person:<slug>``,
+    ``org:<slug>``), as :func:`owner_assets` gives it, with ``attrs`` the licence and artist the
+    image is shown with; an entity with none is left out. One statement."""
+    wanted = sorted(set(natural_ids))
+    if not wanted:
+        return {}
+    rows = conn.execute(
+        select(entities.c.natural_id, *_ASSET)
+        .join(entities, entities.c.entity_id == assets_table.c.owner_id)
+        .where(
+            assets_table.c.owner_kind == "entity",
+            assets_table.c.role == role,
+            entities.c.natural_id.in_(wanted),
+        )
+    ).all()
+    return {r.natural_id: _asset(r) for r in rows}

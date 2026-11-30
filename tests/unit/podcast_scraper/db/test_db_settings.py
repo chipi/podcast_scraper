@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from podcast_scraper.db.settings import (
+    assets_root,
     corpus_is_configured,
     CorpusSettings,
     DatabaseNotConfigured,
@@ -237,3 +238,15 @@ def test_pipeline_is_configured_reads_its_own_variable(monkeypatch: pytest.Monke
     assert not pipeline_is_configured()
     monkeypatch.setenv("PODCAST_DATABASE_PIPELINE_RW_URL", "postgresql://pipeline_rw@h/db")
     assert pipeline_is_configured()
+
+
+def test_the_assets_root_is_unset_or_absolute(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PODCAST_ASSETS_ROOT", raising=False)
+    assert assets_root() is None
+    monkeypatch.setenv("PODCAST_ASSETS_ROOT", "  ")
+    assert assets_root() is None
+    monkeypatch.setenv("PODCAST_ASSETS_ROOT", "/srv/assets")
+    assert assets_root() == Path("/srv/assets")
+    monkeypatch.setenv("PODCAST_ASSETS_ROOT", "assets")
+    with pytest.raises(ValueError, match="PODCAST_ASSETS_ROOT"):
+        assets_root()

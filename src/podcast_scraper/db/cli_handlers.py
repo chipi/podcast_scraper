@@ -1,5 +1,5 @@
 """CLI for the database (ADR-169): ``podcast_scraper db upgrade | status | check | import |
-import-corpus | build-projections | check-corpus``.
+import-corpus | import-assets | build-projections | check-corpus``.
 
 - ``upgrade --plane P``: bring ``shared``, ``corpus`` and plane ``P``'s schema to head. The prod
   migrate step; the API never does this at start. ``--sql`` prints the SQL it would run (from the
@@ -23,6 +23,14 @@ import-corpus | build-projections | check-corpus``.
   may not ``ANALYZE`` one of them refuses the import before the commit (exit 1).
   ``--no-derived`` leaves the enricher outputs and groupings to Common's ``import-intelligence``,
   which writes them after the identity and GI imports (the cut-over's order).
+- ``import-assets --from DIR [--dry-run]``: copy the corpus's binaries (artwork, person images,
+  org logos) from the corpus at DIR to ``PODCAST_ASSETS_ROOT`` and register them as
+  ``corpus.assets`` rows (``importers.corpus_assets.import_assets``) in one transaction,
+  holding the ``corpus`` lease exclusive. Idempotent: a file already there with the same size
+  and sha256 is left, and no source file is moved or deleted. ``--dry-run`` copies nothing and
+  rolls back. Any refusal (a file that differs at its destination, a missing file, a slug with
+  no entity) is listed, rolls the rows back and exits 1, the files copied staying: the corpus
+  dir is served empty after it, so a binary left behind is a broken image, not a warning.
 - ``build-projections [--dry-run]``: build and publish one projections build
   (``db.projections.build``, its leases taken), and print its id and counts. ``--dry-run`` builds
   it in a transaction rolled back, with no lease (the cut-over runs with every writer stopped).
@@ -105,6 +113,13 @@ def parse_db_argv(argv: Sequence[str]) -> argparse.Namespace:
         "--no-derived",
         action="store_true",
         help="Leave the enricher outputs and groupings to import-intelligence (the cut-over).",
+    )
+    assets = sub.add_parser(
+        "import-assets", help="Copy the corpus binaries to the assets root and register them"
+    )
+    assets.add_argument("--from", dest="from_root", required=True, type=Path, help="The corpus.")
+    assets.add_argument(
+        "--dry-run", action="store_true", help="Copy nothing; roll the transaction back."
     )
     projections = sub.add_parser(
         "build-projections", help="Build and publish one projections build (CRFC-005 §5)"
@@ -314,6 +329,55 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     return 0
 
 
+def _import_assets(args: argparse.Namespace, log: logging.Logger) -> int:
+    from podcast_scraper.db import leases
+    from podcast_scraper.db.importers.corpus_assets import import_assets
+    from podcast_scraper.db.settings import assets_root, ENV_ASSETS_ROOT
+
+    root: Path = args.from_root
+    if not root.is_dir():
+        log.error("not a directory: %s", root)
+        return 1
+    target = assets_root()
+    if target is None:
+        log.error("set %s to the assets root", ENV_ASSETS_ROOT)
+        return 1
+    engine = create_engine(
+        DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args()
+    )
+    holder = f"import-assets:{os.getpid()}"
+    try:
+        try:
+            held = leases.acquire(
+                engine, [leases.LeaseRequest(leases.CORPUS, leases.EXCLUSIVE)], holder
+            )
+        except leases.LeaseRefused as exc:
+            log.error("import-assets refused: %s", exc)
+            return 1
+        try:
+            with leases.kept_alive(engine, holder, held), engine.connect() as conn:
+                tx = conn.begin()
+                written = import_assets(conn, root.resolve(), target, dry_run=args.dry_run)
+                leases.heartbeat(conn, holder, held)
+                if args.dry_run or written.refused:
+                    tx.rollback()
+                else:
+                    tx.commit()
+        finally:
+            leases.release(engine, holder)
+    finally:
+        engine.dispose()
+    verb = "would copy" if args.dry_run else "copied"
+    print(
+        f"assets {root} -> {target}: {verb} {written.copied}, present {written.present}, "
+        f"rows {written.rows}, sources linked {written.sources_linked}, "
+        f"refused {len(written.refused)}"
+    )
+    for relpath, reason in written.refused:
+        print(f"  REFUSED {relpath}: {reason}")
+    return 1 if written.refused else 0
+
+
 def _build_projections(args: argparse.Namespace, log: logging.Logger) -> int:
     from podcast_scraper.db import projections
 
@@ -379,6 +443,7 @@ def run_db_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         "check": _check,
         "import": _import,
         "import-corpus": _import_corpus,
+        "import-assets": _import_assets,
         "build-projections": _build_projections,
         "check-corpus": _check_corpus,
     }

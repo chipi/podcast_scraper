@@ -23,6 +23,8 @@ ENV_PIPELINE_RW_URL = "PODCAST_DATABASE_PIPELINE_RW_URL"
 ENV_MIGRATOR_URL = "PODCAST_DATABASE_MIGRATOR_URL"
 #: Set at the cut-over: the corpus is served from its rows, not its files.
 ENV_SERVED_FROM_ROWS = "PODCAST_CORPUS_SERVED_FROM_ROWS"
+#: The root the corpus's binaries (artwork, person images, org logos) live under, outside it.
+ENV_ASSETS_ROOT = "PODCAST_ASSETS_ROOT"
 ENV_CORPUS_STATEMENT_TIMEOUT_MS = "PODCAST_DB_CORPUS_STATEMENT_TIMEOUT_MS"
 ENV_CORPUS_POOL_SIZE = "PODCAST_DB_CORPUS_POOL_SIZE"
 ENV_CORPUS_MAX_OVERFLOW = "PODCAST_DB_CORPUS_MAX_OVERFLOW"
@@ -118,6 +120,20 @@ def corpus_served_from_rows() -> bool:
     :data:`ENV_SERVED_FROM_ROWS`). Every reader with a file path today reads rows instead once it
     is on. A database URL alone does not mean this: a rehearsal sets URLs before the cut-over."""
     return os.environ.get(ENV_SERVED_FROM_ROWS, "").strip().lower() in ("1", "true", "yes")
+
+
+def assets_root() -> Path | None:
+    """Where the corpus's binaries live once they leave the corpus dir (plan row 14):
+    ``corpus.assets.path`` is relative to it. ``None`` while unset (the binaries are still in the
+    corpus dir). A relative path is refused: it would resolve against whatever the process's
+    working directory happens to be."""
+    placed = os.environ.get(ENV_ASSETS_ROOT, "").strip()
+    if not placed:
+        return None
+    path = Path(placed).expanduser()
+    if not path.is_absolute():
+        raise ValueError(f"{ENV_ASSETS_ROOT} must be an absolute path, got {placed!r}")
+    return path
 
 
 class DatabaseNotConfigured(RuntimeError):
