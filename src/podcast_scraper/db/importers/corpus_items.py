@@ -65,6 +65,7 @@ from podcast_scraper.db.importers.corpus_documents import (
     ARTICLE,
     DocumentRefused,
     import_documents,
+    ImportedDocument,
     TRANSCRIPT,
     transcript_files,
 )
@@ -94,6 +95,10 @@ class ImportReport:
     items: int = 0
     documents: int = 0
     segments: int = 0
+    # Segments that absorbed entries without a cut of their own, and those entries
+    # (``document_cut``): a body that drifted from its segment list shows here.
+    absorbed: int = 0
+    absorbed_entries: int = 0
     cards: int = 0
     entities: int = 0
     entity_edges: int = 0
@@ -226,11 +231,11 @@ def _write_sidecars(
 
 def _write_documents(
     conn: Connection, item_id: int, member: _Member
-) -> tuple[int, int, str, tuple[int, int]]:
-    """``(documents, segments, kind, (word timing rows, ad map rows))`` written for the item."""
+) -> tuple[list[ImportedDocument], str, tuple[int, int]]:
+    """``(documents, kind, (word timing rows, ad map rows))`` written for the item."""
     directory, base = _transcripts_of(member)
     if not directory.is_dir():
-        return 0, 0, "", (0, 0)
+        return [], "", (0, 0)
     modules = (0, 0)
     if is_news(member.doc):
         files = transcript_files(directory, base, member.doc.get("language"))
@@ -250,7 +255,7 @@ def _write_documents(
         written = import_documents(conn, item_id, files)
         modules = import_podcast_modules(conn, item_id, files, written)
         kind = TRANSCRIPT
-    return len(written), sum(d.segments for d in written), kind, modules
+    return written, kind, modules
 
 
 def _upsert_item(conn: Connection, row: dict[str, Any]) -> int:
@@ -347,7 +352,7 @@ def import_corpus(
                 # from its items' source_attrs, so an imported item must carry its own.
                 item["source_attrs"] = source_attrs(member.doc, registry=registry)
                 item_id = _upsert_item(conn, item)
-                documents, segments, kind, modules = _write_documents(conn, item_id, member)
+                written, kind, modules = _write_documents(conn, item_id, member)
                 sidecars, skipped = _write_sidecars(
                     conn, item_id, member, time_maps.get(member.relpath)
                 )
@@ -360,8 +365,11 @@ def import_corpus(
                 continue
             savepoint.commit()
             report.items += 1
+            documents = len(written)
             report.documents += documents
-            report.segments += segments
+            report.segments += sum(d.segments for d in written)
+            report.absorbed += sum(d.absorbed for d in written)
+            report.absorbed_entries += sum(d.absorbed_entries for d in written)
             report.word_timings += modules[0]
             report.ad_maps += modules[1]
             report.sidecars += sidecars

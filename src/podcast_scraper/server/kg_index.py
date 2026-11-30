@@ -25,6 +25,8 @@ from pathlib import Path
 from typing import Any, Iterator, NamedTuple, Sequence, TypeVar
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db import intents
+from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.identity.display import person_display
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_access import load_json_artifact
@@ -48,15 +50,35 @@ def normalize_label(text: str) -> str:
 def iter_kg_entities(
     root: Path, rows: Sequence[CatalogEpisodeRow]
 ) -> Iterator[tuple[CatalogEpisodeRow, list[AppEntity], list[AppEntity], list[AppTopic]]]:
-    """Yield ``(row, persons, orgs, topics)`` for each episode with a readable KG artifact."""
+    """Yield ``(row, persons, orgs, topics)`` for each episode with a readable KG artifact.
+
+    Served from rows, each episode's nodes are its ``item_nodes`` rows (one read for the corpus,
+    :func:`served_kg_nodes`), given to the same :func:`entities_from_kg` the file path uses, so
+    the filters, labels and roles are the file path's; no file is read."""
+    by_item = served_kg_nodes() if corpus_served_from_rows() else None
     for row in rows:
         if not row.has_kg:
             continue
-        artifact = load_json_artifact(root, row.kg_relative_path)
-        if artifact is None:
-            continue
+        if by_item is not None:
+            if row.item_id is None:
+                continue
+            artifact: Any = {"nodes": by_item.get(row.item_id, [])}
+        else:
+            artifact = load_json_artifact(root, row.kg_relative_path)
+            if artifact is None:
+                continue
         persons, orgs, topics = entities_from_kg(artifact, people=person_display(root))
         yield row, persons, orgs, topics
+
+
+def served_kg_nodes() -> dict[int, list[dict[str, Any]]]:
+    """Every served KG item's entity nodes, of the catalog's content types, item id to nodes in
+    file order (``intents.kg_item_nodes``), over the ``corpus_ro`` engine."""
+    from podcast_scraper.content_types import PODCAST_ONLY
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return intents.kg_item_nodes(conn, PODCAST_ONLY)
 
 
 class EpisodeEntities(NamedTuple):

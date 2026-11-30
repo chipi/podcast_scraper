@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast, Optional, Protocol
 
+from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.server.app_moments import episode_has_moments
 from podcast_scraper.server.artwork import artwork_url
 from podcast_scraper.server.catalog_cache import cached_catalog
@@ -147,8 +148,16 @@ def _has_transcript(corpus_root: Path, metadata_relpath: str) -> bool:
 
 
 def row_to_summary(corpus_root: Path, row: CatalogEpisodeRow) -> AppEpisodeSummary:
-    """Map a catalog row to the consumer card shape (one metadata read for transcript)."""
-    has_transcript = _has_transcript(corpus_root, row.metadata_relative_path)
+    """Map a catalog row to the consumer card shape (one metadata read for transcript).
+
+    Served from rows, the transcript and moments flags are the row's, with no file read."""
+    from_rows = corpus_served_from_rows() and row.has_transcript is not None
+    if from_rows:
+        has_transcript = bool(row.has_transcript)
+        has_moments = bool(row.has_moments)
+    else:
+        has_transcript = _has_transcript(corpus_root, row.metadata_relative_path)
+        has_moments = episode_has_moments(corpus_root, row)
     has_summary = bool(row.summary_title or row.summary_bullets or row.summary_text)
     local_art = row.episode_image_local_relpath or row.feed_image_local_relpath
     return AppEpisodeSummary(
@@ -174,7 +183,7 @@ def row_to_summary(corpus_root: Path, row: CatalogEpisodeRow) -> AppEpisodeSumma
         has_transcript=has_transcript,
         has_summary=has_summary,
         has_gi=row.has_gi,
-        has_moments=episode_has_moments(corpus_root, row),
+        has_moments=has_moments,
         has_kg=row.has_kg,
         has_bridge=row.has_bridge,
     )

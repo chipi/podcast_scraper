@@ -14,6 +14,11 @@ only the episode's timed transcript (its ``segments.json``) — no index, no mod
   indexer now times chunks from the segments and migration 0028 times the rows already indexed;
   this still finds the result's words in the timed transcript, which narrows a passage-long chunk
   to the moment they were said, and covers an index not yet migrated.
+
+With the corpus served from rows (``PODCAST_CORPUS_SERVED_FROM_ROWS``) every reader here takes the
+segment entries from ``corpus.segments`` (``db.transcript_segments``: the served raw transcript,
+the ad-free one as the fallback, as the files are tried) and maps them with the same
+``to_contract_segments``; the caches key on the catalog token instead of a file's mtime.
 """
 
 from __future__ import annotations
@@ -22,9 +27,11 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 from podcast_scraper import read_hooks
+from podcast_scraper.db.settings import corpus_served_from_rows
+from podcast_scraper.document_cut import seconds_to_ms
 from podcast_scraper.server.content_source import transcript_corpus_relpath, transcript_relpath
 from podcast_scraper.server.corpus_catalog import _load_metadata_doc, CatalogEpisodeRow
 from podcast_scraper.server.segments_view import (
@@ -275,6 +282,45 @@ def episode_segments_relpath(root: Path, row: CatalogEpisodeRow) -> Optional[str
     return None
 
 
+def _from_rows(row: CatalogEpisodeRow) -> bool:
+    return corpus_served_from_rows() and row.item_id is not None
+
+
+class _RowsTimeline(NamedTuple):
+    """An episode's transcript entries from rows (``db.transcript_segments``), read on one
+    connection: those of the transcript the files try first, else the ad-free one's
+    (``adfree_only``), and the ad-free entries, read once."""
+
+    entries: Optional[List[Dict[str, Any]]]
+    adfree_only: bool
+    adfree: Optional[List[Dict[str, Any]]]
+
+
+def _rows_timeline(row: CatalogEpisodeRow) -> _RowsTimeline:
+    """The file is ``<base>.segments.json`` beside the ``<base>.txt`` the metadata names: the
+    English render (``en``) of a translated item, else its ``raw`` body
+    (``corpus_documents.file_variant``); an untranslated item has no ``en`` document."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.transcript_segments import raw_segments
+
+    assert row.item_id is not None
+    with read_connection(corpus_ro_engine()) as conn:
+        adfree = raw_segments(conn, row.item_id, "adfree")
+        for variant in ("en", "raw"):
+            entries = raw_segments(conn, row.item_id, variant)
+            if entries is not None:
+                return _RowsTimeline(entries, False, adfree)
+    return _RowsTimeline(adfree, True, adfree)
+
+
+def _rows_cached(root: Path, namespace: str, row: CatalogEpisodeRow, build: Any) -> Any:
+    from podcast_scraper import perf_cache
+
+    return perf_cache.get_or_compute(
+        namespace, f"item:{row.item_id}", perf_cache.corpus_mtime(root), build
+    )
+
+
 def episode_segments(root: Path, row: CatalogEpisodeRow) -> Optional[List[Segment]]:
     """The episode's canonical timed transcript as ``(start_ms, end_ms, text)``, or None.
 
@@ -282,6 +328,9 @@ def episode_segments(root: Path, row: CatalogEpisodeRow) -> Optional[List[Segmen
     canonical file first (its timestamps run on the original audio the player streams), the
     ad-free one only as a fallback.
     """
+    if _from_rows(row):
+        entries = _rows_timeline(row).entries
+        return None if entries is None else _segments_of(entries)
     safe = episode_segments_relpath(root, row)
     if safe is None:
         return None
@@ -298,8 +347,15 @@ def _read_segments_json(path: Path) -> Any:
         return None
 
 
+def _ms(seconds: Any) -> int:
+    """Seconds as milliseconds, rounded half up as the segment rows store them
+    (``document_cut.seconds_to_ms``): truncating turned a stored 1948 ms, read back as 1.948 s,
+    into 1947."""
+    return seconds_to_ms(seconds) or 0
+
+
 def _segments_of(raw: Any) -> List[Segment]:
-    return [(int(s.start * 1000), int(s.end * 1000), s.text) for s in to_contract_segments(raw)]
+    return [(_ms(s.start), _ms(s.end), s.text) for s in to_contract_segments(raw)]
 
 
 def _segment_dicts_of(raw: Any) -> List[Dict[str, Any]]:
@@ -341,14 +397,14 @@ def ad_spans_from_segments(
     if adfree:
         kept = {round(float(s.get("start") or 0.0), 2) for s in adfree}
         spans += [
-            (int(float(s.get("start") or 0.0) * 1000), int(float(s.get("end") or 0.0) * 1000))
+            (_ms(s.get("start") or 0.0), _ms(s.get("end") or 0.0))
             for s in raw
             if round(float(s.get("start") or 0.0), 2) not in kept
         ]
     else:
         spans += read_hooks.ad_reads(raw)
     spans += [
-        (int(float(s.get("start") or 0.0) * 1000), int(float(s.get("end") or 0.0) * 1000))
+        (_ms(s.get("start") or 0.0), _ms(s.get("end") or 0.0))
         for s in raw
         if s.get("voice_type") == "commercial"
     ]
@@ -361,6 +417,18 @@ def episode_ad_spans(root: Path, row: CatalogEpisodeRow) -> List[Tuple[int, int]
     find, and its timeline is the one the clips would then use)."""
     from podcast_scraper import perf_cache
 
+    if _from_rows(row):
+
+        def from_rows() -> List[Tuple[int, int]]:
+            read = _rows_timeline(row)
+            if read.entries is None or read.adfree_only:
+                return []
+            return ad_spans_from_segments(read.entries, read.adfree)
+
+        rows_spans: List[Tuple[int, int]] = _rows_cached(
+            root, "app_episode_ad_spans", row, from_rows
+        )
+        return rows_spans
     safe = episode_segments_relpath(root, row)
     if safe is None or safe.endswith(".adfree.segments.json"):
         return []
@@ -391,6 +459,14 @@ def episode_turn_starts(root: Path, row: CatalogEpisodeRow) -> frozenset[int]:
     voice was a host's sponsor credit or native ad as often as a question (2026-10-12)."""
     from podcast_scraper import perf_cache
 
+    if _from_rows(row):
+
+        def from_rows() -> frozenset[int]:
+            entries = _rows_timeline(row).entries
+            return frozenset() if entries is None else _turn_starts_of(entries)
+
+        rows_turns: frozenset[int] = _rows_cached(root, "app_episode_turn_starts", row, from_rows)
+        return rows_turns
     safe = episode_segments_relpath(root, row)
     if safe is None:
         return frozenset()
@@ -418,7 +494,7 @@ def _turn_starts_of(raw: Any) -> frozenset[int]:
     prev: Optional[str] = None
     for seg in to_contract_segments(raw):
         if seg.speaker and prev and seg.speaker != prev:
-            starts.add(int(seg.start * 1000))
+            starts.add(_ms(seg.start))
         if seg.speaker:
             prev = seg.speaker
     return frozenset(starts)
@@ -431,6 +507,12 @@ def episode_timeline(
     read of the metadata and the segments file, uncached: for scoring every episode's reel clips,
     where each of the three read both files again (2026-10-16: 3 parses of each per episode,
     ~30% of the scoring time)."""
+    if _from_rows(row):
+        read = _rows_timeline(row)
+        if read.entries is None:
+            return None, [], frozenset()
+        rows_ads = [] if read.adfree_only else ad_spans_from_segments(read.entries, read.adfree)
+        return _segments_of(read.entries), rows_ads, _turn_starts_of(read.entries)
     safe = episode_segments_relpath(root, row)
     if safe is None:
         return None, [], frozenset()
