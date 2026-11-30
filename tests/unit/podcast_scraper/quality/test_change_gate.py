@@ -343,8 +343,14 @@ def test_the_hook_judges_a_file_by_its_own_checkout(tmp_path: Path) -> None:
 
 
 def test_every_registered_migration_under_the_regime_is_allowed_to_land() -> None:
-    """The CI half of the gate: a migration from 0031 on lands only with a complete record."""
-    assert cg.check_landing(REPO, [m.id for m in get_migrations()]) == []
+    """The CI half of the gate: a migration from 0031 on lands only with a complete record.
+
+    Public's own migrations, against public's records: an installed Common registers its 0031 to
+    0045 too, whose records and outcomes live in Common's repo and are gated there."""
+    from podcast_scraper.extensions import use_extensions
+
+    with use_extensions([]):
+        assert cg.check_landing(REPO, [m.id for m in get_migrations()]) == []
 
 
 def test_landing_refuses_a_stale_outcome(tmp_path: Path, monkeypatch) -> None:

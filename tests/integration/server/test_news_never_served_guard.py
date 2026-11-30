@@ -229,7 +229,13 @@ def _schema_value(spec: Dict[str, Any], name: str, values: Dict[str, List[str]],
     kind = spec.get("type")
     if kind == "object" or "properties" in spec:
         return _fill(spec, values, doc)
-    return {"integer": 1, "number": 1, "boolean": False, "array": []}.get(str(kind), "x")
+    if kind == "array":
+        # ``topic_ids`` takes the ``topic_id`` guard value; a route that needs one item gets one.
+        item = _schema_value(
+            spec.get("items") or {}, name[:-1] if name.endswith("s") else name, values, doc
+        )
+        return [item] * int(spec.get("minItems") or 0)
+    return {"integer": 1, "number": 1, "boolean": False}.get(str(kind), "x")
 
 
 def _fill(schema: Dict[str, Any], values: Dict[str, List[str]], doc: Dict) -> Dict[str, Any]:
@@ -239,15 +245,21 @@ def _fill(schema: Dict[str, Any], values: Dict[str, List[str]], doc: Dict) -> Di
     }
 
 
-def _body(doc: Dict, op: Dict, values: Dict[str, List[str]]) -> Any:
-    """A request body that satisfies the route's schema, so its handler runs."""
-    content = (op.get("requestBody") or {}).get("content", {}).get("application/json")
-    if not content:
-        return None
-    schema = content["schema"]
-    if "$ref" in schema:
-        schema = doc["components"]["schemas"][schema["$ref"].split("/")[-1]]
-    return _fill(schema, values, doc)
+#: The request body encodings the guard can fill, and the client argument each is sent as.
+_ENCODINGS = {"application/json": "json", "application/x-www-form-urlencoded": "data"}
+
+
+def _body(doc: Dict, op: Dict, values: Dict[str, List[str]]) -> Dict[str, Any]:
+    """A request body that satisfies the route's schema, so its handler runs, as the client's
+    keyword argument: JSON, or form fields (Common's MCP OAuth routes). No body: ``{}``."""
+    contents = (op.get("requestBody") or {}).get("content", {})
+    for media, arg in _ENCODINGS.items():
+        if media in contents:
+            schema = contents[media]["schema"]
+            if "$ref" in schema:
+                schema = doc["components"]["schemas"][schema["$ref"].split("/")[-1]]
+            return {arg: _fill(schema, values, doc)}
+    return {}
 
 
 def _served(text: str, sent: Any) -> bool:
@@ -356,7 +368,7 @@ def test_no_state_changing_route_serves_news_or_deletes_it(
                     else:
                         query[p["name"]] = value
                 body = _body(app.openapi(), op, values)
-                res = client.request(method.upper(), url, params=query, json=body)
+                res = client.request(method.upper(), url, params=query, **body)
                 if res.status_code == 422:
                     refused.append(f"{method.upper()} {url}: {res.text[:160]}")
                 called += 1
