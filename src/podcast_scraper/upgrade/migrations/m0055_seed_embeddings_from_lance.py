@@ -146,6 +146,8 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
         if not model:
             raise RowsRefused(f"{self.id}: {path} has no index_meta.json embedding_model")
         dims = meta.get("embed_dim")
+        if isinstance(dims, bool) or not isinstance(dims, int):
+            raise RowsRefused(f"{self.id}: {path} has no integer index_meta.json embed_dim")
         # Without the hook the documents hold no insight or quote, so their vectors would be left
         # for the build without a word (database's first gate run, 2026-11-29).
         why = missing_insight_rows_hook(ctx.conn)
@@ -165,7 +167,7 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
             counts[f"{name}: {kind}"] = counts.get(f"{name}: {kind}", 0) + 1
 
         self._seeded, self._model = {}, str(model)
-        self._dims = int(dims) if dims is not None else None
+        self._dims = int(dims)
         self._before = int(
             ctx.conn.execute(select(func.count()).select_from(embeddings)).scalar_one()
         )
@@ -190,9 +192,9 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
                     _count("text_differs", kind)
                     continue
                 vector = hit[1]
-                if dims is not None and len(vector) != int(dims):
+                if len(vector) != self._dims:
                     raise RowsRefused(
-                        f"{self.id}: {doc_id} has {len(vector)} dims, the index says {dims}"
+                        f"{self.id}: {doc_id} has {len(vector)} dims, the index says {self._dims}"
                     )
                 ctx.rows.insert(
                     "embeddings",
@@ -209,6 +211,18 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
                 )
                 self._seeded[(kind, object_id)] = text_hash(text)
                 _count("seeded", kind)
+        # An index of another corpus is valid and matches nothing; applied, it would block the
+        # real run as "applied already" (fable review, 2026-11-30). A key stored already is a
+        # match: a full table with a few items the index lacks is this corpus (database's rule).
+        walked = sum(
+            counts[k] for k in ("seeded", "stored_already", "text_differs", "not_in_index")
+        )
+        if walked and not counts["seeded"] + counts["stored_already"]:
+            raise RowsRefused(
+                f"{self.id}: {path} matched none of {walked} key(s) "
+                f"({counts['not_in_index']} not in the index, {counts['text_differs']} of "
+                "another text): is it this corpus's index?"
+            )
         return RowResult(
             message=f"seeded {counts['seeded']} vector(s) of {n_items} item(s) from {path}",
             counts=counts,
@@ -245,11 +259,7 @@ class SeedEmbeddingsFromLanceMigration(RowMigration):
         missing = [k for k in self._seeded if k not in stored]
         no_document = [k for k in self._seeded if k not in expected]
         other_text = [k for k in self._seeded if k in stored and stored[k][0] != expected.get(k)]
-        other_dims = [
-            k
-            for k in self._seeded
-            if k in stored and self._dims is not None and stored[k][1] != self._dims
-        ]
+        other_dims = [k for k in self._seeded if k in stored and stored[k][1] != self._dims]
         bad = {
             "missing": missing,
             "no document": no_document,

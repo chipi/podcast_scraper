@@ -345,3 +345,110 @@ def test_the_verify_refuses_a_seed_that_is_not_its_documents(
     with pytest.raises(VerifyFailed, match=named):
         run_migration(migrator, _Corrupted(fault), options={"search_index": str(lance)})
     assert _vectors(engine) == {}
+
+
+def test_an_index_without_embed_dim_is_refused_and_nothing_seeded(
+    engine: Engine, migrator: Engine, tmp_path: Path  # noqa: F811
+) -> None:
+    """Without ``embed_dim`` no vector's length could be checked (fable review, 2026-11-30)."""
+    import json
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    _as_the_file_build_left_it(engine, root, lance)
+    meta = LanceDBBackend(str(lance)).read_index_meta() or {}
+    meta.pop("embed_dim", None)
+    (lance / "index_meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    with pytest.raises(RowsRefused, match="embed_dim"):
+        _seed(migrator, lance)
+    assert _vectors(engine) == {}
+
+
+def test_an_index_that_holds_none_of_the_served_vectors_is_refused_not_applied(
+    engine: Engine, migrator: Engine, tmp_path: Path  # noqa: F811
+) -> None:
+    """A valid index of another corpus seeds nothing; applied, it would block the real run as
+    "applied already" (fable review, 2026-11-30). Refused, nothing is recorded and the real index
+    seeds afterwards."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    built = _as_the_file_build_left_it(engine, root, lance)
+    with engine.begin() as c:
+        names = dict(c.execute(select(content_items.c.item_id, content_items.c.natural_id)).all())
+        c.execute(update(content_items).values(natural_id=content_items.c.natural_id + "-other"))
+    with pytest.raises(RowsRefused, match="matched none"):
+        _seed(migrator, lance)
+    assert _vectors(engine) == {}
+    with engine.begin() as c:
+        for item_id, natural_id in names.items():
+            c.execute(
+                update(content_items)
+                .where(content_items.c.item_id == item_id)
+                .values(natural_id=natural_id)
+            )
+    assert _seed(migrator, lance)["seeded"] == len(built)
+
+
+def test_a_seed_on_a_table_already_holding_every_vector_is_not_refused(
+    engine: Engine, migrator: Engine, tmp_path: Path  # noqa: F811
+) -> None:
+    """Nothing to seed because the rows build stored every vector first is not a wrong index."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    built = _vectors(engine)
+    counts = _seed(migrator, lance)
+    assert counts["seeded"] == 0
+    assert counts["stored_already"] == len(built)
+
+
+def test_a_full_table_with_an_item_the_index_lacks_is_not_refused(
+    engine: Engine, migrator: Engine, tmp_path: Path  # noqa: F811
+) -> None:
+    """Every match stored already and an episode added after the index was built: nothing
+    matched to seed, but the index is this corpus's (database, 2026-11-30)."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    added = {k for k in _vectors(engine) if k[0] == "transcript" and "ep-2" in k[1]}
+    assert added
+    gone = LanceDBBackend(str(lance), embed_dim=_DIM).prune_episode_rows("segment", "ep-2", set())
+    assert gone == len(added)
+    with engine.begin() as c:
+        for kind, object_id in added:
+            c.execute(
+                delete(embeddings).where(
+                    (embeddings.c.kind == kind) & (embeddings.c.object_id == object_id)
+                )
+            )
+    counts = _seed(migrator, lance)
+    assert counts["seeded"] == 0
+    assert counts["not_in_index"] == len(added)
+    assert counts["stored_already"] > 0
+
+
+def test_the_undo_leaves_a_row_that_was_there_before_the_seed(
+    engine: Engine, migrator: Engine, tmp_path: Path  # noqa: F811
+) -> None:
+    """A key stored before the seed gets no receipt, so the undo cannot delete it (fable review,
+    2026-11-30)."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    built = _vectors(engine)
+    kept = ("episode_title", "ep-1")
+    with engine.begin() as c:
+        c.execute(
+            delete(embeddings).where(
+                ~((embeddings.c.kind == kept[0]) & (embeddings.c.object_id == kept[1]))
+            )
+        )
+        c.execute(delete(index_fingerprints))
+    counts = _seed(migrator, lance)
+    assert counts["stored_already"] == 1
+    assert _vectors(engine) == built
+    undo_migration(migrator, SeedEmbeddingsFromLanceMigration().id)
+    assert _vectors(engine) == {kept: built[kept]}
