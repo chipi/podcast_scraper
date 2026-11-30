@@ -59,3 +59,43 @@ def test_enrichment_stats_served_from_rows_judge_each_corpus_enricher_by_its_bui
             x for x in f["reasons"] if x != ARTIFACTS_NEWER
         ], enricher_id
         assert r["last_computed_at"] and f["last_computed_at"]
+    if "topic_theme_clusters" in ran:  # a known manifest only with Common installed
+        r, f = rows["topic_theme_clusters"], files["topic_theme_clusters"]
+        assert r["last_computed_at"] == f["last_computed_at"]
+
+
+def test_the_storyline_file_from_rows_is_its_envelope_over_the_published_storylines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The storyline groupings file, which the import keeps as the cluster build: served from rows
+    it is the file's envelope (what /enrichment/stats judges topic_theme_clusters by) over the
+    published storylines, in the file's order with their members in the file's order."""
+    import json
+
+    from podcast_scraper.server.corpus_access import load_json_artifact, STORYLINES_RELPATH
+    from tests._corpus_rows import corpus_rows_settled
+
+    on_disk = json.loads((APP_VALIDATION_CORPUS / STORYLINES_RELPATH).read_text(encoding="utf-8"))
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    missing = tmp_path / "no-corpus-here"
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        served = load_json_artifact(missing, STORYLINES_RELPATH)
+    assert not missing.exists()
+    assert served is not None
+    assert {k: v for k, v in served.items() if k != "data"} == {
+        k: v for k, v in on_disk.items() if k != "data"
+    }
+
+    def shape(doc: Dict[str, Any]) -> list:
+        return [
+            (
+                c["graph_compound_parent_id"],
+                c["canonical_label"],
+                [m["topic_id"] for m in c["members"]],
+            )
+            for c in doc["clusters"]
+        ]
+
+    assert shape(served["data"]) == shape(on_disk["data"])
+    assert served["data"]["cluster_count"] == on_disk["data"]["cluster_count"]

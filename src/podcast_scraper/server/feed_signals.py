@@ -214,16 +214,9 @@ def _dominant_storylines(
     Reads the ``topic_theme_clusters`` artifact, whose FILENAME keeps the old spelling because
     renaming it would force a re-enrichment of every corpus including prod.
     """
-    from podcast_scraper.db.settings import corpus_served_from_rows
-    from podcast_scraper.server.corpus_access import groupings_from_rows
-
-    # Served from rows the storyline file is the published build's storylines (the import keeps
-    # it as clusters, not as an enricher envelope).
-    data = (
-        groupings_from_rows(Path(root), "storyline")
-        if corpus_served_from_rows()
-        else _read_enrichment_data(root, "topic_theme_clusters")
-    )
+    # Served from rows the file is its envelope over the published build's storylines
+    # (corpus_access._storylines_from_rows), read through the same path.
+    data = _read_enrichment_data(root, "topic_theme_clusters")
     if not data:
         return []
     out: list[FeedSignalStoryline] = []

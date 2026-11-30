@@ -106,21 +106,28 @@ def _instant(value: Any) -> Optional[datetime]:
     return None
 
 
-def _read(root: Path, relpath: str, written: GroupingsWritten) -> Optional[dict[str, Any]]:
+def _read(
+    root: Path, relpath: str, written: GroupingsWritten
+) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
+    """The file's clusters document, and its enricher envelope's scalars (``status``,
+    ``computed_at``, ``enricher_version`` and the rest, no ``data``; empty for a bare document),
+    which ``/enrichment/stats`` judges the enricher by (database, 2026-11-30)."""
     path = root / relpath
     if not path.is_file():
-        return None
+        return None, {}
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         written.refused.append((relpath, f"unreadable: {exc}"))
-        return None
+        return None, {}
+    envelope: dict[str, Any] = {}
     if isinstance(doc, dict) and "enricher_id" in doc:
+        envelope = _scalars({k: v for k, v in doc.items() if k != "data"})
         doc = doc.get("data")
     if not isinstance(doc, dict) or not isinstance(doc.get("clusters"), list):
         written.refused.append((relpath, "holds no clusters list"))
-        return None
-    return doc
+        return None, {}
+    return doc, envelope
 
 
 def _scalars(doc: Mapping[str, Any]) -> dict[str, Any]:
@@ -409,8 +416,8 @@ def _events(conn: Connection, root: Path, written: GroupingsWritten) -> None:
 
 
 def _write_build(conn: Connection, root: Path, written: GroupingsWritten, state: str) -> None:
-    docs = {rel: _read(root, rel, written) for rel in (THEMES, STORYLINES, INSIGHT_CLUSTERS)}
-    present = {rel: doc for rel, doc in docs.items() if doc is not None}
+    read = {rel: _read(root, rel, written) for rel in (THEMES, STORYLINES, INSIGHT_CLUSTERS)}
+    present = {rel: doc for rel, (doc, _envelope) in read.items() if doc is not None}
     if present:
         topics = [
             m.get("topic_id")
@@ -443,6 +450,9 @@ def _write_build(conn: Connection, root: Path, written: GroupingsWritten, state:
         health = storylines.get("registry_health")
         if STORYLINES in present and isinstance(health, dict):
             stats[STORYLINES]["registry_health"] = health
+        for rel in present:
+            if read[rel][1]:
+                stats[rel]["envelope"] = read[rel][1]
         build_id = conn.execute(
             insert(cluster_builds)
             .values(

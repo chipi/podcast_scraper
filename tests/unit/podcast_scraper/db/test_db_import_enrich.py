@@ -801,3 +801,21 @@ def test_a_clusters_members_are_served_in_the_files_order_not_by_id(
         ("thc:machines", "topic:ml", 0),
         ("thc:machines", "topic:ai", 1),
     ]
+
+
+def test_a_groupings_files_envelope_is_kept_in_its_builds_stats(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The storyline file's enricher envelope (status, version, time; not its data) is kept in the
+    build's stats, which /enrichment/stats judges the enricher by served from rows; the themes
+    file, a bare document, keeps none."""
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    meta = intents.cluster_build_meta(conn, "storyline")
+    assert meta is not None
+    assert meta["stats"]["envelope"] == {
+        k: v for k, v in _envelope("topic_theme_clusters", None).items() if k != "data"
+    }
+    theme = intents.cluster_build_meta(conn, "theme")
+    assert theme is not None and "envelope" not in theme["stats"]
