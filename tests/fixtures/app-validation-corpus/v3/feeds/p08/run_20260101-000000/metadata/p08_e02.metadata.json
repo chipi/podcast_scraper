@@ -38,6 +38,28 @@
       "source_feed_url": "http://localhost/",
       "status": "no_explicit_licence_found"
     },
+    "podcast_ns": {
+      "elements": [
+        {
+          "attrs": {
+            "type": "text/vtt",
+            "url": "/transcripts/p08_e02.vtt"
+          },
+          "children": [],
+          "tag": "transcript",
+          "text": null
+        }
+      ],
+      "fields": {
+        "episode_type": "full",
+        "transcripts": [
+          {
+            "type": "text/vtt",
+            "url": "/transcripts/p08_e02.vtt"
+          }
+        ]
+      }
+    },
     "published_date": "2025-04-25T00:00:00",
     "title": "Pronunciation as a Reliability Signal"
   },
@@ -59,6 +81,7 @@
       "source_feed_url": "http://localhost/",
       "status": "no_explicit_licence_found"
     },
+    "podcast_ns": null,
     "title": "Public Hour",
     "url": "http://localhost/",
     "image_local_relpath": ".podcast_scraper/corpus-art/p08.webp",

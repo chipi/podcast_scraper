@@ -55,6 +55,9 @@
       <description>Sam talks with Dr. Elena Fischer: Risk Is a Systems Property.</description>
       <enclosure url="/audio/p09_e04.mp3" length="1734365" type="audio/mpeg"/>
       <podcast:transcript url="/transcripts/p09_e04.vtt" type="text/vtt"/>
+      <podcast:alternateEnclosure type="audio/mpeg" length="758415" bitrate="28000" title="Low quality">
+        <podcast:source uri="/audio/p09_e04.mp3"/>
+      </podcast:alternateEnclosure>
       <itunes:episode>4</itunes:episode>
       <itunes:duration>00:03:37</itunes:duration>
       <itunes:episodeType>full</itunes:episodeType>

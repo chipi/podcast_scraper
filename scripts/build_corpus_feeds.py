@@ -110,6 +110,11 @@ FEED_LICENCE: dict[str, dict[str, Any]] = {
         "license": ("cc-by-nc-sa-4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/"),
     },
 }
+#: A smaller audio version of an episode (`podcast:alternateEnclosure`, RFC-136), as BizNews and
+#: The Business of Africa list a 28 kbps "Low quality" file: the Player's audio-version choice
+#: (PRD-049) needs one in the fixture. It points at the same fixture audio, so either plays.
+EPISODE_ALTERNATES: dict[str, int] = {"p09_e04": 28000}
+
 EPISODE_LICENCE: dict[str, tuple[str, str]] = {
     "p05_e05": ("cc-by-4.0", "https://creativecommons.org/licenses/by/4.0/"),
 }
@@ -329,6 +334,7 @@ def _render_feed(
             # true of three hand-authored p01 feeds and of no generated feed.
             f'      <podcast:transcript url="/transcripts/{episode_id}.vtt" ' f'type="text/vtt"/>',
             *_licence_lines("      ", EPISODE_LICENCE.get(episode_id)),
+            *_alternate_lines("      ", episode_id, EPISODE_ALTERNATES.get(episode_id), seconds),
             f"      <itunes:episode>{index}</itunes:episode>",
             f"      <itunes:duration>{duration}</itunes:duration>",
             "      <itunes:episodeType>full</itunes:episodeType>",
@@ -337,6 +343,21 @@ def _render_feed(
 
     lines += ["  </channel>", "</rss>", ""]
     return "\n".join(lines)
+
+
+def _alternate_lines(
+    indent: str, episode_id: str, bitrate: int | None, seconds: float | None
+) -> list[str]:
+    """The item's smaller-audio alternate, its length what that bitrate gives over the episode."""
+    if not bitrate:
+        return []
+    length = f' length="{int((seconds or 0) * bitrate / 8)}"' if seconds else ""
+    return [
+        f'{indent}<podcast:alternateEnclosure type="audio/mpeg"{length} bitrate="{bitrate}" '
+        'title="Low quality">',
+        f'{indent}  <podcast:source uri="/audio/{episode_id}.mp3"/>',
+        f"{indent}</podcast:alternateEnclosure>",
+    ]
 
 
 _DURATION_RE = re.compile(r"<itunes:duration>(\d+):(\d{2}):(\d{2})</itunes:duration>")

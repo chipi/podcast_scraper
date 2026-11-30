@@ -58,6 +58,40 @@
       "source_feed_url": "http://localhost/",
       "status": "declared"
     },
+    "podcast_ns": {
+      "elements": [
+        {
+          "attrs": {
+            "type": "text/vtt",
+            "url": "/transcripts/p05_e05.vtt"
+          },
+          "children": [],
+          "tag": "transcript",
+          "text": null
+        },
+        {
+          "attrs": {
+            "url": "https://creativecommons.org/licenses/by/4.0/"
+          },
+          "children": [],
+          "tag": "license",
+          "text": "cc-by-4.0"
+        }
+      ],
+      "fields": {
+        "episode_type": "full",
+        "license": {
+          "url": "https://creativecommons.org/licenses/by/4.0/",
+          "value": "cc-by-4.0"
+        },
+        "transcripts": [
+          {
+            "type": "text/vtt",
+            "url": "/transcripts/p05_e05.vtt"
+          }
+        ]
+      }
+    },
     "published_date": "2025-09-11T00:00:00",
     "title": "From the Archive"
   },
@@ -89,6 +123,7 @@
       "source_feed_url": "http://localhost/",
       "status": "declared"
     },
+    "podcast_ns": null,
     "title": "Long Horizon Notes",
     "url": "http://localhost/",
     "image_local_relpath": ".podcast_scraper/corpus-art/p05.webp",
