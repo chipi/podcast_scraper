@@ -79,6 +79,10 @@ def test_rising_is_velocity_at_least_one_and_a_half_and_a_total_of_three(
             {
                 "exactly": [nov, nov, *earlier],  # total6 7: 1.5
                 "almost": [nov, nov, *earlier, "2026-10-11T10:00:00Z"],  # total6 8: 1.3636
+                # total6 16 with last 4: 27 / 19 = 1.4211, in [1.4, 1.5): below the gate
+                "nearly": [nov] * 4
+                + [f"2026-{m:02d}-1{d}T10:00:00Z" for m in range(6, 11) for d in (0, 1)]
+                + ["2026-10-12T10:00:00Z", "2026-10-13T10:00:00Z"],
                 "three": [nov, nov, nov],  # total 3, velocity 3.5
                 "two": [nov, nov],  # velocity 3.0 but total 2
                 "once": [nov],  # below the floor: not listed
@@ -86,9 +90,16 @@ def test_rising_is_velocity_at_least_one_and_a_half_and_a_total_of_three(
         ),
     )
     got = _by_id(intents.trending(conn, now=NOW))
-    assert set(got) == {"topic:exactly", "topic:almost", "topic:three", "topic:two"}
+    assert set(got) == {
+        "topic:exactly",
+        "topic:almost",
+        "topic:nearly",
+        "topic:three",
+        "topic:two",
+    }
     assert (got["topic:exactly"]["velocity"], got["topic:exactly"]["rising"]) == (1.5, True)
     assert (got["topic:almost"]["velocity"], got["topic:almost"]["rising"]) == (1.3636, False)
+    assert (got["topic:nearly"]["velocity"], got["topic:nearly"]["rising"]) == (1.4211, False)
     assert (got["topic:three"]["total"], got["topic:three"]["rising"]) == (3, True)
     assert (got["topic:two"]["total"], got["topic:two"]["velocity"]) == (2, 3.0)
     assert got["topic:two"]["rising"] is False
