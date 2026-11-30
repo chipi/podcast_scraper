@@ -590,8 +590,9 @@ def item_insights(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, A
     order), each with ``attributed`` (Common's read-time rule, :func:`_attribute`),
     ``translated_from`` (its first translated quote's, as ``gi_view.insights_from_gi`` reads it) and
     ``quotes``: its supporting quotes in ``ord`` order, each with its text, times, segment range,
-    character span, source language, and its speaker's written id and the canonical's label (one
-    spelling per joined person), or ``None`` when no speaker is named. ``drop``-tagged insights
+    character span, source language, and its speaker's canonical id and label (one id and one
+    spelling per joined person, as :func:`item_segments` names a speaker), or ``None`` when no
+    speaker is named. ``drop``-tagged insights
     are rows like any other: the surface decides what it shows (ADR-135). One statement, the
     quotes aggregated per insight; the rule for current and visible is the graph engine's."""
     keys = _keys(item_ids, "item ids")
@@ -623,7 +624,7 @@ def item_insights(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, A
         "translated_from",
         ev.c.translated_from,
         "speaker_natural_id",
-        spk.c.natural_id,
+        canon.c.natural_id,
         "speaker",
         canon.c.label,
         "written_label",

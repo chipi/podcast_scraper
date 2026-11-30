@@ -661,7 +661,7 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
         (second, "insight:b"),
     ]
     assert [(q["natural_id"], q["speaker"], q["speaker_natural_id"]) for q in got[0]["quotes"]] == [
-        ("quote:q1", "Ada Lovelace", "person:ada"),
+        ("quote:q1", "Ada Lovelace", "person:ada-lovelace"),
         ("quote:q2", None, None),
     ]
     assert got[0]["quotes"][0]["start_ms"] == 1000 and got[0]["salience"] == pytest.approx(0.9)
