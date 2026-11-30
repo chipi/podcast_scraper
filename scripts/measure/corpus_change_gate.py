@@ -127,7 +127,13 @@ def _plan_or_none(migration: Any, root: Path) -> Optional[List[Dict[str, Any]]]:
     return rows
 
 
-def rows_gate(migration: Any, database_url: str, snapshot: str, out: Path) -> int:
+def rows_gate(
+    migration: Any,
+    database_url: str,
+    snapshot: str,
+    out: Path,
+    options: Optional[Dict[str, Any]] = None,
+) -> int:
     """The gate for a migration on rows (RFC-135 §5): measured on a restored copy of prod's dump
     inside a transaction that is rolled back, so the copy is never written."""
     from sqlalchemy import create_engine
@@ -141,7 +147,7 @@ def rows_gate(migration: Any, database_url: str, snapshot: str, out: Path) -> in
         return 2
     engine = create_engine(normalize_url(database_url))
     try:
-        report = rows.gate_report(engine, migration, snapshot=snapshot)
+        report = rows.gate_report(engine, migration, snapshot=snapshot, options=options)
     except rows.VerifyFailed as exc:
         print(f"VERIFY FAILED on the copy: {exc}", file=sys.stderr)
         return 1
@@ -169,6 +175,13 @@ def main() -> int:
         help="a migration on rows: a restored copy of prod's dump, measured in a rolled-back "
         "transaction (never written); replaces --clone and --work",
     )
+    ap.add_argument(
+        "--search-index",
+        type=Path,
+        default=None,
+        help="with --database-url: the copy of prod's LanceDB index taken with the dump, for a "
+        "migration on rows that reads it (0055)",
+    )
     ap.add_argument("--out", required=True, type=Path, help="gate report JSON")
     ap.add_argument("--snapshot", required=True, help="the snapshot id the clone was made from")
     args = ap.parse_args()
@@ -179,7 +192,8 @@ def main() -> int:
         print(f"not registered: {args.migration}", file=sys.stderr)
         return 2
     if args.database_url:
-        return rows_gate(migration, args.database_url, args.snapshot, args.out)
+        options = {"search_index": str(args.search_index)} if args.search_index else {}
+        return rows_gate(migration, args.database_url, args.snapshot, args.out, options)
     if args.clone is None or args.work is None:
         print("--clone and --work are required (or --database-url for rows)", file=sys.stderr)
         return 2

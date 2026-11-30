@@ -79,8 +79,10 @@ def test_run_yes_json_on_empty_corpus(tmp_path, capsys):
     payload = _json.loads(capsys.readouterr().out)
     # Derived from the registry, not a literal list. The assertion is "a full run reports EVERY
     # registered migration"; spelling the ids out meant each new migration broke this test for a
-    # reason unrelated to what it guards (0009 did, and 0008 before it).
-    assert {r["id"] for r in payload} == {m.id for m in get_migrations()}
+    # reason unrelated to what it guards (0009 did, and 0008 before it). A migration on rows runs
+    # only with --database (runner.py skips kind "rows"), so a file run reports every other one.
+    files = {m.id for m in get_migrations() if getattr(m, "kind", None) != "rows"}
+    assert {r["id"] for r in payload} == files
     assert len(payload) >= 9
 
 

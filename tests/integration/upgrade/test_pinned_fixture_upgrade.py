@@ -80,10 +80,11 @@ def _run(corpus: Path, *argv: str) -> int:
 
 
 def _pending_migration_ids() -> set[str]:
-    """Migrations on HEAD that were NOT in the last prod deploy."""
+    """Migrations on HEAD that were NOT in the last prod deploy, of those a file run applies (a
+    migration on rows runs only with --database: runner.py skips kind "rows")."""
     marker = json.loads(PROD_MARKER.read_text(encoding="utf-8"))
     prod_applied = set(marker["applied_migrations"])
-    registry_ids = {m.id for m in get_migrations()}
+    registry_ids = {m.id for m in get_migrations() if getattr(m, "kind", None) != "rows"}
     return registry_ids - prod_applied
 
 

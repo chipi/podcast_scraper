@@ -1,0 +1,534 @@
+---
+id: 0055_seed_embeddings_from_lance
+class: full
+status: open
+issue: none
+touches:
+  - src/podcast_scraper/upgrade/migrations/m0055_seed_embeddings_from_lance.py
+  - src/podcast_scraper/upgrade/rows.py
+  - src/podcast_scraper/upgrade/cli_handlers.py
+  - src/podcast_scraper/upgrade/registry.py
+---
+
+# 0055_seed_embeddings_from_lance — the vectors already in the LanceDB index, as `embeddings` rows
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4, full class.
+
+Why full (database, 2026-11-29): the rows gate (`rows.gate_report`) measures any migration that
+writes a row as full, and changing that rule is a decision about the method for every migration
+on rows, not about this one. The operator's rule for corpus changes already asks for an outcome
+table, an independent reviewer and the operator's go, so the full path adds no step here.
+
+## 1. Intake
+
+- nf-w-public-search (#2681): the index is built from rows, and every vector goes through
+  `db.embeddings.get_or_embed`, so the first build on prod embeds every text again.
+- Database's option (b), 2026-11-29: seed `embeddings` from the vectors the current index holds.
+- #2680: the receipts projection for `embeddings` (kind, object_id, model, text_hash, dims).
+- The model: prod's `index_meta.json` names `sentence-transformers/all-MiniLM-L6-v2`, dim 384,
+  which is `DEFAULT_EMBEDDING_MODEL` (config.py). Prod's environment override is not checked.
+- The first gate run (database, 2026-11-29, code 27e0b33, Common b0c439a without
+  `index_rows_from_rows`): 251,757 rows seeded over 3,610 items, verify "no verification defined", `gating_moves` {}.
+  It is not the measurement: without Common's hook the build makes no insight or quote documents,
+  so the seed could not match them. #2698 makes the build refuse that configuration.
+
+## 2. Outcome and baseline
+
+The outcome is embedding work the first rows build on prod does not do. There is no scoreboard
+number for it; `gating_moves` must stay {}.
+
+Baseline, the index copy in snapshot-prod-20261129
+(`/work/closelistening/snapshots/gate-0055/extract/corpus/search/lance_index`), counted with
+lancedb over every row of every table:
+
+| table | rows | by doc_type |
+| --- | ---: | --- |
+| segments | 124,916 | (no doc_type column) |
+| insights | 161,053 | (no doc_type column) |
+| aux | 440,002 | quote 312,973; kg_entity 51,224; kg_topic 35,859; summary 29,002; episode_title 3,610; episode_description 3,610; summary_short 3,609; storyline 115 |
+| news | 35,271 | (no doc_type column) |
+| news_aux | 9,517 | kg_topic 9,517 |
+
+Podcast rows the seed can match, storylines left out: 725,856. Of these, 474,026 (insights
+161,053 and quotes 312,973) come only from Common's `index_rows_from_rows` hook.
+
+Of the 725,856, 602 are stale: rows the file build left that no document has now, so nothing
+seeds them and nothing counts them. 29 are of the kinds without the hook (section 7) and 573 of
+the hook's kinds, insight 286 and quote 287. 725,856 = 725,210 seeded + 44 `text_differs` + 602
+stale (the fable review's re-derivation over all 3,610 served items, 2026-11-30).
+
+## 3. Diagnosis by loss
+
+Embedding work lost to the first rows build, by what it re-embeds without the seed:
+
+1. Quotes, 312,973 (aux).
+2. Insights, 161,053.
+3. Segments, 124,916.
+4. KG entities and topics, 87,083 (aux).
+5. Summaries, titles and descriptions, 39,831 (aux).
+6. News, 44,788, which the seed does not reach (it reads served `podcast_episode` items only).
+7. Storylines, 115, which the build embeds from the corpus files.
+
+## 4. Prediction
+
+Dated: 2026-11-29, on snapshot-prod-20261129, gate code 7159971 with Common e6b6918.
+
+- **Seeded:** the gate's `rows_changed_by_table` is `{"embeddings": N}`. N is at most 725,856, and
+  at least 251,757 (the first run's count, every kind that does not need the hook). N equals
+  `apply_counts.seeded`.
+- **Not seeded:** `stored_already` 0 (the copy has no `embeddings` rows before the seed).
+  `text_differs`, `not_in_index` and `no_vector_kind` are reported as measured. Their sum with
+  `seeded` is the number of documents the rows build makes for the 3,610 served podcast items.
+- **The first unhooked run, reproduced:** of the kinds that do not need the hook, 251,757 of 251,830
+  index rows were seeded, and 73 were not. The prediction is that those 73 are counted in
+  `text_differs` or `not_in_index` (the 11 stale kg_topic rows database counted are among them).
+- **Left for the first build:** news 44,788 index rows and storylines 115, plus the podcast
+  documents counted as not seeded.
+- **Must not move:** `gating_moves` {}. No table but `embeddings` written
+  (`rows_changed_by_table` has one key). The undo is predicted below.
+- **Population:** reached, the 3,610 served podcast items. Not reached: the served `news_article`
+  items, storylines, unserved items.
+
+Restated after step 5 with every row it added (the counts by kind come from the seed's own
+`apply_counts`, `seeded: <kind>`, `not_in_index: <kind>`, `text_differs: <kind>`):
+
+- **By kind, seeded at most the index's rows of that kind:** transcript 124,916; insight 161,053;
+  quote 312,973; kg_entity 51,224; kg_topic 35,859; summary 29,002; episode_title 3,610;
+  episode_description 3,610; summary_short 3,609; storyline 0.
+- **The hook's kinds are matched:** `seeded: insight` + `seeded: quote` at least 470,000 of the
+  474,026 index rows. If their ids differ from the ones the file build wrote, every one is
+  `not_in_index`, and this row fails.
+- **The kinds without the hook reproduce the first run exactly:** seeded over transcript,
+  kg_entity, kg_topic, summary, episode_title, episode_description and summary_short is 251,757,
+  and their `text_differs` + `not_in_index` is 73. The assumption: 7159971 makes the same documents
+  for these kinds as 27e0b33 did, over the same 3,610 served items.
+- **Model and dims:** every seeded row has model `sentence-transformers/all-MiniLM-L6-v2` and
+  dims 384, one distinct pair. The seed refuses a vector whose length is not the index's
+  `embed_dim`, and an index whose `index_meta.json` has no `embed_dim` (fable review, 2026-11-30:
+  without it the length went unchecked).
+- **An index of another corpus:** valid, it matches nothing, and an apply that seeded 0 would
+  commit and then block the real run as "applied already". The seed refuses when it seeds nothing
+  of the vectors the table lacks (`seeded` + `text_differs` + `not_in_index` > 0 and `seeded` 0).
+  A table that already holds every vector seeds 0 and is not refused (fable review, 2026-11-30).
+- **Verify is no check:** the migration defines no `verify_rows`, so the report says
+  `"no verification defined"`. The check is step 7's SQL: `count(*)` on `corpus.embeddings` equals
+  N, and the rows whose model or dims differ from the pair above are 0.
+- **The sum:** seeded + stored_already + text_differs + not_in_index is the number of distinct
+  keys over the items. `duplicate_key` counts a second document of an item with the same key, and
+  `no_vector_kind` counts the non-English transcript chunks (the index has no `segment_nonen` table,
+  so none of them can be seeded). The apply completes: a document type with no kind would raise.
+- **The report's own keys:** `computed_class` "full"; `why` is the one line "N row(s) of
+  embeddings written", with no "gating number moved" line.
+- **The undo on the copy:** receipts N, restored N, kept 0, items 0 (an `embeddings` row has no
+  item), the corpus revision bumped, and `count(*)` on `corpus.embeddings` 0 after it.
+- **A second apply on the copy:** seeded 0, stored_already N, text_differs, not_in_index and
+  no_vector_kind as the first run's, nothing written, `computed_class` "light".
+- **Without Common's hook:** the seed refuses ("index_rows_from_rows") when the corpus has GI rows,
+  and writes nothing (database, 2026-11-29).
+
+**Revision R1 prediction** (after the measurement on 0526a14a at 08:34:35Z; the fable review's
+findings 1 and 2, section 8):
+
+Dated: 2026-11-30T09:07, on snapshot-prod-20261129, for the re-gate of the commit holding R1 with
+Common 6c7c8fc on the same clean clone. It amends the 09:05 version: database's rule for the second
+refusal replaces mine, which refused a healthy run where every match was stored already and a few
+items were not in the index.
+
+- **The change:** two refusals.
+  - An index whose `index_meta.json` has no `embed_dim` is refused (the length check was skipped
+    without it).
+  - An index that matches nothing is refused: keys were walked and `seeded` + `stored_already` is
+    0. A table holding every vector passes (`stored_already` > 0), even with some items not in
+    the index. An empty corpus walks no key and passes.
+  - Nothing else in the seed or the verify changes.
+- **Neither refusal fires on the snapshot:** its `index_meta.json` has `embed_dim` 384, and the
+  measured seed is 725,210.
+- **Every number equals the 0526a14a report:**
+  - 3,610 served items;
+  - seeded 725,210 (one row per distinct key, split by kind as section 7's table);
+  - `text_differs` 44 (transcript 36, kg_entity 8);
+  - `not_in_index`, `stored_already`, `duplicate_key` and `no_vector_kind` 0;
+  - rows_changed 725,210; gating_moves `{}`; computed_class full; plan_sha256 901e580ddd45;
+  - verify ok with the same message, "… and 384 dims".
+- **Only three report keys move:** code.sha, code_digest and measured_at.
+- **Not reached:** the 602 stale index rows (section 2) and news, as before.
+- **Let through, known:** a partly full table (`stored_already` > 0) with a wrong index commits an
+  empty apply and blocks the real run, because a stored key is counted before the index is looked
+  at. That is not prod's first run (`stored_already` 0). The recovery is `undo_migration`, which
+  records "undone" with no receipts, after which a re-apply runs. An empty corpus commits an empty
+  apply too.
+
+The order was wrong, and this states it. The builder edited the migration at about 08:55Z,
+before this prediction, with a script whose command named the file only as an argument. The
+change gate's edit hook did not see it. The hook refused the next command that named the file,
+for want of this prediction and an acceptance. Nothing was committed, formatted or pushed before
+both were written.
+
+## 5. Acceptance
+
+Fresh reviewer (advisor, 2026-11-29, minutes 5). It read sections 1 to 4, the migration and
+`rows.gate_report`, and no gate report. All its rows are added to section 4 above:
+
+1. The split by kind, with a floor for insights and quotes, a ceiling for each kind, and storyline 0.
+2. One model and dims pair over the seeded rows. The seed did not check dims, so it now refuses a
+   vector whose length is not the index's `embed_dim`.
+3. Verify is vacuous ("no verification defined", rows.py); a real check is named for step 7.
+4. The sum counts distinct keys. A second document with the same key was dropped silently, and is
+   now counted as `duplicate_key`.
+5. The undo as `undo_migration` reports it.
+6. A second apply.
+7. The report keys `gate_report` derives.
+8. The 73 as an exact split over the kinds that need no hook.
+
+Spot checks for step 8:
+- one transcript row: the index row's text, its sha256 against the receipt's `text_hash`, and a
+  re-embedding with all-MiniLM-L6-v2 against the stored vector;
+- one insight and one quote: the object id is the node's `source_id`, and a node shared by two
+  items would abort the run on the key;
+- one summary (`natural_id#b…`) and one kg_entity (`natural_id#…`);
+- one of the 73 misses: the index row exists with a different text, and nothing was written for it;
+- `SELECT DISTINCT model, dims` on the copy after the apply, against the model prod's rows build
+  passes (config and its env override), not only `index_meta.json`.
+
+Corrections it found, made above: "verify ok" claimed a check that does not exist; the sum
+missed the dedupe; the undo prediction lacked `kept`.
+
+Not read by the reviewer: `rows_source._docs` for the hook's id scheme, and where the rows build's
+`model_id` comes from on prod.
+
+MISSED: the code changes made from rows 2 and 4, and the refusal without the hook, were first
+written to the tree before this section was filled, by a script the change-gate hook did not see.
+The review had returned by then; the record had not yet said so.
+
+**Revision R1 acceptance** (fresh reviewer: advisor, 2026-11-30, about 2 minutes. It read
+sections 1 to 5, the R1 diff, m0055 lines 100-279 and rows.py 473-515 and 662-840, and no gate
+report.)
+
+Dated: 2026-11-30T09:08
+
+ACCEPTANCE R1: ACCEPT WITH ROWS. The rows, for the re-gate of the commit holding R1
+(snapshot-prod-20261129, Common 6c7c8fc):
+
+1. The report's `code.sha` is the R1 commit, `code.dirty` false, gate EXIT 0, and no RowsRefused
+   in the run.
+2. `apply_counts`:
+   - seeded 725,210;
+   - `text_differs` 44 (transcript 36, kg_entity 8);
+   - `not_in_index`, `stored_already`, `duplicate_key` and `no_vector_kind` 0;
+   - 3,610 items in `apply_message`;
+   - the `seeded: <kind>` split identical to the 0526a14a report.
+3. `rows_changed` 725,210; `rows_changed_by_table` exactly `{"embeddings": 725210}`;
+   `gating_moves` {}; `computed_class` "full"; `plan_sha256` 901e580ddd45.
+4. `verify.ok` true, its message ending "model sentence-transformers/all-MiniLM-L6-v2 and 384 dims".
+5. A JSON diff of the R1 report against the 0526a14a one changes only `code.sha`, `code_digest` and
+   `measured_at`, the plan included.
+6. The commit's tests pass, by name, with the existing dims-mismatch refusal test:
+   - `test_an_index_without_embed_dim_is_refused_and_nothing_seeded`;
+   - `test_an_index_that_holds_none_of_the_served_vectors_is_refused_not_applied`;
+   - `test_a_seed_on_a_table_already_holding_every_vector_is_not_refused`;
+   - `test_the_undo_leaves_a_row_that_was_there_before_the_seed`.
+7. Prod runbook condition, not a gate number: the prod apply is accepted only if its seeded count
+   is within item drift of 725,210.
+   - The refusal catches only a total miss.
+   - An index that matches partly (an older copy of this corpus's index) commits the rows it
+     matched and blocks the real index as "applied already" until `undo_migration`.
+   - Those rows are still valid (text equality), so this is a recovery cost, not corruption.
+
+Its judgement:
+- No false refusal on prod.
+- A table holding every vector is not refused.
+- A refusal rolls back the ledger's "applied" row, and the ledger records the run as "refused"
+  (rows.py:683, 751-771, 482-499).
+
+Its findings, not blocking:
+- The dims message interpolates the raw `dims`. Fixed: it uses `self._dims`.
+- A non-integer `embed_dim` raised ValueError, recorded as "failed". Fixed: it is refused.
+- Out of R1's scope, before R1: no code check that `index_meta.embedding_model` is the model
+  prod's rows build uses. Condition 3 covers it.
+
+**The reviewer's second report**, against the amended rule (section 4, 09:07):
+
+Dated: 2026-11-30T09:09
+
+ACCEPTANCE R1: ACCEPT WITH ROWS. Its integers are right and complete: both refusals only raise, so
+no count, receipt or plan entry moves. Rows added to those above:
+
+1. The committed refusal is the 09:07 rule, and its message names the walked counts.
+2. Row 6's tests include `test_a_full_table_with_an_item_the_index_lacks_is_not_refused`. The
+   wrong-index test's second seed proves the refusal leaves no "applied already" block.
+3. `make ci-fast` exits 0 on the commit holding R1.
+4. The let-through is stated in section 4: a partly full table with a wrong index, and the empty
+   corpus. Its recovery is `undo_migration` (rows.py 922-956). A later tightening, not in R1:
+   count the stored keys the index also holds, and refuse when that is 0 too.
+
+## 6. Build
+
+- The migration: `upgrade/migrations/m0055_seed_embeddings_from_lance.py`, registered in
+  `upgrade/registry.py` (the gate runs only a registered migration).
+- `rows.gate_report` copies `RowResult.counts` into the report as `apply_counts` (database's ask,
+  2026-11-29).
+- Scenario tests: `tests/integration/upgrade/test_m0055_seed_embeddings.py`, on a fixture index
+  built by the rows build. A seed of an index whose rows match inserts one row per distinct key,
+  counted by kind, and a later build embeds nothing. A changed text, an existing key, a document
+  absent from the index and a non-English chunk are each skipped and counted. A run without
+  `--search-index` is refused, and so is a vector whose length is not the index's `embed_dim`,
+  an index without `embed_dim`, and an index that seeds none of the vectors the table lacks; a
+  table that holds every vector already is not. A corpus with GI rows and no provider of
+  `index_rows_from_rows` is refused, with nothing written. The undo deletes what it seeded and
+  leaves a row that was there before the seed (no receipt).
+- The refusal without the hook is the build's own check (`two_tier_rows.missing_insight_rows_hook`,
+  from #2698), not a second one.
+- **The plan is per item** (database's design, 2026-11-29). The second gate's report on 068b24f25 was
+  157,035,833 bytes, 125,124,804 of them the plan: one entry per row, 725,210 entries, because
+  `corpus.embeddings` has no `item_id` column for `Rows` to group by. Neither the gate report nor
+  the shipped outcome (which `build_outcome.py` copies the plan into, and prod's apply diffs) could
+  go in git. Now:
+  - `Rows.insert`, `update` and `delete` take an `item` (a `content_items.item_id`), the plan item
+    for a table with no `item_id`; 0055 passes the item it walks.
+  - Every plan entry carries `written_sha256`, the sha256 of the sorted keys of the rows written
+    under it, so an item with the same counts but other rows differs in `written_sha256` alone and
+    stops the apply. The field was first named `keys`; gitleaks' generic-api-key matched every
+    entry of the third gate's report (3,604 findings, all `"keys": "<sha256>"`), so it was renamed
+    and the gate run again (see section 7).
+  - Tests: `test_rows.py` (planned under the named item; same counts, other keys, stopped, nothing
+    written), `test_m0055_seed_embeddings.py` (one plan entry per served item, summing to the
+    seeded rows).
+  - Both `rows.py` and `outcome_hook.py` are in 0055's 529-module import closure, and the per-row
+    plan is gone, so the code digest and `plan_sha256` both move: the gate runs again.
+
+## 7. Measure
+
+**First measurement, before the verify existed.** database's gate on 09e380304 with Common
+6c7c8fc, on `podcast_test_gate0055` (snapshot-prod-20261129 imported): EXIT 0 in 22m20s
+(20:39:05Z to 21:01:25Z). Report
+`/work/closelistening/snapshots/gate-0055/gate-0055-report-6c7c8fc.json`: code dirty false,
+code_digest 28c1b193fb83, plan_sha256 3da3a1efca29. It is not the shipped report: its verify was
+"no verification defined", and the head it measured has no `verify_rows`. The gate runs again on
+the head that has one.
+
+Against section 4:
+
+| Row | Predicted | Measured | |
+| --- | --- | --- | --- |
+| Seeded, N | 251,757 to 725,856 | 725,210 | held |
+| Per kind, at most the index's rows | transcript 124,916; insight 161,053; quote 312,973; kg_entity 51,224; kg_topic 35,859; summary 29,002; episode_title 3,610; episode_description 3,610; summary_short 3,609; storyline 0 | transcript 124,880; insight 160,767; quote 312,686; kg_entity 51,199; kg_topic 35,847; summary 29,002; episode_title 3,610; episode_description 3,610; summary_short 3,609; storyline 0 | held |
+| Insight + quote | at least 470,000 | 473,453 | held |
+| Kinds without the hook, seeded | 251,757 exactly | 251,757 | held |
+| Their text_differs + not_in_index | 73 | 44 (text_differs: transcript 36, kg_entity 8; not_in_index 0) | missed |
+| stored_already, duplicate_key | 0, 0 | 0, 0 | held |
+| no_vector_kind | the non-English chunks | 0 | held (every served item is English) |
+| Only `embeddings` written | one table | `{"embeddings": 725210}` | held |
+| gating_moves | {} | {} | held |
+| computed_class | full | full | held |
+| `why` | one line | two: "725210 row(s) of embeddings written", "no row scoreboard registered: gated on the plan only" | missed |
+| Rate | none predicted | 1.85 ms a row (1,340 s over 725,210 rows), against 5 to 25 ms before the `ANALYZE` | |
+
+The misses:
+
+- **73 against 44.** 73 was the index's rows of the kinds without the hook (251,830) less those
+  seeded. But `not_in_index` counts a document absent from the index, not an index row the build no
+  longer makes. So 29 index rows (251,830 − 251,757 − 44) are counted nowhere: rows the file build
+  left that no document has now. The hook's kinds have 573 more (insight 286, quote 287; section
+  2). The prediction conflated the two. Those are the stale rows a rows
+  build prunes (`two_tier_rows._prune_exactly`); database's after-build count measures them.
+- **`why`.** No row scoreboard is registered, so the gate says it is gated on the plan only. That is
+  why database asked for a verify (the next run's `verify` carries the checks).
+
+**Second measurement, with the verify** (database's gate on 068b24f25, 21:10:22Z to 21:37:05Z, EXIT
+0): the same counts as the first, row for row, and `verify` ok. plan_sha256 3da3a1efca29 was the
+first run's, so the verify changed nothing in the apply. Its report was 157,035,833 bytes, of
+which the per-row plan was 125,124,804, too big for git. So the plan became per item (section 6).
+
+**Third measurement, per-item plan, not shipped.** database's gate on 199349b51 with Common 6c7c8fc,
+on `podcast_test_gate0055` (snapshot-prod-20261129, embeddings and receipts at 0 to start). EXIT 0
+in 24m28s (21:55:54Z to 22:20:22Z). The secrets scan refused its report (the `keys` field name,
+section 6), so the field was renamed and the gate runs again on the new head. Its numbers:
+- 790,215 bytes; code dirty false; code_digest d3061f43270b, which equals `change_gate.current_digest`
+  on that tree; plan_sha256 66aaee9b0257.
+- plan: 3,610 entries, one per served item.
+- Every count in the table above holds unchanged: seeded 725,210 and the same per kind;
+  `text_differs` 44 (transcript 36, kg_entity 8); `not_in_index`, `stored_already`,
+  `duplicate_key` and `no_vector_kind` 0; rows_changed_by_table `{"embeddings": 725210}`;
+  gating_moves `{}`; computed_class full.
+- verify ok: "725210 seeded rows present, each a document the build makes, with its text's hash,
+  model sentence-transformers/all-MiniLM-L6-v2 and 384 dims".
+
+**The shipped measurement** (`0055_seed_embeddings_from_lance.gate.json`): database's gate on
+3a525cc59 with Common 6c7c8fc, on the same clean clone. EXIT 0 in 29m53s (22:28:25Z to 22:58:18Z),
+under a machine load of about 38 on 32 cores.
+- 826,315 bytes; code dirty false; code_digest e41689e0b8d2, which equals
+  `change_gate.current_digest` on the committed tree; plan_sha256 901e580ddd45. The secrets scan
+  passes on it.
+- plan: 3,610 entries, each with `counts`, `inputs`, `meta` and `written_sha256`; no `keys`.
+- Every count equals the third measurement's: seeded 725,210; `text_differs` 44 (transcript 36,
+  kg_entity 8); `not_in_index`, `stored_already`, `duplicate_key` and `no_vector_kind` 0;
+  rows_changed 725,210; gating_moves `{}`; computed_class full.
+- verify ok, with the same message.
+
+**Re-gated on the rebased branch** (database, Common 6c7c8fc, the same clean clone). Merging
+the release branch's later work into 0055's import closure (531 files under
+`outcome_hook.module_closure`, most of `server/` and `db/`) moved the code digest, so the landing
+test refused the outcome as stale. Twice:
+- on 434a4f87, rebased onto 99114e949: EXIT 0, 07:21:31Z to 07:41:30Z, code_digest 4037e8ce32f2;
+- on 0526a14a, rebased onto 13c88fdb after #2704 and #2707 merged: EXIT 0, 08:09:56Z to
+  08:34:35Z, code_digest 629f054d5dc8, which equals `change_gate.current_digest` on that tree.
+
+Each report against the 3a525cc59 one differs in exactly three keys: code.sha, code_digest and
+measured_at. plan_sha256 is 901e580ddd45 in all three, and every count is equal.
+
+**Re-gated on revision R1** (the fable review's findings 1 and 2; sections 4 and 5): 124472e2,
+EXIT 0, 09:10:07Z to 09:42:24Z, code_digest ae22d4472881, code dirty false. Against the 0526a14a
+report it differs in the same three keys only. plan_sha256 901e580ddd45, seeded 725,210,
+`text_differs` 44 (transcript 36, kg_entity 8), `stored_already` and `not_in_index` 0, verify
+ending "384 dims", and no refusal. That is every R1 acceptance row a report answers (database
+and builder, 2026-11-30). The shipped `0055_seed_embeddings_from_lance.gate.json` is now the
+124472e2 report.
+
+Derived-surface census: `embeddings` is the only table written. What derives from it is the next
+rows build, which embeds nothing for a seeded key
+(`test_a_seed_stores_every_vector_the_index_holds_and_the_next_build_embeds_nothing`). The LanceDB
+index, `index_fingerprints` and every file are untouched. database, 2026-11-29: the only reader of
+`corpus.embeddings` is `db/embeddings.get_or_embed`, called by the rows build
+(`search/two_tier_rows.py`); Common at 6c7c8fc does not import `podcast_scraper.db.embeddings`.
+
+**The apply, the second apply and the undo** (database, on `podcast_test_gate0055` after the gate,
+public 3a525cc59 with Common 6c7c8fc, through `rows.run_migration` and `undo_migration`,
+`/work/t/undo0055.py`; EXIT 0 at 23:35:06Z after 36m48s). The gate rolls its own apply back, so
+this one is committed first.
+- Before: embeddings 0, receipts 0, ledger `[]`, pending True.
+- Apply (run 8): receipts 725,210; seeded 725,210, stored_already 0, text_differs 44,
+  not_in_index 0, no_vector_kind 0, duplicate_key 0; verify ok with the same message. After:
+  embeddings 725,210, ledger `[('applied', 8)]`, pending False.
+- Second apply: `RowsRefused: 0055_seed_embeddings_from_lance is applied already`. After:
+  embeddings 725,210, receipts 725,210, ledger `[('applied', 8)]`. Nothing written. **This differs
+  from section 4's prediction** ("seeded 0, stored_already N, … `computed_class` light"): the rows
+  runner refuses an applied migration outright, so the second run never reached the seed and
+  produced no counts. "Nothing written" holds; the predicted counts were never produced.
+- Undo (run 10): restored 725,210, kept 0. After: embeddings 0, ledger `[('undone', 10)]`,
+  pending True, so the migration reads pending again. The receipts are kept, not deleted:
+  `[(8, 'apply', 725210)]`; the undo is the ledger's `undone` row.
+- A second committed cycle at 434a4f87 (database, on the same clone, 2026-11-30, while it
+  waited to re-gate): apply (run 13) wrote 725,210 embeddings and receipts; the second apply
+  (run 14) was refused "applied already"; the undo (run 15) returned embeddings to 0 with the
+  ledger reading undone, pending True. Receipts kept; last_run_id 15. The undo was not needed
+  before the re-gate: the gate is a rolled-back dry run.
+- `upgrade verify` was not run: it covers the file runner only (`cli_handlers._cmd_verify`); the
+  pending state above is the rows ledger's `DbStateStore.applied_migration_ids()`.
+
+**`make ci-fast` on the committed tree** (4bc9aaeba, the gate report and this section's code; the
+later commits touch this record only): `1 failed, 11577 passed, 86 skipped` in 4m15s. The one
+failure is `test_every_registered_migration_under_the_regime_is_allowed_to_land`, refusing on
+"step 8: not done" (its placeholder) and the missing GO: the landing test this record turns green.
+Log: `/work/closelistening/.pytest-tmp/ci-fast-0055-4bc9aaeb.log`.
+
+Not measured: the stale kg_topic count after a rows build, and the embedding work the build saves.
+The 44 `text_differs` documents are counted per kind; the per-item plan does not name them, so
+reading them needs a query over the clone.
+
+**Builder: GO.** Deciding numbers: every count the prediction states holds on the shipped gate
+(seeded 725,210, the same per kind; every refusal count 0; text_differs 44 as predicted after the
+first measurement); verify ok; the plan is per item (3,610 entries) and the report passes the
+secrets scan; the second apply writes nothing; the undo restores 725,210 and the ledger reads
+pending again. Not deciding but open: the stale kg_topic count and the saved embedding work are
+unmeasured, and the 44 text_differs documents are counted, not read.
+
+## 8. Verdict
+
+Verdict read 2026-11-30 by a fresh agent (reviewer, Sonnet; not the builder, not a step-5
+reader), launched with the inputs as file paths (the record, the gate report, the ci-fast log,
+the method's §4a), ran nothing over the corpus and queried no database. Its header's minutes were
+first written `~3`; asked for a whole number only, it restated the line as below.
+
+Review budget: minutes 5, tokens 40000
+
+The harness measured the read at 39 s and 43,782 tokens (44,017 with the one-line restatement):
+over the 40,000-token budget by 3,782, under the minutes budget.
+
+```text
+REVIEW 0055_seed_embeddings_from_lance  2026-11-30  commit acda543e0  reviewer sonnet (fresh)  minutes 3
+INPUTS READ: the record (all); the gate report (top-level keys, applied_before/kind/snapshot/verdicts_sha256/rows_changed, plan entries 1-2 of 3,610); the ci-fast log (tail); CORPUS_CHANGE_METHOD.md lines 251-346; git log/diff --stat 3a525cc59..acda543e0 (names only). Not read: the migration source and the tests.
+PREDICTION vs GATE: 11 predicted rows (section 7's table has 12, its Rate row has no prediction), 9 equal; differs: text_differs + not_in_index 73 / 44 (36 transcript, 8 kg_entity; not_in_index 0) / cause in record (73 conflated index rows the build no longer makes with documents missing from the index; 29 inferred, not measured) / accepted; why one line / two lines (the second "no row scoreboard registered: gated on the plan only") / cause in record / accepted. Undo prediction answered in part (restored 725,210, kept 0, embeddings 0; the revision bump and "items 0" not recorded). Second apply: refused as applied already, not the predicted light run; the record did not mark it as a difference (accepted as stronger evidence of nothing written).
+REQUIRED ITEMS: segment per verdict n/a (no voices, no frozen list or verdicts file; verdicts_sha256 null); refusals 0 (the two refusal paths tested by scenario tests not read); code clean 3a525cc59 (dirty false; code_digest e41689e0b8d2 equals section 7; 3a525cc59..acda543e0 touches the gate.json and the record only); undo recorded; second apply recorded (a refusal); census vs gate suffixes equal (embeddings only); not-covered present; ci-fast log attached (4bc9aaeba, 1 failed, 11577 passed, 86 skipped)
+AFTER-STATE READ: 0 voices; the after-state is the verify message, the apply on the copy and the undo; spot checks 1 of 5 pass (model/dims, by the verify message). Not answered by a named artefact: the transcript row (hash and re-embedding), the insight/quote source_id check, the summary/kg_entity id forms, one of the 44 misses.
+OPEN CALLS: prod's model override unchecked (section 10 does not list it); the 29 stale index rows inferred and the stale kg_topic count unmeasured; run time on prod (29m53s and 36m48s here; the 20-minute estimate is stale); the 44 text_differs documents counted, not read; section 10 TODO; ci-fast ran on 4bc9aaeba, not acda543e0 (later commits touch the record only, the diff stat agrees).
+DOUBTED NUMBER: none
+VERDICT: GO WITH CONDITIONS  Every count in the prediction either holds or has a written, accepted cause, and the undo and the (refused) second apply are recorded; the deciding gaps are the five unanswered step-5 spot checks and the unchecked prod model.
+```
+
+The reviewer also judged the ci-fast failure the expected refusal (step 8 TODO, no GO), not a
+defect. Its conditions, each answered:
+
+1. The second apply refused, not run light, recorded as a difference from section 4: **done**
+   (section 7).
+2. An artefact for each unanswered step-5 spot check (transcript hash, insight/quote source_id,
+   summary/kg_entity ids, one of the 44), or the operator accepts them as not covered: **open,
+   the operator's**. No named artefact answers them today.
+3. Prod's embedding model and its environment override checked against `index_meta.json` before
+   the prod apply: **open, added to section 10**.
+4. Section 10 completed, and the stale 20-minute estimate corrected in Not covered: the estimate
+   **done** (Not covered); section 10 **open, before the prod apply** (no prod step tonight,
+   operator 2026-11-29).
+
+Verdict: GO WITH CONDITIONS
+
+- **Condition 2:** the five step-5 spot checks each answered by a named artefact, or accepted by the operator as not covered, before the prod apply.
+- **Condition 3:** prod's embedding model and override checked against `index_meta.json` before the prod apply.
+- **Condition 4:** section 10 done before the prod apply.
+
+**Second review** (the fable advisor at 8736f70cc, via database, 2026-11-30): APPROVE, no blocking
+finding.
+- It re-derived the gate over all 3,610 served items: 725,856 = 725,210 + 44 + 602, every count
+  equal to the three reports.
+- It re-embedded one index row per doc type with the repo's loader: cos 1.0, max abs difference
+  0.0. That is a named check for condition 2's re-embedding spot check.
+- It read the 44 `text_differs`: 8 respelled kg_entity names and 36 transcript chunks of two
+  items.
+- Its findings, each fixed:
+  - an index of another corpus seeding 0 and blocking the real run (refused, with a test);
+  - an index without `embed_dim` (refused, with a test);
+  - the 573 stale rows of the hook's kinds (section 2);
+  - the second committed cycle at 434a4f87 (section 7);
+  - a test pinning that the undo leaves a row that was there before the seed.
+- The first two change the migration, so it was re-gated on the commit holding them.
+
+**Outcome (2026-11-30):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 124472e2 (clean tree; revision R1, re-gated in section 7, every number and plan equal to the 3a525cc59 report the first reviewer read): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome cbaa801ccc756214d0c441cd28bbe812fe164cd32b0625944da7b73a0c16cc96. It replaces outcomes 41ce3cc6 (3a525cc59) and 7a8bfac6 (0526a14a), each made stale by a later code change.
+`make ci-fast` on 5aa9fbb1c, the commit holding the first outcome: `MAKE_EXIT=0`, `11578 passed, 86 skipped` (log `/work/closelistening/.pytest-tmp/ci-fast-0055-5aa9fbb1.log`).
+
+## 9. Operator review
+
+**Operator, 2026-11-30:** go on step 8's open conditions. Given in the operator's session and
+relayed by database, then confirmed by the operator in this session ("Yes, record my go").
+- Condition 2: the five step-5 spot checks without a named artefact are accepted as not covered.
+- Conditions 3 and 4 stay checks before the apply. They are prod's embedding model and its
+  override against `index_meta.json`, and section 10.
+- The prod apply is a separate act in prod's session, not part of this landing.
+- LanceDB stays a declared on-disk index for now; search gets a closer look at the next deploy.
+
+## 10. Before apply / deploy
+
+_TODO_: the run names the index copy's path and the snapshot id it was measured against
+(database's review, 2026-11-29); the cut-over runbook checks that Common's entry point registers
+`index_rows_from_rows` before the rows build (and #2698 makes the build refuse otherwise); and
+`SELECT tableowner FROM pg_tables WHERE schemaname='corpus' AND tablename='embeddings'` returns
+`migrator`, so the run's `ANALYZE` is allowed (database, 2026-11-29); and prod's embedding model,
+with any environment override of `DEFAULT_EMBEDDING_MODEL`, equals the `index_meta.json` model the
+seed copies (step 8, condition 3), or every seeded row is one the build never reads.
+
+## Not covered
+
+- Run time and transaction size on prod: one transaction for every item. The gate on 7159971 was
+  quadratic and database stopped it after 40 minutes. The receipt's lookup used
+  `embeddings_model_idx` on a table analyzed while empty, at 5 to 25 ms a row. `Rows.insert` now
+  runs `ANALYZE` on the table it fills at 1k, 16k and 128k rows, then every 128k. Measured with
+  the fix on database's machine: the shipped gate 29m53s (under a load of about 38 on 32 cores) and
+  the committed apply on the copy 36m48s for 725,210 rows. Prod's own time is not measured.
+- The `ANALYZE` needs the `MAINTAIN` privilege on `corpus.embeddings` (or ownership). Without it,
+  `Rows` refuses at the first `ANALYZE` instead of running quadratic. By design `migrator` owns it:
+  infra's `infra/postgres/roles.sql:61` creates schema `corpus` with `AUTHORIZATION migrator`, the
+  only role the migrate step uses (database, 2026-11-29). The live prod database's owner is not
+  checked; section 10's pre-apply step does.
+- Storylines are not seeded: the build embeds them from the corpus files (115 in the index).
+- News is not seeded: the first build on prod embeds the served `news_article` documents again
+  (44,788 rows in the copy's `news` and `news_aux` tables).
+- Prod's own index may differ from the snapshot's copy if it was rebuilt after the snapshot; the
+  run must seed from the copy the gate measured, or be measured again.

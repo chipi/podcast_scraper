@@ -740,6 +740,7 @@ def test_the_gate_measures_and_writes_nothing(
     assert BUILD_OUTCOME_KEYS <= set(report)
     assert (report["computed_class"], report["rows_changed"]) == ("full", 3)
     assert report["rows_changed_by_table"] == {"content_items": 1, "item_cards": 2}
+    assert report["apply_counts"] == {"items": 3}
     assert report["episode_deltas"] == {"item:1": {"titled_one": 1}}
     assert report["gating_moves"] == {"titled_one": 1}
     assert [p["meta"] for p in report["plan"]] == ["item:1", "item:2", "item:3"]
@@ -840,6 +841,24 @@ def test_cli_dry_run_apply_then_undo(
     assert cli("undo", "--migration", shipped.id, "--yes") == 0
     assert _snapshot(engine) == before
     assert _runs(engine) == [("dry_run", "ok"), ("apply", "ok"), ("dry_run", "ok"), ("undo", "ok")]
+
+
+def test_cli_search_index_reaches_the_migration_as_an_option(
+    engine: Engine, shipped: Retitle, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """0055 reads the index it seeds from as ``ctx.options["search_index"]``."""
+    seen: list[dict[str, Any]] = []
+    real = rows_mod.run_migration
+
+    def _run(*a: Any, **k: Any) -> Any:
+        seen.append(dict(k.get("options") or {}))
+        return real(*a, **k)
+
+    monkeypatch.setattr(rows_mod, "run_migration", _run)
+    index = tmp_path / "lance_index"
+    assert cli("run", "--database", "--dry-run", "--search-index", str(index)) == 0
+    assert cli("run", "--database", "--dry-run") == 0
+    assert seen == [{"search_index": str(index)}, {}]
 
 
 def test_cli_after_commit_failure_exits_6_and_names_the_rerun(
@@ -1142,5 +1161,135 @@ def test_undo_keeps_a_seeded_row_its_writer_rewrote_since_and_names_it(engine: E
 def test_a_migration_may_not_update_or_delete_an_embeddings_row(engine: Engine, then: str) -> None:
     with pytest.raises(RowsRefused, match="a migration only inserts into it"):
         run_migration(engine, SeedEmbeddings(then))
+    assert _embedding_keys(engine) == []
+    assert _receipts(engine) == []
+
+
+class SeedMany(RowMigration):
+    """Inserts ``n`` embeddings rows of one model into the empty table, then reads what the
+    planner knows of it in the same transaction (0055's gate on prod's copy, 2026-11-29)."""
+
+    id = "9004_test_seed_many"
+    to_version = "9.0.4"
+
+    def __init__(self, n: int) -> None:
+        self.n = n
+        self.reltuples = -1.0
+        self.lookup_plan = ""
+
+    def apply_rows(self, ctx: RowContext) -> RowResult:
+        for i in range(self.n):
+            ctx.rows.insert(
+                "embeddings",
+                {
+                    "kind": "transcript",
+                    "object_id": f"seg-{i}",
+                    "model": "m",
+                    "text_hash": hashlib.sha256(str(i).encode()).hexdigest(),
+                    "dims": 3,
+                    "vector": [0.1, 0.2, 0.3],
+                },
+            )
+        self.reltuples = float(
+            ctx.conn.execute(
+                text("SELECT reltuples FROM pg_class WHERE oid = 'corpus.embeddings'::regclass")
+            ).scalar_one()
+        )
+        self.lookup_plan = "\n".join(
+            ctx.conn.execute(
+                # The receipt's own lookup (rows._state), as the driver runs it once prepared: a
+                # generic plan, not an index-only scan, locked.
+                text(
+                    "EXPLAIN (GENERIC_PLAN) SELECT to_jsonb(embeddings) FROM corpus.embeddings"
+                    " WHERE kind = $1 AND object_id = $2 AND model = $3 FOR UPDATE"
+                )
+            ).scalars()
+        )
+        return RowResult(item_ids=set(), message="seeded", counts={"embeddings": self.n})
+
+
+def test_a_table_filled_in_one_run_is_analyzed_as_it_grows(engine: Engine) -> None:
+    """As on the restored copy: the table analyzed while empty (reltuples 0). On the copy the
+    generic plan then looked each receipt up by ``embeddings_model_idx``, walking every row of
+    the run. Which index wins on a tiny table varies with how it was filled, so the test holds
+    the cause (the planner's row count inside the transaction) and the plan the fix gives."""
+    with engine.begin() as conn:
+        conn.execute(text("ANALYZE corpus.embeddings"))
+    mig = SeedMany(1_200)
+    run_migration(engine, mig, dry_run=True)
+    assert mig.reltuples >= 1_000
+    assert "embeddings_pkey" in mig.lookup_plan, mig.lookup_plan
+
+
+def test_a_role_that_cannot_analyze_the_table_is_refused(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rows_mod, "_ANALYZE_AT", frozenset({1}))
+    real = rows_mod.text
+
+    def no_maintain(sql: str) -> Any:
+        return real("SELECT false" if "has_table_privilege" in sql else sql)
+
+    monkeypatch.setattr(rows_mod, "text", no_maintain)
+    with pytest.raises(RowsRefused, match="GRANT MAINTAIN"):
+        run_migration(engine, SeedMany(1))
+    assert _embedding_keys(engine) == []
+
+
+class SeedPerItem(RowMigration):
+    """Inserts embeddings rows named for the item they came from (``objects``: item number to
+    object ids), as 0055 does for every document of a served item."""
+
+    id = "9005_test_seed_per_item"
+    to_version = "9.0.5"
+
+    def __init__(self, items: dict[str, int], objects: dict[str, list[str]]) -> None:
+        self.items = items
+        self.objects = objects
+
+    def apply_rows(self, ctx: RowContext) -> RowResult:
+        for n, object_ids in self.objects.items():
+            for object_id in object_ids:
+                ctx.rows.insert(
+                    "embeddings",
+                    {
+                        "kind": "transcript",
+                        "object_id": object_id,
+                        "model": "m",
+                        "text_hash": hashlib.sha256(object_id.encode()).hexdigest(),
+                        "dims": 3,
+                        "vector": [0.1, 0.2, 0.3],
+                    },
+                    item=self.items[n],
+                )
+        return RowResult(item_ids=set(), message="seeded", counts={})
+
+
+def test_rows_of_a_table_with_no_item_column_are_planned_under_the_item_they_name(
+    engine: Engine, items: dict[str, int]
+) -> None:
+    """0055's plan had a row per embedding (725,210, 125 MB): the plan is per item instead."""
+    plan = _clone_plan(engine, SeedPerItem(items, {"1": ["a", "b"], "2": ["c"]}))
+    assert [(p["meta"], p["counts"]) for p in plan] == [
+        ("item:1", {"embeddings": 2}),
+        ("item:2", {"embeddings": 1}),
+    ]
+    assert plan[0]["written_sha256"] != plan[1]["written_sha256"]
+
+
+def test_a_plan_that_writes_other_rows_for_an_item_in_the_same_number_is_stopped(
+    engine: Engine, items: dict[str, int], tmp_path: Path
+) -> None:
+    clone = _clone_plan(engine, SeedPerItem(items, {"1": ["a", "b"], "2": ["c"]}))
+    prod = SeedPerItem(items, {"1": ["a", "x"], "2": ["c"]})
+    regime = prepare_regime(
+        prod, set(), [prod.id], outcome_file=_write(tmp_path, "o.json", outcome_for(prod, clone))
+    )
+    with pytest.raises(PlanStopped) as caught:
+        run_migration(engine, prod, regime=regime)
+    assert caught.value.diff == [
+        {"meta": "item:1", "kind": "differs", "fields": ["written_sha256"]}
+    ]
+    assert "item:1" in str(caught.value)
     assert _embedding_keys(engine) == []
     assert _receipts(engine) == []

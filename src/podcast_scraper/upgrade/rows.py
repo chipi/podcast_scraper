@@ -159,9 +159,13 @@ def _row_name(table: Table, key: Mapping[str, Any]) -> str:
 _ITEM = "item_id:"
 
 
-def _meta(table: Table, key: Mapping[str, Any], state: Mapping[str, Any]) -> str:
-    """The plan row a row belongs to: its item, else the row itself."""
-    item = state.get("item_id")
+def _meta(
+    table: Table, key: Mapping[str, Any], state: Mapping[str, Any], item: Optional[int] = None
+) -> str:
+    """The plan row a row belongs to: the item the migration named for it (a table with no
+    ``item_id`` column, ``corpus.embeddings``), else the row's own item, else the row itself."""
+    if item is None:
+        item = state.get("item_id")
     return f"{_ITEM}{item}" if isinstance(item, int) else _row_name(table, key)
 
 
@@ -204,6 +208,12 @@ def _state(conn: Connection, table: Table, key: Mapping[str, Any]) -> Optional[d
     return state
 
 
+#: Inserts into one table after which :meth:`Rows.insert` runs ``ANALYZE`` on it, then every
+#: ``_ANALYZE_EVERY``.
+_ANALYZE_AT = frozenset({1_000, 16_000, 128_000})
+_ANALYZE_EVERY = 128_000
+
+
 class Rows:
     """The only way a row migration writes: every change leaves a receipt (RFC-135 §1)."""
 
@@ -217,27 +227,56 @@ class Rows:
         # what was written, each under the item it belongs to.
         self.reads: dict[str, dict[str, str]] = {}
         self.writes: dict[str, dict[str, int]] = {}
+        self.written: dict[str, list[str]] = {}
         self._seen: Set[str] = set()
         self._dependents: dict[str, list[Tuple[str, str, list[str], list[str]]]] = {}
+        self._inserted: dict[str, int] = {}
 
-    def _read(self, t: Table, key: Mapping[str, Any]) -> Optional[dict[str, Any]]:
+    def _analyze_as_it_grows(self, t: Table) -> None:
+        """``ANALYZE`` a table this run fills, at growing counts. Its statistics are the ones from
+        before the transaction: for a table that was empty, the planner looks a receipt's row up
+        by a one-column index and filters the rest, so each insert walks every row inserted so far
+        (0055's gate, 2026-11-29: 5 to 25 ms a row, quadratic). ``ANALYZE`` in the transaction
+        sees its own rows (as Common's GI import does)."""
+        n = self._inserted[t.name] = self._inserted.get(t.name, 0) + 1
+        if n not in _ANALYZE_AT and n % _ANALYZE_EVERY:
+            return
+        name = f"{t.schema}.{t.name}"
+        if not self.conn.execute(
+            text("SELECT has_table_privilege(:t, 'MAINTAIN')"), {"t": name}
+        ).scalar_one():
+            # Without the privilege ANALYZE skips the table with a warning only.
+            raise RowsRefused(f"{t.name}: this role cannot ANALYZE {name} (GRANT MAINTAIN)")
+        self.conn.execute(text(f'ANALYZE "{t.schema}"."{t.name}"'))
+
+    def _read(
+        self, t: Table, key: Mapping[str, Any], item: Optional[int] = None
+    ) -> Optional[dict[str, Any]]:
         state = _state(self.conn, t, key)
         name = _row_name(t, key)
         # The first read is the input; later reads of the same row see this run's own writes.
         if state is not None and name not in self._seen:
             self._seen.add(name)
-            self.reads.setdefault(_meta(t, key, state), {})[name] = _sha(state)
+            self.reads.setdefault(_meta(t, key, state, item), {})[name] = _sha(state)
         return state
 
     def get(self, table: str, **key: Any) -> Optional[dict[str, Any]]:
         """The row's state (locked), or ``None``."""
         return self._read(_table(table), key)
 
-    def update(self, table: str, key: Mapping[str, Any], values: Mapping[str, Any]) -> bool:
-        """Update one row; ``False``, and no receipt, when nothing changed."""
+    def update(
+        self,
+        table: str,
+        key: Mapping[str, Any],
+        values: Mapping[str, Any],
+        *,
+        item: Optional[int] = None,
+    ) -> bool:
+        """Update one row; ``False``, and no receipt, when nothing changed. ``item`` (a
+        ``content_items.item_id``) is the plan item of a row whose table has no ``item_id``."""
         t = _table(table)
         _refuse_projected(t, "row it updated")
-        before = self._read(t, key)
+        before = self._read(t, key, item)
         if before is None:
             raise LookupError(f"{table} {dict(key)}: no such row")
         changed = sorted(n for n in _pk(t) if n in values and values[n] != before[n])
@@ -247,30 +286,33 @@ class Rows:
         after = _state(self.conn, t, key)
         if after == before:
             return False
-        self._receipt(t, key, before, after)
+        self._receipt(t, key, before, after, item)
         return True
 
-    def insert(self, table: str, values: Mapping[str, Any]) -> dict[str, Any]:
-        """Insert one row; returns its primary key."""
+    def insert(
+        self, table: str, values: Mapping[str, Any], *, item: Optional[int] = None
+    ) -> dict[str, Any]:
+        """Insert one row; returns its primary key. ``item`` as for :meth:`update`."""
         t = _table(table)
         pk = list(t.primary_key.columns)
         got = self.conn.execute(insert(t).values(**values).returning(*pk)).one()
         key = {c.name: getattr(got, c.name) for c in pk}
         # A row this run made is not an input: a later read of it must not enter the plan.
         self._seen.add(_row_name(t, key))
-        self._receipt(t, key, None, _state(self.conn, t, key))
+        self._analyze_as_it_grows(t)
+        self._receipt(t, key, None, _state(self.conn, t, key), item)
         return key
 
-    def delete(self, table: str, key: Mapping[str, Any]) -> bool:
-        """Delete one row; ``False`` when it was absent."""
+    def delete(self, table: str, key: Mapping[str, Any], *, item: Optional[int] = None) -> bool:
+        """Delete one row; ``False`` when it was absent. ``item`` as for :meth:`update`."""
         t = _table(table)
         _refuse_projected(t, "row it deleted")
-        before = self._read(t, key)
+        before = self._read(t, key, item)
         if before is None:
             return False
         self._refuse_dependents(t, key, before)
         self.conn.execute(delete(t).where(_where(t, key)))
-        self._receipt(t, key, before, None)
+        self._receipt(t, key, before, None, item)
         return True
 
     def _refuse_dependents(
@@ -297,8 +339,11 @@ class Rows:
 
     def plan(self) -> list[dict[str, Any]]:
         """The run's plan in the outcome hook's shape: one row per item it read or wrote, keyed by
-        the item's natural id (the row scoreboard's key), with the receipts per table (``counts``)
-        and the sha256 of each row read (``inputs``)."""
+        the item's natural id (the row scoreboard's key), with the receipts per table (``counts``),
+        the sha256 of each row read (``inputs``) and the sha256 of the sorted keys of the rows
+        written (``written_sha256``): two plans that write the same number of rows for an item but
+        not the same rows differ in ``written_sha256`` alone. (Not ``keys``: a field named for a
+        key holding 64 hex characters is gitleaks' generic-api-key, in every report and outcome.)"""
         keys = set(self.reads) | set(self.writes)
         ids = [int(k[len(_ITEM) :]) for k in keys if k.startswith(_ITEM)]
         items = _table("content_items")
@@ -318,6 +363,9 @@ class Rows:
                 "meta": meta(k),
                 "counts": dict(sorted(self.writes.get(k, {}).items())),
                 "inputs": dict(sorted(self.reads.get(k, {}).items())),
+                "written_sha256": hashlib.sha256(
+                    "\n".join(sorted(self.written.get(k, []))).encode("utf-8")
+                ).hexdigest(),
             }
             for k in keys
         ]
@@ -329,11 +377,14 @@ class Rows:
         key: Mapping[str, Any],
         before: Optional[dict[str, Any]],
         after: Optional[dict[str, Any]],
+        item: Optional[int] = None,
     ) -> None:
         self.receipts += 1
         self.by_table[table.name] = self.by_table.get(table.name, 0) + 1
-        counts = self.writes.setdefault(_meta(table, key, before or after or {}), {})
+        meta = _meta(table, key, before or after or {}, item)
+        counts = self.writes.setdefault(meta, {})
         counts[table.name] = counts.get(table.name, 0) + 1
+        self.written.setdefault(meta, []).append(_row_name(table, key))
         self.conn.execute(
             insert(migration_receipts).values(
                 migration_id=self._migration_id,
@@ -369,12 +420,14 @@ _DEPENDENTS = text("""
 
 @dataclass
 class RowContext:
-    """What ``apply_rows`` gets: the open transaction's connection and :class:`Rows`."""
+    """What ``apply_rows`` gets: the open transaction's connection and :class:`Rows`, and the
+    run's ``options`` (``upgrade run --database``'s inputs, e.g. ``search_index``)."""
 
     conn: Connection
     rows: Rows
     dry_run: bool
     logger: logging.Logger = field(default_factory=lambda: logging.getLogger("upgrade.rows"))
+    options: Mapping[str, Any] = field(default_factory=dict)
 
 
 class RowMigration(Migration):
@@ -613,6 +666,7 @@ def _apply_in(
     dry_run: bool,
     regime: Optional[Regime],
     plan: list[dict[str, Any]],
+    options: Optional[Mapping[str, Any]] = None,
 ) -> Tuple[int, dict[str, Any], frozenset[int]]:
     """The apply inside the caller's transaction: ledger and run rows, the rows and receipts, the
     plan (into ``plan``, kept for a refusal's record), the in-transaction surfaces, the measure,
@@ -634,7 +688,9 @@ def _apply_in(
     # so a migration on rows is never left applied and unmeasured.
     scored = board.score_items(conn) if board is not None else {}
     rows = Rows(conn, migration_id, run_id)
-    res = migration.apply_rows(RowContext(conn=conn, rows=rows, dry_run=dry_run))
+    res = migration.apply_rows(
+        RowContext(conn=conn, rows=rows, dry_run=dry_run, options=dict(options or {}))
+    )
     plan[:] = rows.plan()
     diff = _check_plan(migration, regime, plan) if regime is not None else []
     items = frozenset(res.item_ids)
@@ -667,8 +723,10 @@ def run_migration(
     *,
     dry_run: bool = False,
     regime: Optional[Regime] = None,
+    options: Optional[Mapping[str, Any]] = None,
 ) -> RunOutcome:
     """Apply ``migration``, or dry-run it, under the exclusive ``corpus`` lease (RFC-135 §3).
+    ``options`` reach ``apply_rows`` as ``ctx.options``.
 
     Raises :class:`RowsRefused` when it is applied already, the lease is held or a write is one
     ``Rows`` cannot undo, :class:`VerifyFailed` when ``verify_rows`` fails, and the outcome
@@ -695,7 +753,9 @@ def run_migration(
                 engine.connect() as conn,
                 conn.begin() as tx,
             ):
-                run_id, result, items = _apply_in(conn, migration, kind, dry_run, regime, plan)
+                run_id, result, items = _apply_in(
+                    conn, migration, kind, dry_run, regime, plan, options
+                )
                 # A long apply must still hold the lease when it commits.
                 leases.heartbeat(conn, holder, held)
                 if dry_run:
@@ -732,14 +792,20 @@ def run_migration(
         leases.release(engine, holder)
 
 
-def gate_report(engine: Engine, migration: RowMigration, *, snapshot: str) -> dict[str, Any]:
+def gate_report(
+    engine: Engine,
+    migration: RowMigration,
+    *,
+    snapshot: str,
+    options: Optional[Mapping[str, Any]] = None,
+) -> dict[str, Any]:
     """The change gate on rows (``scripts/measure/corpus_change_gate.py --database-url``): the
     apply on a restored copy of prod's dump, measured and then rolled back, so the copy is never
     written. The report carries the keys ``build_outcome.py`` copies into the shipped outcome."""
     applied = DbStateStore(engine).applied_migration_ids()
     plan: list[dict[str, Any]] = []
     with engine.connect() as conn, conn.begin() as tx:
-        _run_id, result, _items = _apply_in(conn, migration, "dry_run", True, None, plan)
+        _run_id, result, _items = _apply_in(conn, migration, "dry_run", True, None, plan, options)
         tx.rollback()
     measured = result["measure"]
     before = measured.get("totals_before", {})
@@ -761,6 +827,7 @@ def gate_report(engine: Engine, migration: RowMigration, *, snapshot: str) -> di
         "rows_changed": receipts,
         "rows_changed_by_table": result["receipts_by_table"],
         "apply_message": result["message"],
+        "apply_counts": result.get("counts", {}),
         "verify": result["verify"],
         "snapshot": snapshot,
         "applied_before": sorted(applied),
