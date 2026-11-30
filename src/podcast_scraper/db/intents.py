@@ -432,16 +432,30 @@ def kg_item_nodes(
     """Every served item of these content types with a KG (the catalog's types,
     :func:`catalog_items`), item id to its entity nodes as its KG file holds them:
     ``{"id": written id, "type": KG node type, "properties": the node's own properties in this
-    item}``, in the file's node order (``item_nodes.position``). The corpus-wide KG index's rows
+    item}`` (:func:`~podcast_scraper.db.artifacts_from_rows.kg_node_properties`), in the file's
+    node order (``item_nodes.position``). The corpus-wide KG index's rows
     form (Player G2): it is built once per catalog token over every KG item, so it takes no keys.
     One statement, none for no types."""
     types = sorted(content_types)
     if not types:
         return {}
+    from podcast_scraper.db.artifacts_from_rows import kg_node_properties, with_node_role
+
     statement = (
-        select(item_nodes.c.item_id, entities.c.natural_id, entities.c.type, item_nodes.c.props)
-        .join(entities, entities.c.entity_id == item_nodes.c.entity_id)
-        .join(content_items, content_items.c.item_id == item_nodes.c.item_id)
+        select(
+            item_nodes.c.item_id,
+            entities.c.natural_id,
+            entities.c.type,
+            item_nodes.c.props,
+            person_roles.c.role,
+        )
+        .select_from(
+            with_node_role(
+                item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id).join(
+                    content_items, content_items.c.item_id == item_nodes.c.item_id
+                )
+            )
+        )
         .where(
             content_items.c.served > 0,
             content_items.c.has_kg.is_(True),
@@ -450,9 +464,13 @@ def kg_item_nodes(
         .order_by(item_nodes.c.item_id, item_nodes.c.position)
     )
     out: dict[int, list[dict[str, Any]]] = {}
-    for item_id, natural_id, kind, props in conn.execute(statement).all():
+    for item_id, natural_id, kind, props, role in conn.execute(statement).all():
         out.setdefault(item_id, []).append(
-            {"id": natural_id, "type": KG_NODE_TYPES[kind], "properties": dict(props or {})}
+            {
+                "id": natural_id,
+                "type": KG_NODE_TYPES[kind],
+                "properties": kg_node_properties(kind, natural_id, props, role),
+            }
         )
     return out
 

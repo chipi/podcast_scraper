@@ -1,0 +1,82 @@
+{
+  "schema_version": "3.0",
+  "item_id": "item:news_article:f084bc38ca7146ab9c45",
+  "content_type": "news_article",
+  "extraction": {
+    "model_version": "provider:NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4",
+    "extracted_at": "2026-11-28T00:44:45Z",
+    "document_ref": "transcripts/0005 - Postcards from your graves_eff252fc-e737-42cc-9ee9-aa74e1095e2a_20261128-004431.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "source:d592eddffea98806b157",
+      "type": "Source",
+      "properties": {
+        "title": "https://www.nature.com/nature.rss",
+        "source_kind": "news",
+        "transport": "rss",
+        "url": "https://www.nature.com/nature.rss"
+      }
+    },
+    {
+      "id": "item:news_article:f084bc38ca7146ab9c45",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Postcards from your graves",
+        "content_type": "news_article",
+        "source_id": "source:d592eddffea98806b157",
+        "url": "https://www.nature.com/articles/d41586-026-03523-z",
+        "published_at": "2026-11-27T00:00:00Z"
+      }
+    },
+    {
+      "id": "topic:disastrous-outcome",
+      "type": "Topic",
+      "properties": {
+        "label": "disastrous outcome",
+        "slug": "disastrous-outcome",
+        "description": "A catastrophic result that underscores the episode's central theme of failure and consequence."
+      }
+    },
+    {
+      "id": "org:nature",
+      "type": "Organization",
+      "properties": {
+        "name": "Nature"
+      }
+    },
+    {
+      "id": "person:wendy-nikel",
+      "type": "Person",
+      "properties": {
+        "name": "Wendy Nikel"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "HAS_ITEM",
+      "from": "source:d592eddffea98806b157",
+      "to": "item:news_article:f084bc38ca7146ab9c45"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:disastrous-outcome",
+      "to": "item:news_article:f084bc38ca7146ab9c45"
+    },
+    {
+      "type": "PUBLISHED_BY",
+      "from": "source:d592eddffea98806b157",
+      "to": "org:nature"
+    },
+    {
+      "type": "PARTICIPATES_IN",
+      "from": "person:wendy-nikel",
+      "to": "item:news_article:f084bc38ca7146ab9c45",
+      "properties": {
+        "role": "author"
+      }
+    }
+  ]
+}

@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Tuple
 
 import pytest
 
@@ -20,6 +21,29 @@ from podcast_scraper.server import catalog_cache
 from tests.integration.conftest import APP_VALIDATION_CORPUS
 
 pytestmark = [pytest.mark.integration, pytest.mark.app]
+
+#: corpus_0027's trim of ``item_nodes.props`` as database decided it (2026-11-30, option A): the
+#: keys ``artifacts_from_rows.kg_node_properties`` rebuilds go, the item's own spelling stays.
+TRIM_0027 = (
+    "UPDATE {table} SET props = props - 'role' - 'slug' - "
+    "(CASE WHEN props->>'name' = props->>'label' THEN 'name' ELSE '' END)"
+)
+
+
+def _trim_0027(conn: Any) -> int:
+    """Trim every node's props as corpus_0027 will, in ``conn``'s transaction; the rows changed."""
+    from sqlalchemy import text
+
+    from podcast_scraper.db.schema import item_nodes
+
+    changed = conn.execute(
+        text(TRIM_0027.format(table=item_nodes.fullname) + " WHERE props ?| array['role','slug']")
+    ).rowcount
+    left = conn.execute(
+        text(f"SELECT count(*) FROM {item_nodes.fullname} WHERE props ?| array['role','slug']")
+    ).scalar_one()
+    assert left == 0
+    return int(changed)
 
 
 def _differences(path: str, a: Any, b: Any, out: List[str]) -> None:
@@ -32,6 +56,9 @@ def _differences(path: str, a: Any, b: Any, out: List[str]) -> None:
                 out.append(f"extra {where}")
             else:
                 _differences(where, a[k], b[k], out)
+    elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        for i, (x, y) in enumerate(zip(a, b)):
+            _differences(f"{path}[{i}]", x, y, out)
     elif a != b:
         out.append(f"differs {path}")
 
@@ -76,6 +103,58 @@ def test_every_items_kg_from_rows_is_its_file(
         rebuilt["edges"] = sorted(rebuilt["edges"], key=key)
         if rebuilt != file_kg:
             differ.append(r.kg_relative_path)
+    assert differ == []
+
+
+def test_every_props_reader_serves_the_same_after_corpus_0027_trims_the_props(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The three readers of ``item_nodes.props`` (the KG artifact, the corpus KG index's rows, the
+    search index's KG rows and so its embedded text) give the same on the fixture before and after
+    corpus_0027's trim, in one rolled-back transaction: the search index does not drift at 0027
+    (database, 2026-11-30)."""
+    from sqlalchemy import create_engine
+
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
+    from podcast_scraper.db.settings import normalize_url
+    from podcast_scraper.search.rows_source import episode_docs_from_rows
+    from tests._corpus_rows import corpus_rows_settled
+    from tests._database import worker_database_url
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        rows = [r for r in catalog_cache.cached_catalog(tmp_path / "none") if r.kg_relative_path]
+    ids = [r.item_id for r in rows if r.item_id is not None]
+    url = worker_database_url()
+    assert url
+    engine = create_engine(normalize_url(url))
+
+    def served(conn: Any) -> Dict[str, Any]:
+        return {
+            "artifacts": kg_artifacts_from_rows(conn, ids),
+            "kg_index": intents.kg_item_nodes(conn, ["podcast_episode", "news_article"]),
+            "search": {
+                i: episode_docs_from_rows(conn, i, target_tokens=200, overlap_tokens=20)
+                for i in ids
+            },
+        }
+
+    try:
+        with engine.connect() as conn:
+            tx = conn.begin()
+            before = served(conn)
+            changed = _trim_0027(conn)
+            after = served(conn)
+            tx.rollback()
+    finally:
+        engine.dispose()
+    # The fixture's KG nodes that hold a role or a slug (podcast_test, 2026-11-30).
+    assert changed == 762
+    assert len(before["artifacts"]) == len(before["search"]) == 55
+    differ: List[str] = []
+    _differences("", after, before, differ)
     assert differ == []
 
 
@@ -139,16 +218,11 @@ def test_the_corpus_graph_from_rows_is_the_graph_from_the_files_with_the_corpus_
 PROD_SHAPE = Path(__file__).resolve().parents[2] / "fixtures" / "kg-prod-shape"
 
 
-@pytest.mark.parametrize("name", ["plain", "org_contributes", "host_and_guest", "role_differs"])
-def test_a_prod_kg_imported_and_rebuilt_from_rows_is_its_file(name: str) -> None:
-    """Prod's shape (tests/fixtures/kg-prod-shape, from snapshot-prod-20261129), imported by
-    ``import_kg`` and rebuilt. Not kept, as nothing served reads them: the ``extraction`` block and
-    the edges' order. Served differently on purpose: the Source title is the source row's, the
-    show's own; prod's files hold the id title-cased (database, 2026-11-30). ``published_at`` is
-    the same instant in UTC: ``content_items`` keeps no offset, and the catalog's publish date is
-    the UTC date too (``catalog_rows._publish_date``)."""
-    from datetime import datetime, timezone
-
+def _imported_and_rebuilt(
+    kg: Dict[str, Any], name: str, *, trimmed: bool
+) -> Tuple[Any, Optional[Dict[str, Any]], datetime]:
+    """``kg`` imported by ``import_kg`` under its own item and source, its props trimmed as
+    corpus_0027 will when ``trimmed``, and rebuilt, in a rolled-back transaction."""
     from sqlalchemy import create_engine, insert
 
     from podcast_scraper.db.artifacts_from_rows import kg_from_rows
@@ -157,9 +231,8 @@ def test_a_prod_kg_imported_and_rebuilt_from_rows_is_its_file(name: str) -> None
     from podcast_scraper.db.settings import normalize_url
     from tests._database import worker_database_url
 
-    kg = json.loads((PROD_SHAPE / f"{name}.kg.json").read_text(encoding="utf-8"))
-    item, source = kg["nodes"][0], kg["nodes"][1]
-    assert (item["type"], source["type"]) == ("ContentItem", "Source")
+    item = next(n for n in kg["nodes"] if n["type"] == "ContentItem")
+    source = next(n for n in kg["nodes"] if n["type"] == "Source")
     published = datetime.fromisoformat(item["properties"]["published_at"])
     url = worker_database_url()
     assert url, "set PODCAST_TEST_DATABASE_URL (make test-db-up)"
@@ -171,7 +244,7 @@ def test_a_prod_kg_imported_and_rebuilt_from_rows_is_its_file(name: str) -> None
                 insert(sources)
                 .values(
                     natural_id=source["id"],
-                    raw_feed_id=item["properties"]["feed_id"],
+                    raw_feed_id=item["properties"].get("feed_id"),
                     content_type=kg["content_type"],
                     title="The show's own title",
                 )
@@ -193,19 +266,67 @@ def test_a_prod_kg_imported_and_rebuilt_from_rows_is_its_file(name: str) -> None
             written = import_kg(
                 conn, item_id, kg, published_at=published, content_type=kg["content_type"]
             )
+            if trimmed:
+                assert _trim_0027(conn) > 0
             rebuilt = kg_from_rows(conn, item_id)
             tx.rollback()
     finally:
         engine.dispose()
+    return written, rebuilt, published
+
+
+def _entity_nodes(kg: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return [n for n in kg["nodes"] if n["type"] not in ("ContentItem", "Source")]
+
+
+@pytest.mark.parametrize("trimmed", [False, True], ids=["props", "props-after-0027"])
+def test_a_news_byline_and_publisher_rebuilt_from_rows_are_the_files(trimmed: bool) -> None:
+    """A news article of prod's shape (``news_byline``): the byline Person and the publisher
+    Organization hold a name and no label or role; the rebuild serves them so, with the byline's
+    ``PARTICIPATES_IN`` edge. Compared by entity node: a news file's Source node and
+    ``PUBLISHED_BY`` edge are ``news/graph.py``'s, which this rebuild does not serve."""
+    kg = json.loads((PROD_SHAPE / "news_byline.kg.json").read_text(encoding="utf-8"))
+    written, rebuilt, _ = _imported_and_rebuilt(kg, f"news-{trimmed}", trimmed=trimmed)
+    assert dict(written.unstored) == {"PUBLISHED_BY": 1}
+    assert rebuilt is not None
+    assert _entity_nodes(rebuilt) == _entity_nodes(kg)
+    assert {
+        "properties": {"name": "Wendy Nikel"},
+        "id": "person:wendy-nikel",
+        "type": "Person",
+    } in (rebuilt["nodes"])
+    byline = [e for e in kg["edges"] if e["type"] == "PARTICIPATES_IN"]
+    assert byline and all(e in rebuilt["edges"] for e in byline)
+
+
+@pytest.mark.parametrize("trimmed", [False, True], ids=["props", "props-after-0027"])
+@pytest.mark.parametrize(
+    "name", ["plain", "org_contributes", "host_and_guest", "role_differs", "name_differs"]
+)
+def test_a_prod_kg_imported_and_rebuilt_from_rows_is_its_file(name: str, trimmed: bool) -> None:
+    """Prod's shape (tests/fixtures/kg-prod-shape, from snapshot-prod-20261129), imported by
+    ``import_kg`` and rebuilt. Not kept, as nothing served reads them: the ``extraction`` block and
+    the edges' order. Served differently on purpose: the Source title is the source row's, the
+    show's own; prod's files hold the id title-cased (database, 2026-11-30). ``published_at`` is
+    the UTC date too (``catalog_rows._publish_date``). With ``trimmed``, the props are as
+    corpus_0027 leaves them and the rest is rebuilt (``kg_node_properties``)."""
+    kg = json.loads((PROD_SHAPE / f"{name}.kg.json").read_text(encoding="utf-8"))
+    item, source = kg["nodes"][0], kg["nodes"][1]
+    assert (item["type"], source["type"]) == ("ContentItem", "Source")
+    written, rebuilt, published = _imported_and_rebuilt(kg, name, trimmed=trimmed)
     assert dict(written.unstored) == {}
     assert rebuilt is not None
     assert rebuilt["nodes"][1]["properties"]["title"] == "The show's own title"
     expected = {k: v for k, v in kg.items() if k != "extraction"}
     expected["nodes"][1]["properties"]["title"] = "The show's own title"
-    expected["nodes"][0]["properties"]["published_at"] = published.astimezone(
-        timezone.utc
+    # A file's time with no offset is stored as UTC (name_differs holds one), not local time.
+    utc = published.astimezone(timezone.utc) if published.tzinfo else published
+    expected["nodes"][0]["properties"]["published_at"] = utc.replace(
+        tzinfo=timezone.utc
     ).isoformat()
     order = lambda e: json.dumps(e, sort_keys=True)  # noqa: E731 - edge order is not kept
     expected["edges"] = sorted(expected["edges"], key=order)
     rebuilt["edges"] = sorted(rebuilt["edges"], key=order)
-    assert rebuilt == expected
+    differ: List[str] = []
+    _differences("", rebuilt, expected, differ)
+    assert differ == []

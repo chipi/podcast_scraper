@@ -9,7 +9,7 @@ KG 3.0 from rows, in the order ``kg/v3.py`` writes it:
 - the item's ``ContentItem`` node and its source's ``Source`` node, from ``content_items`` and
   ``sources``, joined by a ``HAS_ITEM`` edge;
 - each entity node from ``item_nodes`` (its place in the file, its type from the entity, its own
-  properties in this item);
+  properties in this item through :func:`kg_node_properties`);
 - a ``MENTIONS`` edge to the item and a ``CONTRIBUTES_TO`` edge to the source from
   ``item_entities``, one per element of its ``edge_props`` with those properties (a host who is
   also a guest has two), and a byline's ``PARTICIPATES_IN`` edge with ``role: author`` from
@@ -26,6 +26,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from sqlalchemy import and_, select
 from sqlalchemy.engine import Connection
+from sqlalchemy.sql.expression import FromClause, Join
 
 from podcast_scraper.db.schema import (
     content_items,
@@ -41,6 +42,56 @@ _NODE_TYPE = {"person": "Person", "org": "Organization", "topic": "Topic", "obje
 _KG_VERSION = "3.0"
 #: ``kg/v3.py`` ITEM_TIMES that ``content_items`` keeps.
 _ITEM_TIMES = ("published_at", "filed_at", "period_start", "period_end")
+
+
+def kg_node_properties(
+    kind: str, natural_id: str, props: Optional[Dict[str, Any]], role: Optional[str]
+) -> Dict[str, Any]:
+    """An entity node's ``properties`` in one item as its KG file holds them, from
+    ``item_nodes.props`` and the rows that hold the rest (database, 2026-11-30, ahead of
+    corpus_0027, which drops what is rebuilt here).
+
+    ``props`` keeps the item's own spelling (``label``; ``name`` only where there is no label or
+    it differs) and what no row holds (``description``, ``respelled_from``). The rest is rebuilt,
+    the same on props from before corpus_0027 that still hold it (podcast_test_drill0059c, 107,882
+    nodes: 0 slugs, 0 person roles differ):
+
+    - a topic's ``slug`` is its natural id's tail;
+    - a person's ``role`` is its one non-author ``person_roles`` role (``role``, from
+      :func:`with_node_role`), with a label or without (the app-validation corpus's older shape
+      holds 112 hosts and guests with a name and no label); a news byline has none;
+    - a node with a label has ``name`` (the label when not kept), and an organization's or
+      object's ``role`` is ``mentioned``;
+    - an organization with no label (a news publisher) is its props alone.
+    """
+    out = dict(props or {})
+    if kind == "topic":
+        out["slug"] = natural_id.split(":", 1)[1]
+        return out
+    if kind == "person" and role is not None:
+        out["role"] = role
+    label = out.get("label")
+    if label is None:
+        return out
+    out.setdefault("name", label)
+    if kind != "person":
+        out["role"] = "mentioned"
+    return out
+
+
+def with_node_role(nodes: FromClause) -> Join:
+    """``nodes`` (a join holding ``item_nodes``) with the node's non-author ``person_roles`` row,
+    for :func:`kg_node_properties`' ``role``. A person has at most one such role in an item
+    (``kg.speaker_coherence`` gives a node one role; a byline is ``author``), so the join adds no
+    row."""
+    return nodes.outerjoin(
+        person_roles,
+        and_(
+            person_roles.c.item_id == item_nodes.c.item_id,
+            person_roles.c.person_id == item_nodes.c.entity_id,
+            person_roles.c.role != "author",
+        ),
+    )
 
 
 def _item_node_id(content_type: str, natural_id: str) -> str:
@@ -97,7 +148,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
     # from the nodes. Joined in SQL, a planner on stale statistics nested three loops over them:
     # 15.9 s for 754 edges (auto_explain, 2026-11-30).
     node_of: Dict[Tuple[int, int], Tuple[int, str]] = {}
-    for item_id, entity_id, position, written_id, kind, props in conn.execute(
+    for item_id, entity_id, position, written_id, kind, props, role in conn.execute(
         select(
             item_nodes.c.item_id,
             item_nodes.c.entity_id,
@@ -105,12 +156,19 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
             entities.c.natural_id,
             entities.c.type,
             item_nodes.c.props,
+            person_roles.c.role,
         )
-        .join(entities, entities.c.entity_id == item_nodes.c.entity_id)
+        .select_from(
+            with_node_role(
+                item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id)
+            )
+        )
         .where(item_nodes.c.item_id.in_(keys))
         .order_by(item_nodes.c.item_id, item_nodes.c.position)
     ):
-        nodes_of.setdefault(item_id, []).append((str(written_id), str(kind), dict(props or {})))
+        nodes_of.setdefault(item_id, []).append(
+            (str(written_id), str(kind), kg_node_properties(kind, written_id, props, role))
+        )
         node_of[(item_id, entity_id)] = (position, str(written_id))
     links: List[Tuple[int, int, str, str, List[Dict[str, Any]]]] = []
     for item_id, entity_id, role, edge_props in conn.execute(
