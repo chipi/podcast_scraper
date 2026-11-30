@@ -523,6 +523,22 @@ def shown_label(conn: Connection, entity_ids: Collection[int]) -> dict[int, str]
     return {entity_id: label for entity_id, label in conn.execute(statement).all()}
 
 
+def shown_labels_by_type(conn: Connection, types: Collection[str]) -> dict[str, str]:
+    """Each entity of ``types`` (``entities.type``), written id to :func:`shown_label`'s label
+    of its canonical: the corpus-wide form for a caller that renames every entity of a type
+    (the KG index's topics and orgs). One statement, none for no types."""
+    wanted = sorted(set(types))
+    if not wanted:
+        return {}
+    canon = entities.alias("canon")
+    statement = (
+        select(entities.c.natural_id, _shown_label_of(canon))
+        .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
+        .where(entities.c.type.in_(wanted))
+    )
+    return {natural_id: label for natural_id, label in conn.execute(statement).all()}
+
+
 def item_entities_of(
     conn: Connection, item_ids: Sequence[int], roles: Optional[Collection[str]] = None
 ) -> list[dict[str, Any]]:

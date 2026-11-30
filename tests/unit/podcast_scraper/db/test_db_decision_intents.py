@@ -53,7 +53,9 @@ def _people(conn: Connection) -> tuple[int, int, int]:  # noqa: F811
     canon = _typed(conn, "person:ada-lovelace", "person", "Ada Lovelace")
     alias = _typed(conn, "person:ada", "person", "ada", canonical_id=canon)
     build = _build(conn, "published")
-    conn.execute(insert(identity_clusters).values(_named(build, canon, "Ada, Countess", {"rule": "t"})))
+    conn.execute(
+        insert(identity_clusters).values(_named(build, canon, "Ada, Countess", {"rule": "t"}))
+    )
     return canon, alias, build
 
 
@@ -130,7 +132,9 @@ def test_one_person_has_one_label_on_every_intent(conn: Connection) -> None:  # 
         canonical_id=bob,
     )
     build = _build(conn, "published")
-    conn.execute(insert(identity_clusters).values(_named(build, bob, "Robert Bobson", {"rule": "t"})))
+    conn.execute(
+        insert(identity_clusters).values(_named(build, bob, "Robert Bobson", {"rule": "t"}))
+    )
     item, _ = c.items["1"]
     conn.execute(
         text("UPDATE corpus.evidence SET speaker_id = :s WHERE natural_id = 'quote:1'"),
@@ -492,7 +496,9 @@ def test_person_group_members_count_each_written_members_shown_items(
     )
     c.e["person:bob-2"] = bob_2
     build = _build(conn, "published")
-    conn.execute(insert(identity_clusters).values(_named(build, c.e["person:bob"], "Bob B.", {"rule": "t"})))
+    conn.execute(
+        insert(identity_clusters).values(_named(build, c.e["person:bob"], "Bob B.", {"rule": "t"}))
+    )
     c.mention(c.items["1"][0], "person:bob")
     c.mention(c.items["1"][0], "person:bob-2")
     c.mention(c.items["2"][0], "person:bob-2")
@@ -692,4 +698,25 @@ def test_a_role_word_and_an_unresolved_id_with_a_real_name_stay_speakers(
     assert [q["speaker"] for q in got[said]["quotes"]] == ["Host"]
     assert got[nobody]["attributed"] is True
     assert [q["speaker"] for q in got[nobody]["quotes"]] == ["Ilya"]
+    conn.rollback()
+
+
+def test_shown_labels_by_type_names_every_entity_of_the_type_by_its_canonicals_shown_label(
+    conn: Connection,  # noqa: F811
+) -> None:
+    canon = _typed(conn, "topic:ai", "topic", "AI")
+    alias = _typed(conn, "topic:ai-2", "topic", "AI again", canonical_id=canon)
+    _typed(conn, "person:z", "person", "Z")
+    build = _build(conn, "published")
+    conn.execute(
+        insert(identity_clusters).values(
+            _named(build, canon, "Artificial Intelligence", {"rule": "t"}, scope="topic")
+        )
+    )
+    assert intents.shown_labels_by_type(conn, ["topic"]) == {
+        "topic:ai": "Artificial Intelligence",
+        "topic:ai-2": "Artificial Intelligence",
+    }
+    assert intents.shown_labels_by_type(conn, []) == {}
+    assert alias
     conn.rollback()

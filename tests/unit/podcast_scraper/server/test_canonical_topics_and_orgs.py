@@ -85,3 +85,84 @@ def test_the_umbrella_constants_are_the_data_layers() -> None:
 
     assert app_umbrellas.UMBRELLA_TOPIC_SHARE == intents.UMBRELLA_SHARE == 0.9
     assert app_umbrellas.UMBRELLA_MIN_EPISODES == intents.UMBRELLA_MIN_ITEMS == 20
+
+
+def _index_of_two_episodes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
+    monkeypatch.setattr(kg_index, "corpus_served_from_rows", lambda: True)
+    monkeypatch.setattr(
+        kg_index,
+        "served_entity_id_map",
+        lambda types: {"topic:ai-2": "topic:ai", "org:acme-inc": "org:acme"},
+    )
+    monkeypatch.setattr(
+        kg_index,
+        "served_shown_labels",
+        lambda types: {
+            "topic:ai": "Artificial Intelligence",
+            "topic:ai-2": "Artificial Intelligence",
+            "org:acme": "Acme",
+            "org:acme-inc": "Acme",
+        },
+        raising=False,
+    )
+    monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {})
+    monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
+    monkeypatch.setattr(kg_index, "cached_catalog", lambda _root: [])
+    rows: list[Any] = [object(), object()]
+    monkeypatch.setattr(
+        kg_index,
+        "iter_kg_entities",
+        lambda _root, _rows: iter(
+            [
+                (
+                    rows[0],
+                    [],
+                    [_org("acme-inc")],
+                    [AppTopic(id="topic:ai-2", label="AI again")],
+                ),
+                (rows[1], [], [_org("acme")], [AppTopic(id="topic:ai", label="AI")]),
+            ]
+        ),
+    )
+    return kg_index.build_kg_index(tmp_path)
+
+
+def test_a_written_topic_or_org_id_finds_its_canonicals_episodes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    index = _index_of_two_episodes(monkeypatch, tmp_path)
+    assert [e.row for e in index.topic_episodes("topic:ai-2")] == [
+        e.row for e in index.topic_episodes("topic:ai")
+    ]
+    assert len(index.topic_episodes("topic:ai-2")) == 2
+    assert len(index.org_episodes("org:acme-inc")) == 2
+    assert index.topic_episodes("topic:unknown") == []
+
+
+def test_a_canonical_topic_or_org_card_name_is_the_shown_label_not_the_first_written_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    index = _index_of_two_episodes(monkeypatch, tmp_path)
+    assert {t.label for e in index.episodes for t in e.topics} == {"Artificial Intelligence"}
+    assert {o.name for e in index.episodes for o in e.orgs} == {"Acme"}
+    assert index.topic_ref_by_norm["artificial intelligence"].id == "topic:ai"
+
+
+def test_the_rows_scan_of_a_topic_matches_a_written_id_and_its_canonical_alike(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from podcast_scraper.server import relational_view
+
+    index = _index_of_two_episodes(monkeypatch, tmp_path)
+    monkeypatch.setattr(relational_view, "get_kg_index", lambda _root: index)
+    row: Any = object()
+    monkeypatch.setattr(
+        relational_view,
+        "iter_kg_entities",
+        lambda _root, _rows: iter([(row, [], [], [AppTopic(id="topic:ai-2", label="AI again")])]),
+    )
+    by_alias = relational_view._topic_episodes(tmp_path, "topic:ai-2", [row])
+    by_canonical = relational_view._topic_episodes(tmp_path, "topic:ai", [row])
+    assert by_alias == by_canonical
+    [(_, _, topics)] = by_alias
+    assert [(t.id, t.label) for t in topics] == [("topic:ai", "Artificial Intelligence")]
