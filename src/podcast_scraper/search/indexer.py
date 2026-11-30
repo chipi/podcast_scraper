@@ -13,6 +13,7 @@ from typing import Any, cast, Dict, List, Mapping, Optional, Sequence, Set, Tupl
 from filelock import FileLock, Timeout
 
 from podcast_scraper import config, stage_hooks
+from podcast_scraper.document_cut import seconds_to_ms
 from podcast_scraper.grounded_insights_view import gi_read_view
 from podcast_scraper.kg.read_view import kg_read_view
 from podcast_scraper.providers.ml.model_registry import ModelRegistry
@@ -118,10 +119,14 @@ def _transcript_path(episode_root: Path, doc: Dict[str, Any]) -> Optional[Path]:
 
 
 def _seconds_ms(seg: Dict[str, Any], key_s: str, key_ms: str) -> Optional[int]:
-    for value, scale in ((seg.get(key_ms), 1), (seg.get(key_s), 1000)):
+    # Half-up, as corpus.segments stores a time (document_cut.seconds_to_ms): truncating put a
+    # chunk 1 ms early against the rows' build.
+    for value, scale in ((seg.get(key_ms), 0.001), (seg.get(key_s), 1)):
         try:
             if value is not None:
-                return int(float(value) * scale)
+                ms = seconds_to_ms(float(value) * scale)
+                if ms is not None:
+                    return ms
         except (TypeError, ValueError):
             continue
     return None

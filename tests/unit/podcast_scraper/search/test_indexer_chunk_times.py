@@ -13,7 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from podcast_scraper.search.indexer import _collect_docs_for_episode
+from podcast_scraper.document_cut import seconds_to_ms
+from podcast_scraper.search.indexer import _collect_docs_for_episode, body_timestamps
 
 pytestmark = pytest.mark.unit
 
@@ -80,3 +81,15 @@ def test_every_chunk_is_timed_from_the_segments_it_spans(tmp_path: Path, adfree_
 def test_no_timed_transcript_no_invented_time(tmp_path: Path) -> None:
     meta, doc = _episode(tmp_path, with_segments=False)
     assert all(ch["timestamp_start_ms"] is None for ch in _chunks(tmp_path, meta, doc))
+
+
+def test_a_segments_seconds_are_rounded_half_up_as_the_rows_store_them() -> None:
+    """``1.0005`` s is 1001 ms in ``corpus.segments`` (``seconds_to_ms``); the index built from
+    files truncated it to 1000, so a chunk's start differed by 1 ms between the two builds."""
+    segments = [
+        {"text": "one two", "start": 1.0005, "end": 2.9996},
+        {"text": "three", "start_ms": 3000.5, "end_ms": 4000},
+    ]
+    stamps = body_timestamps("one two three", segments) or []
+    assert [(s["start_ms"], s["end_ms"]) for s in stamps] == [(1001, 3000), (3001, 4000)]
+    assert stamps[0]["start_ms"] == seconds_to_ms(1.0005)
