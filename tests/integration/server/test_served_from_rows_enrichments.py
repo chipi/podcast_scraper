@@ -32,6 +32,8 @@ ENRICHERS = [
     "topic_cooccurrence_corpus",
 ]
 VOICES = {"person:speaker-01", "person:speaker-02", "person:speaker-03"}
+#: The storyline groupings file: kept as the cluster build with its envelope, not as an output.
+STORYLINES = "topic_theme_clusters"
 
 
 def _instant(value: str) -> datetime:
@@ -53,6 +55,9 @@ def _served(monkeypatch: pytest.MonkeyPatch, rows: bool, root: Path) -> Dict[str
             for e in ENRICHERS
         }
         got["list"] = client.get("/api/corpus/enrichments", params={"path": str(root)})
+        got[STORYLINES] = client.get(
+            f"/api/corpus/enrichments/{STORYLINES}", params={"path": str(root)}
+        )
         got["signals"] = read_corpus_signals(root, set(ENRICHERS))
     return got
 
@@ -87,9 +92,24 @@ def test_the_envelopes_served_from_rows_are_the_files_with_the_corpus_dir_absent
         assert _instant(r["computed_at"]) == _instant(f["computed_at"])
         assert r["data"] == f["data"], e
 
+    # The operator route answers for the storyline file too (review of #2721, item 2).
+    assert rows[STORYLINES].status_code == files[STORYLINES].status_code == 200, rows[
+        STORYLINES
+    ].text
+    r, f = rows[STORYLINES].json(), files[STORYLINES].json()
+    assert (r.get("enricher_id"), r.get("status")) == (f.get("enricher_id"), f.get("status"))
+    assert len(r["data"]["clusters"]) == len(f["data"]["clusters"])
+
     listed = {i["enricher_id"]: i for i in rows["list"].json()["enrichments"]}
-    assert set(listed) == set(ENRICHERS)
-    assert all(i["size_bytes"] > 0 and i["produced_by_latest_run"] is None for i in listed.values())
+    listed_files = {i["enricher_id"]: i for i in files["list"].json()["enrichments"]}
+    assert set(listed) == set(ENRICHERS) | {STORYLINES}
+    assert all(i["size_bytes"] > 0 for i in listed.values())
+    # Freshness is the newest enrichment_runs row's, as the file listing reads run_summary.json
+    # (review of #2721, item 3).
+    assert {e: listed[e]["produced_by_latest_run"] for e in listed} == {
+        e: listed_files[e]["produced_by_latest_run"] for e in listed
+    }
+    assert any(i["produced_by_latest_run"] is not None for i in listed.values())
 
     assert set(rows["signals"]) == set(files["signals"]) == set(ENRICHERS)
     for e in ENRICHERS:

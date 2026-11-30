@@ -195,20 +195,31 @@ def list_corpus_enrichments(
 
 
 def _list_from_rows(root: Path) -> dict[str, Any]:
-    """Served from rows, each enricher with a published corpus build, as its reassembled envelope.
-    ``schema_version`` is not kept by any row (None), and with no run summary in rows yet
-    ``produced_by_latest_run`` is unknown (None)."""
+    """Served from rows, each enricher with a published corpus build and the storyline file (the
+    cluster build's kept envelope), as their reassembled envelopes, in enricher id order.
+    ``schema_version`` is not kept by any row (None); ``produced_by_latest_run`` is read from the
+    newest ``enrichment_runs`` row's summary (``read_run_summary``), as the file listing reads
+    ``run_summary.json``."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.enrichment_envelopes import corpus_enricher_ids
-    from podcast_scraper.server.corpus_access import _envelope_from_rows, rows_envelope_id
+    from podcast_scraper.enrichment.run_summary import read_run_summary
+    from podcast_scraper.server.corpus_access import (
+        _served_envelope,
+        rows_envelope_id,
+        STORYLINES_RELPATH,
+    )
 
     with read_connection(corpus_ro_engine()) as conn:
         ids = corpus_enricher_ids(conn)
+    summary = read_run_summary(root)
+    latest_run_ids = _enricher_ids_from_summary(summary) if summary is not None else None
+    relpaths = {
+        e: f"enrichments/{e}.json" for e in ids if rows_envelope_id(f"enrichments/{e}.json")
+    }
+    relpaths[Path(STORYLINES_RELPATH).stem] = STORYLINES_RELPATH
     items: list[dict[str, Any]] = []
-    for enricher_id in ids:
-        if rows_envelope_id(f"enrichments/{enricher_id}.json") is None:
-            continue
-        envelope = _envelope_from_rows(root, enricher_id)
+    for enricher_id in sorted(relpaths):
+        _served, envelope = _served_envelope(root, relpaths[enricher_id])
         if envelope is None:
             continue
         items.append(
@@ -219,7 +230,9 @@ def _list_from_rows(root: Path) -> dict[str, Any]:
                 "file": f"{enricher_id}.json",
                 "size_bytes": len(json.dumps(envelope, ensure_ascii=False).encode("utf-8")),
                 "computed_at": envelope.get("computed_at"),
-                "produced_by_latest_run": None,
+                "produced_by_latest_run": (
+                    None if latest_run_ids is None else enricher_id in latest_run_ids
+                ),
             }
         )
     return {"enrichments": items}
@@ -255,12 +268,13 @@ def get_corpus_enrichment(
     if not re.match(_ENRICHER_ID_PATTERN, enricher_id):
         raise HTTPException(status_code=400, detail="invalid enricher_id")
     root = _resolve_corpus(request, path)
-    from podcast_scraper.db.settings import corpus_served_from_rows
-    from podcast_scraper.server.corpus_access import _envelope_from_rows, rows_envelope_id
+    from podcast_scraper.server.corpus_access import _served_envelope
 
-    kept = rows_envelope_id(f"enrichments/{enricher_id}.json")
-    if kept is not None and corpus_served_from_rows():
-        from_rows = _envelope_from_rows(root, kept)
+    # Served from rows: an enrichment output's envelope or the storyline file's (kept with the
+    # cluster build); anything the import keeps as a file (bookkeeping, topic_similarity) is read
+    # as a file below.
+    served, from_rows = _served_envelope(root, f"enrichments/{enricher_id}.json")
+    if served:
         if from_rows is None:
             raise HTTPException(status_code=404, detail=f"no published build of {enricher_id}")
         return _spelled(root, enricher_id, from_rows)
