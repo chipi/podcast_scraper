@@ -126,6 +126,11 @@ EPISODE_ALTERNATES: dict[str, tuple[str, str, str]] = {
     ),
 }
 
+#: An episode whose ONLY file is a video (Round Table China lists a ``video/mp4`` enclosure and no
+#: audio): its enclosure is the MP4 under ``tests/fixtures/alternates/<version>``, not the MP3.
+#: The MP4's sound is the MP3's, so the duration and the transcript still hold.
+EPISODE_VIDEO_ENCLOSURE: dict[str, str] = {"p09_e01": "p09_e01.mp4"}
+
 EPISODE_LICENCE: dict[str, tuple[str, str]] = {
     "p05_e05": ("cc-by-4.0", "https://creativecommons.org/licenses/by/4.0/"),
 }
@@ -336,8 +341,7 @@ def _render_feed(
             f'      <guid isPermaLink="false">{episode_id}</guid>',
             f"      <pubDate>{pub_date}</pubDate>",
             f"      <description>{_esc(description)}</description>",
-            f'      <enclosure url="/audio/{episode_id}.mp3" '
-            f'length="{audio.stat().st_size}" type="audio/mpeg"/>',
+            _enclosure_line(episode_id, audio, alternates_dir),
             # Advertise the .vtt twin that sits next to the audio. Without it a run
             # over these feeds takes the ASR path or, with transcribe_missing=false,
             # logs "no transcript for: <title>" and produces NOTHING — which is how
@@ -355,6 +359,17 @@ def _render_feed(
 
     lines += ["  </channel>", "</rss>", ""]
     return "\n".join(lines)
+
+
+def _enclosure_line(episode_id: str, audio: Path, alternates_dir: Path) -> str:
+    video = EPISODE_VIDEO_ENCLOSURE.get(episode_id)
+    if video:
+        size = (alternates_dir / video).stat().st_size
+        return f'      <enclosure url="/alternates/{video}" length="{size}" type="video/mp4"/>'
+    return (
+        f'      <enclosure url="/audio/{episode_id}.mp3" '
+        f'length="{audio.stat().st_size}" type="audio/mpeg"/>'
+    )
 
 
 def _alternate_lines(

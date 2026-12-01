@@ -3032,6 +3032,10 @@ class AppPodcastItem(BaseModel):
     description: str | None = Field(default=None, description="Show description/blurb when known.")
     category: str | None = Field(default=None, description="Podcast category/genre if known.")
     episode_count: int = Field(ge=0, default=0, description="Episodes available for this show.")
+    has_video: bool = Field(
+        default=False,
+        description="Whether any episode's feed item lists a video beside its audio (PRD-049 FR1).",
+    )
     authors: list[str] = Field(
         default_factory=list,
         description="Feed-level author/host names from the RSS channel (#2043); empty when absent.",

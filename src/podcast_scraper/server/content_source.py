@@ -219,7 +219,7 @@ def row_to_summary(corpus_root: Path, row: CatalogEpisodeRow) -> AppEpisodeSumma
         has_moments=has_moments,
         has_kg=row.has_kg,
         has_bridge=row.has_bridge,
-        has_video=alternate_sources(row.episode_alternates_json, None)[1],
+        has_video=alternate_sources(row.episode_alternates_json, row.episode_media_type)[1],
     )
 
 

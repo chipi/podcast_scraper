@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the fixture episodes' alternate files (``podcast:alternateEnclosure``, RFC-136; PRD-049).
 
-Three shapes the corpus feeds carry (feed scan 2026-11-30), one fixture episode each:
+The shapes the corpus feeds carry (feed scan 2026-11-30), one fixture episode each:
 
 - ``p09_e04_low.mp3``: a 28 kbps copy of ``p09_e04`` (BizNews, The Business of Africa: a "Low
   quality" file beside the standard one). Mono, so it is smaller and audibly not the same file.
@@ -9,6 +9,8 @@ Three shapes the corpus feeds carry (feed scan 2026-11-30), one fixture episode 
   alternate).
 - ``p09_e02.m3u8`` and its ``p09_e02_NNN.ts`` segments: an HLS video stream of ``p09_e02`` (The
   Every Podcast: ``application/x-mpegURL``, "HLS Video Stream").
+- ``p09_e01.mp4``: ``p09_e01``'s only file, its enclosure (Round Table China lists only the video,
+  ``video/mp4``, and no audio file). It lives here, not under ``audio/``, because it is not one.
 
 The picture is ffmpeg's test pattern over the episode's own fixture audio, so the sound and the
 transcript keep the episode's clock. Every encode is bit-exact: the same ffmpeg writes the same
@@ -97,9 +99,15 @@ def main() -> int:
             str(OUT / "p09_e04_low.mp3"),
         ]
     )
-    _ffmpeg(
-        [*_video_args(AUDIO / "p09_e03.mp3"), "-movflags", "+faststart", str(OUT / "p09_e03.mp4")]
-    )
+    for episode in ("p09_e03", "p09_e01"):
+        _ffmpeg(
+            [
+                *_video_args(AUDIO / f"{episode}.mp3"),
+                "-movflags",
+                "+faststart",
+                str(OUT / f"{episode}.mp4"),
+            ]
+        )
     for old in OUT.glob("p09_e02*"):
         old.unlink()
     _ffmpeg(

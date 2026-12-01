@@ -387,3 +387,6 @@ def test_a_card_says_whether_the_episode_has_video(tmp_path: Path) -> None:
     assert card([low, hls]).has_video is True
     assert card([low]).has_video is False
     assert card(None).has_video is False
+    # Round Table China: the enclosure itself is the video, and there are no alternates.
+    only_video = replace(_row(), episode_media_type="video/mp4")
+    assert row_to_summary(tmp_path, only_video).has_video is True

@@ -1,8 +1,8 @@
 {
   "content": {
     "media_id": "sha256:p09-e01",
-    "media_type": "audio/mpeg",
-    "media_url": "/audio/p09_e01.mp3",
+    "media_type": "video/mp4",
+    "media_url": "/alternates/p09_e01.mp4",
     "transcript_file_path": "transcripts/p09_e01.txt",
     "transcript_source": "synthetic-app-validation-corpus"
   },

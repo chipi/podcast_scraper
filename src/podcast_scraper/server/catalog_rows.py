@@ -121,6 +121,7 @@ def catalog_row(item: Mapping[str, Any]) -> Optional[CatalogEpisodeRow]:
         ),
         podcast_ns_tags=tuple(tag_names(attrs.get("podcast_ns"))),
         episode_alternates_json=alternates_json(attrs.get("podcast_ns")),
+        episode_media_type=_text(attrs, "media_type"),
         published_at=utc_iso(item["published_at"]) if item.get("published_at") else None,
         item_id=item.get("item_id"),
         has_transcript=bool(item.get("has_transcript")),

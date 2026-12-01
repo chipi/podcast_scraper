@@ -243,6 +243,12 @@ def alternates_json(block: Any) -> Optional[str]:
     return json.dumps(alternates, ensure_ascii=False, sort_keys=True)
 
 
+def _episode_media_type(doc: dict[str, Any]) -> Optional[str]:
+    content = doc.get("content")
+    mime = content.get("media_type") if isinstance(content, dict) else None
+    return mime.strip() if isinstance(mime, str) and mime.strip() else None
+
+
 def _episode_alternates(doc: dict[str, Any]) -> Optional[str]:
     episode = doc.get("episode")
     return alternates_json(episode.get("podcast_ns") if isinstance(episode, dict) else None)
@@ -392,6 +398,9 @@ class CatalogEpisodeRow:
     podcast_ns_tags: tuple[str, ...] = ()
     #: The item's ``podcast:alternateEnclosure`` list (RFC-136 typed fields) as JSON, or None.
     episode_alternates_json: Optional[str] = None
+    #: The enclosure's MIME type (``content.media_type``), or None: ``video/*`` when the episode's
+    #: only file is a video (PRD-049 FR1; Round Table China).
+    episode_media_type: Optional[str] = None
     #: The full publish instant, ISO 8601 UTC with ``Z`` (``publish_date`` is its UTC day), or
     #: None when the metadata stores no time of day (operator, 2026-11-26: UTC in the data, local
     #: time only on display).
@@ -528,6 +537,7 @@ def build_catalog_rows(
                 feed_podcast_ns_json=_feed_podcast_ns(doc),
                 podcast_ns_tags=_episode_podcast_ns_tags(doc),
                 episode_alternates_json=_episode_alternates(doc),
+                episode_media_type=_episode_media_type(doc),
             )
         )
     rows.sort(key=lambda r: r.sort_key())
@@ -643,6 +653,7 @@ def build_catalog_rows_cumulative(
                 feed_podcast_ns_json=_feed_podcast_ns(doc),
                 podcast_ns_tags=_episode_podcast_ns_tags(doc),
                 episode_alternates_json=_episode_alternates(doc),
+                episode_media_type=_episode_media_type(doc),
             )
         )
 
@@ -768,6 +779,7 @@ def catalog_row_for_metadata_path(
         feed_podcast_ns_json=_feed_podcast_ns(doc),
         podcast_ns_tags=_episode_podcast_ns_tags(doc),
         episode_alternates_json=_episode_alternates(doc),
+        episode_media_type=_episode_media_type(doc),
     )
 
 
@@ -816,9 +828,17 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
                 "licence_history": [],
                 "podcast_ns": None,
                 "podcast_ns_episode_tags": {},
+                "has_video": False,
             },
         )
         bucket["episode_count"] = int(bucket["episode_count"]) + 1
+        # PRD-049 FR1: a show with video says so on its page; any episode with a video will do.
+        if not bucket["has_video"] and (row.episode_alternates_json or row.episode_media_type):
+            from podcast_scraper.server.app_audio_bridge import alternate_sources
+
+            bucket["has_video"] = alternate_sources(
+                row.episode_alternates_json, row.episode_media_type
+            )[1]
         if bucket["display_title"] is None and row.feed_title:
             bucket["display_title"] = row.feed_title
         if bucket["image_url"] is None and row.feed_image_url:
