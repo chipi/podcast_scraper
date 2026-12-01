@@ -324,7 +324,7 @@ def test_every_reader_names_the_first_quotes_speaker(conn: Connection) -> None: 
         .all()
     )
     assert speakers == ["person:ann"]
-    ranked = dict(
+    ranked: dict[str, int] = dict(
         conn.execute(
             text(
                 "SELECT p.natural_id, r.insights FROM corpus.person_rankings r"

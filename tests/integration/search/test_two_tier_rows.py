@@ -868,7 +868,7 @@ def test_the_build_stores_the_interest_index_the_file_build_writes_by_canonical_
             overlap_tokens=DEFAULT_OVERLAP_TOKENS,
             metadata_relative_path=path.relative_to(root).as_posix(),
         ):
-            canonical = {"person:ann-b": "person:ann"}.get(meta.get("source_id"))
+            canonical = {"person:ann-b": "person:ann"}.get(str(meta.get("source_id")))
             metas[doc_id] = {**meta, "source_id": canonical} if canonical else meta
     expected = build_interest_index(metas)
     assert set(expected) == {"person:ann", "topic:trails"}

@@ -508,7 +508,7 @@ def _collect_root_run_dirs(root_normed: str, collect: "Callable[[str], None]") -
 def _served_path(meta_path: Path) -> bool:
     """Whether ``corpus_rows.served_for`` serves the item this metadata file states; an unreadable
     file is kept, as :func:`dedupe_metadata_paths_newest_run_per_episode` keeps one."""
-    from podcast_scraper.db.corpus_rows import served_for, SERVED
+    from podcast_scraper.db.corpus_rows import SERVED, served_for
 
     try:
         text = meta_path.read_text(encoding="utf-8")
