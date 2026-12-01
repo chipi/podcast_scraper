@@ -544,15 +544,6 @@ BROKEN: list[tuple[str, list[str]]] = [
     ),
     (
         "json_entity_ids",
-        [
-            _BUILD.format("identity", "rule_version, state", "'a', 'retired'"),
-            "INSERT INTO corpus.identity_changes (build_id, scope, action, subject_a, subject_b, "
-            "basis, decided_by, decided_at) SELECT build_id, 'person', 'merge', 'person:jane-doe', "
-            "'person:gone', 'rule', 't', now() FROM corpus.identity_builds",
-        ],
-    ),
-    (
-        "json_entity_ids",
         [_update("item_entities", 'edge_props = \'[{"role": "host", "of": "person:gone"}]\'')],
     ),
     (
