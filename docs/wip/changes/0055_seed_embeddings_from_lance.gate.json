@@ -23,15 +23,15 @@
   "clone": "postgresql+psycopg://podcast:***@127.0.0.1:33224/podcast_test_gate0055",
   "code": {
     "dirty": false,
-    "sha": "57bc42a387c65fc6bc8f2e5f93a07167cb491bb3"
+    "sha": "e5151aa7f37e0547785a57e330fb497c4f788a54"
   },
-  "code_digest": "6d89a98124b4197606bfb447e05c26ba65e6975d04552e4cd23a470be8b9ef53",
+  "code_digest": "e1cf43a0133be4a9a752fa3cf1a6cb8b196826553c73b7d15afe4e6bb23ccaa3",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-11-30T23:34:12Z",
+  "measured_at": "2026-12-01T00:36:49Z",
   "migration": "0055_seed_embeddings_from_lance",
   "plan": [
     {

@@ -71,6 +71,22 @@ def test_a_second_run_reuses_the_stored_image(tmp_path: Path) -> None:
     assert hashlib.sha256(JPEG).hexdigest() in stored[0].name
 
 
+def test_with_an_assets_root_the_art_and_its_downscales_land_there_not_in_the_corpus(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Plan row 14: once the binaries live outside the corpus dir, a run writes its art into the
+    assets root's store, under the same ref, and the corpus dir holds none."""
+    assets = tmp_path / "assets"
+    monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(assets))
+    cfg, run_dir = _corpus_run(tmp_path / "corpus", "run_a")
+    rel = _download(artwork_store_root(cfg, run_dir))
+    assert rel.startswith(".podcast_scraper/corpus-art/sha256/")
+    stored = assets / "corpus-art" / rel.split("corpus-art/", 1)[1]
+    assert stored.read_bytes() == JPEG
+    assert _verified_artwork_relpath((tmp_path / "corpus").resolve(), rel) == rel
+    assert not list((tmp_path / "corpus").rglob("*.jpg"))
+
+
 def test_a_run_outside_any_corpus_keeps_its_own_dir(tmp_path: Path) -> None:
     """No corpus layout → nothing to share; the run dir stays the root it always was."""
     cfg = config.Config(rss_url=FEED_URL, output_dir=str(tmp_path / "out"))

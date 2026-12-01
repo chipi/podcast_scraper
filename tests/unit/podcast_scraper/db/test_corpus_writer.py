@@ -1364,3 +1364,65 @@ def test_a_reprocessed_item_moves_the_newest_processing_time(
     doc["processing"] = {"processing_timestamp": "2026-11-29T04:00:00Z"}
     sync_episode(_metadata(tmp_path, "item:r", doc), None)
     assert newest_item_ingested_at(conn) == datetime(2026, 11, 29, 4, tzinfo=timezone.utc)
+
+
+ART = ".podcast_scraper/corpus-art/sha256/aa/bb/" + "a" * 64 + ".jpg"
+FEED_ART = ".podcast_scraper/corpus-art/sha256/cc/dd/" + "c" * 64 + ".png"
+
+
+def _art_episode(tmp_path: Path) -> tuple[Path, dict]:
+    run = tmp_path / "corpus" / "feeds" / "rss_art" / "run_1" / "metadata"
+    run.mkdir(parents=True)
+    doc = _doc("item:art", image_local_relpath=ART)
+    doc["feed"]["image_local_relpath"] = FEED_ART
+    meta = run / "item_art.metadata.json"
+    meta.write_text(json.dumps(doc), encoding="utf-8")
+    return meta, doc
+
+
+def _stored(store: Path, ref: str, body: bytes) -> None:
+    path = store / ref.split("corpus-art/", 1)[1]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(body)
+
+
+@pytest.mark.parametrize("placed", [False, True], ids=["corpus-store", "assets-root"])
+def test_a_sync_registers_the_art_the_run_stored(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    placed: bool,
+) -> None:
+    """Art the metadata stage stored is the item's and its source's registered asset once the
+    item is synced, so it shows without re-running import-assets (plan row 14): in the corpus's
+    store, or the assets root's once the setting is set."""
+    from podcast_scraper.db import intents
+
+    meta, doc = _art_episode(tmp_path)
+    if placed:
+        monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(tmp_path / "assets"))
+        store = tmp_path / "assets" / "corpus-art"
+    else:
+        monkeypatch.delenv("PODCAST_ASSETS_ROOT", raising=False)
+        store = tmp_path / "corpus" / ".podcast_scraper" / "corpus-art"
+    _stored(store, ART, b"episode")
+    _stored(store, FEED_ART, b"feed")
+    assert sync_episode(meta, None) == "no_files"
+    item = _row(conn, "content_items", "item:art")
+    source = _row(conn, "sources", _source_of(doc))
+    episode = intents.owner_assets(conn, "item", "artwork", [item["item_id"]])
+    feed = intents.owner_assets(conn, "source", "artwork", [source["source_id"]])
+    assert episode[item["item_id"]]["path"] == "corpus-art/" + ART.split("corpus-art/", 1)[1]
+    assert feed[source["source_id"]]["path"] == "corpus-art/" + FEED_ART.split("corpus-art/", 1)[1]
+    assert item["artwork_asset_id"] is not None and source["artwork_asset_id"] is not None
+
+
+def test_art_the_run_did_not_store_is_not_registered(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, doc = _art_episode(tmp_path)
+    assert sync_episode(meta, None) == "no_files"
+    assert _row(conn, "content_items", "item:art")["artwork_asset_id"] is None
+    assert _row(conn, "sources", _source_of(doc))["artwork_asset_id"] is None
+    assert conn.execute(text("SELECT count(*) FROM corpus.assets")).scalar_one() == 0

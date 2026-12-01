@@ -449,6 +449,10 @@ BROKEN: list[tuple[str, list[str]]] = [
             _update("item_entities", "content_type = 'news_article'"),
         ],
     ),
+    (
+        "news_mineable_only_false",
+        [_update("content_items", """type_attrs = type_attrs || '{"mineable": true}'""")],
+    ),
     ("cluster_member_positions", [_update("cluster_members", "position = NULL")]),
     (
         "cluster_member_positions",
@@ -559,7 +563,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 17
+    assert len(set(NAMES)) == len(NAMES) == 18
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS

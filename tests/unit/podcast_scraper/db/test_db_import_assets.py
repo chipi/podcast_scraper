@@ -1,0 +1,274 @@
+"""The corpus's binaries copied to the assets root and registered as ``corpus.assets`` rows
+(db.importers.corpus_assets, plan row 14)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Iterator
+
+import pytest
+from sqlalchemy import insert, select, text
+from sqlalchemy.engine import Connection
+
+from podcast_scraper.db import intents
+from podcast_scraper.db.corpus_entities import entity_row
+from podcast_scraper.db.importers.corpus_assets import asset_path, import_assets
+from podcast_scraper.db.importers.corpus_items import import_corpus
+from podcast_scraper.db.schema import entities, sources
+from podcast_scraper.publishers import Registry
+from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import conn as _conn  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_intents import _statements
+
+FEED_ART = ".podcast_scraper/corpus-art/sha256/aa/bb/" + "a" * 64 + ".jpg"
+EPISODE_ART = ".podcast_scraper/corpus-art/sha256/cc/dd/" + "c" * 64 + ".png"
+THUMB = ".podcast_scraper/corpus-art/derived/thumb/" + "a" * 64 + ".jpg"
+
+
+@pytest.fixture
+def conn(_conn: Connection) -> Iterator[Connection]:  # noqa: F811
+    yield _conn
+    _conn.rollback()
+
+
+def _file(root: Path, relpath: str, body: bytes) -> None:
+    path = root / relpath
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(body)
+
+
+def _corpus(tmp_path: Path, conn: Connection) -> Path:
+    root = tmp_path / "corpus"
+    doc: dict[str, Any] = _episode(image_local_relpath=EPISODE_ART)
+    doc["feed"]["image_local_relpath"] = FEED_ART
+    run = root / "feeds" / "rss_example" / "run_20261101-000000" / "metadata"
+    run.mkdir(parents=True)
+    (run / "0001 - One.metadata.json").write_text(json.dumps(doc), "utf-8")
+    _file(root, FEED_ART, b"feed art")
+    _file(root, EPISODE_ART, b"episode art")
+    _file(root, THUMB, b"thumb")
+    _file(root, "enrichments/person_images/ann.png", b"ann")
+    _file(root, "enrichments/person_images/ann.image.json", b'{"ext": "png", "artist": "A"}')
+    _file(root, "enrichments/org_logos/acme.svg", b"<svg/>")
+    _file(root, "enrichments/org_logos/acme.meta.json", b'{"ext": "svg", "license": "PD"}')
+    report = import_corpus(conn, root, registry=Registry(publishers=()))
+    assert report.refused == []
+    conn.execute(insert(entities).values([entity_row("person:ann", "Ann")]))
+    conn.execute(insert(entities).values([entity_row("org:acme", "Acme")]))
+    return root
+
+
+def _rows(conn: Connection) -> dict[tuple[str, str], tuple[str, str, dict[str, Any]]]:
+    found = conn.execute(
+        text("SELECT owner_kind, role, path, content_type, attrs FROM corpus.assets")
+    ).all()
+    return {(r.owner_kind, r.role): (r.path, r.content_type, r.attrs) for r in found}
+
+
+def test_the_binaries_are_copied_and_each_owner_gets_its_row(
+    conn: Connection, tmp_path: Path
+) -> None:
+    root = _corpus(tmp_path, conn)
+    assets = tmp_path / "assets"
+    written = import_assets(conn, root, assets)
+    assert (written.copied, written.present, written.rows, written.refused) == (5, 0, 4, [])
+    assert (written.sources_linked, written.items_linked) == (1, 1)
+    assert _rows(conn) == {
+        ("source", "artwork"): (asset_path(FEED_ART), "image/jpeg", {}),
+        ("item", "artwork"): (asset_path(EPISODE_ART), "image/png", {}),
+        ("entity", "photo"): ("person_images/ann.png", "image/png", {"ext": "png", "artist": "A"}),
+        ("entity", "logo"): (
+            "org_logos/acme.svg",
+            "image/svg+xml",
+            {"ext": "svg", "license": "PD"},
+        ),
+    }
+    assert (assets / str(asset_path(FEED_ART))).read_bytes() == b"feed art"
+    assert (assets / "corpus-art/derived/thumb" / ("a" * 64 + ".jpg")).read_bytes() == b"thumb"
+    # The sidecars are rows, not files; the corpus keeps every source file.
+    assert sorted(p.name for p in (assets / "person_images").iterdir()) == ["ann.png"]
+    assert (root / FEED_ART).read_bytes() == b"feed art"
+    linked = conn.execute(select(sources.c.artwork_asset_id)).scalar_one()
+    assert (
+        linked
+        == conn.execute(
+            text("SELECT asset_id FROM corpus.assets WHERE owner_kind = 'source'")
+        ).scalar_one()
+    )
+
+
+def test_a_second_import_copies_nothing_and_keeps_the_rows(
+    conn: Connection, tmp_path: Path
+) -> None:
+    root = _corpus(tmp_path, conn)
+    assets = tmp_path / "assets"
+    import_assets(conn, root, assets)
+    before = conn.execute(text("SELECT asset_id, path FROM corpus.assets ORDER BY 1")).all()
+    again = import_assets(conn, root, assets)
+    assert (again.copied, again.present, again.rows, again.refused) == (0, 5, 4, [])
+    assert conn.execute(text("SELECT asset_id, path FROM corpus.assets ORDER BY 1")).all() == before
+
+
+def test_a_different_file_at_the_destination_is_refused_not_overwritten(
+    conn: Connection, tmp_path: Path
+) -> None:
+    root = _corpus(tmp_path, conn)
+    assets = tmp_path / "assets"
+    # The size of b"ann": only the sha256 tells them apart.
+    _file(assets, "person_images/ann.png", b"bob")
+    written = import_assets(conn, root, assets)
+    assert written.refused == [
+        (
+            "enrichments/person_images/ann.png",
+            f"{assets}/person_images/ann.png exists with other content",
+        ),
+        ("enrichments/person_images/ann.png", "person_images/ann.png is not copied"),
+    ]
+    assert (assets / "person_images/ann.png").read_bytes() == b"bob"
+    assert ("entity", "photo") not in _rows(conn)
+
+
+def test_what_cannot_be_registered_is_refused_and_listed(conn: Connection, tmp_path: Path) -> None:
+    root = _corpus(tmp_path, conn)
+    (root / EPISODE_ART).unlink()
+    _file(root, "enrichments/person_images/nobody.jpg", b"x")
+    _file(root, "enrichments/person_images/two.jpg", b"x")
+    _file(root, "enrichments/person_images/two.png", b"y")
+    # Two binaries, and the sidecar names one: that one is the slug's.
+    _file(root, "enrichments/person_images/bob.jpg", b"x")
+    _file(root, "enrichments/person_images/bob.webp", b"y")
+    _file(root, "enrichments/person_images/bob.image.json", b'{"ext": "webp"}')
+    _file(root, "enrichments/org_logos/acme.meta.json", b"[not an object]")
+    written = import_assets(conn, root, tmp_path / "assets")
+    item_id = conn.execute(text("SELECT item_id FROM corpus.content_items")).scalar_one()
+    assert sorted(written.refused) == sorted(
+        [
+            (f"item:{item_id}", f"{asset_path(EPISODE_ART)} is not copied"),
+            ("enrichments/person_images/two", "2 binaries and no sidecar naming one"),
+            ("enrichments/org_logos/acme.svg", "acme.meta.json is not a JSON object"),
+        ]
+    )
+    # No owner, so no surface can show them: listed, not refused.
+    assert written.skipped == [
+        ("enrichments/person_images/bob.webp", "no entity person:bob"),
+        ("enrichments/person_images/nobody.jpg", "no entity person:nobody"),
+    ]
+    assert set(_rows(conn)) == {("source", "artwork"), ("entity", "photo")}
+
+
+def _merge(conn: Connection, a: str, b: str, action: str = "merge") -> None:
+    build_id = conn.execute(
+        text(
+            "INSERT INTO corpus.identity_builds (rule_version, state) VALUES ('t', 'built') "
+            "RETURNING build_id"
+        )
+    ).scalar_one()
+    scope = {"person": "person", "org": "organisation"}[a.split(":")[0]]
+    conn.execute(
+        text(
+            "INSERT INTO corpus.identity_changes (build_id, scope, action, subject_a, subject_b,"
+            " basis, decided_by, decided_at) VALUES (:b, :s, :a, :x, :y, 'rule', 't', now())"
+        ),
+        {"b": build_id, "s": scope, "a": action, "x": a, "y": b},
+    )
+
+
+def test_a_slug_with_no_entity_takes_the_one_entity_of_its_kind_it_was_merged_into(
+    conn: Connection, tmp_path: Path
+) -> None:
+    root = _corpus(tmp_path, conn)
+    conn.execute(insert(entities).values([entity_row("person:cy", "Cy")]))
+    conn.execute(insert(entities).values([entity_row("person:dee", "Dee")]))
+    conn.execute(insert(entities).values([entity_row("person:fair", "Fair")]))
+    conn.execute(insert(entities).values([entity_row("person:cee", "Cee")]))
+    conn.execute(
+        text(
+            "UPDATE corpus.entities SET canonical_id = (SELECT entity_id FROM corpus.entities"
+            " WHERE natural_id = 'person:cy') WHERE natural_id = 'person:cee'"
+        )
+    )
+    # Merged with cee (the slug on either side of the decision), an alias of cy: the photo is
+    # the canonical's, and cy has none of its own.
+    _file(root, "enrichments/person_images/cyrus.jpg", b"cyrus")
+    _merge(conn, "person:cee", "person:cyrus")
+    # Merged into ann, who has her own photo: hers wins.
+    _file(root, "enrichments/person_images/annie.jpg", b"annie")
+    _merge(conn, "person:annie", "person:ann")
+    # Merged into two people: no guess.
+    _file(root, "enrichments/person_images/twin.jpg", b"twin")
+    _merge(conn, "person:twin", "person:dee")
+    _merge(conn, "person:twin", "person:cy")
+    # A rejected merge is no merge.
+    _file(root, "enrichments/person_images/rex.jpg", b"rex")
+    _merge(conn, "person:rex", "person:dee", action="reject")
+    # Never across kinds: an org's logo is not a person's photo.
+    _file(root, "enrichments/org_logos/fair.png", b"fair")
+    _merge(conn, "org:fair", "person:fair")
+    written = import_assets(conn, root, tmp_path / "assets")
+    assert (written.merged, written.refused) == (1, [])
+    assert written.skipped == [
+        (
+            "enrichments/person_images/annie.jpg",
+            "no entity person:annie; the entity it was merged into has its own photo",
+        ),
+        ("enrichments/person_images/rex.jpg", "no entity person:rex"),
+        ("enrichments/person_images/twin.jpg", "no entity person:twin; its merges name 2 entities"),
+        ("enrichments/org_logos/fair.png", "no entity org:fair"),
+    ]
+    photos = intents.entity_assets(conn, "photo", ["person:cy", "person:ann", "person:fair"])
+    assert {k: v["path"] for k, v in photos.items()} == {
+        "person:cy": "person_images/cyrus.jpg",
+        "person:ann": "person_images/ann.png",
+    }
+
+
+def test_a_dry_run_copies_nothing_and_registers_what_the_copy_would_allow(
+    conn: Connection, tmp_path: Path
+) -> None:
+    root = _corpus(tmp_path, conn)
+    assets = tmp_path / "assets"
+    written = import_assets(conn, root, assets, dry_run=True)
+    assert (written.copied, written.rows, written.refused) == (5, 4, [])
+    assert not assets.exists()
+
+
+def test_the_readers_get_an_owners_asset_in_one_statement(conn: Connection, tmp_path: Path) -> None:
+    import_assets(conn, _corpus(tmp_path, conn), tmp_path / "assets")
+    source_id = conn.execute(select(sources.c.source_id)).scalar_one()
+    with _statements(conn) as seen:
+        art = intents.owner_assets(conn, "source", "artwork", [source_id, source_id + 1])
+    assert len(seen) == 1
+    assert art == {
+        source_id: {"path": asset_path(FEED_ART), "content_type": "image/jpeg", "attrs": {}}
+    }
+    assert intents.owner_assets(conn, "item", "artwork", [source_id + 1]) == {}
+    with _statements(conn) as seen:
+        photos = intents.entity_assets(conn, "photo", ["person:ann", "person:nobody", "org:acme"])
+    assert len(seen) == 1
+    assert photos == {
+        "person:ann": {
+            "path": "person_images/ann.png",
+            "content_type": "image/png",
+            "attrs": {"ext": "png", "artist": "A"},
+        }
+    }
+    assert set(intents.entity_assets(conn, "logo", ["org:acme"])) == {"org:acme"}
+    assert intents.owner_assets(conn, "source", "artwork", []) == {}
+    assert intents.entity_assets(conn, "photo", []) == {}
+
+
+@pytest.mark.parametrize(
+    ("relpath", "expected"),
+    [
+        (FEED_ART, "corpus-art/sha256/aa/bb/" + "a" * 64 + ".jpg"),
+        ("/" + FEED_ART, "corpus-art/sha256/aa/bb/" + "a" * 64 + ".jpg"),
+        ("enrichments/org_logos/acme.svg", "org_logos/acme.svg"),
+        (".podcast_scraper/corpus-art/../secrets", None),
+        (".podcast_scraper/corpus-artwork/x.jpg", None),
+        ("feeds/x.jpg", None),
+    ],
+)
+def test_only_a_path_inside_a_store_has_an_asset_path(relpath: str, expected: str | None) -> None:
+    assert asset_path(relpath) == expected

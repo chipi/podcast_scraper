@@ -23,10 +23,13 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from podcast_scraper.news_items import current_copies, F_TEXT_STATUS, is_shown
 from podcast_scraper.utils.utc import utc_day, utc_sort_key
+
+if TYPE_CHECKING:
+    from sqlalchemy.engine import Connection
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +68,27 @@ def _whole_text(doc: Dict[str, Any]) -> bool:
     return own.get(F_TEXT_STATUS) == "full"
 
 
+def _item_rows(doc: Dict[str, Any], paras: List[str], relative_path: str) -> List[Dict[str, Any]]:
+    """One indexable item's rows: its title, then one row per body paragraph."""
+    item_id = str(doc.get("item_id") or "")
+    title = str(doc.get("title") or "").strip()
+    texts = ([("title", title)] if title else []) + [
+        (f"p{n}", para) for n, para in enumerate(paras)
+    ]
+    return [
+        {
+            "id": f"{item_id}#{suffix}",
+            "item_id": item_id,
+            "text": text,
+            "language": str(doc.get("language") or ""),
+            # UTC with Z, so the `since` filter (text) compares UTC days.
+            "published_at": utc_sort_key(doc.get("published_at")),
+            "metadata_relative_path": relative_path,
+        }
+        for suffix, text in texts
+    ]
+
+
 def news_rows(corpus_root: Path) -> List[Dict[str, Any]]:
     """For every indexable news item, a row holding its title, then, for a whole text only, one
     row per body paragraph (no embeddings yet). The title row finds an item whose body never
@@ -74,37 +98,108 @@ def news_rows(corpus_root: Path) -> List[Dict[str, Any]]:
         doc = dict(f.doc)
         if not indexable(doc):
             continue
-        item_id = str(doc.get("item_id") or "")
-        title = str(doc.get("title") or "").strip()
         paras = _body_paragraphs(f.path) if _whole_text(doc) else []
-        texts = ([("title", title)] if title else []) + [
-            (f"p{n}", para) for n, para in enumerate(paras)
-        ]
-        for suffix, text in texts:
-            rows.append(
-                {
-                    "id": f"{item_id}#{suffix}",
-                    "item_id": item_id,
-                    "text": text,
-                    "language": str(f.doc.get("language") or ""),
-                    # UTC with Z, so the `since` filter (text) compares UTC days.
-                    "published_at": utc_sort_key(f.doc.get("published_at")),
-                    "metadata_relative_path": f.relative_path,
-                }
-            )
+        rows.extend(_item_rows(doc, paras, f.relative_path))
     return rows
 
 
+def _topic_rows(doc: Dict[str, Any], art: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """One item's ``kg_topic`` rows from its KG artifact's Topic nodes."""
+    from podcast_scraper.search.indexer import kg_topic_embed_text
+
+    item_id = str(doc.get("item_id") or "")
+    published = utc_day(doc.get("published_at")) or ""
+    rows: List[Dict[str, Any]] = []
+    for node in art.get("nodes") or []:
+        if not isinstance(node, dict) or node.get("type") != "Topic":
+            continue
+        raw_props = node.get("properties")
+        props: Dict[str, Any] = raw_props if isinstance(raw_props, dict) else {}
+        text = kg_topic_embed_text(props)
+        topic_id = str(node.get("id") or "")
+        if not text or not topic_id:
+            continue
+        rows.append(
+            {
+                "id": f"kg_topic:{item_id}:{topic_id}",
+                "text": text,
+                "show_id": str(doc.get("source_id") or ""),
+                "episode_id": item_id,
+                "doc_type": "kg_topic",
+                "source_tier": "aux",
+                "publish_date": published,
+                "source_id": topic_id,
+            }
+        )
+    return rows
+
+
+def news_topic_rows(corpus_root: Path) -> List[Dict[str, Any]]:
+    """One ``kg_topic`` row per (news item, KG Topic), the podcast rows' shape in the ``aux``
+    schema: ``episode_id`` holds the item id, ``show_id`` the news source id, ``source_id`` the
+    topic id.
+    Every item a surface may show (its current copy, :func:`current_copies`) whose ``mineable``
+    is not false. A withheld or unusable item's topics are left out at the source: the theme
+    builder copies a news-only topic's label into the theme file whatever its items' rights, so a
+    later reader of that file could otherwise show it (the database session, 2026-11-19)."""
+    latest = {
+        item_id: f for item_id, f in current_copies(corpus_root).items() if indexable(dict(f.doc))
+    }
+    rows: List[Dict[str, Any]] = []
+    for _item_id, f in sorted(latest.items()):
+        kg_path = f.path.with_name(f.path.name.replace(".metadata.json", ".kg.json"))
+        if not kg_path.is_file():
+            continue
+        try:
+            art = json.loads(kg_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        rows.extend(_topic_rows(dict(f.doc), art if isinstance(art, dict) else {}))
+    return rows
+
+
+def news_index_rows_from_rows(
+    conn: "Connection",
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """:func:`news_rows` and :func:`news_topic_rows` from the corpus rows, with no corpus dir:
+    the served news items (``intents.served_news_items``, rebuilt as their metadata by
+    ``news_items.doc_from_row``), a whole text's paragraphs (its article's segments, one a
+    paragraph: ``document_cut.paragraph_cuts``, which cuts every 11-29 snapshot body as the file
+    split does) and their KG Topic nodes (``kg_artifacts_from_rows``). Through the same row
+    builders, so the ids are the file build's; ``metadata_relative_path`` is empty, as on every
+    surface served from rows."""
+    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
+    from podcast_scraper.db.importers.corpus_documents import ARTICLE
+    from podcast_scraper.db.intents import item_segments, served_news_items
+    from podcast_scraper.news_items import doc_from_row
+
+    served = [(int(r["item_id"]), doc_from_row(r)) for r in served_news_items(conn)]
+    indexed = [(row_id, doc) for row_id, doc in served if indexable(doc)]
+    whole = [row_id for row_id, doc in indexed if _whole_text(doc)]
+    paras: Dict[int, List[str]] = {}
+    for segment in item_segments(conn, whole, kind=ARTICLE):
+        text = str(segment["text"] or "").strip()
+        if text:
+            paras.setdefault(int(segment["item_id"]), []).append(text)
+    arts = kg_artifacts_from_rows(conn, [row_id for row_id, _doc in indexed])
+    news: List[Dict[str, Any]] = []
+    topics: List[Dict[str, Any]] = []
+    for row_id, doc in indexed:
+        news.extend(_item_rows(doc, paras.get(row_id, []), ""))
+        topics.extend(_topic_rows(doc, arts.get(row_id) or {}))
+    return news, topics
+
+
 def build_news_table(
-    lance_dir: Path, corpus_root: Path, model_id: str, *, allow_download: bool
+    lance_dir: Path, rows: List[Dict[str, Any]], model_id: str, *, allow_download: bool
 ) -> int:
-    """Rebuild the ``news`` table from the corpus; returns the row count. No news drops it."""
+    """Rebuild the ``news`` table from ``rows`` (:func:`news_rows`); returns the row count. No
+    rows drops it."""
     import lancedb  # type: ignore[import-untyped]
 
     from podcast_scraper.search.two_tier_indexer import _embed
 
     db = lancedb.connect(str(lance_dir))
-    rows = news_rows(corpus_root)
     if not rows:
         if TABLE in db.table_names():
             db.drop_table(TABLE)
@@ -120,66 +215,17 @@ def build_news_table(
     return len(rows)
 
 
-def news_topic_rows(corpus_root: Path) -> List[Dict[str, Any]]:
-    """One ``kg_topic`` row per (news item, KG Topic), the podcast rows' shape in the ``aux``
-    schema: ``episode_id`` holds the item id, ``show_id`` the news source id, ``source_id`` the
-    topic id.
-    Every item a surface may show (its current copy, :func:`current_copies`) whose ``mineable``
-    is not false. A withheld or unusable item's topics are left out at the source: the theme
-    builder copies a news-only topic's label into the theme file whatever its items' rights, so a
-    later reader of that file could otherwise show it (the database session, 2026-11-19)."""
-    from podcast_scraper.search.indexer import kg_topic_embed_text
-
-    latest = {
-        item_id: f
-        for item_id, f in current_copies(corpus_root).items()
-        if f.doc.get("mineable") is not False and is_shown(f.doc)
-    }
-    rows: List[Dict[str, Any]] = []
-    for item_id, f in sorted(latest.items()):
-        kg_path = f.path.with_name(f.path.name.replace(".metadata.json", ".kg.json"))
-        if not kg_path.is_file():
-            continue
-        try:
-            art = json.loads(kg_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        published = utc_day(f.doc.get("published_at")) or ""
-        for node in art.get("nodes") or []:
-            if not isinstance(node, dict) or node.get("type") != "Topic":
-                continue
-            raw_props = node.get("properties")
-            props: Dict[str, Any] = raw_props if isinstance(raw_props, dict) else {}
-            text = kg_topic_embed_text(props)
-            topic_id = str(node.get("id") or "")
-            if not text or not topic_id:
-                continue
-            rows.append(
-                {
-                    "id": f"kg_topic:{item_id}:{topic_id}",
-                    "text": text,
-                    "show_id": str(f.doc.get("source_id") or ""),
-                    "episode_id": item_id,
-                    "doc_type": "kg_topic",
-                    "source_tier": "aux",
-                    "publish_date": published,
-                    "source_id": topic_id,
-                }
-            )
-    return rows
-
-
 def build_news_aux_table(
-    lance_dir: Path, corpus_root: Path, model_id: str, *, allow_download: bool
+    lance_dir: Path, rows: List[Dict[str, Any]], model_id: str, *, allow_download: bool
 ) -> int:
-    """Rebuild the ``news_aux`` table (``aux`` schema) from the corpus; returns the row count."""
+    """Rebuild the ``news_aux`` table (``aux`` schema) from ``rows`` (:func:`news_topic_rows`);
+    returns the row count."""
     import lancedb
 
     from podcast_scraper.search.backends.lancedb_backend import _aux_schema
     from podcast_scraper.search.two_tier_indexer import _embed
 
     db = lancedb.connect(str(lance_dir))
-    rows = news_topic_rows(corpus_root)
     if not rows:
         if AUX_TABLE in db.table_names():
             db.drop_table(AUX_TABLE)

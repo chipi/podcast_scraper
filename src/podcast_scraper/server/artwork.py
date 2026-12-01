@@ -28,20 +28,14 @@ from pathlib import Path
 from urllib.parse import quote
 
 from podcast_scraper.utils.corpus_artwork import (
-    CORPUS_ART_REL_PREFIX,
+    art_file,
     medium_path,
     thumbnail_path,
     write_medium,
     write_thumbnail,
 )
-from podcast_scraper.utils.path_validation import (
-    resolves_under_root,
-    safe_relpath_under_corpus_root,
-)
 
 logger = logging.getLogger(__name__)
-
-_ART_PREFIX = f"{CORPUS_ART_REL_PREFIX}/"
 
 
 def artwork_url(relpath: str | None, size: str = "thumb") -> str | None:
@@ -56,23 +50,13 @@ def artwork_url(relpath: str | None, size: str = "thumb") -> str | None:
 
 
 def safe_artwork_target(corpus_root: Path, relpath: str) -> str | None:
-    """Resolve ``relpath`` to an absolute path inside the corpus-art store, or ``None``.
+    """Resolve ``relpath`` to an absolute path inside the art store (``art_store_dir``: the
+    corpus's, or the assets root's), or ``None``.
 
-    ``None`` means the path is not under the allowlisted artwork subtree (caller → 400).
+    ``None`` means the path is not under the allowlisted artwork subtree (caller → 400). A symlink
+    inside the store that resolves out of it is ``None`` too (``art_file``, 2026-07-17's guard).
     """
-    norm = (relpath or "").strip().replace("\\", "/").lstrip("/")
-    if norm == CORPUS_ART_REL_PREFIX or not norm.startswith(_ART_PREFIX):
-        return None
-    safe = safe_relpath_under_corpus_root(corpus_root, norm)
-    if not safe:
-        return None
-    target = os.path.normpath(safe)
-    # Follow symlinks: a link INSIDE the art store pointing outside it must not be served (the
-    # string check above is normpath-only). Scoped to the ART STORE (not just the corpus root), so a
-    # link to any other corpus file is also rejected. Same guard corpus_binary uses (2026-07-17).
-    if not resolves_under_root(target, corpus_root / CORPUS_ART_REL_PREFIX):
-        return None
-    return target
+    return art_file(corpus_root, relpath)
 
 
 def _thumb_target(corpus_root: Path, original_abs: str) -> str:

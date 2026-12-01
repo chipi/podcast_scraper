@@ -107,7 +107,8 @@ def test_the_episode_detail_is_served_with_the_corpus_dir_absent(
     assert rows_body["transcript_relative_path"] == files_body["transcript_relative_path"]
     # The CIL pills are intents.item_topic_pills' rule (operator, 2026-11-30: one answer for an
     # episode's topics), not the bridge's; the bridge partition is None until plan row 19 derives
-    # it from rows; the verified artwork path stays on disk by design, mounted on its own.
+    # it from rows. The artwork is the registered asset (plan row 14), the same ref with the corpus
+    # dir absent.
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
@@ -116,13 +117,10 @@ def test_the_episode_detail_is_served_with_the_corpus_dir_absent(
         rule = intents.item_topic_pills(conn, [row.item_id])
     assert files_body["cil_digest_topics"] and files_body["bridge_partition"]
     assert rows_body.pop("cil_digest_topics") == rule[row.item_id]
-    still_files = ("bridge_partition", "feed_image_local_relpath")
-    assert {k: rows_body.pop(k) for k in still_files} == {
-        "bridge_partition": None,
-        "feed_image_local_relpath": None,
-    }
+    assert rows_body.pop("bridge_partition") is None
     files_body.pop("cil_digest_topics")
-    assert all(files_body.pop(k) for k in still_files)
+    assert files_body.pop("bridge_partition")
+    assert files_body["feed_image_local_relpath"]
     assert rows_body == files_body
     assert not missing.exists()
 

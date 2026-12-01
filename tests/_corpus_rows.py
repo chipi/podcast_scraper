@@ -73,6 +73,7 @@ def _empty_corpus_tables(conn: Connection) -> None:
 def corpus_rows_patch() -> Iterator[None]:
     """Register as a session-scoped autouse fixture."""
     from podcast_scraper.db import analyze, engines
+    from podcast_scraper.db.importers.corpus_assets import import_assets
     from podcast_scraper.db.importers.corpus_items import import_corpus
     from podcast_scraper.db.settings import CorpusSettings
     from podcast_scraper.search import corpus_search
@@ -106,6 +107,9 @@ def corpus_rows_patch() -> Iterator[None]:
                 _empty_corpus_tables(conn)
                 import_corpus(conn, Path(key))
                 import_search_chunks(conn, Path(key))
+                # The corpus's art, registered in place (no assets root): the catalog's artwork
+                # is the registered asset (plan row 14).
+                import_assets(conn, Path(key), None)
                 written = analyze.written_tables(conn)
             # As ``db import-corpus`` does after its commit: a test must not plan on the empty
             # statistics of tables it has just filled.

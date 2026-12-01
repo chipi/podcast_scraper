@@ -499,8 +499,9 @@ def collect_corpus_status(corpus_parent: str) -> Dict[str, Any]:
                 }
             )
 
-    search_dir = parent / "search"
-    lance_index = search_dir / "lance_index"
+    from podcast_scraper.search.hybrid_search import lance_index_dir
+
+    lance_index = lance_index_dir(parent)
     index_meta: Optional[Dict[str, Any]] = None
     meta_file = lance_index / "index_meta.json"
     if meta_file.is_file():
@@ -704,15 +705,17 @@ def finalize_multi_feed_batch(
         clusters_ok = False
         try:
             from podcast_scraper.search.groupings import build_topic_clusters_for_corpus
+            from podcast_scraper.search.hybrid_search import lance_index_dir
             from podcast_scraper.workflow.orchestration import (
                 skip_topic_clusters_on_empty_delta,
             )
 
-            _index_dir = Path(corpus_parent).resolve() / "search"
+            _corpus = Path(corpus_parent).resolve()
+            _index_dir = _corpus / "search"
             if not (
                 corpus_delta is not None
                 and corpus_delta.is_empty
-                and skip_topic_clusters_on_empty_delta(_index_dir, _index_dir / "lance_index")
+                and skip_topic_clusters_on_empty_delta(_index_dir, lance_index_dir(_corpus))
             ):
                 cl_kwargs: Dict[str, Any] = {}
                 thr = getattr(template_cfg, "topic_cluster_threshold", None)

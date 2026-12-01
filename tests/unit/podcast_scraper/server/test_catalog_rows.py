@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Any
 
 from podcast_scraper.server.catalog_rows import catalog_row
@@ -50,8 +49,8 @@ def _item(**fields: Any) -> dict[str, Any]:
     return item
 
 
-def test_a_row_carries_every_field_from_its_stored_value(tmp_path: Path) -> None:
-    row = catalog_row(tmp_path, _item())
+def test_a_row_carries_every_field_from_its_stored_value() -> None:
+    row = catalog_row(_item())
     assert row is not None
     assert (row.metadata_relative_path, row.feed_id, row.episode_id) == (RELPATH, "rss_a", "ep-1")
     assert (row.feed_title, row.episode_title, row.publish_date) == ("A show", "One", "2026-09-16")
@@ -71,22 +70,31 @@ def test_a_row_carries_every_field_from_its_stored_value(tmp_path: Path) -> None
     assert row.feed_licence_json == row.episode_licence_json == '{"spdx": "CC-BY-4.0"}'
 
 
-def test_an_item_without_a_metadata_path_has_no_row(tmp_path: Path) -> None:
-    assert catalog_row(tmp_path, _item(type_attrs={})) is None
+def test_an_item_without_a_metadata_path_has_no_row() -> None:
+    assert catalog_row(_item(type_attrs={})) is None
 
 
-def test_artwork_shows_only_when_its_file_is_on_disk(tmp_path: Path) -> None:
+def test_artwork_is_the_registered_asset_as_its_url_ref() -> None:
+    """A registered asset (``assets.path`` through ``artwork_asset_id``) is local art, given as
+    the corpus-relative ref the artwork URL carries; the type_attrs relpath alone is not read."""
     attrs = {
         **_item()["type_attrs"],
         "episode_image_local_relpath": ".podcast_scraper/corpus-art/sha256/ab/e.jpg",
     }
     stated = _item()["source_attrs"]
     stated["type_attrs"]["feed_image_local_relpath"] = ".podcast_scraper/corpus-art/sha256/ab/f.jpg"
-    bare = catalog_row(tmp_path, _item(type_attrs=attrs, source_attrs=stated))
-    assert bare is not None and bare.episode_image_local_relpath is None
-    art = tmp_path / ".podcast_scraper" / "corpus-art" / "sha256" / "ab"
-    art.mkdir(parents=True)
-    (art / "e.jpg").write_bytes(b"jpg")
-    row = catalog_row(tmp_path, _item(type_attrs=attrs, source_attrs=stated))
-    assert row is not None and row.episode_image_local_relpath is not None
-    assert row.feed_image_local_relpath is None
+    bare = catalog_row(_item(type_attrs=attrs, source_attrs=stated))
+    assert bare is not None
+    assert (bare.episode_image_local_relpath, bare.feed_image_local_relpath) == (None, None)
+    row = catalog_row(
+        _item(
+            episode_art_path="corpus-art/sha256/ab/e.jpg",
+            feed_art_path="corpus-art/sha256/cd/f.png",
+        )
+    )
+    assert row is not None
+    assert row.episode_image_local_relpath == ".podcast_scraper/corpus-art/sha256/ab/e.jpg"
+    assert row.feed_image_local_relpath == ".podcast_scraper/corpus-art/sha256/cd/f.png"
+    # A person image is not artwork, whatever owner a row names.
+    other = catalog_row(_item(episode_art_path="person_images/ann.png"))
+    assert other is not None and other.episode_image_local_relpath is None

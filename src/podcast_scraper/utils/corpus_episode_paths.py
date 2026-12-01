@@ -175,7 +175,11 @@ def corpus_search_parent_hint(listed_root: Path) -> List[str]:
     if not root_normed.startswith(os.sep):
         return []
 
-    here = os.path.normpath(os.path.join(root_normed, "search", "lance_index"))
+    from podcast_scraper.search.hybrid_search import lance_index_dir
+
+    # A placed index (the setting) is the same path for the root and every ancestor, so it
+    # never yields a parent to suggest.
+    here = os.path.normpath(str(lance_index_dir(Path(root_normed))))
     if here.startswith(os.sep) and os.path.isdir(here):
         return []
 
@@ -184,7 +188,7 @@ def corpus_search_parent_hint(listed_root: Path) -> List[str]:
         ancestor_normed = os.path.normpath(str(ancestor))
         if not ancestor_normed.startswith(os.sep):
             continue
-        idx_str = os.path.normpath(os.path.join(ancestor_normed, "search", "lance_index"))
+        idx_str = os.path.normpath(str(lance_index_dir(Path(ancestor_normed))))
         if not idx_str.startswith(os.sep):
             continue
         if not os.path.isdir(idx_str):

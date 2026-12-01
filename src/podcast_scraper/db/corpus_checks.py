@@ -339,6 +339,17 @@ CHECKS: tuple[Check, ...] = (
            )
         """,
     ),
+    Check(
+        "news_mineable_only_false",
+        "a news item's type_attrs holds mineable only as false (absent means mineable, the "
+        "file rule): the search index leaves out exactly the items the source does not let us "
+        "mine",
+        """
+        SELECT natural_id AS id
+        FROM corpus.content_items
+        WHERE type_attrs ? 'mineable' AND type_attrs -> 'mineable' <> 'false'::jsonb
+        """,
+    ),
 )
 
 NAMES = tuple(c.name for c in CHECKS)

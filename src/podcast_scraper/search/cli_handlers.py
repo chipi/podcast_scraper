@@ -73,6 +73,16 @@ def _minimal_vector_config(
     return config.Config(**payload)
 
 
+def _stats_index_dir(output_dir: Path, index_dir: Path, index_path: Optional[str]) -> Path:
+    """The LanceDB index ``search --stats`` reads: under an explicit ``--vector-index-path``,
+    else ``lance_index_dir`` (the corpus's, or where the setting places it)."""
+    from podcast_scraper.search.hybrid_search import lance_index_dir, LANCE_INDEX_NAME
+
+    if index_path and str(index_path).strip():
+        return index_dir / LANCE_INDEX_NAME
+    return lance_index_dir(output_dir)
+
+
 def _resolve_index_dir(output_dir: Path, index_path: Optional[str]) -> Path:
     base = safe_resolve_directory(output_dir)
     if base is None:
@@ -667,7 +677,10 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
     if getattr(args, "stats", False):
         from podcast_scraper.search.lance_index_stats import read_lance_index_stats
 
-        st = read_lance_index_stats(index_dir / "lance_index")
+        stats_dir = _stats_index_dir(
+            Path(output_dir), index_dir, getattr(args, "vector_index_path", None)
+        )
+        st = read_lance_index_stats(stats_dir)
         if st is None:
             # #1864: a missing index is an EXPECTED state (not built yet, or the pre-first-index
             # window at startup), not a fault — `stats` already degrades gracefully by returning
@@ -676,7 +689,7 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
             logger.warning(
                 "No search index at %s yet (not built, or pre-first-index window); "
                 "nothing to report.",
-                index_dir / "lance_index",
+                stats_dir,
             )
             return EXIT_NO_ARTIFACTS
         blob = {
@@ -1053,12 +1066,11 @@ def run_index_two_tier_cli(args: Namespace, logger: logging.Logger) -> int:
         logger.error("index-two-tier: --output-dir is required")
         return EXIT_INVALID_ARGS
 
+    from podcast_scraper.search.hybrid_search import lance_index_dir
     from podcast_scraper.search.two_tier_indexer import DEFAULT_MODEL, DEFAULT_UPSERT_BATCH_SIZE
     from podcast_scraper.search.two_tier_rows import build_index_from_corpus_rows
 
-    lance_path = getattr(args, "lance_path", None) or str(
-        Path(output_dir) / "search" / "lance_index"
-    )
+    lance_path = getattr(args, "lance_path", None) or str(lance_index_dir(Path(output_dir)))
     from filelock import Timeout
 
     from podcast_scraper.db.settings import NoCorpusDatabase, require_pipeline_for_index

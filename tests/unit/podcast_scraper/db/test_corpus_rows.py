@@ -146,6 +146,12 @@ def test_a_news_row_carries_its_own_fields() -> None:
     }
 
 
+def test_only_a_news_item_we_may_not_mine_says_so_in_its_row() -> None:
+    assert item_row(_news(mineable=False))["type_attrs"]["mineable"] is False
+    assert "mineable" not in item_row(_news(mineable=True))["type_attrs"]
+    assert "mineable" not in item_row(_news())["type_attrs"]
+
+
 def test_a_news_item_shown_to_no_one_is_withheld_and_not_served() -> None:
     row = item_row(_news(serveable="none"))
     assert (row["served"], row["withheld"]) == (NOT_SERVED, True)

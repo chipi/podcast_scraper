@@ -59,7 +59,12 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db.graph import _insight_ok, _quote_ok, _shown
-from podcast_scraper.db.importers.corpus_documents import ANALYSIS, PLAYBACK, variant_for
+from podcast_scraper.db.importers.corpus_documents import (
+    ANALYSIS,
+    ARTICLE,
+    PLAYBACK,
+    variant_for,
+)
 
 # The umbrella constants stay importable from here (the rule moved to projections).
 from podcast_scraper.db.projections import (  # noqa: F401
@@ -69,6 +74,7 @@ from podcast_scraper.db.projections import (  # noqa: F401
     UMBRELLA_SHARE,
 )
 from podcast_scraper.db.schema import (
+    assets,
     cluster_builds,
     cluster_id_history as cluster_id_changes,
     cluster_ids,
@@ -347,19 +353,26 @@ def _page(
 def catalog_items(conn: Connection, content_types: Collection[str]) -> list[dict[str, Any]]:
     """Every served item of these content types with what a catalog row reads (AP-02): the item
     columns, its ``type_attrs`` and ``source_attrs`` (the source columns this item states, which
-    the file catalog reads per episode) and its source's ``raw_feed_id``. The whole catalog in
-    one statement, as ``catalog_cache`` holds it."""
+    the file catalog reads per episode), its source's ``raw_feed_id``, and the ``assets.path``
+    of its own and its source's artwork (``episode_art_path``, ``feed_art_path``; null with
+    none: ``content_items`` and ``sources`` ``artwork_asset_id``). The whole catalog in one
+    statement, as ``catalog_cache`` holds it."""
     types = sorted(content_types)
     if not types:
         return []
+    episode_art, feed_art = assets.alias("episode_art"), assets.alias("feed_art")
     statement = (
         select(
             *_ITEM,
             content_items.c.type_attrs,
             content_items.c.source_attrs,
             sources.c.raw_feed_id,
+            episode_art.c.path.label("episode_art_path"),
+            feed_art.c.path.label("feed_art_path"),
         )
         .join(sources, sources.c.source_id == content_items.c.source_id)
+        .outerjoin(episode_art, episode_art.c.asset_id == content_items.c.artwork_asset_id)
+        .outerjoin(feed_art, feed_art.c.asset_id == sources.c.artwork_asset_id)
         .where(and_(content_items.c.served > 0, content_items.c.content_type.in_(types)))
     )
     return _rows(conn, statement)
@@ -878,6 +891,8 @@ def top_persons(conn: Connection, limit: int = 20) -> dict[str, Any]:
 #: The transcript variants a segment read takes (``documents_variant_check``).
 VARIANTS = ("raw", "cleaned", "adfree", "en")
 
+#: The documents :func:`item_segments` reads: a transcript, or a news item's body.
+DOCUMENT_KINDS = ("transcript", ARTICLE)
 SEGMENT_COLUMNS = (
     "item_id",
     "seq",
@@ -892,16 +907,18 @@ SEGMENT_COLUMNS = (
 )
 
 
-def _served_variants_of(conn: Connection, keys: list[int]) -> dict[int, tuple[Any, dict[str, int]]]:
-    """Per item, its language and each variant of its served transcript to the document id (the
-    document nothing supersedes)."""
+def _served_variants_of(
+    conn: Connection, keys: list[int], kind: str = "transcript"
+) -> dict[int, tuple[Any, dict[str, int]]]:
+    """Per item, its language and each variant of its served document of ``kind`` to the
+    document id (the document nothing supersedes)."""
     d, newer = documents.alias("d"), documents.alias("newer")
     statement = (
         select(d.c.item_id, content_items.c.language, d.c.variant, d.c.document_id)
         .join(content_items, content_items.c.item_id == d.c.item_id)
         .where(
             d.c.item_id.in_(keys),
-            d.c.kind == "transcript",
+            d.c.kind == kind,
             ~select(newer.c.document_id)
             .where(newer.c.item_id == d.c.item_id, newer.c.supersedes_id == d.c.document_id)
             .exists(),
@@ -919,6 +936,7 @@ def item_segments(
     variant: Optional[str] = None,
     *,
     purpose: str = ANALYSIS,
+    kind: str = "transcript",
 ) -> list[dict[str, Any]]:
     """The segments of each item's served transcript (the document nothing supersedes), by item
     then ``seq``: :data:`SEGMENT_COLUMNS`, where ``speaker`` is the canonical natural id of the
@@ -926,7 +944,10 @@ def item_segments(
     statement (a translated item's source-language text is ``raw``, its English ``en``). Without
     one, each item's document is the variant :func:`variant_for` names for ``purpose`` (``analysis``
     by default) among those it has, resolved per item, two statements. An item with no such
-    document has no rows."""
+    document has no rows. ``kind`` ``article`` reads a news item's body instead, one segment a
+    paragraph (``document_cut.paragraph_cuts``), untimed and with no speaker."""
+    if kind not in DOCUMENT_KINDS:
+        raise ValueError(f"kind {kind!r} is not one of {DOCUMENT_KINDS}")
     if variant is not None and variant not in VARIANTS:
         raise ValueError(f"variant {variant!r} is not one of {VARIANTS}")
     if variant is None and purpose not in (ANALYSIS, PLAYBACK):
@@ -939,7 +960,7 @@ def item_segments(
     if variant is not None:
         which = [
             d.c.item_id.in_(keys),
-            d.c.kind == "transcript",
+            d.c.kind == kind,
             d.c.variant == variant,
             ~select(newer.c.document_id)
             .where(newer.c.item_id == d.c.item_id, newer.c.supersedes_id == d.c.document_id)
@@ -947,7 +968,7 @@ def item_segments(
         ]
     else:
         chosen = []
-        for language, served in _served_variants_of(conn, keys).values():
+        for language, served in _served_variants_of(conn, keys, kind).values():
             picked = variant_for(purpose, served, language)
             if picked is not None:
                 chosen.append(served[picked])
@@ -2108,3 +2129,50 @@ def topic_group_labels(conn: Connection) -> dict[str, list[str]]:
         if label:
             out.setdefault(natural_id, set()).add(label)
     return {natural_id: sorted(labels) for natural_id, labels in out.items()}
+
+
+_ASSET = (assets.c.path, assets.c.content_type, assets.c.attrs)
+
+
+def _asset(row: Any) -> dict[str, Any]:
+    return {"path": row.path, "content_type": row.content_type, "attrs": row.attrs}
+
+
+def owner_assets(
+    conn: Connection, owner_kind: str, role: str, owner_ids: Collection[int]
+) -> dict[int, dict[str, Any]]:
+    """The ``assets`` row of each owner (``source``/``item`` id) in ``role``: owner id to
+    ``path`` (relative to ``settings.assets_root()``), ``content_type`` and ``attrs``; an owner
+    with none is left out. One statement."""
+    wanted = sorted(set(owner_ids))
+    if not wanted:
+        return {}
+    rows = conn.execute(
+        select(assets.c.owner_id, *_ASSET).where(
+            assets.c.owner_kind == owner_kind,
+            assets.c.role == role,
+            assets.c.owner_id.in_(wanted),
+        )
+    ).all()
+    return {int(r.owner_id): _asset(r) for r in rows}
+
+
+def entity_assets(
+    conn: Connection, role: str, natural_ids: Collection[str]
+) -> dict[str, dict[str, Any]]:
+    """A person's ``photo`` or an org's ``logo`` by written id (``person:<slug>``,
+    ``org:<slug>``), as :func:`owner_assets` gives it, with ``attrs`` the licence and artist the
+    image is shown with; an entity with none is left out. One statement."""
+    wanted = sorted(set(natural_ids))
+    if not wanted:
+        return {}
+    rows = conn.execute(
+        select(entities.c.natural_id, *_ASSET)
+        .join(entities, entities.c.entity_id == assets.c.owner_id)
+        .where(
+            assets.c.owner_kind == "entity",
+            assets.c.role == role,
+            entities.c.natural_id.in_(wanted),
+        )
+    ).all()
+    return {r.natural_id: _asset(r) for r in rows}

@@ -78,6 +78,13 @@ class WithdrawalResult:
         return sum(self.rows_removed.values())
 
 
+def _index_dir(corpus_root: Path) -> Path:
+    """The search index (``lance_index_dir``: the corpus's, or where the setting places it)."""
+    from .search.hybrid_search import lance_index_dir
+
+    return lance_index_dir(corpus_root)
+
+
 def plan_withdrawal(corpus_root: Path, language: str) -> WithdrawalPlan:
     """Which episodes a withdrawal of *language* would remove from the index. Read-only.
 
@@ -118,7 +125,7 @@ def plan_withdrawal(corpus_root: Path, language: str) -> WithdrawalPlan:
         language=normalized,
         episodes=sorted({e.episode_id for e in matching}),
         feeds=sorted({e.feed_id for e in matching}),
-        index_present=(corpus_root / "search" / "lance_index").is_dir(),
+        index_present=_index_dir(corpus_root).is_dir(),
     )
     return plan
 
@@ -160,7 +167,7 @@ def apply_withdrawal(corpus_root: Path, language: str) -> WithdrawalResult:
 
     from .search.backends.lancedb_backend import LanceDBBackend
 
-    index_dir = corpus_root / "search" / "lance_index"
+    index_dir = _index_dir(corpus_root)
     try:
         backend = LanceDBBackend(str(index_dir))
     except Exception as exc:  # noqa: BLE001 - an unopenable index means nothing was withdrawn
