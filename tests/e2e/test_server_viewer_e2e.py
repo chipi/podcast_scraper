@@ -169,7 +169,19 @@ class TestServerViewerHealthArtifacts:
         assert resp.status_code == 200
         assert sorted(a["name"] for a in resp.json()["artifacts"]) == ["ep1.kg.json"]
 
-    def test_index_stats_no_index(self, client: TestClient, corpus: Path) -> None:
+    def test_index_stats_no_index(
+        self, client: TestClient, corpus: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The staleness reads the corpus rows (plan row 22 search M5), as corpus_ro."""
+        from podcast_scraper.db import engines
+        from podcast_scraper.db.settings import ENV_CORPUS_RO_URL
+        from tests._database import worker_database_url
+
+        url = worker_database_url()
+        if url is None:
+            pytest.fail("set PODCAST_TEST_DATABASE_URL (make test-db-up)")
+        monkeypatch.setenv(ENV_CORPUS_RO_URL, url)
+        engines.reset_engines()
         resp = client.get("/api/index/stats", params={"path": str(corpus)})
         assert resp.status_code == 200
         body = resp.json()

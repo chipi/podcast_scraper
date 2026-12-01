@@ -1209,3 +1209,33 @@ def test_a_transcript_chunk_lifts_to_the_shown_insight_whose_quote_overlaps_it_m
     assert "speaker" not in lifts["chunk:b"] and "topic" not in lifts["chunk:b"]
     assert intents.transcript_lifts(conn, []) == {}
     conn.rollback()
+
+
+def test_the_index_source_state_is_the_newest_served_podcast_write_and_the_run_summary(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 22 search M5: index staleness read the metadata files' mtimes, their presence
+    and ``corpus_run_summary.json``; ``index_source_state`` reads the rows that stand for them,
+    in one statement."""
+    from podcast_scraper.db.schema import corpus_meta
+
+    empty = intents.index_source_state(conn)
+    assert (empty["newest"], empty["has_items"], empty["batch_ok"]) == (None, False, None)
+    source = _source(conn)
+    _item(conn, source, "1", served=1, updated_at=T0)
+    _item(conn, source, "2", served=1, updated_at=T0 - timedelta(days=1))
+    _item(conn, source, "3", served=0, unusable=True, updated_at=T0 + timedelta(days=1))
+    _item(
+        conn,
+        source,
+        "4",
+        served=1,
+        content_type="news_article",
+        updated_at=T0 + timedelta(days=2),
+    )
+    conn.execute(insert(corpus_meta).values(key="corpus_run_summary", value={"overall_ok": False}))
+    with _statements(conn) as seen:
+        state = intents.index_source_state(conn)
+    assert len(seen) == 1
+    assert (state["newest"], state["has_items"], state["batch_ok"]) == (T0, True, False)
+    conn.rollback()

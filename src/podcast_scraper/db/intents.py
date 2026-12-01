@@ -49,6 +49,7 @@ from sqlalchemy import (
     cast,
     column,
     distinct,
+    exists,
     Float,
     func,
     literal,
@@ -518,6 +519,27 @@ def _page(
         .limit(limit)
     )
     return _rows(conn, statement)
+
+
+def index_source_state(conn: Connection) -> dict[str, Any]:
+    """What the search index's staleness weighs, from rows (plan row 22 search M5): ``newest``,
+    the newest ``updated_at`` of a served podcast item (every writer sets it when it changes the
+    item; null with none), ``has_items``, whether one is served, and ``batch_ok``, the stored run
+    summary's ``overall_ok`` (null when absent or not a boolean). One statement."""
+    podcast = and_(content_items.c.content_type.in_(PODCAST_ONLY), _served(content_items))
+    flag = corpus_meta.c.value["overall_ok"]
+    statement = select(
+        select(func.max(content_items.c.updated_at))
+        .where(podcast)
+        .scalar_subquery()
+        .label("newest"),
+        exists().where(podcast).label("has_items"),
+        select(case((func.jsonb_typeof(flag) == "boolean", flag.as_boolean()), else_=None))
+        .where(corpus_meta.c.key == "corpus_run_summary")
+        .scalar_subquery()
+        .label("batch_ok"),
+    )
+    return _rows(conn, statement)[0]
 
 
 def catalog_items(conn: Connection, content_types: Collection[str]) -> list[dict[str, Any]]:

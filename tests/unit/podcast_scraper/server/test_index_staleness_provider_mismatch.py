@@ -21,6 +21,16 @@ from podcast_scraper.server.index_staleness import (
 pytestmark = pytest.mark.unit
 
 
+@pytest.fixture(autouse=True)
+def _no_corpus_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The corpus side (``intents.index_source_state``) as rows with nothing newer than the
+    index: only the provider pair varies."""
+    from podcast_scraper.server import index_staleness
+
+    state = {"newest": None, "has_items": True, "batch_ok": None}
+    monkeypatch.setattr(index_staleness, "_source_state", lambda: state)
+
+
 def _common_args(corpus_root: Path) -> dict:
     """Fields shared by every test; only the provider pair varies."""
     return {
