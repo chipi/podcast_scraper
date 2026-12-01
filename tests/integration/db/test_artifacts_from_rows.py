@@ -36,7 +36,9 @@ def _untrimmed(monkeypatch: pytest.MonkeyPatch) -> None:
     from podcast_scraper.db.importers import corpus_kg
 
     monkeypatch.setattr(
-        corpus_kg, "stored_node_props", lambda props: dict(props) if isinstance(props, dict) else {}
+        corpus_kg,
+        "stored_node_props",
+        lambda props, written_id="": dict(props) if isinstance(props, dict) else {},
     )
 
 
@@ -285,7 +287,7 @@ def _imported_and_rebuilt(
             with mock.patch(
                 "podcast_scraper.db.importers.corpus_kg.stored_node_props",
                 (
-                    (lambda props: dict(props) if isinstance(props, dict) else {})
+                    (lambda props, written_id="": dict(props) if isinstance(props, dict) else {})
                     if trimmed
                     else stored_node_props
                 ),
