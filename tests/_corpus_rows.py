@@ -64,9 +64,9 @@ def _empty_corpus_tables(conn: Connection) -> None:
     for table in reversed(corpus_metadata.sorted_tables):
         if table.name in _KEPT:
             continue
-        if table is corpus_revision:
-            conn.execute(corpus_revision.update().values(revision=0))
-        else:
+        # The revision keeps counting: reset, the next import of the same corpus would give the
+        # same token (count, newest ``updated_at``, revision) with new item ids.
+        if table is not corpus_revision:
             conn.execute(table.delete())
 
 
@@ -195,7 +195,9 @@ def corpus_rows_fixture() -> Iterator[None]:
     """Register as a function-scoped autouse fixture after the database fixture."""
     from podcast_scraper import perf_cache
 
-    # An entry a former test left for the same root can carry a token that reads as current.
+    # The token moves on every import (the corpus revision is never reset), so a former test's
+    # entry for the same root no longer reads as current; clearing still keeps its rows from being
+    # held by this test when the token is not read (a held or stale_ok read).
     for namespace in _NAMESPACES:
         perf_cache.clear(namespace)
     yield
