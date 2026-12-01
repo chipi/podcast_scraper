@@ -33,8 +33,10 @@ before; so ``corpus_dir`` need not exist once it is.
 
 from __future__ import annotations
 
+import collections
 import logging
 import resource
+import uuid
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -43,9 +45,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection, Engine
 
 from .. import stage_hooks as _stage_hooks
+from ..db import leases
 from ..db.embeddings import delete_embeddings, get_or_embed
 from ..db.engines import pipeline_rw_engine
-from ..db.schema import content_items, embeddings, index_fingerprints, insights
+from ..db.graph import _served
+from ..db.schema import content_items, embeddings, index_fingerprints, insights, sources
+from ..db.search_chunks_writer import replace_item_chunks
 from ..db.settings import (  # noqa: F401 - NoCorpusDatabase is this module's to raise
     NoCorpusDatabase,
     require_pipeline_for_index,
@@ -54,7 +59,7 @@ from ..language_withdrawal import EPISODE_TIERS
 from ..languages import primary_language, TARGET_LANGUAGE
 from .backends.lancedb_backend import LanceDBBackend
 from .groupings import storyline_index_rows
-from .rows_source import item_docs_from_rows, Row
+from .rows_source import item_chunk_rows, item_docs_from_rows, Row
 from .two_tier_indexer import (
     _build_news_rows,
     _checkpoint_every,
@@ -220,14 +225,53 @@ def _stored_fingerprints(engine: Engine, scope: str, model_id: str) -> Dict[str,
     return {str(r[0]): str(r[1]) for r in found}
 
 
-def _served_items(engine: Engine) -> List[Tuple[int, str]]:
+def _served_items(engine: Engine) -> List[Tuple[int, str, str]]:
+    """``(item_id, natural_id, source natural id)`` of every served podcast item, by item id."""
     with engine.connect() as conn:
         found = conn.execute(
-            select(content_items.c.item_id, content_items.c.natural_id)
-            .where(and_(content_items.c.content_type == PODCAST, content_items.c.served > 0))
+            select(content_items.c.item_id, content_items.c.natural_id, sources.c.natural_id)
+            .join(sources, sources.c.source_id == content_items.c.source_id)
+            .where(and_(content_items.c.content_type == PODCAST, _served(content_items)))
             .order_by(content_items.c.item_id)
         ).all()
-    return [(int(r[0]), str(r[1])) for r in found]
+    return [(int(r[0]), str(r[1]), str(r[2])) for r in found]
+
+
+def _chunk_leases(engine: Engine, natural_id: str, source: str) -> Tuple[str, int]:
+    """Take what a chunk write takes (``db.search_chunks_writer``): ``corpus`` shared and the
+    item's source exclusive, so a sync replacing its transcript (which clears its chunks) cannot
+    interleave with the write. Returns the holder and how many leases it holds, or ``("", 0)``
+    when another job holds a conflicting lease."""
+    holder = f"index:{uuid.uuid4().hex[:12]}:{natural_id}"
+    try:
+        held = leases.acquire(
+            engine,
+            [
+                leases.LeaseRequest(leases.CORPUS, leases.SHARED),
+                leases.LeaseRequest(leases.source_resource(source), leases.EXCLUSIVE),
+            ],
+            holder,
+        )
+    except leases.LeaseRefused:
+        return "", 0
+    return holder, held
+
+
+def _write_chunks(conn: Connection, item_id: int, rows: List[Row], holder: str, held: int) -> str:
+    """The item's ``search_chunks`` from its documents' chunks (plan row 22, H1), in the item's
+    transaction under the leases ``holder`` took; returns the outcome: ``written``,
+    ``unchanged``, ``lease_refused`` (no leases: the next build writes them) or ``refused`` (a
+    chunked body the stored segments cannot cut)."""
+    if not holder:
+        return "lease_refused"
+    leases.heartbeat(conn, holder, held)
+    try:
+        chunks = item_chunk_rows(conn, item_id, rows)
+    except ValueError:
+        chunks = None
+    if chunks is None:
+        return "refused"
+    return "written" if replace_item_chunks(conn, item_id, chunks) else "unchanged"
 
 
 def _write_fingerprints(engine: Engine, scope: str, model_id: str, fps: Dict[str, str]) -> None:
@@ -475,31 +519,42 @@ def build_two_tier_index_from_rows(
 
     served = _served_items(engine)
     walked = served if limit_episodes is None else served[: max(0, limit_episodes)]
-    for item_id, natural_id in walked:
+    chunk_outcomes: collections.Counter[str] = collections.Counter()
+    for item_id, natural_id, source in walked:
         stats.episodes += 1
-        with engine.connect() as raw:
-            conn = raw.execution_options(isolation_level="REPEATABLE READ")
-            with conn.begin():
-                rows = item_docs_from_rows(
-                    conn, item_id, target_tokens=target_tokens, overlap_tokens=overlap_tokens
-                )
-                live.update(
-                    key
-                    for doc_id, _t, meta in rows
-                    if (key := embedding_key(doc_id, meta, natural_id)) is not None
-                )
-                fingerprint = _episode_fingerprint(rows, model_id)
-                if (
-                    not fresh
-                    and stored.get(natural_id) == fingerprint
-                    and _rows_present(rows, natural_id, present)
-                ):
-                    for doc_id, _text, meta in rows:
-                        index_metadata[doc_id] = {k: v for k, v in meta.items() if k != "text"}
-                    stats.episodes_skipped_unchanged += 1
-                    continue
-                vectors = item_vectors(conn, rows, natural_id, model_id, embed_batch)
-                grounding_text, grounding = _stage_hooks.insight_grounding_from_rows(conn, item_id)
+        holder, held = _chunk_leases(engine, natural_id, source)
+        try:
+            with engine.connect() as raw:
+                conn = raw.execution_options(isolation_level="REPEATABLE READ")
+                with conn.begin():
+                    rows = item_docs_from_rows(
+                        conn, item_id, target_tokens=target_tokens, overlap_tokens=overlap_tokens
+                    )
+                    # Every walked item's, skipped or not: a chunk row lost or never written (an
+                    # import that could not read the item's transcript file) is written again.
+                    chunk_outcomes[_write_chunks(conn, item_id, rows, holder, held)] += 1
+                    live.update(
+                        key
+                        for doc_id, _t, meta in rows
+                        if (key := embedding_key(doc_id, meta, natural_id)) is not None
+                    )
+                    fingerprint = _episode_fingerprint(rows, model_id)
+                    if (
+                        not fresh
+                        and stored.get(natural_id) == fingerprint
+                        and _rows_present(rows, natural_id, present)
+                    ):
+                        for doc_id, _text, meta in rows:
+                            index_metadata[doc_id] = {k: v for k, v in meta.items() if k != "text"}
+                        stats.episodes_skipped_unchanged += 1
+                        continue
+                    vectors = item_vectors(conn, rows, natural_id, model_id, embed_batch)
+                    grounding_text, grounding = _stage_hooks.insight_grounding_from_rows(
+                        conn, item_id
+                    )
+        finally:
+            if holder:
+                leases.release(engine, holder)
         if backbone_changed_relpaths is not None:
             relpath = next((m.get("source_metadata_relative_path") for _, _, m in rows), None)
             if relpath not in backbone_changed_relpaths:
@@ -532,13 +587,18 @@ def build_two_tier_index_from_rows(
         writer.backend, storyline_ids, clear_requested
     )
     indexed = set().union(*present.values())
-    gone = set() if limit_episodes is not None else (set(stored) | indexed) - {n for _, n in served}
+    gone = (
+        set()
+        if limit_episodes is not None
+        else (set(stored) | indexed) - {n for _, n, _s in served}
+    )
     stats.stale_rows_pruned += _withdraw(writer, engine, model_id, gone, clear_requested)
     if limit_episodes is None:
         live.update((STORYLINE, doc_id) for doc_id in storyline_ids)
         stats.stale_vectors_deleted += _sweep_vectors(engine, model_id, live, started)
     # The rehearsal measures the walk at prod's size (database, 2026-11-29): the key set the sweep
     # holds, and the process's peak RSS (``ru_maxrss`` is KiB on Linux, where the pipeline runs).
+    logger.info("two-tier index (rows): search chunks by item %s", dict(chunk_outcomes))
     logger.info(
         "two-tier index (rows): walked %d item(s); %d current vector key(s); peak RSS %d MiB",
         stats.episodes,
@@ -561,6 +621,19 @@ def build_two_tier_index_from_rows(
         news, topics = news_index_rows_from_rows(conn)
     _build_news_rows(writer.backend, lance_path, news, topics, model_id, allow_download)
     return stats
+
+
+def config_build_settings(cfg: Any) -> Dict[str, Any]:
+    """The build's model, chunk sizes and upsert batch from one ``Config``: what ``index_corpus``
+    and ``index-two-tier`` both pass (plan row 22, H3), so one index is never built with the
+    configured chunker by one and the field defaults by the other. A chunk id names a span cut
+    with these sizes, so two builds that differ also differ in every ``search_chunks`` row."""
+    return {
+        "model_id": cfg.vector_embedding_model,
+        "target_tokens": cfg.vector_chunk_size_tokens,
+        "overlap_tokens": cfg.vector_chunk_overlap_tokens,
+        "upsert_batch_size": cfg.vector_upsert_batch_size,
+    }
 
 
 def build_index_from_corpus_rows(

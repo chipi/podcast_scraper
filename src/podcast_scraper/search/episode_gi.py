@@ -113,6 +113,15 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
             )
         return {(e, i) for e, i in found if e in self._item_ids}
 
+    def topic_canonicals(self, topic_key: str) -> List[str]:
+        """The canonical topic ids a topic scope matches
+        (:func:`~podcast_scraper.db.intents.topic_scope_canonicals`): the ``kg_topic`` rows it
+        can find."""
+        from podcast_scraper.db import intents
+
+        with self._connect() as conn:
+            return intents.topic_scope_canonicals(conn, topic_key)
+
     def items(self) -> Iterator[Tuple[str, Dict[str, Any]]]:  # type: ignore[override]
         from podcast_scraper.db import intents
 

@@ -753,3 +753,55 @@ def test_a_corpus_with_no_gi_rows_builds_with_no_hook(engine: Engine, tmp_path: 
     _corpus(engine, root)
     with _with_hooks():
         assert _build(engine, root, lance, _Embed()).episodes == 2
+
+
+def _chunks(engine: Engine) -> list:
+    columns = ("natural_id", "start_seq", "start_offset", "end_seq", "end_offset", "speakers")
+    with engine.connect() as c:
+        return sorted(tuple(r) for r in c.execute(select(*(search_chunks.c[k] for k in columns))))
+
+
+def test_the_build_writes_every_items_search_chunks_as_the_file_walk_cuts_them(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """Plan row 22, H1: the rows build writes each walked item's ``search_chunks``, so a corpus
+    served from rows has a row for every transcript chunk it indexes; the same rows the file
+    walk (``import_search_chunks``) writes. An item whose chunks were lost while its documents
+    did not change (skipped by its fingerprint) has them written again."""
+    from podcast_scraper.search.two_tier_indexer import import_search_chunks
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    with engine.connect() as c:
+        with c.begin() as tx:
+            import_search_chunks(c, root)
+            files = sorted(
+                tuple(r)
+                for r in c.execute(
+                    select(
+                        *(
+                            search_chunks.c[k]
+                            for k in (
+                                "natural_id",
+                                "start_seq",
+                                "start_offset",
+                                "end_seq",
+                                "end_offset",
+                                "speakers",
+                            )
+                        )
+                    )
+                )
+            )
+            tx.rollback()
+    assert files and _chunks(engine) == []
+    _build(engine, root, lance, _Embed())
+    assert _chunks(engine) == files
+    indexed = _ids(lance, "segment", "ep-1") | _ids(lance, "segment", "ep-2")
+    assert indexed == {r[0] for r in files}
+
+    with engine.begin() as c:
+        c.execute(delete(search_chunks).where(search_chunks.c.item_id == _item_id(engine, "ep-1")))
+    again = _build(engine, root, lance, _Embed())
+    assert again.episodes_skipped_unchanged == 2
+    assert _chunks(engine) == files

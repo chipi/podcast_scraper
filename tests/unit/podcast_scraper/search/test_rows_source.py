@@ -604,3 +604,34 @@ def test_the_fixture_corpus_has_the_same_documents_from_rows_for_every_episode(
     assert episodes == len(list(_FIXTURE.glob("feeds/*/*/metadata/*.metadata.json")))
     assert episodes > 0 and count == len(files) > 0
     conn.rollback()
+
+
+def test_a_kg_row_is_its_canonicals_and_two_members_of_one_group_are_one_row(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Plan row 22, M1: the index names an entity by its canonical, as every reader does; the
+    row's text is the item's own node's, and the first member in node order wins."""
+    from sqlalchemy import text
+
+    kg = _kg(
+        "ep-1",
+        [
+            {"id": "topic:open-source-ai", "type": "Topic", "properties": {"label": "OSS AI"}},
+            {"id": "topic:trails", "type": "Topic", "properties": {"label": "Trails"}},
+            {"id": "topic:open-models", "type": "Topic", "properties": {"label": "Open models"}},
+        ],
+    )
+    _write(tmp_path, "0001 - One", _full_doc(), body=_transcript(), kg=kg)
+    item_id = _imported_item(conn, tmp_path)
+    conn.execute(
+        text(
+            "UPDATE corpus.entities SET canonical_id = (SELECT entity_id FROM corpus.entities "
+            "WHERE natural_id = 'topic:open-models') "
+            "WHERE natural_id IN ('topic:open-source-ai', 'topic:open-models')"
+        )
+    )
+    rows = episode_docs_from_rows(conn, item_id, target_tokens=_TARGET, overlap_tokens=_OVERLAP)
+    topics = [(m["source_id"], t) for _, t, m in rows if m["doc_type"] == "kg_topic"]
+    assert [s for s, _ in topics] == ["topic:open-models", "topic:trails"]
+    assert "OSS AI" in topics[0][1]
+    conn.rollback()

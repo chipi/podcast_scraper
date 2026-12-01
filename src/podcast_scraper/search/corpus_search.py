@@ -698,10 +698,15 @@ def _tier_scope(
             else None
         )
     }
-    if topic:
+    if topic and isinstance(paths, RowsEpisodeGi):
+        # The index names a topic by its canonical (plan row 22, M1): the rows of every group
+        # whose member's id or label matches, as the insights above are found.
+        scope["aux"] = {"doc_type": "kg_topic", "source_id__in": paths.topic_canonicals(t_key)}
+    elif topic:
         # A topic id is a slug: the scope's words joined by hyphens, as the result filter compares
         # them (``topic_key``).
         scope["aux"] = {"doc_type": "kg_topic", "source_id__contains": t_key.replace(" ", "-")}
+    if topic:
         scope["segment"] = None
         scope["segment_nonen"] = None
     return scope

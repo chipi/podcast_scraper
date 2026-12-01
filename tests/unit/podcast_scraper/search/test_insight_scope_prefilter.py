@@ -262,3 +262,29 @@ def test_the_search_scope_builds_no_episode_gi(
         "insight": None
     }
     conn.rollback()
+
+
+def test_a_topic_scope_reads_the_kg_topic_rows_of_every_matching_group_by_its_canonical(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """Plan row 22, M1: the index names a topic by its canonical, so "model tuning" (a member's
+    label) finds its group's row, ``topic:fine-tuning-open-source-models``, whose id holds no
+    "model-tuning"; the result filter keeps that row by the group's labels."""
+    from pathlib import Path
+
+    from podcast_scraper.search.cli_handlers import _hit_passes_topic_filter
+
+    gi = _fixture(conn)
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _root: gi)
+    scope = corpus_search._tier_scope(Path("/nowhere"), speaker=None, topic="model tuning")
+    assert scope is not None
+    assert scope["aux"] == {
+        "doc_type": "kg_topic",
+        "source_id__in": ["topic:fine-tuning-open-source-models"],
+    }
+    assert intents.topic_scope_canonicals(conn, topic_key("climate")) == ["topic:climate-change"]
+    assert intents.topic_scope_canonicals(conn, topic_key("nothing such")) == []
+    row = {"doc_type": "kg_topic", "source_id": "topic:fine-tuning-open-source-models"}
+    assert _hit_passes_topic_filter(row, "model tuning", gi)
+    assert not _hit_passes_topic_filter(row, "climate", gi)
+    conn.rollback()

@@ -2616,15 +2616,14 @@ def _speaker_canonicals(conn: Connection, key: str) -> set[str]:
     return {natural_id for (natural_id,) in conn.execute(statement)}
 
 
-def _about_topic_matching(i: Any, key: str) -> Any:
-    """Whether insight ``i`` is ABOUT a topic whose id, label or canonical group's label contains
-    ``key``, all compared as ``topic_key``s. The matching topics are found once, over the entities
-    (a group by its members' labels), then joined to the mentions."""
-    m, w, g = insight_mentions.alias("m"), entities.alias("w"), entities.alias("g")
+def _topics_matching(key: str, column: str = "entity_id") -> Any:
+    """The topics (``column`` of ``entities``) whose id, label or canonical group's label contains
+    ``key``, all compared as ``topic_key``s: a group by its members' labels."""
+    w, g = entities.alias("w"), entities.alias("g")
     groups = select(g.c.canonical_id).where(
         g.c.type == "topic", func.strpos(_topic_key_of(g.c.label), key) > 0
     )
-    topics = select(w.c.entity_id).where(
+    return select(w.c[column]).where(
         func.left(w.c.natural_id, 6) == "topic:",
         or_(
             func.strpos(_topic_key_of(w.c.natural_id), key) > 0,
@@ -2632,11 +2631,36 @@ def _about_topic_matching(i: Any, key: str) -> Any:
             and_(w.c.type == "topic", w.c.canonical_id.in_(groups)),
         ),
     )
+
+
+def _about_topic_matching(i: Any, key: str) -> Any:
+    """Whether insight ``i`` is ABOUT a topic :func:`_topics_matching` finds. The matching topics
+    are found once, over the entities, then joined to the mentions."""
+    m = insight_mentions.alias("m")
     return (
         select(literal(1))
-        .where(m.c.insight_id == i.c.insight_id, m.c.kind == "ABOUT", m.c.entity_id.in_(topics))
+        .where(
+            m.c.insight_id == i.c.insight_id,
+            m.c.kind == "ABOUT",
+            m.c.entity_id.in_(_topics_matching(key)),
+        )
         .exists()
     )
+
+
+def topic_scope_canonicals(conn: Connection, topic_key: str) -> list[str]:
+    """The canonical topics' natural ids of every group with a topic :func:`_topics_matching`
+    finds for ``topic_key`` (``search.episode_gi.topic_key`` of the scope): the ``kg_topic`` index
+    rows a topic scope can match, since the index names a topic by its canonical (plan row 22,
+    M1), and the same topics :func:`insight_scope_matches` finds insights ABOUT. One
+    statement."""
+    canon = entities.alias("canon")
+    statement = (
+        select(canon.c.natural_id)
+        .where(canon.c.entity_id.in_(_topics_matching(topic_key, "canonical_id")))
+        .order_by(canon.c.natural_id)
+    )
+    return [natural_id for (natural_id,) in conn.execute(statement)]
 
 
 def _spoken_by_any(i: Any, canonicals: Collection[str]) -> Any:
