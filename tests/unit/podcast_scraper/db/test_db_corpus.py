@@ -1169,7 +1169,19 @@ def test_an_embedding_refuses_a_bad_kind_or_a_vector_not_of_its_dims(
 
 
 def test_the_corpus_revision_is_one_row_starting_at_zero(conn: Connection) -> None:
-    assert conn.execute(text("SELECT id, revision FROM corpus.corpus_revision")).all() == [(1, 0)]
+    # The live count is not asserted: the rows harness keeps it counting across this worker's
+    # tests (tests/_corpus_rows.py), so it is 0 only when no import ran first.
+    assert conn.execute(text("SELECT id FROM corpus.corpus_revision")).scalars().all() == [1]
+    default = conn.execute(
+        text(
+            "SELECT column_default FROM information_schema.columns WHERE table_schema = 'corpus'"
+            " AND table_name = 'corpus_revision' AND column_name = 'revision'"
+        )
+    ).scalar_one()
+    assert default == "0"
+    with pytest.raises(sa_exc.IntegrityError, match="corpus_revision_revision_check"):
+        conn.execute(text("UPDATE corpus.corpus_revision SET revision = -1"))
+    conn.rollback()
     with pytest.raises(sa_exc.IntegrityError, match="corpus_revision_one_row_check"):
         conn.execute(text("INSERT INTO corpus.corpus_revision (id) VALUES (2)"))
     conn.rollback()
