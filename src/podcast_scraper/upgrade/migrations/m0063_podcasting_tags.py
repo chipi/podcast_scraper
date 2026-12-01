@@ -193,8 +193,9 @@ class PodcastingTagsMigration(RowMigration):
     """0063: the stored shows' and episodes' Podcasting 2.0 blocks, from a snapshot of the feeds."""
 
     id = MIGRATION_ID
-    # One above 0055's 2.8.5; Common's 0056-0062 take theirs from their own installed versions.
-    to_version = "2.8.6"
+    # One above Common's 0062 (2.8.12): Common's chain runs 0054 = 2.8.4 to 0062 = 2.8.12, and
+    # 0055 on rows is 2.8.5. At the cut-over 0063 runs on rows after the import, after 0055.
+    to_version = "2.8.13"
     description = "Store the Podcasting 2.0 tags of existing shows and episodes (RFC-136)"
 
     def __init__(self) -> None:

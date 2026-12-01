@@ -236,6 +236,13 @@ def main() -> int:
         help="with --database-url: the copy of prod's LanceDB index taken with the dump, for a "
         "migration on rows that reads it (0055)",
     )
+    ap.add_argument(
+        "--feed-snapshot",
+        type=Path,
+        default=None,
+        help="with --database-url: the copy of the feeds a migration on rows reads its tags from "
+        "(0063; made by `upgrade feed-snapshot`)",
+    )
     ap.add_argument("--out", required=True, type=Path, help="gate report JSON")
     ap.add_argument("--snapshot", required=True, help="the snapshot id the clone was made from")
     args = ap.parse_args()
@@ -247,6 +254,8 @@ def main() -> int:
         return 2
     if args.database_url:
         options = {"search_index": str(args.search_index)} if args.search_index else {}
+        if args.feed_snapshot:
+            options["feed_snapshot"] = str(args.feed_snapshot)
         return rows_gate(migration, args.database_url, args.snapshot, args.out, options)
     if args.clone is None or args.work is None:
         print("--clone and --work are required (or --database-url for rows)", file=sys.stderr)
