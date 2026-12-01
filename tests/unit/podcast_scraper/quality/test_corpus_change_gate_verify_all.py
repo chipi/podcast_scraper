@@ -43,7 +43,9 @@ def test_a_failure_this_migration_caused_is_a_regression_and_an_old_one_is_not(
     mine = _Fake("0035_x", work)  # the migration under test: its own failure is not a regression
     monkeypatch.setattr(gate, "get_migrations", lambda: [old, fine, caused, unapplied, mine])
 
-    rows, regressions = gate._verify_all("0035_x", {"0025_x", "0029_x", "0030_x"}, clone, work)
+    rows, regressions, _moves = gate._verify_all(
+        "0035_x", {"0025_x", "0029_x", "0030_x"}, clone, work
+    )
 
     assert regressions == ["0030_x"]
     assert [r["id"] for r in rows] == ["0025_x", "0029_x", "0030_x", "0035_x"]
@@ -72,3 +74,52 @@ def test_targets_sums_a_plans_counters_and_tells_no_plan_from_an_empty_one() -> 
 
 def test_plan_or_none_is_none_for_a_migration_without_a_dry_run_report() -> None:
     assert gate._plan_or_none(_Fake("0030_x"), Path("/nonexistent")) is None
+
+
+class _Msg:
+    """A migration whose verify message differs per root: ``{root: (ok, message)}``."""
+
+    def __init__(self, mid: str, by_root: dict) -> None:
+        self.id = mid
+        self.by_root = by_root
+
+    def verify(self, ctx) -> Tuple[bool, str]:
+        result: Tuple[bool, str] = self.by_root[ctx.corpus_root]
+        return result
+
+
+def test_a_check_failing_on_both_sides_reports_its_count_moves(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, work = tmp_path / "clone", tmp_path / "work"
+    worse = _Msg(
+        "0049_x",
+        {
+            clone: (False, "46 episode(s) refused, 3 to write"),
+            work: (False, "47 episode(s) refused, 3 to write"),
+        },
+    )
+    same = _Msg("0050_x", {clone: (False, "5 left"), work: (False, "5 left")})
+    reworded = _Msg("0051_x", {clone: (False, "stale rows"), work: (False, "gone wrong")})
+    caused = _Msg("0030_x", {clone: (True, "ok"), work: (False, "2 stale")})
+    monkeypatch.setattr(gate, "get_migrations", lambda: [worse, same, reworded, caused])
+
+    _rows, regressions, moves = gate._verify_all(
+        "0099_x", {"0049_x", "0050_x", "0051_x", "0030_x"}, clone, work
+    )
+
+    assert moves == [
+        {
+            "migration": "0049_x",
+            "before_message": "46 episode(s) refused, 3 to write",
+            "after_message": "47 episode(s) refused, 3 to write",
+            "counts": {"episode(s) refused": {"before": 46, "after": 47, "delta": 1}},
+        },
+        {
+            "migration": "0051_x",
+            "before_message": "stale rows",
+            "after_message": "gone wrong",
+            "counts": {},
+        },
+    ]
+    assert regressions == ["0030_x"]  # ok -> failing stays a regression only, never a count move

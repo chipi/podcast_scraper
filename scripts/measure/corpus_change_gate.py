@@ -26,6 +26,7 @@ import argparse
 import hashlib
 import importlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -81,9 +82,36 @@ def _read(path: Path) -> Optional[bytes]:
     return path.read_bytes() if path.is_file() else None
 
 
+_COUNT = re.compile(r"(\d+)\s*([^\d,;:]*)")
+
+
+def _message_counts(message: str) -> Dict[str, int]:
+    """The counts a verify message carries. ``verify`` returns only ``(ok, message)``, so the
+    numbers are read out of the text, each keyed by the words after it ("46 episode(s) refused"
+    -> ``episode(s) refused``); a repeated key gets ``#2``, ``#3``."""
+    out: Dict[str, int] = {}
+    for num, label in _COUNT.findall(message):
+        key = " ".join(label.split()) or "count"
+        base, n = key, 1
+        while key in out:
+            n += 1
+            key = f"{base} #{n}"
+        out[key] = int(num)
+    return out
+
+
+def _count_moves(before: str, after: str) -> Dict[str, Dict[str, int]]:
+    b, a = _message_counts(before), _message_counts(after)
+    return {
+        k: {"before": b[k], "after": a[k], "delta": a[k] - b[k]}
+        for k in sorted(b.keys() & a.keys())
+        if b[k] != a[k]
+    }
+
+
 def _verify_all(
     mid: str, applied: Any, clone: Path, work: Path
-) -> Tuple[List[Dict[str, Any]], List[str]]:
+) -> Tuple[List[Dict[str, Any]], List[str], List[Dict[str, Any]]]:
     """``upgrade verify`` as prod runs it (runbook step 5): every migration in the clone's ledger
     plus this one, on the copy after the apply. A failing check is run again on the untouched
     clone, so a failure this migration caused (2026-10-27: 0035 left 0030's ad cut stale on 2
@@ -91,6 +119,7 @@ def _verify_all(
     the exit code is unchanged."""
     out: List[Dict[str, Any]] = []
     regressions: List[str] = []
+    moves: List[Dict[str, Any]] = []
     for m in get_migrations():
         if m.id not in applied and m.id != mid:
             continue
@@ -101,8 +130,22 @@ def _verify_all(
             row["on_clone"] = {"ok": before_ok, "message": before_msg}
             if before_ok:
                 regressions.append(m.id)
+            else:
+                # failing on both sides: a worse count (0049: 46 -> 47 refused) is no flip
+                # to ok -> failing, so it needs its own field; the reviewer judges it
+                # any text change counts: a count seen on one side only, or a reworded message,
+                # slips past the parsed deltas
+                if before_msg != msg:
+                    moves.append(
+                        {
+                            "migration": m.id,
+                            "before_message": before_msg,
+                            "after_message": msg,
+                            "counts": _count_moves(before_msg, msg),
+                        }
+                    )
         out.append(row)
-    return out, regressions
+    return out, regressions, moves
 
 
 def _targets(plan: Optional[List[Dict[str, Any]]]) -> Optional[Dict[str, Any]]:
@@ -238,7 +281,7 @@ def main() -> int:
         print("no comparable plan: the migration has no usable dry_run_report", file=sys.stderr)
     result = migration.apply(MigrationContext(corpus_root=args.work))
     ok, message = migration.verify(MigrationContext(corpus_root=args.work))
-    verify_all, regressions = _verify_all(migration.id, applied, args.clone, args.work)
+    verify_all, regressions, count_moves = _verify_all(migration.id, applied, args.clone, args.work)
     left = _plan_or_none(migration, args.work)
     after = score_corpus(args.work)["total"]
     after_ep = outcome_hook.score_by_episode(args.work)
@@ -273,6 +316,7 @@ def main() -> int:
         "verify": {"ok": ok, "message": message},
         "verify_all": verify_all,
         "verify_regressions": regressions,
+        "verify_count_moves": count_moves,
         "clone": str(args.clone),
         "code": {"sha": _git("rev-parse", "HEAD"), "dirty": bool(_git("status", "--porcelain"))},
         "snapshot": args.snapshot,
@@ -292,6 +336,10 @@ def main() -> int:
     print(f"targets before -> after: {report['targets']}")
     if regressions:
         print(f"VERIFY REGRESSIONS (ok on the clone, failing after this migration): {regressions}")
+    if count_moves:
+        print(
+            f"VERIFY COUNT MOVES (failing on the clone and after, message differs): {count_moves}"
+        )
     print(f"report: {args.out}")
     return 0
 
