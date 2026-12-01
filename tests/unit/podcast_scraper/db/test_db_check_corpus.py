@@ -35,6 +35,7 @@ from podcast_scraper.db.schema import (
     insight_attribution,
     insights,
     item_entities,
+    item_nodes,
     nli_scores,
     person_rankings,
     projection_builds,
@@ -609,6 +610,44 @@ def test_a_broken_row_fails_exactly_its_check(
     assert list(failed) == [name], failed
     result = run_check(conn, next(c for c in CHECKS if c.name == name))
     assert 1 <= len(result.examples) <= corpus_checks.EXAMPLES and result.count >= 1
+
+
+def test_a_cut_label_topic_is_filler_by_its_stored_slug_and_the_check_agrees(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    """CADR-003: the id is word-sorted with stopwords dropped, so only the node's plain slug shows
+    that the label was cut. The import sets ``filler`` from that slug and the check reads the slug
+    ``item_nodes`` stores; a flag no slug of the entity explains is still flagged."""
+    from podcast_scraper.db.corpus_entities import stored_node_props
+    from podcast_scraper.graph_id_utils import slugify_label, topic_node_id
+
+    whole, label = (
+        "Trust in the age of AI and the role of the state in it",
+        "Trust in the age of AI",
+    )
+    written_id, slug = topic_node_id(whole), slugify_label(whole)
+    row = entity_row(written_id, label, slug)
+    assert row["filler"]
+    entity_id = conn.execute(
+        insert(entities).values(**row).returning(entities.c.entity_id)
+    ).scalar_one()
+    conn.execute(
+        insert(item_nodes).values(
+            item_id=corpus.item,
+            entity_id=entity_id,
+            position=99,
+            props=stored_node_props({"label": label, "slug": slug}, written_id),
+        )
+    )
+    conn.execute(
+        text("UPDATE corpus.content_items SET has_kg = true WHERE item_id = :i"), {"i": corpus.item}
+    )
+    flags = next(c for c in CHECKS if c.name == "item_flags")
+    assert run_check(conn, flags).passed
+    conn.execute(
+        text("UPDATE corpus.entities SET filler = false WHERE entity_id = :e"), {"e": entity_id}
+    )
+    assert run_check(conn, flags).count == 1
 
 
 def test_a_retired_cluster_build_is_not_checked(conn: Connection, corpus: SimpleNamespace) -> None:

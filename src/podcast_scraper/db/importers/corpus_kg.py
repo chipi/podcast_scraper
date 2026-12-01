@@ -52,6 +52,7 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db.corpus_entities import entity_row, NotAnEntity, stored_node_props
 from podcast_scraper.db.importers.corpus_documents import DocumentRefused
 from podcast_scraper.db.schema import entities, item_entities, item_nodes, person_roles
+from podcast_scraper.kg.filters import topic_evidence_slug
 
 #: The one KG version imported (kg.v3.schema.json).
 KG_VERSION = "3.0"
@@ -152,7 +153,7 @@ def import_kg(
         if node.get("type") not in ENTITY_NODES:
             continue
         try:
-            rows[written_id] = entity_row(written_id, _label(node))
+            rows[written_id] = entity_row(written_id, _label(node), topic_evidence_slug(node))
         except NotAnEntity as exc:
             raise DocumentRefused(f"KG node {exc}") from exc
 

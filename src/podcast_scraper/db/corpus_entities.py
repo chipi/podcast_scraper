@@ -54,8 +54,10 @@ def normalized_label(label: str) -> str:
     return " ".join(str(label).lower().split())
 
 
-def entity_row(written_id: str, label: str) -> dict[str, Any]:
-    """The ``entities`` row of a written id named ``label``."""
+def entity_row(written_id: str, label: str, slug: str | None = None) -> dict[str, Any]:
+    """The ``entities`` row of a written id named ``label``. ``slug`` is a KG topic node's plain
+    slug: since CADR-003 the id is word-sorted, and only the plain slug shows a cut label, so
+    ``filler`` is decided on it (``kg.filters.topic_evidence_slug``)."""
     kind = entity_type(written_id)
     if not str(label or "").strip():
         raise NotAnEntity(f"{written_id!r} has no label")
@@ -65,7 +67,7 @@ def entity_row(written_id: str, label: str) -> dict[str, Any]:
         "label": label,
         "normalized_label": normalized_label(label),
         "placeholder": kind == "person" and is_unresolved_speaker_placeholder(written_id, label),
-        "filler": kind == "topic" and is_filler_topic(label, written_id),
+        "filler": kind == "topic" and is_filler_topic(label, slug or written_id),
     }
 
 

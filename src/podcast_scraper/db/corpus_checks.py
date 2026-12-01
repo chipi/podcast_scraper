@@ -473,17 +473,29 @@ def _item_flag_offenders(conn: Connection) -> list[str]:
     from podcast_scraper.news_items import _text_kept
 
     found: list[str] = []
+    # A topic's filler is decided on the plain slug of the node that inserted it (CADR-003,
+    # ``corpus_entities.entity_row``), which ``item_nodes`` stores only where it is not the id's
+    # tail. The inserting item is not recorded, but its node carries the entity's label: the flag
+    # must be what one of the nodes with that label gives (a node with no stored slug gives the
+    # id's), or the id's when no item_nodes row has the label.
     for row in conn.execute(
         text(
-            "SELECT natural_id, type, label, placeholder, filler FROM corpus.entities "
-            "WHERE type IN ('person', 'topic') OR placeholder OR filler"
+            "SELECT e.natural_id, e.type, e.label, e.placeholder, e.filler, "
+            "ARRAY(SELECT DISTINCT coalesce(n.props->>'slug', e.natural_id) "
+            "FROM corpus.item_nodes n WHERE n.entity_id = e.entity_id "
+            "AND coalesce(n.props->>'label', n.props->>'name') = e.label) AS slugs "
+            "FROM corpus.entities e "
+            "WHERE e.type IN ('person', 'topic') OR e.placeholder OR e.filler"
         )
     ):
         placeholder = row.type == "person" and is_unresolved_speaker_placeholder(
             row.natural_id, row.label
         )
-        filler = row.type == "topic" and is_filler_topic(row.label, row.natural_id)
-        if row.placeholder != placeholder or row.filler != filler:
+        fillers = {
+            row.type == "topic" and is_filler_topic(row.label, s)
+            for s in (row.slugs or [row.natural_id])
+        }
+        if row.placeholder != placeholder or row.filler not in fillers:
             found.append(f"{row.natural_id} placeholder/filler")
     for row in conn.execute(
         text(

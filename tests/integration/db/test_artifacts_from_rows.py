@@ -236,17 +236,17 @@ PROD_SHAPE = Path(__file__).resolve().parents[2] / "fixtures" / "kg-prod-shape"
 
 def _imported_and_rebuilt(
     kg: Dict[str, Any], name: str, *, trimmed: bool
-) -> Tuple[Any, Optional[Dict[str, Any]], datetime]:
+) -> Tuple[Any, Optional[Dict[str, Any]], datetime, Dict[str, bool]]:
     """``kg`` imported by ``import_kg`` under its own item and source, its props trimmed as
     corpus_0027 will when ``trimmed``, and rebuilt, in a rolled-back transaction."""
     from unittest import mock
 
-    from sqlalchemy import create_engine, insert
+    from sqlalchemy import create_engine, insert, select
 
     from podcast_scraper.db.artifacts_from_rows import kg_from_rows
     from podcast_scraper.db.corpus_entities import stored_node_props
     from podcast_scraper.db.importers.corpus_kg import import_kg
-    from podcast_scraper.db.schema import content_items, sources
+    from podcast_scraper.db.schema import content_items, entities, sources
     from podcast_scraper.db.settings import normalize_url
     from tests._database import worker_database_url
 
@@ -298,10 +298,17 @@ def _imported_and_rebuilt(
             if trimmed:
                 assert _trim_0027(conn) > 0
             rebuilt = kg_from_rows(conn, item_id)
+            fillers = dict(
+                conn.execute(
+                    select(entities.c.natural_id, entities.c.filler).where(
+                        entities.c.natural_id.in_([n["id"] for n in kg["nodes"]])
+                    )
+                ).all()
+            )
             tx.rollback()
     finally:
         engine.dispose()
-    return written, rebuilt, published
+    return written, rebuilt, published, fillers
 
 
 def _entity_nodes(kg: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -315,7 +322,7 @@ def test_a_news_byline_and_publisher_rebuilt_from_rows_are_the_files(trimmed: bo
     ``PARTICIPATES_IN`` edge. Compared by entity node: a news file's Source node and
     ``PUBLISHED_BY`` edge are ``news/graph.py``'s, which this rebuild does not serve."""
     kg = json.loads((PROD_SHAPE / "news_byline.kg.json").read_text(encoding="utf-8"))
-    written, rebuilt, _ = _imported_and_rebuilt(kg, f"news-{trimmed}", trimmed=trimmed)
+    written, rebuilt, _, _ = _imported_and_rebuilt(kg, f"news-{trimmed}", trimmed=trimmed)
     assert dict(written.unstored) == {"PUBLISHED_BY": 1}
     assert rebuilt is not None
     assert _entity_nodes(rebuilt) == _entity_nodes(kg)
@@ -342,7 +349,7 @@ def test_a_prod_kg_imported_and_rebuilt_from_rows_is_its_file(name: str, trimmed
     kg = json.loads((PROD_SHAPE / f"{name}.kg.json").read_text(encoding="utf-8"))
     item, source = kg["nodes"][0], kg["nodes"][1]
     assert (item["type"], source["type"]) == ("ContentItem", "Source")
-    written, rebuilt, published = _imported_and_rebuilt(kg, name, trimmed=trimmed)
+    written, rebuilt, published, _ = _imported_and_rebuilt(kg, name, trimmed=trimmed)
     assert dict(written.unstored) == {}
     assert rebuilt is not None
     assert rebuilt["nodes"][1]["properties"]["title"] == "The show's own title"
@@ -359,3 +366,24 @@ def test_a_prod_kg_imported_and_rebuilt_from_rows_is_its_file(name: str, trimmed
     differ: List[str] = []
     _differences("", rebuilt, expected, differ)
     assert differ == []
+
+
+def test_a_cut_label_topic_is_imported_as_filler_by_its_plain_slug() -> None:
+    """CADR-003: the id is word-sorted with stopwords dropped, so only the node's plain slug shows
+    the label was cut. The import keeps that slug in the props and sets ``filler`` from it."""
+    from podcast_scraper.graph_id_utils import slugify_label, topic_node_id
+
+    whole, label = (
+        "Trust in the age of AI and the role of the state in it",
+        "Trust in the age of AI",
+    )
+    topic_id, slug = topic_node_id(whole), slugify_label(whole)
+    kg = json.loads((PROD_SHAPE / "plain.kg.json").read_text(encoding="utf-8"))
+    kg["nodes"].append(
+        {"id": topic_id, "type": "Topic", "properties": {"label": label, "slug": slug}}
+    )
+    _written, rebuilt, _, fillers = _imported_and_rebuilt(kg, "cut-topic", trimmed=False)
+    assert fillers[topic_id] is True
+    assert rebuilt is not None
+    (node,) = [n for n in rebuilt["nodes"] if n["id"] == topic_id]
+    assert node["properties"]["slug"] == slug
