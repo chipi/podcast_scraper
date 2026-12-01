@@ -268,6 +268,28 @@ key classified as the seed classifies it (`/work/closelistening/public/docs/wip/
 - **Not covered:** the numbers on snapshot-prod-20261129 (the gate's database), which I did not
   measure; the insight and quote kinds through Common's hook (above); the cost of the first build's
   ~22,000 extra embeddings (local MiniLM, not measured).
+- **Against the gate on 45b9bd019** (podcast_test_gate0055, report `0055-gate-2730-45b9bd01.json`):
+  kg_topic seeded 15,252 and `not_in_index` 20,595 exact; kg_entity `text_differs` 70 exact;
+  kg_entity seeded 49,693 (R5 49,689, +4) and `not_in_index` 1,331 (R5 1,334, −3). The script
+  above made per key and run at 6789ebe41's src on both databases (EXIT=0 each) reproduces both
+  sets of totals exactly. Its key diff is 4 keys only on the gate DB and 3 only on the dry DB, all
+  persons in the 4 items Common's 0054 renames (its record, lines 26-28). The dry DB was imported
+  after 0054's file renames, the gate DB from snapshot-prod-20261129's files without them, and the
+  gate index was built from the pre-0054 files:
+  - only on the gate DB, each `seeded`:
+    `01a1f60c-1b1f-7366-a794-20e0b0bcdc8a#person:unresolved-christina-01a1f60c-1b1f-7366-a794-20e0b0bcdc8a`,
+    `https://iono.fm/e/1740350#person:unresolved-christine-https-iono-fm-e-1740350`,
+    `https://iono.fm/e/1741937#person:adik-hogg`,
+    `7c624127-5f6f-42b8-974e-ca4e131a19a1#person:iryna-krasnoshtan`;
+  - only on the dry DB, each `not_in_index`:
+    `01a1f60c-1b1f-7366-a794-20e0b0bcdc8a#person:cristina-cordova`,
+    `https://iono.fm/e/1740350#person:chris-steyn`, `https://iono.fm/e/1741937#person:alec-hogg`;
+  - 7c624127 has no dry-only key, checked: `person:adam-reichert`'s canonical is
+    `person:adam-reichardt` in both databases, so on the dry DB its 0054 node (adam-reichardt) and
+    its adam-reichert node are one document, key
+    `7c624127-5f6f-42b8-974e-ca4e131a19a1#person:adam-reichardt` (`not_in_index` on both);
+  - prod runs 0055 after 0054, so prod has the dry DB's shape, and the 3 new names are embedded by
+    the index build.
 
 ## 5. Acceptance
 
