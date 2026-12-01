@@ -2663,6 +2663,7 @@ def insight_scope_matches(
             c.c.natural_id.label("item"),
             i.c.natural_id.label("insight"),
             i.c.surfaceable,
+            i.c.routing_tag,
             _quotes_of(i, ("speaker_natural_id", "speaker")).label("quotes"),
         )
         .select_from(i.join(c, c.c.item_id == i.c.item_id))
@@ -2675,8 +2676,8 @@ def insight_scope_matches(
         )
     )
     out: set[tuple[str, str]] = set()
-    for item, insight, surfaceable, quotes in conn.execute(statement):
-        row = {"surfaceable": surfaceable, "quotes": quotes}
+    for item, insight, surfaceable, routing_tag, quotes in conn.execute(statement):
+        row = {"surfaceable": surfaceable, "routing_tag": routing_tag, "quotes": quotes}
         _attribute(row)
         if not row["attributed"]:
             continue

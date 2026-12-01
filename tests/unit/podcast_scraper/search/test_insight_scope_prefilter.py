@@ -74,7 +74,8 @@ def _fixture(conn: Connection) -> RowsEpisodeGi:  # noqa: F811
     insight(one, d1, "a4", [raw], [diet])  # only a raw label: not shown
     insight(one, d1, "a5", [raw, babbage], [diet])  # a raw and a named: shown, by the named
     insight(one, d1, "a6", [host], [])  # no topic
-    insight(one, d1, "a7", [ada], [open_models], surfaceable=False)  # not shown
+    # Not shown: the writer stores surfaceable false exactly where GI routed it connect.
+    insight(one, d1, "a7", [ada], [open_models], surfaceable=False, routing_tag="connect")
     insight(one, d1, "a8", [ada], [open_models], visible=False)  # not an insight at all
     insight(one, d1, "a9", [ada], [open_models], routing_tag="drop")
     two, d2 = episode("2")

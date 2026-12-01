@@ -200,7 +200,9 @@ def test_entity_episodes_are_the_shown_items_newest_first_with_the_total_in_one_
     c.mention(undated, "topic:ai")
     withheld = c.item("w", T0)[0]
     conn.execute(
-        update(content_items).where(content_items.c.item_id == withheld).values(withheld=True)
+        update(content_items)
+        .where(content_items.c.item_id == withheld)
+        .values(withheld=True, served=0)
     )
     c.mention(withheld, "topic:ai")
     with _statements(conn) as seen:
