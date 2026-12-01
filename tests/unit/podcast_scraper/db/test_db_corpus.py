@@ -1995,7 +1995,7 @@ def test_the_edge_tables_vacuum_and_analyse_at_crfc_005s_scale_factors(conn: Con
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0028_bridge_sidecar"]
+    assert scripts.get_heads() == ["corpus_0029_cluster_member_key"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2025,8 +2025,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0026_enrichment_runs",
         "corpus_0027_model_converges",
         "corpus_0028_bridge_sidecar",
+        "corpus_0029_cluster_member_key",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0028_bridge_sidecar"
+    assert migrate.head_revision("corpus") == "corpus_0029_cluster_member_key"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2666,9 +2667,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0026_enrichment_runs",
             "corpus_0027_model_converges",
             "corpus_0028_bridge_sidecar",
+            "corpus_0029_cluster_member_key",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=28)
+        rows = migrate.history_rows(url, "corpus", limit=29)
         assert [r["revision"] for r in rows] == [
+            "corpus_0029_cluster_member_key",
             "corpus_0028_bridge_sidecar",
             "corpus_0027_model_converges",
             "corpus_0026_enrichment_runs",
@@ -2759,7 +2762,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 28]
+        assert sorted(len(r) for r in results) == [0, 29]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()
