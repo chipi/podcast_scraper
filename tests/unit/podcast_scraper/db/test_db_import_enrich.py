@@ -734,7 +734,7 @@ def _member_items(conn: Connection, natural_id: str) -> dict:  # noqa: F811
         "SELECT c.detail->'member_items' FROM corpus.clusters c"
         " JOIN corpus.cluster_ids i USING (cluster_id) WHERE i.natural_id = '" + natural_id + "'",
     )
-    return kept
+    return dict(kept)
 
 
 def test_a_groups_member_items_keep_only_the_topics_its_member_rows_keep(
