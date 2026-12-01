@@ -198,8 +198,8 @@ r135's light record).
 …/gate-0063/feedsnap-20261130-m0063 --snapshot snapshot-prod-20261129`; EXIT 0). Code: public
 c918c6b47, `dirty` false, `code_digest` 6fa115650219, run from a clean clone of that commit
 (`/work/closelistening/wt-p20-gate0063`, Common d3bdb3615) with nothing installed: database's
-venv interpreter, `PYTHONPATH` on the clone, `podcast_scraper.__file__` and
-`closelistening_common.__file__` both in the clone. The copy (`podcast_test_gate0063`, made by
+venv interpreter, `PYTHONPATH` on the clone, `podcast_scraper.__file__` and the Common package's
+`__file__` both in the clone. The copy (`podcast_test_gate0063`, made by
 database): snapshot-prod-20261129 imported with release 3e35e3c after file migration 0054, then
 0055 applied (2.8.5, 725,093 embeddings). Report: `0063_podcasting_tags.gate.json` beside this
 record (sha256 c38613295c76; the URL password-masked).
