@@ -25,7 +25,7 @@ from podcast_scraper.enrichment.enrichers._loaders import (
     node_label,
     nodes_of_type,
 )
-from podcast_scraper.kg.filters import is_filler_topic
+from podcast_scraper.kg.filters import is_filler_topic, topic_evidence_slug
 from podcast_scraper.server.app_umbrellas import corpus_episode_topics, umbrella_tokens
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_access import cached_json_artifact
@@ -129,7 +129,7 @@ def _accumulate_kg_entities(
         # in every episode would otherwise become the show's #1 topic chip AND pair with every
         # real topic, inflating `recurring_pairs` — corrupting the exact metric #1932 added to
         # decide whether deepening a feed is worth the ingest budget.
-        if is_filler_topic(label, tid):
+        if is_filler_topic(label, topic_evidence_slug(n)):
             continue
         _, eps = topic_eps.setdefault(tid, (label, set()))
         eps.add(ep_key)

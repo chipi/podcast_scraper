@@ -228,7 +228,7 @@ def import_kg(
                     "item_id": item_id,
                     "entity_id": ids[written_id],
                     "position": position[written_id],
-                    "props": stored_node_props(_props(nodes[written_id])),
+                    "props": stored_node_props(_props(nodes[written_id]), written_id),
                 }
                 for written_id in sorted(rows)
             ]

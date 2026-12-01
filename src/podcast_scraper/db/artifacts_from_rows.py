@@ -76,7 +76,8 @@ def kg_node_properties(
     the same on props from before corpus_0027 that still hold it (podcast_test_drill0059c, 107,882
     nodes: 0 slugs, 0 person roles differ):
 
-    - a topic's ``slug`` is its natural id's tail;
+    - a topic's ``slug`` is its natural id's tail, unless the props keep their own (a CADR-003
+      word-sorted id, :func:`corpus_entities.stored_node_props`);
     - a person's ``role`` is its one non-author ``person_roles`` role (``role``, from
       :func:`with_node_role`), with a label or without (the app-validation corpus's older shape
       holds 112 hosts and guests with a name and no label); a news byline has none;
@@ -86,7 +87,7 @@ def kg_node_properties(
     """
     out = dict(props or {})
     if kind == "topic":
-        out["slug"] = natural_id.partition(":")[2] or natural_id
+        out.setdefault("slug", natural_id.partition(":")[2] or natural_id)
         return out
     if kind == "person" and role is not None:
         out["role"] = role

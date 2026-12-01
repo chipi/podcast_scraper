@@ -246,3 +246,50 @@ def test_the_id_is_optional_and_absence_is_not_evidence() -> None:
     """Callers without an id must not get different answers for the label itself."""
     assert is_filler_topic("welcome back to") == is_filler_topic("welcome back to", None)
     assert is_filler_topic("ai regulation") == is_filler_topic("ai regulation", None)
+
+
+# --- CADR-003: the id is word-sorted, the node's plain slug keeps the evidence ---------------
+
+#: A proposition whose dropped words are mostly stopwords: its word-sorted id carries no more words
+#: than the cut label, so only the plain slug (the node's ``slug`` property) shows the truncation.
+_SORTED_PROPOSITION = "Trust in the age of AI and the role of the state in it"
+_SORTED_CUT_LABEL = "Trust in the age of AI"
+
+
+def _sorted_node() -> dict:
+    from podcast_scraper.graph_id_utils import slugify_label, topic_node_id
+
+    return {
+        "type": "Topic",
+        "id": topic_node_id(_SORTED_PROPOSITION),
+        "properties": {"label": _SORTED_CUT_LABEL, "slug": slugify_label(_SORTED_PROPOSITION)},
+    }
+
+
+def test_the_word_sorted_id_hides_the_truncation_and_the_plain_slug_shows_it() -> None:
+    node = _sorted_node()
+    assert not is_filler_topic(
+        _SORTED_CUT_LABEL, node["id"]
+    ), "precondition: the sorted id hides it"
+    assert is_filler_topic(_SORTED_CUT_LABEL, node["properties"]["slug"])
+
+
+def test_the_topic_loader_reads_the_plain_slug() -> None:
+    from podcast_scraper.enrichment.enrichers._loaders import topic_nodes
+
+    assert topic_nodes({"nodes": [_sorted_node()]}) == []
+
+
+def test_the_episode_view_reads_the_plain_slug() -> None:
+    from podcast_scraper.server.kg_view import entities_from_kg
+
+    _, _, topics = entities_from_kg({"nodes": [_sorted_node()], "edges": []})
+    assert topics == []
+
+
+def test_the_feed_signals_read_the_plain_slug() -> None:
+    from podcast_scraper.server.feed_signals import _accumulate_kg_entities
+
+    topic_eps: dict = {}
+    _accumulate_kg_entities({"nodes": [_sorted_node()]}, "ep-1", topic_eps, {})
+    assert topic_eps == {}
