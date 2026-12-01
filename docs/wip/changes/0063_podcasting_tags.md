@@ -201,8 +201,18 @@ c918c6b47, `dirty` false, `code_digest` 6fa115650219, run from a clean clone of 
 venv interpreter, `PYTHONPATH` on the clone, `podcast_scraper.__file__` and the Common package's
 `__file__` both in the clone. The copy (`podcast_test_gate0063`, made by
 database): snapshot-prod-20261129 imported with release 3e35e3c after file migration 0054, then
-0055 applied (2.8.5, 725,093 embeddings). Report: `0063_podcasting_tags.gate.json` beside this
-record (sha256 c38613295c76; the URL password-masked).
+0055 applied (2.8.5, 725,093 embeddings). The first report's sha256 was c38613295c76.
+
+**Re-measured after the rebase onto the release tip b462dc848** (#2728 changed
+`db/importers/corpus_items.py` and `corpus_groupings.py`, which are in 0063's import closure, so
+the code digest moved from 6fa115650219 to 6aa4fead251d and the first report went stale). Same
+copy, feed copy and command, on ddea8cecc (`dirty` false), 2026-12-01T09:47:14Z, EXIT 0. Against
+the first report only `code`, `code_digest` and `measured_at` differ; the plan is equal entry for
+entry (`plan_sha256` 8a945fe0b99d), and so is every count below. The shipped
+`0063_podcasting_tags.gate.json` beside this record is this report (sha256 a4c9300897dd; the URL
+password-masked). The apply, undo and measurement runs below ran on c918c6b47's code; between it
+and ddea8cecc the code differs by #2728's two importer modules only, which 0063 does not call
+(it reads rows already imported).
 
 | Row | Predicted | Measured |
 | --- | ---: | ---: |
