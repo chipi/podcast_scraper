@@ -312,6 +312,7 @@ _GI_INSIGHT_PROPS = (
     "speaker_voice_type",
     "position_hint",
     "attributed",
+    "surfaced",
 )
 #: The quote fields a Quote node carries, by their GI 4.0 names.
 _GI_QUOTE_PROPS = ("text", "start_ms", "end_ms", "char_start", "char_end")

@@ -14,6 +14,7 @@ from podcast_scraper.db import graph, intents, projections
 from podcast_scraper.db.importers.corpus_documents import (
     ANALYSIS,
     PLAYBACK,
+    READING,
     variant_for,
 )
 from podcast_scraper.db.schema import (
@@ -152,6 +153,23 @@ def test_one_person_has_one_label_on_every_intent(conn: Connection) -> None:  # 
         r for r in intents.item_entities_of(conn, [item]) if r["natural_id"] == "person:bob-2"
     ]
     assert {r["label"] for r in people} == {"Robert Bobson"}
+    # Plan row 22 (M3, M5): the row also names the group, its shown label and whether the entity
+    # is an unresolved voice (the canonical's ``placeholder``) or a filler topic (the written
+    # entity's ``filler``), so no reader re-derives either.
+    assert {
+        (r["canonical_id"], r["shown_label"], r["placeholder"], r["filler"]) for r in people
+    } == {("person:bob", "Robert Bobson", False, False)}
+    conn.execute(update(entities).where(entities.c.entity_id == bob).values(placeholder=True))
+    conn.execute(update(entities).where(entities.c.entity_id == bob_2).values(filler=True))
+    flagged = [
+        r for r in intents.item_entities_of(conn, [item]) if r["natural_id"] == "person:bob-2"
+    ]
+    assert {(r["placeholder"], r["filler"]) for r in flagged} == {(True, True)}
+    conn.execute(
+        update(entities)
+        .where(entities.c.entity_id.in_([bob, bob_2]))
+        .values(placeholder=False, filler=False)
+    )
     quoted = intents.item_insights(conn, [item])
     speakers = {q["speaker"] for r in quoted for q in r["quotes"] if q["speaker"]}
     assert speakers == {"Robert Bobson"}
@@ -190,6 +208,12 @@ def test_one_person_has_one_label_on_every_intent(conn: Connection) -> None:  # 
         (PLAYBACK, {"raw", "adfree", "en"}, "de", "raw"),
         (PLAYBACK, {"adfree"}, None, None),
         (PLAYBACK, set(), None, None),
+        (READING, {"raw", "adfree", "en"}, "de", "en"),
+        (READING, {"raw", "adfree"}, "de", "raw"),
+        (READING, {"raw", "adfree", "en"}, "en", "raw"),
+        (READING, {"adfree"}, None, "adfree"),
+        (READING, {"cleaned"}, None, None),
+        (READING, set(), None, None),
     ],
 )
 def test_variant_for_orders_the_variants_by_what_the_reader_is_for(
@@ -233,6 +257,14 @@ def test_item_segments_default_to_the_variant_variant_for_names_per_item(
     assert sorted((r["item_id"], r["text"]) for r in playback) == sorted(
         [(ad, "ad raw"), (plain, "plain raw"), (foreign, "de raw")]
     )
+    reading = intents.item_segments(conn, [ad, plain, foreign], purpose=READING)
+    assert sorted((r["item_id"], r["text"]) for r in reading) == sorted(
+        [(ad, "ad raw"), (plain, "plain raw"), (foreign, "de english")]
+    )
+    assert intents.served_variant(conn, foreign, READING) == "en"
+    assert intents.served_variant(conn, ad, ANALYSIS) == "adfree"
+    assert intents.served_variant(conn, ad, PLAYBACK) == "raw"
+    assert intents.served_variant(conn, 0, READING) is None
     explicit = intents.item_segments(conn, [ad], "raw")
     assert [r["text"] for r in explicit] == ["ad raw"]
     with pytest.raises(ValueError, match="purpose"):
@@ -254,6 +286,48 @@ def test_item_insights_leave_out_what_routing_dropped(conn: Connection) -> None:
         _quote(conn, item, doc, n, insight, 1)
     got = [r["insight_id"] for r in intents.item_insights(conn, [item])]
     assert got == [kept, linked]
+    conn.rollback()
+
+
+def test_item_insights_say_which_insights_the_panel_surfaces_as_commons_fallback_does(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 22: ``surfaced`` is the Knowledge panel's rule, exactly as Common's
+    ``insights_from_gi(unattributed_fallback=True)`` and Player's filter give it today: an
+    attributed insight is surfaced; an unattributed one (``connect``) only in an item with no
+    attributed one, and never an advert read or a tier below USEFUL."""
+    source = _source(conn)
+    named = _item(conn, source, "named", served=1)
+    unnamed = _item(conn, source, "unnamed", served=1)
+    d1, d2 = _document(conn, named), _document(conn, unnamed)
+    kept = _insight(conn, named, d1, "kept", 1, routing_tag="surface")
+    beside = _insight(conn, named, d1, "beside", 3, routing_tag="connect", tier=3)
+    fallback = _insight(conn, unnamed, d2, "fallback", 1, routing_tag="connect", tier=3)
+    advert = _insight(
+        conn, unnamed, d2, "advert", 2, routing_tag="connect", speaker_voice_type="commercial"
+    )
+    low = _insight(conn, unnamed, d2, "low", 3, routing_tag="connect", tier=1)
+    untiered = _insight(conn, unnamed, d2, "untiered", 4, routing_tag="connect")
+    for n, (item, doc, insight) in enumerate(
+        (
+            (named, d1, kept),
+            (named, d1, beside),
+            (unnamed, d2, fallback),
+            (unnamed, d2, advert),
+            (unnamed, d2, low),
+            (unnamed, d2, untiered),
+        )
+    ):
+        _quote(conn, item, doc, f"s{n}", insight, 1)
+    got = {r["insight_id"]: r["surfaced"] for r in intents.item_insights(conn, [named, unnamed])}
+    assert got == {
+        kept: True,
+        beside: False,
+        fallback: True,
+        advert: False,
+        low: False,
+        untiered: True,
+    }
     conn.rollback()
 
 
@@ -614,8 +688,9 @@ def test_item_insights_carry_their_mentions_as_the_written_entities_in_the_same_
     conn: Connection,  # noqa: F811
 ) -> None:
     """Common's GI-from-rows builder rebuilds the GI file's edges from the rows: each mention is
-    the written entity (its own natural id, type and label, never the canonical's or
-    ``shown_label``), by kind then natural id."""
+    the written entity (its own natural id, type and label), by kind then natural id, and beside
+    them its group's canonical id and ``shown_label`` (plan row 22, M3) for a reader that shows
+    the entity."""
     c = Corpus(conn)
     item, _ = c.items["1"]
     shown = c.insight(
@@ -626,14 +701,37 @@ def test_item_insights_carry_their_mentions_as_the_written_entities_in_the_same_
         got = {r["insight_id"]: r for r in intents.item_insights(conn, [item])}
     assert len(seen) == 1
     assert got[shown]["mentions"] == [
-        {"kind": "ABOUT", "natural_id": "topic:ai-2", "type": "topic", "label": "AI again"},
-        {"kind": "ABOUT", "natural_id": "topic:other", "type": "topic", "label": "Topic:Other"},
-        {"kind": "MENTIONS_ORG", "natural_id": "org:acme", "type": "org", "label": "Org:Acme"},
+        {
+            "kind": "ABOUT",
+            "natural_id": "topic:ai-2",
+            "type": "topic",
+            "label": "AI again",
+            "canonical_id": "topic:ai",
+            "shown_label": "Topic:Ai",
+        },
+        {
+            "kind": "ABOUT",
+            "natural_id": "topic:other",
+            "type": "topic",
+            "label": "Topic:Other",
+            "canonical_id": "topic:other",
+            "shown_label": "Topic:Other",
+        },
+        {
+            "kind": "MENTIONS_ORG",
+            "natural_id": "org:acme",
+            "type": "org",
+            "label": "Org:Acme",
+            "canonical_id": "org:acme",
+            "shown_label": "Org:Acme",
+        },
         {
             "kind": "MENTIONS_PERSON",
             "natural_id": "person:ann",
             "type": "person",
             "label": "Person:Ann",
+            "canonical_id": "person:ann",
+            "shown_label": "Person:Ann",
         },
     ]
     assert got[c.n2]["mentions"] == [
@@ -642,7 +740,9 @@ def test_item_insights_carry_their_mentions_as_the_written_entities_in_the_same_
             "natural_id": "person:ann",
             "type": "person",
             "label": "Person:Ann",
-        }
+            "canonical_id": "person:ann",
+            "shown_label": "Person:Ann",
+        },
     ]
     assert intents.topic_insights(conn, ["topic:ai"])[0]["mentions"]
     conn.rollback()

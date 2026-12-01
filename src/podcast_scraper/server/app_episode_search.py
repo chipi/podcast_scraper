@@ -300,16 +300,18 @@ class _RowsTimeline(NamedTuple):
 
 
 def _rows_timeline(row: CatalogEpisodeRow) -> _RowsTimeline:
-    """The file is ``<base>.segments.json`` beside the ``<base>.txt`` the metadata names: the
-    English render (``en``) of a translated item, else its ``raw`` body
-    (``corpus_documents.file_variant``); an untranslated item has no ``en`` document."""
+    """The timeline a listener reads: the variant ``intents.served_variant`` names for
+    ``READING`` (the English render of a translated item, else its ``raw`` body, else only the
+    ad-free one), and the ad-free entries."""
+    from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.transcript_segments import raw_segments
 
     assert row.item_id is not None
     with read_connection(corpus_ro_engine()) as conn:
         adfree = raw_segments(conn, row.item_id, "adfree")
-        for variant in ("en", "raw"):
+        variant = intents.served_variant(conn, row.item_id, intents.READING)
+        if variant is not None and variant != "adfree":
             entries = raw_segments(conn, row.item_id, variant)
             if entries is not None:
                 return _RowsTimeline(entries, False, adfree)

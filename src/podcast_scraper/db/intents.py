@@ -62,7 +62,7 @@ from sqlalchemy import (
     union,
     union_all,
 )
-from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, JSONB, JSONPATH
+from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, distinct_on, JSONB, JSONPATH
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.content_types import PODCAST_ONLY
@@ -74,10 +74,12 @@ from podcast_scraper.db.graph import (  # noqa: F401 - Common imports the two ru
     insight_shown,
     quote_shown,
 )
-from podcast_scraper.db.importers.corpus_documents import (
+from podcast_scraper.db.importers.corpus_documents import (  # noqa: F401 - readers import these
     ANALYSIS,
     ARTICLE,
     PLAYBACK,
+    PURPOSES,
+    READING,
     variant_for,
 )
 
@@ -604,8 +606,11 @@ def item_entities_of(
     KG file's node order, the extraction's strongest first (``item_nodes.position``, corpus_0019);
     rows with no KG node (the bridge's ``about``, news) come after, by label. ``roles`` keeps only
     those roles. ``label`` is :func:`shown_label`'s, whatever the entity's type (D2.2; it was a
-    person's ledger name where the ledger had evidence, else the written label).
-    ``normalized_label`` is the entity's own. One statement."""
+    person's ledger name where the ledger had evidence, else the written label), also as
+    ``shown_label``; ``canonical_id`` is the group's canonical natural id; ``placeholder`` is the
+    canonical's (an unresolved diarization voice) and ``filler`` the written entity's (a filler
+    topic), the flags a reader leaves such an entity out by. ``natural_id`` and
+    ``normalized_label`` are the written entity's own. One statement."""
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
@@ -627,6 +632,10 @@ def item_entities_of(
             entities.c.natural_id,
             entities.c.type,
             label.label("label"),
+            label.label("shown_label"),
+            canon.c.natural_id.label("canonical_id"),
+            canon.c.placeholder,
+            entities.c.filler,
             entities.c.normalized_label,
             item_nodes.c.position,
         )
@@ -753,12 +762,24 @@ def _quotes_of(i: Any, fields: Optional[Collection[str]] = None) -> Any:
 
 def _mentions_of(i: Any) -> Any:
     """The scalar subquery of an insight's ``insight_mentions`` as a JSON array of ``{kind,
-    natural_id, type, label}``, by kind then natural id. The written entity's own natural id, type
-    and label (``entities``), not its canonical's and not :func:`shown_label`: the GI file's edges
-    name the entity the extractor wrote."""
-    m, w = insight_mentions.alias("m"), entities.alias("w")
+    natural_id, type, label, canonical_id, shown_label}``, by kind then natural id. ``natural_id``,
+    ``type`` and ``label`` are the written entity's own (``entities``): the GI file's edges name
+    the entity the extractor wrote. ``canonical_id`` and ``shown_label`` are its group's, for a
+    reader that shows the entity (:func:`shown_label`)."""
+    m, w, k = insight_mentions.alias("m"), entities.alias("w"), entities.alias("k")
     mention = func.jsonb_build_object(
-        "kind", m.c.kind, "natural_id", w.c.natural_id, "type", w.c.type, "label", w.c.label
+        "kind",
+        m.c.kind,
+        "natural_id",
+        w.c.natural_id,
+        "type",
+        w.c.type,
+        "label",
+        w.c.label,
+        "canonical_id",
+        k.c.natural_id,
+        "shown_label",
+        _shown_label_of(k),
     )
     return (
         select(
@@ -767,7 +788,9 @@ def _mentions_of(i: Any) -> Any:
                 literal("[]").cast(JSONB),
             )
         )
-        .select_from(m.join(w, w.c.entity_id == m.c.entity_id))
+        .select_from(
+            m.join(w, w.c.entity_id == m.c.entity_id).join(k, k.c.entity_id == w.c.canonical_id)
+        )
         .where(m.c.insight_id == i.c.insight_id)
         .scalar_subquery()
     )
@@ -816,7 +839,31 @@ def item_insights(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, A
         .where(i.c.item_id.in_(keys), _insight_ok(i))
         .order_by(i.c.item_id, i.c.rank, i.c.insight_id)
     )
-    return _with_attribution(_rows(conn, statement))
+    return mark_surfaced(_with_attribution(_rows(conn, statement)))
+
+
+#: Common's ``value_gate.TIER_USEFUL``: the lowest tier GI routes ``surface``.
+TIER_USEFUL = 2
+
+
+def _fallback_ok(row: dict[str, Any]) -> bool:
+    tier = row.get("tier")
+    return row.get("speaker_voice_type") != "commercial" and (tier is None or tier >= TIER_USEFUL)
+
+
+def mark_surfaced(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Set ``surfaced`` on each of an item's :func:`item_insights` rows (all of them, attributed):
+    the insights the episode's Knowledge panel headlines, the one rule (plan row 22) that was
+    Common's ``insights_from_gi(unattributed_fallback=True)`` with Player's filter over it. An
+    attributed insight is surfaced; an unattributed one only when its item has no attributed one,
+    and then never an advert read (``speaker_voice_type`` ``commercial``) nor a tier below
+    :data:`TIER_USEFUL`. Every shown insight has a quote, so the fallback's "an attributed insight
+    with quotes" is "an attributed insight". Python, not a clause: ``attributed`` is
+    :func:`_attribute`'s, judged on the shown label."""
+    named = {r["item_id"] for r in rows if r["attributed"]}
+    for row in rows:
+        row["surfaced"] = row["attributed"] or (row["item_id"] not in named and _fallback_ok(row))
+    return rows
 
 
 def _attribute(row: dict[str, Any]) -> None:
@@ -972,6 +1019,18 @@ def _served_variants_of(
     return out
 
 
+def served_variant(
+    conn: Connection, item_id: int, purpose: str, kind: str = "transcript"
+) -> Optional[str]:
+    """The variant of the item's served document of ``kind`` a reader of ``purpose`` takes
+    (:func:`variant_for` over the variants it has, :data:`READING` for what a listener reads),
+    or None when it has none that purpose can use."""
+    if purpose not in PURPOSES:
+        raise ValueError(f"purpose {purpose!r} is not one of {PURPOSES}")
+    language, served = _served_variants_of(conn, [item_id], kind).get(item_id, (None, {}))
+    return variant_for(purpose, served, language)
+
+
 def item_segments(
     conn: Connection,
     item_ids: Sequence[int],
@@ -992,8 +1051,8 @@ def item_segments(
         raise ValueError(f"kind {kind!r} is not one of {DOCUMENT_KINDS}")
     if variant is not None and variant not in VARIANTS:
         raise ValueError(f"variant {variant!r} is not one of {VARIANTS}")
-    if variant is None and purpose not in (ANALYSIS, PLAYBACK):
-        raise ValueError(f"purpose {purpose!r} is not {ANALYSIS!r} or {PLAYBACK!r}")
+    if variant is None and purpose not in PURPOSES:
+        raise ValueError(f"purpose {purpose!r} is not one of {PURPOSES}")
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
@@ -2568,17 +2627,32 @@ def entity_assets(
 ) -> dict[str, dict[str, Any]]:
     """A person's ``photo`` or an org's ``logo`` by written id (``person:<slug>``,
     ``org:<slug>``), as :func:`owner_assets` gives it, with ``attrs`` the licence and artist the
-    image is shown with; an entity with none is left out. One statement."""
+    image is shown with. An id finds its canonical group's image: its own first, then the
+    canonical's, then a member's by written id; keyed by the id asked for. An entity whose group
+    has none is left out. ``path`` is a store path: ``corpus_assets.asset_file`` names its file.
+    One statement."""
     wanted = sorted(set(natural_ids))
     if not wanted:
         return {}
+    asked, member = entities.alias("asked"), entities.alias("member")
     rows = conn.execute(
-        select(entities.c.natural_id, *_ASSET)
-        .join(entities, entities.c.entity_id == assets.c.owner_id)
+        select(asked.c.natural_id, *_ASSET)
+        .ext(distinct_on(asked.c.natural_id))
+        .select_from(
+            asked.join(member, member.c.canonical_id == asked.c.canonical_id).join(
+                assets, assets.c.owner_id == member.c.entity_id
+            )
+        )
         .where(
             assets.c.owner_kind == "entity",
             assets.c.role == role,
-            entities.c.natural_id.in_(wanted),
+            asked.c.natural_id.in_(wanted),
+        )
+        .order_by(
+            asked.c.natural_id,
+            (member.c.entity_id == asked.c.entity_id).desc(),
+            (member.c.entity_id == member.c.canonical_id).desc(),
+            member.c.natural_id,
         )
     ).all()
     return {r.natural_id: _asset(r) for r in rows}

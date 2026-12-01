@@ -13,7 +13,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
 from podcast_scraper.db.corpus_entities import entity_row
-from podcast_scraper.db.importers.corpus_assets import asset_path, import_assets
+from podcast_scraper.db.importers.corpus_assets import asset_file, asset_path, import_assets
 from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.schema import entities, sources
 from podcast_scraper.publishers import Registry
@@ -183,6 +183,16 @@ def test_a_slug_with_no_entity_takes_the_one_entity_of_its_kind_it_was_merged_in
     conn.execute(insert(entities).values([entity_row("person:dee", "Dee")]))
     conn.execute(insert(entities).values([entity_row("person:fair", "Fair")]))
     conn.execute(insert(entities).values([entity_row("person:cee", "Cee")]))
+    conn.execute(insert(entities).values([entity_row("person:eve", "Eve")]))
+    conn.execute(insert(entities).values([entity_row("person:eva", "Eva")]))
+    conn.execute(
+        text(
+            "UPDATE corpus.entities SET canonical_id = (SELECT entity_id FROM corpus.entities"
+            " WHERE natural_id = 'person:eve') WHERE natural_id = 'person:eva'"
+        )
+    )
+    # The photo is the alias's own: the canonical, asked for, finds it through its group.
+    _file(root, "enrichments/person_images/eva.jpg", b"eva")
     conn.execute(
         text(
             "UPDATE corpus.entities SET canonical_id = (SELECT entity_id FROM corpus.entities"
@@ -221,6 +231,14 @@ def test_a_slug_with_no_entity_takes_the_one_entity_of_its_kind_it_was_merged_in
     assert {k: v["path"] for k, v in photos.items()} == {
         "person:cy": "person_images/cyrus.jpg",
         "person:ann": "person_images/ann.png",
+    }
+    # Plan row 22: an id finds its group's photo, its own first, then the canonical's, then a
+    # member's; keyed by the id asked for.
+    grouped = intents.entity_assets(conn, "photo", ["person:cee", "person:eve", "person:eva"])
+    assert {k: v["path"] for k, v in grouped.items()} == {
+        "person:cee": "person_images/cyrus.jpg",
+        "person:eve": "person_images/eva.jpg",
+        "person:eva": "person_images/eva.jpg",
     }
 
 
@@ -272,3 +290,32 @@ def test_the_readers_get_an_owners_asset_in_one_statement(conn: Connection, tmp_
 )
 def test_only_a_path_inside_a_store_has_an_asset_path(relpath: str, expected: str | None) -> None:
     assert asset_path(relpath) == expected
+
+
+def test_an_asset_path_names_its_file_in_the_assets_root_or_the_corpus_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Plan row 22 (Player row 23): a ``corpus.assets`` path is a store path; the file is under
+    the assets root once set, else in the corpus subtree the store was copied from. Nothing
+    outside the store is named: no ``..``, no absolute path, no symlink out of it."""
+    corpus = tmp_path / "corpus"
+    images = corpus / "enrichments" / "person_images"
+    images.mkdir(parents=True)
+    (images / "maya.png").write_bytes(b"png")
+    (tmp_path / "secret").write_text("no", encoding="utf-8")
+    (images / "out.png").symlink_to(tmp_path / "secret")
+    monkeypatch.delenv("PODCAST_ASSETS_ROOT", raising=False)
+    assert asset_file(corpus, "person_images/maya.png") == str((images / "maya.png").resolve())
+    assert asset_file(corpus, "person_images/out.png") is None
+    assert asset_file(corpus, "person_images/../../secret") is None
+    assert asset_file(corpus, "/etc/passwd") is None
+    assert asset_file(corpus, "elsewhere/maya.png") is None
+    assert asset_file(corpus, "corpus-art/sha256/ab.jpg") == str(
+        (corpus / ".podcast_scraper" / "corpus-art" / "sha256" / "ab.jpg").resolve()
+    )
+    placed = tmp_path / "assets"
+    (placed / "org_logos").mkdir(parents=True)
+    monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(placed))
+    assert asset_file(corpus, "org_logos/acme.png") == str((placed / "org_logos" / "acme.png"))
+    assert asset_file(corpus, "org_logos/../../secret") is None
+    assert asset_file(corpus, "elsewhere/acme.png") is None
