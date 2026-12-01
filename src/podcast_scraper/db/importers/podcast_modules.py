@@ -11,20 +11,28 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Mapping, Optional, Protocol, Sequence
 
 from sqlalchemy import and_, bindparam, insert, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DataError
 
 from podcast_scraper.db.importers.corpus_documents import (
     DocumentRefused,
-    ImportedDocument,
     read_segments,
     TranscriptFile,
 )
-from podcast_scraper.db.schema import podcast_ad_maps, podcast_word_timings
+from podcast_scraper.db.schema import item_sidecars, podcast_ad_maps, podcast_word_timings
 from podcast_scraper.document_cut import seconds_to_ms
+
+
+class HasDocumentId(Protocol):
+    """A document written for a file: ``ImportedDocument`` or ``corpus_writer.SyncedDocument``."""
+
+    @property
+    def document_id(self) -> int: ...
+
 
 RAW = "raw"
 ADFREE = "adfree"
@@ -82,10 +90,37 @@ def _store(
     return False
 
 
-def _put(conn: Connection, table: Any, column: str, key: Mapping[str, int], value: Any) -> bool:
-    return _store(
-        conn, table, column, key, value, f"document {key['document_id']}'s {table.name} row"
-    )
+def _upsert(
+    conn: Connection, table: Any, column: str, key: Mapping[str, Any], value: Any, what: str
+) -> bool:
+    """Write ``value`` as ``key``'s row, replacing a different stored one; ``False`` when the
+    stored row is equal. The nightly's write: a rerun's file is the newer evidence."""
+    stmt = pg_insert(table).values(**key, **{column: value})
+    try:
+        changed = conn.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[table.c[k] for k in key],
+                set_={column: stmt.excluded[column]},
+                where=table.c[column].is_distinct_from(stmt.excluded[column]),
+            ).returning(table.c[next(iter(key))])
+        ).first()
+    except DataError as exc:
+        raise NotStorable(f"{what}: JSONB cannot hold it: {exc.orig}") from exc
+    return changed is not None
+
+
+def _put(
+    conn: Connection,
+    table: Any,
+    column: str,
+    key: Mapping[str, int],
+    value: Any,
+    replace: bool = False,
+) -> bool:
+    what = f"document {key['document_id']}'s {table.name} row"
+    if replace:
+        return _upsert(conn, table, column, key, value, what)
+    return _store(conn, table, column, key, value, what)
 
 
 #: ``item_sidecars`` kinds read whole from a file beside the raw transcript, by suffix.
@@ -113,7 +148,12 @@ def read_time_maps(corpus_root: Path) -> dict[str, Any]:
     return doc
 
 
-def _put_sidecar(conn: Connection, item_id: int, kind: str, body: Any) -> bool:
+def _put_sidecar(
+    conn: Connection, item_id: int, kind: str, body: Any, replace: bool = False
+) -> bool:
+    if replace:
+        key = {"item_id": item_id, "kind": kind}
+        return _upsert(conn, item_sidecars, "body", key, body, f"item {item_id}'s {kind} sidecar")
     from podcast_scraper.db.sidecars import put_sidecar
 
     return put_sidecar(conn, item_id, kind, body, replace=False)
@@ -133,6 +173,8 @@ def import_item_sidecars(
     base: str,
     metadata_path: Path,
     time_map: Optional[Any] = None,
+    *,
+    replace: bool = False,
 ) -> tuple[int, list[str]]:
     """Write an episode's sidecars as ``item_sidecars`` rows, one per kind, each the file's JSON
     whole: the four of :data:`TRANSCRIPT_SIDECARS` beside ``<transcripts>/<base>.txt``, the
@@ -141,7 +183,7 @@ def import_item_sidecars(
     written and the sidecars skipped, with why: one that is not JSON or holds a value JSONB
     cannot is skipped in its own savepoint and the episode kept, as the files serve it with that
     sidecar's surface empty. Raises :class:`DocumentRefused` on a row that differs from the
-    stored one."""
+    stored one, unless ``replace`` (the nightly sync, ``db.corpus_writer``) replaces it."""
     found: list[tuple[str, Path]] = [
         (kind, transcripts / f"{base}{suffix}") for kind, suffix in TRANSCRIPT_SIDECARS.items()
     ]
@@ -163,7 +205,7 @@ def import_item_sidecars(
     for kind, body in bodies:
         savepoint = conn.begin_nested()
         try:
-            written += _put_sidecar(conn, item_id, kind, body)
+            written += _put_sidecar(conn, item_id, kind, body, replace)
         except NotStorable as exc:
             savepoint.rollback()
             skipped.append(f"{kind} sidecar: {exc}")
@@ -179,18 +221,21 @@ def import_podcast_modules(
     conn: Connection,
     item_id: int,
     files: Sequence[TranscriptFile],
-    written: Sequence[ImportedDocument],
+    written: Sequence[HasDocumentId],
+    *,
+    replace: bool = False,
 ) -> tuple[int, int]:
     """Write the word timings of the raw transcript and the ad map of the ad-free one;
-    ``(word timing rows, ad map rows)`` written. ``written`` is ``import_documents``'s result for
-    ``files``, in the same order. Raises :class:`DocumentRefused` on a row that differs from one
-    already stored, or an ad map that is not JSON."""
+    ``(word timing rows, ad map rows)`` written. ``written`` is the documents written for
+    ``files``, in the same order (``import_documents``'s or ``corpus_writer.sync_documents``').
+    Raises :class:`DocumentRefused` on a row that differs from one already stored, unless
+    ``replace`` (the nightly sync) replaces it, or on an ad map that is not JSON."""
     timings = ad_maps = 0
     for file, document in zip(files, written):
         key = {"item_id": item_id, "document_id": document.document_id}
         if file.variant == RAW:
             words = file_words(read_segments(file.segments_path))
-            if words is not None and _put(conn, podcast_word_timings, "words", key, words):
+            if words is not None and _put(conn, podcast_word_timings, "words", key, words, replace):
                 timings += 1
         elif file.variant == ADFREE:
             path = ad_map_path(file.path)
@@ -200,6 +245,6 @@ def import_podcast_modules(
                 body = json.loads(path.read_text(encoding="utf-8"))
             except ValueError as exc:
                 raise DocumentRefused(f"{path.name}: not JSON: {exc}") from exc
-            if _put(conn, podcast_ad_maps, "body", key, body):
+            if _put(conn, podcast_ad_maps, "body", key, body, replace):
                 ad_maps += 1
     return timings, ad_maps
