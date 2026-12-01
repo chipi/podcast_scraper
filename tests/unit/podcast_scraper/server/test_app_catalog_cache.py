@@ -59,22 +59,40 @@ def test_repeated_reads_read_the_rows_once(tmp_path: Path, monkeypatch) -> None:
     assert calls[0] == 1, "the rows were read again on a cache hit"
 
 
-def test_invalidates_when_the_rows_change(tmp_path: Path, monkeypatch) -> None:
+def test_invalidates_when_the_rows_change(tmp_path: Path) -> None:
+    """A new item row moves the token: the next read gets the previous catalog at once while the
+    background builder rebuilds; reads after the rebuild reflect it. The row is written as the
+    pipeline's corpus writer writes it, inside ``corpus_rows_settled`` (the API's own catalog
+    functions), so the harness does not re-import and the ids stay, as in production."""
+    from sqlalchemy import create_engine
+
+    from podcast_scraper.db.corpus_writer import ensure_source, upsert_item
+    from tests._corpus_rows import corpus_rows_settled
+    from tests._database import worker_database_url
+
     _write_episode(tmp_path, stem="0001", feed_id="f1", episode_id="e1")
-    calls = _spy_read(monkeypatch)
-
     assert len(catalog_cache.cached_catalog(tmp_path)) == 1
-    assert calls[0] == 1
-
-    # A new episode's row lands and the row token moves: the next read gets the previous catalog
-    # at once while the background builder rebuilds; reads after the rebuild reflect it.
-    _write_episode(tmp_path, stem="0002", feed_id="f1", episode_id="e2")
-
-    assert len(catalog_cache.cached_catalog(tmp_path)) == 1
-    assert perf_cache.wait_for_rebuilds()
-    after = catalog_cache.cached_catalog(tmp_path)
-    assert len(after) == 2, "a stale catalog hid the new episode"
-    assert calls[0] == 2, "invalidation did not trigger a rebuild"
+    url = worker_database_url()
+    assert url is not None
+    writer = create_engine(url)
+    doc = {
+        "feed": {"feed_id": "f1", "title": "Show"},
+        "episode": {"episode_id": "e2", "title": "e2", "published_date": "2024-01-02T00:00:00"},
+    }
+    try:
+        with corpus_rows_settled():
+            assert len(catalog_cache.cached_catalog(tmp_path)) == 1
+            with writer.begin() as conn:
+                source_id = ensure_source(conn, doc)
+                upsert_item(conn, doc, source_id, metadata_relpath="metadata/0002.metadata.json")
+            # A request past the token's hold reads the moved token.
+            catalog_cache._held_token._held = None
+            assert len(catalog_cache.cached_catalog(tmp_path)) == 1, "no stale read"
+            assert perf_cache.wait_for_rebuilds()
+            after = catalog_cache.cached_catalog(tmp_path)
+            assert len(after) == 2, "a stale catalog hid the new episode"
+    finally:
+        writer.dispose()
 
 
 def test_returned_list_is_a_copy_callers_cannot_corrupt_the_cache(tmp_path: Path) -> None:
@@ -112,6 +130,29 @@ def test_resolve_slug_is_correct_and_survives_invalidation(tmp_path: Path) -> No
     new_row = next(r for r in catalog_cache.cached_catalog(tmp_path) if r.episode_id == "e2")
     new_slug = slugs.slug_for_row(new_row)
     assert slugs.resolve_slug(tmp_path, new_slug) is not None
+
+
+def test_after_the_harness_re_imports_a_slug_resolves_to_the_new_rows(tmp_path: Path) -> None:
+    """``tests._corpus_rows`` re-imports into emptied tables, so every item gets a new id (a real
+    import keeps them). The stale_ok slug index must not serve the deleted rows to a test that
+    writes after a read (Player #93)."""
+    from sqlalchemy import select
+
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.schema import content_items
+
+    _write_episode(tmp_path, stem="0001", feed_id="f1", episode_id="e1")
+    slug = slugs.slug_for_row(catalog_cache.cached_catalog(tmp_path)[0])
+    before = slugs.resolve_slug(tmp_path, slug)
+    assert before is not None and before.item_id is not None
+
+    _write_episode(tmp_path, stem="0002", feed_id="f1", episode_id="e2")
+    after = slugs.resolve_slug(tmp_path, slug)
+
+    with read_connection(corpus_ro_engine()) as conn:
+        live = set(conn.execute(select(content_items.c.item_id)).scalars())
+    assert after is not None and after.item_id in live, "the slug resolved to a deleted item"
+    assert after.item_id != before.item_id
 
 
 def test_the_token_is_read_once_in_its_hold_and_every_time_inside_fresh(monkeypatch) -> None:

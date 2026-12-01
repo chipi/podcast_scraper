@@ -72,6 +72,7 @@ def _empty_corpus_tables(conn: Connection) -> None:
 
 def corpus_rows_patch() -> Iterator[None]:
     """Register as a session-scoped autouse fixture."""
+    from podcast_scraper import perf_cache
     from podcast_scraper.db import analyze, engines
     from podcast_scraper.db.importers.corpus_assets import import_assets
     from podcast_scraper.db.importers.corpus_items import import_corpus
@@ -116,6 +117,10 @@ def corpus_rows_patch() -> Iterator[None]:
             with writer[0].begin() as conn:
                 analyze.analyze(conn, written)
             loaded.update(root=key, stamp=stamp, token=token())
+            # Every item has a new id now (a real import keeps them): a stale_ok cache entry
+            # would serve rows for deleted items to a test that writes after a read (Player #93).
+            for namespace in _NAMESPACES:
+                perf_cache.clear(namespace)
 
     def key(root: Path) -> str:
         # ``cached_catalog`` evaluates its key before its token: importing here, the token it
