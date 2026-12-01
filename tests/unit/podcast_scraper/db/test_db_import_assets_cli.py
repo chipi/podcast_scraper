@@ -25,7 +25,7 @@ def _database_url(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[s
     if url is None:
         pytest.fail("set PODCAST_TEST_DATABASE_URL (make test-db-up)")
     monkeypatch.setenv("PODCAST_DATABASE_URL", url)
-    monkeypatch.setenv("PODCAST_DATABASE_MIGRATOR_URL", url)
+    monkeypatch.setenv("PODCAST_DATABASE_PIPELINE_RW_URL", url)
     monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(tmp_path / "assets"))
     engine = create_engine(url)
     try:

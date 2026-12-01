@@ -52,7 +52,7 @@ import logging
 import os
 import sys
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 from sqlalchemy import create_engine
 
@@ -256,6 +256,15 @@ def _import(args: argparse.Namespace, log: logging.Logger) -> int:
     return 1 if failed or inv.unclaimed else 0
 
 
+def _corpus_writer_engine() -> Any:
+    """The corpus imports' engine, as ``pipeline_rw`` (plan row 22 H4): the plane roles hold
+    nothing in the corpus schema, and ``migrator`` is one connection with a two-connection role
+    cap while the lease beats take a second; the imports write none of the ledger tables only
+    ``migrator`` may write (``test_the_corpus_imports_write_no_ledger_table``). Raises
+    ``DatabaseNotConfigured`` naming the variable when it is unset."""
+    return create_engine(PipelineSettings.from_env().url, connect_args=unbounded_connect_args())
+
+
 def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     from dataclasses import fields
 
@@ -268,11 +277,8 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
         log.error("not a directory: %s", root)
         return 1
     from podcast_scraper.db import analyze, leases
-    from podcast_scraper.db.engines import migrator_engine
 
-    # A one-shot as migrator, the corpus's owner (plan row 22 H4): the plane roles hold nothing
-    # in the corpus schema.
-    engine = migrator_engine()
+    engine = _corpus_writer_engine()
     analyzed: int | None = None
     holder = f"import-corpus:{os.getpid()}"
     try:
@@ -346,9 +352,7 @@ def _import_assets(args: argparse.Namespace, log: logging.Logger) -> int:
     if target is None:
         log.error("set %s to the assets root", ENV_ASSETS_ROOT)
         return 1
-    from podcast_scraper.db.engines import migrator_engine
-
-    engine = migrator_engine()  # a one-shot, as import-corpus (plan row 22 H4)
+    engine = _corpus_writer_engine()
     holder = f"import-assets:{os.getpid()}"
     try:
         try:

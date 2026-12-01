@@ -256,7 +256,6 @@ def corpus_database(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         engine.dispose()
     monkeypatch.setenv("PODCAST_DATABASE_URL", url)
     monkeypatch.setenv("PODCAST_DATABASE_PIPELINE_RW_URL", url)
-    monkeypatch.setenv("PODCAST_DATABASE_MIGRATOR_URL", url)  # db import-corpus (plan row 22 H4)
     yield
 
 

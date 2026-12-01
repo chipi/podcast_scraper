@@ -45,9 +45,8 @@ INDEX_FIXTURE_CORPUS = \
 	DBDIR=$$(mktemp -d "$${TMPDIR:-/tmp}/podcast-index-db.XXXXXX"); \
 	trap 'rm -rf "$$DBDIR"' EXIT; \
 	PODCAST_DEV_DB_DIR="$$DBDIR" PODCAST_DEV_DB_FIXTURES=0 $(DEV_DB_RUN) sh -c \
-		'PODCAST_DATABASE_MIGRATOR_URL="$$PODCAST_DATABASE_URL" \
+		'export PODCAST_DATABASE_PIPELINE_RW_URL="$$PODCAST_DATABASE_URL"; \
 		"$$0" -m podcast_scraper.cli db import-corpus --root "$$1" && \
-		PODCAST_DATABASE_PIPELINE_RW_URL="$$PODCAST_DATABASE_URL" \
 		"$$0" -m podcast_scraper.cli index-two-tier --output-dir "$$1"' "$(PYTHON)" "$(1)"
 
 # Fixture version: resolved from tests/fixtures/FIXTURES_VERSION (single source of truth).
@@ -1150,7 +1149,6 @@ index-two-tier-docker:
 	docker volume create $$VOL >/dev/null; \
 	docker run -d --name $$CT --user root --network $$NET -v $$VOL:/w -v "$(CURDIR)":/repo:ro \
 		-e PODCAST_DATABASE_URL="$$DB_URL" -e PODCAST_DATABASE_PIPELINE_RW_URL="$$DB_URL" \
-		-e PODCAST_DATABASE_MIGRATOR_URL="$$DB_URL" \
 		--entrypoint sleep $(INDEX_DOCKER_IMAGE) 7200 >/dev/null; \
 	docker exec $$CT sh -c 'mkdir -p /w/corpus'; \
 	docker cp "$${CORPUS_DIR}/." $$CT:/w/corpus; \

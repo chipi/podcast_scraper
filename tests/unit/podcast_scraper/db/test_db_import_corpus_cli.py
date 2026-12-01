@@ -25,9 +25,8 @@ def _database_url(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     if url is None:
         pytest.fail("set PODCAST_TEST_DATABASE_URL (make test-db-up)")
     monkeypatch.setenv("PODCAST_DATABASE_URL", url)
-    # Plan row 22 H4: the import is a one-shot as migrator, the projections build the nightly's
-    # pipeline_rw; the test database's owner stands in for both.
-    monkeypatch.setenv("PODCAST_DATABASE_MIGRATOR_URL", url)
+    # Plan row 22 H4: the import and the projections build connect as pipeline_rw; the test
+    # database's owner stands in for it.
     monkeypatch.setenv("PODCAST_DATABASE_PIPELINE_RW_URL", url)
     yield url
     # The command commits; the worker's database is shared with every later test.
@@ -296,7 +295,8 @@ def test_require_maintain_names_a_table_the_role_may_not_analyze(_database_url: 
 @pytest.mark.parametrize(
     "argv,variable",
     [
-        (["import-corpus", "--dry-run"], "PODCAST_DATABASE_MIGRATOR_URL"),
+        (["import-corpus", "--dry-run"], "PODCAST_DATABASE_PIPELINE_RW_URL"),
+        (["import-assets", "--dry-run"], "PODCAST_DATABASE_PIPELINE_RW_URL"),
         (["build-projections", "--dry-run"], "PODCAST_DATABASE_PIPELINE_RW_URL"),
     ],
 )
@@ -311,7 +311,41 @@ def test_each_corpus_command_connects_as_its_role_never_the_planes(
     command on the plane's URL fails on prod. With only the plane's set, it names the URL it
     needs."""
     monkeypatch.delenv(variable)
+    # With migrator's URL set, a command still on it would not fail here.
+    monkeypatch.setenv("PODCAST_DATABASE_MIGRATOR_URL", worker_database_url() or "")
+    monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(tmp_path / "assets"))
     if argv[0] == "import-corpus":
         argv = [*argv, "--root", str(tmp_path)]
+    if argv[0] == "import-assets":
+        argv = [*argv, "--from", str(tmp_path)]
     assert run_db_cli(parse_db_argv(argv), LOG) == 1
     assert variable in capsys.readouterr().err
+
+
+#: The tables only ``migrator`` may write (infra ``roles.sql``, as database reported it).
+_LEDGER_TABLES = re.compile(
+    r"\b(alembic_version\w*|schema_history|corpus_migrations|migration_runs|migration_receipts)\b"
+)
+
+
+def test_the_corpus_imports_write_no_ledger_table(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Plan row 22 H4, traced rather than grepped: import-corpus over the app validation corpus
+    (GI, KG, bridges, so the derived hooks run) and import-assets write none of the ledger tables,
+    so ``pipeline_rw`` can run them."""
+    corpus = Path(__file__).resolve().parents[3] / "fixtures" / "app-validation-corpus" / "v3"
+    monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(tmp_path / "assets"))
+    with captured_statements() as seen:
+        assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(corpus)]), LOG) == 0
+        run_db_cli(parse_db_argv(["import-assets", "--from", str(corpus)]), LOG)
+    out = capsys.readouterr().out
+    assert "wrote sources" in out and "items 0," not in out
+    writes = [
+        sql
+        for sql, _ in seen
+        if re.match(r"(INSERT|UPDATE|DELETE|TRUNCATE|MERGE|COPY)\b", sql, re.I)
+        or re.search(r"\bINTO\b", sql, re.I)
+    ]
+    assert writes
+    assert [sql for sql in writes if _LEDGER_TABLES.search(sql)] == []

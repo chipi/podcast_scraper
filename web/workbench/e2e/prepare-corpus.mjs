@@ -84,9 +84,9 @@ const cli = (...args) =>
     env: {
       ...process.env,
       PYTHONPATH: join(repoRoot, "src"),
-      // db import-corpus is a one-shot as migrator (plan row 22 H4); the test database has one role.
-      PODCAST_DATABASE_MIGRATOR_URL:
-        process.env.PODCAST_DATABASE_MIGRATOR_URL || process.env.PODCAST_DATABASE_URL || "",
+      // db import-corpus connects as pipeline_rw (plan row 22 H4); the test database has one role.
+      PODCAST_DATABASE_PIPELINE_RW_URL:
+        process.env.PODCAST_DATABASE_PIPELINE_RW_URL || process.env.PODCAST_DATABASE_URL || "",
     },
   })
 
