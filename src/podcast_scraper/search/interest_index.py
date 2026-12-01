@@ -17,6 +17,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Mapping
 
+from sqlalchemy import func
+
 INTEREST_INDEX_FILE = "interest_index.json"
 KG_DOC_TYPES = ("kg_topic", "kg_entity")
 
@@ -42,6 +44,29 @@ def write_interest_index(search_dir: Path, index: Mapping[str, List[str]]) -> Pa
     tmp.write_text(json.dumps(index, ensure_ascii=False, sort_keys=True), encoding="utf-8")
     os.replace(tmp, target)
     return target
+
+
+def store_interest_index(engine: Any, index: Mapping[str, List[str]]) -> bool:
+    """Write the map as ``corpus_meta.interest_index`` in its own transaction; ``True`` when the
+    stored value changed, which bumps ``corpus_revision`` so a reader caching the value on the
+    revision (the Player) reads it again. The rows build is its only writer after the cut-over
+    (plan row 22): the value ``db import-corpus`` copied from this file once goes stale."""
+    from sqlalchemy.dialects.postgresql import insert
+
+    from podcast_scraper.db.schema import corpus_meta
+    from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+    statement = insert(corpus_meta).values(key="interest_index", value=dict(index))
+    upsert = statement.on_conflict_do_update(
+        index_elements=[corpus_meta.c.key],
+        set_={"value": statement.excluded.value, "updated_at": func.now()},
+        where=corpus_meta.c.value.is_distinct_from(statement.excluded.value),
+    ).returning(corpus_meta.c.key)
+    with engine.begin() as conn:
+        changed = conn.execute(upsert).first() is not None
+        if changed:
+            bump_corpus_revision(conn)
+    return changed
 
 
 def rebuild_from_metadata(search_dir: Path) -> int:

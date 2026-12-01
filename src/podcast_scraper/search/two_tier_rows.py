@@ -59,6 +59,7 @@ from ..language_withdrawal import EPISODE_TIERS
 from ..languages import primary_language, TARGET_LANGUAGE
 from .backends.lancedb_backend import LanceDBBackend
 from .groupings import storyline_index_rows
+from .interest_index import build_interest_index, store_interest_index
 from .rows_source import item_chunk_rows, item_docs_from_rows, Row
 from .two_tier_indexer import (
     _build_news_rows,
@@ -615,6 +616,10 @@ def build_two_tier_index_from_rows(
         index_metadata=index_metadata,
         model_id=model_id,
     )
+    if limit_episodes is None:
+        # The serving path's interest index as a row, from the KG rows just indexed (canonical
+        # ids, M1); a limited walk has not seen every item, so it leaves the stored map alone.
+        store_interest_index(engine, build_interest_index(index_metadata))
     from podcast_scraper.search.news_index import news_index_rows_from_rows
 
     with engine.connect() as conn:

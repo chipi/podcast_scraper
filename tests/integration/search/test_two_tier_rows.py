@@ -8,11 +8,12 @@ counting fake embedder, and asserts what was embedded (compute) and what is stor
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 from typing import Any, Iterator, List, Sequence
 
 import pytest
-from sqlalchemy import create_engine, delete, select, update
+from sqlalchemy import create_engine, delete, insert, select, update
 from sqlalchemy.engine import Engine
 
 pytestmark = [pytest.mark.integration]
@@ -22,10 +23,12 @@ pytest.importorskip("lancedb")
 from podcast_scraper.db.importers.corpus_items import import_corpus  # noqa: E402
 from podcast_scraper.db.schema import (  # noqa: E402
     content_items,
+    corpus_meta,
     corpus_metadata,
     corpus_revision,
     documents,
     embeddings,
+    entities,
     index_fingerprints,
     search_chunks,
     segments,
@@ -805,3 +808,77 @@ def test_the_build_writes_every_items_search_chunks_as_the_file_walk_cuts_them(
     again = _build(engine, root, lance, _Embed())
     assert again.episodes_skipped_unchanged == 2
     assert _chunks(engine) == files
+
+
+def _interest(engine: Engine) -> Any:
+    with engine.connect() as c:
+        return c.execute(
+            select(corpus_meta.c.value).where(corpus_meta.c.key == "interest_index")
+        ).scalar_one_or_none()
+
+
+def _revision(engine: Engine) -> int:
+    with engine.connect() as c:
+        return int(c.execute(select(corpus_revision.c.revision)).scalar_one())
+
+
+def test_the_build_stores_the_interest_index_the_file_build_writes_by_canonical_id(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """Plan row 22 (database, 2026-12-01): ``corpus_meta.interest_index`` had no rows-era writer,
+    so the value import-corpus copied once went stale (keys a rename moved). The rows build
+    stores the map the file build writes for the same corpus, its keys the canonical ids, and
+    replaces whatever was stored; the revision moves only when the value does."""
+    from podcast_scraper.search.corpus_scope import episode_root_from_metadata_path
+    from podcast_scraper.search.indexer import _collect_docs_for_episode
+    from podcast_scraper.search.interest_index import build_interest_index
+    from tests.unit.podcast_scraper.search.test_rows_source import _kg
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    trails = {"id": "topic:trails", "type": "Topic", "properties": {"label": "Trails"}}
+    for n, person in ((1, "person:ann"), (2, "person:ann-b")):
+        node = {"id": person, "type": "Person", "properties": {"name": "Ann"}}
+        _write(
+            root,
+            f"000{n} - Episode {n}",
+            _full_doc(episode_id=f"ep-{n}", guid=f"guid-{n}", title=f"Episode {n}"),
+            body=_transcript(),
+            kg=_kg(f"ep-{n}", [trails, node]),
+        )
+    with engine.begin() as c:
+        import_corpus(c, root, registry=_REGISTRY)
+        c.execute(
+            update(entities)
+            .where(entities.c.natural_id == "person:ann-b")
+            .values(
+                canonical_id=select(entities.c.entity_id)
+                .where(entities.c.natural_id == "person:ann")
+                .scalar_subquery()
+            )
+        )
+        c.execute(insert(corpus_meta).values(key="interest_index", value={"person:gone": ["x"]}))
+
+    metas: dict = {}
+    for path in sorted(root.glob("feeds/*/*/metadata/*.metadata.json")):
+        for doc_id, _t, meta in _collect_docs_for_episode(
+            episode_root_from_metadata_path(path),
+            path,
+            json.loads(path.read_text(encoding="utf-8")),
+            target_tokens=DEFAULT_TARGET_TOKENS,
+            overlap_tokens=DEFAULT_OVERLAP_TOKENS,
+            metadata_relative_path=path.relative_to(root).as_posix(),
+        ):
+            canonical = {"person:ann-b": "person:ann"}.get(meta.get("source_id"))
+            metas[doc_id] = {**meta, "source_id": canonical} if canonical else meta
+    expected = build_interest_index(metas)
+    assert set(expected) == {"person:ann", "topic:trails"}
+    assert all(len(paths) == 2 for paths in expected.values())
+
+    _build(engine, root, lance, _Embed(), limit_episodes=1)
+    assert _interest(engine) == {"person:gone": ["x"]}
+    before = _revision(engine)
+    _build(engine, root, lance, _Embed())
+    assert _interest(engine) == expected
+    assert _revision(engine) == before + 1
+    _build(engine, root, lance, _Embed())
+    assert _revision(engine) == before + 1
