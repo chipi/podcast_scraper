@@ -23,6 +23,10 @@ AP-04, AP-23):
   entities (``guest_coappearance``, ``topic_cooccurrence_corpus``), and a
   corpus list's rows naming some entities (``topic_consensus``), which ``/corpus/entity-signals``
   reads;
+- the CIL reads (plan row 19): a topic's insights by speaker (:func:`topic_insights`), its weekly
+  sentiment arc (:func:`topic_arc`), a person's brief (:func:`person_brief`), the episodes that
+  name an entity (:func:`entity_episodes`) and an item's identity partition by source
+  (:func:`item_identity_partition`);
 - the published cluster build (player's storyline and theme reads): the clusters of one kind, the
   clusters some topics belong to, and the build's id changes.
 
@@ -46,15 +50,17 @@ from sqlalchemy import (
     Float,
     func,
     literal,
+    literal_column,
     or_,
     select,
     Text,
     text,
     true,
     tuple_,
+    union,
     union_all,
 )
-from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, JSONB
+from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, JSONB, JSONPATH
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.content_types import PODCAST_ONLY
@@ -657,38 +663,40 @@ INSIGHT_COLUMNS = (
 )
 
 
-def _quotes_of(i: Any) -> Any:
+def _quote_fields(ev: Any, canon: Any) -> list[tuple[str, Any]]:
+    """The fields of a quote as every intent that returns one names them (``ev`` is ``evidence``,
+    ``canon`` the speaker's canonical entity): :func:`_quotes_of` packs them per insight,
+    :func:`person_brief` returns them per row."""
+    return [
+        ("natural_id", ev.c.natural_id),
+        ("text", ev.c.text),
+        ("start_ms", ev.c.start_ms),
+        ("end_ms", ev.c.end_ms),
+        ("start_seq", ev.c.start_seq),
+        ("start_offset", ev.c.start_offset),
+        ("end_seq", ev.c.end_seq),
+        ("end_offset", ev.c.end_offset),
+        ("char_start", ev.c.char_start),
+        ("char_end", ev.c.char_end),
+        ("translated_from", ev.c.translated_from),
+        ("speaker_natural_id", canon.c.natural_id),
+        ("speaker", _shown_label_of(canon)),
+    ]
+
+
+def _quotes_of(i: Any, fields: Optional[Collection[str]] = None) -> Any:
     """The scalar subquery of an insight's supporting quotes as a JSON array in ``ord`` order, each
-    with its speaker (the canonical's id and :func:`shown_label`'s label), correlated to ``i``."""
+    with its speaker (the canonical's id and :func:`shown_label`'s label), correlated to ``i``;
+    ``fields`` limits the quote fields (:func:`_quote_fields`) packed."""
     ev, sup = evidence.alias("ev"), insight_support.alias("sup")
     spk, canon = entities.alias("spk"), entities.alias("canon")
     quote = func.jsonb_build_object(
-        "natural_id",
-        ev.c.natural_id,
-        "text",
-        ev.c.text,
-        "start_ms",
-        ev.c.start_ms,
-        "end_ms",
-        ev.c.end_ms,
-        "start_seq",
-        ev.c.start_seq,
-        "start_offset",
-        ev.c.start_offset,
-        "end_seq",
-        ev.c.end_seq,
-        "end_offset",
-        ev.c.end_offset,
-        "char_start",
-        ev.c.char_start,
-        "char_end",
-        ev.c.char_end,
-        "translated_from",
-        ev.c.translated_from,
-        "speaker_natural_id",
-        canon.c.natural_id,
-        "speaker",
-        _shown_label_of(canon),
+        *[
+            part
+            for name, expr in _quote_fields(ev, canon)
+            if fields is None or name in fields
+            for part in (name, expr)
+        ],
         "canonical_natural_id",
         canon.c.natural_id,
     )
@@ -1473,11 +1481,63 @@ def person_group_members(conn: Connection, canonical_ids: Sequence[str]) -> list
     return _rows(conn, statement)
 
 
+def _about_set(keys: list[str]) -> Any:
+    """The ``(topic_id, insight_id)`` pairs of the insights ABOUT these topics (written ids): each
+    resolves to its canonical, whose members' ABOUT mentions all count, once per canonical topic
+    and insight."""
+    m = insight_mentions.alias("m")
+    seed, member, canon = entities.alias("seed"), entities.alias("member"), entities.alias("canon")
+    return (
+        select(canon.c.natural_id.label("topic_id"), m.c.insight_id.label("insight_id"))
+        .distinct()
+        .select_from(
+            m.join(member, member.c.entity_id == m.c.entity_id).join(
+                canon, canon.c.entity_id == member.c.canonical_id
+            )
+        )
+        .where(
+            m.c.kind == "ABOUT",
+            canon.c.entity_id.in_(
+                select(seed.c.canonical_id).where(seed.c.natural_id.in_(keys)).scalar_subquery()
+            ),
+        )
+        .subquery("about")
+    )
+
+
+def _canonical_of(natural_id: str) -> Any:
+    """The canonical entity id of a written id, as a scalar subquery: null for an unknown id."""
+    seed = entities.alias("seed")
+    return select(seed.c.canonical_id).where(seed.c.natural_id == natural_id).scalar_subquery()
+
+
+def _spoken_by(i: Any, person_id: str) -> Any:
+    """The insight ``i`` has a current supporting quote (``graph._quote_ok``) whose speaker's
+    canonical is the canonical of this person's written id: the one speaker rule of
+    :func:`topic_insights` and :func:`person_brief`. An unknown id matches nothing."""
+    sup, ev, spk = insight_support.alias("sup"), evidence.alias("ev"), entities.alias("spk")
+    return (
+        select(literal(1))
+        .select_from(
+            sup.join(ev, ev.c.evidence_id == sup.c.evidence_id).join(
+                spk, spk.c.entity_id == ev.c.speaker_id
+            )
+        )
+        .where(
+            sup.c.insight_id == i.c.insight_id,
+            _quote_ok(ev),
+            spk.c.canonical_id == _canonical_of(person_id),
+        )
+        .exists()
+    )
+
+
 def topic_insights(
     conn: Connection,
     topic_ids: Sequence[str],
     insight_types: Optional[Collection[str]] = None,
     limit: Optional[int] = None,
+    speaker: Optional[str] = None,
 ) -> list[dict[str, Any]]:
     """The insights ABOUT these topics (written ids; each resolves to every member of its
     canonical) that a surface may see (``graph._insight_ok``, D5.1), of ``insight_types`` when
@@ -1497,31 +1557,21 @@ def topic_insights(
     id), none for ``None``. A topic on most of the corpus has an insight on most of its items
     (1,938 rows for the drill database's busiest), so a caller that serves such a topic passes
     a ``limit``, and one that must not serve an umbrella leaves it out itself (:func:`umbrella`);
-    this intent does neither on its own."""
+    this intent does neither on its own.
+
+    ``speaker`` (a person's written id) keeps an insight only if one of its current supporting
+    quotes (``graph._quote_ok``) has a speaker whose canonical is the person's (:func:`_spoken_by`);
+    an unknown person has none."""
     if limit is not None and limit < 1:
         raise ValueError(f"limit {limit} is not at least 1")
     keys = _keys(topic_ids, "topic ids")
     if not keys:
         return []
-    i, m = insights.alias("i"), insight_mentions.alias("m")
-    seed, member, canon = entities.alias("seed"), entities.alias("member"), entities.alias("canon")
-    about = (
-        select(canon.c.natural_id.label("topic_id"), m.c.insight_id.label("insight_id"))
-        .distinct()
-        .select_from(
-            m.join(member, member.c.entity_id == m.c.entity_id).join(
-                canon, canon.c.entity_id == member.c.canonical_id
-            )
-        )
-        .where(
-            m.c.kind == "ABOUT",
-            canon.c.entity_id.in_(
-                select(seed.c.canonical_id).where(seed.c.natural_id.in_(keys)).scalar_subquery()
-            ),
-        )
-        .subquery("about")
-    )
+    i = insights.alias("i")
+    about = _about_set(keys)
     where = [_insight_ok(i)]
+    if speaker is not None:
+        where.append(_spoken_by(i, speaker))
     if insight_types is not None:
         wanted = sorted(set(insight_types))
         if not wanted:
@@ -1622,6 +1672,330 @@ def person_topics(conn: Connection, person_id: str, limit: int = 20) -> list[dic
         .limit(limit)
     )
     return _rows(conn, statement)
+
+
+def topic_arc(
+    conn: Connection, topic_id: str, insight_types: Optional[Collection[str]] = None
+) -> list[dict[str, Any]]:
+    """The weekly shape of a topic's conversation (``topic_conversation_arc``), oldest week first:
+    per ISO week of the item's UTC ``published_at`` (``"IYYY-Www"``), ``volume`` (the insights
+    ABOUT the topic's canonical, :func:`topic_insights`' set, visible by ``graph._insight_ok``, of
+    ``insight_types`` when given, on a dated item), their ``negative``, ``neutral`` and
+    ``positive`` counts and ``avg_compound`` (rounded to 4).
+
+    The sentiment of an insight is its entry (matched on the insight's natural id) in its item's
+    ``insight_sentiment`` output of the published build; an insight with no entry, or a label that
+    is none of the three, counts neutral with compound 0. An unknown topic has no weeks. One
+    statement."""
+    keys = _keys([topic_id], "topic ids")
+    i = insights.alias("i")
+    about = _about_set(keys)
+    where = [_insight_ok(i), content_items.c.published_at.is_not(None)]
+    if insight_types is not None:
+        wanted = sorted(set(insight_types))
+        if not wanted:
+            return []
+        where.append(i.c.insight_type.in_(wanted))
+    o, b = enrichment_outputs.alias("o"), enrichment_builds.alias("b")
+    entry = (
+        select(
+            func.jsonb_path_query_first(
+                o.c.output,
+                cast(literal("$.insights[*] ? (@.insight_id == $id)"), JSONPATH),
+                func.jsonb_build_object("id", i.c.natural_id),
+                type_=JSONB,
+            ).label("entry")
+        )
+        .select_from(o.join(b, b.c.build_id == o.c.build_id))
+        .where(
+            b.c.state == "published",
+            o.c.scope == "episode",
+            o.c.enricher_id == "insight_sentiment",
+            o.c.item_id == i.c.item_id,
+        )
+        .lateral("sentiment")
+    )
+    label = func.coalesce(entry.c.entry["label"].astext, "neutral")
+    compound = func.coalesce(
+        case(
+            (
+                func.jsonb_typeof(entry.c.entry["compound"]) == "number",
+                cast(entry.c.entry["compound"].astext, Float(53)),
+            ),
+            else_=0.0,
+        ),
+        0.0,
+    )
+    week = func.to_char(
+        func.timezone("UTC", content_items.c.published_at), literal_column("""'IYYY-"W"IW'""")
+    )
+    statement = (
+        select(
+            week.label("week"),
+            func.count().label("volume"),
+            func.count().filter(label == "negative").label("negative"),
+            func.count().filter(label == "positive").label("positive"),
+            func.sum(compound).label("total"),
+        )
+        .select_from(
+            about.join(i, i.c.insight_id == about.c.insight_id)
+            .join(content_items, content_items.c.item_id == i.c.item_id)
+            .outerjoin(entry, true())
+        )
+        .where(*where)
+        .group_by(week)
+        .order_by(week)
+    )
+    out = []
+    for row in conn.execute(statement).mappings():
+        volume = row["volume"]
+        out.append(
+            {
+                "week": row["week"],
+                "volume": volume,
+                "negative": row["negative"],
+                "neutral": volume - row["negative"] - row["positive"],
+                "positive": row["positive"],
+                "avg_compound": round(row["total"] / volume, 4),
+            }
+        )
+    return out
+
+
+def person_brief(conn: Connection, person_id: str) -> dict[str, Any]:
+    """What a person said (``person_brief`` of Common's CIL), as three keys.
+
+    - ``canonical``: the canonical's natural id of the written ``person_id``, ``None`` for an
+      unknown one (which has no insights or quotes).
+    - ``insights``: the insights ``graph._insight_ok`` shows that the person spoke
+      (:func:`_spoken_by`, the rule :func:`topic_insights` takes ``speaker`` by), oldest item
+      first (undated last), then ``rank``: :data:`INSIGHT_COLUMNS` with ``quotes``, ``mentions``
+      and ``attributed`` as :func:`item_insights` has them, the item's ``item_natural_id`` and
+      ``published_at``, and ``topics``, the insight's ABOUT topics as ``{natural_id, label}`` of
+      the canonical (:func:`shown_label`'s label), once each.
+    - ``quotes``: the current quotes (``graph._quote_ok``) whose speaker's canonical is the
+      person's, with :func:`_quote_fields`' fields (``speaker`` is :func:`shown_label`'s) and the
+      item's ``item_natural_id`` and ``published_at``, oldest item first, then in the transcript's
+      order.
+
+    Two statements."""
+    i, seed, canonical = insights.alias("i"), entities.alias("seed"), entities.alias("canon")
+    topic, member, about = (
+        entities.alias("topic"),
+        entities.alias("member"),
+        insight_mentions.alias("m"),
+    )
+    named = (
+        select(topic.c.natural_id.label("natural_id"), _shown_label_of(topic).label("label"))
+        .select_from(
+            about.join(member, member.c.entity_id == about.c.entity_id).join(
+                topic, topic.c.entity_id == member.c.canonical_id
+            )
+        )
+        .where(
+            about.c.insight_id == i.c.insight_id, about.c.kind == "ABOUT", member.c.type == "topic"
+        )
+        .distinct()
+        .correlate(i)
+        .subquery("named")
+    )
+    topics = (
+        select(
+            func.coalesce(
+                func.jsonb_agg(
+                    aggregate_order_by(
+                        func.jsonb_build_object(
+                            "natural_id", named.c.natural_id, "label", named.c.label
+                        ),
+                        named.c.natural_id,
+                    )
+                ),
+                literal("[]").cast(JSONB),
+            )
+        )
+        .select_from(named)
+        .scalar_subquery()
+    )
+    spoken = i.join(content_items, content_items.c.item_id == i.c.item_id)
+    statement = (
+        select(
+            canonical.c.natural_id.label("canonical"),
+            *_insight_columns(i),
+            content_items.c.natural_id.label("item_natural_id"),
+            content_items.c.published_at,
+            topics.label("topics"),
+        )
+        .select_from(
+            seed.join(canonical, canonical.c.entity_id == seed.c.canonical_id).outerjoin(
+                spoken, and_(_insight_ok(i), _spoken_by(i, person_id))
+            )
+        )
+        .where(seed.c.natural_id == person_id)
+        .order_by(
+            content_items.c.published_at.asc().nulls_last(), i.c.item_id, i.c.rank, i.c.insight_id
+        )
+    )
+    found = _rows(conn, statement)
+    canonical_id = found[0]["canonical"] if found else None
+    spoken_rows = [row for row in found if row["insight_id"] is not None]
+
+    ev, spk, canon = evidence.alias("ev"), entities.alias("spk"), entities.alias("canon")
+    quotes = (
+        select(
+            *[expr.label(name) for name, expr in _quote_fields(ev, canon)],
+            content_items.c.natural_id.label("item_natural_id"),
+            content_items.c.published_at,
+        )
+        .select_from(
+            ev.join(spk, spk.c.entity_id == ev.c.speaker_id)
+            .join(canon, canon.c.entity_id == spk.c.canonical_id)
+            .join(content_items, content_items.c.item_id == ev.c.item_id)
+        )
+        .where(spk.c.canonical_id == _canonical_of(person_id), _quote_ok(ev))
+        .order_by(
+            content_items.c.published_at.asc().nulls_last(),
+            ev.c.item_id,
+            ev.c.start_seq,
+            ev.c.start_offset,
+            ev.c.evidence_id,
+        )
+    )
+    return {
+        "canonical": canonical_id,
+        "insights": _with_attribution(spoken_rows),
+        "quotes": _rows(conn, quotes),
+    }
+
+
+def entity_episodes(
+    conn: Connection,
+    natural_id: str,
+    content_types: Collection[str] = PODCAST_ONLY,
+    limit: Optional[int] = None,
+) -> list[dict[str, Any]]:
+    """The shown items (served, not withheld) of ``content_types`` that name this entity, newest
+    first (undated last, then item id descending): ``item_id``, ``natural_id``, ``published_at``
+    and ``total``, the count of all of them before ``limit``. The written id resolves to every
+    member of its canonical (CRFC-005 §3.3): an item is listed once for the members it carries
+    (``item_entities``) and the ones that host or guest it (``person_roles``). An unknown id has
+    none. One statement."""
+    if limit is not None and limit < 1:
+        raise ValueError(f"limit {limit} is not at least 1")
+    types = sorted(set(content_types))
+    if not types:
+        return []
+    named = union_all(
+        select(item_entities.c.item_id).where(item_entities.c.entity_id.in_(_members(natural_id))),
+        select(person_roles.c.item_id).where(person_roles.c.person_id.in_(_members(natural_id))),
+    )
+    statement = (
+        select(
+            content_items.c.item_id,
+            content_items.c.natural_id,
+            content_items.c.published_at,
+            func.count().over().label("total"),
+        )
+        .where(
+            content_items.c.item_id.in_(named),
+            content_items.c.served > 0,
+            ~content_items.c.withheld,
+            content_items.c.content_type.in_(types),
+        )
+        .order_by(content_items.c.published_at.desc().nulls_last(), content_items.c.item_id.desc())
+    )
+    if limit is not None:
+        statement = statement.limit(limit)
+    return _rows(conn, statement)
+
+
+def item_identity_partition(
+    conn: Connection, item_ids: Sequence[int]
+) -> dict[int, dict[str, dict[str, int]]]:
+    """Which layer holds each canonical entity of an item: per item and per type (``topic``,
+    ``person``, ``org``, ``object``) the counts ``kg_only``, ``gi_only`` and ``both`` of its
+    canonical entities. The rule is the rows' own, not the retired bridge.json's (operator,
+    2026-11-30): a host or guest with no GI mention or quote is KG-only, since a role
+    (``person_roles``) is not GI evidence. The KG holds the entities of its nodes (``item_nodes``);
+    the GI holds the
+    entities its current insights (``graph._insight_ok``) mention (``insight_mentions``, any kind)
+    and the speakers of their current supporting quotes (``graph._quote_ok``). Every requested
+    item is a key, with zeros when it holds nothing. One statement, none for no ids."""
+    keys = _keys(item_ids, "item ids")
+    if not keys:
+        return {}
+    kinds = sorted(KG_NODE_TYPES)
+    n, w, c = item_nodes.alias("n"), entities.alias("w"), entities.alias("c")
+    kg = (
+        select(n.c.item_id, c.c.entity_id, c.c.type)
+        .distinct()
+        .select_from(
+            n.join(w, w.c.entity_id == n.c.entity_id).join(c, c.c.entity_id == w.c.canonical_id)
+        )
+        .where(n.c.item_id.in_(keys), c.c.type.in_(kinds))
+        .subquery("kg")
+    )
+    i, m, mw, mc = (
+        insights.alias("i"),
+        insight_mentions.alias("m"),
+        entities.alias("mw"),
+        entities.alias("mc"),
+    )
+    sup, ev, sw, sc = (
+        insight_support.alias("sup"),
+        evidence.alias("ev"),
+        entities.alias("sw"),
+        entities.alias("sc"),
+    )
+    mentioned = (
+        select(i.c.item_id, mc.c.entity_id, mc.c.type)
+        .select_from(
+            i.join(m, m.c.insight_id == i.c.insight_id)
+            .join(mw, mw.c.entity_id == m.c.entity_id)
+            .join(mc, mc.c.entity_id == mw.c.canonical_id)
+        )
+        .where(i.c.item_id.in_(keys), _insight_ok(i), mc.c.type.in_(kinds))
+    )
+    spoke = (
+        select(i.c.item_id, sc.c.entity_id, sc.c.type)
+        .select_from(
+            i.join(sup, sup.c.insight_id == i.c.insight_id)
+            .join(ev, ev.c.evidence_id == sup.c.evidence_id)
+            .join(sw, sw.c.entity_id == ev.c.speaker_id)
+            .join(sc, sc.c.entity_id == sw.c.canonical_id)
+        )
+        .where(i.c.item_id.in_(keys), _insight_ok(i), _quote_ok(ev), sc.c.type.in_(kinds))
+    )
+    gi = union(mentioned, spoke).subquery("gi")
+    item = func.coalesce(kg.c.item_id, gi.c.item_id)
+    kind = func.coalesce(kg.c.type, gi.c.type)
+    statement = (
+        select(
+            item.label("item_id"),
+            kind.label("type"),
+            func.count().filter(gi.c.entity_id.is_(None)).label("kg_only"),
+            func.count().filter(kg.c.entity_id.is_(None)).label("gi_only"),
+            func.count()
+            .filter(and_(kg.c.entity_id.is_not(None), gi.c.entity_id.is_not(None)))
+            .label("both"),
+        )
+        .select_from(
+            kg.outerjoin(
+                gi,
+                and_(gi.c.item_id == kg.c.item_id, gi.c.entity_id == kg.c.entity_id),
+                full=True,
+            )
+        )
+        .group_by(item, kind)
+    )
+    out = {
+        key: {kind: {"kg_only": 0, "gi_only": 0, "both": 0} for kind in KG_NODE_TYPES}
+        for key in keys
+    }
+    for row in conn.execute(statement).mappings():
+        out[row["item_id"]][row["type"]] = {
+            name: row[name] for name in ("kg_only", "gi_only", "both")
+        }
+    return out
 
 
 # --- trending: one owner, a rising flag and a ranked list (operator, 2026-11-30) ---------------
@@ -2176,3 +2550,160 @@ def entity_assets(
         )
     ).all()
     return {r.natural_id: _asset(r) for r in rows}
+
+
+#: The content types search serves GI for (``search.episode_gi.rows_episode_gi``).
+GI_CONTENT_TYPES = ("podcast_episode", "news_article")
+
+
+def _topic_key_of(value: Any) -> Any:
+    """``search.episode_gi.topic_key`` in SQL: lowercased, hyphens as spaces, whitespace runs as
+    one space."""
+    return func.lower(
+        func.btrim(func.regexp_replace(func.replace(value, "-", " "), r"\s+", " ", "g"))
+    )
+
+
+def _speaker_canonicals(conn: Connection, key: str) -> set[str]:
+    """The written ids of the person canonicals whose group (the canonical and every id joined to
+    it, ``entity_id_map``'s members) has an id containing ``key``, lowercased: the people a speaker
+    scope finds."""
+    canon, member = entities.alias("canon"), entities.alias("member")
+    in_group = (
+        select(literal(1))
+        .where(
+            member.c.canonical_id == canon.c.entity_id,
+            member.c.type == "person",
+            func.strpos(func.lower(member.c.natural_id), key) > 0,
+        )
+        .exists()
+    )
+    statement = select(canon.c.natural_id).where(
+        canon.c.type == "person", canon.c.canonical_id == canon.c.entity_id, in_group
+    )
+    return {natural_id for (natural_id,) in conn.execute(statement)}
+
+
+def _about_topic_matching(i: Any, key: str) -> Any:
+    """Whether insight ``i`` is ABOUT a topic whose id, label or canonical group's label contains
+    ``key``, all compared as ``topic_key``s. The matching topics are found once, over the entities
+    (a group by its members' labels), then joined to the mentions."""
+    m, w, g = insight_mentions.alias("m"), entities.alias("w"), entities.alias("g")
+    groups = select(g.c.canonical_id).where(
+        g.c.type == "topic", func.strpos(_topic_key_of(g.c.label), key) > 0
+    )
+    topics = select(w.c.entity_id).where(
+        func.left(w.c.natural_id, 6) == "topic:",
+        or_(
+            func.strpos(_topic_key_of(w.c.natural_id), key) > 0,
+            func.strpos(_topic_key_of(w.c.label), key) > 0,
+            and_(w.c.type == "topic", w.c.canonical_id.in_(groups)),
+        ),
+    )
+    return (
+        select(literal(1))
+        .where(m.c.insight_id == i.c.insight_id, m.c.kind == "ABOUT", m.c.entity_id.in_(topics))
+        .exists()
+    )
+
+
+def _spoken_by_any(i: Any, canonicals: Collection[str]) -> Any:
+    """Whether insight ``i`` has a supporting quote whose speaker's canonical is one of these
+    written ids."""
+    ev, sup = evidence.alias("ev"), insight_support.alias("sup")
+    spk, canon = entities.alias("spk"), entities.alias("canon")
+    return (
+        select(literal(1))
+        .select_from(
+            sup.join(ev, ev.c.evidence_id == sup.c.evidence_id)
+            .join(spk, spk.c.entity_id == ev.c.speaker_id)
+            .join(canon, canon.c.entity_id == spk.c.canonical_id)
+        )
+        .where(
+            sup.c.insight_id == i.c.insight_id,
+            _quote_ok(ev),
+            canon.c.natural_id == any_(literal(sorted(canonicals), ARRAY(Text))),
+        )
+        .exists()
+    )
+
+
+def insight_scope_matches(
+    conn: Connection, *, speaker_key: Optional[str] = None, topic_key: Optional[str] = None
+) -> set[tuple[str, str]]:
+    """``(item natural id, insight natural id)`` of every insight search shows in a speaker or
+    topic scope (both given: both hold), over the items search serves GI for
+    (:data:`GI_CONTENT_TYPES`, served): the insights of :func:`item_insights`
+    (``graph._insight_ok``) that are ``attributed`` (:func:`_attribute`, on the same quote
+    speakers) and
+
+    - for ``speaker_key`` (lowercased by the caller, a substring): have a supporting quote whose
+      speaker's canonical group (the canonical's id and every id joined to it) has an id
+      containing it, as ``search.episode_gi.speaker_ids`` reads them;
+    - for ``topic_key`` (``search.episode_gi.topic_key`` of the scope, a substring): are ABOUT a
+      topic whose id, label or canonical group's label contains it, hyphen- and
+      whitespace-insensitively (:func:`_topic_key_of`).
+
+    Search builds GI only for the items this returns, not for the whole corpus. Two statements
+    for a speaker scope, one for a topic scope; none for neither."""
+    if speaker_key is None and topic_key is None:
+        return set()
+    canonicals: set[str] = set()
+    i, c = insights.alias("i"), content_items.alias("c")
+    where = []
+    if speaker_key is not None:
+        canonicals = _speaker_canonicals(conn, speaker_key)
+        if not canonicals:
+            return set()
+        where.append(_spoken_by_any(i, canonicals))
+    if topic_key is not None:
+        where.append(_about_topic_matching(i, topic_key))
+    statement = (
+        select(
+            c.c.natural_id.label("item"),
+            i.c.natural_id.label("insight"),
+            i.c.surfaceable,
+            i.c.routing_tag,
+            _quotes_of(i, ("speaker_natural_id", "speaker")).label("quotes"),
+        )
+        .select_from(i.join(c, c.c.item_id == i.c.item_id))
+        .where(
+            _insight_ok(i),
+            c.c.has_gi,
+            c.c.served > 0,
+            c.c.content_type.in_(GI_CONTENT_TYPES),
+            *where,
+        )
+    )
+    out: set[tuple[str, str]] = set()
+    for item, insight, surfaceable, routing_tag, quotes in conn.execute(statement):
+        row = {"surfaceable": surfaceable, "routing_tag": routing_tag, "quotes": quotes}
+        _attribute(row)
+        if not row["attributed"]:
+            continue
+        # Judged after _attribute, which drops a raw diarization label's speaker.
+        if speaker_key is not None and not any(
+            q["speaker_natural_id"] in canonicals for q in quotes
+        ):
+            continue
+        out.add((str(item), str(insight)))
+    return out
+
+
+def undecided_canonicals(conn: Connection) -> set[str]:
+    """The written ids of the canonical entities whose cluster in the published identity build has
+    an undecided display: no ``display_evidence`` (``{}``, the identity writer's marker), which
+    :func:`shown_label` ignores the ``display_name`` of. Every scope; none with no published build.
+    One statement."""
+    cluster, canon = identity_clusters.alias("cluster"), entities.alias("canon")
+    published = (
+        select(identity_builds.c.build_id)
+        .where(identity_builds.c.state == "published")
+        .scalar_subquery()
+    )
+    statement = (
+        select(canon.c.natural_id)
+        .join(cluster, cluster.c.canonical_id == canon.c.entity_id)
+        .where(cluster.c.build_id == published, cluster.c.display_evidence == literal({}, JSONB))
+    )
+    return {natural_id for (natural_id,) in conn.execute(statement)}

@@ -976,3 +976,28 @@ def test_cluster_build_meta_is_the_published_builds_fields_for_the_kinds_file(
     with pytest.raises(ValueError):
         intents.cluster_build_meta(conn, "topic")
     conn.rollback()
+
+
+def test_undecided_canonicals_are_the_published_clusters_without_display_evidence(
+    conn: Connection,  # noqa: F811
+) -> None:
+    decided = _typed(conn, "person:tom-holland", "person", "Tom Holland")
+    undecided = _typed(conn, "person:chip-nguyen", "person", "Chip Nguyen")
+    retired_only = _typed(conn, "person:ann", "person", "Ann")
+    topic = _typed(conn, "topic:rome", "topic", "Rome")
+    assert intents.undecided_canonicals(conn) == set()
+    served, old = _build(conn, "published"), _build(conn, "retired")
+    conn.execute(
+        insert(identity_clusters),
+        [
+            _named(served, decided, "Tom Holland", {"rule": "publisher"}),
+            _named(served, undecided, "Chip Nguyen", {}),
+            _named(served, topic, "Rome", {}, scope="topic"),
+            _named(old, retired_only, "Ann", {}),
+        ],
+    )
+    with _statements(conn) as seen:
+        got = intents.undecided_canonicals(conn)
+    assert len(seen) == 1
+    assert got == {"person:chip-nguyen", "topic:rome"}
+    conn.rollback()

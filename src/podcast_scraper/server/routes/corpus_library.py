@@ -322,11 +322,40 @@ def _kg_node_episodes(
     return canon, rows, len(kept) < total, total
 
 
+def _row_node_episodes(
+    node_id: str, max_episodes: int | None
+) -> tuple[str, list[dict[str, Any]], bool, int | None]:
+    """The shown episodes that name *node_id*, newest first, from the corpus rows
+    (``intents.entity_episodes``); ``total`` is the count before the cap. There is no file, so the
+    three relpaths are ``None``."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    canon = re.sub(r"^(?:g:|k:|kg:)+", "", node_id.strip())
+    with read_connection(corpus_ro_engine()) as conn:
+        found = intents.entity_episodes(conn, canon, limit=max_episodes or None)
+    total = found[0]["total"] if found else 0
+    rows = [
+        {
+            "gi_relative_path": None,
+            "kg_relative_path": None,
+            "bridge_relative_path": None,
+            "item_id": e["item_id"],
+            "episode_id": e["natural_id"],
+        }
+        for e in found
+    ]
+    return canon, rows, len(rows) < total, total
+
+
 def node_episodes(
     root: Path, anchor: Path | str | None, node_id: str, max_episodes: int | None
 ) -> tuple[str, list[dict[str, Any]], bool, int | None]:
-    """The episodes that name *node_id*: the bridge stage's answer when one is installed, else the
-    KG index's. The one source for node-episodes and for anything that links to a node's rail."""
+    """The episodes that name *node_id*: served from rows, the rows' (``intents.entity_episodes``);
+    else the bridge stage's answer when one is installed, else the KG index's. The one source for
+    node-episodes and for anything that links to a node's rail."""
+    if corpus_served_from_rows():
+        return _row_node_episodes(node_id, max_episodes)
     root_s = str(root.resolve())
     anchor_path = str(Path(anchor).resolve()) if anchor is not None else root_s
     if read_hooks.bridge_node_episodes_installed():
@@ -334,6 +363,11 @@ def node_episodes(
             root_s, anchor_path, node_id, max_episodes=max_episodes
         )
     return _kg_node_episodes(root, node_id, max_episodes)
+
+
+def _text_or_none(value: Any) -> str | None:
+    """A relpath as the response has it: ``""`` from the files' answers, ``None`` from rows."""
+    return None if value is None else str(value)
 
 
 @router.post("/corpus/node-episodes", response_model=CorpusNodeEpisodesResponse)
@@ -354,15 +388,19 @@ def corpus_node_episodes(
     )
     # The display fields come from the catalog, joined here on the KG path, so the rails never
     # read or join artifact files in the browser.
-    by_kg = {row.kg_relative_path: row for row in current_catalog(root) if row.kg_relative_path}
+    if corpus_served_from_rows():
+        by_item = {row.item_id: row for row in current_catalog(root) if row.item_id is not None}
+        shown = [by_item.get(r["item_id"]) for r in rows]
+    else:
+        by_kg = {row.kg_relative_path: row for row in current_catalog(root) if row.kg_relative_path}
+        shown = [by_kg.get(str(r["kg_relative_path"])) for r in rows]
     items = []
-    for r in rows:
-        row = by_kg.get(str(r["kg_relative_path"]))
+    for r, row in zip(rows, shown):
         items.append(
             CorpusNodeEpisodeItem(
-                gi_relative_path=str(r["gi_relative_path"]),
-                kg_relative_path=str(r["kg_relative_path"]),
-                bridge_relative_path=str(r["bridge_relative_path"]),
+                gi_relative_path=_text_or_none(r["gi_relative_path"]),
+                kg_relative_path=_text_or_none(r["kg_relative_path"]),
+                bridge_relative_path=_text_or_none(r["bridge_relative_path"]),
                 episode_id=r.get("episode_id") if isinstance(r.get("episode_id"), str) else None,
                 episode_title=row.episode_title if row else None,
                 feed_id=row.feed_id if row else None,
@@ -621,9 +659,12 @@ def corpus_episode_detail(
     desc_by_feed = feed_description_by_feed_id(rows)
     cluster_index = load_topic_cluster_index(root)
     detail_pills = build_cil_digest_topics_for_row(root, r, cluster_index)
-    bridge_partition = (
-        _load_bridge_partition_summary(root, r.bridge_relative_path) if r.has_bridge else None
-    )
+    if corpus_served_from_rows():
+        bridge_partition = _row_bridge_partition(r.item_id)
+    else:
+        bridge_partition = (
+            _load_bridge_partition_summary(root, r.bridge_relative_path) if r.has_bridge else None
+        )
     # The metadata file names the transcript. Served from rows there is no file to read: the path
     # derived from the metadata path is the identifier the text-file route reads back from rows.
     if corpus_served_from_rows() and r.item_id is not None:
@@ -709,6 +750,20 @@ def _read_transcript_relative_path(
             feed_run_root = parent[:idx]
             return f"{feed_run_root}/{raw}"
     return raw
+
+
+def _row_bridge_partition(item_id: int | None) -> BridgePartitionSummary | None:
+    """The identity partition of an item from the rows (``intents.item_identity_partition``),
+    summed over the entity types; no bridge.json is read."""
+    if item_id is None:
+        return None
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        by_type = intents.item_identity_partition(conn, [item_id])[item_id].values()
+    sums = {k: sum(t[k] for t in by_type) for k in ("gi_only", "kg_only", "both")}
+    return BridgePartitionSummary(**sums, total=sum(sums.values()))
 
 
 def _load_bridge_partition_summary(

@@ -263,7 +263,8 @@ def test_served_from_rows_the_speaker_groups_are_the_rows_identity(
 
     monkeypatch.setattr(kg_index, "served_entity_id_map", served)
     monkeypatch.setattr(catalog_cache, "catalog_token", lambda: 7.0)
-    scope = corpus_search._tier_scope(Path("/nowhere"), speaker="countess", topic=None)
-    assert scope is not None and scope["insight"] is not None
-    assert scope["insight"]["source_id__in"] == ["insight:i"]
+    scopes = corpus_search._cached_insight_scopes(Path("/nowhere"))
+    assert [(s.insight_id, "person:countess" in s.speakers) for s in scopes] == [
+        ("insight:i", True)
+    ]
     assert asked == [("person",)]

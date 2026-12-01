@@ -33,10 +33,12 @@ from podcast_scraper.search.cli_handlers import (
     merged_episode_gi_paths,
 )
 from podcast_scraper.search.episode_gi import (
+    episode_gi,
     file_gi_paths,
     gi_view,
     is_rows,
     rows_episode_gi,
+    RowsEpisodeGi,
     shown_insight_ids,
     speaker_ids,
     topic_key,
@@ -341,14 +343,15 @@ def _enrich_lift_and_slice(
         ]
         # Before the lift, so a lifted hit is lifted from the text it serves.
         enriched = _hydrate_transcript_hits(enriched)
-        # The lift reads GI files itself: served from rows it has none and lifts nothing until
-        # its hook takes the GI map (plan rows 19 and 13).
+        # Served from rows there are no GI files to read: the lift is handed each episode's GI
+        # view built from the rows instead.
         read_hooks.lift_transcript_hits(
             enriched,
             output_dir,
             file_gi_paths(gi_cache),
             visible_for=None if visible is None else partial(_visible_in, visible),
             people=people,
+            gi_for=partial(episode_gi, gi_cache) if is_rows(gi_cache) else None,
         )
         if dedupe_kg_surfaces:
             enriched = dedupe_kg_surface_rows(enriched)
@@ -607,7 +610,8 @@ def _tier_scope(
     the result filter (``_hit_passes_cli_filters``) would let through from it, never less — the
     exact check still runs on the results:
 
-    * insights: the ids whose GI quotes / ABOUT topics match, resolved here from the GI files;
+    * insights: the ids whose GI quotes / ABOUT topics match, resolved here from the GI files
+      (served from rows, by one SQL prefilter, ``intents.insight_scope_matches``);
     * aux: a topic scope keeps ``kg_topic`` rows whose id contains it (the only aux rows a topic
       filter passes); a speaker scope leaves aux to the result filter;
     * transcript tables: a topic scope can match nothing there, so they are not read; a speaker
@@ -616,19 +620,26 @@ def _tier_scope(
     if not speaker and not topic:
         return None
     s_key, t_key = (speaker or "").lower(), topic_key(topic or "")
-    matched = [
-        r
-        for r in _cached_insight_scopes(output_dir)
-        if (not speaker or any(s_key in s for s in r.speakers))
-        and (not topic or any(t_key in t for t in r.topics))
-    ]
+    paths = cached_episode_gi_paths(output_dir)
+    if isinstance(paths, RowsEpisodeGi):
+        # One SQL prefilter over the rows (the shown insights, the only ones the result filter
+        # keeps) instead of building every episode's GI to read its scopes.
+        pairs = paths.scope_matches(
+            speaker_key=s_key if speaker else None, topic_key=t_key if topic else None
+        )
+        episode_ids, insight_ids = {e for e, _ in pairs}, {i for _, i in pairs}
+    else:
+        matched = [
+            r
+            for r in _cached_insight_scopes(output_dir)
+            if (not speaker or any(s_key in s for s in r.speakers))
+            and (not topic or any(t_key in t for t in r.topics))
+        ]
+        episode_ids, insight_ids = {r.episode_id for r in matched}, {r.insight_id for r in matched}
     scope: Dict[str, Optional[Dict[str, Any]]] = {
         "insight": (
-            {
-                "episode_id__in": sorted({r.episode_id for r in matched}),
-                "source_id__in": sorted({r.insight_id for r in matched}),
-            }
-            if matched
+            {"episode_id__in": sorted(episode_ids), "source_id__in": sorted(insight_ids)}
+            if episode_ids
             else None
         )
     }

@@ -80,16 +80,22 @@ def _envelope_from_rows(root: Path, enricher_id: str) -> dict | None:
 STORYLINES_RELPATH = "enrichments/topic_theme_clusters.json"
 
 
+#: The theme groupings file, which the import keeps as the cluster build, as the storyline file.
+THEMES_RELPATH = "search/topic_clusters.json"
+
+
 def _served_envelope(root: Path, relpath: str) -> tuple[bool, dict | None]:
     """``(True, envelope)`` when ``relpath`` is a corpus envelope served from rows: an enrichment
-    output's (:func:`_envelope_from_rows`) or the storyline file's (:func:`_storylines_from_rows`).
-    """
+    output's (:func:`_envelope_from_rows`), the storyline file's (:func:`_storylines_from_rows`)
+    or the theme file's (:func:`_themes_from_rows`)."""
     from podcast_scraper.db.settings import corpus_served_from_rows
 
     if not relpath or not corpus_served_from_rows():
         return False, None
     if relpath.replace(os.sep, "/") == STORYLINES_RELPATH:
         return True, _storylines_from_rows(root)
+    if relpath.replace(os.sep, "/") == THEMES_RELPATH:
+        return True, _themes_from_rows(root)
     enricher_id = rows_envelope_id(relpath)
     if enricher_id is None:
         return False, None
@@ -119,6 +125,62 @@ def _storylines_from_rows(root: Path) -> dict | None:
 
     cached: dict | None = perf_cache.get_or_compute(
         _ARTIFACT_NS, "rows::storylines", perf_cache.corpus_mtime(root), _read
+    )
+    return cached
+
+
+def _theme_cluster_as_file(c: dict) -> dict:
+    """One published theme in the theme file's shape: its other keys (``detail``: ``news_members``
+    and the rest), ``graph_compound_parent_id``, ``canonical_label``, ``member_count``,
+    ``cil_alias_target_topic_id`` (its anchor) and its members' ``topic_id``, ``label`` (the shown
+    one), ``similarity_to_centroid`` (the row's ``strength``), ``episode_ids`` and
+    ``news_item_ids``."""
+    out = {
+        **(c.get("detail") or {}),
+        "graph_compound_parent_id": c["natural_id"],
+        "canonical_label": c["label"],
+        "member_count": len(c["members"]),
+        "members": [
+            {
+                "topic_id": m["topic_id"],
+                "label": m["label"],
+                **(
+                    {"similarity_to_centroid": m["strength"]}
+                    if m.get("strength") is not None
+                    else {}
+                ),
+                "episode_ids": m["episode_ids"],
+                "news_item_ids": m["news_item_ids"],
+            }
+            for m in c["members"]
+        ],
+    }
+    if c.get("anchor"):
+        out["cil_alias_target_topic_id"] = c["anchor"]
+    return out
+
+
+def _themes_from_rows(root: Path) -> dict | None:
+    """Served from rows, ``search/topic_clusters.json``: the file's scalar keys as the import kept
+    them (the build's ``stats[file]``) over the published build's themes
+    (:func:`_theme_cluster_as_file`, in the file's order); None with no build. Wrapped in the
+    file's envelope only when it had one (it has none today). Cached on the corpus mtime."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import cluster_build_meta, clusters_of_kind
+
+    def _read() -> dict | None:
+        with read_connection(corpus_ro_engine()) as conn:
+            meta = cluster_build_meta(conn, "theme")
+            found = clusters_of_kind(conn, "theme") if meta is not None else []
+        if meta is None:
+            return None
+        stats = dict(meta.get("stats") or {})
+        envelope = stats.pop("envelope", None)
+        data: dict = {**stats, "clusters": [_theme_cluster_as_file(c) for c in found]}
+        return {**envelope, "data": data} if envelope else data
+
+    cached: dict | None = perf_cache.get_or_compute(
+        _ARTIFACT_NS, "rows::themes", perf_cache.corpus_mtime(root), _read
     )
     return cached
 

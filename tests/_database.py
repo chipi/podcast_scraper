@@ -95,10 +95,12 @@ def empty_kernel_tables() -> None:
         conn.execute(app_releases.delete())
         for table in reversed(corpus_metadata.sorted_tables):
             if table is corpus_revision:
-                # corpus_0007 seeds its one row; a test starts from that row, not from none.
-                conn.execute(corpus_revision.update().values(revision=0))
-            else:
-                conn.execute(table.delete())
+                # corpus_0007 seeds its one row, which stays: a test starts from that row, not
+                # from none. Its revision is never reset, so the catalog token (item count, newest
+                # ``updated_at``, revision) moves when the next test imports the same corpus again,
+                # whose item ids are new.
+                continue
+            conn.execute(table.delete())
     # In-process memory of what the emptied tables held (imported here: the server modules are
     # heavy and the window comment above applies to them too).
     from podcast_scraper.server import app_outbox_store, app_release_store

@@ -1194,6 +1194,19 @@ def _canonicalize_persons_in(
     doc["nodes"] = kept
 
 
+def _speaker_ids_follow_spoken_by(gi: dict[str, Any]) -> None:
+    """A Quote's ``speaker_id`` is the Person its SPOKEN_BY edge points at, as in a real GI.
+
+    ``build_gi`` writes the diarization label (``person:speaker-02``) as ``speaker_id`` and
+    :func:`_canonicalize_persons_in` renames the Person nodes and edges but not that field, so it
+    named a node the file does not have. Run after the canonicalization.
+    """
+    spoken_by = {e["from"]: e["to"] for e in gi.get("edges", []) if e.get("type") == "SPOKEN_BY"}
+    for node in gi.get("nodes", []):
+        if node.get("type") == "Quote" and node["id"] in spoken_by:
+            node["properties"]["speaker_id"] = spoken_by[node["id"]]
+
+
 def _stamp_publish_date(publish_iso: str, *docs: dict[str, Any]) -> None:
     """Set each artifact's Episode node ``properties.publish_date`` (#1148).
 
@@ -1308,6 +1321,16 @@ def authored_quote_anchor(
         at = transcript.find(text)
         if at >= 0:
             anchor["char_start"], anchor["char_end"] = at, at + len(text)
+            return anchor
+        # Said, but with other casing or punctuation ("A portfolio ...; a handful" against
+        # "a portfolio ... . A handful"). A quote is verbatim speech, so it becomes the
+        # transcript's own substring, never the claim's wording over an offset that does not slice.
+        said = re.search(
+            r"\W+".join(re.escape(w) for w in re.findall(r"\w+", text)), transcript, re.IGNORECASE
+        )
+        if said:
+            anchor["text"] = said.group(0)
+            anchor["char_start"], anchor["char_end"] = said.start(), said.end()
         return anchor
     claim = {w for w in want.split() if len(w) > 3}
     best: tuple[int, dict[str, Any]] | None = None
@@ -1327,6 +1350,44 @@ def authored_quote_anchor(
     if at >= 0:
         anchor["char_start"], anchor["char_end"] = at, at + len(verbatim)
     return anchor
+
+
+def anchor_quote_spans(gi: dict[str, Any], bodies: dict[str, str]) -> int:
+    """Point every Quote's span at its text in the body its ``transcript_ref`` names; count moved.
+
+    ``bodies`` maps a ref to that body's text. A span is what slices the declared body to the
+    quote's text, so it is found there rather than carried from whichever text the quote was cut
+    from. The occurrence nearest the old ``char_start`` wins. A quote whose text is nowhere in its
+    body, or whose ref has no body, raises: the fixture is wrong and a silent offset would hide it.
+    """
+    moved = 0
+    for node in gi.get("nodes", []):
+        if node.get("type") != "Quote":
+            continue
+        props = node["properties"]
+        text, start = str(props["text"]), int(props.get("char_start") or 0)
+        body = bodies[str(props["transcript_ref"])]
+        if body[start : start + len(text)] == text:
+            continue
+        at, found = [], body.find(text)
+        while found != -1:
+            at.append(found)
+            found = body.find(text, found + 1)
+        if not at:
+            raise ValueError(f"{node['id']}: its text is not in the transcript: {text[:60]!r}")
+        best = min(at, key=lambda o: abs(o - start))
+        props["char_start"], props["char_end"] = best, best + len(text)
+        moved += 1
+    return moved
+
+
+def _anchor_written_gi(gi_path: Path, run_dir: Path) -> None:
+    """Re-anchor a written GI's quotes in the transcript files their refs name."""
+    gi = json.loads(gi_path.read_text(encoding="utf-8"))
+    refs = {n["properties"]["transcript_ref"] for n in gi["nodes"] if n["type"] == "Quote"}
+    bodies = {r: (run_dir / r).read_text(encoding="utf-8") for r in refs}
+    if anchor_quote_spans(gi, bodies):
+        gi_path.write_text(json.dumps(gi, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def _inject_authored_claims(
@@ -2636,7 +2697,11 @@ def main() -> int:
                 # and an insight's own filters already keep ads and non-person voices out.
                 quote_segments=en_segments or offset_segs,
                 roster=roster,
-                transcript_ref=transcript_run_rel,
+                # A translated episode's quotes are cut from the English ad-free body (D-44), so
+                # that body is the ref: the quote's document variant is read from the file name.
+                transcript_ref=(
+                    f"transcripts/{ep_label}.adfree.txt" if en_segments else transcript_run_rel
+                ),
                 metadata_relative_path=metadata_rel,
                 duration_seconds=duration_seconds,
             )
@@ -2658,6 +2723,7 @@ def main() -> int:
             # cross-episode enrichers (guest_coappearance / grounding_rate) work,
             # and stamp the Episode publish_date so temporal_velocity sees it.
             _canonicalize_persons(gi, kg, name_variants=name_variants)
+            _speaker_ids_follow_spoken_by(gi)
             _stamp_publish_date(publish + _PUBLISH_TIME_OF_DAY, gi, kg)
             _vary_grounding(gi, ep_label, gt_dir)  # #1148: real grounding variation
             # #1148: surface the authored claims (perspectives + opposition) the
@@ -2760,6 +2826,7 @@ def main() -> int:
             # the source body directly), so this is keyed on a captured render existing, not on
             # the episode's language.
             _replay_english_stack(run_tr_dir, ep_label, version)
+            _anchor_written_gi(run_meta_dir / f"{ep_label}.gi.json", run_tr_dir.parent)
             # Diarization diagnostics next to the transcript — what the diarized-speaker read
             # surfaces (MCP episode_speaker_roster) read (talk-share, roster, host/guest).
             (run_tr_dir / f"{ep_label}.speakers.diagnostics.json").write_text(

@@ -138,6 +138,38 @@ def transcript_corpus_relpath(metadata_relpath: str, transcript_rel: str) -> str
     return posixpath.normpath(posixpath.join(run_dir, transcript_rel.lstrip("/")))
 
 
+def _rows_content_block(row: CatalogEpisodeRow) -> dict[str, Any]:
+    """An episode's ``content`` block from its item row: ``media_url``, ``media_type`` and
+    ``media_id`` (``type_attrs``) and, when it has a transcript, the run-relative
+    ``transcript_file_path`` the files' metadata names (the derived
+    ``transcripts/<stem>.txt``, ``rows_transcript_files.derived_transcript_relpath``)."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import item_type_attrs
+    from podcast_scraper.server.rows_transcript_files import derived_transcript_relpath
+
+    assert row.item_id is not None
+    with read_connection(corpus_ro_engine()) as conn:
+        found = item_type_attrs(conn, [row.item_id])
+    attrs = (found[0]["type_attrs"] if found else None) or {}
+    block: dict[str, Any] = {
+        k: attrs[k] for k in ("media_url", "media_type", "media_id") if attrs.get(k) is not None
+    }
+    derived = derived_transcript_relpath(row.metadata_relative_path) if row.has_transcript else None
+    if derived:
+        block["transcript_file_path"] = f"transcripts/{derived.partition('/transcripts/')[2]}"
+    return block
+
+
+def episode_content_block(corpus_root: Path, row: CatalogEpisodeRow) -> dict[str, Any]:
+    """The episode's metadata ``content`` block (empty when absent): served from rows its item
+    row's (:func:`_rows_content_block`), with no file read; else the metadata file's."""
+    if corpus_served_from_rows() and row.item_id is not None:
+        return _rows_content_block(row)
+    doc = _load_metadata_doc(corpus_root / row.metadata_relative_path)
+    content = doc.get("content") if isinstance(doc, dict) else None
+    return content if isinstance(content, dict) else {}
+
+
 def _has_transcript(corpus_root: Path, metadata_relpath: str) -> bool:
     """Whether the episode's metadata references a transcript file (playable signal)."""
     doc = _load_metadata_doc(corpus_root / metadata_relpath)

@@ -66,8 +66,10 @@ class ReadHooks:
     #: ``(root, anchor, node_id, *, max_episodes) -> (canonical_id, rows, truncated, total)``: the
     #: episodes whose cross-layer bridge lists a node.
     bridge_node_episodes: Optional[Callable[..., NodeEpisodes]] = None
-    #: ``(rows, corpus_root, gi_paths, *, visible_for, people) -> None``: set ``lifted`` on the
-    #: transcript hits a GI quote covers (in place).
+    #: ``(rows, corpus_root, gi_paths, *, visible_for, people[, gi_for]) -> None``: set ``lifted``
+    #: on the transcript hits a GI quote covers (in place). ``gi_for(episode_id) -> gi or None`` is
+    #: the episode's GI view when the caller holds it (rows) rather than a file under ``gi_paths``;
+    #: it is passed only then.
     lift_transcript_hits: Optional[Callable[..., None]] = None
     #: ``(corpus_dir, *, validate) -> [(source, artifact)]``: graph layers beyond KG, ingested
     #: after it (GI: newest run per episode).
@@ -218,11 +220,16 @@ def lift_transcript_hits(
     *,
     visible_for: Optional[Callable[[str], Callable[[str], bool]]] = None,
     people: Any = None,
+    gi_for: Optional[Callable[[str], Optional[Mapping[str, Any]]]] = None,
 ) -> None:
-    """Lift transcript hits to the insights that quote them; without an insight stage, none are."""
+    """Lift transcript hits to the insights that quote them; without an insight stage, none are.
+    ``gi_for`` is the episode's GI view where it is held as rows, handed to the owner only when
+    given (an owner that predates it does not take it)."""
     fn = _owner("lift_transcript_hits")
-    if fn is not None:
-        fn(rows, corpus_root, gi_paths, visible_for=visible_for, people=people)
+    if fn is None:
+        return
+    extra = {} if gi_for is None else {"gi_for": gi_for}
+    fn(rows, corpus_root, gi_paths, visible_for=visible_for, people=people, **extra)
 
 
 def graph_artifacts(
