@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, cast, Optional, Protocol
 
 from podcast_scraper.db.settings import corpus_served_from_rows
+from podcast_scraper.server.app_audio_bridge import alternate_sources
 from podcast_scraper.server.app_moments import episode_has_moments
 from podcast_scraper.server.artwork import artwork_url
 from podcast_scraper.server.catalog_cache import cached_catalog
@@ -218,6 +219,7 @@ def row_to_summary(corpus_root: Path, row: CatalogEpisodeRow) -> AppEpisodeSumma
         has_moments=has_moments,
         has_kg=row.has_kg,
         has_bridge=row.has_bridge,
+        has_video=alternate_sources(row.episode_alternates_json, row.episode_media_type)[1],
     )
 
 

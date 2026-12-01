@@ -36,6 +36,7 @@ tests/fixtures/
 ├─ transcripts/           # synthetic transcripts (input to audio generation)
 ├─ scripts/               # audio generation scripts
 ├─ audio/                 # generated MP3 files
+├─ alternates/            # alternate files some episodes list (smaller MP3, MP4, HLS)
 └─ mock_server/           # mock SDK clients for E2E/integration testing
 
 ---
@@ -183,6 +184,23 @@ Properties:
 - mono MP3
 - realistic duration and file size
 - suitable for streaming, partial reads, and timeout testing
+
+### Alternate files (`alternates/<version>/`)
+
+Three fixture episodes list a `podcast:alternateEnclosure`, one per shape the corpus feeds carry
+(RFC-136; Player PRD-049). Each is a real file, so an end-to-end test can tell which one played.
+
+| Episode | File | Shape |
+| --- | --- | --- |
+| `p09_e04` | `p09_e04_low.mp3` | 28 kbps mono "Low quality" audio |
+| `p09_e03` | `p09_e03.mp4` | 240p video file |
+| `p09_e02` | `p09_e02.m3u8` + `p09_e02_NNN.ts` | HLS video stream, titled "HLS Video Stream", no height |
+
+The pictures are ffmpeg's test pattern over the episode's own fixture audio, so each keeps the
+episode's clock and transcript. `python scripts/tools/build_fixture_alternates.py` writes them
+bit-exact (same ffmpeg, same bytes), then `python scripts/build_corpus_feeds.py` lists them with
+their sizes. The mock host serves them at `/alternates/<file>`; the Player's vite proxy forwards
+that path to it.
 
 ### Fast Test Fixtures
 

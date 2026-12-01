@@ -77,6 +77,26 @@ class SegmentsResponse(BaseModel):
     )
 
 
+class AlternateSource(BaseModel):
+    """One ``podcast:alternateEnclosure`` of an episode, as the feed states it (RFC-136)."""
+
+    url: str = Field(description="The first source URI (origin host; bridge, never rehost).")
+    mime: str | None = Field(default=None, description="The alternate's type attribute.")
+    kind: Literal["audio", "video", "other"] = Field(
+        description="From the type: audio/*, video/* or an HLS/DASH stream with a height is "
+        "video; anything else is other."
+    )
+    stream: bool = Field(
+        description="True for an HLS or DASH playlist (not a file: cannot be downloaded whole)."
+    )
+    title: str | None = Field(default=None, description="The feed's label, e.g. 'Low quality'.")
+    bitrate: float | None = Field(default=None, ge=0, description="Bits per second.")
+    height: int | None = Field(default=None, ge=0, description="Video height in pixels.")
+    length: int | None = Field(default=None, ge=0, description="Bytes, as the feed states.")
+    lang: str | None = Field(default=None, description="Language of this version.")
+    default: bool = Field(default=False, description="The feed marks it the default version.")
+
+
 class AudioSourceResponse(BaseModel):
     """Response for GET /api/app/episodes/{slug}/audio-source (bridge, never rehost)."""
 
@@ -106,6 +126,17 @@ class AudioSourceResponse(BaseModel):
     )
     content_length: int | None = Field(
         default=None, ge=0, description="Content-Length from validation when available."
+    )
+    alternates: list[AlternateSource] = Field(
+        default_factory=list,
+        description=(
+            "Other versions of the episode the feed lists (``podcast:alternateEnclosure``, "
+            "RFC-136): a smaller audio file, a video, another language. Empty when none."
+        ),
+    )
+    has_video: bool = Field(
+        default=False,
+        description="True when the enclosure or an alternate is video (PRD-049 FR1).",
     )
 
 
@@ -320,6 +351,11 @@ class AppEpisodeSummary(BaseModel):
         "timed quote. Every Moments door reads this, not ``has_gi``.",
     )
     has_bridge: bool = Field(description="Whether a canonical-identity bridge artifact exists.")
+    has_video: bool = Field(
+        default=False,
+        description="Whether the feed lists a video of the episode beside its audio "
+        '(``podcast:alternateEnclosure``; PRD-049 FR1): the card\'s "Video" mark.',
+    )
     color: str | None = Field(
         default=None,
         description="Per-user saved-item colour token, present only on favourited episodes"
@@ -2996,6 +3032,10 @@ class AppPodcastItem(BaseModel):
     description: str | None = Field(default=None, description="Show description/blurb when known.")
     category: str | None = Field(default=None, description="Podcast category/genre if known.")
     episode_count: int = Field(ge=0, default=0, description="Episodes available for this show.")
+    has_video: bool = Field(
+        default=False,
+        description="Whether any episode's feed item lists a video beside its audio (PRD-049 FR1).",
+    )
     authors: list[str] = Field(
         default_factory=list,
         description="Feed-level author/host names from the RSS channel (#2043); empty when absent.",
@@ -4265,6 +4305,21 @@ class CorpusFeedItem(BaseModel):
     rss_url: str | None = Field(
         default=None,
         description="RSS / feed URL from ``feed.url`` in metadata when present.",
+    )
+    podcast_ns: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "The show's Podcasting 2.0 tags (RFC-136): ``elements`` (every ``podcast:`` element "
+            "of the channel as the feed gave it) and ``fields`` (the typed values). Null when the "
+            "feed has none or was not read since capture began."
+        ),
+    )
+    podcast_ns_episode_tags: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "RFC-136: for each Podcasting 2.0 tag the show's items carry, how many of its "
+            "episodes in the corpus carry it."
+        ),
     )
     description: str | None = Field(
         default=None,

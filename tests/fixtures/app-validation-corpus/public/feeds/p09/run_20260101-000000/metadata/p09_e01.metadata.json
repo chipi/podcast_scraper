@@ -1,8 +1,8 @@
 {
   "content": {
     "media_id": "sha256:p09-e01",
-    "media_type": "audio/mpeg",
-    "media_url": "/audio/p09_e01.mp3",
+    "media_type": "video/mp4",
+    "media_url": "/alternates/p09_e01.mp4",
     "transcript_file_path": "transcripts/p09_e01.txt",
     "transcript_source": "synthetic-app-validation-corpus"
   },
@@ -19,6 +19,28 @@
       "retrieved_at": "2026-01-01T00:00:00+00:00",
       "source_feed_url": "http://localhost/",
       "status": "no_explicit_licence_found"
+    },
+    "podcast_ns": {
+      "elements": [
+        {
+          "attrs": {
+            "type": "text/vtt",
+            "url": "/transcripts/p09_e01.vtt"
+          },
+          "children": [],
+          "tag": "transcript",
+          "text": null
+        }
+      ],
+      "fields": {
+        "episode_type": "full",
+        "transcripts": [
+          {
+            "type": "text/vtt",
+            "url": "/transcripts/p09_e01.vtt"
+          }
+        ]
+      }
     },
     "published_date": "2025-05-12T00:00:00",
     "title": "Systems Thinking, Two Years Later"
@@ -43,6 +65,7 @@
       "source_feed_url": "http://localhost/",
       "status": "no_explicit_licence_found"
     },
+    "podcast_ns": null,
     "title": "Cross-Show",
     "url": "http://localhost/"
   },

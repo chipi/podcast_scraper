@@ -166,6 +166,12 @@ class TestFixtureMapping:
                     if "fast" in guid:
                         continue
                     enclosure_url = enclosure_elem.get("url", "")
+                    # An episode whose only file is a video (p09_e01, PRD-049) has its MP4 as the
+                    # enclosure, under alternates/, not an MP3 under audio/.
+                    if enclosure_url == f"/alternates/{guid}.mp4":
+                        video = fixture_root / "alternates" / FIXTURE_VERSION / f"{guid}.mp4"
+                        assert video.exists(), f"Video file {video} should exist for {guid}"
+                        continue
 
                     # Enclosure URL should point to /audio/{guid}.mp3 or audio/{guid}.mp3 (relative)
                     expected_url_absolute = f"/audio/{guid}.mp3"

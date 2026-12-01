@@ -522,6 +522,9 @@ class FeedMetadata(BaseModel):
     #: declaration verbatim, its asset scope, source feed and read time. Evidence, not clearance.
     #: Absent on metadata written before it existed, which readers treat as "not checked".
     licence: Optional[LicenceRecord] = None
+    #: The channel's Podcasting 2.0 tags (RFC-136): ``{"elements", "fields"}`` from
+    #: ``rss.podcast_ns.podcast_ns_block``; None when the feed has none or before it existed.
+    podcast_ns: Optional[Dict[str, Any]] = None
 
     @field_serializer("last_updated")
     def serialize_last_updated(self, value: Optional[datetime]) -> Optional[str]:
@@ -559,6 +562,8 @@ class EpisodeMetadata(BaseModel):
     #: no role) and ``podcast_person`` (with role). Stored so naming and every relabel read the
     #: same input as ingest; None when the item states nobody.
     people_stated: Optional[List[Dict[str, Optional[str]]]] = None
+    #: The item's Podcasting 2.0 tags (RFC-136), as ``FeedMetadata.podcast_ns`` for the channel.
+    podcast_ns: Optional[Dict[str, Any]] = None
 
     @field_serializer("published_date")
     def serialize_published_date(self, value: Optional[datetime]) -> Optional[str]:
@@ -1022,6 +1027,9 @@ def _build_feed_metadata(
         image_url=feed_image_url,
         last_updated=feed_last_updated,
         licence=getattr(feed, "licence", None),
+        podcast_ns=(
+            feed.podcast_ns if isinstance(getattr(feed, "podcast_ns", None), dict) else None
+        ),
     )
 
 
@@ -3681,8 +3689,10 @@ def _prepare_base_metadata_objects(
     item = getattr(episode, "item", None)
     if isinstance(item, ET.Element):
         from ..rss.parser import extract_episode_people_stated
+        from ..rss.podcast_ns import podcast_ns_block
 
         episode_metadata.people_stated = extract_episode_people_stated(item) or None
+        episode_metadata.podcast_ns = podcast_ns_block(item, level="episode")
     if channel_licence is not None and item is not None:
         episode_metadata.licence = episode_licence(
             item,

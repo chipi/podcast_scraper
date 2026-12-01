@@ -103,6 +103,20 @@ def parse_upgrade_argv(argv: Sequence[str]) -> argparse.Namespace:
         help="With --database: the LanceDB index directory a migration on rows reads "
         "(0055 seeds the embeddings table from its vectors).",
     )
+    run_p.add_argument(
+        "--feed-snapshot",
+        type=Path,
+        default=None,
+        help="With --database: the copy of the feeds `upgrade feed-snapshot` made, which a "
+        "migration on rows reads (0063 stores the shows' and episodes' Podcasting 2.0 tags).",
+    )
+
+    snap_p = subparsers.add_parser(
+        "feed-snapshot",
+        help="Copy every podcast source's feed once, with a sha256 manifest (0063's evidence)",
+    )
+    snap_p.add_argument("--out", required=True, type=Path, help="The directory to write to.")
+    snap_p.add_argument("--timeout", type=int, default=60, help="Seconds per feed (default 60).")
 
     undo_p = subparsers.add_parser(
         "undo", help="Undo a migration on rows from its receipts, all or nothing (RFC-135 §4)"
@@ -580,6 +594,8 @@ def _cmd_run_rows(args: argparse.Namespace, log: logging.Logger) -> int:
             options = {}
             if getattr(args, "search_index", None) is not None:
                 options["search_index"] = str(args.search_index)
+            if getattr(args, "feed_snapshot", None) is not None:
+                options["feed_snapshot"] = str(args.feed_snapshot)
             return run_migration(engine, mig, dry_run=args.dry_run, regime=regime, options=options)
 
         outcome, code = _rows_call(call, log)
@@ -647,6 +663,24 @@ def _cmd_surfaces(args: argparse.Namespace, log: logging.Logger) -> int:
         engine.dispose()
 
 
+def _cmd_feed_snapshot(args: argparse.Namespace) -> int:
+    from podcast_scraper.db.engines import corpus_ro_engine
+
+    from .migrations.m0063_podcasting_tags import snapshot_feeds
+
+    engine = corpus_ro_engine()
+    try:
+        manifest = snapshot_feeds(engine, args.out, timeout=args.timeout)
+    finally:
+        engine.dispose()
+    sources = manifest["sources"]
+    failed = sorted(k for k, e in sources.items() if not e.get("file"))
+    print(f"{len(sources) - len(failed)} of {len(sources)} feeds copied to {args.out}")
+    for natural_id in failed:
+        print(f"  not copied: {natural_id}: {sources[natural_id].get('error')}", file=sys.stderr)
+    return 1 if failed else 0
+
+
 def run_upgrade_cli(args: argparse.Namespace, log: logging.Logger) -> int:
     """Dispatch a parsed ``upgrade`` namespace to its subcommand handler."""
     from podcast_scraper.db.settings import DatabaseNotConfigured
@@ -659,6 +693,8 @@ def run_upgrade_cli(args: argparse.Namespace, log: logging.Logger) -> int:
             return _cmd_undo(args, log)
         if sub == "surfaces":
             return _cmd_surfaces(args, log)
+        if sub == "feed-snapshot":
+            return _cmd_feed_snapshot(args)
     except DatabaseNotConfigured as exc:
         log.error("%s", exc)
         return 1

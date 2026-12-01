@@ -473,6 +473,8 @@ def corpus_feeds(
             image_local_relpath=f.get("image_local_relpath"),
             rss_url=f.get("rss_url"),
             description=f.get("description"),
+            podcast_ns=f.get("podcast_ns"),
+            podcast_ns_episode_tags=f.get("podcast_ns_episode_tags") or {},
         )
         for f in feeds_raw
     ]

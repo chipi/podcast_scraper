@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
@@ -406,3 +407,87 @@ def test_a_shows_type_attrs_take_each_key_from_its_newest_item_that_states_it() 
 
 def test_source_attrs_stored_before_type_attrs_merge_as_none_stated() -> None:
     assert merge_source_attrs([{"title": "A show"}])["type_attrs"] == {}
+
+
+def test_the_podcasting_2_0_blocks_reach_the_rows_and_both_catalogs_alike(tmp_path) -> None:
+    """RFC-136: the channel block lands in ``sources.type_attrs.feed_podcast_ns``, the item's in
+    ``content_items.type_attrs.podcast_ns``; the rows catalog reads them as the file catalog does.
+    """
+    from podcast_scraper.server.catalog_rows import catalog_row
+
+    channel = {
+        "elements": [{"tag": "guid", "attrs": {}, "text": "g-1", "children": []}],
+        "fields": {"podcast_guid": "g-1"},
+    }
+    item = {
+        "elements": [
+            {"tag": "transcript", "attrs": {"url": "u"}, "text": None, "children": []},
+            {"tag": "chapters", "attrs": {"url": "c"}, "text": None, "children": []},
+        ],
+        "fields": {
+            "chapters": {"url": "c"},
+            "alternates": [{"type": "audio/x-m4a", "sources": [{"uri": "a"}]}],
+        },
+    }
+    doc = _episode()
+    doc["feed"]["podcast_ns"] = channel
+    doc["episode"]["podcast_ns"] = item
+    rel = "metadata/ep1.metadata.json"
+    path = tmp_path / rel
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+    row = item_row(doc, metadata_relpath=rel)
+    stated = source_attrs(doc)
+    assert row["type_attrs"]["podcast_ns"] == item
+    assert stated["type_attrs"]["feed_podcast_ns"] == channel
+    assert source_row(doc)["type_attrs"]["feed_podcast_ns"] == channel
+
+    from_files = catalog_row_for_metadata_path(tmp_path, rel)
+    from_rows = catalog_row(
+        {**row, "raw_feed_id": _FEED_ID, "external_item_id": "ep-1", "source_attrs": stated}
+    )
+    assert from_files is not None and from_rows is not None
+    assert from_rows.podcast_ns_tags == from_files.podcast_ns_tags == ("chapters", "transcript")
+    assert from_rows.feed_podcast_ns_json == from_files.feed_podcast_ns_json
+    assert from_rows.episode_alternates_json == from_files.episode_alternates_json
+    assert json.loads(from_files.episode_alternates_json or "null") == [
+        {"type": "audio/x-m4a", "sources": [{"uri": "a"}]}
+    ]
+    assert json.loads(from_files.feed_podcast_ns_json or "null") == channel
+
+
+@pytest.mark.parametrize(
+    ("episode", "kinds"),
+    [("p09_e03", ["video"]), ("p09_e01", [])],
+)
+def test_a_p09_episode_imports_its_video_into_the_rows(episode: str, kinds: list[str]) -> None:
+    """PRD-049 FR1 on the rows path: the fixture's alternates reach ``type_attrs.podcast_ns`` and
+    its enclosure type ``type_attrs.media_type``, so the rows catalog says it has video. p09_e03
+    lists an MP4 beside its MP3; p09_e01's only file is an MP4 (Round Table China)."""
+    from podcast_scraper.server.app_audio_bridge import alternate_sources
+    from podcast_scraper.server.catalog_rows import catalog_row
+
+    corpus = Path(__file__).resolve().parents[4] / "tests/fixtures/app-validation-corpus/v3"
+    rel = f"feeds/p09/run_20260101-000000/metadata/{episode}.metadata.json"
+    doc = json.loads((corpus / rel).read_text(encoding="utf-8"))
+
+    row = item_row(doc, metadata_relpath=rel)
+    alternates = row["type_attrs"].get("podcast_ns", {}).get("fields", {}).get("alternates", [])
+    assert [a["type"].split("/")[0] for a in alternates if "video" in a["type"]] == kinds
+    from_rows = catalog_row(
+        {
+            **row,
+            "raw_feed_id": "p09",
+            "external_item_id": episode,
+            "source_attrs": source_attrs(doc),
+        }
+    )
+    assert from_rows is not None
+    assert alternate_sources(from_rows.episode_alternates_json, from_rows.episode_media_type)[1]
+
+
+def test_an_item_without_the_namespace_writes_no_block() -> None:
+    doc = _episode()
+    assert "podcast_ns" not in item_row(doc, metadata_relpath="m.json")["type_attrs"]
+    assert "feed_podcast_ns" not in source_attrs(doc)["type_attrs"]

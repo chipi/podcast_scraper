@@ -935,6 +935,24 @@ def _measured_duration_for(ep_label: str, rss_dir: Path) -> int | None:
 _LICENCE_READ_AT = "2026-01-01T00:00:00+00:00"
 
 
+def _podcast_ns_records(rss_path: Path) -> tuple[dict | None, dict[str, dict]]:
+    """The channel's Podcasting 2.0 block and each item's, keyed by guid (= episode label), read by
+    the pipeline's own parser (``rss.podcast_ns``, RFC-136) so the corpus is what ingestion would
+    store. p09_e04 carries a smaller audio alternate (Player PRD-049 "Audio versions")."""
+    from defusedxml.ElementTree import fromstring
+
+    from podcast_scraper.rss.podcast_ns import podcast_ns_block
+
+    channel_el = fromstring(rss_path.read_bytes()).find("channel")
+    if channel_el is None:
+        return None, {}
+    items = {
+        (item.findtext("guid") or "").strip(): podcast_ns_block(item, level="episode")
+        for item in channel_el.findall("item")
+    }
+    return podcast_ns_block(channel_el, level="show"), {k: v for k, v in items.items() if v}
+
+
 def _licence_records(rss_path: Path, source_url: str) -> tuple[dict, dict[str, dict]]:
     """The show's licence record and each episode's own, keyed by guid (= episode label), read by
     the pipeline's own parser (``rss.licence``) so the corpus is what ingestion would store."""
@@ -2611,6 +2629,9 @@ def main() -> int:
         show_licence, episode_licences = _licence_records(
             args.rss_dir / f"{show_dir}_corpus.xml", feed_meta["rss_url"]
         )
+        show_podcast_ns, episode_podcast_ns = _podcast_ns_records(
+            args.rss_dir / f"{show_dir}_corpus.xml"
+        )
         # The app keys feeds by a readable feed id (the show dir), not the sha feed id,
         # so the on-disk feeds/<show_dir>/ path is human-readable in specs/debugging.
         feed_id = show_dir
@@ -2907,6 +2928,8 @@ def main() -> int:
                     "last_updated": show_last_updated,
                     # #2325: what the feed declares about licence and copyright.
                     "licence": show_licence,
+                    # RFC-136: every podcast: tag of the channel, as ingestion stores it.
+                    "podcast_ns": show_podcast_ns,
                 },
                 "episode": {
                     "episode_id": episode_id,
@@ -2924,6 +2947,8 @@ def main() -> int:
                     "description": _feed_description_for(ep_label, args.rss_dir),
                     # #2325: the episode's OWN declarations (its item-level licence tag, notices).
                     "licence": episode_licences.get(ep_label),
+                    # RFC-136: every podcast: tag of the item (alternates, transcripts, season...).
+                    "podcast_ns": episode_podcast_ns.get(ep_label),
                 },
                 "summary": {
                     "title": summary_title,

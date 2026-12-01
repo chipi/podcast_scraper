@@ -28,6 +28,7 @@ import {
 } from '../../api/corpusLibraryApi'
 import LanguageBadge from '../shared/LanguageBadge.vue'
 import PodcastCover from '../shared/PodcastCover.vue'
+import PodcastingTagsPanel from '../subject/PodcastingTagsPanel.vue'
 import { spansLanguages } from '../../utils/language'
 import { publishDay } from '../../utils/formatting'
 
@@ -321,6 +322,7 @@ watch(
             {{ descExpanded ? 'Show less' : 'Show more' }}
           </button>
           <p v-if="graphError" class="mt-1 text-[11px] text-danger">{{ graphError }}</p>
+          <PodcastingTagsPanel v-if="feed" :feed="feed" />
         </div>
       </div>
     </div>
