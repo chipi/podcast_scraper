@@ -210,19 +210,36 @@ def _cols(frm: Any, dst: Any, item: Any = None, prop: Any = None) -> list[Any]:
 
 
 def _per_member(
-    p: str, inner: Callable[[Any], Select[Any]], order: Callable[[Any], list[Any]]
+    p: str,
+    inner: Callable[[Any], Select[Any]],
+    order: Callable[[Any], list[Any]],
+    reached: Callable[[Any], Any],
 ) -> tuple[Any, Any]:
     """A canonical entity's edges, read per member (one index range each), merged in ``order``
     and capped again, so a merged node fans out like any other. Each cap reads one row past
-    :data:`FANOUT`, so :func:`_step` can tell a capped node from one with exactly that many."""
+    :data:`FANOUT`, so :func:`_step` can tell a capped node from one with exactly that many.
+
+    The merge keeps one row per ``reached`` node (the first in ``order``), as :func:`_step`
+    keeps one edge per pair, before the cap: a node two members (or two roles) reach would
+    otherwise take two of the cap's rows, and a capped page would show fewer than
+    :data:`FANOUT` distinct nodes (plan row 12; org:anthropic showed 199 on the drill)."""
     f = _frontier(p)
     m = entities.alias("m")
     y = inner(m).limit(FANOUT + 1).lateral("y")
-    x = (
-        select(*y.c)
+    first = (
+        func.row_number().over(partition_by=reached(y), order_by=order(y)).label("first_of_node")
+    )
+    merged = (
+        select(*y.c, first)
         .select_from(m.join(y, true()))
         .where(m.c.canonical_id == f.c.id)
-        .order_by(*order(y))
+        .correlate(f)
+        .lateral("merged")
+    )
+    x = (
+        select(*[c for c in merged.c if c.name != "first_of_node"])
+        .where(merged.c.first_of_node == 1)
+        .order_by(*order(merged))
         .limit(FANOUT + 1)
         .lateral("x")
     )
@@ -302,6 +319,7 @@ def _published_by_in(p: str) -> Select[Any]:
         .where(so.c.publisher_id == m.c.entity_id)
         .order_by(so.c.source_id),
         lambda y: [y.c.source_id],
+        lambda y: y.c.source_id,
     )
     return select(*_cols(x.c.source_id, f.c.id)).select_from(f.join(x, true()))
 
@@ -316,6 +334,7 @@ def _participates_out(p: str) -> Select[Any]:
         .where(r.c.person_id == m.c.entity_id, r.c.role.in_(_PARTICIPANT_ROLES))
         .order_by(c.c.published_at.desc().nulls_last(), r.c.item_id.desc(), r.c.role),
         lambda y: [y.c.published_at.desc().nulls_last(), y.c.item_id.desc(), y.c.role],
+        lambda y: y.c.item_id,
     )
     return select(*_cols(f.c.id, x.c.item_id, x.c.item_id, x.c.role)).select_from(f.join(x, true()))
 
@@ -345,6 +364,7 @@ def _mentions_out(p: str) -> Select[Any]:
         .where(ie.c.entity_id == m.c.entity_id, ie.c.role == "mentions", _shown(ie.c.item_id))
         .order_by(ie.c.published_at.desc(), ie.c.item_id),
         lambda y: [y.c.published_at.desc(), y.c.item_id],
+        lambda y: y.c.item_id,
     )
     return select(*_cols(f.c.id, x.c.item_id, x.c.item_id)).select_from(f.join(x, true()))
 
@@ -391,6 +411,7 @@ def _mention(kind: str) -> EdgeType:
             .where(im.c.entity_id == m.c.entity_id, im.c.kind == kind, _insight_ok(i))
             .order_by(im.c.rank, im.c.insight_id),
             lambda y: [y.c.rank, y.c.insight_id],
+            lambda y: y.c.insight_id,
         )
         return select(*_cols(x.c.insight_id, f.c.id, x.c.item_id)).select_from(f.join(x, true()))
 
@@ -445,6 +466,7 @@ def _attributed_in(p: str) -> Select[Any]:
         .where(ev.c.speaker_id == m.c.entity_id, _quote_ok(ev))
         .order_by(ev.c.item_id.desc(), ev.c.evidence_id),
         lambda y: [y.c.item_id.desc(), y.c.evidence_id],
+        lambda y: y.c.evidence_id,
     )
     return select(*_cols(x.c.evidence_id, f.c.id, x.c.item_id)).select_from(f.join(x, true()))
 
@@ -468,6 +490,7 @@ def _stated_in(p: str) -> Select[Any]:
         .where(a.c.person_id == m.c.entity_id, _insight_ok(i))
         .order_by(a.c.item_id.desc(), a.c.insight_id),
         lambda y: [y.c.item_id.desc(), y.c.insight_id],
+        lambda y: y.c.insight_id,
     )
     return select(*_cols(x.c.insight_id, f.c.id, x.c.item_id)).select_from(f.join(x, true()))
 

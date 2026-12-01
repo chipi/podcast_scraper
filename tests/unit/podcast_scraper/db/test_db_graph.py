@@ -558,6 +558,49 @@ def test_the_insight_paths_between_people_topics_and_organisations(conn: Connect
     assert _ids(objects) == {"object:mic", "episode:2"}
 
 
+def _both_members_mention(c: Corpus, n: int) -> set[str]:
+    """``n`` items each mentioned by both members of the merged topic:ai."""
+    shared = set()
+    for k in range(n):
+        # Oldest first: the newest have the highest ids, so the cap's order is tested.
+        item, _ = c.item(f"both{k}", T0 - timedelta(minutes=n - k))
+        c.mention(item, "topic:ai")
+        c.mention(item, "topic:ai-2")
+        shared.add(f"episode:both{k}")
+    return shared
+
+
+def test_an_item_two_merged_members_share_takes_one_fanout_slot(conn: Connection) -> None:
+    """Plan row 12: the cap counts distinct edges, so a merged hub shows FANOUT distinct items,
+    not fewer because its members repeat one (org:anthropic, 199 of 200 on the drill)."""
+    c = Corpus(conn)
+    shared = _both_members_mention(c, graph.FANOUT + 1)
+    got = graph.slice_neighbourhood(conn, "topic:ai", "node.items", budget=3000)
+    assert got["truncated"]["fanout_capped"] == ["topic:ai"]
+    # topic:ai's insights reach items 1 and 2 by another path; the mentions fill the cap
+    # with the newest, so the one left out is the oldest.
+    assert shared - _ids(got) == {"episode:both0"}
+
+
+def test_a_merged_entity_under_the_cap_in_distinct_items_is_not_capped(conn: Connection) -> None:
+    c = Corpus(conn)
+    shared = _both_members_mention(c, graph.FANOUT - 50)
+    got = graph.slice_neighbourhood(conn, "topic:ai", "node.items", budget=3000)
+    assert got["truncated"]["fanout_capped"] == []
+    assert shared <= _ids(got)
+
+
+def test_a_step_from_several_entities_gives_each_only_its_own_edges(conn: Connection) -> None:
+    """The per-member merge runs per frontier node: one entity's items are never another's."""
+    c = Corpus(conn)
+    i1, _ = c.items["1"]
+    i2, _ = c.items["2"]
+    hits, capped = graph._step(conn, [("MENTIONS", "out", [c.e["topic:ai"], c.e["person:ann"]])])
+    got = {(h.frm[1], h.dst[1]) for _, h in hits}
+    assert got == {(c.e["topic:ai"], i1), (c.e["topic:ai"], i2), (c.e["person:ann"], i1)}
+    assert capped == set()
+
+
 def test_exactly_fanout_edges_is_not_capped(conn: Connection) -> None:
     c = Corpus(conn)
     for n in range(graph.FANOUT):
