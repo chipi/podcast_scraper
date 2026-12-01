@@ -12,7 +12,7 @@
       "type": "PUBLISHED_BY"
     },
     {
-      "from": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
       "to": "item:news_article:6f5ab0dc6a7c03409dbf",
       "type": "MENTIONS"
     },
@@ -70,7 +70,7 @@
       "type": "Organization"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "Soil Erosion",
         "slug": "soil-erosion"

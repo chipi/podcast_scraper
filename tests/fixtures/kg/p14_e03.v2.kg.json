@@ -2,7 +2,7 @@
   "edges": [
     {
       "from": "episode:ep-1d733f650ad9bff9",
-      "to": "topic:drivetrain-mechanics",
+      "to": "topic:drivetrain-mechanic",
       "type": "MENTIONS"
     },
     {
@@ -12,7 +12,7 @@
     },
     {
       "from": "episode:ep-1d733f650ad9bff9",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
@@ -22,22 +22,22 @@
     },
     {
       "from": "episode:ep-1d733f650ad9bff9",
-      "to": "topic:maintenance-intervals",
+      "to": "topic:interval-maintenance",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-1d733f650ad9bff9",
-      "to": "topic:chain-wear-indicator",
+      "to": "topic:chain-indicator-wear",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-1d733f650ad9bff9",
-      "to": "topic:contact-surface-creaks",
+      "to": "topic:contact-creak-surface",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-1d733f650ad9bff9",
-      "to": "topic:transmission-mechanics",
+      "to": "topic:mechanic-transmission",
       "type": "MENTIONS"
     },
     {
@@ -47,17 +47,17 @@
     },
     {
       "from": "episode:ep-1d733f650ad9bff9",
-      "to": "topic:spoke-wrench-workflow",
+      "to": "topic:spoke-workflow-wrench",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-1d733f650ad9bff9",
-      "to": "topic:shimano-components",
+      "to": "topic:component-shimano",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-1d733f650ad9bff9",
-      "to": "topic:linear-task-management",
+      "to": "topic:linear-management-task",
       "type": "MENTIONS"
     },
     {
@@ -88,7 +88,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:drivetrain-mechanics",
+      "id": "topic:drivetrain-mechanic",
       "properties": {
         "label": "drivetrain mechanics",
         "slug": "drivetrain-mechanics"
@@ -104,7 +104,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -120,7 +120,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:maintenance-intervals",
+      "id": "topic:interval-maintenance",
       "properties": {
         "label": "maintenance intervals",
         "slug": "maintenance-intervals"
@@ -128,7 +128,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:chain-wear-indicator",
+      "id": "topic:chain-indicator-wear",
       "properties": {
         "label": "chain wear indicator",
         "slug": "chain-wear-indicator"
@@ -136,7 +136,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:contact-surface-creaks",
+      "id": "topic:contact-creak-surface",
       "properties": {
         "label": "contact surface creaks",
         "slug": "contact-surface-creaks"
@@ -144,7 +144,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:transmission-mechanics",
+      "id": "topic:mechanic-transmission",
       "properties": {
         "label": "transmission mechanics",
         "slug": "transmission-mechanics"
@@ -160,7 +160,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:spoke-wrench-workflow",
+      "id": "topic:spoke-workflow-wrench",
       "properties": {
         "label": "spoke wrench workflow",
         "slug": "spoke-wrench-workflow"
@@ -168,7 +168,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:shimano-components",
+      "id": "topic:component-shimano",
       "properties": {
         "label": "shimano components",
         "slug": "shimano-components"
@@ -176,7 +176,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:linear-task-management",
+      "id": "topic:linear-management-task",
       "properties": {
         "label": "linear task management",
         "slug": "linear-task-management"

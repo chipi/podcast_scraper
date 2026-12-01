@@ -183,7 +183,7 @@ def test_news_topic_rows_share_the_podcast_aux_shape(corpus: Path) -> None:
     rows = table.to_arrow().to_pylist()
     assert {r["id"] for r in rows} == {r["id"] for r in news_topic_rows(corpus)}
     assert table.schema == _aux_schema(len(rows[0]["embedding"]))
-    risk = next(r for r in rows if r["source_id"] == "topic:risk-management")
+    risk = next(r for r in rows if r["source_id"] == "topic:management-risk")
     assert risk["doc_type"] == "kg_topic" and risk["episode_id"].startswith("item:news_article:")
     assert risk["show_id"].startswith("source:") and risk["text"] == "Risk Management"
     assert AUX_TABLE not in LanceDBBackend.TABLES.values()

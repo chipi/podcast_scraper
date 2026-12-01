@@ -2,17 +2,17 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:edge-cases",
+      "from": "topic:cas-edge",
       "to": "episode:ep-0c46a67a56b05689",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:stage-directions",
+      "from": "topic:direction-stage",
       "to": "episode:ep-0c46a67a56b05689",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:edge-case-validation",
+      "from": "topic:case-edge-validation",
       "to": "episode:ep-0c46a67a56b05689",
       "type": "MENTIONS"
     },
@@ -47,7 +47,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:edge-cases",
+      "id": "topic:cas-edge",
       "properties": {
         "label": "edge cases",
         "slug": "edge-cases"
@@ -55,7 +55,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:stage-directions",
+      "id": "topic:direction-stage",
       "properties": {
         "label": "stage directions",
         "slug": "stage-directions"
@@ -63,9 +63,9 @@
       "type": "Topic"
     },
     {
-      "id": "topic:edge-case-validation",
+      "id": "topic:case-edge-validation",
       "properties": {
-        "label": "edge case validation",
+        "label": "edge-case validation",
         "slug": "edge-case-validation"
       },
       "type": "Topic"

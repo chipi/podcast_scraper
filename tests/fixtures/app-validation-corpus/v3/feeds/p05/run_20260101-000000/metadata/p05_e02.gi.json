@@ -2,17 +2,17 @@
   "edges": [
     {
       "from": "insight:51a8fdf92733200e",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:c3fa209502ba2d91",
-      "to": "topic:risk-management",
+      "to": "topic:effect-order-second",
       "type": "ABOUT"
     },
     {
       "from": "insight:c3fa209502ba2d91",
-      "to": "topic:second-order-effects",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
@@ -37,17 +37,17 @@
     },
     {
       "from": "episode:ep-1e526e495918fb27",
+      "to": "topic:management-risk",
+      "type": "MENTIONS"
+    },
+    {
+      "from": "episode:ep-1e526e495918fb27",
       "to": "topic:monetary-policy",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-1e526e495918fb27",
       "to": "topic:reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-1e526e495918fb27",
-      "to": "topic:risk-management",
       "type": "MENTIONS"
     },
     {
@@ -118,7 +118,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
@@ -223,7 +223,7 @@
       "type": "Quote"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
         "label": "second-order effects"
       },

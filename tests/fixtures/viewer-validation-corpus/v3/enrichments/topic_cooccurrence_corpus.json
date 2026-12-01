@@ -22,7 +22,7 @@
       },
       {
         "topic_a_id": "topic:reliability",
-        "topic_b_id": "topic:risk-management",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "reliability",
         "topic_b_label": "risk management",
         "episode_count": 11,
@@ -33,8 +33,8 @@
         "npmi": 0.1619
       },
       {
-        "topic_a_id": "topic:risk-management",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_a_id": "topic:management-risk",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "risk management",
         "topic_b_label": "systems thinking",
         "episode_count": 11,
@@ -45,7 +45,7 @@
         "npmi": 0.3123
       },
       {
-        "topic_a_id": "topic:risk-management",
+        "topic_a_id": "topic:management-risk",
         "topic_b_id": "topic:technology",
         "topic_a_label": "risk management",
         "topic_b_label": "technology",
@@ -57,8 +57,8 @@
         "npmi": -0.1052
       },
       {
-        "topic_a_id": "topic:science-research",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_a_id": "topic:research-science",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "Science & research",
         "topic_b_label": "systems thinking",
         "episode_count": 10,
@@ -70,7 +70,7 @@
       },
       {
         "topic_a_id": "topic:reliability",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "reliability",
         "topic_b_label": "Science & research",
         "episode_count": 9,
@@ -81,8 +81,8 @@
         "npmi": 0.109
       },
       {
-        "topic_a_id": "topic:risk-management",
-        "topic_b_id": "topic:science-research",
+        "topic_a_id": "topic:management-risk",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "risk management",
         "topic_b_label": "Science & research",
         "episode_count": 9,
@@ -94,7 +94,7 @@
       },
       {
         "topic_a_id": "topic:gear",
-        "topic_b_id": "topic:outdoor-activities",
+        "topic_b_id": "topic:activity-outdoor",
         "topic_a_label": "gear",
         "topic_b_label": "outdoor activities",
         "episode_count": 8,
@@ -105,7 +105,7 @@
         "npmi": 0.7481
       },
       {
-        "topic_a_id": "topic:science-research",
+        "topic_a_id": "topic:research-science",
         "topic_b_id": "topic:technology",
         "topic_a_label": "Science & research",
         "topic_b_label": "technology",
@@ -118,7 +118,7 @@
       },
       {
         "topic_a_id": "topic:health",
-        "topic_b_id": "topic:risk-management",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "health",
         "topic_b_label": "risk management",
         "episode_count": 7,
@@ -130,7 +130,7 @@
       },
       {
         "topic_a_id": "topic:health",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "health",
         "topic_b_label": "systems thinking",
         "episode_count": 7,
@@ -142,7 +142,7 @@
       },
       {
         "topic_a_id": "topic:reliability",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "reliability",
         "topic_b_label": "systems thinking",
         "episode_count": 7,
@@ -153,8 +153,8 @@
         "npmi": 0.0932
       },
       {
-        "topic_a_id": "topic:business-markets",
-        "topic_b_id": "topic:risk-management",
+        "topic_a_id": "topic:business-market",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "Business & markets",
         "topic_b_label": "risk management",
         "episode_count": 6,
@@ -166,7 +166,7 @@
       },
       {
         "topic_a_id": "topic:gear",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "gear",
         "topic_b_label": "Science & research",
         "episode_count": 6,
@@ -189,7 +189,7 @@
         "npmi": -0.0961
       },
       {
-        "topic_a_id": "topic:systems-thinking",
+        "topic_a_id": "topic:system-thinking",
         "topic_b_id": "topic:technology",
         "topic_a_label": "systems thinking",
         "topic_b_label": "technology",
@@ -214,7 +214,7 @@
       },
       {
         "topic_a_id": "topic:environment",
-        "topic_b_id": "topic:risk-management",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "environment",
         "topic_b_label": "risk management",
         "episode_count": 5,
@@ -250,7 +250,7 @@
       },
       {
         "topic_a_id": "topic:gear",
-        "topic_b_id": "topic:risk-management",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "gear",
         "topic_b_label": "risk management",
         "episode_count": 5,
@@ -273,8 +273,8 @@
         "npmi": 0.0196
       },
       {
-        "topic_a_id": "topic:outdoor-activities",
-        "topic_b_id": "topic:risk-management",
+        "topic_a_id": "topic:activity-outdoor",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "outdoor activities",
         "topic_b_label": "risk management",
         "episode_count": 5,
@@ -285,7 +285,7 @@
         "npmi": 0.0838
       },
       {
-        "topic_a_id": "topic:business-markets",
+        "topic_a_id": "topic:business-market",
         "topic_b_id": "topic:technology",
         "topic_a_label": "Business & markets",
         "topic_b_label": "technology",
@@ -322,7 +322,7 @@
       },
       {
         "topic_a_id": "topic:environment",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "environment",
         "topic_b_label": "Science & research",
         "episode_count": 4,
@@ -334,7 +334,7 @@
       },
       {
         "topic_a_id": "topic:environment",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "environment",
         "topic_b_label": "systems thinking",
         "episode_count": 4,
@@ -358,7 +358,7 @@
       },
       {
         "topic_a_id": "topic:gear",
-        "topic_b_id": "topic:soil-erosion",
+        "topic_b_id": "topic:erosion-soil",
         "topic_a_label": "gear",
         "topic_b_label": "soil erosion",
         "episode_count": 4,
@@ -382,7 +382,7 @@
       },
       {
         "topic_a_id": "topic:health",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "health",
         "topic_b_label": "Science & research",
         "episode_count": 4,
@@ -417,8 +417,8 @@
         "npmi": 0.2218
       },
       {
-        "topic_a_id": "topic:outdoor-activities",
-        "topic_b_id": "topic:science-research",
+        "topic_a_id": "topic:activity-outdoor",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "outdoor activities",
         "topic_b_label": "Science & research",
         "episode_count": 4,
@@ -429,8 +429,8 @@
         "npmi": 0.0458
       },
       {
-        "topic_a_id": "topic:outdoor-activities",
-        "topic_b_id": "topic:soil-erosion",
+        "topic_a_id": "topic:activity-outdoor",
+        "topic_b_id": "topic:erosion-soil",
         "topic_a_label": "outdoor activities",
         "topic_b_label": "soil erosion",
         "episode_count": 4,
@@ -441,7 +441,7 @@
         "npmi": 0.699
       },
       {
-        "topic_a_id": "topic:business-markets",
+        "topic_a_id": "topic:business-market",
         "topic_b_id": "topic:gear",
         "topic_a_label": "Business & markets",
         "topic_b_label": "gear",
@@ -453,7 +453,7 @@
         "npmi": 0.0
       },
       {
-        "topic_a_id": "topic:business-markets",
+        "topic_a_id": "topic:business-market",
         "topic_b_id": "topic:reliability",
         "topic_a_label": "Business & markets",
         "topic_b_label": "reliability",
@@ -465,8 +465,8 @@
         "npmi": -0.1345
       },
       {
-        "topic_a_id": "topic:business-markets",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_a_id": "topic:business-market",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "Business & markets",
         "topic_b_label": "systems thinking",
         "episode_count": 3,
@@ -478,7 +478,7 @@
       },
       {
         "topic_a_id": "topic:cultural-drift",
-        "topic_b_id": "topic:long-form",
+        "topic_b_id": "topic:form-long",
         "topic_a_label": "cultural drift",
         "topic_b_label": "long form",
         "episode_count": 3,
@@ -490,7 +490,7 @@
       },
       {
         "topic_a_id": "topic:dialogue",
-        "topic_b_id": "topic:long-form",
+        "topic_b_id": "topic:form-long",
         "topic_a_label": "dialogue",
         "topic_b_label": "long form",
         "episode_count": 3,
@@ -514,7 +514,7 @@
       },
       {
         "topic_a_id": "topic:frame",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "frame",
         "topic_b_label": "Science & research",
         "episode_count": 3,
@@ -526,7 +526,7 @@
       },
       {
         "topic_a_id": "topic:frame",
-        "topic_b_id": "topic:strobe-lighting",
+        "topic_b_id": "topic:lighting-strobe",
         "topic_a_label": "frame",
         "topic_b_label": "strobe lighting",
         "episode_count": 3,
@@ -538,7 +538,7 @@
       },
       {
         "topic_a_id": "topic:gear",
-        "topic_b_id": "topic:strobe-lighting",
+        "topic_b_id": "topic:lighting-strobe",
         "topic_a_label": "gear",
         "topic_b_label": "strobe lighting",
         "episode_count": 3,
@@ -550,7 +550,7 @@
       },
       {
         "topic_a_id": "topic:health",
-        "topic_b_id": "topic:macroeconomics",
+        "topic_b_id": "topic:macroeconomic",
         "topic_a_label": "health",
         "topic_b_label": "macroeconomics",
         "episode_count": 3,
@@ -574,7 +574,7 @@
       },
       {
         "topic_a_id": "topic:index-investing",
-        "topic_b_id": "topic:risk-management",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "index investing",
         "topic_b_label": "risk management",
         "episode_count": 3,
@@ -597,8 +597,8 @@
         "npmi": 0.8889
       },
       {
-        "topic_a_id": "topic:macroeconomics",
-        "topic_b_id": "topic:risk-management",
+        "topic_a_id": "topic:macroeconomic",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "macroeconomics",
         "topic_b_label": "risk management",
         "episode_count": 3,
@@ -633,7 +633,7 @@
         "npmi": 0.1972
       },
       {
-        "topic_a_id": "topic:strobe-lighting",
+        "topic_a_id": "topic:lighting-strobe",
         "topic_b_id": "topic:technology",
         "topic_a_label": "strobe lighting",
         "topic_b_label": "technology",
@@ -646,7 +646,7 @@
       },
       {
         "topic_a_id": "topic:sustainability",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "sustainability",
         "topic_b_label": "systems thinking",
         "episode_count": 3,
@@ -657,7 +657,7 @@
         "npmi": 0.4053
       },
       {
-        "topic_a_id": "topic:business-markets",
+        "topic_a_id": "topic:business-market",
         "topic_b_id": "topic:environment",
         "topic_a_label": "Business & markets",
         "topic_b_label": "environment",
@@ -669,7 +669,7 @@
         "npmi": 0.0
       },
       {
-        "topic_a_id": "topic:business-markets",
+        "topic_a_id": "topic:business-market",
         "topic_b_id": "topic:frame",
         "topic_a_label": "Business & markets",
         "topic_b_label": "frame",
@@ -681,7 +681,7 @@
         "npmi": 0.096
       },
       {
-        "topic_a_id": "topic:business-markets",
+        "topic_a_id": "topic:business-market",
         "topic_b_id": "topic:health",
         "topic_a_label": "Business & markets",
         "topic_b_label": "health",
@@ -693,8 +693,8 @@
         "npmi": 0.0
       },
       {
-        "topic_a_id": "topic:business-markets",
-        "topic_b_id": "topic:outdoor-activities",
+        "topic_a_id": "topic:business-market",
+        "topic_b_id": "topic:activity-outdoor",
         "topic_a_label": "Business & markets",
         "topic_b_label": "outdoor activities",
         "episode_count": 2,
@@ -706,7 +706,7 @@
       },
       {
         "topic_a_id": "topic:cultural-drift",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "cultural drift",
         "topic_b_label": "Science & research",
         "episode_count": 2,
@@ -718,7 +718,7 @@
       },
       {
         "topic_a_id": "topic:dialogue",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "dialogue",
         "topic_b_label": "Science & research",
         "episode_count": 2,
@@ -742,7 +742,7 @@
       },
       {
         "topic_a_id": "topic:dive-planning",
-        "topic_b_id": "topic:outdoor-activities",
+        "topic_b_id": "topic:activity-outdoor",
         "topic_a_label": "dive planning",
         "topic_b_label": "outdoor activities",
         "episode_count": 2,
@@ -754,7 +754,7 @@
       },
       {
         "topic_a_id": "topic:dive-planning",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "dive planning",
         "topic_b_label": "Science & research",
         "episode_count": 2,
@@ -778,7 +778,7 @@
       },
       {
         "topic_a_id": "topic:enduro-racing",
-        "topic_b_id": "topic:outdoor-activities",
+        "topic_b_id": "topic:activity-outdoor",
         "topic_a_label": "enduro racing",
         "topic_b_label": "outdoor activities",
         "episode_count": 2,
@@ -790,7 +790,7 @@
       },
       {
         "topic_a_id": "topic:enduro-racing",
-        "topic_b_id": "topic:risk-management",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "enduro racing",
         "topic_b_label": "risk management",
         "episode_count": 2,
@@ -802,7 +802,7 @@
       },
       {
         "topic_a_id": "topic:environment",
-        "topic_b_id": "topic:macroeconomics",
+        "topic_b_id": "topic:macroeconomic",
         "topic_a_label": "environment",
         "topic_b_label": "macroeconomics",
         "episode_count": 2,
@@ -838,7 +838,7 @@
       },
       {
         "topic_a_id": "topic:frame",
-        "topic_b_id": "topic:risk-management",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "frame",
         "topic_b_label": "risk management",
         "episode_count": 2,
@@ -850,7 +850,7 @@
       },
       {
         "topic_a_id": "topic:gear",
-        "topic_b_id": "topic:marine-biology",
+        "topic_b_id": "topic:biology-marine",
         "topic_a_label": "gear",
         "topic_b_label": "marine biology",
         "episode_count": 2,
@@ -862,7 +862,7 @@
       },
       {
         "topic_a_id": "topic:gear",
-        "topic_b_id": "topic:reef-conservation",
+        "topic_b_id": "topic:conservation-reef",
         "topic_a_label": "gear",
         "topic_b_label": "reef conservation",
         "episode_count": 2,
@@ -874,7 +874,7 @@
       },
       {
         "topic_a_id": "topic:gear",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "gear",
         "topic_b_label": "systems thinking",
         "episode_count": 2,
@@ -898,7 +898,7 @@
       },
       {
         "topic_a_id": "topic:incident-response",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "incident response",
         "topic_b_label": "Science & research",
         "episode_count": 2,
@@ -910,7 +910,7 @@
       },
       {
         "topic_a_id": "topic:incident-response",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "incident response",
         "topic_b_label": "systems thinking",
         "episode_count": 2,
@@ -946,7 +946,7 @@
       },
       {
         "topic_a_id": "topic:index-investing",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "index investing",
         "topic_b_label": "Science & research",
         "episode_count": 2,
@@ -958,7 +958,7 @@
       },
       {
         "topic_a_id": "topic:journalism",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "journalism",
         "topic_b_label": "Science & research",
         "episode_count": 2,
@@ -969,8 +969,8 @@
         "npmi": 0.0352
       },
       {
-        "topic_a_id": "topic:macroeconomics",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_a_id": "topic:macroeconomic",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "macroeconomics",
         "topic_b_label": "systems thinking",
         "episode_count": 2,
@@ -981,7 +981,7 @@
         "npmi": 0.2151
       },
       {
-        "topic_a_id": "topic:macroeconomics",
+        "topic_a_id": "topic:macroeconomic",
         "topic_b_id": "topic:technology",
         "topic_a_label": "macroeconomics",
         "topic_b_label": "technology",
@@ -993,8 +993,8 @@
         "npmi": 0.0352
       },
       {
-        "topic_a_id": "topic:marine-biology",
-        "topic_b_id": "topic:outdoor-activities",
+        "topic_a_id": "topic:biology-marine",
+        "topic_b_id": "topic:activity-outdoor",
         "topic_a_label": "marine biology",
         "topic_b_label": "outdoor activities",
         "episode_count": 2,
@@ -1005,8 +1005,8 @@
         "npmi": 0.5372
       },
       {
-        "topic_a_id": "topic:outdoor-activities",
-        "topic_b_id": "topic:reef-conservation",
+        "topic_a_id": "topic:activity-outdoor",
+        "topic_b_id": "topic:conservation-reef",
         "topic_a_label": "outdoor activities",
         "topic_b_label": "reef conservation",
         "episode_count": 2,
@@ -1017,8 +1017,8 @@
         "npmi": 0.5372
       },
       {
-        "topic_a_id": "topic:outdoor-activities",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_a_id": "topic:activity-outdoor",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "outdoor activities",
         "topic_b_label": "systems thinking",
         "episode_count": 2,
@@ -1029,7 +1029,7 @@
         "npmi": -0.1123
       },
       {
-        "topic_a_id": "topic:outdoor-activities",
+        "topic_a_id": "topic:activity-outdoor",
         "topic_b_id": "topic:technology",
         "topic_a_label": "outdoor activities",
         "topic_b_label": "Technology",
@@ -1053,7 +1053,7 @@
         "npmi": 0.1503
       },
       {
-        "topic_a_id": "topic:risk-management",
+        "topic_a_id": "topic:management-risk",
         "topic_b_id": "topic:sustainability",
         "topic_a_label": "risk management",
         "topic_b_label": "sustainability",
@@ -1065,8 +1065,8 @@
         "npmi": 0.0797
       },
       {
-        "topic_a_id": "topic:science-research",
-        "topic_b_id": "topic:soil-erosion",
+        "topic_a_id": "topic:research-science",
+        "topic_b_id": "topic:erosion-soil",
         "topic_a_label": "Science & research",
         "topic_b_label": "soil erosion",
         "episode_count": 2,
@@ -1077,8 +1077,8 @@
         "npmi": 0.0352
       },
       {
-        "topic_a_id": "topic:science-research",
-        "topic_b_id": "topic:strobe-lighting",
+        "topic_a_id": "topic:research-science",
+        "topic_b_id": "topic:lighting-strobe",
         "topic_a_label": "Science & research",
         "topic_b_label": "strobe lighting",
         "episode_count": 2,
@@ -1089,7 +1089,7 @@
         "npmi": 0.1312
       },
       {
-        "topic_a_id": "topic:science-research",
+        "topic_a_id": "topic:research-science",
         "topic_b_id": "topic:sustainability",
         "topic_a_label": "Science & research",
         "topic_b_label": "sustainability",
@@ -1101,7 +1101,7 @@
         "npmi": 0.1312
       },
       {
-        "topic_a_id": "topic:soil-erosion",
+        "topic_a_id": "topic:erosion-soil",
         "topic_b_id": "topic:technology",
         "topic_a_label": "soil erosion",
         "topic_b_label": "Technology",
@@ -1113,7 +1113,7 @@
         "npmi": -0.0609
       },
       {
-        "topic_a_id": "topic:business-markets",
+        "topic_a_id": "topic:business-market",
         "topic_b_id": "topic:cultural-drift",
         "topic_a_label": "Business & markets",
         "topic_b_label": "cultural drift",
@@ -1125,7 +1125,7 @@
         "npmi": 0.0
       },
       {
-        "topic_a_id": "topic:business-markets",
+        "topic_a_id": "topic:business-market",
         "topic_b_id": "topic:dialogue",
         "topic_a_label": "Business & markets",
         "topic_b_label": "dialogue",
@@ -1137,8 +1137,8 @@
         "npmi": 0.0
       },
       {
-        "topic_a_id": "topic:business-markets",
-        "topic_b_id": "topic:edge-cases",
+        "topic_a_id": "topic:business-market",
+        "topic_b_id": "topic:cas-edge",
         "topic_a_label": "Business & markets",
         "topic_b_label": "edge cases",
         "episode_count": 1,
@@ -1149,7 +1149,7 @@
         "npmi": 0.1879
       },
       {
-        "topic_a_id": "topic:business-markets",
+        "topic_a_id": "topic:business-market",
         "topic_b_id": "topic:journalism",
         "topic_a_label": "Business & markets",
         "topic_b_label": "journalism",
@@ -1161,8 +1161,8 @@
         "npmi": 0.0
       },
       {
-        "topic_a_id": "topic:business-markets",
-        "topic_b_id": "topic:long-form",
+        "topic_a_id": "topic:business-market",
+        "topic_b_id": "topic:form-long",
         "topic_a_label": "Business & markets",
         "topic_b_label": "long form",
         "episode_count": 1,
@@ -1173,8 +1173,8 @@
         "npmi": 0.078
       },
       {
-        "topic_a_id": "topic:business-markets",
-        "topic_b_id": "topic:marine-biology",
+        "topic_a_id": "topic:business-market",
+        "topic_b_id": "topic:biology-marine",
         "topic_a_label": "Business & markets",
         "topic_b_label": "marine biology",
         "episode_count": 1,
@@ -1185,7 +1185,7 @@
         "npmi": 0.1879
       },
       {
-        "topic_a_id": "topic:business-markets",
+        "topic_a_id": "topic:business-market",
         "topic_b_id": "topic:public-radio",
         "topic_a_label": "Business & markets",
         "topic_b_label": "public radio",
@@ -1197,8 +1197,8 @@
         "npmi": 0.078
       },
       {
-        "topic_a_id": "topic:business-markets",
-        "topic_b_id": "topic:reef-conservation",
+        "topic_a_id": "topic:business-market",
+        "topic_b_id": "topic:conservation-reef",
         "topic_a_label": "Business & markets",
         "topic_b_label": "reef conservation",
         "episode_count": 1,
@@ -1209,8 +1209,8 @@
         "npmi": 0.1879
       },
       {
-        "topic_a_id": "topic:business-markets",
-        "topic_b_id": "topic:strobe-lighting",
+        "topic_a_id": "topic:business-market",
+        "topic_b_id": "topic:lighting-strobe",
         "topic_a_label": "Business & markets",
         "topic_b_label": "strobe lighting",
         "episode_count": 1,
@@ -1221,7 +1221,7 @@
         "npmi": 0.078
       },
       {
-        "topic_a_id": "topic:business-markets",
+        "topic_a_id": "topic:business-market",
         "topic_b_id": "topic:sustainability",
         "topic_a_label": "Business & markets",
         "topic_b_label": "sustainability",
@@ -1234,7 +1234,7 @@
       },
       {
         "topic_a_id": "topic:cultural-drift",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "cultural drift",
         "topic_b_label": "systems thinking",
         "episode_count": 1,
@@ -1258,7 +1258,7 @@
       },
       {
         "topic_a_id": "topic:dialogue",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "dialogue",
         "topic_b_label": "systems thinking",
         "episode_count": 1,
@@ -1282,7 +1282,7 @@
       },
       {
         "topic_a_id": "topic:dive-planning",
-        "topic_b_id": "topic:risk-management",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "dive planning",
         "topic_b_label": "risk management",
         "episode_count": 1,
@@ -1294,7 +1294,7 @@
       },
       {
         "topic_a_id": "topic:dive-planning",
-        "topic_b_id": "topic:soil-erosion",
+        "topic_b_id": "topic:erosion-soil",
         "topic_a_label": "dive planning",
         "topic_b_label": "soil erosion",
         "episode_count": 1,
@@ -1306,7 +1306,7 @@
       },
       {
         "topic_a_id": "topic:dive-planning",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "dive planning",
         "topic_b_label": "systems thinking",
         "episode_count": 1,
@@ -1317,7 +1317,7 @@
         "npmi": 0.0967
       },
       {
-        "topic_a_id": "topic:edge-cases",
+        "topic_a_id": "topic:cas-edge",
         "topic_b_id": "topic:technology",
         "topic_a_label": "edge cases",
         "topic_b_label": "Technology",
@@ -1330,7 +1330,7 @@
       },
       {
         "topic_a_id": "topic:enduro-racing",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "enduro racing",
         "topic_b_label": "Science & research",
         "episode_count": 1,
@@ -1342,7 +1342,7 @@
       },
       {
         "topic_a_id": "topic:enduro-racing",
-        "topic_b_id": "topic:soil-erosion",
+        "topic_b_id": "topic:erosion-soil",
         "topic_a_label": "enduro racing",
         "topic_b_label": "soil erosion",
         "episode_count": 1,
@@ -1354,7 +1354,7 @@
       },
       {
         "topic_a_id": "topic:enduro-racing",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "enduro racing",
         "topic_b_label": "systems thinking",
         "episode_count": 1,
@@ -1390,7 +1390,7 @@
       },
       {
         "topic_a_id": "topic:incident-response",
-        "topic_b_id": "topic:risk-management",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "incident response",
         "topic_b_label": "risk management",
         "episode_count": 1,
@@ -1402,7 +1402,7 @@
       },
       {
         "topic_a_id": "topic:index-investing",
-        "topic_b_id": "topic:systems-thinking",
+        "topic_b_id": "topic:system-thinking",
         "topic_a_label": "index investing",
         "topic_b_label": "systems thinking",
         "episode_count": 1,
@@ -1426,7 +1426,7 @@
       },
       {
         "topic_a_id": "topic:journalism",
-        "topic_b_id": "topic:risk-management",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "journalism",
         "topic_b_label": "risk management",
         "episode_count": 1,
@@ -1437,8 +1437,8 @@
         "npmi": -0.2011
       },
       {
-        "topic_a_id": "topic:long-form",
-        "topic_b_id": "topic:science-research",
+        "topic_a_id": "topic:form-long",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "long form",
         "topic_b_label": "Science & research",
         "episode_count": 1,
@@ -1449,7 +1449,7 @@
         "npmi": -0.0814
       },
       {
-        "topic_a_id": "topic:long-form",
+        "topic_a_id": "topic:form-long",
         "topic_b_id": "topic:technology",
         "topic_a_label": "long form",
         "topic_b_label": "Technology",
@@ -1461,7 +1461,7 @@
         "npmi": -0.1593
       },
       {
-        "topic_a_id": "topic:macroeconomics",
+        "topic_a_id": "topic:macroeconomic",
         "topic_b_id": "topic:reliability",
         "topic_a_label": "macroeconomics",
         "topic_b_label": "reliability",
@@ -1473,8 +1473,8 @@
         "npmi": -0.0659
       },
       {
-        "topic_a_id": "topic:macroeconomics",
-        "topic_b_id": "topic:science-research",
+        "topic_a_id": "topic:macroeconomic",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "macroeconomics",
         "topic_b_label": "Science & research",
         "episode_count": 1,
@@ -1485,8 +1485,8 @@
         "npmi": -0.0814
       },
       {
-        "topic_a_id": "topic:marine-biology",
-        "topic_b_id": "topic:risk-management",
+        "topic_a_id": "topic:biology-marine",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "marine biology",
         "topic_b_label": "risk management",
         "episode_count": 1,
@@ -1497,8 +1497,8 @@
         "npmi": -0.0132
       },
       {
-        "topic_a_id": "topic:marine-biology",
-        "topic_b_id": "topic:soil-erosion",
+        "topic_a_id": "topic:biology-marine",
+        "topic_b_id": "topic:erosion-soil",
         "topic_a_label": "marine biology",
         "topic_b_label": "soil erosion",
         "episode_count": 1,
@@ -1509,7 +1509,7 @@
         "npmi": 0.4363
       },
       {
-        "topic_a_id": "topic:marine-biology",
+        "topic_a_id": "topic:biology-marine",
         "topic_b_id": "topic:technology",
         "topic_a_label": "marine biology",
         "topic_b_label": "Technology",
@@ -1522,7 +1522,7 @@
       },
       {
         "topic_a_id": "topic:public-radio",
-        "topic_b_id": "topic:science-research",
+        "topic_b_id": "topic:research-science",
         "topic_a_label": "public radio",
         "topic_b_label": "Science & research",
         "episode_count": 1,
@@ -1533,8 +1533,8 @@
         "npmi": -0.0814
       },
       {
-        "topic_a_id": "topic:reef-conservation",
-        "topic_b_id": "topic:risk-management",
+        "topic_a_id": "topic:conservation-reef",
+        "topic_b_id": "topic:management-risk",
         "topic_a_label": "reef conservation",
         "topic_b_label": "risk management",
         "episode_count": 1,
@@ -1545,8 +1545,8 @@
         "npmi": -0.0132
       },
       {
-        "topic_a_id": "topic:reef-conservation",
-        "topic_b_id": "topic:soil-erosion",
+        "topic_a_id": "topic:conservation-reef",
+        "topic_b_id": "topic:erosion-soil",
         "topic_a_label": "reef conservation",
         "topic_b_label": "soil erosion",
         "episode_count": 1,
@@ -1557,7 +1557,7 @@
         "npmi": 0.4363
       },
       {
-        "topic_a_id": "topic:reef-conservation",
+        "topic_a_id": "topic:conservation-reef",
         "topic_b_id": "topic:technology",
         "topic_a_label": "reef conservation",
         "topic_b_label": "Technology",
@@ -1569,8 +1569,8 @@
         "npmi": -0.0494
       },
       {
-        "topic_a_id": "topic:risk-management",
-        "topic_b_id": "topic:soil-erosion",
+        "topic_a_id": "topic:management-risk",
+        "topic_b_id": "topic:erosion-soil",
         "topic_a_label": "risk management",
         "topic_b_label": "soil erosion",
         "episode_count": 1,

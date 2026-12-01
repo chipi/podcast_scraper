@@ -1,19 +1,143 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2026-01-11T00:00:00",
+    "document_ref": "transcripts/p06_e04.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-3158b8ff3e943b1e",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Signal, Noise, and the Space Between",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p06",
+        "feed_id": "p06",
+        "published_at": "2026-01-11T00:00:00"
+      }
+    },
+    {
+      "id": "topic:cultural-drift",
+      "type": "Topic",
+      "properties": {
+        "label": "cultural drift",
+        "slug": "cultural-drift"
+      }
+    },
+    {
+      "id": "topic:dialogue",
+      "type": "Topic",
+      "properties": {
+        "label": "dialogue",
+        "slug": "dialogue"
+      }
+    },
+    {
+      "id": "topic:system-thinking",
+      "type": "Topic",
+      "properties": {
+        "label": "systems thinking",
+        "slug": "systems-thinking"
+      }
+    },
+    {
+      "id": "topic:cultural-stability",
+      "type": "Topic",
+      "properties": {
+        "label": "cultural stability",
+        "slug": "cultural-stability"
+      }
+    },
+    {
+      "id": "topic:day-day-mood",
+      "type": "Topic",
+      "properties": {
+        "label": "day-to-day mood",
+        "slug": "day-to-day-mood"
+      }
+    },
+    {
+      "id": "topic:dialogue-drift",
+      "type": "Topic",
+      "properties": {
+        "label": "dialogue and drift",
+        "slug": "dialogue-and-drift"
+      }
+    },
+    {
+      "id": "topic:detection-drift",
+      "type": "Topic",
+      "properties": {
+        "label": "drift detection",
+        "slug": "drift-detection"
+      }
+    },
+    {
+      "id": "topic:iteration-practice",
+      "type": "Topic",
+      "properties": {
+        "label": "iteration practice",
+        "slug": "iteration-practice"
+      }
+    },
+    {
+      "id": "topic:from-rebuilding-scratch",
+      "type": "Topic",
+      "properties": {
+        "label": "rebuilding from scratch",
+        "slug": "rebuilding-from-scratch"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "topic:substack-team",
+      "type": "Topic",
+      "properties": {
+        "label": "substack teams",
+        "slug": "substack-teams"
+      }
+    },
+    {
+      "id": "person:cam",
+      "type": "Person",
+      "properties": {
+        "name": "Cam",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:jordan-park",
+      "type": "Person",
+      "properties": {
+        "name": "Jordan Park",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
+      "type": "MENTIONS",
       "from": "topic:cultural-drift",
-      "to": "episode:ep-3158b8ff3e943b1e",
-      "type": "MENTIONS"
+      "to": "episode:ep-3158b8ff3e943b1e"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:dialogue",
-      "to": "episode:ep-3158b8ff3e943b1e",
-      "type": "MENTIONS"
+      "to": "episode:ep-3158b8ff3e943b1e"
     },
     {
-      "from": "topic:systems-thinking",
-      "to": "episode:ep-3158b8ff3e943b1e",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-3158b8ff3e943b1e"
     },
     {
       "type": "MENTIONS",
@@ -22,17 +146,17 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:day-to-day-mood",
+      "from": "topic:day-day-mood",
       "to": "episode:ep-3158b8ff3e943b1e"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:dialogue-and-drift",
+      "from": "topic:dialogue-drift",
       "to": "episode:ep-3158b8ff3e943b1e"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:drift-detection",
+      "from": "topic:detection-drift",
       "to": "episode:ep-3158b8ff3e943b1e"
     },
     {
@@ -42,154 +166,30 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:rebuilding-from-scratch",
+      "from": "topic:from-rebuilding-scratch",
       "to": "episode:ep-3158b8ff3e943b1e"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-3158b8ff3e943b1e"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:substack-teams",
+      "from": "topic:substack-team",
       "to": "episode:ep-3158b8ff3e943b1e"
     },
     {
+      "type": "MENTIONS",
       "from": "person:cam",
-      "to": "episode:ep-3158b8ff3e943b1e",
-      "type": "MENTIONS"
+      "to": "episode:ep-3158b8ff3e943b1e"
     },
     {
+      "type": "MENTIONS",
       "from": "person:jordan-park",
-      "to": "episode:ep-3158b8ff3e943b1e",
-      "type": "MENTIONS"
+      "to": "episode:ep-3158b8ff3e943b1e"
     }
   ],
-  "extraction": {
-    "extracted_at": "2026-01-11T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p06_e04.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-3158b8ff3e943b1e",
-      "properties": {
-        "title": "Signal, Noise, and the Space Between",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p06",
-        "feed_id": "p06",
-        "published_at": "2026-01-11T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:cultural-drift",
-      "properties": {
-        "label": "cultural drift",
-        "slug": "cultural-drift"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:dialogue",
-      "properties": {
-        "label": "dialogue",
-        "slug": "dialogue"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:systems-thinking",
-      "properties": {
-        "label": "systems thinking",
-        "slug": "systems-thinking"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:cultural-stability",
-      "properties": {
-        "label": "cultural stability",
-        "slug": "cultural-stability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:day-to-day-mood",
-      "properties": {
-        "label": "day to day mood",
-        "slug": "day-to-day-mood"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:dialogue-and-drift",
-      "properties": {
-        "label": "dialogue and drift",
-        "slug": "dialogue-and-drift"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:drift-detection",
-      "properties": {
-        "label": "drift detection",
-        "slug": "drift-detection"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:iteration-practice",
-      "properties": {
-        "label": "iteration practice",
-        "slug": "iteration-practice"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:rebuilding-from-scratch",
-      "properties": {
-        "label": "rebuilding from scratch",
-        "slug": "rebuilding-from-scratch"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:substack-teams",
-      "properties": {
-        "label": "substack teams",
-        "slug": "substack-teams"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:cam",
-      "properties": {
-        "name": "Cam",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:jordan-park",
-      "properties": {
-        "name": "Jordan Park",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-3158b8ff3e943b1e",
   "content_type": "podcast_episode"
 }

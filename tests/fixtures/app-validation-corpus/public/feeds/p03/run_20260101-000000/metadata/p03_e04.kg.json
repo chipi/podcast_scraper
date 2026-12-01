@@ -2,12 +2,12 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
@@ -22,12 +22,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:current-assessment",
+      "from": "topic:assessment-current",
       "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:gas-management",
+      "from": "topic:ga-management",
       "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
@@ -37,12 +37,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systemic-interaction",
+      "from": "topic:interaction-systemic",
       "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:team-coordination",
+      "from": "topic:coordination-team",
       "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     }
@@ -67,7 +67,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -75,7 +75,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -99,7 +99,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:current-assessment",
+      "id": "topic:assessment-current",
       "properties": {
         "label": "current assessment",
         "slug": "current-assessment"
@@ -107,7 +107,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:gas-management",
+      "id": "topic:ga-management",
       "properties": {
         "label": "gas management",
         "slug": "gas-management"
@@ -123,7 +123,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systemic-interaction",
+      "id": "topic:interaction-systemic",
       "properties": {
         "label": "systemic interaction",
         "slug": "systemic-interaction"
@@ -131,7 +131,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:team-coordination",
+      "id": "topic:coordination-team",
       "properties": {
         "label": "team coordination",
         "slug": "team-coordination"

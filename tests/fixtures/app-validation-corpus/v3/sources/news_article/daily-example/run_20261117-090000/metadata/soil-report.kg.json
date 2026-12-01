@@ -38,7 +38,7 @@
       }
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "type": "Topic",
       "properties": {
         "label": "Soil Erosion",
@@ -73,7 +73,7 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
       "to": "item:news_article:6f5ab0dc6a7c03409dbf"
     },
     {

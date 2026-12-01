@@ -2,22 +2,22 @@
   "edges": [
     {
       "from": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
-      "to": "topic:marine-biology",
+      "to": "topic:biology-marine",
       "type": "MENTIONS"
     },
     {
       "from": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
-      "to": "topic:reef-conservation",
+      "to": "topic:conservation-reef",
       "type": "MENTIONS"
     },
     {
       "from": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
-      "to": "topic:outdoor-activities",
+      "to": "topic:activity-outdoor",
       "type": "MENTIONS"
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "from": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
-      "to": "topic:business-markets",
+      "to": "topic:business-market",
       "type": "MENTIONS"
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "from": "insight:e2ea14821f904f6e",
-      "to": "topic:marine-biology",
+      "to": "topic:biology-marine",
       "type": "ABOUT"
     },
     {
@@ -141,28 +141,28 @@
       "type": "Episode"
     },
     {
-      "id": "topic:marine-biology",
+      "id": "topic:biology-marine",
       "properties": {
         "label": "marine biology"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:reef-conservation",
+      "id": "topic:conservation-reef",
       "properties": {
         "label": "reef conservation"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:outdoor-activities",
+      "id": "topic:activity-outdoor",
       "properties": {
         "label": "outdoor activities"
       },
@@ -176,7 +176,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets"
       },

@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
 
 from podcast_scraper.content_types import url_identity  # noqa: E402
+from podcast_scraper.graph_id_utils import slugify_label, topic_node_id  # noqa: E402
 from podcast_scraper.kg.schema import validate_artifact  # noqa: E402
 from podcast_scraper.utils.canonical_url import canonical_url  # noqa: E402
 
@@ -57,7 +58,7 @@ ITEMS: List[Dict[str, Any]] = [
         "editorial_type": "analysis",
         "text_status": "full",
         "paywalled": False,
-        "topics": ["topic:risk-management", "topic:trading-desks"],
+        "topics": ["Risk Management", "Trading Desks"],
         "mentions": ["person:skanda-amarnath"],
     },
     {
@@ -75,7 +76,7 @@ ITEMS: List[Dict[str, Any]] = [
         "editorial_type": "reporting",
         "text_status": "teaser",
         "paywalled": True,
-        "topics": ["topic:soil-erosion"],
+        "topics": ["Soil Erosion"],
         "mentions": [],
     },
     {
@@ -91,7 +92,7 @@ ITEMS: List[Dict[str, Any]] = [
         "editorial_type": None,
         "text_status": "full",
         "paywalled": False,
-        "topics": ["topic:risk-management"],
+        "topics": ["Risk Management"],
         "mentions": [],
     },
     {
@@ -107,7 +108,7 @@ ITEMS: List[Dict[str, Any]] = [
         "editorial_type": "opinion",
         "text_status": "full",
         "paywalled": False,
-        "topics": ["topic:risk-management"],
+        "topics": ["Risk Management"],
         "mentions": [],
     },
     {
@@ -125,7 +126,7 @@ ITEMS: List[Dict[str, Any]] = [
         "editorial_type": None,
         "text_status": "full",
         "paywalled": None,
-        "topics": ["topic:reliability"],
+        "topics": ["Reliability"],
         "mentions": ["person:skanda-amarnath"],
     },
     {
@@ -141,7 +142,7 @@ ITEMS: List[Dict[str, Any]] = [
         "editorial_type": None,
         "text_status": "video",
         "paywalled": None,
-        "topics": ["topic:trail-building"],
+        "topics": ["Trail Building"],
         "mentions": [],
     },
     {
@@ -159,7 +160,7 @@ ITEMS: List[Dict[str, Any]] = [
         "editorial_type": None,
         "text_status": "full",
         "paywalled": False,
-        "topics": ["topic:risk-management"],
+        "topics": ["Risk Management"],
         "mentions": [],
         "unusable": "translation_off",
     },
@@ -260,10 +261,15 @@ def _kg(item: Dict[str, Any], doc: Dict[str, Any]) -> Dict[str, Any]:
         org = src["publisher"]
         nodes.append({"id": org, "type": "Organization", "properties": {"name": ORGS[org]}})
         edges.append({"type": "PUBLISHED_BY", "from": sid, "to": org})
-    for tid in item["topics"]:
-        slug = tid.split(":", 1)[1]
+    for label in item["topics"]:
+        # The pipeline's one mint (CADR-003): the id word-sorted, the plain slug kept beside it.
+        tid = topic_node_id(label)
         nodes.append(
-            {"id": tid, "type": "Topic", "properties": {"label": _slug_label(tid), "slug": slug}}
+            {
+                "id": tid,
+                "type": "Topic",
+                "properties": {"label": label, "slug": slugify_label(label)},
+            }
         )
         edges.append({"type": "MENTIONS", "from": tid, "to": iid})
     for name in item["byline"]:

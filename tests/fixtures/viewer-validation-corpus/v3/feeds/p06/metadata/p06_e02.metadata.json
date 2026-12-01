@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "long form",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:long-form"
+      "topic_id": "topic:form-long"
     },
     {
       "in_topic_cluster": false,
@@ -80,7 +80,7 @@
     "title": "The Drift \u2014 Episode 2 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:long-form",
+    "topic:form-long",
     "topic:dialogue",
     "topic:cultural-drift",
     "topic:technology"

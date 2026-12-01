@@ -12,7 +12,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
@@ -22,17 +22,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:day-to-day-mood",
+      "from": "topic:day-day-mood",
       "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:dialogue-and-drift",
+      "from": "topic:dialogue-drift",
       "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:drift-detection",
+      "from": "topic:detection-drift",
       "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
@@ -42,17 +42,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:rebuilding-from-scratch",
+      "from": "topic:from-rebuilding-scratch",
       "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:substack-teams",
+      "from": "topic:substack-team",
       "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     }
@@ -93,7 +93,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -109,15 +109,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:day-to-day-mood",
+      "id": "topic:day-day-mood",
       "properties": {
-        "label": "day to day mood",
+        "label": "day-to-day mood",
         "slug": "day-to-day-mood"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:dialogue-and-drift",
+      "id": "topic:dialogue-drift",
       "properties": {
         "label": "dialogue and drift",
         "slug": "dialogue-and-drift"
@@ -125,7 +125,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:drift-detection",
+      "id": "topic:detection-drift",
       "properties": {
         "label": "drift detection",
         "slug": "drift-detection"
@@ -141,7 +141,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:rebuilding-from-scratch",
+      "id": "topic:from-rebuilding-scratch",
       "properties": {
         "label": "rebuilding from scratch",
         "slug": "rebuilding-from-scratch"
@@ -149,15 +149,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:substack-teams",
+      "id": "topic:substack-team",
       "properties": {
         "label": "substack teams",
         "slug": "substack-teams"

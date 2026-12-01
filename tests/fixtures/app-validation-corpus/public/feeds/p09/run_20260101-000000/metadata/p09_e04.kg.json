@@ -2,12 +2,12 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
@@ -17,42 +17,42 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:coupling-vs-components",
+      "from": "topic:component-coupling-vs",
       "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:cross-cutting-trade-offs",
+      "from": "topic:cross-cutting-off-trade",
       "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:framing-risks",
+      "from": "topic:framing-risk",
       "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:ipcc-teams",
+      "from": "topic:ipcc-team",
       "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:iterative-improvement",
+      "from": "topic:improvement-iterative",
       "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:measured-systems-behavior",
+      "from": "topic:behavior-measured-system",
       "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:reliability-trade-offs",
+      "from": "topic:off-reliability-trade",
       "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:slow-correlated-risks",
+      "from": "topic:correlated-risk-slow",
       "to": "episode:ep-4d94c63887afbd1a",
       "type": "MENTIONS"
     }
@@ -77,7 +77,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -85,7 +85,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -101,7 +101,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:coupling-vs-components",
+      "id": "topic:component-coupling-vs",
       "properties": {
         "label": "coupling vs components",
         "slug": "coupling-vs-components"
@@ -109,15 +109,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:cross-cutting-trade-offs",
+      "id": "topic:cross-cutting-off-trade",
       "properties": {
-        "label": "cross cutting trade offs",
+        "label": "cross-cutting trade-offs",
         "slug": "cross-cutting-trade-offs"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:framing-risks",
+      "id": "topic:framing-risk",
       "properties": {
         "label": "framing risks",
         "slug": "framing-risks"
@@ -125,7 +125,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:ipcc-teams",
+      "id": "topic:ipcc-team",
       "properties": {
         "label": "ipcc teams",
         "slug": "ipcc-teams"
@@ -133,7 +133,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:iterative-improvement",
+      "id": "topic:improvement-iterative",
       "properties": {
         "label": "iterative improvement",
         "slug": "iterative-improvement"
@@ -141,7 +141,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:measured-systems-behavior",
+      "id": "topic:behavior-measured-system",
       "properties": {
         "label": "measured systems behavior",
         "slug": "measured-systems-behavior"
@@ -149,15 +149,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:reliability-trade-offs",
+      "id": "topic:off-reliability-trade",
       "properties": {
-        "label": "reliability trade offs",
+        "label": "reliability trade-offs",
         "slug": "reliability-trade-offs"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:slow-correlated-risks",
+      "id": "topic:correlated-risk-slow",
       "properties": {
         "label": "slow correlated risks",
         "slug": "slow-correlated-risks"

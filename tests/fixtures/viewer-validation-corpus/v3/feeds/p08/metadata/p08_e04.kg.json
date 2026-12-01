@@ -6,7 +6,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:corrections-policy",
+      "from": "topic:correction-policy",
       "to": "episode:1b3a6ea0-3cfe-5f9b-a562-a0e49e2b4130",
       "type": "MENTIONS"
     },
@@ -16,7 +16,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:1b3a6ea0-3cfe-5f9b-a562-a0e49e2b4130",
       "type": "MENTIONS"
     },
@@ -31,7 +31,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:science-research",
+      "from": "topic:research-science",
       "to": "episode:1b3a6ea0-3cfe-5f9b-a562-a0e49e2b4130",
       "type": "MENTIONS"
     }
@@ -63,7 +63,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:corrections-policy",
+      "id": "topic:correction-policy",
       "properties": {
         "label": "corrections policy",
         "slug": "corrections-policy"
@@ -79,7 +79,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -103,7 +103,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"

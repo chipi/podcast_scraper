@@ -2,17 +2,17 @@
   "edges": [
     {
       "from": "insight:30a4795b5d9a17b8",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
       "from": "insight:9299dac4eee94acb",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:d3d0ab6c3c663d92",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
@@ -32,17 +32,17 @@
     },
     {
       "from": "episode:ep-2cd5c6d11325a312",
-      "to": "topic:macroeconomics",
+      "to": "topic:macroeconomic",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-2cd5c6d11325a312",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-2cd5c6d11325a312",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
@@ -106,21 +106,21 @@
       "type": "Episode"
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
       "properties": {
         "label": "macroeconomics"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },

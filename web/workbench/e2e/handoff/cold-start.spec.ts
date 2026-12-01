@@ -67,13 +67,13 @@ test.describe('Handoff matrix § Section 1 — Cold-start', () => {
     // D2 — topic-band hit row opens the episode AND focuses the band's
     // graph topic id. Per ``DigestView.onTopicHitRowActivate`` →
     // ``openTopicHitInGraph``, the envelope ``cyId`` is the band's
-    // ``graph_topic_id`` (``topic:ci-policy`` in our mock).
+    // ``graph_topic_id`` (``topic:climate-policy`` in our mock).
     await page
       .getByRole('button', { name: /Open graph and episode details/ })
       .first()
       .click()
 
-    await assertHandoffApplied(page, 'topic:ci-policy', { errors: errs })
+    await assertHandoffApplied(page, 'topic:climate-policy', { errors: errs })
   })
 
   test('H1.4 — Digest topic band title (cold start) [F4b]', async ({ page }) => {
@@ -93,7 +93,7 @@ test.describe('Handoff matrix § Section 1 — Cold-start', () => {
       .first()
       .click()
 
-    await assertHandoffApplied(page, 'topic:ci-policy', { errors: errs })
+    await assertHandoffApplied(page, 'topic:climate-policy', { errors: errs })
   })
 
   test('H1.5 — Search "Show on graph" (cold start) [F4b]', async ({ page }) => {
@@ -103,7 +103,7 @@ test.describe('Handoff matrix § Section 1 — Cold-start', () => {
     // kind:'topic', loadSource:'subject-external', camera:'center-on-target'})``
     // synchronously, then emits ``@go-graph`` to switch to the Graph tab.
     // The mock result uses ``doc_type: 'kg_topic'`` + ``source_id:
-    // 'topic:ci-policy'`` so the card renders a focusable G button.
+    // 'topic:climate-policy'`` so the card renders a focusable G button.
     const errs = captureConsoleErrors(page)
     await setupHandoffMatrixMocks(page, { search: true })
     await page.goto('/')
@@ -135,7 +135,7 @@ test.describe('Handoff matrix § Section 1 — Cold-start', () => {
     await page.getByRole('button', { name: /^Show on graph/ }).first().click()
 
     // Full outcome contract — UI-driven path reaches L2+L3+L5+L6.
-    await assertHandoffApplied(page, 'topic:ci-policy', { errors: errs })
+    await assertHandoffApplied(page, 'topic:climate-policy', { errors: errs })
   })
 
   test('H1.6 — Episode panel "Open in graph" (cold start) [F1.1]', async ({ page }) => {
@@ -194,7 +194,7 @@ test.describe('Handoff matrix § Section 1 — Cold-start', () => {
       ).__GIKG_HANDOFF_STORE__
       store?.handoffRequested({
         kind: 'graph-node',
-        cyId: 'topic:ci-policy',
+        cyId: 'topic:climate-policy',
         source: 'subject-rail',
         loadSource: 'subject-external',
         camera: { kind: 'center-on-target' },
@@ -235,7 +235,7 @@ test.describe('Handoff matrix § Section 1 — Cold-start', () => {
       ).__GIKG_HANDOFF_STORE__
       store?.handoffRequested({
         kind: 'graph-node',
-        cyId: 'topic:ci-policy',
+        cyId: 'topic:climate-policy',
         source: 'status-bar',
         loadSource: 'subject-external',
         camera: { kind: 'center-on-target' },
@@ -282,7 +282,7 @@ test.describe('Handoff matrix § Section 1 — Cold-start', () => {
       ).__GIKG_HANDOFF_STORE__
       store?.canvasTapped({
         kind: 'graph-node',
-        cyId: 'topic:ci-policy',
+        cyId: 'topic:climate-policy',
         source: 'minimap',
         loadSource: 'graph-internal',
         camera: { kind: 'preserve' },

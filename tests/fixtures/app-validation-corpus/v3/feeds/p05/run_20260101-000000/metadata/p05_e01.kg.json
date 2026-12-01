@@ -1,28 +1,176 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2024-09-06T00:00:00",
+    "document_ref": "transcripts/p05_e01.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-bccfce5798a83a6e",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Index Investing Without the Myths",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p05",
+        "feed_id": "p05",
+        "published_at": "2024-09-06T00:00:00"
+      }
+    },
+    {
+      "id": "topic:index-investing",
+      "type": "Topic",
+      "properties": {
+        "label": "index investing",
+        "slug": "index-investing"
+      }
+    },
+    {
+      "id": "topic:reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "reliability",
+        "slug": "reliability"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:frame",
+      "type": "Topic",
+      "properties": {
+        "label": "frame",
+        "slug": "frame"
+      }
+    },
+    {
+      "id": "topic:behavioral-management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "behavioral risk management",
+        "slug": "behavioral-risk-management"
+      }
+    },
+    {
+      "id": "topic:decision-framing",
+      "type": "Topic",
+      "properties": {
+        "label": "decision framing",
+        "slug": "decision-framing"
+      }
+    },
+    {
+      "id": "topic:fund-index-strategy",
+      "type": "Topic",
+      "properties": {
+        "label": "index fund strategy",
+        "slug": "index-fund-strategy"
+      }
+    },
+    {
+      "id": "topic:cost-low-structure",
+      "type": "Topic",
+      "properties": {
+        "label": "low cost structure",
+        "slug": "low-cost-structure"
+      }
+    },
+    {
+      "id": "topic:framing-market-reaction",
+      "type": "Topic",
+      "properties": {
+        "label": "market reaction framing",
+        "slug": "market-reaction-framing"
+      }
+    },
+    {
+      "id": "topic:iteration-operational",
+      "type": "Topic",
+      "properties": {
+        "label": "operational iteration",
+        "slug": "operational-iteration"
+      }
+    },
+    {
+      "id": "topic:integration-platform",
+      "type": "Topic",
+      "properties": {
+        "label": "platform integration",
+        "slug": "platform-integration"
+      }
+    },
+    {
+      "id": "topic:intersection-reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "reliability intersection",
+        "slug": "reliability-intersection"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "topic:small-tilt-value",
+      "type": "Topic",
+      "properties": {
+        "label": "small-value tilt",
+        "slug": "small-value-tilt"
+      }
+    },
+    {
+      "id": "person:nora",
+      "type": "Person",
+      "properties": {
+        "name": "Nora",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:daniel-cho",
+      "type": "Person",
+      "properties": {
+        "name": "Daniel Cho",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
+      "type": "MENTIONS",
       "from": "topic:index-investing",
-      "to": "episode:ep-bccfce5798a83a6e",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:reliability",
-      "to": "episode:ep-bccfce5798a83a6e",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:risk-management",
-      "to": "episode:ep-bccfce5798a83a6e",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:frame",
-      "to": "episode:ep-bccfce5798a83a6e",
-      "type": "MENTIONS"
+      "to": "episode:ep-bccfce5798a83a6e"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:behavioral-risk-management",
+      "from": "topic:reliability",
+      "to": "episode:ep-bccfce5798a83a6e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-bccfce5798a83a6e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:frame",
+      "to": "episode:ep-bccfce5798a83a6e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:behavioral-management-risk",
       "to": "episode:ep-bccfce5798a83a6e"
     },
     {
@@ -32,203 +180,55 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:index-fund-strategy",
+      "from": "topic:fund-index-strategy",
       "to": "episode:ep-bccfce5798a83a6e"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:low-cost-structure",
+      "from": "topic:cost-low-structure",
       "to": "episode:ep-bccfce5798a83a6e"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:market-reaction-framing",
+      "from": "topic:framing-market-reaction",
       "to": "episode:ep-bccfce5798a83a6e"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:operational-iteration",
+      "from": "topic:iteration-operational",
       "to": "episode:ep-bccfce5798a83a6e"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:platform-integration",
+      "from": "topic:integration-platform",
       "to": "episode:ep-bccfce5798a83a6e"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:reliability-intersection",
+      "from": "topic:intersection-reliability",
       "to": "episode:ep-bccfce5798a83a6e"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-bccfce5798a83a6e"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:small-value-tilt",
+      "from": "topic:small-tilt-value",
       "to": "episode:ep-bccfce5798a83a6e"
     },
     {
+      "type": "MENTIONS",
       "from": "person:nora",
-      "to": "episode:ep-bccfce5798a83a6e",
-      "type": "MENTIONS"
+      "to": "episode:ep-bccfce5798a83a6e"
     },
     {
+      "type": "MENTIONS",
       "from": "person:daniel-cho",
-      "to": "episode:ep-bccfce5798a83a6e",
-      "type": "MENTIONS"
+      "to": "episode:ep-bccfce5798a83a6e"
     }
   ],
-  "extraction": {
-    "extracted_at": "2024-09-06T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p05_e01.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-bccfce5798a83a6e",
-      "properties": {
-        "title": "Index Investing Without the Myths",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p05",
-        "feed_id": "p05",
-        "published_at": "2024-09-06T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:index-investing",
-      "properties": {
-        "label": "index investing",
-        "slug": "index-investing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:reliability",
-      "properties": {
-        "label": "reliability",
-        "slug": "reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:frame",
-      "properties": {
-        "label": "frame",
-        "slug": "frame"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:behavioral-risk-management",
-      "properties": {
-        "label": "behavioral risk management",
-        "slug": "behavioral-risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:decision-framing",
-      "properties": {
-        "label": "decision framing",
-        "slug": "decision-framing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:index-fund-strategy",
-      "properties": {
-        "label": "index fund strategy",
-        "slug": "index-fund-strategy"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:low-cost-structure",
-      "properties": {
-        "label": "low cost structure",
-        "slug": "low-cost-structure"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:market-reaction-framing",
-      "properties": {
-        "label": "market reaction framing",
-        "slug": "market-reaction-framing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:operational-iteration",
-      "properties": {
-        "label": "operational iteration",
-        "slug": "operational-iteration"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:platform-integration",
-      "properties": {
-        "label": "platform integration",
-        "slug": "platform-integration"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:reliability-intersection",
-      "properties": {
-        "label": "reliability intersection",
-        "slug": "reliability-intersection"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:small-value-tilt",
-      "properties": {
-        "label": "small value tilt",
-        "slug": "small-value-tilt"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:nora",
-      "properties": {
-        "name": "Nora",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:daniel-cho",
-      "properties": {
-        "name": "Daniel Cho",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-bccfce5798a83a6e",
   "content_type": "podcast_episode"
 }

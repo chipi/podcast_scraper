@@ -1,19 +1,127 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-07-05T00:00:00",
+    "document_ref": "transcripts/p06_e03.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-034d8bc4204034df",
+      "type": "ContentItem",
+      "properties": {
+        "title": "The Conversation About Conversations",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p06",
+        "feed_id": "p06",
+        "published_at": "2025-07-05T00:00:00"
+      }
+    },
+    {
+      "id": "topic:dialogue",
+      "type": "Topic",
+      "properties": {
+        "label": "dialogue",
+        "slug": "dialogue"
+      }
+    },
+    {
+      "id": "topic:cultural-drift",
+      "type": "Topic",
+      "properties": {
+        "label": "cultural drift",
+        "slug": "cultural-drift"
+      }
+    },
+    {
+      "id": "topic:form-long",
+      "type": "Topic",
+      "properties": {
+        "label": "long form",
+        "slug": "long-form"
+      }
+    },
+    {
+      "id": "topic:dialogue-resolution",
+      "type": "Topic",
+      "properties": {
+        "label": "dialogue resolution",
+        "slug": "dialogue-resolution"
+      }
+    },
+    {
+      "id": "topic:iteration-practice",
+      "type": "Topic",
+      "properties": {
+        "label": "iteration practice",
+        "slug": "iteration-practice"
+      }
+    },
+    {
+      "id": "topic:conversation-form-long",
+      "type": "Topic",
+      "properties": {
+        "label": "long form conversation",
+        "slug": "long-form-conversation"
+      }
+    },
+    {
+      "id": "topic:drift-meaning",
+      "type": "Topic",
+      "properties": {
+        "label": "meaning drift",
+        "slug": "meaning-drift"
+      }
+    },
+    {
+      "id": "topic:insight-operational",
+      "type": "Topic",
+      "properties": {
+        "label": "operational insight",
+        "slug": "operational-insight"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "person:cam",
+      "type": "Person",
+      "properties": {
+        "name": "Cam",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:jordan-park",
+      "type": "Person",
+      "properties": {
+        "name": "Jordan Park",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
+      "type": "MENTIONS",
       "from": "topic:dialogue",
-      "to": "episode:ep-034d8bc4204034df",
-      "type": "MENTIONS"
+      "to": "episode:ep-034d8bc4204034df"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:cultural-drift",
-      "to": "episode:ep-034d8bc4204034df",
-      "type": "MENTIONS"
+      "to": "episode:ep-034d8bc4204034df"
     },
     {
-      "from": "topic:long-form",
-      "to": "episode:ep-034d8bc4204034df",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:form-long",
+      "to": "episode:ep-034d8bc4204034df"
     },
     {
       "type": "MENTIONS",
@@ -27,143 +135,35 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:long-form-conversation",
+      "from": "topic:conversation-form-long",
       "to": "episode:ep-034d8bc4204034df"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:meaning-drift",
+      "from": "topic:drift-meaning",
       "to": "episode:ep-034d8bc4204034df"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:operational-insight",
+      "from": "topic:insight-operational",
       "to": "episode:ep-034d8bc4204034df"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-034d8bc4204034df"
     },
     {
+      "type": "MENTIONS",
       "from": "person:cam",
-      "to": "episode:ep-034d8bc4204034df",
-      "type": "MENTIONS"
+      "to": "episode:ep-034d8bc4204034df"
     },
     {
+      "type": "MENTIONS",
       "from": "person:jordan-park",
-      "to": "episode:ep-034d8bc4204034df",
-      "type": "MENTIONS"
+      "to": "episode:ep-034d8bc4204034df"
     }
   ],
-  "extraction": {
-    "extracted_at": "2025-07-05T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p06_e03.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-034d8bc4204034df",
-      "properties": {
-        "title": "The Conversation About Conversations",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p06",
-        "feed_id": "p06",
-        "published_at": "2025-07-05T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:dialogue",
-      "properties": {
-        "label": "dialogue",
-        "slug": "dialogue"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:cultural-drift",
-      "properties": {
-        "label": "cultural drift",
-        "slug": "cultural-drift"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:long-form",
-      "properties": {
-        "label": "long form",
-        "slug": "long-form"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:dialogue-resolution",
-      "properties": {
-        "label": "dialogue resolution",
-        "slug": "dialogue-resolution"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:iteration-practice",
-      "properties": {
-        "label": "iteration practice",
-        "slug": "iteration-practice"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:long-form-conversation",
-      "properties": {
-        "label": "long form conversation",
-        "slug": "long-form-conversation"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:meaning-drift",
-      "properties": {
-        "label": "meaning drift",
-        "slug": "meaning-drift"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:operational-insight",
-      "properties": {
-        "label": "operational insight",
-        "slug": "operational-insight"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:cam",
-      "properties": {
-        "name": "Cam",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:jordan-park",
-      "properties": {
-        "name": "Jordan Park",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-034d8bc4204034df",
   "content_type": "podcast_episode"
 }

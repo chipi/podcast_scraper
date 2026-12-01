@@ -7,7 +7,7 @@
       "type": "HAS_ITEM"
     },
     {
-      "from": "topic:trail-building",
+      "from": "topic:building-trail",
       "to": "item:news_article:10f6e9ad61532e120b60",
       "type": "MENTIONS"
     }
@@ -42,7 +42,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:trail-building",
+      "id": "topic:building-trail",
       "properties": {
         "label": "Trail Building",
         "slug": "trail-building"

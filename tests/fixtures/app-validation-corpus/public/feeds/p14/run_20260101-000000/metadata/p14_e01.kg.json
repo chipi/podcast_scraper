@@ -2,12 +2,12 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:trail-building",
+      "from": "topic:building-trail",
       "to": "episode:ep-28614332add8c2ae",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
       "to": "episode:ep-28614332add8c2ae",
       "type": "MENTIONS"
     },
@@ -17,12 +17,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:cut-banking",
+      "from": "topic:banking-cut",
       "to": "episode:ep-28614332add8c2ae",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:drainage-design",
+      "from": "topic:design-drainage",
       "to": "episode:ep-28614332add8c2ae",
       "type": "MENTIONS"
     },
@@ -32,17 +32,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:machine-vs-hand-built",
+      "from": "topic:built-hand-machine-vs",
       "to": "episode:ep-28614332add8c2ae",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-28614332add8c2ae",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:slope-excavation",
+      "from": "topic:excavation-slope",
       "to": "episode:ep-28614332add8c2ae",
       "type": "MENTIONS"
     },
@@ -52,17 +52,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:team-structure",
+      "from": "topic:structure-team",
       "to": "episode:ep-28614332add8c2ae",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:territory-management",
+      "from": "topic:management-territory",
       "to": "episode:ep-28614332add8c2ae",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:tooling-impact",
+      "from": "topic:impact-tooling",
       "to": "episode:ep-28614332add8c2ae",
       "type": "MENTIONS"
     }
@@ -87,7 +87,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:trail-building",
+      "id": "topic:building-trail",
       "properties": {
         "label": "trail building",
         "slug": "trail-building"
@@ -95,7 +95,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
@@ -111,7 +111,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:cut-banking",
+      "id": "topic:banking-cut",
       "properties": {
         "label": "cut banking",
         "slug": "cut-banking"
@@ -119,7 +119,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:drainage-design",
+      "id": "topic:design-drainage",
       "properties": {
         "label": "drainage design",
         "slug": "drainage-design"
@@ -135,23 +135,23 @@
       "type": "Topic"
     },
     {
-      "id": "topic:machine-vs-hand-built",
+      "id": "topic:built-hand-machine-vs",
       "properties": {
-        "label": "machine vs hand built",
+        "label": "machine vs hand-built",
         "slug": "machine-vs-hand-built"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:slope-excavation",
+      "id": "topic:excavation-slope",
       "properties": {
         "label": "slope excavation",
         "slug": "slope-excavation"
@@ -167,7 +167,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:team-structure",
+      "id": "topic:structure-team",
       "properties": {
         "label": "team structure",
         "slug": "team-structure"
@@ -175,7 +175,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:territory-management",
+      "id": "topic:management-territory",
       "properties": {
         "label": "territory management",
         "slug": "territory-management"
@@ -183,7 +183,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:tooling-impact",
+      "id": "topic:impact-tooling",
       "properties": {
         "label": "tooling impact",
         "slug": "tooling-impact"

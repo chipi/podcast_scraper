@@ -7,12 +7,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
@@ -22,12 +22,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:carbon-accounting",
+      "from": "topic:accounting-carbon",
       "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:climate-delay-cost",
+      "from": "topic:climate-cost-delay",
       "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
@@ -37,7 +37,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:optionality-loss",
+      "from": "topic:loss-optionality",
       "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
@@ -47,17 +47,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:reliability-engineering",
+      "from": "topic:engineering-reliability",
       "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effect",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:trade-off-visibility",
+      "from": "topic:off-trade-visibility",
       "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     }
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -98,7 +98,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -114,7 +114,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:carbon-accounting",
+      "id": "topic:accounting-carbon",
       "properties": {
         "label": "carbon accounting",
         "slug": "carbon-accounting"
@@ -122,7 +122,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:climate-delay-cost",
+      "id": "topic:climate-cost-delay",
       "properties": {
         "label": "climate delay cost",
         "slug": "climate-delay-cost"
@@ -138,7 +138,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:optionality-loss",
+      "id": "topic:loss-optionality",
       "properties": {
         "label": "optionality loss",
         "slug": "optionality-loss"
@@ -154,7 +154,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:reliability-engineering",
+      "id": "topic:engineering-reliability",
       "properties": {
         "label": "reliability engineering",
         "slug": "reliability-engineering"
@@ -162,17 +162,17 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effect",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effect",
+        "label": "second-order effect",
         "slug": "second-order-effect"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:trade-off-visibility",
+      "id": "topic:off-trade-visibility",
       "properties": {
-        "label": "trade off visibility",
+        "label": "trade-off visibility",
         "slug": "trade-off-visibility"
       },
       "type": "Topic"

@@ -2,7 +2,7 @@
   "edges": [
     {
       "from": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
-      "to": "topic:roundtable-photography",
+      "to": "topic:photography-roundtable",
       "type": "MENTIONS"
     },
     {
@@ -12,7 +12,7 @@
     },
     {
       "from": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
-      "to": "topic:strobe-lighting",
+      "to": "topic:lighting-strobe",
       "type": "MENTIONS"
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "from": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
-      "to": "topic:science-research",
+      "to": "topic:research-science",
       "type": "MENTIONS"
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "from": "insight:c675a4bd6a56d075",
-      "to": "topic:roundtable-photography",
+      "to": "topic:photography-roundtable",
       "type": "ABOUT"
     },
     {
@@ -141,7 +141,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:roundtable-photography",
+      "id": "topic:photography-roundtable",
       "properties": {
         "label": "roundtable photography"
       },
@@ -155,7 +155,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:strobe-lighting",
+      "id": "topic:lighting-strobe",
       "properties": {
         "label": "strobe lighting"
       },
@@ -176,7 +176,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research"
       },

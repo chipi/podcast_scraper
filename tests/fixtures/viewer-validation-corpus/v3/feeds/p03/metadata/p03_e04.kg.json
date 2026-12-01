@@ -1,12 +1,12 @@
 {
   "edges": [
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:2922a74e-5598-537f-a2d1-1ac08059e49d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:2922a74e-5598-537f-a2d1-1ac08059e49d",
       "type": "MENTIONS"
     },
@@ -16,7 +16,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:outdoor-activities",
+      "from": "topic:activity-outdoor",
       "to": "episode:2922a74e-5598-537f-a2d1-1ac08059e49d",
       "type": "MENTIONS"
     },
@@ -26,7 +26,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:science-research",
+      "from": "topic:research-science",
       "to": "episode:2922a74e-5598-537f-a2d1-1ac08059e49d",
       "type": "MENTIONS"
     }
@@ -50,7 +50,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -58,7 +58,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -74,7 +74,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:outdoor-activities",
+      "id": "topic:activity-outdoor",
       "properties": {
         "label": "outdoor activities",
         "slug": "outdoor-activities"
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"

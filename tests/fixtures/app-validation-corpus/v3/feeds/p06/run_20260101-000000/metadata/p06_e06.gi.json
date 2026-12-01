@@ -2,7 +2,7 @@
   "edges": [
     {
       "from": "insight:bc8eb806e03101ee",
-      "to": "topic:edge-cases",
+      "to": "topic:cas-edge",
       "type": "ABOUT"
     },
     {
@@ -22,12 +22,12 @@
     },
     {
       "from": "episode:ep-26eaa57651247221",
-      "to": "topic:code-switching",
+      "to": "topic:cas-edge",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-26eaa57651247221",
-      "to": "topic:edge-cases",
+      "to": "topic:code-switching",
       "type": "MENTIONS"
     },
     {
@@ -76,7 +76,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:edge-cases",
+      "id": "topic:cas-edge",
       "properties": {
         "label": "edge cases"
       },

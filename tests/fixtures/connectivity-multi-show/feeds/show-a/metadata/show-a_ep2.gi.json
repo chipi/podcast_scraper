@@ -7,7 +7,7 @@
     },
     {
       "from": "insight:show-a-ep2-i0",
-      "to": "topic:show-a-ai-safety",
+      "to": "topic:ai-safety",
       "type": "ABOUT"
     },
     {

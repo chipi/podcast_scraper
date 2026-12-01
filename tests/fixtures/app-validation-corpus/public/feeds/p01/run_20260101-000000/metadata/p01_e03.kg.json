@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:drivetrain-mechanics",
+      "from": "topic:drivetrain-mechanic",
       "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
@@ -12,7 +12,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
@@ -27,22 +27,22 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:maintenance-flow",
+      "from": "topic:flow-maintenance",
       "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:mystery-creaks",
+      "from": "topic:creak-mystery",
       "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:predictable-bike-feel",
+      "from": "topic:bike-feel-predictable",
       "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:service-intervals",
+      "from": "topic:interval-service",
       "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     },
@@ -52,7 +52,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:suspension-service",
+      "from": "topic:service-suspension",
       "to": "episode:ep-0d9100843ee555f8",
       "type": "MENTIONS"
     }
@@ -77,7 +77,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:drivetrain-mechanics",
+      "id": "topic:drivetrain-mechanic",
       "properties": {
         "label": "drivetrain mechanics",
         "slug": "drivetrain-mechanics"
@@ -93,7 +93,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -117,7 +117,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:maintenance-flow",
+      "id": "topic:flow-maintenance",
       "properties": {
         "label": "maintenance flow",
         "slug": "maintenance-flow"
@@ -125,7 +125,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:mystery-creaks",
+      "id": "topic:creak-mystery",
       "properties": {
         "label": "mystery creaks",
         "slug": "mystery-creaks"
@@ -133,7 +133,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:predictable-bike-feel",
+      "id": "topic:bike-feel-predictable",
       "properties": {
         "label": "predictable bike feel",
         "slug": "predictable-bike-feel"
@@ -141,7 +141,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:service-intervals",
+      "id": "topic:interval-service",
       "properties": {
         "label": "service intervals",
         "slug": "service-intervals"
@@ -151,13 +151,13 @@
     {
       "id": "topic:spoke-wrench",
       "properties": {
-        "label": "spoke wrench",
+        "label": "spoke & wrench",
         "slug": "spoke-wrench"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:suspension-service",
+      "id": "topic:service-suspension",
       "properties": {
         "label": "suspension service",
         "slug": "suspension-service"

@@ -37,12 +37,12 @@
     },
     {
       "from": "episode:ep-9b36e2e3b959298d",
-      "to": "topic:roundtable-photography",
+      "to": "topic:lighting-strobe",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-9b36e2e3b959298d",
-      "to": "topic:strobe-lighting",
+      "to": "topic:photography-roundtable",
       "type": "MENTIONS"
     },
     {
@@ -106,7 +106,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:roundtable-photography",
+      "id": "topic:photography-roundtable",
       "properties": {
         "label": "roundtable photography"
       },
@@ -120,7 +120,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:strobe-lighting",
+      "id": "topic:lighting-strobe",
       "properties": {
         "label": "strobe lighting"
       },

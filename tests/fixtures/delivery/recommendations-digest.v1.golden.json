@@ -36,7 +36,7 @@
             "episode_title": "TSMC (Part II)",
             "t_ms": null,
             "graph_refs": [
-              { "id": "topic:semiconductors", "kind": "topic", "label": "Semiconductors" }
+              { "id": "topic:semiconductor", "kind": "topic", "label": "Semiconductors" }
             ],
             "deep_link": "/episode/acquired-tsmc-part-ii"
           }

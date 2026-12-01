@@ -42,7 +42,7 @@ _MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 _MARKER = "NEWS-BODY-MARKER"
 _WITHHELD = "WITHHELD-ITEM-TITLE"
 _UNUSABLE = "UNUSABLE-ITEM-TITLE"
-_TOPIC = "topic:risk-management"
+_TOPIC = "topic:management-risk"
 _PERSON = "person:skanda-amarnath"
 _SOURCE = "source:125361805bbcfcb84b90"
 _ITEM = "item:news_article:a8d6e89ce92ef7521ed5"
@@ -109,10 +109,10 @@ def _values(root: Path) -> Dict[str, List[Any]]:
         # database session's run of this guard with both installed, 2026-11-18).
         "topic_id": [
             _TOPIC,
-            "topic:trading-desks",
+            "topic:desk-trading",
             "topic:reliability",
-            "topic:soil-erosion",
-            "topic:trail-building",
+            "topic:erosion-soil",
+            "topic:building-trail",
         ],
         "person_id": [
             "person:ana-example",

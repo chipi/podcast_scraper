@@ -2,7 +2,7 @@
   "edges": [
     {
       "from": "insight:308779d1cfe3ba43",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
@@ -17,7 +17,7 @@
     },
     {
       "from": "insight:67108ca9e38bc17d",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
@@ -47,7 +47,7 @@
     },
     {
       "from": "episode:ep-1abf911df5bea2c3",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
@@ -111,7 +111,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },

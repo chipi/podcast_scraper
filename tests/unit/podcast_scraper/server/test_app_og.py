@@ -259,7 +259,7 @@ def test_a_grouping_without_a_rising_trend_shows_its_shows(ids: dict[str, str], 
     from podcast_scraper.server.og.build import build_og_model
 
     # Systems thinking: no rising trend on the natural corpus (risk management has one now).
-    ident = ids["theme"] if kind == "theme" else "topic:systems-thinking"
+    ident = ids["theme"] if kind == "theme" else "topic:system-thinking"
     m = build_og_model(_CORPUS, kind, ident)
     assert m is not None and m.sparkline is None
     assert m.gallery, f"{kind} card has neither a trend nor any show artwork"

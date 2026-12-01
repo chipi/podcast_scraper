@@ -6,7 +6,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:on-call",
+      "from": "topic:call",
       "to": "episode:77ae2478-6495-5707-a35f-04ab67e5386a",
       "type": "MENTIONS"
     },
@@ -43,7 +43,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:on-call",
+      "id": "topic:call",
       "properties": {
         "label": "on call",
         "slug": "on-call"

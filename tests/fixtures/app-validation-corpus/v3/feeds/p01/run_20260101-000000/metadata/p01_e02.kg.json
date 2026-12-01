@@ -1,19 +1,151 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2024-04-01T00:00:00",
+    "document_ref": "transcripts/p01_e02.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-60d667843dc40fca",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Enduro Skills Without the Hype",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p01",
+        "feed_id": "p01",
+        "published_at": "2024-04-01T00:00:00"
+      }
+    },
+    {
+      "id": "topic:enduro-racing",
+      "type": "Topic",
+      "properties": {
+        "label": "enduro racing",
+        "slug": "enduro-racing"
+      }
+    },
+    {
+      "id": "topic:erosion-soil",
+      "type": "Topic",
+      "properties": {
+        "label": "soil erosion",
+        "slug": "soil-erosion"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:braking-technique",
+      "type": "Topic",
+      "properties": {
+        "label": "braking technique",
+        "slug": "braking-technique"
+      }
+    },
+    {
+      "id": "topic:equipment-performance",
+      "type": "Topic",
+      "properties": {
+        "label": "equipment performance",
+        "slug": "equipment-performance"
+      }
+    },
+    {
+      "id": "topic:erosion-pattern",
+      "type": "Topic",
+      "properties": {
+        "label": "erosion patterns",
+        "slug": "erosion-patterns"
+      }
+    },
+    {
+      "id": "topic:analysi-failure-mode",
+      "type": "Topic",
+      "properties": {
+        "label": "failure mode analysis",
+        "slug": "failure-mode-analysis"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "topic:suspension-tuning",
+      "type": "Topic",
+      "properties": {
+        "label": "suspension tuning",
+        "slug": "suspension-tuning"
+      }
+    },
+    {
+      "id": "topic:strategy-team",
+      "type": "Topic",
+      "properties": {
+        "label": "team strategy",
+        "slug": "team-strategy"
+      }
+    },
+    {
+      "id": "topic:pressure-selection-tire",
+      "type": "Topic",
+      "properties": {
+        "label": "tire pressure selection",
+        "slug": "tire-pressure-selection"
+      }
+    },
+    {
+      "id": "topic:line-optimization-track",
+      "type": "Topic",
+      "properties": {
+        "label": "track line optimization",
+        "slug": "track-line-optimization"
+      }
+    },
+    {
+      "id": "person:maya",
+      "type": "Person",
+      "properties": {
+        "name": "Maya",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:sophie-laurent",
+      "type": "Person",
+      "properties": {
+        "name": "Sophie Laurent",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
+      "type": "MENTIONS",
       "from": "topic:enduro-racing",
-      "to": "episode:ep-60d667843dc40fca",
-      "type": "MENTIONS"
+      "to": "episode:ep-60d667843dc40fca"
     },
     {
-      "from": "topic:soil-erosion",
-      "to": "episode:ep-60d667843dc40fca",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-60d667843dc40fca"
     },
     {
-      "from": "topic:risk-management",
-      "to": "episode:ep-60d667843dc40fca",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-60d667843dc40fca"
     },
     {
       "type": "MENTIONS",
@@ -27,17 +159,17 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:erosion-patterns",
+      "from": "topic:erosion-pattern",
       "to": "episode:ep-60d667843dc40fca"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:failure-mode-analysis",
+      "from": "topic:analysi-failure-mode",
       "to": "episode:ep-60d667843dc40fca"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-60d667843dc40fca"
     },
     {
@@ -47,162 +179,30 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:team-strategy",
+      "from": "topic:strategy-team",
       "to": "episode:ep-60d667843dc40fca"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:tire-pressure-selection",
+      "from": "topic:pressure-selection-tire",
       "to": "episode:ep-60d667843dc40fca"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:track-line-optimization",
+      "from": "topic:line-optimization-track",
       "to": "episode:ep-60d667843dc40fca"
     },
     {
+      "type": "MENTIONS",
       "from": "person:maya",
-      "to": "episode:ep-60d667843dc40fca",
-      "type": "MENTIONS"
+      "to": "episode:ep-60d667843dc40fca"
     },
     {
+      "type": "MENTIONS",
       "from": "person:sophie-laurent",
-      "to": "episode:ep-60d667843dc40fca",
-      "type": "MENTIONS"
+      "to": "episode:ep-60d667843dc40fca"
     }
   ],
-  "extraction": {
-    "extracted_at": "2024-04-01T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p01_e02.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-60d667843dc40fca",
-      "properties": {
-        "title": "Enduro Skills Without the Hype",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p01",
-        "feed_id": "p01",
-        "published_at": "2024-04-01T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:enduro-racing",
-      "properties": {
-        "label": "enduro racing",
-        "slug": "enduro-racing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:soil-erosion",
-      "properties": {
-        "label": "soil erosion",
-        "slug": "soil-erosion"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:braking-technique",
-      "properties": {
-        "label": "braking technique",
-        "slug": "braking-technique"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:equipment-performance",
-      "properties": {
-        "label": "equipment performance",
-        "slug": "equipment-performance"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:erosion-patterns",
-      "properties": {
-        "label": "erosion patterns",
-        "slug": "erosion-patterns"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:failure-mode-analysis",
-      "properties": {
-        "label": "failure mode analysis",
-        "slug": "failure-mode-analysis"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:suspension-tuning",
-      "properties": {
-        "label": "suspension tuning",
-        "slug": "suspension-tuning"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:team-strategy",
-      "properties": {
-        "label": "team strategy",
-        "slug": "team-strategy"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:tire-pressure-selection",
-      "properties": {
-        "label": "tire pressure selection",
-        "slug": "tire-pressure-selection"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:track-line-optimization",
-      "properties": {
-        "label": "track line optimization",
-        "slug": "track-line-optimization"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:maya",
-      "properties": {
-        "name": "Maya",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:sophie-laurent",
-      "properties": {
-        "name": "Sophie Laurent",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-60d667843dc40fca",
   "content_type": "podcast_episode"
 }

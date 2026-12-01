@@ -2,7 +2,7 @@
   "edges": [
     {
       "from": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
-      "to": "topic:outdoor-activities",
+      "to": "topic:activity-outdoor",
       "type": "MENTIONS"
     },
     {
@@ -12,7 +12,7 @@
     },
     {
       "from": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
-      "to": "topic:science-research",
+      "to": "topic:research-science",
       "type": "MENTIONS"
     },
     {
@@ -62,7 +62,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:outdoor-activities",
+      "id": "topic:activity-outdoor",
       "properties": {
         "label": "outdoor activities",
         "score": 0.8
@@ -78,7 +78,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "score": 0.8

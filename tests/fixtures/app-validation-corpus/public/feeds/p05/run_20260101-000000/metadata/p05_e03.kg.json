@@ -7,7 +7,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
@@ -17,7 +17,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
@@ -27,42 +27,42 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:expectations-reliability",
+      "from": "topic:expectation-reliability",
       "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:macro-policy-tools",
+      "from": "topic:macro-policy-tool",
       "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:operational-insight",
+      "from": "topic:insight-operational",
       "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:platform-adoption",
+      "from": "topic:adoption-platform",
       "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:regime-change-risk",
+      "from": "topic:change-regime-risk",
       "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-articulation",
+      "from": "topic:articulation-risk",
       "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:trade-off-visibility",
+      "from": "topic:off-trade-visibility",
       "to": "episode:ep-8aa4d883afa10fa4",
       "type": "MENTIONS"
     }
@@ -95,7 +95,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -111,7 +111,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:expectations-reliability",
+      "id": "topic:expectation-reliability",
       "properties": {
         "label": "expectations reliability",
         "slug": "expectations-reliability"
@@ -135,7 +135,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:macro-policy-tools",
+      "id": "topic:macro-policy-tool",
       "properties": {
         "label": "macro policy tools",
         "slug": "macro-policy-tools"
@@ -143,7 +143,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:operational-insight",
+      "id": "topic:insight-operational",
       "properties": {
         "label": "operational insight",
         "slug": "operational-insight"
@@ -151,7 +151,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:platform-adoption",
+      "id": "topic:adoption-platform",
       "properties": {
         "label": "platform adoption",
         "slug": "platform-adoption"
@@ -159,7 +159,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:regime-change-risk",
+      "id": "topic:change-regime-risk",
       "properties": {
         "label": "regime change risk",
         "slug": "regime-change-risk"
@@ -167,7 +167,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-articulation",
+      "id": "topic:articulation-risk",
       "properties": {
         "label": "risk articulation",
         "slug": "risk-articulation"
@@ -175,17 +175,17 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:trade-off-visibility",
+      "id": "topic:off-trade-visibility",
       "properties": {
-        "label": "trade off visibility",
+        "label": "trade-off visibility",
         "slug": "trade-off-visibility"
       },
       "type": "Topic"

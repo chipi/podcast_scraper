@@ -84,7 +84,7 @@ def test_no_news_response_carries_the_body(client: TestClient) -> None:
 
 
 def test_node_episodes_lists_news_only_when_asked(client: TestClient) -> None:
-    body = {"node_id": "k:topic:risk-management"}
+    body = {"node_id": "k:topic:management-risk"}
     plain = client.post("/api/corpus/node-episodes", json=body).json()
     assert plain["episodes"] and plain["news_items"] == []
     both = client.post(
@@ -141,8 +141,8 @@ def _name_news(path: Path, cluster_id: str, item_ids: list, topic_id: str | None
     [
         ("tc:alerting-actionability", None, "tc:alerting-actionability"),
         # A storyline reads its member topics' articles from the themes file (next-cycle item 25);
-        # topic:risk-management is a member of both.
-        ("tc:risk-management", "topic:risk-management", "thc:managing-risk"),
+        # topic:management-risk is a member of both.
+        ("tc:risk-management", "topic:management-risk", "thc:managing-risk"),
     ],
 )
 def test_node_episodes_lists_a_groupings_articles(
@@ -168,7 +168,7 @@ def test_the_fixture_groupings_carry_the_shared_topics_articles(
     client: TestClient, cluster_id: str
 ) -> None:
     """The checked-in grouping files (Common's builders over this corpus, news fields only; piece
-    J): the theme and the storyline on topic:risk-management list its two shown articles, newest
+    J): the theme and the storyline on topic:management-risk list its two shown articles, newest
     first. The theme file also names the withheld item, which never shows."""
     res = client.post(
         "/api/corpus/node-episodes",
@@ -226,7 +226,7 @@ def test_the_graph_expand_loads_the_articles_it_is_given(client: TestClient) -> 
     beside its metadata through /api/artifacts. Every KG it asks for loads."""
     res = client.post(
         "/api/corpus/node-episodes",
-        json={"node_id": "k:topic:risk-management", "content_types": ["news_article"]},
+        json={"node_id": "k:topic:management-risk", "content_types": ["news_article"]},
     ).json()
     paths = [
         i["metadata_relative_path"].replace(".metadata.json", ".kg.json") for i in res["news_items"]
@@ -311,6 +311,6 @@ def test_a_persons_items_say_where_the_person_is_the_author(client: TestClient) 
     assert roles["Risk desks learn to sit still"] == "author"
     topic = client.post(
         "/api/corpus/node-episodes",
-        json={"node_id": "k:topic:risk-management", "content_types": ["news_article"]},
+        json={"node_id": "k:topic:management-risk", "content_types": ["news_article"]},
     ).json()
     assert all(i["node_role"] is None for i in topic["news_items"])

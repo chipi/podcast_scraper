@@ -31,6 +31,8 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
+from podcast_scraper.graph_id_utils import topic_node_id
+
 _HERE = Path(__file__).resolve().parent
 _FEEDS = _HERE / "feeds"
 
@@ -159,9 +161,10 @@ def _podcast_id(podcast_short: str) -> str:
     return f"podcast:{podcast_short}"
 
 
-def _topic_id(podcast_short: str, label: str) -> str:
-    slug = label.lower().replace(" ", "-").replace("/", "-")
-    return f"topic:{podcast_short}-{slug}"
+def _topic_id(label: str) -> str:
+    # CADR-003: a topic's id is minted from its label alone. Each show's surface labels differ,
+    # so the ids stay per show; the cross-show link is the concept-Topic, not a shared id.
+    return topic_node_id(label)
 
 
 def _insight_id(podcast_short: str, episode_short: str, ix: int) -> str:
@@ -305,7 +308,7 @@ def _build_kg_json(
     for label in topic_labels:
         nodes.append(
             {
-                "id": _topic_id(podcast_short, label),
+                "id": _topic_id(label),
                 "type": "Topic",
                 "properties": {"label": label},
             }
@@ -343,7 +346,7 @@ def _build_kg_json(
             edges.append(
                 {
                     "type": "RELATED_TO",
-                    "from": _topic_id(podcast_short, label),
+                    "from": _topic_id(label),
                     "to": concept_id,
                 }
             )
@@ -419,7 +422,7 @@ def _build_gi_json(
         )
         edges.append({"type": "HAS_INSIGHT", "from": eid, "to": iid})
         # ABOUT edge to per-show Topic (which already exists in KG).
-        edges.append({"type": "ABOUT", "from": iid, "to": _topic_id(podcast_short, label)})
+        edges.append({"type": "ABOUT", "from": iid, "to": _topic_id(label)})
         # #1058 chunk 3 contract — when this per-show Topic is a
         # member of a cross-show cluster, also emit ABOUT to the
         # concept-Topic so the relational layer's `related_topics`

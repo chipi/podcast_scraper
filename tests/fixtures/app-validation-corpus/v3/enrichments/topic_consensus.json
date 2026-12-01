@@ -4,9 +4,25 @@
   "data": {
     "consensus": [
       {
-        "consensus_score": 0.8345,
-        "contradiction": 0.066788,
-        "cosine": 0.8345,
+        "consensus_score": 0.8505,
+        "contradiction": 0.033942,
+        "cosine": 0.8505,
+        "insight_a_id": "insight:3a6f37aed85e33b2",
+        "insight_a_text": "With second-order effects, the durable wins come from managing the whole system, not one-off bets.",
+        "insight_b_id": "insight:76ffc5c35afca81f",
+        "insight_b_text": "Agreed \u2014 second-order effects rewards a systems view; the edge is in the process, not any single call.",
+        "model_id": "all-MiniLM-L6-v2+deberta-v3-small",
+        "model_version": "v2",
+        "person_a_id": "person:nora",
+        "person_a_name": "Nora",
+        "person_b_id": "person:daniel-cho",
+        "person_b_name": "Daniel Cho",
+        "topic_id": "topic:effect-order-second"
+      },
+      {
+        "consensus_score": 0.7555,
+        "contradiction": 0.025182,
+        "cosine": 0.7555,
         "insight_a_id": "insight:76ffc5c35afca81f",
         "insight_a_text": "With risk management, the durable wins come from managing the whole system, not one-off bets.",
         "insight_b_id": "insight:3a6f37aed85e33b2",
@@ -17,28 +33,12 @@
         "person_a_name": "Nora",
         "person_b_id": "person:daniel-cho",
         "person_b_name": "Daniel Cho",
-        "topic_id": "topic:risk-management"
+        "topic_id": "topic:management-risk"
       },
       {
-        "consensus_score": 0.8625,
-        "contradiction": 0.001095,
-        "cosine": 0.8625,
-        "insight_a_id": "insight:3a6f37aed85e33b2",
-        "insight_a_text": "With second order effects, the durable wins come from managing the whole system, not one-off bets.",
-        "insight_b_id": "insight:76ffc5c35afca81f",
-        "insight_b_text": "Agreed \u2014 second order effects rewards a systems view; the edge is in the process, not any single call.",
-        "model_id": "all-MiniLM-L6-v2+deberta-v3-small",
-        "model_version": "v2",
-        "person_a_id": "person:nora",
-        "person_a_name": "Nora",
-        "person_b_id": "person:daniel-cho",
-        "person_b_name": "Daniel Cho",
-        "topic_id": "topic:second-order-effects"
-      },
-      {
-        "consensus_score": 0.82675,
-        "contradiction": 0.136861,
-        "cosine": 0.82675,
+        "consensus_score": 0.7955,
+        "contradiction": 0.133577,
+        "cosine": 0.7955,
         "insight_a_id": "insight:7926ea7564c4d92b",
         "insight_a_text": "With soil erosion, the durable wins come from managing the whole system, not one-off bets.",
         "insight_b_id": "insight:e4ffea75ed24ce7e",
@@ -49,12 +49,12 @@
         "person_a_name": "Rina",
         "person_b_id": "person:marco-silva",
         "person_b_name": "Marco Silva",
-        "topic_id": "topic:soil-erosion"
+        "topic_id": "topic:erosion-soil"
       },
       {
-        "consensus_score": 0.767,
-        "contradiction": 0.029562,
-        "cosine": 0.767,
+        "consensus_score": 0.7205,
+        "contradiction": 0.104015,
+        "cosine": 0.7205,
         "insight_a_id": "insight:c28b6e950ac65682",
         "insight_a_text": "With systems thinking, the durable wins come from managing the whole system, not one-off bets.",
         "insight_b_id": "insight:6f771bdb93b49410",
@@ -65,7 +65,7 @@
         "person_a_name": "Nora",
         "person_b_id": "person:scott-bessent",
         "person_b_name": "Scott Bessent",
-        "topic_id": "topic:systems-thinking"
+        "topic_id": "topic:system-thinking"
       },
       {
         "consensus_score": 0.81275,
@@ -100,6 +100,22 @@
         "topic_id": "topic:maintenance"
       },
       {
+        "consensus_score": 0.88975,
+        "contradiction": 0.116058,
+        "cosine": 0.88975,
+        "insight_a_id": "insight:d8c047296de47fcd",
+        "insight_a_text": "With tire pressure selection, the durable wins come from managing the whole system, not one-off bets.",
+        "insight_b_id": "insight:bb0cfb725cb118af",
+        "insight_b_text": "Agreed \u2014 tire pressure selection rewards a systems view; the edge is in the process, not any single call.",
+        "model_id": "all-MiniLM-L6-v2+deberta-v3-small",
+        "model_version": "v2",
+        "person_a_id": "person:maya",
+        "person_a_name": "Maya",
+        "person_b_id": "person:sophie-laurent",
+        "person_b_name": "Sophie Laurent",
+        "topic_id": "topic:pressure-selection-tire"
+      },
+      {
         "consensus_score": 0.88025,
         "contradiction": 0.135766,
         "cosine": 0.88025,
@@ -132,6 +148,22 @@
         "topic_id": "topic:land-stewardship"
       },
       {
+        "consensus_score": 0.82725,
+        "contradiction": 0.09854,
+        "cosine": 0.82725,
+        "insight_a_id": "insight:242fc362f7d9d309",
+        "insight_a_text": "With drainage design, the durable wins come from managing the whole system, not one-off bets.",
+        "insight_b_id": "insight:40f91b3526db5854",
+        "insight_b_text": "Agreed \u2014 drainage design rewards a systems view; the edge is in the process, not any single call.",
+        "model_id": "all-MiniLM-L6-v2+deberta-v3-small",
+        "model_version": "v2",
+        "person_a_id": "person:maya",
+        "person_a_name": "Maya",
+        "person_b_id": "person:liam-verbeek",
+        "person_b_name": "Liam Verbeek",
+        "topic_id": "topic:design-drainage"
+      },
+      {
         "consensus_score": 0.812,
         "contradiction": 0.087591,
         "cosine": 0.812,
@@ -148,9 +180,9 @@
         "topic_id": "topic:braking-technique"
       },
       {
-        "consensus_score": 0.77175,
-        "contradiction": 0.127007,
-        "cosine": 0.77175,
+        "consensus_score": 0.73275,
+        "contradiction": 0.133577,
+        "cosine": 0.73275,
         "insight_a_id": "insight:242fc362f7d9d309",
         "insight_a_text": "With trail building, the durable wins come from managing the whole system, not one-off bets.",
         "insight_b_id": "insight:40f91b3526db5854",
@@ -161,39 +193,7 @@
         "person_a_name": "Maya",
         "person_b_id": "person:liam-verbeek",
         "person_b_name": "Liam Verbeek",
-        "topic_id": "topic:trail-building"
-      },
-      {
-        "consensus_score": 0.7555,
-        "contradiction": 0.017518,
-        "cosine": 0.7555,
-        "insight_a_id": "insight:d8c047296de47fcd",
-        "insight_a_text": "With tire pressure selection, the durable wins come from managing the whole system, not one-off bets.",
-        "insight_b_id": "insight:bb0cfb725cb118af",
-        "insight_b_text": "Agreed \u2014 tire pressure selection rewards a systems view; the edge is in the process, not any single call.",
-        "model_id": "all-MiniLM-L6-v2+deberta-v3-small",
-        "model_version": "v2",
-        "person_a_id": "person:maya",
-        "person_a_name": "Maya",
-        "person_b_id": "person:sophie-laurent",
-        "person_b_name": "Sophie Laurent",
-        "topic_id": "topic:tire-pressure-selection"
-      },
-      {
-        "consensus_score": 0.7045,
-        "contradiction": 0.007664,
-        "cosine": 0.7045,
-        "insight_a_id": "insight:ed7da96c4e8d8f2b",
-        "insight_a_text": "With drivetrain mechanics, the durable wins come from managing the whole system, not one-off bets.",
-        "insight_b_id": "insight:c26fa12f2bab591c",
-        "insight_b_text": "Agreed \u2014 drivetrain mechanics rewards a systems view; the edge is in the process, not any single call.",
-        "model_id": "all-MiniLM-L6-v2+deberta-v3-small",
-        "model_version": "v2",
-        "person_a_id": "person:maya",
-        "person_a_name": "Maya",
-        "person_b_id": "person:noah-brier",
-        "person_b_name": "Noah Brier",
-        "topic_id": "topic:drivetrain-mechanics"
+        "topic_id": "topic:building-trail"
       }
     ],
     "contra_threshold": 0.5,

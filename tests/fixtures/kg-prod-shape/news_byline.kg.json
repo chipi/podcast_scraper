@@ -31,7 +31,7 @@
       }
     },
     {
-      "id": "topic:disastrous-outcome",
+      "id": "topic:disastrou-outcome",
       "type": "Topic",
       "properties": {
         "label": "disastrous outcome",
@@ -62,7 +62,7 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:disastrous-outcome",
+      "from": "topic:disastrou-outcome",
       "to": "item:news_article:f084bc38ca7146ab9c45"
     },
     {

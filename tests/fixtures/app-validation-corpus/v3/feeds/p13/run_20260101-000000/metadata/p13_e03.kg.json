@@ -1,221 +1,221 @@
 {
-  "edges": [
-    {
-      "from": "topic:drivetrain-mechanics",
-      "to": "episode:ep-d005b87f4d3b1c0e",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:maintenance",
-      "to": "episode:ep-d005b87f4d3b1c0e",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:risk-management",
-      "to": "episode:ep-d005b87f4d3b1c0e",
-      "type": "MENTIONS"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:chain-wear-monitoring",
-      "to": "episode:ep-d005b87f4d3b1c0e"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:suspension-service-intervals",
-      "to": "episode:ep-d005b87f4d3b1c0e"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:creaking-noise-diagnosis",
-      "to": "episode:ep-d005b87f4d3b1c0e"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:drive-mechanism-maintenance",
-      "to": "episode:ep-d005b87f4d3b1c0e"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:risk-management-integration",
-      "to": "episode:ep-d005b87f4d3b1c0e"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:spoke-wrench-process",
-      "to": "episode:ep-d005b87f4d3b1c0e"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:shimano-component-reliability",
-      "to": "episode:ep-d005b87f4d3b1c0e"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:predictable-bike-behavior",
-      "to": "episode:ep-d005b87f4d3b1c0e"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:maintenance-compromise-awareness",
-      "to": "episode:ep-d005b87f4d3b1c0e"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:engineering-operations-tools",
-      "to": "episode:ep-d005b87f4d3b1c0e"
-    },
-    {
-      "from": "person:katrin-vogel",
-      "to": "episode:ep-d005b87f4d3b1c0e",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "person:jonas-richter",
-      "to": "episode:ep-d005b87f4d3b1c0e",
-      "type": "MENTIONS"
-    }
-  ],
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-07-02T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-07-02T00:00:00",
     "document_ref": "transcripts/p13_e03.txt",
     "variant": "en"
   },
   "nodes": [
     {
       "id": "episode:ep-d005b87f4d3b1c0e",
+      "type": "ContentItem",
       "properties": {
         "title": "Die Mechanik Eines Leisen, Schnellen Bikes",
         "content_type": "podcast_episode",
         "source_id": "podcast:p13",
         "feed_id": "p13",
         "published_at": "2025-07-02T00:00:00"
-      },
-      "type": "ContentItem"
+      }
     },
     {
-      "id": "topic:drivetrain-mechanics",
+      "id": "topic:drivetrain-mechanic",
+      "type": "Topic",
       "properties": {
         "label": "drivetrain mechanics",
         "slug": "drivetrain-mechanics"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:maintenance",
+      "type": "Topic",
       "properties": {
         "label": "maintenance",
         "slug": "maintenance"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:chain-wear-monitoring",
+      "id": "topic:chain-monitoring-wear",
+      "type": "Topic",
       "properties": {
         "label": "chain wear monitoring",
         "slug": "chain-wear-monitoring"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:suspension-service-intervals",
+      "id": "topic:interval-service-suspension",
+      "type": "Topic",
       "properties": {
         "label": "suspension service intervals",
         "slug": "suspension-service-intervals"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:creaking-noise-diagnosis",
+      "id": "topic:creaking-diagnosi-noise",
+      "type": "Topic",
       "properties": {
         "label": "creaking noise diagnosis",
         "slug": "creaking-noise-diagnosis"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:drive-mechanism-maintenance",
+      "id": "topic:drive-maintenance-mechanism",
+      "type": "Topic",
       "properties": {
         "label": "drive mechanism maintenance",
         "slug": "drive-mechanism-maintenance"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:risk-management-integration",
+      "id": "topic:integration-management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management integration",
         "slug": "risk-management-integration"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:spoke-wrench-process",
+      "id": "topic:process-spoke-wrench",
+      "type": "Topic",
       "properties": {
-        "label": "spoke wrench process",
+        "label": "spoke & wrench process",
         "slug": "spoke-wrench-process"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:shimano-component-reliability",
+      "id": "topic:component-reliability-shimano",
+      "type": "Topic",
       "properties": {
         "label": "shimano component reliability",
         "slug": "shimano-component-reliability"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:predictable-bike-behavior",
+      "id": "topic:behavior-bike-predictable",
+      "type": "Topic",
       "properties": {
         "label": "predictable bike behavior",
         "slug": "predictable-bike-behavior"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:maintenance-compromise-awareness",
+      "id": "topic:awareness-compromise-maintenance",
+      "type": "Topic",
       "properties": {
         "label": "maintenance compromise awareness",
         "slug": "maintenance-compromise-awareness"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:engineering-operations-tools",
+      "id": "topic:engineering-operation-tool",
+      "type": "Topic",
       "properties": {
         "label": "engineering operations tools",
         "slug": "engineering-operations-tools"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "person:katrin-vogel",
+      "type": "Person",
       "properties": {
         "name": "Katrin Vogel",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:jonas-richter",
+      "type": "Person",
       "properties": {
         "name": "Jonas Richter",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "3.0",
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:drivetrain-mechanic",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:maintenance",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:chain-monitoring-wear",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:interval-service-suspension",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:creaking-diagnosi-noise",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:drive-maintenance-mechanism",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:integration-management-risk",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:process-spoke-wrench",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:component-reliability-shimano",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:behavior-bike-predictable",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:awareness-compromise-maintenance",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:engineering-operation-tool",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:katrin-vogel",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:jonas-richter",
+      "to": "episode:ep-d005b87f4d3b1c0e"
+    }
+  ],
   "item_id": "ep-d005b87f4d3b1c0e",
   "content_type": "podcast_episode"
 }

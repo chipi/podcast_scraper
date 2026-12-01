@@ -3,7 +3,7 @@
   "identities": [
     {
       "display_name": "outdoor activities",
-      "id": "topic:outdoor-activities"
+      "id": "topic:activity-outdoor"
     },
     {
       "display_name": "gear",
@@ -11,7 +11,7 @@
     },
     {
       "display_name": "Business & markets",
-      "id": "topic:business-markets"
+      "id": "topic:business-market"
     }
   ],
   "schema_version": "1"

@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "lighting design",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:lighting-design"
+      "topic_id": "topic:design-lighting"
     },
     {
       "in_topic_cluster": true,
@@ -80,12 +80,12 @@
     "title": "Frame & Light \u2014 Episode 3 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:lighting-design",
-    "topic:strobe-lighting",
+    "topic:design-lighting",
+    "topic:lighting-strobe",
     "topic:frame",
     "topic:technology",
     "topic:gear",
-    "topic:business-markets"
+    "topic:business-market"
   ],
   "summary_bullets": [
     "Today we're talking about lighting design, and I'm joined by Daniel Olufemi, commercial lighting director.",

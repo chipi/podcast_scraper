@@ -1,19 +1,151 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-06-29T00:00:00",
+    "document_ref": "transcripts/p12_e03.txt",
+    "variant": "en"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-2e3fcd5d8c418fb4",
+      "type": "ContentItem",
+      "properties": {
+        "title": "La Mécanique d'un Vélo Silencieux et Rapide",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p12",
+        "feed_id": "p12",
+        "published_at": "2025-06-29T00:00:00"
+      }
+    },
+    {
+      "id": "topic:drivetrain-mechanic",
+      "type": "Topic",
+      "properties": {
+        "label": "drivetrain mechanics",
+        "slug": "drivetrain-mechanics"
+      }
+    },
+    {
+      "id": "topic:maintenance",
+      "type": "Topic",
+      "properties": {
+        "label": "maintenance",
+        "slug": "maintenance"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:bicycle-silence",
+      "type": "Topic",
+      "properties": {
+        "label": "bicycle silence",
+        "slug": "bicycle-silence"
+      }
+    },
+    {
+      "id": "topic:interval-maintenance",
+      "type": "Topic",
+      "properties": {
+        "label": "maintenance intervals",
+        "slug": "maintenance-intervals"
+      }
+    },
+    {
+      "id": "topic:chain-wear",
+      "type": "Topic",
+      "properties": {
+        "label": "chain wear",
+        "slug": "chain-wear"
+      }
+    },
+    {
+      "id": "topic:cleaning-contact-surface",
+      "type": "Topic",
+      "properties": {
+        "label": "contact surface cleaning",
+        "slug": "contact-surface-cleaning"
+      }
+    },
+    {
+      "id": "topic:frame-geometry",
+      "type": "Topic",
+      "properties": {
+        "label": "frame geometry",
+        "slug": "frame-geometry"
+      }
+    },
+    {
+      "id": "topic:spoke-wrench",
+      "type": "Topic",
+      "properties": {
+        "label": "spoke & wrench",
+        "slug": "spoke-wrench"
+      }
+    },
+    {
+      "id": "topic:component-shimano",
+      "type": "Topic",
+      "properties": {
+        "label": "shimano components",
+        "slug": "shimano-components"
+      }
+    },
+    {
+      "id": "topic:linear-system",
+      "type": "Topic",
+      "properties": {
+        "label": "linear systems",
+        "slug": "linear-systems"
+      }
+    },
+    {
+      "id": "topic:operational-perspective",
+      "type": "Topic",
+      "properties": {
+        "label": "operational perspective",
+        "slug": "operational-perspective"
+      }
+    },
+    {
+      "id": "person:camille-dubois",
+      "type": "Person",
+      "properties": {
+        "name": "Camille Dubois",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:mathieu-lefevre",
+      "type": "Person",
+      "properties": {
+        "name": "Mathieu Lefèvre",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
-      "from": "topic:drivetrain-mechanics",
-      "to": "episode:ep-2e3fcd5d8c418fb4",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:drivetrain-mechanic",
+      "to": "episode:ep-2e3fcd5d8c418fb4"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:maintenance",
-      "to": "episode:ep-2e3fcd5d8c418fb4",
-      "type": "MENTIONS"
+      "to": "episode:ep-2e3fcd5d8c418fb4"
     },
     {
-      "from": "topic:risk-management",
-      "to": "episode:ep-2e3fcd5d8c418fb4",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-2e3fcd5d8c418fb4"
     },
     {
       "type": "MENTIONS",
@@ -22,7 +154,7 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:maintenance-intervals",
+      "from": "topic:interval-maintenance",
       "to": "episode:ep-2e3fcd5d8c418fb4"
     },
     {
@@ -32,7 +164,7 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:contact-surface-cleaning",
+      "from": "topic:cleaning-contact-surface",
       "to": "episode:ep-2e3fcd5d8c418fb4"
     },
     {
@@ -47,12 +179,12 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:shimano-components",
+      "from": "topic:component-shimano",
       "to": "episode:ep-2e3fcd5d8c418fb4"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:linear-systems",
+      "from": "topic:linear-system",
       "to": "episode:ep-2e3fcd5d8c418fb4"
     },
     {
@@ -61,148 +193,16 @@
       "to": "episode:ep-2e3fcd5d8c418fb4"
     },
     {
+      "type": "MENTIONS",
       "from": "person:camille-dubois",
-      "to": "episode:ep-2e3fcd5d8c418fb4",
-      "type": "MENTIONS"
+      "to": "episode:ep-2e3fcd5d8c418fb4"
     },
     {
+      "type": "MENTIONS",
       "from": "person:mathieu-lefevre",
-      "to": "episode:ep-2e3fcd5d8c418fb4",
-      "type": "MENTIONS"
+      "to": "episode:ep-2e3fcd5d8c418fb4"
     }
   ],
-  "extraction": {
-    "extracted_at": "2025-06-29T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p12_e03.txt",
-    "variant": "en"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-2e3fcd5d8c418fb4",
-      "properties": {
-        "title": "La Mécanique d'un Vélo Silencieux et Rapide",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p12",
-        "feed_id": "p12",
-        "published_at": "2025-06-29T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:drivetrain-mechanics",
-      "properties": {
-        "label": "drivetrain mechanics",
-        "slug": "drivetrain-mechanics"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:maintenance",
-      "properties": {
-        "label": "maintenance",
-        "slug": "maintenance"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:bicycle-silence",
-      "properties": {
-        "label": "bicycle silence",
-        "slug": "bicycle-silence"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:maintenance-intervals",
-      "properties": {
-        "label": "maintenance intervals",
-        "slug": "maintenance-intervals"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:chain-wear",
-      "properties": {
-        "label": "chain wear",
-        "slug": "chain-wear"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:contact-surface-cleaning",
-      "properties": {
-        "label": "contact surface cleaning",
-        "slug": "contact-surface-cleaning"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:frame-geometry",
-      "properties": {
-        "label": "frame geometry",
-        "slug": "frame-geometry"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:spoke-wrench",
-      "properties": {
-        "label": "spoke wrench",
-        "slug": "spoke-wrench"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:shimano-components",
-      "properties": {
-        "label": "shimano components",
-        "slug": "shimano-components"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:linear-systems",
-      "properties": {
-        "label": "linear systems",
-        "slug": "linear-systems"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:operational-perspective",
-      "properties": {
-        "label": "operational perspective",
-        "slug": "operational-perspective"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:camille-dubois",
-      "properties": {
-        "name": "Camille Dubois",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:mathieu-lefevre",
-      "properties": {
-        "name": "Mathieu Lefèvre",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-2e3fcd5d8c418fb4",
   "content_type": "podcast_episode"
 }

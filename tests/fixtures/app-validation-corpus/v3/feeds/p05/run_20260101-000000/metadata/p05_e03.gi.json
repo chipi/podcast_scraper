@@ -2,12 +2,12 @@
   "edges": [
     {
       "from": "insight:6f771bdb93b49410",
-      "to": "topic:reliability",
+      "to": "topic:effect-order-second",
       "type": "ABOUT"
     },
     {
       "from": "insight:6f771bdb93b49410",
-      "to": "topic:second-order-effects",
+      "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
@@ -17,7 +17,7 @@
     },
     {
       "from": "insight:c28b6e950ac65682",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
@@ -42,17 +42,17 @@
     },
     {
       "from": "episode:ep-8aa4d883afa10fa4",
+      "to": "topic:management-risk",
+      "type": "MENTIONS"
+    },
+    {
+      "from": "episode:ep-8aa4d883afa10fa4",
       "to": "topic:reliability",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-8aa4d883afa10fa4",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-8aa4d883afa10fa4",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
@@ -123,7 +123,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
@@ -137,7 +137,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
@@ -235,7 +235,7 @@
       "type": "Quote"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
         "label": "second-order effects"
       },

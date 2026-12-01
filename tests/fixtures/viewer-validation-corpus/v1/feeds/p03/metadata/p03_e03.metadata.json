@@ -4,7 +4,7 @@
       "in_topic_cluster": true,
       "label": "outdoor activities",
       "topic_cluster_compound_id": "tc:outdoor-activities-cluster",
-      "topic_id": "topic:outdoor-activities"
+      "topic_id": "topic:activity-outdoor"
     },
     {
       "in_topic_cluster": true,
@@ -53,9 +53,9 @@
     "title": "Below the Surface \u2014 Episode 3 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:outdoor-activities",
+    "topic:activity-outdoor",
     "topic:gear",
-    "topic:business-markets"
+    "topic:business-market"
   ],
   "summary_bullets": [
     "# Below the Surface \u2014 Episode\n## Calm Under Pressure\nHost: Rina\nGuest: Owen\nRina: Welcome back to Below the Surface.",

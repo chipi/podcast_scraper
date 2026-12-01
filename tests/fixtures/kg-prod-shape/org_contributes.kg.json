@@ -27,7 +27,7 @@
       }
     },
     {
-      "id": "topic:chinese-innovation-capabilities",
+      "id": "topic:capability-chinese-innovation",
       "type": "Topic",
       "properties": {
         "label": "chinese innovation capabilities",
@@ -36,7 +36,7 @@
       }
     },
     {
-      "id": "topic:battery-technology-evolution",
+      "id": "topic:battery-evolution-technology",
       "type": "Topic",
       "properties": {
         "label": "battery technology evolution",
@@ -45,7 +45,7 @@
       }
     },
     {
-      "id": "topic:industrial-policy-mechanisms",
+      "id": "topic:industrial-mechanism-policy",
       "type": "Topic",
       "properties": {
         "label": "industrial policy mechanisms",
@@ -54,7 +54,7 @@
       }
     },
     {
-      "id": "topic:market-involution-dynamics",
+      "id": "topic:dynamic-involution-market",
       "type": "Topic",
       "properties": {
         "label": "market involution dynamics",
@@ -63,7 +63,7 @@
       }
     },
     {
-      "id": "topic:lateral-integration-strategies",
+      "id": "topic:integration-lateral-strategy",
       "type": "Topic",
       "properties": {
         "label": "lateral integration strategies",
@@ -72,7 +72,7 @@
       }
     },
     {
-      "id": "topic:technology-licensing-frameworks",
+      "id": "topic:framework-licensing-technology",
       "type": "Topic",
       "properties": {
         "label": "technology licensing frameworks",
@@ -81,7 +81,7 @@
       }
     },
     {
-      "id": "topic:supply-chain-vertical-integration",
+      "id": "topic:chain-integration-supply-vertical",
       "type": "Topic",
       "properties": {
         "label": "supply chain vertical integration",
@@ -90,7 +90,7 @@
       }
     },
     {
-      "id": "topic:overcapacity-export-concerns",
+      "id": "topic:concern-export-overcapacity",
       "type": "Topic",
       "properties": {
         "label": "overcapacity export concerns",
@@ -177,49 +177,49 @@
       "properties": {}
     },
     {
-      "from": "topic:chinese-innovation-capabilities",
+      "from": "topic:capability-chinese-innovation",
       "to": "episode:Buzzsprout-19591569",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:battery-technology-evolution",
+      "from": "topic:battery-evolution-technology",
       "to": "episode:Buzzsprout-19591569",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:industrial-policy-mechanisms",
+      "from": "topic:industrial-mechanism-policy",
       "to": "episode:Buzzsprout-19591569",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:market-involution-dynamics",
+      "from": "topic:dynamic-involution-market",
       "to": "episode:Buzzsprout-19591569",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:lateral-integration-strategies",
+      "from": "topic:integration-lateral-strategy",
       "to": "episode:Buzzsprout-19591569",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:technology-licensing-frameworks",
+      "from": "topic:framework-licensing-technology",
       "to": "episode:Buzzsprout-19591569",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:supply-chain-vertical-integration",
+      "from": "topic:chain-integration-supply-vertical",
       "to": "episode:Buzzsprout-19591569",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:overcapacity-export-concerns",
+      "from": "topic:concern-export-overcapacity",
       "to": "episode:Buzzsprout-19591569",
       "type": "MENTIONS",
       "properties": {}

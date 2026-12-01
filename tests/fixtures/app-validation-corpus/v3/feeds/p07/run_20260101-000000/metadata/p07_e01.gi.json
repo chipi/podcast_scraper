@@ -2,12 +2,12 @@
   "edges": [
     {
       "from": "insight:8c66987dd0323dd3",
-      "to": "topic:reliability",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:8c66987dd0323dd3",
-      "to": "topic:risk-management",
+      "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
@@ -17,7 +17,7 @@
     },
     {
       "from": "insight:9a380352f7f7b0a7",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "from": "insight:ee7502526799282c",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
@@ -47,12 +47,12 @@
     },
     {
       "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:reliability",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:risk-management",
+      "to": "topic:reliability",
       "type": "MENTIONS"
     },
     {
@@ -62,7 +62,7 @@
     },
     {
       "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
@@ -133,14 +133,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },

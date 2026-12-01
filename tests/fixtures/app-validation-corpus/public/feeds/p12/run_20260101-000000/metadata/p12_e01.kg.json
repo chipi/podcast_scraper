@@ -2,12 +2,12 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:trail-building",
+      "from": "topic:building-trail",
       "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
       "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
@@ -17,17 +17,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:construction-trade-offs",
+      "from": "topic:construction-off-trade",
       "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:drainage-design",
+      "from": "topic:design-drainage",
       "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:failure-mode-identification",
+      "from": "topic:failure-identification-mode",
       "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
@@ -37,12 +37,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:machine-vs-hand-built-trails",
+      "from": "topic:built-hand-machine-trail-vs",
       "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
@@ -52,12 +52,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:territory-management",
+      "from": "topic:management-territory",
       "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:trail-benching",
+      "from": "topic:benching-trail",
       "to": "episode:ep-8dce4ec000757097",
       "type": "MENTIONS"
     }
@@ -82,7 +82,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:trail-building",
+      "id": "topic:building-trail",
       "properties": {
         "label": "trail building",
         "slug": "trail-building"
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
@@ -106,15 +106,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:construction-trade-offs",
+      "id": "topic:construction-off-trade",
       "properties": {
-        "label": "construction trade offs",
+        "label": "construction trade-offs",
         "slug": "construction-trade-offs"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:drainage-design",
+      "id": "topic:design-drainage",
       "properties": {
         "label": "drainage design",
         "slug": "drainage-design"
@@ -122,7 +122,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:failure-mode-identification",
+      "id": "topic:failure-identification-mode",
       "properties": {
         "label": "failure mode identification",
         "slug": "failure-mode-identification"
@@ -138,17 +138,17 @@
       "type": "Topic"
     },
     {
-      "id": "topic:machine-vs-hand-built-trails",
+      "id": "topic:built-hand-machine-trail-vs",
       "properties": {
-        "label": "machine vs hand built trails",
+        "label": "machine vs hand-built trails",
         "slug": "machine-vs-hand-built-trails"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:territory-management",
+      "id": "topic:management-territory",
       "properties": {
         "label": "territory management",
         "slug": "territory-management"
@@ -170,7 +170,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:trail-benching",
+      "id": "topic:benching-trail",
       "properties": {
         "label": "trail benching",
         "slug": "trail-benching"

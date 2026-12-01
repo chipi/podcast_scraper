@@ -1,24 +1,164 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-02-28T00:00:00",
+    "document_ref": "transcripts/p05_e03.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-8aa4d883afa10fa4",
+      "type": "ContentItem",
+      "properties": {
+        "title": "The Bessent Tape",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p05",
+        "feed_id": "p05",
+        "published_at": "2025-02-28T00:00:00"
+      }
+    },
+    {
+      "id": "topic:macro-policy",
+      "type": "Topic",
+      "properties": {
+        "label": "macro policy",
+        "slug": "macro-policy"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "reliability",
+        "slug": "reliability"
+      }
+    },
+    {
+      "id": "topic:system-thinking",
+      "type": "Topic",
+      "properties": {
+        "label": "systems thinking",
+        "slug": "systems-thinking"
+      }
+    },
+    {
+      "id": "topic:currency-intervention",
+      "type": "Topic",
+      "properties": {
+        "label": "currency intervention",
+        "slug": "currency-intervention"
+      }
+    },
+    {
+      "id": "topic:expectation-reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "expectations reliability",
+        "slug": "expectations-reliability"
+      }
+    },
+    {
+      "id": "topic:macro-policy-tool",
+      "type": "Topic",
+      "properties": {
+        "label": "macro policy tools",
+        "slug": "macro-policy-tools"
+      }
+    },
+    {
+      "id": "topic:insight-operational",
+      "type": "Topic",
+      "properties": {
+        "label": "operational insight",
+        "slug": "operational-insight"
+      }
+    },
+    {
+      "id": "topic:adoption-platform",
+      "type": "Topic",
+      "properties": {
+        "label": "platform adoption",
+        "slug": "platform-adoption"
+      }
+    },
+    {
+      "id": "topic:change-regime-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "regime change risk",
+        "slug": "regime-change-risk"
+      }
+    },
+    {
+      "id": "topic:articulation-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk articulation",
+        "slug": "risk-articulation"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "topic:off-trade-visibility",
+      "type": "Topic",
+      "properties": {
+        "label": "trade-off visibility",
+        "slug": "trade-off-visibility"
+      }
+    },
+    {
+      "id": "person:nora",
+      "type": "Person",
+      "properties": {
+        "name": "Nora",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:scott-bessent",
+      "type": "Person",
+      "properties": {
+        "name": "Scott Bessent",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
+      "type": "MENTIONS",
       "from": "topic:macro-policy",
-      "to": "episode:ep-8aa4d883afa10fa4",
-      "type": "MENTIONS"
+      "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
-      "from": "topic:risk-management",
-      "to": "episode:ep-8aa4d883afa10fa4",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:reliability",
-      "to": "episode:ep-8aa4d883afa10fa4",
-      "type": "MENTIONS"
+      "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
-      "from": "topic:systems-thinking",
-      "to": "episode:ep-8aa4d883afa10fa4",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
       "type": "MENTIONS",
@@ -27,195 +167,55 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:expectations-reliability",
+      "from": "topic:expectation-reliability",
       "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:macro-policy-tools",
+      "from": "topic:macro-policy-tool",
       "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:operational-insight",
+      "from": "topic:insight-operational",
       "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:platform-adoption",
+      "from": "topic:adoption-platform",
       "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:regime-change-risk",
+      "from": "topic:change-regime-risk",
       "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:risk-articulation",
+      "from": "topic:articulation-risk",
       "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:trade-off-visibility",
+      "from": "topic:off-trade-visibility",
       "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
+      "type": "MENTIONS",
       "from": "person:nora",
-      "to": "episode:ep-8aa4d883afa10fa4",
-      "type": "MENTIONS"
+      "to": "episode:ep-8aa4d883afa10fa4"
     },
     {
+      "type": "MENTIONS",
       "from": "person:scott-bessent",
-      "to": "episode:ep-8aa4d883afa10fa4",
-      "type": "MENTIONS"
+      "to": "episode:ep-8aa4d883afa10fa4"
     }
   ],
-  "extraction": {
-    "extracted_at": "2025-02-28T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p05_e03.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-8aa4d883afa10fa4",
-      "properties": {
-        "title": "The Bessent Tape",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p05",
-        "feed_id": "p05",
-        "published_at": "2025-02-28T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:macro-policy",
-      "properties": {
-        "label": "macro policy",
-        "slug": "macro-policy"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:reliability",
-      "properties": {
-        "label": "reliability",
-        "slug": "reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:systems-thinking",
-      "properties": {
-        "label": "systems thinking",
-        "slug": "systems-thinking"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:currency-intervention",
-      "properties": {
-        "label": "currency intervention",
-        "slug": "currency-intervention"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:expectations-reliability",
-      "properties": {
-        "label": "expectations reliability",
-        "slug": "expectations-reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:macro-policy-tools",
-      "properties": {
-        "label": "macro policy tools",
-        "slug": "macro-policy-tools"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:operational-insight",
-      "properties": {
-        "label": "operational insight",
-        "slug": "operational-insight"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:platform-adoption",
-      "properties": {
-        "label": "platform adoption",
-        "slug": "platform-adoption"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:regime-change-risk",
-      "properties": {
-        "label": "regime change risk",
-        "slug": "regime-change-risk"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-articulation",
-      "properties": {
-        "label": "risk articulation",
-        "slug": "risk-articulation"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:trade-off-visibility",
-      "properties": {
-        "label": "trade off visibility",
-        "slug": "trade-off-visibility"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:nora",
-      "properties": {
-        "name": "Nora",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:scott-bessent",
-      "properties": {
-        "name": "Scott Bessent",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-8aa4d883afa10fa4",
   "content_type": "podcast_episode"
 }

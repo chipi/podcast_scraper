@@ -1,38 +1,186 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2026-01-05T00:00:00",
+    "document_ref": "transcripts/p08_e04.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-d428e906f5affc60",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Corrections, Trust, and the Long Game",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p08",
+        "feed_id": "p08",
+        "published_at": "2026-01-05T00:00:00"
+      }
+    },
+    {
+      "id": "topic:reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "reliability",
+        "slug": "reliability"
+      }
+    },
+    {
+      "id": "topic:correction-policy",
+      "type": "Topic",
+      "properties": {
+        "label": "corrections policy",
+        "slug": "corrections-policy"
+      }
+    },
+    {
+      "id": "topic:journalism",
+      "type": "Topic",
+      "properties": {
+        "label": "journalism",
+        "slug": "journalism"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:as-correction-reliability-signal",
+      "type": "Topic",
+      "properties": {
+        "label": "correction as reliability signal",
+        "slug": "correction-as-reliability-signal"
+      }
+    },
+    {
+      "id": "topic:decision-making-uncertainty-under",
+      "type": "Topic",
+      "properties": {
+        "label": "decision-making under uncertainty",
+        "slug": "decision-making-under-uncertainty"
+      }
+    },
+    {
+      "id": "topic:development-driven-feedback",
+      "type": "Topic",
+      "properties": {
+        "label": "feedback-driven development",
+        "slug": "feedback-driven-development"
+      }
+    },
+    {
+      "id": "topic:iteration-over-reconstruction",
+      "type": "Topic",
+      "properties": {
+        "label": "iteration over reconstruction",
+        "slug": "iteration-over-reconstruction"
+      }
+    },
+    {
+      "id": "topic:design-long-system-term",
+      "type": "Topic",
+      "properties": {
+        "label": "long-term system design",
+        "slug": "long-term-system-design"
+      }
+    },
+    {
+      "id": "topic:failure-management-public",
+      "type": "Topic",
+      "properties": {
+        "label": "public failure management",
+        "slug": "public-failure-management"
+      }
+    },
+    {
+      "id": "topic:from-rebuilding-scratch",
+      "type": "Topic",
+      "properties": {
+        "label": "rebuilding from scratch",
+        "slug": "rebuilding-from-scratch"
+      }
+    },
+    {
+      "id": "topic:being-public-risk-wrong",
+      "type": "Topic",
+      "properties": {
+        "label": "risk of being wrong in public",
+        "slug": "risk-of-being-wrong-in-public"
+      }
+    },
+    {
+      "id": "topic:public-system-trust",
+      "type": "Topic",
+      "properties": {
+        "label": "trust in public systems",
+        "slug": "trust-in-public-systems"
+      }
+    },
+    {
+      "id": "topic:reliability-underrated",
+      "type": "Topic",
+      "properties": {
+        "label": "underrated reliability",
+        "slug": "underrated-reliability"
+      }
+    },
+    {
+      "id": "person:a-correspondent",
+      "type": "Person",
+      "properties": {
+        "name": "A. correspondent",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:renee-montagne-park",
+      "type": "Person",
+      "properties": {
+        "name": "Renee Montagne-Park",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
+      "type": "MENTIONS",
       "from": "topic:reliability",
-      "to": "episode:ep-d428e906f5affc60",
-      "type": "MENTIONS"
+      "to": "episode:ep-d428e906f5affc60"
     },
     {
-      "from": "topic:corrections-policy",
-      "to": "episode:ep-d428e906f5affc60",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:correction-policy",
+      "to": "episode:ep-d428e906f5affc60"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:journalism",
-      "to": "episode:ep-d428e906f5affc60",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:risk-management",
-      "to": "episode:ep-d428e906f5affc60",
-      "type": "MENTIONS"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:correction-as-reliability-signal",
       "to": "episode:ep-d428e906f5affc60"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:decision-making-under-uncertainty",
+      "from": "topic:management-risk",
       "to": "episode:ep-d428e906f5affc60"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:feedback-driven-development",
+      "from": "topic:as-correction-reliability-signal",
+      "to": "episode:ep-d428e906f5affc60"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:decision-making-uncertainty-under",
+      "to": "episode:ep-d428e906f5affc60"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:development-driven-feedback",
       "to": "episode:ep-d428e906f5affc60"
     },
     {
@@ -42,193 +190,45 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:long-term-system-design",
+      "from": "topic:design-long-system-term",
       "to": "episode:ep-d428e906f5affc60"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:public-failure-management",
+      "from": "topic:failure-management-public",
       "to": "episode:ep-d428e906f5affc60"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:rebuilding-from-scratch",
+      "from": "topic:from-rebuilding-scratch",
       "to": "episode:ep-d428e906f5affc60"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:risk-of-being-wrong-in-public",
+      "from": "topic:being-public-risk-wrong",
       "to": "episode:ep-d428e906f5affc60"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:trust-in-public-systems",
+      "from": "topic:public-system-trust",
       "to": "episode:ep-d428e906f5affc60"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:underrated-reliability",
+      "from": "topic:reliability-underrated",
       "to": "episode:ep-d428e906f5affc60"
     },
     {
+      "type": "MENTIONS",
       "from": "person:a-correspondent",
-      "to": "episode:ep-d428e906f5affc60",
-      "type": "MENTIONS"
+      "to": "episode:ep-d428e906f5affc60"
     },
     {
+      "type": "MENTIONS",
       "from": "person:renee-montagne-park",
-      "to": "episode:ep-d428e906f5affc60",
-      "type": "MENTIONS"
+      "to": "episode:ep-d428e906f5affc60"
     }
   ],
-  "extraction": {
-    "extracted_at": "2026-01-05T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p08_e04.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-d428e906f5affc60",
-      "properties": {
-        "title": "Corrections, Trust, and the Long Game",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p08",
-        "feed_id": "p08",
-        "published_at": "2026-01-05T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:reliability",
-      "properties": {
-        "label": "reliability",
-        "slug": "reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:corrections-policy",
-      "properties": {
-        "label": "corrections policy",
-        "slug": "corrections-policy"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:journalism",
-      "properties": {
-        "label": "journalism",
-        "slug": "journalism"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:correction-as-reliability-signal",
-      "properties": {
-        "label": "correction as reliability signal",
-        "slug": "correction-as-reliability-signal"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:decision-making-under-uncertainty",
-      "properties": {
-        "label": "decision making under uncertainty",
-        "slug": "decision-making-under-uncertainty"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:feedback-driven-development",
-      "properties": {
-        "label": "feedback driven development",
-        "slug": "feedback-driven-development"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:iteration-over-reconstruction",
-      "properties": {
-        "label": "iteration over reconstruction",
-        "slug": "iteration-over-reconstruction"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:long-term-system-design",
-      "properties": {
-        "label": "long term system design",
-        "slug": "long-term-system-design"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:public-failure-management",
-      "properties": {
-        "label": "public failure management",
-        "slug": "public-failure-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:rebuilding-from-scratch",
-      "properties": {
-        "label": "rebuilding from scratch",
-        "slug": "rebuilding-from-scratch"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-of-being-wrong-in-public",
-      "properties": {
-        "label": "risk of being wrong in public",
-        "slug": "risk-of-being-wrong-in-public"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:trust-in-public-systems",
-      "properties": {
-        "label": "trust in public systems",
-        "slug": "trust-in-public-systems"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:underrated-reliability",
-      "properties": {
-        "label": "underrated reliability",
-        "slug": "underrated-reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:a-correspondent",
-      "properties": {
-        "name": "A. correspondent",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:renee-montagne-park",
-      "properties": {
-        "name": "Renee Montagne-Park",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-d428e906f5affc60",
   "content_type": "podcast_episode"
 }

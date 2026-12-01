@@ -27,7 +27,7 @@
       }
     },
     {
-      "id": "topic:shared-bike-chaos",
+      "id": "topic:bike-chao-shared",
       "type": "Topic",
       "properties": {
         "label": "shared bike chaos",
@@ -45,7 +45,7 @@
       }
     },
     {
-      "id": "topic:parking-zone-enforcement",
+      "id": "topic:enforcement-parking-zone",
       "type": "Topic",
       "properties": {
         "label": "parking zone enforcement",
@@ -54,7 +54,7 @@
       }
     },
     {
-      "id": "topic:real-name-registration",
+      "id": "topic:name-real-registration",
       "type": "Topic",
       "properties": {
         "label": "real name registration",
@@ -63,7 +63,7 @@
       }
     },
     {
-      "id": "topic:user-behavior-tracking",
+      "id": "topic:behavior-tracking-user",
       "type": "Topic",
       "properties": {
         "label": "user behavior tracking",
@@ -72,7 +72,7 @@
       }
     },
     {
-      "id": "topic:staff-training-and-oversight",
+      "id": "topic:oversight-staff-training",
       "type": "Topic",
       "properties": {
         "label": "staff training and oversight",
@@ -81,7 +81,7 @@
       }
     },
     {
-      "id": "topic:bicycle-safety-standards",
+      "id": "topic:bicycle-safety-standard",
       "type": "Topic",
       "properties": {
         "label": "bicycle safety standards",
@@ -90,7 +90,7 @@
       }
     },
     {
-      "id": "topic:smart-terminal-integration",
+      "id": "topic:integration-smart-terminal",
       "type": "Topic",
       "properties": {
         "label": "smart terminal integration",
@@ -99,7 +99,7 @@
       }
     },
     {
-      "id": "topic:data-collection-and-privacy",
+      "id": "topic:collection-data-privacy",
       "type": "Topic",
       "properties": {
         "label": "data collection and privacy",
@@ -245,7 +245,7 @@
       "properties": {}
     },
     {
-      "from": "topic:shared-bike-chaos",
+      "from": "topic:bike-chao-shared",
       "to": "episode:1_2766044",
       "type": "MENTIONS",
       "properties": {}
@@ -257,43 +257,43 @@
       "properties": {}
     },
     {
-      "from": "topic:parking-zone-enforcement",
+      "from": "topic:enforcement-parking-zone",
       "to": "episode:1_2766044",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:real-name-registration",
+      "from": "topic:name-real-registration",
       "to": "episode:1_2766044",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:user-behavior-tracking",
+      "from": "topic:behavior-tracking-user",
       "to": "episode:1_2766044",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:staff-training-and-oversight",
+      "from": "topic:oversight-staff-training",
       "to": "episode:1_2766044",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:bicycle-safety-standards",
+      "from": "topic:bicycle-safety-standard",
       "to": "episode:1_2766044",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:smart-terminal-integration",
+      "from": "topic:integration-smart-terminal",
       "to": "episode:1_2766044",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:data-collection-and-privacy",
+      "from": "topic:collection-data-privacy",
       "to": "episode:1_2766044",
       "type": "MENTIONS",
       "properties": {}

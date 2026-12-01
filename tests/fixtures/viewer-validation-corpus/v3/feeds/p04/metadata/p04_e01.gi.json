@@ -2,7 +2,7 @@
   "edges": [
     {
       "from": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
-      "to": "topic:underwater-photography",
+      "to": "topic:photography-underwater",
       "type": "MENTIONS"
     },
     {
@@ -12,7 +12,7 @@
     },
     {
       "from": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
-      "to": "topic:strobe-lighting",
+      "to": "topic:lighting-strobe",
       "type": "MENTIONS"
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "from": "episode:09ead36d-954f-5cbb-ae3f-6f0d5985233d",
-      "to": "topic:science-research",
+      "to": "topic:research-science",
       "type": "MENTIONS"
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "from": "insight:c63634b4b198dfe1",
-      "to": "topic:underwater-photography",
+      "to": "topic:photography-underwater",
       "type": "ABOUT"
     },
     {
@@ -141,7 +141,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:underwater-photography",
+      "id": "topic:photography-underwater",
       "properties": {
         "label": "underwater photography"
       },
@@ -155,7 +155,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:strobe-lighting",
+      "id": "topic:lighting-strobe",
       "properties": {
         "label": "strobe lighting"
       },
@@ -176,7 +176,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research"
       },

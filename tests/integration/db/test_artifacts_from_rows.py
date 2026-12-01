@@ -10,6 +10,7 @@ Source node, no HAS_ITEM edge and no edge ``properties``, and ``published_at`` w
 from __future__ import annotations
 
 import json
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -28,6 +29,38 @@ TRIM_0027 = (
     "UPDATE {table} SET props = props - 'role' - 'slug' - "
     "(CASE WHEN props->>'name' = props->>'label' THEN 'name' ELSE '' END)"
 )
+
+
+#: Why corpus_0027's cases run on legacy topics (database, 2026-12-01): 0027 runs at schema head on
+#: empty corpus tables, before any import (the cut-over's ``db upgrade``, then ``import-corpus``), so
+#: it never meets a CADR-003 id. Its trim drops every ``slug``; the importer's ``stored_node_props``
+#: keeps one that differs from the id's tail, and the rebuild cases below test that kept slug.
+
+
+def _legacy_topic_ids(kg: Dict[str, Any]) -> Dict[str, Any]:
+    """``kg`` with each Topic's id its plain slug (``topic:`` + ``slug``), as before CADR-003."""
+    legacy = {
+        n["id"]: f"topic:{n['properties']['slug']}"
+        for n in kg["nodes"]
+        if n["type"] == "Topic" and (n.get("properties") or {}).get("slug")
+    }
+    text = json.dumps(kg)
+    for new, old in legacy.items():
+        text = text.replace(json.dumps(new), json.dumps(old))
+    return json.loads(text)
+
+
+def _legacy_topic_slugs(corpus: Path, into: Path) -> Path:
+    """A copy of ``corpus`` whose Topic nodes hold their id's tail as ``slug``: the rows 0027 meets.
+    A merged id has no one legacy id across items, so the slug follows the id, not the reverse."""
+    shutil.copytree(corpus, into)
+    for path in sorted(into.rglob("*.kg.json")):
+        kg = json.loads(path.read_text(encoding="utf-8"))
+        for node in kg["nodes"]:
+            if node.get("type") == "Topic" and "slug" in (node.get("properties") or {}):
+                node["properties"]["slug"] = node["id"].partition(":")[2]
+        path.write_text(json.dumps(kg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return into
 
 
 def _untrimmed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -138,7 +171,8 @@ def test_every_props_reader_serves_the_same_after_corpus_0027_trims_the_props(
     from tests._database import worker_database_url
 
     _untrimmed(monkeypatch)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    corpus = _legacy_topic_slugs(APP_VALIDATION_CORPUS, tmp_path / "legacy-topics")
+    catalog_cache.cached_catalog(corpus)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         rows = [r for r in catalog_cache.cached_catalog(tmp_path / "none") if r.kg_relative_path]
@@ -322,6 +356,8 @@ def test_a_news_byline_and_publisher_rebuilt_from_rows_are_the_files(trimmed: bo
     ``PARTICIPATES_IN`` edge. Compared by entity node: a news file's Source node and
     ``PUBLISHED_BY`` edge are ``news/graph.py``'s, which this rebuild does not serve."""
     kg = json.loads((PROD_SHAPE / "news_byline.kg.json").read_text(encoding="utf-8"))
+    if trimmed:
+        kg = _legacy_topic_ids(kg)
     written, rebuilt, _, _ = _imported_and_rebuilt(kg, f"news-{trimmed}", trimmed=trimmed)
     assert dict(written.unstored) == {"PUBLISHED_BY": 1}
     assert rebuilt is not None
@@ -347,6 +383,8 @@ def test_a_prod_kg_imported_and_rebuilt_from_rows_is_its_file(name: str, trimmed
     the UTC date too (``catalog_rows._publish_date``). With ``trimmed``, the props are as
     corpus_0027 leaves them and the rest is rebuilt (``kg_node_properties``)."""
     kg = json.loads((PROD_SHAPE / f"{name}.kg.json").read_text(encoding="utf-8"))
+    if trimmed:
+        kg = _legacy_topic_ids(kg)
     item, source = kg["nodes"][0], kg["nodes"][1]
     assert (item["type"], source["type"]) == ("ContentItem", "Source")
     written, rebuilt, published, _ = _imported_and_rebuilt(kg, name, trimmed=trimmed)

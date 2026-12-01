@@ -1,7 +1,7 @@
 {
   "edges": [
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:a6d9a4a0-6c21-5c3e-ba1f-3fb5fdb79207",
       "type": "MENTIONS"
     },
@@ -11,7 +11,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:a6d9a4a0-6c21-5c3e-ba1f-3fb5fdb79207",
       "type": "MENTIONS"
     },
@@ -26,7 +26,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:business-markets",
+      "from": "topic:business-market",
       "to": "episode:a6d9a4a0-6c21-5c3e-ba1f-3fb5fdb79207",
       "type": "MENTIONS"
     }
@@ -50,7 +50,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -66,7 +66,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets",
         "slug": "business-markets"

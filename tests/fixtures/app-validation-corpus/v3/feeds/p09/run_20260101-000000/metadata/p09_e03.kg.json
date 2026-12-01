@@ -1,23 +1,147 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2026-01-07T00:00:00",
+    "document_ref": "transcripts/p09_e03.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-919c77e84ad37664",
+      "type": "ContentItem",
+      "properties": {
+        "title": "When the Severe Garble Bites",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p09",
+        "feed_id": "p09",
+        "published_at": "2026-01-07T00:00:00"
+      }
+    },
+    {
+      "id": "topic:labor-market",
+      "type": "Topic",
+      "properties": {
+        "label": "labor markets",
+        "slug": "labor-markets"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:system-thinking",
+      "type": "Topic",
+      "properties": {
+        "label": "systems thinking",
+        "slug": "systems-thinking"
+      }
+    },
+    {
+      "id": "topic:bloomberg-caveat-data",
+      "type": "Topic",
+      "properties": {
+        "label": "bloomberg data caveats",
+        "slug": "bloomberg-data-caveats"
+      }
+    },
+    {
+      "id": "topic:data-reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "data reliability",
+        "slug": "data-reliability"
+      }
+    },
+    {
+      "id": "topic:data-integration-ipcc",
+      "type": "Topic",
+      "properties": {
+        "label": "ipcc data integration",
+        "slug": "ipcc-data-integration"
+      }
+    },
+    {
+      "id": "topic:iterative-learning",
+      "type": "Topic",
+      "properties": {
+        "label": "iterative learning",
+        "slug": "iterative-learning"
+      }
+    },
+    {
+      "id": "topic:dynamic-labor-market",
+      "type": "Topic",
+      "properties": {
+        "label": "labor market dynamics",
+        "slug": "labor-market-dynamics"
+      }
+    },
+    {
+      "id": "topic:abstraction-macroeconomic",
+      "type": "Topic",
+      "properties": {
+        "label": "macroeconomic abstraction",
+        "slug": "macroeconomic-abstraction"
+      }
+    },
+    {
+      "id": "topic:model-rebuilding",
+      "type": "Topic",
+      "properties": {
+        "label": "model rebuilding",
+        "slug": "model-rebuilding"
+      }
+    },
+    {
+      "id": "topic:level-portfolio-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "portfolio-level risk",
+        "slug": "portfolio-level-risk"
+      }
+    },
+    {
+      "id": "person:sam",
+      "type": "Person",
+      "properties": {
+        "name": "Sam",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:skanda-amarnath",
+      "type": "Person",
+      "properties": {
+        "name": "Skanda Amarnath",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
-      "from": "topic:labor-markets",
-      "to": "episode:ep-919c77e84ad37664",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:risk-management",
-      "to": "episode:ep-919c77e84ad37664",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:systems-thinking",
-      "to": "episode:ep-919c77e84ad37664",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:labor-market",
+      "to": "episode:ep-919c77e84ad37664"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:bloomberg-data-caveats",
+      "from": "topic:management-risk",
+      "to": "episode:ep-919c77e84ad37664"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-919c77e84ad37664"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:bloomberg-caveat-data",
       "to": "episode:ep-919c77e84ad37664"
     },
     {
@@ -27,7 +151,7 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:ipcc-data-integration",
+      "from": "topic:data-integration-ipcc",
       "to": "episode:ep-919c77e84ad37664"
     },
     {
@@ -37,12 +161,12 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:labor-market-dynamics",
+      "from": "topic:dynamic-labor-market",
       "to": "episode:ep-919c77e84ad37664"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:macroeconomic-abstraction",
+      "from": "topic:abstraction-macroeconomic",
       "to": "episode:ep-919c77e84ad37664"
     },
     {
@@ -52,144 +176,20 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:portfolio-level-risk",
+      "from": "topic:level-portfolio-risk",
       "to": "episode:ep-919c77e84ad37664"
     },
     {
+      "type": "MENTIONS",
       "from": "person:sam",
-      "to": "episode:ep-919c77e84ad37664",
-      "type": "MENTIONS"
+      "to": "episode:ep-919c77e84ad37664"
     },
     {
+      "type": "MENTIONS",
       "from": "person:skanda-amarnath",
-      "to": "episode:ep-919c77e84ad37664",
-      "type": "MENTIONS"
+      "to": "episode:ep-919c77e84ad37664"
     }
   ],
-  "extraction": {
-    "extracted_at": "2026-01-07T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p09_e03.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-919c77e84ad37664",
-      "properties": {
-        "title": "When the Severe Garble Bites",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p09",
-        "feed_id": "p09",
-        "published_at": "2026-01-07T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:labor-markets",
-      "properties": {
-        "label": "labor markets",
-        "slug": "labor-markets"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:systems-thinking",
-      "properties": {
-        "label": "systems thinking",
-        "slug": "systems-thinking"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:bloomberg-data-caveats",
-      "properties": {
-        "label": "bloomberg data caveats",
-        "slug": "bloomberg-data-caveats"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:data-reliability",
-      "properties": {
-        "label": "data reliability",
-        "slug": "data-reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:ipcc-data-integration",
-      "properties": {
-        "label": "ipcc data integration",
-        "slug": "ipcc-data-integration"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:iterative-learning",
-      "properties": {
-        "label": "iterative learning",
-        "slug": "iterative-learning"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:labor-market-dynamics",
-      "properties": {
-        "label": "labor market dynamics",
-        "slug": "labor-market-dynamics"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:macroeconomic-abstraction",
-      "properties": {
-        "label": "macroeconomic abstraction",
-        "slug": "macroeconomic-abstraction"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:model-rebuilding",
-      "properties": {
-        "label": "model rebuilding",
-        "slug": "model-rebuilding"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:portfolio-level-risk",
-      "properties": {
-        "label": "portfolio level risk",
-        "slug": "portfolio-level-risk"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:sam",
-      "properties": {
-        "name": "Sam",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:skanda-amarnath",
-      "properties": {
-        "name": "Skanda Amarnath",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-919c77e84ad37664",
   "content_type": "podcast_episode"
 }

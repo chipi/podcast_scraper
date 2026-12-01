@@ -1,43 +1,175 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2024-12-29T00:00:00",
+    "document_ref": "transcripts/p02_e04.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-18ede6ffbd63f18f",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Reliability Is a Systems Property",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p02",
+        "feed_id": "p02",
+        "published_at": "2024-12-29T00:00:00"
+      }
+    },
+    {
+      "id": "topic:system-thinking",
+      "type": "Topic",
+      "properties": {
+        "label": "systems thinking",
+        "slug": "systems-thinking"
+      }
+    },
+    {
+      "id": "topic:incident-response",
+      "type": "Topic",
+      "properties": {
+        "label": "incident response",
+        "slug": "incident-response"
+      }
+    },
+    {
+      "id": "topic:reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "reliability",
+        "slug": "reliability"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:bet-correlated",
+      "type": "Topic",
+      "properties": {
+        "label": "correlated bets",
+        "slug": "correlated-bets"
+      }
+    },
+    {
+      "id": "topic:designing-resilience",
+      "type": "Topic",
+      "properties": {
+        "label": "designing for resilience",
+        "slug": "designing-for-resilience"
+      }
+    },
+    {
+      "id": "topic:failure-interaction",
+      "type": "Topic",
+      "properties": {
+        "label": "failure interactions",
+        "slug": "failure-interactions"
+      }
+    },
+    {
+      "id": "topic:incident-pattern",
+      "type": "Topic",
+      "properties": {
+        "label": "incident patterns",
+        "slug": "incident-patterns"
+      }
+    },
+    {
+      "id": "topic:observability",
+      "type": "Topic",
+      "properties": {
+        "label": "observability",
+        "slug": "observability"
+      }
+    },
+    {
+      "id": "topic:production-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "production risk",
+        "slug": "production-risk"
+      }
+    },
+    {
+      "id": "topic:as-property-reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "reliability as property",
+        "slug": "reliability-as-property"
+      }
+    },
+    {
+      "id": "topic:naming-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk naming",
+        "slug": "risk-naming"
+      }
+    },
+    {
+      "id": "person:ethan",
+      "type": "Person",
+      "properties": {
+        "name": "Ethan",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:priya-nair",
+      "type": "Person",
+      "properties": {
+        "name": "Priya Nair",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
-      "from": "topic:systems-thinking",
-      "to": "episode:ep-18ede6ffbd63f18f",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-18ede6ffbd63f18f"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:incident-response",
-      "to": "episode:ep-18ede6ffbd63f18f",
-      "type": "MENTIONS"
+      "to": "episode:ep-18ede6ffbd63f18f"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:reliability",
-      "to": "episode:ep-18ede6ffbd63f18f",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:risk-management",
-      "to": "episode:ep-18ede6ffbd63f18f",
-      "type": "MENTIONS"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:correlated-bets",
       "to": "episode:ep-18ede6ffbd63f18f"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:designing-for-resilience",
+      "from": "topic:management-risk",
       "to": "episode:ep-18ede6ffbd63f18f"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:failure-interactions",
+      "from": "topic:bet-correlated",
       "to": "episode:ep-18ede6ffbd63f18f"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:incident-patterns",
+      "from": "topic:designing-resilience",
+      "to": "episode:ep-18ede6ffbd63f18f"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:failure-interaction",
+      "to": "episode:ep-18ede6ffbd63f18f"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:incident-pattern",
       "to": "episode:ep-18ede6ffbd63f18f"
     },
     {
@@ -52,157 +184,25 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:reliability-as-property",
+      "from": "topic:as-property-reliability",
       "to": "episode:ep-18ede6ffbd63f18f"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:risk-naming",
+      "from": "topic:naming-risk",
       "to": "episode:ep-18ede6ffbd63f18f"
     },
     {
+      "type": "MENTIONS",
       "from": "person:ethan",
-      "to": "episode:ep-18ede6ffbd63f18f",
-      "type": "MENTIONS"
+      "to": "episode:ep-18ede6ffbd63f18f"
     },
     {
+      "type": "MENTIONS",
       "from": "person:priya-nair",
-      "to": "episode:ep-18ede6ffbd63f18f",
-      "type": "MENTIONS"
+      "to": "episode:ep-18ede6ffbd63f18f"
     }
   ],
-  "extraction": {
-    "extracted_at": "2024-12-29T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p02_e04.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-18ede6ffbd63f18f",
-      "properties": {
-        "title": "Reliability Is a Systems Property",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p02",
-        "feed_id": "p02",
-        "published_at": "2024-12-29T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:systems-thinking",
-      "properties": {
-        "label": "systems thinking",
-        "slug": "systems-thinking"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:incident-response",
-      "properties": {
-        "label": "incident response",
-        "slug": "incident-response"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:reliability",
-      "properties": {
-        "label": "reliability",
-        "slug": "reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:correlated-bets",
-      "properties": {
-        "label": "correlated bets",
-        "slug": "correlated-bets"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:designing-for-resilience",
-      "properties": {
-        "label": "designing for resilience",
-        "slug": "designing-for-resilience"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:failure-interactions",
-      "properties": {
-        "label": "failure interactions",
-        "slug": "failure-interactions"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:incident-patterns",
-      "properties": {
-        "label": "incident patterns",
-        "slug": "incident-patterns"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:observability",
-      "properties": {
-        "label": "observability",
-        "slug": "observability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:production-risk",
-      "properties": {
-        "label": "production risk",
-        "slug": "production-risk"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:reliability-as-property",
-      "properties": {
-        "label": "reliability as property",
-        "slug": "reliability-as-property"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-naming",
-      "properties": {
-        "label": "risk naming",
-        "slug": "risk-naming"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:ethan",
-      "properties": {
-        "name": "Ethan",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:priya-nair",
-      "properties": {
-        "name": "Priya Nair",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-18ede6ffbd63f18f",
   "content_type": "podcast_episode"
 }

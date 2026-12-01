@@ -2,17 +2,17 @@
   "edges": [
     {
       "from": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
-      "to": "topic:labor-markets",
+      "to": "topic:labor-market",
       "type": "MENTIONS"
     },
     {
       "from": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "from": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
-      "to": "topic:business-markets",
+      "to": "topic:business-market",
       "type": "MENTIONS"
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "from": "insight:8f1f33ab14837583",
-      "to": "topic:labor-markets",
+      "to": "topic:labor-market",
       "type": "ABOUT"
     },
     {
@@ -141,21 +141,21 @@
       "type": "Episode"
     },
     {
-      "id": "topic:labor-markets",
+      "id": "topic:labor-market",
       "properties": {
         "label": "labor markets"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
@@ -176,7 +176,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets"
       },

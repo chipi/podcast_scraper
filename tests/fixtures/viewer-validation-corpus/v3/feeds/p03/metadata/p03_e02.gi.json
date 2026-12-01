@@ -2,22 +2,22 @@
   "edges": [
     {
       "from": "episode:254fe2be-b570-592e-84cd-c22cb9e271e9",
-      "to": "topic:marine-biology",
+      "to": "topic:biology-marine",
       "type": "MENTIONS"
     },
     {
       "from": "episode:254fe2be-b570-592e-84cd-c22cb9e271e9",
-      "to": "topic:reef-conservation",
+      "to": "topic:conservation-reef",
       "type": "MENTIONS"
     },
     {
       "from": "episode:254fe2be-b570-592e-84cd-c22cb9e271e9",
-      "to": "topic:soil-erosion",
+      "to": "topic:erosion-soil",
       "type": "MENTIONS"
     },
     {
       "from": "episode:254fe2be-b570-592e-84cd-c22cb9e271e9",
-      "to": "topic:outdoor-activities",
+      "to": "topic:activity-outdoor",
       "type": "MENTIONS"
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "from": "insight:b32ea17e1406a74b",
-      "to": "topic:marine-biology",
+      "to": "topic:biology-marine",
       "type": "ABOUT"
     },
     {
@@ -141,28 +141,28 @@
       "type": "Episode"
     },
     {
-      "id": "topic:marine-biology",
+      "id": "topic:biology-marine",
       "properties": {
         "label": "marine biology"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:reef-conservation",
+      "id": "topic:conservation-reef",
       "properties": {
         "label": "reef conservation"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:outdoor-activities",
+      "id": "topic:activity-outdoor",
       "properties": {
         "label": "outdoor activities"
       },

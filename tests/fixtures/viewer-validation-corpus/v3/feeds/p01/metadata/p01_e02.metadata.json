@@ -10,7 +10,7 @@
       "in_topic_cluster": true,
       "label": "outdoor activities",
       "topic_cluster_compound_id": "tc:outdoor-activities-cluster",
-      "topic_id": "topic:outdoor-activities"
+      "topic_id": "topic:activity-outdoor"
     }
   ],
   "content": {
@@ -81,9 +81,9 @@
   },
   "summary_bullet_graph_topic_ids": [
     "topic:enduro-racing",
-    "topic:soil-erosion",
-    "topic:risk-management",
-    "topic:outdoor-activities",
+    "topic:erosion-soil",
+    "topic:management-risk",
+    "topic:activity-outdoor",
     "topic:gear",
     "topic:technology"
   ],

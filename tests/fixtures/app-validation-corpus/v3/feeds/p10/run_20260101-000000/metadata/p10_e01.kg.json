@@ -1,28 +1,160 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-01-19T00:00:00",
+    "document_ref": "transcripts/p10_e01.txt",
+    "variant": "en"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-7072d2e85dcd5233",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Construyendo Senderos Que Duran",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p10",
+        "feed_id": "p10",
+        "published_at": "2025-01-19T00:00:00"
+      }
+    },
+    {
+      "id": "topic:building-trail",
+      "type": "Topic",
+      "properties": {
+        "label": "trail building",
+        "slug": "trail-building"
+      }
+    },
+    {
+      "id": "topic:erosion-soil",
+      "type": "Topic",
+      "properties": {
+        "label": "soil erosion",
+        "slug": "soil-erosion"
+      }
+    },
+    {
+      "id": "topic:land-stewardship",
+      "type": "Topic",
+      "properties": {
+        "label": "land stewardship",
+        "slug": "land-stewardship"
+      }
+    },
+    {
+      "id": "topic:bank-cut-design",
+      "type": "Topic",
+      "properties": {
+        "label": "cut bank design",
+        "slug": "cut-bank-design"
+      }
+    },
+    {
+      "id": "topic:design-drainage",
+      "type": "Topic",
+      "properties": {
+        "label": "drainage design",
+        "slug": "drainage-design"
+      }
+    },
+    {
+      "id": "topic:excavation-slope",
+      "type": "Topic",
+      "properties": {
+        "label": "excavation slope",
+        "slug": "excavation-slope"
+      }
+    },
+    {
+      "id": "topic:land-management",
+      "type": "Topic",
+      "properties": {
+        "label": "land management",
+        "slug": "land-management"
+      }
+    },
+    {
+      "id": "topic:handmade-machine-made-vs",
+      "type": "Topic",
+      "properties": {
+        "label": "machine-made vs handmade",
+        "slug": "machine-made-vs-handmade"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "topic:soil-structure",
+      "type": "Topic",
+      "properties": {
+        "label": "soil structure",
+        "slug": "soil-structure"
+      }
+    },
+    {
+      "id": "topic:integration-tool",
+      "type": "Topic",
+      "properties": {
+        "label": "tool integration",
+        "slug": "tool-integration"
+      }
+    },
+    {
+      "id": "topic:failure-mode-trail",
+      "type": "Topic",
+      "properties": {
+        "label": "trail failure mode",
+        "slug": "trail-failure-mode"
+      }
+    },
+    {
+      "id": "person:lucia-herrera",
+      "type": "Person",
+      "properties": {
+        "name": "Lucía Herrera",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:javier-benavides",
+      "type": "Person",
+      "properties": {
+        "name": "Javier Benavides",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
-      "from": "topic:trail-building",
-      "to": "episode:ep-7072d2e85dcd5233",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:soil-erosion",
-      "to": "episode:ep-7072d2e85dcd5233",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:land-stewardship",
-      "to": "episode:ep-7072d2e85dcd5233",
-      "type": "MENTIONS"
-    },
-    {
       "type": "MENTIONS",
-      "from": "topic:cut-bank-design",
+      "from": "topic:building-trail",
       "to": "episode:ep-7072d2e85dcd5233"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:drainage-design",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-7072d2e85dcd5233"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:land-stewardship",
+      "to": "episode:ep-7072d2e85dcd5233"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:bank-cut-design",
+      "to": "episode:ep-7072d2e85dcd5233"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:design-drainage",
       "to": "episode:ep-7072d2e85dcd5233"
     },
     {
@@ -37,12 +169,12 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:machine-made-vs-handmade",
+      "from": "topic:handmade-machine-made-vs",
       "to": "episode:ep-7072d2e85dcd5233"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-7072d2e85dcd5233"
     },
     {
@@ -52,157 +184,25 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:tool-integration",
+      "from": "topic:integration-tool",
       "to": "episode:ep-7072d2e85dcd5233"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:trail-failure-mode",
+      "from": "topic:failure-mode-trail",
       "to": "episode:ep-7072d2e85dcd5233"
     },
     {
+      "type": "MENTIONS",
       "from": "person:lucia-herrera",
-      "to": "episode:ep-7072d2e85dcd5233",
-      "type": "MENTIONS"
+      "to": "episode:ep-7072d2e85dcd5233"
     },
     {
+      "type": "MENTIONS",
       "from": "person:javier-benavides",
-      "to": "episode:ep-7072d2e85dcd5233",
-      "type": "MENTIONS"
+      "to": "episode:ep-7072d2e85dcd5233"
     }
   ],
-  "extraction": {
-    "extracted_at": "2025-01-19T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p10_e01.txt",
-    "variant": "en"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-7072d2e85dcd5233",
-      "properties": {
-        "title": "Construyendo Senderos Que Duran",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p10",
-        "feed_id": "p10",
-        "published_at": "2025-01-19T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:trail-building",
-      "properties": {
-        "label": "trail building",
-        "slug": "trail-building"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:soil-erosion",
-      "properties": {
-        "label": "soil erosion",
-        "slug": "soil-erosion"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:land-stewardship",
-      "properties": {
-        "label": "land stewardship",
-        "slug": "land-stewardship"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:cut-bank-design",
-      "properties": {
-        "label": "cut bank design",
-        "slug": "cut-bank-design"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:drainage-design",
-      "properties": {
-        "label": "drainage design",
-        "slug": "drainage-design"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:excavation-slope",
-      "properties": {
-        "label": "excavation slope",
-        "slug": "excavation-slope"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:land-management",
-      "properties": {
-        "label": "land management",
-        "slug": "land-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:machine-made-vs-handmade",
-      "properties": {
-        "label": "machine made vs handmade",
-        "slug": "machine-made-vs-handmade"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:soil-structure",
-      "properties": {
-        "label": "soil structure",
-        "slug": "soil-structure"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:tool-integration",
-      "properties": {
-        "label": "tool integration",
-        "slug": "tool-integration"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:trail-failure-mode",
-      "properties": {
-        "label": "trail failure mode",
-        "slug": "trail-failure-mode"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:lucia-herrera",
-      "properties": {
-        "name": "Lucía Herrera",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:javier-benavides",
-      "properties": {
-        "name": "Javier Benavides",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-7072d2e85dcd5233",
   "content_type": "podcast_episode"
 }

@@ -31,7 +31,7 @@
       }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "type": "Topic",
       "properties": {
         "label": "Risk Management",
@@ -47,7 +47,7 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "item:news_article:772f365b10f0cb5aeae2"
     }
   ]

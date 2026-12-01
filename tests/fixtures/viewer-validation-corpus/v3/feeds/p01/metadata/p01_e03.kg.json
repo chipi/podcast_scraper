@@ -1,7 +1,7 @@
 {
   "edges": [
     {
-      "from": "topic:drivetrain-mechanics",
+      "from": "topic:drivetrain-mechanic",
       "to": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
       "type": "MENTIONS"
     },
@@ -11,12 +11,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:outdoor-activities",
+      "from": "topic:activity-outdoor",
       "to": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
       "type": "MENTIONS"
     },
@@ -26,7 +26,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:business-markets",
+      "from": "topic:business-market",
       "to": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
       "type": "MENTIONS"
     }
@@ -50,7 +50,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:drivetrain-mechanics",
+      "id": "topic:drivetrain-mechanic",
       "properties": {
         "label": "drivetrain mechanics",
         "slug": "drivetrain-mechanics"
@@ -66,7 +66,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -74,7 +74,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:outdoor-activities",
+      "id": "topic:activity-outdoor",
       "properties": {
         "label": "outdoor activities",
         "slug": "outdoor-activities"
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets",
         "slug": "business-markets"

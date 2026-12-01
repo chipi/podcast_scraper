@@ -7,7 +7,7 @@
     },
     {
       "from": "episode:1c0614c2-9f65-5fd5-9340-ab8c6059d014",
-      "to": "topic:newsroom-operations",
+      "to": "topic:newsroom-operation",
       "type": "MENTIONS"
     },
     {
@@ -32,7 +32,7 @@
     },
     {
       "from": "episode:1c0614c2-9f65-5fd5-9340-ab8c6059d014",
-      "to": "topic:business-markets",
+      "to": "topic:business-market",
       "type": "MENTIONS"
     },
     {
@@ -148,7 +148,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:newsroom-operations",
+      "id": "topic:newsroom-operation",
       "properties": {
         "label": "newsroom operations"
       },
@@ -183,7 +183,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets"
       },

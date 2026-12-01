@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:wreck-diving",
+      "from": "topic:diving-wreck",
       "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     },
@@ -12,7 +12,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
       "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     },
@@ -22,7 +22,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:dan-safety-stops",
+      "from": "topic:dan-safety-stop",
       "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     },
@@ -32,7 +32,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:eroded-wreck-sites",
+      "from": "topic:eroded-site-wreck",
       "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     },
@@ -42,27 +42,27 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:planning-and-navigation",
+      "from": "topic:navigation-planning",
       "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:silt-out-risk",
+      "from": "topic:out-risk-silt",
       "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:soil-erosion-impact",
+      "from": "topic:erosion-impact-soil",
       "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:technology-integration",
+      "from": "topic:integration-technology",
       "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:wreck-penetration-planning",
+      "from": "topic:penetration-planning-wreck",
       "to": "episode:ep-2a703b6f57d9020f",
       "type": "MENTIONS"
     }
@@ -87,7 +87,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:wreck-diving",
+      "id": "topic:diving-wreck",
       "properties": {
         "label": "wreck diving",
         "slug": "wreck-diving"
@@ -103,7 +103,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
@@ -119,7 +119,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:dan-safety-stops",
+      "id": "topic:dan-safety-stop",
       "properties": {
         "label": "dan safety stops",
         "slug": "dan-safety-stops"
@@ -135,7 +135,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:eroded-wreck-sites",
+      "id": "topic:eroded-site-wreck",
       "properties": {
         "label": "eroded wreck sites",
         "slug": "eroded-wreck-sites"
@@ -151,7 +151,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:planning-and-navigation",
+      "id": "topic:navigation-planning",
       "properties": {
         "label": "planning and navigation",
         "slug": "planning-and-navigation"
@@ -159,15 +159,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:silt-out-risk",
+      "id": "topic:out-risk-silt",
       "properties": {
-        "label": "silt out risk",
+        "label": "silt-out risk",
         "slug": "silt-out-risk"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion-impact",
+      "id": "topic:erosion-impact-soil",
       "properties": {
         "label": "soil erosion impact",
         "slug": "soil-erosion-impact"
@@ -175,7 +175,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:technology-integration",
+      "id": "topic:integration-technology",
       "properties": {
         "label": "technology integration",
         "slug": "technology-integration"
@@ -183,7 +183,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:wreck-penetration-planning",
+      "id": "topic:penetration-planning-wreck",
       "properties": {
         "label": "wreck penetration planning",
         "slug": "wreck-penetration-planning"

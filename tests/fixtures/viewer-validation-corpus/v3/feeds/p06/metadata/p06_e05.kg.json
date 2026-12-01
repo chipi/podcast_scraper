@@ -1,12 +1,12 @@
 {
   "edges": [
     {
-      "from": "topic:edge-cases",
+      "from": "topic:cas-edge",
       "to": "episode:70b6d4cd-5f59-5606-a432-48ecc739bb4f",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:stage-directions",
+      "from": "topic:direction-stage",
       "to": "episode:70b6d4cd-5f59-5606-a432-48ecc739bb4f",
       "type": "MENTIONS"
     },
@@ -35,7 +35,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:edge-cases",
+      "id": "topic:cas-edge",
       "properties": {
         "label": "edge cases",
         "slug": "edge-cases"
@@ -43,7 +43,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:stage-directions",
+      "id": "topic:direction-stage",
       "properties": {
         "label": "stage directions",
         "slug": "stage-directions"

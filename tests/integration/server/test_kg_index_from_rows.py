@@ -49,10 +49,17 @@ def test_the_kg_index_and_umbrella_topics_from_rows_equal_the_files(
     monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {})
     monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
     assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    # A topic its items spell two ways (CADR-003 mints one id from both) shows its one entities
+    # label from rows; the files hold no entities row, so their build is given the same labels.
+    with corpus_rows_settled():
+        shown = kg_index.served_shown_labels(("org", "topic"))
+    shown_from_rows = kg_index._shown_topic_org_labels
+    monkeypatch.setattr(kg_index, "_shown_topic_org_labels", lambda: shown)
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     from_files = kg_index.build_kg_index(APP_VALIDATION_CORPUS)
     topics_from_files = app_umbrellas.corpus_episode_topics(APP_VALIDATION_CORPUS)
 
+    monkeypatch.setattr(kg_index, "_shown_topic_org_labels", shown_from_rows)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     monkeypatch.setattr(kg_index, "load_json_artifact", _no_file)
     monkeypatch.setattr(feed_signals, "_read_kg_artifact", _no_file)

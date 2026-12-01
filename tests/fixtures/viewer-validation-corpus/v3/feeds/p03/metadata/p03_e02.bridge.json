@@ -3,19 +3,19 @@
   "identities": [
     {
       "display_name": "marine biology",
-      "id": "topic:marine-biology"
+      "id": "topic:biology-marine"
     },
     {
       "display_name": "reef conservation",
-      "id": "topic:reef-conservation"
+      "id": "topic:conservation-reef"
     },
     {
       "display_name": "soil erosion",
-      "id": "topic:soil-erosion"
+      "id": "topic:erosion-soil"
     },
     {
       "display_name": "outdoor activities",
-      "id": "topic:outdoor-activities"
+      "id": "topic:activity-outdoor"
     },
     {
       "display_name": "gear",

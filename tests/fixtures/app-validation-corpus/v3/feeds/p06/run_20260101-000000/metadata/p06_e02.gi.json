@@ -37,7 +37,7 @@
     },
     {
       "from": "episode:ep-f4b940a095192621",
-      "to": "topic:long-form",
+      "to": "topic:form-long",
       "type": "MENTIONS"
     },
     {
@@ -101,7 +101,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form"
       },

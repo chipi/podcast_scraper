@@ -12,7 +12,7 @@
       "type": "PUBLISHED_BY"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "item:news_article:b626e4b9538458cb6235",
       "type": "MENTIONS"
     },
@@ -62,7 +62,7 @@
       "type": "Organization"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "Risk Management",
         "slug": "risk-management"

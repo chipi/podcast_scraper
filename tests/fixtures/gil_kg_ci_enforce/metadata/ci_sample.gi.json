@@ -53,7 +53,7 @@
       }
     },
     {
-      "id": "topic:ci-policy",
+      "id": "topic:climate-policy",
       "type": "Topic",
       "properties": {
         "label": "Climate policy"
@@ -79,7 +79,7 @@
     {
       "type": "ABOUT",
       "from": "insight:b72dafa3f874480d",
-      "to": "topic:ci-policy"
+      "to": "topic:climate-policy"
     }
   ]
 }

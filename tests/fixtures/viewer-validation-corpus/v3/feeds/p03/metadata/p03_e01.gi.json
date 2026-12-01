@@ -2,7 +2,7 @@
   "edges": [
     {
       "from": "episode:a283fe88-fdec-51b4-8014-431b4a7ce670",
-      "to": "topic:wreck-diving",
+      "to": "topic:diving-wreck",
       "type": "MENTIONS"
     },
     {
@@ -12,12 +12,12 @@
     },
     {
       "from": "episode:a283fe88-fdec-51b4-8014-431b4a7ce670",
-      "to": "topic:soil-erosion",
+      "to": "topic:erosion-soil",
       "type": "MENTIONS"
     },
     {
       "from": "episode:a283fe88-fdec-51b4-8014-431b4a7ce670",
-      "to": "topic:outdoor-activities",
+      "to": "topic:activity-outdoor",
       "type": "MENTIONS"
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "from": "episode:a283fe88-fdec-51b4-8014-431b4a7ce670",
-      "to": "topic:science-research",
+      "to": "topic:research-science",
       "type": "MENTIONS"
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "from": "insight:4190e4d5a6f631a2",
-      "to": "topic:wreck-diving",
+      "to": "topic:diving-wreck",
       "type": "ABOUT"
     },
     {
@@ -52,7 +52,7 @@
     },
     {
       "from": "insight:235ac690e3034ff4",
-      "to": "topic:wreck-diving",
+      "to": "topic:diving-wreck",
       "type": "ABOUT"
     },
     {
@@ -146,7 +146,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:wreck-diving",
+      "id": "topic:diving-wreck",
       "properties": {
         "label": "wreck diving"
       },
@@ -160,14 +160,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:outdoor-activities",
+      "id": "topic:activity-outdoor",
       "properties": {
         "label": "outdoor activities"
       },
@@ -181,7 +181,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research"
       },

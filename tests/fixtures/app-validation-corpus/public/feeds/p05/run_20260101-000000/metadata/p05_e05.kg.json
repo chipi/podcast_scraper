@@ -7,7 +7,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
@@ -17,12 +17,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:borrowing-against-assets",
+      "from": "topic:against-asset-borrowing",
       "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:financial-blow-ups",
+      "from": "topic:blow-financial-up",
       "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
@@ -32,12 +32,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:index-fund-investing",
+      "from": "topic:fund-index-investing",
       "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:investment-financing",
+      "from": "topic:financing-investment",
       "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
@@ -57,7 +57,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:patience-in-investing",
+      "from": "topic:investing-patience",
       "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     }
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -106,7 +106,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:borrowing-against-assets",
+      "id": "topic:against-asset-borrowing",
       "properties": {
         "label": "borrowing against assets",
         "slug": "borrowing-against-assets"
@@ -114,9 +114,9 @@
       "type": "Topic"
     },
     {
-      "id": "topic:financial-blow-ups",
+      "id": "topic:blow-financial-up",
       "properties": {
-        "label": "financial blow ups",
+        "label": "financial blow-ups",
         "slug": "financial-blow-ups"
       },
       "type": "Topic"
@@ -130,7 +130,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:index-fund-investing",
+      "id": "topic:fund-index-investing",
       "properties": {
         "label": "index fund investing",
         "slug": "index-fund-investing"
@@ -138,7 +138,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:investment-financing",
+      "id": "topic:financing-investment",
       "properties": {
         "label": "investment financing",
         "slug": "investment-financing"
@@ -170,7 +170,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:patience-in-investing",
+      "id": "topic:investing-patience",
       "properties": {
         "label": "patience in investing",
         "slug": "patience-in-investing"

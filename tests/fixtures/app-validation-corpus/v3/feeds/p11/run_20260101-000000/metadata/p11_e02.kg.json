@@ -1,19 +1,151 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2024-11-15T00:00:00",
+    "document_ref": "transcripts/p11_e02.txt",
+    "variant": "en"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-7ccfb108302b3faa",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Tecnica Enduro Senza Clamore",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p11",
+        "feed_id": "p11",
+        "published_at": "2024-11-15T00:00:00"
+      }
+    },
+    {
+      "id": "topic:enduro-racing",
+      "type": "Topic",
+      "properties": {
+        "label": "enduro racing",
+        "slug": "enduro-racing"
+      }
+    },
+    {
+      "id": "topic:erosion-soil",
+      "type": "Topic",
+      "properties": {
+        "label": "soil erosion",
+        "slug": "soil-erosion"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:braking-technique",
+      "type": "Topic",
+      "properties": {
+        "label": "braking technique",
+        "slug": "braking-technique"
+      }
+    },
+    {
+      "id": "topic:pressure-selection-tire",
+      "type": "Topic",
+      "properties": {
+        "label": "tire pressure selection",
+        "slug": "tire-pressure-selection"
+      }
+    },
+    {
+      "id": "topic:erosion-pattern",
+      "type": "Topic",
+      "properties": {
+        "label": "erosion patterns",
+        "slug": "erosion-patterns"
+      }
+    },
+    {
+      "id": "topic:suspension-tuning",
+      "type": "Topic",
+      "properties": {
+        "label": "suspension tuning",
+        "slug": "suspension-tuning"
+      }
+    },
+    {
+      "id": "topic:design-frame",
+      "type": "Topic",
+      "properties": {
+        "label": "frame design",
+        "slug": "frame-design"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "topic:condition-practice-race-vs",
+      "type": "Topic",
+      "properties": {
+        "label": "practice vs race conditions",
+        "slug": "practice-vs-race-conditions"
+      }
+    },
+    {
+      "id": "topic:ecosystem-equipment",
+      "type": "Topic",
+      "properties": {
+        "label": "equipment ecosystem",
+        "slug": "equipment-ecosystem"
+      }
+    },
+    {
+      "id": "topic:automation-compliance",
+      "type": "Topic",
+      "properties": {
+        "label": "compliance automation",
+        "slug": "compliance-automation"
+      }
+    },
+    {
+      "id": "person:giulia-ferrara",
+      "type": "Person",
+      "properties": {
+        "name": "Giulia Ferrara",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:chiara-ricci",
+      "type": "Person",
+      "properties": {
+        "name": "Chiara Ricci",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
+      "type": "MENTIONS",
       "from": "topic:enduro-racing",
-      "to": "episode:ep-7ccfb108302b3faa",
-      "type": "MENTIONS"
+      "to": "episode:ep-7ccfb108302b3faa"
     },
     {
-      "from": "topic:soil-erosion",
-      "to": "episode:ep-7ccfb108302b3faa",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-7ccfb108302b3faa"
     },
     {
-      "from": "topic:risk-management",
-      "to": "episode:ep-7ccfb108302b3faa",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-7ccfb108302b3faa"
     },
     {
       "type": "MENTIONS",
@@ -22,12 +154,12 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:tire-pressure-selection",
+      "from": "topic:pressure-selection-tire",
       "to": "episode:ep-7ccfb108302b3faa"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:erosion-patterns",
+      "from": "topic:erosion-pattern",
       "to": "episode:ep-7ccfb108302b3faa"
     },
     {
@@ -37,172 +169,40 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:frame-design",
+      "from": "topic:design-frame",
       "to": "episode:ep-7ccfb108302b3faa"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-7ccfb108302b3faa"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:practice-vs-race-conditions",
+      "from": "topic:condition-practice-race-vs",
       "to": "episode:ep-7ccfb108302b3faa"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:equipment-ecosystem",
+      "from": "topic:ecosystem-equipment",
       "to": "episode:ep-7ccfb108302b3faa"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:compliance-automation",
+      "from": "topic:automation-compliance",
       "to": "episode:ep-7ccfb108302b3faa"
     },
     {
+      "type": "MENTIONS",
       "from": "person:giulia-ferrara",
-      "to": "episode:ep-7ccfb108302b3faa",
-      "type": "MENTIONS"
+      "to": "episode:ep-7ccfb108302b3faa"
     },
     {
+      "type": "MENTIONS",
       "from": "person:chiara-ricci",
-      "to": "episode:ep-7ccfb108302b3faa",
-      "type": "MENTIONS"
+      "to": "episode:ep-7ccfb108302b3faa"
     }
   ],
-  "extraction": {
-    "extracted_at": "2024-11-15T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p11_e02.txt",
-    "variant": "en"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-7ccfb108302b3faa",
-      "properties": {
-        "title": "Tecnica Enduro Senza Clamore",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p11",
-        "feed_id": "p11",
-        "published_at": "2024-11-15T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:enduro-racing",
-      "properties": {
-        "label": "enduro racing",
-        "slug": "enduro-racing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:soil-erosion",
-      "properties": {
-        "label": "soil erosion",
-        "slug": "soil-erosion"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:braking-technique",
-      "properties": {
-        "label": "braking technique",
-        "slug": "braking-technique"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:tire-pressure-selection",
-      "properties": {
-        "label": "tire pressure selection",
-        "slug": "tire-pressure-selection"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:erosion-patterns",
-      "properties": {
-        "label": "erosion patterns",
-        "slug": "erosion-patterns"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:suspension-tuning",
-      "properties": {
-        "label": "suspension tuning",
-        "slug": "suspension-tuning"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:frame-design",
-      "properties": {
-        "label": "frame design",
-        "slug": "frame-design"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:practice-vs-race-conditions",
-      "properties": {
-        "label": "practice vs race conditions",
-        "slug": "practice-vs-race-conditions"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:equipment-ecosystem",
-      "properties": {
-        "label": "equipment ecosystem",
-        "slug": "equipment-ecosystem"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:compliance-automation",
-      "properties": {
-        "label": "compliance automation",
-        "slug": "compliance-automation"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:giulia-ferrara",
-      "properties": {
-        "name": "Giulia Ferrara",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:chiara-ricci",
-      "properties": {
-        "name": "Chiara Ricci",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-7ccfb108302b3faa",
   "content_type": "podcast_episode"
 }

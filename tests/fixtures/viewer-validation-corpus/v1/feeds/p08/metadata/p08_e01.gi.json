@@ -12,7 +12,7 @@
     },
     {
       "from": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
-      "to": "topic:science-research",
+      "to": "topic:research-science",
       "type": "MENTIONS"
     },
     {
@@ -78,7 +78,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "score": 0.8

@@ -2,7 +2,17 @@
   "edges": [
     {
       "from": "insight:374f1a4af97be386",
+      "to": "topic:effect-order-second",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:374f1a4af97be386",
       "to": "topic:reliability",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:49363f3216cba72b",
+      "to": "topic:effect-order-second",
       "type": "ABOUT"
     },
     {
@@ -228,6 +238,13 @@
         "transcript_ref": "transcripts/p08_e02.txt"
       },
       "type": "Quote"
+    },
+    {
+      "id": "topic:effect-order-second",
+      "properties": {
+        "label": "second-order effects"
+      },
+      "type": "Topic"
     }
   ],
   "prompt_version": "n/a",

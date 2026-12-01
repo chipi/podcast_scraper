@@ -22,7 +22,7 @@
     },
     {
       "from": "episode:79fb44f3-5be0-5fc7-9d43-2f39049f7f2d",
-      "to": "topic:business-markets",
+      "to": "topic:business-market",
       "type": "RELATES_TO"
     }
   ],
@@ -72,7 +72,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets"
       },

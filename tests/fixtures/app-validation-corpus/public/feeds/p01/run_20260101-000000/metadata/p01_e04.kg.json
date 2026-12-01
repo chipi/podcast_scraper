@@ -2,12 +2,12 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
@@ -17,12 +17,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:correlated-bets",
+      "from": "topic:bet-correlated",
       "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:crash-causation-patterns",
+      "from": "topic:causation-crash-pattern",
       "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
@@ -32,32 +32,32 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:financial-risk-analogy",
+      "from": "topic:analogy-financial-risk",
       "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:performance-through-design",
+      "from": "topic:design-performance-through",
       "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:preemptive-risk-naming",
+      "from": "topic:naming-preemptive-risk",
       "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:race-line-strategy",
+      "from": "topic:line-race-strategy",
       "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systemic-failure",
+      "from": "topic:failure-systemic",
       "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:trail-run-as-a-system",
+      "from": "topic:as-run-system-trail",
       "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     }
@@ -82,7 +82,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -106,7 +106,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:correlated-bets",
+      "id": "topic:bet-correlated",
       "properties": {
         "label": "correlated bets",
         "slug": "correlated-bets"
@@ -114,7 +114,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:crash-causation-patterns",
+      "id": "topic:causation-crash-pattern",
       "properties": {
         "label": "crash causation patterns",
         "slug": "crash-causation-patterns"
@@ -130,7 +130,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:financial-risk-analogy",
+      "id": "topic:analogy-financial-risk",
       "properties": {
         "label": "financial risk analogy",
         "slug": "financial-risk-analogy"
@@ -138,7 +138,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:performance-through-design",
+      "id": "topic:design-performance-through",
       "properties": {
         "label": "performance through design",
         "slug": "performance-through-design"
@@ -146,7 +146,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:preemptive-risk-naming",
+      "id": "topic:naming-preemptive-risk",
       "properties": {
         "label": "preemptive risk naming",
         "slug": "preemptive-risk-naming"
@@ -154,7 +154,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:race-line-strategy",
+      "id": "topic:line-race-strategy",
       "properties": {
         "label": "race line strategy",
         "slug": "race-line-strategy"
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systemic-failure",
+      "id": "topic:failure-systemic",
       "properties": {
         "label": "systemic failure",
         "slug": "systemic-failure"
@@ -170,7 +170,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:trail-run-as-a-system",
+      "id": "topic:as-run-system-trail",
       "properties": {
         "label": "trail run as a system",
         "slug": "trail-run-as-a-system"

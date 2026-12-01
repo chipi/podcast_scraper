@@ -7,7 +7,7 @@
     },
     {
       "from": "insight:22ff06c4e337d030",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
@@ -17,7 +17,7 @@
     },
     {
       "from": "insight:be6832d713154a6a",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "from": "episode:ep-2e3fcd5d8c418fb4",
-      "to": "topic:drivetrain-mechanics",
+      "to": "topic:drivetrain-mechanic",
       "type": "MENTIONS"
     },
     {
@@ -47,7 +47,7 @@
     },
     {
       "from": "episode:ep-2e3fcd5d8c418fb4",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
@@ -111,7 +111,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:drivetrain-mechanics",
+      "id": "topic:drivetrain-mechanic",
       "properties": {
         "label": "drivetrain mechanics"
       },
@@ -125,7 +125,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },

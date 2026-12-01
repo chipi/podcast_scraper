@@ -10,7 +10,7 @@
       "in_topic_cluster": false,
       "label": "welcome back to",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:welcome-back-to"
+      "topic_id": "topic:back-welcome"
     }
   ],
   "episode": {
@@ -54,8 +54,8 @@
   },
   "summary_bullet_graph_topic_ids": [
     "topic:technology",
-    "topic:welcome-back-to",
-    "topic:what-do-you-recommend"
+    "topic:back-welcome",
+    "topic:do-recommend-what-you"
   ],
   "summary_bullets": [
     "# Singletrack Sessions \u2014 Episode\n## Building Trails That Last\nHost: Maya\nGuest: Liam\nMaya: Welcome back to Singletrack Sessions.",

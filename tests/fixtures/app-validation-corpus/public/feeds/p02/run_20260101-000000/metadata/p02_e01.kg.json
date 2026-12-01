@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:on-call-rotation",
+      "from": "topic:call-rotation",
       "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
@@ -17,22 +17,22 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:alerting-actionability",
+      "from": "topic:actionability-alerting",
       "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:behavioral-change-through-metrics",
+      "from": "topic:behavioral-change-metric-through",
       "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:error-budget-effectiveness",
+      "from": "topic:budget-effectiveness-error",
       "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
@@ -42,7 +42,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:incident-response-ownership",
+      "from": "topic:incident-ownership-response",
       "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
@@ -52,22 +52,22 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:on-call-rotation-design",
+      "from": "topic:call-design-rotation",
       "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:reliability-and-on-call-intersection",
+      "from": "topic:call-intersection-reliability",
       "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking-integration",
+      "from": "topic:integration-system-thinking",
       "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:tooling-impact-on-reliability",
+      "from": "topic:impact-reliability-tooling",
       "to": "episode:ep-4a1a673a7005a6b5",
       "type": "MENTIONS"
     }
@@ -92,7 +92,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:on-call-rotation",
+      "id": "topic:call-rotation",
       "properties": {
         "label": "on call rotation",
         "slug": "on-call-rotation"
@@ -116,7 +116,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -124,7 +124,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:alerting-actionability",
+      "id": "topic:actionability-alerting",
       "properties": {
         "label": "alerting actionability",
         "slug": "alerting-actionability"
@@ -132,7 +132,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:behavioral-change-through-metrics",
+      "id": "topic:behavioral-change-metric-through",
       "properties": {
         "label": "behavioral change through metrics",
         "slug": "behavioral-change-through-metrics"
@@ -140,7 +140,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:error-budget-effectiveness",
+      "id": "topic:budget-effectiveness-error",
       "properties": {
         "label": "error budget effectiveness",
         "slug": "error-budget-effectiveness"
@@ -156,7 +156,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:incident-response-ownership",
+      "id": "topic:incident-ownership-response",
       "properties": {
         "label": "incident response ownership",
         "slug": "incident-response-ownership"
@@ -172,23 +172,23 @@
       "type": "Topic"
     },
     {
-      "id": "topic:on-call-rotation-design",
+      "id": "topic:call-design-rotation",
       "properties": {
-        "label": "on call rotation design",
+        "label": "on-call rotation design",
         "slug": "on-call-rotation-design"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:reliability-and-on-call-intersection",
+      "id": "topic:call-intersection-reliability",
       "properties": {
-        "label": "reliability and on call intersection",
+        "label": "reliability and on-call intersection",
         "slug": "reliability-and-on-call-intersection"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking-integration",
+      "id": "topic:integration-system-thinking",
       "properties": {
         "label": "systems thinking integration",
         "slug": "systems-thinking-integration"
@@ -196,7 +196,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:tooling-impact-on-reliability",
+      "id": "topic:impact-reliability-tooling",
       "properties": {
         "label": "tooling impact on reliability",
         "slug": "tooling-impact-on-reliability"

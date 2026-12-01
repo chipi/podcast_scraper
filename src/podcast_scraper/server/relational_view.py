@@ -369,7 +369,7 @@ def _theme_ref_by_norm_at(root: Path, _token: float) -> Mapping[str, AppEntityRe
     typed verbatim returned nothing.
 
     LAST in the precedence chain, deliberately. A label can name both a topic and a theme
-    (`risk management` is `topic:risk-management` AND `tc:risk-management` in the v3 fixture),
+    (`risk management` is `topic:management-risk` AND `tc:risk-management` in the v3 fixture),
     and putting themes ahead of topics would silently change where every such query lands today.
     Going last makes this purely additive: a theme resolves only when nothing narrower claims the
     label. The cost is that an ambiguous label still opens the topic — the narrower thing wins —
@@ -1065,7 +1065,7 @@ def _cluster_member_topic_ids(
     ``kind`` is REQUIRED, not sniffed from the id prefix, because the ids are not sufficient to
     disambiguate: ``/storyline/:id`` routes by ANCHOR TOPIC, so the storyline route legitimately
     passes a bare ``topic:`` id — and that same topic is usually a member of a theme as well.
-    Trying the theme map first resolved ``topic:risk-management`` to the THEME "Show Themes" and
+    Trying the theme map first resolved ``topic:management-risk`` to the THEME "Show Themes" and
     served a storyline page the wrong grouping's speakers.
 
     The member-topic second form is kept for storylines for the same reason

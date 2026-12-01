@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:security-design",
+      "from": "topic:design-security",
       "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
@@ -17,7 +17,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
@@ -27,7 +27,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:compliance-vs-real-security",
+      "from": "topic:compliance-real-security-vs",
       "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
@@ -42,27 +42,27 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:operational-angle",
+      "from": "topic:angle-operational",
       "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:reliability-incidents",
+      "from": "topic:incident-reliability",
       "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:security-incidents",
+      "from": "topic:incident-security",
       "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:threat-modeling",
+      "from": "topic:modeling-threat",
       "to": "episode:ep-d8cc458a5f0049a8",
       "type": "MENTIONS"
     },
@@ -92,7 +92,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:security-design",
+      "id": "topic:design-security",
       "properties": {
         "label": "security design",
         "slug": "security-design"
@@ -116,7 +116,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -132,7 +132,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:compliance-vs-real-security",
+      "id": "topic:compliance-real-security-vs",
       "properties": {
         "label": "compliance vs real security",
         "slug": "compliance-vs-real-security"
@@ -156,7 +156,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:operational-angle",
+      "id": "topic:angle-operational",
       "properties": {
         "label": "operational angle",
         "slug": "operational-angle"
@@ -164,7 +164,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:reliability-incidents",
+      "id": "topic:incident-reliability",
       "properties": {
         "label": "reliability incidents",
         "slug": "reliability-incidents"
@@ -172,15 +172,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:security-incidents",
+      "id": "topic:incident-security",
       "properties": {
         "label": "security incidents",
         "slug": "security-incidents"
@@ -188,7 +188,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:threat-modeling",
+      "id": "topic:modeling-threat",
       "properties": {
         "label": "threat modeling",
         "slug": "threat-modeling"

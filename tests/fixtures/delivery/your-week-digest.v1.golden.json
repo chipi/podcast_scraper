@@ -26,7 +26,7 @@
             "t_ms": 3921000,
             "graph_refs": [
               { "id": "person:jensen-huang", "kind": "person", "label": "Jensen Huang" },
-              { "id": "topic:scaling-laws", "kind": "topic", "label": "Scaling Laws" }
+              { "id": "topic:law-scaling", "kind": "topic", "label": "Scaling Laws" }
             ],
             "deep_link": "/episode/acquired-nvidia-the-machine-that-makes-the-machine?t=3921",
             "podcast_title": "Acquired",
@@ -34,7 +34,7 @@
             "duration_seconds": 13140,
             "publish_date": "2026-09-21",
             "themes": [{ "id": "tc:compute-economics", "label": "Compute economics" }],
-            "storylines": [{ "id": "topic:semiconductors", "label": "The semiconductor supply chain" }],
+            "storylines": [{ "id": "topic:chain-semiconductor-supply", "label": "The semiconductor supply chain" }],
             "description": "Ben and David tell the story of how NVIDIA built the full stack — chips, systems and the software developers already used.",
             "summary": "Why owning the toolchain, not the fastest chip, became the moat — and what it cost to throw away a working model.",
             "source": "user"
@@ -47,7 +47,7 @@
             "episode_title": "Construyendo Senderos Que Duran",
             "t_ms": 20940,
             "graph_refs": [
-              { "id": "topic:trail-building", "kind": "topic", "label": "Trail building" }
+              { "id": "topic:building-trail", "kind": "topic", "label": "Trail building" }
             ],
             "deep_link": "/episode/p10-construyendo-senderos-que-duran?t=20",
             "source": "auto"
@@ -74,7 +74,7 @@
             "episode_title": "TSMC (Part II)",
             "t_ms": null,
             "graph_refs": [
-              { "id": "topic:semiconductors", "kind": "topic", "label": "Semiconductors" }
+              { "id": "topic:semiconductor", "kind": "topic", "label": "Semiconductors" }
             ],
             "deep_link": "/episode/acquired-tsmc-part-ii"
           }

@@ -1,28 +1,160 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2024-01-02T00:00:00",
+    "document_ref": "transcripts/p01_e01.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-db8f44d2e07a22bd",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Building Trails That Last",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p01",
+        "feed_id": "p01",
+        "published_at": "2024-01-02T00:00:00"
+      }
+    },
+    {
+      "id": "topic:building-trail",
+      "type": "Topic",
+      "properties": {
+        "label": "trail building",
+        "slug": "trail-building"
+      }
+    },
+    {
+      "id": "topic:erosion-soil",
+      "type": "Topic",
+      "properties": {
+        "label": "soil erosion",
+        "slug": "soil-erosion"
+      }
+    },
+    {
+      "id": "topic:land-stewardship",
+      "type": "Topic",
+      "properties": {
+        "label": "land stewardship",
+        "slug": "land-stewardship"
+      }
+    },
+    {
+      "id": "topic:bench-cut",
+      "type": "Topic",
+      "properties": {
+        "label": "bench cuts",
+        "slug": "bench-cuts"
+      }
+    },
+    {
+      "id": "topic:design-drainage",
+      "type": "Topic",
+      "properties": {
+        "label": "drainage design",
+        "slug": "drainage-design"
+      }
+    },
+    {
+      "id": "topic:failure-mode-visibility",
+      "type": "Topic",
+      "properties": {
+        "label": "failure mode visibility",
+        "slug": "failure-mode-visibility"
+      }
+    },
+    {
+      "id": "topic:aggression-grading",
+      "type": "Topic",
+      "properties": {
+        "label": "grading aggression",
+        "slug": "grading-aggression"
+      }
+    },
+    {
+      "id": "topic:built-hand-machine-trail-vs",
+      "type": "Topic",
+      "properties": {
+        "label": "machine vs hand-built trails",
+        "slug": "machine-vs-hand-built-trails"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "topic:soil-structure",
+      "type": "Topic",
+      "properties": {
+        "label": "soil structure",
+        "slug": "soil-structure"
+      }
+    },
+    {
+      "id": "topic:platform-tooling",
+      "type": "Topic",
+      "properties": {
+        "label": "tooling platforms",
+        "slug": "tooling-platforms"
+      }
+    },
+    {
+      "id": "topic:longevity-trail",
+      "type": "Topic",
+      "properties": {
+        "label": "trail longevity",
+        "slug": "trail-longevity"
+      }
+    },
+    {
+      "id": "person:maya",
+      "type": "Person",
+      "properties": {
+        "name": "Maya",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:liam-verbeek",
+      "type": "Person",
+      "properties": {
+        "name": "Liam Verbeek",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
-      "from": "topic:trail-building",
-      "to": "episode:ep-db8f44d2e07a22bd",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:soil-erosion",
-      "to": "episode:ep-db8f44d2e07a22bd",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:land-stewardship",
-      "to": "episode:ep-db8f44d2e07a22bd",
-      "type": "MENTIONS"
-    },
-    {
       "type": "MENTIONS",
-      "from": "topic:bench-cuts",
+      "from": "topic:building-trail",
       "to": "episode:ep-db8f44d2e07a22bd"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:drainage-design",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-db8f44d2e07a22bd"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:land-stewardship",
+      "to": "episode:ep-db8f44d2e07a22bd"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:bench-cut",
+      "to": "episode:ep-db8f44d2e07a22bd"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:design-drainage",
       "to": "episode:ep-db8f44d2e07a22bd"
     },
     {
@@ -32,17 +164,17 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:grading-aggression",
+      "from": "topic:aggression-grading",
       "to": "episode:ep-db8f44d2e07a22bd"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:machine-vs-hand-built-trails",
+      "from": "topic:built-hand-machine-trail-vs",
       "to": "episode:ep-db8f44d2e07a22bd"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-db8f44d2e07a22bd"
     },
     {
@@ -52,157 +184,25 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:tooling-platforms",
+      "from": "topic:platform-tooling",
       "to": "episode:ep-db8f44d2e07a22bd"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:trail-longevity",
+      "from": "topic:longevity-trail",
       "to": "episode:ep-db8f44d2e07a22bd"
     },
     {
+      "type": "MENTIONS",
       "from": "person:maya",
-      "to": "episode:ep-db8f44d2e07a22bd",
-      "type": "MENTIONS"
+      "to": "episode:ep-db8f44d2e07a22bd"
     },
     {
+      "type": "MENTIONS",
       "from": "person:liam-verbeek",
-      "to": "episode:ep-db8f44d2e07a22bd",
-      "type": "MENTIONS"
+      "to": "episode:ep-db8f44d2e07a22bd"
     }
   ],
-  "extraction": {
-    "extracted_at": "2024-01-02T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p01_e01.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-db8f44d2e07a22bd",
-      "properties": {
-        "title": "Building Trails That Last",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p01",
-        "feed_id": "p01",
-        "published_at": "2024-01-02T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:trail-building",
-      "properties": {
-        "label": "trail building",
-        "slug": "trail-building"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:soil-erosion",
-      "properties": {
-        "label": "soil erosion",
-        "slug": "soil-erosion"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:land-stewardship",
-      "properties": {
-        "label": "land stewardship",
-        "slug": "land-stewardship"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:bench-cuts",
-      "properties": {
-        "label": "bench cuts",
-        "slug": "bench-cuts"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:drainage-design",
-      "properties": {
-        "label": "drainage design",
-        "slug": "drainage-design"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:failure-mode-visibility",
-      "properties": {
-        "label": "failure mode visibility",
-        "slug": "failure-mode-visibility"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:grading-aggression",
-      "properties": {
-        "label": "grading aggression",
-        "slug": "grading-aggression"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:machine-vs-hand-built-trails",
-      "properties": {
-        "label": "machine vs hand built trails",
-        "slug": "machine-vs-hand-built-trails"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:soil-structure",
-      "properties": {
-        "label": "soil structure",
-        "slug": "soil-structure"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:tooling-platforms",
-      "properties": {
-        "label": "tooling platforms",
-        "slug": "tooling-platforms"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:trail-longevity",
-      "properties": {
-        "label": "trail longevity",
-        "slug": "trail-longevity"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:maya",
-      "properties": {
-        "name": "Maya",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:liam-verbeek",
-      "properties": {
-        "name": "Liam Verbeek",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-db8f44d2e07a22bd",
   "content_type": "podcast_episode"
 }

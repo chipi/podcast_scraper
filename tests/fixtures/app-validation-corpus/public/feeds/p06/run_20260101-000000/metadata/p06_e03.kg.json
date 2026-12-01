@@ -12,7 +12,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:long-form",
+      "from": "topic:form-long",
       "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     },
@@ -27,22 +27,22 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:long-form-conversation",
+      "from": "topic:conversation-form-long",
       "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:meaning-drift",
+      "from": "topic:drift-meaning",
       "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:operational-insight",
+      "from": "topic:insight-operational",
       "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     }
@@ -83,7 +83,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form",
         "slug": "long-form"
@@ -107,7 +107,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:long-form-conversation",
+      "id": "topic:conversation-form-long",
       "properties": {
         "label": "long form conversation",
         "slug": "long-form-conversation"
@@ -115,7 +115,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:meaning-drift",
+      "id": "topic:drift-meaning",
       "properties": {
         "label": "meaning drift",
         "slug": "meaning-drift"
@@ -123,7 +123,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:operational-insight",
+      "id": "topic:insight-operational",
       "properties": {
         "label": "operational insight",
         "slug": "operational-insight"
@@ -131,9 +131,9 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"

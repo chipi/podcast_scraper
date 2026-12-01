@@ -315,7 +315,7 @@ session over a copy of this corpus with `publishers.fixture.yaml` and the `news_
 
 - `search/topic_clusters.json`, schema 3: `news_item_ids` on every member (`[]` where none),
   `news_members` on every theme (all `[]` here), and the top-level `news_topic_count` /
-  `news_topics_in_themes`. `tc:risk-management`'s member `topic:risk-management` names
+  `news_topics_in_themes`. `tc:risk-management`'s member `topic:management-risk` names
   `risk-desks`, `mercados` and the `withheld` item (a theme may name a `serveable: none` item; no
   surface shows it); `tc:reliability` names `wire-reliability` and `tc:soil-erosion` names
   `soil-report`.

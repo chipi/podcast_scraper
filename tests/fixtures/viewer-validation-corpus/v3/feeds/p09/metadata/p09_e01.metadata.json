@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "systems thinking",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:systems-thinking"
+      "topic_id": "topic:system-thinking"
     },
     {
       "in_topic_cluster": true,
@@ -80,12 +80,12 @@
     "title": "The Long View: Biohacking \u2014 Episode 1 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:systems-thinking",
+    "topic:system-thinking",
     "topic:sustainability",
     "topic:reliability",
     "topic:technology",
     "topic:health",
-    "topic:science-research"
+    "topic:research-science"
   ],
   "summary_bullets": [
     "# Cross-Show \u2014 Episode\n## Systems Thinking, Two Years Later\nHost: Sam\nGuest: Dr.",

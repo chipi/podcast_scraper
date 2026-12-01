@@ -2,32 +2,32 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:marine-biology",
+      "from": "topic:biology-marine",
       "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:reef-conservation",
+      "from": "topic:conservation-reef",
       "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
       "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:anchor-strikes",
+      "from": "topic:anchor-strike",
       "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:coral-bleaching-events",
+      "from": "topic:bleaching-coral-event",
       "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:dan-adoption",
+      "from": "topic:adoption-dan",
       "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
@@ -42,12 +42,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:sediment-plumes",
+      "from": "topic:plume-sediment",
       "to": "episode:ep-a0a7f86b34a4de26",
       "type": "MENTIONS"
     }
@@ -72,7 +72,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:marine-biology",
+      "id": "topic:biology-marine",
       "properties": {
         "label": "marine biology",
         "slug": "marine-biology"
@@ -80,7 +80,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:reef-conservation",
+      "id": "topic:conservation-reef",
       "properties": {
         "label": "reef conservation",
         "slug": "reef-conservation"
@@ -88,7 +88,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
@@ -96,7 +96,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:anchor-strikes",
+      "id": "topic:anchor-strike",
       "properties": {
         "label": "anchor strikes",
         "slug": "anchor-strikes"
@@ -104,7 +104,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:coral-bleaching-events",
+      "id": "topic:bleaching-coral-event",
       "properties": {
         "label": "coral bleaching events",
         "slug": "coral-bleaching-events"
@@ -112,7 +112,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:dan-adoption",
+      "id": "topic:adoption-dan",
       "properties": {
         "label": "dan adoption",
         "slug": "dan-adoption"
@@ -136,15 +136,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:sediment-plumes",
+      "id": "topic:plume-sediment",
       "properties": {
         "label": "sediment plumes",
         "slug": "sediment-plumes"

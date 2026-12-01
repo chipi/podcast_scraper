@@ -32,17 +32,17 @@
     },
     {
       "from": "episode:ep-a1342cd495b1165b",
-      "to": "topic:macroeconomics",
+      "to": "topic:macroeconomic",
+      "type": "MENTIONS"
+    },
+    {
+      "from": "episode:ep-a1342cd495b1165b",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-a1342cd495b1165b",
       "to": "topic:reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a1342cd495b1165b",
-      "to": "topic:risk-management",
       "type": "MENTIONS"
     },
     {
@@ -106,14 +106,14 @@
       "type": "Episode"
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
       "properties": {
         "label": "macroeconomics"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },

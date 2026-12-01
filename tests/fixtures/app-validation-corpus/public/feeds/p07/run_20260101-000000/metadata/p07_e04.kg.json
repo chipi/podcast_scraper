@@ -2,62 +2,62 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-362f5d463b877d2c",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-362f5d463b877d2c",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:macroeconomics",
+      "from": "topic:macroeconomic",
       "to": "episode:ep-362f5d463b877d2c",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:back-tested-calls",
+      "from": "topic:back-call-tested",
       "to": "episode:ep-362f5d463b877d2c",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:correlated-risk-systems",
+      "from": "topic:correlated-risk-system",
       "to": "episode:ep-362f5d463b877d2c",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:economic-system-dynamics",
+      "from": "topic:dynamic-economic-system",
       "to": "episode:ep-362f5d463b877d2c",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:independent-risk-assumptions",
+      "from": "topic:assumption-independent-risk",
       "to": "episode:ep-362f5d463b877d2c",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:institutional-data-infrastructure",
+      "from": "topic:data-infrastructure-institutional",
       "to": "episode:ep-362f5d463b877d2c",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:macro-as-risk-management",
+      "from": "topic:as-macro-management-risk",
       "to": "episode:ep-362f5d463b877d2c",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:power-grid-analogy",
+      "from": "topic:analogy-grid-power",
       "to": "episode:ep-362f5d463b877d2c",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:regime-change-positioning",
+      "from": "topic:change-positioning-regime",
       "to": "episode:ep-362f5d463b877d2c",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:sustainability-discipline",
+      "from": "topic:discipline-sustainability",
       "to": "episode:ep-362f5d463b877d2c",
       "type": "MENTIONS"
     }
@@ -82,7 +82,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -98,7 +98,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
       "properties": {
         "label": "macroeconomics",
         "slug": "macroeconomics"
@@ -106,15 +106,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:back-tested-calls",
+      "id": "topic:back-call-tested",
       "properties": {
-        "label": "back tested calls",
+        "label": "back-tested calls",
         "slug": "back-tested-calls"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:correlated-risk-systems",
+      "id": "topic:correlated-risk-system",
       "properties": {
         "label": "correlated risk systems",
         "slug": "correlated-risk-systems"
@@ -122,7 +122,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:economic-system-dynamics",
+      "id": "topic:dynamic-economic-system",
       "properties": {
         "label": "economic system dynamics",
         "slug": "economic-system-dynamics"
@@ -130,7 +130,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:independent-risk-assumptions",
+      "id": "topic:assumption-independent-risk",
       "properties": {
         "label": "independent risk assumptions",
         "slug": "independent-risk-assumptions"
@@ -138,7 +138,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:institutional-data-infrastructure",
+      "id": "topic:data-infrastructure-institutional",
       "properties": {
         "label": "institutional data infrastructure",
         "slug": "institutional-data-infrastructure"
@@ -146,7 +146,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:macro-as-risk-management",
+      "id": "topic:as-macro-management-risk",
       "properties": {
         "label": "macro as risk management",
         "slug": "macro-as-risk-management"
@@ -154,7 +154,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:power-grid-analogy",
+      "id": "topic:analogy-grid-power",
       "properties": {
         "label": "power grid analogy",
         "slug": "power-grid-analogy"
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:regime-change-positioning",
+      "id": "topic:change-positioning-regime",
       "properties": {
         "label": "regime change positioning",
         "slug": "regime-change-positioning"
@@ -170,7 +170,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:sustainability-discipline",
+      "id": "topic:discipline-sustainability",
       "properties": {
         "label": "sustainability discipline",
         "slug": "sustainability-discipline"

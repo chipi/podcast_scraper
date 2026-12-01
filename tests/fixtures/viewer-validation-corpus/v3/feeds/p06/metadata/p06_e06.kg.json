@@ -1,7 +1,7 @@
 {
   "edges": [
     {
-      "from": "topic:edge-cases",
+      "from": "topic:cas-edge",
       "to": "episode:ae754f41-0909-500a-bcb4-14199e04f20d",
       "type": "MENTIONS"
     },
@@ -11,7 +11,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:business-markets",
+      "from": "topic:business-market",
       "to": "episode:ae754f41-0909-500a-bcb4-14199e04f20d",
       "type": "MENTIONS"
     }
@@ -35,7 +35,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:edge-cases",
+      "id": "topic:cas-edge",
       "properties": {
         "label": "edge cases",
         "slug": "edge-cases"
@@ -51,7 +51,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets",
         "slug": "business-markets"

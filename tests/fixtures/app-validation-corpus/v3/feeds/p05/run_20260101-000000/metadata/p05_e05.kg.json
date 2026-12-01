@@ -1,14 +1,154 @@
 {
-  "edges": [
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-09-11T00:00:00",
+    "document_ref": "transcripts/p05_e05.txt",
+    "variant": "raw"
+  },
+  "nodes": [
     {
-      "from": "topic:index-investing",
-      "to": "episode:ep-6351d18dc6f1ff70",
-      "type": "MENTIONS"
+      "id": "episode:ep-6351d18dc6f1ff70",
+      "type": "ContentItem",
+      "properties": {
+        "title": "From the Archive",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p05",
+        "feed_id": "p05",
+        "published_at": "2025-09-11T00:00:00"
+      }
     },
     {
-      "from": "topic:risk-management",
-      "to": "episode:ep-6351d18dc6f1ff70",
-      "type": "MENTIONS"
+      "id": "topic:index-investing",
+      "type": "Topic",
+      "properties": {
+        "label": "index investing",
+        "slug": "index-investing"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:asset-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "asset risk",
+        "slug": "asset-risk"
+      }
+    },
+    {
+      "id": "topic:against-asset-borrowing",
+      "type": "Topic",
+      "properties": {
+        "label": "borrowing against assets",
+        "slug": "borrowing-against-assets"
+      }
+    },
+    {
+      "id": "topic:blow-financial-up",
+      "type": "Topic",
+      "properties": {
+        "label": "financial blow-ups",
+        "slug": "financial-blow-ups"
+      }
+    },
+    {
+      "id": "topic:forced-selling",
+      "type": "Topic",
+      "properties": {
+        "label": "forced selling",
+        "slug": "forced-selling"
+      }
+    },
+    {
+      "id": "topic:fund-index-investing",
+      "type": "Topic",
+      "properties": {
+        "label": "index fund investing",
+        "slug": "index-fund-investing"
+      }
+    },
+    {
+      "id": "topic:financing-investment",
+      "type": "Topic",
+      "properties": {
+        "label": "investment financing",
+        "slug": "investment-financing"
+      }
+    },
+    {
+      "id": "topic:leverage-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "leverage risk",
+        "slug": "leverage-risk"
+      }
+    },
+    {
+      "id": "topic:margin-trading",
+      "type": "Topic",
+      "properties": {
+        "label": "margin trading",
+        "slug": "margin-trading"
+      }
+    },
+    {
+      "id": "topic:market-timing",
+      "type": "Topic",
+      "properties": {
+        "label": "market timing",
+        "slug": "market-timing"
+      }
+    },
+    {
+      "id": "topic:investing-patience",
+      "type": "Topic",
+      "properties": {
+        "label": "patience in investing",
+        "slug": "patience-in-investing"
+      }
+    },
+    {
+      "id": "person:nora",
+      "type": "Person",
+      "properties": {
+        "name": "Nora",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:daniel-cho",
+      "type": "Person",
+      "properties": {
+        "name": "Daniel Cho",
+        "role": "guest"
+      }
+    },
+    {
+      "id": "person:nadia-sereni",
+      "type": "Person",
+      "properties": {
+        "name": "Nadia Sereni",
+        "role": "guest"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:index-investing",
+      "to": "episode:ep-6351d18dc6f1ff70"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-6351d18dc6f1ff70"
     },
     {
       "type": "MENTIONS",
@@ -17,12 +157,12 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:borrowing-against-assets",
+      "from": "topic:against-asset-borrowing",
       "to": "episode:ep-6351d18dc6f1ff70"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:financial-blow-ups",
+      "from": "topic:blow-financial-up",
       "to": "episode:ep-6351d18dc6f1ff70"
     },
     {
@@ -32,12 +172,12 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:index-fund-investing",
+      "from": "topic:fund-index-investing",
       "to": "episode:ep-6351d18dc6f1ff70"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:investment-financing",
+      "from": "topic:financing-investment",
       "to": "episode:ep-6351d18dc6f1ff70"
     },
     {
@@ -57,165 +197,25 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:patience-in-investing",
+      "from": "topic:investing-patience",
       "to": "episode:ep-6351d18dc6f1ff70"
     },
     {
+      "type": "MENTIONS",
       "from": "person:nora",
-      "to": "episode:ep-6351d18dc6f1ff70",
-      "type": "MENTIONS"
+      "to": "episode:ep-6351d18dc6f1ff70"
     },
     {
+      "type": "MENTIONS",
       "from": "person:daniel-cho",
-      "to": "episode:ep-6351d18dc6f1ff70",
-      "type": "MENTIONS"
+      "to": "episode:ep-6351d18dc6f1ff70"
     },
     {
+      "type": "MENTIONS",
       "from": "person:nadia-sereni",
-      "to": "episode:ep-6351d18dc6f1ff70",
-      "type": "MENTIONS"
+      "to": "episode:ep-6351d18dc6f1ff70"
     }
   ],
-  "extraction": {
-    "extracted_at": "2025-09-11T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p05_e05.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-6351d18dc6f1ff70",
-      "properties": {
-        "title": "From the Archive",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p05",
-        "feed_id": "p05",
-        "published_at": "2025-09-11T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:index-investing",
-      "properties": {
-        "label": "index investing",
-        "slug": "index-investing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:asset-risk",
-      "properties": {
-        "label": "asset risk",
-        "slug": "asset-risk"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:borrowing-against-assets",
-      "properties": {
-        "label": "borrowing against assets",
-        "slug": "borrowing-against-assets"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:financial-blow-ups",
-      "properties": {
-        "label": "financial blow ups",
-        "slug": "financial-blow-ups"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:forced-selling",
-      "properties": {
-        "label": "forced selling",
-        "slug": "forced-selling"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:index-fund-investing",
-      "properties": {
-        "label": "index fund investing",
-        "slug": "index-fund-investing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:investment-financing",
-      "properties": {
-        "label": "investment financing",
-        "slug": "investment-financing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:leverage-risk",
-      "properties": {
-        "label": "leverage risk",
-        "slug": "leverage-risk"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:margin-trading",
-      "properties": {
-        "label": "margin trading",
-        "slug": "margin-trading"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:market-timing",
-      "properties": {
-        "label": "market timing",
-        "slug": "market-timing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:patience-in-investing",
-      "properties": {
-        "label": "patience in investing",
-        "slug": "patience-in-investing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:nora",
-      "properties": {
-        "name": "Nora",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:daniel-cho",
-      "properties": {
-        "name": "Daniel Cho",
-        "role": "guest"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:nadia-sereni",
-      "properties": {
-        "name": "Nadia Sereni",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-6351d18dc6f1ff70",
   "content_type": "podcast_episode"
 }

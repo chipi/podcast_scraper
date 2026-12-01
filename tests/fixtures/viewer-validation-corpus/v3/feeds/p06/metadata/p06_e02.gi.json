@@ -2,7 +2,7 @@
   "edges": [
     {
       "from": "episode:e3d8c7e5-2b7b-572b-a226-ddec128285ca",
-      "to": "topic:long-form",
+      "to": "topic:form-long",
       "type": "MENTIONS"
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "from": "insight:157bc9c5953c5326",
-      "to": "topic:long-form",
+      "to": "topic:form-long",
       "type": "ABOUT"
     },
     {
@@ -131,7 +131,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form"
       },

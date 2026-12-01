@@ -90,8 +90,8 @@ test.describe('Handoff matrix § Section 2 — Hot state', () => {
         loadSource: 'subject-external',
         camera: { kind: 'center-on-target' },
       })
-      store?.handoffRequested(env('topic:ci-policy'))
-      store?.handoffRequested(env('topic:ci-policy'))
+      store?.handoffRequested(env('topic:climate-policy'))
+      store?.handoffRequested(env('topic:climate-policy'))
     })
     await page.waitForTimeout(300)
 
@@ -169,7 +169,7 @@ test.describe('Handoff matrix § Section 2 — Hot state', () => {
       ).__GIKG_HANDOFF_STORE__
       store?.handoffRequested({
         kind: 'topic',
-        cyId: 'topic:ci-policy',
+        cyId: 'topic:climate-policy',
         source: 'search',
         loadSource: 'subject-external',
         camera: { kind: 'center-on-target' },

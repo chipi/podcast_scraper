@@ -2,17 +2,17 @@
   "edges": [
     {
       "from": "insight:10c56fd53ca8a2ca",
-      "to": "topic:reef-conservation",
+      "to": "topic:conservation-reef",
       "type": "ABOUT"
     },
     {
       "from": "insight:3c0f4f91258dfd25",
-      "to": "topic:reef-conservation",
+      "to": "topic:conservation-reef",
       "type": "ABOUT"
     },
     {
       "from": "insight:eb9aa4686b4f2c95",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
@@ -32,17 +32,17 @@
     },
     {
       "from": "episode:ep-a884b153355070f0",
-      "to": "topic:marine-biology",
+      "to": "topic:biology-marine",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-a884b153355070f0",
-      "to": "topic:reef-conservation",
+      "to": "topic:conservation-reef",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-a884b153355070f0",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
@@ -106,21 +106,21 @@
       "type": "Episode"
     },
     {
-      "id": "topic:marine-biology",
+      "id": "topic:biology-marine",
       "properties": {
         "label": "marine biology"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:reef-conservation",
+      "id": "topic:conservation-reef",
       "properties": {
         "label": "reef conservation"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },

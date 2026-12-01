@@ -1,12 +1,12 @@
 {
   "edges": [
     {
-      "from": "topic:macroeconomics",
+      "from": "topic:macroeconomic",
       "to": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
       "type": "MENTIONS"
     },
@@ -45,7 +45,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
       "properties": {
         "label": "macroeconomics",
         "slug": "macroeconomics"
@@ -53,7 +53,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"

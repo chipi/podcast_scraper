@@ -81,12 +81,12 @@
   },
   "summary_bullet_graph_topic_ids": [
     "topic:journalism",
-    "topic:newsroom-operations",
+    "topic:newsroom-operation",
     "topic:public-radio",
     "topic:reliability",
     "topic:environment",
     "topic:technology",
-    "topic:business-markets"
+    "topic:business-market"
   ],
   "summary_bullets": [
     "# Public Hour \u2014 Episode\n## The Desk That Never Sleeps\nHost: A.",

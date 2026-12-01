@@ -6,17 +6,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
       "to": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:outdoor-activities",
+      "from": "topic:activity-outdoor",
       "to": "episode:799ba6c0-3117-50e1-8c97-c2d8b695cce4",
       "type": "MENTIONS"
     },
@@ -58,7 +58,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
@@ -66,7 +66,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -74,7 +74,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:outdoor-activities",
+      "id": "topic:activity-outdoor",
       "properties": {
         "label": "outdoor activities",
         "slug": "outdoor-activities"
