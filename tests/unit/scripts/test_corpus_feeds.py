@@ -127,17 +127,23 @@ class TestCoverage:
 class TestMeasuredNotAsserted:
     def test_enclosure_length_matches_the_file(self) -> None:
         """Hand-authored feeds carried invented sizes; generated ones are read off disk."""
-        audio = ROOT / "tests" / "fixtures" / "audio" / _version()
+        fixtures = ROOT / "tests" / "fixtures"
         wrong: list[str] = []
         for path in _corpus_feed_paths():
             for item in _items(path):
                 guid = (item.findtext("guid") or "").strip()
                 enclosure = item.find("enclosure")
-                mp3 = audio / f"{guid}.mp3"
-                if enclosure is None or not mp3.is_file():
+                if enclosure is None:
+                    continue
+                # The file the enclosure names: the episode's MP3, or for an episode whose only file
+                # is a video (p09_e01, PRD-049) its MP4 under alternates/.
+                url = enclosure.get("url") or ""
+                kind = "alternates" if url.startswith("/alternates/") else "audio"
+                media = fixtures / kind / _version() / (url.rsplit("/", 1)[-1] or f"{guid}.mp3")
+                if not media.is_file():
                     continue
                 declared = int(enclosure.get("length") or 0)
-                actual = mp3.stat().st_size
+                actual = media.stat().st_size
                 if declared != actual:
                     wrong.append(f"{guid}: feed says {declared}, file is {actual}")
         assert not wrong, f"enclosure length does not match the media: {wrong}"
