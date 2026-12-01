@@ -1,0 +1,21 @@
+APPLY: run 10 ok receipts 3552
+MEASURED:
+  sources written 45; items written 3507
+  items with type_attrs.podcast_ns 3355
+  items with source_attrs.type_attrs.feed_podcast_ns 2146
+  matched 3574 (guid 3574, fallback 0); unlisted 38
+  matched left unwritten 105
+  written without an item block 152 (of them unlisted 38)
+  feed items whose key repeats within its feed 0
+  corpus items matching more than one feed item 0 (keys are unique per feed)
+  non-podcast rows written 0
+  written rows with a changed id/slug/served 0
+  written rows with any other key changed 0
+SPOT CHECKS:
+  1 transcript item 48: before podcast_ns False; after url equals the copy's True (https://hosting-media.riverside.com/media/podcasts/0d4e070b-43cb-436d-)
+  2 channel-only item 1: item podcast_ns False; source_attrs feed block True
+  3 unlisted BizNews item 3190 (of 36 BizNews unlisted): type_attrs byte-equal True; row byte-equal False; source_attrs.type_attrs keys gained ['feed_podcast_ns']; source_attrs otherwise equal True
+  4 written item 38: type_attrs key difference ['podcast_ns']
+  5 no-tag show 2: feed_podcast_ns False; row byte-equal True; no-tag shows 35
+UNDO: run 11 ok restored 3552 kept 0
+ALL ROWS AFTER UNDO EQUAL BEFORE: True (bc7d2f389fba)

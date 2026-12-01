@@ -136,8 +136,10 @@ imported `sources` and `content_items` rows and depends on none of 0054 to 0062'
 Its gate copy has 0055 applied, so its outcome's `applied_before` is
 `["0055_seed_embeddings_from_lance"]`.
 
-The feeds change daily, so before the apply on prod the copy is made again and this prediction is
-restated on it (method D15), never explained after.
+~~The feeds change daily, so before the apply on prod the copy is made again and this prediction is
+restated on it (method D15), never explained after.~~ Withdrawn 2026-12-01: prod applies with the
+gate's frozen copy, so this prediction holds for prod's feed bytes as measured; the plan diff
+against prod's rows is section 10's.
 
 ## 5. Acceptance
 
@@ -311,6 +313,16 @@ The undo (run 11) restored 3,552, kept 0, and every `sources` and `content_items
 not only the podcast ones, equals its before-state (sha256 bc7d2f389fba). The copy is left as
 found: 0055 applied, 0063 undone.
 
+**The scripts and their output** are in `0063_podcasting_tags.runs/` beside this record (step-8
+condition 1): `undo0063.py` and `undo-run.log` (runs 7 to 9), `measure0063.py` and
+`measure-run.log` (runs 10 and 11), `rekey_manifest.py` (the manifest re-key), and the gate logs
+(`gate-run-1-refused.log`, `gate-run-2-refused.log`, `gate-run.log` for c918c6b47,
+`gate-run-ddea.log` for ddea8cecc). The scripts are the ones run, reformatted for the repo's lint
+(black, two long lines split; for mypy one type annotation and three `None` asserts, each of
+which held in the run: 0 unparsable feeds, every item keyed, the transcript item's element
+present) and with `rekey_manifest.py` reading the copy's URL from
+`GATE_COPY_URL` in place of the literal it held; no other change.
+
 **`make ci-fast` on the builder's machine** (MBP, 0f8781c50; log
 `ci-fast-0f8781c5.log` in the builder's scratchpad): `10 failed, 12002 passed, 48 skipped`,
 `MAKE_EXIT=2`. Each failure, against the release tip d292d0e0a in a worktree with the same
@@ -348,7 +360,66 @@ before, and the second apply writes nothing. Not deciding but open: the two mani
 
 ## 8. Verdict
 
-_TODO_
+Review budget: minutes 5, tokens 40000.
+
+**First read** (2026-12-01, a fresh agent: general-purpose, Sonnet; not the builder, not the step-5
+reader; inputs as file paths: the record at ad2b908d4, the gate report, the method's §4a, the
+builder's-machine ci-fast log; it ran nothing and queried no database). The harness measured 42 s
+and 85,479 tokens: over the token budget by 45,479, under the minutes. **VERDICT: INCOMPLETE**, for
+three gaps: (a) section 5's five spot checks had no result; (b) predicted rows the gate report
+has no key for were unmeasured (2,146; 105; the guid/fallback split; repeats; multi-matches;
+non-podcast rows; ids; other keys); (c) no ci-fast on the committed tree failing only on the
+landing refusal. Its open calls: the BizNews check as written fails by design and must be restated
+before it is read; `snapshot_feeds`' own output never ran through the migration on real feeds.
+Answered in section 7: (a) and (b) by `measure0063.py` (runs 10 and 11), (c) by the omarchy
+ci-fast on eae117d53; the BizNews check restated as the reader asked.
+
+**Second read** (2026-12-01, another fresh agent of the same kind, not the first reader; inputs:
+the record at 30c5a8922, the gate report, the method's §4a, the omarchy ci-fast log; it ran
+nothing and queried no database). The harness measured 50 s and 91,584 tokens: over the token
+budget by 51,584, under the minutes. Its block, verbatim:
+
+```text
+REVIEW 0063_podcasting_tags  2026-12-01  commit 30c5a8922  reviewer sonnet (fresh)  minutes 4
+INPUTS READ: docs/wip/changes/0063_podcasting_tags.md (all, sections 1-11); docs/wip/changes/0063_podcasting_tags.gate.json (top-level keys, plan entries 1-2 of 3,552) in /Users/markodragoljevic/Projects/closelistening/p20; docs/guides/CORPUS_CHANGE_METHOD.md 259-325 (4a, step-8 shape); ci-fast-eae117d5-3.log (FAILED line, pytest summary, tail); git diff --stat ddea8cecc..HEAD (record + gate.json only: 25 lines in the .md, 6 in .json, as the task says) and eae117d53..HEAD (record only).
+PREDICTION vs GATE: 20 rows, 20 equal, 0 differ. From gate.json: sources written 45 (rows_changed_by_table sources 45), content_items 3,507, items_with_tags 3,355, matched 3,574 of 3,612, not in feed 38, feed items not in corpus 26,746, not-in-snapshot / not-fetched / unparsable 0/0/0, podcast items 3,612, applied_before ["0055_seed_embeddings_from_lance"], gating_moves {}, verify ok, rows_changed 3,552 (45 + 3,507). From the record's measure table (a script, not gate.json): 2,146 items with the show's block, 105 matched-unwritten, guid/fallback 3,574/0, 152 written with no item block (of them 38 unlisted), repeats 0, multi-matches 0, non-podcast rows written 0, ids/served/slug unchanged 0, other keys changed 0, 35 shows with no channel tag. Gap (a) is answered: section 7 now holds five spot-check results. Gap (b) is answered: every row has a measured value. Cause check: 152 = 3,507 - 3,355, and 105 = 3,574 - (3,507 - 38) = 3,574 - 3,469, both consistent with the record's own arithmetic.
+REQUIRED ITEMS: segment per verdict n/a (migration on rows, no voices); refusals 2 listed (manifest wrapper, then the key by feed_id vs natural_id) plus the 3 scenario-test refusals; code clean ddea8cecc (gate.json code.dirty false, code_digest 6aa4fead251d; HEAD differs from it by the record and gate.json only); undo recorded (run 9 and run 11: restored 3,552, kept 0, digest 85a8678cafa1 equal to before; run 11 also bc7d2f389fba over every row of both tables); second apply recorded (RowsRefused "applied already", digest unchanged, read as the refusal form of "0 rows"); census vs gate suffixes equal (readers: catalog_rows.py only; rows_changed_by_table is sources + content_items only; the catalog cache is keyed on corpus_revision, bumped by apply and undo; nothing to refresh); not-covered present (gating numbers' values, run time on prod, prod plan), but short next to the covered part; ci-fast log attached (eae117d53, 1 failed, 11973 passed, 88 skipped, MAKE_EXIT=2). The one failure is test_every_registered_migration_under_the_regime_is_allowed_to_land, the expected refusal; gap (c) is answered. I did not see the log's text of the three reasons (the log's failure detail sits outside the FAILED line and tail I read), so "0055 stale plus step 8 plus no verdict line" is the record's statement, not mine.
+AFTER-STATE READ: 0 changed voices (rows migration, no served text); spot checks 5 of 5 pass as recorded (transcript URL equals the feed copy's; channel-only item gets only the show block; no-tag show untouched; one written row differs by exactly podcast_ns; BizNews restated). Judged the BizNews restatement: accepted. The original "byte-equal row" check was disclosed in section 5 as predicted to fail, and the design (row "items the feed no longer lists": 38 get the show's block) is in the dated prediction, so this is a stated design effect, not a reworded pass. The restated check is checkable: type_attrs byte-equal, source_attrs.type_attrs gains exactly feed_podcast_ns. I read these results from the record only. The scripts (gate-0063/measure0063.py, undo0063.py) sit on X3, are not in the repo, and I did not run them.
+OPEN CALLS: (1) Manifest refusals and re-keyed copy: accepted. Both refusals wrote nothing, the 80 files are the same bytes (sha256 80 of 80, urls equal source rows 80 of 80), the original is unchanged, and prod uses the re-keyed copy, so the shape that matters is the one the gate ran. Not covered: `upgrade feed-snapshot` has never produced a copy that the migration then ran on, only the 6 scenario tests exercise that shape. (2) Re-measure after the rebase: accepted. code_digest moved 6fa115650219 to 6aa4fead251d (the importer modules from #2728), plan_sha256 8a945fe0b99d is stated equal, and gate.json shows only code, code_digest and measured_at differ in the diff I read. The apply, undo and measure runs ran on c918c6b47, not ddea8cecc. The record says the two importer modules are the only code difference and 0063 does not call them; I did not verify "does not call" beyond the record's census. (3) Frozen feed copy for prod (section 10): accepted. The three plan-diff kinds are checkable per item through the plan entries' per-row input sha256, and a stop rule exists (an item the gate matched that prod does not match, or a different written-row count for equal inputs). Kind 2 is broad (any changed type_attrs/source_attrs key, including the Common file migrations 0056-0062) and will explain a lot, so each entry still has to name its item. Section 4's line about making the copy again and restating the prediction is withdrawn only in section 10; section 4 still reads as live. (4) ci-fast result: accepted. It is the landing refusal only, on a clean clone without nested Common. The 0055 stale outcome is another record's and is re-gated by its owner.
+DOUBTED NUMBER: none. One unmeasured by me: "0063 does not call #2728's modules" (open call 2), checkable by one grep of m0063_podcasting_tags.py imports.
+VERDICT: GO WITH CONDITIONS  Every prediction row holds on the gate and on the measure runs, the three gaps are closed, and the only open items are the two below and the expected landing refusal.
+```
+
+One word differs from the reader's text: "unparsable", which the reader spelled with an "e"
+before "-able" (the gate report's key name); changed as the docs' spelling check requires, nothing
+else.
+
+Its conditions, each answered:
+
+1. Section 4's feed-copy line marked withdrawn, pointing to section 10; the measurement scripts and
+   their output in the repo: **done** (section 4; section 7, `0063_podcasting_tags.runs/`).
+2. This block written here, and the landing test not called green before 0055's owner re-gates:
+   **done** (this section); **open, database's** for the landing test.
+
+Its unmeasured item, checked by the builder: `m0063_podcasting_tags.py` imports neither
+`db/importers/corpus_items.py` nor `corpus_groupings.py` (its imports: `rss.parser`,
+`workflow.metadata_generation`, `config`, `rss.downloader`, `db.schema`, `rss.podcast_ns`,
+`upgrade.rows`); it reaches them only through the package's import closure, which is why the
+digest moved.
+
+Not covered (both reads): `upgrade feed-snapshot` has not made a copy the migration then ran on
+real feeds; only the scenario tests run that shape.
+
+Verdict: GO WITH CONDITIONS
+
+- **Condition 2:** the landing test green only after 0055's owner re-gates on the final head.
+
+**Outcome (2026-12-01):** `scripts/measure/build_outcome.py --migration 0063_podcasting_tags` on the
+gate report measured at ddea8cecc (clean tree, 09:47:14Z; code digest 6aa4fead251d):
+`upgrade/outcomes/0063_podcasting_tags.json`, outcome
+7e93384c4f50151a2f96c6c5e641ba62e60ab0f6fb9791e4b8c72f6c79c37ebf. Until 0063 is applied on prod
+and recorded landed, every merge into its import closure carries a re-gate like the one after the
+rebase onto b462dc848.
 
 ## 9. Operator review
 
