@@ -37,7 +37,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from podcast_scraper.graph_id_utils import slugify_label, topic_node_id_from_slug  # noqa: E402
+from podcast_scraper.graph_id_utils import topic_node_id  # noqa: E402
 
 
 def _iter_gi_paths(corpus_root: Path) -> List[Path]:
@@ -115,8 +115,7 @@ def _rewrite_gi_topics(gi: Dict[str, Any], kg_labels: List[str]) -> Tuple[Dict[s
             new_label = kg_labels[pos_idx]
         else:
             new_label = str(props.get("label") or "").strip() or "topic"
-        new_slug = slugify_label(new_label)
-        new_id = topic_node_id_from_slug(new_slug)
+        new_id = topic_node_id(new_label)
         if new_id != old_id or new_label != props.get("label"):
             props["label"] = new_label
             new_node = dict(node)
