@@ -193,7 +193,83 @@ r135's light record).
 
 ## 7. Measure
 
-_TODO_
+**The gate** (2026-12-01T09:26:41Z, on omarchy; `scripts/measure/corpus_change_gate.py
+--migration 0063_podcasting_tags --database-url …/podcast_test_gate0063 --feed-snapshot
+…/gate-0063/feedsnap-20261130-m0063 --snapshot snapshot-prod-20261129`; EXIT 0). Code: public
+c918c6b47, `dirty` false, `code_digest` 6fa115650219, run from a clean clone of that commit
+(`/work/closelistening/wt-p20-gate0063`, Common d3bdb3615) with nothing installed: database's
+venv interpreter, `PYTHONPATH` on the clone, `podcast_scraper.__file__` and
+`closelistening_common.__file__` both in the clone. The copy (`podcast_test_gate0063`, made by
+database): snapshot-prod-20261129 imported with release 3e35e3c after file migration 0054, then
+0055 applied (2.8.5, 725,093 embeddings). Report: `0063_podcasting_tags.gate.json` beside this
+record (sha256 c38613295c76; the URL password-masked).
+
+| Row | Predicted | Measured |
+| --- | ---: | ---: |
+| `sources` rows written | 45 | 45 |
+| `content_items` rows written | 3,507 | 3,507 |
+| items with `type_attrs.podcast_ns` | 3,355 | 3,355 (`items_with_tags`) |
+| items matched to a feed item | 3,574 of 3,612 | 3,574 of 3,612 |
+| items the feed no longer lists | 38 | 38 |
+| feed items not in the corpus | 26,746 | 26,746 |
+| sources not in the copy, not fetched, unparseable | 0, 0, 0 | 0, 0, 0 |
+| podcast items on the copy | 3,612 | 3,612 |
+| tables written | `sources`, `content_items` | the same (`rows_changed_by_table`) |
+| gating_moves | `{}` | `{}` (no row scoreboard registered: gated on the plan only) |
+| `applied_before` | `["0055_seed_embeddings_from_lance"]` | the same |
+| verify | every touched row holds its block, other keys unchanged | ok: "45 source(s) and 3507 item(s) hold their blocks, other keys unchanged" |
+
+Plan: 3,552 entries, one per written row, each with the sha256 of every row read and of the rows
+written; `plan_sha256` 8a945fe0b99d.
+
+**Two refusals before it, both from the feed copy's manifest, nothing written.** `feedsnap-20261130`
+was made by hand on 2026-11-30 for the prediction, before `snapshot_feeds` existed. (1) "is not
+this migration's snapshot": its manifest had no `{"migration", "sources"}` wrapper. (2) "the
+snapshot names none of the 80 podcast sources": it was keyed by `feed_id` (`sha256:<hex>`), the rows
+by `natural_id` (`podcast:sha256<hex>`). The gate's copy is `feedsnap-20261130-m0063`: hardlinks of
+the same 80 feed files (sha256 80 of 80 against the manifest), the manifest wrapped and re-keyed,
+each entry's `url` equal to its source row's `feed_rss_url` (80 of 80, none missing on either side;
+read only). The original copy is unchanged (manifest sha256 4da938863027). The prediction was
+computed on the same 80 files. A copy made by `upgrade feed-snapshot` has the right shape; this
+one was the only hand-made one.
+
+**Derived-surface census.** 0063 writes `sources.type_attrs.feed_podcast_ns`,
+`content_items.type_attrs.podcast_ns` and `content_items.source_attrs.type_attrs.feed_podcast_ns`.
+Their readers on rows (every `podcast_ns` / `feed_podcast_ns` in public `src`, 11 files, and 0 in
+Common `src`): `server/catalog_rows.py` 117-123 only (the catalog row's feed block, tag names,
+alternates and `has_video`); the corpus feeds route reads them through that catalog. The catalog
+cache is keyed on `corpus_revision` (`server/catalog_cache.py` 51-57), which the apply and the
+undo bump (`upgrade/rows.py` 722, 975), so the catalog re-reads with no step. No search-index row,
+view or file reads them: nothing to refresh. The other readers (`corpus_catalog.py`, the parser,
+ingest) read metadata files, not rows.
+
+**The apply, the second apply and the undo** (database's go, 2026-12-01; on `podcast_test_gate0063`
+after the gate, the same clone and interpreter, as `migrator`, through `rows.run_migration` and
+`undo_migration`; script `gate-0063/undo0063.py`, 0055's with a sha256 over every podcast
+`sources` row and every `content_items` row of a podcast source: ids, slug, served,
+`type_attrs`, `source_attrs`; EXIT 0):
+
+- Before: podcast items 3,612, with `podcast_ns` 0; sources with `feed_podcast_ns` 0; receipts
+  725,093 (0055's run 3); ledger `[]`; pending True; digest 85a8678cafa1.
+- Apply (run 7): receipts 3,552; the same counts and verify as the gate. After: items with
+  `podcast_ns` 3,355, sources with `feed_podcast_ns` 45, ledger `[('applied', 7)]`, pending False.
+- Second apply: `RowsRefused: 0063_podcasting_tags is applied already`; nothing written (digest
+  unchanged). As 0055 found, the rows runner refuses an applied migration outright, so the
+  predicted "second apply: 0 rows" is met as a refusal.
+- Undo (run 9): restored 3,552, kept 0. After: `podcast_ns` 0, `feed_podcast_ns` 0, ledger
+  `[('undone', 9)]`, pending True; digest 85a8678cafa1, **equal to before**. Receipts kept (run 7's
+  3,552).
+- The copy is left as found: 0055 applied, 0063 undone.
+
+Not measured: the gating numbers' values (no row scoreboard is registered; 0063 writes no table
+they read, so the prediction is their difference, 0); the run time on prod's database; the plan
+on prod's rows (section 10).
+
+**Builder: GO.** Deciding numbers: every count the prediction states holds on the gate, with no
+difference to explain (45 and 3,507 rows; 3,574 matched; 38 unlisted; 0 refusals of a source);
+verify ok; `applied_before` as R3 requires; the undo restores all 3,552 rows to a digest equal to
+before, and the second apply writes nothing. Not deciding but open: the two manifest refusals
+(recorded above), and the prod plan diff (section 10).
 
 ## 8. Verdict
 
@@ -205,7 +281,40 @@ _TODO_
 
 ## 10. Before apply
 
-_TODO_
+**The feed copy on prod: the frozen, measured one** (builder and database, 2026-12-01; the
+operator's go joins the prod go list). Prod applies with `feedsnap-20261130-m0063`, the gate's
+copy, not a fresh `upgrade feed-snapshot`. Why: the feed bytes are then the gate's, so every
+difference between prod's plan and the gate's has a cause in the rows, not in feeds that changed
+on their own since 11-30. Section 4's line "the copy is made again and this prediction is
+restated on it" is withdrawn for this reason.
+
+The plan entry per written row holds the sha256 of every row it read and of the rows it wrote
+(`upgrade/rows.py` 347-372), so the expected diff, prod against the gate, is of these kinds only:
+
+1. **Items imported after snapshot-prod-20261129** (prod's rows, not the copy's). Published before
+   the copy was fetched (2026-11-30, about 14:55Z): matched, an item block, one entry each.
+   Published after: not in the copy, counted in `items_not_in_feed`; one entry each only where
+   their show has a channel block (`source_attrs` gains the show's block), none otherwise.
+2. **Rows that changed on prod since 11-29** in a column 0063 reads (any `type_attrs` /
+   `source_attrs` key, the ids, `served`): the same item, a different `inputs` sha256. Expected
+   causes: Common's file migrations 0056-0062, which run before the import at the cut-over, where
+   they change what the import writes to the row (the gate's copy was imported after 0054 and
+   before them); ingest of the days between.
+3. **Items gone from prod since 11-29**: in the gate's plan only.
+
+Every entry of the diff is one of these three, by item, or the run stops (D15). Not a kind:
+an item the gate matched that prod does not match, or a different count of rows written for an
+item whose inputs are equal; either stops the run.
+
+Cost of the frozen copy: episodes published after the copy was fetched and imported before the
+release's ingest (which stores the block itself) get no item block from 0063. Their count is
+prod's to report in kind 1. Filling them needs a new migration with its own copy, not a re-run of
+0063 (applied once).
+
+Run steps (as section 6): `upgrade run --database --feed-snapshot <the copy>` as `migrator`, after
+0055, the corpus lease held; nothing to refresh after it (section 7's census). The copy goes to the
+prod host as the 81 files of `feedsnap-20261130-m0063` (its manifest's sha256 d8a88ab8eed5; each
+feed file's in the manifest).
 
 ## 11. After apply
 
