@@ -325,6 +325,12 @@ _ITEM_ENTITY = (
     "INSERT INTO corpus.item_entities (item_id, entity_id, role, published_at, content_type)"
 )
 _BUILD = "INSERT INTO corpus.{}_builds ({}) VALUES ({})"
+#: insight:1 shown (graph.insight_shown): grounded, and supported by quote:1.
+_SHOWN = [
+    "INSERT INTO corpus.insight_support (insight_id, evidence_id, ord) "
+    "SELECT :insight, evidence_id, 0 FROM corpus.evidence WHERE natural_id = 'quote:1'",
+    _update("insights", "grounded = true"),
+]
 
 # (check, the statements that break one row of the consistent corpus, with ``:name`` binds from
 # the corpus namespace). Each must fail that check and no other.
@@ -509,6 +515,53 @@ BROKEN: list[tuple[str, list[str]]] = [
     ),
     ("insight_grounded_is_quoted", [_update("insights", "grounded = true")]),
     ("insight_grounded_is_quoted", [_update("insights", "grounded = NULL")]),
+    # insight:1 shown: grounded and quoted. Its quote names no one, so its attribution is extra.
+    ("attribution_is_first_speaker", _SHOWN),
+    # ... its quote is jane's, and the attribution row is gone: missing.
+    (
+        "attribution_is_first_speaker",
+        [
+            *_SHOWN,
+            _update("evidence", "speaker_id = :person"),
+            "DELETE FROM corpus.insight_attribution",
+        ],
+    ),
+    # ... its quote is jane's, the row names the topic: another person.
+    (
+        "attribution_is_first_speaker",
+        [
+            *_SHOWN,
+            _update("evidence", "speaker_id = :person"),
+            _update("insight_attribution", "person_id = :topic"),
+        ],
+    ),
+    (
+        "json_entity_ids",
+        [
+            "INSERT INTO corpus.corpus_meta (key, value) VALUES ('interest_index', "
+            '\'{"topic:vibes": ["a.json"], "topic:gone": ["b.json"]}\')'
+        ],
+    ),
+    (
+        "json_entity_ids",
+        [
+            _BUILD.format("identity", "rule_version, state", "'a', 'retired'"),
+            "INSERT INTO corpus.identity_changes (build_id, scope, action, subject_a, subject_b, "
+            "basis, decided_by, decided_at) SELECT build_id, 'person', 'merge', 'person:jane-doe', "
+            "'person:gone', 'rule', 't', now() FROM corpus.identity_builds",
+        ],
+    ),
+    (
+        "json_entity_ids",
+        [_update("item_entities", 'edge_props = \'[{"role": "host", "of": "person:gone"}]\'')],
+    ),
+    (
+        "json_entity_ids",
+        [
+            "INSERT INTO corpus.item_sidecars (item_id, kind, body) VALUES "
+            '(:item, \'turns\', \'{"turns": [{"person": "person:gone"}]}\')'
+        ],
+    ),
 ]
 
 
@@ -566,7 +619,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 19
+    assert len(set(NAMES)) == len(NAMES) == 21
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS

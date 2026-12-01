@@ -363,7 +363,53 @@ CHECKS: tuple[Check, ...] = (
         )
         """,
     ),
+    Check(
+        "attribution_is_first_speaker",
+        "a shown insight's insight_attribution row is its first named quote's speaker "
+        "(graph.first_speaker, plan row 22 H1): no row missing, none naming another person, none "
+        "where no quote names one",
+        "",
+        offenders=lambda conn: _attribution_offenders(conn),
+    ),
+    Check(
+        "json_entity_ids",
+        "the entity ids no foreign key covers name a row: corpus_meta interest_index's keys, "
+        "identity_changes.subject_a / subject_b, and any string shaped like an entity id "
+        "(person:, org:, topic:) inside item_entities.edge_props or item_sidecars.body (plan row "
+        "22, seam review M7). interest_index's values are metadata file paths, which no row holds",
+        """
+        SELECT 'interest_index ' || k AS id
+        FROM corpus.corpus_meta m
+        CROSS JOIN LATERAL jsonb_object_keys(
+            CASE WHEN jsonb_typeof(m.value) = 'object' THEN m.value ELSE '{}'::jsonb END
+        ) AS k
+        WHERE m.key = 'interest_index'
+          AND NOT EXISTS (SELECT 1 FROM corpus.entities e WHERE e.natural_id = k)
+        UNION
+        SELECT 'identity_changes ' || c.scope || ' ' || s.v
+        FROM corpus.identity_changes c
+        CROSS JOIN LATERAL (VALUES (c.subject_a), (c.subject_b)) AS s(v)
+        WHERE s.v IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM corpus.entities e WHERE e.natural_id = s.v)
+        UNION
+        SELECT 'item_entities ' || i.natural_id || ' ' || (v #>> '{}')
+        FROM corpus.item_entities ie
+        JOIN corpus.content_items i ON i.item_id = ie.item_id
+        CROSS JOIN LATERAL jsonb_path_query(ie.edge_props, CAST(:entity_like AS jsonpath)) v
+        WHERE NOT EXISTS (SELECT 1 FROM corpus.entities e WHERE e.natural_id = v #>> '{}')
+        UNION
+        SELECT 'item_sidecars ' || i.natural_id || ' ' || x.kind || ' ' || (v #>> '{}')
+        FROM corpus.item_sidecars x
+        JOIN corpus.content_items i ON i.item_id = x.item_id
+        CROSS JOIN LATERAL jsonb_path_query(x.body, CAST(:entity_like AS jsonpath)) v
+        WHERE NOT EXISTS (SELECT 1 FROM corpus.entities e WHERE e.natural_id = v #>> '{}')
+        """,
+        params=lambda: {"entity_like": ENTITY_LIKE},
+    ),
 )
+
+#: A JSON path to every string shaped like an entity's written id, at any depth.
+ENTITY_LIKE = '$.** ? (@.type() == "string" && @ like_regex "^(person|org|topic):")'
 
 NAMES = tuple(c.name for c in CHECKS)
 
@@ -372,6 +418,24 @@ def _registry_ids() -> list[str]:
     from podcast_scraper.publishers import load_registry
 
     return [p.id for p in load_registry().publishers]
+
+
+def _attribution_offenders(conn: Connection) -> list[str]:
+    """The shown insights whose stored attribution is not :func:`graph.first_speaker` (see
+    ``attribution_is_first_speaker``): the rule's own expression, so the check cannot drift from
+    it."""
+    from sqlalchemy import and_, select
+
+    from podcast_scraper.db.graph import first_speaker, insight_shown
+    from podcast_scraper.db.schema import insight_attribution, insights
+
+    i, a = insights.alias("i"), insight_attribution.alias("a")
+    found = conn.execute(
+        select(i.c.natural_id)
+        .select_from(i.outerjoin(a, a.c.insight_id == i.c.insight_id))
+        .where(and_(insight_shown(i), a.c.person_id.is_distinct_from(first_speaker(i))))
+    ).scalars()
+    return [str(n) for n in found]
 
 
 def _item_flag_offenders(conn: Connection) -> list[str]:
