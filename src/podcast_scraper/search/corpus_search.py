@@ -7,7 +7,6 @@ import logging
 import re
 from dataclasses import dataclass, field
 from datetime import timedelta
-from functools import partial
 from pathlib import Path
 from typing import (
     Any,
@@ -33,8 +32,6 @@ from podcast_scraper.search.cli_handlers import (
     merged_episode_gi_paths,
 )
 from podcast_scraper.search.episode_gi import (
-    episode_gi,
-    file_gi_paths,
     gi_view,
     is_rows,
     rows_episode_gi,
@@ -55,6 +52,7 @@ from podcast_scraper.search.hybrid_search import (
     hybrid_candidates,
     QueryEmbeddingError,
 )
+from podcast_scraper.search.indexer import is_source_layer_chunk
 from podcast_scraper.search.protocol import SearchResult
 
 logger = logging.getLogger(__name__)
@@ -235,6 +233,49 @@ def _quote_rows(natural_ids: List[str]) -> List[Dict[str, Any]]:
     return found
 
 
+def _lift_rows(natural_ids: List[str]) -> Dict[str, Dict[str, Any]]:
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine
+
+    found: Dict[str, Dict[str, Any]] = {}
+    with corpus_ro_engine().connect() as conn:
+        for start in range(0, len(natural_ids), _CHUNK_IDS_PER_CALL):
+            batch = natural_ids[start : start + _CHUNK_IDS_PER_CALL]
+            found.update(intents.transcript_lifts(conn, batch))
+    return found
+
+
+def _lift_transcript_hits(
+    rows: List[Dict[str, Any]],
+    visible: Optional[Container[Any]] = None,
+    fetch: Optional[Callable[[List[str]], Dict[str, Dict[str, Any]]]] = None,
+) -> None:
+    """Set ``lifted`` on the transcript hits a shown insight's quote overlaps
+    (``intents.transcript_lifts``, plan row 22 search M2), in place. The hits carry no char
+    offsets, so the GI-file lift never fired on /api/search; the chunk's range is matched to the
+    quotes' ranges in rows instead, as the hits are hydrated from rows. A source-layer chunk is
+    not lifted (RFC-124 §6.2), nor one whose insight ``visible`` (``(episode, insight)``) does
+    not hold."""
+    ids = [
+        str(r["doc_id"])
+        for r in rows
+        if isinstance(r.get("metadata"), dict)
+        and r["metadata"].get("doc_type") == "transcript"
+        and not is_source_layer_chunk(r["metadata"])
+    ]
+    if not ids:
+        return
+    lifts = (fetch or _lift_rows)(list(dict.fromkeys(ids)))
+    for row in rows:
+        lifted = lifts.get(str(row.get("doc_id")))
+        if lifted is None:
+            continue
+        episode_id = row["metadata"].get("episode_id")
+        if visible is not None and (episode_id, lifted["insight"]["id"]) not in visible:
+            continue
+        row["lifted"] = lifted
+
+
 def _hydrate_quote_hits(
     rows: List[Dict[str, Any]],
     fetch: Optional[Callable[[List[str]], List[Dict[str, Any]]]] = None,
@@ -358,15 +399,6 @@ def _lift_stats_for_page(enriched: List[Dict[str, Any]]) -> Dict[str, int]:
     }
 
 
-def _visible_in(visible: Container[Any], episode_id: str) -> Callable[[str], bool]:
-    """``visible(insight_id)`` for one episode's insights."""
-
-    def check(insight_id: str) -> bool:
-        return (episode_id, insight_id) in visible
-
-    return check
-
-
 def _enrich_lift_and_slice(
     filtered: List[SearchResult],
     output_dir: Path,
@@ -398,16 +430,7 @@ def _enrich_lift_and_slice(
         ]
         # Before the lift, so a lifted hit is lifted from the text it serves.
         enriched = _hydrate_quote_hits(_hydrate_transcript_hits(enriched))
-        # Served from rows there are no GI files to read: the lift is handed each episode's GI
-        # view built from the rows instead.
-        read_hooks.lift_transcript_hits(
-            enriched,
-            output_dir,
-            file_gi_paths(gi_cache),
-            visible_for=None if visible is None else partial(_visible_in, visible),
-            people=people,
-            gi_for=partial(episode_gi, gi_cache) if is_rows(gi_cache) else None,
-        )
+        _lift_transcript_hits(enriched, visible)
         if dedupe_kg_surfaces:
             enriched = dedupe_kg_surface_rows(enriched)
         _attach_topic_cluster_metadata(enriched, output_dir)

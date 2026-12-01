@@ -16,6 +16,7 @@ from podcast_scraper.db.schema import (
     entities,
     evidence,
     identity_clusters,
+    insight_mentions,
     insight_support,
     insights,
     item_entities,
@@ -1114,4 +1115,97 @@ def test_undecided_canonicals_are_the_published_clusters_without_display_evidenc
         got = intents.undecided_canonicals(conn)
     assert len(seen) == 1
     assert got == {"person:chip-nguyen", "topic:rome"}
+    conn.rollback()
+
+
+def test_a_transcript_chunk_lifts_to_the_shown_insight_whose_quote_overlaps_it_most(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 22 search M2: the lift never fired on /api/search, whose hits carry no char
+    offsets. ``transcript_lifts`` matches a chunk's range to its document's quote ranges: the
+    quote overlapping it by the most characters among the shown insights' quotes, in
+    ``transcript_chunk_lift``'s ``lifted`` shape; a raw-label voice gives no speaker. One
+    statement."""
+    source = _source(conn)
+    item = _item(conn, source, "1", served=1)
+    doc = _document(conn, item)
+    for seq, body in enumerate(["Hello world. ", "Second part here. ", "Third."]):
+        conn.execute(insert(segments).values(item_id=item, document_id=doc, seq=seq, text=body))
+    for natural_id, (s0, o0, s1, o1) in (
+        ("chunk:a", (0, 6, 0, 11)),
+        ("chunk:b", (0, 6, 2, 5)),
+        ("chunk:c", (2, 0, 2, 6)),
+        ("chunk:d", (1, 0, 1, 6)),
+    ):
+        conn.execute(
+            insert(search_chunks).values(
+                natural_id=natural_id,
+                item_id=item,
+                document_id=doc,
+                start_seq=s0,
+                start_offset=o0,
+                end_seq=s1,
+                end_offset=o1,
+            )
+        )
+    ada = _typed(conn, "person:ada", "person", "Ada")
+    raw = _typed(conn, "person:speaker-07", "person", "SPEAKER_07")
+    ai = _typed(conn, "topic:ai", "topic", "AI")
+    a = _insight(conn, item, doc, "a", 1)
+    b = _insight(conn, item, doc, "b", 2)
+    hidden = _insight(conn, item, doc, "h", 3, grounded=False)
+    conn.execute(
+        insert(insight_mentions).values(
+            insight_id=a, entity_id=ai, kind="ABOUT", item_id=item, rank=0
+        )
+    )
+    for n, insight, (s0, o0, s1, o1), speaker in (
+        ("qa", a, (0, 0, 0, 12), ada),
+        ("qb", b, (1, 0, 2, 3), raw),
+        ("qh", hidden, (2, 0, 2, 6), ada),
+    ):
+        quote = conn.execute(
+            insert(evidence)
+            .values(
+                natural_id=f"quote:{n}",
+                item_id=item,
+                document_id=doc,
+                start_seq=s0,
+                start_offset=o0,
+                end_seq=s1,
+                end_offset=o1,
+                start_ms=1000,
+                end_ms=2000,
+                text=f"Quote {n}",
+                speaker_id=speaker,
+            )
+            .returning(evidence.c.evidence_id)
+        ).scalar_one()
+        conn.execute(insert(insight_support).values(insight_id=insight, evidence_id=quote, ord=0))
+    with _statements(conn) as seen:
+        lifts = intents.transcript_lifts(
+            conn, ["chunk:a", "chunk:b", "chunk:c", "chunk:d", "chunk:none"]
+        )
+    assert len(seen) == 1
+    assert lifts["chunk:a"] == {
+        "insight": {
+            "id": "insight:a",
+            "text": "Insight a",
+            "grounded": True,
+            "insight_type": "claim",
+            "position_hint": None,
+        },
+        "quote": {"timestamp_start_ms": 1000, "timestamp_end_ms": 2000},
+        "speaker": {"id": "person:ada", "display_name": "Ada"},
+        "topic": {"id": "topic:ai", "display_name": "AI"},
+    }
+    # 21 characters of quote b against 6 of quote a; the hidden insight's longer overlap loses.
+    assert {k: v["insight"]["id"] for k, v in lifts.items()} == {
+        "chunk:a": "insight:a",
+        "chunk:b": "insight:b",
+        "chunk:c": "insight:b",
+        "chunk:d": "insight:b",
+    }
+    assert "speaker" not in lifts["chunk:b"] and "topic" not in lifts["chunk:b"]
+    assert intents.transcript_lifts(conn, []) == {}
     conn.rollback()

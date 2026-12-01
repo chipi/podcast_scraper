@@ -76,6 +76,7 @@ from podcast_scraper.db.graph import (  # noqa: F401 - Common imports the two ru
     first_speaker,
     insight_shown,
     quote_shown,
+    raw_speaker_label,
 )
 from podcast_scraper.db.importers.corpus_documents import (  # noqa: F401 - readers import these
     ANALYSIS,
@@ -342,6 +343,130 @@ def quotes_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[
         .order_by(ev.c.natural_id)
     )
     return _rows(conn, statement)
+
+
+def _later(a: tuple[Any, Any], b: tuple[Any, Any]) -> tuple[Any, Any]:
+    """The later of two ``(seq, offset)`` positions, as two expressions."""
+    first = tuple_(*a) >= tuple_(*b)
+    return case((first, a[0]), else_=b[0]), case((first, a[1]), else_=b[1])
+
+
+def _earlier(a: tuple[Any, Any], b: tuple[Any, Any]) -> tuple[Any, Any]:
+    """The earlier of two ``(seq, offset)`` positions, as two expressions."""
+    first = tuple_(*a) <= tuple_(*b)
+    return case((first, a[0]), else_=b[0]), case((first, a[1]), else_=b[1])
+
+
+def transcript_lifts(conn: Connection, natural_ids: Sequence[str]) -> dict[str, dict[str, Any]]:
+    """Transcript search hits by their index id to the insight each lifts to (plan row 22 search
+    M2), in ``transcript_chunk_lift``'s ``lifted`` shape: ``insight`` (``id``, ``text``,
+    ``grounded``, ``insight_type``, ``position_hint``), ``quote`` (its times, 0 when untimed),
+    ``speaker`` (the quote's canonical person and shown label, left out for none or a raw
+    label) and ``topic`` (the insight's first ``ABOUT``, canonical). The quote is the one of the
+    chunk's document whose range overlaps the chunk's by the most characters, among the quotes
+    :func:`~podcast_scraper.db.graph.quote_shown` shows and only through an insight
+    :func:`~podcast_scraper.db.graph.insight_shown` shows; ties go to the lower support ``ord``,
+    insight rank and id. The characters are counted over the segments between the overlap's ends
+    only. A chunk with no such quote, or an unknown id, is left out. One statement."""
+    keys = _keys(natural_ids, "natural ids")
+    if not keys:
+        return {}
+    sc, ev, s, i = (
+        search_chunks.alias("sc"),
+        evidence.alias("ev"),
+        insight_support.alias("s"),
+        insights.alias("i"),
+    )
+    lo = _later((sc.c.start_seq, sc.c.start_offset), (ev.c.start_seq, ev.c.start_offset))
+    hi = _earlier((sc.c.end_seq, sc.c.end_offset), (ev.c.end_seq, ev.c.end_offset))
+    seg = segments.alias("seg")
+    between = (
+        select(func.coalesce(func.sum(func.char_length(seg.c.text)), 0))
+        .where(
+            seg.c.item_id == sc.c.item_id,
+            seg.c.document_id == sc.c.document_id,
+            seg.c.seq >= lo[0],
+            seg.c.seq < hi[0],
+        )
+        .correlate(sc, ev)
+        .scalar_subquery()
+    )
+    overlap = (between - lo[1] + hi[1]).label("overlap")
+    sp, k = entities.alias("sp"), entities.alias("k")
+    m, tm, tk = insight_mentions.alias("m"), entities.alias("tm"), entities.alias("tk")
+    topic = (
+        select(tk.c.natural_id.label("topic_id"), _shown_label_of(tk).label("topic_name"))
+        .select_from(
+            m.join(tm, tm.c.entity_id == m.c.entity_id).join(
+                tk, tk.c.entity_id == tm.c.canonical_id
+            )
+        )
+        .where(m.c.insight_id == i.c.insight_id, m.c.kind == "ABOUT", tk.c.type == "topic")
+        .order_by(m.c.rank, tk.c.natural_id)
+        .limit(1)
+        .lateral("topic")
+    )
+    speaker = _shown_label_of(k)
+    statement = (
+        select(
+            sc.c.natural_id.label("chunk"),
+            i.c.natural_id,
+            i.c.text,
+            i.c.grounded,
+            i.c.insight_type,
+            i.c.position_hint,
+            ev.c.start_ms,
+            ev.c.end_ms,
+            k.c.natural_id.label("speaker_id"),
+            case((raw_speaker_label(speaker), None), else_=speaker).label("speaker_name"),
+            topic.c.topic_id,
+            topic.c.topic_name,
+        )
+        .select_from(
+            sc.join(
+                ev,
+                and_(
+                    ev.c.item_id == sc.c.item_id,
+                    ev.c.document_id == sc.c.document_id,
+                    tuple_(ev.c.start_seq, ev.c.start_offset)
+                    < tuple_(sc.c.end_seq, sc.c.end_offset),
+                    tuple_(sc.c.start_seq, sc.c.start_offset)
+                    < tuple_(ev.c.end_seq, ev.c.end_offset),
+                ),
+            )
+            .join(s, s.c.evidence_id == ev.c.evidence_id)
+            .join(i, i.c.insight_id == s.c.insight_id)
+            .outerjoin(sp, and_(sp.c.entity_id == ev.c.speaker_id, sp.c.type == "person"))
+            .outerjoin(k, k.c.entity_id == sp.c.canonical_id)
+            .outerjoin(topic, true())
+        )
+        .where(sc.c.natural_id.in_(keys), quote_shown(ev), insight_shown(i))
+        .order_by(
+            sc.c.natural_id, overlap.desc(), s.c.ord, i.c.rank, i.c.insight_id, ev.c.evidence_id
+        )
+        .ext(distinct_on(sc.c.natural_id))
+    )
+    out: dict[str, dict[str, Any]] = {}
+    for row in _rows(conn, statement):
+        lifted: dict[str, Any] = {
+            "insight": {
+                "id": row["natural_id"],
+                "text": row["text"],
+                "grounded": bool(row["grounded"]),
+                "insight_type": row["insight_type"],
+                "position_hint": row["position_hint"],
+            },
+            "quote": {
+                "timestamp_start_ms": row["start_ms"] or 0,
+                "timestamp_end_ms": row["end_ms"] or 0,
+            },
+        }
+        if row["speaker_id"] and row["speaker_name"]:
+            lifted["speaker"] = {"id": row["speaker_id"], "display_name": row["speaker_name"]}
+        if row["topic_id"]:
+            lifted["topic"] = {"id": row["topic_id"], "display_name": row["topic_name"] or ""}
+        out[row["chunk"]] = lifted
+    return out
 
 
 def _after(cursor: Optional[Cursor]) -> Any:
