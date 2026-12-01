@@ -67,10 +67,13 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db.graph import (  # noqa: F401 - Common imports the two rules from here
+    _display_name,
     _insight_ok,
     _quote_ok,
     _served,
     _shown,
+    _shown_label_of,
+    first_speaker,
     insight_shown,
     quote_shown,
 )
@@ -528,33 +531,6 @@ def entities_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> lis
     if not keys:
         return []
     return _rows(conn, select(*_ENTITY).where(entities.c.natural_id.in_(keys)))
-
-
-def _display_name(canonical_id: Any) -> Any:
-    """The published identity build's ``display_name`` of the cluster whose canonical entity is
-    ``canonical_id`` (``cluster_id`` is the canonical's entity id), or null: also null where the
-    cluster has no ``display_evidence``, an undecided display (operator, 2026-11-28)."""
-    published = (
-        select(identity_builds.c.build_id)
-        .where(identity_builds.c.state == "published")
-        .scalar_subquery()
-    )
-    cluster = identity_clusters.alias()
-    return (
-        select(cluster.c.display_name)
-        .where(
-            cluster.c.build_id == published,
-            cluster.c.cluster_id == canonical_id,
-            cluster.c.display_evidence != literal({}, JSONB),
-        )
-        .scalar_subquery()
-    )
-
-
-def _shown_label_of(canonical: Any) -> Any:
-    """The label expression of :func:`shown_label`, for an ``entities`` alias already joined to
-    an entity's canonical row: every intent that returns a label for an entity uses this."""
-    return func.coalesce(_display_name(canonical.c.entity_id), canonical.c.label)
 
 
 def shown_label(conn: Connection, entity_ids: Collection[int]) -> dict[int, str]:
@@ -1605,24 +1581,11 @@ def _canonical_of(natural_id: str) -> Any:
 
 
 def _spoken_by(i: Any, person_id: str) -> Any:
-    """The insight ``i`` has a current supporting quote (``graph._quote_ok``) whose speaker's
-    canonical is the canonical of this person's written id: the one speaker rule of
-    :func:`topic_insights` and :func:`person_brief`. An unknown id matches nothing."""
-    sup, ev, spk = insight_support.alias("sup"), evidence.alias("ev"), entities.alias("spk")
-    return (
-        select(literal(1))
-        .select_from(
-            sup.join(ev, ev.c.evidence_id == sup.c.evidence_id).join(
-                spk, spk.c.entity_id == ev.c.speaker_id
-            )
-        )
-        .where(
-            sup.c.insight_id == i.c.insight_id,
-            _quote_ok(ev),
-            spk.c.canonical_id == _canonical_of(person_id),
-        )
-        .exists()
-    )
+    """The insight ``i`` is attributed (:func:`~podcast_scraper.db.graph.first_speaker`, the one
+    rule: its first current quote's speaker, canonicalised) to the canonical of this person's
+    written id: the speaker filter of :func:`topic_insights` and :func:`person_brief`. An unknown
+    id matches nothing."""
+    return first_speaker(i) == _canonical_of(person_id)
 
 
 def topic_insights(
@@ -1652,9 +1615,9 @@ def topic_insights(
     a ``limit``, and one that must not serve an umbrella leaves it out itself (:func:`umbrella`);
     this intent does neither on its own.
 
-    ``speaker`` (a person's written id) keeps an insight only if one of its current supporting
-    quotes (``graph._quote_ok``) has a speaker whose canonical is the person's (:func:`_spoken_by`);
-    an unknown person has none."""
+    ``speaker`` (a person's written id) keeps an insight only if it is attributed to the person's
+    canonical (:func:`_spoken_by`, ``graph.first_speaker``: its first current named quote's
+    speaker); an unknown person has none."""
     if limit is not None and limit < 1:
         raise ValueError(f"limit {limit} is not at least 1")
     keys = _keys(topic_ids, "topic ids")
@@ -2738,20 +2701,13 @@ def topic_scope_canonicals(conn: Connection, topic_key: str) -> list[str]:
 
 
 def _spoken_by_any(i: Any, canonicals: Collection[str]) -> Any:
-    """Whether insight ``i`` has a supporting quote whose speaker's canonical is one of these
-    written ids."""
-    ev, sup = evidence.alias("ev"), insight_support.alias("sup")
-    spk, canon = entities.alias("spk"), entities.alias("canon")
+    """Whether insight ``i`` is attributed (:func:`~podcast_scraper.db.graph.first_speaker`) to
+    one of these canonical written ids."""
+    canon = entities.alias("canon")
     return (
         select(literal(1))
-        .select_from(
-            sup.join(ev, ev.c.evidence_id == sup.c.evidence_id)
-            .join(spk, spk.c.entity_id == ev.c.speaker_id)
-            .join(canon, canon.c.entity_id == spk.c.canonical_id)
-        )
         .where(
-            sup.c.insight_id == i.c.insight_id,
-            _quote_ok(ev),
+            canon.c.entity_id == first_speaker(i),
             canon.c.natural_id == any_(literal(sorted(canonicals), ARRAY(Text))),
         )
         .exists()

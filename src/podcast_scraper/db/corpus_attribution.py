@@ -1,31 +1,28 @@
 """An insight's attribution, ``STATED_BY``, kept in ``insight_attribution`` (CRFC-004 §1).
 
-The rule is ``GI_4.0.md``'s: take the insight's supporting quotes, count each quote's speaker when
-it is a person, ignore a quote with none, and attribute the insight to the person holding a strict
-majority of the counted quotes. A tie, or no counted quote, gives no row.
+The rule is the one every reader uses (plan row 22 H1, row 16's decision; it replaces
+``GI_4.0.md``'s strict majority, which disagreed with ``topic_speakers``' first quote and the
+speaker filters' any quote): the person who speaks the insight's first current supporting quote
+that names one, counted by its ``canonical_id`` (:func:`podcast_scraper.db.graph.first_speaker`).
+A quote with no person, or whose person's shown label is a raw diarization label, is passed over,
+as Common's ``insights_from_gi`` passes it over; an insight none of whose quotes names a person
+gives no row. The shown label is the published identity build's, so the whole-corpus run at an
+identity publish keeps the rule current.
 
-A speaker is counted by its ``canonical_id``, so two ids the published identity build joined are
-one person (the rule's point 4). The derivation reads only stored rows, so it runs in the caller's
-transaction: per item from every evidence writer for the items it touched, and for the whole corpus
-when an identity build is published (:func:`derive_attribution` with ``item_ids`` ``None``).
+The derivation reads only stored rows, so it runs in the caller's transaction: per item from every
+evidence writer for the items it touched, and for the whole corpus when an identity build is
+published (:func:`derive_attribution` with ``item_ids`` ``None``).
 """
 
 from __future__ import annotations
 
 from typing import Optional, Sequence
 
-from sqlalchemy import and_, delete, func, insert, literal_column, select
+from sqlalchemy import delete, insert, select
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.db.schema import (
-    entities,
-    evidence,
-    insight_attribution,
-    insight_support,
-    insights,
-)
-
-PERSON = "person"
+from podcast_scraper.db.graph import first_speaker
+from podcast_scraper.db.schema import insight_attribution, insights
 
 
 def derive_attribution(conn: Connection, item_ids: Optional[Sequence[int]] = None) -> int:
@@ -40,39 +37,19 @@ def derive_attribution(conn: Connection, item_ids: Optional[Sequence[int]] = Non
         wipe = wipe.where(insight_attribution.c.item_id.in_(list(item_ids)))
     conn.execute(wipe)
 
-    voices = (
-        select(
-            insights.c.insight_id,
-            insights.c.item_id,
-            entities.c.canonical_id.label("person_id"),
-            func.count().label("quotes"),
-        )
-        .select_from(
-            insight_support.join(insights, insights.c.insight_id == insight_support.c.insight_id)
-            .join(evidence, evidence.c.evidence_id == insight_support.c.evidence_id)
-            .join(
-                entities,
-                and_(entities.c.entity_id == evidence.c.speaker_id, entities.c.type == PERSON),
-            )
-        )
-        .group_by(insights.c.insight_id, insights.c.item_id, entities.c.canonical_id)
-    )
+    who = first_speaker(insights).label("person_id")
+    found = select(insights.c.insight_id, who, insights.c.item_id)
     if item_ids is not None:
-        voices = voices.where(insights.c.item_id.in_(list(item_ids)))
-    counted = voices.subquery("voices")
-    totals = select(
-        counted.c.insight_id,
-        counted.c.item_id,
-        counted.c.person_id,
-        counted.c.quotes,
-        func.sum(counted.c.quotes).over(partition_by=counted.c.insight_id).label("counted"),
-    ).subquery("totals")
-    majority = select(totals.c.insight_id, totals.c.person_id, totals.c.item_id).where(
-        totals.c.quotes * literal_column("2") > totals.c.counted
-    )
+        found = found.where(insights.c.item_id.in_(list(item_ids)))
+    named = found.subquery("named")
     written = conn.execute(
         insert(insight_attribution)
-        .from_select(["insight_id", "person_id", "item_id"], majority)
+        .from_select(
+            ["insight_id", "person_id", "item_id"],
+            select(named.c.insight_id, named.c.person_id, named.c.item_id).where(
+                named.c.person_id.is_not(None)
+            ),
+        )
         .returning(insight_attribution.c.insight_id)
     )
     return len(written.all())

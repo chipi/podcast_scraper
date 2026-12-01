@@ -74,7 +74,7 @@ from sqlalchemy import (
     true,
     union_all,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.sql import ColumnElement, Select
 
@@ -90,6 +90,8 @@ from podcast_scraper.db.schema import (
     entities,
     entity_item_counts,
     evidence,
+    identity_builds,
+    identity_clusters,
     insight_attribution,
     insight_mentions,
     insight_support,
@@ -196,6 +198,83 @@ def _routed(i: Any) -> ColumnElement[bool]:
     """The insight's routing tag is not ``drop``."""
     routed: ColumnElement[bool] = i.c.routing_tag != "drop"
     return routed
+
+
+def _display_name(canonical_id: Any) -> Any:
+    """The published identity build's ``display_name`` of the cluster whose canonical entity is
+    ``canonical_id`` (``cluster_id`` is the canonical's entity id), or null: also null where the
+    cluster has no ``display_evidence``, an undecided display (operator, 2026-11-28)."""
+    published = (
+        select(identity_builds.c.build_id)
+        .where(identity_builds.c.state == "published")
+        .scalar_subquery()
+    )
+    cluster = identity_clusters.alias()
+    return (
+        select(cluster.c.display_name)
+        .where(
+            cluster.c.build_id == published,
+            cluster.c.cluster_id == canonical_id,
+            cluster.c.display_evidence != literal({}, JSONB),
+        )
+        .scalar_subquery()
+    )
+
+
+def _shown_label_of(canonical: Any) -> Any:
+    """The label expression of :func:`shown_label`, for an ``entities`` alias already joined to
+    an entity's canonical row: every intent that returns a label for an entity uses this."""
+    return func.coalesce(_display_name(canonical.c.entity_id), canonical.c.label)
+
+
+#: ``graph_id_utils``' two raw-label patterns (``_BARE_SPEAKER_LABEL_RE``,
+#: ``_DETECTOR_DEFAULT_LABEL_RE``) as Postgres regular expressions, matched case-insensitively:
+#: ``is_raw_speaker_label`` in SQL. ``test_corpus_attribution`` holds the two in step.
+RAW_SPEAKER_LABEL_SQL = (
+    r"^\s*speaker[\s_-]*\d+\s*$",
+    r"^\s*unknown[\s_-]*guest[\s_-]*\d+\s*$",
+)
+
+
+def raw_speaker_label(label: Any) -> ColumnElement[bool]:
+    """``graph_id_utils.is_raw_speaker_label`` over a label expression: a numbered diarization
+    label or the speaker detector's failure default; false for null."""
+    return and_(
+        label.is_not(None), or_(*(label.op("~*")(literal(p)) for p in RAW_SPEAKER_LABEL_SQL))
+    )
+
+
+def first_speaker(i: Any) -> Any:
+    """The one attribution rule (plan row 22 H1, row 16's decision), as a scalar subquery: the
+    canonical entity id of the person who speaks the insight's first current supporting quote that
+    names one (lowest ``ord``, then evidence id, of the quotes whose document nothing supersedes),
+    or null when none does. A speaker is named as ``intents._attribute`` (Common's
+    ``insights_from_gi``) names one: its canonical's :func:`_shown_label_of` is not a raw label
+    (:func:`raw_speaker_label`); a role word such as "Host" is a name. So an insight ``attributed``
+    for a named quote has a person here. ``derive_attribution`` stores it; every speaker filter
+    (``intents._spoken_by``, ``_spoken_by_any``) reads it, and ``topic_speakers`` and
+    ``person_rankings`` read it and leave out a ``placeholder`` person besides, as they did."""
+    s, ev = insight_support.alias("fs"), evidence.alias("fe")
+    sp, k = entities.alias("fsp"), entities.alias("fsk")
+    shown = _shown_label_of(k)
+    return (
+        select(k.c.entity_id)
+        .select_from(
+            s.join(ev, ev.c.evidence_id == s.c.evidence_id)
+            .join(sp, and_(sp.c.entity_id == ev.c.speaker_id, sp.c.type == "person"))
+            .join(k, k.c.entity_id == sp.c.canonical_id)
+        )
+        .where(
+            s.c.insight_id == i.c.insight_id,
+            not_superseded(ev),
+            shown.is_not(None),
+            ~raw_speaker_label(shown),
+        )
+        .order_by(s.c.ord, s.c.evidence_id)
+        .limit(1)
+        .correlate_except(s, ev, sp, k)
+        .scalar_subquery()
+    )
 
 
 def _quoted(i: Any) -> ColumnElement[bool]:

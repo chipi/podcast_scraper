@@ -289,6 +289,55 @@ def test_item_insights_leave_out_what_routing_dropped(conn: Connection) -> None:
     conn.rollback()
 
 
+def test_every_reader_names_the_first_quotes_speaker(conn: Connection) -> None:  # noqa: F811
+    """Plan row 22 H1: one attribution rule (``graph.first_speaker``). An insight quoted first by
+    ann and then twice by bob is ann's in the speaker filters, ``topic_speakers`` and
+    ``person_rankings``; before, the filters and the rankings took any quote and named bob too."""
+    c = Corpus(conn)
+    doc = c.items["2"]
+    x = c.insight("x", doc, 7, about=["topic:other"])
+    c.quote(doc, "person:ann", x, "xa")
+    c.quote(doc, "person:bob", x, "xb1")
+    c.quote(doc, "person:bob", x, "xb2")
+    assert (
+        conn.execute(
+            select(graph.first_speaker(insights)).where(insights.c.insight_id == x)
+        ).scalar_one()
+        == c.e["person:ann"]
+    )
+    by = {
+        who: [r["insight_id"] for r in intents.topic_insights(conn, ["topic:other"], speaker=who)]
+        for who in ("person:ann", "person:bob")
+    }
+    assert by == {"person:ann": [x], "person:bob": []}
+    projections.build_in(conn)
+    speakers = (
+        conn.execute(
+            text(
+                "SELECT p.natural_id FROM corpus.topic_speakers s"
+                " JOIN corpus.entities p ON p.entity_id = s.person_id"
+                " JOIN corpus.entities t ON t.entity_id = s.topic_id"
+                " WHERE t.natural_id = 'topic:other'"
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert speakers == ["person:ann"]
+    ranked = dict(
+        conn.execute(
+            text(
+                "SELECT p.natural_id, r.insights FROM corpus.person_rankings r"
+                " JOIN corpus.entities p ON p.entity_id = r.entity_id"
+            )
+        ).all()
+    )
+    assert ranked.get("person:ann") == 1
+    # bob speaks the first quote of n1 only (quote:1); x is not his.
+    assert ranked.get("person:bob") == 1
+    conn.rollback()
+
+
 def test_item_insights_say_which_insights_the_panel_surfaces_as_commons_fallback_does(
     conn: Connection,  # noqa: F811
 ) -> None:

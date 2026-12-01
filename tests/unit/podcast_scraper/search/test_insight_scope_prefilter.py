@@ -190,11 +190,14 @@ def test_the_fixture_exercises_the_rules(conn: Connection) -> None:  # noqa: F81
     each change an answer."""
     gi = _fixture(conn)
     ada = _new(gi, "person:ada-lovelace", None)
-    # a1, a2 and b2 name an id of the group; a7 is not shown, a8 and a9 are no insights.
-    both = {("item:1", "insight:a1"), ("item:1", "insight:a2"), ("item:2", "insight:b2")}
+    # a1 and a2's first named quotes are the group's; b2's is babbage's, so b2 is not ada's (plan
+    # row 22 H1); a7 is not shown, a8 and a9 are no insights.
+    both = {("item:1", "insight:a1"), ("item:1", "insight:a2")}
+    assert ("item:2", "insight:b2") in _new(gi, "babbage", None)
+    assert ("item:1", "insight:a2") not in _new(gi, "babbage", None)
     assert ada == both, ada
     assert _new(gi, "countess", None) == both
-    # a raw label is no speaker: a4 is not shown, a5 is, by its named quote only.
+    # a raw label is no speaker: a4 is not shown, a5 is, by its first named quote.
     assert _new(gi, "speaker", None) == set()
     assert ("item:1", "insight:a5") in _new(gi, "babbage", None)
     assert ("item:1", "insight:a4") not in _new(gi, "babbage", None)

@@ -194,9 +194,10 @@ def test_after_batch_counts_its_outcome_and_raises_only_when_strict(
 def test_person_rankings_count_the_insights_a_persons_quotes_support_under_the_canonical(
     conn: Connection,  # noqa: F811
 ) -> None:
-    # Common's _rank_all_persons on rows (database, 2026-11-27): Insight SUPPORTED_BY Quote
-    # SPOKEN_BY Person, distinct current insights on shown items; rank by insights, then the
-    # canonical natural id; an unresolved voice never ranks.
+    # Common's _rank_all_persons on rows (database, 2026-11-27), with the one attribution rule
+    # (plan row 22 H1): an insight is its first quote's speaker's, distinct current insights on
+    # shown items; rank by insights, then the canonical natural id; an unresolved voice never
+    # ranks.
     c = Corpus(conn)
     bob_2 = _one(
         conn,
@@ -213,11 +214,14 @@ def test_person_rankings_count_the_insights_a_persons_quotes_support_under_the_c
     d2 = c.items["2"]
     # The fixture's q1: bob's quote supports n1 (item 1). bob-2 is bob: n3 on item 2.
     c.quote(d2, "person:bob-2", c.n3, "b2")
-    # ann: n1 and n3, so 2 and 2 like bob; the tie goes to the natural id, person:ann first.
+    # ann's second quotes on n1 and n3 do not make them hers; she speaks first in x1 and x3, so 2
+    # and 2 like bob; the tie goes to the natural id, person:ann first.
     c.quote(c.items["1"], "person:ann", c.n1, "a1")
     c.quote(d2, "person:ann", c.n3, "a3")
-    # A diarization voice ranks for nothing.
-    c.quote(d2, "person:speaker-03", c.n3, "s3")
+    c.quote(c.items["1"], "person:ann", c.insight("x1", c.items["1"], 5), "ax1")
+    c.quote(d2, "person:ann", c.insight("x3", d2, 6), "ax3")
+    # A diarization voice ranks for nothing, even speaking first.
+    c.quote(d2, "person:speaker-03", c.insight("s3", d2, 7), "s3")
     # carl supports only insights the graph does not serve: on a superseded document, hidden.
     c.quote(c.stale, "person:carl", c.n4, "c4")
     c.quote(d2, "person:carl", c.n5, "c5")
@@ -314,10 +318,13 @@ def test_top_persons_reads_the_published_build_in_rank_order_in_one_statement(
     ]
     first = intents.top_persons(conn, limit=1)
     assert [p["natural_id"] for p in first["persons"]] == ["person:bob"] and first["total"] == 2
-    # A second build, with the first kept: ann now quotes n1 and n3 too, so she ranks first. The
-    # intent reads the published build, not the older one.
+    # A second build, with the first kept: ann now speaks first in x1 and x3 too, so she ranks
+    # first (her later quotes on n1 and n3 do not count, plan row 22 H1). The intent reads the
+    # published build, not the older one.
     c.quote(c.items["1"], "person:ann", c.n1, "a1")
     c.quote(c.items["2"], "person:ann", c.n3, "a3")
+    c.quote(c.items["1"], "person:ann", c.insight("x1", c.items["1"], 5), "ax1")
+    c.quote(c.items["2"], "person:ann", c.insight("x3", c.items["2"], 6), "ax3")
     rebuilt = projections.build_in(conn)
     assert rebuilt.build_id != built.build_id
     again = intents.top_persons(conn)
@@ -341,9 +348,9 @@ def test_the_placeholder_column_is_the_file_codes_test_on_the_speakers_id_and_la
 
     c = Corpus(conn)
     ids = ("person:speaker-03", "person:speaker-ep1-host", "person:speaker-john-knight")
-    for natural_id in ids:
+    for n, natural_id in enumerate(ids):
         c.entity(natural_id)
-        c.quote(c.items["2"], natural_id, c.n3, natural_id)
+        c.quote(c.items["2"], natural_id, c.insight(f"p{n}", c.items["2"], 10 + n), natural_id)
     stored = {
         natural_id: placeholder
         for natural_id, placeholder in conn.execute(

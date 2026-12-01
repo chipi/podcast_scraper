@@ -86,14 +86,13 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import (
     aggregate_order_by,
     ARRAY,
-    distinct_on,
     insert as pg_insert,
 )
 from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db import leases
-from podcast_scraper.db.graph import _insight_ok, _served, _shown
+from podcast_scraper.db.graph import _insight_ok, _served, _shown, first_speaker
 from podcast_scraper.db.schema import (
     cluster_builds,
     cluster_members,
@@ -104,10 +103,8 @@ from podcast_scraper.db.schema import (
     entities,
     entity_item_counts,
     entity_weeks,
-    evidence,
     identity_builds,
     insight_mentions,
-    insight_support,
     insights,
     item_entities,
     item_nodes,
@@ -376,10 +373,7 @@ def _write_person_rankings(conn: Connection, build_id: int) -> int:
     topic natural id. The file code weighs each ABOUT edge by its confidence; that column has no
     source (ingestion, 2026-11-30: 77 of 1.74M edges carry one) and the weight is a count.
     Topics are the GI and KG ids' canonical, where the file keeps GI's own."""
-    sp = entities.alias("sp")
     k = entities.alias("pk")
-    s = insight_support.alias("s")
-    ev = evidence.alias("ev")
     i = insights.alias("i")
     quoted = (
         select(
@@ -388,18 +382,8 @@ def _write_person_rankings(conn: Connection, build_id: int) -> int:
             i.c.insight_id.label("insight_id"),
             i.c.item_id.label("item_id"),
         )
-        .distinct()
-        .select_from(
-            s.join(ev, ev.c.evidence_id == s.c.evidence_id)
-            .join(sp, sp.c.entity_id == ev.c.speaker_id)
-            .join(k, k.c.entity_id == sp.c.canonical_id)
-            .join(i, i.c.insight_id == s.c.insight_id)
-        )
-        .where(
-            sp.c.type == "person",
-            ~k.c.placeholder,
-            _insight_ok(i),
-        )
+        .select_from(i.join(k, k.c.entity_id == first_speaker(i)))
+        .where(~k.c.placeholder, _insight_ok(i))
         .cte("quoted")
     )
     insight_count = func.count(quoted.c.insight_id)
@@ -508,15 +492,6 @@ def _write_topic_relations(conn: Connection, build_id: int) -> int:
 
 
 def _write_topic_speakers(conn: Connection, build_id: int) -> int:
-    s = insight_support.alias("fs")
-    ev = evidence.alias("fe")
-    first = (
-        select(s.c.insight_id.label("insight_id"), ev.c.speaker_id.label("speaker_id"))
-        .ext(distinct_on(s.c.insight_id))
-        .select_from(s.join(ev, ev.c.evidence_id == s.c.evidence_id))
-        .order_by(s.c.insight_id, s.c.ord)
-        .subquery("first_quote")
-    )
     e = entities.alias("ae")
     m = insight_mentions.alias("am")
     i = insights.alias("ai")
@@ -525,6 +500,7 @@ def _write_topic_speakers(conn: Connection, build_id: int) -> int:
             e.c.canonical_id.label("topic_id"),
             m.c.insight_id.label("insight_id"),
             i.c.item_id.label("item_id"),
+            first_speaker(i).label("person_id"),
         )
         .distinct()
         .select_from(
@@ -533,7 +509,7 @@ def _write_topic_speakers(conn: Connection, build_id: int) -> int:
         .where(m.c.kind == "ABOUT", e.c.type == "topic", _insight_ok(i))
         .subquery("about")
     )
-    sp, k = entities.alias("ss"), entities.alias("sk")
+    k = entities.alias("sk")
     insight_count = func.count(distinct(about.c.insight_id))
     ranked = (
         select(
@@ -545,15 +521,8 @@ def _write_topic_speakers(conn: Connection, build_id: int) -> int:
             .over(partition_by=about.c.topic_id, order_by=(insight_count.desc(), k.c.natural_id))
             .label("rank"),
         )
-        .select_from(
-            about.join(first, first.c.insight_id == about.c.insight_id)
-            .join(sp, sp.c.entity_id == first.c.speaker_id)
-            .join(k, k.c.entity_id == sp.c.canonical_id)
-        )
-        .where(
-            sp.c.type == "person",
-            ~k.c.placeholder,
-        )
+        .select_from(about.join(k, k.c.entity_id == about.c.person_id))
+        .where(~k.c.placeholder)
         .group_by(about.c.topic_id, k.c.entity_id, k.c.natural_id)
         .subquery("ranked")
     )

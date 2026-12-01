@@ -1,4 +1,5 @@
-"""``insight_attribution``: a strict majority of the insight's quotes' people (CRFC-004 §1)."""
+"""``insight_attribution``: the speaker of the insight's first supporting quote that names one,
+canonicalised (CRFC-004 §1; plan row 22 H1, the one attribution rule, ``graph.first_speaker``)."""
 
 from __future__ import annotations
 
@@ -6,10 +7,11 @@ from collections.abc import Iterator
 from typing import Optional
 
 import pytest
-from sqlalchemy import create_engine, insert, select, Table, update
+from sqlalchemy import create_engine, insert, literal, select, Table, Text, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.corpus_attribution import derive_attribution
+from podcast_scraper.db.graph import raw_speaker_label
 from podcast_scraper.db.schema import (
     content_items,
     documents,
@@ -21,6 +23,7 @@ from podcast_scraper.db.schema import (
     sources,
 )
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.graph_id_utils import is_raw_speaker_label
 from tests._database import worker_database_url
 
 pytestmark = pytest.mark.integration
@@ -41,6 +44,11 @@ def _one(conn: Connection, table: Table, **values: object) -> int:
     key = next(iter(table.primary_key.columns))
     found: int = conn.execute(insert(table).values(values).returning(key)).scalar_one()
     return found
+
+
+#: Labels other than the written id: a diarization voice's raw label, and a role word, which
+#: ``entity_row`` flags ``placeholder`` but which names a speaker (``intents._attribute``).
+LABELS = {"person:speaker-07": "SPEAKER_07", "person:host": "Host"}
 
 
 class Corpus:
@@ -74,8 +82,9 @@ class Corpus:
                 entities,
                 natural_id=natural_id,
                 type=kind,
-                label=natural_id,
+                label=LABELS.get(natural_id, natural_id),
                 normalized_label=natural_id,
+                placeholder=natural_id in LABELS,
             )
         return self.people[natural_id]
 
@@ -125,16 +134,22 @@ def _rows(conn: Connection) -> set[tuple[int, int, int]]:
     "speakers,who",
     [
         (["person:a"], "person:a"),
-        (["person:a", "person:a", "person:b"], "person:a"),
-        (["person:a", None, None], "person:a"),  # a quote with no person is ignored, not dissent
-        (["person:a", "org:x", "org:x"], "person:a"),  # only persons count
-        (["person:a", "person:b"], None),  # a tie
-        (["person:a", "person:b", "person:c"], None),
+        # Plan row 22, H1 (row 16's decision): the first quote's speaker, not a majority.
+        (["person:a", "person:b", "person:b"], "person:a"),
+        (["person:a", "person:b"], "person:a"),
+        (["person:a", None, None], "person:a"),
+        # A quote that names no person is passed over, as Common's insights_from_gi counts only a
+        # named speaker: the first quote that names one decides.
+        ([None, "person:a", "person:b"], "person:a"),
+        (["org:x", "person:a"], "person:a"),  # only a person is a speaker
+        (["person:speaker-07", "person:b"], "person:b"),  # a raw label is no person
+        (["person:speaker-07"], None),
+        (["person:speaker-07", "person:host"], "person:host"),  # a role word is a name
         ([None], None),
         ([], None),
     ],
 )
-def test_a_strict_majority_of_the_counted_quotes(
+def test_the_first_supporting_quotes_speaker(
     conn: Connection, speakers: list[Optional[str]], who: Optional[str]
 ) -> None:
     c = Corpus(conn)
@@ -144,16 +159,37 @@ def test_a_strict_majority_of_the_counted_quotes(
     assert _rows(conn) == ({(insight, c.people[who], doc[0])} if who else set())
 
 
+def test_the_first_quote_is_the_first_current_one_by_ord(conn: Connection) -> None:
+    c = Corpus(conn)
+    doc = c.item("1")
+    insight = c.insight(doc, ["person:a", "person:b"])
+    newer = _one(
+        conn,
+        documents,
+        item_id=doc[0],
+        kind="transcript",
+        variant="adfree",
+        version=2,
+        supersedes_id=doc[1],
+    )
+    conn.execute(
+        update(evidence).where(evidence.c.natural_id == f"quote:{c._n}.1").values(document_id=newer)
+    )
+    # quote 0 is on a superseded document: the first current quote is b's.
+    assert derive_attribution(conn) == 1
+    assert _rows(conn) == {(insight, c.people["person:b"], doc[0])}
+
+
 def test_speakers_count_by_canonical_id_after_a_join(conn: Connection) -> None:
     c = Corpus(conn)
     doc = c.item("1")
-    insight = c.insight(doc, ["person:a", "person:a2", "person:b"])
+    insight = c.insight(doc, ["person:a2", "person:b", "person:b"])
     derive_attribution(conn)
-    assert _rows(conn) == set()
+    assert _rows(conn) == {(insight, c.people["person:a2"], doc[0])}
     conn.execute(
         update(entities)
         .where(entities.c.entity_id == c.people["person:a2"])
-        .values(canonical_id=c.people["person:a"])
+        .values(canonical_id=c.entity("person:a"))
     )
     assert derive_attribution(conn) == 1
     assert _rows(conn) == {(insight, c.people["person:a"], doc[0])}
@@ -173,3 +209,24 @@ def test_an_item_scope_rewrites_only_that_item(conn: Connection) -> None:
     assert first not in {r[0] for r in _rows(conn)}
     assert derive_attribution(conn, []) == 0
     assert _rows(conn) == {(second, c.people["person:b"], two[0])}
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "SPEAKER_07",
+        "speaker 3",
+        " Speaker-12 ",
+        "unknown_guest_1",
+        "Unknown Guest 2",
+        "Host",
+        "Speaker",
+        "Ada Lovelace",
+        "speaker_07 Smith",
+        "unknown_guest",
+        "",
+    ],
+)
+def test_the_sql_raw_label_test_is_is_raw_speaker_label(conn: Connection, label: str) -> None:
+    got = conn.execute(select(raw_speaker_label(literal(label, Text)))).scalar_one()
+    assert got is is_raw_speaker_label(label)

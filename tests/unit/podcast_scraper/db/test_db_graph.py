@@ -151,6 +151,9 @@ class Corpus:
         )
         conn.execute(insert(insight_support).values(insight_id=self.n1, evidence_id=self.q1, ord=0))
         conn.execute(
+            delete(evidence).where(evidence.c.evidence_id == self.placeholder.pop(self.n1))
+        )
+        conn.execute(
             insert(insight_attribution).values(
                 insight_id=self.n1, person_id=self.e["person:bob"], item_id=i1
             )

@@ -519,8 +519,10 @@ def _insight_scopes_from_gi(
             sid = ((q or {}).get("properties") or {}).get("speaker_id")
             if q and q.get("type") == "Quote" and isinstance(sid, str):
                 if rows:
+                    # Served from rows an insight is its first named quote's speaker's (plan row
+                    # 22 H1, ``graph.first_speaker``); a raw voice's quote carries no speaker_id.
                     speakers.extend(i.lower() for i in speaker_ids(sid, id_map))
-                    continue
+                    break
                 speakers.append(sid.lower())
                 canonical = (id_map or {}).get(sid)
                 if canonical and canonical != sid:
