@@ -64,7 +64,7 @@ def score_corpus(root: Path) -> Dict[str, Any]:
 
     total: Counter = Counter()
     per_lang: Dict[str, Counter] = defaultdict(Counter)
-    for meta in select_served_artifacts(root, ".metadata.json")[0]:
+    for meta in select_served_artifacts(root, ".metadata.json", include_unserved=True)[0]:
         row = score_episode(meta)
         if row is None:
             if corpus_scoreboards():

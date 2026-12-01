@@ -505,7 +505,7 @@ def _collect_root_run_dirs(root_normed: str, collect: "Callable[[str], None]") -
             collect(os.path.join(run_dir, filesystem.METADATA_SUBDIR))
 
 
-def _served_path(meta_path: Path) -> bool:
+def served_metadata_path(meta_path: Path) -> bool:
     """Whether ``corpus_rows.served_for`` serves the item this metadata file states; an unreadable
     file is kept, as :func:`dedupe_metadata_paths_newest_run_per_episode` keeps one."""
     from podcast_scraper.db.corpus_rows import SERVED, served_for
@@ -604,7 +604,7 @@ def discover_metadata_files(
     corpus_path = Path(root_normed)
     deduped = dedupe_metadata_paths_newest_run_per_episode(corpus_path, list(set(found)))
     if not include_unserved:
-        deduped = [p for p in deduped if _served_path(p)]
+        deduped = [p for p in deduped if served_metadata_path(p)]
     return sorted(deduped)
 
 

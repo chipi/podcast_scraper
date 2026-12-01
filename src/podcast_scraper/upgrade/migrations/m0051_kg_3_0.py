@@ -84,7 +84,7 @@ def find_changes(
 ) -> Iterable[Tuple[Path, Dict[Path, Any], Dict[str, int]]]:
     """``(kg_path, writes, counters)`` per SERVED KG 2.x file; a refused file yields no write."""
     registry = load_registry() if registry is None else registry
-    for kg_path in select_served_artifacts(Path(root), ".kg.json")[0]:
+    for kg_path in select_served_artifacts(Path(root), ".kg.json", include_unserved=True)[0]:
         found = episode_changes(kg_path, registry)
         if found is None:
             continue
@@ -151,7 +151,7 @@ class KgThreeMigration(Migration):
         """Every served KG file is KG 3.0 and valid, and no file is a view."""
         root = Path(ctx.corpus_root)
         left = invalid = 0
-        for kg_path in select_served_artifacts(root, ".kg.json")[0]:
+        for kg_path in select_served_artifacts(root, ".kg.json", include_unserved=True)[0]:
             kg = _json(kg_path)
             if not isinstance(kg, dict) or not is_v3(kg) or "adapted_from" in kg:
                 left += 1
@@ -171,7 +171,7 @@ def dry_run_report(root: Path) -> Iterable[Dict[str, Any]]:
     from podcast_scraper.upgrade.read_recorder import recording
 
     registry = load_registry()
-    for kg_path in select_served_artifacts(Path(root), ".kg.json")[0]:
+    for kg_path in select_served_artifacts(Path(root), ".kg.json", include_unserved=True)[0]:
         with recording(Path(root)) as rec:
             found = episode_changes(kg_path, registry)
         if found is None:

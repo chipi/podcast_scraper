@@ -119,7 +119,9 @@ def assess_languages(corpus_root: Path) -> LanguageAuditReport:
     from .upgrade.corpus_selection import select_served_artifacts
 
     report = LanguageAuditReport()
-    served, _superseded = select_served_artifacts(corpus_root, ".metadata.json")
+    served, _superseded = select_served_artifacts(
+        corpus_root, ".metadata.json", include_unserved=True
+    )
     for path in served:
         payload, err = _load(path)
         if payload is None:

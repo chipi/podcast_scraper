@@ -136,3 +136,28 @@ def test_a_backup_copy_is_never_served(tmp_path: Path) -> None:
     served, superseded = select_served_artifacts(tmp_path, ".kg.json")
     assert served == [live]
     assert superseded == []
+
+
+def test_the_default_selection_leaves_out_what_is_not_served_and_the_all_form_keeps_it(
+    tmp_path: Path,
+):
+    """Plan row 22 (database, 2026-12-01): the default selection applies the served rule
+    (``corpus_rows.served_for``) as ``discover_metadata_files`` does; ``include_unserved`` is the
+    form every migration passes, so no measured plan moves. A superseded copy stays superseded."""
+    corpus = tmp_path / "corpus"
+    kept = _episode(corpus, "run_20260826-000000", "0001 - kept")
+    refused_kg = corpus / "feeds" / "g" / "run_20260826-000000" / "metadata" / "0002.kg.json"
+    _write(
+        refused_kg.with_name("0002.metadata.json"),
+        {
+            "episode": {"episode_id": "refused", "unusable": True},
+            "feed": {"feed_id": "g"},
+        },
+    )
+    _write(refused_kg, {"nodes": []})
+
+    assert select_served_artifacts(corpus, ".kg.json") == ([kept], [])
+    assert select_served_artifacts(corpus, ".kg.json", include_unserved=True) == (
+        sorted([kept, refused_kg]),
+        [],
+    )

@@ -71,18 +71,28 @@ def metadata_sibling_for(artifact: Path, suffix: str) -> Path:
     return artifact.with_name(artifact.name[: -len(suffix)] + METADATA_SUFFIX)
 
 
-def select_served_artifacts(root: Path, suffix: str) -> Tuple[List[Path], List[Path]]:
+def select_served_artifacts(
+    root: Path, suffix: str, *, include_unserved: bool = False
+) -> Tuple[List[Path], List[Path]]:
     """``(served, superseded)`` artifact paths under *root* matching *suffix*, stable order.
 
     Membership is decided on the artifact's metadata sibling, because that is what the central
     rule reads — it needs ``(feed_id, episode_id)``, which only the metadata carries.
+
+    By default the newest-run copies are also held to the served rule
+    (``corpus_scope.served_metadata_path``), as ``discover_metadata_files`` is; one that is not
+    served is in neither list. ``include_unserved=True`` keeps them: every migration passes it, so a
+    measured plan does not move (plan row 22).
 
     An artifact whose metadata sibling is MISSING counts as served. That is the safe direction and
     it is a deliberate choice: membership cannot be established for it, and excluding it would
     silently drop an episode from a migration on the strength of a missing file, which is a worse
     failure than migrating one extra copy. It is also exactly what happens today.
     """
-    from ..search.corpus_scope import dedupe_metadata_paths_newest_run_per_episode
+    from ..search.corpus_scope import (
+        dedupe_metadata_paths_newest_run_per_episode,
+        served_metadata_path,
+    )
     from ..utils.corpus_walk import corpus_rglob
 
     # Bookkeeping copies are never corpus content: upgrade backups, trash, job logs. Without this a
@@ -103,7 +113,10 @@ def select_served_artifacts(root: Path, suffix: str) -> Tuple[List[Path], List[P
             orphans.append(art)
 
     kept = set(dedupe_metadata_paths_newest_run_per_episode(root, sorted(by_metadata)))
-    served = sorted([art for meta, art in by_metadata.items() if meta in kept] + orphans)
+    newest = [art for meta, art in by_metadata.items() if meta in kept]
+    if not include_unserved:
+        newest = [art for art in newest if served_metadata_path(metadata_sibling_for(art, suffix))]
+    served = sorted(newest + orphans)
     if _SCOPE.get() is not None:
         served = [art for art in served if _in_scope(metadata_sibling_for(art, suffix))]
     superseded = sorted(art for meta, art in by_metadata.items() if meta not in kept)
