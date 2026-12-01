@@ -249,7 +249,9 @@ def test_item_insights_leave_out_what_routing_dropped(conn: Connection) -> None:
     doc = _document(conn, item)
     kept = _insight(conn, item, doc, "kept", 1, routing_tag="surface")
     linked = _insight(conn, item, doc, "linked", 2, routing_tag="connect")
-    _insight(conn, item, doc, "dropped", 3, routing_tag="drop")
+    dropped = _insight(conn, item, doc, "dropped", 3, routing_tag="drop")
+    for n, insight in (("k", kept), ("l", linked), ("d", dropped)):
+        _quote(conn, item, doc, n, insight, 1)
     got = [r["insight_id"] for r in intents.item_insights(conn, [item])]
     assert got == [kept, linked]
     conn.rollback()
@@ -680,9 +682,8 @@ def test_position_hint_is_the_number_gi_wrote_not_float4s_widening(
     source = _source(conn)
     item = _item(conn, source, "1", served=1)
     doc = _document(conn, item)
-    _insight(conn, item, doc, "a", 1, position_hint=0.3)
-    _insight(conn, item, doc, "b", 2, position_hint=0.125)
-    _insight(conn, item, doc, "c", 3)
+    for n, rank, hint in (("a", 1, 0.3), ("b", 2, 0.125), ("c", 3, None)):
+        _quote(conn, item, doc, n, _insight(conn, item, doc, n, rank, position_hint=hint), 1)
     hints = [r["position_hint"] for r in intents.item_insights(conn, [item])]
     assert hints == [0.3, 0.125, None]
     assert all(h is None or type(h) is float for h in hints)

@@ -9,7 +9,9 @@ AP-04, AP-23):
 - items by key: slug, natural id, ``(raw feed id, external item id)``; every item whatever its
   ``served``, which each row carries, since a listener's saved item may no longer be served;
 - transcript search hits by their index id: the chunk's item, range, text, times and speakers
-  (``search_chunks`` over ``segments``, r-search);
+  (``search_chunks`` over ``segments``, r-search), and quote hits by theirs, the shown ones only;
+- the visibility rule every reader of an insight or a quote applies, :func:`insight_shown` and
+  :func:`quote_shown` (defined in ``db.graph``, exported here for Common: plan row 22);
 - served items newest first, of some sources or of one content type, with a keyset cursor
   ``(published_at, item_id)``: dated items first, then undated ones, item id descending within a
   time;
@@ -64,7 +66,14 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, JSONB, JSO
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.content_types import PODCAST_ONLY
-from podcast_scraper.db.graph import _insight_ok, _quote_ok, _shown
+from podcast_scraper.db.graph import (  # noqa: F401 - Common imports the two rules from here
+    _insight_ok,
+    _quote_ok,
+    _served,
+    _shown,
+    insight_shown,
+    quote_shown,
+)
 from podcast_scraper.db.importers.corpus_documents import (
     ANALYSIS,
     ARTICLE,
@@ -305,6 +314,31 @@ def chunks_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[
     return rows
 
 
+def quotes_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[dict[str, Any]]:
+    """Quote search hits by their index id (``evidence.natural_id``, the GI quote node id): only
+    the quotes :func:`~podcast_scraper.db.graph.quote_shown` shows (plan row 22), each with the
+    quote's fields (:func:`_quote_fields`) and its item's ``item_natural_id``. A hidden or
+    unknown id is left out. One statement."""
+    keys = _keys(natural_ids, "natural ids")
+    if not keys:
+        return []
+    ev, spk, canon = evidence.alias("ev"), entities.alias("spk"), entities.alias("canon")
+    statement = (
+        select(
+            *[expr.label(name) for name, expr in _quote_fields(ev, canon)],
+            content_items.c.natural_id.label("item_natural_id"),
+        )
+        .select_from(
+            ev.join(content_items, content_items.c.item_id == ev.c.item_id)
+            .outerjoin(spk, spk.c.entity_id == ev.c.speaker_id)
+            .outerjoin(canon, canon.c.entity_id == spk.c.canonical_id)
+        )
+        .where(ev.c.natural_id.in_(keys), quote_shown(ev))
+        .order_by(ev.c.natural_id)
+    )
+    return _rows(conn, statement)
+
+
 def _after(cursor: Optional[Cursor]) -> Any:
     if cursor is None:
         return None
@@ -343,7 +377,7 @@ def _page(
     """One page of served items meeting ``conditions``, newest first, after ``after``."""
     if not 1 <= limit <= MAX_PAGE:
         raise ValueError(f"limit {limit} is not between 1 and {MAX_PAGE}")
-    where = [content_items.c.served > 0, *conditions]
+    where = [_served(content_items), *conditions]
     cursor = _after(after)
     if cursor is not None:
         where.append(cursor)
@@ -379,7 +413,7 @@ def catalog_items(conn: Connection, content_types: Collection[str]) -> list[dict
         .join(sources, sources.c.source_id == content_items.c.source_id)
         .outerjoin(episode_art, episode_art.c.asset_id == content_items.c.artwork_asset_id)
         .outerjoin(feed_art, feed_art.c.asset_id == sources.c.artwork_asset_id)
-        .where(and_(content_items.c.served > 0, content_items.c.content_type.in_(types)))
+        .where(and_(_served(content_items), content_items.c.content_type.in_(types)))
     )
     return _rows(conn, statement)
 
@@ -457,7 +491,7 @@ def kg_item_nodes(
             )
         )
         .where(
-            content_items.c.served > 0,
+            _served(content_items),
             content_items.c.has_kg.is_(True),
             content_items.c.content_type.in_(types),
         )
@@ -1897,8 +1931,7 @@ def entity_episodes(
         )
         .where(
             content_items.c.item_id.in_(named),
-            content_items.c.served > 0,
-            ~content_items.c.withheld,
+            _served(content_items),
             content_items.c.content_type.in_(types),
         )
         .order_by(content_items.c.published_at.desc().nulls_last(), content_items.c.item_id.desc())
@@ -2081,8 +2114,7 @@ def trending(
     slot = {key: n for n, key in enumerate(months)}
 
     with_kg = and_(
-        content_items.c.served > 0,
-        ~content_items.c.withheld,
+        _served(content_items),
         content_items.c.has_kg.is_(True),
         content_items.c.content_type.in_(types),
         content_items.c.published_at.is_not(None),
@@ -2182,7 +2214,7 @@ def served_news_items(conn: Connection) -> list[dict[str, Any]]:
             sources.c.natural_id.label("source_natural_id"),
         )
         .join(sources, sources.c.source_id == content_items.c.source_id)
-        .where(and_(content_items.c.content_type == "news_article", content_items.c.served > 0))
+        .where(and_(content_items.c.content_type == "news_article", _served(content_items)))
         .order_by(content_items.c.natural_id)
     )
     return _rows(conn, statement)
@@ -2478,7 +2510,7 @@ def items_with_cluster_topic(conn: Connection) -> set[int]:
         .where(
             item_entities.c.role.in_(TOPIC_PILL_ROLES),
             written.c.type == "topic",
-            content_items.c.served > 0,
+            _served(content_items),
             select(themes.c.canonical_id)
             .where(themes.c.canonical_id == written.c.canonical_id)
             .exists(),
@@ -2670,7 +2702,7 @@ def insight_scope_matches(
         .where(
             _insight_ok(i),
             c.c.has_gi,
-            c.c.served > 0,
+            _served(c),
             c.c.content_type.in_(GI_CONTENT_TYPES),
             *where,
         )

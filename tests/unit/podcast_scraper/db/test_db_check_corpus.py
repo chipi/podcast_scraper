@@ -77,6 +77,7 @@ def _insights(conn: Connection, item_id: int, document_id: int, natural_id: str)
                 insight_type="claim",
                 rank=0,
                 routing_tag="surface",
+                grounded=False,
                 text_origin="authored",
                 text="a claim",
             )
@@ -506,6 +507,8 @@ BROKEN: list[tuple[str, list[str]]] = [
             _BUILD.format("enrichment", "enricher_id, state", "'e', 'published'"),
         ],
     ),
+    ("insight_grounded_is_quoted", [_update("insights", "grounded = true")]),
+    ("insight_grounded_is_quoted", [_update("insights", "grounded = NULL")]),
 ]
 
 
@@ -563,7 +566,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 18
+    assert len(set(NAMES)) == len(NAMES) == 19
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS

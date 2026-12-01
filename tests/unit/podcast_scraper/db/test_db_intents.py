@@ -626,6 +626,7 @@ def _insight(
         "insight_type": "claim",
         "rank": rank,
         "routing_tag": "surface",
+        "grounded": True,
         "text_origin": "authored",
         "text": f"Insight {n}",
         **kw,
@@ -663,8 +664,8 @@ def _quote(
 def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
     conn: Connection,  # noqa: F811
 ) -> None:
-    """Rank order, quotes in ``ord`` order with the canonical's label as the speaker, a quoteless
-    insight with ``[]``; hidden insights and those of a superseded document are left out."""
+    """Rank order, quotes in ``ord`` order with the canonical's label as the speaker; hidden
+    insights and those of a superseded document are left out."""
     source = _source(conn)
     item = _item(conn, source, "1", served=1)
     doc = _document(conn, item)
@@ -673,10 +674,13 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
     alias = _typed(conn, "person:ada", "person", "Ada", canonical_id=canon)
     second = _insight(conn, item, newer, "b", 2, salience=0.4)
     first = _insight(conn, item, newer, "a", 1, salience=0.9, position_hint=0.3)
-    _insight(conn, item, newer, "hidden", 0, visible=False)
-    _insight(conn, item, doc, "old", 0)
+    hidden = _insight(conn, item, newer, "hidden", 0, visible=False)
+    old = _insight(conn, item, doc, "old", 0)
     _quote(conn, item, newer, "q2", first, 2, start_ms=2000, end_ms=3000)
     _quote(conn, item, newer, "q1", first, 1, speaker_id=alias, start_ms=1000, end_ms=1500)
+    _quote(conn, item, newer, "b1", second, 1)
+    _quote(conn, item, newer, "h1", hidden, 1)
+    _quote(conn, item, doc, "o1", old, 1)
     with _statements(conn) as seen:
         got = intents.item_insights(conn, [item])
     assert len(seen) == 1
@@ -689,7 +693,7 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
         ("quote:q2", None, None),
     ]
     assert got[0]["quotes"][0]["start_ms"] == 1000 and got[0]["salience"] == pytest.approx(0.9)
-    assert got[1]["quotes"] == []
+    assert [q["natural_id"] for q in got[1]["quotes"]] == ["quote:b1"]
     assert got[0]["position_hint"] == 0.3 and got[1]["position_hint"] is None
     assert intents.item_insights(conn, []) == []
     conn.rollback()
@@ -772,8 +776,10 @@ def test_item_insights_apply_commons_read_time_attribution_rule(
     mixed = _insight(conn, item, doc, "mixed", 2)
     _quote(conn, item, doc, "m1", mixed, 1, speaker_id=raw)
     _quote(conn, item, doc, "m2", mixed, 2, speaker_id=named)
-    _insight(conn, item, doc, "unsurfaceable", 3, routing_tag="connect")
-    _insight(conn, item, doc, "quoteless", 4)
+    unsurfaceable = _insight(conn, item, doc, "unsurfaceable", 3, routing_tag="connect")
+    _quote(conn, item, doc, "x1", unsurfaceable, 1, speaker_id=named)
+    unnamed = _insight(conn, item, doc, "unnamed", 4)
+    _quote(conn, item, doc, "n1", unnamed, 1)
     got = {r["natural_id"]: r for r in intents.item_insights(conn, [item])}
     assert got["insight:raw"]["attributed"] is False
     assert got["insight:raw"]["quotes"][0]["speaker"] is None
@@ -781,7 +787,49 @@ def test_item_insights_apply_commons_read_time_attribution_rule(
     assert got["insight:mixed"]["attributed"] is True
     assert [q["speaker"] for q in got["insight:mixed"]["quotes"]] == [None, "Ada"]
     assert got["insight:unsurfaceable"]["attributed"] is False
-    assert got["insight:quoteless"]["attributed"] is True
+    assert got["insight:unnamed"]["attributed"] is True
+    conn.rollback()
+
+
+def test_an_insight_is_shown_only_grounded_with_a_quote_and_a_quote_only_with_a_shown_insight(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 22 (operator, 2026-12-01: "we should not display ... no quote and not grounded
+    insights"): ``graph._insight_ok`` needs ``grounded`` true and a current supporting quote, and
+    ``graph._quote_ok`` a shown insight the quote supports, so a hidden insight's words do not
+    reach a surface through its quotes."""
+    source = _source(conn)
+    item = _item(conn, source, "1", served=1)
+    doc = _document(conn, item)
+    newer = _document(conn, item, version=2, supersedes_id=doc)
+    ada = _typed(conn, "person:ada", "person", "Ada")
+    shown = _insight(conn, item, newer, "shown", 1, grounded=True)
+    quoteless = _insight(conn, item, newer, "quoteless", 2, grounded=True)
+    ungrounded = _insight(conn, item, newer, "ungrounded", 3, grounded=False)
+    unknown = _insight(conn, item, newer, "unknown", 4, grounded=None)
+    stale_only = _insight(conn, item, newer, "stale-only", 5, grounded=True)
+    _quote(conn, item, newer, "s1", shown, 1, speaker_id=ada)
+    shared = _quote(conn, item, newer, "both", ungrounded, 1, speaker_id=ada)
+    conn.execute(insert(insight_support).values(insight_id=shown, evidence_id=shared, ord=2))
+    _quote(conn, item, newer, "u1", ungrounded, 2, speaker_id=ada)
+    _quote(conn, item, newer, "n1", unknown, 1, speaker_id=ada)
+    _quote(conn, item, doc, "old", stale_only, 1, speaker_id=ada)
+    got = intents.item_insights(conn, [item])
+    assert [r["natural_id"] for r in got] == ["insight:shown"]
+    assert [q["natural_id"] for q in got[0]["quotes"]] == ["quote:s1", "quote:both"]
+    assert quoteless not in {r["insight_id"] for r in got}
+    brief = intents.person_brief(conn, "person:ada")
+    assert [r["natural_id"] for r in brief["insights"]] == ["insight:shown"]
+    assert [q["natural_id"] for q in brief["quotes"]] == ["quote:s1", "quote:both"]
+    asked = ["quote:s1", "quote:both", "quote:u1", "quote:n1", "quote:old", "quote:missing"]
+    with _statements(conn) as seen:
+        hits = intents.quotes_by_natural_ids(conn, asked)
+    assert len(seen) == 1
+    assert [(q["natural_id"], q["item_natural_id"], q["speaker"]) for q in hits] == [
+        ("quote:both", "item:1", "Ada"),
+        ("quote:s1", "item:1", "Ada"),
+    ]
+    assert intents.quotes_by_natural_ids(conn, []) == []
     conn.rollback()
 
 

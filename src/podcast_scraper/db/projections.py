@@ -7,9 +7,9 @@ build is published in the same transaction, so a read during a rebuild sees the 
 Its id is the graph's ``graph_build_id``: preset caches, ETags and a client's stale mark key on
 it (§4), not on ``corpus_revision``, which moves hundreds of times a night.
 
-Every projection counts what the graph serves (``db.graph``): shown items (served, not
-withheld), and insights that ``graph._insight_ok`` serves: visible, not routed ``drop``,
-current and on a shown item. Entities count under
+Every projection counts what the graph serves (``db.graph``): shown items (``graph._served``),
+and insights that ``graph.insight_shown`` serves: visible, not routed ``drop``, grounded, with a
+current supporting quote, current and on a shown item. Entities count under
 their canonical id, every member's rows included (§3.3).
 
 - :data:`~podcast_scraper.db.schema.entity_item_counts`: per canonical entity, its distinct
@@ -75,7 +75,6 @@ from sqlalchemy import (
     Date,
     delete,
     distinct,
-    exists,
     func,
     insert,
     literal,
@@ -94,7 +93,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db import leases
-from podcast_scraper.db.graph import _insight_ok
+from podcast_scraper.db.graph import _insight_ok, _served, _shown
 from podcast_scraper.db.schema import (
     cluster_builds,
     cluster_members,
@@ -160,11 +159,6 @@ def graph_build_id(conn: Connection) -> Optional[int]:
     return found
 
 
-def _shown(item_id: Any) -> Any:
-    c = content_items.alias()
-    return exists().where(c.c.item_id == item_id, c.c.served > 0, ~c.c.withheld)
-
-
 def _written(conn: Connection, statement: Any) -> int:
     """Run an ``INSERT ... SELECT`` and count its rows in the same statement (the driver reports
     no rowcount for it): ``WITH w AS (INSERT ... RETURNING 1) SELECT count(*) FROM w``."""
@@ -224,8 +218,7 @@ def umbrella_rule(conn: Connection, content_types: Collection[str] = PODCAST_ONL
     if not types:
         return set()
     with_kg = and_(
-        content_items.c.served > 0,
-        ~content_items.c.withheld,
+        _served(content_items),
         content_items.c.has_kg.is_(True),
         content_items.c.content_type.in_(types),
     )

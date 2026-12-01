@@ -223,6 +223,61 @@ def _chunk_rows(natural_ids: List[str]) -> List[Dict[str, Any]]:
     return found
 
 
+def _quote_rows(natural_ids: List[str]) -> List[Dict[str, Any]]:
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine
+
+    found: List[Dict[str, Any]] = []
+    with corpus_ro_engine().connect() as conn:
+        for start in range(0, len(natural_ids), _CHUNK_IDS_PER_CALL):
+            batch = natural_ids[start : start + _CHUNK_IDS_PER_CALL]
+            found.extend(intents.quotes_by_natural_ids(conn, batch))
+    return found
+
+
+def _hydrate_quote_hits(
+    rows: List[Dict[str, Any]],
+    fetch: Optional[Callable[[List[str]], List[Dict[str, Any]]]] = None,
+) -> List[Dict[str, Any]]:
+    """Quote hits read from ``evidence`` (plan row 22, H2): the text and times of each quote
+    ``quote_shown`` shows (one supporting a shown insight, on a served item); every other quote
+    hit, one with no ``source_id`` included, is dropped and counted as ``quote_not_shown`` in
+    :data:`HYDRATION_DROPS`. The index's payload is never served for a quote."""
+    quotes = [
+        r["metadata"]
+        for r in rows
+        if isinstance(r.get("metadata"), dict) and r["metadata"].get("doc_type") == "quote"
+    ]
+    if not quotes:
+        return rows
+    ids = [str(m["source_id"]) for m in quotes if isinstance(m.get("source_id"), str)]
+    shown = {q["natural_id"]: q for q in (fetch or _quote_rows)(list(dict.fromkeys(ids)))}
+    out: List[Dict[str, Any]] = []
+    dropped = 0
+    for row in rows:
+        meta = row.get("metadata")
+        if not isinstance(meta, dict) or meta.get("doc_type") != "quote":
+            out.append(row)
+            continue
+        quote = shown.get(str(meta.get("source_id")))
+        if quote is None:
+            dropped += 1
+            continue
+        row["text"] = quote["text"]
+        for key, value in (
+            ("timestamp_start_ms", quote["start_ms"]),
+            ("timestamp_end_ms", quote["end_ms"]),
+        ):
+            if value is None:
+                meta.pop(key, None)
+            else:
+                meta[key] = value
+        out.append(row)
+    if dropped:
+        HYDRATION_DROPS["quote_not_shown"] += dropped
+    return out
+
+
 def _hydrate_transcript_hits(
     rows: List[Dict[str, Any]],
     fetch: Optional[Callable[[List[str]], List[Dict[str, Any]]]] = None,
@@ -342,7 +397,7 @@ def _enrich_lift_and_slice(
             for h in hits
         ]
         # Before the lift, so a lifted hit is lifted from the text it serves.
-        enriched = _hydrate_transcript_hits(enriched)
+        enriched = _hydrate_quote_hits(_hydrate_transcript_hits(enriched))
         # Served from rows there are no GI files to read: the lift is handed each episode's GI
         # view built from the rows instead.
         read_hooks.lift_transcript_hits(

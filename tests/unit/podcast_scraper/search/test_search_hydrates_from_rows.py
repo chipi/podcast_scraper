@@ -178,3 +178,51 @@ def test_the_rows_are_read_in_calls_of_at_most_500_ids(
     assert {r["text"] for r in found} == {"Hello"}
     assert all(r["withheld"] is False for r in found)
     conn.rollback()
+
+
+def _shown_quote(natural_id: str, **fields: Any) -> Dict[str, Any]:
+    return {
+        "natural_id": natural_id,
+        "text": "row quote",
+        "start_ms": 1200,
+        "end_ms": 3400,
+        "speaker_natural_id": "person:ann",
+        "speaker": "Ann",
+        "item_natural_id": "episode:1",
+        **fields,
+    }
+
+
+def test_a_quote_hit_takes_its_row_and_one_the_rows_do_not_show_is_dropped() -> None:
+    """Plan row 22 (H2): a quote hit's text and times come from ``evidence``, and only a quote
+    ``quote_shown`` shows (one supporting a shown insight) is kept, not the index's payload."""
+    corpus_search.HYDRATION_DROPS.clear()
+    calls: List[List[str]] = []
+
+    def fetch(ids: List[str]) -> List[Dict[str, Any]]:
+        calls.append(ids)
+        return [_shown_quote("quote:a", end_ms=None)]
+
+    chunk = _hit("chunk:a:0")
+    rows = [
+        _hit("q1", doc_type="quote", source_id="quote:a"),
+        chunk,
+        _hit("q2", doc_type="quote", source_id="quote:hidden"),
+        _hit("q3", doc_type="quote"),
+    ]
+    out = corpus_search._hydrate_quote_hits(rows, fetch)
+    assert calls == [["quote:a", "quote:hidden"]]
+    assert [r["doc_id"] for r in out] == ["q1", "chunk:a:0"]
+    assert out[0]["text"] == "row quote"
+    assert out[0]["metadata"]["timestamp_start_ms"] == 1200
+    assert "timestamp_end_ms" not in out[0]["metadata"]
+    assert out[1] is chunk
+    assert corpus_search.HYDRATION_DROPS == {"quote_not_shown": 2}
+
+
+def test_no_quote_hit_reads_no_quote_rows() -> None:
+    def fetch(ids: List[str]) -> List[Dict[str, Any]]:
+        raise AssertionError("no quote hit, no read")
+
+    rows = [_hit("chunk:a:0")]
+    assert corpus_search._hydrate_quote_hits(rows, fetch) == rows

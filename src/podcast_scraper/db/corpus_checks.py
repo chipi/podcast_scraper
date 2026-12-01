@@ -350,6 +350,19 @@ CHECKS: tuple[Check, ...] = (
         WHERE type_attrs ? 'mineable' AND type_attrs -> 'mineable' <> 'false'::jsonb
         """,
     ),
+    Check(
+        "insight_grounded_is_quoted",
+        "an insight is grounded exactly when it has a supporting quote (NULL is neither): "
+        "the visibility rule (graph.insight_shown, plan row 22) asks for both, so a writer "
+        "that sets one without the other hides or shows an insight it did not mean to",
+        """
+        SELECT i.natural_id AS id
+        FROM corpus.insights i
+        WHERE i.grounded IS DISTINCT FROM EXISTS (
+            SELECT 1 FROM corpus.insight_support s WHERE s.insight_id = i.insight_id
+        )
+        """,
+    ),
 )
 
 NAMES = tuple(c.name for c in CHECKS)
