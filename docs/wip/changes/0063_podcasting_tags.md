@@ -195,7 +195,7 @@ r135's light record).
 
 ## 7. Measure
 
-**The gate** (2026-12-01T09:26:41Z, on omarchy; `scripts/measure/corpus_change_gate.py
+**The gate** (2026-12-01T09:26:41Z, on the X3; `scripts/measure/corpus_change_gate.py
 --migration 0063_podcasting_tags --database-url …/podcast_test_gate0063 --feed-snapshot
 …/gate-0063/feedsnap-20261130-m0063 --snapshot snapshot-prod-20261129`; EXIT 0). Code: public
 c918c6b47, `dirty` false, `code_digest` 6fa115650219, run from a clean clone of that commit
@@ -341,14 +341,14 @@ interpreter and test database:
   Common installed as an extension, which the "without an owner" tests assume absent, and macOS's
   long temporary path.
 
-**`make ci-fast` on omarchy** (eae117d53, a clean clone with no nested Common, as CI has it;
+**`make ci-fast` on the X3** (eae117d53, a clean clone with no nested Common, as CI has it;
 `PYTHON` the public venv's interpreter, read-only, with `PYTHONPATH` on the clone; a test database
 of its own, `podcast-scraper-test-db-wt-p20-ci0063`; log `gate-0063/ci-fast-eae117d5-3.log`):
 `1 failed, 11973 passed, 88 skipped`, `MAKE_EXIT=2`. The one failure is
 `test_every_registered_migration_under_the_regime_is_allowed_to_land`, with three reasons:
 0055's outcome stale on the new digest (database's re-gate on the final head), and 0063's step 8
 not done and without its verdict line. So the builder's machine's 8 other failures were that
-machine. Two earlier omarchy runs on the same commit stopped first: `codespell` not on `PATH`, then
+machine. Two earlier X3 runs on the same commit stopped first: `codespell` not on `PATH`, then
 no test database (838 setup errors asking for `PODCAST_TEST_DATABASE_URL`); neither reached a
 test of this change.
 
@@ -371,17 +371,17 @@ has no key for were unmeasured (2,146; 105; the guid/fallback split; repeats; mu
 non-podcast rows; ids; other keys); (c) no ci-fast on the committed tree failing only on the
 landing refusal. Its open calls: the BizNews check as written fails by design and must be restated
 before it is read; `snapshot_feeds`' own output never ran through the migration on real feeds.
-Answered in section 7: (a) and (b) by `measure0063.py` (runs 10 and 11), (c) by the omarchy
+Answered in section 7: (a) and (b) by `measure0063.py` (runs 10 and 11), (c) by the X3
 ci-fast on eae117d53; the BizNews check restated as the reader asked.
 
 **Second read** (2026-12-01, another fresh agent of the same kind, not the first reader; inputs:
-the record at 30c5a8922, the gate report, the method's §4a, the omarchy ci-fast log; it ran
+the record at 30c5a8922, the gate report, the method's §4a, the X3 ci-fast log; it ran
 nothing and queried no database). The harness measured 50 s and 91,584 tokens: over the token
 budget by 51,584, under the minutes. Its block, verbatim:
 
 ```text
 REVIEW 0063_podcasting_tags  2026-12-01  commit 30c5a8922  reviewer sonnet (fresh)  minutes 4
-INPUTS READ: docs/wip/changes/0063_podcasting_tags.md (all, sections 1-11); docs/wip/changes/0063_podcasting_tags.gate.json (top-level keys, plan entries 1-2 of 3,552) in /Users/markodragoljevic/Projects/closelistening/p20; docs/guides/CORPUS_CHANGE_METHOD.md 259-325 (4a, step-8 shape); ci-fast-eae117d5-3.log (FAILED line, pytest summary, tail); git diff --stat ddea8cecc..HEAD (record + gate.json only: 25 lines in the .md, 6 in .json, as the task says) and eae117d53..HEAD (record only).
+INPUTS READ: docs/wip/changes/0063_podcasting_tags.md (all, sections 1-11); docs/wip/changes/0063_podcasting_tags.gate.json (top-level keys, plan entries 1-2 of 3,552) in the public checkout; docs/guides/CORPUS_CHANGE_METHOD.md 259-325 (4a, step-8 shape); ci-fast-eae117d5-3.log (FAILED line, pytest summary, tail); git diff --stat ddea8cecc..HEAD (record + gate.json only: 25 lines in the .md, 6 in .json, as the task says) and eae117d53..HEAD (record only).
 PREDICTION vs GATE: 20 rows, 20 equal, 0 differ. From gate.json: sources written 45 (rows_changed_by_table sources 45), content_items 3,507, items_with_tags 3,355, matched 3,574 of 3,612, not in feed 38, feed items not in corpus 26,746, not-in-snapshot / not-fetched / unparsable 0/0/0, podcast items 3,612, applied_before ["0055_seed_embeddings_from_lance"], gating_moves {}, verify ok, rows_changed 3,552 (45 + 3,507). From the record's measure table (a script, not gate.json): 2,146 items with the show's block, 105 matched-unwritten, guid/fallback 3,574/0, 152 written with no item block (of them 38 unlisted), repeats 0, multi-matches 0, non-podcast rows written 0, ids/served/slug unchanged 0, other keys changed 0, 35 shows with no channel tag. Gap (a) is answered: section 7 now holds five spot-check results. Gap (b) is answered: every row has a measured value. Cause check: 152 = 3,507 - 3,355, and 105 = 3,574 - (3,507 - 38) = 3,574 - 3,469, both consistent with the record's own arithmetic.
 REQUIRED ITEMS: segment per verdict n/a (migration on rows, no voices); refusals 2 listed (manifest wrapper, then the key by feed_id vs natural_id) plus the 3 scenario-test refusals; code clean ddea8cecc (gate.json code.dirty false, code_digest 6aa4fead251d; HEAD differs from it by the record and gate.json only); undo recorded (run 9 and run 11: restored 3,552, kept 0, digest 85a8678cafa1 equal to before; run 11 also bc7d2f389fba over every row of both tables); second apply recorded (RowsRefused "applied already", digest unchanged, read as the refusal form of "0 rows"); census vs gate suffixes equal (readers: catalog_rows.py only; rows_changed_by_table is sources + content_items only; the catalog cache is keyed on corpus_revision, bumped by apply and undo; nothing to refresh); not-covered present (gating numbers' values, run time on prod, prod plan), but short next to the covered part; ci-fast log attached (eae117d53, 1 failed, 11973 passed, 88 skipped, MAKE_EXIT=2). The one failure is test_every_registered_migration_under_the_regime_is_allowed_to_land, the expected refusal; gap (c) is answered. I did not see the log's text of the three reasons (the log's failure detail sits outside the FAILED line and tail I read), so "0055 stale plus step 8 plus no verdict line" is the record's statement, not mine.
 AFTER-STATE READ: 0 changed voices (rows migration, no served text); spot checks 5 of 5 pass as recorded (transcript URL equals the feed copy's; channel-only item gets only the show block; no-tag show untouched; one written row differs by exactly podcast_ns; BizNews restated). Judged the BizNews restatement: accepted. The original "byte-equal row" check was disclosed in section 5 as predicted to fail, and the design (row "items the feed no longer lists": 38 get the show's block) is in the dated prediction, so this is a stated design effect, not a reworded pass. The restated check is checkable: type_attrs byte-equal, source_attrs.type_attrs gains exactly feed_podcast_ns. I read these results from the record only. The scripts (gate-0063/measure0063.py, undo0063.py) sit on X3, are not in the repo, and I did not run them.
@@ -391,7 +391,8 @@ VERDICT: GO WITH CONDITIONS  Every prediction row holds on the gate and on the m
 ```
 
 One word differs from the reader's text: "unparsable", which the reader spelled with an "e"
-before "-able" (the gate report's key name); changed as the docs' spelling check requires, nothing
+before "-able" (the gate report's key name), changed as the docs' spelling check requires; and
+the checkout's absolute path, written "the public checkout" for the identifier deny-list. Nothing
 else.
 
 Its conditions, each answered:
