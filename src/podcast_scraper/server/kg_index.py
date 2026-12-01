@@ -281,6 +281,7 @@ def build_kg_index(root: Path) -> KgEntityIndex:
                 else:
                     rewritten.append(p.model_copy(update={"id": cid, "name": shown}))
             persons = rewritten
+        written_topics = topics
         if others or shown_of:
             topics = _by_canonical(topics, others, shown_of)
             orgs = _by_canonical(orgs, others, shown_of)
@@ -298,6 +299,15 @@ def build_kg_index(root: Path) -> KgEntityIndex:
             topic_ref_by_norm.setdefault(
                 normalize_label(t.label), AppEntityRef(id=t.id, kind="topic", label=t.label)
             )
+        if written_topics is not topics:
+            # A merged topic shows one label, but each item's own spelling still finds it: the
+            # spelling is how that episode's reader knows it.
+            shown_topic = {t.id: t for t in topics}
+            for w in written_topics:
+                t = shown_topic[others.get(w.id, w.id)]
+                topic_ref_by_norm.setdefault(
+                    normalize_label(w.label), AppEntityRef(id=t.id, kind="topic", label=t.label)
+                )
         for o in orgs:
             org_to_eps[o.id].append(i)
             org_ref_by_norm.setdefault(

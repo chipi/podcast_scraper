@@ -73,6 +73,41 @@ def test_the_kg_index_and_umbrella_topics_from_rows_equal_the_files(
     assert any(topics_from_files)
 
 
+# CADR-003 merges: each id's items spell it these ways; rows show the first (its entities label).
+_MERGED_SPELLINGS = {
+    "topic:effect-order-second": ("second-order effects", "second-order effect"),
+    "topic:excavation-slope": ("excavation slope", "slope excavation"),
+    "topic:failure-mode-tooling": ("tooling failure modes", "tooling failure mode"),
+    "topic:framing-off-trade": ("framing trade-offs", "trade-off framing"),
+    "topic:platform-tooling": ("tooling platforms", "platform tooling"),
+}
+
+
+def test_a_merged_topic_from_rows_is_found_by_each_of_its_spellings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Served from rows a merged topic shows its one label, and each spelling its items wrote is
+    still a search key for it, as each item's spelling was from the files."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {})
+    monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
+    assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(kg_index, "load_json_artifact", _no_file)
+    with corpus_rows_settled():
+        index = kg_index.build_kg_index(tmp_path / "no-corpus-here")
+
+    found = {
+        spelling: index.topic_ref_by_norm.get(kg_index.normalize_label(spelling))
+        for spellings in _MERGED_SPELLINGS.values()
+        for spelling in spellings
+    }
+    assert {s: (r.id, r.label) if r else None for s, r in found.items()} == {
+        s: (tid, spellings[0]) for tid, spellings in _MERGED_SPELLINGS.items() for s in spellings
+    }
+
+
 def test_every_shows_feed_signals_from_rows_equal_the_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
