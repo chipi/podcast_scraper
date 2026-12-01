@@ -261,7 +261,7 @@ _DOCUMENT_CHANGE_KINDS = (
 _ENTITY_TYPES = "'person', 'org', 'topic', 'object'"
 _SIDECAR_KINDS = (
     "'speaker_diagnostics', 'asr', 'translation', 'context', 'turns', 'audioref', "
-    "'audio_time_map'"
+    "'audio_time_map', 'bridge'"
 )
 
 
