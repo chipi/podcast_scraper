@@ -902,7 +902,11 @@ def sync_rows(
                 item = item_row(doc, metadata_relpath=relpath or "", has_bridge=has_bridge)
                 root = _corpus_root(metadata_path, relpath) if relpath is not None else None
                 if transcript_path is not None:
-                    time_map = read_time_maps(root).get(relpath) if root is not None else None
+                    time_map = (
+                        read_time_maps(root).get(relpath)
+                        if root is not None and relpath is not None
+                        else None
+                    )
                     carded |= write_modules(
                         conn, item_id, files, synced, transcript_path, metadata_path, time_map
                     )
