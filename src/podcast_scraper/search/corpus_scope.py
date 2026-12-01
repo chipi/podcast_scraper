@@ -505,8 +505,34 @@ def _collect_root_run_dirs(root_normed: str, collect: "Callable[[str], None]") -
             collect(os.path.join(run_dir, filesystem.METADATA_SUBDIR))
 
 
-def discover_metadata_files(output_root: Path, *, include_sources: bool = False) -> List[Path]:
+def _served_path(meta_path: Path) -> bool:
+    """Whether ``corpus_rows.served_for`` serves the item this metadata file states; an unreadable
+    file is kept, as :func:`dedupe_metadata_paths_newest_run_per_episode` keeps one."""
+    from podcast_scraper.db.corpus_rows import served_for, SERVED
+
+    try:
+        text = meta_path.read_text(encoding="utf-8")
+        if meta_path.name.lower().endswith((".yaml", ".yml")):
+            import yaml
+
+            doc = yaml.safe_load(text)
+        else:
+            doc = json.loads(text)
+    except Exception:
+        return True
+    return not isinstance(doc, dict) or served_for(doc) == SERVED
+
+
+def discover_metadata_files(
+    output_root: Path, *, include_sources: bool = False, include_unserved: bool = False
+) -> List[Path]:
     """List episode metadata files — the CENTRAL corpus-membership rule (single source of truth).
+
+    Only the served items (``corpus_rows.served_for``: an unusable episode, a news item not shown
+    is not one) unless *include_unserved*, for the callers that must see every item: the import,
+    which stores the not-served ones too, the news copy that decides an item, and the index's
+    withdrawal of an item no longer served (plan row 22, database 2026-12-01). Reading each kept
+    file costs 0.15 s on the 3,612-episode gate-0055 copy, beside a 0.9 s warm walk.
 
     Hybrid layout: if ``feeds/`` exists **and** top-level ``metadata/`` exists, both are
     included (GitHub #505 follow-up).
@@ -577,6 +603,8 @@ def discover_metadata_files(output_root: Path, *, include_sources: bool = False)
 
     corpus_path = Path(root_normed)
     deduped = dedupe_metadata_paths_newest_run_per_episode(corpus_path, list(set(found)))
+    if not include_unserved:
+        deduped = [p for p in deduped if _served_path(p)]
     return sorted(deduped)
 
 

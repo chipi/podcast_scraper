@@ -68,7 +68,7 @@ def test_indexer_routes_aux_doc_types(tmp_path, monkeypatch):
     corpus = tmp_path / "corpus"
     (corpus / "metadata").mkdir(parents=True)
     monkeypatch.setattr(
-        tti, "discover_metadata_files", lambda root: [corpus / "metadata" / "e1.json"]
+        tti, "discover_metadata_files", lambda root, **_k: [corpus / "metadata" / "e1.json"]
     )
     monkeypatch.setattr(tti, "_load_metadata_file", lambda p: {"episode": {"episode_id": "e1"}})
     monkeypatch.setattr(tti, "episode_root_from_metadata_path", lambda p: corpus)
@@ -120,7 +120,7 @@ def test_indexer_routes_episode_metadata_doc_types_into_aux_tier(tmp_path, monke
     corpus = tmp_path / "corpus"
     (corpus / "metadata").mkdir(parents=True)
     monkeypatch.setattr(
-        tti, "discover_metadata_files", lambda root: [corpus / "metadata" / "e1.json"]
+        tti, "discover_metadata_files", lambda root, **_k: [corpus / "metadata" / "e1.json"]
     )
     monkeypatch.setattr(tti, "_load_metadata_file", lambda p: {"episode": {"episode_id": "ep-a"}})
     monkeypatch.setattr(tti, "episode_root_from_metadata_path", lambda p: corpus)

@@ -34,7 +34,7 @@ def test_insights_table_stores_grounding_confidence(tmp_path, monkeypatch):
             {"doc_type": "insight", "episode_id": "ep1", "feed_id": "show1"},
         ),
     ]
-    monkeypatch.setattr(tti, "discover_metadata_files", lambda root: [meta_path])
+    monkeypatch.setattr(tti, "discover_metadata_files", lambda root, **_k: [meta_path])
     monkeypatch.setattr(tti, "_load_metadata_file", lambda p: {"episode": {"episode_id": "ep1"}})
     monkeypatch.setattr(tti, "episode_root_from_metadata_path", lambda p: corpus)
     monkeypatch.setattr(tti, "_collect_docs_for_episode", lambda *a, **k: rows)

@@ -70,7 +70,9 @@ def _install_corpus(monkeypatch, tmp_path, episodes: dict[str, str], counter: _E
     (corpus / "metadata").mkdir(parents=True, exist_ok=True)
     meta_paths = {ep: corpus / "metadata" / f"{ep}.metadata.json" for ep in episodes}
 
-    monkeypatch.setattr(tti, "discover_metadata_files", lambda root: list(meta_paths.values()))
+    monkeypatch.setattr(
+        tti, "discover_metadata_files", lambda root, **_k: list(meta_paths.values())
+    )
     monkeypatch.setattr(
         tti, "_load_metadata_file", lambda p: {"episode": {"episode_id": p.name.split(".")[0]}}
     )

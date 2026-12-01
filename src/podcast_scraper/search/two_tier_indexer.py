@@ -986,7 +986,10 @@ def build_two_tier_index(
 
     served_ids: set = set()
     withheld_ids: set = set()
-    servable = _servable_docs(discover_metadata_files(out), stored_fps, served_ids, withheld_ids)
+    # Every item: an unusable one is withheld, its rows withdrawn (``_servable_docs``).
+    servable = _servable_docs(
+        discover_metadata_files(out, include_unserved=True), stored_fps, served_ids, withheld_ids
+    )
     for meta_path, doc in servable:
         if limit_episodes is not None and stats.episodes >= limit_episodes:
             break

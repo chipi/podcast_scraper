@@ -208,7 +208,7 @@ def iter_news_metadata(corpus_root: Path) -> Iterator[NewsItemFile]:
     """Every news item's metadata under ``sources/``, newest run per item (the shared membership
     rule, opted in with ``include_sources``)."""
     root = Path(corpus_root).resolve()
-    for path in discover_metadata_files(root, include_sources=True):
+    for path in discover_metadata_files(root, include_sources=True, include_unserved=True):
         if path.suffix.lower() != ".json":
             continue
         try:

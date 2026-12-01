@@ -192,7 +192,7 @@ def _write_kg(
 def _members(root: Path) -> tuple[list[_Member], list[tuple[str, str]]]:
     members: list[_Member] = []
     refused: list[tuple[str, str]] = []
-    for path in discover_metadata_files(root, include_sources=True):
+    for path in discover_metadata_files(root, include_sources=True, include_unserved=True):
         relpath = path.relative_to(root).as_posix()
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))
