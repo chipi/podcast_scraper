@@ -390,6 +390,27 @@ BROKEN: list[tuple[str, list[str]]] = [
             " 'news-1', 'news_article', 'T', 1, '{\"text_status\": \"video\"}')"
         ],
     ),
+    ("index_is_the_served_items", ["DELETE FROM corpus.index_fingerprints WHERE scope = 'item'"]),
+    (
+        "index_is_the_served_items",
+        [
+            "INSERT INTO corpus.sources (natural_id, content_type, title)"
+            " VALUES ('podcast:s2', 'podcast_episode', 'Gone')",
+            "INSERT INTO corpus.content_items (natural_id, slug, source_id, external_item_id,"
+            " content_type, title, served, unusable)"
+            " SELECT 'ep-gone', 'ep-gone', source_id, 'ep-gone', 'podcast_episode', 'Gone', 0, true"
+            " FROM corpus.sources WHERE natural_id = 'podcast:s2'",
+            "INSERT INTO corpus.index_fingerprints (scope, object_id, model, fingerprint)"
+            " VALUES ('item', 'ep-gone', 'm', 'f')",
+        ],
+    ),
+    (
+        "transcript_has_chunks",
+        [
+            "DELETE FROM corpus.embeddings WHERE kind = 'transcript'",
+            "DELETE FROM corpus.search_chunks",
+        ],
+    ),
     (
         "served_vs_flags",
         [
@@ -444,7 +465,14 @@ BROKEN: list[tuple[str, list[str]]] = [
             )
         ],
     ),
-    ("cluster_detail_ids", [_update("content_items", "served = 0, unusable = true")]),
+    # An item no longer served is withdrawn from the index too (index_is_the_served_items).
+    (
+        "cluster_detail_ids",
+        [
+            _update("content_items", "served = 0, unusable = true"),
+            "DELETE FROM corpus.index_fingerprints WHERE scope = 'item'",
+        ],
+    ),
     (
         "news_publisher_ids",
         [
@@ -454,6 +482,7 @@ BROKEN: list[tuple[str, list[str]]] = [
             ),
             _update("content_items", "content_type = 'news_article'"),
             _update("item_entities", "content_type = 'news_article'"),
+            "DELETE FROM corpus.index_fingerprints WHERE scope = 'item'",
         ],
     ),
     (
@@ -478,7 +507,13 @@ BROKEN: list[tuple[str, list[str]]] = [
     ("natural_id_refs", _embedding("kg_topic", "ghost#topic:vibes")),
     ("natural_id_refs", _embedding("transcript", "chunk:ghost:0")),
     ("natural_id_refs", _embedding("storyline", "thc:ghost")),
-    ("natural_id_refs", [_update("index_fingerprints", "object_id = 'ghost'", "scope = 'item'")]),
+    (
+        "natural_id_refs",
+        [
+            "INSERT INTO corpus.index_fingerprints (scope, object_id, model, fingerprint)"
+            " VALUES ('item', 'ghost', 'm', 'f')"
+        ],
+    ),
     (
         "natural_id_refs",
         [_update("index_fingerprints", "object_id = 'thc:ghost'", "scope = 'storyline'")],
@@ -610,7 +645,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 21
+    assert len(set(NAMES)) == len(NAMES) == 23
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS

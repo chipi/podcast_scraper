@@ -260,6 +260,37 @@ CHECKS: tuple[Check, ...] = (
         offenders=lambda conn: _item_flag_offenders(conn),
     ),
     Check(
+        "index_is_the_served_items",
+        "the search index's item fingerprints name exactly the served podcast items: the rows "
+        "build writes one for each item it indexes and withdraws an item no longer served, so a "
+        "served item with none is missing from search and an unserved one with one is still in "
+        "it (plan row 22 search M5)",
+        """
+        SELECT 'not indexed ' || i.natural_id AS id
+        FROM corpus.content_items i
+        WHERE i.content_type = 'podcast_episode' AND i.served = 1
+          AND NOT EXISTS (
+            SELECT 1 FROM corpus.index_fingerprints f
+            WHERE f.scope = 'item' AND f.object_id = i.natural_id)
+        UNION
+        SELECT 'indexed, not served ' || i.natural_id
+        FROM corpus.index_fingerprints f
+        JOIN corpus.content_items i ON i.natural_id = f.object_id
+        WHERE f.scope = 'item' AND NOT (i.content_type = 'podcast_episode' AND i.served = 1)
+        """,
+    ),
+    Check(
+        "transcript_has_chunks",
+        "a served podcast item with a transcript has search_chunks rows: search hydrates a "
+        "transcript hit from them and drops it without (plan row 22 search H1, M5)",
+        """
+        SELECT i.natural_id AS id
+        FROM corpus.content_items i
+        WHERE i.content_type = 'podcast_episode' AND i.served = 1 AND i.has_transcript
+          AND NOT EXISTS (SELECT 1 FROM corpus.search_chunks c WHERE c.item_id = i.item_id)
+        """,
+    ),
+    Check(
         "served_vs_flags",
         "content_items.served is 1 exactly when the item is not unusable, not withheld and its "
         "text is kept (the rule corpus_0027's CHECK holds)",
