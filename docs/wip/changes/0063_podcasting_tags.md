@@ -329,7 +329,16 @@ interpreter and test database:
   Common installed as an extension, which the "without an owner" tests assume absent, and macOS's
   long temporary path.
 
-The `make ci-fast` that lands the record runs on omarchy, on the clean clone of the final commit.
+**`make ci-fast` on omarchy** (eae117d53, a clean clone with no nested Common, as CI has it;
+`PYTHON` the public venv's interpreter, read-only, with `PYTHONPATH` on the clone; a test database
+of its own, `podcast-scraper-test-db-wt-p20-ci0063`; log `gate-0063/ci-fast-eae117d5-3.log`):
+`1 failed, 11973 passed, 88 skipped`, `MAKE_EXIT=2`. The one failure is
+`test_every_registered_migration_under_the_regime_is_allowed_to_land`, with three reasons:
+0055's outcome stale on the new digest (database's re-gate on the final head), and 0063's step 8
+not done and without its verdict line. So the builder's machine's 8 other failures were that
+machine. Two earlier omarchy runs on the same commit stopped first: `codespell` not on `PATH`, then
+no test database (838 setup errors asking for `PODCAST_TEST_DATABASE_URL`); neither reached a
+test of this change.
 
 **Builder: GO.** Deciding numbers: every count the prediction states holds on the gate, with no
 difference to explain (45 and 3,507 rows; 3,574 matched; 38 unlisted; 0 refusals of a source);
