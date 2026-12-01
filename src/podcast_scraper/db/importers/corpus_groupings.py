@@ -236,13 +236,19 @@ def _topic_rows(
     return list(rows.values())
 
 
-def _member_items(members: Iterable[Any]) -> dict[str, dict[str, list[str]]]:
+def _member_items(
+    members: Iterable[Any], topic_ids: Mapping[str, int]
+) -> dict[str, dict[str, list[str]]]:
     """Each topic member's ``episode_ids`` and ``news_item_ids`` as the file lists them, kept in
     the cluster's ``detail["member_items"]`` by topic id, empty lists left out. The storyline's
-    news lists come from scored matches no row keeps, so they cannot be rebuilt from rows."""
+    news lists come from scored matches no row keeps, so they cannot be rebuilt from rows. A
+    topic with no row is left out, as :func:`_topic_rows` leaves it out of the members: one rule
+    for a group's topics (plan row 20)."""
     kept: dict[str, dict[str, list[str]]] = {}
     for m in members:
         if not isinstance(m, dict) or not isinstance(m.get("topic_id"), str):
+            continue
+        if m["topic_id"] not in topic_ids:
             continue
         lists = {
             key: [str(v) for v in m[key]]
@@ -272,7 +278,7 @@ def _themes(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]) ->
             anchor_entity_id=topic_ids.get(anchor) if isinstance(anchor, str) else None,
             detail={
                 **{k: v for k, v in c.items() if k not in _THEME_KEYS},
-                "member_items": _member_items(c.get("members") or []),
+                "member_items": _member_items(c.get("members") or [], topic_ids),
             },
         )
         w.members(cluster_id, rows)
@@ -290,6 +296,8 @@ def _storylines(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]
                 "super_theme",
                 str(c.get("super_theme_label") or sth),
                 position=supers,
+                # A super-theme's children are storylines (parent_id), not member rows.
+                member_count=0,
                 detail={"long_tail": bool(c.get("super_theme_is_long_tail"))},
             )
             supers += 1
@@ -316,7 +324,7 @@ def _storylines(w: _Writer, doc: Mapping[str, Any], topic_ids: Mapping[str, int]
             last_active_at=_instant(c.get("last_active_at")),
             detail={
                 **{k: v for k, v in c.items() if k not in _STORYLINE_KEYS},
-                "member_items": _member_items(c.get("members") or []),
+                "member_items": _member_items(c.get("members") or [], topic_ids),
             },
         )
         w.members(cluster_id, rows)

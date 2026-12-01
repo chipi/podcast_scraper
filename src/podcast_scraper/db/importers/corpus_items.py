@@ -46,7 +46,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import insert, or_, select, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
@@ -139,6 +139,38 @@ def _write_flags(conn: Connection, root: Path, member: _Member, item_id: int) ->
         return 0
     conn.execute(update(content_items).where(content_items.c.item_id == item_id).values(**flags))
     return 1
+
+
+def _flags_from_rows(conn: Connection) -> None:
+    """The ``has_gi`` and ``has_kg`` of each podcast episode the catalog does not show (``served``
+    0: :func:`_write_flags` gives it none) as the rows they summarise, an insight and an
+    ``item_nodes`` row: check-corpus's ``item_flags`` rule (plan row 20). ``served`` is what hides
+    an item, so an unusable episode still states its GI and KG (2 on the 11-29 rehearsal held
+    insights and nodes with both flags false). A served episode keeps the catalog's flags: they
+    agree with the rows on prod data (3,610 episodes on the 11-29 rehearsal), and a public-only
+    corpus carries no insight rows (the GI import is Common's), so its GI flag must come from
+    the files (database, 2026-12-01). Run after the rows are written: the KG nodes here, the
+    insights by the GI import, before :func:`import_derived`."""
+    from podcast_scraper.db.schema import insights, item_nodes
+
+    has_gi = (
+        select(insights.c.insight_id).where(insights.c.item_id == content_items.c.item_id).exists()
+    )
+    has_kg = (
+        select(item_nodes.c.item_id).where(item_nodes.c.item_id == content_items.c.item_id).exists()
+    )
+    conn.execute(
+        update(content_items)
+        .where(
+            content_items.c.content_type == "podcast_episode",
+            content_items.c.served == 0,
+            or_(
+                content_items.c.has_gi.is_distinct_from(has_gi),
+                content_items.c.has_kg.is_distinct_from(has_kg),
+            ),
+        )
+        .values(has_gi=has_gi, has_kg=has_kg)
+    )
 
 
 def _write_kg(
@@ -388,6 +420,7 @@ def import_corpus(
 
         stage_hooks.corpus_rows_imported(conn, root)
         _write_derived(conn, root, sources_by_relpath, report)
+    _flags_from_rows(conn)
     if report.items:
         from podcast_scraper.upgrade.rows import bump_corpus_revision
 
@@ -414,6 +447,7 @@ def import_derived(conn: Connection, corpus_root: Path) -> ImportReport:
             continue
         selected.append(member.relpath)
     _write_derived(conn, root, selected, report)
+    _flags_from_rows(conn)
     return report
 
 
