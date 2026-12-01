@@ -67,6 +67,7 @@ from podcast_scraper.db.settings import (
     ENV_PLANE,
     ENV_URL,
     normalize_url,
+    PipelineSettings,
     PLANES,
 )
 
@@ -267,10 +268,11 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
         log.error("not a directory: %s", root)
         return 1
     from podcast_scraper.db import analyze, leases
+    from podcast_scraper.db.engines import migrator_engine
 
-    engine = create_engine(
-        DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args()
-    )
+    # A one-shot as migrator, the corpus's owner (plan row 22 H4): the plane roles hold nothing
+    # in the corpus schema.
+    engine = migrator_engine()
     analyzed: int | None = None
     holder = f"import-corpus:{os.getpid()}"
     try:
@@ -344,9 +346,9 @@ def _import_assets(args: argparse.Namespace, log: logging.Logger) -> int:
     if target is None:
         log.error("set %s to the assets root", ENV_ASSETS_ROOT)
         return 1
-    engine = create_engine(
-        DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args()
-    )
+    from podcast_scraper.db.engines import migrator_engine
+
+    engine = migrator_engine()  # a one-shot, as import-corpus (plan row 22 H4)
     holder = f"import-assets:{os.getpid()}"
     try:
         try:
@@ -387,9 +389,8 @@ def _import_assets(args: argparse.Namespace, log: logging.Logger) -> int:
 def _build_projections(args: argparse.Namespace, log: logging.Logger) -> int:
     from podcast_scraper.db import projections
 
-    engine = create_engine(
-        DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args()
-    )
+    # The nightly's step, as the nightly's writer pipeline_rw (plan row 22 H4).
+    engine = create_engine(PipelineSettings.from_env().url, connect_args=unbounded_connect_args())
     try:
         if args.dry_run:
             with engine.connect() as conn:
@@ -421,8 +422,10 @@ def _check_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
         log.error("check-corpus: %s", exc)
         print(f"check-corpus: {exc}", file=sys.stderr)
         return 1
+    # Reads only, as corpus_ro (plan row 22 H4): the plane roles hold nothing in the corpus.
     engine = create_engine(
-        DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args(read_only=True)
+        normalize_url(CorpusSettings.from_env().url),
+        connect_args=unbounded_connect_args(read_only=True),
     )
     try:
         with engine.connect() as conn:

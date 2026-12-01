@@ -81,7 +81,13 @@ const cli = (...args) =>
   execFileSync(interpreter, ["-m", "podcast_scraper.cli", ...args], {
     cwd: repoRoot,
     stdio: "inherit",
-    env: { ...process.env, PYTHONPATH: join(repoRoot, "src") },
+    env: {
+      ...process.env,
+      PYTHONPATH: join(repoRoot, "src"),
+      // db import-corpus is a one-shot as migrator (plan row 22 H4); the test database has one role.
+      PODCAST_DATABASE_MIGRATOR_URL:
+        process.env.PODCAST_DATABASE_MIGRATOR_URL || process.env.PODCAST_DATABASE_URL || "",
+    },
   })
 
 // The catalog and the search index both read the corpus rows, so the copy is imported before the

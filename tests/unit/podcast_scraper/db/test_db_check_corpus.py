@@ -622,8 +622,9 @@ def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
 
 @pytest.fixture
 def committed(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
+    # check-corpus reads as corpus_ro (plan row 22 H4); the test database's owner stands in.
     monkeypatch.setenv(
-        "PODCAST_DATABASE_URL", str(engine.url.render_as_string(hide_password=False))
+        "PODCAST_DATABASE_CORPUS_RO_URL", str(engine.url.render_as_string(hide_password=False))
     )
     yield engine
     with engine.begin() as connection:

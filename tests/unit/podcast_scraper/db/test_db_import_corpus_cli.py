@@ -25,6 +25,10 @@ def _database_url(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     if url is None:
         pytest.fail("set PODCAST_TEST_DATABASE_URL (make test-db-up)")
     monkeypatch.setenv("PODCAST_DATABASE_URL", url)
+    # Plan row 22 H4: the import is a one-shot as migrator, the projections build the nightly's
+    # pipeline_rw; the test database's owner stands in for both.
+    monkeypatch.setenv("PODCAST_DATABASE_MIGRATOR_URL", url)
+    monkeypatch.setenv("PODCAST_DATABASE_PIPELINE_RW_URL", url)
     yield url
     # The command commits; the worker's database is shared with every later test.
     engine = create_engine(url)
@@ -287,3 +291,27 @@ def test_require_maintain_names_a_table_the_role_may_not_analyze(_database_url: 
             tx.rollback()
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "argv,variable",
+    [
+        (["import-corpus", "--dry-run"], "PODCAST_DATABASE_MIGRATOR_URL"),
+        (["build-projections", "--dry-run"], "PODCAST_DATABASE_PIPELINE_RW_URL"),
+    ],
+)
+def test_each_corpus_command_connects_as_its_role_never_the_planes(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    argv: list[str],
+    variable: str,
+) -> None:
+    """Plan row 22, seam review H4: the plane roles hold nothing in the corpus schema, so a corpus
+    command on the plane's URL fails on prod. With only the plane's set, it names the URL it
+    needs."""
+    monkeypatch.delenv(variable)
+    if argv[0] == "import-corpus":
+        argv = [*argv, "--root", str(tmp_path)]
+    assert run_db_cli(parse_db_argv(argv), LOG) == 1
+    assert variable in capsys.readouterr().err
