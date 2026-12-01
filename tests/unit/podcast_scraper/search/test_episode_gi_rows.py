@@ -268,3 +268,67 @@ def test_served_from_rows_the_speaker_groups_are_the_rows_identity(
         ("insight:i", True)
     ]
     assert asked == [("person",)]
+
+
+def test_prefetch_builds_the_candidates_gi_in_one_connection(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 22 search M6: the visibility rule and the result filters read a candidate's GI
+    one episode at a time, each a GI build from rows. ``prefetch`` builds the candidates' GI in one
+    connection first, and the reads after it open none."""
+    source = _source(conn)
+    item_ids = {}
+    for n in ("1", "2", "3"):
+        item = _item(conn, source, n, served=1, has_gi=True)
+        doc = _document(conn, item)
+        shown = _insight(conn, item, doc, f"i{n}", 1)
+        _quote(conn, item, doc, f"q{n}", shown, 1)
+        item_ids[f"item:{n}"] = item
+    opened = []
+
+    @contextmanager
+    def connect() -> Iterator[Connection]:
+        opened.append(1)
+        yield conn
+
+    gi = RowsEpisodeGi(item_ids, {}, connect)
+    gi.prefetch(["item:1", "item:2", "item:3", "item:9"])
+    assert len(opened) == 1
+    assert all(gi[e].get("nodes") for e in item_ids)
+    gi.prefetch(["item:2"])
+    assert len(opened) == 1
+
+
+def test_the_search_filters_prefetch_the_candidates_gi(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``_filter_and_enrich`` asks a rows GI map for its candidates' episodes once, before the
+    visibility rule and the filters read them."""
+    asked = []
+
+    class Spy(RowsEpisodeGi):
+        def prefetch(self, episode_ids: Any) -> None:
+            asked.append(list(episode_ids))
+
+    spy = Spy({"item:1": 1, "item:2": 2}, {}, lambda: None)  # type: ignore[arg-type,return-value]
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d: spy)
+    monkeypatch.setattr(corpus_search, "cached_metadata_relpath_by_scope", lambda _d: {})
+    monkeypatch.setattr(corpus_search, "_speaker_id_map", lambda _d: {})
+    monkeypatch.setattr(corpus_search, "_visible_insights", lambda _d: set())
+    monkeypatch.setattr(corpus_search, "_enrich_lift_and_slice", lambda filtered, *a, **k: ([], {}))
+    hits = [_hit("item:2", "i1"), _hit("item:1", "i2"), _hit("item:2", "i3", "quote")]
+    corpus_search._filter_and_enrich(
+        hits,
+        tmp_path,
+        types_norm=None,
+        feed=None,
+        since=None,
+        speaker=None,
+        topic=None,
+        episode_id=None,
+        grounded_only=False,
+        top_k=10,
+        dedupe_kg_surfaces=False,
+        collect_cap=10,
+    )
+    assert asked == [["item:2", "item:1"]]

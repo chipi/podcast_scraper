@@ -93,6 +93,30 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
             self._kept[episode_id] = got
         return got
 
+    def prefetch(self, episode_ids: Sequence[str]) -> None:
+        """Build and keep the GI of these episodes not kept yet, in one connection (plan row 22
+        search M6): a search's candidates, so its visibility rule and filters, which read one
+        episode at a time, build none themselves. At most :data:`_KEPT`; unknown ids are left
+        out."""
+        from podcast_scraper.db import intents
+
+        wanted = [
+            e for e in dict.fromkeys(episode_ids) if e in self._item_ids and e not in self._kept
+        ][:_KEPT]
+        if not wanted:
+            return
+        if len(self._kept) + len(wanted) > _KEPT:
+            self._kept.clear()
+        by_item = {self._item_ids[e]: e for e in wanted}
+        from podcast_scraper.db.artifacts_from_rows import gi_artifacts_from_rows
+
+        with self._connect() as conn:
+            keys = sorted(by_item)
+            for start in range(0, len(keys), intents.MAX_KEYS):
+                built = gi_artifacts_from_rows(conn, keys[start : start + intents.MAX_KEYS])
+                for item_id, artifact in built.items():
+                    self._kept[by_item[item_id]] = gi_read_view(artifact)
+
     def __iter__(self) -> Iterator[str]:
         return iter(self._item_ids)
 

@@ -877,6 +877,9 @@ def _filter_and_enrich(
     """
     since_dt = _parse_since(since) if isinstance(since, str) and since.strip() else None
     gi_cache = cached_episode_gi_paths(output_dir)
+    if isinstance(gi_cache, RowsEpisodeGi):
+        candidates = (h.metadata.get("episode_id") for h in hits)
+        gi_cache.prefetch(list(dict.fromkeys(e for e in candidates if isinstance(e, str))))
     rel_by_scope = cached_metadata_relpath_by_scope(output_dir)
     visible = _visible_insights(output_dir)
     id_map = _speaker_id_map(output_dir)
