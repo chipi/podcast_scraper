@@ -729,11 +729,13 @@ def test_a_publish_bumps_the_corpus_revision_and_one_that_publishes_nothing_does
 
 
 def _member_items(conn: Connection, natural_id: str) -> dict:  # noqa: F811
-    [(kept,)] = _rows(
-        conn,
-        "SELECT c.detail->'member_items' FROM corpus.clusters c"
-        " JOIN corpus.cluster_ids i USING (cluster_id) WHERE i.natural_id = '" + natural_id + "'",
-    )
+    kept = conn.execute(
+        text(
+            "SELECT c.detail->'member_items' FROM corpus.clusters c"
+            " JOIN corpus.cluster_ids i USING (cluster_id) WHERE i.natural_id = :natural_id"
+        ),
+        {"natural_id": natural_id},
+    ).scalar_one()
     return dict(kept)
 
 
