@@ -978,6 +978,72 @@ def test_enrichment_intents_read_the_published_builds_outputs_in_one_statement_e
     conn.rollback()
 
 
+def test_entity_enrichments_and_pairs_are_read_by_the_canonical_group(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 22, seam review H3: an enricher wrote some outputs and pairs under an alias's
+    written id (person_web 73, org_web 23, temporal_velocity 1,255 and 314 + 6,389 pairs on the
+    snapshot). A read by any id of the group finds them; pairs are the canonicals', once each."""
+    from podcast_scraper.db.schema import enrichment_outputs, entity_pairs
+
+    a = _entity(conn, "a")
+    a2 = _entity(conn, "a2", canonical=a)
+    b, c = _entity(conn, "b"), _entity(conn, "c")
+    c2 = _entity(conn, "c2", canonical=c)
+    web = _enrichment_build(conn, "person_web")
+    pairs = _enrichment_build(conn, "guest_coappearance")
+    for entity, data in ((a2, {"bio": "under the alias"}), (c, {"bio": "c"}), (c2, {"bio": "c2"})):
+        conn.execute(
+            insert(enrichment_outputs).values(
+                build_id=web,
+                enricher_id="person_web",
+                scope="entity",
+                output=data,
+                entity_id=entity,
+            )
+        )
+    for x, y, score, position in (
+        (a, b, 2.0, 1),
+        (a2, b, 5.0, 0),
+        (a, a2, 9.0, 2),
+        (b, c2, 1.0, 3),
+    ):
+        conn.execute(
+            insert(entity_pairs).values(
+                position=position,
+                build_id=pairs,
+                enricher_id="guest_coappearance",
+                a=min(x, y),
+                b=max(x, y),
+                score=score,
+                detail={} if x < y else {"swapped": True},
+            )
+        )
+    got = intents.entity_enrichments(conn, "person_web", ["a", "a2", "c", "c2", "b"])
+    # Keyed by the id asked: its own output first, then its canonical's, then a member's.
+    assert [(r["natural_id"], r["output"]["bio"]) for r in got] == [
+        ("a", "under the alias"),
+        ("a2", "under the alias"),
+        ("c", "c"),
+        ("c2", "c2"),
+    ]
+    every = intents.entity_enrichments(conn, "person_web", None)
+    assert [(r["natural_id"], r["output"]["bio"]) for r in every] == [
+        ("a", "under the alias"),
+        ("c", "c"),
+    ]
+    # One pair per two canonicals, the first in the enricher's order; a group with itself is none.
+    assert [
+        (r["a"], r["b"], r["score"]) for r in intents.entity_pairs_of(conn, "guest_coappearance")
+    ] == [
+        ("a", "b", 5.0),
+        ("b", "c", 1.0),
+    ]
+    by_alias = intents.entity_pairs_of(conn, "guest_coappearance", ["c2"])
+    assert [(r["a"], r["b"]) for r in by_alias] == [("b", "c")]
+    conn.rollback()
+
+
 def test_cluster_build_meta_is_the_published_builds_fields_for_the_kinds_file(
     conn: Connection,  # noqa: F811
 ) -> None:

@@ -1201,38 +1201,67 @@ def entity_enrichments(
     conn: Connection, enricher_id: str, natural_ids: Optional[Sequence[str]]
 ) -> list[dict[str, Any]]:
     """One enricher's per-entity outputs (``person_web``'s person, ``org_web``'s org,
-    ``temporal_velocity``'s topic) from its published build: ``natural_id`` with the columns of
-    :func:`corpus_enrichments`, for these entities or, with ``None``, for every entity it wrote
-    (the Player's hosted photos and its velocity per topic). An entity with no output is left
-    out. One statement."""
+    ``temporal_velocity``'s topic) from its published build, read by canonical group (plan row 22,
+    seam review H3: enrichers wrote some under an alias's written id). For these entities, each as
+    ``natural_id`` (the id asked) with the columns of :func:`corpus_enrichments`: the output of the
+    asked entity, else of its canonical, else of the group's member first by natural id. With
+    ``None``, one row per canonical that has an output in its group, ``natural_id`` the
+    canonical's, chosen the same way. An entity whose group has no output is left out. One
+    statement."""
+    asked, member = entities.alias("asked"), entities.alias("member")
+    o = enrichment_outputs
+    base = _published_outputs("entity").where(o.c.enricher_id == enricher_id)
+    if natural_ids is None:
+        canon = asked
+        statement = (
+            base.add_columns(canon.c.natural_id.label("natural_id"))
+            .join(member, member.c.entity_id == o.c.entity_id)
+            .join(canon, canon.c.entity_id == member.c.canonical_id)
+            .ext(distinct_on(canon.c.natural_id))
+            .order_by(
+                canon.c.natural_id,
+                (member.c.entity_id == canon.c.entity_id).desc(),
+                member.c.natural_id,
+            )
+        )
+        return _rows(conn, statement)
+    keys = _keys(natural_ids, "natural ids")
+    if not keys:
+        return []
     statement = (
-        _published_outputs("entity")
-        .add_columns(entities.c.natural_id)
-        .join(entities, entities.c.entity_id == enrichment_outputs.c.entity_id)
-        .where(enrichment_outputs.c.enricher_id == enricher_id)
-        .order_by(entities.c.natural_id)
+        base.add_columns(asked.c.natural_id.label("natural_id"))
+        .join(member, member.c.entity_id == o.c.entity_id)
+        .join(asked, asked.c.canonical_id == member.c.canonical_id)
+        .where(asked.c.natural_id.in_(keys))
+        .ext(distinct_on(asked.c.natural_id))
+        .order_by(
+            asked.c.natural_id,
+            (member.c.entity_id == asked.c.entity_id).desc(),
+            (member.c.entity_id == asked.c.canonical_id).desc(),
+            member.c.natural_id,
+        )
     )
-    if natural_ids is not None:
-        keys = _keys(natural_ids, "natural ids")
-        if not keys:
-            return []
-        statement = statement.where(entities.c.natural_id.in_(keys))
     return _rows(conn, statement)
 
 
-def entity_pairs_of(
+def written_pairs(
     conn: Connection, enricher_id: str, natural_ids: Optional[Sequence[str]] = None
 ) -> list[dict[str, Any]]:
-    """One enricher's pairs from its published build, all of them or those that touch any of
-    these entities, in the enricher's order: ``a`` and ``b`` (natural ids, as the enricher wrote
-    them), ``score`` and ``detail`` (the pair's other keys). A pair is stored once with ``a < b``
-    by entity id; its written orientation is restored here. Written ids, not canonicals: a caller
-    that merges a person's members maps them. One statement."""
+    """One enricher's pairs from its published build as it wrote them, in its order: ``a`` and
+    ``b`` (written natural ids, in the written orientation), ``score`` and ``detail``, and the
+    canonicals' natural ids ``canonical_a`` and ``canonical_b``. A pair is stored once with
+    ``a < b`` by entity id; ``detail.swapped`` restores the orientation and is dropped here. The
+    file-shaped envelope (``enrichment_envelopes``) reads this; a surface reads
+    :func:`entity_pairs_of`. With ``natural_ids``, only the pairs that touch the canonical group
+    of one of them. One statement."""
     a, b = entities.alias("a"), entities.alias("b")
+    ca, cb = entities.alias("ca"), entities.alias("cb")
     statement = (
         select(
             a.c.natural_id.label("a"),
             b.c.natural_id.label("b"),
+            ca.c.natural_id.label("canonical_a"),
+            cb.c.natural_id.label("canonical_b"),
             entity_pairs.c.score,
             entity_pairs.c.detail,
         )
@@ -1242,6 +1271,8 @@ def entity_pairs_of(
             )
             .join(a, a.c.entity_id == entity_pairs.c.a)
             .join(b, b.c.entity_id == entity_pairs.c.b)
+            .join(ca, ca.c.entity_id == a.c.canonical_id)
+            .join(cb, cb.c.entity_id == b.c.canonical_id)
         )
         .where(
             enrichment_builds.c.state == "published",
@@ -1253,13 +1284,35 @@ def entity_pairs_of(
         keys = _keys(natural_ids, "natural ids")
         if not keys:
             return []
-        statement = statement.where(or_(a.c.natural_id.in_(keys), b.c.natural_id.in_(keys)))
+        groups = select(entities.c.canonical_id).where(entities.c.natural_id.in_(keys))
+        statement = statement.where(or_(ca.c.entity_id.in_(groups), cb.c.entity_id.in_(groups)))
     out = []
     for row in _rows(conn, statement):
         detail = dict(row["detail"] or {})
         if detail.pop("swapped", False):
             row["a"], row["b"] = row["b"], row["a"]
+            row["canonical_a"], row["canonical_b"] = row["canonical_b"], row["canonical_a"]
         out.append({**row, "detail": detail})
+    return out
+
+
+def entity_pairs_of(
+    conn: Connection, enricher_id: str, natural_ids: Optional[Sequence[str]] = None
+) -> list[dict[str, Any]]:
+    """One enricher's pairs from its published build by canonical group (plan row 22, seam
+    review H3), all of them or those that touch the group of any of these entities, in the
+    enricher's order: ``a`` and ``b`` (the canonicals' natural ids, in the written orientation),
+    ``score`` and ``detail`` (the pair's other keys). Two canonicals are one pair, the first the
+    enricher listed under any of their members' ids; a pair inside one group is none. One
+    statement."""
+    seen: set[frozenset[str]] = set()
+    out = []
+    for row in written_pairs(conn, enricher_id, natural_ids):
+        x, y = row["canonical_a"], row["canonical_b"]
+        if x == y or frozenset((x, y)) in seen:
+            continue
+        seen.add(frozenset((x, y)))
+        out.append({"a": x, "b": y, "score": row["score"], "detail": row["detail"]})
     return out
 
 
@@ -1274,7 +1327,7 @@ def corpus_list_rows(
     """The rows of one enricher's published corpus output list (:data:`CORPUS_LISTS`) that name
     any of these entities (written ids) under one of its entity keys, in the file's order, each as
     ``row``. Written ids, not canonicals: a caller that merges a person's members passes them all
-    and turns each row, as :func:`entity_pairs_of`'s callers do. One statement."""
+    and turns each row. One statement."""
     if enricher_id not in CORPUS_LISTS:
         raise ValueError(f"{enricher_id!r} has no list read by entity")
     keys = _keys(natural_ids, "natural ids")
