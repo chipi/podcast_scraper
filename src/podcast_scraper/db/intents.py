@@ -10,7 +10,6 @@ AP-04, AP-23):
   ``served``, which each row carries, since a listener's saved item may no longer be served;
 - transcript search hits by their index id: the chunk's item, range, text, times and speakers
   (``search_chunks`` over ``segments``, r-search);
-- the cards of a set of items (``item_cards``, one row per item);
 - served items newest first, of some sources or of one content type, with a keyset cursor
   ``(published_at, item_id)``: dated items first, then undated ones, item id descending within a
   time;
@@ -61,7 +60,14 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db.graph import _insight_ok, _quote_ok, _shown
 from podcast_scraper.db.importers.corpus_documents import ANALYSIS, PLAYBACK, variant_for
-from podcast_scraper.db.projections import SHARES_INSIGHT
+
+# The umbrella constants stay importable from here (the rule moved to projections).
+from podcast_scraper.db.projections import (  # noqa: F401
+    SHARES_INSIGHT,
+    UMBRELLA_MIN_ITEMS,
+    umbrella_rule,
+    UMBRELLA_SHARE,
+)
 from podcast_scraper.db.schema import (
     cluster_builds,
     cluster_id_history as cluster_id_changes,
@@ -77,6 +83,7 @@ from podcast_scraper.db.schema import (
     enrichment_outputs,
     enrichment_runs,
     entities,
+    entity_item_counts,
     entity_pairs,
     evidence,
     identity_builds,
@@ -86,7 +93,6 @@ from podcast_scraper.db.schema import (
     insight_mentions,
     insight_support,
     insights,
-    item_cards,
     item_entities,
     item_nodes,
     item_sidecars,
@@ -129,31 +135,13 @@ ITEM_COLUMNS = (
     "has_moments",
     "withheld",
     "unusable",
-)
-
-CARD_COLUMNS = (
-    "item_id",
-    "title",
-    "source_title",
-    "published_at",
-    "duration_s",
-    "artwork_asset_id",
-    "lede",
-    "summary_bullets",
-    "top_topics",
-    "has_transcript",
-    "has_gi",
-    "has_kg",
-    "has_moments",
-    "withheld",
-    "unusable",
+    "text_kept",
 )
 
 #: A list cursor: the last row's ``(published_at, item_id)``.
 Cursor = Tuple[Optional[datetime], int]
 
 _ITEM = [content_items.c[name] for name in ITEM_COLUMNS]
-_CARD = [item_cards.c[name] for name in CARD_COLUMNS]
 
 
 def _keys(values: Sequence[Any], what: str) -> list[Any]:
@@ -305,14 +293,6 @@ def chunks_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[
     return rows
 
 
-def cards(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, Any]]:
-    """The ``item_cards`` rows of these items; an item with no card is left out (AP-23)."""
-    keys = _keys(item_ids, "item ids")
-    if not keys:
-        return []
-    return _rows(conn, select(*_CARD).where(item_cards.c.item_id.in_(keys)))
-
-
 def _after(cursor: Optional[Cursor]) -> Any:
     if cursor is None:
         return None
@@ -462,7 +442,7 @@ def kg_item_nodes(
             content_items.c.has_kg.is_(True),
             content_items.c.content_type.in_(types),
         )
-        .order_by(item_nodes.c.item_id, item_nodes.c.position)
+        .order_by(item_nodes.c.item_id, item_nodes.c.position, person_roles.c.role)
     )
     out: dict[int, list[dict[str, Any]]] = {}
     for item_id, natural_id, kind, props, role in conn.execute(statement).all():
@@ -791,14 +771,15 @@ def _attribute(row: dict[str, Any]) -> None:
     ``is_raw_speaker_label``) is no speaker; a ``SPEAKER_07`` written id joined to a named person
     is that person, a role word such as "Host" is a name, and so is an episode-scoped person with a
     real name (``person:unresolved-ilya-...``, "Ilya"), as in Common's rule. An insight is
-    unattributed when GI marked it not surfaceable, or when no quote names a speaker and at least
-    one carries a raw label. Common reads
+    unattributed when GI routed it ``connect`` (the rule ``insights.surfaceable`` stored: false on
+    exactly the ``connect`` rows, null on the others, 34,833 of 159,703 on snapshot-prod-20261127),
+    or when no quote names a speaker and at least one carries a raw label. Common reads
     ``attributed`` and does not recompute it.
 
     The question here is "is the speaker named?", not "is this a corpus-identified person?": an
     episode-scoped "Ilya" is named, so the quote is attributed to them. The projections ask the
-    other question (``projections._placeholder_canonical_speakers``: for corpus rankings, an
-    episode-scoped placeholder by id is excluded). The two differ on purpose."""
+    other question (``entities.placeholder``: for corpus rankings, an episode-scoped placeholder
+    by id is excluded). The two differ on purpose."""
     named = raw = 0
     for quote in row["quotes"]:
         quote.pop("canonical_natural_id")
@@ -808,7 +789,7 @@ def _attribute(row: dict[str, Any]) -> None:
             raw += 1
         elif label is not None:
             named += 1
-    row["attributed"] = row["surfaceable"] is not False and not (named == 0 and raw > 0)
+    row["attributed"] = row["routing_tag"] != "connect" and not (named == 0 and raw > 0)
 
 
 def person_items(
@@ -1357,50 +1338,29 @@ def cluster_id_history(conn: Connection) -> list[dict[str, Any]]:
 
 # --- decisions made once (architecture review 2026-11-30, plan row 16) -------------------------
 
-#: A topic on at least this share of the served items that have a KG is an umbrella (#1669,
-#: ``app_umbrellas``; D4.2): it says nothing about any one item, show or week.
-UMBRELLA_SHARE = 0.9
-#: Below this many such items a share says too little: in a 5-item corpus a topic on all 5 is what
-#: the corpus is about.
-UMBRELLA_MIN_ITEMS = 20
-
 
 def umbrella(conn: Connection, content_types: Collection[str] = PODCAST_ONLY) -> set[int]:
     """The canonical entity ids of the topics that are umbrellas (D4.2): on at least
     :data:`UMBRELLA_SHARE` of the shown items of ``content_types`` (the catalog's, podcast
-    episodes) that have a KG, and none below :data:`UMBRELLA_MIN_ITEMS` such items. A topic counts
-    under its canonical id, an item once however many written ids of it the item carries. Counted
-    over ``item_nodes`` (the KG's nodes), not ``entity_item_counts``, whose ``items`` also holds
-    the bridge's items with no KG and so cannot be divided by the KG items. Two statements."""
-    types = sorted(set(content_types))
-    if not types:
-        return set()
-    with_kg = and_(
-        content_items.c.served > 0,
-        ~content_items.c.withheld,
-        content_items.c.has_kg.is_(True),
-        content_items.c.content_type.in_(types),
-    )
-    total = conn.execute(
-        select(func.count()).select_from(content_items).where(with_kg)
-    ).scalar_one()
-    if total < UMBRELLA_MIN_ITEMS:
-        return set()
-    # ``n >= share * total`` for whole ``n`` is ``n >= ceil(share * total)``, the file rule's float.
-    needed = math.ceil(UMBRELLA_SHARE * total)
-    member = entities.alias("member")
-    statement = (
-        select(member.c.canonical_id)
-        .select_from(
-            item_nodes.join(content_items, content_items.c.item_id == item_nodes.c.item_id).join(
-                member, member.c.entity_id == item_nodes.c.entity_id
-            )
+    episodes) that have a KG, and none below :data:`UMBRELLA_MIN_ITEMS` such items. The rule is
+    ``projections.umbrella_rule``, which the projections build runs once and stores as
+    ``entity_item_counts.umbrella``: the catalog's own types read that column of the published
+    build (one statement); with no published build, or other types, the rule runs over
+    ``item_nodes`` (two statements)."""
+    if set(content_types) == set(PODCAST_ONLY):
+        built = (
+            select(projection_builds.c.build_id)
+            .where(projection_builds.c.state == "published")
+            .scalar_subquery()
         )
-        .where(with_kg, member.c.type == "topic")
-        .group_by(member.c.canonical_id)
-        .having(func.count(distinct(item_nodes.c.item_id)) >= needed)
-    )
-    return {int(entity_id) for (entity_id,) in conn.execute(statement).all()}
+        if conn.execute(select(built)).scalar_one_or_none() is not None:
+            rows = conn.execute(
+                select(entity_item_counts.c.entity_id).where(
+                    entity_item_counts.c.build_id == built, entity_item_counts.c.umbrella
+                )
+            ).all()
+            return {int(entity_id) for (entity_id,) in rows}
+    return umbrella_rule(conn, content_types)
 
 
 def umbrella_natural_ids(
@@ -1691,8 +1651,8 @@ def trending(
 
     Reproduces ``temporal_velocity`` over the rows. A topic is mentioned in an item when the item's
     KG has a node for it (``item_nodes``, of the shown items with a KG of ``content_types``), on
-    the item's UTC ``published_at``; the node is not filler (``kg.filters.is_filler_topic`` on its
-    written id and label, applied here until ``entities.filler`` exists: TODO corpus_0025). A
+    the item's UTC ``published_at``; the node is not filler (``entities.filler``, set at insert by
+    ``kg.filters.is_filler_topic`` on the written id and the entity's label). A
     topic counts under its canonical id, an item once (the enricher counts the written ids of a
     topic apart).
 
@@ -1709,8 +1669,6 @@ def trending(
     ``trend_score``, then ``velocity``, then natural id (``feed_signals``' order); ``limit`` takes
     the first. ``label`` is :func:`shown_label`'s. Four statements (and one per
     500 labels), one scan of the KG's topic nodes."""
-    from podcast_scraper.kg.filters import is_filler_topic
-
     if kind != "topic":
         raise ValueError(f"trending is over topics, not {kind!r}")
     if limit is not None and limit < 1:
@@ -1746,9 +1704,6 @@ def trending(
     statement = (
         select(
             member.c.canonical_id,
-            member.c.natural_id,
-            item_nodes.c.props["label"].astext,
-            item_nodes.c.props["name"].astext,
             item_nodes.c.item_id,
             content_items.c.published_at,
         )
@@ -1757,18 +1712,11 @@ def trending(
                 member, member.c.entity_id == item_nodes.c.entity_id
             )
         )
-        .where(with_kg, member.c.type == "topic")
+        .where(with_kg, member.c.type == "topic", ~member.c.filler)
     )
-    filler: dict[tuple[str, str], bool] = {}
     monthly: dict[int, dict[int, set[int]]] = {}
     weekly: dict[int, dict[Any, set[int]]] = {}
-    for canonical, written, label, name, item_id, published in conn.execute(statement):
-        text_of = label or name or written
-        key = (text_of, written)
-        if key not in filler:
-            filler[key] = is_filler_topic(text_of, written)
-        if filler[key]:
-            continue
+    for canonical, item_id, published in conn.execute(statement):
         day = published.astimezone(timezone.utc).date()
         weekly.setdefault(canonical, {}).setdefault(day - timedelta(days=day.weekday()), set()).add(
             item_id

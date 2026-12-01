@@ -334,32 +334,36 @@ def test_top_persons_reads_the_published_build_in_rank_order_in_one_statement(
         intents.top_persons(conn, limit=intents.MAX_TOP_PERSONS + 1)
 
 
-def test_the_placeholder_test_is_the_file_codes_on_the_canonical_speakers_id_and_label(
+def test_the_placeholder_column_is_the_file_codes_test_on_the_speakers_id_and_label(
     conn: Connection,  # noqa: F811
 ) -> None:
     from podcast_scraper.graph_id_utils import is_unresolved_speaker_placeholder
 
     c = Corpus(conn)
-    for natural_id in (
-        "person:speaker-03",
-        "person:speaker-ep1-host",
-        "person:speaker-john-knight",
-    ):
+    ids = ("person:speaker-03", "person:speaker-ep1-host", "person:speaker-john-knight")
+    for natural_id in ids:
         c.entity(natural_id)
         c.quote(c.items["2"], natural_id, c.n3, natural_id)
-    got = set(projections._placeholder_canonical_speakers(conn))
-    wanted = {
-        c.e[n]
-        for n in ("person:speaker-03", "person:speaker-ep1-host", "person:speaker-john-knight")
-        if is_unresolved_speaker_placeholder(
-            n,
-            c.conn.execute(
-                select(entities.c.label).where(entities.c.entity_id == c.e[n])
-            ).scalar_one(),
+    stored = {
+        natural_id: placeholder
+        for natural_id, placeholder in conn.execute(
+            select(entities.c.natural_id, entities.c.placeholder).where(
+                entities.c.natural_id.in_(ids)
+            )
         )
     }
-    assert got == wanted and c.e["person:speaker-03"] in got
-    assert c.e["person:speaker-john-knight"] not in got
+    assert stored == {n: is_unresolved_speaker_placeholder(n, n.title()) for n in ids}
+    assert stored["person:speaker-03"] and not stored["person:speaker-john-knight"]
+    built = projections.build_in(conn)
+    ranked = set(
+        conn.execute(
+            select(entities.c.natural_id)
+            .join(person_rankings, person_rankings.c.entity_id == entities.c.entity_id)
+            .where(person_rankings.c.build_id == built.build_id)
+        ).scalars()
+    )
+    assert "person:speaker-03" not in ranked and "person:speaker-john-knight" in ranked
+    conn.rollback()
 
 
 def _relations(conn: Connection, build_id: int) -> list[tuple[str, str, float]]:  # noqa: F811

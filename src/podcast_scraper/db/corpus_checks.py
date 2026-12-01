@@ -2,7 +2,9 @@
 
 One assertion per invariant, as data: a name, why it holds, and a query that returns the offending
 rows as one text column, ``id``. A consistent corpus returns no row from any of them. Adding a check
-is adding one entry to :data:`CHECKS`.
+is adding one entry to :data:`CHECKS`. A rule only Python states (a predicate over a label, as
+``entities.placeholder`` is) is a check with a function that returns the offending ids instead of a
+query.
 
 Ids inside JSON and arrays are natural ids and entity ids no foreign key covers; those are the
 class migration 0061 dropped 34,889 rows over. ``run_checks`` runs every query on one snapshot and
@@ -28,10 +30,13 @@ class Check:
 
     name: str
     why: str
-    #: Offending rows, one text column named ``id``; distinct per offender.
+    #: Offending rows, one text column named ``id``; distinct per offender. Empty when
+    #: :attr:`offenders` finds them.
     sql: str
     #: The query's bind parameters, read when it runs: facts that live in code, not in rows.
     params: Optional[Callable[[], Mapping[str, Any]]] = None
+    #: The offending ids, for a rule that is a Python predicate, not a query.
+    offenders: Optional[Callable[[Connection], Iterable[str]]] = None
 
 
 @dataclass(frozen=True)
@@ -115,26 +120,6 @@ CHECKS: tuple[Check, ...] = (
         JOIN corpus.content_items i ON i.item_id = ie.item_id
         WHERE ie.published_at IS DISTINCT FROM i.published_at
            OR ie.content_type <> i.content_type
-        """,
-    ),
-    Check(
-        "item_cards_copies",
-        "item_cards columns copied from the item (title, published_at, duration_s, has_gi, "
-        "has_kg, has_moments, withheld, unusable) and from its source (source_title) equal them",
-        """
-        SELECT i.natural_id AS id
-        FROM corpus.item_cards c
-        JOIN corpus.content_items i ON i.item_id = c.item_id
-        JOIN corpus.sources s ON s.source_id = i.source_id
-        WHERE c.title <> i.title
-           OR c.source_title <> s.title
-           OR c.published_at IS DISTINCT FROM i.published_at
-           OR c.duration_s IS DISTINCT FROM i.duration_s
-           OR c.has_gi <> i.has_gi
-           OR c.has_kg <> i.has_kg
-           OR c.has_moments <> i.has_moments
-           OR c.withheld <> i.withheld
-           OR c.unusable <> i.unusable
         """,
     ),
     Check(
@@ -265,6 +250,45 @@ CHECKS: tuple[Check, ...] = (
         """,
     ),
     Check(
+        "item_flags",
+        "the flags a writer sets by one predicate agree with it: entities.placeholder and filler "
+        "(graph_id_utils and kg.filters, on the entity's id and label), content_items.text_kept "
+        "(news_items._text_kept, on the stored text status and class), and a podcast item's "
+        "has_transcript, has_gi and has_kg with the rows they summarise (a served transcript "
+        "document, an insight, a KG node)",
+        "",
+        offenders=lambda conn: _item_flag_offenders(conn),
+    ),
+    Check(
+        "served_vs_flags",
+        "content_items.served is 1 exactly when the item is not unusable, not withheld and its "
+        "text is kept (the rule corpus_0027's CHECK holds)",
+        """
+        SELECT natural_id AS id
+        FROM corpus.content_items
+        WHERE served IS DISTINCT FROM (
+            CASE WHEN NOT unusable AND NOT withheld AND text_kept THEN 1 ELSE 0 END)
+        """,
+    ),
+    Check(
+        "evidence_ms",
+        "a quote's start_ms and end_ms equal the stored milliseconds of the segments it starts "
+        "and ends in (segments.start_ms, end_ms: document_cut.seconds_to_ms of the same seconds). "
+        "The seconds themselves are stored nowhere (evidence and segments keep only "
+        "milliseconds), so the segments' are the only stored form to compare with",
+        """
+        SELECT e.natural_id AS id
+        FROM corpus.evidence e
+        JOIN corpus.segments s
+          ON s.item_id = e.item_id AND s.document_id = e.document_id AND s.seq = e.start_seq
+        JOIN corpus.segments t
+          ON t.item_id = e.item_id AND t.document_id = e.document_id AND t.seq = e.end_seq
+        WHERE e.start_ms IS NOT NULL
+          AND ((s.start_ms IS NOT NULL AND e.start_ms <> s.start_ms)
+            OR (t.end_ms IS NOT NULL AND e.end_ms <> t.end_ms))
+        """,
+    ),
+    Check(
         "one_published_build",
         "cluster_builds, identity_builds and projection_builds have at most one published build, "
         "enrichment_builds at most one per enricher_id",
@@ -326,6 +350,53 @@ def _registry_ids() -> list[str]:
     return [p.id for p in load_registry().publishers]
 
 
+def _item_flag_offenders(conn: Connection) -> list[str]:
+    """The ids of the rows whose stored flag disagrees with its rule (see ``item_flags``)."""
+    from podcast_scraper.graph_id_utils import is_unresolved_speaker_placeholder
+    from podcast_scraper.kg.filters import is_filler_topic
+    from podcast_scraper.news_items import _text_kept
+
+    found: list[str] = []
+    for row in conn.execute(
+        text(
+            "SELECT natural_id, type, label, placeholder, filler FROM corpus.entities "
+            "WHERE type IN ('person', 'topic') OR placeholder OR filler"
+        )
+    ):
+        placeholder = row.type == "person" and is_unresolved_speaker_placeholder(
+            row.natural_id, row.label
+        )
+        filler = row.type == "topic" and is_filler_topic(row.label, row.natural_id)
+        if row.placeholder != placeholder or row.filler != filler:
+            found.append(f"{row.natural_id} placeholder/filler")
+    for row in conn.execute(
+        text(
+            "SELECT natural_id, text_kept, type_attrs->>'text_status' AS status, "
+            "type_attrs->>'item_class' AS item_class FROM corpus.content_items "
+            "WHERE content_type = 'news_article'"
+        )
+    ):
+        own = {"text_status": row.status, "item_class": row.item_class}
+        if row.text_kept != _text_kept({"news_article": {k: v for k, v in own.items() if v}}):
+            found.append(f"{row.natural_id} text_kept")
+    found.extend(f"{row.natural_id} {row.flag}" for row in conn.execute(text("""
+                SELECT i.natural_id, f.flag
+                FROM corpus.content_items i
+                CROSS JOIN LATERAL (VALUES
+                    ('has_transcript', i.has_transcript, EXISTS (
+                        SELECT 1 FROM corpus.documents d
+                        WHERE d.item_id = i.item_id AND d.kind = 'transcript'
+                          AND d.supersedes_id IS NULL)),
+                    ('has_gi', i.has_gi, EXISTS (
+                        SELECT 1 FROM corpus.insights x WHERE x.item_id = i.item_id)),
+                    ('has_kg', i.has_kg, EXISTS (
+                        SELECT 1 FROM corpus.item_nodes n WHERE n.item_id = i.item_id))
+                ) AS f(flag, stored, derived)
+                WHERE i.content_type = 'podcast_episode' AND f.stored <> f.derived
+                """)))
+    return found
+
+
 def select_checks(only: Sequence[str] | None) -> list[Check]:
     """``CHECKS`` in their order, or the named subset; a ``ValueError`` names an unknown one."""
     if not only:
@@ -340,6 +411,9 @@ def run_check(conn: Connection, check: Check) -> CheckResult:
     """Run one check's query on ``conn``: how many rows violate it, the first ``EXAMPLES`` of
     their ids by id, and the seconds it took."""
     started = time.monotonic()
+    if check.offenders is not None:
+        ids = sorted(set(check.offenders(conn)))
+        return CheckResult(check.name, len(ids), tuple(ids[:EXAMPLES]), time.monotonic() - started)
     rows = conn.execute(
         text(
             f"SELECT q.id, count(*) OVER () AS n FROM ({check.sql}) q "  # nosec B608

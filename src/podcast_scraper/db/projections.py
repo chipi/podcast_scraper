@@ -24,13 +24,13 @@ their canonical id, every member's rows included (§3.3).
   ``top_people``; Common's ``_rank_all_persons`` on files): per canonical person, the distinct
   insights a quote the person spoke supports (Insight SUPPORTED_BY Quote SPOKEN_BY Person), the
   items they are on, and the rank (insights descending, then the canonical natural id). A speaker
-  whose canonical entity is an unresolved diarization voice (``graph_id_utils.
-  is_unresolved_speaker_placeholder`` on the canonical's id and label, the one test here, shared
-  with ``topic_speakers``) never counts; a person with no such insight has no row. Top topics: the
-  person's three topics by how many of their quoted insights are ABOUT each (an explicit count,
-  not a confidence sum: ``insight_mentions.confidence`` has no source, ingestion 2026-11-30), ties
-  by natural id; ABOUT is the stored edge (the insight's episode carries the KG topic), so this is
-  not the file code's confidence-weighted rule. No ``total_persons``. The file
+  whose canonical entity is an unresolved diarization voice (``entities.placeholder``, set at insert
+  by ``graph_id_utils.is_unresolved_speaker_placeholder``: the question "is this a corpus-identified
+  person?", shared with ``topic_speakers``) never counts; a person with no such insight has no row.
+  Top topics: the person's three topics by how many of their quoted insights are ABOUT each (an
+  explicit count, not a confidence sum: ``insight_mentions.confidence`` has no source, ingestion
+  2026-11-30), ties by natural id; ABOUT is the stored edge (the insight's episode carries the KG
+  topic), so this is not the file code's confidence-weighted rule. No ``total_persons``. The file
   code counts SPOKEN_BY only, while ``evidence.speaker_id`` also holds an ATTRIBUTED_TO target
   for a quote with no SPOKEN_BY; snapshot-prod-20261127 has no ATTRIBUTED_TO edge in any of its
   4,125 episodes' GI, so the two agree there. Should one appear, ``evidence`` needs the edge it
@@ -49,8 +49,8 @@ their canonical id, every member's rows included (§3.3).
   their items, ranked by insights and then the speaker's natural id. An insight's speaker is its
   first supporting quote's (the lowest ``insight_support.ord``), as the file code takes the first
   SUPPORTED_BY edge; a first quote with no speaker attributes it to no one. A canonical speaker
-  that is an unresolved voice (the file code's predicate, on its id and label) has no row, the
-  same test ``person_rankings`` applies. What it cannot serve stays per request: ``scope=mine``,
+  that is an unresolved voice (``entities.placeholder``) has no row, the same test
+  ``person_rankings`` applies. What it cannot serve stays per request: ``scope=mine``,
   the insight-type filter, and a grouping's
   union of topics.
 
@@ -62,14 +62,14 @@ from __future__ import annotations
 
 import collections
 import logging
+import math
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Collection, Optional
 
 from sqlalchemy import (
     and_,
-    any_,
     BigInteger,
     cast,
     Date,
@@ -84,9 +84,15 @@ from sqlalchemy import (
     union_all,
     update,
 )
-from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, distinct_on
+from sqlalchemy.dialects.postgresql import (
+    aggregate_order_by,
+    ARRAY,
+    distinct_on,
+    insert as pg_insert,
+)
 from sqlalchemy.engine import Connection, Engine
 
+from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db import leases
 from podcast_scraper.db.graph import _insight_ok
 from podcast_scraper.db.schema import (
@@ -105,6 +111,7 @@ from podcast_scraper.db.schema import (
     insight_support,
     insights,
     item_entities,
+    item_nodes,
     person_rankings,
     projection_builds,
     topic_relations,
@@ -127,6 +134,12 @@ KEEP = 2
 RELATED_PER_TOPIC = 200
 #: ``topic_relations.kind`` for two topics ABOUT the same insight.
 SHARES_INSIGHT = "shares_insight"
+#: A topic on at least this share of the served items that have a KG is an umbrella (#1669,
+#: ``app_umbrellas``; D4.2): it says nothing about any one item, show or week.
+UMBRELLA_SHARE = 0.9
+#: Below this many such items a share says too little: in a 5-item corpus a topic on all 5 is what
+#: the corpus is about.
+UMBRELLA_MIN_ITEMS = 20
 #: A ranked person's topics kept (persons/top's ``top_topics``; the file code's ``most_common(3)``).
 TOP_TOPICS = 3
 
@@ -198,6 +211,46 @@ def _reached() -> Any:
     return union_all(on_items, in_insights).subquery("r")
 
 
+def umbrella_rule(conn: Connection, content_types: Collection[str] = PODCAST_ONLY) -> set[int]:
+    """The canonical entity ids of the topics that are umbrellas (D4.2): on at least
+    :data:`UMBRELLA_SHARE` of the shown items of ``content_types`` (the catalog's, podcast
+    episodes) that have a KG, and none below :data:`UMBRELLA_MIN_ITEMS` such items. A topic counts
+    under its canonical id, an item once however many written ids of it the item carries. Counted
+    over ``item_nodes`` (the KG's nodes), not ``entity_item_counts``, whose ``items`` also holds
+    the bridge's items with no KG and so cannot be divided by the KG items. The one rule: the build
+    stores it (``entity_item_counts.umbrella``) and ``intents.umbrella`` reads that. Two statements.
+    """
+    types = sorted(set(content_types))
+    if not types:
+        return set()
+    with_kg = and_(
+        content_items.c.served > 0,
+        ~content_items.c.withheld,
+        content_items.c.has_kg.is_(True),
+        content_items.c.content_type.in_(types),
+    )
+    total = conn.execute(
+        select(func.count()).select_from(content_items).where(with_kg)
+    ).scalar_one()
+    if total < UMBRELLA_MIN_ITEMS:
+        return set()
+    # ``n >= share * total`` for whole ``n`` is ``n >= ceil(share * total)``, the file rule's float.
+    needed = math.ceil(UMBRELLA_SHARE * total)
+    member = entities.alias("member")
+    statement = (
+        select(member.c.canonical_id)
+        .select_from(
+            item_nodes.join(content_items, content_items.c.item_id == item_nodes.c.item_id).join(
+                member, member.c.entity_id == item_nodes.c.entity_id
+            )
+        )
+        .where(with_kg, member.c.type == "topic")
+        .group_by(member.c.canonical_id)
+        .having(func.count(distinct(item_nodes.c.item_id)) >= needed)
+    )
+    return {int(entity_id) for (entity_id,) in conn.execute(statement).all()}
+
+
 def _write_counts(conn: Connection, build_id: int) -> int:
     r = _reached()
     statement = insert(entity_item_counts).from_select(
@@ -209,7 +262,24 @@ def _write_counts(conn: Connection, build_id: int) -> int:
             func.count(distinct(r.c.insight_id)),
         ).group_by(r.c.entity_id),
     )
-    return _written(conn, statement)
+    written = _written(conn, statement)
+    umbrellas = umbrella_rule(conn)
+    if umbrellas:
+        # A topic on nine tenths of the KG items has edges to them, so it has its counts row; one
+        # that somehow has none gets one with no items, so the build still says it is an umbrella.
+        upsert = pg_insert(entity_item_counts)
+        conn.execute(
+            upsert.values(
+                [
+                    {"build_id": build_id, "entity_id": entity_id, "items": 0, "insights": 0}
+                    | {"umbrella": True}
+                    for entity_id in sorted(umbrellas)
+                ]
+            ).on_conflict_do_update(
+                index_elements=["build_id", "entity_id"], set_={"umbrella": True}
+            )
+        )
+    return written
 
 
 def _write_weeks(conn: Connection, build_id: int) -> int:
@@ -305,12 +375,6 @@ def _write_reach(conn: Connection, build_id: int, cluster_build_id: Optional[int
     return _written(conn, statement)
 
 
-def _none_of(column: Any, ids: list[int]) -> Any:
-    """``column`` is none of ``ids``, bound as one array parameter rather than one per id (the
-    unresolved voices grow with the corpus: 153 of 2,986 speakers on snapshot-prod-20261127)."""
-    return ~(column == any_(literal(ids, ARRAY(BigInteger))))
-
-
 def _write_person_rankings(conn: Connection, build_id: int) -> int:
     """persons/top on rows: per canonical person, the insights their quotes support (each once),
     the items those insights are in, the rank by insight count then natural id, and
@@ -324,7 +388,6 @@ def _write_person_rankings(conn: Connection, build_id: int) -> int:
     s = insight_support.alias("s")
     ev = evidence.alias("ev")
     i = insights.alias("i")
-    placeholders = _placeholder_canonical_speakers(conn)
     quoted = (
         select(
             k.c.entity_id.label("person_id"),
@@ -341,7 +404,7 @@ def _write_person_rankings(conn: Connection, build_id: int) -> int:
         )
         .where(
             sp.c.type == "person",
-            _none_of(k.c.entity_id, placeholders),
+            ~k.c.placeholder,
             _insight_ok(i),
         )
         .cte("quoted")
@@ -451,36 +514,6 @@ def _write_topic_relations(conn: Connection, build_id: int) -> int:
     return _written(conn, statement)
 
 
-def _placeholder_canonical_speakers(conn: Connection) -> list[int]:
-    """The canonical persons of quote speakers that are unresolved diarization voices: the one
-    test (D2.1), ``is_unresolved_speaker_placeholder`` on the canonical entity's id and label.
-    Every projection that ranks speakers uses it, so persons/top and a topic's perspectives agree
-    on who is a person. The test is the file code's own predicate in Python, not a copy of its
-    patterns in SQL, so the two cannot drift; it reads one row per distinct canonical speaker.
-
-    The question here is "is this a corpus-identified person, for corpus rankings?": an
-    episode-scoped placeholder, judged by its id, is not one. ``intents._attribute`` asks the
-    other question, "is the speaker named?", and counts an episode-scoped "Ilya" as named. The
-    two differ on purpose."""
-    from podcast_scraper.graph_id_utils import is_unresolved_speaker_placeholder
-
-    sp, k = entities.alias("cs"), entities.alias("ck")
-    rows = conn.execute(
-        select(k.c.entity_id, k.c.natural_id, k.c.label)
-        .distinct()
-        .select_from(
-            evidence.join(sp, sp.c.entity_id == evidence.c.speaker_id).join(
-                k, k.c.entity_id == sp.c.canonical_id
-            )
-        )
-        .where(sp.c.type == "person")
-        .order_by(k.c.entity_id)
-    )
-    return [
-        int(r.entity_id) for r in rows if is_unresolved_speaker_placeholder(r.natural_id, r.label)
-    ]
-
-
 def _write_topic_speakers(conn: Connection, build_id: int) -> int:
     s = insight_support.alias("fs")
     ev = evidence.alias("fe")
@@ -508,7 +541,6 @@ def _write_topic_speakers(conn: Connection, build_id: int) -> int:
         .subquery("about")
     )
     sp, k = entities.alias("ss"), entities.alias("sk")
-    placeholders = _placeholder_canonical_speakers(conn)
     insight_count = func.count(distinct(about.c.insight_id))
     ranked = (
         select(
@@ -527,7 +559,7 @@ def _write_topic_speakers(conn: Connection, build_id: int) -> int:
         )
         .where(
             sp.c.type == "person",
-            _none_of(k.c.entity_id, placeholders),
+            ~k.c.placeholder,
         )
         .group_by(about.c.topic_id, k.c.entity_id, k.c.natural_id)
         .subquery("ranked")

@@ -11,13 +11,13 @@ from sqlalchemy import event, insert, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
+from podcast_scraper.db.corpus_entities import entity_row, NotAnEntity
 from podcast_scraper.db.schema import (
     entities,
     evidence,
     identity_clusters,
     insight_support,
     insights,
-    item_cards,
     item_entities,
     item_nodes,
     person_roles,
@@ -76,7 +76,6 @@ def test_an_empty_key_list_runs_nothing_and_too_many_keys_are_refused(
 ) -> None:
     with _statements(conn) as seen:
         assert intents.items_by_slugs(conn, []) == []
-        assert intents.cards(conn, []) == []
     assert seen == []
     with pytest.raises(ValueError, match="more than 500"):
         intents.items_by_slugs(conn, [f"s{i}" for i in range(501)])
@@ -111,18 +110,6 @@ def test_articles_carry_their_source_title_and_url_in_one_statement(
             "url": "https://www.example.com/a/1",
         }
     ]
-    conn.rollback()
-
-
-def test_cards_are_one_row_per_item_in_one_statement(conn: Connection) -> None:  # noqa: F811
-    source = _source(conn)
-    one = _item(conn, source, "1")
-    _item(conn, source, "2")
-    conn.execute(insert(item_cards).values(item_id=one, title="Episode 1", source_title="A"))
-    with _statements(conn) as seen:
-        found = intents.cards(conn, [one, one])
-    assert len(seen) == 1
-    assert [(r["item_id"], r["source_title"]) for r in found] == [(one, "A")]
     conn.rollback()
 
 
@@ -334,10 +321,22 @@ def test_chunks_carry_their_item_range_text_times_and_canonical_speakers_in_one_
 def _typed(
     conn: Connection, natural_id: str, type_: str, label: str, **kw: Any  # noqa: F811
 ) -> int:
+    # The flags the importers set at insert (``entity_row``), unless a test sets them.
+    try:
+        written = entity_row(natural_id, label)
+    except NotAnEntity:
+        written = {}
+    flags: dict[str, bool] = {
+        name: written[name] for name in ("placeholder", "filler") if name in written
+    }
     entity_id: int = conn.execute(
         insert(entities)
         .values(
-            natural_id=natural_id, type=type_, label=label, normalized_label=label.lower(), **kw
+            natural_id=natural_id,
+            type=type_,
+            label=label,
+            normalized_label=label.lower(),
+            **{**flags, **kw},
         )
         .returning(entities.c.entity_id)
     ).scalar_one()
@@ -539,6 +538,9 @@ def test_kg_item_nodes_are_each_served_kg_items_nodes_as_its_file_holds_them(
     with _statements(conn) as seen:
         got = intents.kg_item_nodes(conn, ["podcast_episode"])
     assert len(seen) == 1
+    # What no row holds is stored as the file had it (the item's own spelling "A.I.", "Acme
+    # Inc."); the slug, a person's name and role come from the written id, the entity and
+    # person_roles (corpus_0027).
     assert got == {
         one: [
             {"id": "topic:ai", "type": "Topic", "properties": {"label": "AI", "slug": "ai"}},
@@ -757,7 +759,8 @@ def test_item_insights_apply_commons_read_time_attribution_rule(
     conn: Connection,  # noqa: F811
 ) -> None:
     """RFC-131 S3 on the rows: a raw-labelled speaker is no speaker; an insight whose quotes name
-    nobody and include a raw label is unattributed, as is one GI marked not surfaceable; a named
+    nobody and include a raw label is unattributed, as is one routed ``connect`` (what
+    ``surfaceable`` false stored); a named
     quote beside a raw one keeps the insight attributed."""
     source = _source(conn)
     item = _item(conn, source, "1", served=1)
@@ -769,7 +772,7 @@ def test_item_insights_apply_commons_read_time_attribution_rule(
     mixed = _insight(conn, item, doc, "mixed", 2)
     _quote(conn, item, doc, "m1", mixed, 1, speaker_id=raw)
     _quote(conn, item, doc, "m2", mixed, 2, speaker_id=named)
-    _insight(conn, item, doc, "unsurfaceable", 3, surfaceable=False)
+    _insight(conn, item, doc, "unsurfaceable", 3, routing_tag="connect")
     _insight(conn, item, doc, "quoteless", 4)
     got = {r["natural_id"]: r for r in intents.item_insights(conn, [item])}
     assert got["insight:raw"]["attributed"] is False

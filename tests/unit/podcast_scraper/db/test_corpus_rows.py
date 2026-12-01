@@ -158,6 +158,40 @@ def test_a_teaser_without_a_kept_class_is_not_served_but_not_withheld() -> None:
     assert (row["served"], row["withheld"], row["unusable"]) == (NOT_SERVED, False, False)
 
 
+def test_a_video_news_item_is_not_text_kept_so_not_served_and_not_withheld() -> None:
+    doc = _news()
+    doc["news_article"]["text_status"] = "video"
+    row = item_row(doc)
+    assert (row["text_kept"], row["served"], row["withheld"], row["unusable"]) == (
+        False,
+        NOT_SERVED,
+        False,
+        False,
+    )
+
+
+def test_a_teaser_is_text_kept_only_with_a_kept_class() -> None:
+    doc = _news()
+    doc["news_article"]["text_status"] = "teaser"
+    assert item_row(doc)["text_kept"] is False
+    doc["news_article"]["item_class"] = "news_summary"
+    assert (item_row(doc)["text_kept"], item_row(doc)["served"]) == (True, SERVED)
+
+
+def test_an_item_that_is_not_news_is_text_kept() -> None:
+    assert item_row(_episode())["text_kept"] is True
+    assert item_row(_episode(unusable=True))["text_kept"] is True
+
+
+def test_served_is_the_one_rule_over_the_three_flags() -> None:
+    video = _news()
+    video["news_article"]["text_status"] = "video"
+    for doc in (_episode(), _episode(unusable=True), _news(), _news(serveable="none"), video):
+        row = item_row(doc)
+        kept = not row["unusable"] and not row["withheld"] and row["text_kept"]
+        assert row["served"] == (SERVED if kept else NOT_SERVED)
+
+
 def test_an_unknown_editorial_type_is_dropped() -> None:
     doc = _news()
     doc["news_article"]["editorial_type"] = "gossip"
@@ -314,16 +348,24 @@ def test_the_catalog_fields_are_in_type_attrs_under_the_catalogs_names(tmp_path:
         "summary_title",
         "summary_text",
         "has_bridge",
-        "episode_image_url",
-        "episode_description",
-        "episode_licence_json",
         "episode_number",
     ):
         assert attrs[field] == getattr(cat, field), field
+    # One key each for what the item states once (corpus_0027): the catalog's field is read from it.
+    assert attrs["image_url"] == cat.episode_image_url
+    assert attrs["description"] == cat.episode_description
+    assert (
+        json.dumps(attrs["licence"], ensure_ascii=False, sort_keys=True) == cat.episode_licence_json
+    )
+    assert not {
+        "episode_image_url",
+        "episode_description",
+        "episode_licence_json",
+        "feed_image_local_relpath",
+    } & set(attrs)
     assert tuple(attrs["summary_bullets"]) == cat.summary_bullets
     # Stored as stated; the catalog shows them once the file exists (checked at read time).
     assert attrs["episode_image_local_relpath"] == ".podcast_scraper/artwork/ep1.jpg"
-    assert attrs["feed_image_local_relpath"] == ".podcast_scraper/artwork/show.jpg"
     source = source_attrs(_full_episode())["type_attrs"]
     assert source == {
         "feed_rss_url": cat.feed_rss_url,

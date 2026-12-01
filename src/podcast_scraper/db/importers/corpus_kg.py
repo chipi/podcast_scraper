@@ -20,7 +20,10 @@ the caller's transaction:
   ``role: author`` (corpus_0021);
 - ``item_nodes``: every entity node, with or without an edge, with its index in the file's node
   list (the extraction lists entities strongest first, ``kg/llm_extract.py``) and its own
-  properties in this item, which the search index embeds (corpus_0019).
+  properties in this item that no other row holds (``description``, ``respelled_from``: which the
+  search index embeds, corpus_0019); its ``label`` or ``name``, ``slug`` and ``role`` are the
+  entity's, the written id's and ``person_roles``' (corpus_0027), read back by
+  ``artifacts_from_rows.kg_node_properties``.
 
 An item imported again is replaced, not added to: its ``item_nodes``, ``person_roles`` and the
 ``item_entities`` rows this importer writes go first. The bridge's ``about`` rows are another
@@ -46,7 +49,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.db.corpus_entities import entity_row, NotAnEntity
+from podcast_scraper.db.corpus_entities import entity_row, NotAnEntity, stored_node_props
 from podcast_scraper.db.importers.corpus_documents import DocumentRefused
 from podcast_scraper.db.schema import entities, item_entities, item_nodes, person_roles
 
@@ -225,7 +228,7 @@ def import_kg(
                     "item_id": item_id,
                     "entity_id": ids[written_id],
                     "position": position[written_id],
-                    "props": _props(nodes[written_id]),
+                    "props": stored_node_props(_props(nodes[written_id])),
                 }
                 for written_id in sorted(rows)
             ]

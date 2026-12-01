@@ -56,7 +56,7 @@ def _corpus(conn: Connection) -> tuple[str, RowsEpisodeGi]:  # noqa: F811
     )
     _typed(conn, "topic:model-tuning", "topic", "model tuning", canonical_id=topic)
     shown = _insight(conn, item, doc, "a", 1)
-    hidden = _insight(conn, item, doc, "b", 2, surfaceable=False)
+    hidden = _insight(conn, item, doc, "b", 2, surfaceable=False, routing_tag="connect")
     _quote(conn, item, doc, "q1", shown, 1, speaker_id=alias, start_ms=1000, end_ms=1500)
     _quote(conn, item, doc, "q2", hidden, 1, speaker_id=alias)
     _mention(conn, shown, topic, item)

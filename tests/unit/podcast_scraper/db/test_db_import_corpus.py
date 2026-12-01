@@ -11,7 +11,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.importers.corpus_items import import_corpus
-from podcast_scraper.db.schema import content_items, documents, item_cards, sources
+from podcast_scraper.db.schema import content_items, documents, sources
 from podcast_scraper.publishers import Registry
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
@@ -71,24 +71,21 @@ def test_the_report_counts_the_segments_that_absorbed_entries_and_the_entries(
     conn.rollback()
 
 
-def test_an_episode_gets_its_card_and_its_flags(
+def test_an_episode_gets_its_flags_on_its_row(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     doc = _episode()
     doc["content"]["transcript_file_path"] = "transcripts/0001 - One.txt"
-    doc["summary"] = {"title": "A lede", "bullets": ["First point.", "Second point."]}
     _write(tmp_path, "run_20261101-000000", "0001 - One", doc, "Hello.\n")
     report = import_corpus(conn, tmp_path, registry=_REGISTRY)
-    assert report.cards == 1
-    card = conn.execute(select(item_cards)).mappings().one()
-    assert (card["title"], card["source_title"], card["has_transcript"]) == (
+    assert report.flagged == 1
+    item = conn.execute(select(content_items)).mappings().one()
+    assert (item["title"], item["has_transcript"], item["served"], item["text_kept"]) == (
         "An episode",
-        "A show",
+        True,
+        1,
         True,
     )
-    assert card["summary_bullets"] and card["lede"]
-    item = conn.execute(select(content_items.c.has_transcript)).scalar_one()
-    assert item is True
     conn.rollback()
 
 
@@ -590,30 +587,32 @@ def test_an_absolute_transcript_path_of_another_feed_refuses_the_episode(
     conn.rollback()
 
 
-def test_an_items_has_transcript_follows_its_documents_not_its_card(
+def test_an_items_has_transcript_follows_its_documents_not_its_metadata(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
-    # The metadata names a transcript the run does not hold: the card says what today's card
-    # says (from the metadata), the item says there is no transcript document.
+    # The metadata names a transcript the run does not hold: the item says there is no
+    # transcript document.
     doc = _episode()
     doc["content"]["transcript_file_path"] = "transcripts/0001 - One.txt"
     _write(tmp_path, "run_20261101-000000", "0001 - One", doc)
     report = import_corpus(conn, tmp_path, registry=_REGISTRY)
-    assert (report.items, report.documents, report.cards) == (1, 0, 1)
-    assert conn.execute(select(item_cards.c.has_transcript)).scalar_one() is True
+    assert (report.items, report.documents, report.flagged) == (1, 0, 1)
     assert conn.execute(select(content_items.c.has_transcript)).scalar_one() is False
 
 
 def test_an_unusable_episode_with_a_transcript_has_one(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
-    # No card (the catalog does not show it), so the flag comes from its documents, as the
-    # pipeline's writer sets it (snapshot parity: 2 such items differed).
+    # No flags from the files (the catalog does not show it), so has_transcript comes from its
+    # documents, as the pipeline's writer sets it (snapshot parity: 2 such items differed).
     doc = _episode(unusable=True, unusable_reason="no English after translation")
     _write(tmp_path, "run_20261101-000000", "0001 - One", doc, "Hello.\n")
     import_corpus(conn, tmp_path, registry=_REGISTRY)
     assert conn.execute(select(content_items.c.has_transcript)).scalar_one() is True
-    assert _count(conn, item_cards) == 0
+    assert conn.execute(select(content_items.c.has_gi, content_items.c.has_kg)).one() == (
+        False,
+        False,
+    )
     conn.rollback()
 
 

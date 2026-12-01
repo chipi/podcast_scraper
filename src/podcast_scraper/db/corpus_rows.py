@@ -25,16 +25,19 @@ What each column comes from (a column changes only with its source):
   missing; a news item's ``title`` as ``news_items.served_item`` gives it); ``duration_s`` from
   ``episode.duration_seconds``; ``language`` from ``languages.episode_language`` (the feed's when
   the episode has none) and a news item's own ``language``; ``editorial_type`` only for news.
-- ``served``: :func:`served_for`.
+- ``served``: :func:`served_for`, one rule over the three flags below (corpus_0027's CHECK holds
+  it: served iff not unusable, not withheld and ``text_kept``).
 - ``unusable``: ``languages.episode_is_unusable`` (D-44); a news item's top-level ``unusable``.
-  ``withheld``: a news item whose ``serveable`` is ``none``.
+  ``withheld``: a news item whose ``serveable`` is ``none``. ``text_kept``: ``news_items.
+  _text_kept`` (a video page never, a teaser only with a kept class); true for any other type.
 - ``type_attrs``: the fields surfaces only display (DECISIONS rule 16). The ones a
   ``CatalogEpisodeRow`` reads are named after its fields (``metadata_relative_path``,
   ``summary_title`` …, and on the source :data:`SOURCE_TYPE_ATTRS`), so the catalog built from rows
   reads them without a mapping. Image paths are stored as the metadata states them; the reader
   checks them on disk, as the catalog does.
 
-Left to others: ``publisher_id`` and ``artwork_asset_id`` are references the writer resolves to row
+Left to others: ``publisher_id`` and ``artwork_asset_id`` (``content_items``'s, moved from the
+dropped item_cards, corpus_0027) are references the writer resolves to row
 ids; ``has_transcript``, ``has_gi``, ``has_kg`` and ``has_moments`` come from the item's other
 files, so their stages' writers set them; ``filed_at``, ``period_start``, ``period_end`` and
 ``observed_at`` have no source in a podcast's or a news item's metadata and stay null
@@ -64,6 +67,7 @@ from podcast_scraper.languages import (
 from podcast_scraper.news_items import (
     _publisher,
     _site,
+    _text_kept,
     EDITORIAL_TYPES,
     F_BYLINE,
     F_EDITORIAL_TYPE,
@@ -76,15 +80,12 @@ from podcast_scraper.news_items import (
     F_TEXT_STATUS,
     F_TITLE,
     F_URL,
-    is_shown,
     NEWS_ARTICLE,
     serveable,
     SERVEABLE_NONE,
 )
 from podcast_scraper.publishers import Registry
 from podcast_scraper.server.corpus_catalog import (
-    _episode_description,
-    _episode_licence,
     _episode_title,
     _feed_authors,
     _feed_category,
@@ -165,12 +166,28 @@ def _unusable_episode(doc: Mapping[str, Any]) -> bool:
     return episode_is_unusable(dict(doc)) is not None
 
 
+def item_flags(doc: Mapping[str, Any]) -> tuple[bool, bool, bool]:
+    """``(unusable, withheld, text_kept)`` of the item: the three reasons an item is not served,
+    each stored on its own (the rule is :func:`served_from`)."""
+    if is_news(doc):
+        return (
+            doc.get(UNUSABLE_FIELD) is True,
+            serveable(doc) == SERVEABLE_NONE,
+            _text_kept(doc),
+        )
+    return _unusable_episode(doc), False, True
+
+
+def served_from(*, unusable: bool, withheld: bool, text_kept: bool) -> int:
+    """The one rule: an item is served unless it is unusable, withheld or its text is not kept."""
+    return NOT_SERVED if unusable or withheld or not text_kept else SERVED
+
+
 def served_for(doc: Mapping[str, Any]) -> int:
     """Whether a surface may show the item: a podcast episode the pipeline completed (D-44), a news
-    item :func:`news_items.is_shown` shows."""
-    if is_news(doc):
-        return SERVED if is_shown(doc) else NOT_SERVED
-    return NOT_SERVED if _unusable_episode(doc) else SERVED
+    item :func:`news_items.is_shown` shows (the same rule, over :func:`item_flags`)."""
+    unusable, withheld, text_kept = item_flags(doc)
+    return served_from(unusable=unusable, withheld=withheld, text_kept=text_kept)
 
 
 def source_row(doc: Mapping[str, Any], *, registry: Optional[Registry] = None) -> dict[str, Any]:
@@ -322,13 +339,7 @@ def _catalog_type_attrs(
         "summary_text": _summary_body_text(podcast),
         "summary_short": _summary_short(doc),
         "has_bridge": has_bridge,
-        "episode_image_url": _optional_image_url(episode.get("image_url")),
-        "episode_description": _episode_description(podcast),
         "episode_image_local_relpath": _optional_relpath_field(episode.get("image_local_relpath")),
-        "feed_image_local_relpath": _optional_relpath_field(
-            _block(doc, "feed").get("image_local_relpath")
-        ),
-        "episode_licence_json": _episode_licence(podcast),
     }
     return {key: value for key, value in stated.items() if value is not None}
 
@@ -398,8 +409,6 @@ def item_row(
         ingested = _instant(doc.get(_F_INGESTED_AT))
         duration = None
         language = _str(doc.get(F_LANGUAGE))
-        unusable = doc.get(UNUSABLE_FIELD) is True
-        withheld = serveable(doc) == SERVEABLE_NONE
     else:
         podcast = dict(doc)
         episode = _block(doc, "episode")
@@ -410,8 +419,7 @@ def item_row(
         ingested = _instant(_block(doc, "processing").get("processing_timestamp"))
         duration = _optional_non_negative_int(episode.get("duration_seconds"))
         language = episode_language(podcast)
-        unusable = _unusable_episode(doc)
-        withheld = False
+    unusable, withheld, text_kept = item_flags(doc)
     return {
         "natural_id": item_natural_id(doc),
         "slug": item_slug_for(doc, metadata_relpath=metadata_relpath),
@@ -427,8 +435,9 @@ def item_row(
         "ingested_at": ingested,
         "duration_s": duration,
         "language": language,
-        "served": served_for(doc),
+        "served": served_from(unusable=unusable, withheld=withheld, text_kept=text_kept),
         "withheld": withheld,
         "unusable": unusable,
+        "text_kept": text_kept,
         "type_attrs": type_attrs,
     }

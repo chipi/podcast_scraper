@@ -213,7 +213,9 @@ def test_an_item_no_longer_served_is_not_seeded_though_the_index_still_holds_it(
     built = _as_the_file_build_left_it(engine, root, lance)
     with engine.begin() as c:
         c.execute(
-            update(content_items).where(content_items.c.natural_id == "ep-2").values(served=0)
+            update(content_items)
+            .where(content_items.c.natural_id == "ep-2")
+            .values(served=0, unusable=True)
         )
     _seed(migrator, lance)
     seeded = _vectors(engine)

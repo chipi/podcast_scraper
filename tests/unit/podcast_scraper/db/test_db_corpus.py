@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -12,6 +13,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
+from typing import Any
 
 import pytest
 from alembic import command
@@ -47,7 +49,6 @@ TABLES = {
     "assets",
     "sources",
     "content_items",
-    "item_cards",
     "documents",
     "segments",
     "entities",
@@ -119,11 +120,11 @@ INDEXES = {
     "job_leases_job_idx",
     "sources_artwork_idx",
     "sources_publisher_idx",
+    "content_items_artwork_idx",
     "content_items_published_idx",
     "content_items_source_published_idx",
     "content_items_type_published_idx",
     "content_items_title_trgm_idx",
-    "item_cards_artwork_idx",
     "entities_canonical_idx",
     "entities_type_label_idx",
     "entities_label_trgm_idx",
@@ -213,7 +214,18 @@ def _source(conn: Connection, natural_id: str = "source:a", **fields: object) ->
     return source_id
 
 
+def _unserved_reason(values: dict[str, object]) -> dict[str, object]:
+    """``served`` 0 with no reason stored is refused (corpus_0027's CHECK): a test that wants an
+    item not served and says nothing more makes it unusable."""
+    if values.get("served") == 0 and not (
+        values.get("unusable") or values.get("withheld") or values.get("text_kept") is False
+    ):
+        return {**values, "unusable": True}
+    return values
+
+
 def _item(conn: Connection, source_id: int, n: str = "1", **fields: object) -> int:
+    raw = bool(fields.pop("_raw", False))
     values = {
         "natural_id": f"item:{n}",
         "slug": f"slug-{n}",
@@ -226,7 +238,7 @@ def _item(conn: Connection, source_id: int, n: str = "1", **fields: object) -> i
     }
     table = corpus_metadata.tables["corpus.content_items"]
     item_id: int = conn.execute(
-        insert(table).values(values).returning(table.c.item_id)
+        insert(table).values(values if raw else _unserved_reason(values)).returning(table.c.item_id)
     ).scalar_one()
     return item_id
 
@@ -321,22 +333,57 @@ def test_the_title_index_serves_a_substring_filter(conn: Connection) -> None:
     assert "content_items_title_trgm_idx" in plan
 
 
-def test_served_accepts_zero_one_two_and_refuses_three(conn: Connection) -> None:
+def test_served_is_one_exactly_when_not_unusable_not_withheld_and_text_kept(
+    conn: Connection,
+) -> None:
     source = _source(conn)
-    for n, served in enumerate((0, 1, 2)):
-        _item(conn, source, str(n), served=served)
-    with pytest.raises(sa_exc.IntegrityError, match="content_items_served_check"):
-        _item(conn, source, "bad", served=3)
-    conn.rollback()
+    flags = ("unusable", "withheld", "text_kept")
+    for n, (unusable, withheld, kept) in enumerate(
+        (
+            (False, False, True),
+            (True, False, True),
+            (False, True, True),
+            (False, False, False),
+            (True, True, False),
+        )
+    ):
+        wanted = 1 if not unusable and not withheld and kept else 0
+        _item(
+            conn,
+            source,
+            str(n),
+            served=wanted,
+            _raw=True,
+            **dict(zip(flags, (unusable, withheld, kept))),
+        )
+        with _refuses(conn, "content_items_served_check"):
+            _item(
+                conn,
+                source,
+                f"x{n}",
+                served=1 - wanted,
+                _raw=True,
+                **dict(zip(flags, (unusable, withheld, kept))),
+            )
+    with _refuses(conn, "content_items_served_check"):
+        _item(conn, source, "two", served=2, _raw=True)
 
 
-def test_an_item_defaults_to_not_served_with_every_flag_false(conn: Connection) -> None:
+def test_a_video_news_item_is_served_0_with_withheld_false_by_the_check(conn: Connection) -> None:
+    """The 58 news items of the drill database: not unusable, not withheld, text not kept."""
+    source = _source(conn, content_type="news_article")
+    _item(conn, source, "v", content_type="news_article", served=0, text_kept=False)
+    with _refuses(conn, "content_items_served_check"):
+        _item(conn, source, "w", content_type="news_article", served=1, text_kept=False, _raw=True)
+
+
+def test_an_item_defaults_to_served_with_every_reason_to_serve_it(conn: Connection) -> None:
     item = _item(conn, _source(conn))
     row = (
         conn.execute(
             text(
                 "SELECT served, has_transcript, has_gi, has_kg, has_moments, withheld, unusable, "
-                "type_attrs, source_attrs FROM corpus.content_items WHERE item_id = :i"
+                "text_kept, type_attrs FROM corpus.content_items WHERE item_id = :i"
             ),
             {"i": item},
         )
@@ -344,18 +391,8 @@ def test_an_item_defaults_to_not_served_with_every_flag_false(conn: Connection) 
         .one()
     )
     conn.rollback()
-    assert row["served"] == 0 and row["type_attrs"] == {} and row["source_attrs"] == {}
-    assert not any(row[k] for k in row.keys() if k not in ("served", "type_attrs", "source_attrs"))
-
-
-def test_an_items_source_attrs_cannot_be_null(conn: Connection) -> None:
-    item = _item(conn, _source(conn))
-    with pytest.raises(sa_exc.IntegrityError, match="source_attrs"):
-        conn.execute(
-            text("UPDATE corpus.content_items SET source_attrs = NULL WHERE item_id = :i"),
-            {"i": item},
-        )
-    conn.rollback()
+    assert (row["served"], row["text_kept"], row["type_attrs"]) == (1, True, {})
+    assert not any(row[k] for k in row.keys() if k not in ("served", "text_kept", "type_attrs"))
 
 
 def test_a_sources_type_attrs_defaults_to_empty_and_cannot_be_null(conn: Connection) -> None:
@@ -414,36 +451,11 @@ def test_a_source_is_unique_by_natural_id_and_raw_feed_id(conn: Connection) -> N
     conn.rollback()
 
 
-def test_a_card_goes_with_its_item_and_an_item_needs_its_source(conn: Connection) -> None:
+def test_an_item_needs_its_source(conn: Connection) -> None:
     source = _source(conn)
-    item = _item(conn, source)
-    conn.execute(
-        text("INSERT INTO corpus.item_cards (item_id, title, source_title) VALUES (:i, 't', 's')"),
-        {"i": item},
-    )
+    _item(conn, source)
     with pytest.raises(sa_exc.IntegrityError, match="content_items_source_id_fkey"):
         conn.execute(text("DELETE FROM corpus.sources WHERE source_id = :s"), {"s": source})
-    conn.rollback()
-
-    source = _source(conn)
-    item = _item(conn, source)
-    conn.execute(
-        text("INSERT INTO corpus.item_cards (item_id, title, source_title) VALUES (:i, 't', 's')"),
-        {"i": item},
-    )
-    conn.execute(text("DELETE FROM corpus.content_items WHERE item_id = :i"), {"i": item})
-    assert conn.execute(text("SELECT count(*) FROM corpus.item_cards")).scalar() == 0
-    conn.rollback()
-
-
-def test_a_card_is_one_row_per_item(conn: Connection) -> None:
-    item = _item(conn, _source(conn))
-    insert = text(
-        "INSERT INTO corpus.item_cards (item_id, title, source_title) VALUES (:i, 't', 's')"
-    )
-    conn.execute(insert, {"i": item})
-    with pytest.raises(sa_exc.IntegrityError, match="item_cards_pkey"):
-        conn.execute(insert, {"i": item})
     conn.rollback()
 
 
@@ -1969,7 +1981,7 @@ def test_the_edge_tables_vacuum_and_analyse_at_crfc_005s_scale_factors(conn: Con
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0026_enrichment_runs"]
+    assert scripts.get_heads() == ["corpus_0027_model_converges"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -1997,8 +2009,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0024_integrity",
         "corpus_0025_content_types",
         "corpus_0026_enrichment_runs",
+        "corpus_0027_model_converges",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0026_enrichment_runs"
+    assert migrate.head_revision("corpus") == "corpus_0027_model_converges"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2138,7 +2151,6 @@ def _integrity_names(conn: Connection) -> dict[str, set[str]]:
 _INTEGRITY_CONSTRAINTS = {
     "item_entities_edge_props_check",
     "item_entities_role_check",
-    "entities_type_scope_check",
     "sources_publisher_fkey",
     "documents_change_kind_check",
     "enrichment_outputs_scope_check",
@@ -2199,14 +2211,11 @@ def test_an_item_entity_role_is_one_of_the_three(conn: Connection) -> None:
         _item_entity(conn, item, entity, role="hosts")
 
 
-def test_an_entity_type_and_scope_agree(conn: Connection) -> None:
-    for n, (type_, scope) in enumerate(
-        (("person", "person"), ("org", "organisation"), ("topic", "topic"), ("object", "object"))
-    ):
-        _entity(conn, str(n), type=type_, scope=scope)
-    for type_, scope in (("person", "topic"), ("org", "org"), ("place", "place")):
-        with _refuses(conn, "entities_type_scope_check"):
-            _entity(conn, f"{type_}-{scope}", type=type_, scope=scope)
+def test_an_entity_type_is_one_of_the_four(conn: Connection) -> None:
+    for n, type_ in enumerate(("person", "org", "topic", "object")):
+        _entity(conn, str(n), type=type_)
+    with _refuses(conn, "entities_type_check"):
+        _entity(conn, "place", type="place")
 
 
 def test_a_content_type_an_extension_registers_is_stored_on_a_source_and_an_item(
@@ -2427,7 +2436,7 @@ def test_the_canonical_check_reads_the_row_as_it_is_at_commit_not_as_each_change
 
 
 def test_deleting_a_publisher_entity_clears_the_source_publisher(conn: Connection) -> None:
-    publisher = _entity(conn, "pub", type="org", scope="organisation")
+    publisher = _entity(conn, "pub", type="org")
     source = _source(conn, content_type="podcast_episode", publisher_id=publisher)
     conn.execute(text("DELETE FROM corpus.entities WHERE entity_id = :e"), {"e": publisher})
     assert (
@@ -2640,9 +2649,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0024_integrity",
             "corpus_0025_content_types",
             "corpus_0026_enrichment_runs",
+            "corpus_0027_model_converges",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=26)
+        rows = migrate.history_rows(url, "corpus", limit=27)
         assert [r["revision"] for r in rows] == [
+            "corpus_0027_model_converges",
             "corpus_0026_enrichment_runs",
             "corpus_0025_content_types",
             "corpus_0024_integrity",
@@ -2731,7 +2742,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 26]
+        assert sorted(len(r) for r in results) == [0, 27]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()
@@ -2966,5 +2977,311 @@ def test_the_enrichment_runs_revision_downgrades_to_a_nullable_enricher_id_and_b
                 command.upgrade(migrate._config("corpus", c), "head")
                 c.commit()
             assert c.execute(text(has_column)).scalars().all() == []
+    finally:
+        engine.dispose()
+
+
+# --- corpus_0027: the model converges ------------------------------------------------------------
+
+_BEFORE_CONVERGES = "corpus_0026_enrichment_runs"
+
+
+def _scalar(c: Connection, sql: str, **params: object) -> Any:
+    return c.execute(text(sql), params).scalar_one()
+
+
+def _rows_at_0025(c: Connection) -> dict[str, int]:
+    """One of each thing corpus_0027 reads or rewrites, in the shape before it; returns the ids."""
+    ids: dict[str, int] = {}
+    ids["source"] = int(
+        _scalar(
+            c,
+            "INSERT INTO corpus.sources (natural_id, content_type, title, language, type_attrs) "
+            "VALUES ('source:conv', 'podcast_episode', 'Show', 'en', '{}') RETURNING source_id",
+        )
+    )
+    for key, natural_id, kind, label, scope in (
+        ("voice", "person:speaker-ep1-03", "person", "SPEAKER_03", "person"),
+        ("jane", "person:jane-doe", "person", "Jane Doe", "person"),
+        ("filler", "topic:welcome-back", "topic", "Welcome back", "topic"),
+        ("topic", "topic:inflation", "topic", "Inflation", "topic"),
+        ("org", "org:acme", "org", "Acme", "organisation"),
+    ):
+        ids[key] = int(
+            _scalar(
+                c,
+                "INSERT INTO corpus.entities (natural_id, type, label, normalized_label, scope) "
+                "VALUES (:n, :t, :l, lower(:l), :s) RETURNING entity_id",
+                n=natural_id,
+                t=kind,
+                l=label,
+                s=scope,
+            )
+        )
+    for key, status, item_class, served in (
+        ("video", "video", None, 0),
+        ("teaser", "teaser", "not_article", 0),
+        ("summary", "teaser", "news_summary", 1),
+        ("full", "full", None, 1),
+    ):
+        attrs = {"text_status": status, **({"item_class": item_class} if item_class else {})}
+        ids[key] = int(
+            _scalar(
+                c,
+                "INSERT INTO corpus.content_items (natural_id, slug, source_id, external_item_id, "
+                "content_type, title, served, type_attrs, source_attrs) VALUES "
+                "(:n, :n, :s, :n, 'news_article', 't', :served, CAST(:a AS jsonb), '{}') "
+                "RETURNING item_id",
+                n=f"item:{key}",
+                s=ids["source"],
+                served=served,
+                a=json.dumps(attrs),
+            )
+        )
+    ids["episode"] = int(
+        _scalar(
+            c,
+            "INSERT INTO corpus.content_items (natural_id, slug, source_id, external_item_id, "
+            "content_type, title, served, type_attrs, source_attrs) VALUES "
+            "('item:ep', 'ep', :s, 'ep', 'podcast_episode', 'Ep', 1, CAST(:a AS jsonb), "
+            '\'{"type_attrs": {"feed_image_local_relpath": "feeds/x.jpg"}}\') '
+            "RETURNING item_id",
+            s=ids["source"],
+            a=json.dumps(
+                {
+                    "description": "d",
+                    "episode_description": "d",
+                    "episode_image_url": "https://x/i.jpg",
+                    "licence": {"b": 1, "a": "é"},
+                    "episode_licence_json": '{"a": "é", "b": 1}',
+                    "feed_image_local_relpath": "feeds/x.jpg",
+                }
+            ),
+        )
+    )
+    ids["asset"] = int(
+        _scalar(
+            c,
+            "INSERT INTO corpus.assets (owner_kind, owner_id, role, path, content_type) "
+            "VALUES ('item', :i, 'artwork', 'ep.jpg', 'image/jpeg') RETURNING asset_id",
+            i=ids["episode"],
+        )
+    )
+    c.execute(
+        text(
+            "INSERT INTO corpus.item_cards (item_id, title, source_title, artwork_asset_id) "
+            "VALUES (:i, 'Ep', 'Show', :a)"
+        ),
+        {"i": ids["episode"], "a": ids["asset"]},
+    )
+    for key, props in (
+        ("jane", {"role": "host", "name": "Jane Doe", "label": "Jane Doe"}),
+        ("org", {"role": "mentioned", "name": "Acme", "label": "Acme corp"}),
+        ("topic", {"label": "inflation", "slug": "inflation", "description": "d"}),
+        ("voice", {"name": "SPEAKER_03"}),
+    ):
+        c.execute(
+            text(
+                "INSERT INTO corpus.item_nodes (item_id, entity_id, position, props) "
+                "VALUES (:i, :e, 0, CAST(:p AS jsonb))"
+            ),
+            {"i": ids["episode"], "e": ids[key], "p": json.dumps(props)},
+        )
+    c.execute(
+        text("INSERT INTO corpus.person_roles (item_id, person_id, role) VALUES (:i, :p, 'host')"),
+        {"i": ids["episode"], "p": ids["jane"]},
+    )
+    return ids
+
+
+def _forget_converges_rows(c: Connection, ids: dict[str, int]) -> None:
+    """Only this test's rows: the worker database is shared with the other tests."""
+    items = [v for k, v in ids.items() if k in ("video", "teaser", "summary", "full", "episode")]
+    c.execute(text("DELETE FROM corpus.content_items WHERE item_id = ANY(:i)"), {"i": items})
+    c.execute(
+        text("DELETE FROM corpus.entities WHERE entity_id = ANY(:e)"),
+        {"e": [ids[k] for k in ("voice", "jane", "filler", "topic", "org")]},
+    )
+    c.execute(text("DELETE FROM corpus.sources WHERE source_id = :s"), {"s": ids["source"]})
+    c.commit()
+
+
+def test_the_converges_revision_backfills_flags_and_drops_the_doubles(url: str) -> None:
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as c:
+            command.downgrade(migrate._config("corpus", c), _BEFORE_CONVERGES)
+            c.commit()
+            ids: dict[str, int] = {}
+            try:
+                ids = _rows_at_0025(c)
+                c.commit()
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.commit()
+                flags = {
+                    r[0]: (r[1], r[2])
+                    for r in c.execute(
+                        text("SELECT natural_id, placeholder, filler FROM corpus.entities")
+                    )
+                }
+                assert flags["person:speaker-ep1-03"] == (True, False)
+                assert flags["person:jane-doe"] == (False, False)
+                assert flags["topic:welcome-back"] == (False, True)
+                assert flags["topic:inflation"] == (False, False)
+                assert flags["org:acme"] == (False, False)
+                kept: dict[str, bool] = dict(
+                    c.execute(text("SELECT natural_id, text_kept FROM corpus.content_items")).all()
+                )
+                assert (kept["item:video"], kept["item:teaser"]) == (False, False)
+                assert (kept["item:summary"], kept["item:full"], kept["item:ep"]) == (True,) * 3
+                columns = {
+                    r[0]
+                    for r in c.execute(
+                        text(
+                            "SELECT column_name FROM information_schema.columns "
+                            "WHERE table_schema = 'corpus' AND table_name IN "
+                            "('entities', 'content_items')"
+                        )
+                    )
+                }
+                assert not columns & {"scope", "flags"}
+                assert _scalar(c, "SELECT to_regclass('corpus.item_cards') IS NULL")
+                # The asset inserted before the migration reads back an empty sidecar body.
+                assert (
+                    _scalar(
+                        c, "SELECT attrs FROM corpus.assets WHERE asset_id = :a", a=ids["asset"]
+                    )
+                    == {}
+                )
+                # The card's one column with no other home moved to the item.
+                assert (
+                    _scalar(
+                        c,
+                        "SELECT artwork_asset_id FROM corpus.content_items WHERE item_id = :i",
+                        i=ids["episode"],
+                    )
+                    == ids["asset"]
+                )
+                twin_free = _scalar(
+                    c,
+                    "SELECT type_attrs FROM corpus.content_items WHERE item_id = :i",
+                    i=ids["episode"],
+                )
+                assert twin_free == {
+                    "description": "d",
+                    "image_url": "https://x/i.jpg",
+                    "licence": {"a": "é", "b": 1},
+                }
+                # The source and the item's own statement of it are not touched.
+                assert (
+                    _scalar(
+                        c,
+                        "SELECT type_attrs FROM corpus.sources WHERE source_id = :s",
+                        s=ids["source"],
+                    )
+                    == {}
+                )
+                assert _scalar(
+                    c,
+                    "SELECT source_attrs FROM corpus.content_items WHERE item_id = :i",
+                    i=ids["episode"],
+                ) == {"type_attrs": {"feed_image_local_relpath": "feeds/x.jpg"}}
+                nodes = {
+                    r[0]: r[1]
+                    for r in c.execute(
+                        text(
+                            "SELECT e.natural_id, n.props FROM corpus.item_nodes n "
+                            "JOIN corpus.entities e USING (entity_id)"
+                        )
+                    )
+                }
+                assert nodes["person:jane-doe"] == {"label": "Jane Doe"}
+                assert nodes["org:acme"] == {"name": "Acme", "label": "Acme corp"}
+                assert nodes["topic:inflation"] == {"label": "inflation", "description": "d"}
+                assert nodes["person:speaker-ep1-03"] == {"name": "SPEAKER_03"}
+                command.downgrade(migrate._config("corpus", c), _BEFORE_CONVERGES)
+                c.commit()
+                restored = {
+                    r[0]: r[1]
+                    for r in c.execute(
+                        text(
+                            "SELECT e.natural_id, n.props FROM corpus.item_nodes n "
+                            "JOIN corpus.entities e USING (entity_id)"
+                        )
+                    )
+                }
+                assert restored["person:jane-doe"] == {
+                    "role": "host",
+                    "name": "Jane Doe",
+                    "label": "Jane Doe",
+                }
+                assert restored["topic:inflation"]["slug"] == "inflation"
+                assert _scalar(c, "SELECT count(*) FROM corpus.item_cards") == 1
+                assert _scalar(c, "SELECT artwork_asset_id FROM corpus.item_cards") == ids["asset"]
+                assert not _scalar(
+                    c,
+                    "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'corpus' "
+                    "AND table_name = 'content_items' AND column_name = 'artwork_asset_id'",
+                )
+                assert (
+                    _scalar(
+                        c,
+                        "SELECT type_attrs->>'episode_licence_json' FROM corpus.content_items "
+                        "WHERE item_id = :i",
+                        i=ids["episode"],
+                    )
+                    == '{"a": "é", "b": 1}'
+                )
+                assert (
+                    _scalar(
+                        c,
+                        "SELECT scope FROM corpus.entities WHERE natural_id = 'org:acme'",
+                    )
+                    == "organisation"
+                )
+            finally:
+                c.rollback()
+                if ids:
+                    _forget_converges_rows(c, ids)
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.commit()
+    finally:
+        engine.dispose()
+
+
+def test_the_converges_revision_fails_when_a_row_still_breaks_the_served_rule(url: str) -> None:
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as c:
+            command.downgrade(migrate._config("corpus", c), _BEFORE_CONVERGES)
+            c.commit()
+            source = None
+            try:
+                source = _scalar(
+                    c,
+                    "INSERT INTO corpus.sources (natural_id, content_type, title) "
+                    "VALUES ('source:broken', 'podcast_episode', 'S') RETURNING source_id",
+                )
+                c.execute(
+                    text(
+                        "INSERT INTO corpus.content_items (natural_id, slug, source_id, "
+                        "external_item_id, content_type, title, served, unusable) VALUES "
+                        "('item:broken', 'broken', :s, 'b', 'podcast_episode', 't', 1, true)"
+                    ),
+                    {"s": source},
+                )
+                c.commit()
+                with pytest.raises(RuntimeError, match="item:broken"):
+                    command.upgrade(migrate._config("corpus", c), "head")
+            finally:
+                c.rollback()
+                c.execute(text("DELETE FROM corpus.content_items WHERE natural_id = 'item:broken'"))
+                if source is not None:
+                    c.execute(
+                        text("DELETE FROM corpus.sources WHERE source_id = :s"), {"s": source}
+                    )
+                c.commit()
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.commit()
     finally:
         engine.dispose()

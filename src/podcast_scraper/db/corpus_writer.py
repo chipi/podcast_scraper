@@ -72,7 +72,7 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
 from podcast_scraper.content_types import PODCAST_EPISODE
 from podcast_scraper.db import audio_fingerprints, leases
-from podcast_scraper.db.corpus_cards import card_row, FLAGS
+from podcast_scraper.db.corpus_flags import FLAGS, item_flags
 from podcast_scraper.db.corpus_keys import (
     external_item_id,
     is_news,
@@ -106,7 +106,6 @@ from podcast_scraper.db.schema import (
     content_items,
     documents,
     evidence,
-    item_cards,
     search_chunks,
     segments,
     sources,
@@ -440,50 +439,23 @@ def mark_has_transcript(conn: Connection, item_id: int) -> bool:
     return has
 
 
-def write_card(
+def write_flags(
     conn: Connection, corpus_root: Path, metadata_relpath: str, item_id: int, item: dict[str, Any]
 ) -> bool:
-    """The episode's ``item_cards`` row and its item's ``has_*`` flags (CRFC-005 §3.2: the item's
-    writers write its card in the item's transaction), from ``corpus_cards.card_row``, the
-    importer's; returns whether it changed the card (written, changed or removed). One the catalog
-    does not show (unusable) has none, so a card written before is removed and its flags are
-    cleared, as the importer leaves an item it writes no card for. A card that cannot be read
-    (``ValueError``, a corrupt GI file) refuses the item, as the importer refuses it, rather than
-    failing it on every run. The flags are the item row's: :func:`bump_revision` sees them there."""
+    """The episode's ``has_gi``, ``has_kg`` and ``has_moments`` flags (CRFC-005 §3.2: the item's
+    writers write them in the item's transaction), from ``corpus_flags.item_flags``, the
+    importer's; returns whether a flag changed. An episode the catalog does not show (unusable)
+    has none, so its flags are cleared, as the importer leaves an item it writes none for. Files
+    that cannot be read (``ValueError``, a corrupt GI file) refuse the item, as the importer
+    refuses it, rather than failing it on every run. The flags are the item row's:
+    :func:`bump_revision` sees them there."""
     try:
-        card = card_row(corpus_root, metadata_relpath, item)
+        flags = item_flags(corpus_root, metadata_relpath)
     except ValueError as exc:
-        raise RowRefused(f"item {item.get('natural_id')}: its card cannot be read: {exc}") from exc
-    if card is None:
-        removed = conn.execute(delete(item_cards).where(item_cards.c.item_id == item_id)).rowcount
-        conn.execute(
-            update(content_items)
-            .where(
-                and_(
-                    content_items.c.item_id == item_id,
-                    or_(*(content_items.c[flag].is_(True) for flag in FLAGS)),
-                )
-            )
-            .values(**{flag: False for flag in FLAGS}, updated_at=func.now())
-        )
-        return bool(removed)
-    changed = True
-    stored = (
-        conn.execute(select(item_cards).where(item_cards.c.item_id == item_id)).mappings().first()
-    )
-    if stored is None:
-        conn.execute(insert(item_cards).values(item_id=item_id, **card))
-    else:
-        changes = {column: value for column, value in card.items() if stored[column] != value}
-        changed = bool(changes)
-        if changes:
-            conn.execute(
-                update(item_cards)
-                .where(item_cards.c.item_id == item_id)
-                .values(**changes, updated_at=func.now())
-            )
-    flags = {flag: card[flag] for flag in FLAGS}
-    conn.execute(
+        raise RowRefused(f"item {item.get('natural_id')}: its flags cannot be read: {exc}") from exc
+    if flags is None:
+        flags = {flag: False for flag in FLAGS}
+    changed = conn.execute(
         update(content_items)
         .where(
             and_(
@@ -492,8 +464,8 @@ def write_card(
             )
         )
         .values(**flags, updated_at=func.now())
-    )
-    return changed
+    ).rowcount
+    return bool(changed)
 
 
 _REGISTRY: Optional[Registry] = None
@@ -716,7 +688,7 @@ def sync_rows(
     metadata_path: Path, transcript_path: Optional[Path], *, change_kind: str = RETRANSCRIBED
 ) -> str:
     """Sync one item's source and item rows and its documents (a podcast episode's transcripts
-    and card, a news item's article); returns and counts the outcome.
+    and flags, a news item's article); returns and counts the outcome.
 
     The outcome names the documents: ``written`` (version 1 of every variant written),
     ``superseded`` (a later version written, recording ``change_kind``: the metadata hook passes
@@ -727,7 +699,7 @@ def sync_rows(
     derived, a stored row contradicts the item, or a body does not cut or hash), ``failed``
     (anything else), ``not_configured`` (no pipeline database URL) or ``withdrawn`` (a news item
     the re-check withdrew, :func:`is_withdrawn`: its rows are left as they are). A news item's
-    ``transcript_path`` is its body file, and it has no card yet (the importer writes none
+    ``transcript_path`` is its body file, and it has no flags yet (the importer writes none
     either). Never raises unless the strict setting is on. An item the pipeline marked not served
     is synced too, with ``served`` 0: which items are served is the read side's.
     """
@@ -804,7 +776,7 @@ def sync_rows(
                 if relpath is not None:
                     item = item_row(doc, metadata_relpath=relpath, has_bridge=has_bridge)
                     root = _corpus_root(metadata_path, relpath)
-                    carded = write_card(conn, root, relpath, item_id, item)
+                    carded = write_flags(conn, root, relpath, item_id, item)
             bump_revision(conn, item_id, source_id, carded or any(d.written for d in synced))
         audio_fingerprints.forget_held(feed, fingerprints)
         _DEFERRED.pop(str(metadata_path), None)

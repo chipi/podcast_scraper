@@ -14,8 +14,8 @@ transaction:
 - Each item's transcript files (a podcast) or article files (news, ``kind`` article, with the
   metadata's ``fetched_at`` and ``body_sha256``) are written by
   ``importers.corpus_documents.import_documents``.
-- Each episode the catalog shows gets its card (``corpus_cards.card_row``, the functions today's
-  card is built by) and its item's ``has_*`` flags from the same values. News cards come later.
+- Each episode the catalog shows gets its item's ``has_gi``, ``has_kg`` and ``has_moments`` flags
+  (``corpus_flags.item_flags``, the functions today's card is built by). There is no card table.
 - Each item's KG file next to its metadata gives its entities, ``item_entities`` and
   ``person_roles`` (``importers.corpus_kg.import_kg``).
 - Each feed's audio fingerprint file gives its ``audio_fingerprints`` rows, under the source of
@@ -50,7 +50,7 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
-from podcast_scraper.db.corpus_cards import card_row, FLAGS
+from podcast_scraper.db.corpus_flags import item_flags
 from podcast_scraper.db.corpus_keys import is_news, KeyNotDerivable, source_natural_id
 from podcast_scraper.db.corpus_rows import (
     _instant,
@@ -79,7 +79,7 @@ from podcast_scraper.db.importers.podcast_modules import (
     import_podcast_modules,
     read_time_maps,
 )
-from podcast_scraper.db.schema import content_items, item_cards, sources
+from podcast_scraper.db.schema import content_items, sources
 from podcast_scraper.languages import episode_language
 from podcast_scraper.publishers import load_registry, Registry
 from podcast_scraper.search.corpus_scope import discover_metadata_files
@@ -99,7 +99,7 @@ class ImportReport:
     # (``document_cut``): a body that drifted from its segment list shows here.
     absorbed: int = 0
     absorbed_entries: int = 0
-    cards: int = 0
+    flagged: int = 0
     entities: int = 0
     entity_edges: int = 0
     person_roles: int = 0
@@ -129,23 +129,15 @@ class _Member:
     doc: Mapping[str, Any]
 
 
-def _write_card(
-    conn: Connection, root: Path, member: _Member, item_id: int, item: dict[str, Any]
-) -> int:
-    """The episode's card and its item's ``has_*`` flags; 1 when a card was written."""
+def _write_flags(conn: Connection, root: Path, member: _Member, item_id: int) -> int:
+    """The item's ``has_gi``, ``has_kg`` and ``has_moments`` flags; 1 when the catalog shows the
+    episode (a news item has none yet)."""
     if is_news(member.doc):
         return 0
-    card = card_row(root, member.relpath, item)
-    if card is None:
+    flags = item_flags(root, member.relpath)
+    if flags is None:
         return 0
-    if conn.execute(select(item_cards.c.item_id).where(item_cards.c.item_id == item_id)).first():
-        return 0
-    conn.execute(insert(item_cards).values(item_id=item_id, **card))
-    conn.execute(
-        update(content_items)
-        .where(content_items.c.item_id == item_id)
-        .values(**{flag: card[flag] for flag in FLAGS})
-    )
+    conn.execute(update(content_items).where(content_items.c.item_id == item_id).values(**flags))
     return 1
 
 
@@ -361,7 +353,7 @@ def import_corpus(
                     conn, item_id, member, time_maps.get(member.relpath)
                 )
                 mark_has_transcript(conn, item_id)
-                report.cards += _write_card(conn, root, member, item_id, item)
+                report.flagged += _write_flags(conn, root, member, item_id)
                 written_kg = _write_kg(conn, member, item_id, item)
             except (DocumentRefused, KeyNotDerivable, ValueError) as exc:
                 savepoint.rollback()

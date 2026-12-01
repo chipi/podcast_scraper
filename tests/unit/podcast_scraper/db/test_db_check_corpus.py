@@ -30,15 +30,16 @@ from podcast_scraper.db.schema import (
     enrichment_builds,
     enrichment_outputs,
     entities,
+    evidence,
     index_fingerprints,
     insight_attribution,
     insights,
-    item_cards,
     item_entities,
     nli_scores,
     person_rankings,
     projection_builds,
     search_chunks,
+    segments,
     sources,
 )
 from tests._corpus_rows import _empty_corpus_tables
@@ -104,19 +105,10 @@ def _corpus(conn: Connection) -> SimpleNamespace:
             duration_s=60,
             served=1,
             has_gi=True,
+            has_transcript=True,
         )
         .returning(content_items.c.item_id)
     ).scalar_one()
-    conn.execute(
-        insert(item_cards).values(
-            item_id=item,
-            title="First",
-            source_title="A show",
-            published_at=PUBLISHED,
-            duration_s=60,
-            has_gi=True,
-        )
-    )
     person = _entity(conn, "person:jane-doe", "Jane Doe")
     topic = _entity(conn, "topic:vibes", "Vibes")
     alias = _entity(conn, "person:j-doe", "J Doe")
@@ -129,6 +121,25 @@ def _corpus(conn: Connection) -> SimpleNamespace:
         .values(item_id=item, kind="transcript", variant="raw")
         .returning(documents.c.document_id)
     ).scalar_one()
+    conn.execute(
+        insert(segments).values(
+            item_id=item, document_id=document, seq=0, start_ms=1000, end_ms=2000, text="Hello"
+        )
+    )
+    conn.execute(
+        insert(evidence).values(
+            natural_id="quote:1",
+            item_id=item,
+            document_id=document,
+            start_seq=0,
+            start_offset=0,
+            end_seq=0,
+            end_offset=5,
+            start_ms=1000,
+            end_ms=2000,
+            text="Hello",
+        )
+    )
     insight = _insights(conn, item, document, "insight:1")
     conn.execute(
         insert(insight_attribution).values(insight_id=insight, person_id=person, item_id=item)
@@ -296,11 +307,11 @@ def _update(table: str, assignment: str, where: str = "true") -> str:
     return f"UPDATE corpus.{table} SET {assignment} WHERE {where}"  # nosec B608
 
 
-_ENTITY_COLUMNS = "natural_id, type, label, normalized_label, scope, canonical_id"
+_ENTITY_COLUMNS = "natural_id, type, label, normalized_label, canonical_id"
 
 
 def _entity_sql(natural_id: str, canonical: str) -> str:
-    select = f"SELECT '{natural_id}', 'person', 'x', 'x', 'person', entity_id"  # nosec B608
+    select = f"SELECT '{natural_id}', 'person', 'x', 'x', entity_id"  # nosec B608
     where = f"WHERE natural_id = '{canonical}'"
     return f"INSERT INTO corpus.entities ({_ENTITY_COLUMNS}) {select} FROM corpus.entities {where}"
 
@@ -324,8 +335,8 @@ BROKEN: list[tuple[str, list[str]]] = [
     (
         "canonical_target_same_type",
         [
-            "INSERT INTO corpus.entities (natural_id, type, label, normalized_label, scope,"
-            " canonical_id) VALUES ('topic:t2', 'topic', 'T2', 't2', 'topic', :person)"
+            "INSERT INTO corpus.entities (natural_id, type, label, normalized_label,"
+            " canonical_id) VALUES ('topic:t2', 'topic', 'T2', 't2', :person)"
         ],
     ),
     (
@@ -358,9 +369,31 @@ BROKEN: list[tuple[str, list[str]]] = [
         "item_entities_copies",
         [_update("item_entities", "published_at = NULL", "role = 'mentions'")],
     ),
-    ("item_cards_copies", [_update("item_cards", "title = 'Other'")]),
-    ("item_cards_copies", [_update("item_cards", "has_gi = false")]),
-    ("item_cards_copies", [_update("item_cards", "source_title = 'Other show'")]),
+    ("item_flags", [_update("entities", "placeholder = true", "natural_id = 'person:jane-doe'")]),
+    ("item_flags", [_update("entities", "filler = true", "natural_id = 'topic:vibes'")]),
+    ("item_flags", [_update("content_items", "has_gi = false")]),
+    ("item_flags", [_update("content_items", "has_transcript = false")]),
+    ("item_flags", [_update("content_items", "has_kg = true")]),
+    (
+        "item_flags",
+        [
+            # A video page is not text-kept: this row says it is.
+            "INSERT INTO corpus.content_items (natural_id, slug, source_id, external_item_id,"
+            " content_type, title, served, type_attrs) VALUES ('news:1', 'news-1', :source,"
+            " 'news-1', 'news_article', 'T', 1, '{\"text_status\": \"video\"}')"
+        ],
+    ),
+    (
+        "served_vs_flags",
+        [
+            # corpus_0027's CHECK refuses this row at write time; the check stays for a database
+            # that predates it, so the constraint is dropped in the rolled-back transaction.
+            "ALTER TABLE corpus.content_items DROP CONSTRAINT content_items_served_check",
+            _update("content_items", "text_kept = false"),
+        ],
+    ),
+    ("evidence_ms", [_update("evidence", "start_ms = 1001")]),
+    ("evidence_ms", [_update("evidence", "end_ms = 1999")]),
     ("cluster_member_count", [_update("clusters", "member_count = 2")]),
     ("cluster_member_count", [_update("clusters", "member_count = NULL")]),
     (
@@ -404,7 +437,7 @@ BROKEN: list[tuple[str, list[str]]] = [
             )
         ],
     ),
-    ("cluster_detail_ids", [_update("content_items", "served = 0")]),
+    ("cluster_detail_ids", [_update("content_items", "served = 0, unusable = true")]),
     (
         "news_publisher_ids",
         [
@@ -526,8 +559,11 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 15
-    assert all(c.why and "corpus." in c.sql and " AS id" in c.sql for c in CHECKS)
+    assert len(set(NAMES)) == len(NAMES) == 17
+    assert all(c.why for c in CHECKS)
+    assert all(
+        c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS
+    )
 
 
 # The command, against rows it commits.

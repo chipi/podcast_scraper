@@ -12,8 +12,12 @@ What each column comes from:
   route carries; it is never rewritten.
 - ``type``: the written id's prefix as written (``person``, ``org``, ``topic``, ``object``), the
   key the ``(type, normalized_label)`` lookup filters by.
-- ``scope``: the identity scope of that type, as the identity tables spell it
-  (``org`` is ``organisation``).
+- ``placeholder``: a person whose id and label are an unresolved diarization voice
+  (``graph_id_utils.is_unresolved_speaker_placeholder``, the one test every ranking and attribution
+  that asks "is this a corpus-identified person?" reads this column for), else false.
+- ``filler``: a topic whose label is conversational boilerplate (``kg.filters.is_filler_topic`` on
+  its label and id), else false. Both are set here once and never rewritten: the label they judge is
+  the one the row keeps.
 - ``label``: the name the caller read for the id, unchanged.
 - ``normalized_label``: :func:`normalized_label`, the exact-lookup key of entity resolution today
   (Common's ``stages.identity.resolver._norm``, which ``resolve_entity`` matches names with;
@@ -25,7 +29,11 @@ from __future__ import annotations
 
 from typing import Any
 
-#: The identity scope of each entity type (corpus_0005's ``_SCOPES``).
+from podcast_scraper.graph_id_utils import is_unresolved_speaker_placeholder
+from podcast_scraper.kg.filters import is_filler_topic
+
+#: The identity scope of each entity type (corpus_0005's ``_SCOPES``): the identity tables' column,
+#: not an ``entities`` one (the type decides it).
 SCOPES = {"person": "person", "org": "organisation", "topic": "topic", "object": "object"}
 
 
@@ -54,7 +62,26 @@ def entity_row(written_id: str, label: str) -> dict[str, Any]:
     return {
         "natural_id": written_id,
         "type": kind,
-        "scope": SCOPES[kind],
         "label": label,
         "normalized_label": normalized_label(label),
+        "placeholder": kind == "person" and is_unresolved_speaker_placeholder(written_id, label),
+        "filler": kind == "topic" and is_filler_topic(label, written_id),
     }
+
+
+#: The keys of a KG node's properties that an item's ``item_nodes`` row does not keep (corpus_0027):
+#: the written id holds the slug and ``person_roles`` holds a person's role in the item. A node's
+#: ``label`` stays (it is the item's own spelling, which differs from the entity's on 1,049 nodes
+#: of the drill database); its ``name`` stays only where it differs from it.
+DERIVED_NODE_PROPS = ("role", "slug")
+
+
+def stored_node_props(props: Any) -> dict[str, Any]:
+    """The node properties an ``item_nodes`` row stores: those of ``props`` that no other row
+    holds (:data:`DERIVED_NODE_PROPS` removed, and ``name`` where it repeats ``label``)."""
+    if not isinstance(props, dict):
+        return {}
+    kept = {key: value for key, value in props.items() if key not in DERIVED_NODE_PROPS}
+    if "label" in kept and kept.get("name") == kept["label"]:
+        del kept["name"]
+    return kept
