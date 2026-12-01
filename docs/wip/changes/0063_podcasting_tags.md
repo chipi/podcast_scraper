@@ -102,7 +102,7 @@ by the fallback 0 (every one of the feed items has a guid).
 | corpus items matching more than one feed item | 0 |
 | items the feed no longer lists | 38 (BizNews Radio 36, Round Table China 1, In Our Time 1); all 38 get the show's `feed_podcast_ns` in `source_attrs` (their 3 shows have channel blocks), none gets an item block |
 | feed items not in the corpus (ignored) | 26,746 |
-| sources not in the copy, not fetched, unparseable | 0, 0, 0 |
+| sources not in the copy, not fetched, unparsable | 0, 0, 0 |
 | tables written | `sources`, `content_items` only; 0 rows of any other table, 0 search-index rows |
 | non-podcast rows written | 0 |
 | `content_items` rows of the 80 sources on the snapshot | 3,612 predicted (one row per distinct `(feed_id, external_item_id)`; 0055 measured 3,610 served on this snapshot, so 2 not served); the gate's count of the restored rows is the measure, and any difference is restated here before the apply |
@@ -212,7 +212,7 @@ record (sha256 c38613295c76; the URL password-masked).
 | items matched to a feed item | 3,574 of 3,612 | 3,574 of 3,612 |
 | items the feed no longer lists | 38 | 38 |
 | feed items not in the corpus | 26,746 | 26,746 |
-| sources not in the copy, not fetched, unparseable | 0, 0, 0 | 0, 0, 0 |
+| sources not in the copy, not fetched, unparsable | 0, 0, 0 | 0, 0, 0 |
 | podcast items on the copy | 3,612 | 3,612 |
 | tables written | `sources`, `content_items` | the same (`rows_changed_by_table`) |
 | gating_moves | `{}` | `{}` (no row scoreboard registered: gated on the plan only) |
