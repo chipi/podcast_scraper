@@ -183,8 +183,8 @@ watch(() => props.nodeId, () => void load(), { immediate: true })
               (typeof r.npmi === 'number' ? `npmi ${r.npmi.toFixed(2)} · ` : '') +
               `lift ${r.lift.toFixed(2)}× · ${r.episode_count} episodes`
             "
-            @click="subject.focusTopic(r.topic_id)"
-          >{{ r.topic_label || shortId(r.topic_id) }}<span class="ml-1 text-muted">·{{ r.lift.toFixed(1) }}×</span></button>
+            @click="subject.focusTopic(r.topic_id, { uiTitle: r.topic_label })"
+          >{{ r.topic_label || r.topic_id }}<span class="ml-1 text-muted">·{{ r.lift.toFixed(1) }}×</span></button>
         </div>
       </div>
       <component

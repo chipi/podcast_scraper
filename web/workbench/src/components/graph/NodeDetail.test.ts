@@ -111,15 +111,31 @@ describe('NodeDetail', () => {
     expect(w.find('.node-detail-primary-title').text()).toBe('Marta Solís')
   })
 
-  it('renders the topic view for an out-of-slice topic id even when the node is absent', () => {
+  it('renders the topic view for an out-of-slice topic id, titled by the id, never its slug', () => {
+    // A topic id is no longer a spelling (CADR-003: sorted, singular words), so its slug is not a
+    // label: technology-integration was shown as "Technology Integration" for "integration
+    // technology" (viewer-e2e on e2ca4d9f3).
     const w = mountDetail({
       viewArtifact: artifactOf([]),
-      nodeId: 'g:topic:interest-rates',
+      nodeId: 'g:topic:integration-technology',
       embedInRail: true,
     })
     expect(w.find('aside').exists()).toBe(true)
     expect(w.find('[data-testid="topic-entity-view"]').exists()).toBe(true)
-    expect(w.find('.node-detail-primary-title').text()).toBe('Interest Rates')
+    expect(w.find('.node-detail-primary-title').text()).toBe('topic:integration-technology')
+  })
+
+  it('titles an out-of-slice topic with the label the caller showed, and searches with it', async () => {
+    useShellStore().healthStatus = 'ok'
+    useSubjectStore().focusTopic('topic:integration-technology', { uiTitle: 'technology integration' })
+    const w = mountDetail({
+      viewArtifact: artifactOf([]),
+      nodeId: 'topic:integration-technology',
+      embedInRail: true,
+    })
+    expect(w.find('.node-detail-primary-title').text()).toBe('technology integration')
+    await w.get('[data-testid="node-detail-topic-prefill-search"]').trigger('click')
+    expect(w.emitted('prefill-semantic-search')?.[0]).toEqual([{ query: 'technology integration' }])
   })
 
   it('renders the podcast view for a podcast id (real node or synthetic)', () => {

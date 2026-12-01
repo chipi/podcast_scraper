@@ -132,7 +132,7 @@ describe('TopicBriefingCards', () => {
     expect(links).toHaveLength(1)
     expect(links[0].attributes('title')).toBe('Open Topic panel for Topic mapped')
     await links[0].trigger('click')
-    expect(spy).toHaveBeenCalledWith('topic:ai')
+    expect(spy).toHaveBeenCalledWith('topic:ai', { uiTitle: 'Topic mapped' })
   })
 
   it('renders registered sections in each card with its topic ids and label', () => {

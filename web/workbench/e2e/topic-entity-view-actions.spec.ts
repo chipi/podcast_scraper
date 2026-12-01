@@ -25,12 +25,17 @@ async function openTopicRailOnDigest(page: Page): Promise<Topic> {
   await statusBarCorpusPathInput(page).fill(await liveCorpusRoot(page))
   await expect(page.getByTestId('digest-root')).toBeVisible({ timeout: 30_000 })
   const topic: Topic = await liveKgTopic(page)
-  await page.evaluate((id) => {
-    const subj = (window as unknown as { __GIKG_SUBJECT__?: { focusTopic: (i: string) => void } })
-      .__GIKG_SUBJECT__
+  // With the label it showed, as every caller does: an out-of-slice topic is titled by what the
+  // caller passes, and its id is no spelling of the label (CADR-003).
+  await page.evaluate(({ id, label }) => {
+    const subj = (
+      window as unknown as {
+        __GIKG_SUBJECT__?: { focusTopic: (i: string, o?: { uiTitle?: string }) => void }
+      }
+    ).__GIKG_SUBJECT__
     if (!subj?.focusTopic) throw new Error('__GIKG_SUBJECT__.focusTopic not exposed (DEV-only)')
-    subj.focusTopic(id)
-  }, topic!.topic_id)
+    subj.focusTopic(id, { uiTitle: label })
+  }, { id: topic!.topic_id, label: topic!.label })
   await expect(page.getByTestId('topic-entity-view')).toBeVisible({ timeout: 15_000 })
   return topic!
 }

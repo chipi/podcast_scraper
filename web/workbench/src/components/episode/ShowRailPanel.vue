@@ -194,8 +194,8 @@ function selectEpisode(e: CorpusEpisodeListItem): void {
  * carries that id. The backend added `anchor_topic_id` in #2115 for exactly this, and the player
  * has used it since; the viewer had not caught up (cross-surface review 2026-09-18).
  */
-function openTopic(id: string): void {
-  subject.focusTopic(id)
+function openTopic(id: string, label?: string): void {
+  subject.focusTopic(id, label ? { uiTitle: label } : undefined)
 }
 function openPerson(id: string): void {
   subject.focusPerson(id)
@@ -412,7 +412,7 @@ watch(
             type="button"
             data-testid="show-rail-trending"
             class="rounded-full bg-accent/20 px-2 py-0.5 text-[11px] font-medium text-accent outline-none transition hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-primary"
-            @click="openTopic(tr.topic_id)"
+            @click="openTopic(tr.topic_id, tr.label)"
           >
             {{ tr.label }} <span class="opacity-80">· {{ tr.velocity }}×</span>
           </button>
@@ -430,7 +430,7 @@ watch(
             type="button"
             data-testid="show-rail-topic"
             class="rounded-full bg-overlay px-2 py-0.5 text-[11px] text-topic outline-none transition hover:bg-overlay-2 focus-visible:ring-2 focus-visible:ring-primary"
-            @click="openTopic(tp.topic_id)"
+            @click="openTopic(tp.topic_id, tp.label)"
           >
             {{ tp.label }} <span class="text-muted">· {{ tp.episode_count }}</span>
           </button>

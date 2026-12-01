@@ -232,6 +232,9 @@ const displayName = computed(() => {
       return subject.graphNodeUiLabel
     }
     const bare = stripLayerPrefixesForCil(props.nodeId ?? "")
+    // A topic id is minted from sorted, singular words (CADR-003), so its slug is no spelling:
+    // the id stands until the node reaches the slice with its label.
+    if (bare.startsWith("topic:")) return bare
     const slug = bare.replace(/^[a-z]+:/, "").trim()
     if (slug) {
       return slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())

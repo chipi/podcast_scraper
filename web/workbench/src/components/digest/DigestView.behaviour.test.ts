@@ -144,6 +144,8 @@ describe('DigestView — topic bands', () => {
     const { w } = await mountDigest()
     await w.findAll('[data-testid="digest-band-topic-link"]')[0].trigger('click')
     expect(useSubjectStore().graphNodeCyId).toBe('topic:b')
+    // The topic rail is titled with the band's label: the id is minted from it, not a spelling.
+    expect(useSubjectStore().graphNodeUiLabel).toBe('Band b')
     const search = w.findAll('button').find((b) => b.text() === 'Search topic')!
     await search.trigger('click')
     expect(w.emitted('focus-search')?.at(-1)).toEqual([{ feed: '', query: 'query b' }])

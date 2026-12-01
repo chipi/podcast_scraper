@@ -4,6 +4,7 @@ import { mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import NodeEnrichmentSection from './NodeEnrichmentSection.vue'
 import { useShellStore } from '../../stores/shell'
+import { useSubjectStore } from '../../stores/subject'
 import { getCorpusEntitySignals } from '../../api/enrichmentApi'
 
 // The node panel now fetches the lean, server-pre-filtered `/api/corpus/entity-signals` (one call)
@@ -81,6 +82,24 @@ describe('NodeEnrichmentSection — renders the signal values', () => {
     expect(row.exists()).toBe(true)
     expect(row.text()).toContain('ML')
     expect(row.text()).toContain('2.5×')
+  })
+
+  it('opens a co-occurring topic with the label it shows; one with no label shows its id, not its slug', async () => {
+    getSignals.mockResolvedValue({
+      topic_cooccurrence_corpus: {
+        pairs: [
+          { topic_a_id: 'topic:ai', topic_b_id: 'topic:ml', topic_b_label: 'ML', episode_count: 3, lift: 2.5 },
+          { topic_a_id: 'topic:ai', topic_b_id: 'topic:integration-technology', episode_count: 2, lift: 2.0 },
+        ],
+      },
+    } as never)
+    const w = await mountFor({ nodeId: 'topic:ai', nodeType: 'topic' })
+    const chips = w.findAll('[data-testid="node-enrichment-cooccurrence-lift"] button')
+    expect(chips.map((c) => c.text().split('·')[0])).toEqual(['ML', 'topic:integration-technology'])
+    const subject = useSubjectStore()
+    await chips[0].trigger('click')
+    expect(subject.graphNodeCyId).toBe('topic:ml')
+    expect(subject.graphNodeUiLabel).toBe('ML')
   })
 
   it('does NOT render a per-person grounding rate — the metric is per-episode (#1927)', async () => {

@@ -64,7 +64,7 @@ const cards = computed<BriefingCard[]>(() => {
 })
 
 function openTopic(card: BriefingCard): void {
-  if (card.graphTopicId) subject.focusTopic(card.graphTopicId)
+  if (card.graphTopicId) subject.focusTopic(card.graphTopicId, { uiTitle: card.label })
 }
 </script>
 

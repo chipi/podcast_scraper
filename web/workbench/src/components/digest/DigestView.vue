@@ -152,7 +152,7 @@ function bandTopicId(band: CorpusDigestTopicBand): string {
 
 function onClickBandLabel(band: CorpusDigestTopicBand): void {
   const id = bandTopicId(band)
-  if (id) subject.focusTopic(id)
+  if (id) subject.focusTopic(id, { uiTitle: band.label })
 }
 
 function topicBandIndex(band: CorpusDigestTopicBand): number {
