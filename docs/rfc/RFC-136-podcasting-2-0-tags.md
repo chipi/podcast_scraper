@@ -247,6 +247,15 @@ Ordered by what our feeds carry and how little it takes.
 4. Chapters (§5.1), then the show's clips (§5.2), Watch on (§5.3), Start here (§5.5).
 5. The rest when a feed's use makes them worth it.
 
+**Cutoff for Player 1.2** (the operator, 2026-12-01): 1.2 holds steps 1 and 2 and the video work.
+Steps 3 and 4 move to Player 1.3 (`apps/player/docs/wip/BACKLOG-1.3.md`), in the order seasons and
+numbers, Start here, Watch on, the show's clips, chapters, people; the banner is mostly served by
+the episode-art banner already (UXD-033). Their data is stored by step 1 and migration 0063, except
+the chapter files, which are fetched. Why the cut: every public module they touch (the app API
+models, the catalog rows, the feed parser) is in the code the change gate fingerprints for 0055 and
+0063, so an edit before the cut-over has applied both re-stales their outcomes; after it their
+records close and the gate stops comparing code.
+
 ### 7. The prod backfill (a migration on rows, RFC-135)
 
 The episodes already in the corpus get their tags by a row migration in the `upgrade` framework
