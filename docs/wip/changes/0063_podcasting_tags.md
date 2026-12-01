@@ -265,6 +265,26 @@ Not measured: the gating numbers' values (no row scoreboard is registered; 0063 
 they read, so the prediction is their difference, 0); the run time on prod's database; the plan
 on prod's rows (section 10).
 
+**`make ci-fast` on the builder's machine** (MBP, 0f8781c50; log
+`ci-fast-0f8781c5.log` in the builder's scratchpad): `10 failed, 12002 passed, 48 skipped`,
+`MAKE_EXIT=2`. Each failure, against the release tip d292d0e0a in a worktree with the same
+interpreter and test database:
+
+- `test_every_registered_migration_under_the_regime_is_allowed_to_land`: expected, the outcome is
+  not built yet (step 8).
+- `test_no_tracked_file_names_a_private_package`: **this record's**, a private package named in
+  section 7; fixed in c5220d5c7 (the test passes there, 5 passed).
+- `test_app_code_holds_no_session_state`: it scans `apps/player`, which in this checkout is the
+  Player's own nested repository (not tracked by public, absent in CI and in the tip worktree,
+  where it passes).
+- 7 fail on the tip the same way: `test_display_seam` (1), `test_extensible_provider` (2),
+  `test_read_hooks` (2), `test_public_migrations_keep_their_outcomes_in_public`,
+  `test_native_keeps_the_socket_path_short` (`7 failed, 11 passed` on d292d0e0a). The machine has
+  Common installed as an extension, which the "without an owner" tests assume absent, and macOS's
+  long temporary path.
+
+The `make ci-fast` that lands the record runs on omarchy, on the clean clone of the final commit.
+
 **Builder: GO.** Deciding numbers: every count the prediction states holds on the gate, with no
 difference to explain (45 and 3,507 rows; 3,574 matched; 38 unlisted; 0 refusals of a source);
 verify ok; `applied_before` as R3 requires; the undo restores all 3,552 rows to a digest equal to
