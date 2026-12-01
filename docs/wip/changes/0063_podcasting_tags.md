@@ -265,6 +265,42 @@ Not measured: the gating numbers' values (no row scoreboard is registered; 0063 
 they read, so the prediction is their difference, 0); the run time on prod's database; the plan
 on prod's rows (section 10).
 
+**The rows the gate report has no key for, and section 5's spot checks** (asked by the first
+step-8 read, INCOMPLETE; a second committed apply and undo on the same copy, database's go;
+`gate-0063/measure0063.py`, which reads every `sources` and `content_items` row before the apply,
+after it and after the undo; runs 10 and 11; EXIT 0):
+
+| Row | Predicted | Measured |
+| --- | ---: | ---: |
+| items with `source_attrs.type_attrs.feed_podcast_ns` | 2,146 | 2,146 |
+| matched items left unwritten | 105 | 105 |
+| matched by guid / by the fallback | 3,574 / 0 | 3,574 / 0 |
+| items written with no item block (of them unlisted) | 152 (38) | 152 (38) |
+| feed items whose key repeats within its feed | 0 | 0 |
+| corpus items matching more than one feed item | 0 | 0 (follows from the line above: one key per feed item) |
+| non-podcast rows written | 0 | 0 |
+| written rows differing in `served`, `natural_id`, `slug`, `external_item_id` | 0 | 0 |
+| written rows with any other key changed | 0 | 0 (`type_attrs` without `podcast_ns`, `source_attrs` without its `feed_podcast_ns`, `sources.type_attrs` without `feed_podcast_ns`) |
+| shows with no channel tag | 35 | 35 |
+
+Spot checks (section 5):
+
+1. An item with `podcast:transcript` (item 48): no `podcast_ns` before; after, the transcript URL
+   equals the feed copy's. Holds.
+2. A channel-only item (item 1, matched): after, no item `podcast_ns`, and
+   `source_attrs.type_attrs.feed_podcast_ns` present. Holds.
+3. An unlisted BizNews item (item 3190, one of 36): as written ("the row is byte-equal") it does
+   not hold, as the builder's note in section 5 predicted, because the design gives the 38 unlisted
+   the show's block. Restated, as the step-8 reader asked: its `type_attrs` are byte-equal, and
+   `source_attrs.type_attrs` gains exactly `feed_podcast_ns`, the rest of `source_attrs` equal.
+   The restated check holds.
+4. A written row (item 38): the key sets of `type_attrs` differ by exactly `podcast_ns`. Holds.
+5. A no-tag show (source 2, one of 35): no `feed_podcast_ns`; the row byte-equal. Holds.
+
+The undo (run 11) restored 3,552, kept 0, and every `sources` and `content_items` row of the copy,
+not only the podcast ones, equals its before-state (sha256 bc7d2f389fba). The copy is left as
+found: 0055 applied, 0063 undone.
+
 **`make ci-fast` on the builder's machine** (MBP, 0f8781c50; log
 `ci-fast-0f8781c5.log` in the builder's scratchpad): `10 failed, 12002 passed, 48 skipped`,
 `MAKE_EXIT=2`. Each failure, against the release tip d292d0e0a in a worktree with the same
