@@ -15,11 +15,12 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import os
+import sys
 import time as _real_time
 from contextlib import nullcontext
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from typing import Any
+from typing import Any, Callable, TypeVar
 from unittest.mock import MagicMock, patch
 
 # Imported for its SIDE EFFECT, before any test module is imported. Do not remove.
@@ -101,10 +102,25 @@ def requires(*modules: str) -> "pytest.MarkDecorator":
     )
 
 
+_T = TypeVar("_T")
+
+
+def modules_overlay(overlay: dict[str, Any]) -> Callable[[_T], _T]:
+    """``patch.dict(sys.modules, overlay)`` as a decorator, and nothing when ``overlay`` is empty.
+
+    An empty ``patch.dict`` still restores ``sys.modules`` on exit, which drops a module the test
+    imported for real; torch 2.15 then refuses the next import ("can only be initialized once per
+    process"), so with the ML stack installed every later torch user in the process failed.
+    """
+    if not overlay:
+        return lambda target: target
+    return patch.dict(sys.modules, overlay)  # type: ignore[return-value]
+
+
 def stub_transformers() -> dict[str, Any]:
     """A ``sys.modules`` overlay standing in for ``transformers``, or ``{}`` when it is installed.
 
-    Use with ``@patch.dict(sys.modules, stub_transformers())``.
+    Use with ``@modules_overlay(stub_transformers())``.
 
     Several tests need ``transformers`` present but never call it: they exist to assert OUR call
     shape — that a pinned ``revision`` reaches ``from_pretrained``, that ``unload_model`` is
