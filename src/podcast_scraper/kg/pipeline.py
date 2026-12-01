@@ -15,7 +15,7 @@ from ..graph_id_utils import (
     is_person_or_org_node,
     normalized_entity_kind_from_node,
     slugify_label,
-    topic_node_id_from_slug,
+    topic_node_id,
 )
 from .llm_extract import (
     _enforce_noun_phrase_label,
@@ -777,7 +777,8 @@ def _append_topics_and_entities_from_partial(
 ) -> None:
     topics = partial.get("topics") or []
     entities = partial.get("entities") or []
-    seen_slugs: Set[str] = set()
+    seen_topic_ids: Set[str] = set()
+    topic_nodes: Dict[str, Dict[str, Any]] = {}
     dropped_propositions: List[str] = []
     t_count = 0
     if isinstance(topics, list):
@@ -790,12 +791,19 @@ def _append_topics_and_entities_from_partial(
                 lab = None
             if not isinstance(lab, str) or not lab.strip():
                 continue
+            # CADR-003: GI's mint, from the whole label. Two labels of this episode that mint one
+            # id make one node: the first label keeps it and the others are its ``aliases``.
+            topic_id = topic_node_id(lab)
+            slug = slugify_label(lab.strip())
             lab_s = lab.strip()[:500]
-            slug = slugify_label(lab_s)
-            if slug in seen_slugs:
+            if topic_id in seen_topic_ids:
+                kept = topic_nodes.get(topic_id)
+                if kept is not None and slug != kept["properties"]["slug"]:
+                    aliases = kept["properties"].setdefault("aliases", [])
+                    if lab_s not in aliases:
+                        aliases.append(lab_s)
                 continue
-            seen_slugs.add(slug)
-            topic_id = topic_node_id_from_slug(slug)
+            seen_topic_ids.add(topic_id)
             # #587 (see the sibling site above): cap the label at a noun phrase rather than
             # slicing at 200. Any overflow is PREPENDED to the description so the detail survives
             # — appending would bury it after a 2000-char description on the exact topics whose
@@ -810,13 +818,12 @@ def _append_topics_and_entities_from_partial(
             desc_parts = [x for x in (lab_overflow, (raw_desc or "").strip()) if x]
             if desc_parts:
                 tprops["description"] = " ".join(desc_parts)[:2000]
-            nodes.append(
-                {
-                    "id": topic_id,
-                    "type": "Topic",
-                    "properties": tprops,
-                }
-            )
+            topic_nodes[topic_id] = {
+                "id": topic_id,
+                "type": "Topic",
+                "properties": tprops,
+            }
+            nodes.append(topic_nodes[topic_id])
             edges.append({"from": topic_id, "to": ep_node_id, "type": "MENTIONS", "properties": {}})
             t_count += 1
 
