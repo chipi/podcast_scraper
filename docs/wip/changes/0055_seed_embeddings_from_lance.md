@@ -286,6 +286,7 @@ Fresh reviewer (advisor, 2026-11-29, minutes 5). It read sections 1 to 4, the mi
 8. The 73 as an exact split over the kinds that need no hook.
 
 Spot checks for step 8:
+
 - one transcript row: the index row's text, its sha256 against the receipt's `text_hash`, and a
   re-embedding with all-MiniLM-L6-v2 against the stored vector;
 - one insight and one quote: the object id is the node's `source_id`, and a node shared by two
@@ -340,12 +341,14 @@ ACCEPTANCE R1: ACCEPT WITH ROWS. The rows, for the re-gate of the commit holding
    - Those rows are still valid (text equality), so this is a recovery cost, not corruption.
 
 Its judgement:
+
 - No false refusal on prod.
 - A table holding every vector is not refused.
 - A refusal rolls back the ledger's "applied" row, and the ledger records the run as "refused"
   (rows.py:683, 751-771, 482-499).
 
 Its findings, not blocking:
+
 - The dims message interpolates the raw `dims`. Fixed: it uses `self._dims`.
 - A non-integer `embed_dim` raised ValueError, recorded as "failed". Fixed: it is refused.
 - Out of R1's scope, before R1: no code check that `index_meta.embedding_model` is the model
@@ -396,6 +399,7 @@ statement (rolled back, recorded `failed`), not before it. Rows:
 5. `make ci-fast` exits 0 on the R2 commit.
 
 Its findings, not blocking:
+
 - `test_rows.py`'s `items` fixture inserts a source with `content_type="podcast"`, which
   corpus_0024's `sources_content_type_check` refuses; whoever merges second owns it.
 - `RowsRefused`'s docstring lists three causes; the dims, no-match and no-key refusals are not
@@ -419,6 +423,7 @@ ACCEPTANCE R3: ACCEPT WITH ROWS. Registering 0063 cannot move a 0055 gate number
 7. registry.py and cli_handlers.py are content code and 0055 lists both under `touches` and is measured, so `check_edit` needs sections 4 and 5 each with a `Dated:` later than 2026-12-01T02:52 before the edit.
 
 Its findings, not blocking:
+
 - The release tip d292d0e0's closure digest equals the shipped outcome's (914cdf72ae75): the commits since ff12b84b do not touch the closure.
 - The closure is 543 modules on the tip; section 6 says 529 and 531, older counts.
 - 0063's own outcome will need `applied_before == ["0055_seed_embeddings_from_lance"]`, i.e. gated on a copy with 0055 applied; after both apply, a rows build re-embeds any document whose `type_attrs` text 0063 changed. 0063's record, not this one.
@@ -505,6 +510,7 @@ which the per-row plan was 125,124,804, too big for git. So the plan became per 
 on `podcast_test_gate0055` (snapshot-prod-20261129, embeddings and receipts at 0 to start). EXIT 0
 in 24m28s (21:55:54Z to 22:20:22Z). The secrets scan refused its report (the `keys` field name,
 section 6), so the field was renamed and the gate runs again on the new head. Its numbers:
+
 - 790,215 bytes; code dirty false; code_digest d3061f43270b, which equals `change_gate.current_digest`
   on that tree; plan_sha256 66aaee9b0257.
 - plan: 3,610 entries, one per served item.
@@ -518,6 +524,7 @@ section 6), so the field was renamed and the gate runs again on the new head. It
 **The shipped measurement** (`0055_seed_embeddings_from_lance.gate.json`): database's gate on
 3a525cc59 with Common 6c7c8fc, on the same clean clone. EXIT 0 in 29m53s (22:28:25Z to 22:58:18Z),
 under a machine load of about 38 on 32 cores.
+
 - 826,315 bytes; code dirty false; code_digest e41689e0b8d2, which equals
   `change_gate.current_digest` on the committed tree; plan_sha256 901e580ddd45. The secrets scan
   passes on it.
@@ -531,6 +538,7 @@ under a machine load of about 38 on 32 cores.
 the release branch's later work into 0055's import closure (531 files under
 `outcome_hook.module_closure`, most of `server/` and `db/`) moved the code digest, so the landing
 test refused the outcome as stale. Twice:
+
 - on 434a4f87, rebased onto 99114e949: EXIT 0, 07:21:31Z to 07:41:30Z, code_digest 4037e8ce32f2;
 - on 0526a14a, rebased onto 13c88fdb after #2704 and #2707 merged: EXIT 0, 08:09:56Z to
   08:34:35Z, code_digest 629f054d5dc8, which equals `change_gate.current_digest` on that tree.
@@ -557,6 +565,7 @@ index, `index_fingerprints` and every file are untouched. database, 2026-11-29: 
 public 3a525cc59 with Common 6c7c8fc, through `rows.run_migration` and `undo_migration`,
 `/work/t/undo0055.py`; EXIT 0 at 23:35:06Z after 36m48s). The gate rolls its own apply back, so
 this one is committed first.
+
 - Before: embeddings 0, receipts 0, ledger `[]`, pending True.
 - Apply (run 8): receipts 725,210; seeded 725,210, stored_already 0, text_differs 44,
   not_in_index 0, no_vector_kind 0, duplicate_key 0; verify ok with the same message. After:
@@ -653,6 +662,7 @@ Verdict: GO WITH CONDITIONS
 
 **Second review** (the fable advisor at 8736f70cc, via database, 2026-11-30): APPROVE, no blocking
 finding.
+
 - It re-derived the gate over all 3,610 served items: 725,856 = 725,210 + 44 + 602, every count
   equal to the three reports.
 - It re-embedded one index row per doc type with the repo's loader: cos 1.0, max abs difference
@@ -674,6 +684,7 @@ finding.
 
 **Operator, 2026-11-30:** go on step 8's open conditions. Given in the operator's session and
 relayed by database, then confirmed by the operator in this session ("Yes, record my go").
+
 - Condition 2: the five step-5 spot checks without a named artefact are accepted as not covered.
 - Conditions 3 and 4 stay checks before the apply. They are prod's embedding model and its
   override against `index_meta.json`, and section 10.
