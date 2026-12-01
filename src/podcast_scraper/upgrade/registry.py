@@ -27,6 +27,7 @@ from .migrations.m0027_missing_covers_stored import MissingCoversStoredMigration
 from .migrations.m0028_transcript_chunk_times import TranscriptChunkTimesMigration
 from .migrations.m0051_kg_3_0 import KgThreeMigration
 from .migrations.m0055_seed_embeddings_from_lance import SeedEmbeddingsFromLanceMigration
+from .migrations.m0063_podcasting_tags import PodcastingTagsMigration
 
 # Source of truth, declared in intended apply order. 0001 migrates from FAISS when
 # present; 0002 builds natively only when 0001 left no index — together they
@@ -112,6 +113,11 @@ _MIGRATIONS: List[Migration] = [
     # on rows: ``upgrade run --database --search-index PATH``), so the first build from rows
     # embeds only what changed. 0052 to 0054 are an installed extension's.
     SeedEmbeddingsFromLanceMigration(),
+    # 0063 stores the Podcasting 2.0 tags of the stored shows and episodes, from a copy of their
+    # feeds made once (a migration on rows: ``upgrade feed-snapshot --out DIR``, then ``upgrade run
+    # --database --feed-snapshot DIR``; RFC-136 §7). At 2.8.13: 0056 to 0062 are Common's, and
+    # 2.8.12 is left for Common's 0062; Common takes no id 0063.
+    PodcastingTagsMigration(),
 ]
 
 

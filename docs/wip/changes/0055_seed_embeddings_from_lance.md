@@ -191,6 +191,41 @@ holds it, with the Common pin of that re-gate.
   refused and has to give the table a key first. CADR-003 re-publishes a copied cluster build
   instead (database, 2026-11-30).
 
+**Revision R3 prediction** (registering P2.0's migration 0063 in `upgrade/registry.py` and
+`cli_handlers.py`, which 0055's open record lists, after the measurement of 2026-12-01T02:52;
+operator, 2026-12-01, answered in the database session: "Allow now"):
+
+Dated: 2026-12-01T08:40, on snapshot-prod-20261129, for the re-gate of the P2.0 public PR that
+holds it, with the Common pin of that re-gate.
+
+- **The change:** `registry.py` gains one import and one list entry, `m0063` (a rows migration
+  writing `sources.type_attrs.feed_podcast_ns`, `content_items.type_attrs` and `source_attrs`,
+  with receipts and undo), after `SeedEmbeddingsFromLanceMigration()`, at `to_version` 2.8.13.
+  2.8.12 is left for Common's 0062, a record on pr-126 with no module yet (Common's last module is
+  0061 at 2.8.11); Common takes no id 0063. The version P2.0 built, 2.8.6, collides with Common's
+  0056 and is not this revision. `cli_handlers.py` gains `upgrade feed-snapshot --out DIR
+  [--timeout N]` and `upgrade run --database --feed-snapshot DIR`, passed into `options` beside
+  `search_index`; `_cmd_run_rows`'s selection is unchanged.
+- **What it can reach in 0055:** 0063 writes columns 0055's plan reads, `content_items.type_attrs`
+  (0055's documents take `description`, `summary_short` and `summary_bullets` from it,
+  rows_source.py 216-256) and the joined `sources` row, but it is not applied where 0055 is
+  measured or first applied. The rows runner applies `pending[0]` by id (cli_handlers.py 567-569)
+  and does not read `--to`, and `prepare_regime` requires prod's applied set to equal 0055's
+  `applied_before`, `[]` (rows.py 594-600). The files runner holds no rows migration at any `--to`
+  (runner.py 79-81). `options` enter neither 0055's plan nor its report.
+- **Every number of the 0055 gate stays as on ff12b84b (#2725):** seeded 725,210; `text_differs`
+  44 (transcript 36, kg_entity 8); `not_in_index`, `stored_already`, `duplicate_key` and
+  `no_vector_kind` 0; rows_changed 725,210 all in `embeddings`; gating_moves `{}`; `plan_sha256`
+  901e580ddd45; verify ending "384 dims". `code.sha`, `code_digest` (registry.py is in the import
+  closure, and m0063 joins it through registry.py) and `measured_at` move; cli_handlers.py is not
+  in the closure.
+- **The tests:** none new for 0055. `test_registry_is_sorted_by_id` and
+  `test_to_version_is_non_decreasing_across_registry` hold with 0063 at 2.8.13; the latter goes red
+  if Common gives 0062 anything above 2.8.13.
+- **Not covered:** 0055's final outcome is re-measured anyway on a database imported after the
+  file migrations (dry rehearsal, 2026-12-01: 5 items differ, exactly the 5 episodes 0054
+  renames). That is a separate revision, R4, after Common #126 merges; R3 does not claim it.
+
 ## 5. Acceptance
 
 Fresh reviewer (advisor, 2026-11-29, minutes 5). It read sections 1 to 4, the migration and
@@ -325,6 +360,25 @@ Its findings, not blocking:
 - `undo_migration` now raises from `_pk` for a receipt naming a table without a key; with row 1
   such a receipt cannot exist, so it is unreachable.
 - `gate_report` has no `RowsRefused` handler; unchanged by R2 and not reachable for `embeddings`.
+
+**Revision R3 acceptance** (fresh reviewer: advisor, 2026-12-01, about 12 minutes. It read the draft, the record's sections 1 to 5 with R1's and R2's acceptances, and on origin/feat/corpus-database-release (d292d0e0): registry.py whole, m0055 whole, outcome_hook.py whole, rows.py 560-640, 680-735 and 801-860, cli_handlers.py 270-335, 376-452, 495-616 and 656-657, runner.py 60-110, change_gate.py 171-420, corpus_change_gate.py (grep), rows_source.py 195-300 and its imports, config/corpus_change_gate.json, test_registry_consistency.py, test_change_gate.py 345-353, test_end_to_end.py 80-100, the shipped outcome's top-level keys; on Common: the to_version of every migration module on origin/pr-126 and origin/feat/corpus-database-release, index_rows_db.py's selects, and the header of 0062's record. It computed 0055's import closure on a `git archive` of the release tip (543 modules, digest 914cdf72ae75, equal to the shipped outcome's) and ran no gate, test or database query. Its draft-correction row 1 is applied in the prediction above.)
+
+Dated: 2026-12-01T08:42
+
+ACCEPTANCE R3: ACCEPT WITH ROWS. Registering 0063 cannot move a 0055 gate number, because 0063 is not applied where 0055 is measured or first applied. The gate selects by id (`scripts/measure/corpus_change_gate.py:244`), `applied_before` is the copy's rows ledger (`rows.py:811, 839`; `[]` in the shipped outcome), and the plan is 0055's own apply over rows 0063 has not written; on prod `_cmd_run_rows` applies `pending[0]` sorted by id (`cli_handlers.py:567-569`, `registry.get_migrations` sorts by id) and `prepare_regime` requires prod's applied set to equal `applied_before` `[]` (`rows.py:594-600`), so 0063 cannot run before 0055. registry.py is in 0055's closure (`upgrade/__init__.py:27`), cli_handlers.py is not, so `code_digest` moves and `plan_sha256` does not. Rows:
+
+1. (Applied before commit) Section 4's R3 text names the read set, the 2.8.12 reservation, the `pending[0]` mechanism and the two property tests.
+2. The PR's diff to `upgrade/registry.py` is one import and one list entry for m0063 (and its comment); to `upgrade/cli_handlers.py` only the `feed-snapshot` subcommand, the `--feed-snapshot` option and its passthrough into `options`; `_cmd_run_rows`'s selection and the `search_index` passthrough (581-582) unchanged; no other file under `src/podcast_scraper/upgrade/` but m0063's own module and 0063's outcome. Anything else in the PR is outside this acceptance.
+3. The gate report of the PR holding R3 is measured on its final head (m0063 and everything it imports join 0055's closure through registry.py, so any later edit to 0063's code re-stales 0055), code dirty false, and differs from the ff12b84b report only in `code.sha`, `code_digest` and `measured_at`: `applied_before` `[]`, `rows_changed_by_table` exactly `{"embeddings": 725210}`, `plan_sha256` 901e580ddd45, seeded 725,210, `text_differs` 44 (transcript 36, kg_entity 8), `not_in_index`, `stored_already`, `duplicate_key`, `no_vector_kind` 0, verify ending "384 dims". The outcome is rebuilt from it and its sha256 named in section 8's Outcome paragraph.
+4. 0063's `to_version` is 2.8.13 with a registry comment that 2.8.12 is left for Common's 0062; the convention (Common 0062 = 2.8.12, Common takes no id 0063) is written into 0055's record and told to ingestion for the 0062 record. `test_registry_is_sorted_by_id` and `test_to_version_is_non_decreasing_across_registry` pass by name.
+5. The same PR carries 0063's record at `docs/wip/changes/0063_<the migration's exact id>.md`, its `.gate.json`, its shipped outcome with the sha256 named in step 8, scoreboards/plan_sha256/episode_deltas equal to its gate report and a GO verdict, or CI is red (`test_every_registered_migration_under_the_regime_is_allowed_to_land`). That test and `make ci-fast` exit 0 on the R3 commit, by name.
+6. 0063's record (not 0055's) states which keys of `content_items.type_attrs` 0063 writes and that `description`, `summary_short` and `summary_bullets` are not among them; if they are, 0055's R4 re-measure must account for changed documents and the later rows build re-embeds those keys. 0055's section 10 names the prod order: 0055 applied before 0063.
+7. registry.py and cli_handlers.py are content code and 0055 lists both under `touches` and is measured, so `check_edit` needs sections 4 and 5 each with a `Dated:` later than 2026-12-01T02:52 before the edit.
+
+Its findings, not blocking:
+- The release tip d292d0e0's closure digest equals the shipped outcome's (914cdf72ae75): the commits since ff12b84b do not touch the closure.
+- The closure is 543 modules on the tip; section 6 says 529 and 531, older counts.
+- 0063's own outcome will need `applied_before == ["0055_seed_embeddings_from_lance"]`, i.e. gated on a copy with 0055 applied; after both apply, a rows build re-embeds any document whose `type_attrs` text 0063 changed. 0063's record, not this one.
 
 ## 6. Build
 
@@ -583,6 +637,10 @@ relayed by database, then confirmed by the operator in this session ("Yes, recor
 - The prod apply is a separate act in prod's session, not part of this landing.
 - LanceDB stays a declared on-disk index for now; search gets a closer look at the next deploy.
 
+**Operator, 2026-12-01:** 0063's registration edits `registry.py` and `cli_handlers.py` while
+this record is open ("Allow now", given to database and confirmed by the operator in the Player
+session: "I approve registration of 063"). 0055's re-gate on the Podcasting 2.0 head covers it.
+
 ## 10. Before apply / deploy
 
 _TODO_: the run names the index copy's path and the snapshot id it was measured against
@@ -592,6 +650,10 @@ _TODO_: the run names the index copy's path and the snapshot id it was measured 
 `migrator`, so the run's `ANALYZE` is allowed (database, 2026-11-29); and prod's embedding model,
 with any environment override of `DEFAULT_EMBEDDING_MODEL`, equals the `index_meta.json` model the
 seed copies (step 8, condition 3), or every seeded row is one the build never reads.
+
+Prod order with 0063 (R3, row 6; 2026-12-01): 0055 is applied before 0063. The rows runner
+applies `pending[0]` by id, and 0063's outcome names `applied_before`
+`["0055_seed_embeddings_from_lance"]`.
 
 ## Not covered
 

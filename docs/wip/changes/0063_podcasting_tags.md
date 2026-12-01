@@ -123,6 +123,19 @@ channel tag; 257 episodes (38 not in the feed, 219 matched with no tag at all).
 What must not move: every other `type_attrs` / `source_attrs` key; every other table; ids
 (`natural_id`, `slug`, `external_item_id`); `served`.
 
+The keys 0063 writes, and no others (`m0063_podcasting_tags.py`, `FEED_KEY` and `ITEM_KEY`
+through `_with`): `sources.type_attrs.feed_podcast_ns`, `content_items.type_attrs.podcast_ns` and
+`content_items.source_attrs.type_attrs.feed_podcast_ns`. `description`, `summary_short` and
+`summary_bullets`, which 0055's documents read from `content_items.type_attrs`
+(`rows_source.py` 216-256), are not among them, so 0063 changes no document 0055 seeds (0055's
+R3 acceptance, row 6, 2026-12-01).
+
+Order on prod (database, 2026-12-01): the file chain, the import, 0055, then 0063. 0063 is a
+migration on rows at `to_version` 2.8.13 (2.8.12 is left for Common's 0062); it reads the
+imported `sources` and `content_items` rows and depends on none of 0054 to 0062's file writes.
+Its gate copy has 0055 applied, so its outcome's `applied_before` is
+`["0055_seed_embeddings_from_lance"]`.
+
 The feeds change daily, so before the apply on prod the copy is made again and this prediction is
 restated on it (method D15), never explained after.
 
@@ -169,10 +182,14 @@ module existed (collection error), then green, 6 passed on the test Postgres. On
 Code: `src/podcast_scraper/upgrade/migrations/m0063_podcasting_tags.py` (`snapshot_feeds`,
 `PodcastingTagsMigration`).
 
-BLOCKED: registering it (`upgrade/registry.py`) and its CLI (`--feed-snapshot`, `upgrade
-feed-snapshot` in `upgrade/cli_handlers.py`). The change gate refuses edits to both files while
-0055's record (`status: open`) lists them: it reads them as a revision of 0055, needing a new
-prediction and acceptance there. 0055 is the database session's record; the operator decides.
+Registered 2026-12-01 at `to_version` 2.8.13 (`upgrade/registry.py`), with its CLI:
+`upgrade feed-snapshot --out DIR [--timeout N]` makes the copy, and `upgrade run --database
+--feed-snapshot DIR` runs it (`upgrade/cli_handlers.py`). Those two files are 0055's while its
+record is open. The operator allowed the edit ("Allow now" to database; "I approve registration
+of 063" in the Player session), and it went in under 0055's revision R3 (prediction and
+acceptance dated 2026-12-01T08:40 and 08:42, database's). The change gate's
+`--feed-snapshot` passes the copy to the gate (`scripts/measure/corpus_change_gate.py`, under
+r135's light record).
 
 ## 7. Measure
 
