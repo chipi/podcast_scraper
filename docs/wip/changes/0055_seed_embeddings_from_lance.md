@@ -226,6 +226,49 @@ holds it, with the Common pin of that re-gate.
   file migrations (dry rehearsal, 2026-12-01: 5 items differ, exactly the 5 episodes 0054
   renames). That is a separate revision, R4, after Common #126 merges; R3 does not claim it.
 
+**Revision R5 prediction** (plan row 22, public PR `fix/insight-visibility-and-search`; R4 stays
+the re-measure after Common #126). Database asked for it before the push, 2026-12-01.
+
+Dated: 2026-12-01T15:30, measured on podcast_test_rehearsal_dry_1201 against the gate's index
+(`snapshots/gate-0055/extract/corpus/search/lance_index`, built from snapshot-prod-20261129's files),
+code at row 22's head 1573e4e50 against its base a0e400e72. Script: the kg kinds of
+`_served_item_docs`, both versions of `rows_source._kg_rows` on every served podcast item, each
+key classified as the seed classifies it (`/work/closelistening/public/docs/wip/`
+`measure_0055_kg.py` and its output `measure_0055_kg.out`; not committed).
+
+- **The change:** none in 0055's `touches`. Through its import closure (`search/rows_source.py`,
+  `search/two_tier_rows.py`, `db/graph.py`, `db/intents.py`) two things move its documents:
+  - a KG document names the canonical entity (row 22 M1): its id is `kg_<kind>:<scope>:<canonical
+    natural id>`, its embedding key `<item>#<canonical natural id>`, its text the item's own node's
+    (the first member in the KG file's node order). Two members of one group in an item are one
+    document, the first in node order; the others are gone, not duplicates;
+  - an insight is shown only grounded and quoted (row 22 A), so fewer insight documents exist.
+- **The fold:** 22,039 keys of the 3,610 items move from an alias to its canonical and become 21,925
+  keys; 114 are folded away (two members of one group in one item). `duplicate_key` stays 0: the
+  fold is done before the key, so 0055 never sees a second document with one key and refuses nothing.
+- **Which vector a moved key takes:** the gate index's row with the canonical's id in that item, when
+  the item's KG file had the canonical's own node and that row's text is the first member's text;
+  else none (`not_in_index` or `text_differs`) and the first rows build embeds it.
+- **Expected kg counts on the dry DB, before → after:**
+  - kg_entity: seeded 51,195 → 49,689; `not_in_index` 4 → 1,334; `text_differs` 8 → 70;
+  - kg_topic: seeded 35,847 → 15,252; `not_in_index` 0 → 20,595; `text_differs` 0 → 0;
+  - kg seeded 87,042 → 64,941 (−22,101); kg left for the first build 12 → 21,999.
+- **Insight and quote, not measured through the seed:** Common's `index_rows_from_rows` is not
+  installed in public's environment, so I could not run its documents. On the dry DB the shown rule
+  takes the served podcast items' insights 160,687 → 157,860 (−2,827) and quotes 312,686 → 312,629
+  (−57, against the base's `_quote_ok`). If the hook reads `intents.item_insights`, `seeded: insight`
+  falls by at most 2,827 and `seeded: quote` by at most 57; the removed documents are walked by no
+  key, so no count names them, and their index rows are left to the build's sweep.
+- **Every other kind unchanged:** transcript, summary, episode_title, episode_description and
+  summary_short documents are made by code row 22 did not change in their text or key
+  (`_chunked_documents` is a refactor of `_docs`, the same documents).
+- **Must not move:** `gating_moves` {}; only `embeddings` written; the undo as R1.
+- **Moves:** seeded, `not_in_index` and `text_differs` as above; `plan_sha256`, code.sha,
+  code_digest, measured_at.
+- **Not covered:** the numbers on snapshot-prod-20261129 (the gate's database), which I did not
+  measure; the insight and quote kinds through Common's hook (above); the cost of the first build's
+  ~22,000 extra embeddings (local MiniLM, not measured).
+
 ## 5. Acceptance
 
 Fresh reviewer (advisor, 2026-11-29, minutes 5). It read sections 1 to 4, the migration and
