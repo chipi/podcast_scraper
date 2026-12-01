@@ -227,16 +227,35 @@ def test_the_corpus_graph_from_rows_is_the_graph_from_the_files_with_the_corpus_
     The fixture's KG files predate the writer's shape (kg/v3.py): they have no Source node, so the
     rows' graph has, beyond the files', each show's source node and its HAS_ITEM (read as
     HAS_EPISODE) edges, and an episode's ``published_at`` carries its UTC offset (and its read-view
-    copy ``publish_date``). Those are taken off; nothing else of the KG layer may differ."""
+    copy ``publish_date``). Those are taken off; nothing else of the KG layer may differ.
+
+    A topic its items spell differently (one CADR-003 id from two labels) is shown by its entities
+    row, which the files do not hold: the files' graph is given the same spellings."""
+    from sqlalchemy import create_engine
+
     from podcast_scraper import read_hooks
+    from podcast_scraper.db.artifacts_from_rows import topic_spellings_from_rows
+    from podcast_scraper.db.settings import normalize_url
     from podcast_scraper.search.corpus_graph import CorpusGraph
     from tests._corpus_rows import corpus_rows_settled
+    from tests._database import worker_database_url
 
     monkeypatch.setattr(read_hooks, "graph_artifacts", lambda *_a, **_k: ())
     missing = tmp_path / "no-corpus-here"
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    files = _graph_state(CorpusGraph.build(APP_VALIDATION_CORPUS, reconcile_hosts=True))
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    url = worker_database_url()
+    assert url
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as conn:
+            spellings = topic_spellings_from_rows(conn)
+    finally:
+        engine.dispose()
+    assert spellings
+    files = _graph_state(
+        CorpusGraph.build(APP_VALIDATION_CORPUS, reconcile_hosts=True, topic_spellings=spellings)
+    )
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         rows = _graph_state(CorpusGraph.build(missing, reconcile_hosts=True))
@@ -263,6 +282,62 @@ def test_the_corpus_graph_from_rows_is_the_graph_from_the_files_with_the_corpus_
         if files[part].get(key) != rows[part].get(key)
     ]
     assert differ[:3] == [] and not differ
+
+
+def test_a_merged_topic_in_the_corpus_graph_from_rows_is_its_entities_label(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CADR-003 mints one id from labels that differ ("tooling failure mode", "tooling failure
+    modes"). The corpus graph shows the topic as every row-backed surface does, by its
+    ``entities.label``, with the plain slug of a node carrying that label, not by whichever item
+    was read last (database, 2026-12-01)."""
+    from sqlalchemy import create_engine, text
+
+    from podcast_scraper import read_hooks
+    from podcast_scraper.db.settings import normalize_url
+    from podcast_scraper.search.corpus_graph import CorpusGraph
+    from tests._corpus_rows import corpus_rows_settled
+    from tests._database import worker_database_url
+
+    slugs: Dict[Tuple[str, str], set] = {}
+    for path in sorted(APP_VALIDATION_CORPUS.rglob("*.kg.json")):
+        for node in json.loads(path.read_text(encoding="utf-8"))["nodes"]:
+            props = node.get("properties") or {}
+            if node.get("type") == "Topic" and props.get("label"):
+                slugs.setdefault((node["id"], props["label"]), set()).add(props.get("slug"))
+    merged = {tid for tid, _ in slugs if sum(1 for t, _ in slugs if t == tid) > 1}
+    assert merged, "the fixture holds no topic id minted from two labels"
+
+    monkeypatch.setattr(read_hooks, "graph_artifacts", lambda *_a, **_k: ())
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        graph = CorpusGraph.build(tmp_path / "no-corpus-here", reconcile_hosts=True)
+    url = worker_database_url()
+    assert url
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as conn:
+            labels = dict(
+                conn.execute(
+                    text(
+                        "SELECT natural_id, label FROM corpus.entities WHERE natural_id = ANY(:ids)"
+                    ),
+                    {"ids": sorted(merged)},
+                ).all()
+            )
+    finally:
+        engine.dispose()
+    shown = {}
+    for tid in sorted(merged):
+        node = graph.get_node(tid)
+        assert node is not None, tid
+        shown[tid] = (node.payload.get("label"), node.payload.get("slug"))
+    expected = {}
+    for tid in sorted(merged):
+        (slug,) = slugs[(tid, labels[tid])]
+        expected[tid] = (labels[tid], slug)
+    assert shown == expected
 
 
 PROD_SHAPE = Path(__file__).resolve().parents[2] / "fixtures" / "kg-prod-shape"

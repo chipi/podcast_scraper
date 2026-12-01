@@ -30,7 +30,7 @@ import threading
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Set, Tuple
 
 from .. import read_hooks
 from ..graph_id_utils import (
@@ -123,6 +123,14 @@ class CorpusGraph:
             name = node.payload.get("name")
             if isinstance(name, str) and name.strip():
                 node.payload["name"] = self._people.shown(nid, name) or name
+
+    def _spell_topics(self, spellings: Mapping[str, Tuple[str, str]]) -> None:
+        """A topic node takes its one ``(label, slug)`` where its items spell it differently."""
+        for nid, (label, slug) in spellings.items():
+            node = self._nodes.get(self._canon(nid))
+            if node is not None and node.type == "topic":
+                node.payload["label"] = label
+                node.payload["slug"] = slug
 
     def _add_edge(self, frm: str, to: str, edge_type: str = "") -> None:
         self._adj.setdefault(frm, set()).add(to)
@@ -411,6 +419,7 @@ class CorpusGraph:
         reconcile_hosts: bool = False,
         identity_map: Optional[Dict[str, str]] = None,
         people: Optional[Any] = None,
+        topic_spellings: Optional[Mapping[str, Tuple[str, str]]] = None,
     ) -> "CorpusGraph":
         """Build the unified graph from all GI + KG artifacts under *corpus_dir*.
 
@@ -425,6 +434,11 @@ class CorpusGraph:
         ``identity_map`` (#852) is an optional ``variant_id → canonical_id`` map
         (e.g. from entity canonicalization) applied at ingest so cross-episode
         spelling variants collapse to one node.
+
+        ``topic_spellings`` (``{topic id: (label, slug)}``) is how a topic its items spell
+        differently is shown; served from rows it defaults to the entities rows'
+        (``artifacts_from_rows.topic_spellings_from_rows``). The files hold no such row, so there a
+        topic keeps the last item's spelling unless it is given.
         """
         corpus_dir = Path(corpus_dir)
         graph = cls(identity_map=identity_map, people=people)
@@ -437,6 +451,9 @@ class CorpusGraph:
             graph._derive_speaker_links()
         if reconcile_hosts:
             graph._reconcile_feed_hosts()
+        if topic_spellings is None:
+            topic_spellings = _topic_spellings_from_rows()
+        graph._spell_topics(topic_spellings)
         graph._spell_people()  # after any merge, so it sees the final ids
         from ..utils.memory import release_freed_memory
 
@@ -527,6 +544,20 @@ class CorpusGraph:
 # expensive to build and reused across searches. Keyed by resolved corpus path.
 _corpus_graphs: Dict[tuple[str, bool, bool, bool, float], CorpusGraph] = {}
 _corpus_graphs_lock = threading.Lock()
+
+
+def _topic_spellings_from_rows() -> Dict[str, Tuple[str, str]]:
+    """Served from rows, the entities rows' spelling of each topic its items spell differently;
+    from the files, none."""
+    from ..db.settings import corpus_served_from_rows
+
+    if not corpus_served_from_rows():
+        return {}
+    from ..db.artifacts_from_rows import topic_spellings_from_rows
+    from ..db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return topic_spellings_from_rows(conn)
 
 
 def _kg_artifacts(corpus_dir: Path, *, validate: bool) -> Iterator[Dict[str, Any]]:
