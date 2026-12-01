@@ -95,7 +95,12 @@ def discover_episode_bundles(corpus_root: Path) -> list[EpisodeArtifactBundle]:
 
     Episode id resolution prefers the metadata's ``episode.guid``, then
     ``episode_id``, then ``guid``, falling back to the filename stem.
+
+    Only what is served: an item ``corpus_rows.served_for`` does not serve (a language-refused
+    episode, a news item not shown) is left out, as the catalog, the indexer and the rows leave
+    it out (plan row 22, 0061's trace).
     """
+    from podcast_scraper.db.corpus_rows import served_for, SERVED
     from podcast_scraper.search.corpus_scope import discover_metadata_files
 
     bundles: list[EpisodeArtifactBundle] = []
@@ -112,6 +117,8 @@ def discover_episode_bundles(corpus_root: Path) -> list[EpisodeArtifactBundle]:
             payload = json.loads(meta_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             payload = {}
+        if isinstance(payload, dict) and served_for(payload) != SERVED:
+            continue
         episode = payload.get("episode") if isinstance(payload, dict) else None
         episode_id = ""
         if isinstance(episode, dict):

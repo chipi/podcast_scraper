@@ -306,3 +306,28 @@ def test_stem_remains_the_last_resort(tmp_path) -> None:
     _write_meta(tmp_path, "0003 - no ids", {"title": "No ids here"})
     (bundle,) = discover_episode_bundles(tmp_path)
     assert bundle.episode_id == "0003 - no ids"
+
+
+def test_discover_episode_bundles_leaves_out_what_is_not_served(tmp_path: Path) -> None:
+    """Plan row 22 (0061's trace): the enrichers walked every metadata file, a language-refused
+    episode and a not-shown news item included, which the catalog, the indexer and the rows all
+    leave out. A bundle is kept only when ``corpus_rows.served_for`` serves its document."""
+    from podcast_scraper.enrichment.paths import discover_episode_bundles
+
+    meta = tmp_path / "metadata"
+    meta.mkdir()
+    docs = {
+        "kept": {"feed": {"feed_id": "f"}, "episode": {"episode_id": "kept", "title": "K"}},
+        "refused": {
+            "feed": {"feed_id": "f"},
+            "episode": {
+                "episode_id": "refused",
+                "title": "R",
+                "unusable": True,
+                "unusable_reason": "language_refused",
+            },
+        },
+    }
+    for stem, doc in docs.items():
+        (meta / f"{stem}.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
+    assert [b.episode_id for b in discover_episode_bundles(tmp_path)] == ["kept"]
