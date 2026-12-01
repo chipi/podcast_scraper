@@ -47,7 +47,8 @@ def _legacy_topic_ids(kg: Dict[str, Any]) -> Dict[str, Any]:
     text = json.dumps(kg)
     for new, old in legacy.items():
         text = text.replace(json.dumps(new), json.dumps(old))
-    return json.loads(text)
+    out: Dict[str, Any] = json.loads(text)
+    return out
 
 
 def _legacy_topic_slugs(corpus: Path, into: Path) -> Path:
@@ -318,7 +319,7 @@ def test_a_merged_topic_in_the_corpus_graph_from_rows_is_its_entities_label(
     engine = create_engine(normalize_url(url))
     try:
         with engine.connect() as conn:
-            labels = dict(
+            labels: Dict[str, str] = dict(
                 conn.execute(
                     text(
                         "SELECT natural_id, label FROM corpus.entities WHERE natural_id = ANY(:ids)"
@@ -407,7 +408,7 @@ def _imported_and_rebuilt(
             if trimmed:
                 assert _trim_0027(conn) > 0
             rebuilt = kg_from_rows(conn, item_id)
-            fillers = dict(
+            fillers: Dict[str, Any] = dict(
                 conn.execute(
                     select(entities.c.natural_id, entities.c.filler).where(
                         entities.c.natural_id.in_([n["id"] for n in kg["nodes"]])
