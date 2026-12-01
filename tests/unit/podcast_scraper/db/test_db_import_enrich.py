@@ -76,7 +76,11 @@ def _groupings(root: Path) -> None:
                             "similarity_to_centroid": 0.8,
                             "episode_ids": [_ITEM],
                         },
-                        {"topic_id": "topic:nowhere", "similarity_to_centroid": 0.7},
+                        {
+                            "topic_id": "topic:nowhere",
+                            "similarity_to_centroid": 0.7,
+                            "episode_ids": [_ITEM],
+                        },
                     ],
                     "news_members": [],
                 }
@@ -304,6 +308,8 @@ def test_derived_off_leaves_the_groupings_to_import_derived_which_sees_later_ent
     assert (derived.items, derived.documents) == (0, 0)
     assert (derived.groups, derived.group_members) == (3, 5)
     assert not [r for r in derived.refused if "topic:nowhere" in r[1]]
+    # With its row, the member's items are kept too.
+    assert "topic:nowhere" in _member_items(conn, "tc:ai")
     assert ("tc:ai", "topic:nowhere") in _rows(
         conn,
         "SELECT i.natural_id, e.natural_id FROM corpus.cluster_members m"
@@ -722,6 +728,28 @@ def test_a_publish_bumps_the_corpus_revision_and_one_that_publishes_nothing_does
     conn.rollback()
 
 
+def _member_items(conn: Connection, natural_id: str) -> dict:  # noqa: F811
+    [(kept,)] = _rows(
+        conn,
+        "SELECT c.detail->'member_items' FROM corpus.clusters c"
+        " JOIN corpus.cluster_ids i USING (cluster_id) WHERE i.natural_id = '" + natural_id + "'",
+    )
+    return kept
+
+
+def test_a_groups_member_items_keep_only_the_topics_its_member_rows_keep(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """One rule for a group's topics (plan row 20): ``topic:nowhere`` has no row, so it is no
+    member row and its listed episodes are not kept in ``detail.member_items`` either (6 theme
+    keys with no entity on the 11-29 rehearsal, check-corpus cluster_detail_ids)."""
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert set(_member_items(conn, "tc:ai")) == {"topic:ai", "topic:ml"}
+    conn.rollback()
+
+
 def test_a_groups_member_count_is_the_members_written_not_the_files_count(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
@@ -737,9 +765,11 @@ def test_a_groups_member_count_is_the_members_written_not_the_files_count(
         " (SELECT count(*) FROM corpus.cluster_members m"
         "  WHERE m.build_id = c.build_id AND m.cluster_id = c.cluster_id)"
         " FROM corpus.clusters c JOIN corpus.cluster_ids i USING (cluster_id)"
-        " WHERE c.kind <> 'super_theme' ORDER BY 1",
+        " ORDER BY 1",
     )
-    assert counts == [("tc:ai", 2, 2), ("thc:machines", 2, 2)]
+    # A super-theme has no member rows; it states 0, so the column always holds the count
+    # (8 super-themes stated NULL on the 11-29 rehearsal, plan row 20).
+    assert counts == [("sth:tech", 0, 0), ("tc:ai", 2, 2), ("thc:machines", 2, 2)]
     conn.rollback()
 
 

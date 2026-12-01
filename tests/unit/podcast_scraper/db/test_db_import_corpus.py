@@ -616,6 +616,35 @@ def test_an_unusable_episode_with_a_transcript_has_one(
     conn.rollback()
 
 
+def test_an_unusable_episodes_gi_and_kg_flags_summarise_its_rows(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Plan row 20: the flags summarise the rows (check-corpus item_flags; ``served`` is what hides
+    an item). Two unusable episodes on the 11-29 rehearsal held insights and KG nodes with both
+    flags false, because the catalog, which does not show them, gave no flags. The KG nodes are
+    this import's; the insights are the GI import's, written before ``import_derived``."""
+    from podcast_scraper.db.importers.corpus_items import import_derived
+
+    doc = _episode(unusable=True, unusable_reason="language_refused")
+    run = "run_20261101-000000"
+    _write(tmp_path, run, "0001 - One", doc, "Hello.\n")
+    _write_kg(tmp_path, run, "0001 - One", _kg("flightcast:01"))
+    import_corpus(conn, tmp_path, registry=_REGISTRY, derived=False)
+    flags = select(content_items.c.served, content_items.c.has_gi, content_items.c.has_kg)
+    assert conn.execute(flags).one() == (0, False, True)
+    # As the GI import would: one insight on the item's document.
+    conn.execute(
+        text(
+            "INSERT INTO corpus.insights (natural_id, item_id, document_id, insight_type, rank,"
+            " routing_tag, text_origin, text) SELECT 'insight:1', d.item_id, d.document_id,"
+            " 'claim', 0, 'surface', 'authored', 'x' FROM corpus.documents d"
+        )
+    )
+    import_derived(conn, tmp_path)
+    assert conn.execute(flags).one() == (0, True, True)
+    conn.rollback()
+
+
 _DIGEST_A = "a" * 64
 _DIGEST_B = "b" * 64
 _FINGERPRINTS = "feeds/rss_example/.podcast_scraper/audio-fingerprints.json"
