@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
@@ -444,8 +445,7 @@ def test_the_podcasting_2_0_blocks_reach_the_rows_and_both_catalogs_alike(tmp_pa
 
     from_files = catalog_row_for_metadata_path(tmp_path, rel)
     from_rows = catalog_row(
-        tmp_path,
-        {**row, "raw_feed_id": _FEED_ID, "external_item_id": "ep-1", "source_attrs": stated},
+        {**row, "raw_feed_id": _FEED_ID, "external_item_id": "ep-1", "source_attrs": stated}
     )
     assert from_files is not None and from_rows is not None
     assert from_rows.podcast_ns_tags == from_files.podcast_ns_tags == ("chapters", "transcript")
@@ -455,6 +455,36 @@ def test_the_podcasting_2_0_blocks_reach_the_rows_and_both_catalogs_alike(tmp_pa
         {"type": "audio/x-m4a", "sources": [{"uri": "a"}]}
     ]
     assert json.loads(from_files.feed_podcast_ns_json or "null") == channel
+
+
+@pytest.mark.parametrize(
+    ("episode", "kinds"),
+    [("p09_e03", ["video"]), ("p09_e01", [])],
+)
+def test_a_p09_episode_imports_its_video_into_the_rows(episode: str, kinds: list[str]) -> None:
+    """PRD-049 FR1 on the rows path: the fixture's alternates reach ``type_attrs.podcast_ns`` and
+    its enclosure type ``type_attrs.media_type``, so the rows catalog says it has video. p09_e03
+    lists an MP4 beside its MP3; p09_e01's only file is an MP4 (Round Table China)."""
+    from podcast_scraper.server.app_audio_bridge import alternate_sources
+    from podcast_scraper.server.catalog_rows import catalog_row
+
+    corpus = Path(__file__).resolve().parents[4] / "tests/fixtures/app-validation-corpus/v3"
+    rel = f"feeds/p09/run_20260101-000000/metadata/{episode}.metadata.json"
+    doc = json.loads((corpus / rel).read_text(encoding="utf-8"))
+
+    row = item_row(doc, metadata_relpath=rel)
+    alternates = row["type_attrs"].get("podcast_ns", {}).get("fields", {}).get("alternates", [])
+    assert [a["type"].split("/")[0] for a in alternates if "video" in a["type"]] == kinds
+    from_rows = catalog_row(
+        {
+            **row,
+            "raw_feed_id": "p09",
+            "external_item_id": episode,
+            "source_attrs": source_attrs(doc),
+        }
+    )
+    assert from_rows is not None
+    assert alternate_sources(from_rows.episode_alternates_json, from_rows.episode_media_type)[1]
 
 
 def test_an_item_without_the_namespace_writes_no_block() -> None:
