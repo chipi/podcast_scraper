@@ -408,7 +408,7 @@ def test_the_storylines_vectors_are_live_and_kept_while_their_rows_are_unchanged
         ("storyline:a", "Rates arc", {"doc_type": "storyline", "text": "Rates arc"}),
         ("storyline:b", "Tariffs arc", {"doc_type": "storyline", "text": "Tariffs arc"}),
     ]
-    monkeypatch.setattr(two_tier_rows, "storyline_index_rows", lambda _root: list(rows))
+    monkeypatch.setattr(two_tier_rows, "storyline_index_rows", lambda _conn: list(rows))
     embed = _Embed()
     _build(engine, root, lance, embed)
     stored = {(k, o) for k, o in _vectors(engine) if k == "storyline"}
@@ -420,6 +420,41 @@ def test_the_storylines_vectors_are_live_and_kept_while_their_rows_are_unchanged
     assert {(k, o) for k, o in _vectors(engine) if k == "storyline"} == {
         ("storyline", "storyline:a")
     }
+
+
+def test_the_storylines_are_built_from_the_published_cluster_build_with_the_corpus_dir_empty(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """Plan row 22, item 1: the storyline rows come from the published cluster build
+    (``intents.clusters_of_kind``), not ``enrichments/topic_theme_clusters.json``: the build runs
+    with the corpus dir gone."""
+    import shutil
+
+    from podcast_scraper.db.importers.corpus_groupings import publish_groupings
+    from tests.unit.podcast_scraper.db.test_db_import_enrich import _groupings
+    from tests.unit.podcast_scraper.db.test_db_intents import _typed
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    with engine.begin() as c:
+        _typed(c, "topic:ai", "topic", "artificial intelligence")
+        _typed(c, "topic:ml", "topic", "machine learning")
+        _groupings(root)
+        assert publish_groupings(c, root).build_id is not None
+    shutil.rmtree(root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    backend = LanceDBBackend(str(lance), embed_dim=_DIM)
+    aux = backend._open_if_exists("aux")
+    assert aux is not None
+    found = {
+        r["id"]: r["text"]
+        for r in aux.search().where("doc_type = 'storyline'").limit(100).to_list()
+    }
+    assert found == {
+        "storyline:thc:machines": "machines thinking machines artificial intelligence machine learning"
+    }
+    assert ("storyline", "storyline:thc:machines") in _vectors(engine)
 
 
 def test_the_walk_logs_its_key_set_size_and_peak_rss_for_the_rehearsal(

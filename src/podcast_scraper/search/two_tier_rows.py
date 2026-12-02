@@ -25,10 +25,9 @@ What differs from the file build, by database's design:
   item), whatever the index held, so a deleted or cleared index leaves none behind.
 
 News is built from the rows too, through the file build's own row builders
-(``news_index.news_index_rows_from_rows``). Storylines go through Common's
-``storyline_index_rows(corpus_dir)``, which reads the published build's storyline clusters once
-the corpus is served from rows (``corpus_served_from_rows()``, Common's row 13) and the file
-before; so ``corpus_dir`` need not exist once it is.
+(``news_index.news_index_rows_from_rows``), and so are the storylines: the published cluster
+build's (``groupings_rows.storyline_index_rows``), not ``enrichments/topic_theme_clusters.json``.
+So ``corpus_dir`` need not exist.
 """
 
 from __future__ import annotations
@@ -58,7 +57,7 @@ from ..db.settings import (  # noqa: F401 - NoCorpusDatabase is this module's to
 from ..language_withdrawal import EPISODE_TIERS
 from ..languages import primary_language, TARGET_LANGUAGE
 from .backends.lancedb_backend import LanceDBBackend
-from .groupings import storyline_index_rows
+from .groupings_rows import storyline_index_rows
 from .interest_index import build_interest_index, store_interest_index
 from .rows_source import item_chunk_rows, item_docs_from_rows, Row
 from .two_tier_indexer import (
@@ -390,7 +389,6 @@ def _withdraw(
 
 
 def _storylines(
-    corpus: Path,
     writer: _TierWriter,
     engine: Engine,
     model_id: str,
@@ -398,14 +396,15 @@ def _storylines(
     index_metadata: Dict[str, dict],
     fresh: bool,
 ) -> Tuple[int, Set[str], Dict[str, str]]:
-    """Buffer the corpus's storyline rows when any changed; returns how many were buffered, every
-    storyline id, and the fingerprints to write once they are flushed.
+    """Buffer the published cluster build's storyline rows when any changed; returns how many were
+    buffered, every storyline id, and the fingerprints to write once they are flushed.
 
     As in the file build, the set is the unit: when every storyline's fingerprint is its
     ``index_fingerprints`` row (scope ``storyline``) and none was added or removed, nothing is
     buffered, so an unchanged corpus opens no backend and finalizes nothing; otherwise all are,
     and ``get_or_embed`` embeds only the texts it has not embedded before."""
-    rows = storyline_index_rows(corpus)
+    with engine.connect() as conn:
+        rows = storyline_index_rows(conn)
     ids = {doc_id for doc_id, _t, _m in rows}
     for doc_id, _text, meta in rows:
         index_metadata[doc_id] = {k: v for k, v in meta.items() if k != "text"}
@@ -482,9 +481,9 @@ def build_two_tier_index_from_rows(
     ``limit_episodes`` caps the walk at the first items by ``item_id``; a limited walk withdraws
     nothing, since it has not seen what is served. ``backbone_changed_relpaths`` (RFC-118) counts,
     as the file build does, a re-indexed item whose metadata path the backbone delta called
-    unchanged (``backbone_disagreements``, observational)."""
+    unchanged (``backbone_disagreements``, observational). Nothing is read from ``corpus_dir``;
+    the entry points still pass it."""
     _require_insight_rows_hook(engine)
-    out = Path(corpus_dir)
     clear_reason, pre_existing_tiers = _plan_reindex_clear(Path(lance_path), drop_existing)
     clear_requested = bool(clear_reason)
     if clear_requested:
@@ -579,7 +578,7 @@ def build_two_tier_index_from_rows(
             stats.stale_rows_pruned += pending.save(prune=not clear_requested)
 
     storyline_added, storyline_ids, storyline_fps = _storylines(
-        out, writer, engine, model_id, embed_batch, index_metadata, fresh
+        writer, engine, model_id, embed_batch, index_metadata, fresh
     )
     stats.aux += storyline_added
     stats.stale_rows_pruned += pending.save(prune=not clear_requested)
