@@ -878,11 +878,31 @@ def _every_kind_published(
         "search/insight_clusters.json",
         {
             "clusters": [
-                {"cluster_id": "ic:a-claim", "canonical_insight": "A claim.", "members": []}
+                {
+                    "cluster_id": "ic:a-claim",
+                    "canonical_insight": "A claim.",
+                    "members": [{"insight_id": "insight:a", "similarity_to_centroid": 0.95}],
+                }
             ]
         },
     )
     _imported(url, root)
+    # The import refused the insight member (no insight row yet); with the row in, the files
+    # publish again, so the published build has a member of every kind.
+    from podcast_scraper.db.importers.corpus_groupings import publish_groupings, read_groupings
+
+    engine = create_engine(normalize_url(url))
+    with engine.begin() as db:
+        db.execute(
+            text(
+                "INSERT INTO corpus.insights (natural_id, item_id, document_id, insight_type,"
+                " rank, routing_tag, text_origin, text) SELECT 'insight:a', i.item_id,"
+                " d.document_id, 'claim', 0, 'surface', 'authored', 'A claim.'"
+                " FROM corpus.content_items i JOIN corpus.documents d USING (item_id) LIMIT 1"
+            )
+        )
+        publish_groupings(db, read_groupings(root))
+    engine.dispose()
 
 
 def _payload(root: Path, relpaths: tuple[str, ...]) -> tuple[Any, str]:
@@ -923,7 +943,9 @@ def test_over_rows_a_payload_carries_every_kind_it_did_not_recompute(
     _every_kind_published(url, tmp_path, monkeypatch)
     before = _theme_labels(conn)[0]
     carried = tuple(k for k in _ALL_KINDS if k not in recomputed)
-    assert {g[2] for g in _kinds(conn, before, _ALL_KINDS)["groups"]} == set(_ALL_KINDS)
+    published = _kinds(conn, before, _ALL_KINDS)
+    assert {g[2] for g in published["groups"]} == set(_ALL_KINDS)
+    assert {m[0].split(":")[0] for m in published["members"]} == {"tc", "thc", "ic"}
 
     groupings, label = _payload(tmp_path, relpaths)
     envelope = json.loads((tmp_path / _STORYLINES).read_text())
