@@ -415,12 +415,14 @@ Verdict: GO WITH CONDITIONS
 
 - **Condition 2:** the landing test green only after 0055's owner re-gates on the final head.
 
-**Outcome (2026-12-01, #2730):** `scripts/measure/build_outcome.py --migration 0063_podcasting_tags`
-on the gate report measured at 6918b2a32 (clean tree, 21:03:13Z; code digest 9a2f626f2632; rows
-changed 3,552: content_items 3,507, sources 45; plan_sha256 8a945fe0b99d; against the ddea8cecc
-report only code.sha, code_digest and measured_at differ): `upgrade/outcomes/0063_podcasting_tags.json`,
-outcome f68c0ce04599fff261719de4c10582c18a0e12e88c66f5380423e8a0731fc368. It replaces outcome
-7e93384c (ddea8cecc, code digest 6aa4fead251d), made stale by #2730's code changes. Until 0063 is applied on prod
+**Outcome (2026-12-02, #2730):** `scripts/measure/build_outcome.py --migration 0063_podcasting_tags`
+on the gate report measured at ee5401f54 (clean tree, 00:44:34Z; code digest f8d6f01e33fe; report
+sha256 f58650958a42ec5eb1fac57182e20cd4bcf4c60826c123454db4c1f09c1eac6a; rows changed 3,552;
+plan_sha256 8a945fe0b99d; against the ddea8cecc report only code.sha, code_digest and measured_at
+differ): `upgrade/outcomes/0063_podcasting_tags.json`, outcome
+156b4a148a8babc75efa846a9b43a896c7915b108f30c6c94a20b41a75ebb66f. It replaces outcome f68c0ce0
+(6918b2a32, code digest 9a2f626f2632) and, before it, 7e93384c (ddea8cecc, code digest
+6aa4fead251d), each made stale by #2730's code changes. Until 0063 is applied on prod
 and recorded landed, every merge into its import closure carries a re-gate like the one after the
 rebase onto b462dc848.
 
