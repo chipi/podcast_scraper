@@ -3375,16 +3375,39 @@ def topic_scope_canonicals(conn: Connection, topic_key: str) -> list[str]:
 
 def _spoken_by_any(i: Any, canonicals: Collection[str]) -> Any:
     """Whether insight ``i`` is attributed (:func:`~podcast_scraper.db.graph.first_speaker`) to
-    one of these canonical written ids."""
-    canon = entities.alias("canon")
-    return (
-        select(literal(1))
-        .where(
-            canon.c.entity_id == first_speaker(i),
-            canon.c.natural_id == any_(literal(sorted(canonicals), ARRAY(Text))),
-        )
-        .exists()
+    one of these canonical written ids, read from ``insight_attribution``, where the rule is stored
+    and ``db check-corpus`` (``attribution_is_first_speaker``) holds it for every shown insight: the
+    people's insights are an index range, where :func:`first_speaker` per insight read every served
+    insight's quotes (2.5 s for one person on the prod snapshot)."""
+    a, canon = insight_attribution.alias("a"), entities.alias("canon")
+    return i.c.insight_id.in_(
+        select(a.c.insight_id)
+        .join(canon, canon.c.entity_id == a.c.person_id)
+        .where(canon.c.natural_id == any_(literal(sorted(canonicals), ARRAY(Text))))
     )
+
+
+#: The most canonicals a speaker or topic scope may match. On the prod snapshot (plan row 38) a
+#: name matched up to 708 people ("jo") and topic=ai 4,516 topics; speaker=a matched 11,545 people
+#: and topic=a 34,062 topics, whose insights read in 2.9 s and 4.6 s, at the 5 s statement timeout.
+MAX_SCOPE_CANONICALS = 10_000
+
+
+class ScopeTooBroad(ValueError):
+    """A speaker or topic scope matched more canonicals than :data:`MAX_SCOPE_CANONICALS`: the
+    client's to narrow (the API's 400)."""
+
+    def __init__(self, scope: str, key: str, matched: int):
+        super().__init__(
+            f"the {scope} filter {key!r} matches {matched} canonical entities, more than "
+            f"{MAX_SCOPE_CANONICALS}: narrow it"
+        )
+        self.scope, self.key, self.matched = scope, key, matched
+
+
+def _check_scope(scope: str, key: str, matched: int) -> None:
+    if matched > MAX_SCOPE_CANONICALS:
+        raise ScopeTooBroad(scope, key, matched)
 
 
 def insight_scope_matches(
@@ -3403,8 +3426,10 @@ def insight_scope_matches(
       topic whose id, label or canonical group's label contains it, hyphen- and
       whitespace-insensitively (:func:`_topic_key_of`).
 
-    Search builds GI only for the items this returns, not for the whole corpus. Two statements
-    for a speaker scope, one for a topic scope; none for neither."""
+    Search builds GI only for the items this returns, not for the whole corpus. A scope matching
+    more canonicals than :data:`MAX_SCOPE_CANONICALS` raises :class:`ScopeTooBroad` before the
+    insights are read. Two statements for a speaker or a topic scope, three for both; none for
+    neither."""
     if speaker_key is None and topic_key is None:
         return set()
     canonicals: set[str] = set()
@@ -3412,10 +3437,16 @@ def insight_scope_matches(
     where = []
     if speaker_key is not None:
         canonicals = _speaker_canonicals(conn, speaker_key)
+        _check_scope("speaker", speaker_key, len(canonicals))
         if not canonicals:
             return set()
         where.append(_spoken_by_any(i, canonicals))
     if topic_key is not None:
+        groups = _topics_matching(topic_key, "canonical_id").subquery("groups")
+        matched = conn.execute(select(func.count(distinct(groups.c.canonical_id)))).scalar_one()
+        _check_scope("topic", topic_key, int(matched))
+        if not matched:
+            return set()
         where.append(_about_topic_matching(i, topic_key))
     statement = (
         select(

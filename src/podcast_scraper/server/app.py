@@ -18,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from podcast_scraper import __version__, read_hooks
+from podcast_scraper.db.intents import ScopeTooBroad
 from podcast_scraper.extensions import load_extensions, run_app_configured, run_server_started
 from podcast_scraper.server import app_access_store, app_review_signin, app_roles
 from podcast_scraper.server.app_access import policy_from_env
@@ -758,6 +759,12 @@ def _install_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=503, content={"detail": str(exc)}, headers={"Retry-After": "5"}
         )
+
+    @app.exception_handler(ScopeTooBroad)
+    async def _scope_too_broad(_request: Request, exc: ScopeTooBroad) -> JSONResponse:
+        """A search filter matched more canonicals than a search can scope by: the client's to
+        narrow, where the read it would take passes the statement timeout (plan row 38)."""
+        return JSONResponse(status_code=400, content={"detail": str(exc)})
 
 
 def create_app(
