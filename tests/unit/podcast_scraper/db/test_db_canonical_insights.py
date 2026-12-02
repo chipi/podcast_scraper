@@ -281,10 +281,12 @@ def test_canonicals_are_kept_for_the_published_build_and_the_newest_retired_only
 
 
 def test_canonical_of_counts_the_other_served_episodes_in_one_statement_per_chunk(
-    conn: Connection,  # noqa: F811
+    conn: Connection, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:
     """a's other episodes are b's and c's (two shows); d shares a's item, so it adds none. An
     item unserved after the build drops out of the count at once."""
+    # The statements counted are chunks of the real cap, which PODCAST_TEST_INTENT_CAP lowers.
+    monkeypatch.setattr(intents, "MAX_KEYS", 500)
     _corpus(conn)
     publish_groupings(
         conn, Groupings(payloads={CANONICAL: _doc(_canonical(C1, "a", "a", "b", "c", "d"))})
