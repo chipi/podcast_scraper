@@ -371,9 +371,10 @@ def topic_node_id(label: str) -> str:
     return topic_node_id_from_slug(canonical_topic_slug(label))
 
 
-#: The topic mint's version, recorded by every rows build and index build (CADR-003 decision 9).
-#: 1 was #1933's word-sorted slug; 2 adds :data:`TOPIC_MINT_EXCEPTIONS`; 3 folds accents before the
-#: word split. Changing the mint, its stopwords, its singulariser, its ``max_len`` or the
+#: The topic mint's version (CADR-003 decision 9). CADR-003 has every rows build and index build
+#: record it; none does yet (2026-12-02): nothing reads this but the golden test. 1 was #1933's
+#: word-sorted slug; 2 adds :data:`TOPIC_MINT_EXCEPTIONS`; 3 folds accents before the word split.
+#: Changing the mint, its stopwords, its singulariser, its ``max_len`` or the
 #: exceptions list is a corpus re-id, run through the record framework, and raises this.
 TOPIC_MINT_VERSION = 3
 
