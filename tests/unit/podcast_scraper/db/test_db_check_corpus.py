@@ -719,6 +719,19 @@ BROKEN: list[tuple[str, list[str]]] = [
             + ", ('b', 'published')",
         ],
     ),
+    # The same, with insight:1 shown by jane's quote:2, so the attribution check reads a shown
+    # label (graph._display_name, "the published identity build"): it still fails only this
+    # check, whatever plan the database picks (gates-changed, 2026-12-02).
+    (
+        "one_published_build",
+        [
+            _SHOWN[0].replace("quote:1", "quote:2"),
+            _SHOWN[1],
+            _drop("identity_builds_one_published_idx"),
+            _BUILD.format("identity", "rule_version, state", "'a', 'published'")
+            + ", ('b', 'published')",
+        ],
+    ),
     (
         "one_published_build",
         [

@@ -203,9 +203,13 @@ def _routed(i: Any) -> ColumnElement[bool]:
 def _display_name(canonical_id: Any) -> Any:
     """The published identity build's ``display_name`` of the cluster whose canonical entity is
     ``canonical_id`` (``cluster_id`` is the canonical's entity id), or null: also null where the
-    cluster has no ``display_evidence``, an undecided display (operator, 2026-11-28)."""
+    cluster has no ``display_evidence``, an undecided display (operator, 2026-11-28).
+
+    The build is one row however many are published: a unique index keeps it one, and
+    ``db check-corpus`` runs where that may be broken, where a bare subquery would end every check
+    that reads a label (``one_published_build`` reports it)."""
     published = (
-        select(identity_builds.c.build_id)
+        select(func.max(identity_builds.c.build_id))
         .where(identity_builds.c.state == "published")
         .scalar_subquery()
     )
