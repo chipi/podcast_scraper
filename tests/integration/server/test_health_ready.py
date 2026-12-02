@@ -133,6 +133,24 @@ def test_the_route_serves_the_contract_once_the_probe_has_read(tmp_path: Path) -
     assert body["capabilities"]["api"]["ready"] is True
 
 
+def test_with_an_operator_key_the_route_takes_the_read_key_and_health_stays_open(
+    tmp_path: Path,
+) -> None:
+    """H8: the contract names lease holders and revisions, so it is operator surface (the
+    fleet reads it with the read key derived from the operator key); ``/api/health`` is not."""
+    from podcast_scraper.server.app_operator_guard import derived_read_key
+
+    app = create_app(tmp_path, static_dir=False)
+    app.state.operator_api_key = "operator-secret"
+    client = TestClient(app)
+    assert client.get("/api/health/ready").status_code == 403
+    assert client.get("/api/health").status_code == 200
+    read = {"X-Operator-Key": derived_read_key("operator-secret")}
+    got = client.get("/api/health/ready", headers=read)
+    assert got.status_code == 200
+    assert got.json()["contract"] == "flotilla.health/1"
+
+
 def test_the_metrics_endpoint_carries_the_health_gauges() -> None:
     pytest.importorskip("prometheus_client")
     from prometheus_client import generate_latest

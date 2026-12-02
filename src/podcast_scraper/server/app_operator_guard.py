@@ -53,6 +53,9 @@ _OPERATOR_BASES = (
     # `require_viewer_access` applied and a CREATOR could start it. Not a write-only base: it
     # rebuilds a derived file, so it keeps the legacy network-only posture on a bare deploy.
     "/api/corpus/topic-clusters/rebuild",
+    # The health contract (plan row 37) names components, lease holders and revisions; it is for
+    # the fleet's monitor (the read key), never the public edge (H8). /api/health stays open.
+    "/api/health/ready",
 )
 
 
