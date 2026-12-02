@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator, Optional, Sequence
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection
 
@@ -265,6 +265,27 @@ def register_stored_file(
     if owner_id is None:
         raise LookupError(f"no {owner_kind} {owner}")
     return _register(conn, owner_kind, int(owner_id), role, norm, dict(attrs or {}))
+
+
+def deregister_stored_file(conn: Connection, owner_kind: str, owner: str, role: str) -> int:
+    """Delete the ``corpus.assets`` row of ``(owner_kind, owner, role)``, ``owner`` being the
+    owner's natural key, in ``conn``'s transaction; returns how many rows went (0 or 1). A refresh
+    that turns a person photo or an org logo into a skip lists it (plan row 24, item 7). The file
+    stays under the assets root: nothing serves an unreferenced file. No row, or no owner row, is
+    a no-op (the image may never have been registered). Raises :class:`ValueError` for an
+    unknown owner kind."""
+    if owner_kind not in _OWNERS:
+        raise ValueError(f"no owner kind {owner_kind!r}")
+    _table, id_col, key_col = _OWNERS[owner_kind]
+    return int(
+        conn.execute(
+            delete(assets).where(
+                assets.c.owner_kind == owner_kind,
+                assets.c.owner_id == select(id_col).where(key_col == owner).scalar_subquery(),
+                assets.c.role == role,
+            )
+        ).rowcount
+    )
 
 
 def _link_artwork(conn: Connection, owner_kind: str, owner_id: int, path: str) -> None:

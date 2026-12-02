@@ -678,6 +678,52 @@ def test_the_images_a_run_lists_are_registered_by_its_publish_or_it_fails(
         enrichment_rows.publish_after_run(tmp_path, "episode_note")
 
 
+@pytest.mark.parametrize("registered", [True, False], ids=["registered", "never_registered"])
+def test_an_image_a_refresh_turns_into_a_skip_is_deregistered_by_the_publish(
+    pipeline_db: None,  # noqa: F811
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    registered: bool,
+) -> None:
+    """Database, 2026-12-02: a refresh that turns a person photo or an org logo into a skip lists
+    ``{owner_kind, owner, role, "removed": true}``; the publish drops that row in its transaction
+    and keeps the file. A removal naming no row is a no-op: the photo may never have been
+    registered."""
+    import logging
+
+    _corpus(tmp_path)
+    _imported(url, tmp_path)  # its KG names person:ann
+    assets = tmp_path / "assets"
+    (assets / "person_images").mkdir(parents=True)
+    (assets / "person_images/ann.png").write_bytes(b"ann")
+    monkeypatch.setenv(settings.ENV_ASSETS_ROOT, str(assets))
+    monkeypatch.setenv(corpus_writer.ENV_STRICT, "1")
+    path = tmp_path / _OUT
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def publish(asset: dict[str, Any]) -> str:
+        payload = _note(1)
+        payload["assets"] = [asset]
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        return enrichment_rows.publish_after_run(tmp_path, "episode_note")
+
+    if registered:
+        assert publish(_PHOTO) == "published"
+        assert [a[3] for a in _assets(conn)] == ["person_images/ann.png"]
+    before = _published_build(conn, "episode_note")
+    removed = {k: _PHOTO[k] for k in ("owner_kind", "owner", "role")}
+    with caplog.at_level(logging.INFO, logger=enrichment_rows.__name__):
+        assert publish({**removed, "removed": True}) == "published"
+    assert _assets(conn) == []
+    assert _published_build(conn, "episode_note") not in (None, before)
+    assert (assets / "person_images/ann.png").read_bytes() == b"ann"
+    gone = 1 if registered else 0
+    assert f"episode_note assets: 0 registered, {gone} removed" in caplog.text
+
+
 def _theme_labels(conn: Connection) -> tuple[Any, list[str]]:  # noqa: F811
     build = conn.execute(
         text("SELECT build_id FROM corpus.cluster_builds WHERE state = 'published'")

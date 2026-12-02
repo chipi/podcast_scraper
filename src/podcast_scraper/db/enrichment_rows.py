@@ -253,15 +253,22 @@ def _put_inputs(conn: Connection, enricher_id: str, value: dict[str, Any]) -> No
     )
 
 
-def _register_assets(conn: Connection, enricher_id: str, outputs: Any) -> int:
+def _register_assets(conn: Connection, enricher_id: str, outputs: Any) -> tuple[int, int]:
     """Register the files ``enricher_id``'s envelopes list under ``assets`` (``EnricherResult``'s)
     as ``corpus.assets`` rows, in the publish's transaction: they land with the build or not at
     all. An entry that cannot be registered (no assets root, no stored file, no owner row, a path
     outside the stores, a malformed entry) raises :class:`AssetNotRegistered`, which fails the
-    publish: the envelope names a file the build would serve and the corpus does not hold."""
-    from podcast_scraper.db.importers.corpus_assets import AssetsRootUnset, register_stored_file
+    publish: the envelope names a file the build would serve and the corpus does not hold. An
+    entry with ``"removed": true`` (a refresh turned the image into a skip) deletes its row
+    instead, keeping the file; one naming no row removes nothing. Returns how many were
+    registered and removed."""
+    from podcast_scraper.db.importers.corpus_assets import (
+        AssetsRootUnset,
+        deregister_stored_file,
+        register_stored_file,
+    )
 
-    registered = 0
+    registered = removed = 0
     for relpath, env in sorted(outputs.envelopes.items()):
         if not isinstance(env, dict) or env.get("enricher_id") != enricher_id:
             continue
@@ -271,6 +278,11 @@ def _register_assets(conn: Connection, enricher_id: str, outputs: Any) -> int:
             try:
                 if not isinstance(entry, dict):
                     raise TypeError(f"an asset entry is not a map: {entry!r}")
+                if entry.get("removed") is True:
+                    removed += deregister_stored_file(
+                        conn, str(entry["owner_kind"]), str(entry["owner"]), str(entry["role"])
+                    )
+                    continue
                 register_stored_file(
                     conn,
                     str(entry["owner_kind"]),
@@ -292,7 +304,7 @@ def _register_assets(conn: Connection, enricher_id: str, outputs: Any) -> int:
                     f" ({entry.get('path') if isinstance(entry, dict) else entry}): {exc}"
                 ) from exc
             registered += 1
-    return registered
+    return registered, removed
 
 
 def _carried(conn: Connection, enricher_id: str, run: RunOutputs) -> dict[str, Any]:
@@ -398,7 +410,13 @@ def _publish(
             written = publish_enrichments(conn, outputs, enricher_id)
             if written.build_id is not None:
                 _write_inputs(conn, enricher_id, written.build_id, outputs)
-                _register_assets(conn, enricher_id, outputs)
+                registered, removed = _register_assets(conn, enricher_id, outputs)
+                logger.info(
+                    "enrichment rows: %s assets: %d registered, %d removed",
+                    enricher_id,
+                    registered,
+                    removed,
+                )
             logger.info("enrichment rows: %s published %s", enricher_id, written)
             # Over rows the groupings are only ever the run's: the dir is never read, and a run
             # that hands none leaves the published cluster build (every theme) as it is.
