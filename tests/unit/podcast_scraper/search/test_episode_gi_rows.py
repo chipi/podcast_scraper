@@ -332,3 +332,45 @@ def test_the_search_filters_prefetch_the_candidates_gi(
         collect_cap=10,
     )
     assert asked == [["item:2", "item:1"]]
+
+
+def test_served_from_rows_the_insight_scopes_read_rows_with_the_corpus_dir_empty(
+    conn: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """Plan row 22, the Search family: the speaker and topic scopes' GI (the result filters' scopes,
+    the visibility rule and the SQL prefilter) come from rows through ``cached_episode_gi_paths``,
+    with the corpus dir empty and the file map never asked for."""
+    from podcast_scraper import perf_cache
+    from podcast_scraper.db import engines
+    from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+    from podcast_scraper.server import catalog_cache, kg_index
+
+    episode, _ = _corpus(conn)
+
+    @contextmanager
+    def hold(_engine: Any = None) -> Iterator[Connection]:
+        yield conn
+
+    def refuse(*_a: Any) -> Any:
+        raise AssertionError("served from rows, the GI file map was asked for")
+
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(engines, "corpus_ro_engine", lambda: None)
+    monkeypatch.setattr(engines, "read_connection", hold)
+    monkeypatch.setattr(catalog_cache, "catalog_token", lambda: "token")
+    monkeypatch.setattr(kg_index, "served_entity_id_map", lambda _types: dict(ID_MAP))
+    monkeypatch.setattr(corpus_search, "merged_episode_gi_paths", refuse)
+    perf_cache.clear()
+    try:
+        scopes = {s.insight_id: s for s in corpus_search._cached_insight_scopes(tmp_path)}
+        assert (scopes["insight:a"].visible, scopes["insight:b"].visible) == (True, False)
+        assert "person:countess" in scopes["insight:a"].speakers
+        visible = corpus_search._visible_insights(tmp_path)
+        assert (episode, "insight:a") in visible and (episode, "insight:b") not in visible
+        scope = corpus_search._tier_scope(tmp_path, speaker=None, topic="model tuning")
+        assert scope is not None
+        assert scope["insight"] == {"episode_id__in": [episode], "source_id__in": ["insight:a"]}
+        assert list(tmp_path.iterdir()) == []
+    finally:
+        perf_cache.clear()
+        conn.rollback()
