@@ -20,18 +20,17 @@ from pathlib import Path
 from typing import Any, Literal, Mapping, Sequence
 
 from podcast_scraper import perf_cache, read_hooks
-from podcast_scraper.search.groupings import (
+from podcast_scraper.search.groupings import STORYLINES_REL, TOPIC_CLUSTERS_FILENAME
+from podcast_scraper.search.groupings_served import (
     storyline_anchors,
     storyline_lifecycle,
     storyline_map_by_topic,
     storyline_member_lift,
     storyline_siblings_by_topic,
-    STORYLINES_REL,
     theme_map_by_topic,
     theme_siblings_by_topic,
     top_storylines_by_member_count,
     top_themes_by_member_count,
-    TOPIC_CLUSTERS_FILENAME,
 )
 from podcast_scraper.server.app_umbrellas import umbrella_tokens
 from podcast_scraper.server.catalog_cache import cached_catalog
