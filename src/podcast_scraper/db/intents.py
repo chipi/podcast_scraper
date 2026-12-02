@@ -3480,6 +3480,84 @@ def insight_scope_matches(
     return out
 
 
+def shown_quote_speakers(conn: Connection) -> dict[str, str]:
+    """Each speaker a shown quote of a shown insight names, over the items with GI that search
+    serves (:data:`GI_CONTENT_TYPES`, served): the canonical's id and :func:`shown_label`, or ""
+    with none. These are the Person nodes ``gi_artifacts_from_rows`` gives a ``SPOKEN_BY`` edge
+    (a raw diarization label is no speaker, :func:`_attribute`), read without the GI: the corpus
+    graph's host facts ask only who speaks. One statement."""
+    i, c = insights.alias("i"), content_items.alias("c")
+    ev, sup = evidence.alias("ev"), insight_support.alias("sup")
+    spk, canon = entities.alias("spk"), entities.alias("canon")
+    statement = (
+        select(canon.c.natural_id, _shown_label_of(canon))
+        .distinct()
+        .select_from(
+            i.join(c, c.c.item_id == i.c.item_id)
+            .join(sup, sup.c.insight_id == i.c.insight_id)
+            .join(ev, ev.c.evidence_id == sup.c.evidence_id)
+            .join(spk, spk.c.entity_id == ev.c.speaker_id)
+            .join(canon, canon.c.entity_id == spk.c.canonical_id)
+        )
+        .where(
+            _insight_ok(i),
+            _quote_ok(ev),
+            c.c.has_gi,
+            _served(c),
+            c.c.content_type.in_(GI_CONTENT_TYPES),
+        )
+    )
+    return {
+        str(natural_id): label or ""
+        for natural_id, label in conn.execute(statement)
+        if not is_raw_speaker_label(label)
+    }
+
+
+def entity_scope_items(
+    conn: Connection,
+    natural_ids: Collection[str],
+    *,
+    content_types: Collection[str],
+    limit: int,
+    gi_types: Collection[str] = (),
+) -> tuple[list[int], bool]:
+    """The served items of ``content_types``, and those of ``gi_types`` with GI, that name any of
+    these entities' canonical groups, newest first (``published_at``, then item id), at most
+    ``limit``, and whether more exist: the items a graph of them reads. An item names an
+    entity by a KG link (``item_entities``), a role (``person_roles``), an insight's mention
+    (``insight_mentions``) or a quote's speaker (``evidence``): each holds pairs no other one does
+    (on the prod snapshot, 829 bylines, 197 speakers and 138 hosts have no ``item_entities`` row).
+    One statement."""
+    keys = sorted({str(n) for n in natural_ids})
+    if not keys:
+        return [], False
+    seeds = select(entities.c.canonical_id).where(entities.c.natural_id.in_(keys))
+    members = select(entities.c.entity_id).where(entities.c.canonical_id.in_(seeds))
+    naming = union(
+        select(item_entities.c.item_id).where(item_entities.c.entity_id.in_(members)),
+        select(person_roles.c.item_id).where(person_roles.c.person_id.in_(members)),
+        select(insight_mentions.c.item_id).where(insight_mentions.c.entity_id.in_(members)),
+        select(evidence.c.item_id).where(evidence.c.speaker_id.in_(members)),
+    ).subquery("naming")
+    c = content_items
+    rows = conn.execute(
+        select(c.c.item_id)
+        .where(
+            c.c.item_id.in_(select(naming.c.item_id)),
+            _served(c),
+            or_(
+                c.c.content_type.in_(sorted(content_types)),
+                and_(c.c.has_gi, c.c.content_type.in_(sorted(gi_types))),
+            ),
+        )
+        .order_by(c.c.published_at.desc().nulls_last(), c.c.item_id.desc())
+        .limit(limit + 1)
+    ).scalars()
+    found = [int(i) for i in rows]
+    return found[:limit], len(found) > limit
+
+
 def undecided_canonicals(conn: Connection) -> set[str]:
     """The written ids of the canonical entities whose cluster in the published identity build has
     an undecided display: no ``display_evidence`` (``{}``, the identity writer's marker), which

@@ -1,0 +1,83 @@
+"""``intents.shown_quote_speakers`` is the speakers the served GI graph names, in one statement.
+
+The oracle is the GI graph of every served item with GI, built from rows as Common's
+``graph_artifacts`` hook builds it (``gi_artifacts_from_rows`` over ``catalog_items``): each Person
+node a ``SPOKEN_BY`` edge reaches, with its name. The corpus graph's host facts read the
+statement in place of those docs, so a speaker is one the graph would have, and no other."""
+
+from __future__ import annotations
+
+from typing import Dict
+
+from sqlalchemy import event
+from sqlalchemy.engine import Connection
+
+from podcast_scraper.db import intents
+from podcast_scraper.db.artifacts_from_rows import gi_artifacts_from_rows
+from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
+    _document,
+    _item,
+    _source,
+    conn,
+    url,
+)
+from tests.unit.podcast_scraper.db.test_db_intents import _insight, _quote, _typed
+from tests.unit.podcast_scraper.search.test_insight_scope_prefilter import _fixture
+
+
+def _graph_speakers(conn: Connection) -> Dict[str, str]:  # noqa: F811
+    ids = sorted(
+        i["item_id"] for i in intents.catalog_items(conn, intents.GI_CONTENT_TYPES) if i["has_gi"]
+    )
+    out: Dict[str, str] = {}
+    for doc in gi_artifacts_from_rows(conn, ids).values():
+        names = {n["id"]: n["properties"]["name"] for n in doc["nodes"] if n["type"] == "Person"}
+        for edge in doc["edges"]:
+            if edge["type"] == "SPOKEN_BY":
+                out[edge["to"]] = names[edge["to"]]
+    return out
+
+
+def test_the_speakers_are_the_served_gi_graphs_in_one_statement(
+    conn: Connection,  # noqa: F811
+) -> None:
+    _fixture(conn)
+    other = _source(conn, "source:b")
+    # Speakers the graph does not have: only on an unserved item, only on a hidden insight, only
+    # under a raw label; and one with no shown label, whom the graph names "".
+    grace = _typed(conn, "person:grace-hopper", "person", "Grace Hopper")
+    alan = _typed(conn, "person:alan-turing", "person", "Alan Turing")
+    raw = _typed(conn, "person:speaker-09", "person", "SPEAKER_09")
+    blank = _typed(conn, "person:blank", "person", "")
+    gone = _item(conn, other, "9", served=0, has_gi=True)
+    dg = _document(conn, gone)
+    _quote(conn, gone, dg, "g-1", _insight(conn, gone, dg, "g1", 1), 1, speaker_id=grace)
+    shown = _item(conn, other, "10", has_gi=True)
+    ds = _document(conn, shown)
+    _quote(
+        conn,
+        shown,
+        ds,
+        "h-1",
+        _insight(conn, shown, ds, "h1", 1, visible=False),
+        1,
+        speaker_id=alan,
+    )
+    _quote(conn, shown, ds, "h-2", _insight(conn, shown, ds, "h2", 2), 1, speaker_id=raw)
+    _quote(conn, shown, ds, "h-3", _insight(conn, shown, ds, "h3", 3), 1, speaker_id=blank)
+
+    expected = _graph_speakers(conn)
+    assert "person:blank" in expected
+    assert not {"person:grace-hopper", "person:alan-turing", "person:speaker-09"} & set(expected)
+
+    statements = []
+
+    def count(*args: object) -> None:
+        statements.append(args[2])
+
+    event.listen(conn, "before_cursor_execute", count)
+    try:
+        assert intents.shown_quote_speakers(conn) == expected
+    finally:
+        event.remove(conn, "before_cursor_execute", count)
+    assert len(statements) == 1

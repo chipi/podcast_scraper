@@ -1,0 +1,306 @@
+"""Served from rows, the corpus graph over the items that name some entities (plan row 49, item 1).
+
+``get_corpus_graph`` builds every served item's KG and GI into one graph and holds it per process:
+on the prod snapshot 18 s after a 24 s GI read, 551,096 nodes and 3.2 GB. A question about one
+person, topic or show reads a few hundred of those items. :func:`scoped_corpus_graph` builds the
+graph of the served items naming the entities (``intents.entity_scope_items``), newest first and at
+most ``max_items``, and builds it per call: nothing is held but the corpus-wide inputs below.
+
+Host reconciliation (``CorpusGraph._reconcile_feed_hosts``) cannot run on those items alone. A
+person's ``role`` is the last item's in catalog order over the whole corpus, a host is demoted when
+they speak nowhere in the corpus, and an unnamed voice merges only when all its episodes are under
+one show. So it runs once per corpus token on a graph of every item's people, episodes and shows
+and of who speaks (:func:`host_facts`), unchanged, and a scoped graph takes its outcome
+(:class:`HostFacts`) for the people it holds. The facts are built off the request path: the first
+build is single-flight, and after a corpus write a request is served the last facts while the
+background builder builds the new ones (``perf_cache.get_or_compute``'s ``stale_ok``).
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, FrozenSet, Iterable, Iterator, Mapping, Optional, Sequence, Set, Tuple
+
+from podcast_scraper import read_hooks
+from podcast_scraper.graph_id_utils import strip_layer_prefixes
+from podcast_scraper.search.corpus_graph import _normalize_type, CorpusGraph
+
+logger = logging.getLogger(__name__)
+
+#: Served items a scoped graph holds at most; more are left out, newest kept, and the caller is
+#: told (the second value :func:`scoped_corpus_graph` returns). On the dry0066 database
+#: no subject reaches it: the widest, a person in 209 items, builds 23,726 nodes in 2.2-2.8 s at
+#: a 352 MB process peak. The cap bounds what a growing corpus can make one request build.
+DEFAULT_MAX_ITEMS = 500
+#: Items whose KG rows :func:`host_facts` reads per round, so every item's KG is never held at once.
+HOST_FACTS_CHUNK = 500
+
+_HOST_NODE_TYPES = frozenset({"person", "episode", "podcast"})
+_HOST_EDGE_TYPES = frozenset({"MENTIONS", "HAS_EPISODE"})
+_FACTS_NS = "graph_host_facts"
+_INPUTS_NS = "graph_scope_inputs"
+
+
+@dataclass(frozen=True)
+class HostFacts:
+    """What host reconciliation over the whole corpus gives the people it touches: each person's
+    ``role`` once it ran (``mentioned`` for a demoted host), the demoted hosts, the unnamed voices
+    merged into a named host with that host's name, and the recurring-host notes."""
+
+    roles: Mapping[str, str]
+    demoted: FrozenSet[str]
+    merges: Mapping[str, str]
+    names: Mapping[str, str]
+    notes: Mapping[str, str]
+
+
+class _HostGraph(CorpusGraph):
+    """The people, episodes and shows of every item, speech known by :attr:`speakers`: all that
+    ``_reconcile_feed_hosts`` reads. The merge it decides is recorded, not rebuilt."""
+
+    def __init__(self, identity_map: Optional[Dict[str, str]]) -> None:
+        super().__init__(identity_map=identity_map)
+        self.speakers: Set[str] = set()
+        self.merges: Dict[str, str] = {}
+
+    def _person_has_speech(self, person_id: str) -> bool:
+        return person_id in self.speakers
+
+    def _apply_identity_map(self, extra_map: Dict[str, str]) -> None:
+        self.merges.update(extra_map)
+
+
+def _host_view(artifact: Dict[str, Any]) -> Dict[str, Any]:
+    nodes = [
+        n
+        for n in artifact.get("nodes") or []
+        if _normalize_type(strip_layer_prefixes(str(n.get("id"))), n.get("type"))
+        in _HOST_NODE_TYPES
+    ]
+    kept = {str(n.get("id")) for n in nodes}
+    edges = [
+        e
+        for e in artifact.get("edges") or []
+        if e.get("type") in _HOST_EDGE_TYPES
+        and str(e.get("from")) in kept
+        and str(e.get("to")) in kept
+    ]
+    return {"nodes": nodes, "edges": edges}
+
+
+def host_facts_of(
+    kg: Iterable[Dict[str, Any]],
+    speakers: Mapping[str, str],
+    identity_map: Optional[Dict[str, str]],
+) -> HostFacts:
+    """:class:`HostFacts` of a corpus whose items' KG (read views, in catalog order) are ``kg``
+    and whose GI speakers are ``speakers`` (id to name, ``intents.shown_quote_speakers``): the
+    people, episodes and shows of each KG, then each speaker's GI node, reconciled as
+    :meth:`CorpusGraph.build` reconciles the whole graph. ``kg`` is read once, as it comes."""
+    graph = _HostGraph(identity_map)
+    for artifact in kg:
+        graph._ingest(_host_view(artifact), "kg")
+    # After every KG, as the GI layer is: a speaker's GI node names them.
+    graph._ingest(
+        {
+            "nodes": [
+                {"id": pid, "type": "Person", "properties": {"name": name}}
+                for pid, name in speakers.items()
+            ]
+        },
+        "gi",
+    )
+    graph.speakers = {graph._canon(strip_layer_prefixes(pid)) for pid in speakers}
+    graph._reconcile_feed_hosts()
+    nodes = graph._nodes
+    return HostFacts(
+        roles={
+            nid: str(n.payload["role"])
+            for nid, n in nodes.items()
+            if n.type == "person" and "role" in n.payload
+        },
+        demoted=frozenset(nid for nid, n in nodes.items() if n.payload.get("host_demoted_reason")),
+        merges=dict(graph.merges),
+        names={
+            target: str(nodes[target].payload.get("name") or "")
+            for target in set(graph.merges.values())
+            if target in nodes
+        },
+        notes={
+            nid: str(n.payload["recurring_host_note"])
+            for nid, n in nodes.items()
+            if n.payload.get("recurring_host_note")
+        },
+    )
+
+
+def _build_host_facts(root: Path) -> HostFacts:
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.kg.corpus import kg_read_view
+    from podcast_scraper.server.catalog_cache import cached_catalog
+    from podcast_scraper.utils.memory import release_freed_memory
+
+    identity_map, _people, _spellings = _scope_inputs(root)
+    ids = [r.item_id for r in cached_catalog(root) if r.item_id is not None]
+    with read_connection(corpus_ro_engine()) as conn:
+        speakers = intents.shown_quote_speakers(conn) if read_hooks.has_graph_layers() else {}
+
+        def kg() -> Iterator[Dict[str, Any]]:
+            for start in range(0, len(ids), HOST_FACTS_CHUNK):
+                chunk = ids[start : start + HOST_FACTS_CHUNK]
+                built = kg_artifacts_from_rows(conn, chunk)
+                yield from (kg_read_view(built[i]) for i in chunk if i in built)
+
+        facts = host_facts_of(kg(), speakers, identity_map)
+    release_freed_memory()
+    return facts
+
+
+def host_facts(root: Path) -> HostFacts:
+    """:class:`HostFacts` of the corpus at ``root``, per corpus token: the first build waits
+    (single-flight), a later token serves the last facts while the background builder builds."""
+    from podcast_scraper import perf_cache
+
+    root = Path(root)
+    facts: HostFacts = perf_cache.get_or_compute(
+        _FACTS_NS,
+        str(root.resolve()),
+        perf_cache.corpus_mtime(root),
+        lambda: _build_host_facts(root),
+        stale_ok=True,
+    )
+    return facts
+
+
+def _scope_inputs(root: Path) -> Tuple[Dict[str, str], Any, Dict[str, Tuple[str, str]]]:
+    """The corpus-wide inputs every graph build reads, per corpus token: the identity map, the
+    person display and the topic spellings (``get_corpus_graph`` reads the same three)."""
+    from podcast_scraper import perf_cache
+    from podcast_scraper.identity.display import person_display
+    from podcast_scraper.search.corpus_graph import _topic_spellings_from_rows
+
+    def build() -> Tuple[Dict[str, str], Any, Dict[str, Tuple[str, str]]]:
+        return (
+            read_hooks.entity_id_map(root),
+            person_display(root),
+            _topic_spellings_from_rows(),
+        )
+
+    inputs: Tuple[Dict[str, str], Any, Dict[str, Tuple[str, str]]] = perf_cache.get_or_compute(
+        _INPUTS_NS, str(Path(root).resolve()), perf_cache.corpus_mtime(root), build, stale_ok=True
+    )
+    return inputs
+
+
+def _apply_host_facts(graph: CorpusGraph, facts: HostFacts) -> None:
+    """What ``_reconcile_feed_hosts`` over the whole corpus did to the people ``graph`` holds."""
+    for nid, node in graph._nodes.items():
+        if node.type != "person":
+            continue
+        if nid in facts.roles:
+            node.payload["role"] = facts.roles[nid]
+        if nid in facts.demoted:
+            node.payload["host_demoted_reason"] = "no attributed speech (metadata-only, #1169)"
+        if nid in facts.notes:
+            node.payload["recurring_host_note"] = facts.notes[nid]
+    merges = {v: t for v, t in facts.merges.items() if v in graph._nodes}
+    if not merges:
+        return
+    absent = {t for t in merges.values() if t not in graph._nodes}
+    graph._apply_identity_map(merges)
+    for target in absent:
+        graph._nodes[target].payload["name"] = facts.names.get(target, "")
+
+
+def assemble(
+    kg: Iterable[Dict[str, Any]],
+    gi: Iterable[Dict[str, Any]],
+    *,
+    identity_map: Optional[Dict[str, str]],
+    people: Any,
+    topic_spellings: Mapping[str, Tuple[str, str]],
+    derive_speaker_links: bool,
+    facts: Optional[HostFacts],
+) -> CorpusGraph:
+    """The graph of these items' KG then GI (read views), as :meth:`CorpusGraph.build` builds
+    it, with ``facts`` (the whole corpus's host reconciliation) in place of its own."""
+    graph = CorpusGraph(identity_map=identity_map, people=people)
+    for artifact in kg:
+        graph._ingest(artifact, "kg")
+    for artifact in gi:
+        graph._ingest(artifact, "gi")
+    if derive_speaker_links:
+        graph._derive_speaker_links()
+    if facts is not None:
+        _apply_host_facts(graph, facts)
+    graph._spell_topics(topic_spellings)
+    graph._spell_people()
+    return graph
+
+
+def scoped_corpus_graph(
+    root: Path,
+    *,
+    entity_ids: Sequence[str],
+    max_items: int = DEFAULT_MAX_ITEMS,
+    derive_speaker_links: bool = False,
+    reconcile_hosts: bool = False,
+) -> Tuple[CorpusGraph, bool]:
+    """The corpus graph over the served items naming ``entity_ids`` (each one's canonical group),
+    the newest ``max_items`` of them, and whether more were left out. Served from rows only.
+
+    Built as :meth:`CorpusGraph.build` builds the whole graph, over those items: each one's KG in
+    catalog order, then its GI (when a stage owns the GI layer) in item id order, as Common's hook
+    reads them, so a node is what the whole graph makes of the same items. ``reconcile_hosts``
+    applies :func:`host_facts`, the whole corpus's reconciliation, in place of the graph's own."""
+    from podcast_scraper.content_types import PODCAST_ONLY
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.artifacts_from_rows import (
+        gi_artifacts_from_rows,
+        kg_artifacts_from_rows,
+    )
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.grounded_insights_view import gi_read_view
+    from podcast_scraper.kg.corpus import kg_read_view
+    from podcast_scraper.server.catalog_cache import cached_catalog
+
+    root = Path(root)
+    identity_map, people, spellings = _scope_inputs(root)
+    facts = host_facts(root) if reconcile_hosts else None
+    layers = read_hooks.has_graph_layers()
+    with read_connection(corpus_ro_engine()) as conn:
+        scope, truncated = intents.entity_scope_items(
+            conn,
+            entity_ids,
+            content_types=PODCAST_ONLY,
+            gi_types=intents.GI_CONTENT_TYPES if layers else (),
+            limit=max_items,
+        )
+        in_scope = set(scope)
+        kg_ids = [r.item_id for r in cached_catalog(root) if r.item_id in in_scope]
+        kg = kg_artifacts_from_rows(conn, kg_ids)
+        gi = gi_artifacts_from_rows(conn, sorted(in_scope)) if layers else {}
+    graph = assemble(
+        [kg_read_view(kg[i]) for i in kg_ids if i in kg],
+        [gi_read_view(gi[i]) for i in sorted(gi)],
+        identity_map=identity_map,
+        people=people,
+        topic_spellings=spellings,
+        derive_speaker_links=derive_speaker_links,
+        facts=facts,
+    )
+    return graph, truncated
+
+
+__all__ = [
+    "DEFAULT_MAX_ITEMS",
+    "HostFacts",
+    "assemble",
+    "host_facts",
+    "host_facts_of",
+    "scoped_corpus_graph",
+]
