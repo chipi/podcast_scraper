@@ -24,11 +24,12 @@ import uuid
 from abc import abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional, Set, Tuple
+from typing import Any, Callable, Mapping, Optional, Sequence, Set, Tuple, Union
 
 from sqlalchemy import (
     and_,
     delete,
+    ForeignKeyConstraint,
     func,
     insert,
     select,
@@ -100,9 +101,16 @@ class UndoRefused(RuntimeError):
 class PlanStopped(outcome_hook.HookStopped):
     """The plan differs from the clone's and no accept file names the difference (exit 4)."""
 
-    def __init__(self, message: str, diff: list[dict[str, Any]]) -> None:
+    def __init__(
+        self,
+        message: str,
+        diff: list[dict[str, Any]],
+        inputs: Optional[dict[str, dict[str, str]]] = None,
+    ) -> None:
         super().__init__(message)
         self.diff = diff
+        # The per-key map this run computed for each differing row; the shipped plan holds a hash.
+        self.inputs = inputs or {}
 
 
 @dataclass
@@ -175,14 +183,6 @@ def _has_natural_key(table: Table) -> bool:
     return found
 
 
-def _plan_name(table: Table, key: Mapping[str, Any], state: Optional[Mapping[str, Any]]) -> str:
-    """A row's name in the plan: ``<table>:["<natural_id>"]`` where its table has that natural
-    key, so two imports that drew other surrogate ids name it alike; else :func:`_row_name`."""
-    if state is not None and state.get(_NATURAL) is not None and _has_natural_key(table):
-        return f"{table.name}:" + json.dumps([state[_NATURAL]], separators=(",", ":"), default=str)
-    return _row_name(table, key)
-
-
 #: Server-side functions whose value is the moment of the write, not anything the corpus holds.
 CLOCKS = (
     "now",
@@ -192,6 +192,16 @@ CLOCKS = (
     "transaction_timestamp",
     "localtimestamp",
 )
+#: Server-side functions whose value is drawn at random on write (``identity_changes.decision_id``).
+RANDOM = ("gen_random_uuid", "uuid_generate_v4")
+#: Columns an importer stamps from its own clock as it publishes a build (``func.now()`` in its
+#: statement, not a default the schema shows): two imports of one corpus differ in them alone.
+IMPORT_STAMPED: dict[str, Tuple[str, ...]] = {
+    "cluster_builds": ("published_at",),
+    "enrichment_builds": ("published_at",),
+    "identity_builds": ("published_at",),
+    "projection_builds": ("published_at",),
+}
 _WRITE_SETS: dict[str, frozenset[str]] = {}
 
 
@@ -199,22 +209,218 @@ def _stamped_on_write(column: Any) -> bool:
     if column.onupdate is not None or column.server_onupdate is not None:
         return True
     arg = getattr(column.server_default, "arg", None)
+    stamps = CLOCKS + RANDOM
     if isinstance(arg, sql_functions.FunctionElement):
-        return str(arg.name).lower() in CLOCKS
-    return arg is not None and any(clock in str(arg).lower() for clock in CLOCKS)
+        return str(arg.name).lower() in stamps
+    return arg is not None and any(stamp in str(arg).lower() for stamp in stamps)
 
 
 def write_set(table: Table) -> frozenset[str]:
-    """The columns the database stamps on write (a clock server default, an ``onupdate``), read
-    from the schema: a plan's input hash leaves them out, as two imports of one corpus differ in
-    them and in nothing the corpus holds (dry0066, 2026-12-02). Receipts keep them: undo restores
-    the whole row."""
+    """The columns stamped on write (a clock or random server default, an ``onupdate``, read from
+    the schema; :data:`IMPORT_STAMPED`): a plan's input hash leaves them out, as two imports of one
+    corpus differ in them and in nothing the corpus holds (dry0066, 2026-12-02). Receipts keep
+    them: undo restores the whole row."""
     found = _WRITE_SETS.get(table.fullname)
     if found is None:
         found = _WRITE_SETS[table.fullname] = frozenset(
             c.name for c in table.columns if _stamped_on_write(c)
-        )
+        ) | frozenset(IMPORT_STAMPED.get(table.name, ()))
     return found
+
+
+#: Integer columns that name a row with no foreign key to say so: the table they name, or the
+#: column whose value names it (``assets``' owner, by ``owner_kind``).
+REFERENCES: dict[Tuple[str, str], Union[str, Tuple[str, Mapping[str, str]]]] = {
+    ("assets", "owner_id"): (
+        "owner_kind",
+        {"item": "content_items", "source": "sources", "entity": "entities"},
+    ),
+    ("identity_clusters", "cluster_id"): "entities",
+}
+
+
+@dataclass(frozen=True)
+class _Link:
+    """A reference out of a row: its columns, and the table and columns they name. ``via`` is a
+    :data:`REFERENCES` entry whose table another column of the row names."""
+
+    columns: Tuple[str, ...]
+    table: Optional[str]
+    referred: Tuple[str, ...] = ()
+    via: Optional[Tuple[str, Tuple[Tuple[str, str], ...]]] = None
+
+    @property
+    def label(self) -> str:
+        to = self.table or "|".join(sorted(t for _k, t in (self.via or ("", ()))[1]))
+        return ",".join(self.columns) + "->" + to
+
+    def target(self, state: Mapping[str, Any]) -> Optional[Tuple[Table, dict[str, Any]]]:
+        values = [state.get(c) for c in self.columns]
+        if any(v is None for v in values):
+            return None
+        name = self.table
+        if self.via is not None:
+            name = dict(self.via[1]).get(str(state.get(self.via[0])))
+            if name is None:
+                raise RowsRefused(
+                    f"{self.label}: no table for {self.via[0]} {state.get(self.via[0])}"
+                )
+        t = _table(name or "")
+        referred = self.referred or tuple(c.name for c in t.primary_key.columns)
+        return t, dict(zip(referred, values))
+
+
+@dataclass(frozen=True)
+class _Shape:
+    """What naming a table's rows needs, read from the schema once."""
+
+    surrogate: frozenset[str]  # its serial id and its write set
+    links: Tuple[_Link, ...]
+    linked: frozenset[str]
+    natural: bool
+    uniques: Tuple[Tuple[str, ...], ...]
+    pk: Tuple[str, ...]
+
+
+_SHAPES: dict[str, _Shape] = {}
+
+
+def _shape(t: Table) -> _Shape:
+    found = _SHAPES.get(t.fullname)
+    if found is not None:
+        return found
+    links = [
+        _Link(
+            tuple(e.parent.name for e in fk.elements),
+            fk.referred_table.name,
+            tuple(e.column.name for e in fk.elements),
+        )
+        for fk in t.constraints
+        if isinstance(fk, ForeignKeyConstraint)
+    ]
+    for (table, column), to in REFERENCES.items():
+        if table == t.name:
+            if isinstance(to, str):
+                links.append(_Link((column,), to))
+            else:
+                links.append(_Link((column,), None, (), (to[0], tuple(sorted(to[1].items())))))
+    links.sort(key=lambda link: (link.columns, link.label))
+    serial = {t.autoincrement_column.name} if t.autoincrement_column is not None else set()
+    surrogate = frozenset(serial) | write_set(t)
+    own = {c for link in links if link.table == t.name for c in link.columns}
+    uniques = sorted(
+        tuple(c.name for c in u.columns)
+        for u in t.constraints
+        if isinstance(u, UniqueConstraint) and not ({c.name for c in u.columns} & (surrogate | own))
+    )
+    found = _SHAPES[t.fullname] = _Shape(
+        surrogate=surrogate,
+        links=tuple(links),
+        linked=frozenset(c for link in links for c in link.columns),
+        natural=_has_natural_key(t),
+        uniques=tuple(uniques),
+        pk=tuple(c.name for c in t.primary_key.columns),
+    )
+    return found
+
+
+def _cache_key(t: Table, key: Mapping[str, Any]) -> Tuple[str, str]:
+    return t.name, json.dumps(sorted(key.items()), separators=(",", ":"), default=str)
+
+
+class _Names:
+    """Rows named by what the corpus holds, not by the surrogate ids an import drew, so a plan is
+    the same on two imports of one corpus whatever their sequences stood at: a row by its
+    ``natural_id``; else by its first unique key whose values are all set, else by its primary key
+    when no column of it is a serial id or stamped on write, each with a reference in it given as
+    the referenced row's name; else by the sha256 of its :meth:`content`. Cached for the run; a
+    table with a natural key is loaded whole the first time a reference names one of its rows."""
+
+    def __init__(self, conn: Connection) -> None:
+        self.conn = conn
+        self._refs: dict[Tuple[str, str], Any] = {}
+        self._loaded: Set[str] = set()
+        self._naming: Set[Tuple[str, str]] = set()
+
+    def plan_name(
+        self, t: Table, key: Mapping[str, Any], state: Optional[Mapping[str, Any]]
+    ) -> str:
+        """``<table>:<the row's name, a JSON list>``; :func:`_row_name` with no state."""
+        if state is None:
+            return _row_name(t, key)
+        ref = self.ref(t, state)
+        return f"{t.name}:" + json.dumps(
+            ref if isinstance(ref, list) else [ref], separators=(",", ":"), default=str
+        )
+
+    def content(self, t: Table, state: Mapping[str, Any]) -> dict[str, Any]:
+        """The row as an input hashes it: less its serial id, its write set and every column a
+        reference holds, with each reference's target named instead."""
+        shape = _shape(t)
+        out = {k: v for k, v in state.items() if k not in shape.surrogate and k not in shape.linked}
+        for link in shape.links:
+            out[link.label] = self._target(link, state)
+        return out
+
+    def ref(self, t: Table, state: Mapping[str, Any]) -> Any:
+        shape = _shape(t)
+        if shape.natural and state.get(_NATURAL) is not None:
+            return state[_NATURAL]
+        for cols in shape.uniques:
+            if all(state.get(c) is not None for c in cols):
+                return self._key(t, shape, cols, state)
+        if not set(shape.pk) & shape.surrogate:
+            return self._key(t, shape, shape.pk, state)
+        return _sha(self.content(t, state))
+
+    def _key(
+        self, t: Table, shape: _Shape, cols: Sequence[str], state: Mapping[str, Any]
+    ) -> list[Any]:
+        """The values of ``cols`` in order; a reference among them given once, as its target's
+        name, where its first column stands."""
+        out: list[Any] = []
+        done: Set[_Link] = set()
+        for c in cols:
+            links = [k for k in shape.links if c in k.columns and k.table != t.name]
+            if not links:
+                out.append(state.get(c))
+                continue
+            for link in links:
+                if link not in done:
+                    done.add(link)
+                    out.append(self._target(link, state))
+        return out
+
+    def _target(self, link: _Link, state: Mapping[str, Any]) -> Any:
+        got = link.target(state)
+        if got is None:
+            return None
+        t, key = got
+        at = _cache_key(t, key)
+        if at in self._refs:
+            return self._refs[at]
+        shape = _shape(t)
+        if shape.natural and t.name not in self._loaded and set(key) == set(shape.pk):
+            self._load(t, shape)
+            if at in self._refs:
+                return self._refs[at]
+        if at in self._naming:
+            raise RowsRefused(f"{t.name} {key}: its name refers back to itself")
+        self._naming.add(at)
+        try:
+            row = self.conn.execute(
+                select(func.to_jsonb(t.table_valued())).select_from(t).where(_where(t, key))
+            ).scalar_one_or_none()
+            ref = None if row is None else self.ref(t, row)
+        finally:
+            self._naming.discard(at)
+        self._refs[at] = ref
+        return ref
+
+    def _load(self, t: Table, shape: _Shape) -> None:
+        self._loaded.add(t.name)
+        for row in self.conn.execute(select(*(t.c[n] for n in shape.pk), t.c[_NATURAL])):
+            self._refs[_cache_key(t, dict(zip(shape.pk, row[:-1])))] = row[-1]
 
 
 #: Prefix of an item's plan key until :meth:`Rows.plan` names it by its natural id; an item deleted
@@ -223,14 +429,18 @@ _ITEM = "item_id:"
 
 
 def _meta(
-    table: Table, key: Mapping[str, Any], state: Mapping[str, Any], item: Optional[int] = None
+    names: _Names,
+    table: Table,
+    key: Mapping[str, Any],
+    state: Mapping[str, Any],
+    item: Optional[int] = None,
 ) -> str:
     """The plan row a row belongs to: the item the migration named for it (a table with no
     ``item_id`` column, ``corpus.embeddings``), else the row's own item, else the row itself by
-    :func:`_plan_name`."""
+    its :meth:`_Names.plan_name`."""
     if item is None:
         item = state.get("item_id")
-    return f"{_ITEM}{item}" if isinstance(item, int) else _plan_name(table, key, state)
+    return f"{_ITEM}{item}" if isinstance(item, int) else names.plan_name(table, key, state)
 
 
 def _sha(state: Mapping[str, Any]) -> str:
@@ -295,6 +505,7 @@ class Rows:
         self._seen: Set[str] = set()
         self._dependents: dict[str, list[Tuple[str, str, list[str], list[str]]]] = {}
         self._inserted: dict[str, int] = {}
+        self._names = _Names(conn)
 
     def _analyze_as_it_grows(self, t: Table) -> None:
         """``ANALYZE`` a table this run fills, at growing counts. Its statistics are the ones from
@@ -321,10 +532,10 @@ class Rows:
         # The first read is the input; later reads of the same row see this run's own writes.
         if state is not None and name not in self._seen:
             self._seen.add(name)
-            stamped = write_set(t)
-            self.reads.setdefault(_meta(t, key, state, item), {})[_plan_name(t, key, state)] = (
-                _sha({k: v for k, v in state.items() if k not in stamped})
-            )
+            names = self._names
+            self.reads.setdefault(_meta(names, t, key, state, item), {})[
+                names.plan_name(t, key, state)
+            ] = _sha(names.content(t, state))
         return state
 
     def get(self, table: str, **key: Any) -> Optional[dict[str, Any]]:
@@ -408,11 +619,37 @@ class Rows:
     def plan(self) -> list[dict[str, Any]]:
         """The run's plan in the outcome hook's shape: one row per item it read or wrote, keyed by
         the item's natural id (the row scoreboard's key), with the receipts per table (``counts``),
-        the sha256 of each row read less its :func:`write_set`, under its :func:`_plan_name`
-        (``inputs``), and the sha256 of the sorted plan names of the rows
-        written (``written_sha256``): two plans that write the same number of rows for an item but
-        not the same rows differ in ``written_sha256`` alone. (Not ``keys``: a field named for a
-        key holding 64 hex characters is gitleaks' generic-api-key, in every report and outcome.)"""
+        the sha256 of its :meth:`plan_inputs` map (``inputs_sha256``), and the sha256 of the
+        sorted plan names of the rows written (``written_sha256``): two plans that write the same
+        number of rows for an item but not the same rows differ in ``written_sha256`` alone. The
+        map itself is the gate report's, not the outcome's (0066's is 40 MB). (Not ``keys``: a
+        field named for a key holding 64 hex characters is gitleaks' generic-api-key, in every
+        report and outcome.)"""
+        metas = self._metas()
+        rows = [
+            {
+                "meta": meta,
+                "counts": dict(sorted(self.writes.get(k, {}).items())),
+                "inputs_sha256": _sha(dict(sorted(self.reads.get(k, {}).items()))),
+                "written_sha256": hashlib.sha256(
+                    "\n".join(sorted(self.written.get(k, []))).encode("utf-8")
+                ).hexdigest(),
+            }
+            for k, meta in metas.items()
+        ]
+        return sorted(rows, key=lambda r: str(r["meta"]))
+
+    def plan_inputs(self) -> dict[str, dict[str, str]]:
+        """Per plan row (by its ``meta``), the sha256 of each row read less its write set, its
+        serial id and its references' surrogate ids (:meth:`_Names.content`), under the row's
+        :meth:`_Names.plan_name`."""
+        return {
+            meta: dict(sorted(self.reads.get(k, {}).items()))
+            for k, meta in sorted(self._metas().items(), key=lambda kv: kv[1])
+        }
+
+    def _metas(self) -> dict[str, str]:
+        """Each plan key with its ``meta``: an item's natural id for ``item_id:<id>``."""
         keys = set(self.reads) | set(self.writes)
         ids = [int(k[len(_ITEM) :]) for k in keys if k.startswith(_ITEM)]
         items = _table("content_items")
@@ -421,24 +658,9 @@ class Rows:
                 select(items.c.item_id, items.c.natural_id).where(items.c.item_id.in_(ids))
             ).all()
         )
-
-        def meta(k: str) -> str:
-            if k.startswith(_ITEM):
-                return str(natural.get(int(k[len(_ITEM) :]), k))
-            return k
-
-        rows = [
-            {
-                "meta": meta(k),
-                "counts": dict(sorted(self.writes.get(k, {}).items())),
-                "inputs": dict(sorted(self.reads.get(k, {}).items())),
-                "written_sha256": hashlib.sha256(
-                    "\n".join(sorted(self.written.get(k, []))).encode("utf-8")
-                ).hexdigest(),
-            }
-            for k in keys
-        ]
-        return sorted(rows, key=lambda r: str(r["meta"]))
+        return {
+            k: str(natural.get(int(k[len(_ITEM) :]), k)) if k.startswith(_ITEM) else k for k in keys
+        }
 
     def _receipt(
         self,
@@ -450,10 +672,10 @@ class Rows:
     ) -> None:
         self.receipts += 1
         self.by_table[table.name] = self.by_table.get(table.name, 0) + 1
-        meta = _meta(table, key, before or after or {}, item)
+        meta = _meta(self._names, table, key, before or after or {}, item)
         counts = self.writes.setdefault(meta, {})
         counts[table.name] = counts.get(table.name, 0) + 1
-        self.written.setdefault(meta, []).append(_plan_name(table, key, before or after))
+        self.written.setdefault(meta, []).append(self._names.plan_name(table, key, before or after))
         self.conn.execute(
             insert(migration_receipts).values(
                 migration_id=self._migration_id,
@@ -680,7 +902,10 @@ def prepare_regime(
 
 
 def _check_plan(
-    migration: RowMigration, regime: Regime, plan: list[dict[str, Any]]
+    migration: RowMigration,
+    regime: Regime,
+    plan: list[dict[str, Any]],
+    inputs: Mapping[str, dict[str, str]],
 ) -> list[dict[str, Any]]:
     """The plan's difference from the clone's, accepted; ``HookStopped`` (exit 4) when it differs
     and no accept file names the difference."""
@@ -688,11 +913,20 @@ def _check_plan(
     if not diff:
         return diff
     if regime.accept is None:
-        lines = "\n".join(f"  {e['kind']:10} {e['meta']} {e.get('fields', '')}" for e in diff)
+        # The outcome holds each row's inputs as one hash: the keys this run read are printed, to
+        # set beside the gate's .gate.inputs.json.
+        differing = {
+            e["meta"]: inputs.get(e["meta"], {}) for e in diff if e["kind"] != "clone_only"
+        }
+        lines = []
+        for e in diff:
+            lines.append(f"  {e['kind']:10} {e['meta']} {e.get('fields', '')}")
+            lines += [f"    {k} {v}" for k, v in differing.get(e["meta"], {}).items()]
         raise PlanStopped(
             f"{migration.id}: prod's plan differs from the clone's in {len(diff)} item(s); "
-            f"each needs a cause (--accept-plan-diff):\n{lines}",
+            f"each needs a cause (--accept-plan-diff):\n" + "\n".join(lines),
             diff,
+            differing,
         )
     outcome_hook.check_accept(regime.accept, migration.id, regime.outcome_sha, diff)
     return diff
@@ -736,9 +970,11 @@ def _apply_in(
     regime: Optional[Regime],
     plan: list[dict[str, Any]],
     options: Optional[Mapping[str, Any]] = None,
+    inputs: Optional[dict[str, dict[str, str]]] = None,
 ) -> Tuple[int, dict[str, Any], frozenset[int]]:
     """The apply inside the caller's transaction: ledger and run rows, the rows and receipts, the
-    plan (into ``plan``, kept for a refusal's record), the in-transaction surfaces, the measure,
+    plan (into ``plan``, kept for a refusal's record; its per-key inputs into ``inputs``), the
+    in-transaction surfaces, the measure,
     ``verify_rows`` (:class:`VerifyFailed` when it fails) and the revision bump, which only a run
     with receipts makes. Returns the run id, its result and the changed items."""
     stamps = {
@@ -761,7 +997,10 @@ def _apply_in(
         RowContext(conn=conn, rows=rows, dry_run=dry_run, options=dict(options or {}))
     )
     plan[:] = rows.plan()
-    diff = _check_plan(migration, regime, plan) if regime is not None else []
+    per_key = rows.plan_inputs()
+    if inputs is not None:
+        inputs.update(per_key)
+    diff = _check_plan(migration, regime, plan, per_key) if regime is not None else []
     items = frozenset(res.item_ids)
     for _name, refresh in IN_TRANSACTION_SURFACES:
         refresh(conn, items)
@@ -861,6 +1100,30 @@ def run_migration(
         leases.release(engine, holder)
 
 
+@dataclass
+class DryRun:
+    """What :func:`apply_dry_run` measured: the run's result, the items it changed, its plan and
+    the per-key map each plan row's ``inputs_sha256`` hashes."""
+
+    run_id: int
+    result: dict[str, Any]
+    items: frozenset[int]
+    plan: list[dict[str, Any]]
+    plan_inputs: dict[str, dict[str, str]]
+
+
+def apply_dry_run(
+    conn: Connection, migration: RowMigration, options: Optional[Mapping[str, Any]] = None
+) -> DryRun:
+    """The apply as a dry run inside the caller's transaction, with no regime: the gate's
+    measure. The caller rolls the transaction back (:func:`gate_report`; Common's checks after
+    an identity build)."""
+    plan: list[dict[str, Any]] = []
+    inputs: dict[str, dict[str, str]] = {}
+    run_id, result, items = _apply_in(conn, migration, "dry_run", True, None, plan, options, inputs)
+    return DryRun(run_id, result, items, plan, inputs)
+
+
 def gate_report(
     engine: Engine,
     migration: RowMigration,
@@ -870,12 +1133,13 @@ def gate_report(
 ) -> dict[str, Any]:
     """The change gate on rows (``scripts/measure/corpus_change_gate.py --database-url``): the
     apply on a restored copy of prod's dump, measured and then rolled back, so the copy is never
-    written. The report carries the keys ``build_outcome.py`` copies into the shipped outcome."""
+    written. The report carries the keys ``build_outcome.py`` copies into the shipped outcome, and
+    ``plan_inputs``, which the gate script writes beside the report and git does not keep."""
     applied = DbStateStore(engine).applied_migration_ids()
-    plan: list[dict[str, Any]] = []
     with engine.connect() as conn, conn.begin() as tx:
-        _run_id, result, _items = _apply_in(conn, migration, "dry_run", True, None, plan, options)
+        dry = apply_dry_run(conn, migration, options)
         tx.rollback()
+    result, plan = dry.result, dry.plan
     measured = result["measure"]
     before = measured.get("totals_before", {})
     after = measured.get("totals_after", {})
@@ -906,6 +1170,7 @@ def gate_report(
         "episode_deltas": measured.get("prod_deltas", {}),
         "plan": plan,
         "plan_sha256": hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest(),
+        "plan_inputs": dry.plan_inputs,
     }
 
 

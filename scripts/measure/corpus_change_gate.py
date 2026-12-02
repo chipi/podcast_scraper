@@ -201,6 +201,11 @@ def rows_gate(
         clone=make_url(normalize_url(database_url)).render_as_string(hide_password=True),
         code={"sha": _git("rev-parse", "HEAD"), "dirty": bool(_git("status", "--porcelain"))},
     )
+    # The per-key map the plan's inputs_sha256 hashes stays beside the report, git-ignored: the
+    # report is committed with the record, and 0066's map is 40 MB.
+    inputs = report.pop("plan_inputs")
+    side = out.with_suffix(".inputs.json")
+    side.write_text(json.dumps(inputs, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({k: report[k] for k in ("computed_class", "gating_moves", "rows_changed")}))
     print(f"report: {out}")

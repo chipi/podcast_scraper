@@ -330,6 +330,69 @@ Dated: 2026-12-02T03:55, code at e63cd4e3a, no gate run yet.
   imports differ in all four; 0055 reads none of them; whether Common's 0066 reads `cluster_builds`
   or `enrichment_builds` I did not check. (Added from R6's acceptance row 5.)
 
+**Revision R7 prediction** (plan row 24 items 1 widened and 9, same branch). Database's orders,
+2026-12-02: a plan must not depend on where prod's sequences stand (a retried import, a rehearsal);
+and a rows-regime plan row carries `inputs_sha256` in place of the per-key `inputs` map (0066's plan
+is 39,990,296 bytes, almost all of it `inputs`).
+
+Dated: 2026-12-02T05:58, code at 7848c6422 (R6 at 9af952f41), no gate run yet. (First written
+07:25, the local clock's time and not UTC; corrected before the acceptance.)
+
+- **Item 1, in `upgrade/rows.py`:**
+  - a referenced row is named by its natural key: `natural_id` where its table has that unique
+    key; else its first unique constraint whose values are all set and that holds neither its own
+    serial key nor a column referencing its own table; else its primary key when that has no serial
+    column; else the sha256 of its content (the build tables). Every foreign-key column in a name or
+    key is replaced by the referenced row's natural key, through the schema's foreign keys and a
+    declared `REFERENCES` for the two integer references with none (`assets.owner_id` by
+    `owner_kind`, `identity_clusters.cluster_id` = an entity);
+  - a hashed input leaves out the row's own serial key, the write set, and every foreign-key column,
+    and holds instead each foreign key's referenced natural key;
+  - the write set adds random defaults (`gen_random_uuid()`, so `identity_changes.decision_id`) and
+    a declared `IMPORT_STAMPED` (the four build tables' `published_at`);
+  - a plan name of a table with no `natural_id` and a primary key with no serial column renders as
+    before when no key column is a foreign key: `<table>:[<key values in key order>]`;
+  - receipts are unchanged: whole rows, keyed by the primary key.
+- **Item 9, in `upgrade/rows.py` and `upgrade/outcome_hook.py`:**
+  - `Rows.plan()` gives `{meta, counts, inputs_sha256, written_sha256}`; `inputs_sha256` is `_sha`
+    (canonical JSON, rows.py:236-238) of the sorted per-key map that was `inputs`;
+  - the gate report adds `plan_inputs` (`{meta: per-key map}`), which `build_outcome.py` does not
+    copy, so the shipped outcome holds the hashes only; `rows_gate` writes it beside the report as
+    `<report>.inputs.json` (ignored by git) and not into the tracked `.gate.json` (acceptance R7
+    row 1);
+  - the apply's plan diff stays per plan row (`fields` now names `inputs_sha256`); a stop prints,
+    for each differing row, the per-key map it computed; `_inputs_only` treats `inputs_sha256` as
+    it treats `inputs` (the file regime keeps `inputs`).
+- **What it does to 0055:**
+  - item 1, none of its numbers. Its one `ctx.rows` call inserts into `embeddings`
+    (m0055:199-211), whose key `(kind, object_id, model)` is text, holds no foreign key and no
+    serial column, so every written name renders byte for byte as now and `written_sha256` is
+    unchanged. It reads nothing through `ctx.rows`, so each per-key map stays `{}`;
+  - item 9, the format: each of the 3,610 plan rows loses `"inputs": {}` and gains
+    `"inputs_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"` (the
+    sha256 of `{}`); `meta`, `counts` and `written_sha256` are equal row for row.
+- **Must not move:** the plan's 3,610 `meta` values, every row's `counts` and `written_sha256`,
+  `apply_counts`, `rows_changed` 703,109, `rows_changed_by_table` `{"embeddings": 703109}`,
+  `gating_moves` {}, `verify`, the undo.
+- **Moves:** `plan` by the format change above only, so `plan_sha256` goes from
+  b5180c59b392bb79… to exactly b521446d290c487516048759f1522f5d94264add8d772b4ac144c39c4d409f83
+  (computed by applying the format change to the shipped outcome's plan: scratchpad
+  `predict_0055_plan.py`, which also recomputes the shipped b5180c59b392bb79… from the file);
+  `code.sha`, `code_digest`, `measured_at`.
+- **Evidence before the edit:** at 7848c6422 with the test's second database's corpus sequences
+  advanced by 1,000 before its import, `test_two_imports_of_one_corpus_give_equal_plans_for_0055`
+  passed while the read-every-row and 0063 cases failed (pytest on
+  tests/integration/upgrade/test_rows_plan_stable.py: "5 failed, 3 passed"; the 0063 diff is
+  `documents:[1]` against `documents:[1002]` and other input hashes).
+- **Not covered:** the gate is not re-run for this prediction yet. A surrogate id inside a JSON
+  column (none is known to me; I did not grep the JSONB columns' contents) is hashed as written.
+  A table whose name falls to the content hash is named by its whole content, so two rows with the
+  same content share a name. 0063's plan moves (it hashes `sources` and `content_items`, whose
+  `source_id` and `artwork_asset_id` now resolve): its re-gate and outcome rebuild are its own
+  record's, not this one's. A plan row whose inputs differ now says only that it differs at the
+  outcome; which key differs is in the gate's local `.gate.inputs.json` and the stop's printout,
+  not in git.
+
 ## 5. Acceptance
 
 Fresh reviewer (advisor, 2026-11-29, minutes 5). It read sections 1 to 4, the migration and
@@ -510,6 +573,24 @@ Its findings, not blocking:
 - The `_ITEM` comment (rows.py:162-164) and `_meta`'s docstring (170-171) describe the primary-key fallback; they need the natural-id rule.
 - The prediction's "Dry0066's measure: content_items 1804 differed only in created_at/updated_at" is outside this repo and not verified by me.
 - I ran no test and no gate: the claim that 0055's numbers cannot move rests on the code reading above and holds only if rows 2 and 3 do.
+
+**Revision R7 acceptance** (fresh reviewer: advisor, 2026-12-02, about 12 minutes. It read the record's sections 1 to 5 (lines 1-640), rows.py 100-480, 680-770, 860-910, outcome_hook.py 240-360 and 400-600, build_outcome.py whole, m0055 whole, schema.py 85-95 and 900-925, corpus_change_gate.py 170-260 and 320-345, change_gate.py 340-380, plan_diff_ro.py 25-45, test_plan_and_write_checks.py 1-60, test_rows_plan_stable.py 185-245 and its uncommitted diff, test_rows.py's uncommitted diff, test_m0055_seed_embeddings.py (grep); grepped scripts/, src/ and tests/ for `inputs`, `inputs_sha256`, `plan_inputs`, `plan_sha256` and `["plan"]`; ran predict_0055_plan.py and an inspect script over /work/t/0055-gate-2730-d7897647.json and the shipped outcome (both EXIT=0), `git ls-files` and `git diff --stat`; no test, gate or database query. Its row 1 is applied in the prediction above: `plan_inputs` goes to a git-ignored `.gate.inputs.json`, not the tracked `.gate.json`.)
+
+Dated: 2026-12-02T06:10
+
+ACCEPTANCE R7: ACCEPT WITH ROWS
+
+The prediction's integers for 0055 are right and the number b521446d290c487516048759f1522f5d94264add8d772b4ac144c39c4d409f83 is reproduced: I ran scratchpad/predict_0055_plan.py (EXIT=0): it recomputes the shipped b5180c59b392bb79… from the outcome's plan with the gate's own formula (rows.py:908 `hashlib.sha256(json.dumps(plan, sort_keys=True).encode())`), finds 0 of 3,610 rows with a non-empty `inputs`, gives `_sha({})` = 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a, and the renamed rows hash to b521446d…; `_sha` (rows.py:236-238) and any `json.dumps` of `{}` serialize the same two bytes, so the per-row value is independent of separators. The d7897647 report (/work/t/0055-gate-2730-d7897647.json; my inspect script, EXIT=0) has plan rows keyed exactly {counts, inputs, meta, written_sha256}, plan == the shipped outcome's plan, plan_sha256 b5180c59…, rows_changed 703109, rows_changed_by_table {"embeddings": 703109}, gating_moves {}, applied_before [], verify ok ending "384 dims", apply_counts seeded 703109 / not_in_index 21926 / text_differs 106 / stored_already, duplicate_key, no_vector_kind 0, metas 0 with `item_id:` prefix and 0 of `table:[` form. Item 1 cannot move a 0055 name: m0055's only `ctx.rows` call is `insert("embeddings", …, item=item.item_id)` (m0055:199-211); `_served_item_docs`, `_stored` and `verify_rows` read through `conn`; `Rows.insert` (rows.py:359-372) never calls `_read`, so `reads` stays `{}`; `_receipt` (443-456) names the row through `_meta` with an int item → `item_id:<n>` (231-233) and `_plan_name` (178-183) → `_row_name` (157-160) because `embeddings` (schema.py:908-925) has pk (kind, object_id, model) all Text, no ForeignKey, no UniqueConstraint, no Identity/serial; `plan()` (408-441) resolves `item_id:` to the bare natural id. Item 9's consumers: `plan_diff` (outcome_hook.py:279-294) compares whole row dicts, so `fields` becomes ["inputs_sha256"]; `_inputs_only` (349-351) and `episode_plan`'s `"inputs" not in r` check (274-275, file regime via `dry_run_report`) are the only `inputs` readers in src/; `plan_diff_ro.py` (scripts/measure, 33-35) is file-regime only; `build_outcome.py:61-77` copies named keys only, so `plan_inputs` is not shipped; `change_gate.py:362` compares `plan_sha256` between the committed .gate.json and the outcome. `rows_gate` (corpus_change_gate.py:193-204) writes gate_report's whole dict to `--out`, and docs/wip/changes/0055_seed_embeddings_from_lance.gate.json is tracked (`git ls-files`, 826 KB, code d7897647, plan rows keyed with `inputs`).
+
+1. The "not in git" sentence in R7's Not covered is false: the records-dir gate report (`config/corpus_change_gate.json` records_dir docs/wip/changes; the 0055 .gate.json is tracked) receives every gate_report key through `report.update`/`out.write_text` (corpus_change_gate.py:199-204), so `plan_inputs` goes into git with each rows migration's .gate.json. For 0055 that is 3,610 empty maps (harmless); for 0066 it would put the ~40 MB map back in git. Either strip `plan_inputs` in `rows_gate` before writing (and write it to a sibling local file), or correct the sentence and accept the size for 0066's record. Not a 0055 number.
+2. Three tests the prediction cites as evidence read `row["inputs"]` from `Rows.plan()` and go red (KeyError) under item 9: tests/integration/upgrade/test_rows_plan_stable.py:197, 206, 236 (`..._for_any_row_read`, `..._for_0063`, `test_an_input_is_named_by_its_natural_key_where_its_table_has_one`). They must read the per-key map from `gate_report(...)["plan_inputs"]` or `Rows.reads` before the commit; `..._for_0055` (asserts `counts` and `a == b`) is unaffected. The uncommitted test_rows.py diff already moves to `plan_inputs` and `fields == ["inputs_sha256"]`.
+3. b521446d… holds only if each rows-regime plan row's keys are exactly {counts, inputs_sha256, meta, written_sha256} (the `inputs` key removed, not kept beside the hash; the uncommitted test_rows.py:351-353 asserts this), the key is spelled `inputs_sha256`, and rows.py:908 keeps `json.dumps(plan, sort_keys=True)` with default separators. `plan_inputs` must be keyed by the resolved `meta` (natural id), matching the uncommitted test at test_rows.py:355 and 626.
+4. Item-1 invariants the re-gate checks: `_plan_name(embeddings, key, state)` renders byte-equal to today's `_row_name` (`embeddings:` + `json.dumps([kind, object_id, model], separators=(",", ":"), default=str)`), whichever branch of the new rule it takes (a PrimaryKeyConstraint is not a UniqueConstraint; if the implementer's "first unique constraint" scan nonetheless matches the pk, the values and order are the same); `_meta` with an int `item` still returns `item_id:<n>` and `plan()` still maps it to the bare natural id. A changed rendering (column names in the name, a dict form) moves every row's `written_sha256` and the plan_sha256 lands elsewhere than b521446d….
+5. `_inputs_only` must accept `fields == ["inputs_sha256"]` and still accept `["inputs"]`; one function serves both `rows._measure` (rows.py:721) and `outcome_hook.measure` (568). `episode_plan`'s check at outcome_hook.py:274-275 stays on `inputs` (file regime), and test_outcome_hook.py's file-regime cases (`_row(..., fields=("inputs",))`, line 233) stay green. `PlanStopped` (rows.py:100-105) gains the `inputs` attribute the uncommitted test_rows.py:630 reads; the stop prints `<plan name> <sha>` per key (test_rows.py:632).
+6. The re-gate of the commit holding R7: snapshot-prod-20261129 (`podcast_test_gate0055`), current Common pin, final head, `code.dirty` false, EXIT 0, no RowsRefused; against the d7897647 report the `plan` differs only by `"inputs": {}` → `"inputs_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"` on each of the 3,610 rows (meta, counts, written_sha256 equal row for row); `plan_sha256` b521446d290c487516048759f1522f5d94264add8d772b4ac144c39c4d409f83; `plan_inputs` 3,610 keys, every value `{}`; `rows_changed` 703109; `rows_changed_by_table` exactly `{"embeddings": 703109}`; `apply_counts` seeded 703109, not_in_index 21926, text_differs 106, stored_already/duplicate_key/no_vector_kind 0; `gating_moves` {}; `applied_before` []; `computed_class` full; verify ok ending "384 dims"; only `code.sha`, `code_digest`, `measured_at`, `plan`, `plan_sha256` and the new `plan_inputs` differ. The outcome is rebuilt from it and its sha256 named in section 8; the .gate.json committed is that run's.
+7. Section 7 carries, by name with command and PASS/FAIL line, the R7 tests green at the R7 commit: the two new/changed test_rows.py cases, the three test_rows_plan_stable.py cases of row 2 and `..._for_0055`, `test_the_write_set_is_every_column_the_database_stamps_on_write` (references `rows_mod.RANDOM` and `rows_mod.IMPORT_STAMPED`, neither in rows.py at 7848c6422: grep EXIT=1), and `make ci-fast` EXIT 0.
+
+Not checked: I ran no test and no gate; I did not read Common's modules or whether anything outside this repo reads `migration_runs.plan` (test_m0055_seed_embeddings.py:124-133 reads only `meta` and `counts`); a grep of docs/rfcs, docs/guides, docs/adrs for `inputs` returned nothing and I did not re-run it at the repo root; I did not verify the test_rows_plan_stable.py HELD list or the sequence-advance fixture.
 
 ## 6. Build
 

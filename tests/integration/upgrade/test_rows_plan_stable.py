@@ -2,7 +2,9 @@
 of one corpus into two databases give equal dry-run plans. The gate measures its plan on a clone
 imported once, prod's run measures it on prod's own import; a plan that hashed the columns the
 database stamps on write (``created_at``, ``updated_at``) differed on every item read (dry0066,
-2026-12-02: 3,552 items, exit 4)."""
+2026-12-02: 3,552 items, exit 4). Nor is it a fact about the sequences: the second database's are
+advanced first, as a retried import or a rehearsal leaves prod's, so the two imports draw other
+surrogate ids and a plan names and hashes every reference by the referenced row's natural key."""
 
 from __future__ import annotations
 
@@ -15,14 +17,18 @@ from sqlalchemy import (
     BigInteger,
     Column,
     create_engine,
+    Date,
     DateTime,
     func,
+    Integer,
     MetaData,
     select,
+    SmallInteger,
     Table,
     Text,
     text,
 )
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.engine import Engine
 
 from podcast_scraper.db import migrate
@@ -43,7 +49,6 @@ from podcast_scraper.upgrade.rows import (
     RowContext,
     RowMigration,
     RowResult,
-    run_migration,
 )
 from tests.integration.upgrade.test_m0063_podcasting_tags import (
     _corpus as _corpus_0063,
@@ -75,6 +80,7 @@ def two_databases() -> Iterator[Tuple[str, str]]:
     tag = f"{os.getpid()}_{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
     names = [f"podcast_test_plan_{tag}_{side}" for side in ("a", "b")]
     urls = [migrate.create_database(base, name) for name in names]
+    _advance_sequences(urls[1], OFFSET)
     yield urls[0], urls[1]
     admin = create_engine(normalize_url(base), isolation_level="AUTOCOMMIT")
     try:
@@ -83,6 +89,25 @@ def two_databases() -> Iterator[Tuple[str, str]]:
                 conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
     finally:
         admin.dispose()
+
+
+#: How far the second database's sequences are advanced before its import.
+OFFSET = 1000
+
+
+def _advance_sequences(url: str, by: int) -> None:
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.begin() as c:
+            names = c.execute(
+                text("SELECT sequencename FROM pg_sequences WHERE schemaname = 'corpus'")
+            ).scalars()
+            for name in sorted(names):
+                c.execute(
+                    text(f"SELECT setval('corpus.\"{name}\"', nextval('corpus.\"{name}\"') + {by})")
+                )
+    finally:
+        engine.dispose()
 
 
 class ReadEveryRow(RowMigration):
@@ -103,19 +128,25 @@ class ReadEveryRow(RowMigration):
 
 
 def _plan(migrator: Engine, migration: RowMigration, **options: Any) -> List[Dict[str, Any]]:
-    outcome = run_migration(migrator, migration, dry_run=True, options=options)
-    with migrator.connect() as c:
-        plan: List[Dict[str, Any]] = c.execute(
-            select(migration_runs.c.plan).where(migration_runs.c.run_id == outcome.run_id)
-        ).scalar_one()
+    """The gate's plan, each row with the per-key map its ``inputs_sha256`` hashes (``inputs``),
+    which the gate report keeps and the shipped outcome does not."""
+    report = rows_mod.gate_report(migrator, migration, snapshot="test", options=options)
+    plan: List[Dict[str, Any]] = [
+        dict(row, inputs=report["plan_inputs"][row["meta"]]) for row in report["plan"]
+    ]
+    assert all(row["inputs_sha256"] == rows_mod._sha(row["inputs"]) for row in plan)
     return plan
 
 
 def _stamps(engine: Engine) -> List[Any]:
     with engine.connect() as c:
-        return c.execute(
-            select(content_items.c.created_at).order_by(content_items.c.natural_id)
-        ).all()
+        return list(
+            c.execute(
+                select(content_items.c.created_at, content_items.c.item_id).order_by(
+                    content_items.c.natural_id
+                )
+            ).all()
+        )
 
 
 def _plans_of_two_imports(
@@ -135,8 +166,10 @@ def _plans_of_two_imports(
         finally:
             migrator.dispose()
             engine.dispose()
-    # The premise: the two imports stamped their rows at different times.
-    assert stamps[0] and stamps[0] != stamps[1]
+    # The premise: the two imports stamped their rows at different times, and drew other ids.
+    assert stamps[0] and len(stamps[0]) == len(stamps[1])
+    for (at_a, id_a), (at_b, id_b) in zip(stamps[0], stamps[1]):
+        assert at_a != at_b and id_b - id_a >= OFFSET
     return plans[0], plans[1]
 
 
@@ -184,8 +217,8 @@ def test_two_imports_of_one_corpus_give_equal_plans_for_0055(
     from podcast_scraper.upgrade.migrations.m0055_seed_embeddings_from_lance import (
         SeedEmbeddingsFromLanceMigration,
     )
-    from tests.integration.upgrade.test_m0055_seed_embeddings import _as_the_file_build_left_it
     from tests.integration.search.test_two_tier_rows import _corpus as _corpus_0055
+    from tests.integration.upgrade.test_m0055_seed_embeddings import _as_the_file_build_left_it
 
     def load(engine: Engine, here: Path) -> Dict[str, Any]:
         root, lance = here / "corpus", here / "search" / "lance"
@@ -208,12 +241,23 @@ def test_an_input_is_named_by_its_natural_key_where_its_table_has_one(
     assert not [n for n in names if n.startswith("content_items:[") and '"' not in n]
 
 
+def test_an_embeddings_row_keeps_its_name_byte_for_byte() -> None:
+    """0055's plan was measured with these names (R7 acceptance row 4): a key of text with no
+    reference renders as before, and naming it reads nothing."""
+    t = rows_mod._table("embeddings")
+    state = {"kind": "insight", "object_id": "insight:ab", "model": "m", "dims": 3}
+    key = {c: state[c] for c in ("kind", "object_id", "model")}
+    name = rows_mod._Names(None).plan_name(t, key, state)  # type: ignore[arg-type]
+    assert name == rows_mod._row_name(t, key) == 'embeddings:["insight","insight:ab","m"]'
+
+
 def test_the_write_set_is_every_column_the_database_stamps_on_write(
     two_databases: Tuple[str, str],
 ) -> None:
-    """Read from the live catalog, so a clock column a revision adds that the schema module does
-    not declare the same way, or a trigger that stamps one, fails here."""
-    clocks = [f"%{clock}%" for clock in rows_mod.CLOCKS]
+    """Read from the live catalog, so a clock or random default a revision adds that the schema
+    module does not declare the same way, or a trigger that stamps one, fails here. The columns an
+    importer stamps (:data:`rows.IMPORT_STAMPED`) are in the write set and in no default."""
+    clocks = [f"%{clock}%" for clock in rows_mod.CLOCKS + rows_mod.RANDOM]
     engine = create_engine(normalize_url(two_databases[0]))
     try:
         with engine.connect() as c:
@@ -242,6 +286,7 @@ def test_the_write_set_is_every_column_the_database_stamps_on_write(
         (t.name, col)
         for t in corpus_metadata.sorted_tables
         for col in rows_mod.write_set(t)
+        if col not in rows_mod.IMPORT_STAMPED.get(t.name, ())
     }
     # Alembic's own schema_history lives in the schema too; no migration reads it.
     declared = {t.name for t in corpus_metadata.sorted_tables}
@@ -251,7 +296,11 @@ def test_the_write_set_is_every_column_the_database_stamps_on_write(
         ("entities", "entities_canonical_default"),
         ("entities", "entities_canonical_is_canonical"),
     }
-    clocked = [(r[0], r[1]) for r in triggers if any(k in r[2].lower() for k in rows_mod.CLOCKS)]
+    clocked = [
+        (r[0], r[1])
+        for r in triggers
+        if any(k in r[2].lower() for k in rows_mod.CLOCKS + rows_mod.RANDOM)
+    ]
     assert clocked == [], f"a trigger stamps a column the write set cannot see: {clocked}"
 
 
@@ -270,3 +319,121 @@ def test_a_clock_default_in_any_form_and_an_onupdate_are_in_the_write_set() -> N
         Column("f", DateTime(timezone=True)),
     )
     assert rows_mod.write_set(probe) == {"a", "b", "c", "d"}
+
+
+#: The time and uuid columns the corpus holds: hashed, as a migration that reads one reads a fact.
+#: Every other is stamped (:func:`rows.write_set`). A column in neither fails the test below.
+HELD = {
+    ("audio_fingerprints", "recorded_at"),
+    ("cluster_events", "at"),
+    ("clusters", "created_at"),
+    ("clusters", "last_active_at"),
+    ("content_items", "filed_at"),
+    ("content_items", "ingested_at"),
+    ("content_items", "observed_at"),
+    ("content_items", "period_end"),
+    ("content_items", "period_start"),
+    ("content_items", "published_at"),
+    ("documents", "fetched_at"),
+    ("enrichment_builds", "computed_at"),
+    ("entity_weeks", "week"),
+    ("identity_changes", "decided_at"),
+    ("item_entities", "published_at"),
+    ("news_recheck", "first_fetched_at"),
+    ("news_recheck", "last_checked_at"),
+    ("news_recheck", "next_due_at"),
+    # Run state, written by the run, not the import: a migration that reads one reads the run.
+    ("corpus_migrations", "finished_at"),
+    ("enrichment_runs", "finished_at"),
+    ("ingestion_runs", "finished_at"),
+    ("job_leases", "expires_at"),
+    ("jobs", "finished_at"),
+    ("migration_runs", "finished_at"),
+    ("parked_items", "released_at"),
+}
+
+
+def test_every_time_and_uuid_column_is_stamped_or_held() -> None:
+    """A time or uuid column someone adds is classified before it lands: stamped on write (a
+    default, or :data:`rows.IMPORT_STAMPED` for one the importer sets from its clock) or held by
+    the corpus. A uuid that is a reference (``identity_members.decision_id``) is a foreign key."""
+    unclassified = set()
+    for t in corpus_metadata.sorted_tables:
+        fks = {fk.parent.name for fk in t.foreign_keys}
+        for c in t.columns:
+            if not isinstance(c.type, (DateTime, Date, UUID)) or c.name in fks:
+                continue
+            if c.name not in rows_mod.write_set(t):
+                unclassified.add((t.name, c.name))
+    assert unclassified == HELD
+
+
+#: Integer columns that hold a value, not a row's surrogate id.
+VALUES = {
+    ("cluster_builds", "min_link_weight"),
+    ("cluster_links", "weight"),
+    ("cluster_members", "position"),
+    ("cluster_reach", "reach"),
+    ("clusters", "member_count"),
+    ("clusters", "position"),
+    ("content_items", "duration_s"),
+    ("content_items", "served"),
+    ("corpus_revision", "revision"),
+    ("documents", "version"),
+    ("embeddings", "dims"),
+    ("enrichment_outputs", "position"),
+    ("entity_item_counts", "insights"),
+    ("entity_item_counts", "items"),
+    ("entity_pairs", "position"),
+    ("entity_weeks", "insights"),
+    ("entity_weeks", "items"),
+    ("evidence", "char_end"),
+    ("evidence", "char_start"),
+    ("evidence", "end_ms"),
+    ("evidence", "end_offset"),
+    ("evidence", "end_seq"),
+    ("evidence", "start_ms"),
+    ("evidence", "start_offset"),
+    ("evidence", "start_seq"),
+    ("identity_clusters", "member_count"),
+    ("insight_mentions", "rank"),
+    ("insight_support", "ord"),
+    ("insights", "rank"),
+    ("insights", "tier"),
+    ("item_nodes", "position"),
+    ("migration_receipts", "seq"),
+    ("news_recheck", "checks_done"),
+    ("news_recheck", "gone_in_a_row"),
+    ("news_recheck_sources", "window_days"),
+    ("person_rankings", "insights"),
+    ("person_rankings", "items"),
+    ("person_rankings", "rank"),
+    ("search_chunks", "end_offset"),
+    ("search_chunks", "end_seq"),
+    ("search_chunks", "start_offset"),
+    ("search_chunks", "start_seq"),
+    ("segments", "end_ms"),
+    ("segments", "seq"),
+    ("segments", "start_ms"),
+    ("topic_speakers", "insights"),
+    ("topic_speakers", "items"),
+    ("topic_speakers", "rank"),
+}
+
+
+def test_every_integer_column_that_names_a_row_is_a_foreign_key_or_a_declared_reference() -> None:
+    """A plan names and hashes a reference by the referenced row's natural key, found through the
+    schema's foreign keys and :data:`rows.REFERENCES` (one with no foreign key: ``assets``' owner,
+    whose table its ``owner_kind`` names). An integer column someone adds is one of those or a
+    value before it lands."""
+    found = set()
+    for t in corpus_metadata.sorted_tables:
+        fks = {fk.parent.name for fk in t.foreign_keys}
+        pk = [c.name for c in t.primary_key.columns]
+        for c in t.columns:
+            if not isinstance(c.type, (BigInteger, Integer, SmallInteger)) or c.name in fks:
+                continue
+            if pk == [c.name]:
+                continue  # the row's own surrogate id
+            found.add((t.name, c.name))
+    assert found == VALUES | set(rows_mod.REFERENCES)

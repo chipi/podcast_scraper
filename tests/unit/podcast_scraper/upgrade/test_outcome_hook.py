@@ -251,6 +251,12 @@ def test_an_inputs_only_row_passes_the_rise_the_clone_measured(
     assert r["inputs_only_matched"] == [EP]
 
 
+def test_a_rows_plan_row_whose_inputs_hash_alone_differs_is_inputs_only() -> None:
+    """A rows-regime plan row carries ``inputs_sha256`` for the per-key map."""
+    assert oh._inputs_only(_row(EP, fields=("inputs_sha256",)))
+    assert not oh._inputs_only(_row(EP, fields=("inputs_sha256", "written_sha256")))
+
+
 def test_a_non_gating_metric_is_never_compared(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
