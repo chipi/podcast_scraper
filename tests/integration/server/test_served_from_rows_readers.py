@@ -172,9 +172,10 @@ def test_served_from_rows_a_caption_or_note_by_path_is_not_found(
 def test_node_episodes_from_rows_are_the_entitys_shown_items_newest_first(
     missing: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Served from rows the episodes are ``intents.entity_episodes``: newest first, the relpath
-    fields null (there is no file), ``total_matched`` the count before the cap, and the display
-    fields from the catalog row of the same item."""
+    """Served from rows the episodes are ``intents.entity_episodes``: newest first, the relpaths
+    the catalog row's of each kind the item has (the paths ``GET /api/artifacts/`` serves, which
+    the graph's cross-episode expand loads; they were all null), ``total_matched`` the count before
+    the cap, and the display fields from the catalog row of the same item."""
     from fastapi.testclient import TestClient
     from sqlalchemy import text
 
@@ -210,12 +211,19 @@ def test_node_episodes_from_rows_are_the_entitys_shown_items_newest_first(
     assert [e["metadata_relative_path"] for e in body["episodes"]] == [
         by_item[r["item_id"]].metadata_relative_path for r in want
     ]
-    assert all(
-        e["gi_relative_path"] is None
-        and e["kg_relative_path"] is None
-        and e["bridge_relative_path"] is None
+    rows = [by_item[r["item_id"]] for r in want]
+    assert [
+        (e["gi_relative_path"], e["kg_relative_path"], e["bridge_relative_path"])
         for e in body["episodes"]
-    )
+    ] == [
+        (
+            r.gi_relative_path if r.has_gi else None,
+            r.kg_relative_path if r.has_kg else None,
+            r.bridge_relative_path if r.has_bridge else None,
+        )
+        for r in rows
+    ]
+    assert any(r.has_gi for r in rows) and any(r.has_kg for r in rows)
     assert [e["episode_title"] for e in body["episodes"]] == [
         by_item[r["item_id"]].episode_title for r in want
     ]

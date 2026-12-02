@@ -328,11 +328,13 @@ def _kg_node_episodes(
 
 
 def _row_node_episodes(
-    node_id: str, max_episodes: int | None
+    root: Path, node_id: str, max_episodes: int | None
 ) -> tuple[str, list[dict[str, Any]], bool, int | None]:
     """The shown episodes that name *node_id*, newest first, from the corpus rows
-    (``intents.entity_episodes``); ``total`` is the count before the cap. There is no file, so the
-    three relpaths are ``None``."""
+    (``intents.entity_episodes``); ``total`` is the count before the cap. The relpaths are the
+    catalog's, of the kinds the item has, as resolve-episode-artifacts gives them: the paths
+    ``GET /api/artifacts/`` serves from rows, which the graph's cross-episode expand loads; ``None``
+    for a kind the item lacks or an item the catalog has no row for."""
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
@@ -340,16 +342,19 @@ def _row_node_episodes(
     with read_connection(corpus_ro_engine()) as conn:
         found = intents.entity_episodes(conn, canon, limit=max_episodes or None)
     total = found[0]["total"] if found else 0
-    rows = [
-        {
-            "gi_relative_path": None,
-            "kg_relative_path": None,
-            "bridge_relative_path": None,
-            "item_id": e["item_id"],
-            "episode_id": e["natural_id"],
-        }
-        for e in found
-    ]
+    by_item = {r.item_id: r for r in current_catalog(root) if r.item_id is not None}
+    rows = []
+    for e in found:
+        row = by_item.get(e["item_id"])
+        rows.append(
+            {
+                "gi_relative_path": row.gi_relative_path if row and row.has_gi else None,
+                "kg_relative_path": row.kg_relative_path if row and row.has_kg else None,
+                "bridge_relative_path": row.bridge_relative_path if row and row.has_bridge else None,
+                "item_id": e["item_id"],
+                "episode_id": e["natural_id"],
+            }
+        )
     return canon, rows, len(rows) < total, total
 
 
@@ -360,7 +365,7 @@ def node_episodes(
     else the bridge stage's answer when one is installed, else the KG index's. The one source for
     node-episodes and for anything that links to a node's rail."""
     if corpus_served_from_rows():
-        return _row_node_episodes(node_id, max_episodes)
+        return _row_node_episodes(root, node_id, max_episodes)
     root_s = str(root.resolve())
     anchor_path = str(Path(anchor).resolve()) if anchor is not None else root_s
     if read_hooks.bridge_node_episodes_installed():
