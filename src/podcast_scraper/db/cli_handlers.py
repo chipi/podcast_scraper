@@ -426,16 +426,7 @@ def _check_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
         log.error("check-corpus: %s", exc)
         print(f"check-corpus: {exc}", file=sys.stderr)
         return 1
-    # Reads only, as corpus_ro (plan row 22 H4): the plane roles hold nothing in the corpus.
-    engine = create_engine(
-        normalize_url(CorpusSettings.from_env().url),
-        connect_args=unbounded_connect_args(read_only=True),
-    )
-    try:
-        with engine.connect() as conn:
-            results = corpus_checks.run_checks(conn, selected)
-    finally:
-        engine.dispose()
+    results = corpus_checks.run_on_corpus_db(selected)
     for r in results:
         if r.passed:
             print(f"PASS {r.name}")

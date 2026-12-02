@@ -1,7 +1,9 @@
 """The corpus consistency checks behind ``podcast_scraper db check-corpus`` (CRFC-005 §3.2/§3.4).
 
 One assertion per invariant, as data: a name, why it holds, and a query that returns the offending
-rows as one text column, ``id``. A consistent corpus returns no row from any of them. Adding a check
+rows as one text column, ``id``. A consistent corpus returns no row from any of them. The
+``present_`` checks ask that something exists at all (``corpus_completeness``'s gate, as rows): each
+returns one row naming the gap when nothing is found, so an empty corpus fails them. Adding a check
 is adding one entry to :data:`CHECKS`. A rule only Python states (a predicate over a label, as
 ``entities.placeholder`` is) is a check with a function that returns the offending ids instead of a
 query.
@@ -448,12 +450,77 @@ CHECKS: tuple[Check, ...] = (
         """,
         params=lambda: {"entity_like": ENTITY_LIKE},
     ),
+    Check(
+        "present_insights",
+        "a served podcast item has insights: with none, every insight surface is empty "
+        "(corpus_completeness's gi.json count, as rows)",
+        """
+        SELECT 'no served podcast item with insights' AS id
+        WHERE NOT EXISTS (
+            SELECT 1 FROM corpus.content_items
+            WHERE content_type = 'podcast_episode' AND served = 1 AND has_gi)
+        """,
+    ),
+    Check(
+        "present_typed_mentions",
+        "each typed mention kind (MENTIONS_PERSON, MENTIONS_ORG, MENTIONS_OBJECT) has an "
+        "insight_mentions row: the entity tools traverse them (corpus_completeness's HARD stage "
+        "of the relational edges, #1497)",
+        """
+        SELECT 'no ' || k.kind || ' row' AS id
+        FROM unnest(ARRAY['MENTIONS_PERSON', 'MENTIONS_ORG', 'MENTIONS_OBJECT']) AS k(kind)
+        WHERE NOT EXISTS (SELECT 1 FROM corpus.insight_mentions m WHERE m.kind = k.kind)
+        """,
+    ),
+    Check(
+        "present_enrichment_build",
+        "a published enrichment build has an output: the enrichment signals read them "
+        "(corpus_completeness's enrichments dir, as rows)",
+        """
+        SELECT 'no published enrichment build with an output' AS id
+        WHERE NOT EXISTS (
+            SELECT 1 FROM corpus.enrichment_outputs o
+            JOIN corpus.enrichment_builds b ON b.build_id = o.build_id AND b.state = 'published')
+        """,
+    ),
+    Check(
+        "present_theme_build",
+        "when an installed extension offers themes (groupings.available), the published cluster "
+        "build has a theme: the themes surface serves them (corpus_completeness's "
+        "topic_clusters.json, as rows). With no extension nothing builds themes, so none is asked "
+        "for (ADR-168)",
+        """
+        SELECT 'no theme in a published cluster build' AS id
+        WHERE CAST(:themes_expected AS boolean)
+          AND NOT EXISTS (
+            SELECT 1 FROM corpus.clusters c
+            JOIN corpus.cluster_builds b ON b.build_id = c.build_id AND b.state = 'published'
+            WHERE c.kind = 'theme')
+        """,
+        params=lambda: {"themes_expected": _themes_expected()},
+    ),
+    Check(
+        "present_speakers",
+        "a quote names its speaker: the person tools read evidence.speaker_id "
+        "(corpus_completeness's SPOKEN_BY stage, here a failure: a corpus with no speaker at all "
+        "is broken, not merely undiarized)",
+        """
+        SELECT 'no quote with a speaker' AS id
+        WHERE NOT EXISTS (SELECT 1 FROM corpus.evidence WHERE speaker_id IS NOT NULL)
+        """,
+    ),
 )
 
 #: A JSON path to every string shaped like an entity's written id, at any depth.
 ENTITY_LIKE = '$.** ? (@.type() == "string" && @ like_regex "^(person|org|topic):")'
 
 NAMES = tuple(c.name for c in CHECKS)
+
+
+def _themes_expected() -> bool:
+    from podcast_scraper.search import groupings
+
+    return groupings.available()
 
 
 def _registry_ids() -> list[str]:
@@ -569,6 +636,26 @@ def run_check(conn: Connection, check: Check) -> CheckResult:
         tuple(str(r.id) for r in rows),
         time.monotonic() - started,
     )
+
+
+def run_on_corpus_db(checks: Iterable[Check]) -> list[CheckResult]:
+    """:func:`run_checks` on the corpus database the environment names (``CorpusSettings``), as
+    corpus_ro reads (plan row 22 H4: the plane roles hold nothing in the corpus), with no statement
+    timeout: a check reads whole tables."""
+    from sqlalchemy import create_engine
+
+    from podcast_scraper.db.engines import unbounded_connect_args
+    from podcast_scraper.db.settings import CorpusSettings, normalize_url
+
+    engine = create_engine(
+        normalize_url(CorpusSettings.from_env().url),
+        connect_args=unbounded_connect_args(read_only=True),
+    )
+    try:
+        with engine.connect() as conn:
+            return run_checks(conn, checks)
+    finally:
+        engine.dispose()
 
 
 def run_checks(conn: Connection, checks: Iterable[Check]) -> list[CheckResult]:
