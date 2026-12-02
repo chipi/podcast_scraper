@@ -2180,6 +2180,30 @@ def person_group_members(conn: Connection, canonical_ids: Sequence[str]) -> list
     return _rows(conn, statement)
 
 
+def canonical_item_counts(
+    conn: Connection, entity_type: str, content_types: Optional[Sequence[str]] = None
+) -> dict[str, int]:
+    """Per canonical entity of ``entity_type`` (natural id): the distinct served items whose
+    ``item_entities`` rows (any role) name it or a member of its group, only of these
+    ``content_types`` when given. A canonical no served item names is absent. What the MCP entity
+    resolver ranks two canonicals sharing a name by (plan row 49). One statement."""
+    member, canon = entities.alias("member"), entities.alias("canon")
+    conditions = [canon.c.type == entity_type, _shown(item_entities.c.item_id)]
+    if content_types is not None:
+        conditions.append(item_entities.c.content_type.in_(sorted(set(content_types))))
+    statement = (
+        select(canon.c.natural_id, func.count(distinct(item_entities.c.item_id)))
+        .select_from(
+            item_entities.join(member, member.c.entity_id == item_entities.c.entity_id).join(
+                canon, canon.c.entity_id == member.c.canonical_id
+            )
+        )
+        .where(and_(*conditions))
+        .group_by(canon.c.natural_id)
+    )
+    return {str(natural_id): int(count) for natural_id, count in conn.execute(statement)}
+
+
 def _about_set(keys: list[str]) -> Any:
     """The ``(topic_id, insight_id)`` pairs of the insights ABOUT these topics (written ids): each
     resolves to its canonical, whose members' ABOUT mentions all count, once per canonical topic
