@@ -32,7 +32,8 @@ CORPUS_META_FILES = {
     "overrides": "overrides.json",
     "interest_index": "search/interest_index.json",
     "ad_signatures": "search/ad_signatures.json",
-    "naming_coverage": "naming_coverage.json",
+    # Where Common's naming-coverage hook writes it (its SNAPSHOT_RELPATH).
+    "naming_coverage": ".podcast_scraper/naming_coverage.json",
     "audio_timing_drift": "audio_timing_drift.json",
 }
 
