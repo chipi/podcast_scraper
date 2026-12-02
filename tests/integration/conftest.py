@@ -229,6 +229,15 @@ def stub_torch(*, cuda: bool = False, mps: bool = False) -> dict[str, Any]:
 APP_VALIDATION_CORPUS = (
     Path(__file__).resolve().parents[1] / "fixtures" / "app-validation-corpus" / "v3"
 )
+#: Its themes on one served episode with no served news, which rows do not serve (plan row 30 P1).
+APP_VALIDATION_ONE_EPISODE_THEMES = frozenset(
+    {
+        "tc:documentary-frames",
+        "tc:eroded-wreck-sites",
+        "tc:incident-postmortems",
+        "tc:language-alternation",
+    }
+)
 
 
 def _app_validation_inputs_digest() -> str:

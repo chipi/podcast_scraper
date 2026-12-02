@@ -184,7 +184,8 @@ def test_one_person_has_one_label_on_every_intent(conn: Connection) -> None:  # 
     conn.execute(
         insert(cluster_members).values(build_id=cb, cluster_id=theme, entity_id=c.e["topic:ai-2"])
     )
-    [cluster] = intents.clusters_of_kind(conn, "theme")
+    # A one-topic theme is not served (plan row 30 M4); the stored read labels its member.
+    [cluster] = intents._clusters(conn, "theme", None, shown=False)
     # The member's written id is topic:ai-2 ("AI again"); its canonical topic:ai shows "Topic:Ai".
     assert [m["label"] for m in cluster["members"]] == ["Topic:Ai"]
     conn.rollback()

@@ -20,7 +20,12 @@ from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.search import corpus_search, groupings_rows
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_import_corpus import _REGISTRY
-from tests.unit.podcast_scraper.db.test_db_import_enrich import _corpus, _groupings, _ITEM
+from tests.unit.podcast_scraper.db.test_db_import_enrich import (
+    _corpus,
+    _groupings,
+    _ITEM,
+    _second_episode,
+)
 
 
 def _row(doc_type: str, source_id: str) -> Dict[str, Any]:
@@ -36,6 +41,7 @@ def served(
     conn: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> Iterator[Path]:
     _corpus(tmp_path)
+    _second_episode(tmp_path)
     _groupings(tmp_path)
     import_corpus(conn, tmp_path, registry=_REGISTRY)
     shutil.rmtree(tmp_path)

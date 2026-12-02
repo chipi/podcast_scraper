@@ -16,6 +16,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
 _FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "app-validation-corpus"
 _RISK = "Risk desks learn to sit still"
+_WITHHELD = "item:news_article:2043d8230c86beddfb95"
 
 
 @pytest.fixture()
@@ -136,28 +137,40 @@ def _name_news(path: Path, cluster_id: str, item_ids: list, topic_id: str | None
     path.write_text(json.dumps(doc), encoding="utf-8")
 
 
-@pytest.mark.parametrize(
-    "named_on, topic_id, cluster_id",
-    [
-        ("tc:alerting-actionability", None, "tc:alerting-actionability"),
-        # A storyline reads its member topics' articles from the themes file (next-cycle item 25);
-        # topic:management-risk is a member of both.
-        ("tc:risk-management", "topic:management-risk", "thc:managing-risk"),
-    ],
-)
-def test_node_episodes_lists_a_groupings_articles(
-    client: TestClient, tmp_path: Path, named_on: str, topic_id: str | None, cluster_id: str
-) -> None:
-    """A theme or storyline rail lists its members' news_item_ids (the news release's piece H),
-    served items only: the withheld item named there never shows."""
+def test_node_episodes_lists_a_themes_articles(client: TestClient, tmp_path: Path) -> None:
+    """A theme rail lists its members' news_item_ids (the news release's piece H), served items
+    only: the withheld item named there never shows."""
     items = client.get("/api/corpus/news/items").json()["items"]
     risk = next(i["item_id"] for i in items if i["title"] == _RISK)
-    withheld = "item:news_article:2043d8230c86beddfb95"
     themes = tmp_path / "corpus" / "search/topic_clusters.json"
-    _name_news(themes, named_on, [risk, withheld], topic_id)
+    _name_news(themes, "tc:alerting-actionability", [risk, _WITHHELD])
     res = client.post(
         "/api/corpus/node-episodes",
-        json={"node_id": "g:" + cluster_id, "content_types": ["news_article"]},
+        json={"node_id": "g:tc:alerting-actionability", "content_types": ["news_article"]},
+    )
+    assert res.status_code == 200
+    assert [i["item_id"] for i in res.json()["news_items"]] == [risk]
+
+
+def test_node_episodes_lists_a_storylines_scored_articles(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """A storyline rail lists its scored set (``news_scores``, plan row 30 P2), served items only,
+    not its member topics' articles in the themes file."""
+    items = client.get("/api/corpus/news/items").json()["items"]
+    risk = next(i["item_id"] for i in items if i["title"] == _RISK)
+    themes = tmp_path / "corpus" / "search/topic_clusters.json"
+    _name_news(themes, "tc:risk-management", [], "topic:management-risk")
+    storylines = tmp_path / "corpus" / "enrichments/topic_theme_clusters.json"
+    doc = json.loads(storylines.read_text(encoding="utf-8"))
+    [cluster] = [
+        c for c in doc["data"]["clusters"] if c["graph_compound_parent_id"] == "thc:managing-risk"
+    ]
+    cluster["news_scores"] = {risk: 1.0, _WITHHELD: 2.0}
+    storylines.write_text(json.dumps(doc), encoding="utf-8")
+    res = client.post(
+        "/api/corpus/node-episodes",
+        json={"node_id": "g:thc:managing-risk", "content_types": ["news_article"]},
     )
     assert res.status_code == 200
     assert [i["item_id"] for i in res.json()["news_items"]] == [risk]

@@ -43,15 +43,18 @@ from __future__ import annotations
 
 import math
 import uuid
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any, Collection, Optional, Sequence, Tuple
 
 from sqlalchemy import (
     and_,
     any_,
+    BigInteger,
     case,
     cast,
     column,
+    DateTime,
     distinct,
     exists,
     Float,
@@ -1761,14 +1764,23 @@ def _published_build() -> Any:
     )
 
 
-def _clusters(conn: Connection, kind: str, chosen: Any) -> list[dict[str, Any]]:
+def _clusters(conn: Connection, kind: str, chosen: Any, shown: bool = True) -> list[dict[str, Any]]:
     """The published build's clusters of ``kind`` whose cluster id is in ``chosen`` (``None``:
-    all), each with its members; two statements."""
+    all), each with its members; ``shown`` applies the L3 read-time rules (plan row 30) that
+    :func:`clusters_of_kind` documents. Two statements, three for shown themes and storylines."""
     if kind not in TOPIC_CLUSTER_KINDS:
         raise ValueError(f"{kind!r} is not one of {TOPIC_CLUSTER_KINDS}")
+    if shown and kind == "super_theme":
+        return []  # P3: not served until redesigned
     build = _published_build()
     own, parent = cluster_ids.alias("own"), cluster_ids.alias("parent")
-    anchor = entities.alias("anchor")
+    anchor, anchor_canon = entities.alias("anchor"), entities.alias("anchor_canon")
+    child = clusters.alias("child")
+    children = (
+        select(func.count())
+        .where(child.c.build_id == clusters.c.build_id, child.c.parent_id == clusters.c.cluster_id)
+        .scalar_subquery()
+    )
     where = [clusters.c.build_id == build, clusters.c.kind == kind]
     if chosen is not None:
         where.append(clusters.c.cluster_id.in_(chosen))
@@ -1777,12 +1789,24 @@ def _clusters(conn: Connection, kind: str, chosen: Any) -> list[dict[str, Any]]:
             clusters.c.cluster_id,
             own.c.natural_id,
             clusters.c.label,
-            clusters.c.member_count,
+            # M2: the file stores 0 for a super theme; its children are its members.
+            case(
+                (
+                    and_(
+                        clusters.c.kind == "super_theme",
+                        func.coalesce(clusters.c.member_count, 0) == 0,
+                    ),
+                    children,
+                ),
+                else_=clusters.c.member_count,
+            ).label("member_count"),
             clusters.c.state,
             clusters.c.aliases,
             clusters.c.created_at,
             clusters.c.last_active_at,
             anchor.c.natural_id.label("anchor"),
+            anchor.c.canonical_id.label("anchor_canonical"),
+            _shown_label_of(anchor_canon).label("anchor_label"),
             parent.c.natural_id.label("parent"),
             clusters.c.detail,
         )
@@ -1790,6 +1814,7 @@ def _clusters(conn: Connection, kind: str, chosen: Any) -> list[dict[str, Any]]:
             clusters.join(own, own.c.cluster_id == clusters.c.cluster_id)
             .outerjoin(parent, parent.c.cluster_id == clusters.c.parent_id)
             .outerjoin(anchor, anchor.c.entity_id == clusters.c.anchor_entity_id)
+            .outerjoin(anchor_canon, anchor_canon.c.entity_id == anchor.c.canonical_id)
         )
         .where(and_(*where))
         # The file's order (the enricher's ranking), then the id for rows written before it.
@@ -1807,16 +1832,21 @@ def _clusters(conn: Connection, kind: str, chosen: Any) -> list[dict[str, Any]]:
         cluster_members.c.is_anchor,
         cluster_members.c.lift_to_cluster,
         cluster_members.c.strength,
+        canon.c.entity_id.label("canonical"),
     ).select_from(
         cluster_members.join(entities, entities.c.entity_id == cluster_members.c.entity_id).join(
             canon, canon.c.entity_id == entities.c.canonical_id
         )
     )
+    member_where = [
+        cluster_members.c.build_id == build,
+        cluster_members.c.cluster_id.in_(sorted(by_id)),
+    ]
+    if shown:
+        member_where += [~entities.c.filler, ~canon.c.filler]  # M5
     rows = _rows(
         conn,
-        members.where(
-            cluster_members.c.build_id == build, cluster_members.c.cluster_id.in_(sorted(by_id))
-        ).order_by(
+        members.where(*member_where).order_by(
             cluster_members.c.cluster_id,
             cluster_members.c.position.asc().nulls_last(),
             entities.c.natural_id.collate("C"),
@@ -1826,27 +1856,177 @@ def _clusters(conn: Connection, kind: str, chosen: Any) -> list[dict[str, Any]]:
         row["detail"] = dict(row["detail"] or {})
         row["member_items"] = row["detail"].pop("member_items", None) or {}
         row["members"] = []
+        row["canonicals"] = []
     for m in rows:
         cluster = by_id[m.pop("cluster_id")]
         lists = cluster["member_items"].get(m["topic_id"]) or {}
         m["episode_ids"] = list(lists.get("episode_ids") or [])
         m["news_item_ids"] = list(lists.get("news_item_ids") or [])
+        cluster["canonicals"].append(m.pop("canonical"))
         cluster["members"].append(m)
-    for row in by_id.values():
-        del row["member_items"]
+    if shown:
+        found = _shown_clusters(conn, kind, found)
+    for row in found:
+        for key in ("member_items", "canonicals", "anchor_canonical", "anchor_label"):
+            row.pop(key, None)
     return found
 
 
+def _news_topic_ids(row: dict[str, Any]) -> list[str]:
+    """A theme's ``news_members`` topic ids (news-only topics that joined by meaning)."""
+    news_members = row["detail"].get("news_members") or []
+    return [m["topic_id"] for m in news_members if isinstance(m, dict) and m.get("topic_id")]
+
+
+def _reach(
+    conn: Connection,
+    canonicals: Collection[int],
+    news_topics: Collection[str],
+    news: Collection[str],
+) -> tuple[dict[int, list[tuple[str, str, Any]]], dict[str, int], set[str]]:
+    """In one statement: the served items whose ``item_entities`` rows (any role) name a topic of
+    each canonical's alias group, as ``(natural id, content type, published_at)``; the canonical
+    of each news-only topic; and which of ``news`` are served items."""
+    e, canon = entities.alias("e"), entities.alias("canon")
+    reached = (
+        select(
+            e.c.canonical_id.label("canonical"),
+            content_items.c.natural_id,
+            item_entities.c.content_type,
+            content_items.c.published_at,
+            literal(None, Text).label("topic"),
+        )
+        .select_from(
+            item_entities.join(e, e.c.entity_id == item_entities.c.entity_id).join(
+                content_items, content_items.c.item_id == item_entities.c.item_id
+            )
+        )
+        .where(
+            or_(
+                e.c.canonical_id.in_(sorted(canonicals)),
+                e.c.canonical_id.in_(
+                    select(canon.c.canonical_id).where(canon.c.natural_id.in_(sorted(news_topics)))
+                ),
+            ),
+            _served(content_items),
+        )
+        .distinct()
+    )
+    topics = select(
+        canon.c.canonical_id,
+        literal(None, Text),
+        literal(None, Text),
+        literal(None, DateTime(timezone=True)),
+        canon.c.natural_id,
+    ).where(canon.c.natural_id.in_(sorted(news_topics)))
+    scored = select(
+        literal(None, BigInteger),
+        content_items.c.natural_id,
+        content_items.c.content_type,
+        literal(None, DateTime(timezone=True)),
+        literal(None, Text),
+    ).where(content_items.c.natural_id.in_(sorted(news)), _served(content_items))
+    by_canonical: dict[int, list[tuple[str, str, Any]]] = {}
+    topic_canonical: dict[str, int] = {}
+    served_news: set[str] = set()
+    for row in conn.execute(union_all(reached, topics, scored)).all():
+        canonical, natural_id, content_type, published_at, topic = row
+        if topic is not None:
+            topic_canonical[topic] = canonical
+        elif canonical is None:
+            served_news.add(natural_id)
+        else:
+            by_canonical.setdefault(canonical, []).append((natural_id, content_type, published_at))
+    return by_canonical, topic_canonical, served_news
+
+
+def _news_scored(row: dict[str, Any]) -> list[str]:
+    scores = row["detail"].get("news_scores") or {}
+    return [k for k, _ in sorted(scores.items(), key=lambda kv: (-float(kv[1] or 0), kv[0]))]
+
+
+def _shown_clusters(
+    conn: Connection, kind: str, found: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The L3 read-time rules over themes and storylines (plan row 30, operator 2026-12-02): M1,
+    M4, M5's member count, P1, P2, P3's parent and P4, as :func:`clusters_of_kind` states them."""
+    news_topics = {t for row in found for t in _news_topic_ids(row)} if kind == "theme" else set()
+    scored = {k for row in found for k in _news_scored(row)} if kind == "storyline" else set()
+    canonicals = {c for row in found for c in row["canonicals"]}
+    canonicals |= {row["anchor_canonical"] for row in found if row["anchor_canonical"]}
+    reach, topic_canonical, served_news = _reach(conn, canonicals, news_topics, scored)
+
+    def items(of: Collection[int], content_types: Collection[str]) -> set[str]:
+        return {n for c in of for n, t, _ in reach.get(c, ()) if t in content_types}
+
+    kept: list[dict[str, Any]] = []
+    for row in found:
+        if row["label"].startswith("topic:"):  # M1
+            first = row["members"][0]["label"] if row["members"] else row["label"]
+            row["label"] = row["anchor_label"] or first
+        row["member_count"] = len(row["members"])  # M5 dropped the filler members
+        mine = set(row["canonicals"])
+        if kind == "theme":
+            if len(mine) <= 1:  # M4
+                continue
+            news_of = mine | {
+                topic_canonical[t] for t in _news_topic_ids(row) if t in topic_canonical
+            }
+            if len(items(mine, PODCAST_ONLY)) <= 1 and not items(news_of, ("news_article",)):
+                continue  # P1
+        else:
+            row["parent"] = None  # P3
+            row["news_item_ids"] = [k for k in _news_scored(row) if k in served_news]  # P2
+            count: Counter[str] = Counter()
+            when: dict[str, Any] = {}
+            for c in mine - {row["anchor_canonical"]}:
+                for n, t, at in reach.get(c, ()):
+                    if t in PODCAST_ONLY:
+                        count[n] += 1
+                        when[n] = at
+            anchored = set()
+            for n, t, at in reach.get(row["anchor_canonical"], ()):
+                if t in PODCAST_ONLY:
+                    anchored.add(n)
+                    when[n] = at
+            episodes = anchored | {n for n, k in count.items() if k >= 2}  # P4
+            row["episode_ids"] = sorted(
+                episodes, key=lambda n: (when[n] is None, _desc(when[n]), n)
+            )
+        kept.append(row)
+    return kept
+
+
+def _desc(at: Any) -> float:
+    return -at.timestamp() if at is not None else 0.0
+
+
 def clusters_of_kind(conn: Connection, kind: str) -> list[dict[str, Any]]:
-    """Every cluster of ``kind`` (``theme``, ``storyline``, ``super_theme``) in the published
-    cluster build, by natural id: ``natural_id`` (``tc:``, ``thc:``, ``sth:``), ``label`` (the
-    file's ``canonical_label``), ``member_count``, ``state``, ``aliases``, ``created_at``,
+    """Every cluster of ``kind`` (``theme``, ``storyline``) a listener may see in the published
+    cluster build, by natural id: ``natural_id`` (``tc:``, ``thc:``), ``label`` (the file's
+    ``canonical_label``), ``member_count``, ``state``, ``aliases``, ``created_at``,
     ``last_active_at``, ``anchor`` (a theme's ``cil_alias_target_topic_id``, a storyline's anchor
-    member, as topic natural ids), ``parent`` (a storyline's super theme), ``detail`` (the file's
-    other keys: a theme's ``news_members``, a storyline's ``news_scores``) and ``members``: each
-    member's ``topic_id``, ``label`` (:func:`shown_label`'s), ``is_anchor``, ``lift_to_cluster``,
-    ``strength`` and the file's ``episode_ids`` and ``news_item_ids``, by topic id. No build
-    published: no clusters. Two statements."""
+    member, as topic natural ids), ``parent``, ``detail`` (the file's other keys: a theme's
+    ``news_members``, a storyline's ``news_scores``) and ``members``: each member's ``topic_id``,
+    ``label`` (:func:`shown_label`'s), ``is_anchor``, ``lift_to_cluster``, ``strength`` and the
+    file's ``episode_ids`` and ``news_item_ids``, by topic id. No build published: no clusters.
+
+    The L3 read-time rules (plan row 30, operator 2026-12-02), so every surface agrees. A topic's
+    reach is the served items whose ``item_entities`` rows (any role) name a topic of its alias
+    group (its canonical):
+
+    - M5: a member whose topic or canonical is filler is dropped; ``member_count`` counts the rest.
+    - M1: a label that is a raw ``topic:`` id is the anchor's shown label (the first member's).
+    - M4: a theme whose members are one canonical topic is not returned.
+    - P1: a theme whose members reach at most one served episode and whose members and
+      ``news_members`` reach no served news is not returned.
+    - P3: super themes (``super_theme``) are not returned, and a storyline's ``parent`` is null.
+    - P2: a storyline's ``news_item_ids`` are its ``news_scores`` keys that are served items,
+      highest score first.
+    - P4: a storyline's ``episode_ids`` are the served episodes that reach its anchor or two of
+      its member canonical topics, newest first; its voices and counts come from them.
+
+    Three statements (two for super themes and none for them shown)."""
     return _clusters(conn, kind, None)
 
 
