@@ -427,7 +427,15 @@ def _start_background_services(app: FastAPI) -> list[Callable[[], None]]:
     Module-level, like the queue sweeper, so its branches don't count against ``create_app``'s
     complexity budget.
     """
+    from podcast_scraper import health_contract
+    from podcast_scraper.db.health_probe import install_database_component
+
+    install_database_component()
     stops = run_server_started(app)
+    # After the extensions' hooks, so a component a surface registers there is probed too.
+    stops.append(health_contract.start_probes())
+    if _env_truthy("PODCAST_METRICS_ENABLED"):
+        health_contract.install_metrics()
     from podcast_scraper.server.mem_watchdog import start_mem_watchdog
 
     mem_watchdog_stop = start_mem_watchdog()

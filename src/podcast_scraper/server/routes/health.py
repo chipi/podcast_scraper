@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import logging
 import threading
 import time
+from concurrent.futures import Future
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -20,7 +22,11 @@ from podcast_scraper.corpus_version import (
     parse_produced_by_from_manifest_doc,
 )
 from podcast_scraper.search.corpus_scope import episode_artifact_kinds
-from podcast_scraper.server.app_release_store import load_released_versions, release_dir
+from podcast_scraper.server.app_release_store import (
+    cache_generation,
+    load_released_versions,
+    release_dir,
+)
 from podcast_scraper.server.pathutil import (
     CorpusPathRequestError,
     read_manifest_produced_by_under_anchor,
@@ -86,6 +92,91 @@ def _read_corpus_revision() -> int | None:
 
 _corpus_revision = _RevisionHold()
 
+#: Seconds a call waits, off the loop, for a value its app has not read yet (or a write made stale),
+#: so the first answer carries the value rather than a blank; a read slower than this is not waited
+#: for again until one lands.
+FIRST_READ_WAIT_S = 2.0
+
+
+class _Held:
+    """A value health serves as :class:`_RevisionHold` serves the revision: the last one read, with
+    the read on a background thread. Unlike the revision, a value never read (or read before the
+    ``key`` it was read under changed: a write through this process) is waited for, off the loop
+    and for at most :data:`FIRST_READ_WAIT_S`, so the response fields are what a direct read gives.
+    A read that raises is held as ``None``."""
+
+    def __init__(self, name: str, read: Callable[[], Any], key: Callable[[], Any] = lambda: None):
+        self._name = name
+        self._read = read
+        self._key = key
+        self._lock = threading.Lock()
+        self._value: Any = None
+        self._read_at: float | None = None
+        self._read_key: Any = None
+        self._pending: Future[None] | None = None
+        self._gave_up = False
+
+    async def __call__(self) -> Any:
+        for _attempt in range(2):
+            with self._lock:
+                key = self._key()
+                read_at = self._read_at
+                current = read_at is not None and self._read_key == key
+                if read_at is not None and current and time.monotonic() - read_at < REVISION_HOLD_S:
+                    return self._value
+                pending = self._start(key)
+                if current or self._gave_up:
+                    return self._value if current else None
+            done, _ = await asyncio.wait({asyncio.wrap_future(pending)}, timeout=FIRST_READ_WAIT_S)
+            if not done:
+                with self._lock:
+                    self._gave_up = True
+                return None
+        with self._lock:
+            return self._value if self._read_key == self._key() else None
+
+    def _start(self, key: Any) -> Future[None]:
+        # Called under ``_lock``, which ``_refresh`` takes before it clears ``_pending``. Held only
+        # once the thread started: a thread that cannot start leaves no Future nothing resolves.
+        if self._pending is None:
+            pending: Future[None] = Future()
+            threading.Thread(
+                target=self._refresh,
+                args=(pending, key),
+                name=f"health-{self._name}",
+                daemon=True,
+            ).start()
+            self._pending = pending
+        return self._pending
+
+    def _refresh(self, pending: Future[None], key: Any) -> None:
+        try:
+            value = self._read()
+        except Exception:  # noqa: BLE001 — health answers; the value is unknown
+            logger.warning("health: %s could not be read", self._name, exc_info=True)
+            value = None
+        with self._lock:
+            self._value, self._read_at, self._read_key = value, time.monotonic(), key
+            self._pending, self._gave_up = None, False
+        pending.set_result(None)
+
+
+def _holds(st: Any) -> dict[str, _Held]:
+    """This app's held values (per app, so a test's app never serves another's)."""
+    holds: dict[str, _Held] | None = getattr(st, "_health_holds", None)
+    if holds is None:
+        holds = {
+            "produced_by": _Held("produced_by", lambda: _rows_produced_by()),
+            "has_news": _Held("has_news", lambda: _rows_have_news()),
+            "released": _Held(
+                "released",
+                lambda: load_released_versions(release_dir(st)),
+                key=lambda: (cache_generation(), release_dir(st)),
+            ),
+        }
+        st._health_holds = holds
+    return holds
+
 
 def _rows_produced_by() -> dict[str, Any] | None:
     """Served from rows, ``produced_by`` of the ``corpus_manifest`` row (the manifest as the import
@@ -105,11 +196,25 @@ def _rows_produced_by() -> dict[str, Any] | None:
     return parse_produced_by_from_manifest_doc(row["value"]) if row else None
 
 
+def _rows_have_news() -> bool:
+    """Served from rows, whether a served news row exists (the root only keys ``news_access``'s
+    cache there); ``False`` when the rows cannot be read, as :func:`_content_types` answers."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from podcast_scraper.server.news_access import corpus_has_news
+
+    try:
+        return corpus_has_news(Path())
+    except (SQLAlchemyError, RuntimeError):
+        logger.warning("health: the news rows could not be read", exc_info=True)
+        return False
+
+
 def _graph_api(request: Request) -> bool:
     return bool(getattr(request.app.state, "graph_api_enabled", False))
 
 
-def player_client_health(st: Any) -> dict[str, Any]:
+def player_client_health(st: Any, overrides: dict[str, str] | None = None) -> dict[str, Any]:
     """The health facts the PLAYER app acts on — and nothing else.
 
     Served by ``/api/health`` and, because the public edge never lets a signed-out client reach that
@@ -125,12 +230,15 @@ def player_client_health(st: Any) -> dict[str, Any]:
       ``APP_PLAYER_VERSION``. Read per request, so a native-only release needs no restart.
     * ``app_versions`` — the same fact for every client app the kernel serves (ADR-168), keyed by
       app id. ``player_version`` stays because installed builds read it.
+
+    *overrides*: the runtime overrides already read (health holds them, so it reads none on the
+    loop); ``None`` reads them here.
     """
     auth_configured = getattr(st, "oauth_provider", None) is not None
     auth_ready = not auth_configured or (
         bool(getattr(st, "session_secret", "")) and getattr(st, "app_data_dir", None) is not None
     )
-    app_versions = released_app_versions(st)
+    app_versions = released_app_versions(st, overrides)
     return {
         "auth_ready": auth_ready,
         "auth_epoch": _auth_epoch(getattr(st, "session_secret", "")),
@@ -139,7 +247,7 @@ def player_client_health(st: Any) -> dict[str, Any]:
     }
 
 
-def released_app_versions(st: Any) -> dict[str, str]:
+def released_app_versions(st: Any, overrides: dict[str, str] | None = None) -> dict[str, str]:
     """Each app's runtime override when set, else its deploy default; apps with neither are absent.
 
     Deploy defaults: ``player_version`` (``APP_PLAYER_VERSION``) for the player, plus any other
@@ -150,7 +258,7 @@ def released_app_versions(st: Any) -> dict[str, str]:
         **(getattr(st, "app_version_defaults", None) or {}),
     }
     served = {app: v for app, v in defaults.items() if v}
-    served.update(load_released_versions(release_dir(st)))
+    served.update(load_released_versions(release_dir(st)) if overrides is None else overrides)
     return served
 
 
@@ -217,8 +325,10 @@ async def health(
         corpus_dir = _corpus_dir_for_health(None, anchor)
     from podcast_scraper.db.settings import corpus_served_from_rows
 
-    if corpus_served_from_rows():
-        produced_by_raw = _rows_produced_by()
+    holds = _holds(st)
+    from_rows = corpus_served_from_rows()
+    if from_rows:
+        produced_by_raw = await holds["produced_by"]()
         corpus_ver, warning = assess_corpus_version_compat(produced_by_raw)
     elif corpus_dir is not None and anchor is not None:
         produced_by_raw = read_manifest_produced_by_under_anchor(corpus_dir, anchor)
@@ -239,8 +349,13 @@ async def health(
     # tailnet / operator modes deliberately run with no auth at all; reporting them "degraded"
     # would be crying wolf about a configuration that is working as intended.
     # `app_data_dir` is the same state `app_auth._data_dir` resolves against.
-    client = player_client_health(st)
+    client = player_client_health(st, await holds["released"]() or {})
     auth_ready = client["auth_ready"]
+    if from_rows:
+        has_news = await holds["has_news"]()
+        content_types = ["podcast_episode"] + (["news_article"] if has_news else [])
+    else:
+        content_types = _content_types(corpus_dir)
     return HealthResponse().model_copy(
         update={
             "status": "ok" if auth_ready else "degraded",
@@ -261,31 +376,33 @@ async def health(
             "jobs_api": bool(getattr(st, "jobs_api_enabled", False)),
             **_stage_route_flags(st),
             "artifact_kinds": [kind for kind, _suffix in episode_artifact_kinds()],
-            "content_types": _content_types(
-                corpus_dir if corpus_dir is not None or not corpus_served_from_rows() else anchor
-            ),
+            "content_types": content_types,
         }
     )
 
 
-def _content_types(corpus_dir: Any) -> list[str]:
-    """``podcast_episode``, plus ``news_article`` when the corpus holds a shown news item (served
-    from rows, a served news row: ``news_access``, asked whether or not the corpus dir exists)."""
-    from sqlalchemy.exc import SQLAlchemyError
+@router.get("/health/ready")
+async def health_ready() -> dict[str, Any]:
+    """The ``flotilla.health/1`` body (plan row 37): each component as its background probe last
+    read it and each capability's readiness. Always 200 with the body (H7); no IO on the call."""
+    from podcast_scraper import build_info
+    from podcast_scraper.health_contract import health_body
 
-    from podcast_scraper.db.settings import corpus_served_from_rows
+    return health_body(build_info.image_release() or build_info.deploy_release() or __version__)
 
+
+def _content_types(corpus_dir: Path | None) -> list[str]:
+    """Served from files, ``podcast_episode``, plus ``news_article`` when the corpus dir holds a
+    shown news item (served from rows, :func:`_rows_have_news` is held instead)."""
     types = ["podcast_episode"]
-    if corpus_dir is not None or corpus_served_from_rows():
+    if corpus_dir is not None:
         from podcast_scraper.server.news_access import corpus_has_news
 
         try:
-            if corpus_has_news(Path(corpus_dir) if corpus_dir is not None else Path()):
+            if corpus_has_news(Path(corpus_dir)):
                 types.append("news_article")
         except OSError:
             pass
-        except (SQLAlchemyError, RuntimeError):
-            logger.warning("health: the news rows could not be read", exc_info=True)
     return types
 
 

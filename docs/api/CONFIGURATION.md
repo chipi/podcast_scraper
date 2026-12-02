@@ -1298,7 +1298,11 @@ applies nothing writes nothing, and `db upgrade --sql` prints the table's DDL bu
 exits 2 when the plane is behind. `GET /api/version` reports the same facts over HTTP
 (`database.schema_at_head`; revisions for an admin), and with `PODCAST_METRICS_ENABLED` the
 `/metrics` endpoint carries `podcast_build_info{component,version,git_sha,release}` and
-`podcast_db_schema_info{plane,revision,at_head}`.
+`podcast_db_schema_info{plane,revision,at_head}`. The revision both serve is the `database` health
+probe's last read (every 10 s, a plain SELECT of `alembic_version`), so a scrape reads nothing.
+The same endpoint carries the health contract's `health_component_up{system,component}` (1 up,
+0.5 degraded, 0 down; absent while unknown) and `health_capability_ready{system,capability}`,
+from the probes `GET /api/health/ready` serves.
 
 ### Usage Examples
 

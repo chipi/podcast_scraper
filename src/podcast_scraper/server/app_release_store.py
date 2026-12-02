@@ -83,6 +83,13 @@ def clear_cache() -> None:
         _generation += 1
 
 
+def cache_generation() -> int:
+    """Bumped by every write through this process: a holder of what it read compares it to know
+    the value it holds is older than a write."""
+    with _cache_lock:
+        return _generation
+
+
 def load_released_versions(data_dir: Path | None) -> dict[str, str]:
     """Every app's runtime override (the table's CHECKs keep malformed values out).
 
@@ -139,6 +146,7 @@ def save_released_version(data_dir: Path, version: str | None, app: str = PLAYER
 
 __all__ = [
     "PLAYER",
+    "cache_generation",
     "load_released_version",
     "load_released_versions",
     "release_dir",
