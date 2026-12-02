@@ -173,6 +173,30 @@ def test_catalog_items_are_the_served_items_of_the_types_asked_in_one_statement(
     conn.rollback()
 
 
+def test_catalog_items_of_are_the_catalogs_rows_of_those_ids_in_one_statement(
+    conn: Connection,  # noqa: F811
+) -> None:
+    source = _source(conn, raw_feed_id="feed-a")
+    episode = _item(conn, source, "1", served=1, source_attrs={"title": "A show"})
+    unserved = _item(conn, source, "2", served=0)
+    news = _item(conn, source, "3", served=1, content_type="news_article")
+    _item(conn, source, "4", served=1)
+    whole = intents.catalog_items(conn, {"podcast_episode", "news_article"})
+    asked = [news, unserved, 999_999, episode, news]
+
+    with _statements(conn) as seen:
+        found = intents.catalog_items_of(conn, asked)
+    assert len(seen) == 1
+    assert found == sorted(
+        (r for r in whole if r["item_id"] in set(asked)), key=lambda r: r["item_id"]
+    )
+    assert [r["item_id"] for r in found] == [episode, news]
+    with _statements(conn) as seen:
+        assert intents.catalog_items_of(conn, []) == []
+    assert seen == []
+    conn.rollback()
+
+
 def test_an_items_type_attrs_are_read_by_id_in_one_statement(
     conn: Connection,  # noqa: F811
 ) -> None:

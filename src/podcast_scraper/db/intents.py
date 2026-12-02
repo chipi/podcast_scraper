@@ -576,8 +576,28 @@ def catalog_items(conn: Connection, content_types: Collection[str]) -> list[dict
     types = sorted(content_types)
     if not types:
         return []
+    statement = _catalog_rows().where(
+        and_(_served(content_items), content_items.c.content_type.in_(types))
+    )
+    return _rows(conn, statement)
+
+
+def catalog_items_of(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, Any]]:
+    """These items' :func:`catalog_items` rows, by ``item_id``: the served ones of any content
+    type, in item id order; an unserved or unknown id is left out. A few items' cards without the
+    whole catalog (Common's CIL cards). One statement, none for no ids."""
+    keys = _keys(item_ids, "item ids")
+    if not keys:
+        return []
+    statement = _catalog_rows().where(
+        and_(_served(content_items), content_items.c.item_id.in_(keys))
+    )
+    return _rows(conn, statement.order_by(content_items.c.item_id))
+
+
+def _catalog_rows() -> Any:
     episode_art, feed_art = assets.alias("episode_art"), assets.alias("feed_art")
-    statement = (
+    return (
         select(
             *_ITEM,
             content_items.c.type_attrs,
@@ -589,9 +609,7 @@ def catalog_items(conn: Connection, content_types: Collection[str]) -> list[dict
         .join(sources, sources.c.source_id == content_items.c.source_id)
         .outerjoin(episode_art, episode_art.c.asset_id == content_items.c.artwork_asset_id)
         .outerjoin(feed_art, feed_art.c.asset_id == sources.c.artwork_asset_id)
-        .where(and_(_served(content_items), content_items.c.content_type.in_(types)))
     )
-    return _rows(conn, statement)
 
 
 def item_type_attrs(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, Any]]:
