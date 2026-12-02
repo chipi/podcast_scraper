@@ -24,7 +24,7 @@ import-corpus | import-assets | build-projections | check-corpus``.
   ``--no-derived`` leaves the enricher outputs and groupings to Common's ``import-intelligence``,
   which writes them after the identity and GI imports (the cut-over's order).
 - ``import-assets --from DIR [--dry-run]``: copy the corpus's binaries (artwork, person images,
-  org logos) from the corpus at DIR to ``PODCAST_ASSETS_ROOT`` and register them as
+  org logos) and its episodes' audio references (``*.audioref.json``) from the corpus at DIR to ``PODCAST_ASSETS_ROOT`` and register them as
   ``corpus.assets`` rows (``importers.corpus_assets.import_assets``) in one transaction,
   holding the ``corpus`` lease exclusive. Idempotent: a file already there with the same size
   and sha256 is left, and no source file is moved or deleted. ``--dry-run`` copies nothing and
@@ -380,7 +380,8 @@ def _import_assets(args: argparse.Namespace, log: logging.Logger) -> int:
         f"assets {root} -> {target}: {verb} {written.copied}, present {written.present}, "
         f"rows {written.rows}, sources linked {written.sources_linked}, "
         f"items linked {written.items_linked}, "
-        f"merged {written.merged}, skipped {len(written.skipped)}, "
+        f"merged {written.merged}, audio references {written.audiorefs}, "
+        f"skipped {len(written.skipped)}, "
         f"refused {len(written.refused)}"
     )
     for relpath, reason in written.refused:

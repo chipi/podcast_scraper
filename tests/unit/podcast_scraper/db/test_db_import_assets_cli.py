@@ -69,8 +69,8 @@ def test_it_copies_registers_and_a_second_run_copies_nothing(
     assert run_db_cli(parse_db_argv(["import-assets", "--from", str(root)]), LOG) == 0
     out = capsys.readouterr().out
     assert (
-        "copied 1, present 0, rows 1, sources linked 1, items linked 0, merged 0, skipped 0, "
-        "refused 0" in out
+        "copied 1, present 0, rows 1, sources linked 1, items linked 0, merged 0, "
+        "audio references 0, skipped 0, refused 0" in out
     )
     assert _assets(_database_url) == [("source", "corpus-art" + ART.split("corpus-art", 1)[1])]
     assert (tmp_path / "assets" / "corpus-art").is_dir()
@@ -101,7 +101,7 @@ def test_a_slug_with_no_entity_is_skipped_and_listed_not_refused(
     (images / "nobody.png").write_bytes(b"x")
     assert run_db_cli(parse_db_argv(["import-assets", "--from", str(root)]), LOG) == 0
     out = capsys.readouterr().out
-    assert "merged 0, skipped 1, refused 0" in out
+    assert "merged 0, audio references 0, skipped 1, refused 0" in out
     assert "SKIPPED enrichments/person_images/nobody.png: no entity person:nobody" in out
     assert [kind for kind, _ in _assets(_database_url)] == ["source"]
 
