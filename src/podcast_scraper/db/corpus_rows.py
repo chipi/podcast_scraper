@@ -366,6 +366,10 @@ def _podcast_type_attrs(
         attrs["licence"] = dict(episode["licence"])
     if isinstance(episode.get("podcast_ns"), Mapping):
         attrs["podcast_ns"] = dict(episode["podcast_ns"])
+    # The roster as the metadata writes it (name, role, voices, source per speaker): what the
+    # file readers took from content.speakers (plan row 24).
+    if isinstance(content.get("speakers"), list):
+        attrs["speakers"] = list(content["speakers"])
     return attrs
 
 

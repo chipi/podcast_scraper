@@ -411,6 +411,28 @@ def test_a_shows_type_attrs_take_each_key_from_its_newest_item_that_states_it() 
     }
 
 
+def test_an_episodes_speakers_are_in_type_attrs_as_its_metadata_writes_them() -> None:
+    """``content.speakers`` (the roster: name, role, voices, source per speaker) is stored as
+    written; import-corpus and the nightly item write both take it from ``item_row``."""
+    speakers = [
+        {
+            "id": "host",
+            "name": "Steve Hatherly",
+            "role": "host",
+            "placed": True,
+            "voices": ["SPEAKER_01"],
+            "source": "self_intro",
+        },
+        {"id": "unplaced_1", "name": "Yushun", "role": "guest", "placed": False, "voices": []},
+    ]
+    doc = _episode()
+    doc["content"]["speakers"] = speakers
+    assert item_row(doc)["type_attrs"]["speakers"] == speakers
+    doc["content"]["speakers"] = []
+    assert item_row(doc)["type_attrs"]["speakers"] == []
+    assert "speakers" not in item_row(_episode())["type_attrs"]
+
+
 def test_source_attrs_stored_before_type_attrs_merge_as_none_stated() -> None:
     assert merge_source_attrs([{"title": "A show"}])["type_attrs"] == {}
 
