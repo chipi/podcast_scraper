@@ -268,7 +268,11 @@ def _chunks_statement(keys: list[str]) -> Any:
         .lateral("seg")
     )
     spk = (
-        select(func.array_agg(aggregate_order_by(k.c.natural_id, k.c.natural_id)).label("speakers"))
+        select(
+            func.array_agg(aggregate_order_by(k.c.natural_id, k.c.natural_id.collate("C"))).label(
+                "speakers"
+            )
+        )
         .select_from(e.join(k, k.c.entity_id == e.c.canonical_id))
         .where(e.c.entity_id == any_(sc.c.speakers))
         .lateral("spk")
@@ -342,7 +346,7 @@ def quotes_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[
             .outerjoin(canon, canon.c.entity_id == spk.c.canonical_id)
         )
         .where(ev.c.natural_id.in_(keys), quote_shown(ev))
-        .order_by(ev.c.natural_id)
+        .order_by(ev.c.natural_id.collate("C"))
     )
     return _rows(conn, statement)
 
@@ -404,7 +408,7 @@ def transcript_lifts(conn: Connection, natural_ids: Sequence[str]) -> dict[str, 
             )
         )
         .where(m.c.insight_id == i.c.insight_id, m.c.kind == "ABOUT", tk.c.type == "topic")
-        .order_by(m.c.rank, tk.c.natural_id)
+        .order_by(m.c.rank, tk.c.natural_id.collate("C"))
         .limit(1)
         .lateral("topic")
     )
@@ -444,9 +448,14 @@ def transcript_lifts(conn: Connection, natural_ids: Sequence[str]) -> dict[str, 
         )
         .where(sc.c.natural_id.in_(keys), quote_shown(ev), insight_shown(i))
         .order_by(
-            sc.c.natural_id, overlap.desc(), s.c.ord, i.c.rank, i.c.insight_id, ev.c.evidence_id
+            sc.c.natural_id.collate("C"),
+            overlap.desc(),
+            s.c.ord,
+            i.c.rank,
+            i.c.insight_id,
+            ev.c.evidence_id,
         )
-        .ext(distinct_on(sc.c.natural_id))
+        .ext(distinct_on(sc.c.natural_id.collate("C")))
     )
     out: dict[str, dict[str, Any]] = {}
     for row in _rows(conn, statement):
@@ -811,7 +820,7 @@ def item_entities_of(
             taken.c.item_id,
             item_nodes.c.position.asc().nulls_last(),
             func.lower(label),
-            entities.c.natural_id,
+            entities.c.natural_id.collate("C"),
             taken.c.role,
         )
     )
@@ -940,7 +949,9 @@ def _mentions_of(i: Any) -> Any:
     return (
         select(
             func.coalesce(
-                func.jsonb_agg(aggregate_order_by(mention, m.c.kind, w.c.natural_id)),
+                func.jsonb_agg(
+                    aggregate_order_by(mention, m.c.kind.collate("C"), w.c.natural_id.collate("C"))
+                ),
                 literal("[]").cast(JSONB),
             )
         )
@@ -1274,7 +1285,7 @@ def item_sidecars_of(
             item_sidecars.c.updated_at,
         )
         .where(item_sidecars.c.item_id.in_(keys), item_sidecars.c.kind.in_(wanted))
-        .order_by(item_sidecars.c.item_id, item_sidecars.c.kind),
+        .order_by(item_sidecars.c.item_id, item_sidecars.c.kind.collate("C")),
     )
 
 
@@ -1372,7 +1383,7 @@ def item_enrichments(
             enrichment_outputs.c.item_id.in_(keys),
             enrichment_outputs.c.enricher_id.in_(wanted),
         )
-        .order_by(enrichment_outputs.c.item_id, enrichment_outputs.c.enricher_id)
+        .order_by(enrichment_outputs.c.item_id, enrichment_outputs.c.enricher_id.collate("C"))
     )
     return _rows(conn, statement)
 
@@ -1397,11 +1408,11 @@ def entity_enrichments(
             base.add_columns(canon.c.natural_id.label("natural_id"))
             .join(member, member.c.entity_id == o.c.entity_id)
             .join(canon, canon.c.entity_id == member.c.canonical_id)
-            .ext(distinct_on(canon.c.natural_id))
+            .ext(distinct_on(canon.c.natural_id.collate("C")))
             .order_by(
-                canon.c.natural_id,
+                canon.c.natural_id.collate("C"),
                 (member.c.entity_id == canon.c.entity_id).desc(),
-                member.c.natural_id,
+                member.c.natural_id.collate("C"),
             )
         )
         return _rows(conn, statement)
@@ -1413,12 +1424,12 @@ def entity_enrichments(
         .join(member, member.c.entity_id == o.c.entity_id)
         .join(asked, asked.c.canonical_id == member.c.canonical_id)
         .where(asked.c.natural_id.in_(keys))
-        .ext(distinct_on(asked.c.natural_id))
+        .ext(distinct_on(asked.c.natural_id.collate("C")))
         .order_by(
-            asked.c.natural_id,
+            asked.c.natural_id.collate("C"),
             (member.c.entity_id == asked.c.entity_id).desc(),
             (member.c.entity_id == asked.c.canonical_id).desc(),
-            member.c.natural_id,
+            member.c.natural_id.collate("C"),
         )
     )
     return _rows(conn, statement)
@@ -1458,7 +1469,7 @@ def written_pairs(
             enrichment_builds.c.state == "published",
             entity_pairs.c.enricher_id == enricher_id,
         )
-        .order_by(entity_pairs.c.position, a.c.natural_id, b.c.natural_id)
+        .order_by(entity_pairs.c.position, a.c.natural_id.collate("C"), b.c.natural_id.collate("C"))
     )
     if natural_ids is not None:
         keys = _keys(natural_ids, "natural ids")
@@ -1578,7 +1589,7 @@ def _clusters(conn: Connection, kind: str, chosen: Any) -> list[dict[str, Any]]:
         )
         .where(and_(*where))
         # The file's order (the enricher's ranking), then the id for rows written before it.
-        .order_by(clusters.c.position, own.c.natural_id)
+        .order_by(clusters.c.position, own.c.natural_id.collate("C"))
     )
     found = _rows(conn, statement)
     if not found:
@@ -1604,7 +1615,7 @@ def _clusters(conn: Connection, kind: str, chosen: Any) -> list[dict[str, Any]]:
         ).order_by(
             cluster_members.c.cluster_id,
             cluster_members.c.position.asc().nulls_last(),
-            entities.c.natural_id,
+            entities.c.natural_id.collate("C"),
         ),
     )
     for row in by_id.values():
@@ -1778,7 +1789,7 @@ def person_group_members(conn: Connection, canonical_ids: Sequence[str]) -> list
                 select(seed.c.canonical_id).where(seed.c.natural_id.in_(keys)).scalar_subquery()
             ),
         )
-        .order_by(canon.c.natural_id, member.c.natural_id)
+        .order_by(canon.c.natural_id.collate("C"), member.c.natural_id.collate("C"))
     )
     return _rows(conn, statement)
 
@@ -1881,7 +1892,7 @@ def topic_insights(
         )
         .where(*where)
         .order_by(
-            about.c.topic_id,
+            about.c.topic_id.collate("C"),
             content_items.c.published_at.desc().nulls_last(),
             i.c.item_id,
             i.c.rank,
@@ -2543,7 +2554,7 @@ def item_enricher_ids(conn: Connection, item_ids: Sequence[int]) -> list[dict[st
             enrichment_outputs.c.scope == "episode",
             enrichment_outputs.c.item_id.in_(keys),
         )
-        .order_by(enrichment_outputs.c.item_id, enrichment_outputs.c.enricher_id)
+        .order_by(enrichment_outputs.c.item_id, enrichment_outputs.c.enricher_id.collate("C"))
     )
     return _rows(conn, statement)
 
@@ -2745,7 +2756,7 @@ def item_topic_pills(
     for canonical_id, natural_id in conn.execute(
         select(themes.c.canonical_id, themes.c.natural_id)
         .where(themes.c.canonical_id.in_({row["canonical_id"] for row in found}))
-        .order_by(themes.c.canonical_id, themes.c.position, themes.c.natural_id)
+        .order_by(themes.c.canonical_id, themes.c.position, themes.c.natural_id.collate("C"))
     ).all():
         cluster_of.setdefault(int(canonical_id), str(natural_id))
     by_item: dict[int, list[dict[str, Any]]] = {}

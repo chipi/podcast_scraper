@@ -121,19 +121,24 @@ def _episode_enrichments_available_by_item(
     rows: list[CatalogEpisodeRow],
 ) -> Optional[dict[int, dict[str, bool]]]:
     """Served from rows, each row's ``enrichments_available`` from the published per-item
-    outputs, for a whole page in one statement (``intents.item_enricher_ids``); None from files,
-    where :func:`_resolve_episode_enrichments_available` probes each envelope file."""
+    outputs, for a whole page in calls of ``intents.MAX_KEYS`` ids (``intents.item_enricher_ids``;
+    a page takes up to 1000); None from files, where
+    :func:`_resolve_episode_enrichments_available` probes each envelope file."""
     from podcast_scraper.db.settings import corpus_served_from_rows
 
     if not corpus_served_from_rows():
         return None
+    from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-    from podcast_scraper.db.intents import item_enricher_ids
 
     item_ids = [r.item_id for r in rows if r.item_id is not None]
+    have: set[tuple[int, str]] = set()
     with read_connection(corpus_ro_engine()) as conn:
-        found = item_enricher_ids(conn, item_ids)
-    have = {(f["item_id"], f["enricher_id"]) for f in found}
+        for start in range(0, len(item_ids), intents.MAX_KEYS):
+            chunk = item_ids[start : start + intents.MAX_KEYS]
+            have.update(
+                (f["item_id"], f["enricher_id"]) for f in intents.item_enricher_ids(conn, chunk)
+            )
     return {
         item_id: {eid: (item_id, eid) in have for eid in episode_scope_enricher_ids()}
         for item_id in item_ids

@@ -705,6 +705,58 @@ jobs:
         export PYTHONPATH
         pytest tests/integration/server/test_corpus_version_compat.py -v --tb=short
 
+  # The served, search and db sets with an intent's by-key cap of 2 (tests/_small_intent_cap.py):
+  # a src caller that hands one intent call more keys than the cap fails the test, so a read
+  # that is not chunked shows here on a fixture corpus, not on a prod catalog (plan row 31).
+  test-intent-cap:
+    name: Intents' by-key cap at 2 (served, search, db)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: [detect-changes, test-unit]
+    if: needs.detect-changes.outputs.python == 'true'
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: podcast
+          POSTGRES_PASSWORD: podcast
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U podcast"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PODCAST_TEST_DATABASE_URL: postgresql://podcast:podcast@127.0.0.1:5432/postgres
+      PODCAST_TEST_INTENT_CAP: "2"
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version-file: .python-version
+        cache: "pip"
+        cache-dependency-path: pyproject.toml
+    - name: Install dev dependencies
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install -e ".[dev]"
+    - name: Run the served, search and db sets with the cap at 2
+      run: |
+        PYTHONPATH="${PYTHONPATH}:$(pwd)"
+        export PYTHONPATH
+        # The deselected test pins the real cap of 500, which this job replaces.
+        pytest tests/unit/podcast_scraper/server tests/unit/podcast_scraper/search \
+          tests/unit/podcast_scraper/db tests/integration/server tests/integration/search \
+          tests/integration/db tests/integration/test_mixed_corpus_routes.py \
+          tests/integration/test_mixed_corpus_guards.py \
+          tests/integration/test_app_validation_corpus_invariants.py \
+          tests/integration/test_public_fixture_corpus.py \
+          --deselect tests/unit/podcast_scraper/search/test_search_hydrates_from_rows.py::test_the_rows_are_read_in_calls_of_at_most_500_ids \
+          -m "not ml_models" -n "$(python3 -c 'import os; print(max(1, (os.cpu_count() or 2) - 2))')" \
+          --tb=short -q
+
   # Workbench — Vitest unit tests (same parallel segment as security-quality + test-unit)
   viewer-unit:
     runs-on: ubuntu-24.04

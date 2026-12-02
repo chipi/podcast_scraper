@@ -24,13 +24,15 @@ pytestmark = [pytest.mark.integration, pytest.mark.app]
 ENRICHERS = ("insight_density", "insight_sentiment")
 
 
-def _served(root: Path) -> Tuple[Dict[str, Any], Dict[Tuple[str, str], Any]]:
-    client = TestClient(create_app(root, static_dir=False), raise_server_exceptions=False)
+def _flags(client: TestClient, root: Path) -> Dict[str, Any]:
     listed = client.get("/api/corpus/episodes", params={"path": str(root), "limit": 500})
     assert listed.status_code == 200, listed.text
-    flags = {
-        i["metadata_relative_path"]: i["enrichments_available"] for i in listed.json()["items"]
-    }
+    return {i["metadata_relative_path"]: i["enrichments_available"] for i in listed.json()["items"]}
+
+
+def _served(root: Path) -> Tuple[Dict[str, Any], Dict[Tuple[str, str], Any]]:
+    client = TestClient(create_app(root, static_dir=False), raise_server_exceptions=False)
+    flags = _flags(client, root)
     envelopes: Dict[Tuple[str, str], Any] = {}
     for rel in flags:
         for enricher_id in ENRICHERS:
@@ -81,3 +83,27 @@ def test_an_episodes_enrichments_served_from_rows_are_the_files(
         ), key
         assert r["computed_at"]
     assert all(rows[k] is None for k, v in files.items() if v is None)
+
+
+def test_a_library_page_larger_than_one_intent_call_has_the_files_flags(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The library takes ``limit`` up to 1000, more than one by-key call takes, so the page's
+    flags are read in calls of at most ``MAX_KEYS`` ids (row 31)."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.server.routes import corpus_library
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.setattr(corpus_library, "episode_scope_enricher_ids", lambda: ENRICHERS)
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    files_client = TestClient(create_app(APP_VALIDATION_CORPUS, static_dir=False))
+    files_flags = _flags(files_client, APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    missing = tmp_path / "no-corpus-here"
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(intents, "MAX_KEYS", 2)
+    with corpus_rows_settled():
+        client = TestClient(create_app(missing, static_dir=False), raise_server_exceptions=False)
+        rows_flags = _flags(client, missing)
+    assert len(rows_flags) > 2
+    assert rows_flags == files_flags

@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+import pytest
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.importers.corpus_items import import_corpus
@@ -56,4 +57,21 @@ def test_the_rows_give_the_file_builds_news_rows(
     assert {r["metadata_relative_path"] for r in news} == {""}
     assert unmined not in {r["item_id"] for r in news}
     assert unmined not in {r["episode_id"] for r in topics}
+    conn.rollback()
+
+
+def test_more_whole_texts_than_one_intent_call_takes_give_the_same_rows(
+    conn: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """Every served whole text's paragraphs are read, more items than one by-key call takes, so
+    they are read in calls of at most ``MAX_KEYS`` ids (row 31)."""
+    from podcast_scraper.db import intents
+
+    root, _unmined = _corpus(tmp_path)
+    import_corpus(conn, root, registry=load_registry())
+    monkeypatch.setattr(intents, "MAX_KEYS", 1)
+    news, _topics = news_index_rows_from_rows(conn)
+    whole = {r["item_id"] for r in news if r["id"].endswith("#p0")}
+    assert len(whole) > 1, "the fixture holds two whole texts"
+    assert _without_path(news) == _without_path(news_rows(root))
     conn.rollback()
