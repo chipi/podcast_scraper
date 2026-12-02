@@ -23,6 +23,12 @@ not landed either: the pending entry keeps those metadata files, and every later
 them again, so a retry the staleness gate leaves with nothing to write still sees them. An
 unreadable pending file is set aside, not overwritten (:func:`take_unreadable`), and that run
 publishes every enricher it runs.
+
+Over rows (``corpus_served_from_rows``, plan row 24, item 7) the corpus dir holds only operator
+files: no envelope is read or written there and there is no pending file. The executor hands the
+run's envelopes over as :class:`RunOutputs`, and the new build is those plus, for each served
+episode the run did not re-run, the published build's output. A publish that fails leaves the
+published build and its inputs map as they were, so the next run re-runs the same episodes.
 """
 
 from __future__ import annotations
@@ -32,9 +38,10 @@ import json
 import logging
 import threading
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, Mapping, Optional
 
 from sqlalchemy import func, select
 from sqlalchemy.engine import Connection
@@ -185,6 +192,19 @@ def served_metadata_relpaths(conn: Connection) -> list[str]:
     return [str(row[0]) for row in rows]
 
 
+@dataclass(frozen=True)
+class RunOutputs:
+    """One enricher's envelopes of a run over rows, keyed as the files would be (relative to the
+    corpus root), and the file name its episode outputs take (its manifest's ``writes``)."""
+
+    writes: str
+    envelopes: Mapping[str, Any]
+
+
+class AssetNotRegistered(RuntimeError):
+    """An asset entry of an envelope that cannot be registered; it fails the publish."""
+
+
 def inputs_key(enricher_id: str) -> str:
     """The ``corpus_meta`` key of the inputs ``enricher_id``'s published build was derived from."""
     return f"enrichment_inputs:{enricher_id}"
@@ -192,28 +212,35 @@ def inputs_key(enricher_id: str) -> str:
 
 def _write_inputs(conn: Connection, enricher_id: str, build_id: int, outputs: Any) -> None:
     """Record, beside the build just published, the input fingerprint each of its episode
-    envelopes was stamped with, keyed by the envelope's path under the corpus root: the staleness
-    gate's previous inputs when the corpus dir does not keep the files. The value names its build,
-    so a map written for another build is never read as this one's."""
+    envelopes was stamped with, keyed by the item's natural id: the staleness gate's previous
+    inputs when the corpus dir does not keep the files. The value names its build, so a map
+    written for another build is never read as this one's."""
+    from podcast_scraper.db.importers.corpus_enrichments import _episode_item, _scope, CORPUS
+
+    fingerprints = {}
+    for relpath, env in sorted(outputs.envelopes.items()):
+        if _scope(relpath) == CORPUS or not isinstance(env, dict):
+            continue
+        item = _episode_item(env.get("data"))
+        if (
+            item is not None
+            and env.get("enricher_id") == enricher_id
+            and env.get("status") == "ok"
+            and isinstance(env.get("input_fingerprint"), str)
+        ):
+            fingerprints[item] = {
+                "input_fingerprint": env["input_fingerprint"],
+                "enricher_version": env.get("enricher_version"),
+                "schema_version": env.get("schema_version"),
+            }
+    _put_inputs(conn, enricher_id, {"build_id": build_id, "fingerprints": fingerprints})
+
+
+def _put_inputs(conn: Connection, enricher_id: str, value: dict[str, Any]) -> None:
     from sqlalchemy.dialects.postgresql import insert
 
-    from podcast_scraper.db.importers.corpus_enrichments import _scope, CORPUS
     from podcast_scraper.db.schema import corpus_meta
 
-    fingerprints = {
-        relpath: {
-            "input_fingerprint": env["input_fingerprint"],
-            "enricher_version": env.get("enricher_version"),
-            "schema_version": env.get("schema_version"),
-        }
-        for relpath, env in sorted(outputs.envelopes.items())
-        if _scope(relpath) != CORPUS
-        and isinstance(env, dict)
-        and env.get("enricher_id") == enricher_id
-        and env.get("status") == "ok"
-        and isinstance(env.get("input_fingerprint"), str)
-    }
-    value = {"build_id": build_id, "fingerprints": fingerprints}
     statement = insert(corpus_meta).values(key=inputs_key(enricher_id), value=value)
     conn.execute(
         statement.on_conflict_do_update(
@@ -227,7 +254,8 @@ def _register_assets(conn: Connection, enricher_id: str, outputs: Any) -> int:
     """Register the files ``enricher_id``'s envelopes list under ``assets`` (``EnricherResult``'s)
     as ``corpus.assets`` rows, in the publish's transaction: they land with the build or not at
     all. An entry that cannot be registered (no assets root, no stored file, no owner row, a path
-    outside the stores) is logged and left out, as the build it came with still stands."""
+    outside the stores, a malformed entry) raises :class:`AssetNotRegistered`, which fails the
+    publish: the envelope names a file the build would serve and the corpus does not hold."""
     from podcast_scraper.db.importers.corpus_assets import AssetsRootUnset, register_stored_file
 
     registered = 0
@@ -238,6 +266,8 @@ def _register_assets(conn: Connection, enricher_id: str, outputs: Any) -> int:
             continue
         for entry in env["assets"]:
             try:
+                if not isinstance(entry, dict):
+                    raise TypeError(f"an asset entry is not a map: {entry!r}")
                 register_stored_file(
                     conn,
                     str(entry["owner_kind"]),
@@ -252,20 +282,92 @@ def _register_assets(conn: Connection, enricher_id: str, outputs: Any) -> int:
                 LookupError,
                 TypeError,
                 ValueError,
+                KeyError,
             ) as exc:
-                logger.warning(
-                    "enrichment rows: %s lists an asset in %s: %s", enricher_id, relpath, exc
-                )
-                continue
+                raise AssetNotRegistered(
+                    f"{enricher_id} lists an asset in {relpath} that cannot be registered"
+                    f" ({entry.get('path') if isinstance(entry, dict) else entry}): {exc}"
+                ) from exc
             registered += 1
     return registered
 
 
-def _publish(corpus_root: Path, enricher_id: str, touched: set[str]) -> tuple[int, set[str]]:
+def _carried(conn: Connection, enricher_id: str, run: RunOutputs) -> dict[str, Any]:
+    """The published build's episode outputs of ``enricher_id`` for the served items ``run`` has
+    no envelope for, as envelopes keyed as the files would be, each with the fingerprint the
+    build's inputs map records for its item: the episodes the run's staleness gate skipped."""
+    from sqlalchemy import and_
+
+    from podcast_scraper.db.importers.corpus_enrichments import _episode_item, _scope, CORPUS
+    from podcast_scraper.db.schema import corpus_meta, enrichment_builds, enrichment_outputs
+
+    ran = {
+        _episode_item(env.get("data"))
+        for relpath, env in run.envelopes.items()
+        if _scope(relpath) != CORPUS and isinstance(env, dict)
+    }
+    b, o, c = enrichment_builds.c, enrichment_outputs.c, content_items.c
+    build = conn.execute(
+        select(b.build_id, b.enricher_version, b.computed_at).where(
+            b.enricher_id == enricher_id, b.state == "published"
+        )
+    ).first()
+    if build is None:
+        return {}
+    stored = conn.execute(
+        select(corpus_meta.c.value).where(corpus_meta.c.key == inputs_key(enricher_id))
+    ).scalar_one_or_none()
+    recorded = (
+        stored.get("fingerprints") or {}
+        if isinstance(stored, dict) and stored.get("build_id") == build.build_id
+        else {}
+    )
+    relpath = c.type_attrs["metadata_relative_path"].astext
+    rows = conn.execute(
+        select(c.natural_id, relpath, o.output)
+        .join(content_items, c.item_id == o.item_id)
+        .where(and_(o.build_id == build.build_id, o.scope == "episode", c.served > 0))
+        .order_by(c.natural_id)
+    ).all()
+    computed = build.computed_at.isoformat() if build.computed_at is not None else None
+    carried: dict[str, Any] = {}
+    for natural_id, meta, output in rows:
+        if natural_id in ran:
+            continue
+        # The key only places the envelope in episode scope; the item is its data's id.
+        parent, _, stem = str(meta or "").removesuffix(_METADATA_SUFFIX).rpartition("/")
+        if parent and stem and str(meta).endswith(_METADATA_SUFFIX):
+            key = f"{parent}/enrichments/{stem}.{run.writes}"
+        else:
+            key = f"items/{natural_id}/enrichments/{run.writes}"
+        envelope = {
+            "enricher_id": enricher_id,
+            "enricher_version": build.enricher_version,
+            "computed_at": computed,
+            "status": "ok",
+            "data": output,
+        }
+        entry = recorded.get(natural_id)
+        if isinstance(entry, dict):
+            envelope.update(
+                {k: entry[k] for k in ("input_fingerprint", "schema_version") if k in entry}
+            )
+        carried[key] = envelope
+    return carried
+
+
+_METADATA_SUFFIX = ".metadata.json"
+
+
+def _publish(
+    corpus_root: Path, enricher_id: str, touched: set[str], run: Optional[RunOutputs] = None
+) -> tuple[int, set[str]]:
     """Publish in one transaction under the leases; the builds written and the episodes of
-    ``touched`` the build left out."""
+    ``touched`` the build left out. With ``run`` (over rows) the build is the run's envelopes and
+    :func:`_carried`, and no file is read."""
     from podcast_scraper.db.engines import pipeline_rw_engine
     from podcast_scraper.db.importers.corpus_enrichments import (
+        EnricherOutputs,
         publish_enrichments,
         read_enrichments,
     )
@@ -285,7 +387,11 @@ def _publish(corpus_root: Path, enricher_id: str, touched: set[str]) -> tuple[in
         with engine.begin() as conn:
             leases.heartbeat(conn, holder, taken)
             relpaths = served_metadata_relpaths(conn)
-            outputs = read_enrichments(corpus_root, relpaths)
+            if run is None:
+                outputs = read_enrichments(corpus_root, relpaths)
+            else:
+                envelopes = {**_carried(conn, enricher_id, run), **run.envelopes}
+                outputs = EnricherOutputs(envelopes=envelopes)
             written = publish_enrichments(conn, outputs, enricher_id)
             if written.build_id is not None:
                 _write_inputs(conn, enricher_id, written.build_id, outputs)
@@ -300,7 +406,13 @@ def _publish(corpus_root: Path, enricher_id: str, touched: set[str]) -> tuple[in
     return written.builds, left_out
 
 
-def publish_after_run(corpus_root: Path, enricher_id: str, *, touched: Iterable[str] = ()) -> str:
+def publish_after_run(
+    corpus_root: Path,
+    enricher_id: str,
+    *,
+    touched: Iterable[str] = (),
+    run: Optional[RunOutputs] = None,
+) -> str:
     """Publish ``enricher_id``'s outputs under ``corpus_root`` as its new build (and, after the
     groupings' enricher, the groupings and then the projections); returns and counts the
     outcome. ``touched`` is the metadata files (relative to the root) of the episodes the run
@@ -314,6 +426,10 @@ def publish_after_run(corpus_root: Path, enricher_id: str, *, touched: Iterable[
     - ``nothing_to_publish``: no readable ``ok`` output and nothing to check; clears pending.
     - ``lease_refused`` and ``failed`` leave it pending, its left-out files kept.
     - ``not_configured``: no pipeline database URL.
+
+    Over rows (``corpus_served_from_rows``) the build comes from ``run`` and no file is read or
+    written: without ``run`` it is ``nothing_to_publish``, and no pending entry is kept, as the
+    inputs map of the published build already makes the next run re-run what did not land.
     """
     from podcast_scraper.db import corpus_writer
     from podcast_scraper.db.settings import pipeline_is_configured
@@ -321,23 +437,36 @@ def publish_after_run(corpus_root: Path, enricher_id: str, *, touched: Iterable[
     if not pipeline_is_configured():
         OUTCOMES["not_configured"] += 1
         return "not_configured"
-    check = set(touched) | left_out(Path(corpus_root), enricher_id)
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    rows = corpus_served_from_rows()
+    if rows and run is None:
+        OUTCOMES["nothing_to_publish"] += 1
+        return "nothing_to_publish"
+
+    def mark(**kw: Any) -> dict[str, Any]:
+        return {} if rows else _mark(corpus_root, enricher_id, **kw)
+
+    check = set() if rows else set(touched) | left_out(Path(corpus_root), enricher_id)
     try:
-        builds, missing = _publish(Path(corpus_root), enricher_id, check)
+        if run is None:
+            builds, missing = _publish(Path(corpus_root), enricher_id, check)
+        else:
+            builds, missing = _publish(Path(corpus_root), enricher_id, check, run)
     except leases.LeaseRefused:
         OUTCOMES["lease_refused"] += 1
-        _mark(corpus_root, enricher_id, landed=False)
+        mark(landed=False)
         return "lease_refused"
-    except Exception as exc:  # noqa: BLE001 - the files stay; the next run publishes again
+    except Exception as exc:  # noqa: BLE001 - the next run publishes again
         logger.warning("enrichment rows: %s failed: %s", enricher_id, exc)
         OUTCOMES["failed"] += 1
-        _mark(corpus_root, enricher_id, landed=False)
+        mark(landed=False)
         if corpus_writer._strict():
             raise corpus_writer.SyncFailed(f"enrichment rows for {enricher_id}: {exc}") from exc
         return "failed"
     if missing:
         outcome = "left_out"
-        entry = _mark(corpus_root, enricher_id, landed=False, left=missing)
+        entry = mark(landed=False, left=missing)
         named = sorted(missing)
         logger.warning(
             "enrichment rows: %s left out %d episode(s) not served yet, pending since %s: %s%s",
@@ -349,7 +478,7 @@ def publish_after_run(corpus_root: Path, enricher_id: str, *, touched: Iterable[
         )
     else:
         outcome = "published" if builds else "nothing_to_publish"
-        _mark(corpus_root, enricher_id, landed=True)
+        mark(landed=True)
     OUTCOMES[outcome] += 1
     if builds and enricher_id == GROUPINGS_ENRICHER:
         from podcast_scraper.db import projections
@@ -370,3 +499,52 @@ __all__ = [
     "served_metadata_relpaths",
     "take_unreadable",
 ]
+
+
+def seed_enrichment_inputs(conn: Connection, *, schema_version: str = "1.0") -> dict[str, int]:
+    """Write the inputs map of each published build with episode outputs whose map is absent or
+    names another build (a build imported from files): for each of its items, the fingerprint
+    ``staleness.item_input_fingerprint`` computes from the rows, as the staleness gate does, with
+    the build's enricher version and ``schema_version`` (the executor's
+    ``enricher_schema_version``). So the first run over rows re-runs only the episodes whose
+    inputs changed. Run it after the GI and KG rows are imported: the fingerprint covers both.
+    An item with neither gets no entry, and re-runs. Returns the entries written by enricher."""
+    from podcast_scraper.db.schema import corpus_meta, enrichment_builds, enrichment_outputs
+    from podcast_scraper.enrichment.staleness import item_input_fingerprint
+
+    b, o, c = enrichment_builds.c, enrichment_outputs.c, content_items.c
+    builds = conn.execute(
+        select(b.enricher_id, b.build_id, b.enricher_version)
+        .where(b.state == "published")
+        .order_by(b.enricher_id)
+    ).all()
+    seeded: dict[str, int] = {}
+    for enricher_id, build_id, version in builds:
+        stored = conn.execute(
+            select(corpus_meta.c.value).where(corpus_meta.c.key == inputs_key(enricher_id))
+        ).scalar_one_or_none()
+        if isinstance(stored, dict) and stored.get("build_id") == build_id:
+            continue
+        items = conn.execute(
+            select(c.item_id, c.natural_id)
+            .join(enrichment_outputs, o.item_id == c.item_id)
+            .where(o.build_id == build_id, o.scope == "episode")
+            .order_by(c.natural_id)
+        ).all()
+        if not items:
+            continue
+        fingerprints = {}
+        for item_id, natural_id in items:
+            fingerprint = item_input_fingerprint(int(item_id), conn)
+            if fingerprint is not None:
+                fingerprints[str(natural_id)] = {
+                    "input_fingerprint": fingerprint,
+                    "enricher_version": version,
+                    "schema_version": schema_version,
+                }
+        _put_inputs(conn, enricher_id, {"build_id": build_id, "fingerprints": fingerprints})
+        seeded[enricher_id] = len(fingerprints)
+        logger.info(
+            "enrichment rows: seeded the inputs of %s: %d items", enricher_id, len(fingerprints)
+        )
+    return seeded

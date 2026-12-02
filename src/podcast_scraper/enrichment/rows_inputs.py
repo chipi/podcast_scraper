@@ -9,16 +9,18 @@ enricher reads (``tests/integration/enrichment/test_loaders_over_rows.py`` lists
 
 What the files run read back from its own outputs comes from rows too: the published build and,
 beside it, the input fingerprints its episode envelopes were stamped with (``corpus_meta``
-``enrichment_inputs:<id>``, written in the publish's transaction); a corpus enricher's previous
+``enrichment_inputs:<id>``, keyed by item natural id, written in the publish's transaction, or
+by ``db seed-enrichment-inputs`` for a build imported from files); a corpus enricher's previous
 output; the delta cursors and the derivation manifest (``corpus_meta``).
 """
 
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
 from sqlalchemy import and_, select
 
@@ -29,6 +31,13 @@ def _connection() -> Any:
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
     return read_connection(corpus_ro_engine())
+
+
+@contextmanager
+def _using(conn: Any) -> Iterator[Any]:
+    """``conn`` when given (the seed reads in its own transaction), else a read connection."""
+    with nullcontext(conn) if conn is not None else _connection() as used:
+        yield used
 
 
 def bundles_from_rows(corpus_root: Path) -> list[EpisodeArtifactBundle]:
@@ -61,19 +70,19 @@ def bundles_from_rows(corpus_root: Path) -> list[EpisodeArtifactBundle]:
     return out
 
 
-def kg_doc(item_id: int) -> dict[str, Any]:
+def kg_doc(item_id: int, conn: Any = None) -> dict[str, Any]:
     """The item's KG as ``artifacts_from_rows`` builds it; ``{}`` when it has none."""
     from podcast_scraper.db.artifacts_from_rows import kg_from_rows
 
-    with _connection() as conn:
+    with _using(conn) as conn:
         return kg_from_rows(conn, item_id) or {}
 
 
-def gi_doc(item_id: int) -> dict[str, Any]:
+def gi_doc(item_id: int, conn: Any = None) -> dict[str, Any]:
     """The item's GI as ``artifacts_from_rows`` builds it; ``{}`` when it has none."""
     from podcast_scraper.db.artifacts_from_rows import gi_from_rows
 
-    with _connection() as conn:
+    with _using(conn) as conn:
         return gi_from_rows(conn, item_id) or {}
 
 
@@ -118,11 +127,13 @@ def canonical(doc: Any) -> bytes:
 @dataclass(frozen=True)
 class Previous:
     """What the published build of an enricher holds for one episode: the build, the inputs map
-    beside it (``None`` when the stored one names another build), and the episode's envelope."""
+    beside it (``None`` when the stored one names another build), the episode's envelope, and the
+    item's natural id, which keys the map."""
 
     build_id: Optional[int]
     inputs: Optional[dict[str, Any]]
     envelope: Optional[dict[str, Any]]
+    natural_id: Optional[str] = None
 
 
 def previous(enricher_id: str, item_id: int) -> Previous:
@@ -130,7 +141,7 @@ def previous(enricher_id: str, item_id: int) -> Previous:
     transaction, so the map and the build are the ones published together."""
     from podcast_scraper.db.enrichment_envelopes import episode_envelope
     from podcast_scraper.db.enrichment_rows import inputs_key
-    from podcast_scraper.db.schema import corpus_meta, enrichment_builds
+    from podcast_scraper.db.schema import content_items, corpus_meta, enrichment_builds
 
     b = enrichment_builds.c
     with _connection() as conn:
@@ -143,8 +154,11 @@ def previous(enricher_id: str, item_id: int) -> Previous:
             select(corpus_meta.c.value).where(corpus_meta.c.key == inputs_key(enricher_id))
         ).scalar_one_or_none()
         envelope = episode_envelope(conn, item_id, enricher_id)
+        natural_id = conn.execute(
+            select(content_items.c.natural_id).where(content_items.c.item_id == item_id)
+        ).scalar_one_or_none()
     inputs = stored if isinstance(stored, dict) and stored.get("build_id") == build_id else None
-    return Previous(int(build_id), inputs, envelope)
+    return Previous(int(build_id), inputs, envelope, natural_id)
 
 
 def corpus_previous(enricher_id: str) -> Optional[dict[str, Any]]:

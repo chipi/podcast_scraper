@@ -1,5 +1,5 @@
 """CLI for the database (ADR-169): ``podcast_scraper db upgrade | status | check | import |
-import-corpus | import-assets | build-projections | check-corpus``.
+import-corpus | import-assets | seed-enrichment-inputs | build-projections | check-corpus``.
 
 - ``upgrade --plane P``: bring ``shared``, ``corpus`` and plane ``P``'s schema to head. The prod
   migrate step; the API never does this at start. ``--sql`` prints the SQL it would run (from the
@@ -34,6 +34,14 @@ import-corpus | import-assets | build-projections | check-corpus``.
   so a binary left behind is a broken image, not a warning. An image whose slug has no entity,
   and no single merge target of its kind, is listed as SKIPPED (no surface can show it) and does
   not change the exit.
+- ``seed-enrichment-inputs [--schema-version V] [--dry-run]``: write, beside each published
+  enrichment build whose inputs map is absent or names another build, the input fingerprint of
+  each of its items computed from the rows as the staleness gate computes it
+  (``enrichment_rows.seed_enrichment_inputs``), holding the ``corpus`` lease exclusive. The
+  cut-over runs it after every import (the fingerprint covers the GI and KG rows), so the first
+  nightly over rows re-runs only the episodes whose inputs changed. Prints the items seeded per
+  enricher; ``--dry-run`` rolls back. ``--schema-version`` is the executor's
+  ``enricher_schema_version`` (default ``1.0``).
 - ``build-projections [--dry-run]``: build and publish one projections build
   (``db.projections.build``, its leases taken), and print its id and counts. ``--dry-run`` builds
   it in a transaction rolled back, with no lease (the cut-over runs with every writer stopped).
@@ -125,6 +133,12 @@ def parse_db_argv(argv: Sequence[str]) -> argparse.Namespace:
     assets.add_argument(
         "--dry-run", action="store_true", help="Copy nothing; roll the transaction back."
     )
+    seed = sub.add_parser(
+        "seed-enrichment-inputs",
+        help="Record the rows input fingerprints of each published enrichment build",
+    )
+    seed.add_argument("--schema-version", default="1.0", help="The executor's schema version.")
+    seed.add_argument("--dry-run", action="store_true", help="Roll the transaction back.")
     projections = sub.add_parser(
         "build-projections", help="Build and publish one projections build (CRFC-005 §5)"
     )
@@ -392,6 +406,40 @@ def _import_assets(args: argparse.Namespace, log: logging.Logger) -> int:
     return 1 if written.refused else 0
 
 
+def _seed_enrichment_inputs(args: argparse.Namespace, log: logging.Logger) -> int:
+    from podcast_scraper.db import leases
+    from podcast_scraper.db.enrichment_rows import seed_enrichment_inputs
+
+    engine = _corpus_writer_engine()
+    holder = f"seed-enrichment-inputs:{os.getpid()}"
+    try:
+        # ``corpus`` exclusive: no enricher publishes a build (and its map) meanwhile.
+        try:
+            held = leases.acquire(
+                engine, [leases.LeaseRequest(leases.CORPUS, leases.EXCLUSIVE)], holder
+            )
+        except leases.LeaseRefused as exc:
+            log.error("seed-enrichment-inputs refused: %s", exc)
+            return 1
+        try:
+            with leases.kept_alive(engine, holder, held), engine.connect() as conn:
+                tx = conn.begin()
+                seeded = seed_enrichment_inputs(conn, schema_version=args.schema_version)
+                leases.heartbeat(conn, holder, held)
+                if args.dry_run:
+                    tx.rollback()
+                else:
+                    tx.commit()
+        finally:
+            leases.release(engine, holder)
+    finally:
+        engine.dispose()
+    verb = "would seed" if args.dry_run else "seeded"
+    named = ", ".join(f"{eid} {seeded[eid]}" for eid in sorted(seeded)) or "nothing"
+    print(f"enrichment inputs: {verb} {named}")
+    return 0
+
+
 def _build_projections(args: argparse.Namespace, log: logging.Logger) -> int:
     from podcast_scraper.db import projections
 
@@ -450,6 +498,7 @@ def run_db_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         "import": _import,
         "import-corpus": _import_corpus,
         "import-assets": _import_assets,
+        "seed-enrichment-inputs": _seed_enrichment_inputs,
         "build-projections": _build_projections,
         "check-corpus": _check_corpus,
     }

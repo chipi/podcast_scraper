@@ -1,6 +1,7 @@
 """An enricher's outputs onto the rows after its run (db.enrichment_rows): a build is read from
-every served item's metadata file, so an episode this run did not touch keeps its output, and the
-outcome follows the row writer's failure rule."""
+every served item's metadata file (over rows: the run's outputs and the published build's), so an
+episode this run did not touch keeps its output, and the outcome follows the row writer's failure
+rule."""
 
 from __future__ import annotations
 
@@ -26,9 +27,10 @@ from podcast_scraper.enrichment.protocol import (
     STATUS_SKIPPED,
 )
 from tests.unit.enrichment.test_executor import _build_executor, _bundle, _manifest, _OkEnricher
+from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
-from tests.unit.podcast_scraper.db.test_db_import_corpus import _REGISTRY
+from tests.unit.podcast_scraper.db.test_db_import_corpus import _REGISTRY, _write as _write_episode
 from tests.unit.podcast_scraper.db.test_db_import_enrich import _corpus, _envelope, _RUN
 
 _META = f"feeds/rss_example/{_RUN}/metadata/0001 - One.metadata.json"
@@ -341,14 +343,24 @@ def test_an_enricher_with_no_readable_output_publishes_nothing_and_is_no_longer_
 
 
 _INPUTS = "enrichment_inputs:episode_note"
+_NOTE_WRITES = "episode_note.json"
+
+
+def _note(value: int, fingerprint: str | None = None) -> dict[str, Any]:
+    payload = _envelope("episode_note", {"episode_id": "ep-1", "v": value})
+    if fingerprint is not None:
+        payload["input_fingerprint"] = fingerprint
+    return payload
 
 
 def _fingerprinted_output(root: Path, value: int, fingerprint: str) -> None:
     path = root / _OUT
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = _envelope("episode_note", {"episode_id": "ep-1", "v": value})
-    payload["input_fingerprint"] = fingerprint
-    path.write_text(json.dumps(payload), encoding="utf-8")
+    path.write_text(json.dumps(_note(value, fingerprint)), encoding="utf-8")
+
+
+def _run(*envelopes: tuple[str, dict[str, Any]]) -> enrichment_rows.RunOutputs:
+    return enrichment_rows.RunOutputs(writes=_NOTE_WRITES, envelopes=dict(envelopes))
 
 
 def _meta(conn: Connection, key: str) -> Any:  # noqa: F811
@@ -374,6 +386,16 @@ def _imported(url: str, root: Path) -> None:  # noqa: F811
     engine.dispose()
 
 
+def _write(url: str, sql: str, **params: Any) -> None:  # noqa: F811
+    engine = create_engine(normalize_url(url))
+    with engine.begin() as db:
+        db.execute(text(sql), params)
+    engine.dispose()
+
+
+_ENTRY = {"input_fingerprint": "fp-1", "enricher_version": "1.0.0", "schema_version": "1.0"}
+
+
 def test_a_failed_publish_leaves_the_inputs_map_with_the_build_it_was_written_for(
     pipeline_db: None,  # noqa: F811
     url: str,  # noqa: F811
@@ -386,8 +408,8 @@ def test_a_failed_publish_leaves_the_inputs_map_with_the_build_it_was_written_fo
     _fingerprinted_output(tmp_path, 1, "fp-1")
     assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "published"
     first = _published_build(conn, "episode_note")
-    entry = {"input_fingerprint": "fp-1", "enricher_version": "1.0.0", "schema_version": "1.0"}
-    assert _meta(conn, _INPUTS) == {"build_id": first, "fingerprints": {_OUT: entry}}
+    # Keyed by the item's natural id: both the publish and the seed know it.
+    assert _meta(conn, _INPUTS) == {"build_id": first, "fingerprints": {"ep-1": _ENTRY}}
 
     # The publish fails after the build and its map are both written: neither lands.
     _fingerprinted_output(tmp_path, 2, "fp-2")
@@ -401,7 +423,7 @@ def test_a_failed_publish_leaves_the_inputs_map_with_the_build_it_was_written_fo
     monkeypatch.delenv(corpus_writer.ENV_STRICT, raising=False)
     assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "failed"
     assert _published_build(conn, "episode_note") == first
-    assert _meta(conn, _INPUTS) == {"build_id": first, "fingerprints": {_OUT: entry}}
+    assert _meta(conn, _INPUTS) == {"build_id": first, "fingerprints": {"ep-1": _ENTRY}}
     assert _published(conn) == [("episode_note", "1")]
 
 
@@ -418,71 +440,131 @@ def over_rows(
     engines.reset_engines()
 
 
+def _decide(executor: EnrichmentExecutor, enricher: Any, bundle: Any) -> tuple[bool, str]:
+    from podcast_scraper.enrichment.executor import ExecutorOptions
+
+    decision = executor._staleness_for(enricher, bundle, ExecutorOptions())
+    return decision.should_run, decision.reason
+
+
 def test_a_published_build_and_its_map_mark_a_re_run_episode_current(
     over_rows: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
-    from podcast_scraper.enrichment.executor import ExecutorOptions
     from podcast_scraper.enrichment.paths import discover_episode_bundles
     from podcast_scraper.enrichment.staleness import bundle_input_fingerprint
 
     _corpus(tmp_path)
     _imported(url, tmp_path)
-    note = _OkEnricher(
-        _manifest("episode_note", scope=EnricherScope.EPISODE, writes="episode_note.json")
-    )
+    note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
     executor = _build_executor(tmp_path, enrichers=[note])
     [bundle] = discover_episode_bundles(tmp_path)
     assert bundle.item_id is not None
-    decide = lambda: executor._staleness_for(note, bundle, ExecutorOptions())  # noqa: E731
-    assert (decide().should_run, decide().reason) == (True, "no_previous_output")
+    assert _decide(executor, note, bundle) == (True, "no_previous_output")
 
     fingerprint = bundle_input_fingerprint(bundle)
     assert fingerprint
-    _fingerprinted_output(tmp_path, 1, fingerprint)
-    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "published"
-    assert (decide().should_run, decide().reason) == (False, "inputs_unchanged")
+    published = enrichment_rows.publish_after_run(
+        tmp_path, "episode_note", run=_run((_OUT, _note(1, fingerprint)))
+    )
+    assert published == "published"
+    assert not (tmp_path / _OUT).exists()
+    assert _decide(executor, note, bundle) == (False, "inputs_unchanged")
 
     # A map written for another build says nothing about the published one.
-    with create_engine(normalize_url(url)).begin() as db:
-        db.execute(
-            text(
-                "UPDATE corpus.corpus_meta SET value = jsonb_set(value, '{build_id}', '0')"
-                " WHERE key = :k"
-            ),
-            {"k": _INPUTS},
-        )
-    assert (decide().should_run, decide().reason) == (True, "inputs_not_for_published_build")
+    _write(
+        url,
+        "UPDATE corpus.corpus_meta SET value = jsonb_set(value, '{build_id}', '0') WHERE key = :k",
+        k=_INPUTS,
+    )
+    assert _decide(executor, note, bundle) == (True, "inputs_not_for_published_build")
 
 
-def test_an_episode_skipped_over_rows_gets_its_published_envelope_back_for_the_next_build(
+_OUT_2 = f"feeds/rss_example/{_RUN}/metadata/enrichments/0002 - Two.episode_note.json"
+
+
+def _note_2(value: int, fingerprint: str) -> dict[str, Any]:
+    payload = _envelope("episode_note", {"episode_id": "ep-2", "v": value})
+    payload["input_fingerprint"] = fingerprint
+    return payload
+
+
+def test_a_publish_over_rows_keeps_a_skipped_episode_from_the_published_build(
     over_rows: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
-    # With a corpus dir that does not keep the outputs, a skipped episode has no envelope file;
-    # the next build is read from the files, so the skip writes the published one back.
-    from podcast_scraper.enrichment.executor import ExecutorOptions
-    from podcast_scraper.enrichment.paths import discover_episode_bundles
-    from podcast_scraper.enrichment.staleness import bundle_input_fingerprint, load_envelope
+    # The run wrote no envelope for ep-1 (the staleness gate skipped it) and re-ran ep-2: the new
+    # build takes ep-1, and its recorded fingerprint, from the published build's rows. No file
+    # is read, none is written.
+    _corpus(tmp_path)
+    _write_episode(
+        tmp_path, _RUN, "0002 - Two", _episode(episode_id="ep-2", guid="guid-2"), "Hi.\n"
+    )
+    _imported(url, tmp_path)
+    before = sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*"))
+    both = _run((_OUT, _note(7, "fp-7")), (_OUT_2, _note_2(8, "fp-8")))
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note", run=both) == "published"
+    first = _published_build(conn, "episode_note")
+    rerun = _run((_OUT_2, _note_2(9, "fp-9")))
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note", run=rerun) == "published"
+    after = _published_build(conn, "episode_note")
+    assert after != first
+    assert sorted(_published(conn)) == [("episode_note", "7"), ("episode_note", "9")]
+    assert _meta(conn, _INPUTS) == {
+        "build_id": after,
+        "fingerprints": {
+            "ep-1": {**_ENTRY, "input_fingerprint": "fp-7"},
+            "ep-2": {**_ENTRY, "input_fingerprint": "fp-9"},
+        },
+    }
+    assert sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*")) == before
 
+
+def test_a_publish_over_rows_with_no_run_outputs_publishes_nothing(
+    over_rows: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    # Over rows a run's outputs exist only in the run, and the corpus dir holds none to read.
     _corpus(tmp_path)
     _imported(url, tmp_path)
-    note = _OkEnricher(
-        _manifest("episode_note", scope=EnricherScope.EPISODE, writes="episode_note.json")
-    )
-    [bundle] = discover_episode_bundles(tmp_path)
-    _fingerprinted_output(tmp_path, 7, bundle_input_fingerprint(bundle) or "")
-    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "published"
-    (tmp_path / _OUT).unlink()
+    _fingerprinted_output(tmp_path, 1, "fp-1")
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "nothing_to_publish"
+    assert _published(conn) == []
+    assert not enrichment_rows.pending_path(tmp_path).exists()
 
+
+def test_the_seed_records_the_inputs_of_each_published_build_from_the_rows(
+    over_rows: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    from podcast_scraper.enrichment.paths import discover_episode_bundles
+    from podcast_scraper.enrichment.staleness import item_input_fingerprint
+
+    _corpus(tmp_path)
+    _episode_output(tmp_path, 1)  # imported as the published build, with no inputs map
+    _imported(url, tmp_path)
+    note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
     executor = _build_executor(tmp_path, enrichers=[note])
-    assert executor._staleness_for(note, bundle, ExecutorOptions()).should_run is False
-    back = load_envelope(tmp_path / _OUT)
-    assert back is not None
-    assert back["data"] == {"episode_id": "ep-1", "v": 7}
-    assert back["input_fingerprint"] == bundle_input_fingerprint(bundle)
-    assert (back["enricher_version"], back["schema_version"]) == ("1.0.0", "1.0")
-    # And the next publish keeps it.
-    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "published"
-    assert _published(conn) == [("episode_note", "7")]
+    [bundle] = discover_episode_bundles(tmp_path)
+    assert _decide(executor, note, bundle) == (True, "inputs_not_for_published_build")
+
+    engine = create_engine(normalize_url(url))
+    with engine.begin() as db:
+        seeded = enrichment_rows.seed_enrichment_inputs(db, schema_version="1.0")
+    assert seeded == {"episode_note": 1}
+    build = _published_build(conn, "episode_note")
+    assert bundle.item_id is not None
+    entry = {**_ENTRY, "input_fingerprint": item_input_fingerprint(bundle.item_id)}
+    assert _meta(conn, _INPUTS) == {"build_id": build, "fingerprints": {"ep-1": entry}}
+    assert _decide(executor, note, bundle) == (False, "inputs_unchanged")
+    # A second seed leaves a map already written for the published build.
+    with engine.begin() as db:
+        assert enrichment_rows.seed_enrichment_inputs(db, schema_version="1.0") == {}
+    engine.dispose()
+
+    _write(
+        url,
+        "UPDATE corpus.content_items SET published_at = published_at + interval '1 day'"
+        " WHERE item_id = :i",
+        i=bundle.item_id,
+    )
+    assert _decide(executor, note, bundle) == (True, "inputs_changed")
 
 
 def test_over_rows_the_derivation_manifest_and_the_fingerprints_are_rows(
@@ -516,18 +598,18 @@ def test_over_rows_a_delta_cursor_is_written_once_its_build_is_published(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    executor = EnrichmentExecutor(
-        corpus_root=tmp_path, registry=MagicMock(), enricher_set=MagicMock()
-    )
+    registry = MagicMock()
+    registry.get.return_value.manifest.writes = "note.json"
+    executor = EnrichmentExecutor(corpus_root=tmp_path, registry=registry, enricher_set=MagicMock())
     outcomes = iter(["failed", "published"])
     monkeypatch.setattr(
-        enrichment_rows, "publish_after_run", lambda root, eid, *, touched: next(outcomes)
+        enrichment_rows, "publish_after_run", lambda root, eid, **_kw: next(outcomes)
     )
 
     def run_and_publish() -> None:
         executor._write_incremental_cursor("note", "1.0.0", {"ep-1": "fp"})
         assert not executor._incremental_cursor_path("note").exists()
-        executor._wrote["note"] = set()
+        executor._payloads["note"] = {"enrichments/note.json": {}}
         asyncio.run(executor._publish_rows("note"))
 
     run_and_publish()
@@ -559,40 +641,37 @@ def _assets(conn: Connection) -> list[tuple[Any, ...]]:  # noqa: F811
     ]
 
 
-@pytest.mark.parametrize("fails", [False, True])
-def test_the_images_a_run_lists_are_registered_by_its_publish_or_not_at_all(
+@pytest.mark.parametrize("stored", [True, False])
+def test_the_images_a_run_lists_are_registered_by_its_publish_or_it_fails(
     pipeline_db: None,  # noqa: F811
     url: str,  # noqa: F811
     conn: Connection,  # noqa: F811
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    fails: bool,
+    stored: bool,
 ) -> None:
     _corpus(tmp_path)
     _imported(url, tmp_path)  # its KG names person:ann
-    stored = tmp_path / "assets"
-    (stored / "person_images").mkdir(parents=True)
-    (stored / "person_images/ann.png").write_bytes(b"ann")
-    monkeypatch.setenv(settings.ENV_ASSETS_ROOT, str(stored))
+    assets = tmp_path / "assets"
+    (assets / "person_images").mkdir(parents=True)
+    if stored:
+        (assets / "person_images/ann.png").write_bytes(b"ann")
+    monkeypatch.setenv(settings.ENV_ASSETS_ROOT, str(assets))
     path = tmp_path / _OUT
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = _envelope("episode_note", {"episode_id": "ep-1", "v": 1})
+    payload = _note(1)
     payload["assets"] = [_PHOTO]
     path.write_text(json.dumps(payload), encoding="utf-8")
-    if fails:
-        real = enrichment_rows._register_assets
-
-        def then_fail(*args: Any, **kwargs: Any) -> None:
-            real(*args, **kwargs)
-            raise RuntimeError("after the assets")
-
-        monkeypatch.setattr(enrichment_rows, "_register_assets", then_fail)
-        monkeypatch.delenv(corpus_writer.ENV_STRICT, raising=False)
+    monkeypatch.delenv(corpus_writer.ENV_STRICT, raising=False)
     outcome = enrichment_rows.publish_after_run(tmp_path, "episode_note")
-    if fails:
-        assert (outcome, _assets(conn), _published(conn)) == ("failed", [], [])
-    else:
+    if stored:
         assert outcome == "published"
         assert _assets(conn) == [
             ("entity", "person:ann", "photo", "person_images/ann.png", {"artist": "A"})
         ]
+        return
+    # A file the run lists and did not store is a data error: the build does not land.
+    assert (outcome, _assets(conn), _published(conn)) == ("failed", [], [])
+    monkeypatch.setenv(corpus_writer.ENV_STRICT, "1")
+    with pytest.raises(corpus_writer.SyncFailed, match="person_images/ann.png"):
+        enrichment_rows.publish_after_run(tmp_path, "episode_note")

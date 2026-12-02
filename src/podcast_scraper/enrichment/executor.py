@@ -221,6 +221,8 @@ class EnrichmentExecutor:
         # Over rows, a delta cursor waits for its enricher's build to be published: the next
         # delta reads its previous output from that build, so the cursor must not pass it.
         self._cursors: dict[str, dict[str, Any]] = {}
+        # Over rows, each enricher's envelopes of this run, by their path under the corpus root.
+        self._payloads: dict[str, dict[str, dict[str, Any]]] = {}
 
     # ------------------------------------------------------------------ run
 
@@ -246,6 +248,7 @@ class EnrichmentExecutor:
 
         self._wrote = {}
         self._cursors = {}
+        self._payloads = {}
         self._publish_all = take_unreadable(self._corpus_root)
         started_at_iso = utc_iso_now()
         started_at_s = time.monotonic()
@@ -647,19 +650,31 @@ class EnrichmentExecutor:
         land (``pending``). Before the enrichers that wait for it start, so they never read rows
         older than its files. Off the event loop: the publish reads every served item's
         envelopes."""
-        from podcast_scraper.db.enrichment_rows import pending, publish_after_run
+        from podcast_scraper.db.enrichment_rows import pending, publish_after_run, RunOutputs
 
         wrote = self._wrote.get(enricher_id)
-        if (
-            wrote is None
-            and not self._publish_all
-            and enricher_id not in pending(self._corpus_root)
-        ):
-            return
-
-        outcome = await asyncio.to_thread(
-            publish_after_run, self._corpus_root, enricher_id, touched=wrote or set()
-        )
+        if corpus_served_from_rows():
+            # Over rows a run's outputs live only in the run; one whose publish failed is re-run
+            # by the next, as the published build's inputs map does not hold its fingerprints.
+            payloads = self._payloads.pop(enricher_id, None)
+            if not payloads:
+                return
+            run = RunOutputs(
+                writes=self._registry.get(enricher_id).manifest.writes, envelopes=payloads
+            )
+            outcome = await asyncio.to_thread(
+                publish_after_run, self._corpus_root, enricher_id, run=run
+            )
+        else:
+            if (
+                wrote is None
+                and not self._publish_all
+                and enricher_id not in pending(self._corpus_root)
+            ):
+                return
+            outcome = await asyncio.to_thread(
+                publish_after_run, self._corpus_root, enricher_id, touched=wrote or set()
+            )
         cursor = self._cursors.pop(enricher_id, None)
         if cursor is not None and outcome == "published":
             from podcast_scraper.enrichment import rows_inputs
@@ -1044,63 +1059,46 @@ class EnrichmentExecutor:
             # Nothing declared on disk to compare against — always run rather than guess.
             return StalenessDecision(True, "no_declared_output")
 
-        output_path = episode_enrichment_path(bundle, writes)
         # GI and KG are the enrichment inputs; the metadata sidecar is not (it changes on every
         # re-run for unrelated reasons, which would make every episode permanently stale).
         fingerprint = bundle_input_fingerprint(bundle)
         if bundle.item_id is None:
             return envelope_is_current(
-                load_envelope(output_path),
+                load_envelope(episode_enrichment_path(bundle, writes)),
                 fingerprint=fingerprint,
                 enricher_version=enricher.manifest.version,
                 schema_version=opts.enricher_schema_version,
             )
-        return self._staleness_over_rows(enricher, bundle, output_path, fingerprint, opts)
+        return self._staleness_over_rows(enricher, bundle, fingerprint, opts)
 
     def _staleness_over_rows(
         self,
         enricher: Enricher,
         bundle: EpisodeArtifactBundle,
-        output_path: Path,
         fingerprint: str | None,
         opts: ExecutorOptions,
     ) -> StalenessDecision:
         """The previous output is the published build's (plan row 24, item 7), and its input
-        fingerprint is the one recorded beside that build, never one recorded for another.
-
-        A skipped episode gets the published envelope back as its file: the next build is read
-        from the files, and a corpus dir that does not keep them would otherwise drop it.
+        fingerprint is the one recorded beside that build for the item, never one recorded for
+        another build. A skipped episode keeps its output: the publish takes it from that build.
         """
         from podcast_scraper.enrichment import rows_inputs
 
         assert bundle.item_id is not None
-        eid = enricher.manifest.id
-        prev = rows_inputs.previous(eid, bundle.item_id)
+        prev = rows_inputs.previous(enricher.manifest.id, bundle.item_id)
         if prev.build_id is None or prev.envelope is None:
             return StalenessDecision(True, "no_previous_output", fingerprint)
         if prev.inputs is None:
             return StalenessDecision(True, "inputs_not_for_published_build", fingerprint)
-        try:
-            relpath = output_path.relative_to(self._corpus_root).as_posix()
-        except ValueError:
-            return StalenessDecision(True, "no_previous_output", fingerprint)
-        recorded = (prev.inputs.get("fingerprints") or {}).get(relpath)
+        recorded = (prev.inputs.get("fingerprints") or {}).get(prev.natural_id)
         if not isinstance(recorded, dict):
             return StalenessDecision(True, "no_recorded_fingerprint", fingerprint)
-        envelope = {**prev.envelope, **recorded}
-        decision = envelope_is_current(
-            envelope,
+        return envelope_is_current(
+            {**prev.envelope, **recorded},
             fingerprint=fingerprint,
             enricher_version=enricher.manifest.version,
             schema_version=opts.enricher_schema_version,
         )
-        if not decision.should_run and not output_path.is_file():
-            try:
-                write_json_atomic(output_path, envelope, indent=2)
-            except OSError as exc:
-                logger.warning("enrichment: could not write back %s: %s", output_path, exc)
-                return StalenessDecision(True, "previous_output_not_written_back", fingerprint)
-        return decision
 
     # ------------------------------------------------------ RFC-118 incremental
 
@@ -1339,12 +1337,13 @@ class EnrichmentExecutor:
         result: EnricherResult,
         schema_version: str,
     ) -> None:
-        """Build + write the on-disk envelope for a successful result.
+        """Build + write the on-disk envelope for a successful result; over rows, hold it for
+        the publish instead (:meth:`_publish_rows`), as the corpus dir keeps no outputs.
 
         ``records_written`` accounting lives on ``EnrichmentMetrics``
         (the upstream ``record_result`` call already counted it from
         ``result.records_written``) — this method is purely the
-        on-disk write.
+        envelope's write.
         """
         manifest = enricher.manifest
         envelope = build_envelope(
@@ -1354,6 +1353,7 @@ class EnrichmentExecutor:
             schema_version=schema_version,
         )
         payload = envelope.to_dict()
+        rows = corpus_served_from_rows()
         if manifest.scope is EnricherScope.EPISODE:
             assert bundle is not None
             path = episode_enrichment_path(bundle, manifest.writes)
@@ -1366,6 +1366,13 @@ class EnrichmentExecutor:
                 payload["input_fingerprint"] = fingerprint
         else:
             path = corpus_enrichment_path(self._corpus_root, manifest.writes)
+        if rows:
+            # Over rows the corpus dir holds only operator files: the run's outputs go to the
+            # publish (:meth:`_publish_rows`) and nowhere else.
+            relpath = path.relative_to(self._corpus_root).as_posix()
+            self._payloads.setdefault(manifest.id, {})[relpath] = payload
+            self._wrote.setdefault(manifest.id, set())
+            return
         try:
             # Atomic: a crash mid-write must leave the previous envelope, never a truncated one.
             # The next run reads its own previous output (the storyline registry lives

@@ -88,13 +88,19 @@ def input_fingerprint(paths: Iterable[Optional[Path]]) -> Optional[str]:
 
 def bundle_input_fingerprint(bundle: Any) -> Optional[str]:
     """:func:`input_fingerprint` of a bundle's GI and KG; for a bundle from rows (plan row 24,
-    item 7), over the canonical JSON of the documents the rows build, as it has no files. The two
-    never compare: a corpus moved onto rows re-runs each episode once."""
+    item 7), :func:`item_input_fingerprint`. The two never compare: a build imported from files
+    gets its rows fingerprints from ``db seed-enrichment-inputs``."""
     if getattr(bundle, "item_id", None) is None:
         return input_fingerprint([bundle.gi_path, bundle.kg_path])
+    return item_input_fingerprint(bundle.item_id)
+
+
+def item_input_fingerprint(item_id: int, conn: Any = None) -> Optional[str]:
+    """An item's input fingerprint over rows: the canonical JSON of the GI and KG the rows build
+    for it; ``None`` when it has neither. ``conn`` reads in the caller's transaction."""
     from podcast_scraper.enrichment import rows_inputs
 
-    docs = (("gi", rows_inputs.gi_doc(bundle.item_id)), ("kg", rows_inputs.kg_doc(bundle.item_id)))
+    docs = (("gi", rows_inputs.gi_doc(item_id, conn)), ("kg", rows_inputs.kg_doc(item_id, conn)))
     if not any(doc for _name, doc in docs):
         return None
     hasher = hashlib.sha256()
