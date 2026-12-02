@@ -45,14 +45,23 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
-from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import delete, func, literal, select, update
+from sqlalchemy.dialects.postgresql import insert, JSONB
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.corpus_entities import entity_row, NotAnEntity, stored_node_props
+from podcast_scraper.db.corpus_rows import KG_SOURCE_ATTRS, KG_SOURCE_DERIVED
 from podcast_scraper.db.importers.corpus_documents import DocumentRefused
-from podcast_scraper.db.schema import entities, item_entities, item_nodes, person_roles
+from podcast_scraper.db.schema import (
+    content_items,
+    entities,
+    item_entities,
+    item_nodes,
+    person_roles,
+    sources,
+)
 from podcast_scraper.kg.filters import topic_evidence_slug
+from podcast_scraper.news_items import NEWS_ARTICLE
 
 #: The one KG version imported (kg.v3.schema.json).
 KG_VERSION = "3.0"
@@ -129,6 +138,40 @@ def _is_byline(
     return role == AUTHOR and row is not None and row["type"] == "person"
 
 
+def _feed_attrs(nodes: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """The news feed's own attributes its Source node states, under their ``sources.type_attrs``
+    keys (``corpus_rows.KG_SOURCE_ATTRS``), each as written; a property that is neither one of
+    them nor derived refuses the file."""
+    found = [n for n in nodes.values() if n.get("type") == "Source"]
+    if len(found) > 1:
+        raise DocumentRefused(f"KG holds {len(found)} Source nodes")
+    if not found:
+        return {}
+    props = found[0].get("properties")
+    props = props if isinstance(props, Mapping) else {}
+    unknown = sorted(set(props) - set(KG_SOURCE_ATTRS) - KG_SOURCE_DERIVED)
+    if unknown:
+        raise DocumentRefused(f"KG Source node {found[0]['id']} holds {unknown}: no feed attribute")
+    return {KG_SOURCE_ATTRS[k]: v for k, v in props.items() if k in KG_SOURCE_ATTRS}
+
+
+def _write_feed_attrs(conn: Connection, item_id: int, feed: Mapping[str, Any]) -> None:
+    """Merge ``feed`` into the item's source's ``type_attrs``; a source that holds it already is
+    left as it is."""
+    stated = literal(dict(feed), JSONB)
+    conn.execute(
+        update(sources)
+        .where(
+            sources.c.source_id
+            == select(content_items.c.source_id)
+            .where(content_items.c.item_id == item_id)
+            .scalar_subquery(),
+            ~sources.c.type_attrs.contains(stated),
+        )
+        .values(type_attrs=sources.c.type_attrs.op("||")(stated), updated_at=func.now())
+    )
+
+
 def import_kg(
     conn: Connection,
     item_id: int,
@@ -138,7 +181,8 @@ def import_kg(
     content_type: str,
 ) -> KgWritten:
     """Write the entities, ``item_entities`` and ``person_roles`` of ``kg`` (KG 3.0) for the item
-    ``item_id``; returns what was written."""
+    ``item_id``, and a news item's feed attributes into its source's ``type_attrs``; returns what
+    was written."""
     nodes: dict[str, Mapping[str, Any]] = {}
     position: dict[str, int] = {}
     for index, node in enumerate(kg.get("nodes") or []):
@@ -199,6 +243,9 @@ def import_kg(
         if row["type"] == "person" and role in PERSON_ROLES:
             roles.add((written_id, role))
 
+    feed = _feed_attrs(nodes) if content_type == NEWS_ARTICLE else {}
+    if feed:
+        _write_feed_attrs(conn, item_id, feed)
     conn.execute(delete(item_nodes).where(item_nodes.c.item_id == item_id))
     conn.execute(delete(person_roles).where(person_roles.c.item_id == item_id))
     conn.execute(

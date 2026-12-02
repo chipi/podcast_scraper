@@ -1482,3 +1482,210 @@ def test_art_the_run_did_not_store_is_not_registered(
     assert _row(conn, "content_items", "item:art")["artwork_asset_id"] is None
     assert _row(conn, "sources", _source_of(doc))["artwork_asset_id"] is None
     assert conn.execute(text("SELECT count(*) FROM corpus.assets")).scalar_one() == 0
+
+
+def _news_kg(meta: Path, source_props: dict) -> None:
+    """The item's KG file as ``kg/v3.py`` writes a news item's: its Source node's properties."""
+    kg = {
+        "schema_version": "3.0",
+        "item_id": "item:news_article:0001",
+        "content_type": "news_article",
+        "nodes": [
+            {"id": "source:0001", "type": "Source", "properties": source_props},
+            {
+                "id": "item:news_article:0001",
+                "type": "ContentItem",
+                "properties": {"title": "A headline"},
+            },
+        ],
+        "edges": [],
+    }
+    meta.with_name("0001 - A headline.kg.json").write_text(json.dumps(kg), encoding="utf-8")
+
+
+def _source_type_attrs(db: Connection) -> object:
+    return db.execute(
+        text("SELECT type_attrs FROM corpus.sources WHERE natural_id = 'source:0001'")
+    ).scalar_one()
+
+
+_FEED = {
+    "title": "  Example feed ",
+    "source_kind": "news",
+    "transport": "rss",
+    "url": "https://www.example.com/feed.xml",
+}
+
+
+@pytest.mark.parametrize(
+    "props, want",
+    [
+        pytest.param(
+            _FEED,
+            {
+                "feed_title": "  Example feed ",
+                "feed_url": "https://www.example.com/feed.xml",
+                "transport": "rss",
+            },
+            id="all",
+        ),
+        pytest.param(
+            {"title": "Example feed", "source_kind": "news"},
+            {"feed_title": "Example feed"},
+            id="title_only",
+        ),
+    ],
+)
+def test_a_news_items_kg_stores_its_feeds_own_attributes_on_its_source(
+    pipeline_db: None,  # noqa: F811
+    news_registry: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    props: dict,
+    want: dict,
+) -> None:
+    """Plan row 24, item 11 (database, 2026-12-02): the news feed's own title, transport and URL,
+    which only the KG file's Source node states, are ``sources.type_attrs`` keys as written;
+    ``sources.title`` keeps the publisher's name. A merge of the source from its items (the next
+    item's sync, a recheck) keeps them."""
+    meta, body = _news_item(tmp_path)
+    _news_kg(meta, props)
+    assert sync_episode(meta, body) == "written"
+    assert sync_episode(meta, body) in ("written", "unchanged")
+    assert _source_type_attrs(conn) == want
+    source_id = conn.execute(
+        text("SELECT source_id FROM corpus.sources WHERE natural_id = 'source:0001'")
+    ).scalar_one()
+    corpus_writer.merge_source(conn, source_id)
+    assert _source_type_attrs(conn) == want
+    assert _row(conn, "sources", "source:0001")["title"] == "The Example Times"
+
+
+def test_a_news_kg_whose_source_node_holds_an_unknown_key_is_refused(
+    pipeline_db: None,  # noqa: F811
+    news_registry: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    meta, body = _news_item(tmp_path)
+    _news_kg(meta, {**_FEED, "colour": "blue"})
+    assert sync_episode(meta, body) == "refused"
+    assert (
+        conn.execute(
+            text("SELECT count(*) FROM corpus.sources WHERE natural_id = 'source:0001'")
+        ).scalar_one()
+        == 0
+    )
+
+
+def test_import_kg_merges_the_feeds_own_attributes_into_its_sources_type_attrs(
+    conn: Connection,  # noqa: F811
+) -> None:
+    from podcast_scraper.db.importers.corpus_kg import import_kg
+
+    source = _source(conn, "source:0001", content_type="news_article", type_attrs={"kept": 1})
+    item = _item(conn, source, "news_article:0001", content_type="news_article")
+    kg = {
+        "nodes": [
+            {"id": "source:0001", "type": "Source", "properties": {"title": "Feed", "url": "u"}},
+            {"id": "item:news_article:0001", "type": "ContentItem", "properties": {}},
+        ],
+        "edges": [],
+    }
+    import_kg(conn, item, kg, published_at=None, content_type="news_article")
+    assert _source_type_attrs(conn) == {"kept": 1, "feed_title": "Feed", "feed_url": "u"}
+    conn.rollback()
+
+
+def _kg_rows_of(db: Connection, natural_ids: list) -> dict:
+    """Each item's KG rows by natural ids, and every source's title and ``type_attrs``."""
+    out: dict = {}
+    for nid in natural_ids:
+        on = {"n": nid}
+        out[nid] = {
+            "item_nodes": [
+                tuple(r)
+                for r in db.execute(
+                    text(
+                        "SELECT e.natural_id, n.position, n.props FROM corpus.item_nodes n"
+                        " JOIN corpus.entities e USING (entity_id)"
+                        " JOIN corpus.content_items i USING (item_id)"
+                        " WHERE i.natural_id = :n ORDER BY n.position"
+                    ),
+                    on,
+                ).all()
+            ],
+            "item_entities": [
+                tuple(r)
+                for r in db.execute(
+                    text(
+                        "SELECT e.natural_id, ie.role, ie.edge_props FROM corpus.item_entities ie"
+                        " JOIN corpus.entities e USING (entity_id)"
+                        " JOIN corpus.content_items i USING (item_id)"
+                        " WHERE i.natural_id = :n ORDER BY 1, 2"
+                    ),
+                    on,
+                ).all()
+            ],
+            "person_roles": [
+                tuple(r)
+                for r in db.execute(
+                    text(
+                        "SELECT e.natural_id, r.role FROM corpus.person_roles r"
+                        " JOIN corpus.entities e ON e.entity_id = r.person_id"
+                        " JOIN corpus.content_items i USING (item_id)"
+                        " WHERE i.natural_id = :n ORDER BY 1, 2"
+                    ),
+                    on,
+                ).all()
+            ],
+            "flags": tuple(
+                db.execute(
+                    text(
+                        "SELECT has_kg, has_gi, has_moments FROM corpus.content_items"
+                        " WHERE natural_id = :n"
+                    ),
+                    on,
+                ).one()
+            ),
+        }
+    out["sources"] = [
+        tuple(r)
+        for r in db.execute(
+            text("SELECT natural_id, title, type_attrs FROM corpus.sources ORDER BY natural_id")
+        ).all()
+    ]
+    return out
+
+
+def test_the_nightly_writes_a_news_items_kg_rows_as_the_importer_does(
+    pipeline_db: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Plan row 24, item 11 (database, 2026-12-02): the nightly sync wrote no KG rows for a news
+    item (row 22 added them for episodes only), so a news item synced after the cut-over had no
+    entities, bylines or feed attributes. Each news item of the app-validation corpus synced by
+    the nightly has the importer's item_nodes, item_entities, person_roles and source row, and its
+    Source and ContentItem nodes rebuilt from those rows are its file's."""
+    import shutil
+
+    from podcast_scraper.db.importers.corpus_items import import_corpus
+    from tests._news_kg import APP_VALIDATION_CORPUS, news_kg_files, news_nodes_differ
+
+    news = Path("sources") / "news_article"
+    shutil.copytree(APP_VALIDATION_CORPUS / news, tmp_path / news)
+    files = news_kg_files(tmp_path)
+    assert len(files) == 7
+    for meta in sorted((tmp_path / news).glob("*/*/metadata/*.metadata.json")):
+        body = meta.parents[1] / "transcripts" / (meta.name[: -len(".metadata.json")] + ".txt")
+        assert sync_episode(meta, body) == "written", meta.name
+    nightly = _kg_rows_of(conn, sorted(files))
+    nodes_differ = news_nodes_differ(conn, files)
+    conn.rollback()
+    _empty_corpus(url)
+    with conn.begin():
+        import_corpus(conn, tmp_path, derived=False)
+        imported = _kg_rows_of(conn, sorted(files))
+        conn.rollback()
+    assert any(rows["item_nodes"] for rows in imported.values() if isinstance(rows, dict))
+    assert nightly == imported
+    assert nodes_differ == {}

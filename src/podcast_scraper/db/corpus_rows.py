@@ -219,6 +219,14 @@ SOURCE_TYPE_ATTRS = (
     "feed_podcast_ns",
 )
 
+#: A news feed's own attributes, which only its items' KG Source node states (plan row 24, item
+#: 11): the ``sources.type_attrs`` key each Source property is stored under, as written.
+#: ``corpus_kg.import_kg`` writes them, not the items' ``source_attrs``, so a merge of the source
+#: from its items keeps them. ``sources.title`` stays the publisher's name.
+KG_SOURCE_ATTRS = {"title": "feed_title", "transport": "transport", "url": "feed_url"}
+#: The Source properties the KG writer derives from the content type: not stored.
+KG_SOURCE_DERIVED = frozenset({"source_kind"})
+
 
 def _source_type_attrs(podcast: dict[str, Any]) -> dict[str, Any]:
     feed = _block(podcast, "feed")

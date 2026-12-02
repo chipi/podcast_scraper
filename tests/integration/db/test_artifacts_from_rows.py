@@ -501,3 +501,18 @@ def test_a_cut_label_topic_is_imported_as_filler_by_its_plain_slug() -> None:
     assert rebuilt is not None
     (node,) = [n for n in rebuilt["nodes"] if n["id"] == topic_id]
     assert node["properties"]["slug"] == slug
+
+
+def test_every_news_items_source_node_from_rows_is_its_file() -> None:
+    """Plan row 24, item 11, the importer's path: a news item's Source node is ``news/graph.py``'s,
+    and its title is the feed's own as the file writes it, which ``sources.title`` (the
+    publisher's name, else the host) is not. Every news item of the fixture, its Source node and
+    ContentItem node compared whole (the nightly path: ``test_corpus_writer``)."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from tests._news_kg import news_kg_files, news_nodes_differ
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    files = news_kg_files(APP_VALIDATION_CORPUS)
+    assert len(files) == 7
+    with read_connection(corpus_ro_engine()) as conn:
+        assert news_nodes_differ(conn, files) == {}
