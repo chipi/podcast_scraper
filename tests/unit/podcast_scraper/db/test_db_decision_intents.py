@@ -909,6 +909,24 @@ def test_shown_labels_of_names_each_written_id_by_its_canonicals_shown_label_in_
     conn.rollback()
 
 
+def test_canonical_ids_of_maps_each_alias_to_its_canonicals_written_id_in_one_statement(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """For a stored reference read back after 0066 (CADR-003 decision 6, graph_events): an alias
+    reads as its canonical's written id; a canonical itself and an unknown id are left out."""
+    new = _typed(conn, "topic:ai-education", "topic", "ai education")
+    _typed(conn, "topic:ai-in-education", "topic", "ai in education", canonical_id=new)
+    _typed(conn, "topic:trails", "topic", "trails")
+    with _statements(conn) as seen:
+        got = intents.canonical_ids_of(
+            conn, ["topic:ai-in-education", "topic:ai-education", "topic:trails", "topic:nowhere"]
+        )
+    assert got == {"topic:ai-in-education": "topic:ai-education"}
+    assert len(seen) == 1
+    assert intents.canonical_ids_of(conn, []) == {}
+    conn.rollback()
+
+
 def test_the_umbrella_is_the_published_builds_column_not_a_recount(
     conn: Connection,  # noqa: F811
 ) -> None:

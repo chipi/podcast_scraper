@@ -69,12 +69,29 @@ def graph_events_sessions(
     return {"sessions": app_graph_telemetry.sessions(_all_events(request))}
 
 
+def _canonical_ids(ids: list[str]) -> dict[str, str]:
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    found: dict[str, str] = {}
+    with read_connection(corpus_ro_engine()) as conn:
+        for start in range(0, len(ids), intents.MAX_KEYS):
+            found.update(intents.canonical_ids_of(conn, ids[start : start + intents.MAX_KEYS]))
+    return found
+
+
 @router.get("/graph-events/session/{session_id}")
 def graph_events_session(
     request: Request, session_id: str, _admin: User = Depends(get_admin_user)
 ) -> dict[str, Any]:
-    """One session's ordered event timeline (admin only) — the step-by-step view + replay source."""
-    return {
-        "session_id": session_id,
-        "events": app_graph_telemetry.session_events(_all_events(request), session_id),
-    }
+    """One session's ordered event timeline (admin only) — the step-by-step view + replay source.
+    Served from rows, each replayed node id reads as its canonical (CADR-003 decision 6), so a
+    topic re-id since the session still loads; the stored events are not rewritten."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    events = app_graph_telemetry.session_events(_all_events(request), session_id)
+    if corpus_served_from_rows():
+        ids = sorted(app_graph_telemetry.replayed_ids(events))
+        if ids:
+            events = app_graph_telemetry.with_canonical_ids(events, _canonical_ids(ids))
+    return {"session_id": session_id, "events": events}

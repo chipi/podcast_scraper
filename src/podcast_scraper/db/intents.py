@@ -734,6 +734,22 @@ def shown_labels_of(conn: Connection, natural_ids: Collection[str]) -> dict[str,
     return {natural_id: label for natural_id, label in conn.execute(statement).all()}
 
 
+def canonical_ids_of(conn: Connection, natural_ids: Collection[str]) -> dict[str, str]:
+    """These written ids, each that is an alias, to its canonical's written id: for a stored
+    reference read back after a re-id (CADR-003 decision 6, ``graph_events``). A canonical itself
+    and an unknown id are left out. One statement, none for no ids."""
+    keys = _keys(sorted(set(natural_ids)), "natural ids")
+    if not keys:
+        return {}
+    canon = entities.alias("canon")
+    statement = (
+        select(entities.c.natural_id, canon.c.natural_id)
+        .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
+        .where(entities.c.natural_id.in_(keys), entities.c.canonical_id != entities.c.entity_id)
+    )
+    return {written: joined for written, joined in conn.execute(statement).all()}
+
+
 def item_entities_of(
     conn: Connection, item_ids: Sequence[int], roles: Optional[Collection[str]] = None
 ) -> list[dict[str, Any]]:

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -222,6 +222,38 @@ def session_events(events: Sequence[Any], session_id: str) -> list[dict[str, Any
     return evs
 
 
+#: The event fields that name a graph node the replay focuses (``graphReplay.ts``).
+REPLAYED_ID_FIELDS = ("target_id", "to_id", "id")
+
+
+def replayed_ids(events: Sequence[Any]) -> set[str]:
+    """Every node id the replay of these events would focus."""
+    return {
+        v
+        for e in events
+        if isinstance(e, dict)
+        for v in (e.get(f) for f in REPLAYED_ID_FIELDS)
+        if isinstance(v, str) and v
+    }
+
+
+def with_canonical_ids(events: Sequence[Any], canonical: Mapping[str, str]) -> list[dict[str, Any]]:
+    """Pure: copies of the events with each replayed node id that ``canonical`` maps read as its
+    canonical (CADR-003 decision 6: the log keeps the id it was written with; a topic 0066 moved
+    still replays). Other fields are as stored."""
+    out = []
+    for e in events:
+        if not isinstance(e, dict):
+            continue
+        moved = {
+            f: canonical[v]
+            for f in REPLAYED_ID_FIELDS
+            if isinstance(v := e.get(f), str) and v in canonical
+        }
+        out.append({**e, **moved} if moved else e)
+    return out
+
+
 __all__ = [
     "record_events",
     "read_events",
@@ -229,4 +261,6 @@ __all__ = [
     "aggregate",
     "sessions",
     "session_events",
+    "replayed_ids",
+    "with_canonical_ids",
 ]
