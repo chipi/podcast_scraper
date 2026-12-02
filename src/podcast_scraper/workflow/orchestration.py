@@ -2377,7 +2377,9 @@ def _maybe_build_topic_clusters_after_index(
     from podcast_scraper.search.groupings import build_topic_clusters_for_corpus
 
     _t0 = time.perf_counter()
-    kwargs: Dict[str, Any] = {"index_dir": index_dir}
+    # No ``index_dir``: the builder resolves the index through ``lance_index_dir``, which honours
+    # PODCAST_SEARCH_INDEX_DIR (an index placed outside the corpus dir, cut-over step 4).
+    kwargs: Dict[str, Any] = {}
     if threshold is not None:
         kwargs["threshold"] = threshold
     payload = build_topic_clusters_for_corpus(output_dir, **kwargs)
@@ -2418,18 +2420,29 @@ def skip_topic_clusters_on_empty_delta(
     run summary reports real counts, plus ``topic_clusters_skipped_delta_empty`` so
     a skip is distinguishable from a build.
 
+    Over rows the artifact is the published theme build's recorded document fields
+    (``intents.cluster_build_meta``): there is no ``topic_clusters.json`` beside the index.
+
     Reads the index's ``index_meta.json`` sidecar directly (not via LanceDBBackend,
     whose constructor opens a live lancedb connection) — the gate must stay cheap
     and importable without the search ML stack.
     """
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    rows = corpus_served_from_rows()
     target = index_dir / "topic_clusters.json"
-    if not target.is_file():
+    if not rows and not target.is_file():
         return False
     try:
-        payload = json.loads(target.read_text(encoding="utf-8"))
+        payload = (
+            _published_theme_stats() if rows else json.loads(target.read_text(encoding="utf-8"))
+        )
         index_meta = json.loads((lance_dir / "index_meta.json").read_text(encoding="utf-8"))
         index_model = str(index_meta.get("embedding_model") or "")
     except Exception:  # noqa: BLE001 — unreadable artifact/index meta → build normally
+        logger.warning(
+            "topic-clusters: skip gate could not read the recorded themes", exc_info=True
+        )
         return False
     if not isinstance(payload, dict) or str(payload.get("model") or "") != index_model:
         return False
@@ -2441,10 +2454,21 @@ def skip_topic_clusters_on_empty_delta(
         pipeline_metrics.topic_cluster_singletons = int(payload.get("singletons") or 0)
     logger.info(
         "topic-clusters: skipped (corpus delta empty; %s current for model %s)",
-        target.name,
+        "the published theme build" if rows else target.name,
         index_model or "<unset>",
     )
     return True
+
+
+def _published_theme_stats() -> Optional[Dict[str, Any]]:
+    """The published theme build's recorded document fields (``model``, ``cluster_count`` and
+    the rest), or None with no published theme build."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import pipeline_rw_engine, read_connection
+
+    with read_connection(pipeline_rw_engine()) as conn:
+        meta = intents.cluster_build_meta(conn, "theme")
+    return None if meta is None else dict(meta["stats"])
 
 
 def _preload_ml_models_if_needed(cfg: config.Config) -> None:  # noqa: F811
