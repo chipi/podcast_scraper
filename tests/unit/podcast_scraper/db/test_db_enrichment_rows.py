@@ -756,3 +756,63 @@ def test_the_seed_gives_an_item_with_neither_gi_nor_kg_its_fingerprint_and_it_st
     executor = _build_executor(tmp_path, enrichers=[note])
     [bundle] = discover_episode_bundles(tmp_path)
     assert _decide(executor, note, bundle) == (False, "inputs_unchanged")
+
+
+class _ClusteringEnricher(_OkEnricher):
+    """``topic_theme_clusters`` as Common's theme build will hand its groupings over (#126)."""
+
+    def __init__(self, groupings: Any, storylines: dict[str, Any]) -> None:
+        super().__init__(_manifest("topic_theme_clusters", scope=EnricherScope.CORPUS))
+        self._groupings = groupings
+        self._storylines = storylines
+
+    async def enrich(self, **_kw: Any) -> EnricherResult:
+        return EnricherResult(status="ok", data=self._storylines, groupings=self._groupings)
+
+
+def test_over_rows_a_runs_groupings_reach_the_publish_through_its_result(
+    over_rows: None,
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Database, 2026-12-02: the executor copies ``EnricherResult.groupings`` into the publish's
+    ``RunOutputs``, so one cluster build is published from the run's groupings. The groupings and
+    envelope files left in the dir are not read (a build from them would say "ai"), and the run
+    writes no output there."""
+    from podcast_scraper.db import projections
+    from podcast_scraper.db.importers.corpus_groupings import read_groupings, THEMES
+    from tests.unit.podcast_scraper.db.test_db_import_enrich import _groupings
+
+    monkeypatch.setattr(projections, "after_batch", lambda: "published")
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    _imported(url, tmp_path)
+    before = _theme_labels(conn)
+    handed = read_groupings(tmp_path)
+    themes = json.loads(json.dumps(handed.payloads[THEMES]))
+    themes["clusters"][0]["canonical_label"] = "ai, from the run"
+    handed.payloads[THEMES] = themes  # type: ignore[index]
+    storylines = json.loads((tmp_path / "enrichments/topic_theme_clusters.json").read_text())
+    files = sorted(
+        (p.relative_to(tmp_path), p.stat().st_mtime_ns) for p in tmp_path.rglob("*") if p.is_file()
+    )
+
+    executor = _build_executor(
+        tmp_path, enrichers=[_ClusteringEnricher(handed, storylines["data"])]
+    )
+    assert asyncio.run(executor.run(episode_bundles=[])).status == "ok"
+
+    after = _theme_labels(conn)
+    assert after[0] != before[0] and after[1] == ["ai, from the run"]
+    builds = "SELECT count(*) FROM corpus.cluster_builds WHERE build_id > :b"
+    assert conn.execute(text(builds), {"b": before[0]}).scalar_one() == 1
+    left = [
+        (p.relative_to(tmp_path), p.stat().st_mtime_ns)
+        for p in tmp_path.rglob("*")
+        if p.is_file()
+        and not str(p.relative_to(tmp_path)).startswith(".viewer")
+        and p.name not in ("run.jsonl", "run_summary.json")
+    ]
+    assert sorted(left) == files

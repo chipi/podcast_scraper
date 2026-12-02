@@ -223,6 +223,8 @@ class EnrichmentExecutor:
         self._cursors: dict[str, dict[str, Any]] = {}
         # Over rows, each enricher's envelopes of this run, by their path under the corpus root.
         self._payloads: dict[str, dict[str, dict[str, Any]]] = {}
+        # Over rows, the groupings an enricher's result handed over (``EnricherResult.groupings``).
+        self._groupings: dict[str, Any] = {}
 
     # ------------------------------------------------------------------ run
 
@@ -249,6 +251,7 @@ class EnrichmentExecutor:
         self._wrote = {}
         self._cursors = {}
         self._payloads = {}
+        self._groupings = {}
         self._publish_all = take_unreadable(self._corpus_root)
         started_at_iso = utc_iso_now()
         started_at_s = time.monotonic()
@@ -657,10 +660,13 @@ class EnrichmentExecutor:
             # Over rows a run's outputs live only in the run; one whose publish failed is re-run
             # by the next, as the published build's inputs map does not hold its fingerprints.
             payloads = self._payloads.pop(enricher_id, None)
+            groupings = self._groupings.pop(enricher_id, None)
             if not payloads:
                 return
             run = RunOutputs(
-                writes=self._registry.get(enricher_id).manifest.writes, envelopes=payloads
+                writes=self._registry.get(enricher_id).manifest.writes,
+                envelopes=payloads,
+                groupings=groupings,
             )
             outcome = await asyncio.to_thread(
                 publish_after_run, self._corpus_root, enricher_id, run=run
@@ -1371,6 +1377,8 @@ class EnrichmentExecutor:
             # publish (:meth:`_publish_rows`) and nowhere else.
             relpath = path.relative_to(self._corpus_root).as_posix()
             self._payloads.setdefault(manifest.id, {})[relpath] = payload
+            if result.groupings is not None:
+                self._groupings[manifest.id] = result.groupings
             self._wrote.setdefault(manifest.id, set())
             return
         try:

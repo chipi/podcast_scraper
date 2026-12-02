@@ -253,6 +253,10 @@ class EnricherResult:
     #: attrs}`` (``owner`` the owner's natural key, ``path`` relative to the assets root): the
     #: publish registers them as ``corpus.assets`` rows (plan row 24, item 7).
     assets: list[dict[str, Any]] = field(default_factory=list)
+    #: The clustering run's documents (``db.importers.corpus_groupings.Groupings``), from
+    #: ``topic_theme_clusters``: over rows the publish takes the groupings only from here, never
+    #: from the corpus dir; ``None`` publishes no cluster build (plan row 24, item 7).
+    groupings: Any = None
 
     def __post_init__(self) -> None:
         if self.status not in ALL_STATUSES:
