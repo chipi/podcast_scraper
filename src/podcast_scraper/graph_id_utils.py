@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 from typing import Any, Dict, FrozenSet, Iterable, Optional
 
 # Re-exported so callers that already depend on this module (the roster) reach the ONE
@@ -285,12 +286,20 @@ def canonical_topic_slug(label: str, max_len: int = 80) -> str:
     return _sorted_topic_slug(label, max_len=max_len)
 
 
+def _fold_accents(text: str) -> str:
+    """NFKD with the combining marks dropped: ``schrödinger`` is ``schrodinger``."""
+    return "".join(
+        ch for ch in unicodedata.normalize("NFKD", text) if not unicodedata.combining(ch)
+    )
+
+
 def _sorted_topic_slug(label: str, max_len: int = 80) -> str:
     """:func:`canonical_topic_slug` without the exceptions list: the word-sorted slug."""
     base = (label or "").strip()
     if not base:
         return "topic"
-    text = _TOPIC_WORD_SEPARATORS.sub(" ", base.lower())
+    # Folded before the word split (mint 3): unfolded, the split cut a word at its accent.
+    text = _TOPIC_WORD_SEPARATORS.sub(" ", _fold_accents(base).lower())
     text = _TOPIC_NON_WORD.sub(" ", text)
     tokens = [_crude_singular(w) for w in text.split() if w and w not in _TOPIC_STOPWORDS]
     if not tokens:
@@ -334,7 +343,7 @@ def slugify_label(label: str, max_len: int = 80) -> str:
     if not base:
         return "topic"
     try:
-        s = canonical_slugify(base)
+        s = canonical_slugify(_fold_accents(base))
     except ValueError:
         return "topic"
     if max_len and len(s) > max_len:
@@ -363,10 +372,10 @@ def topic_node_id(label: str) -> str:
 
 
 #: The topic mint's version, recorded by every rows build and index build (CADR-003 decision 9).
-#: 1 was #1933's word-sorted slug; 2 adds :data:`TOPIC_MINT_EXCEPTIONS`. Changing the mint, its
-#: stopwords, its singulariser, its ``max_len`` or the exceptions list is a corpus re-id, run
-#: through the record framework, and raises this.
-TOPIC_MINT_VERSION = 2
+#: 1 was #1933's word-sorted slug; 2 adds :data:`TOPIC_MINT_EXCEPTIONS`; 3 folds accents before the
+#: word split. Changing the mint, its stopwords, its singulariser, its ``max_len`` or the
+#: exceptions list is a corpus re-id, run through the record framework, and raises this.
+TOPIC_MINT_VERSION = 3
 
 
 def load_topic_mint_exceptions(labels: Iterable[str]) -> FrozenSet[str]:

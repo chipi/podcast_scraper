@@ -1,6 +1,6 @@
 {
  "about": "CADR-003 decision 9: the exact topic id of each label. Labels: the 237 reviewed pairs (Common docs/wip/cadr003/topic_pair_verdicts.json) and edge cases. A changed id is a corpus re-id run through the record framework, never a regeneration of this file.",
- "topic_mint_version": 2,
+ "topic_mint_version": 3,
  "pairs": [
   {
    "labels": [
@@ -1779,7 +1779,7 @@
   "brain-gut connection": "topic:brain-connection-gut",
   "brazil-us relations": "topic:brazil-relation-us",
   "businesses": "topic:business",
-  "café culture": "topic:caf-culture",
+  "café culture": "topic:cafe-culture",
   "calibration in models": "topic:calibration-model",
   "cancer screening innovation": "topic:cancer-innovation-screening",
   "cancer screening innovations": "topic:cancer-innovation-screening",
@@ -2088,7 +2088,7 @@
   "robotics simulation": "topic:robotic-simulation",
   "russia-china relations": "topic:china-relation-russia",
   "schrodinger equation": "topic:equation-schrodinger",
-  "schrödinger equation": "topic:dinger-equation-schr",
+  "schrödinger equation": "topic:equation-schrodinger",
   "security in ai": "topic:ai-security",
   "self driving cars": "topic:car-driving-self",
   "self-driving cars": "topic:car-driving-self",
