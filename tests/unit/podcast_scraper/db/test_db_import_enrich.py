@@ -12,8 +12,20 @@ from sqlalchemy import select, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
-from podcast_scraper.db.importers.corpus_enrichments import publish_enrichments
-from podcast_scraper.db.importers.corpus_groupings import publish_groupings
+from podcast_scraper.db.importers.corpus_enrichments import (
+    EnricherOutputs,
+    publish_enrichments,
+    read_enrichments,
+)
+from podcast_scraper.db.importers.corpus_groupings import (
+    Groupings,
+    HISTORY,
+    INSIGHT_CLUSTERS,
+    publish_groupings,
+    read_groupings,
+    STORYLINES,
+    THEMES,
+)
 from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.schema import content_items, documents
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
@@ -209,7 +221,9 @@ def test_the_cluster_intents_read_the_files_clusters_with_their_members_lists(
     _corpus(tmp_path)
     _groupings(tmp_path)
     import_corpus(conn, tmp_path, registry=_REGISTRY)
-    assert publish_groupings(conn, tmp_path).build_id is not None  # a retired build stays beside
+    assert (
+        publish_groupings(conn, read_groupings(tmp_path)).build_id is not None
+    )  # a retired build stays beside
     stored = _rows(
         conn,
         "SELECT c.detail->'member_items' FROM corpus.clusters c JOIN corpus.cluster_ids i"
@@ -659,7 +673,7 @@ def test_a_clustering_run_publishes_a_new_build_and_keeps_the_one_before(
     import_corpus(conn, tmp_path, registry=_REGISTRY)
     tc_ai = _rows(conn, "SELECT cluster_id FROM corpus.cluster_ids WHERE natural_id = 'tc:ai'")
     for _ in range(3):
-        written = publish_groupings(conn, tmp_path)
+        written = publish_groupings(conn, read_groupings(tmp_path))
         assert written.build_id is not None
     builds = _rows(conn, "SELECT state FROM corpus.cluster_builds ORDER BY build_id")
     assert builds == [("retired",), ("published",)]
@@ -685,8 +699,8 @@ def test_an_enricher_run_publishes_only_its_own_build(
     _json(tmp_path, "enrichments/topic_consensus.json", _envelope("topic_consensus", {"c": 1}))
     import_corpus(conn, tmp_path, registry=_REGISTRY)
     rate.write_text(json.dumps(_envelope("grounding_rate", {"r": 2})), encoding="utf-8")
-    publish_enrichments(conn, tmp_path, [], "grounding_rate")
-    assert publish_enrichments(conn, tmp_path, [], "absent_enricher").builds == 0
+    publish_enrichments(conn, read_enrichments(tmp_path, []), "grounding_rate")
+    assert publish_enrichments(conn, read_enrichments(tmp_path, []), "absent_enricher").builds == 0
     builds = _rows(
         conn, "SELECT enricher_id, state FROM corpus.enrichment_builds ORDER BY build_id"
     )
@@ -718,12 +732,12 @@ def test_a_publish_bumps_the_corpus_revision_and_one_that_publishes_nothing_does
     _json(tmp_path, "enrichments/grounding_rate.json", _envelope("grounding_rate", {"r": 1}))
     import_corpus(conn, tmp_path, registry=_REGISTRY)
     before = _revision(conn)
-    assert publish_groupings(conn, tmp_path).build_id is not None
+    assert publish_groupings(conn, read_groupings(tmp_path)).build_id is not None
     assert _revision(conn) == before + 1
-    publish_enrichments(conn, tmp_path, [], "grounding_rate")
+    publish_enrichments(conn, read_enrichments(tmp_path, []), "grounding_rate")
     assert _revision(conn) == before + 2
-    assert publish_enrichments(conn, tmp_path, [], "absent_enricher").builds == 0
-    assert publish_groupings(conn, tmp_path / "empty").build_id is None
+    assert publish_enrichments(conn, read_enrichments(tmp_path, []), "absent_enricher").builds == 0
+    assert publish_groupings(conn, read_groupings(tmp_path / "empty")).build_id is None
     assert _revision(conn) == before + 2
     conn.rollback()
 
@@ -851,3 +865,80 @@ def test_a_groupings_files_envelope_is_kept_in_its_builds_stats(
     }
     theme = intents.cluster_build_meta(conn, "theme")
     assert theme is not None and "envelope" not in theme["stats"]
+
+
+def _payloads(root: Path) -> dict[str, Any]:
+    return {
+        rel: json.loads((root / rel).read_text(encoding="utf-8"))
+        for rel in (THEMES, STORYLINES, INSIGHT_CLUSTERS)
+        if (root / rel).is_file()
+    }
+
+
+def _published_groups(conn: Connection) -> list[tuple[Any, ...]]:  # noqa: F811
+    return _rows(
+        conn,
+        "SELECT i.natural_id, c.kind, c.label, count(m.*) FROM corpus.clusters c"
+        " JOIN corpus.cluster_builds b USING (build_id)"
+        " JOIN corpus.cluster_ids i USING (cluster_id)"
+        " LEFT JOIN corpus.cluster_members m ON m.build_id = c.build_id"
+        " AND m.cluster_id = c.cluster_id"
+        " WHERE b.state = 'published' GROUP BY 1, 2, 3 ORDER BY 1",
+    )
+
+
+def test_the_groupings_publish_from_payloads_as_from_the_files(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Plan row 24 (6): a clustering run hands its documents, keyed as the files are; the publish
+    reads no file. The files' reader is import-corpus's adapter, and gives the same build."""
+    corpus, files = tmp_path / "corpus", tmp_path / "files"
+    _corpus(corpus)
+    import_corpus(conn, corpus, registry=_REGISTRY)
+    _groupings(files)
+    line = {"ts": 1791979247.5, "kind": "theme", "changes": {}}
+    written = publish_groupings(
+        conn, Groupings(payloads=_payloads(files), history={HISTORY[1]: [line]})
+    )
+    assert written.build_id is not None
+    # The fixture's one member with no topic row, refused as from the file.
+    assert [rel for rel, _ in written.refused] == [THEMES]
+    assert not (corpus / "search").exists() and not (corpus / "enrichments").exists()
+    from_payloads = _published_groups(conn)
+    assert len(from_payloads) == 3
+    assert _rows(conn, "SELECT count(*) FROM corpus.cluster_events") == [(1,)]
+    publish_groupings(conn, read_groupings(files))
+    assert _published_groups(conn) == from_payloads
+    conn.rollback()
+
+
+def test_an_enricher_publishes_from_its_envelopes_keyed_as_the_files(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """A corpus envelope is keyed ``enrichments/<file>``; an episode's sits in its metadata
+    directory's ``enrichments/``. A failed envelope is refused and listed, as from a file."""
+    _corpus(tmp_path)
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    episode = f"feeds/rss_example/{_RUN}/metadata/enrichments/0001 - One.grounding_rate.json"
+    outputs = EnricherOutputs(
+        envelopes={
+            "enrichments/grounding_rate.json": _envelope("grounding_rate", {"r": 3}),
+            episode: _envelope("grounding_rate", {"episode_id": _EP, "r": 4}),
+            "enrichments/topic_consensus.json": _envelope("topic_consensus", {"c": 1}, "failed"),
+        }
+    )
+    written = publish_enrichments(conn, outputs, "grounding_rate")
+    assert written.builds == 1
+    assert written.refused == [("enrichments/topic_consensus.json", "status 'failed'")]
+    assert not (tmp_path / "enrichments").exists()
+    outputs_rows = _rows(
+        conn,
+        "SELECT o.scope, o.item_id IS NOT NULL, o.output::text FROM corpus.enrichment_outputs o"
+        " JOIN corpus.enrichment_builds b USING (build_id)"
+        " WHERE b.state = 'published' AND o.enricher_id = 'grounding_rate' ORDER BY 1",
+    )
+    assert outputs_rows == [
+        ("corpus", False, '{"r": 3}'),
+        ("episode", True, '{"r": 4, "episode_id": "ep-1"}'),
+    ]
+    conn.rollback()

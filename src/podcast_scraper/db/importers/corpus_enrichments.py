@@ -27,6 +27,11 @@ not ``ok`` is refused. Not read here: ``topic_theme_clusters`` (``importers.corp
 the run summary, the registry
 copies, the ``*.delta_cursor.json`` and ``*.vectors_cache.json`` files, and the raw page and image
 directories.
+
+The writers take :class:`EnricherOutputs`, the envelopes keyed as the files are (plan row 24): an
+enricher run hands its own, and :func:`read_enrichments` (import-corpus's adapter, and the nightly
+publish's after a run on files) reads them from a corpus. A key directly under ``enrichments/`` is
+a corpus output; any other is an episode's.
 """
 
 from __future__ import annotations
@@ -35,8 +40,8 @@ import collections
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from pathlib import Path
-from typing import Any, Iterable, Optional
+from pathlib import Path, PurePosixPath
+from typing import Any, Iterable, Mapping, Optional
 
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.engine import Connection
@@ -78,6 +83,16 @@ class EnrichmentsWritten:
 
 
 @dataclass
+class EnricherOutputs:
+    """Enricher envelopes keyed as the files are: ``enrichments/<file>`` for a corpus output, the
+    episode's ``<metadata dir>/enrichments/<stem>.<enricher>.json`` for an episode's, each the
+    parsed envelope. ``refused`` is what reading them refused (:func:`read_enrichments`)."""
+
+    envelopes: Mapping[str, Any] = field(default_factory=dict)
+    refused: list[tuple[str, str]] = field(default_factory=list)
+
+
+@dataclass
 class _Envelope:
     relpath: str
     enricher_id: str
@@ -86,13 +101,7 @@ class _Envelope:
     data: Any
 
 
-def _read(root: Path, path: Path, written: EnrichmentsWritten) -> Optional[_Envelope]:
-    relpath = path.relative_to(root).as_posix()
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        written.refused.append((relpath, f"unreadable: {exc}"))
-        return None
+def _read(relpath: str, doc: Any, written: EnrichmentsWritten) -> Optional[_Envelope]:
     if not isinstance(doc, dict) or not isinstance(doc.get("enricher_id"), str):
         written.refused.append((relpath, "not an enricher output"))
         return None
@@ -131,6 +140,25 @@ def _episode_files(root: Path, metadata_relpaths: Iterable[str]) -> list[Path]:
         stem = meta.name[: -len(_SUFFIX)]
         found.extend(sorted((meta.parent / "enrichments").glob(f"{stem}.*.json")))
     return found
+
+
+def read_enrichments(corpus_root: Path, metadata_relpaths: Iterable[str]) -> EnricherOutputs:
+    """The enricher output files under ``corpus_root`` as :class:`EnricherOutputs`: the corpus
+    ones, and the episodes' beside ``metadata_relpaths``. An unreadable file is refused."""
+    root = Path(corpus_root)
+    envelopes: dict[str, Any] = {}
+    refused: list[tuple[str, str]] = []
+    for path in _corpus_files(root) + _episode_files(root, metadata_relpaths):
+        relpath = path.relative_to(root).as_posix()
+        try:
+            envelopes[relpath] = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            refused.append((relpath, f"unreadable: {exc}"))
+    return EnricherOutputs(envelopes=envelopes, refused=refused)
+
+
+def _scope(relpath: str) -> str:
+    return CORPUS if PurePosixPath(relpath).parent == PurePosixPath("enrichments") else EPISODE
 
 
 def _lookup(conn: Connection, column: Any, pk: Any, keys: Iterable[str]) -> dict[str, int]:
@@ -291,17 +319,13 @@ def _episode_item(data: Any) -> Optional[str]:
 
 
 def _envelopes(
-    conn: Connection, root: Path, metadata_relpaths: Iterable[str], written: EnrichmentsWritten
+    conn: Connection, outputs: EnricherOutputs, written: EnrichmentsWritten
 ) -> tuple[dict[str, list[tuple[str, _Envelope]]], dict[str, int]]:
     by_enricher: dict[str, list[tuple[str, _Envelope]]] = collections.defaultdict(list)
-    for path in _corpus_files(root):
-        env = _read(root, path, written)
+    for relpath, doc in outputs.envelopes.items():
+        env = _read(relpath, doc, written)
         if env is not None and env.enricher_id not in NOT_IMPORTED:
-            by_enricher[env.enricher_id].append((CORPUS, env))
-    for path in _episode_files(root, metadata_relpaths):
-        env = _read(root, path, written)
-        if env is not None and env.enricher_id not in NOT_IMPORTED:
-            by_enricher[env.enricher_id].append((EPISODE, env))
+            by_enricher[env.enricher_id].append((_scope(relpath), env))
     episode_keys = [
         k
         for envs in by_enricher.values()
@@ -364,9 +388,10 @@ def import_enrichments(
 ) -> EnrichmentsWritten:
     """Write the enricher outputs under ``corpus_root``; ``metadata_relpaths`` are the metadata
     files the item import selected. An enricher with a published build is left as it is (a second
-    import)."""
-    written = EnrichmentsWritten()
-    by_enricher, items = _envelopes(conn, Path(corpus_root), metadata_relpaths, written)
+    import). The files are read by :func:`read_enrichments`."""
+    outputs = read_enrichments(corpus_root, metadata_relpaths)
+    written = EnrichmentsWritten(refused=list(outputs.refused))
+    by_enricher, items = _envelopes(conn, outputs, written)
     published = set(
         conn.execute(
             select(enrichment_builds.c.enricher_id).where(enrichment_builds.c.state == "published")
@@ -378,14 +403,15 @@ def import_enrichments(
 
 
 def publish_enrichments(
-    conn: Connection, corpus_root: Path, metadata_relpaths: Iterable[str], enricher_id: str
+    conn: Connection, outputs: EnricherOutputs, enricher_id: str
 ) -> EnrichmentsWritten:
-    """After one enricher's run on files: write its outputs as a new build, publish it in place of
-    its published one (now ``retired``), and delete its retired builds but the newest, so undo can
-    publish the previous build. Nothing is published when the enricher left no readable ``ok``
-    output. Call it in the run's transaction."""
-    written = EnrichmentsWritten()
-    by_enricher, items = _envelopes(conn, Path(corpus_root), metadata_relpaths, written)
+    """After one enricher's run: write its envelopes in ``outputs`` as a new build, publish it in
+    place of its published one (now ``retired``), and delete its retired builds but the newest, so
+    undo can publish the previous build. Other enrichers' envelopes are read and not written.
+    Nothing is published when the enricher has no ``ok`` envelope. Call it in the run's
+    transaction."""
+    written = EnrichmentsWritten(refused=list(outputs.refused))
+    by_enricher, items = _envelopes(conn, outputs, written)
     if enricher_id not in by_enricher:
         return written
     build_id = _write_enricher(conn, enricher_id, by_enricher[enricher_id], items, written, "built")

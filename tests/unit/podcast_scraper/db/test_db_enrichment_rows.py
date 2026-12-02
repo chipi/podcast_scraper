@@ -15,7 +15,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import corpus_writer, enrichment_rows, leases, projections, settings
-from podcast_scraper.db.importers.corpus_enrichments import publish_enrichments
+from podcast_scraper.db.importers.corpus_enrichments import publish_enrichments, read_enrichments
 from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.enrichment.executor import EnrichmentExecutor
@@ -67,7 +67,7 @@ def test_a_publish_over_every_served_metadata_file_keeps_an_untouched_episode(
     assert relpaths == [_META]
     # This run's episodes (none here) would drop the episode's output; every served one keeps it.
     _episode_output(tmp_path, 2)
-    publish_enrichments(conn, tmp_path, relpaths, "episode_note")
+    publish_enrichments(conn, read_enrichments(tmp_path, relpaths), "episode_note")
     assert _published(conn) == [("episode_note", "2")]
     conn.rollback()
 

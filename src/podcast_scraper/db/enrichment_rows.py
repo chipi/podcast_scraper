@@ -189,8 +189,11 @@ def _publish(corpus_root: Path, enricher_id: str, touched: set[str]) -> tuple[in
     """Publish in one transaction under the leases; the builds written and the episodes of
     ``touched`` the build left out."""
     from podcast_scraper.db.engines import pipeline_rw_engine
-    from podcast_scraper.db.importers.corpus_enrichments import publish_enrichments
-    from podcast_scraper.db.importers.corpus_groupings import publish_groupings
+    from podcast_scraper.db.importers.corpus_enrichments import (
+        publish_enrichments,
+        read_enrichments,
+    )
+    from podcast_scraper.db.importers.corpus_groupings import publish_groupings, read_groupings
 
     groupings = enricher_id == GROUPINGS_ENRICHER
     wanted = [
@@ -206,10 +209,12 @@ def _publish(corpus_root: Path, enricher_id: str, touched: set[str]) -> tuple[in
         with engine.begin() as conn:
             leases.heartbeat(conn, holder, taken)
             relpaths = served_metadata_relpaths(conn)
-            written = publish_enrichments(conn, corpus_root, relpaths, enricher_id)
+            outputs = read_enrichments(corpus_root, relpaths)
+            written = publish_enrichments(conn, outputs, enricher_id)
             logger.info("enrichment rows: %s published %s", enricher_id, written)
             if groupings and written.builds:
-                logger.info("groupings rows: published %s", publish_groupings(conn, corpus_root))
+                groupings_written = publish_groupings(conn, read_groupings(corpus_root))
+                logger.info("groupings rows: published %s", groupings_written)
     finally:
         leases.release(engine, holder)
     left_out = set(touched) if not written.builds else set(touched) - set(relpaths)

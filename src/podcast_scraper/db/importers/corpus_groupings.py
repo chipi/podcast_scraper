@@ -19,6 +19,11 @@ insight clusters' episode lists and copied quotes are not stored: ``insight_supp
 A missing file writes no group of its kind.
 
 ``storyline_registry.json`` (a copy of the registry) and its ``.seed.json`` are not read.
+
+The writers take a :class:`Groupings`, the documents keyed as the files are (plan row 24): a
+clustering run hands its own, and :func:`read_groupings` (import-corpus's adapter, and the
+nightly publish's after a run on files) reads them from a corpus. A build's ``inputs`` hold each
+document's sha256 over its canonical JSON, so a document gives one hash whichever way it came.
 """
 
 from __future__ import annotations
@@ -29,7 +34,7 @@ import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -97,6 +102,51 @@ class GroupingsWritten:
     refused: list[tuple[str, str]] = field(default_factory=list)
 
 
+@dataclass
+class Groupings:
+    """A clustering run's documents, keyed as the files are: ``payloads`` by :data:`THEMES`,
+    :data:`STORYLINES` and :data:`INSIGHT_CLUSTERS` (each the parsed file, a bare document or an
+    enricher envelope), ``history`` by the :data:`HISTORY` files, each its parsed lines in order.
+    A ``None`` line is passed over (a blank or unreadable line of a file, so a line's position is
+    its line number). ``refused`` is what reading them refused (:func:`read_groupings`)."""
+
+    payloads: Mapping[str, Any] = field(default_factory=dict)
+    history: Mapping[str, Sequence[Any]] = field(default_factory=dict)
+    refused: list[tuple[str, str]] = field(default_factory=list)
+
+
+def read_groupings(corpus_root: Path) -> Groupings:
+    """The clustering files under ``corpus_root`` as :class:`Groupings`; a missing file is left
+    out, an unreadable file or line is refused."""
+    root = Path(corpus_root)
+    payloads: dict[str, Any] = {}
+    history: dict[str, list[Any]] = {}
+    refused: list[tuple[str, str]] = []
+    for relpath in (THEMES, STORYLINES, INSIGHT_CLUSTERS):
+        path = root / relpath
+        if not path.is_file():
+            continue
+        try:
+            payloads[relpath] = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            refused.append((relpath, f"unreadable: {exc}"))
+    for relpath in HISTORY:
+        path = root / relpath
+        if not path.is_file():
+            continue
+        lines: list[Any] = []
+        for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            line = None
+            if raw.strip():
+                try:
+                    line = json.loads(raw)
+                except ValueError as exc:
+                    refused.append((f"{relpath}:{n}", f"unreadable: {exc}"))
+            lines.append(line)
+        history[relpath] = lines
+    return Groupings(payloads=payloads, history=history, refused=refused)
+
+
 def kind_of(natural_id: str) -> Optional[str]:
     """The group kind a natural id's prefix names, else ``None``."""
     for prefix, kind in _KINDS.items():
@@ -116,19 +166,14 @@ def _instant(value: Any) -> Optional[datetime]:
 
 
 def _read(
-    root: Path, relpath: str, written: GroupingsWritten
+    groupings: Groupings, relpath: str, written: GroupingsWritten
 ) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
-    """The file's clusters document, and its enricher envelope's scalars (``status``,
+    """The payload's clusters document, and its enricher envelope's scalars (``status``,
     ``computed_at``, ``enricher_version`` and the rest, no ``data``; empty for a bare document),
     which ``/enrichment/stats`` judges the enricher by (database, 2026-11-30)."""
-    path = root / relpath
-    if not path.is_file():
+    if relpath not in groupings.payloads:
         return None, {}
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        written.refused.append((relpath, f"unreadable: {exc}"))
-        return None, {}
+    doc = groupings.payloads[relpath]
     envelope: dict[str, Any] = {}
     if isinstance(doc, dict) and "enricher_id" in doc:
         envelope = _scalars({k: v for k, v in doc.items() if k != "data"})
@@ -143,8 +188,9 @@ def _scalars(doc: Mapping[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in doc.items() if isinstance(v, (str, int, float, bool)) or v is None}
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def _sha256(doc: Any) -> str:
+    canonical = json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _ids_by_natural(conn: Connection, table: Any, natural_ids: Iterable[str]) -> dict[str, int]:
@@ -400,22 +446,20 @@ def _event_kind(line: Mapping[str, Any]) -> Optional[str]:
     return None
 
 
-def _events(conn: Connection, root: Path, written: GroupingsWritten) -> None:
+def _events(conn: Connection, groupings: Groupings, written: GroupingsWritten) -> None:
     for relpath in HISTORY:
-        path = root / relpath
-        if not path.is_file():
+        if relpath not in groupings.history:
             continue
         rows = []
-        for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-            if not raw.strip():
+        for n, line in enumerate(groupings.history[relpath], start=1):
+            if line is None:
                 continue
             try:
-                line = json.loads(raw)
                 at = _instant(line.get("ts")) if isinstance(line, dict) else None
             except ValueError as exc:
                 written.refused.append((f"{relpath}:{n}", f"unreadable: {exc}"))
                 continue
-            kind = _event_kind(line)
+            kind = _event_kind(line) if isinstance(line, dict) else None
             if at is None or kind is None:
                 written.refused.append((f"{relpath}:{n}", "the line names no time or no kind"))
                 continue
@@ -431,8 +475,10 @@ def _events(conn: Connection, root: Path, written: GroupingsWritten) -> None:
             written.events += len(rows)
 
 
-def _write_build(conn: Connection, root: Path, written: GroupingsWritten, state: str) -> None:
-    read = {rel: _read(root, rel, written) for rel in (THEMES, STORYLINES, INSIGHT_CLUSTERS)}
+def _write_build(
+    conn: Connection, groupings: Groupings, written: GroupingsWritten, state: str
+) -> None:
+    read = {rel: _read(groupings, rel, written) for rel in (THEMES, STORYLINES, INSIGHT_CLUSTERS)}
     present = {rel: doc for rel, (doc, _envelope) in read.items() if doc is not None}
     if present:
         topics = [
@@ -473,7 +519,7 @@ def _write_build(conn: Connection, root: Path, written: GroupingsWritten, state:
             insert(cluster_builds)
             .values(
                 rule_version="files",
-                inputs={rel: {"sha256": _sha256(root / rel)} for rel in present},
+                inputs={rel: {"sha256": _sha256(groupings.payloads[rel])} for rel in present},
                 registry_state=registry if isinstance(registry, dict) else {},
                 stats=stats,
                 state=state,
@@ -494,27 +540,26 @@ def _write_build(conn: Connection, root: Path, written: GroupingsWritten, state:
 
 
 def import_groupings(conn: Connection, corpus_root: Path) -> GroupingsWritten:
-    """Write the clustering files under ``corpus_root`` as one published build; nothing when a
-    build is already published (a second import)."""
-    root = Path(corpus_root)
-    written = GroupingsWritten()
+    """Write the clustering files under ``corpus_root`` (:func:`read_groupings`) as one published
+    build; nothing when a build is already published (a second import)."""
+    groupings = read_groupings(corpus_root)
+    written = GroupingsWritten(refused=list(groupings.refused))
     published = conn.execute(
         select(cluster_builds.c.build_id).where(cluster_builds.c.state == "published")
     ).first()
     if published is None:
-        _write_build(conn, root, written, "published")
-    _events(conn, root, written)
+        _write_build(conn, groupings, written, "published")
+    _events(conn, groupings, written)
     return written
 
 
-def publish_groupings(conn: Connection, corpus_root: Path) -> GroupingsWritten:
-    """After a clustering run on files: write the files as a new build, publish it in place of the
+def publish_groupings(conn: Connection, groupings: Groupings) -> GroupingsWritten:
+    """After a clustering run: write its documents as a new build, publish it in place of the
     published one (now ``retired``), and delete retired builds but the newest, so undo can publish
-    the previous build. Nothing is published when no clustering file is present. Call it in the
+    the previous build. Nothing is published when it holds no clustering document. Call it in the
     run's transaction; durable group ids are kept by natural id."""
-    root = Path(corpus_root)
-    written = GroupingsWritten()
-    _write_build(conn, root, written, "built")
+    written = GroupingsWritten(refused=list(groupings.refused))
+    _write_build(conn, groupings, written, "built")
     if written.build_id is not None:
         builds = cluster_builds.c
         conn.execute(
@@ -537,5 +582,5 @@ def publish_groupings(conn: Connection, corpus_root: Path) -> GroupingsWritten:
 
         # What is served changed: a reader cached on the catalog token must see it (rule 7).
         bump_corpus_revision(conn)
-    _events(conn, root, written)
+    _events(conn, groupings, written)
     return written
