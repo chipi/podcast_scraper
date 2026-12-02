@@ -405,7 +405,7 @@ def _publish(
             if groupings and written.builds:
                 handed = read_groupings(corpus_root) if run is None else run.groupings
                 if handed is not None:
-                    groupings_written = publish_groupings(conn, handed)
+                    groupings_written = publish_groupings(conn, handed, carry_over=run is not None)
                     logger.info("groupings rows: published %s", groupings_written)
     finally:
         leases.release(engine, holder)

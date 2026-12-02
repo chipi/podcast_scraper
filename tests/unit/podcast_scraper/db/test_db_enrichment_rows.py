@@ -816,3 +816,210 @@ def test_over_rows_a_runs_groupings_reach_the_publish_through_its_result(
         and p.name not in ("run.jsonl", "run_summary.json")
     ]
     assert sorted(left) == files
+
+
+def _kinds(conn: Connection, build_id: Any, kinds: tuple[str, ...]) -> dict[str, Any]:  # noqa: F811
+    """A build's groups of ``kinds`` (with their durable ids), their members and their id history,
+    without the build id."""
+    groups = conn.execute(
+        text(
+            "SELECT c.cluster_id, i.natural_id, c.kind, c.label, c.position, p.natural_id,"
+            " c.member_count, c.anchor_entity_id, c.state, c.aliases, c.created_at,"
+            " c.last_active_at, c.detail"
+            " FROM corpus.clusters c JOIN corpus.cluster_ids i USING (cluster_id)"
+            " LEFT JOIN corpus.cluster_ids p ON p.cluster_id = c.parent_id"
+            " WHERE c.build_id = :b AND c.kind = ANY(:k) ORDER BY 2"
+        ),
+        {"b": build_id, "k": list(kinds)},
+    ).all()
+    members = conn.execute(
+        text(
+            "SELECT i.natural_id, m.entity_id, m.insight_id, m.strength, m.lift_to_cluster,"
+            " m.is_anchor, m.position FROM corpus.cluster_members m"
+            " JOIN corpus.clusters c USING (build_id, cluster_id)"
+            " JOIN corpus.cluster_ids i USING (cluster_id)"
+            " WHERE m.build_id = :b AND c.kind = ANY(:k) ORDER BY 1, 2, 3"
+        ),
+        {"b": build_id, "k": list(kinds)},
+    ).all()
+    prefixes = {"theme": "tc:", "storyline": "thc:", "super_theme": "sth:", "insight": "ic:"}
+    history = [
+        tuple(r)
+        for r in conn.execute(
+            text(
+                "SELECT old_natural_id, new_natural_id, change FROM corpus.cluster_id_history"
+                " WHERE build_id = :b ORDER BY 1"
+            ),
+            {"b": build_id},
+        ).all()
+        if any(r[0].startswith(prefixes[k]) for k in kinds)
+    ]
+    return {
+        "groups": [tuple(r) for r in groups],
+        "members": [tuple(r) for r in members],
+        "history": history,
+    }
+
+
+_ALL_KINDS = ("theme", "storyline", "super_theme", "insight")
+
+
+def _every_kind_published(
+    url: str, root: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    from podcast_scraper.db import projections
+    from tests.unit.podcast_scraper.db.test_db_import_enrich import _groupings, _json
+
+    monkeypatch.setattr(projections, "after_batch", lambda: "published")
+    _corpus(root)
+    _groupings(root)
+    _json(
+        root,
+        "search/insight_clusters.json",
+        {
+            "clusters": [
+                {"cluster_id": "ic:a-claim", "canonical_insight": "A claim.", "members": []}
+            ]
+        },
+    )
+    _imported(url, root)
+
+
+def _payload(root: Path, relpaths: tuple[str, ...]) -> tuple[Any, str]:
+    """The published files' documents of ``relpaths``, the first one's first group relabelled."""
+    from podcast_scraper.db.importers.corpus_groupings import Groupings, read_groupings
+
+    payloads = json.loads(json.dumps({r: read_groupings(root).payloads[r] for r in relpaths}))
+    doc = payloads[relpaths[0]]
+    groups = doc["data"]["clusters"] if "data" in doc else doc["clusters"]
+    label = f"{groups[0].get('canonical_label') or groups[0].get('canonical_insight')}, recomputed"
+    groups[0]["canonical_label" if "canonical_label" in groups[0] else "canonical_insight"] = label
+    return Groupings(payloads=payloads), label
+
+
+_THEMES = "search/topic_clusters.json"
+_STORYLINES = "enrichments/topic_theme_clusters.json"
+_INSIGHTS = "search/insight_clusters.json"
+_PAYLOADS = [
+    pytest.param((_THEMES,), ("theme",), id="themes"),
+    pytest.param((_THEMES, _INSIGHTS), ("theme", "insight"), id="themes_and_insights"),
+    pytest.param((_STORYLINES,), ("storyline", "super_theme"), id="storylines"),
+]
+
+
+@pytest.mark.parametrize("relpaths, recomputed", _PAYLOADS)
+def test_over_rows_a_payload_carries_every_kind_it_did_not_recompute(
+    over_rows: None,
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    relpaths: tuple[str, ...],
+    recomputed: tuple[str, ...],
+) -> None:
+    """Database, 2026-12-02: one cluster build holds every kind, and the steps that compute them
+    run apart. A payload of some kinds publishes a build of those plus every other kind copied
+    from the published build: groups under the same durable ids, members and id history."""
+    _every_kind_published(url, tmp_path, monkeypatch)
+    before = _theme_labels(conn)[0]
+    carried = tuple(k for k in _ALL_KINDS if k not in recomputed)
+    assert {g[2] for g in _kinds(conn, before, _ALL_KINDS)["groups"]} == set(_ALL_KINDS)
+
+    groupings, label = _payload(tmp_path, relpaths)
+    envelope = json.loads((tmp_path / _STORYLINES).read_text())
+    run = enrichment_rows.RunOutputs(
+        writes="topic_theme_clusters.json", envelopes={_STORYLINES: envelope}, groupings=groupings
+    )
+    assert enrichment_rows.publish_after_run(tmp_path, "topic_theme_clusters", run=run) == (
+        "published"
+    )
+    after = _theme_labels(conn)[0]
+    assert after != before
+    assert _kinds(conn, after, carried) == _kinds(conn, before, carried)
+    assert label in [g[3] for g in _kinds(conn, after, recomputed)["groups"]]
+
+
+def test_the_groupings_entry_point_waits_for_a_held_lease_then_publishes_carrying_the_rest(
+    pipeline_db: None,  # noqa: F811
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Common's index stage publishes themes and insight clusters outside an enricher: under a
+    held ``build:groupings`` lease it waits, then publishes one build with the storylines and
+    super-themes carried over."""
+    import threading
+    import time
+
+    from podcast_scraper.db.importers.corpus_groupings import publish_groupings_payload
+
+    _every_kind_published(url, tmp_path, monkeypatch)
+    before = _theme_labels(conn)[0]
+    groupings, label = _payload(tmp_path, (_THEMES, _INSIGHTS))
+    engine = create_engine(normalize_url(url))
+    resource = leases.LeaseRequest(enrichment_rows.GROUPINGS_RESOURCE, leases.EXCLUSIVE)
+    leases.acquire(engine, [resource], "another-publish")
+    got: list[Any] = []
+    stage = threading.Thread(
+        target=lambda: got.append(
+            publish_groupings_payload(engine, groupings, "index-stage", wait_s=30, poll_s=0.1)
+        )
+    )
+    stage.start()
+    time.sleep(1.0)
+    assert stage.is_alive() and not got
+    assert _theme_labels(conn)[0] == before
+    leases.release(engine, "another-publish")
+    stage.join(timeout=30)
+    assert not stage.is_alive()
+    after = _theme_labels(conn)[0]
+    assert got == [after] and after != before
+    carried = ("storyline", "super_theme")
+    assert _kinds(conn, after, carried) == _kinds(conn, before, carried)
+    assert label in [g[3] for g in _kinds(conn, after, ("theme", "insight"))["groups"]]
+    assert conn.execute(text("SELECT count(*) FROM corpus.job_leases")).scalar_one() == 0
+    with pytest.raises(leases.LeaseRefused):
+        leases.acquire(engine, [resource], "another-publish")
+        publish_groupings_payload(engine, groupings, "index-stage", wait_s=0.3, poll_s=0.1)
+    leases.release(engine, "another-publish")
+    engine.dispose()
+
+
+@pytest.mark.parametrize("allowed", [False, True], ids=["refused", "allowed"])
+def test_an_empty_theme_document_never_empties_the_published_themes_unless_allowed(
+    pipeline_db: None,  # noqa: F811
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    allowed: bool,
+) -> None:
+    """Database, 2026-12-02: an empty theme document comes from a failure (an empty index, a
+    reader that returned nothing); publishing it would wipe every theme. It raises, naming the
+    document, and the published build stays, unless ``allow_empty_kinds`` names the kind."""
+    from podcast_scraper.db.importers.corpus_groupings import (
+        EmptiedKind,
+        Groupings,
+        publish_groupings_payload,
+    )
+
+    _every_kind_published(url, tmp_path, monkeypatch)
+    before = _theme_labels(conn)
+    empty = Groupings(payloads={_THEMES: {"clusters": []}})
+    engine = create_engine(normalize_url(url))
+    try:
+        if not allowed:
+            with pytest.raises(EmptiedKind, match="search/topic_clusters.json holds no theme"):
+                publish_groupings_payload(engine, empty, "index-stage")
+            assert _theme_labels(conn) == before
+            return
+        after = publish_groupings_payload(
+            engine, empty, "index-stage", allow_empty_kinds=frozenset({"theme"})
+        )
+        assert after != before[0] and _theme_labels(conn) == (after, [])
+        carried = ("storyline", "super_theme", "insight")
+        assert _kinds(conn, after, carried) == _kinds(conn, before[0], carried)
+    finally:
+        assert conn.execute(text("SELECT count(*) FROM corpus.job_leases")).scalar_one() == 0
+        engine.dispose()

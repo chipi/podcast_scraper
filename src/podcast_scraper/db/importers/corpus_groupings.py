@@ -16,7 +16,9 @@ corpus has no row for is refused and counted per file, never guessed, so this ru
 GI imports. A topic member's ``episode_ids`` and ``news_item_ids`` are kept in its cluster's
 ``detail["member_items"]``: a storyline's news lists come from scored matches no row keeps. The
 insight clusters' episode lists and copied quotes are not stored: ``insight_support`` gives them.
-A missing file writes no group of its kind.
+A missing file writes no group of its kind. Over rows a clustering step publishes only the kinds it
+computed (:func:`publish_groupings` with ``carry_over``): a document absent from its payload is a
+kind it did not recompute, so the new build copies that kind from the published build.
 
 ``storyline_registry.json`` (a copy of the registry) and its ``.seed.json`` are not read.
 
@@ -36,9 +38,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import delete, func, insert, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.engine import Connection
+from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper.db.schema import (
     cluster_builds,
@@ -57,6 +59,13 @@ INSIGHT_CLUSTERS = "search/insight_clusters.json"
 HISTORY = ("enrichments/clustering_history.backfill.jsonl", "enrichments/clustering_history.jsonl")
 
 _KINDS = {"tc:": "theme", "thc:": "storyline", "sth:": "super_theme", "ic:": "insight"}
+# The kinds each document holds: a storyline's super-theme is written on it, so the two travel
+# together.
+DOCUMENT_KINDS = {
+    THEMES: ("theme",),
+    STORYLINES: ("storyline", "super_theme"),
+    INSIGHT_CLUSTERS: ("insight",),
+}
 _STORYLINE_KEYS = {
     "members",
     "canonical_label",
@@ -100,6 +109,7 @@ class GroupingsWritten:
     history: int = 0
     events: int = 0
     refused: list[tuple[str, str]] = field(default_factory=list)
+    carried: collections.Counter[str] = field(default_factory=collections.Counter)
 
 
 @dataclass
@@ -539,6 +549,126 @@ def _write_build(
             _history(w, rel, doc)
 
 
+class EmptiedKind(ValueError):
+    """A payload's document holds no group of a kind the published build has groups of."""
+
+
+def _refuse_emptied(
+    conn: Connection, written: GroupingsWritten, allow_empty_kinds: frozenset[str]
+) -> None:
+    """Raise :class:`EmptiedKind` when a document of the new build holds no group of a kind the
+    published build has: an empty document comes from a failure upstream (an empty index, a
+    reader that returned nothing) far more often than from a corpus with no themes, and publishing
+    it would wipe the kind (3,480 themes on dry0066). The raise rolls the transaction back."""
+    builds = cluster_builds.c
+    published = conn.execute(
+        select(builds.build_id).where(builds.state == "published")
+    ).scalar_one_or_none()
+    if published is None or written.build_id is None:
+        return
+    held = (
+        conn.execute(select(builds.inputs).where(builds.build_id == written.build_id)).scalar_one()
+        or {}
+    )
+    counts: dict[str, int] = dict(
+        conn.execute(
+            select(clusters.c.kind, func.count())
+            .where(clusters.c.build_id == published)
+            .group_by(clusters.c.kind)
+        ).all()
+    )
+    for rel in held:
+        for kind in DOCUMENT_KINDS.get(rel, ()):
+            if counts.get(kind) and not written.groups[kind] and kind not in allow_empty_kinds:
+                raise EmptiedKind(
+                    f"{rel} holds no {kind} group and the published build {published} has"
+                    f" {counts[kind]}: refused (pass allow_empty_kinds to empty it)"
+                )
+
+
+def _carry(conn: Connection, written: GroupingsWritten) -> None:
+    """Copy into the new build every kind its documents did not hold, from the published build:
+    the groups (same durable ids, labels, state and detail), their members, their id history,
+    and the build's inputs, stats and registry of the absent documents."""
+    builds = cluster_builds.c
+    published = conn.execute(
+        select(builds.build_id, builds.inputs, builds.stats, builds.registry_state).where(
+            builds.state == "published"
+        )
+    ).first()
+    if published is None or written.build_id is None:
+        return
+    new = written.build_id
+    held = conn.execute(select(builds.inputs).where(builds.build_id == new)).scalar_one() or {}
+    absent = [rel for rel in DOCUMENT_KINDS if rel not in held]
+    kinds = [kind for rel in absent for kind in DOCUMENT_KINDS[rel]]
+    if not kinds:
+        return
+    old = published.build_id
+    copied = [c.name for c in clusters.c if c.name != "build_id"]
+    conn.execute(
+        insert(clusters).from_select(
+            ["build_id", *copied],
+            select(literal(new), *[clusters.c[n] for n in copied]).where(
+                clusters.c.build_id == old, clusters.c.kind.in_(kinds)
+            ),
+        )
+    )
+    for kind, count in conn.execute(
+        select(clusters.c.kind, func.count())
+        .where(clusters.c.build_id == new, clusters.c.kind.in_(kinds))
+        .group_by(clusters.c.kind)
+    ).all():
+        written.carried[kind] += int(count)
+    m = cluster_members.c
+    members = [c.name for c in cluster_members.c if c.name not in ("build_id", "member_id")]
+    written.carried["members"] += conn.execute(
+        insert(cluster_members).from_select(
+            ["build_id", *members],
+            select(literal(new), *[m[n] for n in members])
+            .select_from(
+                cluster_members.join(
+                    clusters,
+                    (clusters.c.build_id == m.build_id) & (clusters.c.cluster_id == m.cluster_id),
+                )
+            )
+            .where(m.build_id == old, clusters.c.kind.in_(kinds))
+            .order_by(m.member_id),
+        )
+    ).rowcount
+    h = cluster_id_history.c
+    history = [
+        dict(
+            build_id=new,
+            old_natural_id=r.old_natural_id,
+            new_natural_id=r.new_natural_id,
+            change=r.change,
+        )
+        for r in conn.execute(
+            select(h.old_natural_id, h.new_natural_id, h.change).where(h.build_id == old)
+        ).all()
+        if kind_of(r.old_natural_id) in kinds
+    ]
+    if history:
+        conn.execute(
+            pg_insert(cluster_id_history)
+            .values(history)
+            .on_conflict_do_nothing(index_elements=["build_id", "old_natural_id"])
+        )
+        written.carried["history"] += len(history)
+    inputs, stats = dict(published.inputs or {}), dict(published.stats or {})
+    values: dict[str, Any] = {
+        "inputs": {**held, **{rel: inputs[rel] for rel in absent if rel in inputs}},
+        "stats": {
+            **{rel: stats[rel] for rel in absent if rel in stats},
+            **(conn.execute(select(builds.stats).where(builds.build_id == new)).scalar_one() or {}),
+        },
+    }
+    if STORYLINES in absent:
+        values["registry_state"] = published.registry_state or {}
+    conn.execute(update(cluster_builds).where(builds.build_id == new).values(**values))
+
+
 def import_groupings(conn: Connection, corpus_root: Path) -> GroupingsWritten:
     """Write the clustering files under ``corpus_root`` (:func:`read_groupings`) as one published
     build; nothing when a build is already published (a second import)."""
@@ -553,13 +683,29 @@ def import_groupings(conn: Connection, corpus_root: Path) -> GroupingsWritten:
     return written
 
 
-def publish_groupings(conn: Connection, groupings: Groupings) -> GroupingsWritten:
+def publish_groupings(
+    conn: Connection,
+    groupings: Groupings,
+    *,
+    carry_over: bool = False,
+    allow_empty_kinds: frozenset[str] = frozenset(),
+) -> GroupingsWritten:
     """After a clustering run: write its documents as a new build, publish it in place of the
     published one (now ``retired``), and delete retired builds but the newest, so undo can publish
     the previous build. Nothing is published when it holds no clustering document. Call it in the
-    run's transaction; durable group ids are kept by natural id."""
+    run's transaction; durable group ids are kept by natural id.
+
+    With ``carry_over`` (over rows, where each step hands only what it computed) a kind whose
+    document the payload does not hold (:data:`DOCUMENT_KINDS`) is copied from the published build
+    (:func:`_carry`) rather than left empty, and a document that holds no group of a kind the
+    published build has raises :class:`EmptiedKind` unless the kind is in ``allow_empty_kinds``
+    (no nightly caller passes it). On files every document is read, so a missing file still means
+    no group of its kind."""
     written = GroupingsWritten(refused=list(groupings.refused))
     _write_build(conn, groupings, written, "built")
+    if carry_over:
+        _refuse_emptied(conn, written, allow_empty_kinds)
+        _carry(conn, written)
     if written.build_id is not None:
         builds = cluster_builds.c
         conn.execute(
@@ -584,3 +730,47 @@ def publish_groupings(conn: Connection, groupings: Groupings) -> GroupingsWritte
         bump_corpus_revision(conn)
     _events(conn, groupings, written)
     return written
+
+
+def publish_groupings_payload(
+    engine: Engine,
+    groupings: Groupings,
+    holder: str,
+    *,
+    wait_s: float = 600.0,
+    poll_s: float = 1.0,
+    allow_empty_kinds: frozenset[str] = frozenset(),
+) -> Optional[int]:
+    """Publish a clustering step's payload over rows, outside an enricher (Common's index stage
+    with themes and insight clusters): ``corpus`` shared and ``build:groupings`` exclusive under
+    ``holder``, one transaction, the kinds it does not hold carried over. A lease held elsewhere
+    is waited for, every ``poll_s``, up to ``wait_s``, then :class:`leases.LeaseRefused` is
+    raised. A document emptying a published kind raises :class:`EmptiedKind` (see
+    :func:`publish_groupings`), the published build kept. Returns the published build's id, or
+    ``None`` when the payload held no document."""
+    import time
+
+    from podcast_scraper.db import leases
+
+    wanted = [
+        leases.LeaseRequest(leases.CORPUS, leases.SHARED),
+        leases.LeaseRequest(leases.build_resource("groupings"), leases.EXCLUSIVE),
+    ]
+    deadline = time.monotonic() + wait_s
+    while True:
+        try:
+            taken = leases.acquire(engine, wanted, holder)
+            break
+        except leases.LeaseRefused:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(poll_s)
+    try:
+        with engine.begin() as conn:
+            leases.heartbeat(conn, holder, taken)
+            written = publish_groupings(
+                conn, groupings, carry_over=True, allow_empty_kinds=allow_empty_kinds
+            )
+    finally:
+        leases.release(engine, holder)
+    return written.build_id
