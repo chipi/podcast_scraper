@@ -280,6 +280,20 @@ CHECKS: tuple[Check, ...] = (
         """,
     ),
     Check(
+        "served_bridge_has_its_sidecar",
+        "a served item whose type_attrs.has_bridge says a bridge file sits beside its metadata "
+        "has its bridge sidecar: the import and the nightly sync write one from that file (plan "
+        "row 22)",
+        """
+        SELECT i.natural_id AS id
+        FROM corpus.content_items i
+        WHERE i.served = 1 AND i.type_attrs @> '{"has_bridge": true}'
+          AND NOT EXISTS (
+            SELECT 1 FROM corpus.item_sidecars s
+            WHERE s.item_id = i.item_id AND s.kind = 'bridge')
+        """,
+    ),
+    Check(
         "transcript_has_chunks",
         "a served podcast item with a transcript has search_chunks rows: search hydrates a "
         "transcript hit from them and drops it without (plan row 22 search H1, M5)",

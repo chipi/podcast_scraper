@@ -852,6 +852,39 @@ def test_a_news_item_writes_its_source_item_and_article(
     assert item["has_transcript"] is False
 
 
+def _bridge_of(db: Connection, natural_id: str) -> object:
+    return db.execute(
+        text(
+            "SELECT s.body FROM corpus.item_sidecars s JOIN corpus.content_items i USING (item_id)"
+            " WHERE i.natural_id = :n AND s.kind = 'bridge'"
+        ),
+        {"n": natural_id},
+    ).scalar()
+
+
+def test_a_news_items_bridge_is_synced_as_its_bridge_sidecar_and_a_changed_one_replaces_it(
+    pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, body = _news_item(tmp_path)
+    bridge = meta.with_name("0001 - A headline.bridge.json")
+    bridge.write_text('{"identities": []}', encoding="utf-8")
+    assert sync_episode(meta, body) == "written"
+    assert _bridge_of(conn, "item:news_article:0001") == {"identities": []}
+    conn.rollback()
+    bridge.write_text('{"identities": [{"id": "org:x"}]}', encoding="utf-8")
+    sync_episode(meta, body)
+    assert _bridge_of(conn, "item:news_article:0001") == {"identities": [{"id": "org:x"}]}
+
+
+def test_an_episode_with_no_transcript_still_syncs_its_bridge(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta = _metadata(tmp_path, "item:b1")
+    meta.with_name("item_b1.bridge.json").write_text('{"identities": []}', encoding="utf-8")
+    sync_episode(meta, None)
+    assert _bridge_of(conn, "item:b1") == {"identities": []}
+
+
 def test_a_changed_article_is_an_updated_version(
     pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

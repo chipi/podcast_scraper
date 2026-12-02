@@ -567,6 +567,18 @@ def write_modules(
     return bool(timings or ad_maps or sidecars)
 
 
+def write_bridge(conn: Connection, item_id: int, metadata_path: Path) -> bool:
+    """The item's ``bridge`` sidecar from the ``*.bridge.json`` beside its metadata, an episode's
+    or a news item's, replacing a stored row a rerun changed (``importers.podcast_modules``).
+    Returns whether the row changed. One that is not JSON is skipped and logged."""
+    from podcast_scraper.db.importers.podcast_modules import import_bridge_sidecar
+
+    written, skipped = import_bridge_sidecar(conn, item_id, metadata_path, replace=True)
+    for why in skipped:
+        logger.warning("corpus write: %s: %s", metadata_path.name, why)
+    return bool(written)
+
+
 _REGISTRY: Optional[Registry] = None
 
 
@@ -913,6 +925,7 @@ def sync_rows(
                 carded |= write_kg(conn, metadata_path, item_id, item)
                 if root is not None and relpath is not None:
                     carded |= write_flags(conn, root, relpath, item_id, item)
+            carded |= write_bridge(conn, item_id, metadata_path)
             bump_revision(conn, item_id, source_id, carded or any(d.written for d in synced))
         audio_fingerprints.forget_held(feed, fingerprints)
         _DEFERRED.pop(str(metadata_path), None)

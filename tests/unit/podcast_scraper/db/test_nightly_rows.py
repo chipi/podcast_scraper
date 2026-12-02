@@ -1,6 +1,7 @@
 """The nightly per-episode sync writes what the one-shot import writes for that episode (plan row
 22, the seam review's blocker): its KG rows (``item_nodes``, ``item_entities``, ``person_roles``),
-its ``item_sidecars``, its word timings and ad map, and ``has_kg`` from the rows it wrote."""
+its ``item_sidecars`` (its bridge among them), its word timings and ad map, and ``has_kg`` from
+the rows it wrote."""
 
 from __future__ import annotations
 
@@ -94,6 +95,7 @@ def test_a_nightly_sync_writes_the_episodes_module_rows_as_the_import_does(
         engine.dispose()
     for name in ("item_nodes", "item_entities", "person_roles", "podcast_ad_maps"):
         assert imported[name], f"the fixture episode has no {name} rows to compare"
+    assert "bridge" in {kind for kind, _ in imported["item_sidecars"]}
     assert synced == imported
     assert synced["flags"] == [(True, True)]
 
@@ -110,6 +112,7 @@ def test_a_second_nightly_sync_of_changed_files_replaces_the_module_rows(
     admap.write_text('{"cuts": []}', encoding="utf-8")
     diagnostics = corpus / RUN / "transcripts" / "p10_e01.speakers.diagnostics.json"
     diagnostics.write_text('{"changed": true}', encoding="utf-8")
+    meta.with_name("p10_e01.bridge.json").write_text('{"identities": []}', encoding="utf-8")
     kg = meta.with_name("p10_e01.kg.json")
     kg.unlink()
     assert sync_episode(meta, transcript) == "unchanged"
@@ -120,5 +123,6 @@ def test_a_second_nightly_sync_of_changed_files_replaces_the_module_rows(
         engine.dispose()
     assert got["podcast_ad_maps"] == [("adfree", '{"cuts": []}')]
     assert ("speaker_diagnostics", '{"changed": true}') in got["item_sidecars"]
+    assert ("bridge", '{"identities": []}') in got["item_sidecars"]
     assert got["item_nodes"] == [] and got["person_roles"] == []
     assert got["flags"] == [(False, True)]

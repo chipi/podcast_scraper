@@ -18,6 +18,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DataError
 
+from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
 from podcast_scraper.db.importers.corpus_documents import (
     DocumentRefused,
     read_segments,
@@ -190,6 +191,28 @@ def import_item_sidecars(
     context = metadata_path.with_name(metadata_path.name.replace(".metadata.json", ".context.json"))
     if context != metadata_path:
         found.append(("context", context))
+    extra = [] if time_map is None else [("audio_time_map", time_map)]
+    return _store_sidecars(conn, item_id, found, extra, replace)
+
+
+def import_bridge_sidecar(
+    conn: Connection, item_id: int, metadata_path: Path, *, replace: bool = False
+) -> tuple[int, list[str]]:
+    """Write an item's ``*.bridge.json`` beside its metadata, an episode's or a news item's, as its
+    ``bridge`` sidecar, as :func:`import_item_sidecars` writes the others: nothing when there is
+    none, a skip in its own savepoint when it is not storable, :class:`DocumentRefused` on a
+    differing stored row unless ``replace``."""
+    path = Path(bridge_json_path_adjacent_to_metadata(str(metadata_path)))
+    return _store_sidecars(conn, item_id, [("bridge", path)], [], replace)
+
+
+def _store_sidecars(
+    conn: Connection,
+    item_id: int,
+    found: Sequence[tuple[str, Path]],
+    extra: Sequence[tuple[str, Any]],
+    replace: bool,
+) -> tuple[int, list[str]]:
     bodies: list[tuple[str, Any]] = []
     skipped: list[str] = []
     for kind, path in found:
@@ -199,8 +222,7 @@ def import_item_sidecars(
             bodies.append((kind, _json_file(path)))
         except DocumentRefused as exc:
             skipped.append(f"{kind} sidecar: {exc}")
-    if time_map is not None:
-        bodies.append(("audio_time_map", time_map))
+    bodies.extend(extra)
     written = 0
     for kind, body in bodies:
         savepoint = conn.begin_nested()

@@ -309,6 +309,7 @@ def _update(table: str, assignment: str, where: str = "true") -> str:
     return f"UPDATE corpus.{table} SET {assignment} WHERE {where}"  # nosec B608
 
 
+_HAS_BRIDGE = """type_attrs = type_attrs || '{"has_bridge": true}'"""
 _ENTITY_COLUMNS = "natural_id, type, label, normalized_label, canonical_id"
 
 
@@ -589,7 +590,22 @@ BROKEN: list[tuple[str, list[str]]] = [
             '(:item, \'turns\', \'{"turns": [{"person": "person:gone"}]}\')'
         ],
     ),
+    ("served_bridge_has_its_sidecar", [_update("content_items", _HAS_BRIDGE)]),
 ]
+
+
+def test_a_served_item_with_its_bridge_sidecar_and_an_unserved_one_without_pass(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    conn.execute(text(_update("content_items", _HAS_BRIDGE)))
+    conn.execute(
+        text("INSERT INTO corpus.item_sidecars (item_id, kind, body) VALUES (:i, 'bridge', '{}')"),
+        dict(i=corpus.item),
+    )
+    assert _failed(conn) == {}
+    conn.execute(text("DELETE FROM corpus.item_sidecars WHERE kind = 'bridge'"))
+    conn.execute(text(_update("content_items", "withheld = true, served = 0")))
+    assert "served_bridge_has_its_sidecar" not in _failed(conn)
 
 
 def test_every_check_has_a_broken_case() -> None:
@@ -684,7 +700,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 23
+    assert len(set(NAMES)) == len(NAMES) == 24
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS
