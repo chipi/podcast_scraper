@@ -212,4 +212,7 @@ catch-all; each is real and used): `/positions`, `/insights-about`,
 `RelatedNode` projection (`RelationalListResponse` for flat lists,
 `RelationalGroupedResponse` for grouped shapes); each takes `path` +
 its scope key (`person` / `entity` / `insight` / `topic` / `podcast` /
-`episode`) plus an optional `k` cap.
+`episode`) plus an optional `k` cap. Served from rows, each route builds
+only its subject's scope: the items naming the subject (plus a second hop
+for `/related-insights`, `/episode-insights` and `/co-speakers`), newest
+first, at most 500. `truncated: true` in the response says the cap cut it.

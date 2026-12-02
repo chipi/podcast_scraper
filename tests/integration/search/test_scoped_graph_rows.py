@@ -107,8 +107,8 @@ def test_the_cap_keeps_the_newest_items_and_says_more_exist(rows: Path) -> None:
 
     def scope(topic: str, limit: int) -> Tuple[List[int], bool]:
         with read_connection(corpus_ro_engine()) as conn:
-            return intents.entity_scope_items(
-                conn, [topic], content_types=intents.GI_CONTENT_TYPES, limit=limit
+            return intents.scope_items(
+                conn, entity_ids=[topic], content_types=intents.GI_CONTENT_TYPES, limit=limit
             )
 
     scopes = {t: scope(t, 10_000)[0] for t in _subjects(_whole(rows), "topic")}
@@ -156,3 +156,64 @@ def test_a_scoped_build_is_seven_statements_however_many_items(rows: Path) -> No
             statements.clear()
     # The scope, the KG's four, the GI's items and insights.
     assert counted == [7, 7]
+
+
+def _scoped(rows: Path, **subject: Any) -> CorpusGraph:
+    graph, truncated = scoped_graph.scoped_corpus_graph(
+        rows, max_items=10_000, derive_speaker_links=True, reconcile_hosts=True, **subject
+    )
+    assert not truncated
+    _assert_as_whole(graph, _WHOLE[0])
+    return graph
+
+
+_WHOLE: List[CorpusGraph] = []
+
+
+def _needs_insights(whole: CorpusGraph) -> None:
+    """The insight rows are written by Common's insight stage; public alone imports none, and
+    these subjects then have nothing to compare."""
+    if not _subjects(whole, "insight"):
+        pytest.skip("no insight rows: Common's insight stage is not installed")
+
+
+def test_insight_episode_and_show_subjects_answer_as_the_whole_graph(rows: Path) -> None:
+    whole = _whole(rows)
+    _WHOLE[:] = [whole]
+    _needs_insights(whole)
+    insights = _subjects(whole, "insight")
+    assert len(insights) > 20
+    for insight in insights[::7]:
+        one = _scoped(rows, insight_ids=[insight])
+        assert rq.entities_in(one, insight) == rq.entities_in(whole, insight), insight
+        assert rq.insight_detail(one, insight) == rq.insight_detail(whole, insight), insight
+        two = _scoped(rows, insight_ids=[insight], second_hop="mentions")
+        for k in (20, 10_000):
+            assert rq.related_insights(two, insight, k=k) == rq.related_insights(
+                whole, insight, k=k
+            ), insight
+    for episode in _subjects(whole, "episode"):
+        natural = episode.partition("episode:")[2] or episode
+        two = _scoped(rows, item_natural_ids=[natural], second_hop="mentions")
+        for k in (20, 10_000):
+            assert rq.episode_related_insights(two, episode, k=k) == rq.episode_related_insights(
+                whole, episode, k=k
+            ), episode
+    shows = _subjects(whole, "podcast")
+    assert shows
+    for show in shows:
+        one = _scoped(rows, source_ids=[show])
+        assert rq.episodes_of(one, show) == rq.episodes_of(whole, show), show
+
+
+def test_a_persons_co_speakers_answer_as_the_whole_graph(rows: Path) -> None:
+    whole = _whole(rows)
+    _WHOLE[:] = [whole]
+    _needs_insights(whole)
+    asked = 0
+    for person in _subjects(whole, "person"):
+        two = _scoped(rows, entity_ids=[person], second_hop="spoken_topics")
+        for k in (20, 10_000):
+            assert rq.co_speakers(two, person, k=k) == rq.co_speakers(whole, person, k=k), person
+        asked += bool(rq.co_speakers(whole, person))
+    assert asked > 5

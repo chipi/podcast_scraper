@@ -4190,6 +4190,13 @@ class RelationalListResponse(BaseModel):
 
     subject: str = Field(description="The queried subject id (person/entity/insight/podcast).")
     results: list[RelatedNodeModel] = Field(default_factory=list)
+    truncated: bool = Field(
+        default=False,
+        description=(
+            "Served from rows: the subject's scope held more items than the cap, and the answer "
+            "is over the newest of them."
+        ),
+    )
     error: str | None = None
 
 
@@ -4217,6 +4224,13 @@ class RelationalGroupedResponse(BaseModel):
             "``source_id`` is null when no episode of the show carries a feed id."
         ),
     )
+    truncated: bool = Field(
+        default=False,
+        description=(
+            "Served from rows: the subject's scope held more items than the cap, and the answer "
+            "is over the newest of them."
+        ),
+    )
     error: str | None = None
 
 
@@ -4237,6 +4251,13 @@ class InsightDetailResponse(BaseModel):
     quotes: list[RelatedNodeModel] = Field(default_factory=list)
     topics: list[RelatedNodeModel] = Field(default_factory=list)
     entities: list[RelatedNodeModel] = Field(default_factory=list)
+    truncated: bool = Field(
+        default=False,
+        description=(
+            "Served from rows: the subject's scope held more items than the cap, and the answer "
+            "is over the newest of them."
+        ),
+    )
     error: str | None = None
 
 

@@ -3514,44 +3514,108 @@ def shown_quote_speakers(conn: Connection) -> dict[str, str]:
     }
 
 
-def entity_scope_items(
-    conn: Connection,
-    natural_ids: Collection[str],
-    *,
-    content_types: Collection[str],
-    limit: int,
-    gi_types: Collection[str] = (),
-) -> tuple[list[int], bool]:
-    """The served items of ``content_types``, and those of ``gi_types`` with GI, that name any of
-    these entities' canonical groups, newest first (``published_at``, then item id), at most
-    ``limit``, and whether more exist: the items a graph of them reads. An item names an
-    entity by a KG link (``item_entities``), a role (``person_roles``), an insight's mention
-    (``insight_mentions``) or a quote's speaker (``evidence``): each holds pairs no other one does
-    (on the prod snapshot, 829 bylines, 197 speakers and 138 hosts have no ``item_entities`` row).
-    One statement."""
-    keys = sorted({str(n) for n in natural_ids})
-    if not keys:
-        return [], False
-    seeds = select(entities.c.canonical_id).where(entities.c.natural_id.in_(keys))
-    members = select(entities.c.entity_id).where(entities.c.canonical_id.in_(seeds))
-    naming = union(
+#: ``scope_items``'s second hops: the entities the seed insights mention (``mentions``: the
+#: insights of ``insight_ids`` and of the items of ``item_natural_ids``), or the topics of the
+#: insights the seed people's quotes support (``spoken_topics``).
+SECOND_HOPS = ("mentions", "spoken_topics")
+
+
+def _naming(members: Any) -> list[Any]:
+    """The items that name any entity of ``members``: a KG link (``item_entities``), a role
+    (``person_roles``), an insight's mention (``insight_mentions``) or a quote's speaker
+    (``evidence``). Each holds pairs no other one does (on the prod snapshot, 829 bylines, 197
+    speakers and 138 hosts have no ``item_entities`` row)."""
+    return [
         select(item_entities.c.item_id).where(item_entities.c.entity_id.in_(members)),
         select(person_roles.c.item_id).where(person_roles.c.person_id.in_(members)),
         select(insight_mentions.c.item_id).where(insight_mentions.c.entity_id.in_(members)),
         select(evidence.c.item_id).where(evidence.c.speaker_id.in_(members)),
-    ).subquery("naming")
+    ]
+
+
+def _group_members(entity_ids: Any) -> Any:
+    """The entities in the canonical groups of ``entity_ids`` (a select of entity ids)."""
+    seeds = select(entities.c.canonical_id).where(entities.c.entity_id.in_(entity_ids))
+    return select(entities.c.entity_id).where(entities.c.canonical_id.in_(seeds))
+
+
+def scope_items(
+    conn: Connection,
+    *,
+    entity_ids: Collection[str] = (),
+    insight_ids: Collection[str] = (),
+    source_ids: Collection[str] = (),
+    item_natural_ids: Collection[str] = (),
+    second_hop: Optional[str] = None,
+    content_types: Collection[str],
+    limit: int,
+    gi_types: Collection[str] = (),
+) -> tuple[list[int], bool]:
+    """The served items of ``content_types``, and those of ``gi_types`` with GI, that a graph of
+    these subjects reads, at most ``limit``, and whether more exist. The seeds: the items naming
+    the canonical groups of ``entity_ids`` (:func:`_naming`), the items of the insights
+    ``insight_ids``, of the sources ``source_ids`` and the items ``item_natural_ids``. A
+    ``second_hop`` (:data:`SECOND_HOPS`) adds the items naming the groups of the entities it
+    reaches from the seeds. Seeds first, then newest first (``published_at``, then item id), so
+    the cap never drops a seed for a second-hop item. One statement."""
+    if second_hop is not None and second_hop not in SECOND_HOPS:
+        raise ValueError(f"unknown second hop: {second_hop!r}")
+    entity_keys = sorted({str(n) for n in entity_ids})
+    insight_keys = sorted({str(n) for n in insight_ids})
+    source_keys = sorted({str(n) for n in source_ids})
+    item_keys = sorted({str(n) for n in item_natural_ids})
+    if not (entity_keys or insight_keys or source_keys or item_keys):
+        return [], False
     c = content_items
+    members = _group_members(
+        select(entities.c.entity_id).where(entities.c.natural_id.in_(entity_keys))
+    )
+    seed_insights = select(insights.c.insight_id).where(
+        or_(
+            insights.c.natural_id.in_(insight_keys),
+            insights.c.item_id.in_(select(c.c.item_id).where(c.c.natural_id.in_(item_keys))),
+        )
+    )
+    seeds = union(
+        *_naming(members),
+        select(insights.c.item_id).where(insights.c.natural_id.in_(insight_keys)),
+        select(c.c.item_id)
+        .join(sources, sources.c.source_id == c.c.source_id)
+        .where(sources.c.natural_id.in_(source_keys)),
+        select(c.c.item_id).where(c.c.natural_id.in_(item_keys)),
+    ).subquery("seeds")
+    naming: Any = select(seeds.c.item_id)
+    if second_hop == "mentions":
+        hubs = select(insight_mentions.c.entity_id).where(
+            insight_mentions.c.insight_id.in_(seed_insights)
+        )
+        naming = union(naming, *_naming(_group_members(hubs)))
+    elif second_hop == "spoken_topics":
+        spoken = (
+            select(insight_support.c.insight_id)
+            .join(evidence, evidence.c.evidence_id == insight_support.c.evidence_id)
+            .where(evidence.c.speaker_id.in_(members))
+        )
+        hubs = select(insight_mentions.c.entity_id).where(
+            insight_mentions.c.kind == "ABOUT", insight_mentions.c.insight_id.in_(spoken)
+        )
+        naming = union(naming, *_naming(_group_members(hubs)))
+    is_seed = c.c.item_id.in_(select(seeds.c.item_id))
     rows = conn.execute(
         select(c.c.item_id)
         .where(
-            c.c.item_id.in_(select(naming.c.item_id)),
+            c.c.item_id.in_(naming),
             _served(c),
             or_(
                 c.c.content_type.in_(sorted(content_types)),
                 and_(c.c.has_gi, c.c.content_type.in_(sorted(gi_types))),
             ),
         )
-        .order_by(c.c.published_at.desc().nulls_last(), c.c.item_id.desc())
+        .order_by(
+            case((is_seed, 0), else_=1),
+            c.c.published_at.desc().nulls_last(),
+            c.c.item_id.desc(),
+        )
         .limit(limit + 1)
     ).scalars()
     found = [int(i) for i in rows]

@@ -3,8 +3,8 @@
 ``get_corpus_graph`` builds every served item's KG and GI into one graph and holds it per process:
 on the prod snapshot 18 s after a 24 s GI read, 551,096 nodes and 3.2 GB. A question about one
 person, topic or show reads a few hundred of those items. :func:`scoped_corpus_graph` builds the
-graph of the served items naming the entities (``intents.entity_scope_items``), newest first and at
-most ``max_items``, and builds it per call: nothing is held but the corpus-wide inputs below.
+graph of the served items naming the entities (``intents.scope_items``), newest first and at most
+``max_items``, and builds it per call: nothing is held but the corpus-wide inputs below.
 
 Host reconciliation (``CorpusGraph._reconcile_feed_hosts``) cannot run on those items alone. A
 person's ``role`` is the last item's in catalog order over the whole corpus, a host is demoted when
@@ -245,13 +245,19 @@ def assemble(
 def scoped_corpus_graph(
     root: Path,
     *,
-    entity_ids: Sequence[str],
+    entity_ids: Sequence[str] = (),
+    insight_ids: Sequence[str] = (),
+    source_ids: Sequence[str] = (),
+    item_natural_ids: Sequence[str] = (),
+    second_hop: Optional[str] = None,
     max_items: int = DEFAULT_MAX_ITEMS,
     derive_speaker_links: bool = False,
     reconcile_hosts: bool = False,
 ) -> Tuple[CorpusGraph, bool]:
-    """The corpus graph over the served items naming ``entity_ids`` (each one's canonical group),
-    the newest ``max_items`` of them, and whether more were left out. Served from rows only.
+    """The corpus graph over the served items a graph of these subjects reads
+    (``intents.scope_items``: the items naming ``entity_ids``' canonical groups, the items of the
+    insights, sources and items named, and those its ``second_hop`` reaches), at most
+    ``max_items`` of them, and whether more were left out. Served from rows only.
 
     Built as :meth:`CorpusGraph.build` builds the whole graph, over those items: each one's KG in
     catalog order, then its GI (when a stage owns the GI layer) in item id order, as Common's hook
@@ -273,9 +279,13 @@ def scoped_corpus_graph(
     facts = host_facts(root) if reconcile_hosts else None
     layers = read_hooks.has_graph_layers()
     with read_connection(corpus_ro_engine()) as conn:
-        scope, truncated = intents.entity_scope_items(
+        scope, truncated = intents.scope_items(
             conn,
-            entity_ids,
+            entity_ids=entity_ids,
+            insight_ids=insight_ids,
+            source_ids=source_ids,
+            item_natural_ids=item_natural_ids,
+            second_hop=second_hop,
             content_types=PODCAST_ONLY,
             gi_types=intents.GI_CONTENT_TYPES if layers else (),
             limit=max_items,
