@@ -821,6 +821,7 @@ def create_app(
         # ``asyncio.run_coroutine_threadsafe``.
         app.state.event_loop = asyncio.get_running_loop()
         _open_app_database(app)
+        version.prime_database_snapshot(app)
         root = getattr(app.state, "output_dir", None)
         if root is not None and os.environ.get("PODCAST_SERVE_WARM_SEARCH", "1") != "0":
             threading.Thread(

@@ -73,6 +73,25 @@ def _database_snapshot() -> dict[str, Any]:
     return out
 
 
+def _held_database(st: Any) -> dict[str, Any]:
+    """The database block, probed once and kept for the process (:func:`prime_database_snapshot`
+    at startup). The revision only moves by a migration, which a deploy runs before it restarts
+    the apis; probing per snapshot ran alembic's ``MigrationContext`` on every ``/metrics`` scrape,
+    two INFO lines a minute per api. A probe that failed is not kept: the next snapshot retries."""
+    held: dict[str, Any] | None = getattr(st, "_database_held", None)
+    if held is not None:
+        return held
+    probed = _database_snapshot()
+    if not probed["configured"] or probed["schema_at_head"] is not None:
+        st._database_held = probed
+    return probed
+
+
+def prime_database_snapshot(app: Any) -> None:
+    """Probe the database block at startup, so no request or scrape pays for it."""
+    _held_database(app.state)
+
+
 def _corpus_snapshot(st: Any) -> dict[str, Any]:
     """The corpus stamp ``/api/health`` computes for the default output dir."""
     anchor = getattr(st, "output_dir", None)
@@ -102,7 +121,7 @@ def snapshot(app: Any) -> dict[str, Any]:
         "release": build_info.deploy_release(),
         "image_release": build_info.image_release(),
         "api": api,
-        "database": _database_snapshot(),
+        "database": _held_database(st),
         "corpus": _corpus_snapshot(st),
         "modules": extension_versions(),
     }
@@ -221,4 +240,10 @@ def install_version_metrics(app: Any) -> bool:
     return True
 
 
-__all__ = ["install_version_metrics", "router", "snapshot", "version_response"]
+__all__ = [
+    "install_version_metrics",
+    "prime_database_snapshot",
+    "router",
+    "snapshot",
+    "version_response",
+]
