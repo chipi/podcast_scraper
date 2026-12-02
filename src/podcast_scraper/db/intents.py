@@ -1201,7 +1201,8 @@ def canonical_successors(conn: Connection, canonical_id: str) -> list[str]:
     )
     c, k = canonical_insights.alias("c"), canonical_insight_ids.alias("k")
     statement = (
-        select(distinct(cast(k.c.natural_id, Text)).label("id"))
+        select(cast(k.c.natural_id, Text).label("id"))
+        .distinct()
         .select_from(
             chain.join(k, k.c.natural_id == chain.c.id).join(
                 c,

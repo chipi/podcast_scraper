@@ -3,12 +3,14 @@ payload's checks, counts, carry-over, emptied-kind refusal, id history and reten
 
 from __future__ import annotations
 
+import warnings
 from datetime import timedelta
 from typing import Any
 
 import pytest
 from sqlalchemy import insert, text
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import SAWarning
 
 from podcast_scraper.db import intents
 from podcast_scraper.db.importers.corpus_groupings import (
@@ -377,7 +379,8 @@ def test_canonical_successors_follow_merges_and_splits_to_the_published_ids(
             }
         ),
     )
-    with _statements(conn) as seen:
+    with _statements(conn) as seen, warnings.catch_warnings():
+        warnings.simplefilter("error", SAWarning)  # a unary distinct() warned (Player, row 27)
         assert intents.canonical_successors(conn, C3) == [C2, C4]
     assert len(seen) == 1
     assert intents.canonical_successors(conn, C1) == [C2, C4]
