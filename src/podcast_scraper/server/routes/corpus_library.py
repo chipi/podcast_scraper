@@ -350,7 +350,9 @@ def _row_node_episodes(
             {
                 "gi_relative_path": row.gi_relative_path if row and row.has_gi else None,
                 "kg_relative_path": row.kg_relative_path if row and row.has_kg else None,
-                "bridge_relative_path": row.bridge_relative_path if row and row.has_bridge else None,
+                "bridge_relative_path": (
+                    row.bridge_relative_path if row and row.has_bridge else None
+                ),
                 "item_id": e["item_id"],
                 "episode_id": e["natural_id"],
             }

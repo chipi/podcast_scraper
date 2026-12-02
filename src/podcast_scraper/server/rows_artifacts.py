@@ -13,26 +13,29 @@ from __future__ import annotations
 
 from datetime import timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from podcast_scraper.server.schemas import ArtifactItem
 
+Kind = Literal["kg", "gi", "bridge"]
 
-def _artifacts(root: Path) -> Dict[str, Tuple[str, int, Any]]:
+
+def _artifacts(root: Path) -> Dict[str, Tuple[Kind, int, Any]]:
     """Each served artifact's relpath: its kind, item id and catalog row."""
     from podcast_scraper.search.corpus_scope import episode_artifact_kinds
     from podcast_scraper.server.catalog_cache import cached_catalog
 
     installed = {kind for kind, _suffix in episode_artifact_kinds()}
-    out: Dict[str, Tuple[str, int, Any]] = {}
+    out: Dict[str, Tuple[Kind, int, Any]] = {}
     for r in cached_catalog(root):
         if r.item_id is None:
             continue
-        for kind, has, rel in (
+        kinds: Tuple[Tuple[Kind, bool, Optional[str]], ...] = (
             ("kg", r.has_kg, r.kg_relative_path),
             ("gi", r.has_gi, r.gi_relative_path),
             ("bridge", r.has_bridge, r.bridge_relative_path),
-        ):
+        )
+        for kind, has, rel in kinds:
             if has and rel and kind in installed:
                 out[rel] = (kind, r.item_id, r)
     return out

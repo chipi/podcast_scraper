@@ -30,7 +30,8 @@ def _listing(root: Path) -> list:
         "/api/artifacts", params={"path": str(root)}
     )
     assert r.status_code == 200, r.text
-    return r.json()["artifacts"]
+    artifacts: list = r.json()["artifacts"]
+    return artifacts
 
 
 def _kg_listing(root: Path) -> list:
@@ -126,6 +127,7 @@ def test_a_gi_and_a_bridge_are_read_from_rows_with_the_insight_stage(
         )
         gi = client.get(f"/api/artifacts/{row.gi_relative_path}", params=params)
         bridge = client.get(f"/api/artifacts/{row.bridge_relative_path}", params=params)
+        assert item_id is not None
         with read_connection(corpus_ro_engine()) as conn:
             want_gi = gi_from_rows(conn, item_id)
     assert gi.status_code == 200, gi.text
