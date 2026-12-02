@@ -20,6 +20,7 @@ from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.publishers import load_registry
 from podcast_scraper.search import cli_handlers, corpus_search, news_index
+from podcast_scraper.search.backends import lancedb_backend
 from podcast_scraper.server.routes import search as search_route
 from tests._corpus_rows import corpus_rows_settled
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
@@ -29,6 +30,17 @@ FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "app-validation-cor
 
 def _refuse(*args: Any, **kwargs: Any) -> Any:
     raise AssertionError("served from rows, a corpus metadata.json walk ran")
+
+
+class _NoIndexMeta:
+    """The route's index read, without LanceDB: the unit job has no lancedb, and this test is
+    about the hit's item from rows; the model comes from the request."""
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+
+    def read_index_meta(self) -> None:
+        return None
 
 
 def test_a_news_hit_carries_its_item_from_rows_and_no_metadata_path(
@@ -49,6 +61,7 @@ def test_a_news_hit_carries_its_item_from_rows_and_no_metadata_path(
     monkeypatch.setattr(engines, "read_connection", hold)
     monkeypatch.setattr(corpus_search, "_metadata_relpath_by_scope_from_corpus", _refuse)
     monkeypatch.setattr(cli_handlers, "_backfill_display_titles_from_corpus", _refuse)
+    monkeypatch.setattr(lancedb_backend, "LanceDBBackend", _NoIndexMeta)
     from podcast_scraper.server import catalog_cache, news_access
 
     perf_cache.clear()
