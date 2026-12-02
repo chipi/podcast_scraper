@@ -12,6 +12,10 @@ anything else (the row token moved) empties the corpus tables, but the job and l
 imports again. ``import_corpus`` refuses a changed item rather than
 updating it, so it is never asked to.
 
+A read that names no root (the catalog token, then a rows query) checks the root of the request
+it is read in: the app's ``output_dir``, or the root the request's own reads last named. Outside a
+request it checks the root imported last.
+
 The patch is session-wide, so module-scoped fixtures that read the catalog get rows too;
 :func:`corpus_rows_fixture` clears the catalog caches around each test. The change check costs
 token queries the API never makes: a test that counts statements wraps its measured request in
@@ -24,6 +28,7 @@ from __future__ import annotations
 
 import threading
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
@@ -45,6 +50,10 @@ _KEPT = ("jobs", "job_leases")
 #: read the catalog at once, and two imports interleaved commit one's rows between the other's
 #: deletes (a ForeignKeyViolation on ``cluster_ids``, Player's suite, 2026-11-27).
 _ENSURE = threading.Lock()
+#: The corpus root of the request being served, while an app serves one (``serving``).
+_REQUEST_ROOT: ContextVar[Optional[dict[str, Path]]] = ContextVar(
+    "corpus_rows_request_root", default=None
+)
 
 
 def _stamp(root: Path) -> int:
@@ -98,6 +107,9 @@ def corpus_rows_patch() -> Iterator[None]:
             writer.append(create_engine(url))
 
     def ensure(root: Path) -> None:
+        request = _REQUEST_ROOT.get()
+        if request is not None:
+            request["root"] = Path(root)
         with _ENSURE:
             connect()
             key = str(Path(root).resolve())
@@ -159,9 +171,27 @@ def corpus_rows_patch() -> Iterator[None]:
 
     def current_token() -> float:
         connect()
-        if loaded["root"] is not None:
+        request = _REQUEST_ROOT.get()
+        if request is not None and request["root"].is_dir():
+            ensure(request["root"])
+        elif loaded["root"] is not None:
             ensure(Path(str(loaded["root"])))
         return token()
+
+    from starlette.applications import Starlette
+
+    serve = Starlette.__call__
+
+    async def serving(app: Any, scope: Any, receive: Any, send: Any) -> None:
+        # A mounted app has no corpus of its own: the outer app's root stays.
+        root = getattr(app.state, "output_dir", None)
+        if root is None or _REQUEST_ROOT.get() is not None:
+            return await serve(app, scope, receive, send)
+        held = _REQUEST_ROOT.set({"root": Path(root)})
+        try:
+            return await serve(app, scope, receive, send)
+        finally:
+            _REQUEST_ROOT.reset(held)
 
     _REAL.update(_key=key_of, _catalog_rows=read, catalog_token=catalog_cache.catalog_token)
     with pytest.MonkeyPatch.context() as patch:
@@ -170,6 +200,7 @@ def corpus_rows_patch() -> Iterator[None]:
         patch.setattr(catalog_cache, "catalog_token", current_token)
         patch.setattr(corpus_search, "_enrich_lift_and_slice", search_rows)
         patch.setattr(two_tier_rows, "build_index_from_corpus_rows", index_rows)
+        patch.setattr(Starlette, "__call__", serving)
         yield
     _REAL.clear()
     for engine in writer:
