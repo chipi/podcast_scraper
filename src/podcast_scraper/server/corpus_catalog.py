@@ -411,6 +411,19 @@ class CatalogEpisodeRow:
     item_id: Optional[int] = None
     has_transcript: Optional[bool] = None
     has_moments: Optional[bool] = None
+    #: From the corpus rows: the item's ``updated_at``, ISO 8601 UTC to the microsecond, which every
+    #: writer of what the item serves moves (plan row 46); readers key per-item caches on it. None
+    #: on a row built from files.
+    updated_at: Optional[str] = None
+
+    @property
+    def has_video(self) -> bool:
+        """A video enclosure or a video alternate (PRD-049 FR1; plan row 26)."""
+        if not (self.episode_alternates_json or self.episode_media_type):
+            return False
+        from podcast_scraper.server.app_audio_bridge import alternate_sources
+
+        return alternate_sources(self.episode_alternates_json, self.episode_media_type)[1]
 
     def sort_key(self) -> tuple[int, int, str]:
         """Newest-first: dated episodes before undated; then by ordinal desc; then path."""
@@ -833,12 +846,8 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
         )
         bucket["episode_count"] = int(bucket["episode_count"]) + 1
         # PRD-049 FR1: a show with video says so on its page; any episode with a video will do.
-        if not bucket["has_video"] and (row.episode_alternates_json or row.episode_media_type):
-            from podcast_scraper.server.app_audio_bridge import alternate_sources
-
-            bucket["has_video"] = alternate_sources(
-                row.episode_alternates_json, row.episode_media_type
-            )[1]
+        if not bucket["has_video"]:
+            bucket["has_video"] = row.has_video
         if bucket["display_title"] is None and row.feed_title:
             bucket["display_title"] = row.feed_title
         if bucket["image_url"] is None and row.feed_image_url:
@@ -1059,8 +1068,10 @@ def filter_rows(
     until: Optional[str] = None,
     has_gi: Optional[bool] = None,
     has_kg: Optional[bool] = None,
+    has_video: Optional[bool] = None,
 ) -> list[CatalogEpisodeRow]:
-    """Filter catalog rows by feed id, title/topic substrings, publish date range, GI/KG."""
+    """Filter catalog rows by feed id, title/topic substrings, publish date range, GI/KG,
+    video."""
     out = rows
     if feed_id is not None:
         want = str(feed_id).strip()
@@ -1112,6 +1123,8 @@ def filter_rows(
         out = [r for r in out if r.has_kg]
     elif has_kg is False:
         out = [r for r in out if not r.has_kg]
+    if has_video is not None:
+        out = [r for r in out if r.has_video is has_video]
     return out
 
 

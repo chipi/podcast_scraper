@@ -249,6 +249,12 @@ def graph_artifacts(
     return out
 
 
+def has_graph_layers() -> bool:
+    """Whether a stage owns :func:`graph_artifacts` (the GI layer): served from rows, a graph built
+    over some items reads that layer itself, from the same rows the owner reads."""
+    return _owner("graph_artifacts") is not None
+
+
 def host_variants(a: str, b: str) -> bool:
     """Whether two host spellings name one person; without the identity stage, never."""
     fn = _owner("host_variants")
@@ -272,6 +278,7 @@ __all__ = [
     "gi_integrity",
     "graph_artifacts",
     "group_borrows",
+    "has_graph_layers",
     "host_variants",
     "insights_from_gi",
     "lift_transcript_hits",

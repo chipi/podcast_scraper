@@ -184,7 +184,8 @@ def test_one_person_has_one_label_on_every_intent(conn: Connection) -> None:  # 
     conn.execute(
         insert(cluster_members).values(build_id=cb, cluster_id=theme, entity_id=c.e["topic:ai-2"])
     )
-    [cluster] = intents.clusters_of_kind(conn, "theme")
+    # A one-topic theme is not served (plan row 30 M4); the stored read labels its member.
+    [cluster] = intents._clusters(conn, "theme", None, shown=False)
     # The member's written id is topic:ai-2 ("AI again"); its canonical topic:ai shows "Topic:Ai".
     assert [m["label"] for m in cluster["members"]] == ["Topic:Ai"]
     conn.rollback()
@@ -640,6 +641,35 @@ def test_person_group_members_count_each_written_members_shown_items(
         ("person:bob", "person:bob-2", "Bob B.", 2),
     ]
     assert intents.person_group_members(conn, []) == []
+    conn.rollback()
+
+
+def test_canonical_item_counts_count_each_canonicals_served_items_in_one_statement(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 49: the MCP resolver ranks two canonicals sharing a name by these counts."""
+    c = Corpus(conn)
+    c.e["person:bob-2"] = _one(
+        conn,
+        entities,
+        natural_id="person:bob-2",
+        type="person",
+        label="bob two",
+        normalized_label="bob two",
+        canonical_id=c.e["person:bob"],
+    )
+    c.mention(c.items["1"][0], "person:bob")
+    c.mention(c.items["1"][0], "person:bob-2")  # the same item through a member: once
+    c.mention(c.items["2"][0], "person:bob-2")
+    c.mention(c.items["3"][0], "person:bob-2")  # not served
+    with _statements(conn) as seen:
+        got = intents.canonical_item_counts(conn, "person")
+    assert len(seen) == 1
+    # person:ann is the fixture's, on one served item; its topics are another type.
+    assert got == {"person:bob": 2, "person:ann": 1}
+    assert set(intents.canonical_item_counts(conn, "topic")).isdisjoint(got)
+    assert intents.canonical_item_counts(conn, "person", ["news_article"]) == {}
+    assert intents.canonical_item_counts(conn, "person", ["podcast"]) == got
     conn.rollback()
 
 

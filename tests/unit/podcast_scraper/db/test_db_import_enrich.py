@@ -43,6 +43,15 @@ def _corpus(root: Path) -> None:
     _write_kg(root, _RUN, "0001 - One", _kg(_ITEM))
 
 
+def _second_episode(root: Path) -> None:
+    """A second served episode naming ``_corpus``'s topics: a theme on one served episode with no
+    served news is not served (plan row 30 P1), so a test of what a served theme shows needs two."""
+    _write(
+        root, _RUN, "0002 - Two", _episode(episode_id="ep-2", guid="guid-2", title="Two"), "Hi.\n"
+    )
+    _write_kg(root, _RUN, "0002 - Two", _kg("flightcast:02"))
+
+
 def _json(root: Path, relpath: str, doc: Any) -> None:
     path = root / relpath
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -219,6 +228,7 @@ def test_the_cluster_intents_read_the_files_clusters_with_their_members_lists(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     _corpus(tmp_path)
+    _second_episode(tmp_path)
     _groupings(tmp_path)
     import_corpus(conn, tmp_path, registry=_REGISTRY)
     assert (
@@ -235,7 +245,7 @@ def test_the_cluster_intents_read_the_files_clusters_with_their_members_lists(
     ]
     with _statements(conn) as seen:
         storylines = intents.clusters_of_kind(conn, "storyline")
-    assert len(seen) == 2
+    assert len(seen) == 3  # the groups, their members, what their topics reach (plan row 30)
     [sl] = storylines
     assert {k: sl[k] for k in ("natural_id", "label", "member_count", "state", "aliases")} == {
         "natural_id": "thc:machines",
@@ -246,7 +256,7 @@ def test_the_cluster_intents_read_the_files_clusters_with_their_members_lists(
     }
     assert (sl["anchor"], sl["parent"], sl["detail"]) == (
         "topic:ai",
-        "sth:tech",
+        None,  # super themes are not served (plan row 30 P3)
         {"renamed_from": "computers"},
     )
     assert sl["last_active_at"] is not None and sl["created_at"] is not None
@@ -265,12 +275,14 @@ def test_the_cluster_intents_read_the_files_clusters_with_their_members_lists(
         ("topic:ai", [_ITEM]),
         ("topic:ml", [_ITEM]),
     ]
-    assert [c["natural_id"] for c in intents.clusters_of_kind(conn, "super_theme")] == ["sth:tech"]
+    assert intents.clusters_of_kind(conn, "super_theme") == []
+    [stored_super] = intents._clusters(conn, "super_theme", None, shown=False)
+    assert stored_super["natural_id"] == "sth:tech"
     with _statements(conn) as seen:
         by_topic = intents.clusters_of_topics(conn, "storyline", ["topic:ml", "topic:none"])
         none = intents.clusters_of_topics(conn, "theme", ["topic:none"])
         empty = intents.clusters_of_topics(conn, "theme", [])
-    assert len(seen) == 3
+    assert len(seen) == 4  # three for the storyline found, one finding no theme, none for []
     assert [c["natural_id"] for c in by_topic] == ["thc:machines"]
     assert [m["topic_id"] for m in by_topic[0]["members"]] == ["topic:ai", "topic:ml"]
     assert (none, empty) == ([], [])
@@ -808,7 +820,8 @@ def test_groups_are_read_in_their_files_order_not_by_id(
         },
     )
     import_corpus(conn, tmp_path, registry=_REGISTRY)
-    got = [c["natural_id"] for c in intents.clusters_of_kind(conn, "theme")]
+    # Memberless themes are not served (plan row 30 M4); the stored read keeps the file's order.
+    got = [c["natural_id"] for c in intents._clusters(conn, "theme", None, shown=False)]
     assert got == ["tc:zeta", "tc:alpha"]
     conn.rollback()
 
@@ -820,6 +833,7 @@ def test_a_clusters_members_are_served_in_the_files_order_not_by_id(
     in the file's order (``cluster_members.position``, corpus_0026), each at its index in the
     file's list (a member with no row keeps its index; none takes it)."""
     _corpus(tmp_path)
+    _second_episode(tmp_path)
     _groupings(tmp_path)
     for rel, inner in (
         ("search/topic_clusters.json", False),

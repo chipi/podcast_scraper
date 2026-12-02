@@ -16,7 +16,7 @@ from podcast_scraper.server.corpus_access import (
     cached_json_artifact,
     load_json_artifact,
 )
-from tests.integration.conftest import APP_VALIDATION_CORPUS
+from tests.integration.conftest import APP_VALIDATION_CORPUS, APP_VALIDATION_ONE_EPISODE_THEMES
 
 pytestmark = [pytest.mark.integration, pytest.mark.app]
 
@@ -41,4 +41,9 @@ def test_the_theme_file_from_rows_is_the_file_with_the_corpus_absent(
     assert {k: v for k, v in served.items() if k != "clusters"} == {
         k: v for k, v in on_disk.items() if k != "clusters"
     }
-    assert served["clusters"] == on_disk["clusters"]
+    # Plan row 30 P1: a theme reaching at most one served episode and no served news is hidden.
+    assert served["clusters"] == [
+        c
+        for c in on_disk["clusters"]
+        if c["graph_compound_parent_id"] not in APP_VALIDATION_ONE_EPISODE_THEMES
+    ]

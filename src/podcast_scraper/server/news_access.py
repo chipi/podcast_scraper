@@ -62,19 +62,29 @@ def _token(root: Path) -> float:
     return _rows_token(root) if _from_rows() else _news_token(root)
 
 
+def _logo_route(org_id: str) -> str:
+    """The organisation logo route player-api serves (plan row 26, Player 1.2)."""
+    return f"/api/app/organizations/{org_id}/logo"
+
+
 def _served_rows(root: Path) -> Dict[str, Any]:
     """Served from rows: the served news items (``items``) and their row ids by item id
-    (``ids``), cached on :func:`_rows_token`."""
+    (``ids``), cached on :func:`_rows_token`. A publisher whose organisation has a registered
+    logo carries ``icon_url`` (plan row 26)."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-    from podcast_scraper.db.intents import served_news_items
+    from podcast_scraper.db.intents import entity_assets, served_news_items
 
     def _read() -> Dict[str, Any]:
         with read_connection(corpus_ro_engine()) as conn:
             rows = served_news_items(conn)
-        return {
-            "items": served_items_from_rows(rows, load_registry()),
-            "ids": {r["natural_id"]: int(r["item_id"]) for r in rows},
-        }
+            items = served_items_from_rows(rows, load_registry())
+            publishers = {i["publisher"]["id"] for i in items if i.get("publisher")}
+            logos = entity_assets(conn, "logo", publishers)
+        for item in items:
+            pub = item.get("publisher")
+            if pub and pub["id"] in logos:
+                item["publisher"] = {**pub, "icon_url": _logo_route(pub["id"])}
+        return {"items": items, "ids": {r["natural_id"]: int(r["item_id"]) for r in rows}}
 
     found: Dict[str, Any] = perf_cache.get_or_compute(
         _NS + "_rows", str(root), _rows_token(root), _read
@@ -152,8 +162,7 @@ def news_items_naming(root: Path, node_id: str) -> List[Dict[str, Any]]:
     ]
 
 
-#: Where the themes keep their members' ``news_item_ids`` (Common's piece A), under ``data``: the
-#: one per-topic source of news, which storylines read too (``_storyline_item_ids``).
+#: Where the themes keep their members' ``news_item_ids`` (Common's piece A), under ``data``.
 _THEMES_FILE = "search/topic_clusters.json"
 
 
@@ -187,61 +196,26 @@ def _cluster_item_ids(root: Path, cluster_id: str) -> List[str]:
     return list(ids)
 
 
-def _item_ids_by_topic(root: Path) -> Dict[str, List[str]]:
-    """``topic_id -> news_item_ids`` from the themes file, the one per-topic source of news."""
-    holder = _holder(root, _THEMES_FILE, "theme")
-    by_topic: Dict[str, Dict[str, None]] = {}
-    for cluster in holder.get("clusters") or []:
-        if not isinstance(cluster, dict):
-            continue
-        for member in [*(cluster.get("members") or []), *(cluster.get("news_members") or [])]:
-            if not isinstance(member, dict) or not isinstance(member.get("topic_id"), str):
-                continue
-            ids = by_topic.setdefault(member["topic_id"], {})
-            for item_id in member.get("news_item_ids") or []:
-                if isinstance(item_id, str) and item_id:
-                    ids[item_id] = None
-    return {topic: list(ids) for topic, ids in by_topic.items()}
-
-
 #: The storylines' membership (Common's theme-clusters enrichment, under ``data``).
 _STORYLINES_FILE = "enrichments/topic_theme_clusters.json"
 
 
-def _storyline_topics(root: Path, storyline_id: str) -> List[str]:
-    """The member topics of *storyline_id*, read as Common's ``storyline_map_by_topic`` reads them
-    (each member's ``topic_id``; a topic in two storylines belongs to the last), so the set is the
-    one ``relational_view._build_cluster_card`` walks for the episodes, without needing Common
-    installed."""
-    holder = _holder(root, _STORYLINES_FILE, "storyline")
-    owner: Dict[str, str] = {}
-    for cluster in holder.get("clusters") or []:
-        gpid = cluster.get("graph_compound_parent_id") if isinstance(cluster, dict) else None
-        if not isinstance(gpid, str) or not gpid.strip():
-            continue
-        for member in cluster.get("members") or []:
-            tid = member.get("topic_id") if isinstance(member, dict) else None
-            if isinstance(tid, str) and tid.strip():
-                owner[tid.strip()] = gpid.strip()
-    return [topic for topic, sid in owner.items() if sid == storyline_id]
-
-
 def _storyline_item_ids(root: Path, storyline_id: str) -> List[str]:
-    """A storyline's articles by the rule its episodes and top voices follow (next-cycle item 25,
-    the operator 2026-11-24: one rule for everything a storyline shows): the union over its member
-    topics of each topic's articles from the themes file. The storyline file's own
-    ``news_item_ids`` covered 45 articles on prod against 253 for the same topics there."""
-    by_topic = _item_ids_by_topic(root)
-    ids: Dict[str, None] = {}
-    for topic_id in _storyline_topics(root, storyline_id):
-        for item_id in by_topic.get(topic_id, []):
-            ids[item_id] = None
-    return list(ids)
+    """A storyline's articles: its scored set, the keys of its ``news_scores`` (plan row 30 P2,
+    operator 2026-12-02). It replaces the 2026-11-24 union over the member topics' articles for
+    news only, which brought off-subject news in through one peripheral topic (l3-review W1);
+    a storyline's episodes and voices keep that rule."""
+    holder = _holder(root, _STORYLINES_FILE, "storyline")
+    for cluster in holder.get("clusters") or []:
+        if isinstance(cluster, dict) and cluster.get("graph_compound_parent_id") == storyline_id:
+            scores = cluster.get("news_scores")
+            return [k for k in scores if isinstance(k, str)] if isinstance(scores, dict) else []
+    return []
 
 
 def news_items_in_cluster(root: Path, cluster_id: str) -> List[Dict[str, Any]]:
     """The shown news items of a theme (``tc:``) or storyline (``thc:``), newest first: a theme's
-    members' ``news_item_ids``; a storyline's member topics' articles (``_storyline_item_ids``). A
+    members' ``news_item_ids``; a storyline's scored set (``_storyline_item_ids``). A
     ``serveable: none`` item is never among them."""
     if cluster_id.startswith("thc:"):
         wanted = set(_storyline_item_ids(root, cluster_id))

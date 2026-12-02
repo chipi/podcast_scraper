@@ -514,16 +514,17 @@ def test_a_sync_that_writes_the_item_row_bumps_the_revision_and_an_unchanged_one
     assert _revision(conn) == start + 2
 
 
-def test_a_new_transcript_version_bumps_the_revision_with_the_item_row_unchanged(
+def test_a_new_transcript_version_bumps_the_revision_and_stamps_the_item(
     pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
-    # DECISIONS rule 7: every content write, not only the item row's; the graph keys on it.
+    # DECISIONS rule 7: every content write, not only the item row's; the graph keys on it. Plan
+    # row 46: the document writer stamps the item's updated_at, with its metadata unchanged.
     meta = _metadata(tmp_path, "item:t")
     sync_episode(meta, _write(tmp_path, BASE + ".txt", "Hello.\n"))
     before = _row(conn, "content_items", "item:t")["updated_at"]
     start = _revision(conn)
     assert sync_episode(meta, _write(tmp_path, BASE + ".txt", "Hello again.\n")) == "replaced"
-    assert _row(conn, "content_items", "item:t")["updated_at"] == before
+    assert _row(conn, "content_items", "item:t")["updated_at"] > before
     assert _revision(conn) == start + 1
 
 

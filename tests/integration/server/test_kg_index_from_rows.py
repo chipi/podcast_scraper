@@ -17,7 +17,7 @@ import pytest
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.identity.display import plain_display
 from podcast_scraper.server import app_umbrellas, catalog_cache, feed_signals, kg_index
-from tests.integration.conftest import APP_VALIDATION_CORPUS
+from tests.integration.conftest import APP_VALIDATION_CORPUS, APP_VALIDATION_ONE_EPISODE_THEMES
 
 pytestmark = [pytest.mark.integration, pytest.mark.app]
 
@@ -125,6 +125,11 @@ def test_every_shows_feed_signals_from_rows_equal_the_files(
     themes = json.loads(
         (APP_VALIDATION_CORPUS / "search" / "topic_clusters.json").read_text(encoding="utf-8")
     )
+    themes["clusters"] = [
+        c
+        for c in themes["clusters"]
+        if c["graph_compound_parent_id"] not in APP_VALIDATION_ONE_EPISODE_THEMES
+    ]
     monkeypatch.setattr(groupings, "load_theme_payload", lambda _root: themes)
     missing = tmp_path / "no-corpus-here"
     rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)

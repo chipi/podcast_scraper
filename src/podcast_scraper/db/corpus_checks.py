@@ -140,6 +140,61 @@ CHECKS: tuple[Check, ...] = (
         """,
     ),
     Check(
+        "canonical_insight_members_served",
+        "a member of a canonical insight in the published cluster build is an insight "
+        "graph.insight_shown shows (plan row 27: the publish refuses any other). An item withheld "
+        "after the build fails it until the next build",
+        "",
+        offenders=lambda conn: _canonical_member_offenders(conn),
+    ),
+    Check(
+        "canonical_insight_one_per_insight",
+        "in the published cluster build an insight is in at most one canonical insight "
+        "(canonical_insight_members' key holds it; this keeps it if the key changes)",
+        """
+        SELECT i.natural_id || ' build ' || m.build_id AS id
+        FROM corpus.canonical_insight_members m
+        JOIN corpus.cluster_builds b ON b.build_id = m.build_id AND b.state = 'published'
+        JOIN corpus.insights i ON i.insight_id = m.insight_id
+        GROUP BY i.natural_id, m.build_id
+        HAVING count(DISTINCT m.canonical_insight_id) > 1
+        """,
+    ),
+    Check(
+        "canonical_insight_counts",
+        "in the published cluster build a canonical insight's member_count and item_count are "
+        "its members' and their distinct items' counts",
+        """
+        SELECT k.natural_id::text || ' build ' || c.build_id AS id
+        FROM corpus.canonical_insights c
+        JOIN corpus.canonical_insight_ids k ON k.canonical_insight_id = c.canonical_insight_id
+        JOIN corpus.cluster_builds b ON b.build_id = c.build_id AND b.state = 'published'
+        LEFT JOIN LATERAL (
+            SELECT count(*) AS members, count(DISTINCT i.item_id) AS items
+            FROM corpus.canonical_insight_members m
+            JOIN corpus.insights i ON i.insight_id = m.insight_id
+            WHERE m.build_id = c.build_id AND m.canonical_insight_id = c.canonical_insight_id
+        ) n ON true
+        WHERE c.member_count <> n.members OR c.item_count <> n.items
+        """,
+    ),
+    Check(
+        "canonical_insight_representative",
+        "in the published cluster build a canonical insight's representative is one of its "
+        "members",
+        """
+        SELECT k.natural_id::text || ' build ' || c.build_id AS id
+        FROM corpus.canonical_insights c
+        JOIN corpus.canonical_insight_ids k ON k.canonical_insight_id = c.canonical_insight_id
+        JOIN corpus.cluster_builds b ON b.build_id = c.build_id AND b.state = 'published'
+        WHERE NOT EXISTS (
+            SELECT 1 FROM corpus.canonical_insight_members m
+            WHERE m.build_id = c.build_id AND m.canonical_insight_id = c.canonical_insight_id
+              AND m.insight_id = c.representative_insight_id
+        )
+        """,
+    ),
+    Check(
         "enrichment_json_ids",
         "the entity and item ids inside enrichment_outputs.output (person_id, org_id, topic_id, "
         "person_a_id, person_b_id, member_ids; episode_id, item_id) each name a row",
@@ -564,6 +619,27 @@ def _attribution_offenders(conn: Connection) -> list[str]:
         select(i.c.natural_id)
         .select_from(i.outerjoin(a, a.c.insight_id == i.c.insight_id))
         .where(and_(insight_shown(i), a.c.person_id.is_distinct_from(first_speaker(i))))
+    ).scalars()
+    return [str(n) for n in found]
+
+
+def _canonical_member_offenders(conn: Connection) -> list[str]:
+    """The published build's canonical members :func:`graph.insight_shown` does not show (see
+    ``canonical_insight_members_served``): the rule's own expression, as the publish applies it."""
+    from sqlalchemy import and_, not_, select
+
+    from podcast_scraper.db.graph import insight_shown
+    from podcast_scraper.db.schema import canonical_insight_members, cluster_builds, insights
+
+    i, m, b = insights.alias("i"), canonical_insight_members.alias("m"), cluster_builds.alias("b")
+    found = conn.execute(
+        select(i.c.natural_id)
+        .select_from(
+            m.join(b, and_(b.c.build_id == m.c.build_id, b.c.state == "published")).join(
+                i, i.c.insight_id == m.c.insight_id
+            )
+        )
+        .where(not_(insight_shown(i)))
     ).scalars()
     return [str(n) for n in found]
 

@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import Any, cast, Optional, Protocol
 
 from podcast_scraper.db.settings import corpus_served_from_rows
-from podcast_scraper.server.app_audio_bridge import alternate_sources
 from podcast_scraper.server.app_moments import episode_has_moments
 from podcast_scraper.server.artwork import artwork_url
 from podcast_scraper.server.catalog_cache import cached_catalog
@@ -98,6 +97,7 @@ class ContentSource(Protocol):
         *,
         feed_id: Optional[str] = None,
         status: Optional[str] = None,
+        has_video: Optional[bool] = None,
         offset: int = 0,
         limit: int = 20,
     ) -> EpisodeListResult:
@@ -219,7 +219,7 @@ def row_to_summary(corpus_root: Path, row: CatalogEpisodeRow) -> AppEpisodeSumma
         has_moments=has_moments,
         has_kg=row.has_kg,
         has_bridge=row.has_bridge,
-        has_video=alternate_sources(row.episode_alternates_json, row.episode_media_type)[1],
+        has_video=row.has_video,
     )
 
 
@@ -234,10 +234,11 @@ class LocalCorpusSource:
         *,
         feed_id: Optional[str] = None,
         status: Optional[str] = None,
+        has_video: Optional[bool] = None,
         offset: int = 0,
         limit: int = 20,
     ) -> EpisodeListResult:
-        """Newest-first page from the corpus scan, optionally scoped by feed/status.
+        """Newest-first page from the corpus scan, optionally scoped by feed/video/status.
 
         Common path (no status filter) maps only the page slice — bounded metadata reads.
         A status filter maps the full filtered set first (O(episodes) reads, acceptable at
@@ -245,7 +246,7 @@ class LocalCorpusSource:
         """
         off = max(0, offset)
         lim = max(1, min(200, limit))
-        rows = filter_rows(cached_catalog(self._root), feed_id=feed_id)
+        rows = filter_rows(cached_catalog(self._root), feed_id=feed_id, has_video=has_video)
 
         if status in ("ready", "pending"):
             mapped = [row_to_summary(self._root, r) for r in rows]

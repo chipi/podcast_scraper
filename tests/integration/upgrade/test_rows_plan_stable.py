@@ -383,6 +383,11 @@ def test_a_clock_default_in_any_form_and_an_onupdate_are_in_the_write_set() -> N
 #: Every other is stamped (:func:`rows.write_set`). A column in neither fails the test below.
 HELD = {
     ("audio_fingerprints", "recorded_at"),
+    ("canonical_insight_id_history", "new_id"),
+    ("canonical_insight_id_history", "old_id"),
+    ("canonical_insight_ids", "natural_id"),
+    ("canonical_insights", "first_published_at"),
+    ("canonical_insights", "last_published_at"),
     ("cluster_events", "at"),
     ("clusters", "created_at"),
     ("clusters", "last_active_at"),
@@ -430,6 +435,10 @@ def test_every_time_and_uuid_column_is_stamped_or_held() -> None:
 
 #: Integer columns that hold a value, not a row's surrogate id.
 VALUES = {
+    ("canonical_insights", "item_count"),
+    ("canonical_insights", "member_count"),
+    ("canonical_insights", "publisher_count"),
+    ("canonical_insights", "speaker_count"),
     ("cluster_builds", "min_link_weight"),
     ("cluster_links", "weight"),
     ("cluster_members", "position"),

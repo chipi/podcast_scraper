@@ -404,3 +404,67 @@ def test_cross_show_carries_each_show_source_id_and_title(client: TestClient) ->
         "source_title": "Show One",
     }
     assert set(body["sources"]) == set(body["groups"])
+
+
+#: Each route on rows and the scope it asks ``scoped_corpus_graph`` for (plan row 49).
+_ROWS_SCOPES = [
+    ("positions", {"person": "person:alice"}, {"entity_ids": ["person:alice"]}),
+    ("insights-about", {"entity": "org:acme"}, {"entity_ids": ["org:acme"]}),
+    ("topic-entities", {"topic": "topic:ai"}, {"entity_ids": ["topic:ai"]}),
+    ("entities-in", {"insight": "insight:1"}, {"insight_ids": ["insight:1"]}),
+    ("episodes", {"podcast": "podcast:show1"}, {"source_ids": ["podcast:show1"]}),
+    (
+        "related-insights",
+        {"insight": "insight:1"},
+        {"insight_ids": ["insight:1"], "second_hop": "mentions"},
+    ),
+    ("insight-detail", {"insight": "insight:1"}, {"insight_ids": ["insight:1"]}),
+    (
+        "episode-insights",
+        {"episode": "episode:e1"},
+        {"item_natural_ids": ["e1"], "second_hop": "mentions"},
+    ),
+    ("episode-insights", {"episode": "e1"}, {"item_natural_ids": ["e1"], "second_hop": "mentions"}),
+    ("who-said", {"topic": "topic:ai"}, {"entity_ids": ["topic:ai"]}),
+    ("cross-show", {"topic": "topic:ai"}, {"entity_ids": ["topic:ai"]}),
+    ("topics", {"person": "person:alice"}, {"entity_ids": ["person:alice"]}),
+    (
+        "co-speakers",
+        {"person": "person:alice"},
+        {"entity_ids": ["person:alice"], "second_hop": "spoken_topics"},
+    ),
+    ("related-topics", {"topic": "topic:ai"}, {"entity_ids": ["topic:ai"]}),
+]
+
+
+@pytest.mark.parametrize("route,params,scope", _ROWS_SCOPES)
+@pytest.mark.parametrize("truncated", [False, True])
+def test_on_rows_each_route_builds_its_subjects_scope_and_says_when_it_was_cut(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    route: str,
+    params: Dict[str, str],
+    scope: Dict[str, object],
+    truncated: bool,
+) -> None:
+    from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+
+    asked: List[Dict[str, object]] = []
+
+    def scoped(root: Path, **kwargs: object) -> Tuple[_FakeGraph, bool]:
+        asked.append(kwargs)
+        return _fixture_graph(), truncated
+
+    def whole(*a: object, **k: object) -> None:
+        raise AssertionError("the whole graph is never built on rows")
+
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr("podcast_scraper.server.routes.relational.get_corpus_graph", whole)
+    monkeypatch.setattr("podcast_scraper.server.routes.relational.scoped_corpus_graph", scoped)
+    client = TestClient(create_app(tmp_path, static_dir=False))
+
+    body = client.get(f"/api/relational/{route}", params=params).json()
+
+    assert asked == [{**scope, "derive_speaker_links": True, "reconcile_hosts": True}]
+    assert body["truncated"] is truncated
+    assert body.get("error") in (None, "not_found")

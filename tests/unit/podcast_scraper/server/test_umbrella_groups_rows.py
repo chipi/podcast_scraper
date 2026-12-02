@@ -18,7 +18,7 @@ from podcast_scraper.search import groupings
 from podcast_scraper.server import app_umbrellas
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_import_corpus import _REGISTRY
-from tests.unit.podcast_scraper.db.test_db_import_enrich import _corpus, _groupings
+from tests.unit.podcast_scraper.db.test_db_import_enrich import _corpus, _groupings, _second_episode
 
 
 def _refuse(*_a: Any) -> Any:
@@ -29,6 +29,7 @@ def test_served_from_rows_a_theme_and_a_storyline_on_every_episode_are_umbrellas
     conn: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:
     _corpus(tmp_path)
+    _second_episode(tmp_path)
     _groupings(tmp_path)
     import_corpus(conn, tmp_path, registry=_REGISTRY)
     shutil.rmtree(tmp_path)

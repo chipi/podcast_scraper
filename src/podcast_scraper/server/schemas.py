@@ -3310,7 +3310,9 @@ class ArtifactItem(BaseModel):
     name: str = Field(description="File name (basename).")
     relative_path: str = Field(description="Path relative to the listed corpus root (POSIX).")
     kind: Literal["gi", "kg", "bridge"] = Field(description="Artifact kind.")
-    size_bytes: int = Field(ge=0, description="File size in bytes.")
+    size_bytes: int = Field(
+        ge=0, description="File size in bytes; 0 served from rows, where there is no file."
+    )
     mtime_utc: str = Field(
         description="Last modification time (UTC ISO-8601 with Z suffix).",
     )
@@ -4188,6 +4190,13 @@ class RelationalListResponse(BaseModel):
 
     subject: str = Field(description="The queried subject id (person/entity/insight/podcast).")
     results: list[RelatedNodeModel] = Field(default_factory=list)
+    truncated: bool = Field(
+        default=False,
+        description=(
+            "Served from rows: the subject's scope held more items than the cap, and the answer "
+            "is over the newest of them."
+        ),
+    )
     error: str | None = None
 
 
@@ -4215,6 +4224,13 @@ class RelationalGroupedResponse(BaseModel):
             "``source_id`` is null when no episode of the show carries a feed id."
         ),
     )
+    truncated: bool = Field(
+        default=False,
+        description=(
+            "Served from rows: the subject's scope held more items than the cap, and the answer "
+            "is over the newest of them."
+        ),
+    )
     error: str | None = None
 
 
@@ -4235,6 +4251,13 @@ class InsightDetailResponse(BaseModel):
     quotes: list[RelatedNodeModel] = Field(default_factory=list)
     topics: list[RelatedNodeModel] = Field(default_factory=list)
     entities: list[RelatedNodeModel] = Field(default_factory=list)
+    truncated: bool = Field(
+        default=False,
+        description=(
+            "Served from rows: the subject's scope held more items than the cap, and the answer "
+            "is over the newest of them."
+        ),
+    )
     error: str | None = None
 
 
@@ -4635,6 +4658,10 @@ class CorpusEpisodeListItem(BaseModel):
     )
     has_gi: bool = Field(default=False, description="True when GI artifact exists on disk.")
     has_kg: bool = Field(default=False, description="True when KG artifact exists on disk.")
+    has_video: bool = Field(
+        default=False,
+        description="True when the episode has a video enclosure or alternate (plan row 26).",
+    )
     # RFC-088 chunk-8 follow-up: per-episode enrichment availability flags.
     # Populated from `metadata/enrichments/{stem}.{id}.json` presence for
     # each episode-scope enricher (currently insight_density). Cheap probe —
@@ -5372,6 +5399,13 @@ class NewsPublisher(BaseModel):
     id: str
     name: str
     domain: str = ""
+    icon_url: Optional[str] = Field(
+        default=None,
+        description=(
+            "The organisation's hosted logo route when its logo is registered (corpus.assets), "
+            "served from rows only; null otherwise, and the client shows no icon."
+        ),
+    )
 
 
 class NewsItem(BaseModel):
@@ -5471,3 +5505,39 @@ class AppClusterCardWithNews(AppClusterCard):
 SearchHitModel.model_rebuild()
 AppClusterCardWithNews.model_rebuild()
 CorpusNodeEpisodesResponse.model_rebuild()
+
+
+class CanonicalInsightMember(BaseModel):
+    """One member of a canonical insight: an insight a surface may see, on a served episode, in
+    its own words, with its first quotes (plan row 27)."""
+
+    natural_id: str
+    insight_type: str | None = None
+    text: str | None = None
+    similarity: float | None = None
+    attributed: bool = False
+    item_natural_id: str
+    item_slug: str | None = None
+    item_title: str | None = None
+    item_published_at: str | None = None
+    source_title: str | None = None
+    quotes: list[dict[str, Any]] = Field(default_factory=list)
+    quote_count: int = 0
+
+
+class CanonicalInsightResponse(BaseModel):
+    """``GET /api/canonical-insights/{canonical_id}``: one canonical insight of the published
+    cluster build and its members. ``resolved_from`` is the asked id when it was a retired id a
+    merge resolved to this one, else null."""
+
+    canonical_id: str
+    resolved_from: str | None = None
+    insight_type: str | None = None
+    representative: str
+    member_count: int
+    item_count: int
+    speaker_count: int
+    publisher_count: int
+    first_published_at: str | None = None
+    last_published_at: str | None = None
+    members: list[CanonicalInsightMember] = Field(default_factory=list)

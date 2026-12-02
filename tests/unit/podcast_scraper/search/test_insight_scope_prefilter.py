@@ -16,6 +16,7 @@ import pytest
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
+from podcast_scraper.db.corpus_attribution import derive_attribution
 from podcast_scraper.search import corpus_search
 from podcast_scraper.search.episode_gi import RowsEpisodeGi, topic_key
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
@@ -96,6 +97,8 @@ def _fixture(conn: Connection) -> RowsEpisodeGi:  # noqa: F811
     def connect() -> Iterator[Connection]:
         yield conn
 
+    # What every evidence writer stores for the items it touched (corpus_attribution).
+    derive_attribution(conn)
     served = {n: i for n, i in items.items() if n not in ("item:4", "item:5")}
     return RowsEpisodeGi(served, intents.topic_group_labels(conn), connect)
 
@@ -212,7 +215,7 @@ def test_the_fixture_exercises_the_rules(conn: Connection) -> None:  # noqa: F81
     conn.rollback()
 
 
-def test_a_speaker_scope_is_two_statements_and_a_topic_scope_one(
+def test_a_speaker_or_topic_scope_is_two_statements_and_both_three(
     conn: Connection,  # noqa: F811
 ) -> None:
     from sqlalchemy import event
@@ -231,7 +234,8 @@ def test_a_speaker_scope_is_two_statements_and_a_topic_scope_one(
         both_statements = len(seen)
     finally:
         event.remove(conn, "before_cursor_execute", count)
-    assert (topic_statements, both_statements) == (1, 2)
+    # Each scope counts its canonicals first (MAX_SCOPE_CANONICALS), then one read of the insights.
+    assert (topic_statements, both_statements) == (2, 3)
     conn.rollback()
 
 
@@ -290,4 +294,43 @@ def test_a_topic_scope_reads_the_kg_topic_rows_of_every_matching_group_by_its_ca
     row = {"doc_type": "kg_topic", "source_id": "topic:fine-tuning-open-source-models"}
     assert _hit_passes_topic_filter(row, "model tuning", gi)
     assert not _hit_passes_topic_filter(row, "climate", gi)
+    conn.rollback()
+
+
+def test_a_scope_matching_more_canonicals_than_the_cap_is_refused_before_the_insights_are_read(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """Plan row 38: speaker=a matched 11,545 people on the prod snapshot and its insights read
+    passed the 5 s statement timeout, a 500. Over :data:`intents.MAX_SCOPE_CANONICALS` the scope is
+    refused (``ScopeTooBroad``, the route's 400) by the cheap canonical lookup alone; at the cap it
+    is searched."""
+    from sqlalchemy import event
+
+    gi = _fixture(conn)
+    # "person:" names 4 canonical people (ada's group, babbage, speaker-07, host); "topic:" 4
+    # canonical topics (open models' group, climate, diet, unlabelled).
+    monkeypatch.setattr(intents, "MAX_SCOPE_CANONICALS", 4)
+    assert _new(gi, "person:", None) == _old(gi, conn, "person:", None)
+    assert _new(gi, None, "topic:") == _old(gi, conn, None, "topic:")
+    monkeypatch.setattr(intents, "MAX_SCOPE_CANONICALS", 3)
+    seen: list[str] = []
+
+    def count(_conn: Any, _cur: Any, statement: str, *_a: Any) -> None:
+        seen.append(statement)
+
+    event.listen(conn, "before_cursor_execute", count)
+    try:
+        for speaker, topic, scope in [
+            ("person:", None, "speaker"),
+            (None, "topic:", "topic"),
+            ("ada", "topic:", "topic"),
+        ]:
+            seen[:] = []
+            with pytest.raises(intents.ScopeTooBroad) as refused:
+                _new(gi, speaker, topic)
+            assert (refused.value.scope, refused.value.matched) == (scope, 4)
+            assert not [s for s in seen if "insight_mentions" in s or "insight_attribution" in s]
+    finally:
+        event.remove(conn, "before_cursor_execute", count)
+    assert _new(gi, "babbage", "climate") == _old(gi, conn, "babbage", "climate")
     conn.rollback()

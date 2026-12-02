@@ -8,17 +8,24 @@ entities an insight mentions, a show's episodes, and the cross-show synthesis of
 Corpus resolution and the ``path`` override mirror ``/api/search``. The graph is built
 with ``derive_speaker_links=True`` so the synthesized ``STATES`` edges (Person→Insight)
 exist for ``positions`` / ``who-said``; it is process-cached by ``get_corpus_graph``.
+
+Served from rows, each route builds only its subject's scope (``scoped_corpus_graph``, plan row
+49): the items naming the subject, plus a second hop for the 2-hop queries, newest first under the
+cap. ``truncated`` says the cap cut the scope.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, Query, Request
 
+from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.search import relational_queries as rq
 from podcast_scraper.search.corpus_graph import get_corpus_graph
 from podcast_scraper.search.relational_capability import rerank_relational_insights
+from podcast_scraper.search.scoped_graph import scoped_corpus_graph
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.schemas import (
     InsightDetailResponse,
@@ -41,14 +48,21 @@ def _root_or_none(request: Request, path: str | None) -> Path | None:
     return _resolve_corpus_root(path, getattr(request.app.state, "output_dir", None))
 
 
-def _graph_or_none(request: Request, path: str | None):
-    """Resolve the corpus root and return its cached graph, or ``None`` if unconfigured."""
+def _graph_or_none(request: Request, path: str | None, **subject: Any) -> tuple[Any, bool]:
+    """Resolve the corpus root and return the graph answering ``subject`` and whether the cap cut
+    it, or ``(None, False)`` if unconfigured. Off rows, the whole cached graph, never cut."""
     root = _root_or_none(request, path)
     if root is None:
-        return None
+        return None, False
     # reconcile_hosts (#1056): names recurring network-feed hosts across a show so the
     # viewer's connectivity surfaces match the MCP's (one relational layer, two front-ends).
-    return get_corpus_graph(root, derive_speaker_links=True, reconcile_hosts=True)
+    if corpus_served_from_rows():
+        return scoped_corpus_graph(root, derive_speaker_links=True, reconcile_hosts=True, **subject)
+    return get_corpus_graph(root, derive_speaker_links=True, reconcile_hosts=True), False
+
+
+def _episode_item(episode: str) -> str:
+    return episode.partition("episode:")[2] or episode
 
 
 def _maybe_rerank(
@@ -83,11 +97,13 @@ def positions(
     k: int = Query(default=20, ge=1, le=200),
 ) -> RelationalListResponse:
     """Insights a person *stated* (Person Landing, PRD-033 FR4.1)."""
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(request, path, entity_ids=[person])
     if graph is None:
         return RelationalListResponse(subject=person, error="no_corpus_path")
     nodes = _maybe_rerank(request, path, graph, person, rq.positions_of(graph, person, k=k))
-    return RelationalListResponse(subject=person, results=[_node(n) for n in nodes])
+    return RelationalListResponse(
+        subject=person, truncated=truncated, results=[_node(n) for n in nodes]
+    )
 
 
 @router.get("/relational/insights-about", response_model=RelationalListResponse)
@@ -98,11 +114,13 @@ def insights_about(
     k: int = Query(default=20, ge=1, le=200),
 ) -> RelationalListResponse:
     """Insights that *mention* a person/org (entity grounding)."""
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(request, path, entity_ids=[entity])
     if graph is None:
         return RelationalListResponse(subject=entity, error="no_corpus_path")
     nodes = _maybe_rerank(request, path, graph, entity, rq.insights_about(graph, entity, k=k))
-    return RelationalListResponse(subject=entity, results=[_node(n) for n in nodes])
+    return RelationalListResponse(
+        subject=entity, truncated=truncated, results=[_node(n) for n in nodes]
+    )
 
 
 @router.get("/relational/topic-entities", response_model=RelationalListResponse)
@@ -113,11 +131,11 @@ def topic_entities(
     k: int = Query(default=20, ge=1, le=200),
 ) -> RelationalListResponse:
     """Entities involved in a topic, ranked by mention frequency (Topic Entity View, FR4.2)."""
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(request, path, entity_ids=[topic])
     if graph is None:
         return RelationalListResponse(subject=topic, error="no_corpus_path")
     results = [_node(n) for n in rq.entities_in_topic(graph, topic, k=k)]
-    return RelationalListResponse(subject=topic, results=results)
+    return RelationalListResponse(subject=topic, truncated=truncated, results=results)
 
 
 @router.get("/relational/entities-in", response_model=RelationalListResponse)
@@ -127,11 +145,11 @@ def entities_in(
     path: str | None = Query(default=None, description="Corpus output dir; omit for default."),
 ) -> RelationalListResponse:
     """People/orgs an insight mentions (not its speaker)."""
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(request, path, insight_ids=[insight])
     if graph is None:
         return RelationalListResponse(subject=insight, error="no_corpus_path")
     results = [_node(n) for n in rq.entities_in(graph, insight)]
-    return RelationalListResponse(subject=insight, results=results)
+    return RelationalListResponse(subject=insight, truncated=truncated, results=results)
 
 
 @router.get("/relational/episodes", response_model=RelationalListResponse)
@@ -142,11 +160,11 @@ def episodes(
     k: int | None = Query(default=None, ge=1, le=1000),
 ) -> RelationalListResponse:
     """A show's episodes (show navigation, PRD-033 FR3.3 / FR2.3)."""
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(request, path, source_ids=[podcast])
     if graph is None:
         return RelationalListResponse(subject=podcast, error="no_corpus_path")
     results = [_node(n) for n in rq.episodes_of(graph, podcast, k=k)]
-    return RelationalListResponse(subject=podcast, results=results)
+    return RelationalListResponse(subject=podcast, truncated=truncated, results=results)
 
 
 @router.get("/relational/related-insights", response_model=RelationalListResponse)
@@ -157,11 +175,13 @@ def related_insights(
     k: int = Query(default=20, ge=1, le=200),
 ) -> RelationalListResponse:
     """Sibling insights sharing a topic or mentioned entity (Detail / Graph, FR4.3 / FR5)."""
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(request, path, insight_ids=[insight], second_hop="mentions")
     if graph is None:
         return RelationalListResponse(subject=insight, error="no_corpus_path")
     nodes = _maybe_rerank(request, path, graph, insight, rq.related_insights(graph, insight, k=k))
-    return RelationalListResponse(subject=insight, results=[_node(n) for n in nodes])
+    return RelationalListResponse(
+        subject=insight, truncated=truncated, results=[_node(n) for n in nodes]
+    )
 
 
 @router.get("/relational/insight-detail", response_model=InsightDetailResponse)
@@ -175,14 +195,15 @@ def insight_detail(
     Resolves on the full corpus graph, so it works for an insight that isn't in the
     viewer's loaded slice (e.g. a corpus-wide timeline-mention drill).
     """
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(request, path, insight_ids=[insight])
     if graph is None:
         return InsightDetailResponse(subject=insight, error="no_corpus_path")
     detail = rq.insight_detail(graph, insight)
     if detail is None:
-        return InsightDetailResponse(subject=insight, error="not_found")
+        return InsightDetailResponse(subject=insight, truncated=truncated, error="not_found")
     return InsightDetailResponse(
         subject=insight,
+        truncated=truncated,
         text=detail.text,
         insight_type=detail.insight_type,
         grounded=detail.grounded,
@@ -202,11 +223,13 @@ def episode_insights(
     k: int = Query(default=20, ge=1, le=200),
 ) -> RelationalListResponse:
     """Insights related to an episode's own insights (Episode Detail, FR4.3)."""
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(
+        request, path, item_natural_ids=[_episode_item(episode)], second_hop="mentions"
+    )
     if graph is None:
         return RelationalListResponse(subject=episode, error="no_corpus_path")
     results = [_node(n) for n in rq.episode_related_insights(graph, episode, k=k)]
-    return RelationalListResponse(subject=episode, results=results)
+    return RelationalListResponse(subject=episode, truncated=truncated, results=results)
 
 
 @router.get("/relational/who-said", response_model=RelationalGroupedResponse)
@@ -217,10 +240,12 @@ def who_said(
     k: int = Query(default=20, ge=1, le=200),
 ) -> RelationalGroupedResponse:
     """Per-person insights about a topic, keyed by person id (Topic Entity View, FR4.2)."""
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(request, path, entity_ids=[topic])
     if graph is None:
         return RelationalGroupedResponse(subject=topic, error="no_corpus_path")
-    return RelationalGroupedResponse(subject=topic, groups=_group(rq.who_said(graph, topic, k=k)))
+    return RelationalGroupedResponse(
+        subject=topic, truncated=truncated, groups=_group(rq.who_said(graph, topic, k=k))
+    )
 
 
 @router.get("/relational/cross-show", response_model=RelationalGroupedResponse)
@@ -231,13 +256,14 @@ def cross_show(
     per_show: int = Query(default=1, ge=1, le=50),
 ) -> RelationalGroupedResponse:
     """Top insight(s) per distinct show covering a topic — the corpus differentiator (FR3.2)."""
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(request, path, entity_ids=[topic])
     if graph is None:
         return RelationalGroupedResponse(subject=topic, error="no_corpus_path")
     groups = rq.cross_show_synthesis(graph, topic, per_show=per_show)
     sources = rq.show_sources(graph, groups.keys())
     return RelationalGroupedResponse(
         subject=topic,
+        truncated=truncated,
         groups=_group(groups),
         sources={key: RelationalShowSource(**src) for key, src in sources.items()},
     )
@@ -256,11 +282,13 @@ def topics(
     (quote-backed) lens is ``GET /api/cil/persons/{id}/topics`` — the two can differ
     (relational/* is graph traversal; cil/* is grounded GI). Choose by intent.
     """
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(request, path, entity_ids=[person])
     if graph is None:
         return RelationalListResponse(subject=person, error="no_corpus_path")
     return RelationalListResponse(
-        subject=person, results=[_node(n) for n in rq.topics_of(graph, person, k=k)]
+        subject=person,
+        truncated=truncated,
+        results=[_node(n) for n in rq.topics_of(graph, person, k=k)],
     )
 
 
@@ -272,11 +300,15 @@ def co_speakers(
     k: int = Query(default=20, ge=1, le=200),
 ) -> RelationalListResponse:
     """People who speak on the same topics as a person — the social graph (#1055)."""
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(
+        request, path, entity_ids=[person], second_hop="spoken_topics"
+    )
     if graph is None:
         return RelationalListResponse(subject=person, error="no_corpus_path")
     return RelationalListResponse(
-        subject=person, results=[_node(n) for n in rq.co_speakers(graph, person, k=k)]
+        subject=person,
+        truncated=truncated,
+        results=[_node(n) for n in rq.co_speakers(graph, person, k=k)],
     )
 
 
@@ -288,9 +320,11 @@ def related_topics(
     k: int = Query(default=20, ge=1, le=200),
 ) -> RelationalListResponse:
     """Topics that share insights with a topic — topic↔topic connectivity (#1055)."""
-    graph = _graph_or_none(request, path)
+    graph, truncated = _graph_or_none(request, path, entity_ids=[topic])
     if graph is None:
         return RelationalListResponse(subject=topic, error="no_corpus_path")
     return RelationalListResponse(
-        subject=topic, results=[_node(n) for n in rq.related_topics(graph, topic, k=k)]
+        subject=topic,
+        truncated=truncated,
+        results=[_node(n) for n in rq.related_topics(graph, topic, k=k)],
     )

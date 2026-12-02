@@ -1661,6 +1661,96 @@ cluster_registry_seeds = Table(
     Index("cluster_registry_seeds_build_idx", "taken_build_id"),
 )
 
+# Canonical insights (corpus_0032, CRFC-007 §3.4): the same statement across episodes, published
+# in the groupings transaction under the cluster build's id. A canonical's UUIDv7 is unique in
+# ``canonical_insight_ids`` and per build in ``canonical_insights``: two builds are kept.
+canonical_insight_ids = Table(
+    "canonical_insight_ids",
+    corpus_metadata,
+    _surrogate("canonical_insight_id"),
+    Column("natural_id", UUID(as_uuid=False), nullable=False),
+    UniqueConstraint("natural_id", name="canonical_insight_ids_natural_id_key"),
+)
+
+canonical_insights = Table(
+    "canonical_insights",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("canonical_insight_id", BigInteger, nullable=False),
+    Column("representative_insight_id", BigInteger, nullable=False),
+    Column("insight_type", Text, nullable=True),
+    Column("member_count", Integer, nullable=False),
+    Column("item_count", Integer, nullable=False),
+    Column("speaker_count", Integer, nullable=False),
+    Column("publisher_count", Integer, nullable=False),
+    Column("first_published_at", DateTime(timezone=True), nullable=True),
+    Column("last_published_at", DateTime(timezone=True), nullable=True),
+    PrimaryKeyConstraint("build_id", "canonical_insight_id", name="canonical_insights_pkey"),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["cluster_builds.build_id"],
+        name="canonical_insights_build_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["canonical_insight_id"],
+        ["canonical_insight_ids.canonical_insight_id"],
+        name="canonical_insights_id_fkey",
+    ),
+    ForeignKeyConstraint(
+        ["representative_insight_id"],
+        ["insights.insight_id"],
+        name="canonical_insights_representative_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("member_count >= 2", name="canonical_insights_members_check"),
+    Index("canonical_insights_recent_idx", "build_id", text("last_published_at DESC")),
+    Index("canonical_insights_id_idx", "canonical_insight_id"),
+    Index("canonical_insights_representative_idx", "representative_insight_id"),
+)
+
+canonical_insight_members = Table(
+    "canonical_insight_members",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("insight_id", BigInteger, nullable=False),
+    Column("canonical_insight_id", BigInteger, nullable=False),
+    Column("similarity", REAL, nullable=True),
+    PrimaryKeyConstraint("build_id", "insight_id", name="canonical_insight_members_pkey"),
+    ForeignKeyConstraint(
+        ["build_id", "canonical_insight_id"],
+        ["canonical_insights.build_id", "canonical_insights.canonical_insight_id"],
+        name="canonical_insight_members_canonical_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["insight_id"],
+        ["insights.insight_id"],
+        name="canonical_insight_members_insight_fkey",
+        ondelete="CASCADE",
+    ),
+    Index("canonical_insight_members_canonical_idx", "build_id", "canonical_insight_id"),
+    Index("canonical_insight_members_insight_idx", "insight_id", "build_id"),
+)
+
+canonical_insight_id_history = Table(
+    "canonical_insight_id_history",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("old_id", UUID(as_uuid=False), nullable=False),
+    Column("new_id", UUID(as_uuid=False), nullable=False),
+    Column("kind", Text, nullable=False),
+    PrimaryKeyConstraint("build_id", "old_id", "new_id", name="canonical_insight_id_history_pkey"),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["cluster_builds.build_id"],
+        name="canonical_insight_id_history_build_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("kind IN ('merge', 'split')", name="canonical_insight_id_history_kind_check"),
+    Index("canonical_insight_id_history_old_idx", "old_id"),
+)
+
 # The weight between two groups of one kind (CRFC-004 §1), written by the clustering build.
 cluster_links = Table(
     "cluster_links",

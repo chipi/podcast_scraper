@@ -374,3 +374,85 @@ def test_served_from_rows_the_insight_scopes_read_rows_with_the_corpus_dir_empty
     finally:
         perf_cache.clear()
         conn.rollback()
+
+
+def test_a_prefetch_past_the_cap_keeps_the_kept_episodes_it_was_asked_for(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """Plan row 38: ``prefetch`` left out the episodes already kept, then cleared the kept set
+    when the rest did not fit, so those episodes were rebuilt one connection each when the
+    filters read them (61 statements for one search on a dry0066 clone)."""
+    from podcast_scraper.search import episode_gi
+
+    monkeypatch.setattr(episode_gi, "_KEPT", 2)
+    source = _source(conn)
+    item_ids = {}
+    for n in ("1", "2", "3"):
+        item = _item(conn, source, n, served=1, has_gi=True)
+        doc = _document(conn, item)
+        _insight(conn, item, doc, f"i{n}", 1)
+        item_ids[f"item:{n}"] = item
+    opened = []
+
+    @contextmanager
+    def connect() -> Iterator[Connection]:
+        opened.append(1)
+        yield conn
+
+    gi = RowsEpisodeGi(item_ids, {}, connect)
+    gi.prefetch(["item:1", "item:2"])
+    gi.prefetch(["item:1", "item:3"])
+    assert len(opened) == 2
+    assert gi["item:1"].get("nodes") and gi["item:3"].get("nodes")
+    assert len(opened) == 2, "an asked-for episode was built again after the prefetch"
+
+
+@pytest.mark.parametrize(
+    "speaker, asked",
+    [(None, [["item:2", "item:1"]]), ("ann", [["item:2", "item:4", "item:1"]])],
+)
+def test_the_search_prefetches_only_the_episodes_whose_gi_a_hit_reads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, speaker: Any, asked: Any
+) -> None:
+    """Plan row 38: an insight hit reads its episode's GI (supporting quotes, the speaker and
+    topic filters); a quote hit only under a speaker filter; a transcript or KG hit never. The
+    prefetch built every candidate's episode, 93-140 whole GI builds and 1.0-1.6 s of a new
+    query on a dry0066 clone."""
+    got = []
+
+    class Spy(RowsEpisodeGi):
+        def prefetch(self, episode_ids: Any) -> None:
+            got.append(list(episode_ids))
+
+        def __getitem__(self, episode_id: str) -> Dict[str, Any]:
+            raise KeyError(episode_id)
+
+    ids = {f"item:{n}": n for n in range(1, 6)}
+    spy = Spy(ids, {}, lambda: None)  # type: ignore[arg-type,return-value]
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d: spy)
+    monkeypatch.setattr(corpus_search, "cached_metadata_relpath_by_scope", lambda _d: {})
+    monkeypatch.setattr(corpus_search, "_speaker_id_map", lambda _d: {})
+    monkeypatch.setattr(corpus_search, "_visible_insights", lambda _d: set())
+    monkeypatch.setattr(corpus_search, "_enrich_lift_and_slice", lambda filtered, *a, **k: ([], {}))
+    hits = [
+        _hit("item:3", "t1", "transcript"),
+        _hit("item:2", "i1"),
+        _hit("item:4", "q1", "quote"),
+        _hit("item:5", "topic:x", "kg_topic"),
+        _hit("item:1", "i2"),
+    ]
+    corpus_search._filter_and_enrich(
+        hits,
+        tmp_path,
+        types_norm=None,
+        feed=None,
+        since=None,
+        speaker=speaker,
+        topic=None,
+        episode_id=None,
+        grounded_only=False,
+        top_k=10,
+        dedupe_kg_surfaces=False,
+        collect_cap=10,
+    )
+    assert got == asked

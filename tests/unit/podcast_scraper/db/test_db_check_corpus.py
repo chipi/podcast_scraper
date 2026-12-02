@@ -20,6 +20,9 @@ from podcast_scraper.db.cli_handlers import parse_db_argv, run_db_cli
 from podcast_scraper.db.corpus_checks import CHECKS, NAMES, run_check, run_checks
 from podcast_scraper.db.corpus_entities import entity_row
 from podcast_scraper.db.schema import (
+    canonical_insight_ids,
+    canonical_insight_members,
+    canonical_insights,
     cluster_builds,
     cluster_ids,
     cluster_members,
@@ -49,6 +52,7 @@ from tests._database import worker_database_url
 
 LOG = logging.getLogger(__name__)
 PUBLISHED = datetime(2026, 1, 2, tzinfo=timezone.utc)
+CANONICAL_ID = "019ad2c4-7f1e-7c3a-9b2e-5d4f6a8b0c11"
 
 
 @pytest.fixture
@@ -129,6 +133,45 @@ def _second_item(conn: Connection, source: int) -> None:
         )
     )
     _insights(conn, item, document, "insight:2")
+
+
+def _canonical(conn: Connection, item: int, document: int, build: int) -> None:
+    """insight:c1 and insight:c2 on ep-1, shown (grounded, quoted by quote:1), one canonical
+    insight of the published build with c1 its representative."""
+    members = [_insights(conn, item, document, n) for n in ("insight:c1", "insight:c2")]
+    conn.execute(
+        text("UPDATE corpus.insights SET grounded = true WHERE insight_id = ANY(:m)"),
+        dict(m=members),
+    )
+    conn.execute(
+        text(
+            "INSERT INTO corpus.insight_support (insight_id, evidence_id, ord) SELECT m, "
+            "evidence_id, 0 FROM corpus.evidence, unnest(CAST(:m AS bigint[])) m "
+            "WHERE natural_id = 'quote:1'"
+        ),
+        dict(m=members),
+    )
+    canonical = conn.execute(
+        insert(canonical_insight_ids)
+        .values(natural_id=CANONICAL_ID)
+        .returning(canonical_insight_ids.c.canonical_insight_id)
+    ).scalar_one()
+    conn.execute(
+        insert(canonical_insights).values(
+            build_id=build,
+            canonical_insight_id=canonical,
+            representative_insight_id=members[0],
+            insight_type="claim",
+            member_count=2,
+            item_count=1,
+            speaker_count=0,
+            publisher_count=1,
+        )
+    )
+    conn.execute(
+        insert(canonical_insight_members),
+        [dict(build_id=build, insight_id=m, canonical_insight_id=canonical) for m in members],
+    )
 
 
 def _corpus(conn: Connection) -> SimpleNamespace:
@@ -277,6 +320,7 @@ def _corpus(conn: Connection) -> SimpleNamespace:
             build_id=build, cluster_id=cluster, entity_id=topic, position=0
         )
     )
+    _canonical(conn, item, document, build)
     projection = conn.execute(
         insert(projection_builds)
         .values(state="published", published_at=PUBLISHED)
@@ -444,6 +488,36 @@ _SHOWN = [
 # the corpus namespace). Each must fail that check and no other.
 BROKEN: list[tuple[str, list[str]]] = [
     (
+        "canonical_insight_members_served",
+        [_update("insights", "visible = false", "natural_id = 'insight:c2'")],
+    ),
+    (
+        "canonical_insight_one_per_insight",
+        [
+            # canonical_insight_members' key refuses this row; the check stays for a key that
+            # changes, so the key is dropped in the rolled-back transaction to build the row.
+            "ALTER TABLE corpus.canonical_insight_members"
+            " DROP CONSTRAINT canonical_insight_members_pkey",
+            "INSERT INTO corpus.canonical_insight_ids (natural_id)"
+            " VALUES ('019ad2c4-7f1e-7c3a-9b2e-5d4f6a8b0c22')",
+            "INSERT INTO corpus.canonical_insights (build_id, canonical_insight_id,"
+            " representative_insight_id, member_count, item_count, speaker_count, publisher_count)"
+            " SELECT build_id,"
+            " (SELECT max(canonical_insight_id) FROM corpus.canonical_insight_ids),"
+            " representative_insight_id, 2, 1, 0, 1 FROM corpus.canonical_insights",
+            "INSERT INTO corpus.canonical_insight_members (build_id, insight_id,"
+            " canonical_insight_id) SELECT build_id, insight_id,"
+            " (SELECT max(canonical_insight_id) FROM corpus.canonical_insight_ids)"
+            " FROM corpus.canonical_insight_members",
+        ],
+    ),
+    ("canonical_insight_counts", [_update("canonical_insights", "member_count = 3")]),
+    ("canonical_insight_counts", [_update("canonical_insights", "item_count = 2")]),
+    (
+        "canonical_insight_representative",
+        [_update("canonical_insights", "representative_insight_id = :insight")],
+    ),
+    (
         "canonical_no_chain",
         [_entity_sql("person:y", "person:j-doe"), _entity_sql("person:z", "person:y")],
     ),
@@ -579,6 +653,8 @@ BROKEN: list[tuple[str, list[str]]] = [
         [
             _update("content_items", "served = 0, unusable = true", "natural_id = 'ep-1'"),
             "DELETE FROM corpus.index_fingerprints WHERE scope = 'item' AND object_id = 'ep-1'",
+            # ... and the next build drops the canonical insight whose members it held.
+            "DELETE FROM corpus.canonical_insights",
         ],
     ),
     (
@@ -643,6 +719,19 @@ BROKEN: list[tuple[str, list[str]]] = [
             + ", ('b', 'published')",
         ],
     ),
+    # The same, with insight:1 shown by jane's quote:2, so the attribution check reads a shown
+    # label (graph._display_name, "the published identity build"): it still fails only this
+    # check, whatever plan the database picks (gates-changed, 2026-12-02).
+    (
+        "one_published_build",
+        [
+            _SHOWN[0].replace("quote:1", "quote:2"),
+            _SHOWN[1],
+            _drop("identity_builds_one_published_idx"),
+            _BUILD.format("identity", "rule_version, state", "'a', 'published'")
+            + ", ('b', 'published')",
+        ],
+    ),
     (
         "one_published_build",
         [
@@ -658,7 +747,10 @@ BROKEN: list[tuple[str, list[str]]] = [
         ],
     ),
     ("insight_grounded_is_quoted", [_update("insights", "grounded = true")]),
-    ("insight_grounded_is_quoted", [_update("insights", "grounded = NULL")]),
+    (
+        "insight_grounded_is_quoted",
+        [_update("insights", "grounded = NULL", "natural_id = 'insight:1'")],
+    ),
     # insight:1 shown: grounded and quoted. Its quote names no one, so its attribution is extra.
     ("attribution_is_first_speaker", _SHOWN),
     # ... its quote is jane's, and the attribution row is gone: missing.
@@ -706,6 +798,7 @@ BROKEN: list[tuple[str, list[str]]] = [
             _update("content_items", "withheld = true, served = 0"),
             "DELETE FROM corpus.index_fingerprints WHERE scope = 'item'",
             _update("clusters", "detail = '{}'"),
+            "DELETE FROM corpus.canonical_insights",
         ],
     ),
     (
@@ -841,7 +934,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 30
+    assert len(set(NAMES)) == len(NAMES) == 34
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS
