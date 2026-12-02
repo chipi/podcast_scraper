@@ -5471,3 +5471,39 @@ class AppClusterCardWithNews(AppClusterCard):
 SearchHitModel.model_rebuild()
 AppClusterCardWithNews.model_rebuild()
 CorpusNodeEpisodesResponse.model_rebuild()
+
+
+class CanonicalInsightMember(BaseModel):
+    """One member of a canonical insight: an insight a surface may see, on a served episode, in
+    its own words, with its first quotes (plan row 27)."""
+
+    natural_id: str
+    insight_type: str | None = None
+    text: str | None = None
+    similarity: float | None = None
+    attributed: bool = False
+    item_natural_id: str
+    item_slug: str | None = None
+    item_title: str | None = None
+    item_published_at: str | None = None
+    source_title: str | None = None
+    quotes: list[dict[str, Any]] = Field(default_factory=list)
+    quote_count: int = 0
+
+
+class CanonicalInsightResponse(BaseModel):
+    """``GET /api/canonical-insights/{canonical_id}``: one canonical insight of the published
+    cluster build and its members. ``resolved_from`` is the asked id when it was a retired id a
+    merge resolved to this one, else null."""
+
+    canonical_id: str
+    resolved_from: str | None = None
+    insight_type: str | None = None
+    representative: str
+    member_count: int
+    item_count: int
+    speaker_count: int
+    publisher_count: int
+    first_published_at: str | None = None
+    last_published_at: str | None = None
+    members: list[CanonicalInsightMember] = Field(default_factory=list)

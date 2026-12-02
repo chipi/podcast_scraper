@@ -30,7 +30,10 @@ AP-04, AP-23):
   name an entity (:func:`entity_episodes`) and an item's identity partition by source
   (:func:`item_identity_partition`);
 - the published cluster build (player's storyline and theme reads): the clusters of one kind, the
-  clusters some topics belong to, and the build's id changes.
+  clusters some topics belong to, and the build's id changes;
+- canonical insights (plan row 27, CRFC-007 §3.4): an insight's canonical and how many other
+  served episodes say it (:func:`canonical_of`), a canonical's members (:func:`canonical_members`)
+  and the current ids a retired one became (:func:`canonical_successors`).
 
 Results are plain dicts keyed by column name. No heavy column is read unless named: ``type_attrs``
 is not in :data:`ITEM_COLUMNS`.
@@ -39,6 +42,7 @@ is not in :data:`ITEM_COLUMNS`.
 from __future__ import annotations
 
 import math
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Collection, Optional, Sequence, Tuple
 
@@ -99,6 +103,10 @@ from podcast_scraper.db.projections import (  # noqa: F401
 )
 from podcast_scraper.db.schema import (
     assets,
+    canonical_insight_id_history,
+    canonical_insight_ids,
+    canonical_insight_members,
+    canonical_insights,
     cluster_builds,
     cluster_events,
     cluster_id_history as cluster_id_changes,
@@ -1019,6 +1027,190 @@ def item_insights(
         .order_by(i.c.item_id, i.c.rank, i.c.insight_id)
     )
     return mark_surfaced(_with_attribution(_rows(conn, statement)))
+
+
+#: The quotes :func:`canonical_members` returns per member, first by ``ord``.
+CANONICAL_QUOTES = 3
+#: How many id changes :func:`canonical_successors` follows from an old id.
+CANONICAL_CHAIN = 32
+
+
+def _published_cluster_build() -> Any:
+    return (
+        select(cluster_builds.c.build_id)
+        .where(cluster_builds.c.state == "published")
+        .scalar_subquery()
+    )
+
+
+def _canonical_uuid(value: str) -> Optional[str]:
+    try:
+        return str(uuid.UUID(value))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def canonical_of(conn: Connection, natural_ids: Sequence[str]) -> dict[str, dict[str, Any]]:
+    """The canonical insight of each of these insights in the published cluster build, by the
+    insight's natural id (a search hit and an ``item_insights`` row both carry it):
+    ``canonical_id`` (its UUID), ``other_episode_count`` (the served items other than
+    the asking insight's own that hold a member) and ``show_count`` (those items' distinct
+    sources). The counts are read now, so an item unserved since the build drops out. An insight
+    in no canonical (a singleton) is absent; its payload carries null and 0. One statement per
+    :data:`MAX_KEYS` insights."""
+    keys = list(dict.fromkeys(str(n) for n in natural_ids))
+    m, o = canonical_insight_members.alias("m"), canonical_insight_members.alias("o")
+    asking, other, ci = insights.alias("a"), insights.alias("oi"), content_items.alias("ci")
+    k = canonical_insight_ids.alias("k")
+    elsewhere = and_(other.c.item_id != asking.c.item_id, _served(ci))
+    statement = (
+        select(
+            asking.c.natural_id,
+            cast(k.c.natural_id, Text).label("canonical_id"),
+            func.count(distinct(case((elsewhere, ci.c.item_id)))).label("other_episode_count"),
+            func.count(distinct(case((elsewhere, ci.c.source_id)))).label("show_count"),
+        )
+        .select_from(
+            m.join(k, k.c.canonical_insight_id == m.c.canonical_insight_id)
+            .join(asking, asking.c.insight_id == m.c.insight_id)
+            .join(
+                o,
+                and_(
+                    o.c.build_id == m.c.build_id,
+                    o.c.canonical_insight_id == m.c.canonical_insight_id,
+                ),
+            )
+            .join(other, other.c.insight_id == o.c.insight_id)
+            .join(ci, ci.c.item_id == other.c.item_id)
+        )
+        .group_by(asking.c.natural_id, k.c.natural_id)
+    )
+    found: dict[str, dict[str, Any]] = {}
+    for start in range(0, len(keys), MAX_KEYS):
+        chunk = keys[start : start + MAX_KEYS]
+        rows = conn.execute(
+            statement.where(
+                m.c.build_id == _published_cluster_build(), asking.c.natural_id.in_(chunk)
+            )
+        ).mappings()
+        for row in rows:
+            found[str(row["natural_id"])] = {
+                "canonical_id": row["canonical_id"],
+                "other_episode_count": int(row["other_episode_count"]),
+                "show_count": int(row["show_count"]),
+            }
+    return found
+
+
+def canonical_members(conn: Connection, canonical_id: str) -> Optional[dict[str, Any]]:
+    """The canonical insight ``canonical_id`` of the published cluster build, or None when it has
+    none: ``canonical_id``, ``insight_type``, ``representative`` (its insight's natural id), the
+    counts stored at publish, ``first_published_at`` and ``last_published_at``, and ``members``:
+    the members :func:`insight_shown` shows on a served item, newest item first, each an
+    :func:`item_insights` row (its first :data:`CANONICAL_QUOTES` quotes, ``quote_count`` the
+    rest's total) with ``similarity`` and its item's ``item_natural_id``, ``item_slug``,
+    ``item_title``, ``item_published_at`` and ``source_title``. Two statements; one when there is
+    no such canonical."""
+    natural_id = _canonical_uuid(canonical_id)
+    if natural_id is None:
+        return None
+    published = _published_cluster_build()
+    c, k, rep = canonical_insights.alias("c"), canonical_insight_ids.alias("k"), insights.alias("r")
+    head = (
+        conn.execute(
+            select(
+                c.c.canonical_insight_id,
+                cast(k.c.natural_id, Text).label("canonical_id"),
+                c.c.insight_type,
+                rep.c.natural_id.label("representative"),
+                c.c.member_count,
+                c.c.item_count,
+                c.c.speaker_count,
+                c.c.publisher_count,
+                c.c.first_published_at,
+                c.c.last_published_at,
+            )
+            .select_from(
+                c.join(k, k.c.canonical_insight_id == c.c.canonical_insight_id).join(
+                    rep, rep.c.insight_id == c.c.representative_insight_id
+                )
+            )
+            .where(c.c.build_id == published, k.c.natural_id == natural_id)
+        )
+        .mappings()
+        .first()
+    )
+    if head is None:
+        return None
+    m, i, ci = canonical_insight_members.alias("m"), insights.alias("i"), content_items.alias("ci")
+    statement = (
+        select(
+            *_insight_columns(i),
+            m.c.similarity,
+            ci.c.natural_id.label("item_natural_id"),
+            ci.c.slug.label("item_slug"),
+            ci.c.title.label("item_title"),
+            ci.c.published_at.label("item_published_at"),
+            sources.c.title.label("source_title"),
+        )
+        .select_from(
+            m.join(i, i.c.insight_id == m.c.insight_id)
+            .join(ci, ci.c.item_id == i.c.item_id)
+            .join(sources, sources.c.source_id == ci.c.source_id)
+        )
+        .where(
+            m.c.build_id == published,
+            m.c.canonical_insight_id == head["canonical_insight_id"],
+            _served(ci),
+            _insight_ok(i),
+        )
+        .order_by(ci.c.published_at.desc().nulls_last(), i.c.insight_id)
+    )
+    members = _with_attribution(_rows(conn, statement))
+    for member in members:
+        member["quote_count"] = len(member["quotes"])
+        member["quotes"] = member["quotes"][:CANONICAL_QUOTES]
+    out = {key: value for key, value in head.items() if key != "canonical_insight_id"}
+    out["members"] = members
+    return out
+
+
+def canonical_successors(conn: Connection, canonical_id: str) -> list[str]:
+    """The canonical ids of the published cluster build that ``canonical_id`` became through its
+    id history (merges and splits, followed up to :data:`CANONICAL_CHAIN` changes), sorted: one for
+    a merge, several for a split, none for an unknown id or one whose line ended. One
+    statement."""
+    natural_id = _canonical_uuid(canonical_id)
+    if natural_id is None:
+        return []
+    published = _published_cluster_build()
+    h = canonical_insight_id_history
+    chain = (
+        select(h.c.new_id.label("id"), literal(1).label("depth"))
+        .where(h.c.build_id == published, h.c.old_id == natural_id)
+        .cte("chain", recursive=True)
+    )
+    step = h.alias("step")
+    chain = chain.union(
+        select(step.c.new_id, chain.c.depth + 1)
+        .select_from(step.join(chain, step.c.old_id == chain.c.id))
+        .where(step.c.build_id == published, chain.c.depth < CANONICAL_CHAIN)
+    )
+    c, k = canonical_insights.alias("c"), canonical_insight_ids.alias("k")
+    statement = (
+        select(distinct(cast(k.c.natural_id, Text)).label("id"))
+        .select_from(
+            chain.join(k, k.c.natural_id == chain.c.id).join(
+                c,
+                and_(
+                    c.c.canonical_insight_id == k.c.canonical_insight_id,
+                    c.c.build_id == published,
+                ),
+            )
+        )
+        .order_by(text("id"))
+    )
+    return [str(r) for r in conn.execute(statement).scalars()]
 
 
 #: Common's ``value_gate.TIER_USEFUL``: the lowest tier GI routes ``surface``.

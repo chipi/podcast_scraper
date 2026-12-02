@@ -94,6 +94,8 @@ def _values(root: Path) -> Dict[str, List[Any]]:
         "person": [_PERSON],
         "entity": [_PERSON, "org:daily-example"],
         "insight": ["insight:242fc362f7d9d309"],
+        # No canonical is built on this fixture: the route answers 404 and is still checked.
+        "canonical_id": ["019ad2c4-7f1e-7c3a-9b2e-5d4f6a8b0c11"],
         "episode": [_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM, "ep-db8f44d2e07a22bd"],
         "podcast": [_SOURCE, "p01"],
         "feed_id": [_SOURCE, "p01"],

@@ -318,6 +318,67 @@ def _lift_transcript_hits(
         row["lifted"] = lifted
 
 
+def _canonical_rows(natural_ids: List[str]) -> Dict[str, Dict[str, Any]]:
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine
+
+    with corpus_ro_engine().connect() as conn:
+        return intents.canonical_of(conn, natural_ids)
+
+
+def _no_canonicals(_natural_ids: List[str]) -> Dict[str, Dict[str, Any]]:
+    return {}
+
+
+def _hit_insight_id(row: Dict[str, Any]) -> Optional[str]:
+    meta = row.get("metadata")
+    if isinstance(meta, dict) and meta.get("doc_type") == "insight":
+        source_id = meta.get("source_id")
+        return source_id if isinstance(source_id, str) else None
+    return None
+
+
+def _group_by_canonical(
+    rows: List[Dict[str, Any]],
+    seen: Set[str],
+    fetch: Optional[Callable[[List[str]], Dict[str, Dict[str, Any]]]] = None,
+) -> List[Dict[str, Any]]:
+    """One insight hit per canonical insight (plan row 27): the first in rank order, a later
+    member of a canonical already in ``seen`` (this page's, across the calls that fill it) is
+    dropped. Every insight hit's ``metadata`` and every lifted insight carry ``canonical_id``,
+    ``other_episode_count`` and ``show_count`` (``intents.canonical_of``; null, 0 and 0 for a
+    singleton), from one call per :data:`~podcast_scraper.db.intents.MAX_KEYS` insights."""
+    lifted = [
+        r["lifted"]["insight"]
+        for r in rows
+        if isinstance(r.get("lifted"), dict) and isinstance(r["lifted"].get("insight"), dict)
+    ]
+    ids = [i for i in (_hit_insight_id(r) for r in rows) if i is not None]
+    ids += [str(x["id"]) for x in lifted if x.get("id") is not None]
+    found = (fetch or _canonical_rows)(list(dict.fromkeys(ids))) if ids else {}
+
+    def fields(natural_id: Any) -> Dict[str, Any]:
+        c = found.get(str(natural_id))
+        if c is None:
+            return {"canonical_id": None, "other_episode_count": 0, "show_count": 0}
+        return {k: c[k] for k in ("canonical_id", "other_episode_count", "show_count")}
+
+    for insight in lifted:
+        insight.update(fields(insight.get("id")))
+    out: List[Dict[str, Any]] = []
+    for row in rows:
+        natural_id = _hit_insight_id(row)
+        if natural_id is not None:
+            own = fields(natural_id)
+            row["metadata"].update(own)
+            if own["canonical_id"] is not None:
+                if own["canonical_id"] in seen:
+                    continue
+                seen.add(own["canonical_id"])
+        out.append(row)
+    return out
+
+
 def _hydrate_quote_hits(
     rows: List[Dict[str, Any]],
     fetch: Optional[Callable[[List[str]], List[Dict[str, Any]]]] = None,
@@ -459,6 +520,7 @@ def _enrich_lift_and_slice(
     # the metadata.json walk does not run.
     title_cache: Optional[Dict[str, tuple[str, str]]] = None if from_rows else {}
     docs: Dict[str, Any] = {}
+    canonicals_seen: Set[str] = set()
 
     def finish(hits: List[SearchResult]) -> List[Dict[str, Any]]:
         enriched = [
@@ -478,6 +540,10 @@ def _enrich_lift_and_slice(
         # Before the lift, so a lifted hit is lifted from the text it serves.
         enriched = _hydrate_quote_hits(_hydrate_transcript_hits(enriched))
         _lift_transcript_hits(enriched, visible)
+        # Canonical insights are rows: served from files no insight has one.
+        enriched = _group_by_canonical(
+            enriched, canonicals_seen, None if from_rows else _no_canonicals
+        )
         if dedupe_kg_surfaces:
             enriched = dedupe_kg_surface_rows(enriched)
         _attach_topic_cluster_metadata(enriched, output_dir)

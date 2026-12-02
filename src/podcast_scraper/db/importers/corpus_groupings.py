@@ -36,23 +36,31 @@ from __future__ import annotations
 import collections
 import hashlib
 import json
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
-from sqlalchemy import delete, func, insert, literal, select, update
+from sqlalchemy import delete, distinct, func, insert, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection, Engine
 
+from podcast_scraper.db.graph import insight_shown
 from podcast_scraper.db.schema import (
+    canonical_insight_id_history,
+    canonical_insight_ids,
+    canonical_insight_members,
+    canonical_insights,
     cluster_builds,
     cluster_events,
     cluster_id_history,
     cluster_ids,
     cluster_members,
     clusters,
+    content_items,
     entities,
+    insight_attribution,
     insights,
 )
 
@@ -61,6 +69,9 @@ STORYLINES = "enrichments/topic_theme_clusters.json"
 INSIGHT_CLUSTERS = "search/insight_clusters.json"
 HISTORY = ("enrichments/clustering_history.backfill.jsonl", "enrichments/clustering_history.jsonl")
 SEED = "enrichments/storyline_registry.seed.json"
+#: Common's canonical insights (CRFC-007 §3.4, plan row 27): a payload key only, no file holds
+#: it, so :func:`read_groupings` never reads it.
+CANONICAL = "canonical"
 
 _KINDS = {"tc:": "theme", "thc:": "storyline", "sth:": "super_theme", "ic:": "insight"}
 # The kinds each document holds: a storyline's super-theme is written on it, so the two travel
@@ -69,6 +80,7 @@ DOCUMENT_KINDS = {
     THEMES: ("theme",),
     STORYLINES: ("storyline", "super_theme"),
     INSIGHT_CLUSTERS: ("insight",),
+    CANONICAL: ("canonical",),
 }
 _STORYLINE_KEYS = {
     "members",
@@ -115,6 +127,10 @@ class GroupingsWritten:
     refused: list[tuple[str, str]] = field(default_factory=list)
     carried: collections.Counter[str] = field(default_factory=collections.Counter)
     seeds: int = 0
+    #: Canonical insights' members and id history written (``groups["canonical"]`` counts the
+    #: canonicals).
+    canonical_members: int = 0
+    canonical_history: int = 0
     #: The seed :func:`publish_groupings` took for the build (``Groupings.seed_id``), or None.
     seed_taken: Optional[str] = None
 
@@ -123,7 +139,8 @@ class GroupingsWritten:
 class Groupings:
     """A clustering run's documents, keyed as the files are: ``payloads`` by :data:`THEMES`,
     :data:`STORYLINES` and :data:`INSIGHT_CLUSTERS` (each the parsed file, a bare document or an
-    enricher envelope), ``history`` by the :data:`HISTORY` files, each its parsed lines in order.
+    enricher envelope) and by :data:`CANONICAL` (Common's canonical insights, a payload only),
+    ``history`` by the :data:`HISTORY` files, each its parsed lines in order.
     A ``None`` line is passed over (a blank or unreadable line of a file, so a line's position is
     its line number). ``refused`` is what reading them refused (:func:`read_groupings`).
     ``seed_id`` is the registry seed the storyline run took into its registry
@@ -186,11 +203,11 @@ def _instant(value: Any) -> Optional[datetime]:
 
 
 def _read(
-    groupings: Groupings, relpath: str, written: GroupingsWritten
+    groupings: Groupings, relpath: str, written: GroupingsWritten, key: str = "clusters"
 ) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
-    """The payload's clusters document, and its enricher envelope's scalars (``status``,
-    ``computed_at``, ``enricher_version`` and the rest, no ``data``; empty for a bare document),
-    which ``/enrichment/stats`` judges the enricher by (database, 2026-11-30)."""
+    """The payload's document (its ``key`` a list), and its enricher envelope's scalars
+    (``status``, ``computed_at``, ``enricher_version`` and the rest, no ``data``; empty for a bare
+    document), which ``/enrichment/stats`` judges the enricher by (database, 2026-11-30)."""
     if relpath not in groupings.payloads:
         return None, {}
     doc = groupings.payloads[relpath]
@@ -198,8 +215,8 @@ def _read(
     if isinstance(doc, dict) and "enricher_id" in doc:
         envelope = _scalars({k: v for k, v in doc.items() if k != "data"})
         doc = doc.get("data")
-    if not isinstance(doc, dict) or not isinstance(doc.get("clusters"), list):
-        written.refused.append((relpath, "holds no clusters list"))
+    if not isinstance(doc, dict) or not isinstance(doc.get(key), list):
+        written.refused.append((relpath, f"holds no {key} list"))
         return None, {}
     return doc, envelope
 
@@ -455,6 +472,226 @@ def _history(w: _Writer, relpath: str, doc: Mapping[str, Any]) -> None:
         w.written.history += len(rows)
 
 
+class CanonicalConflict(ValueError):
+    """The canonical document puts one insight in two canonicals: the document is refused whole
+    and the transaction rolls back, as no one of the two can be chosen."""
+
+
+def _uuid(value: Any) -> Optional[str]:
+    try:
+        return str(uuid.UUID(value)) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def _similarity(value: Any) -> Optional[float]:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def _served_insights(conn: Connection, insight_ids: Iterable[int]) -> set[int]:
+    keys = sorted(set(insight_ids))
+    served: set[int] = set()
+    for start in range(0, len(keys), 5000):
+        chunk = keys[start : start + 5000]
+        served.update(
+            conn.execute(
+                select(insights.c.insight_id).where(
+                    insights.c.insight_id.in_(chunk), insight_shown(insights)
+                )
+            ).scalars()
+        )
+    return served
+
+
+def _canonicals(w: _Writer, doc: Mapping[str, Any]) -> None:
+    """Write the canonical document (plan row 27). A member that is not a served insight
+    (:func:`graph.insight_shown`) is left out and counted; a canonical left with fewer than two
+    members, or whose representative is not one of them, is refused; an insight in two canonicals
+    raises :class:`CanonicalConflict`. The counts are computed over the members written, never
+    taken from the payload."""
+    written = w.written
+    entries: list[tuple[str, Mapping[str, Any], dict[str, Optional[float]]]] = []
+    canonical_of: dict[str, str] = {}
+    for c in doc["canonicals"]:
+        natural_id = _uuid(c.get("id")) if isinstance(c, dict) else None
+        if natural_id is None or any(natural_id == e[0] for e in entries):
+            what = c.get("id") if isinstance(c, dict) else c
+            written.refused.append(
+                (CANONICAL, f"a canonical has no UUID id or a repeated one: {what!r}")
+            )
+            continue
+        members: dict[str, Optional[float]] = {}
+        for m in c.get("members") or []:
+            if not isinstance(m, dict) or not isinstance(m.get("insight"), str):
+                continue
+            key = m["insight"]
+            if canonical_of.setdefault(key, natural_id) != natural_id:
+                raise CanonicalConflict(
+                    f"{key} is in canonicals {canonical_of[key]} and {natural_id}:"
+                    " the canonical document is refused"
+                )
+            members.setdefault(key, _similarity(m.get("similarity")))
+        entries.append((natural_id, c, members))
+    insight_ids = _ids_by_natural(w.conn, insights, canonical_of)
+    served = _served_insights(w.conn, insight_ids.values())
+    unserved = [k for k in canonical_of if insight_ids.get(k) not in served]
+    kept: list[tuple[str, Mapping[str, Any], dict[int, Optional[float]]]] = []
+    small: list[str] = []
+    unrepresented: list[str] = []
+    for natural_id, c, members in entries:
+        rows = {insight_ids[k]: sim for k, sim in members.items() if insight_ids.get(k) in served}
+        if len(rows) < 2:
+            small.append(natural_id)
+        elif insight_ids.get(str(c.get("representative")), -1) not in rows:
+            unrepresented.append(natural_id)
+        else:
+            kept.append((natural_id, c, rows))
+    if unserved:
+        written.refused.append(
+            (CANONICAL, f"{len(unserved)} members are not served insights, e.g. {unserved[0]}")
+        )
+    if small:
+        written.refused.append(
+            (CANONICAL, f"{len(small)} canonicals keep fewer than 2 members, e.g. {small[0]}")
+        )
+    if unrepresented:
+        written.refused.append(
+            (
+                CANONICAL,
+                f"{len(unrepresented)} canonicals' representative is not a kept member,"
+                f" e.g. {unrepresented[0]}",
+            )
+        )
+    if kept:
+        w.conn.execute(
+            pg_insert(canonical_insight_ids)
+            .values([dict(natural_id=n) for n, _c, _rows in kept])
+            .on_conflict_do_nothing(index_elements=["natural_id"])
+        )
+        ids = {
+            str(n): int(i)
+            for n, i in w.conn.execute(
+                select(
+                    canonical_insight_ids.c.natural_id, canonical_insight_ids.c.canonical_insight_id
+                ).where(canonical_insight_ids.c.natural_id.in_([n for n, _c, _rows in kept]))
+            ).all()
+        }
+        w.conn.execute(
+            insert(canonical_insights),
+            [
+                dict(
+                    build_id=w.build_id,
+                    canonical_insight_id=ids[n],
+                    representative_insight_id=insight_ids[c["representative"]],
+                    insight_type=(
+                        c.get("insight_type") if isinstance(c.get("insight_type"), str) else None
+                    ),
+                    member_count=len(rows),
+                    item_count=0,
+                    speaker_count=0,
+                    publisher_count=0,
+                )
+                for n, c, rows in kept
+            ],
+        )
+        members_rows = [
+            dict(build_id=w.build_id, insight_id=i, canonical_insight_id=ids[n], similarity=sim)
+            for n, _c, rows in kept
+            for i, sim in rows.items()
+        ]
+        w.conn.execute(insert(canonical_insight_members), members_rows)
+        _canonical_counts(w.conn, w.build_id)
+        written.groups["canonical"] += len(kept)
+        written.canonical_members += len(members_rows)
+    _canonical_history(w, doc)
+
+
+def _canonical_counts(conn: Connection, build_id: int) -> None:
+    """Set each canonical's counts of ``build_id`` from its members, in one statement."""
+    m, i, a, ci = canonical_insight_members.c, insights.c, insight_attribution.c, content_items.c
+    counts = (
+        select(
+            m.canonical_insight_id.label("cid"),
+            func.count(distinct(m.insight_id)).label("n_members"),
+            func.count(distinct(i.item_id)).label("n_items"),
+            func.count(distinct(a.person_id)).label("n_speakers"),
+            func.count(distinct(ci.source_id)).label("n_publishers"),
+            func.min(ci.published_at).label("n_first"),
+            func.max(ci.published_at).label("n_last"),
+        )
+        .select_from(
+            canonical_insight_members.join(insights, i.insight_id == m.insight_id)
+            .join(content_items, ci.item_id == i.item_id)
+            .outerjoin(insight_attribution, a.insight_id == m.insight_id)
+        )
+        .where(m.build_id == build_id)
+        .group_by(m.canonical_insight_id)
+        .subquery()
+    )
+    k = canonical_insights.c
+    conn.execute(
+        update(canonical_insights)
+        .where(k.build_id == build_id, k.canonical_insight_id == counts.c.cid)
+        .values(
+            member_count=counts.c.n_members,
+            item_count=counts.c.n_items,
+            speaker_count=counts.c.n_speakers,
+            publisher_count=counts.c.n_publishers,
+            first_published_at=counts.c.n_first,
+            last_published_at=counts.c.n_last,
+        )
+    )
+
+
+def _canonical_history(w: _Writer, doc: Mapping[str, Any]) -> None:
+    """The document's merges and splits, then the published build's history, so an id retired
+    two builds ago still resolves through its chain."""
+    rows: dict[tuple[str, str], dict[str, Any]] = {}
+    bad = 0
+    for h in doc.get("history") or []:
+        old = _uuid(h.get("old_id")) if isinstance(h, dict) else None
+        new = _uuid(h.get("new_id")) if isinstance(h, dict) else None
+        kind = h.get("kind") if isinstance(h, dict) else None
+        if old is None or new is None or old == new or kind not in ("merge", "split"):
+            bad += 1
+            continue
+        rows[(old, new)] = dict(build_id=w.build_id, old_id=old, new_id=new, kind=kind)
+    if bad:
+        w.written.refused.append(
+            (CANONICAL, f"{bad} history lines name no old and new UUID or no merge or split kind")
+        )
+    h = canonical_insight_id_history
+    if rows:
+        w.written.canonical_history += len(
+            w.conn.execute(
+                pg_insert(h)
+                .values(list(rows.values()))
+                .on_conflict_do_nothing()
+                .returning(h.c.kind)
+            ).all()
+        )
+    published = (
+        select(cluster_builds.c.build_id)
+        .where(cluster_builds.c.state == "published")
+        .scalar_subquery()
+    )
+    w.written.canonical_history += len(
+        w.conn.execute(
+            pg_insert(h)
+            .from_select(
+                ["build_id", "old_id", "new_id", "kind"],
+                select(literal(w.build_id), h.c.old_id, h.c.new_id, h.c.kind).where(
+                    h.c.build_id == published
+                ),
+            )
+            .on_conflict_do_nothing()
+            .returning(h.c.kind)
+        ).all()
+    )
+
+
 def _event_kind(line: Mapping[str, Any]) -> Optional[str]:
     if isinstance(line.get("kind"), str) and line["kind"]:
         return str(line["kind"])
@@ -499,6 +736,7 @@ def _write_build(
     conn: Connection, groupings: Groupings, written: GroupingsWritten, state: str
 ) -> None:
     read = {rel: _read(groupings, rel, written) for rel in (THEMES, STORYLINES, INSIGHT_CLUSTERS)}
+    read[CANONICAL] = _read(groupings, CANONICAL, written, key="canonicals")
     present = {rel: doc for rel, (doc, _envelope) in read.items() if doc is not None}
     if present:
         topics = [
@@ -555,6 +793,8 @@ def _write_build(
             _storylines(w, present[STORYLINES], topic_ids)
         if INSIGHT_CLUSTERS in present:
             _insight_clusters(w, present[INSIGHT_CLUSTERS], insight_ids)
+        if CANONICAL in present:
+            _canonicals(w, present[CANONICAL])
         for rel, doc in present.items():
             _history(w, rel, doc)
 
@@ -587,6 +827,10 @@ def _refuse_emptied(
             .group_by(clusters.c.kind)
         ).all()
     )
+    if CANONICAL in held:
+        counts["canonical"] = conn.execute(
+            select(func.count()).where(canonical_insights.c.build_id == published)
+        ).scalar_one()
     for rel in held:
         for kind in DOCUMENT_KINDS.get(rel, ()):
             if counts.get(kind) and not written.groups[kind] and kind not in allow_empty_kinds:
@@ -615,6 +859,9 @@ def _carry(conn: Connection, written: GroupingsWritten) -> None:
     if not kinds:
         return
     old = published.build_id
+    if CANONICAL in absent:
+        _carry_canonicals(conn, old, written)
+    kinds = [kind for kind in kinds if kind != "canonical"]
     copied = [c.name for c in clusters.c if c.name != "build_id"]
     conn.execute(
         insert(clusters).from_select(
@@ -677,6 +924,30 @@ def _carry(conn: Connection, written: GroupingsWritten) -> None:
     if STORYLINES in absent:
         values["registry_state"] = published.registry_state or {}
     conn.execute(update(cluster_builds).where(builds.build_id == new).values(**values))
+
+
+def _carry_canonicals(conn: Connection, old: int, written: GroupingsWritten) -> None:
+    """Copy the published build's canonicals, their members and their id history into the new
+    build, as they are: a canonical carried is the published one, its counts included."""
+    new = written.build_id
+    for table, key in (
+        (canonical_insights, "canonical"),
+        (canonical_insight_members, "canonical_members"),
+        (canonical_insight_id_history, "canonical_history"),
+    ):
+        names = [c.name for c in table.c if c.name != "build_id"]
+        written.carried[key] += len(
+            conn.execute(
+                insert(table)
+                .from_select(
+                    ["build_id", *names],
+                    select(literal(new), *[table.c[n] for n in names]).where(
+                        table.c.build_id == old
+                    ),
+                )
+                .returning(table.c.build_id)
+            ).all()
+        )
 
 
 def _import_seed(conn: Connection, corpus_root: Path, written: GroupingsWritten) -> None:
