@@ -20,7 +20,10 @@ A missing file writes no group of its kind. Over rows a clustering step publishe
 computed (:func:`publish_groupings` with ``carry_over``): a document absent from its payload is a
 kind it did not recompute, so the new build copies that kind from the published build.
 
-``storyline_registry.json`` (a copy of the registry) and its ``.seed.json`` are not read.
+``storyline_registry.json`` (a copy of the registry) is not read. A pending history seed,
+``storyline_registry.seed.json`` (one whose id is not the published registry's ``seeded_from``),
+is imported as a ``cluster_registry_seeds`` row (``db.cluster_seeds``); a taken one is in the
+build already.
 
 The writers take a :class:`Groupings`, the documents keyed as the files are (plan row 24): a
 clustering run hands its own, and :func:`read_groupings` (import-corpus's adapter, and the
@@ -57,6 +60,7 @@ THEMES = "search/topic_clusters.json"
 STORYLINES = "enrichments/topic_theme_clusters.json"
 INSIGHT_CLUSTERS = "search/insight_clusters.json"
 HISTORY = ("enrichments/clustering_history.backfill.jsonl", "enrichments/clustering_history.jsonl")
+SEED = "enrichments/storyline_registry.seed.json"
 
 _KINDS = {"tc:": "theme", "thc:": "storyline", "sth:": "super_theme", "ic:": "insight"}
 # The kinds each document holds: a storyline's super-theme is written on it, so the two travel
@@ -110,6 +114,7 @@ class GroupingsWritten:
     events: int = 0
     refused: list[tuple[str, str]] = field(default_factory=list)
     carried: collections.Counter[str] = field(default_factory=collections.Counter)
+    seeds: int = 0
 
 
 @dataclass
@@ -669,6 +674,34 @@ def _carry(conn: Connection, written: GroupingsWritten) -> None:
     conn.execute(update(cluster_builds).where(builds.build_id == new).values(**values))
 
 
+def _import_seed(conn: Connection, corpus_root: Path, written: GroupingsWritten) -> None:
+    """Import the history seed file while it is pending: its id is not the published registry's
+    ``seeded_from`` (Common's ``clustering_history.seed_status``). An unreadable file, or one with
+    no id or registry, is refused."""
+    from podcast_scraper.db.cluster_seeds import write_seed
+
+    path = corpus_root / SEED
+    if not path.is_file():
+        return
+    try:
+        seed = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        written.refused.append((SEED, f"unreadable: {exc}"))
+        return
+    if not (
+        isinstance(seed, dict) and isinstance(seed.get("id"), str) and seed["id"]
+    ) or not isinstance(seed.get("registry"), dict):
+        written.refused.append((SEED, "the seed names no id or no registry"))
+        return
+    registry = conn.execute(
+        select(cluster_builds.c.registry_state).where(cluster_builds.c.state == "published")
+    ).scalar_one_or_none()
+    if isinstance(registry, dict) and registry.get("seeded_from") == seed["id"]:
+        return
+    if write_seed(conn, seed["id"], seed["registry"]):
+        written.seeds += 1
+
+
 def import_groupings(conn: Connection, corpus_root: Path) -> GroupingsWritten:
     """Write the clustering files under ``corpus_root`` (:func:`read_groupings`) as one published
     build; nothing when a build is already published (a second import)."""
@@ -680,6 +713,7 @@ def import_groupings(conn: Connection, corpus_root: Path) -> GroupingsWritten:
     if published is None:
         _write_build(conn, groupings, written, "published")
     _events(conn, groupings, written)
+    _import_seed(conn, Path(corpus_root), written)
     return written
 
 

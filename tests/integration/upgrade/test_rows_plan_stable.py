@@ -401,6 +401,8 @@ HELD = {
     ("news_recheck", "last_checked_at"),
     ("news_recheck", "next_due_at"),
     # Run state, written by the run, not the import: a migration that reads one reads the run.
+    ("cluster_registry_seeds", "taken_at"),
+    ("cluster_registry_seeds", "withdrawn_at"),
     ("corpus_migrations", "finished_at"),
     ("enrichment_runs", "finished_at"),
     ("ingestion_runs", "finished_at"),

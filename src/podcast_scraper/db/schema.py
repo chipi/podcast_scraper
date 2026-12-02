@@ -1630,6 +1630,37 @@ cluster_events = Table(
     Index("cluster_events_kind_at_idx", "kind", "at"),
 )
 
+# The storyline registry's history seeds (corpus_0031; today's
+# enrichments/storyline_registry.seed.json): written by the seed command, taken by the next
+# storyline run, which records the build it published. A seed is pending while neither
+# ``taken_at`` nor ``withdrawn_at`` is set; ``taken_at`` keeps it taken after its build is pruned
+# (``publish_groupings`` deletes retired builds but the newest, so the foreign key sets null).
+cluster_registry_seeds = Table(
+    "cluster_registry_seeds",
+    corpus_metadata,
+    Column("seed_id", Text, nullable=False),
+    Column("registry", JSONB, nullable=False),
+    Column("written_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("taken_build_id", BigInteger, nullable=True),
+    Column("taken_at", DateTime(timezone=True), nullable=True),
+    Column("withdrawn_at", DateTime(timezone=True), nullable=True),
+    PrimaryKeyConstraint("seed_id", name="cluster_registry_seeds_pkey"),
+    ForeignKeyConstraint(
+        ["taken_build_id"],
+        ["cluster_builds.build_id"],
+        name="cluster_registry_seeds_build_fkey",
+        ondelete="SET NULL",
+    ),
+    CheckConstraint(
+        "taken_at IS NULL OR withdrawn_at IS NULL", name="cluster_registry_seeds_state_check"
+    ),
+    CheckConstraint(
+        "taken_build_id IS NULL OR taken_at IS NOT NULL",
+        name="cluster_registry_seeds_taken_check",
+    ),
+    Index("cluster_registry_seeds_build_idx", "taken_build_id"),
+)
+
 # The weight between two groups of one kind (CRFC-004 §1), written by the clustering build.
 cluster_links = Table(
     "cluster_links",
