@@ -291,6 +291,45 @@ key classified as the seed classifies it (`/work/closelistening/public/docs/wip/
   - prod runs 0055 after 0054, so prod has the dry DB's shape, and the 3 new names are embedded by
     the index build.
 
+**Revision R6 prediction** (plan row 24, public branch `feat/rows-nightly-and-plan-stability`
+from e63cd4e3a; R4 stays the re-measure after Common #126). Database's order, 2026-12-02: a rows
+plan must not depend on when the corpus was imported.
+
+Dated: 2026-12-02T03:55, code at e63cd4e3a, no gate run yet.
+
+- **The change, in `upgrade/rows.py` only:**
+  - an input's hash (`Rows._read`) leaves out `write_set(table)`: the columns whose server default
+    is a clock (`now()`, `current_timestamp` and the like) or that have an `onupdate`, read from the
+    schema module. Dry0066's measure (database, 2026-12-02): content_items 1804 differed only in
+    `created_at`/`updated_at` between gate0063's DB and dry0066's;
+  - a row's plan name (the `inputs` keys, the names under `written_sha256`, and the `meta` of a row
+    with no item) is `<table>:["<natural_id>"]` where the table has a one-column unique constraint
+    on `natural_id`; else the primary key, as now;
+  - receipts are unchanged: whole rows, keyed by the primary key, so undo is untouched.
+- **What it does to 0055:** none of its numbers. Its only `ctx.rows` call is the insert at
+  m0055:199; it reads no row through `ctx.rows`, so every plan row's `inputs` is `{}` before and
+  after. It writes `embeddings` only, which has no `natural_id`, so the written names and
+  `written_sha256` are unchanged; `meta` is the item's natural id already (`Rows.plan`).
+- **Must not move:** `plan`, `plan_sha256` (b5180c59b392 in the shipped outcome), `apply_counts`,
+  `rows_changed_by_table` (`{"embeddings": …}` only), `gating_moves` {}, `verify`, the undo.
+- **Moves:** `code.sha`, `code_digest` (rows.py is in the closure), `measured_at`.
+- **Evidence before the edit:** `test_two_imports_of_one_corpus_give_equal_plans_for_0055` (new,
+  tests/integration/upgrade/test_rows_plan_stable.py) passed at e63cd4e3a while the read-every-row
+  and 0063 cases failed: 0055's plan was already equal across two imports.
+- **Not covered:** the gate on snapshot-prod-20261129 is not re-run for this prediction yet. Two
+  imports that drew other surrogate ids still give other plans: a table with no `natural_id` (an
+  `item_id`-keyed one) is still named by its primary key, and every hashed row still holds its
+  surrogate columns (`item_id`, `source_id`). 0055 reads no row; 0063 reads `sources` and
+  `content_items`, both named by `natural_id` but hashed with their ids; Common's 0066 reads
+  `item_nodes` and other `item_id`-keyed tables. The test's two databases are fresh, so their ids
+  are equal. The write set reads declared defaults only, so it cannot see a column an importer
+  stamps with the clock itself and that has no server default: `cluster_builds.published_at`
+  (importers/corpus_groupings.py:480), `enrichment_builds.published_at` (importers/
+  corpus_enrichments.py:277, 400), `projection_builds.published_at` (projections.py:579, a Python
+  `now`); nor `identity_changes.decision_id` (`gen_random_uuid()`, a surrogate drawn at write). Two
+  imports differ in all four; 0055 reads none of them; whether Common's 0066 reads `cluster_builds`
+  or `enrichment_builds` I did not check. (Added from R6's acceptance row 5.)
+
 ## 5. Acceptance
 
 Fresh reviewer (advisor, 2026-11-29, minutes 5). It read sections 1 to 4, the migration and
@@ -449,6 +488,28 @@ Its findings, not blocking:
 - The release tip d292d0e0's closure digest equals the shipped outcome's (914cdf72ae75): the commits since ff12b84b do not touch the closure.
 - The closure is 543 modules on the tip; section 6 says 529 and 531, older counts.
 - 0063's own outcome will need `applied_before == ["0055_seed_embeddings_from_lance"]`, i.e. gated on a copy with 0055 applied; after both apply, a rows build re-embeds any document whose `type_attrs` text 0063 changed. 0063's record, not this one.
+
+**Revision R6 acceptance** (fresh reviewer: advisor, 2026-12-02, about 15 minutes. It read the record's sections 1 to 5 with the R6 prediction and the section 8 Outcome paragraph, rows.py 100-420, 619-635, 668-723 and 801-846, m0055 whole, tests/integration/upgrade/test_rows_plan_stable.py whole, schema.py's `embeddings` table (905-922) and, by grep, every `natural_id` UniqueConstraint, `server_default`, `onupdate` and DateTime column, corpus_0005_entities.py 60-82, corpus_0024_integrity.py 150-182 and 215-225, importers/corpus_groupings.py 470-485 and 323-324, importers/corpus_enrichments.py 270-280, projections.py 575-585, and the shipped outcome's plan through a script over `upgrade/outcomes/0055_seed_embeddings_from_lance.json`; it ran one read-only catalog query (information_schema.triggers, pg_trigger, information_schema.columns) against five migrated databases in another worktree's test-db container, and no test, gate, import or write.)
+
+Dated: 2026-12-02T04:00
+
+ACCEPTANCE R6: ACCEPT WITH ROWS. The prediction's integers for 0055 are right. 0055's only `ctx.rows` call is `ctx.rows.insert("embeddings", {...}, item=item.item_id)` (m0055:199-211); `_served_item_docs` (m0055:91-95), `_stored` (59-67) and `verify_rows` (239-258) read through `conn`, never `ctx.rows`, so `Rows._read` (rows.py:257-266) and its `_sha`/`write_set` never run for 0055 and `reads` stays `{}` (the shipped outcome: 3,610 plan entries, 0 with a non-empty `inputs`). `Rows.insert` (297-310) reads the after state through `_state`, not `_read`, and calls `_receipt(t, key, None, state, item)`; `_receipt` (380-404) names the plan row through `_meta` with an int `item`, which returns `item_id:<n>` (167-174) before any fallback, and appends `_row_name` to `written`; `_plan_name`'s natural-id branch cannot fire for `embeddings`, which has no `natural_id` column and no UniqueConstraint at all (schema.py:905-922: pk `(kind, object_id, model)`, two CheckConstraints, one Index). Receipts keep `target_key` from `_key_values` (400) and the projected state (401-402, `PROJECTED_RECEIPTS` 183-185), untouched. `plan()` (346-378) maps `item_id:` keys to natural ids and hashes `written`; the shipped plan's 3,610 `meta` values are bare natural ids (0 with an `item_id:` prefix, 0 of the `table:[…]` form), `counts` sum to 703,109 all in `embeddings`, `plan_sha256` b5180c59b392bb79…. `gate_report` (801-846) takes `apply_counts` from the migration's own `counts` (m0055:156-167, 226-229), `rows_changed`/`rows_changed_by_table` from the `Rows` counters (388-389), `verify` from `verify_rows` (718-721) and `gating_moves` from the scoreboard; none touches a changed function. `code_digest` moves (m0055:32 imports `..rows`). So `plan`, `plan_sha256`, `apply_counts`, `rows_changed_by_table`, `gating_moves`, `verify` and the undo cannot move, provided rows 2 and 3 hold. Rows:
+
+1. The new write-set test is red as written and must be fixed before the commit: `assert triggers == []` (test_rows_plan_stable.py:222) meets two triggers every migrated database carries on `corpus.entities`: `entities_canonical_default` (corpus_0005_entities.py:75; no later revision drops it, by grep of `migrations_corpus/versions/`) and the constraint trigger `entities_canonical_is_canonical` (corpus_0024_integrity.py:179, dropped only in its downgrade, line 222). Observed read-only on five migrated test databases: `information_schema.triggers` returns three rows on `entities` (INSERT for canonical_default; INSERT and UPDATE for is_canonical). Neither stamps a clock (one sets `canonical_id := entity_id`, the other only raises), so narrow the assertion to triggers whose function source names a clock function, or allow-list these two by `trigger_name` with the reason, and say which in section 6. Not a 0055 number; a condition because the prediction cites this test as the change's evidence.
+2. Invariants the implementation must keep, each checked by the re-gate in row 5: `_plan_name`'s fallback is byte-equal to `_row_name` (same `json.dumps(..., separators=(",", ":"), default=str)`, rows.py:156-159); the `item` path of `_meta` (173-174) and `plan()`'s `meta(k)` (362-365) still give the bare natural id, not `content_items:["…"]`; `_seen` (263-264, 307) and `target_key` (400) stay primary-key based; `write_set` is evaluated only in `_read` (or at least never raises for any corpus table: the new test walks every table through it).
+3. The re-gate of the commit holding R6: on snapshot-prod-20261129 (`podcast_test_gate0055`) with the current Common pin, final head, `code.dirty` false, EXIT 0, no RowsRefused; against the d7897647b report (sha256 07173362cd66…) it differs only in `code.sha`, `code_digest` and `measured_at`; `plan_sha256` b5180c59b392; `rows_changed_by_table` exactly `{"embeddings": 703109}`; `gating_moves` {}; `applied_before` []; verify ending "384 dims"; the outcome rebuilt from it and its sha256 named in section 8.
+4. Section 7 carries, by name with command and PASS/FAIL line: `test_two_imports_of_one_corpus_give_equal_plans_for_any_row_read` and `..._for_0063` red at e63cd4e3a (the prediction claims it without output) and green at the R6 commit; `..._for_0055` green at both; `test_an_input_is_named_by_its_natural_key_where_its_table_has_one` and `test_the_write_set_is_every_column_the_database_stamps_on_write` green at the R6 commit; `make ci-fast` EXIT 0 on it.
+5. (Applied before the edit, in section 4's R6 Not covered.) "Not covered" adds what the write set cannot see, since it reads declared defaults only: columns an importer stamps with the server clock explicitly and that have no server default, `cluster_builds.published_at` (schema.py:1475; importers/corpus_groupings.py:480 `published_at=func.now()`), `enrichment_builds.published_at` (schema.py:1667; importers/corpus_enrichments.py:277 and 400) and `projection_builds.published_at` (schema.py:1762; projections.py:579 passes a Python `now`); and `identity_changes.decision_id`, `server_default=text("gen_random_uuid()")` (schema.py:739-744), a surrogate drawn at import. Two imports differ in all four; 0055 reads none of them; whether Common's 0066 reads `cluster_builds` or `enrichment_builds` I did not check.
+6. The commit changes `upgrade/rows.py`, the new test and this record; anything else in the PR is outside this acceptance, and any other file in 0055's import closure the PR changes is covered only by row 3's re-gate on the final head.
+
+Its findings, not blocking:
+
+- `_plan_name` runs once per receipt, 703,109 times on the gate (rows.py:393 with the change); a per-call scan of `table.constraints` adds to a gate already at about 30 minutes (section 7). Cache the one-column-natural-id lookup per table name.
+- The test's ILIKE list (test_rows_plan_stable.py:203-207) omits `localtimestamp`, which the `write_set` spec includes; harmless today (every clock default in schema.py is `func.now()`, via `_created_at()`/`_updated_at()` at 88 and 248), but the two lists should be one.
+- `information_schema.triggers` has one row per event, so a trigger on `INSERT OR UPDATE` appears twice; an allow-list belongs on `trigger_name`, or use `pg_trigger` with `NOT tgisinternal`.
+- The `_ITEM` comment (rows.py:162-164) and `_meta`'s docstring (170-171) describe the primary-key fallback; they need the natural-id rule.
+- The prediction's "Dry0066's measure: content_items 1804 differed only in created_at/updated_at" is outside this repo and not verified by me.
+- I ran no test and no gate: the claim that 0055's numbers cannot move rests on the code reading above and holds only if rows 2 and 3 do.
 
 ## 6. Build
 

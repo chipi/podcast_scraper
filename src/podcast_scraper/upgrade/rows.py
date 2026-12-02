@@ -34,11 +34,12 @@ from sqlalchemy import (
     select,
     Table,
     text,
+    UniqueConstraint,
     update,
 )
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection, Engine
-from sqlalchemy.sql import column as sql_column, table as sql_table
+from sqlalchemy.sql import column as sql_column, functions as sql_functions, table as sql_table
 
 from podcast_scraper.db import leases
 from podcast_scraper.db.engines import migrator_engine  # noqa: F401 - re-exported for the CLI
@@ -159,6 +160,63 @@ def _row_name(table: Table, key: Mapping[str, Any]) -> str:
     )
 
 
+_NATURAL = "natural_id"
+_HAS_NATURAL: dict[str, bool] = {}
+
+
+def _has_natural_key(table: Table) -> bool:
+    """Whether the table has a one-column unique constraint on ``natural_id``."""
+    found = _HAS_NATURAL.get(table.fullname)
+    if found is None:
+        found = _HAS_NATURAL[table.fullname] = any(
+            isinstance(c, UniqueConstraint) and [col.name for col in c.columns] == [_NATURAL]
+            for c in table.constraints
+        )
+    return found
+
+
+def _plan_name(table: Table, key: Mapping[str, Any], state: Optional[Mapping[str, Any]]) -> str:
+    """A row's name in the plan: ``<table>:["<natural_id>"]`` where its table has that natural
+    key, so two imports that drew other surrogate ids name it alike; else :func:`_row_name`."""
+    if state is not None and state.get(_NATURAL) is not None and _has_natural_key(table):
+        return f"{table.name}:" + json.dumps([state[_NATURAL]], separators=(",", ":"), default=str)
+    return _row_name(table, key)
+
+
+#: Server-side functions whose value is the moment of the write, not anything the corpus holds.
+CLOCKS = (
+    "now",
+    "current_timestamp",
+    "clock_timestamp",
+    "statement_timestamp",
+    "transaction_timestamp",
+    "localtimestamp",
+)
+_WRITE_SETS: dict[str, frozenset[str]] = {}
+
+
+def _stamped_on_write(column: Any) -> bool:
+    if column.onupdate is not None or column.server_onupdate is not None:
+        return True
+    arg = getattr(column.server_default, "arg", None)
+    if isinstance(arg, sql_functions.FunctionElement):
+        return str(arg.name).lower() in CLOCKS
+    return arg is not None and any(clock in str(arg).lower() for clock in CLOCKS)
+
+
+def write_set(table: Table) -> frozenset[str]:
+    """The columns the database stamps on write (a clock server default, an ``onupdate``), read
+    from the schema: a plan's input hash leaves them out, as two imports of one corpus differ in
+    them and in nothing the corpus holds (dry0066, 2026-12-02). Receipts keep them: undo restores
+    the whole row."""
+    found = _WRITE_SETS.get(table.fullname)
+    if found is None:
+        found = _WRITE_SETS[table.fullname] = frozenset(
+            c.name for c in table.columns if _stamped_on_write(c)
+        )
+    return found
+
+
 #: Prefix of an item's plan key until :meth:`Rows.plan` names it by its natural id; an item deleted
 #: by the run keeps it (``item_id:<id>``).
 _ITEM = "item_id:"
@@ -168,10 +226,11 @@ def _meta(
     table: Table, key: Mapping[str, Any], state: Mapping[str, Any], item: Optional[int] = None
 ) -> str:
     """The plan row a row belongs to: the item the migration named for it (a table with no
-    ``item_id`` column, ``corpus.embeddings``), else the row's own item, else the row itself."""
+    ``item_id`` column, ``corpus.embeddings``), else the row's own item, else the row itself by
+    :func:`_plan_name`."""
     if item is None:
         item = state.get("item_id")
-    return f"{_ITEM}{item}" if isinstance(item, int) else _row_name(table, key)
+    return f"{_ITEM}{item}" if isinstance(item, int) else _plan_name(table, key, state)
 
 
 def _sha(state: Mapping[str, Any]) -> str:
@@ -262,7 +321,10 @@ class Rows:
         # The first read is the input; later reads of the same row see this run's own writes.
         if state is not None and name not in self._seen:
             self._seen.add(name)
-            self.reads.setdefault(_meta(t, key, state, item), {})[name] = _sha(state)
+            stamped = write_set(t)
+            self.reads.setdefault(_meta(t, key, state, item), {})[_plan_name(t, key, state)] = (
+                _sha({k: v for k, v in state.items() if k not in stamped})
+            )
         return state
 
     def get(self, table: str, **key: Any) -> Optional[dict[str, Any]]:
@@ -346,7 +408,8 @@ class Rows:
     def plan(self) -> list[dict[str, Any]]:
         """The run's plan in the outcome hook's shape: one row per item it read or wrote, keyed by
         the item's natural id (the row scoreboard's key), with the receipts per table (``counts``),
-        the sha256 of each row read (``inputs``) and the sha256 of the sorted keys of the rows
+        the sha256 of each row read less its :func:`write_set`, under its :func:`_plan_name`
+        (``inputs``), and the sha256 of the sorted plan names of the rows
         written (``written_sha256``): two plans that write the same number of rows for an item but
         not the same rows differ in ``written_sha256`` alone. (Not ``keys``: a field named for a
         key holding 64 hex characters is gitleaks' generic-api-key, in every report and outcome.)"""
@@ -390,7 +453,7 @@ class Rows:
         meta = _meta(table, key, before or after or {}, item)
         counts = self.writes.setdefault(meta, {})
         counts[table.name] = counts.get(table.name, 0) + 1
-        self.written.setdefault(meta, []).append(_row_name(table, key))
+        self.written.setdefault(meta, []).append(_plan_name(table, key, before or after))
         self.conn.execute(
             insert(migration_receipts).values(
                 migration_id=self._migration_id,

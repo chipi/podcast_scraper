@@ -348,8 +348,9 @@ def test_a_dry_run_leaves_every_corpus_table_as_it_was(
     assert by_meta[one]["counts"] == {"content_items": 1}
     assert by_meta[two]["counts"] == {"news_recheck": 1}
     assert by_meta[three]["counts"] == {"news_recheck": 1}
-    # Item 2's row was read and left as it was: an input, no receipt.
-    assert set(by_meta[two]["inputs"]) == {f"content_items:[{items['2']}]"}
+    # Item 2's row was read and left as it was: an input, no receipt. content_items has a
+    # natural key and is named by it; news_recheck has none and keeps its primary key.
+    assert set(by_meta[two]["inputs"]) == {'content_items:["item:2"]'}
     assert set(by_meta[three]["inputs"]) == {f"news_recheck:[{items['3']}]"}
 
 
