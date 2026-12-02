@@ -526,15 +526,29 @@ __all__ = [
 ]
 
 
-def seed_enrichment_inputs(conn: Connection, *, schema_version: str = "1.0") -> dict[str, int]:
+@dataclass(frozen=True)
+class InputsSeeded:
+    """What :func:`seed_enrichment_inputs` wrote: the entries by enricher, and for each map it
+    overwrote, the build that map named."""
+
+    written: dict[str, int]
+    overwritten: dict[str, Any]
+
+
+def seed_enrichment_inputs(
+    conn: Connection, *, schema_version: str = "1.0", replace: bool = False
+) -> InputsSeeded:
     """Write the inputs map of each published build with episode outputs whose map is absent or
     names another build (a build imported from files): for each of its items, the fingerprint
     ``staleness.item_input_fingerprint`` computes from the rows, as the staleness gate does, with
     the build's enricher version and ``schema_version`` (the executor's
     ``enricher_schema_version``). So the first run over rows re-runs only the episodes whose
-    inputs changed. Run it after the GI and KG rows are imported: the fingerprint covers both.
-    An item with neither gets the fingerprint of that empty input. Returns the entries written
-    by enricher."""
+    inputs changed. Run it once, after the last step that changes the GI or KG rows: the
+    fingerprint covers both. An item with neither gets the fingerprint of that empty input.
+
+    A map already written for the published build is left, as re-seeding it would mark a real
+    input change current; ``replace`` overwrites it too, for a cut-over retry after an earlier
+    seed (database, 2026-12-02: 0066 re-keys topic ids inside the KG)."""
     from podcast_scraper.db.schema import corpus_meta, enrichment_builds, enrichment_outputs
     from podcast_scraper.enrichment.staleness import item_input_fingerprint
 
@@ -544,12 +558,12 @@ def seed_enrichment_inputs(conn: Connection, *, schema_version: str = "1.0") -> 
         .where(b.state == "published")
         .order_by(b.enricher_id)
     ).all()
-    seeded: dict[str, int] = {}
+    seeded = InputsSeeded({}, {})
     for enricher_id, build_id, version in builds:
         stored = conn.execute(
             select(corpus_meta.c.value).where(corpus_meta.c.key == inputs_key(enricher_id))
         ).scalar_one_or_none()
-        if isinstance(stored, dict) and stored.get("build_id") == build_id:
+        if isinstance(stored, dict) and stored.get("build_id") == build_id and not replace:
             continue
         items = conn.execute(
             select(c.item_id, c.natural_id)
@@ -567,7 +581,11 @@ def seed_enrichment_inputs(conn: Connection, *, schema_version: str = "1.0") -> 
                 "schema_version": schema_version,
             }
         _put_inputs(conn, enricher_id, {"build_id": build_id, "fingerprints": fingerprints})
-        seeded[enricher_id] = len(fingerprints)
+        seeded.written[enricher_id] = len(fingerprints)
+        if stored is not None:
+            seeded.overwritten[enricher_id] = (
+                stored.get("build_id") if isinstance(stored, dict) else None
+            )
         logger.info(
             "enrichment rows: seeded the inputs of %s: %d items", enricher_id, len(fingerprints)
         )

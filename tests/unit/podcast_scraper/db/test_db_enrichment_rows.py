@@ -548,7 +548,7 @@ def test_the_seed_records_the_inputs_of_each_published_build_from_the_rows(
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
         seeded = enrichment_rows.seed_enrichment_inputs(db, schema_version="1.0")
-    assert seeded == {"episode_note": 1}
+    assert seeded == enrichment_rows.InputsSeeded({"episode_note": 1}, {})
     build = _published_build(conn, "episode_note")
     assert bundle.item_id is not None
     entry = {**_ENTRY, "input_fingerprint": item_input_fingerprint(bundle.item_id)}
@@ -556,7 +556,9 @@ def test_the_seed_records_the_inputs_of_each_published_build_from_the_rows(
     assert _decide(executor, note, bundle) == (False, "inputs_unchanged")
     # A second seed leaves a map already written for the published build.
     with engine.begin() as db:
-        assert enrichment_rows.seed_enrichment_inputs(db, schema_version="1.0") == {}
+        assert enrichment_rows.seed_enrichment_inputs(
+            db, schema_version="1.0"
+        ) == enrichment_rows.InputsSeeded({}, {})
     engine.dispose()
 
     _write(
@@ -796,7 +798,9 @@ def test_the_seed_gives_an_item_with_neither_gi_nor_kg_its_fingerprint_and_it_st
     _imported(url, tmp_path)
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        assert enrichment_rows.seed_enrichment_inputs(db) == {"episode_note": 1}
+        assert enrichment_rows.seed_enrichment_inputs(db) == enrichment_rows.InputsSeeded(
+            {"episode_note": 1}, {}
+        )
     engine.dispose()
     note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
     executor = _build_executor(tmp_path, enrichers=[note])
@@ -1130,3 +1134,48 @@ def test_a_seed_taken_in_a_groupings_publish_that_fails_is_pending_again(
             ).all() == [("s-1", True, None)]
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("replace", [False, True], ids=["default", "replace"])
+def test_a_reseed_after_the_kg_rows_change_keeps_the_old_map_unless_it_replaces_it(
+    over_rows: None, url: str, conn: Connection, tmp_path: Path, replace: bool  # noqa: F811
+) -> None:
+    """Database, 2026-12-02: a cut-over retry after an earlier seed (0066 re-keys topic ids inside
+    the KG the fingerprint hashes) re-seeds with ``replace``. The default leaves a map already
+    written for the published build, so a real input change is never marked current."""
+    from podcast_scraper.enrichment.paths import discover_episode_bundles
+    from podcast_scraper.enrichment.staleness import item_input_fingerprint
+
+    _corpus(tmp_path)
+    _episode_output(tmp_path, 1)
+    _imported(url, tmp_path)
+    note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
+    executor = _build_executor(tmp_path, enrichers=[note])
+    [bundle] = discover_episode_bundles(tmp_path)
+    assert bundle.item_id is not None
+    engine = create_engine(normalize_url(url))
+    with engine.begin() as db:
+        enrichment_rows.seed_enrichment_inputs(db)
+    before = item_input_fingerprint(bundle.item_id)
+    _write(
+        url,
+        "UPDATE corpus.item_nodes SET props = props || '{\"re_keyed\": true}' WHERE item_id = :i",
+        i=bundle.item_id,
+    )
+    after = item_input_fingerprint(bundle.item_id)
+    assert after != before
+
+    with engine.begin() as db:
+        seeded = enrichment_rows.seed_enrichment_inputs(db, replace=replace)
+    engine.dispose()
+    build = _published_build(conn, "episode_note")
+    stored = _meta(conn, _INPUTS)
+    assert stored["build_id"] == build
+    if replace:
+        assert seeded == enrichment_rows.InputsSeeded({"episode_note": 1}, {"episode_note": build})
+        assert stored["fingerprints"]["ep-1"]["input_fingerprint"] == after
+        assert _decide(executor, note, bundle) == (False, "inputs_unchanged")
+    else:
+        assert seeded == enrichment_rows.InputsSeeded({}, {})
+        assert stored["fingerprints"]["ep-1"]["input_fingerprint"] == before
+        assert _decide(executor, note, bundle) == (True, "inputs_changed")

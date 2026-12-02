@@ -231,7 +231,7 @@ def test_after_the_seed_the_first_nightly_over_rows_re_runs_only_a_changed_episo
             ).scalar_one()
             seeded = seed_enrichment_inputs(conn)
         before = {k: v for k, v in _built(["insight_density"]).items()}
-        assert seeded["insight_density"] == len(before) > 1
+        assert seeded.written["insight_density"] == len(before) > 1
 
         manifest = EnricherManifest(
             id="insight_density",

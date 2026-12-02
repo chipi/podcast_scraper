@@ -34,14 +34,17 @@ import-corpus | import-assets | seed-enrichment-inputs | build-projections | che
   so a binary left behind is a broken image, not a warning. An image whose slug has no entity,
   and no single merge target of its kind, is listed as SKIPPED (no surface can show it) and does
   not change the exit.
-- ``seed-enrichment-inputs [--schema-version V] [--dry-run]``: write, beside each published
-  enrichment build whose inputs map is absent or names another build, the input fingerprint of
-  each of its items computed from the rows as the staleness gate computes it
+- ``seed-enrichment-inputs [--schema-version V] [--replace] [--dry-run]``: write, beside each
+  published enrichment build whose inputs map is absent or names another build, the input
+  fingerprint of each of its items computed from the rows as the staleness gate computes it
   (``enrichment_rows.seed_enrichment_inputs``), holding the ``corpus`` lease exclusive. The
-  cut-over runs it after every import (the fingerprint covers the GI and KG rows), so the first
-  nightly over rows re-runs only the episodes whose inputs changed. Prints the items seeded per
-  enricher; ``--dry-run`` rolls back. ``--schema-version`` is the executor's
-  ``enricher_schema_version`` (default ``1.0``).
+  cut-over runs it after every rows migration and the index, once, last before the first nightly
+  (the fingerprint covers the GI and KG rows those steps change), so the first nightly over rows
+  re-runs only the episodes whose inputs changed. ``--replace`` also overwrites a map already
+  written for the published build: for a cut-over retry after an earlier seed only, as in normal
+  operation it would mark real input changes current. Prints the items seeded per enricher and
+  each map overwritten with the build it named; ``--dry-run`` rolls back. ``--schema-version`` is
+  the executor's ``enricher_schema_version`` (default ``1.0``).
 - ``build-projections [--dry-run]``: build and publish one projections build
   (``db.projections.build``, its leases taken), and print its id and counts. ``--dry-run`` builds
   it in a transaction rolled back, with no lease (the cut-over runs with every writer stopped).
@@ -138,6 +141,12 @@ def parse_db_argv(argv: Sequence[str]) -> argparse.Namespace:
         help="Record the rows input fingerprints of each published enrichment build",
     )
     seed.add_argument("--schema-version", default="1.0", help="The executor's schema version.")
+    seed.add_argument(
+        "--replace",
+        action="store_true",
+        help="Also overwrite a map already written for the published build. For a cut-over retry"
+        " after an earlier seed only: in normal operation it marks real input changes current.",
+    )
     seed.add_argument("--dry-run", action="store_true", help="Roll the transaction back.")
     projections = sub.add_parser(
         "build-projections", help="Build and publish one projections build (CRFC-005 §5)"
@@ -424,7 +433,9 @@ def _seed_enrichment_inputs(args: argparse.Namespace, log: logging.Logger) -> in
         try:
             with leases.kept_alive(engine, holder, held), engine.connect() as conn:
                 tx = conn.begin()
-                seeded = seed_enrichment_inputs(conn, schema_version=args.schema_version)
+                seeded = seed_enrichment_inputs(
+                    conn, schema_version=args.schema_version, replace=args.replace
+                )
                 leases.heartbeat(conn, holder, held)
                 if args.dry_run:
                     tx.rollback()
@@ -434,9 +445,13 @@ def _seed_enrichment_inputs(args: argparse.Namespace, log: logging.Logger) -> in
             leases.release(engine, holder)
     finally:
         engine.dispose()
-    verb = "would seed" if args.dry_run else "seeded"
-    named = ", ".join(f"{eid} {seeded[eid]}" for eid in sorted(seeded)) or "nothing"
-    print(f"enrichment inputs: {verb} {named}")
+    verb, over = ("would seed", "would overwrite") if args.dry_run else ("seeded", "overwrote")
+    named = []
+    for eid in sorted(seeded.written):
+        old = seeded.overwritten.get(eid)
+        note = f" ({over} its map of build {old})" if old is not None else ""
+        named.append(f"{eid} {seeded.written[eid]}{note}")
+    print(f"enrichment inputs: {verb} {', '.join(named) or 'nothing'}")
     return 0
 
 
