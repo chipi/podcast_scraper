@@ -136,14 +136,17 @@ class _Held:
             return self._value if self._read_key == self._key() else None
 
     def _start(self, key: Any) -> Future[None]:
+        # Called under ``_lock``, which ``_refresh`` takes before it clears ``_pending``. Held only
+        # once the thread started: a thread that cannot start leaves no Future nothing resolves.
         if self._pending is None:
-            self._pending = Future()
+            pending: Future[None] = Future()
             threading.Thread(
                 target=self._refresh,
-                args=(self._pending, key),
+                args=(pending, key),
                 name=f"health-{self._name}",
                 daemon=True,
             ).start()
+            self._pending = pending
         return self._pending
 
     def _refresh(self, pending: Future[None], key: Any) -> None:
@@ -376,6 +379,16 @@ async def health(
             "content_types": content_types,
         }
     )
+
+
+@router.get("/health/ready")
+async def health_ready() -> dict[str, Any]:
+    """The ``flotilla.health/1`` body (plan row 37): each component as its background probe last
+    read it and each capability's readiness. Always 200 with the body (H7); no IO on the call."""
+    from podcast_scraper import build_info
+    from podcast_scraper.health_contract import health_body
+
+    return health_body(build_info.image_release() or build_info.deploy_release() or __version__)
 
 
 def _content_types(corpus_dir: Path | None) -> list[str]:

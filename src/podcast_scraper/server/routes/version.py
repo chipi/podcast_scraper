@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request
-from sqlalchemy import create_engine, Engine, text
+from sqlalchemy import create_engine, Engine
 
 from podcast_scraper import build_info
 from podcast_scraper.corpus_version import assess_corpus_version_compat, corpus_code_version
@@ -38,8 +38,15 @@ CACHE_SECONDS = 5.0
 
 
 def _database_snapshot() -> dict[str, Any]:
-    """Everything admins see about the database; the public block is a subset of it."""
-    from podcast_scraper.db import engines, migrate
+    """Everything admins see about the database; the public block is a subset of it.
+
+    The revision block is the ``database`` health probe's last read (``db.health_probe``, every
+    10 s), so a ``/metrics`` scrape reads nothing; before its first read, or in a process that runs
+    no probe, it is read here with plain SELECTs. Alembic's ``MigrationContext`` is not used: it
+    logged two INFO lines per call, and a scrape a minute made one call.
+    """
+    from podcast_scraper.db import engines
+    from podcast_scraper.db.health_probe import latest_schema_state, schema_state
     from podcast_scraper.db.settings import DatabaseSettings, is_configured
 
     if not (engines.engines_open() or is_configured()):
@@ -49,47 +56,24 @@ def _database_snapshot() -> dict[str, Any]:
     try:
         settings = engines.current_settings() or DatabaseSettings.from_env()
         out["plane"] = settings.plane
+        held = latest_schema_state()
+        if held is not None and held.get("plane") == settings.plane:
+            out.update({k: v for k, v in held.items() if k != "plane"})
+            return out
         if engines.engines_open():
             engine = engines.ro_engine()
         else:
             scratch = engine = create_engine(
                 settings.ro_url, connect_args=engines.app_connect_args(settings, read_only=True)
             )
-        head = migrate.head_revision()
         with engines.read_connection(engine) as conn:
-            current = migrate.current_revision(conn, settings.plane)
-            server_version = conn.execute(text("SHOW server_version")).scalar()
-        out.update(
-            current_revision=current,
-            head_revision=head,
-            server_version=server_version,
-            schema_at_head=current == head,
-        )
+            out.update(schema_state(conn, settings.plane))
     except Exception as exc:  # noqa: BLE001 — an unreachable database is a null, not a 500
         logger.warning("version: database probe failed: %s", exc)
     finally:
         if scratch is not None:
             scratch.dispose()
     return out
-
-
-def _held_database(st: Any) -> dict[str, Any]:
-    """The database block, probed once and kept for the process (:func:`prime_database_snapshot`
-    at startup). The revision only moves by a migration, which a deploy runs before it restarts
-    the apis; probing per snapshot ran alembic's ``MigrationContext`` on every ``/metrics`` scrape,
-    two INFO lines a minute per api. A probe that failed is not kept: the next snapshot retries."""
-    held: dict[str, Any] | None = getattr(st, "_database_held", None)
-    if held is not None:
-        return held
-    probed = _database_snapshot()
-    if not probed["configured"] or probed["schema_at_head"] is not None:
-        st._database_held = probed
-    return probed
-
-
-def prime_database_snapshot(app: Any) -> None:
-    """Probe the database block at startup, so no request or scrape pays for it."""
-    _held_database(app.state)
 
 
 def _corpus_snapshot(st: Any) -> dict[str, Any]:
@@ -121,7 +105,7 @@ def snapshot(app: Any) -> dict[str, Any]:
         "release": build_info.deploy_release(),
         "image_release": build_info.image_release(),
         "api": api,
-        "database": _held_database(st),
+        "database": _database_snapshot(),
         "corpus": _corpus_snapshot(st),
         "modules": extension_versions(),
     }
@@ -240,10 +224,4 @@ def install_version_metrics(app: Any) -> bool:
     return True
 
 
-__all__ = [
-    "install_version_metrics",
-    "prime_database_snapshot",
-    "router",
-    "snapshot",
-    "version_response",
-]
+__all__ = ["install_version_metrics", "router", "snapshot", "version_response"]

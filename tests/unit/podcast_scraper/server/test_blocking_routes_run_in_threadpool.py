@@ -26,6 +26,7 @@ def test_a_blocking_route_is_not_a_coroutine(handler) -> None:
 #: container).
 _KEEP_ASYNC = {
     ("health.py", "health"),
+    ("health.py", "health_ready"),
     ("internal_mcp.py", "verify"),
     ("mcp_oauth.py", "authorization_server_metadata"),
     ("app_comms.py", "vapid_key"),

@@ -117,26 +117,44 @@ def test_health_answers_while_the_corpus_engine_hangs(
     assert body["content_types"] == ["podcast_episode", "news_article"]
 
 
-def test_the_schema_revision_is_probed_once_not_per_scrape(
+def test_a_scrape_reads_the_schema_revision_from_the_probe(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """``MigrationContext`` logs two INFO lines each time; a ``/metrics`` scrape a minute ran it
-    (prod, 2026-12-02: ``GET /metrics`` from Alloy, about 360 lines per 3 h per api)."""
-    from podcast_scraper.db import migrate
+    """``MigrationContext`` logs two INFO lines each time it is configured, and a ``/metrics``
+    scrape a minute configured it (prod, 2026-12-02: ``GET /metrics`` from Alloy, about 360 lines
+    per 3 h per api). A snapshot now serves the database probe's last read: no statement, no
+    ``MigrationContext``."""
+    from alembic.runtime.migration import MigrationContext
+
+    from podcast_scraper import health_contract
     from podcast_scraper.server.routes import version as route
 
-    calls: List[str] = []
-    real = migrate.current_revision
+    configured: List[int] = []
+    real = MigrationContext.configure.__func__  # type: ignore[attr-defined]
 
-    def counting(conn: Any, plane: str) -> Any:
-        calls.append(plane)
-        return real(conn, plane)
+    def counting(cls: Any, *args: Any, **kwargs: Any) -> Any:
+        configured.append(1)
+        return real(cls, *args, **kwargs)
 
-    monkeypatch.setattr(migrate, "current_revision", counting)
+    monkeypatch.setattr(MigrationContext, "configure", classmethod(counting))
     monkeypatch.setattr(route, "CACHE_SECONDS", 0.0)
+    here = threading.get_ident()
+    mine: List[str] = []
+
+    def record(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        if threading.get_ident() == here:
+            mine.append(statement)
+
     app = create_app(tmp_path, static_dir=False)
     with TestClient(app):
-        assert len(calls) == 1  # at startup
-        for _ in range(3):
-            assert route.snapshot(app)["database"]["schema_at_head"] is True
-    assert len(calls) == 1
+        probe = health_contract.component("database")
+        assert probe is not None
+        probe.probe_once()
+        event.listen(Engine, "before_cursor_execute", record)
+        try:
+            for _ in range(3):
+                assert route.snapshot(app)["database"]["schema_at_head"] is True
+        finally:
+            event.remove(Engine, "before_cursor_execute", record)
+    assert mine == []
+    assert configured == []
