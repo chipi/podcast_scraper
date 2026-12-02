@@ -50,10 +50,9 @@ def test_each_corpus_wide_document_is_its_keys_row_and_reads_back_in_one_stateme
 def test_the_naming_coverage_hooks_file_is_imported_from_where_the_hook_writes_it(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
-    """Common's naming-coverage hook writes ``SNAPSHOT_RELPATH``,
-    ``.podcast_scraper/naming_coverage.json``
-    (closelistening_common.stages.quality.naming_coverage), as every prod snapshot holds it; the
-    importer read the corpus root's and wrote no row."""
+    """Common's naming-coverage hook (its quality stage) writes ``SNAPSHOT_RELPATH``,
+    ``.podcast_scraper/naming_coverage.json``, as every prod snapshot holds it; the importer read
+    the corpus root's and wrote no row."""
     coverage = {"episodes": 3, "named": 2}
     (tmp_path / ".podcast_scraper").mkdir()
     (tmp_path / ".podcast_scraper" / "naming_coverage.json").write_text(
