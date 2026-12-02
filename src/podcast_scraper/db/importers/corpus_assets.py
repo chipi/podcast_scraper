@@ -17,6 +17,13 @@ one that has no image of its own; otherwise it is skipped and listed (no surface
 image with no owner). A reference to a missing file and an unreadable sidecar are refused and
 listed. A person image's or org logo's sidecar (licence, artist) is stored in ``attrs``, not
 copied: the corpus dir's files are not served after the cut-over.
+
+An episode's audio reference (``<transcript>.audioref.json`` beside its transcript, plan row 24)
+is ``item``/``audioref``, in the ``audioref/`` store, named by the item's natural key
+(:func:`audioref_path`) so two imports of one corpus name it alike. That store exists only under
+the assets root: with none set, no reference registers. A reference beside no item's transcript is
+skipped and listed. :func:`write_audioref` is the write API a run's writer calls instead of
+writing the file into the corpus.
 """
 
 from __future__ import annotations
@@ -30,7 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator, Optional, Sequence
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection
 
@@ -64,6 +71,9 @@ _ENTITY_STORES = (
     ("enrichments/person_images", ".image.json", "person", "photo"),
     ("enrichments/org_logos", ".meta.json", "org", "logo"),
 )
+#: The audio references' store under the assets root, and their suffix in the corpus.
+AUDIOREF_STORE = "audioref"
+AUDIOREF_SUFFIX = ".audioref.json"
 _ART_ATTRS = (
     ("source", sources, "feed_image_local_relpath"),
     ("item", content_items, "episode_image_local_relpath"),
@@ -81,6 +91,7 @@ class AssetsWritten:
     sources_linked: int = 0
     items_linked: int = 0
     merged: int = 0
+    audiorefs: int = 0
     skipped: list[tuple[str, str]] = field(default_factory=list)
     refused: list[tuple[str, str]] = field(default_factory=list)
 
@@ -115,10 +126,16 @@ def asset_file(corpus_root: Path, path: str) -> Optional[str]:
     if norm.startswith("/"):
         return None
     store, _, rest = norm.partition("/")
+    placed = assets_root()
+    if store == AUDIOREF_STORE:
+        if placed is None or not rest:
+            return None
+        base = placed / store
+        target = safe_relpath_under_corpus_root(base, rest)
+        return target if target and resolves_under_root(target, base) else None
     corpus_prefix = next((k for k, v in STORES.items() if v == store), None)
     if corpus_prefix is None or not rest:
         return None
-    placed = assets_root()
     base = placed / store if placed is not None else Path(corpus_root) / corpus_prefix
     target = safe_relpath_under_corpus_root(base, rest)
     if not target or not resolves_under_root(target, base):
@@ -133,6 +150,24 @@ def _binaries(corpus_root: Path) -> Iterator[Path]:
             yield from sorted(
                 p for p in corpus_rglob(base, "*") if p.is_file() and not p.name.endswith(".json")
             )
+
+
+class AssetsRootUnset(RuntimeError):
+    """An asset that lives only under the assets root was written with none set."""
+
+
+def audioref_path(natural_id: str) -> str:
+    """The assets-root path of the audio reference of the item ``natural_id``: its sha256, so any
+    natural id (a URL, a guid with slashes) names one file, the same in every database."""
+    digest = hashlib.sha256(natural_id.encode("utf-8")).hexdigest()
+    return f"{AUDIOREF_STORE}/{digest[:2]}/{digest}{AUDIOREF_SUFFIX}"
+
+
+def _place(src_bytes: bytes, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    partial = dst.with_name(f".{dst.name}.partial")
+    partial.write_bytes(src_bytes)
+    os.replace(partial, dst)
 
 
 def copy_binaries(
@@ -180,6 +215,77 @@ def _register(
         .returning(assets.c.asset_id)
     ).scalar_one()
     return int(asset_id)
+
+
+#: An owner kind's table, its id column and its natural key column.
+_OWNERS = {
+    "source": (sources, sources.c.source_id, sources.c.natural_id),
+    "item": (content_items, content_items.c.item_id, content_items.c.natural_id),
+    "entity": (entities, entities.c.entity_id, entities.c.natural_id),
+}
+
+
+def register_stored_file(
+    conn: Connection,
+    owner_kind: str,
+    owner: str,
+    role: str,
+    path: str,
+    attrs: Optional[dict[str, Any]] = None,
+    *,
+    dry_run: bool = False,
+    root: Optional[Path] = None,
+) -> int:
+    """Register a file already stored under the assets root as the ``corpus.assets`` row of
+    ``(owner_kind, owner, role)``, ``owner`` being the owner's natural key, in ``conn``'s
+    transaction; a second registration replaces the row's path and attrs. Returns its id (plan
+    row 24, item 7: a run's writer stores the file and calls this). ``path`` is relative to the
+    assets root, in one of its stores. Raises :class:`AssetsRootUnset` with no
+    ``PODCAST_ASSETS_ROOT``, :class:`ValueError` for a path outside the stores,
+    :class:`FileNotFoundError` when no file is stored there (not checked in a ``dry_run``, which
+    stores nothing) and :class:`LookupError` for an owner with no row. ``root`` is the assets
+    root when it is not the configured one (an import's)."""
+    placed = root if root is not None else assets_root()
+    if placed is None:
+        raise AssetsRootUnset("a stored file is under PODCAST_ASSETS_ROOT; it is unset")
+    norm = (path or "").strip()
+    store, _, rest = norm.partition("/")
+    stores = set(STORES.values()) | {AUDIOREF_STORE}
+    if norm.startswith("/") or store not in stores or not rest or ".." in norm.split("/"):
+        raise ValueError(f"{path!r} is in no store under the assets root")
+    target = safe_relpath_under_corpus_root(placed / store, rest)
+    if not target or not resolves_under_root(target, placed / store):
+        raise ValueError(f"{path!r} resolves outside its store")
+    if not dry_run and not os.path.isfile(target):
+        raise FileNotFoundError(f"no file stored at {path}")
+    if owner_kind not in _OWNERS:
+        raise ValueError(f"no owner kind {owner_kind!r}")
+    _table, id_col, key_col = _OWNERS[owner_kind]
+    owner_id = conn.execute(select(id_col).where(key_col == owner)).scalar_one_or_none()
+    if owner_id is None:
+        raise LookupError(f"no {owner_kind} {owner}")
+    return _register(conn, owner_kind, int(owner_id), role, norm, dict(attrs or {}))
+
+
+def deregister_stored_file(conn: Connection, owner_kind: str, owner: str, role: str) -> int:
+    """Delete the ``corpus.assets`` row of ``(owner_kind, owner, role)``, ``owner`` being the
+    owner's natural key, in ``conn``'s transaction; returns how many rows went (0 or 1). A refresh
+    that turns a person photo or an org logo into a skip lists it (plan row 24, item 7). The file
+    stays under the assets root: nothing serves an unreferenced file. No row, or no owner row, is
+    a no-op (the image may never have been registered). Raises :class:`ValueError` for an
+    unknown owner kind."""
+    if owner_kind not in _OWNERS:
+        raise ValueError(f"no owner kind {owner_kind!r}")
+    _table, id_col, key_col = _OWNERS[owner_kind]
+    return int(
+        conn.execute(
+            delete(assets).where(
+                assets.c.owner_kind == owner_kind,
+                assets.c.owner_id == select(id_col).where(key_col == owner).scalar_subquery(),
+                assets.c.role == role,
+            )
+        ).rowcount
+    )
 
 
 def _link_artwork(conn: Connection, owner_kind: str, owner_id: int, path: str) -> None:
@@ -384,4 +490,91 @@ def import_assets(
         held = copy_binaries(corpus_root, assets_root, written, dry_run=dry_run)
     _register_artwork(conn, held, written)
     _register_entity_images(conn, corpus_root, held, written)
+    if assets_root is not None:
+        _import_audiorefs(conn, corpus_root, assets_root, written, dry_run=dry_run)
     return written
+
+
+def _audioref_owners(conn: Connection, corpus_root: Path) -> dict[Path, tuple[int, str]]:
+    """Each item's audio reference file, where its transcript is (import-corpus's own
+    resolution, ``_transcripts_of``), to the item's id and natural id. An item whose metadata
+    cannot be read or whose transcript path is refused has none."""
+    from podcast_scraper.db.corpus_keys import is_news
+    from podcast_scraper.db.importers.corpus_documents import DocumentRefused
+    from podcast_scraper.db.importers.corpus_items import _Member, _transcripts_of
+
+    owners: dict[Path, tuple[int, str]] = {}
+    rows = conn.execute(
+        select(
+            content_items.c.item_id,
+            content_items.c.natural_id,
+            content_items.c.type_attrs["metadata_relative_path"].astext,
+        ).order_by(content_items.c.item_id)
+    ).all()
+    for item_id, natural_id, relpath in rows:
+        target = safe_relpath_under_corpus_root(corpus_root, relpath or "")
+        if not target:
+            continue
+        try:
+            doc = json.loads(Path(target).read_text(encoding="utf-8"))
+            if not isinstance(doc, dict) or is_news(doc):
+                continue
+            directory, base = _transcripts_of(_Member(relpath, Path(target), doc))
+        except (OSError, ValueError, DocumentRefused):
+            continue
+        ref = directory / (base.removesuffix(".adfree") + AUDIOREF_SUFFIX)
+        owners[Path(os.path.normpath(ref))] = (int(item_id), str(natural_id))
+    return owners
+
+
+def _import_audiorefs(
+    conn: Connection,
+    corpus_root: Path,
+    placed: Path,
+    written: AssetsWritten,
+    *,
+    dry_run: bool,
+) -> None:
+    owners = _audioref_owners(conn, corpus_root)
+    for src in sorted(corpus_rglob(corpus_root, f"*{AUDIOREF_SUFFIX}")):
+        relpath = src.relative_to(corpus_root).as_posix()
+        owner = owners.get(Path(os.path.normpath(src)))
+        if owner is None:
+            written.skipped.append((relpath, "beside no item's transcript"))
+            continue
+        _item_id, natural_id = owner
+        path = audioref_path(natural_id)
+        dst = placed / path
+        if dst.exists():
+            if not _same_file(src, dst):
+                written.refused.append((relpath, f"{dst} exists with other content"))
+                continue
+            written.present += 1
+        else:
+            written.copied += 1
+            if not dry_run:
+                _place(src.read_bytes(), dst)
+        register_stored_file(
+            conn, "item", natural_id, "audioref", path, dry_run=dry_run, root=placed
+        )
+        written.rows += 1
+        written.audiorefs += 1
+
+
+def write_audioref(conn: Connection, item_id: int, body: Any) -> str:
+    """Store ``body`` (the reference's JSON) as the item's audio reference: the file under the
+    assets root, replaced atomically, and its ``item``/``audioref`` row in ``conn``'s transaction.
+    Returns the asset path. Raises :class:`AssetsRootUnset` with no ``PODCAST_ASSETS_ROOT`` and
+    :class:`LookupError` for an item that does not exist."""
+    placed = assets_root()
+    if placed is None:
+        raise AssetsRootUnset("an audio reference is stored under PODCAST_ASSETS_ROOT; it is unset")
+    natural_id = conn.execute(
+        select(content_items.c.natural_id).where(content_items.c.item_id == item_id)
+    ).scalar_one_or_none()
+    if natural_id is None:
+        raise LookupError(f"no item {item_id}")
+    path = audioref_path(str(natural_id))
+    _place(json.dumps(body).encode("utf-8"), placed / path)
+    _register(conn, "item", item_id, "audioref", path, {})
+    return path

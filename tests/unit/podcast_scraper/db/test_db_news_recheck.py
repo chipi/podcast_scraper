@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -316,3 +317,46 @@ def test_withdrawing_a_sources_last_served_item_keeps_its_columns(
     )
     assert rows.withdraw(conn, only) is True
     assert _source_columns(conn, source_id) == ("Desk", "en")
+
+
+def test_a_withdrawal_keeps_the_feed_attributes_the_items_kg_wrote_on_its_source(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 24, item 11: the source's feed title, transport and URL come from its items' KG
+    (``corpus_kg.import_kg``), not their ``source_attrs``, so the merge a withdrawal runs keeps
+    them while it rebuilds the columns the items state."""
+    source_id = _news_source(conn)
+    _item(
+        conn,
+        source_id,
+        "old",
+        content_type="news_article",
+        served=1,
+        published_at=NOW - timedelta(days=2),
+        source_attrs={"title": "Old desk", "language": "en"},
+    )
+    newest = _item(
+        conn,
+        source_id,
+        "new",
+        content_type="news_article",
+        served=1,
+        published_at=NOW,
+        source_attrs={"title": "New desk", "language": "de"},
+    )
+    feed = {"feed_title": "Desk feed", "feed_url": "https://desk.test/feed", "transport": "rss"}
+    conn.execute(
+        text(
+            "UPDATE corpus.sources SET title = 'New desk', language = 'de',"
+            " type_attrs = CAST(:t AS jsonb) WHERE source_id = :s"
+        ),
+        {"s": source_id, "t": json.dumps(feed)},
+    )
+    assert rows.withdraw(conn, newest) is True
+    assert _source_columns(conn, source_id) == ("Old desk", "en")
+    assert (
+        conn.execute(
+            text("SELECT type_attrs FROM corpus.sources WHERE source_id = :s"), {"s": source_id}
+        ).scalar_one()
+        == feed
+    )

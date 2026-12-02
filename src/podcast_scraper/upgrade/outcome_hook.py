@@ -347,8 +347,10 @@ def deltas(
 
 
 def _inputs_only(entry: Dict[str, Any]) -> bool:
-    """A plan-diff entry for an episode both plans hold whose only differing field is ``inputs``."""
-    return entry.get("kind") == "differs" and list(entry.get("fields") or []) == ["inputs"]
+    """A plan-diff entry for an episode both plans hold whose only differing field is ``inputs``
+    (``inputs_sha256`` on rows, whose plan rows hash the per-key map)."""
+    fields = list(entry.get("fields") or [])
+    return entry.get("kind") == "differs" and fields in (["inputs"], ["inputs_sha256"])
 
 
 def compare(

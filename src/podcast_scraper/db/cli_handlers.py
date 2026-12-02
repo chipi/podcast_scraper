@@ -1,5 +1,5 @@
 """CLI for the database (ADR-169): ``podcast_scraper db upgrade | status | check | import |
-import-corpus | import-assets | build-projections | check-corpus``.
+import-corpus | import-assets | seed-enrichment-inputs | build-projections | check-corpus``.
 
 - ``upgrade --plane P``: bring ``shared``, ``corpus`` and plane ``P``'s schema to head. The prod
   migrate step; the API never does this at start. ``--sql`` prints the SQL it would run (from the
@@ -24,15 +24,27 @@ import-corpus | import-assets | build-projections | check-corpus``.
   ``--no-derived`` leaves the enricher outputs and groupings to Common's ``import-intelligence``,
   which writes them after the identity and GI imports (the cut-over's order).
 - ``import-assets --from DIR [--dry-run]``: copy the corpus's binaries (artwork, person images,
-  org logos) from the corpus at DIR to ``PODCAST_ASSETS_ROOT`` and register them as
-  ``corpus.assets`` rows (``importers.corpus_assets.import_assets``) in one transaction,
-  holding the ``corpus`` lease exclusive. Idempotent: a file already there with the same size
-  and sha256 is left, and no source file is moved or deleted. ``--dry-run`` copies nothing and
-  rolls back. Any refusal (a file that differs at its destination, a missing file, an unreadable
-  sidecar) is listed, rolls the rows back and exits 1, the files copied staying: the corpus dir
-  is served empty after it, so a binary left behind is a broken image, not a warning. An image
-  whose slug has no entity, and no single merge target of its kind, is listed as SKIPPED (no
-  surface can show it) and does not change the exit.
+  org logos) and its episodes' audio references (``*.audioref.json``) from the corpus at DIR to
+  ``PODCAST_ASSETS_ROOT`` and register them as ``corpus.assets`` rows
+  (``importers.corpus_assets.import_assets``) in one transaction, holding the ``corpus`` lease
+  exclusive. Idempotent: a file already there with the same size and sha256 is left, and no
+  source file is moved or deleted. ``--dry-run`` copies nothing and rolls back. Any refusal (a
+  file that differs at its destination, a missing file, an unreadable sidecar) is listed, rolls
+  the rows back and exits 1, the files copied staying: the corpus dir is served empty after it,
+  so a binary left behind is a broken image, not a warning. An image whose slug has no entity,
+  and no single merge target of its kind, is listed as SKIPPED (no surface can show it) and does
+  not change the exit.
+- ``seed-enrichment-inputs [--schema-version V] [--replace] [--dry-run]``: write, beside each
+  published enrichment build whose inputs map is absent or names another build, the input
+  fingerprint of each of its items computed from the rows as the staleness gate computes it
+  (``enrichment_rows.seed_enrichment_inputs``), holding the ``corpus`` lease exclusive. The
+  cut-over runs it after every rows migration and the index, once, last before the first nightly
+  (the fingerprint covers the GI and KG rows those steps change), so the first nightly over rows
+  re-runs only the episodes whose inputs changed. ``--replace`` also overwrites a map already
+  written for the published build: for a cut-over retry after an earlier seed only, as in normal
+  operation it would mark real input changes current. Prints the items seeded per enricher and
+  each map overwritten with the build it named; ``--dry-run`` rolls back. ``--schema-version`` is
+  the executor's ``enricher_schema_version`` (default ``1.0``).
 - ``build-projections [--dry-run]``: build and publish one projections build
   (``db.projections.build``, its leases taken), and print its id and counts. ``--dry-run`` builds
   it in a transaction rolled back, with no lease (the cut-over runs with every writer stopped).
@@ -124,6 +136,18 @@ def parse_db_argv(argv: Sequence[str]) -> argparse.Namespace:
     assets.add_argument(
         "--dry-run", action="store_true", help="Copy nothing; roll the transaction back."
     )
+    seed = sub.add_parser(
+        "seed-enrichment-inputs",
+        help="Record the rows input fingerprints of each published enrichment build",
+    )
+    seed.add_argument("--schema-version", default="1.0", help="The executor's schema version.")
+    seed.add_argument(
+        "--replace",
+        action="store_true",
+        help="Also overwrite a map already written for the published build. For a cut-over retry"
+        " after an earlier seed only: in normal operation it marks real input changes current.",
+    )
+    seed.add_argument("--dry-run", action="store_true", help="Roll the transaction back.")
     projections = sub.add_parser(
         "build-projections", help="Build and publish one projections build (CRFC-005 §5)"
     )
@@ -380,7 +404,8 @@ def _import_assets(args: argparse.Namespace, log: logging.Logger) -> int:
         f"assets {root} -> {target}: {verb} {written.copied}, present {written.present}, "
         f"rows {written.rows}, sources linked {written.sources_linked}, "
         f"items linked {written.items_linked}, "
-        f"merged {written.merged}, skipped {len(written.skipped)}, "
+        f"merged {written.merged}, audio references {written.audiorefs}, "
+        f"skipped {len(written.skipped)}, "
         f"refused {len(written.refused)}"
     )
     for relpath, reason in written.refused:
@@ -388,6 +413,46 @@ def _import_assets(args: argparse.Namespace, log: logging.Logger) -> int:
     for relpath, reason in written.skipped:
         print(f"  SKIPPED {relpath}: {reason}")
     return 1 if written.refused else 0
+
+
+def _seed_enrichment_inputs(args: argparse.Namespace, log: logging.Logger) -> int:
+    from podcast_scraper.db import leases
+    from podcast_scraper.db.enrichment_rows import seed_enrichment_inputs
+
+    engine = _corpus_writer_engine()
+    holder = f"seed-enrichment-inputs:{os.getpid()}"
+    try:
+        # ``corpus`` exclusive: no enricher publishes a build (and its map) meanwhile.
+        try:
+            held = leases.acquire(
+                engine, [leases.LeaseRequest(leases.CORPUS, leases.EXCLUSIVE)], holder
+            )
+        except leases.LeaseRefused as exc:
+            log.error("seed-enrichment-inputs refused: %s", exc)
+            return 1
+        try:
+            with leases.kept_alive(engine, holder, held), engine.connect() as conn:
+                tx = conn.begin()
+                seeded = seed_enrichment_inputs(
+                    conn, schema_version=args.schema_version, replace=args.replace
+                )
+                leases.heartbeat(conn, holder, held)
+                if args.dry_run:
+                    tx.rollback()
+                else:
+                    tx.commit()
+        finally:
+            leases.release(engine, holder)
+    finally:
+        engine.dispose()
+    verb, over = ("would seed", "would overwrite") if args.dry_run else ("seeded", "overwrote")
+    named = []
+    for eid in sorted(seeded.written):
+        old = seeded.overwritten.get(eid)
+        note = f" ({over} its map of build {old})" if old is not None else ""
+        named.append(f"{eid} {seeded.written[eid]}{note}")
+    print(f"enrichment inputs: {verb} {', '.join(named) or 'nothing'}")
+    return 0
 
 
 def _build_projections(args: argparse.Namespace, log: logging.Logger) -> int:
@@ -448,6 +513,7 @@ def run_db_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         "import": _import,
         "import-corpus": _import_corpus,
         "import-assets": _import_assets,
+        "seed-enrichment-inputs": _seed_enrichment_inputs,
         "build-projections": _build_projections,
         "check-corpus": _check_corpus,
     }

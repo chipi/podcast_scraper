@@ -37,22 +37,39 @@ def _read_json(path: Path | None) -> dict[str, Any]:
 
 
 def load_kg(bundle: EpisodeArtifactBundle) -> dict[str, Any]:
-    """Load the episode KG (or ``{}`` when missing)."""
+    """Load the episode KG (or ``{}`` when missing); from rows for a bundle with an item id."""
+    if bundle.item_id is not None:
+        from podcast_scraper.enrichment import rows_inputs
+
+        return kg_read_view(rows_inputs.kg_doc(bundle.item_id))
     return kg_read_view(_read_json(bundle.kg_path))
 
 
 def load_gi(bundle: EpisodeArtifactBundle) -> dict[str, Any]:
-    """Load the episode GI (or ``{}`` when missing)."""
+    """Load the episode GI (or ``{}`` when missing); from rows for a bundle with an item id."""
+    if bundle.item_id is not None:
+        from podcast_scraper.enrichment import rows_inputs
+
+        return gi_read_view(rows_inputs.gi_doc(bundle.item_id))
     return gi_read_view(_read_json(bundle.gi_path))
 
 
 def load_bridge(bundle: EpisodeArtifactBundle) -> dict[str, Any]:
-    """Load the episode bridge (or ``{}`` when missing)."""
+    """Load the episode bridge (or ``{}`` when missing); from rows for a bundle with an item id."""
+    if bundle.item_id is not None:
+        from podcast_scraper.enrichment import rows_inputs
+
+        return rows_inputs.bridge_doc(bundle.item_id)
     return _read_json(bundle.bridge_path)
 
 
 def load_metadata(bundle: EpisodeArtifactBundle) -> dict[str, Any]:
-    """Load the episode metadata JSON (or ``{}`` when missing)."""
+    """Load the episode metadata JSON (or ``{}`` when missing); from rows, for a bundle with an
+    item id, only what an enricher reads (``rows_inputs.metadata_doc``)."""
+    if bundle.item_id is not None:
+        from podcast_scraper.enrichment import rows_inputs
+
+        return rows_inputs.metadata_doc(bundle.item_id)
     return _read_json(bundle.metadata_path)
 
 

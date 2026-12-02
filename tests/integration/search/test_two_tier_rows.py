@@ -430,7 +430,7 @@ def test_the_storylines_are_built_from_the_published_cluster_build_with_the_corp
     with the corpus dir gone."""
     import shutil
 
-    from podcast_scraper.db.importers.corpus_groupings import publish_groupings
+    from podcast_scraper.db.importers.corpus_groupings import publish_groupings, read_groupings
     from tests.unit.podcast_scraper.db.test_db_import_enrich import _groupings
     from tests.unit.podcast_scraper.db.test_db_intents import _typed
 
@@ -440,7 +440,7 @@ def test_the_storylines_are_built_from_the_published_cluster_build_with_the_corp
         _typed(c, "topic:ai", "topic", "artificial intelligence")
         _typed(c, "topic:ml", "topic", "machine learning")
         _groupings(root)
-        assert publish_groupings(c, root).build_id is not None
+        assert publish_groupings(c, read_groupings(root)).build_id is not None
     shutil.rmtree(root)
     embed = _Embed()
     _build(engine, root, lance, embed)

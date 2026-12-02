@@ -13,9 +13,17 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
 from podcast_scraper.db.corpus_entities import entity_row
-from podcast_scraper.db.importers.corpus_assets import asset_file, asset_path, import_assets
+from podcast_scraper.db.importers.corpus_assets import (
+    asset_file,
+    asset_path,
+    AssetsRootUnset,
+    audioref_path,
+    import_assets,
+    register_stored_file,
+    write_audioref,
+)
 from podcast_scraper.db.importers.corpus_items import import_corpus
-from podcast_scraper.db.schema import entities, sources
+from podcast_scraper.db.schema import content_items, entities, sources
 from podcast_scraper.publishers import Registry
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
@@ -319,3 +327,138 @@ def test_an_asset_path_names_its_file_in_the_assets_root_or_the_corpus_store(
     assert asset_file(corpus, "org_logos/acme.png") == str((placed / "org_logos" / "acme.png"))
     assert asset_file(corpus, "org_logos/../../secret") is None
     assert asset_file(corpus, "elsewhere/acme.png") is None
+
+
+TRANSCRIPTS = "feeds/rss_example/run_20261101-000000/transcripts"
+REF = {"checkpoints": [{"t": 0.0, "fp": "ab"}], "guid": "guid-1"}
+
+
+def _item(conn: Connection) -> tuple[int, str]:
+    found = conn.execute(select(content_items.c.item_id, content_items.c.natural_id)).one()
+    return int(found.item_id), str(found.natural_id)
+
+
+def test_an_episodes_audio_reference_is_copied_and_registered_as_its_item_asset(
+    conn: Connection, tmp_path: Path
+) -> None:
+    """Plan row 24 (5): ``<transcript>.audioref.json`` beside the episode's transcript leaves the
+    corpus for the assets root, an ``item``/``audioref`` row named by the item's natural key; a
+    file beside no item's transcript is listed, never registered."""
+    root = _corpus(tmp_path, conn)
+    _file(root, f"{TRANSCRIPTS}/0001 - One.audioref.json", json.dumps(REF).encode())
+    _file(root, f"{TRANSCRIPTS}/0009 - Gone.audioref.json", b"{}")
+    assets = tmp_path / "assets"
+    written = import_assets(conn, root, assets)
+    item_id, natural_id = _item(conn)
+    path = audioref_path(natural_id)
+    assert path.startswith("audioref/") and path.endswith(".audioref.json")
+    assert (written.audiorefs, written.copied, written.rows, written.refused) == (1, 6, 5, [])
+    assert written.skipped == [
+        (f"{TRANSCRIPTS}/0009 - Gone.audioref.json", "beside no item's transcript")
+    ]
+    assert _rows(conn)[("item", "audioref")] == (path, "application/json", {})
+    owner = conn.execute(
+        text("SELECT owner_id FROM corpus.assets WHERE role = 'audioref'")
+    ).scalar_one()
+    assert owner == item_id
+    assert json.loads((assets / path).read_text("utf-8")) == REF
+    again = import_assets(conn, root, assets)
+    assert (again.audiorefs, again.copied, again.present, again.refused) == (1, 0, 6, [])
+
+
+def test_an_audio_reference_that_differs_at_the_destination_is_refused(
+    conn: Connection, tmp_path: Path
+) -> None:
+    root = _corpus(tmp_path, conn)
+    _file(root, f"{TRANSCRIPTS}/0001 - One.audioref.json", json.dumps(REF).encode())
+    assets = tmp_path / "assets"
+    path = audioref_path(_item(conn)[1])
+    _file(assets, path, b"other")
+    written = import_assets(conn, root, assets)
+    assert written.refused == [
+        (f"{TRANSCRIPTS}/0001 - One.audioref.json", f"{assets / path} exists with other content")
+    ]
+    assert (assets / path).read_bytes() == b"other"
+    assert ("item", "audioref") not in _rows(conn)
+
+
+def test_audio_references_wait_for_the_assets_root(conn: Connection, tmp_path: Path) -> None:
+    """With no assets root the corpus's binaries register where they are; an audio reference's
+    store exists only under the assets root, so none registers."""
+    root = _corpus(tmp_path, conn)
+    _file(root, f"{TRANSCRIPTS}/0001 - One.audioref.json", json.dumps(REF).encode())
+    written = import_assets(conn, root, None)
+    assert written.audiorefs == 0 and ("item", "audioref") not in _rows(conn)
+
+
+def test_the_writer_stores_an_items_audio_reference_in_the_assets_root(
+    conn: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The asset write API Common's writer calls: the body goes to the assets root atomically and
+    the item's row points at it; a rebuilt reference replaces both."""
+    root = _corpus(tmp_path, conn)
+    item_id, natural_id = _item(conn)
+    monkeypatch.delenv("PODCAST_ASSETS_ROOT", raising=False)
+    with pytest.raises(AssetsRootUnset):
+        write_audioref(conn, item_id, REF)
+    assets = tmp_path / "assets"
+    monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(assets))
+    path = write_audioref(conn, item_id, REF)
+    assert path == audioref_path(natural_id)
+    assert json.loads((assets / path).read_text("utf-8")) == REF
+    first = _rows(conn)[("item", "audioref")]
+    rebuilt = {**REF, "checkpoints": []}
+    assert write_audioref(conn, item_id, rebuilt) == path
+    assert json.loads((assets / path).read_text("utf-8")) == rebuilt
+    assert _rows(conn)[("item", "audioref")] == first == (path, "application/json", {})
+    assert sorted(p.name for p in (assets / path).parent.iterdir()) == [Path(path).name]
+    assert asset_file(root, path) == str(assets / path)
+    with pytest.raises(LookupError):
+        write_audioref(conn, item_id + 999, REF)
+
+
+def test_an_audio_reference_path_names_a_file_only_under_the_assets_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = audioref_path("guid-1")
+    monkeypatch.delenv("PODCAST_ASSETS_ROOT", raising=False)
+    assert asset_file(tmp_path / "corpus", path) is None
+    monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(tmp_path / "assets"))
+    assert asset_file(tmp_path / "corpus", path) == str(tmp_path / "assets" / path)
+    assert asset_file(tmp_path / "corpus", "audioref/../secret") is None
+
+
+def test_a_stored_file_registers_as_its_owners_asset_by_the_owners_natural_key(
+    conn: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The public registration (plan row 24, item 7): a file already under the assets root, its
+    owner named by its natural key; the audio reference import is one of its callers."""
+    _corpus(tmp_path, conn)
+    assets = tmp_path / "assets"
+    monkeypatch.delenv("PODCAST_ASSETS_ROOT", raising=False)
+    with pytest.raises(AssetsRootUnset):
+        register_stored_file(conn, "entity", "person:ann", "photo", "person_images/ann.png")
+    monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(assets))
+    with pytest.raises(FileNotFoundError):
+        register_stored_file(conn, "entity", "person:ann", "photo", "person_images/ann.png")
+    _file(assets, "person_images/ann.png", b"ann")
+    for unsafe in ("../ann.png", "/person_images/ann.png", "nostore/ann.png"):
+        with pytest.raises(ValueError):
+            register_stored_file(conn, "entity", "person:ann", "photo", unsafe)
+    with pytest.raises(LookupError):
+        register_stored_file(conn, "entity", "person:nobody", "photo", "person_images/ann.png")
+    asset_id = register_stored_file(
+        conn, "entity", "person:ann", "photo", "person_images/ann.png", {"artist": "A"}
+    )
+    assert _rows(conn) == {
+        ("entity", "photo"): ("person_images/ann.png", "image/png", {"artist": "A"})
+    }
+    _file(assets, "org_logos/acme.svg", b"<svg/>")
+    register_stored_file(conn, "entity", "org:acme", "logo", "org_logos/acme.svg")
+    item_id, natural_id = _item(conn)
+    _file(assets, audioref_path(natural_id), b"{}")
+    register_stored_file(conn, "item", natural_id, "audioref", audioref_path(natural_id))
+    assert _rows(conn)[("item", "audioref")] == (audioref_path(natural_id), "application/json", {})
+    # Registered again: the same row, as the import's re-run keeps it.
+    again = register_stored_file(conn, "entity", "person:ann", "photo", "person_images/ann.png")
+    assert again == asset_id

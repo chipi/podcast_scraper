@@ -98,6 +98,7 @@ from podcast_scraper.db.projections import (  # noqa: F401
 from podcast_scraper.db.schema import (
     assets,
     cluster_builds,
+    cluster_events,
     cluster_id_history as cluster_id_changes,
     cluster_ids,
     cluster_members,
@@ -2621,6 +2622,25 @@ def cluster_build_meta(conn: Connection, kind: str) -> Optional[dict[str, Any]]:
         "registry_state": dict(row.registry_state or {}) if rel == STORYLINES else {},
         "built_at": row.built_at,
     }
+
+
+def cluster_history(conn: Connection, kind: str) -> list[dict[str, Any]]:
+    """Every clustering run of ``kind`` (``storyline`` or ``theme``) from ``cluster_events``,
+    oldest first, each the history line as written (``ts`` as epoch seconds, ``kind``, its counts
+    and ``changes``): Common's ``clustering_history.read``. A backfill row (one per replayed month)
+    at or after the first recorded run is dropped. One statement."""
+    from podcast_scraper.db.importers.corpus_groupings import HISTORY
+
+    backfill = HISTORY[0].rsplit("/", 1)[-1]
+    rows = conn.execute(
+        select(cluster_events.c.at, cluster_events.c.changes, cluster_events.c.source)
+        .where(cluster_events.c.kind == kind)
+        .order_by(cluster_events.c.at, cluster_events.c.event_id)
+    ).all()
+    runs = [r for r in rows if r.source != backfill]
+    first = runs[0].at if runs else None
+    kept = [r for r in rows if r.source != backfill or first is None or r.at < first]
+    return [{"ts": r.at.timestamp(), "kind": kind, **dict(r.changes or {})} for r in kept]
 
 
 #: The ``item_entities`` roles that make a topic one of an item's topics: the KG's ``mentions``,

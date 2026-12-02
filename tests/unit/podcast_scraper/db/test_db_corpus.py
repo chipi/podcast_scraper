@@ -93,6 +93,7 @@ TABLES = {
     "cluster_members",
     "cluster_id_history",
     "cluster_events",
+    "cluster_registry_seeds",
     "cluster_links",
     "enrichment_builds",
     "enrichment_outputs",
@@ -179,6 +180,7 @@ INDEXES = {
     "cluster_members_entity_key",
     "cluster_members_insight_key",
     "cluster_events_kind_at_idx",
+    "cluster_registry_seeds_build_idx",
     "cluster_links_a_idx",
     "cluster_links_b_idx",
     "enrichment_builds_one_published_idx",
@@ -1995,7 +1997,7 @@ def test_the_edge_tables_vacuum_and_analyse_at_crfc_005s_scale_factors(conn: Con
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0029_cluster_member_key"]
+    assert scripts.get_heads() == ["corpus_0031_registry_seeds"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2026,8 +2028,10 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0027_model_converges",
         "corpus_0028_bridge_sidecar",
         "corpus_0029_cluster_member_key",
+        "corpus_0030_segment_voice_id",
+        "corpus_0031_registry_seeds",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0029_cluster_member_key"
+    assert migrate.head_revision("corpus") == "corpus_0031_registry_seeds"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2668,9 +2672,13 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0027_model_converges",
             "corpus_0028_bridge_sidecar",
             "corpus_0029_cluster_member_key",
+            "corpus_0030_segment_voice_id",
+            "corpus_0031_registry_seeds",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=29)
+        rows = migrate.history_rows(url, "corpus", limit=40)
         assert [r["revision"] for r in rows] == [
+            "corpus_0031_registry_seeds",
+            "corpus_0030_segment_voice_id",
             "corpus_0029_cluster_member_key",
             "corpus_0028_bridge_sidecar",
             "corpus_0027_model_converges",
@@ -2762,7 +2770,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 29]
+        assert sorted(len(r) for r in results) == [0, 31]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()

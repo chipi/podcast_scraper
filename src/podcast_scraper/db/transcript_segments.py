@@ -10,7 +10,8 @@ list from here, so the contract has one builder. One entry per cut that came fro
   highlight by time and quote, not by id);
 - ``start`` / ``end``: seconds, from the stored milliseconds;
 - ``text``: :func:`document_cut.turn_text`, the cut without its turn's label;
-- ``speaker_label``, ``voice_type``, ``speaker_role``: as stored.
+- ``speaker_label``, ``voice_type``, ``speaker_role``: as stored;
+- ``speaker``: the entry's diarization voice, ``segments.voice_id`` (``None`` when it named none).
 
 A cut whose entry had an inverted window is stored with no times; it is served as a zero-length
 window where the cut before it ends, so its words stay in the transcript and anchor nothing.
@@ -44,13 +45,14 @@ def raw_segments(conn: Connection, item_id: int, variant: str) -> Optional[List[
             segments.c.voice_type,
             segments.c.speaker_role,
             segments.c.source_segment_id,
+            segments.c.voice_id,
         )
         .where(and_(segments.c.item_id == item_id, segments.c.document_id == served[0]))
         .order_by(segments.c.seq)
     ).all()
     entries: List[Dict[str, Any]] = []
     last_end_ms = 0
-    for text, start_ms, end_ms, label, voice_type, role, position in rows:
+    for text, start_ms, end_ms, label, voice_type, role, position, voice in rows:
         if position is None:
             continue
         if start_ms is None or end_ms is None:
@@ -66,6 +68,7 @@ def raw_segments(conn: Connection, item_id: int, variant: str) -> Optional[List[
                 "speaker_label": label,
                 "voice_type": voice_type,
                 "speaker_role": role,
+                "speaker": voice,
             }
         )
     return entries or None

@@ -79,7 +79,15 @@ def worker_database_url() -> str | None:
 def empty_kernel_tables() -> None:
     """Empty every kernel table and every installed module's tables that exist in each plane
     (a module table with no foreign key to ``users`` would otherwise outlive the test)."""
+    from podcast_scraper import perf_cache
 
+    # A rebuild a test queued (a stale_ok read) runs on the background builder, and its build
+    # imports a corpus through the rows harness: emptied under it, the tables keep half an import
+    # and the next test reads it (test_harness_rebuilds).
+    if not perf_cache.wait_for_rebuilds():
+        raise AssertionError(
+            "a perf-cache rebuild still runs after 30 s: the tables stay as they are"
+        )
     modules = [ext.database for ext in load_extensions() if ext.database is not None]
     with rw_engine().begin() as conn:
         for plane in PLANES:

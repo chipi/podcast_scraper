@@ -190,3 +190,24 @@ def test_envelope_payload_is_frozen() -> None:
     assert isinstance(env, EnvelopePayload)
     with pytest.raises(Exception):
         env.derived = False  # type: ignore[misc]
+
+
+def test_the_assets_a_result_lists_are_in_its_envelope_and_only_then() -> None:
+    from podcast_scraper.enrichment.envelope import build_envelope
+    from podcast_scraper.enrichment.protocol import EnricherResult
+
+    listed = [{"owner_kind": "entity", "owner": "person:ann", "role": "photo", "path": "p/a.png"}]
+    with_assets = build_envelope(
+        result=EnricherResult(status="ok", data={}, assets=listed),
+        enricher_id="e",
+        enricher_version="1",
+        schema_version="1.0",
+    ).to_dict()
+    assert with_assets["assets"] == listed
+    without = build_envelope(
+        result=EnricherResult(status="ok", data={}),
+        enricher_id="e",
+        enricher_version="1",
+        schema_version="1.0",
+    ).to_dict()
+    assert "assets" not in without

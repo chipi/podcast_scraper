@@ -348,9 +348,16 @@ def test_a_dry_run_leaves_every_corpus_table_as_it_was(
     assert by_meta[one]["counts"] == {"content_items": 1}
     assert by_meta[two]["counts"] == {"news_recheck": 1}
     assert by_meta[three]["counts"] == {"news_recheck": 1}
-    # Item 2's row was read and left as it was: an input, no receipt.
-    assert set(by_meta[two]["inputs"]) == {f"content_items:[{items['2']}]"}
-    assert set(by_meta[three]["inputs"]) == {f"news_recheck:[{items['3']}]"}
+    # A plan row carries its inputs' hash; the per-key map is the gate report's, never shipped.
+    assert {tuple(sorted(p)) for p in plan} == {
+        ("counts", "inputs_sha256", "meta", "written_sha256")
+    }
+    inputs = rows_mod.gate_report(engine, Retitle(items), snapshot="snap-test")["plan_inputs"]
+    assert all(by_meta[m]["inputs_sha256"] == rows_mod._sha(inputs[m]) for m in by_meta)
+    # Item 2's row was read and left as it was: an input, no receipt. content_items has a
+    # natural key and is named by it; news_recheck's key is its item, named by the item's.
+    assert set(inputs[two]) == {'content_items:["item:2"]'}
+    assert set(inputs[three]) == {'news_recheck:["item:3"]'}
 
 
 def _untimed(snapshot: dict[tuple[str, int], Any]) -> dict[tuple[str, int], Any]:
@@ -579,7 +586,7 @@ def test_a_plan_that_differs_stops_the_run_and_writes_nothing(
     with pytest.raises(PlanStopped) as caught:
         run_migration(engine, mig, regime=regime)
     assert caught.value.code == 4
-    assert caught.value.diff == [{"meta": "item:2", "kind": "differs", "fields": ["inputs"]}]
+    assert caught.value.diff == [{"meta": "item:2", "kind": "differs", "fields": ["inputs_sha256"]}]
     assert _snapshot(engine) == before
     assert _receipts(engine) == []
     assert _ledger(engine, mig.id) is None
@@ -601,6 +608,32 @@ def test_a_plan_that_differs_stops_the_run_and_writes_nothing(
         accept_file=_write(tmp_path, "accept.json", accept),
     )
     assert run_migration(engine, mig, regime=accepted).status == "ok"
+
+
+def test_a_changed_input_row_stops_the_apply_and_the_gate_map_names_its_key(
+    engine: Engine, items: dict[str, int], tmp_path: Path
+) -> None:
+    """The shipped plan holds one hash per plan row; the gate report (local, never committed) and
+    the stop each hold the per-key map, so a difference is explained by the key that moved."""
+    mig = Retitle(items)
+    report = rows_mod.gate_report(engine, mig, snapshot="snap-test")
+    key = 'content_items:["item:2"]'
+    assert key in report["plan_inputs"]["item:2"]
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE corpus.content_items SET language = 'en' WHERE item_id = :i"),
+            {"i": items["2"]},
+        )
+    doc = outcome_for(mig, report["plan"])
+    regime = prepare_regime(mig, set(), [mig.id], outcome_file=_write(tmp_path, "o.json", doc))
+    with pytest.raises(PlanStopped) as caught:
+        run_migration(engine, mig, regime=regime)
+    stop = str(caught.value)
+    assert "item:2" in stop and "item:1" not in stop and "item:3" not in stop
+    now = caught.value.inputs["item:2"]
+    assert set(now) == {key} and now[key] != report["plan_inputs"]["item:2"][key]
+    assert f"{key} {now[key]}" in stop
+    assert _receipts(engine) == []
 
 
 def test_an_accept_file_for_another_difference_stops_the_run(
@@ -775,6 +808,10 @@ def test_the_gate_script_writes_the_report_for_a_migration_on_rows(
     report = json.loads(out.read_text(encoding="utf-8"))
     assert BUILD_OUTCOME_KEYS | {"code", "measured_at", "clone"} <= set(report)
     assert "podcast:***@" in report["clone"]
+    # The per-key map stays beside the report, git-ignored: 0066's is 40 MB.
+    assert "plan_inputs" not in report
+    inputs = json.loads((tmp_path / "gate.inputs.json").read_text(encoding="utf-8"))
+    assert set(inputs) == {p["meta"] for p in report["plan"]}
     assert "gated on the plan only" in " ".join(report["why"])
 
     class OnFiles(Migration):

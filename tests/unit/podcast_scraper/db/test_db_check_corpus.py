@@ -719,6 +719,10 @@ BROKEN: list[tuple[str, list[str]]] = [
     ),
     ("present_speakers", ["DELETE FROM corpus.evidence WHERE natural_id = 'quote:2'"]),
     (
+        "segment_voice_ids",
+        [_update("segments", "speaker_label = 'Jane Doe', source_segment_id = '0'")],
+    ),
+    (
         "served_bridge_has_its_sidecar",
         [
             "INSERT INTO corpus.content_items (natural_id, slug, source_id, external_item_id,"
@@ -837,7 +841,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 29
+    assert len(set(NAMES)) == len(NAMES) == 30
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS

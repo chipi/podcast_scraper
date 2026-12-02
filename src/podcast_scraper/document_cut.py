@@ -15,7 +15,8 @@ not found has no cut of its own, and its text joins the next. With no segments, 
 the body is cut one line per segment with no times.
 
 A cut carries what Player shows per segment from the entry that ends it (its anchor): the
-``speaker_label``, ``voice_type`` and ``speaker_role`` the entry states, and ``source_segment_id``,
+``speaker_label``, ``voice_type`` and ``speaker_role`` the entry states, ``voice_id`` (its
+diarization ``speaker``, ``SPEAKER_NN``), and ``source_segment_id``,
 the entry's 0-based position in the file (word timings are ``podcast_word_timings.words`` at that
 position). A cut that absorbed entries carries its anchor's fields and counts the entries in
 ``absorbed``.
@@ -46,6 +47,7 @@ class Cut:
     speaker_role: Optional[str] = None
     source_segment_id: Optional[str] = None
     absorbed: int = 0
+    voice_id: Optional[str] = None
 
     def columns(self) -> dict[str, Any]:
         """The ``segments`` columns this cut fills (the writer adds the item and document)."""
@@ -57,6 +59,7 @@ class Cut:
             "speaker_label": self.speaker_label,
             "voice_type": self.voice_type,
             "speaker_role": self.speaker_role,
+            "voice_id": self.voice_id,
             "source_segment_id": self.source_segment_id,
         }
 
@@ -108,6 +111,7 @@ def _anchor_fields(position: int, segment: Mapping[str, Any]) -> dict[str, Optio
         "speaker_label": _stated(segment, "speaker_label"),
         "voice_type": voice_type if voice_type in _VOICE_TYPES else None,
         "speaker_role": _stated(segment, "speaker_role"),
+        "voice_id": _stated(segment, "speaker"),
         "source_segment_id": str(position),
     }
 

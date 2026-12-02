@@ -86,6 +86,31 @@ def input_fingerprint(paths: Iterable[Optional[Path]]) -> Optional[str]:
     return hasher.hexdigest() if read_any else None
 
 
+def bundle_input_fingerprint(bundle: Any) -> Optional[str]:
+    """:func:`input_fingerprint` of a bundle's GI and KG; for a bundle from rows (plan row 24,
+    item 7), :func:`item_input_fingerprint`. The two never compare: a build imported from files
+    gets its rows fingerprints from ``db seed-enrichment-inputs``."""
+    if getattr(bundle, "item_id", None) is None:
+        return input_fingerprint([bundle.gi_path, bundle.kg_path])
+    return item_input_fingerprint(bundle.item_id)
+
+
+def item_input_fingerprint(item_id: int, conn: Any = None) -> str:
+    """An item's input fingerprint over rows: the canonical JSON of the GI and KG the rows build
+    for it. An item with neither has the fingerprint of that empty input, so it stays current
+    until one appears instead of re-running every night (database, 2026-12-02). ``conn`` reads
+    in the caller's transaction."""
+    from podcast_scraper.enrichment import rows_inputs
+
+    docs = (("gi", rows_inputs.gi_doc(item_id, conn)), ("kg", rows_inputs.kg_doc(item_id, conn)))
+    hasher = hashlib.sha256()
+    hasher.update(FINGERPRINT_VERSION.encode("utf-8"))
+    for name, doc in docs:
+        hasher.update(name.encode("utf-8"))
+        hasher.update(rows_inputs.canonical(doc))
+    return hasher.hexdigest()
+
+
 def envelope_is_current(
     envelope: Optional[dict[str, Any]],
     *,

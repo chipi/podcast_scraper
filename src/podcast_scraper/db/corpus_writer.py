@@ -89,6 +89,7 @@ from podcast_scraper.db.corpus_keys import (
 from podcast_scraper.db.corpus_rows import (
     _instant,
     item_row,
+    KG_SOURCE_ATTRS,
     merge_source_attrs,
     newest_key,
     source_attrs,
@@ -300,7 +301,9 @@ def ensure_source(
 def merge_source(conn: Connection, source_id: int) -> bool:
     """Set the source's columns to :func:`~podcast_scraper.db.corpus_rows.merge_source_attrs`
     over its served items' ``source_attrs``, newest first (``newest_key``); returns whether a
-    column changed. A source with no served item keeps its columns."""
+    column changed. A source with no served item keeps its columns, and every source keeps the
+    feed attributes its items' KG wrote (``corpus_rows.KG_SOURCE_ATTRS``), which no item's
+    ``source_attrs`` holds."""
     rows = conn.execute(
         select(
             content_items.c.published_at, content_items.c.natural_id, content_items.c.source_attrs
@@ -311,6 +314,11 @@ def merge_source(conn: Connection, source_id: int) -> bool:
     ordered = sorted(rows, key=lambda row: newest_key(row[0], row[1]), reverse=True)
     wanted = merge_source_attrs(row[2] for row in ordered)
     stored = conn.execute(select(sources).where(sources.c.source_id == source_id)).mappings().one()
+    from_kg = set(KG_SOURCE_ATTRS.values())
+    wanted["type_attrs"] = {
+        **{k: v for k, v in (stored["type_attrs"] or {}).items() if k in from_kg},
+        **wanted["type_attrs"],
+    }
     changes = {
         column: value
         for column, value in wanted.items()
@@ -896,6 +904,8 @@ def sync_rows(
             if not news and relpath is not None:
                 _register_artwork(conn, metadata_path, relpath, doc, source_id, item_id)
             carded = False
+            item = item_row(doc, metadata_relpath=relpath or "", has_bridge=has_bridge)
+            root = _corpus_root(metadata_path, relpath) if relpath is not None else None
             if news:
                 synced = sync_documents(
                     conn,
@@ -911,8 +921,6 @@ def sync_rows(
             else:
                 synced = sync_documents(conn, item_id, files, change_kind=change_kind)
                 mark_has_transcript(conn, item_id)
-                item = item_row(doc, metadata_relpath=relpath or "", has_bridge=has_bridge)
-                root = _corpus_root(metadata_path, relpath) if relpath is not None else None
                 if transcript_path is not None:
                     time_map = (
                         read_time_maps(root).get(relpath)
@@ -922,9 +930,11 @@ def sync_rows(
                     carded |= write_modules(
                         conn, item_id, files, synced, transcript_path, metadata_path, time_map
                     )
-                carded |= write_kg(conn, metadata_path, item_id, item)
-                if root is not None and relpath is not None:
-                    carded |= write_flags(conn, root, relpath, item_id, item)
+            # Every item's KG, a news item's as an episode's (plan row 24, item 11: row 22 wrote
+            # it for episodes only). Before the flags, which read the rows it writes.
+            carded |= write_kg(conn, metadata_path, item_id, item)
+            if not news and root is not None and relpath is not None:
+                carded |= write_flags(conn, root, relpath, item_id, item)
             carded |= write_bridge(conn, item_id, metadata_path)
             bump_revision(conn, item_id, source_id, carded or any(d.written for d in synced))
         audio_fingerprints.forget_held(feed, fingerprints)

@@ -219,6 +219,14 @@ SOURCE_TYPE_ATTRS = (
     "feed_podcast_ns",
 )
 
+#: A news feed's own attributes, which only its items' KG Source node states (plan row 24, item
+#: 11): the ``sources.type_attrs`` key each Source property is stored under, as written.
+#: ``corpus_kg.import_kg`` writes them, not the items' ``source_attrs``, so a merge of the source
+#: from its items keeps them. ``sources.title`` stays the publisher's name.
+KG_SOURCE_ATTRS = {"title": "feed_title", "transport": "transport", "url": "feed_url"}
+#: The Source properties the KG writer derives from the content type: not stored.
+KG_SOURCE_DERIVED = frozenset({"source_kind"})
+
 
 def _source_type_attrs(podcast: dict[str, Any]) -> dict[str, Any]:
     feed = _block(podcast, "feed")
@@ -366,6 +374,10 @@ def _podcast_type_attrs(
         attrs["licence"] = dict(episode["licence"])
     if isinstance(episode.get("podcast_ns"), Mapping):
         attrs["podcast_ns"] = dict(episode["podcast_ns"])
+    # The roster as the metadata writes it (name, role, voices, source per speaker): what the
+    # file readers took from content.speakers (plan row 24).
+    if isinstance(content.get("speakers"), list):
+        attrs["speakers"] = list(content["speakers"])
     return attrs
 
 

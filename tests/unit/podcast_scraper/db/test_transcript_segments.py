@@ -57,6 +57,52 @@ def test_rows_and_the_file_give_the_same_contract_ids_by_position(
     conn.rollback()
 
 
+def test_each_entry_reads_back_its_raw_voice_so_the_label_to_voices_map_is_the_files(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``speaker`` is the diarization voice (``SPEAKER_NN``) the file names per entry, stored as
+    ``segments.voice_id``; an entry that names none reads back none."""
+    entries = [
+        {
+            "start": 0.0,
+            "end": 1.0,
+            "text": "Hello.",
+            "speaker_label": "Maya",
+            "speaker": "SPEAKER_00",
+        },
+        {"start": 1.0, "end": 2.0, "text": "Hi.", "speaker_label": "Liam", "speaker": "SPEAKER_01"},
+        {
+            "start": 2.0,
+            "end": 3.0,
+            "text": "Again.",
+            "speaker_label": "Maya",
+            "speaker": "SPEAKER_02",
+        },
+        {"start": 3.0, "end": 4.0, "text": "Bye.", "speaker_label": "Liam"},
+    ]
+    item = _import(conn, tmp_path, "Maya: Hello.\nLiam: Hi.\nMaya: Again.\nLiam: Bye.\n", entries)
+    got = raw_segments(conn, item, "raw")
+    assert got is not None
+    assert [e.get("speaker") for e in got] == ["SPEAKER_00", "SPEAKER_01", "SPEAKER_02", None]
+
+    def voices(rows: list) -> dict:
+        out: dict = {}
+        for e in rows:
+            if e.get("speaker"):
+                out.setdefault(e["speaker_label"], set()).add(e["speaker"])
+        return out
+
+    assert (
+        voices(got)
+        == voices(entries)
+        == {
+            "Maya": {"SPEAKER_00", "SPEAKER_02"},
+            "Liam": {"SPEAKER_01"},
+        }
+    )
+    conn.rollback()
+
+
 def test_an_inverted_window_keeps_its_words_at_the_end_of_the_cut_before(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

@@ -115,3 +115,25 @@ def test_the_helper_mints_from_the_whole_label_not_a_capped_one() -> None:
     long_label = "zebra " * 90 + "aardvark"
     assert topic_node_id(long_label) == f"topic:{canonical_topic_slug(long_label)}"
     assert topic_node_id(long_label).startswith("topic:aardvark-")
+
+
+def test_an_accented_label_mints_the_id_of_its_unaccented_spelling() -> None:
+    # Mint 3: the sorted slug folded accents only after splitting on them, so "schrödinger"
+    # became the two words "schr" and "dinger" and sorted apart from "schrodinger".
+    assert topic_node_id("schrödinger equation") == topic_node_id("schrodinger equation")
+    assert topic_node_id("schrödinger equation") == "topic:equation-schrodinger"
+    assert topic_node_id("el niño") == "topic:el-nino"
+    assert topic_node_id("café culture") == "topic:cafe-culture"
+
+
+def test_an_exception_still_matches_its_accented_spelling() -> None:
+    assert topic_node_id("Machine Léarning") == "topic:machine-learning"
+
+
+@pytest.mark.parametrize(
+    "label",
+    sorted(lab for lab in _GOLDEN["ids"] if lab.isascii()),
+)
+def test_a_label_without_accents_mints_what_mint_2_minted(label: str) -> None:
+    assert graph_id_utils._fold_accents(label) == label
+    assert topic_node_id(label) == _GOLDEN["ids"][label]

@@ -349,3 +349,83 @@ def test_the_corpus_imports_write_no_ledger_table(
     ]
     assert writes
     assert [sql for sql in writes if _LEDGER_TABLES.search(sql)] == []
+
+
+def test_seed_enrichment_inputs_seeds_an_imported_build_once_and_a_dry_run_writes_nothing(
+    tmp_path: Path, _database_url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The cut-over's step after the imports (plan row 24, item 7): each published build's inputs
+    map, so the first nightly over rows re-runs only what changed."""
+    from tests.unit.podcast_scraper.db.test_db_enrichment_rows import _episode_output, _INPUTS
+    from tests.unit.podcast_scraper.db.test_db_import_enrich import _corpus as _enriched
+
+    _enriched(tmp_path)
+    _episode_output(tmp_path, 1)
+    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(tmp_path)]), LOG) == 0
+    capsys.readouterr()
+
+    def stored() -> Any:
+        engine = create_engine(_database_url)
+        try:
+            with engine.connect() as conn:
+                return conn.execute(
+                    text("SELECT value FROM corpus.corpus_meta WHERE key = :k"), {"k": _INPUTS}
+                ).scalar_one_or_none()
+        finally:
+            engine.dispose()
+
+    assert run_db_cli(parse_db_argv(["seed-enrichment-inputs", "--dry-run"]), LOG) == 0
+    assert capsys.readouterr().out == "enrichment inputs: would seed episode_note 1\n"
+    assert stored() is None
+    assert run_db_cli(parse_db_argv(["seed-enrichment-inputs"]), LOG) == 0
+    assert capsys.readouterr().out == "enrichment inputs: seeded episode_note 1\n"
+    assert list(stored()["fingerprints"]) == ["ep-1"]
+    assert run_db_cli(parse_db_argv(["seed-enrichment-inputs"]), LOG) == 0
+    assert capsys.readouterr().out == "enrichment inputs: seeded nothing\n"
+
+
+def test_seed_enrichment_inputs_replace_overwrites_a_seeded_map_and_its_dry_run_names_it(
+    tmp_path: Path, _database_url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Database, 2026-12-02: a cut-over retry after an earlier seed re-seeds with ``--replace``,
+    and its dry run names each map it would overwrite and the build that map is for."""
+    from tests.unit.podcast_scraper.db.test_db_enrichment_rows import _episode_output, _INPUTS
+    from tests.unit.podcast_scraper.db.test_db_import_enrich import _corpus as _enriched
+
+    _enriched(tmp_path)
+    _episode_output(tmp_path, 1)
+    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(tmp_path)]), LOG) == 0
+    assert run_db_cli(parse_db_argv(["seed-enrichment-inputs"]), LOG) == 0
+    capsys.readouterr()
+    engine = create_engine(_database_url)
+    try:
+        with engine.begin() as conn:
+            seeded = conn.execute(
+                text("SELECT value FROM corpus.corpus_meta WHERE key = :k"), {"k": _INPUTS}
+            ).scalar_one()
+            conn.execute(
+                text("UPDATE corpus.corpus_meta SET value = CAST(:v AS jsonb) WHERE key = :k"),
+                {"k": _INPUTS, "v": json.dumps({**seeded, "fingerprints": {}})},
+            )
+        build = seeded["build_id"]
+
+        def stored() -> Any:
+            with engine.connect() as conn:
+                return conn.execute(
+                    text("SELECT value FROM corpus.corpus_meta WHERE key = :k"), {"k": _INPUTS}
+                ).scalar_one()
+
+        argv = ["seed-enrichment-inputs", "--replace", "--dry-run"]
+        assert run_db_cli(parse_db_argv(argv), LOG) == 0
+        assert capsys.readouterr().out == (
+            "enrichment inputs: would seed episode_note 1"
+            f" (would overwrite its map of build {build})\n"
+        )
+        assert stored()["fingerprints"] == {}
+        assert run_db_cli(parse_db_argv(["seed-enrichment-inputs", "--replace"]), LOG) == 0
+        assert capsys.readouterr().out == (
+            f"enrichment inputs: seeded episode_note 1 (overwrote its map of build {build})\n"
+        )
+        assert stored() == seeded
+    finally:
+        engine.dispose()

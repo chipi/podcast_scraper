@@ -48,6 +48,7 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.engine import Connection
 from sqlalchemy.sql.expression import FromClause, Join
 
+from podcast_scraper.db.corpus_rows import KG_SOURCE_ATTRS
 from podcast_scraper.db.schema import (
     content_items,
     entities,
@@ -56,6 +57,7 @@ from podcast_scraper.db.schema import (
     person_roles,
     sources,
 )
+from podcast_scraper.news_items import NEWS_ARTICLE
 
 #: ``entities.type`` as a KG 3.0 node type.
 _NODE_TYPE = {"person": "Person", "org": "Organization", "topic": "Topic", "object": "Object"}
@@ -175,11 +177,13 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
                 content_items.c.natural_id,
                 content_items.c.content_type,
                 content_items.c.title,
+                content_items.c.type_attrs.label("item_type_attrs"),
                 *(content_items.c[name] for name in _ITEM_TIMES),
                 sources.c.natural_id.label("source_natural_id"),
                 sources.c.raw_feed_id,
                 sources.c.content_type.label("source_kind"),
                 sources.c.title.label("source_title"),
+                sources.c.type_attrs.label("source_type_attrs"),
             )
             .join(sources, sources.c.source_id == content_items.c.source_id)
             .where(content_items.c.item_id.in_(keys))
@@ -265,20 +269,25 @@ def _kg(
     }
     if item.raw_feed_id:
         item_props["feed_id"] = item.raw_feed_id
+    if item.content_type == NEWS_ARTICLE and (item.item_type_attrs or {}).get("url"):
+        item_props["url"] = item.item_type_attrs["url"]
     for name in _ITEM_TIMES:
         value = _iso(getattr(item, name))
         if value:
             item_props[name] = value
+    # A news feed's own title, transport and URL as its KG wrote them (plan row 24, item 11);
+    # the title falls back to sources.title, the publisher's name.
+    feed = item.source_type_attrs or {}
+    source_props: Dict[str, Any] = {
+        "title": feed.get("feed_title", item.source_title),
+        "source_kind": _source_kind(item.source_kind),
+    }
+    for prop, key in KG_SOURCE_ATTRS.items():
+        if prop != "title" and key in feed:
+            source_props[prop] = feed[key]
     nodes: List[Dict[str, Any]] = [
         {"id": item_node, "type": "ContentItem", "properties": item_props},
-        {
-            "id": source_node,
-            "type": "Source",
-            "properties": {
-                "title": item.source_title,
-                "source_kind": _source_kind(item.source_kind),
-            },
-        },
+        {"id": source_node, "type": "Source", "properties": source_props},
     ]
     for written_id, kind, props in node_rows:
         nodes.append({"id": written_id, "type": _NODE_TYPE.get(kind, kind), "properties": props})

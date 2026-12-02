@@ -147,6 +147,7 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
             return intents.topic_scope_canonicals(conn, topic_key)
 
     def items(self) -> Iterator[Tuple[str, Dict[str, Any]]]:  # type: ignore[override]
+        """Every served item's GI, built from rows a batch of ids at a time."""
         from podcast_scraper.db import intents
 
         episode_ids = list(self._item_ids)

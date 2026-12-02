@@ -282,6 +282,9 @@ wheels/spacy/*.whl
 # Run logs
 logs/
 
+# A rows gate's per-key plan inputs, beside its committed .gate.json (0066's is 40 MB)
+docs/wip/changes/*.gate.inputs.json
+
 # pyinfra deploy debug log (transient per `make dgx-deploy` run)
 
 # Claude Code per-clone overrides. .claude/settings.json is shared and committed: it carries the
