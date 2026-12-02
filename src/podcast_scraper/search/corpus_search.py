@@ -136,8 +136,13 @@ class CorpusSearchOutcome:
 
 
 def _attach_topic_cluster_metadata(rows: List[Dict[str, Any]], corpus_root: Path) -> None:
-    """Join ``topic_clusters.json`` into ``kg_topic`` metadata (query-time join)."""
-    m = load_theme_enrichment_map(corpus_root)
+    """Join ``topic_clusters.json`` into ``kg_topic`` metadata (query-time join); served from rows,
+    the published build's themes (:func:`_served_groupings`)."""
+    m = (
+        _served_groupings(corpus_root)[0]
+        if _from_rows()
+        else load_theme_enrichment_map(corpus_root)
+    )
     if not m:
         return
     for row in rows:
@@ -181,12 +186,16 @@ def _attach_storyline_metadata(
         for r in rows
     ):
         return rows
-    summaries = {
-        str(s["id"]): s for s in top_storylines_by_member_count(corpus_root, 10_000, min_members=1)
-    }
     # The episodes a storyline draws on, so a listening-scoped caller can decide whether it is
     # "mine". A storyline has no single episode, so this union IS its only membership.
-    episodes_by_cluster = storyline_episode_ids(corpus_root)
+    if _from_rows():
+        _, summaries, episodes_by_cluster = _served_groupings(corpus_root)
+    else:
+        summaries = {
+            str(s["id"]): s
+            for s in top_storylines_by_member_count(corpus_root, 10_000, min_members=1)
+        }
+        episodes_by_cluster = storyline_episode_ids(corpus_root)
     out: List[Dict[str, Any]] = []
     for row in rows:
         meta = row.get("metadata")
@@ -203,6 +212,43 @@ def _attach_storyline_metadata(
         meta["storyline_episode_ids"] = sorted(episodes_by_cluster.get(str(sid).strip(), ()))
         out.append(row)
     return out
+
+
+def _from_rows() -> bool:
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    return corpus_served_from_rows()
+
+
+#: ``(theme map by topic id, storyline summaries by id, storyline episode ids by id)``.
+_Groupings = Tuple[
+    Dict[str, Dict[str, str]], Dict[str, Dict[str, Any]], Dict[str, "frozenset[str]"]
+]
+
+
+def _served_groupings(corpus_root: Path) -> _Groupings:
+    """Served from rows, what the search joins read from the themes and storylines files, from the
+    published cluster build (``intents.clusters_of_kind``): no corpus file is opened. Cached on the
+    catalog token, as :func:`_speaker_id_map` is."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.search import groupings_rows
+    from podcast_scraper.server import catalog_cache
+
+    def _read() -> _Groupings:
+        with read_connection(corpus_ro_engine()) as conn:
+            themes = intents.clusters_of_kind(conn, "theme")
+            storylines = intents.clusters_of_kind(conn, "storyline")
+        summaries = {
+            c["natural_id"]: s for c in storylines if (s := groupings_rows.storyline_summary(c))
+        }
+        episodes = {c["natural_id"]: groupings_rows.storyline_episode_ids(c) for c in storylines}
+        return groupings_rows.theme_map(themes), summaries, episodes
+
+    found: _Groupings = perf_cache.get_or_compute(
+        "search_groupings", "rows", catalog_cache.catalog_token(), _read, stale_ok=True
+    )
+    return found
 
 
 #: ``intents.chunks_by_natural_ids`` takes at most this many ids a call.
