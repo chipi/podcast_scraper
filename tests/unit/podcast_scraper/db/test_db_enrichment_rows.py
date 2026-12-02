@@ -1091,3 +1091,41 @@ def test_an_empty_theme_document_never_empties_the_published_themes_unless_allow
     finally:
         assert conn.execute(text("SELECT count(*) FROM corpus.job_leases")).scalar_one() == 0
         engine.dispose()
+
+
+def test_a_seed_taken_in_a_groupings_publish_that_fails_is_pending_again(
+    pipeline_db: None,  # noqa: F811
+    url: str,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Database, 2026-12-02: the storyline run takes its seed in the groupings publish's
+    transaction, so a publish that raises leaves the seed pending and a failed nightly never
+    consumes one."""
+    from podcast_scraper.db import cluster_seeds
+    from podcast_scraper.db.importers.corpus_groupings import (
+        EmptiedKind,
+        Groupings,
+        publish_groupings,
+    )
+
+    _every_kind_published(url, tmp_path, monkeypatch)
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.begin() as db:
+            assert cluster_seeds.write_seed(db, "s-1", {"next_id": 7})
+        with pytest.raises(EmptiedKind):
+            with engine.begin() as db:
+                assert cluster_seeds.take_pending_seed(db, None) is not None
+                publish_groupings(
+                    db, Groupings(payloads={_THEMES: {"clusters": []}}), carry_over=True
+                )
+        with engine.connect() as db:
+            assert db.execute(
+                text(
+                    "SELECT seed_id, taken_at IS NULL, taken_build_id FROM"
+                    " corpus.cluster_registry_seeds"
+                )
+            ).all() == [("s-1", True, None)]
+    finally:
+        engine.dispose()
