@@ -7,6 +7,8 @@
 - ``POST /api/graph/presets/{name}``: the same preset with a JSON body, for long id lists
   (``items``, ``exclude_items``). It carries the ETag but answers no conditional read: RFC 9110
   makes a failed ``If-None-Match`` on a POST a 412, not a 304 (database, 2026-11-28).
+- ``GET /api/graph/labels``: the shown label of each written id (``ids`` repeats), for a viewer
+  that holds an entity only by id; an id is no spelling of its label (CADR-003, plan row 22).
 
 A bad parameter is 422 in FastAPI's ``{detail: [{loc, msg, type}]}`` with ``loc`` naming it
 (decision 5); a read past the deadline is 503 with ``retry: narrower`` and no ``Retry-After``
@@ -20,7 +22,7 @@ from __future__ import annotations
 import inspect
 from typing import Any, Optional
 
-from fastapi import APIRouter, Body, Request, Response
+from fastapi import APIRouter, Body, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from podcast_scraper.db import graph
@@ -36,6 +38,8 @@ _ALLOWED: dict[str, tuple[str, ...]] = {
 }
 _INTS = frozenset({"budget", "edge_budget", "min_items", "expand_groups"})
 _LISTS = frozenset({"sources", "content_types", "items", "exclude_items", "with"})
+#: The most ids one ``/graph/labels`` ask names: a rail, a palette page, a chip row.
+MAX_LABEL_IDS = 100
 #: A request parameter's name where the engine's keyword differs.
 _KWARG = {"with": "with_", "items": "natural_ids", "node": "node_id", "group": "group_id"}
 
@@ -155,3 +159,20 @@ def graph_preset_post(name: str, body: dict[str, Any] = Body(default_factory=dic
     if isinstance(served, Response):
         return served
     return JSONResponse(content=served.body, headers={"ETag": served.etag})
+
+
+def _shown_labels(ids: list[str]) -> dict[str, str]:
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return intents.shown_labels_of(conn, ids)
+
+
+@router.get("/graph/labels")
+def graph_labels(
+    ids: list[str] = Query(min_length=1, max_length=MAX_LABEL_IDS),
+) -> dict[str, dict[str, str]]:
+    """``{labels: {written id: shown label}}`` (``intents.shown_labels_of``); an id the rows do
+    not know is left out, so the caller keeps its placeholder."""
+    return {"labels": _shown_labels(ids)}

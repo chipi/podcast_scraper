@@ -419,8 +419,8 @@ describe('DashboardView', () => {
       connect()
       const w = await mountView()
       await openTab(w, 'intelligence')
-      comp(w, 'TopicBriefingCards').vm.$emit('go-graph', 'topic:a', 'fallback')
-      expect(w.emitted('go-graph')).toEqual([['topic:a', 'fallback']])
+      comp(w, 'TopicBriefingCards').vm.$emit('go-graph', 'topic:a', 'fallback', 'a topic')
+      expect(w.emitted('go-graph')).toEqual([['topic:a', 'fallback', 'a topic']])
     })
 
     it('passes the digest to the topic briefing card', async () => {

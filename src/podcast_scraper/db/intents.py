@@ -718,6 +718,22 @@ def shown_labels_by_type(conn: Connection, types: Collection[str]) -> dict[str, 
     return {natural_id: label for natural_id, label in conn.execute(statement).all()}
 
 
+def shown_labels_of(conn: Connection, natural_ids: Collection[str]) -> dict[str, str]:
+    """These written ids to :func:`shown_label`'s label of their canonical: for a caller that
+    holds an entity only by id (the viewer's out-of-slice node), since an id is no spelling of
+    its label (CADR-003). Unknown ids are left out. One statement, none for no ids."""
+    keys = _keys(sorted(set(natural_ids)), "natural ids")
+    if not keys:
+        return {}
+    canon = entities.alias("canon")
+    statement = (
+        select(entities.c.natural_id, _shown_label_of(canon))
+        .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
+        .where(entities.c.natural_id.in_(keys))
+    )
+    return {natural_id: label for natural_id, label in conn.execute(statement).all()}
+
+
 def item_entities_of(
     conn: Connection, item_ids: Sequence[int], roles: Optional[Collection[str]] = None
 ) -> list[dict[str, Any]]:

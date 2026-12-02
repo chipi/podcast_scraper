@@ -46,8 +46,9 @@ export function extensionPoint<T extends Entry>(name: string): ExtensionPoint<T>
  * section shows only when a card is registered there); `coverage` is the Coverage tab, after its
  * by-month chart, rendered with the dashboard's `coverage` (the corpus coverage response, or null).
  * `span` is the card's width in the 4-column grid (topics and people). The
- * dashboard forwards a card's `go-graph` and `open-library` events (set the Library handoff on the
- * dashboard nav store first).
+ * dashboard forwards a card's `go-graph` (target id, focus fallback, and the label the card showed
+ * for the target: pass it, since a topic id is no spelling of its label) and `open-library`
+ * events (set the Library handoff on the dashboard nav store first).
  */
 export interface DashboardCard extends Entry {
   region: 'overview' | 'topics' | 'people' | 'coverage'

@@ -85,6 +85,8 @@ def _values(root: Path) -> Dict[str, List[Any]]:
         "artifact_path": files,
         "metadata_relpath": metas + [_POD_META],
         "episode_ids": [[_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM, "ep-db8f44d2e07a22bd"]],
+        # The shown labels of ids (GET /api/graph/labels): a label, never an item's text.
+        "ids": [[_TOPIC, _PERSON, "org:daily-example"]],
         "email": ["guard@example.test"],
         "item_id": [_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM],
         "q": queries,

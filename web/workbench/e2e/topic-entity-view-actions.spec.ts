@@ -19,14 +19,19 @@ import { readFsmEventLog, resetFsmEventLog } from './handoff/_handoff-helpers'
 
 type Topic = { topic_id: string; label: string }
 
-async function openTopicRailOnDigest(page: Page): Promise<Topic> {
+/** The whole field is the label, any case. */
+function labelRe(label: string): RegExp {
+  return new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+}
+
+/** `withLabel: false` opens it the way a caller with no label does: NodeDetail asks the rows. */
+async function openTopicRailOnDigest(page: Page, { withLabel = true } = {}): Promise<Topic> {
   await page.goto('/')
   await page.getByRole('heading', { name: SHELL_HEADING_RE }).waitFor()
   await statusBarCorpusPathInput(page).fill(await liveCorpusRoot(page))
   await expect(page.getByTestId('digest-root')).toBeVisible({ timeout: 30_000 })
   const topic: Topic = await liveKgTopic(page)
-  // With the label it showed, as every caller does: an out-of-slice topic is titled by what the
-  // caller passes, and its id is no spelling of the label (CADR-003).
+  // A caller passes the label it showed; an id is no spelling of the label (CADR-003).
   await page.evaluate(({ id, label }) => {
     const subj = (
       window as unknown as {
@@ -34,8 +39,8 @@ async function openTopicRailOnDigest(page: Page): Promise<Topic> {
       }
     ).__GIKG_SUBJECT__
     if (!subj?.focusTopic) throw new Error('__GIKG_SUBJECT__.focusTopic not exposed (DEV-only)')
-    subj.focusTopic(id, { uiTitle: label })
-  }, { id: topic!.topic_id, label: topic!.label })
+    subj.focusTopic(id, label ? { uiTitle: label } : undefined)
+  }, { id: topic!.topic_id, label: withLabel ? topic!.label : '' })
   await expect(page.getByTestId('topic-entity-view')).toBeVisible({ timeout: 15_000 })
   return topic!
 }
@@ -55,10 +60,26 @@ test.describe('Topic Entity View actions (UXS-007)', () => {
     await expect(page.getByTestId('search-workspace')).toBeVisible()
     await expect(page.getByTestId('digest-root')).toBeHidden()
     await expect(page.locator('#search-q')).toHaveValue(
-      new RegExp(`^${topic.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+      labelRe(topic.label),
     )
     const q = new URL((await searchReq).url()).searchParams.get('q') ?? ''
     expect(q.toLowerCase()).toBe(topic.label.toLowerCase())
+  })
+
+  test('a topic opened with no label is titled by its label from the rows, never by its id', async ({
+    page,
+  }) => {
+    const topic = await openTopicRailOnDigest(page, { withLabel: false })
+    const title = page.getByTestId('graph-node-detail-rail').locator('.node-detail-primary-title')
+    await expect(title).toHaveText(
+      labelRe(topic.label),
+      { timeout: 15_000 },
+    )
+    await expect(title).not.toContainText(topic.topic_id)
+    await page.getByTestId('node-detail-topic-prefill-search').click()
+    await expect(page.locator('#search-q')).toHaveValue(
+      labelRe(topic.label),
+    )
   })
 
   /**

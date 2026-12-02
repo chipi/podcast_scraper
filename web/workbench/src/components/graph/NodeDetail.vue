@@ -18,6 +18,7 @@ import {
 import { copyTextToClipboard } from "../../utils/clipboard"
 import { graphTypeAvatarLetter } from "../../utils/graphTypeAvatar"
 import { stripLayerPrefixesForCil } from "../../utils/mergeGiKg"
+import { fetchShownLabels } from "../../api/graphLabelsApi"
 import HelpTip from "../shared/HelpTip.vue"
 import {
   SEARCH_RESULT_COPY_TITLE_CHIP_CLASS,
@@ -216,6 +217,39 @@ const isPodcastNode = computed(() => nodeType.value.trim().toLowerCase() === "po
 // the real cover for a podcast node instead of the generic "P" letter (P2).
 const podcastCover = ref<{ imageUrl: string | null; imageLocalRelpath: string | null } | null>(null)
 
+/** The caller's label for an out-of-slice node (a palette hit, a chip), if it passed one. */
+const callerLabel = computed((): string | null =>
+  subject.graphNodeUiLabel && subject.graphNodeCyId === props.nodeId ? subject.graphNodeUiLabel : null,
+)
+
+/** An out-of-slice topic's id, when no caller named it: its label comes from the rows. */
+const unnamedTopicId = computed((): string | null => {
+  if (node.value || callerLabel.value) return null
+  const bare = stripLayerPrefixesForCil(props.nodeId ?? "")
+  return bare.startsWith("topic:") ? bare : null
+})
+
+const fetchedTopicLabels = ref<Record<string, string>>({})
+
+watch(
+  unnamedTopicId,
+  async (id) => {
+    if (!id || fetchedTopicLabels.value[id]) return
+    try {
+      const got = await fetchShownLabels([id])
+      if (got[id]) fetchedTopicLabels.value = { ...fetchedTopicLabels.value, [id]: got[id] }
+    } catch {
+      // The rail keeps its "Topic" placeholder; the id is never shown as a name.
+    }
+  },
+  { immediate: true },
+)
+
+/** True while an out-of-slice topic's title is the placeholder, not a label. */
+const topicLabelPending = computed(
+  () => !!unnamedTopicId.value && !fetchedTopicLabels.value[unnamedTopicId.value],
+)
+
 /**
  * Full quote/insight text in the rail — not ``nodeLabel`` (that caps at ~40 chars for on-canvas labels).
  */
@@ -228,13 +262,12 @@ const displayName = computed(() => {
   if (!n) {
     // Out-of-slice node (e.g. a co-speaker from the full relational graph): the name the
     // caller showed (a palette hit), else one derived from the id slug, which loses accents.
-    if (subject.graphNodeUiLabel && subject.graphNodeCyId === props.nodeId) {
-      return subject.graphNodeUiLabel
-    }
+    if (callerLabel.value) return callerLabel.value
+    // A topic id is minted from sorted, singular words (CADR-003): neither it nor its slug is a
+    // name, so the rows' label, and "Topic" until it arrives.
+    const topicId = unnamedTopicId.value
+    if (topicId) return fetchedTopicLabels.value[topicId] ?? "Topic"
     const bare = stripLayerPrefixesForCil(props.nodeId ?? "")
-    // A topic id is minted from sorted, singular words (CADR-003), so its slug is no spelling:
-    // the id stands until the node reaches the slice with its label.
-    if (bare.startsWith("topic:")) return bare
     const slug = bare.replace(/^[a-z]+:/, "").trim()
     if (slug) {
       return slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
@@ -317,7 +350,7 @@ const personEntityRoleLabel = computed((): string | null => {
 
 /** Topic label for Search / Explore handoff (same primary string as full block). */
 const topicGatewayQuery = computed((): string => {
-  if (!isTopicNode.value) return ""
+  if (!isTopicNode.value || topicLabelPending.value) return ""
   return displayName.value.trim()
 })
 

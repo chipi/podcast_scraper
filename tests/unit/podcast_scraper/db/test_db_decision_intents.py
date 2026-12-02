@@ -882,6 +882,33 @@ def test_shown_labels_by_type_names_every_entity_of_the_type_by_its_canonicals_s
     conn.rollback()
 
 
+def test_shown_labels_of_names_each_written_id_by_its_canonicals_shown_label_in_one_statement(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """The viewer's label for a topic it holds only by id (an out-of-slice node, plan row 22): an
+    alias shows its canonical's label, an unknown id is left out."""
+    canon = _typed(conn, "topic:ai", "topic", "AI")
+    _typed(conn, "topic:ai-2", "topic", "AI again", canonical_id=canon)
+    _typed(conn, "topic:integration-technology", "topic", "technology integration")
+    build = _build(conn, "published")
+    conn.execute(
+        insert(identity_clusters).values(
+            _named(build, canon, "Artificial Intelligence", {"rule": "t"}, scope="topic")
+        )
+    )
+    with _statements(conn) as seen:
+        got = intents.shown_labels_of(
+            conn, ["topic:ai-2", "topic:integration-technology", "topic:nowhere"]
+        )
+    assert got == {
+        "topic:ai-2": "Artificial Intelligence",
+        "topic:integration-technology": "technology integration",
+    }
+    assert len(seen) == 1
+    assert intents.shown_labels_of(conn, []) == {}
+    conn.rollback()
+
+
 def test_the_umbrella_is_the_published_builds_column_not_a_recount(
     conn: Connection,  # noqa: F811
 ) -> None:

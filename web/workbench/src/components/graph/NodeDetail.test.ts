@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,6 +14,9 @@ vi.mock('../../api/userPreferencesApi', () => ({
   patchUserPreferences: vi.fn().mockResolvedValue(null),
   replaceUserPreferences: vi.fn().mockResolvedValue(null),
 }))
+
+const fetchShownLabels = vi.hoisted(() => vi.fn())
+vi.mock('../../api/graphLabelsApi', () => ({ fetchShownLabels }))
 
 import type { ParsedArtifact, RawGraphNode } from '../../types/artifact'
 import { useShellStore } from '../../stores/shell'
@@ -73,7 +76,11 @@ function mountDetail(props: Record<string, unknown>) {
 }
 
 describe('NodeDetail', () => {
-  beforeEach(() => setActivePinia(createPinia()))
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    fetchShownLabels.mockReset()
+    fetchShownLabels.mockResolvedValue({})
+  })
 
   it('renders nothing when nodeId is null', () => {
     const w = mountDetail({ viewArtifact: artifactOf([]), nodeId: null })
@@ -111,10 +118,13 @@ describe('NodeDetail', () => {
     expect(w.find('.node-detail-primary-title').text()).toBe('Marta Solís')
   })
 
-  it('renders the topic view for an out-of-slice topic id, titled by the id, never its slug', () => {
-    // A topic id is no longer a spelling (CADR-003: sorted, singular words), so its slug is not a
-    // label: technology-integration was shown as "Technology Integration" for "integration
-    // technology" (viewer-e2e on e2ca4d9f3).
+  it('titles an out-of-slice topic opened with no label "Topic", then by its label from the rows', async () => {
+    // A topic id is no longer a spelling (CADR-003: sorted, singular words), so neither its slug
+    // nor the id itself is a name: technology-integration was shown as "Technology Integration"
+    // for "technology integration" (viewer-e2e on e2ca4d9f3).
+    useShellStore().healthStatus = 'ok'
+    let answer: (v: Record<string, string>) => void = () => {}
+    fetchShownLabels.mockReturnValue(new Promise((resolve) => (answer = resolve)))
     const w = mountDetail({
       viewArtifact: artifactOf([]),
       nodeId: 'g:topic:integration-technology',
@@ -122,10 +132,25 @@ describe('NodeDetail', () => {
     })
     expect(w.find('aside').exists()).toBe(true)
     expect(w.find('[data-testid="topic-entity-view"]').exists()).toBe(true)
-    expect(w.find('.node-detail-primary-title').text()).toBe('topic:integration-technology')
+    expect(fetchShownLabels).toHaveBeenCalledWith(['topic:integration-technology'])
+    expect(w.find('.node-detail-primary-title').text()).toBe('Topic')
+    // No Search with the placeholder while the label loads.
+    expect(w.find('[data-testid="node-detail-topic-prefill-search"]').exists()).toBe(false)
+    answer({ 'topic:integration-technology': 'technology integration' })
+    await flushPromises()
+    expect(w.find('.node-detail-primary-title').text()).toBe('technology integration')
+    await w.get('[data-testid="node-detail-topic-prefill-search"]').trigger('click')
+    expect(w.emitted('prefill-semantic-search')?.[0]).toEqual([{ query: 'technology integration' }])
   })
 
-  it('titles an out-of-slice topic with the label the caller showed, and searches with it', async () => {
+  it('keeps "Topic" for an out-of-slice topic whose label the rows cannot give', async () => {
+    fetchShownLabels.mockRejectedValue(new Error('HTTP 503'))
+    const w = mountDetail({ viewArtifact: artifactOf([]), nodeId: 'topic:nowhere', embedInRail: true })
+    await flushPromises()
+    expect(w.find('.node-detail-primary-title').text()).toBe('Topic')
+  })
+
+  it('titles an out-of-slice topic with the label the caller showed, and asks the rows for none', async () => {
     useShellStore().healthStatus = 'ok'
     useSubjectStore().focusTopic('topic:integration-technology', { uiTitle: 'technology integration' })
     const w = mountDetail({
@@ -136,6 +161,7 @@ describe('NodeDetail', () => {
     expect(w.find('.node-detail-primary-title').text()).toBe('technology integration')
     await w.get('[data-testid="node-detail-topic-prefill-search"]').trigger('click')
     expect(w.emitted('prefill-semantic-search')?.[0]).toEqual([{ query: 'technology integration' }])
+    expect(fetchShownLabels).not.toHaveBeenCalled()
   })
 
   it('renders the podcast view for a podcast id (real node or synthetic)', () => {
