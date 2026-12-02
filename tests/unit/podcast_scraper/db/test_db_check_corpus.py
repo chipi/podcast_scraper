@@ -591,6 +591,15 @@ BROKEN: list[tuple[str, list[str]]] = [
         ],
     ),
     ("served_bridge_has_its_sidecar", [_update("content_items", _HAS_BRIDGE)]),
+    (
+        "served_bridge_has_its_sidecar",
+        [
+            "INSERT INTO corpus.content_items (natural_id, slug, source_id, external_item_id,"
+            " content_type, title, served, type_attrs) VALUES ('news:1', 'news-1', :source,"
+            " 'news-1', 'news_article', 'T', 1,"
+            ' \'{"text_status": "full", "has_bridge": true}\')'
+        ],
+    ),
 ]
 
 

@@ -153,6 +153,12 @@ def test_only_a_news_item_we_may_not_mine_says_so_in_its_row() -> None:
     assert "mineable" not in item_row(_news())["type_attrs"]
 
 
+def test_a_news_items_has_bridge_is_stored_when_given_as_an_episodes_is() -> None:
+    assert item_row(_news(), has_bridge=True)["type_attrs"]["has_bridge"] is True
+    assert item_row(_news(), has_bridge=False)["type_attrs"]["has_bridge"] is False
+    assert "has_bridge" not in item_row(_news())["type_attrs"]
+
+
 def test_a_news_item_shown_to_no_one_is_withheld_and_not_served() -> None:
     row = item_row(_news(serveable="none"))
     assert (row["served"], row["withheld"]) == (NOT_SERVED, True)

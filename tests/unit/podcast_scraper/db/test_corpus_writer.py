@@ -870,6 +870,7 @@ def test_a_news_items_bridge_is_synced_as_its_bridge_sidecar_and_a_changed_one_r
     bridge.write_text('{"identities": []}', encoding="utf-8")
     assert sync_episode(meta, body) == "written"
     assert _bridge_of(conn, "item:news_article:0001") == {"identities": []}
+    assert _row(conn, "content_items", "item:news_article:0001")["type_attrs"]["has_bridge"]
     conn.rollback()
     bridge.write_text('{"identities": [{"id": "org:x"}]}', encoding="utf-8")
     sync_episode(meta, body)

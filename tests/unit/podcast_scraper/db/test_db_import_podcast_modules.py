@@ -255,7 +255,7 @@ def test_a_bridge_that_is_not_json_is_skipped_and_the_episode_imported(
     conn.rollback()
 
 
-def test_a_news_items_bridge_under_sources_is_its_bridge_sidecar(
+def test_a_news_items_bridge_under_sources_is_its_bridge_sidecar_and_its_has_bridge(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     from podcast_scraper.publishers import Publisher
@@ -270,6 +270,8 @@ def test_a_news_items_bridge_under_sources_is_its_bridge_sidecar(
     report = import_corpus(conn, tmp_path, registry=registry)
     assert (report.items, report.refused, report.sidecars) == (1, [], 1)
     assert _sidecars(conn) == {"bridge": BRIDGE}
+    attrs = conn.execute(select(content_items.c.type_attrs)).scalar_one()
+    assert attrs["has_bridge"] is True
     conn.rollback()
 
 
