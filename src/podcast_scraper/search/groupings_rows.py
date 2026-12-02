@@ -30,6 +30,18 @@ def theme_map(themes: Sequence[Mapping[str, Any]]) -> Dict[str, Dict[str, str]]:
     return out
 
 
+def cluster_members(conn: Connection, kinds: Sequence[str]) -> Dict[str, List[str]]:
+    """Each published cluster of ``kinds`` (``theme``, ``storyline``) by natural id, to its
+    members' topic ids."""
+    from podcast_scraper.db.intents import clusters_of_kind
+
+    return {
+        c["natural_id"]: [m["topic_id"] for m in c["members"]]
+        for kind in kinds
+        for c in clusters_of_kind(conn, kind)
+    }
+
+
 def storyline_anchor(cluster: Mapping[str, Any]) -> Optional[str]:
     """The anchor the registry marked, else the member with the highest lift (tie: topic id asc),
     as the extension picks it from the file."""
