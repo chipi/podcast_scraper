@@ -126,6 +126,7 @@ def catalog_row(item: Mapping[str, Any]) -> Optional[CatalogEpisodeRow]:
         item_id=item.get("item_id"),
         has_transcript=bool(item.get("has_transcript")),
         has_moments=bool(item.get("has_moments")),
+        updated_at=utc_iso(item["updated_at"]) if item.get("updated_at") else None,
     )
 
 

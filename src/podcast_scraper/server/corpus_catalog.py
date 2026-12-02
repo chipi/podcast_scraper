@@ -411,6 +411,10 @@ class CatalogEpisodeRow:
     item_id: Optional[int] = None
     has_transcript: Optional[bool] = None
     has_moments: Optional[bool] = None
+    #: From the corpus rows: the item's ``updated_at``, ISO 8601 UTC to the microsecond, which every
+    #: writer of what the item serves moves (plan row 46); readers key per-item caches on it. None
+    #: on a row built from files.
+    updated_at: Optional[str] = None
 
     @property
     def has_video(self) -> bool:

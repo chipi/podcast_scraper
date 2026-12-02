@@ -440,6 +440,17 @@ def bump_revision(conn: Connection, item_id: int, source_id: int, wrote: bool) -
     return wrote and bump_corpus_revision(conn)
 
 
+def stamp_item(conn: Connection, item_id: int) -> None:
+    """Set the item's ``updated_at`` to ``now()``: every writer of what the item serves calls it
+    in the item's transaction when it changed a row (plan row 46; no trigger), so readers key
+    per-item caches on it."""
+    conn.execute(
+        update(content_items)
+        .where(content_items.c.item_id == item_id)
+        .values(updated_at=func.now())
+    )
+
+
 def mark_has_transcript(conn: Connection, item_id: int) -> bool:
     """Set the item's ``has_transcript`` to whether it has a transcript document; returns it."""
     has = bool(
@@ -539,7 +550,10 @@ def write_kg(conn: Connection, metadata_path: Path, item_id: int, item: Mapping[
             published_at=item["published_at"],
             content_type=item["content_type"],
         )
-    return _kg_rows(conn, item_id) != before
+    changed = _kg_rows(conn, item_id) != before
+    if changed:
+        stamp_item(conn, item_id)
+    return changed
 
 
 def write_modules(
@@ -572,7 +586,10 @@ def write_modules(
     )
     for why in skipped:
         logger.warning("corpus write: %s: %s", metadata_path.name, why)
-    return bool(timings or ad_maps or sidecars)
+    changed = bool(timings or ad_maps or sidecars)
+    if changed:
+        stamp_item(conn, item_id)
+    return changed
 
 
 def write_bridge(conn: Connection, item_id: int, metadata_path: Path) -> bool:
@@ -584,6 +601,8 @@ def write_bridge(conn: Connection, item_id: int, metadata_path: Path) -> bool:
     written, skipped = import_bridge_sidecar(conn, item_id, metadata_path, replace=True)
     for why in skipped:
         logger.warning("corpus write: %s: %s", metadata_path.name, why)
+    if written:
+        stamp_item(conn, item_id)
     return bool(written)
 
 
@@ -768,6 +787,8 @@ def sync_documents(
             raise DocumentRefused(f"{file.path.name}: the written segments do not join back")
         replaced = newest is not None and not versioned
         synced.append(SyncedDocument(file.variant, document_id, version, len(rows), True, replaced))
+    if any(d.written for d in synced):
+        stamp_item(conn, item_id)
     return synced
 
 

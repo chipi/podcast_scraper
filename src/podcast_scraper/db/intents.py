@@ -178,6 +178,7 @@ ITEM_COLUMNS = (
     "withheld",
     "unusable",
     "text_kept",
+    "updated_at",
 )
 
 #: A list cursor: the last row's ``(published_at, item_id)``.

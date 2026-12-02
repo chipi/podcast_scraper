@@ -98,3 +98,12 @@ def test_artwork_is_the_registered_asset_as_its_url_ref() -> None:
     # A person image is not artwork, whatever owner a row names.
     other = catalog_row(_item(episode_art_path="person_images/ann.png"))
     assert other is not None and other.episode_image_local_relpath is None
+
+
+def test_a_row_carries_its_items_updated_at_to_the_microsecond() -> None:
+    """Plan row 46: readers key per-item caches on it, so two writes in one second differ."""
+    stamp = datetime(2026, 12, 2, 18, 0, 1, 123456, tzinfo=timezone(timedelta(hours=1)))
+    row = catalog_row(_item(updated_at=stamp))
+    assert row is not None and row.updated_at == "2026-12-02T17:00:01.123456Z"
+    bare = catalog_row(_item())
+    assert bare is not None and bare.updated_at is None
