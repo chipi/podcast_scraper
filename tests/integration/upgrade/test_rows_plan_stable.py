@@ -9,6 +9,7 @@ surrogate ids and a plan names and hashes every reference by the referenced row'
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Tuple
 
@@ -190,6 +191,63 @@ def _load_0063(monkeypatch: pytest.MonkeyPatch) -> Callable[[Engine, Path], Dict
         return {"feed_snapshot": str(snap)}
 
     return load
+
+
+#: Rows no natural key, unique key or serial-free primary key names: an identity build (its id
+#: drawn, its ``published_at`` stamped by the importer) and a decision (a random uuid), named by
+#: the sha256 of their content; a member names both through its references.
+_IDENTITY_BUILD = """
+INSERT INTO corpus.entities (natural_id, type, label, normalized_label, canonical_id)
+VALUES ('person:ida-a', 'person', 'Ida A', 'ida a', 0),
+       ('person:ida-b', 'person', 'Ida B', 'ida b', 0);
+UPDATE corpus.entities SET canonical_id = entity_id WHERE natural_id IN ('person:ida-a', 'person:ida-b');
+INSERT INTO corpus.identity_builds (rule_version, inputs, state, published_at)
+VALUES ('r1', '{"rows": 2}', 'published', clock_timestamp());
+INSERT INTO corpus.identity_changes
+  (build_id, scope, action, subject_a, subject_b, basis, decided_by, decided_at)
+SELECT b.build_id, 'person', 'merge', 'person:ida-b', 'person:ida-a', 'rule', 'test',
+       '2026-12-01T00:00:00Z'
+FROM corpus.identity_builds b;
+INSERT INTO corpus.identity_clusters (build_id, cluster_id, scope, canonical_id, member_count)
+SELECT b.build_id, e.entity_id, 'person', e.entity_id, 2
+FROM corpus.identity_builds b, corpus.entities e WHERE e.natural_id = 'person:ida-a';
+INSERT INTO corpus.identity_members (build_id, cluster_id, member_id, scope, decision_id)
+SELECT b.build_id, a.entity_id, e.entity_id, 'person',
+       CASE WHEN e.natural_id = 'person:ida-b' THEN c.decision_id END
+FROM corpus.identity_builds b, corpus.identity_changes c, corpus.entities e, corpus.entities a
+WHERE e.natural_id IN ('person:ida-a', 'person:ida-b') AND a.natural_id = 'person:ida-a';
+"""
+
+
+def _with_identity_build(
+    load: Callable[[Engine, Path], Dict[str, Any]],
+) -> Callable[[Engine, Path], Dict[str, Any]]:
+    def both(engine: Engine, here: Path) -> Dict[str, Any]:
+        options = load(engine, here)
+        with engine.begin() as c:
+            c.exec_driver_sql(_IDENTITY_BUILD)
+        return options
+
+    return both
+
+
+_CONTENT_NAMED = re.compile(r'^([a-z_]+):\["[0-9a-f]{64}"\]$')
+
+
+def test_rows_named_by_their_content_give_equal_plans_on_two_imports(
+    two_databases: Tuple[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A content-named row's name hashes its references by their targets' names and leaves out
+    the random uuid and the import's stamp (`RANDOM`, `IMPORT_STAMPED`): otherwise the two
+    databases' decision ids and publish times would name the build and the decision apart."""
+    load = _with_identity_build(_load_0063(monkeypatch))
+    a, b = _plans_of_two_imports(two_databases, tmp_path, load, ReadEveryRow())
+    names = {name for row in a for name in row["inputs"]}
+    content_named = {m.group(1) for n in names if (m := _CONTENT_NAMED.match(n))}
+    assert content_named == {"identity_builds", "identity_changes"}
+    members = sorted(n for n in names if n.startswith("identity_members:"))
+    assert [n.rsplit(",", 1)[1] for n in members] == ['"person:ida-a"]', '"person:ida-b"]']
+    assert a == b
 
 
 def test_two_imports_of_one_corpus_give_equal_plans_for_any_row_read(

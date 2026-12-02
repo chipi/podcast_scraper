@@ -307,7 +307,15 @@ def _shape(t: Table) -> _Shape:
     links.sort(key=lambda link: (link.columns, link.label))
     serial = {t.autoincrement_column.name} if t.autoincrement_column is not None else set()
     surrogate = frozenset(serial) | write_set(t)
-    own = {c for link in links if link.table == t.name for c in link.columns}
+    # Only a column that points at another row of the table (documents.supersedes_id); the columns
+    # a self-reference shares with the row's own key (item_id, kind, variant) still name it.
+    own = {
+        c
+        for link in links
+        if link.table == t.name
+        for c, r in zip(link.columns, link.referred)
+        if c != r
+    }
     uniques = sorted(
         tuple(c.name for c in u.columns)
         for u in t.constraints
