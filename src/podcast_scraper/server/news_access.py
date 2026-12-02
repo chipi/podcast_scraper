@@ -62,19 +62,29 @@ def _token(root: Path) -> float:
     return _rows_token(root) if _from_rows() else _news_token(root)
 
 
+def _logo_route(org_id: str) -> str:
+    """The organisation logo route player-api serves (plan row 26, Player 1.2)."""
+    return f"/api/app/organizations/{org_id}/logo"
+
+
 def _served_rows(root: Path) -> Dict[str, Any]:
     """Served from rows: the served news items (``items``) and their row ids by item id
-    (``ids``), cached on :func:`_rows_token`."""
+    (``ids``), cached on :func:`_rows_token`. A publisher whose organisation has a registered
+    logo carries ``icon_url`` (plan row 26)."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-    from podcast_scraper.db.intents import served_news_items
+    from podcast_scraper.db.intents import entity_assets, served_news_items
 
     def _read() -> Dict[str, Any]:
         with read_connection(corpus_ro_engine()) as conn:
             rows = served_news_items(conn)
-        return {
-            "items": served_items_from_rows(rows, load_registry()),
-            "ids": {r["natural_id"]: int(r["item_id"]) for r in rows},
-        }
+            items = served_items_from_rows(rows, load_registry())
+            publishers = {i["publisher"]["id"] for i in items if i.get("publisher")}
+            logos = entity_assets(conn, "logo", publishers)
+        for item in items:
+            pub = item.get("publisher")
+            if pub and pub["id"] in logos:
+                item["publisher"] = {**pub, "icon_url": _logo_route(pub["id"])}
+        return {"items": items, "ids": {r["natural_id"]: int(r["item_id"]) for r in rows}}
 
     found: Dict[str, Any] = perf_cache.get_or_compute(
         _NS + "_rows", str(root), _rows_token(root), _read

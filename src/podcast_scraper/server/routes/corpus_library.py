@@ -534,6 +534,11 @@ def corpus_episodes(
         default=None,
         description="When true, only rows with KG; when false, only rows missing KG.",
     ),
+    has_video: bool | None = Query(
+        default=None,
+        description="When true, only episodes with a video enclosure or alternate; when false, "
+        "only episodes without one.",
+    ),
     topic_cluster_only: bool = Query(
         default=False,
         description="When true, keep only episodes whose bridge topics appear on a corpus "
@@ -578,6 +583,7 @@ def corpus_episodes(
         until=until,
         has_gi=has_gi,
         has_kg=has_kg,
+        has_video=has_video,
     )
     cluster_index = (
         load_topic_cluster_index(root) if (topic_cluster_only or with_cil_topics) else None
@@ -625,6 +631,7 @@ def corpus_episodes(
             kg_relative_path=r.kg_relative_path or "",
             has_gi=r.has_gi,
             has_kg=r.has_kg,
+            has_video=r.has_video,
             enrichments_available=_row_enrichments_available(root, r, available),
         )
         for r, pills in zip(page_rows, pills_by_row)

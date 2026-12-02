@@ -49,6 +49,7 @@ def test_items_are_newest_first_and_never_the_withheld_one(client: TestClient) -
         "id": "org:daily-example",
         "name": "Daily Example",
         "domain": "dailyexample.test",
+        "icon_url": None,
     }
     soil = next(i for i in body["items"] if i["serveable"] == "metadata" and i["paywalled"])
     assert soil["summary"] is None

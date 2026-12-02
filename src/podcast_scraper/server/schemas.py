@@ -4635,6 +4635,10 @@ class CorpusEpisodeListItem(BaseModel):
     )
     has_gi: bool = Field(default=False, description="True when GI artifact exists on disk.")
     has_kg: bool = Field(default=False, description="True when KG artifact exists on disk.")
+    has_video: bool = Field(
+        default=False,
+        description="True when the episode has a video enclosure or alternate (plan row 26).",
+    )
     # RFC-088 chunk-8 follow-up: per-episode enrichment availability flags.
     # Populated from `metadata/enrichments/{stem}.{id}.json` presence for
     # each episode-scope enricher (currently insight_density). Cheap probe —
@@ -5372,6 +5376,13 @@ class NewsPublisher(BaseModel):
     id: str
     name: str
     domain: str = ""
+    icon_url: Optional[str] = Field(
+        default=None,
+        description=(
+            "The organisation's hosted logo route when its logo is registered (corpus.assets), "
+            "served from rows only; null otherwise, and the client shows no icon."
+        ),
+    )
 
 
 class NewsItem(BaseModel):
