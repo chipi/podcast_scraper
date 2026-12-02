@@ -91,7 +91,12 @@ def test_a_synced_segment_stores_its_speaker_fields_as_the_importer_does(
     (tmp_path / (BASE + ".segments.json")).write_text(
         json.dumps(
             [
-                {"text": "Hello.", "speaker_label": "Maya", "speaker_role": "host"},
+                {
+                    "text": "Hello.",
+                    "speaker_label": "Maya",
+                    "speaker_role": "host",
+                    "speaker": "SPEAKER_00",
+                },
                 {"text": "Hi.", "speaker_label": "Liam", "voice_type": "unidentified"},
             ]
         ),
@@ -101,14 +106,14 @@ def test_a_synced_segment_stores_its_speaker_fields_as_the_importer_does(
     [synced] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
     rows = conn.execute(
         text(
-            "SELECT text, speaker_label, voice_type, speaker_role, source_segment_id"
+            "SELECT text, speaker_label, voice_type, speaker_role, voice_id, source_segment_id"
             " FROM corpus.segments WHERE document_id = :d ORDER BY seq"
         ),
         {"d": synced.document_id},
     ).all()
     assert rows == [
-        ("Maya: Hello.", "Maya", None, "host", "0"),
-        ("\nLiam: Hi.\n", "Liam", "unidentified", None, "1"),
+        ("Maya: Hello.", "Maya", None, "host", "SPEAKER_00", "0"),
+        ("\nLiam: Hi.\n", "Liam", "unidentified", None, None, "1"),
     ]
     conn.rollback()
 

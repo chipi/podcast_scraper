@@ -840,6 +840,9 @@ segments = Table(
     Column("voice_type", Text, nullable=True),
     Column("speaker_role", Text, nullable=True),
     Column("source_segment_id", Text, nullable=True),
+    # The diarization voice the file names for the segment's entry (its ``speaker``, SPEAKER_NN),
+    # so a label's voices read from rows as from the file (corpus_0030).
+    Column("voice_id", Text, nullable=True),
     PrimaryKeyConstraint("item_id", "document_id", "seq", name="segments_pkey"),
     ForeignKeyConstraint(
         ["item_id", "document_id"],

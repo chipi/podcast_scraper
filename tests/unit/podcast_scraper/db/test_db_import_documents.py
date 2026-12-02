@@ -144,8 +144,13 @@ def test_a_segment_row_stores_its_speaker_fields_and_the_import_counts_what_was_
         tmp_path,
         BASE + ".segments.json",
         [
-            {"text": "Hello there.", "speaker_label": "Maya", "speaker_role": "host"},
-            {"text": "not in the body", "speaker_label": "Liam"},
+            {
+                "text": "Hello there.",
+                "speaker_label": "Maya",
+                "speaker_role": "host",
+                "speaker": "SPEAKER_00",
+            },
+            {"text": "not in the body", "speaker_label": "Liam", "speaker": "SPEAKER_01"},
             {"text": "Hi. Bye.", "speaker_label": "Liam", "voice_type": "cameo"},
         ],
     )
@@ -155,12 +160,16 @@ def test_a_segment_row_stores_its_speaker_fields_and_the_import_counts_what_was_
     assert joined_body(conn, item, raw.document_id) == body
     rows = conn.execute(
         text(
-            "SELECT seq, speaker_label, voice_type, speaker_role, source_segment_id"
+            "SELECT seq, speaker_label, voice_type, speaker_role, voice_id, source_segment_id"
             " FROM corpus.segments WHERE document_id = :d ORDER BY seq"
         ),
         {"d": raw.document_id},
     ).all()
-    assert rows == [(0, "Maya", None, "host", "0"), (1, "Liam", "cameo", None, "2")]
+    # The absorbed entry's voice is not its anchor's: a cut keeps its anchor's fields only.
+    assert rows == [
+        (0, "Maya", None, "host", "SPEAKER_00", "0"),
+        (1, "Liam", "cameo", None, None, "2"),
+    ]
     conn.rollback()
 
 

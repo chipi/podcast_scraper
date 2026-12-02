@@ -509,6 +509,27 @@ CHECKS: tuple[Check, ...] = (
         WHERE NOT EXISTS (SELECT 1 FROM corpus.evidence WHERE speaker_id IS NOT NULL)
         """,
     ),
+    Check(
+        "segment_voice_ids",
+        "a served transcript's segment cut from an entry that names a speaker label also holds "
+        "the entry's diarization voice (segments.voice_id, the file's speaker), so a label's "
+        "voices read from rows as from the file. The rows cannot say whether the file named a "
+        "voice; a label stands for it: of snapshot-prod-20261128's 7,403,922 entries, none has a "
+        "label and no voice (250,072 have a voice and no label, which this does not see)",
+        """
+        SELECT DISTINCT i.natural_id || ' ' || d.variant AS id
+        FROM corpus.segments s
+        JOIN corpus.documents d ON d.item_id = s.item_id AND d.document_id = s.document_id
+        JOIN corpus.content_items i ON i.item_id = s.item_id
+        WHERE i.served = 1 AND d.kind = 'transcript'
+          AND s.source_segment_id IS NOT NULL AND s.speaker_label IS NOT NULL
+          AND s.voice_id IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM corpus.documents n
+            WHERE n.item_id = d.item_id AND n.supersedes_id = d.document_id
+          )
+        """,
+    ),
 )
 
 #: A JSON path to every string shaped like an entity's written id, at any depth.

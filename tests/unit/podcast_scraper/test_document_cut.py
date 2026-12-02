@@ -189,9 +189,9 @@ def test_a_cut_carries_its_anchors_speaker_fields_and_position() -> None:
     ]
     cuts = cut_body(body, segments)
     assert [
-        (c.speaker_label, c.voice_type, c.speaker_role, c.source_segment_id, c.absorbed)
+        (c.speaker_label, c.voice_type, c.speaker_role, c.voice_id, c.source_segment_id, c.absorbed)
         for c in cuts
-    ] == [("Maya", "unknown", "host", "0", 0), ("Liam", None, "guest", "1", 0)]
+    ] == [("Maya", "unknown", "host", None, "0", 0), ("Liam", None, "guest", "SPEAKER_01", "1", 0)]
     assert cuts[1].columns() == {
         "seq": 1,
         "start_ms": None,
@@ -200,6 +200,7 @@ def test_a_cut_carries_its_anchors_speaker_fields_and_position() -> None:
         "speaker_label": "Liam",
         "voice_type": None,
         "speaker_role": "guest",
+        "voice_id": "SPEAKER_01",
         "source_segment_id": "1",
     }
 
