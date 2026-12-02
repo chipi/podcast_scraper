@@ -18,15 +18,15 @@
   "clone": "postgresql+psycopg://podcast:***@127.0.0.1:33224/podcast_test_gate0063",
   "code": {
     "dirty": false,
-    "sha": "9df22c2cfdcaa485b2915a1d5b5f13a9745e7c36"
+    "sha": "15f9536ec28937ecaa83a9c1f523ab203bfcd7e1"
   },
-  "code_digest": "a6f8970080e35d3897c76913a295b75f2506a2a8d84b9e25465069b8dbab39c1",
+  "code_digest": "22d3cf0febeac2e945e803e02cec868d8a8cc7dad7ca4e401b0a514408c3b02a",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-02T11:30:52Z",
+  "measured_at": "2026-12-02T12:37:01Z",
   "migration": "0063_podcasting_tags",
   "plan": [
     {

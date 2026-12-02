@@ -207,8 +207,8 @@ def test_items_are_read_in_two_statements_and_one_with_no_topic_is_left_out(
     with _statements(conn) as seen:
         assert intents.item_topic_pills(conn, []) == {}
     assert seen == []
-    with pytest.raises(ValueError):
-        intents.item_topic_pills(conn, list(range(intents.MAX_KEYS + 1)))
+    with pytest.raises(ValueError, match="more than 500"):
+        intents.item_topic_pills(conn, list(range(501)))
     conn.rollback()
 
 

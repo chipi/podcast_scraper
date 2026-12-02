@@ -79,11 +79,14 @@ def kg_doc(item_id: int, conn: Any = None) -> dict[str, Any]:
 
 
 def gi_doc(item_id: int, conn: Any = None) -> dict[str, Any]:
-    """The item's GI as ``artifacts_from_rows`` builds it; ``{}`` when it has none."""
+    """The item's GI as ``artifacts_from_rows`` builds it for the enrichers, every current
+    insight grounded or not, as the file holds them (plan row 31); ``{}`` when it has none.
+    The nightly's enrichers (``_loaders``), the input fingerprint (``staleness``) and the delta
+    hash (``corpus_delta``) all read this one document."""
     from podcast_scraper.db.artifacts_from_rows import gi_from_rows
 
     with _using(conn) as conn:
-        return gi_from_rows(conn, item_id) or {}
+        return gi_from_rows(conn, item_id, shown_only=False) or {}
 
 
 def bridge_doc(item_id: int) -> dict[str, Any]:

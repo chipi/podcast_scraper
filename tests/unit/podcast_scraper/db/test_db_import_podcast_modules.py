@@ -184,6 +184,25 @@ def test_the_rows_time_maps_are_the_files_once_imported(
     conn.rollback()
 
 
+def test_the_rows_time_maps_read_a_catalog_larger_than_one_intent_call(
+    conn: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """The maps are read for every served episode (3,610 on dry0066), more than one by-key
+    call takes, so they are read in calls of at most ``MAX_KEYS`` ids (row 31)."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.server.app_audio_drift import MAPS_FILE, maps_from_rows
+
+    _write(tmp_path)
+    relpath = f"feeds/rss_example/run_20261101-000000/metadata/{BASE}.metadata.json"
+    (tmp_path / MAPS_FILE).write_text(json.dumps({relpath: {"anchors": [[0.0, 1.0]]}}), "utf-8")
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    item_id = conn.execute(select(content_items.c.item_id)).scalar_one()
+    monkeypatch.setattr(intents, "MAX_KEYS", 2)
+    served = [("a.metadata.json", -3), (relpath, item_id), ("b.metadata.json", -2)]
+    assert maps_from_rows(conn, served) == {relpath: ((0.0, 1.0),)}
+    conn.rollback()
+
+
 def test_a_changed_sidecar_refuses_the_item(conn: Connection, tmp_path: Path) -> None:  # noqa: F811
     t = _write(tmp_path)
     (t / f"{BASE}.turns.json").write_text(json.dumps(TURNS), encoding="utf-8")

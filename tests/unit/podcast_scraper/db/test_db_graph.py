@@ -317,18 +317,29 @@ def _ids(slice_: dict[str, Any]) -> set[str]:
     return {n["id"] for n in slice_["nodes"]}
 
 
+def _revision(conn: Connection) -> int:
+    """The stored revision, read before a graph read and again after it (which leaves it
+    as it was): the harness never resets it (``tests/_database.py``), so it is whatever the
+    tests before this one on the worker left, not 0."""
+    revision: int = conn.execute(
+        text("SELECT revision FROM corpus.corpus_revision WHERE id = 1")
+    ).scalar_one()
+    return revision
+
+
 def _edges(slice_: dict[str, Any]) -> set[tuple[str, str, str]]:
     return {(e["type"], e["from"], e["to"]) for e in slice_["edges"]}
 
 
 def test_slice_items_returns_the_items_graph_in_seven_statements(conn: Connection) -> None:
     Corpus(conn)
+    before = _revision(conn)
     with _statements(conn) as seen:
         got = graph.slice_items(conn, ["episode:1", "episode:3", "episode:x"])
     # 1 (revision and seeds) + 2 steps + nodes, items, induced edges, groups: ADR-183's 1 + 2 + 4.
     assert len(seen) == 7
     assert got["format"] == "graph-slice/1"
-    assert got["corpus_revision"] == 0
+    assert got["corpus_revision"] == before == _revision(conn)
     assert got["unknown_seeds"] == ["episode:3", "episode:x"]
     assert _ids(got) == {
         "episode:1",
@@ -948,11 +959,12 @@ def test_groups_summary_is_every_group_of_a_kind_with_children_and_link_weights(
             position=0, build_id=old, cluster_id=gone, kind="super_theme", label="old"
         )
     )
+    before = _revision(conn)
     with _statements(conn) as seen:
         got = graph.groups_summary(conn, "super_theme")
     assert len(seen) == 1
     assert got["preset"] == "groups.summary" and got["params"] == {"kind": "super_theme"}
-    assert got["corpus_revision"] == 0
+    assert got["corpus_revision"] == before == _revision(conn)
     assert got["groups"] == [
         {
             "id": "sth:x",
@@ -983,8 +995,13 @@ def test_groups_summary_refuses_an_unknown_kind_and_is_empty_without_a_published
     Corpus(conn)
     with pytest.raises(graph.UnknownKind):
         graph.groups_summary(conn, "galaxy")
+    before = _revision(conn)
     empty = graph.groups_summary(conn, "theme")
-    assert empty["groups"] == [] and empty["links"] == [] and empty["corpus_revision"] == 0
+    assert (
+        empty["groups"] == []
+        and empty["links"] == []
+        and empty["corpus_revision"] == before == _revision(conn)
+    )
 
 
 def test_the_preset_caches_probe_reads_the_revision_and_published_build() -> None:

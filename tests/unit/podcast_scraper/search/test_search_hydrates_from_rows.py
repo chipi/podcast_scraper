@@ -226,3 +226,37 @@ def test_no_quote_hit_reads_no_quote_rows() -> None:
 
     rows = [_hit("chunk:a:0")]
     assert corpus_search._hydrate_quote_hits(rows, fetch) == rows
+
+
+@pytest.mark.parametrize(
+    ("reader", "intent"),
+    [
+        ("_chunk_rows", "chunks_by_natural_ids"),
+        ("_quote_rows", "quotes_by_natural_ids"),
+        ("_lift_rows", "transcript_lifts"),
+    ],
+)
+def test_the_rows_are_read_in_calls_of_the_intents_own_cap(
+    reader: str, intent: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The readers chunk by ``intents.MAX_KEYS`` as it is when they run, not by a copy of it
+    (row 31)."""
+    from contextlib import nullcontext
+
+    from podcast_scraper.db import engines, intents
+
+    sizes: List[int] = []
+
+    def counted(_conn: Any, batch: List[str]) -> Any:
+        sizes.append(len(batch))
+        return {} if intent == "transcript_lifts" else []
+
+    monkeypatch.setattr(
+        engines,
+        "corpus_ro_engine",
+        lambda: type("E", (), {"connect": lambda self: nullcontext(None)})(),
+    )
+    monkeypatch.setattr(intents, intent, counted)
+    monkeypatch.setattr(intents, "MAX_KEYS", 2)
+    getattr(corpus_search, reader)([f"chunk:s__1:{n}" for n in range(5)])
+    assert sizes == [2, 2, 1]

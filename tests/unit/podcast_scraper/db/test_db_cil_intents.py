@@ -78,6 +78,23 @@ def test_topic_insights_keep_those_a_person_spoke_by_the_canonical_in_one_statem
     conn.rollback()
 
 
+def test_topic_insights_order_topics_by_code_point_whatever_the_database_collation(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """A chunking caller (Common's ``cil_rows.topic_insights``) re-sorts topics in Python, which
+    orders by code point; one call must give the same order, not the database collation's. Under
+    en_US.utf8 punctuation is ignored first, so ``topic:ab`` sorts before ``topic:a-c`` (row 31)."""
+    c = Corpus(conn)
+    topics = ["topic:a-c", "topic:ab", "topic:a-b"]
+    for n, topic in enumerate(topics):
+        c.entity(topic)
+        c.insight(f"p{n}", c.items["1"], 10 + n, about=[topic])
+    rows = intents.topic_insights(conn, topics)
+    assert list(dict.fromkeys(r["topic_id"] for r in rows)) == sorted(topics)
+    assert sorted(topics) == ["topic:a-b", "topic:a-c", "topic:ab"]
+    conn.rollback()
+
+
 # --- B. topic_arc -----------------------------------------------------------------------------
 
 

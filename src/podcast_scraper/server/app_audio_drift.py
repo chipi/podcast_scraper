@@ -50,15 +50,19 @@ def _load_maps(path: Path) -> Dict[str, Anchors]:
 
 def maps_from_rows(conn: Any, served: Iterable[Tuple[str, int]]) -> Dict[str, Anchors]:
     """The maps of the served episodes ``(metadata path, item id)`` from their ``audio_time_map``
-    sidecars, which the import keeps as each episode's entry of the maps file."""
+    sidecars, which the import keeps as each episode's entry of the maps file. The served catalog
+    is larger than one by-key call takes, so it is read in calls of ``intents.MAX_KEYS`` ids."""
     from podcast_scraper.db import intents
 
     path_of = {item_id: rel for rel, item_id in served}
+    keys = sorted(path_of)
     out: Dict[str, Anchors] = {}
-    for row in intents.item_sidecars_of(conn, sorted(path_of), ["audio_time_map"]):
-        pairs = _anchors(row["body"])
-        if pairs:
-            out[path_of[row["item_id"]]] = pairs
+    for start in range(0, len(keys), intents.MAX_KEYS):
+        chunk = keys[start : start + intents.MAX_KEYS]
+        for row in intents.item_sidecars_of(conn, chunk, ["audio_time_map"]):
+            pairs = _anchors(row["body"])
+            if pairs:
+                out[path_of[row["item_id"]]] = pairs
     return out
 
 

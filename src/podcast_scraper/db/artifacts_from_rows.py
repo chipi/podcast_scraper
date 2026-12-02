@@ -24,7 +24,8 @@ reuses; database, 2026-11-30), which ``grounded_insights_view.gi_read_view`` map
 maps a file:
 
 - the item's ``ContentItem`` node and a ``HAS_INSIGHT`` edge to each insight;
-- each insight ``intents.item_insights`` serves (current, visible, not ``drop``) as an
+- each insight ``intents.item_insights`` reads (the shown ones for a serving read, every current
+  one for the enrichers' input, plan row 31) as an
   ``Insight`` node, its properties the row's, ``position_hint`` the file's number, and
   ``attributed``, the row's (Common's read-time rule, as stored; not a file field);
 - its quotes as ``Quote`` nodes in ``ord`` order with ``SUPPORTED_BY`` edges, a named speaker's
@@ -425,16 +426,23 @@ def _gi_artifact(item: Any, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
-def gi_from_rows(conn: Connection, item_id: int) -> Optional[Dict[str, Any]]:
+def gi_from_rows(
+    conn: Connection, item_id: int, *, shown_only: bool = True
+) -> Optional[Dict[str, Any]]:
     """The item's GI 4.0 artifact from rows, or None when the item has no GI."""
-    return gi_artifacts_from_rows(conn, [item_id]).get(item_id)
+    return gi_artifacts_from_rows(conn, [item_id], shown_only=shown_only).get(item_id)
 
 
-def gi_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[int, Dict[str, Any]]:
+def gi_artifacts_from_rows(
+    conn: Connection, item_ids: Sequence[int], *, shown_only: bool = True
+) -> Dict[int, Dict[str, Any]]:
     """Each item's GI 4.0 artifact from rows, by item id, for the items with GI (``has_gi``),
     whatever their ``served``, as a file is read whatever the catalog serves; an item with GI and
     no insight the rows serve has its item node alone. One statement for the items and one per
-    :data:`~podcast_scraper.db.intents.MAX_KEYS` items with GI for their insights."""
+    :data:`~podcast_scraper.db.intents.MAX_KEYS` items with GI for their insights.
+    ``shown_only`` is :func:`~podcast_scraper.db.intents.item_insights`' (plan row 31): the
+    enrichers' input (``enrichment.rows_inputs.gi_doc``) passes False, every serving read keeps
+    the shown insights."""
     from podcast_scraper.db import intents
 
     keys = sorted({int(i) for i in item_ids})
@@ -459,6 +467,7 @@ def gi_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
     with_gi = sorted(items)
     by_item: Dict[int, List[Dict[str, Any]]] = {}
     for start in range(0, len(with_gi), intents.MAX_KEYS):
-        for row in intents.item_insights(conn, with_gi[start : start + intents.MAX_KEYS]):
+        chunk = with_gi[start : start + intents.MAX_KEYS]
+        for row in intents.item_insights(conn, chunk, shown_only=shown_only):
             by_item.setdefault(int(row["item_id"]), []).append(row)
     return {item_id: _gi_artifact(items[item_id], by_item.get(item_id, [])) for item_id in with_gi}

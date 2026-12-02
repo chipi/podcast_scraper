@@ -168,19 +168,21 @@ def news_index_rows_from_rows(
     split does) and their KG Topic nodes (``kg_artifacts_from_rows``). Through the same row
     builders, so the ids are the file build's; ``metadata_relative_path`` is empty, as on every
     surface served from rows."""
+    from podcast_scraper.db import intents
     from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
     from podcast_scraper.db.importers.corpus_documents import ARTICLE
-    from podcast_scraper.db.intents import item_segments, served_news_items
     from podcast_scraper.news_items import doc_from_row
 
-    served = [(int(r["item_id"]), doc_from_row(r)) for r in served_news_items(conn)]
+    served = [(int(r["item_id"]), doc_from_row(r)) for r in intents.served_news_items(conn)]
     indexed = [(row_id, doc) for row_id, doc in served if indexable(doc)]
     whole = [row_id for row_id, doc in indexed if _whole_text(doc)]
     paras: Dict[int, List[str]] = {}
-    for segment in item_segments(conn, whole, kind=ARTICLE):
-        text = str(segment["text"] or "").strip()
-        if text:
-            paras.setdefault(int(segment["item_id"]), []).append(text)
+    for start in range(0, len(whole), intents.MAX_KEYS):
+        chunk = whole[start : start + intents.MAX_KEYS]
+        for segment in intents.item_segments(conn, chunk, kind=ARTICLE):
+            text = str(segment["text"] or "").strip()
+            if text:
+                paras.setdefault(int(segment["item_id"]), []).append(text)
     arts = kg_artifacts_from_rows(conn, [row_id for row_id, _doc in indexed])
     news: List[Dict[str, Any]] = []
     topics: List[Dict[str, Any]] = []

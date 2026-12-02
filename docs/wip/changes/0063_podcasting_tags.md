@@ -415,7 +415,19 @@ Verdict: GO WITH CONDITIONS
 
 - **Condition 2:** the landing test green only after 0055's owner re-gates on the final head.
 
-**Outcome (2026-12-02, plan row 24, final head):** `scripts/measure/build_outcome.py --migration
+**Outcome (2026-12-02, plan row 31, final head):** `scripts/measure/build_outcome.py --migration
+0063_podcasting_tags` on the gate report measured at 15f9536ec (clean tree, 12:37:01Z; code digest
+22d3cf0febeac2e9, the same on eb236676c, its rebase onto 4fb4fab13; plan row 31's commits in the
+import closure; report sha256
+1eced909005589ebea566df3b47e9bc87f77998f6947a55706266f382bc63948, run by the database session,
+regate-r31b): against the 9df22c2cf report only code.sha, code_digest and measured_at differ.
+plan_sha256 62719fecf044, rows changed 3,552 (`content_items` 3,507, `sources` 45), `gating_moves`
+{}, `applied_before` [0055_seed_embeddings_from_lance], computed_class full, verify ok:
+`upgrade/outcomes/0063_podcasting_tags.json`, outcome
+163e7c62cd8023d510a9c5410326722e648612f6a17f096f6989a812ef74d2de. It replaces outcome 8fd399d3
+(9df22c2cf) below, made stale by those commits.
+
+**Outcome, superseded (2026-12-02, plan row 24, final head):** `scripts/measure/build_outcome.py --migration
 0063_podcasting_tags` on the gate report measured at 9df22c2cf (clean tree, 11:30:52Z; code digest
 a6f8970080e35d38, moved by plan row 24's commits in the import closure; report sha256
 fc9ba8eff1a3072e61efcec2f787d28e75ffb3cebfb263171eac9321185df1e2, run by the database session,

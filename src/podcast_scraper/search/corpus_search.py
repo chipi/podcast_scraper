@@ -251,18 +251,14 @@ def _served_groupings(corpus_root: Path) -> _Groupings:
     return found
 
 
-#: ``intents.chunks_by_natural_ids`` takes at most this many ids a call.
-_CHUNK_IDS_PER_CALL = 500
-
-
 def _chunk_rows(natural_ids: List[str]) -> List[Dict[str, Any]]:
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine
 
     found: List[Dict[str, Any]] = []
     with corpus_ro_engine().connect() as conn:
-        for start in range(0, len(natural_ids), _CHUNK_IDS_PER_CALL):
-            batch = natural_ids[start : start + _CHUNK_IDS_PER_CALL]
+        for start in range(0, len(natural_ids), intents.MAX_KEYS):
+            batch = natural_ids[start : start + intents.MAX_KEYS]
             found.extend(intents.chunks_by_natural_ids(conn, batch))
     return found
 
@@ -273,8 +269,8 @@ def _quote_rows(natural_ids: List[str]) -> List[Dict[str, Any]]:
 
     found: List[Dict[str, Any]] = []
     with corpus_ro_engine().connect() as conn:
-        for start in range(0, len(natural_ids), _CHUNK_IDS_PER_CALL):
-            batch = natural_ids[start : start + _CHUNK_IDS_PER_CALL]
+        for start in range(0, len(natural_ids), intents.MAX_KEYS):
+            batch = natural_ids[start : start + intents.MAX_KEYS]
             found.extend(intents.quotes_by_natural_ids(conn, batch))
     return found
 
@@ -285,8 +281,8 @@ def _lift_rows(natural_ids: List[str]) -> Dict[str, Dict[str, Any]]:
 
     found: Dict[str, Dict[str, Any]] = {}
     with corpus_ro_engine().connect() as conn:
-        for start in range(0, len(natural_ids), _CHUNK_IDS_PER_CALL):
-            batch = natural_ids[start : start + _CHUNK_IDS_PER_CALL]
+        for start in range(0, len(natural_ids), intents.MAX_KEYS):
+            batch = natural_ids[start : start + intents.MAX_KEYS]
             found.update(intents.transcript_lifts(conn, batch))
     return found
 

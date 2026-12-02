@@ -285,6 +285,20 @@ def _quoted(i: Any) -> ColumnElement[bool]:
     )
 
 
+def insight_current(i: Any) -> ColumnElement[bool]:
+    """The rule for an insight the enrichers read (plan row 31), over ``insights`` or an
+    alias of it: current, visible, not routed ``drop``, on a shown item. Grounded or not and
+    with a quote or not, as the GI file holds every insight GI wrote: an enricher that counts
+    ungrounded insights (``grounding_rate``) reads them. :func:`insight_shown` is it and more."""
+    return and_(i.c.visible, _routed(i), not_superseded(i), _shown(i.c.item_id))
+
+
+def quote_current(ev: Any) -> ColumnElement[bool]:
+    """The rule for a quote the enrichers read: current, on a shown item, whatever insight it
+    supports (:func:`insight_current`)."""
+    return and_(not_superseded(ev), _shown(ev.c.item_id))
+
+
 def insight_shown(i: Any) -> ColumnElement[bool]:
     """The one rule for an insight a surface may see (architecture review D5.1), over ``insights``
     or an alias of it: current (its document is not superseded), visible (editorial), not routed
@@ -292,14 +306,7 @@ def insight_shown(i: Any) -> ColumnElement[bool]:
     operator 2026-12-01: "we should not display ... no quote and not grounded insights"), on a
     shown item. ``item_insights``, every graph edge and every projection read it; Common imports
     it from ``db.intents`` rather than restate it."""
-    return and_(
-        i.c.visible,
-        _routed(i),
-        i.c.grounded.is_(True),
-        not_superseded(i),
-        _shown(i.c.item_id),
-        _quoted(i),
-    )
+    return and_(insight_current(i), i.c.grounded.is_(True), _quoted(i))
 
 
 def quote_shown(ev: Any) -> ColumnElement[bool]:
@@ -310,7 +317,7 @@ def quote_shown(ev: Any) -> ColumnElement[bool]:
     supports_shown = exists().where(
         s.c.evidence_id == ev.c.evidence_id, i.c.insight_id == s.c.insight_id, insight_shown(i)
     )
-    return and_(not_superseded(ev), _shown(ev.c.item_id), supports_shown)
+    return and_(quote_current(ev), supports_shown)
 
 
 _insight_ok = insight_shown

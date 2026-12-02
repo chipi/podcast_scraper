@@ -165,8 +165,11 @@ def _shown_labels(ids: list[str]) -> dict[str, str]:
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
+    labels: dict[str, str] = {}
     with read_connection(corpus_ro_engine()) as conn:
-        return intents.shown_labels_of(conn, ids)
+        for start in range(0, len(ids), intents.MAX_KEYS):
+            labels.update(intents.shown_labels_of(conn, ids[start : start + intents.MAX_KEYS]))
+    return labels
 
 
 @router.get("/graph/labels")

@@ -117,6 +117,7 @@ from tests._database import (
     drop_worker_database as _drop_worker_database,
     job_store_fixture as _job_store_fixture,
 )
+from tests._small_intent_cap import small_intent_cap_fixture as _small_intent_cap_fixture
 
 #: Git exports these repo-context vars into a hook's environment (see ``git rev-parse
 #: --local-env-vars``) so its child processes target the repo under operation. When the test suite
@@ -1109,6 +1110,13 @@ def _corpus_rows_session():
 def _corpus_rows(_app_database):
     """Empty catalog caches around each test (``tests._corpus_rows``)."""
     yield from _corpus_rows_fixture()
+
+
+@pytest.fixture(autouse=True)
+def _small_intent_cap(monkeypatch):
+    """With ``PODCAST_TEST_INTENT_CAP`` set, the intents' by-key cap is that small for src callers
+    (``tests._small_intent_cap``); unset, nothing changes."""
+    yield from _small_intent_cap_fixture(monkeypatch)
 
 
 @pytest.fixture
