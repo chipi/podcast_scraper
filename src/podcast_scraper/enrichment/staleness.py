@@ -95,14 +95,14 @@ def bundle_input_fingerprint(bundle: Any) -> Optional[str]:
     return item_input_fingerprint(bundle.item_id)
 
 
-def item_input_fingerprint(item_id: int, conn: Any = None) -> Optional[str]:
+def item_input_fingerprint(item_id: int, conn: Any = None) -> str:
     """An item's input fingerprint over rows: the canonical JSON of the GI and KG the rows build
-    for it; ``None`` when it has neither. ``conn`` reads in the caller's transaction."""
+    for it. An item with neither has the fingerprint of that empty input, so it stays current
+    until one appears instead of re-running every night (database, 2026-12-02). ``conn`` reads
+    in the caller's transaction."""
     from podcast_scraper.enrichment import rows_inputs
 
     docs = (("gi", rows_inputs.gi_doc(item_id, conn)), ("kg", rows_inputs.kg_doc(item_id, conn)))
-    if not any(doc for _name, doc in docs):
-        return None
     hasher = hashlib.sha256()
     hasher.update(FINGERPRINT_VERSION.encode("utf-8"))
     for name, doc in docs:

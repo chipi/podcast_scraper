@@ -195,10 +195,13 @@ def served_metadata_relpaths(conn: Connection) -> list[str]:
 @dataclass(frozen=True)
 class RunOutputs:
     """One enricher's envelopes of a run over rows, keyed as the files would be (relative to the
-    corpus root), and the file name its episode outputs take (its manifest's ``writes``)."""
+    corpus root), and the file name its episode outputs take (its manifest's ``writes``). After
+    ``topic_theme_clusters``, ``groupings`` is the clustering run's documents; without them no
+    cluster build is published and the published one stays."""
 
     writes: str
     envelopes: Mapping[str, Any]
+    groupings: Optional[Any] = None
 
 
 class AssetNotRegistered(RuntimeError):
@@ -397,9 +400,13 @@ def _publish(
                 _write_inputs(conn, enricher_id, written.build_id, outputs)
                 _register_assets(conn, enricher_id, outputs)
             logger.info("enrichment rows: %s published %s", enricher_id, written)
+            # Over rows the groupings are only ever the run's: the dir is never read, and a run
+            # that hands none leaves the published cluster build (every theme) as it is.
             if groupings and written.builds:
-                groupings_written = publish_groupings(conn, read_groupings(corpus_root))
-                logger.info("groupings rows: published %s", groupings_written)
+                handed = read_groupings(corpus_root) if run is None else run.groupings
+                if handed is not None:
+                    groupings_written = publish_groupings(conn, handed)
+                    logger.info("groupings rows: published %s", groupings_written)
     finally:
         leases.release(engine, holder)
     left_out = set(touched) if not written.builds else set(touched) - set(relpaths)
@@ -508,7 +515,8 @@ def seed_enrichment_inputs(conn: Connection, *, schema_version: str = "1.0") -> 
     the build's enricher version and ``schema_version`` (the executor's
     ``enricher_schema_version``). So the first run over rows re-runs only the episodes whose
     inputs changed. Run it after the GI and KG rows are imported: the fingerprint covers both.
-    An item with neither gets no entry, and re-runs. Returns the entries written by enricher."""
+    An item with neither gets the fingerprint of that empty input. Returns the entries written
+    by enricher."""
     from podcast_scraper.db.schema import corpus_meta, enrichment_builds, enrichment_outputs
     from podcast_scraper.enrichment.staleness import item_input_fingerprint
 
@@ -535,13 +543,11 @@ def seed_enrichment_inputs(conn: Connection, *, schema_version: str = "1.0") -> 
             continue
         fingerprints = {}
         for item_id, natural_id in items:
-            fingerprint = item_input_fingerprint(int(item_id), conn)
-            if fingerprint is not None:
-                fingerprints[str(natural_id)] = {
-                    "input_fingerprint": fingerprint,
-                    "enricher_version": version,
-                    "schema_version": schema_version,
-                }
+            fingerprints[str(natural_id)] = {
+                "input_fingerprint": item_input_fingerprint(int(item_id), conn),
+                "enricher_version": version,
+                "schema_version": schema_version,
+            }
         _put_inputs(conn, enricher_id, {"build_id": build_id, "fingerprints": fingerprints})
         seeded[enricher_id] = len(fingerprints)
         logger.info(

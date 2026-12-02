@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -675,3 +676,83 @@ def test_the_images_a_run_lists_are_registered_by_its_publish_or_it_fails(
     monkeypatch.setenv(corpus_writer.ENV_STRICT, "1")
     with pytest.raises(corpus_writer.SyncFailed, match="person_images/ann.png"):
         enrichment_rows.publish_after_run(tmp_path, "episode_note")
+
+
+def _theme_labels(conn: Connection) -> tuple[Any, list[str]]:  # noqa: F811
+    build = conn.execute(
+        text("SELECT build_id FROM corpus.cluster_builds WHERE state = 'published'")
+    ).scalar_one_or_none()
+    labels = conn.execute(
+        text("SELECT label FROM corpus.clusters WHERE build_id = :b AND kind = 'theme'"),
+        {"b": build},
+    ).scalars()
+    return build, sorted(labels)
+
+
+@pytest.mark.parametrize("case", ["files_left", "dir_empty", "handed"])
+def test_over_rows_the_groupings_come_only_from_the_runs_payload(
+    over_rows: None,
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    case: str,
+) -> None:
+    """Database, 2026-12-02: a run over rows with no groupings payload publishes no cluster build,
+    so the published one (every theme) stays; with one it publishes that. The groupings files left
+    in the dir are never read (``files_left``: a build from them would be a new build), and an
+    empty dir publishes no empty build either (``dir_empty``)."""
+    from podcast_scraper.db import projections
+    from podcast_scraper.db.importers.corpus_groupings import read_groupings, THEMES
+    from tests.unit.podcast_scraper.db.test_db_import_enrich import _groupings
+
+    monkeypatch.setattr(projections, "after_batch", lambda: "published")
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    _imported(url, tmp_path)
+    before = _theme_labels(conn)
+    assert before[0] is not None and before[1] == ["ai"]
+    envelope = json.loads((tmp_path / "enrichments/topic_theme_clusters.json").read_text())
+    handed = case == "handed"
+    payload = None
+    if handed:
+        payload = read_groupings(tmp_path)
+        themes = json.loads(json.dumps(payload.payloads[THEMES]))
+        themes["clusters"][0]["canonical_label"] = "ai, as the run handed it"
+        payload.payloads[THEMES] = themes  # type: ignore[index]
+    if case == "dir_empty":
+        for relpath in ("search", "enrichments"):
+            shutil.rmtree(tmp_path / relpath)
+    handed_over = {"groupings": payload} if handed else {}
+    run = enrichment_rows.RunOutputs(
+        writes="topic_theme_clusters.json",
+        envelopes={"enrichments/topic_theme_clusters.json": envelope},
+        **handed_over,
+    )
+    outcome = enrichment_rows.publish_after_run(tmp_path, "topic_theme_clusters", run=run)
+    assert outcome == "published"
+    after = _theme_labels(conn)
+    if handed:
+        assert after[0] != before[0] and after[1] == ["ai, as the run handed it"]
+    else:
+        assert after == before
+
+
+def test_the_seed_gives_an_item_with_neither_gi_nor_kg_its_fingerprint_and_it_stays_current(
+    over_rows: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Database, 2026-12-02: the fingerprint of the empty input, so the item does not re-run every
+    night."""
+    from podcast_scraper.enrichment.paths import discover_episode_bundles
+
+    _write_episode(tmp_path, _RUN, "0001 - One", _episode(), "Hello.\n")
+    _episode_output(tmp_path, 1)
+    _imported(url, tmp_path)
+    engine = create_engine(normalize_url(url))
+    with engine.begin() as db:
+        assert enrichment_rows.seed_enrichment_inputs(db) == {"episode_note": 1}
+    engine.dispose()
+    note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
+    executor = _build_executor(tmp_path, enrichers=[note])
+    [bundle] = discover_episode_bundles(tmp_path)
+    assert _decide(executor, note, bundle) == (False, "inputs_unchanged")
