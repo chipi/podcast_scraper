@@ -111,7 +111,7 @@ def test_a_host_who_speaks_nowhere_is_demoted_in_a_scope_of_one_item(tmp_path: P
 
     twitter = scoped.get_node("person:twitter")
     assert twitter is not None and twitter.payload.get("role") == "mentioned"
-    assert scoped.get_node("person:katie-martin").payload.get("role") == "host"
+    assert scoped._nodes["person:katie-martin"].payload.get("role") == "host"
     _assert_as_whole(scoped, whole)
 
 
@@ -122,7 +122,7 @@ def test_the_facts_are_the_whole_builds_reconciliation(tmp_path: Path) -> None:
     assert facts.notes == {}
     for nid, role in facts.roles.items():
         if nid not in facts.merges:
-            assert whole.get_node(nid).payload.get("role") == role, nid
+            assert whole._nodes[nid].payload.get("role") == role, nid
 
 
 def test_without_the_facts_a_scope_reconciles_nothing() -> None:
@@ -163,5 +163,5 @@ def test_a_voice_the_show_cannot_name_carries_the_whole_shows_note_in_a_scope_of
         facts=facts,
     )
 
-    assert scoped.get_node("person:speaker-03").payload.get("recurring_host_note")
+    assert scoped._nodes["person:speaker-03"].payload.get("recurring_host_note")
     _assert_as_whole(scoped, whole)

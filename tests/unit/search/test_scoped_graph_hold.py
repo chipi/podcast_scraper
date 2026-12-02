@@ -9,7 +9,7 @@ from __future__ import annotations
 import threading
 import time
 from pathlib import Path
-from typing import Any, List
+from typing import Any, Iterator, List
 
 import pytest
 
@@ -27,7 +27,7 @@ def _facts(name: str) -> HostFacts:
 
 
 @pytest.fixture
-def token(monkeypatch: pytest.MonkeyPatch) -> List[float]:
+def token(monkeypatch: pytest.MonkeyPatch) -> Iterator[List[float]]:
     perf_cache.clear()
     now = [1.0]
     monkeypatch.setattr(perf_cache, "corpus_mtime", lambda root: now[0])
