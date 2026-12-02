@@ -47,10 +47,12 @@ class EnvelopePayload:
     circuit_state: str | None
     duration_ms: int
     records_written: int
+    assets: tuple[dict[str, Any], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
-        """Convert to a plain dict for JSON serialization."""
-        return {
+        """Convert to a plain dict for JSON serialization; ``assets`` only when the run listed
+        any, so an envelope without them is the file it always was."""
+        out = {
             "derived": self.derived,
             "computed_at": self.computed_at,
             "enricher_id": self.enricher_id,
@@ -65,6 +67,9 @@ class EnvelopePayload:
             "duration_ms": self.duration_ms,
             "records_written": self.records_written,
         }
+        if self.assets:
+            out["assets"] = [dict(a) for a in self.assets]
+        return out
 
 
 def utc_iso_now() -> str:
@@ -100,6 +105,7 @@ def build_envelope(
         circuit_state=result.circuit_state,
         duration_ms=result.duration_ms,
         records_written=result.records_written,
+        assets=tuple(result.assets) if result.status == STATUS_OK else (),
     )
 
 

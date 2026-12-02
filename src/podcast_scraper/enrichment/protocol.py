@@ -101,6 +101,9 @@ class EpisodeArtifactBundle:
     bridge_path: Path | None  # e.g. metadata/0001 - ep.bridge.json
     episode_id: str  # raw GUID or sha256:... (no "episode:" prefix)
     stem: str  # shared filename stem, e.g. "0001 - ep"
+    # Set when the corpus is served from rows (enrichment.rows_inputs): the loaders read the
+    # item's documents by it, and the three input paths are None.
+    item_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -246,6 +249,10 @@ class EnricherResult:
     circuit_state: str | None = None
     duration_ms: int = 0
     records_written: int = 0
+    #: The files the run stored under the assets root, each ``{owner_kind, owner, role, path,
+    #: attrs}`` (``owner`` the owner's natural key, ``path`` relative to the assets root): the
+    #: publish registers them as ``corpus.assets`` rows (plan row 24, item 7).
+    assets: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.status not in ALL_STATUSES:

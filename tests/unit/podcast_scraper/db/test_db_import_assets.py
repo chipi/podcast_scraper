@@ -19,6 +19,7 @@ from podcast_scraper.db.importers.corpus_assets import (
     AssetsRootUnset,
     audioref_path,
     import_assets,
+    register_stored_file,
     write_audioref,
 )
 from podcast_scraper.db.importers.corpus_items import import_corpus
@@ -425,3 +426,39 @@ def test_an_audio_reference_path_names_a_file_only_under_the_assets_root(
     monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(tmp_path / "assets"))
     assert asset_file(tmp_path / "corpus", path) == str(tmp_path / "assets" / path)
     assert asset_file(tmp_path / "corpus", "audioref/../secret") is None
+
+
+def test_a_stored_file_registers_as_its_owners_asset_by_the_owners_natural_key(
+    conn: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The public registration (plan row 24, item 7): a file already under the assets root, its
+    owner named by its natural key; the audio reference import is one of its callers."""
+    _corpus(tmp_path, conn)
+    assets = tmp_path / "assets"
+    monkeypatch.delenv("PODCAST_ASSETS_ROOT", raising=False)
+    with pytest.raises(AssetsRootUnset):
+        register_stored_file(conn, "entity", "person:ann", "photo", "person_images/ann.png")
+    monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(assets))
+    with pytest.raises(FileNotFoundError):
+        register_stored_file(conn, "entity", "person:ann", "photo", "person_images/ann.png")
+    _file(assets, "person_images/ann.png", b"ann")
+    for unsafe in ("../ann.png", "/person_images/ann.png", "nostore/ann.png"):
+        with pytest.raises(ValueError):
+            register_stored_file(conn, "entity", "person:ann", "photo", unsafe)
+    with pytest.raises(LookupError):
+        register_stored_file(conn, "entity", "person:nobody", "photo", "person_images/ann.png")
+    asset_id = register_stored_file(
+        conn, "entity", "person:ann", "photo", "person_images/ann.png", {"artist": "A"}
+    )
+    assert _rows(conn) == {
+        ("entity", "photo"): ("person_images/ann.png", "image/png", {"artist": "A"})
+    }
+    _file(assets, "org_logos/acme.svg", b"<svg/>")
+    register_stored_file(conn, "entity", "org:acme", "logo", "org_logos/acme.svg")
+    item_id, natural_id = _item(conn)
+    _file(assets, audioref_path(natural_id), b"{}")
+    register_stored_file(conn, "item", natural_id, "audioref", audioref_path(natural_id))
+    assert _rows(conn)[("item", "audioref")] == (audioref_path(natural_id), "application/json", {})
+    # Registered again: the same row, as the import's re-run keeps it.
+    again = register_stored_file(conn, "entity", "person:ann", "photo", "person_images/ann.png")
+    assert again == asset_id

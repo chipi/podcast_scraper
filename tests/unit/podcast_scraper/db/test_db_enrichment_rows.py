@@ -19,7 +19,12 @@ from podcast_scraper.db.importers.corpus_enrichments import publish_enrichments,
 from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.enrichment.executor import EnrichmentExecutor
-from podcast_scraper.enrichment.protocol import EnricherResult, EnricherScope, STATUS_SKIPPED
+from podcast_scraper.enrichment.protocol import (
+    EnricherResult,
+    EnricherScope,
+    EpisodeArtifactBundle,
+    STATUS_SKIPPED,
+)
 from tests.unit.enrichment.test_executor import _build_executor, _bundle, _manifest, _OkEnricher
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
@@ -333,3 +338,261 @@ def test_an_enricher_with_no_readable_output_publishes_nothing_and_is_no_longer_
     unheld = enrichment_rows.publish_after_run(tmp_path, "episode_note", touched={_META})
     assert unheld == "left_out"
     assert enrichment_rows.pending(tmp_path) == {"episode_note"}
+
+
+_INPUTS = "enrichment_inputs:episode_note"
+
+
+def _fingerprinted_output(root: Path, value: int, fingerprint: str) -> None:
+    path = root / _OUT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = _envelope("episode_note", {"episode_id": "ep-1", "v": value})
+    payload["input_fingerprint"] = fingerprint
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+
+def _meta(conn: Connection, key: str) -> Any:  # noqa: F811
+    return conn.execute(
+        text("SELECT value FROM corpus.corpus_meta WHERE key = :k"), {"k": key}
+    ).scalar_one_or_none()
+
+
+def _published_build(conn: Connection, enricher_id: str) -> Any:  # noqa: F811
+    return conn.execute(
+        text(
+            "SELECT build_id FROM corpus.enrichment_builds"
+            " WHERE enricher_id = :e AND state = 'published'"
+        ),
+        {"e": enricher_id},
+    ).scalar_one_or_none()
+
+
+def _imported(url: str, root: Path) -> None:  # noqa: F811
+    engine = create_engine(normalize_url(url))
+    with engine.begin() as db:
+        import_corpus(db, root, registry=_REGISTRY)
+    engine.dispose()
+
+
+def test_a_failed_publish_leaves_the_inputs_map_with_the_build_it_was_written_for(
+    pipeline_db: None,  # noqa: F811
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _corpus(tmp_path)
+    _imported(url, tmp_path)
+    _fingerprinted_output(tmp_path, 1, "fp-1")
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "published"
+    first = _published_build(conn, "episode_note")
+    entry = {"input_fingerprint": "fp-1", "enricher_version": "1.0.0", "schema_version": "1.0"}
+    assert _meta(conn, _INPUTS) == {"build_id": first, "fingerprints": {_OUT: entry}}
+
+    # The publish fails after the build and its map are both written: neither lands.
+    _fingerprinted_output(tmp_path, 2, "fp-2")
+    real = enrichment_rows._write_inputs
+
+    def then_fail(*args: Any, **kwargs: Any) -> None:
+        real(*args, **kwargs)
+        raise RuntimeError("after the map")
+
+    monkeypatch.setattr(enrichment_rows, "_write_inputs", then_fail)
+    monkeypatch.delenv(corpus_writer.ENV_STRICT, raising=False)
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "failed"
+    assert _published_build(conn, "episode_note") == first
+    assert _meta(conn, _INPUTS) == {"build_id": first, "fingerprints": {_OUT: entry}}
+    assert _published(conn) == [("episode_note", "1")]
+
+
+@pytest.fixture
+def over_rows(
+    pipeline_db: None,  # noqa: F811
+    url: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from podcast_scraper.db import engines
+
+    monkeypatch.setenv(settings.ENV_CORPUS_RO_URL, url)
+    monkeypatch.setenv(settings.ENV_SERVED_FROM_ROWS, "1")
+    engines.reset_engines()
+
+
+def test_a_published_build_and_its_map_mark_a_re_run_episode_current(
+    over_rows: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    from podcast_scraper.enrichment.executor import ExecutorOptions
+    from podcast_scraper.enrichment.paths import discover_episode_bundles
+    from podcast_scraper.enrichment.staleness import bundle_input_fingerprint
+
+    _corpus(tmp_path)
+    _imported(url, tmp_path)
+    note = _OkEnricher(
+        _manifest("episode_note", scope=EnricherScope.EPISODE, writes="episode_note.json")
+    )
+    executor = _build_executor(tmp_path, enrichers=[note])
+    [bundle] = discover_episode_bundles(tmp_path)
+    assert bundle.item_id is not None
+    decide = lambda: executor._staleness_for(note, bundle, ExecutorOptions())  # noqa: E731
+    assert (decide().should_run, decide().reason) == (True, "no_previous_output")
+
+    fingerprint = bundle_input_fingerprint(bundle)
+    assert fingerprint
+    _fingerprinted_output(tmp_path, 1, fingerprint)
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "published"
+    assert (decide().should_run, decide().reason) == (False, "inputs_unchanged")
+
+    # A map written for another build says nothing about the published one.
+    with create_engine(normalize_url(url)).begin() as db:
+        db.execute(
+            text(
+                "UPDATE corpus.corpus_meta SET value = jsonb_set(value, '{build_id}', '0')"
+                " WHERE key = :k"
+            ),
+            {"k": _INPUTS},
+        )
+    assert (decide().should_run, decide().reason) == (True, "inputs_not_for_published_build")
+
+
+def test_an_episode_skipped_over_rows_gets_its_published_envelope_back_for_the_next_build(
+    over_rows: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    # With a corpus dir that does not keep the outputs, a skipped episode has no envelope file;
+    # the next build is read from the files, so the skip writes the published one back.
+    from podcast_scraper.enrichment.executor import ExecutorOptions
+    from podcast_scraper.enrichment.paths import discover_episode_bundles
+    from podcast_scraper.enrichment.staleness import bundle_input_fingerprint, load_envelope
+
+    _corpus(tmp_path)
+    _imported(url, tmp_path)
+    note = _OkEnricher(
+        _manifest("episode_note", scope=EnricherScope.EPISODE, writes="episode_note.json")
+    )
+    [bundle] = discover_episode_bundles(tmp_path)
+    _fingerprinted_output(tmp_path, 7, bundle_input_fingerprint(bundle) or "")
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "published"
+    (tmp_path / _OUT).unlink()
+
+    executor = _build_executor(tmp_path, enrichers=[note])
+    assert executor._staleness_for(note, bundle, ExecutorOptions()).should_run is False
+    back = load_envelope(tmp_path / _OUT)
+    assert back is not None
+    assert back["data"] == {"episode_id": "ep-1", "v": 7}
+    assert back["input_fingerprint"] == bundle_input_fingerprint(bundle)
+    assert (back["enricher_version"], back["schema_version"]) == ("1.0.0", "1.0")
+    # And the next publish keeps it.
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "published"
+    assert _published(conn) == [("episode_note", "7")]
+
+
+def test_over_rows_the_derivation_manifest_and_the_fingerprints_are_rows(
+    over_rows: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    from podcast_scraper import corpus_delta
+    from podcast_scraper.enrichment.paths import discover_episode_bundles
+
+    _corpus(tmp_path)
+    _imported(url, tmp_path)
+    [bundle] = discover_episode_bundles(tmp_path)
+    fresh = corpus_delta.fingerprint_bundles([bundle])
+    # The rows' KG is hashed, not two absent files.
+    absent = corpus_delta.episode_derivation_fingerprint(
+        EpisodeArtifactBundle(bundle.metadata_path, None, None, None, "x", "x")
+    )
+    assert fresh[bundle.episode_id] != absent
+    corpus_delta.write_fingerprint_manifest(tmp_path, fresh)
+    assert not corpus_delta.manifest_path(tmp_path).exists()
+    assert _meta(conn, corpus_delta.MANIFEST_KEY) == {
+        "schema": corpus_delta.FINGERPRINT_SCHEMA_VERSION,
+        "fingerprints": fresh,
+    }
+    assert corpus_delta.compute_corpus_delta(tmp_path).is_empty
+
+
+def test_over_rows_a_delta_cursor_is_written_once_its_build_is_published(
+    over_rows: None,
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    executor = EnrichmentExecutor(
+        corpus_root=tmp_path, registry=MagicMock(), enricher_set=MagicMock()
+    )
+    outcomes = iter(["failed", "published"])
+    monkeypatch.setattr(
+        enrichment_rows, "publish_after_run", lambda root, eid, *, touched: next(outcomes)
+    )
+
+    def run_and_publish() -> None:
+        executor._write_incremental_cursor("note", "1.0.0", {"ep-1": "fp"})
+        assert not executor._incremental_cursor_path("note").exists()
+        executor._wrote["note"] = set()
+        asyncio.run(executor._publish_rows("note"))
+
+    run_and_publish()
+    assert _meta(conn, "enrichment_cursor:note") is None
+    assert executor._load_incremental_cursor("note", "1.0.0") is None
+    run_and_publish()
+    assert executor._load_incremental_cursor("note", "1.0.0") == {"ep-1": "fp"}
+    assert executor._load_incremental_cursor("note", "2.0.0") is None
+
+
+_PHOTO = {
+    "owner_kind": "entity",
+    "owner": "person:ann",
+    "role": "photo",
+    "path": "person_images/ann.png",
+    "attrs": {"artist": "A"},
+}
+
+
+def _assets(conn: Connection) -> list[tuple[Any, ...]]:  # noqa: F811
+    return [
+        tuple(r)
+        for r in conn.execute(
+            text(
+                "SELECT a.owner_kind, e.natural_id, a.role, a.path, a.attrs FROM corpus.assets a"
+                " JOIN corpus.entities e ON e.entity_id = a.owner_id AND a.owner_kind = 'entity'"
+            )
+        ).all()
+    ]
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_the_images_a_run_lists_are_registered_by_its_publish_or_not_at_all(
+    pipeline_db: None,  # noqa: F811
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fails: bool,
+) -> None:
+    _corpus(tmp_path)
+    _imported(url, tmp_path)  # its KG names person:ann
+    stored = tmp_path / "assets"
+    (stored / "person_images").mkdir(parents=True)
+    (stored / "person_images/ann.png").write_bytes(b"ann")
+    monkeypatch.setenv(settings.ENV_ASSETS_ROOT, str(stored))
+    path = tmp_path / _OUT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = _envelope("episode_note", {"episode_id": "ep-1", "v": 1})
+    payload["assets"] = [_PHOTO]
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    if fails:
+        real = enrichment_rows._register_assets
+
+        def then_fail(*args: Any, **kwargs: Any) -> None:
+            real(*args, **kwargs)
+            raise RuntimeError("after the assets")
+
+        monkeypatch.setattr(enrichment_rows, "_register_assets", then_fail)
+        monkeypatch.delenv(corpus_writer.ENV_STRICT, raising=False)
+    outcome = enrichment_rows.publish_after_run(tmp_path, "episode_note")
+    if fails:
+        assert (outcome, _assets(conn), _published(conn)) == ("failed", [], [])
+    else:
+        assert outcome == "published"
+        assert _assets(conn) == [
+            ("entity", "person:ann", "photo", "person_images/ann.png", {"artist": "A"})
+        ]

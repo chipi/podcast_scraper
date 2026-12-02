@@ -37,6 +37,8 @@ logger = logging.getLogger(__name__)
 FINGERPRINT_SCHEMA_VERSION = 1
 
 MANIFEST_FILENAME = "derivation_fingerprints.json"
+#: The manifest's ``corpus_meta`` key over rows (the import's key for the file).
+MANIFEST_KEY = "derivation_fingerprints"
 
 # Marker hashed in place of a missing artifact so present-with-empty-content and
 # absent stay distinguishable.
@@ -102,9 +104,17 @@ class CorpusDelta:
 
 
 def episode_derivation_fingerprint(bundle: EpisodeArtifactBundle) -> str:
-    """Content hash of one episode's derivation inputs (gi + kg), mtime-immune."""
+    """Content hash of one episode's derivation inputs (gi + kg), mtime-immune. A bundle from
+    rows (plan row 24, item 7) hashes the canonical JSON of the documents the rows build."""
     h = hashlib.sha256()
     h.update(f"v{FINGERPRINT_SCHEMA_VERSION}".encode("utf-8"))
+    if bundle.item_id is not None:
+        from podcast_scraper.enrichment import rows_inputs
+
+        for doc in (rows_inputs.gi_doc(bundle.item_id), rows_inputs.kg_doc(bundle.item_id)):
+            h.update(b"\x1e")
+            h.update(rows_inputs.canonical(doc) if doc else _ABSENT)
+        return h.hexdigest()
     for path in (bundle.gi_path, bundle.kg_path):
         h.update(b"\x1e")
         if path is None:
@@ -125,11 +135,19 @@ def manifest_path(corpus_root: Path) -> Path:
 
 def load_fingerprint_manifest(corpus_root: Path) -> Dict[str, str]:
     """Load ``{episode_id: fingerprint}``; ``{}`` when absent, unreadable, or
-    written by a different fingerprint schema (recipe change ⇒ everything changed)."""
-    try:
-        data = json.loads(manifest_path(corpus_root).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    written by a different fingerprint schema (recipe change ⇒ everything changed). Over rows,
+    the ``corpus_meta`` row of :data:`MANIFEST_KEY`."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        from podcast_scraper.enrichment import rows_inputs
+
+        data = rows_inputs.meta_value(MANIFEST_KEY)
+    else:
+        try:
+            data = json.loads(manifest_path(corpus_root).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
     if not isinstance(data, dict) or data.get("schema") != FINGERPRINT_SCHEMA_VERSION:
         return {}
     fps = data.get("fingerprints")
@@ -137,17 +155,23 @@ def load_fingerprint_manifest(corpus_root: Path) -> Dict[str, str]:
 
 
 def write_fingerprint_manifest(corpus_root: Path, fingerprints: Dict[str, str]) -> None:
-    """Atomically persist the manifest (temp + rename). Non-fatal on failure."""
+    """Atomically persist the manifest (temp + rename; over rows, its ``corpus_meta`` row).
+    Non-fatal on failure."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    manifest = {"schema": FINGERPRINT_SCHEMA_VERSION, "fingerprints": fingerprints}
+    if corpus_served_from_rows():
+        from podcast_scraper.enrichment import rows_inputs
+
+        try:
+            rows_inputs.put_meta(MANIFEST_KEY, manifest)
+        except Exception as exc:  # noqa: BLE001 - as the file's: never fail a finished run
+            logger.warning("corpus_delta: could not write %s: %s", MANIFEST_KEY, exc)
+        return
     p = manifest_path(corpus_root)
     try:
         tmp = p.with_name(p.name + ".tmp")
-        tmp.write_text(
-            json.dumps(
-                {"schema": FINGERPRINT_SCHEMA_VERSION, "fingerprints": fingerprints},
-                sort_keys=True,
-            ),
-            encoding="utf-8",
-        )
+        tmp.write_text(json.dumps(manifest, sort_keys=True), encoding="utf-8")
         tmp.replace(p)
     except OSError as exc:  # a manifest hiccup must never fail a finished run
         logger.warning("corpus_delta: could not write %s: %s", p, exc)

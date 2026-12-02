@@ -217,6 +217,56 @@ def _register(
     return int(asset_id)
 
 
+#: An owner kind's table, its id column and its natural key column.
+_OWNERS = {
+    "source": (sources, sources.c.source_id, sources.c.natural_id),
+    "item": (content_items, content_items.c.item_id, content_items.c.natural_id),
+    "entity": (entities, entities.c.entity_id, entities.c.natural_id),
+}
+
+
+def register_stored_file(
+    conn: Connection,
+    owner_kind: str,
+    owner: str,
+    role: str,
+    path: str,
+    attrs: Optional[dict[str, Any]] = None,
+    *,
+    dry_run: bool = False,
+    root: Optional[Path] = None,
+) -> int:
+    """Register a file already stored under the assets root as the ``corpus.assets`` row of
+    ``(owner_kind, owner, role)``, ``owner`` being the owner's natural key, in ``conn``'s
+    transaction; a second registration replaces the row's path and attrs. Returns its id (plan
+    row 24, item 7: a run's writer stores the file and calls this). ``path`` is relative to the
+    assets root, in one of its stores. Raises :class:`AssetsRootUnset` with no
+    ``PODCAST_ASSETS_ROOT``, :class:`ValueError` for a path outside the stores,
+    :class:`FileNotFoundError` when no file is stored there (not checked in a ``dry_run``, which
+    stores nothing) and :class:`LookupError` for an owner with no row. ``root`` is the assets
+    root when it is not the configured one (an import's)."""
+    placed = root if root is not None else assets_root()
+    if placed is None:
+        raise AssetsRootUnset("a stored file is under PODCAST_ASSETS_ROOT; it is unset")
+    norm = (path or "").strip()
+    store, _, rest = norm.partition("/")
+    stores = set(STORES.values()) | {AUDIOREF_STORE}
+    if norm.startswith("/") or store not in stores or not rest or ".." in norm.split("/"):
+        raise ValueError(f"{path!r} is in no store under the assets root")
+    target = safe_relpath_under_corpus_root(placed / store, rest)
+    if not target or not resolves_under_root(target, placed / store):
+        raise ValueError(f"{path!r} resolves outside its store")
+    if not dry_run and not os.path.isfile(target):
+        raise FileNotFoundError(f"no file stored at {path}")
+    if owner_kind not in _OWNERS:
+        raise ValueError(f"no owner kind {owner_kind!r}")
+    _table, id_col, key_col = _OWNERS[owner_kind]
+    owner_id = conn.execute(select(id_col).where(key_col == owner)).scalar_one_or_none()
+    if owner_id is None:
+        raise LookupError(f"no {owner_kind} {owner}")
+    return _register(conn, owner_kind, int(owner_id), role, norm, dict(attrs or {}))
+
+
 def _link_artwork(conn: Connection, owner_kind: str, owner_id: int, path: str) -> None:
     """Register ``path`` as the owner's (a source's or an item's) artwork and point the owner's
     ``artwork_asset_id`` at it."""
@@ -471,7 +521,7 @@ def _import_audiorefs(
         if owner is None:
             written.skipped.append((relpath, "beside no item's transcript"))
             continue
-        item_id, natural_id = owner
+        _item_id, natural_id = owner
         path = audioref_path(natural_id)
         dst = placed / path
         if dst.exists():
@@ -483,7 +533,9 @@ def _import_audiorefs(
             written.copied += 1
             if not dry_run:
                 _place(src.read_bytes(), dst)
-        _register(conn, "item", item_id, "audioref", path, {})
+        register_stored_file(
+            conn, "item", natural_id, "audioref", path, dry_run=dry_run, root=placed
+        )
         written.rows += 1
         written.audiorefs += 1
 

@@ -80,6 +80,8 @@ class EnrichmentsWritten:
     outputs: collections.Counter[str] = field(default_factory=collections.Counter)
     pairs: collections.Counter[str] = field(default_factory=collections.Counter)
     refused: list[tuple[str, str]] = field(default_factory=list)
+    #: The build :func:`publish_enrichments` published, when it published one.
+    build_id: Optional[int] = None
 
 
 @dataclass
@@ -425,6 +427,7 @@ def publish_enrichments(
         .where(builds.build_id == build_id)
         .values(state="published", published_at=func.now())
     )
+    written.build_id = build_id
     newest_retired = (
         select(func.max(builds.build_id)).where(mine, builds.state == "retired").scalar_subquery()
     )

@@ -86,6 +86,25 @@ def input_fingerprint(paths: Iterable[Optional[Path]]) -> Optional[str]:
     return hasher.hexdigest() if read_any else None
 
 
+def bundle_input_fingerprint(bundle: Any) -> Optional[str]:
+    """:func:`input_fingerprint` of a bundle's GI and KG; for a bundle from rows (plan row 24,
+    item 7), over the canonical JSON of the documents the rows build, as it has no files. The two
+    never compare: a corpus moved onto rows re-runs each episode once."""
+    if getattr(bundle, "item_id", None) is None:
+        return input_fingerprint([bundle.gi_path, bundle.kg_path])
+    from podcast_scraper.enrichment import rows_inputs
+
+    docs = (("gi", rows_inputs.gi_doc(bundle.item_id)), ("kg", rows_inputs.kg_doc(bundle.item_id)))
+    if not any(doc for _name, doc in docs):
+        return None
+    hasher = hashlib.sha256()
+    hasher.update(FINGERPRINT_VERSION.encode("utf-8"))
+    for name, doc in docs:
+        hasher.update(name.encode("utf-8"))
+        hasher.update(rows_inputs.canonical(doc))
+    return hasher.hexdigest()
+
+
 def envelope_is_current(
     envelope: Optional[dict[str, Any]],
     *,

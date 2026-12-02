@@ -63,9 +63,21 @@ def test_each_entry_reads_back_its_raw_voice_so_the_label_to_voices_map_is_the_f
     """``speaker`` is the diarization voice (``SPEAKER_NN``) the file names per entry, stored as
     ``segments.voice_id``; an entry that names none reads back none."""
     entries = [
-        {"start": 0.0, "end": 1.0, "text": "Hello.", "speaker_label": "Maya", "speaker": "SPEAKER_00"},
+        {
+            "start": 0.0,
+            "end": 1.0,
+            "text": "Hello.",
+            "speaker_label": "Maya",
+            "speaker": "SPEAKER_00",
+        },
         {"start": 1.0, "end": 2.0, "text": "Hi.", "speaker_label": "Liam", "speaker": "SPEAKER_01"},
-        {"start": 2.0, "end": 3.0, "text": "Again.", "speaker_label": "Maya", "speaker": "SPEAKER_02"},
+        {
+            "start": 2.0,
+            "end": 3.0,
+            "text": "Again.",
+            "speaker_label": "Maya",
+            "speaker": "SPEAKER_02",
+        },
         {"start": 3.0, "end": 4.0, "text": "Bye.", "speaker_label": "Liam"},
     ]
     item = _import(conn, tmp_path, "Maya: Hello.\nLiam: Hi.\nMaya: Again.\nLiam: Bye.\n", entries)
@@ -80,10 +92,14 @@ def test_each_entry_reads_back_its_raw_voice_so_the_label_to_voices_map_is_the_f
                 out.setdefault(e["speaker_label"], set()).add(e["speaker"])
         return out
 
-    assert voices(got) == voices(entries) == {
-        "Maya": {"SPEAKER_00", "SPEAKER_02"},
-        "Liam": {"SPEAKER_01"},
-    }
+    assert (
+        voices(got)
+        == voices(entries)
+        == {
+            "Maya": {"SPEAKER_00", "SPEAKER_02"},
+            "Liam": {"SPEAKER_01"},
+        }
+    )
     conn.rollback()
 
 

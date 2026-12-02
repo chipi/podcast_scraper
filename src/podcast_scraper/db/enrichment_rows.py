@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import leases
@@ -185,6 +185,82 @@ def served_metadata_relpaths(conn: Connection) -> list[str]:
     return [str(row[0]) for row in rows]
 
 
+def inputs_key(enricher_id: str) -> str:
+    """The ``corpus_meta`` key of the inputs ``enricher_id``'s published build was derived from."""
+    return f"enrichment_inputs:{enricher_id}"
+
+
+def _write_inputs(conn: Connection, enricher_id: str, build_id: int, outputs: Any) -> None:
+    """Record, beside the build just published, the input fingerprint each of its episode
+    envelopes was stamped with, keyed by the envelope's path under the corpus root: the staleness
+    gate's previous inputs when the corpus dir does not keep the files. The value names its build,
+    so a map written for another build is never read as this one's."""
+    from sqlalchemy.dialects.postgresql import insert
+
+    from podcast_scraper.db.importers.corpus_enrichments import _scope, CORPUS
+    from podcast_scraper.db.schema import corpus_meta
+
+    fingerprints = {
+        relpath: {
+            "input_fingerprint": env["input_fingerprint"],
+            "enricher_version": env.get("enricher_version"),
+            "schema_version": env.get("schema_version"),
+        }
+        for relpath, env in sorted(outputs.envelopes.items())
+        if _scope(relpath) != CORPUS
+        and isinstance(env, dict)
+        and env.get("enricher_id") == enricher_id
+        and env.get("status") == "ok"
+        and isinstance(env.get("input_fingerprint"), str)
+    }
+    value = {"build_id": build_id, "fingerprints": fingerprints}
+    statement = insert(corpus_meta).values(key=inputs_key(enricher_id), value=value)
+    conn.execute(
+        statement.on_conflict_do_update(
+            index_elements=[corpus_meta.c.key],
+            set_={"value": statement.excluded.value, "updated_at": func.now()},
+        )
+    )
+
+
+def _register_assets(conn: Connection, enricher_id: str, outputs: Any) -> int:
+    """Register the files ``enricher_id``'s envelopes list under ``assets`` (``EnricherResult``'s)
+    as ``corpus.assets`` rows, in the publish's transaction: they land with the build or not at
+    all. An entry that cannot be registered (no assets root, no stored file, no owner row, a path
+    outside the stores) is logged and left out, as the build it came with still stands."""
+    from podcast_scraper.db.importers.corpus_assets import AssetsRootUnset, register_stored_file
+
+    registered = 0
+    for relpath, env in sorted(outputs.envelopes.items()):
+        if not isinstance(env, dict) or env.get("enricher_id") != enricher_id:
+            continue
+        if env.get("status") != "ok" or not isinstance(env.get("assets"), list):
+            continue
+        for entry in env["assets"]:
+            try:
+                register_stored_file(
+                    conn,
+                    str(entry["owner_kind"]),
+                    str(entry["owner"]),
+                    str(entry["role"]),
+                    str(entry["path"]),
+                    entry.get("attrs") if isinstance(entry.get("attrs"), dict) else None,
+                )
+            except (
+                AssetsRootUnset,
+                FileNotFoundError,
+                LookupError,
+                TypeError,
+                ValueError,
+            ) as exc:
+                logger.warning(
+                    "enrichment rows: %s lists an asset in %s: %s", enricher_id, relpath, exc
+                )
+                continue
+            registered += 1
+    return registered
+
+
 def _publish(corpus_root: Path, enricher_id: str, touched: set[str]) -> tuple[int, set[str]]:
     """Publish in one transaction under the leases; the builds written and the episodes of
     ``touched`` the build left out."""
@@ -211,6 +287,9 @@ def _publish(corpus_root: Path, enricher_id: str, touched: set[str]) -> tuple[in
             relpaths = served_metadata_relpaths(conn)
             outputs = read_enrichments(corpus_root, relpaths)
             written = publish_enrichments(conn, outputs, enricher_id)
+            if written.build_id is not None:
+                _write_inputs(conn, enricher_id, written.build_id, outputs)
+                _register_assets(conn, enricher_id, outputs)
             logger.info("enrichment rows: %s published %s", enricher_id, written)
             if groupings and written.builds:
                 groupings_written = publish_groupings(conn, read_groupings(corpus_root))
