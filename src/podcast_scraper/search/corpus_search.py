@@ -458,7 +458,10 @@ def _enrich_lift_and_slice(
     from podcast_scraper.identity.display import person_display
 
     people = person_display(output_dir)
-    title_cache: Dict[str, tuple[str, str]] = {}
+    from_rows = _from_rows()
+    # Served from rows the catalog fills the hit's path and titles (:func:`_fill_from_catalog`);
+    # the metadata.json walk does not run.
+    title_cache: Optional[Dict[str, tuple[str, str]]] = None if from_rows else {}
     docs: Dict[str, Any] = {}
 
     def finish(hits: List[SearchResult]) -> List[Dict[str, Any]]:
@@ -467,13 +470,15 @@ def _enrich_lift_and_slice(
                 h,
                 gi_cache,
                 metadata_relpath_by_scope=rel_by_scope,
-                corpus_root=output_dir,
+                corpus_root=None if from_rows else output_dir,
                 title_cache=title_cache,
                 people=people,
                 docs=docs,
             )
             for h in hits
         ]
+        if from_rows:
+            _fill_from_catalog(enriched, output_dir)
         # Before the lift, so a lifted hit is lifted from the text it serves.
         enriched = _hydrate_quote_hits(_hydrate_transcript_hits(enriched))
         _lift_transcript_hits(enriched, visible)
@@ -887,6 +892,62 @@ def cached_episode_gi_paths(output_dir: Path) -> Mapping[str, Any]:
     return paths
 
 
+def _catalog_by_item(output_dir: Path) -> Dict[int, Any]:
+    """The served catalog's rows by item id (``catalog_cache.cached_catalog``), cached on the
+    catalog token."""
+    from podcast_scraper.server import catalog_cache
+
+    def _read() -> Dict[int, Any]:
+        return {int(r.item_id): r for r in catalog_cache.cached_catalog(output_dir) if r.item_id}
+
+    found: Dict[int, Any] = perf_cache.get_or_compute(
+        "search_catalog_by_item", "rows", catalog_cache.catalog_token(), _read, stale_ok=True
+    )
+    return found
+
+
+def _fill_from_catalog(rows: List[Dict[str, Any]], output_dir: Path) -> None:
+    """Served from rows, a hit's ``source_metadata_relative_path``, ``episode_title`` and
+    ``feed_title`` where the hit has none: the index built from rows stores none of them. By the
+    hit's episode (``intents.items_by_natural_ids``, one statement per page) to its catalog row,
+    as ``rows_source`` stamps them on the file-shaped rows: no ``(untitled)`` title, no empty feed
+    title. A hit with no episode (a storyline) or whose item has no catalog row gets nothing."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.search.rows_source import UNTITLED
+
+    episodes = list(
+        dict.fromkeys(
+            str(m["episode_id"])
+            for r in rows
+            if isinstance(m := r.get("metadata"), dict) and m.get("episode_id")
+        )
+    )
+    if not episodes:
+        return
+    item_of: Dict[str, int] = {}
+    with read_connection(corpus_ro_engine()) as conn:
+        for start in range(0, len(episodes), intents.MAX_KEYS):
+            for item in intents.items_by_natural_ids(
+                conn, episodes[start : start + intents.MAX_KEYS]
+            ):
+                item_of[str(item["natural_id"])] = int(item["item_id"])
+    catalog = _catalog_by_item(output_dir)
+    for r in rows:
+        meta = r.get("metadata")
+        if not isinstance(meta, dict):
+            continue
+        row = catalog.get(item_of.get(str(meta.get("episode_id") or ""), -1))
+        if row is None:
+            continue
+        if not meta.get("source_metadata_relative_path"):
+            meta["source_metadata_relative_path"] = row.metadata_relative_path
+        if not meta.get("episode_title") and row.episode_title and row.episode_title != UNTITLED:
+            meta["episode_title"] = row.episode_title
+        if not meta.get("feed_title") and row.feed_title:
+            meta["feed_title"] = row.feed_title
+
+
 def cached_metadata_relpath_by_scope(output_dir: Path) -> Dict[str, str]:
     """:func:`_metadata_relpath_by_scope_from_corpus`, cached the same way, for the same reason
     (see :func:`cached_episode_gi_paths`)."""
@@ -926,7 +987,7 @@ def _filter_and_enrich(
     if isinstance(gi_cache, RowsEpisodeGi):
         candidates = (h.metadata.get("episode_id") for h in hits)
         gi_cache.prefetch(list(dict.fromkeys(e for e in candidates if isinstance(e, str))))
-    rel_by_scope = cached_metadata_relpath_by_scope(output_dir)
+    rel_by_scope = {} if _from_rows() else cached_metadata_relpath_by_scope(output_dir)
     visible = _visible_insights(output_dir)
     id_map = _speaker_id_map(output_dir)
     filtered: List[SearchResult] = []
