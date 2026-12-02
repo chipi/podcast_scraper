@@ -125,3 +125,23 @@ def test_grounded_flag_roundtrips_through_lancedb(tmp_path):
     # grounded row — before #19 the flag was absent so EVERY insight was dropped.
     kept = [r.doc_id for r in rows if r.metadata.get("grounded")]
     assert kept == ["insight:grounded"]
+
+
+@requires("sentence_transformers")  # builds a real LanceDB index / embeds text
+@pytest.mark.parametrize("doc_types", [None, ["insight"], ["transcript"]])
+def test_a_search_embeds_its_query_once(corpus, monkeypatch, doc_types):
+    """Plan row 34 (3) / row 38: one search embeds its query once, whatever tiers it reads; the
+    shipped router (``config/search.yaml``, ``rules``) embeds nothing of its own."""
+    from podcast_scraper.search.corpus_search import run_corpus_search
+
+    calls = []
+    encode = embedding_loader.encode
+
+    def _counted(text, *args, **kwargs):
+        calls.append(text)
+        return encode(text, *args, **kwargs)
+
+    monkeypatch.setattr(hs.embedding_loader, "encode", _counted)
+    outcome = run_corpus_search(corpus, "AI scaling", doc_types=doc_types, top_k=5)
+    assert outcome.error is None
+    assert calls == ["AI scaling"]

@@ -1047,7 +1047,13 @@ def _filter_and_enrich(
     since_dt = _parse_since(since) if isinstance(since, str) and since.strip() else None
     gi_cache = cached_episode_gi_paths(output_dir)
     if isinstance(gi_cache, RowsEpisodeGi):
-        candidates = (h.metadata.get("episode_id") for h in hits)
+        # Only the episodes a hit reads GI for (plan row 38): an insight's (its supporting quotes,
+        # the speaker and topic filters), a quote's under a speaker filter; a transcript or KG hit
+        # never reads it.
+        reads_gi = {"insight", "quote"} if speaker else {"insight"}
+        candidates = (
+            h.metadata.get("episode_id") for h in hits if h.metadata.get("doc_type") in reads_gi
+        )
         gi_cache.prefetch(list(dict.fromkeys(e for e in candidates if isinstance(e, str))))
     rel_by_scope = {} if _from_rows() else cached_metadata_relpath_by_scope(output_dir)
     visible = _visible_insights(output_dir)

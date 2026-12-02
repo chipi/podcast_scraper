@@ -97,16 +97,18 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
         """Build and keep the GI of these episodes not kept yet, in one connection (plan row 22
         search M6): a search's candidates, so its visibility rule and filters, which read one
         episode at a time, build none themselves. At most :data:`_KEPT`; unknown ids are left
-        out."""
+        out. When they do not fit beside the kept ones, the kept set starts over with all of them,
+        so none asked for is left to be built again one at a time (plan row 38)."""
         from podcast_scraper.db import intents
 
-        wanted = [
-            e for e in dict.fromkeys(episode_ids) if e in self._item_ids and e not in self._kept
-        ][:_KEPT]
+        asked = [e for e in dict.fromkeys(episode_ids) if e in self._item_ids]
+        wanted = [e for e in asked if e not in self._kept]
         if not wanted:
             return
         if len(self._kept) + len(wanted) > _KEPT:
             self._kept.clear()
+            wanted = asked
+        wanted = wanted[:_KEPT]
         by_item = {self._item_ids[e]: e for e in wanted}
         from podcast_scraper.db.artifacts_from_rows import gi_artifacts_from_rows
 
