@@ -834,6 +834,49 @@ def test_an_insight_is_shown_only_grounded_with_a_quote_and_a_quote_only_with_a_
     conn.rollback()
 
 
+def _gi_insights(gi: dict[str, Any]) -> list[tuple[str, Optional[bool], int]]:
+    """Each Insight node's text, ``grounded`` and number of ``SUPPORTED_BY`` quotes, in order."""
+    quotes: dict[str, int] = {}
+    for edge in gi["edges"]:
+        if edge["type"] == "SUPPORTED_BY":
+            quotes[edge["from"]] = quotes.get(edge["from"], 0) + 1
+    return [
+        (n["properties"]["text"], n["properties"]["grounded"], quotes.get(n["id"], 0))
+        for n in gi["nodes"]
+        if n["type"] == "Insight"
+    ]
+
+
+def test_the_enrichers_gi_from_rows_carries_every_current_insight_grounded_or_not(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 31 (Common's files-vs-rows nightly test, v3's ep-034d8bc4204034df: 3 insights, 2
+    grounded): the enrichers read every current insight with its current quotes, grounded or not
+    and with a quote or not, as they read the GI file (``rows_inputs.gi_doc``); a serving read
+    (``gi_from_rows``) keeps the shown ones (row 22). A quote cut from a superseded document is in
+    neither."""
+    from podcast_scraper.db.artifacts_from_rows import gi_from_rows
+    from podcast_scraper.enrichment import rows_inputs
+
+    source = _source(conn)
+    item = _item(conn, source, "1", served=1, has_gi=True)
+    doc = _document(conn, item)
+    newer = _document(conn, item, version=2, supersedes_id=doc)
+    grounded = _insight(conn, item, newer, "grounded", 1, grounded=True)
+    ungrounded = _insight(conn, item, newer, "ungrounded", 2, grounded=False)
+    _insight(conn, item, newer, "quoteless", 3, grounded=True)
+    _quote(conn, item, newer, "g1", grounded, 1)
+    _quote(conn, item, newer, "u1", ungrounded, 1)
+    _quote(conn, item, doc, "old", ungrounded, 2)
+    assert _gi_insights(rows_inputs.gi_doc(item, conn)) == [
+        ("Insight grounded", True, 1),
+        ("Insight ungrounded", False, 1),
+        ("Insight quoteless", True, 0),
+    ]
+    assert _gi_insights(gi_from_rows(conn, item) or {}) == [("Insight grounded", True, 1)]
+    conn.rollback()
+
+
 def _segment(c: Connection, item: int, document: int, seq: int, **fields: Any) -> None:
     c.execute(
         insert(segments).values(

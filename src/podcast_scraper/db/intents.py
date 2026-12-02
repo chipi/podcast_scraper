@@ -75,7 +75,9 @@ from podcast_scraper.db.graph import (  # noqa: F401 - Common imports the two ru
     _shown,
     _shown_label_of,
     first_speaker,
+    insight_current,
     insight_shown,
+    quote_current,
     quote_shown,
     raw_speaker_label,
 )
@@ -892,10 +894,11 @@ def _quote_fields(ev: Any, canon: Any) -> list[tuple[str, Any]]:
     ]
 
 
-def _quotes_of(i: Any, fields: Optional[Collection[str]] = None) -> Any:
+def _quotes_of(i: Any, fields: Optional[Collection[str]] = None, rule: Any = _quote_ok) -> Any:
     """The scalar subquery of an insight's supporting quotes as a JSON array in ``ord`` order, each
     with its speaker (the canonical's id and :func:`shown_label`'s label), correlated to ``i``;
-    ``fields`` limits the quote fields (:func:`_quote_fields`) packed."""
+    ``fields`` limits the quote fields (:func:`_quote_fields`) packed; ``rule`` is the quotes'
+    (:func:`~podcast_scraper.db.graph.quote_shown` unless given)."""
     ev, sup = evidence.alias("ev"), insight_support.alias("sup")
     spk, canon = entities.alias("spk"), entities.alias("canon")
     quote = func.jsonb_build_object(
@@ -920,7 +923,7 @@ def _quotes_of(i: Any, fields: Optional[Collection[str]] = None) -> Any:
             .outerjoin(spk, spk.c.entity_id == ev.c.speaker_id)
             .outerjoin(canon, canon.c.entity_id == spk.c.canonical_id)
         )
-        .where(sup.c.insight_id == i.c.insight_id, _quote_ok(ev))
+        .where(sup.c.insight_id == i.c.insight_id, rule(ev))
         .scalar_subquery()
     )
 
@@ -963,13 +966,13 @@ def _mentions_of(i: Any) -> Any:
     )
 
 
-def _insight_columns(i: Any) -> list[Any]:
+def _insight_columns(i: Any, quote_rule: Any = _quote_ok) -> list[Any]:
     return [
         *[i.c[name] for name in INSIGHT_COLUMNS if name != "position_hint"],
         # REAL is float4: read as itself it widens to 0.30000001192092896. Through its text (the
         # shortest form that round-trips, "0.3") to a double it is the number GI wrote.
         cast(cast(i.c.position_hint, Text), Float(53)).label("position_hint"),
-        _quotes_of(i).label("quotes"),
+        _quotes_of(i, rule=quote_rule).label("quotes"),
         _mentions_of(i).label("mentions"),
     ]
 
@@ -983,7 +986,9 @@ def _with_attribution(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
-def item_insights(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, Any]]:
+def item_insights(
+    conn: Connection, item_ids: Sequence[int], *, shown_only: bool = True
+) -> list[dict[str, Any]]:
     """The insights of these items a surface may see, by item then ``rank`` (the stored display
     order): current, visible and not routed ``drop`` (``graph._insight_ok``, D5.1: a ``drop``-tagged
     insight is no row here, where it was one the surface was to filter, ADR-135). Each has
@@ -996,14 +1001,21 @@ def item_insights(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, A
     ``MENTIONS_PERSON``, ``MENTIONS_ORG``, ``MENTIONS_OBJECT``) as ``{kind, natural_id, type,
     label}`` of the written entity, by kind then natural id (Common's GI-from-rows builder
     rebuilds the file's edges from them). One statement, the quotes and mentions aggregated per
-    insight."""
+    insight.
+
+    ``shown_only=False`` is the enrichers' read (plan row 31): every current insight, grounded
+    or not and with a quote or not, with its current quotes (``graph.insight_current``,
+    ``graph.quote_current``), as the GI file holds them; every serving read keeps the default."""
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
     i = insights.alias("i")
+    insight_rule, quote_rule = (
+        (_insight_ok, _quote_ok) if shown_only else (insight_current, quote_current)
+    )
     statement = (
-        select(*_insight_columns(i))
-        .where(i.c.item_id.in_(keys), _insight_ok(i))
+        select(*_insight_columns(i, quote_rule))
+        .where(i.c.item_id.in_(keys), insight_rule(i))
         .order_by(i.c.item_id, i.c.rank, i.c.insight_id)
     )
     return mark_surfaced(_with_attribution(_rows(conn, statement)))
