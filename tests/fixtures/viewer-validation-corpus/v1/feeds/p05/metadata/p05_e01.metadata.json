@@ -4,13 +4,13 @@
       "in_topic_cluster": false,
       "label": "Science & research",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:science-research"
+      "topic_id": "topic:research-science"
     },
     {
       "in_topic_cluster": false,
       "label": "without the",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:without-the"
+      "topic_id": "topic:without"
     }
   ],
   "episode": {
@@ -53,9 +53,9 @@
     "title": "Long Horizon Notes \u2014 Episode 1 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:science-research",
-    "topic:without-the",
-    "topic:welcome-back-to"
+    "topic:research-science",
+    "topic:without",
+    "topic:back-welcome"
   ],
   "summary_bullets": [
     "# Long Horizon Notes \u2014 Episode\n## Index Investing Without the Myths\nHost: Nora\nGuest: Daniel\nNora: Welcome back to Long Horizon Notes.",

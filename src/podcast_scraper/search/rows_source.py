@@ -24,8 +24,8 @@ What is read, and from where:
 extension's ``stage_hooks.index_rows_from_rows`` makes (insight and quote rows), ahead of them as
 the file build puts ``index_rows`` ahead, and ``indexer._attach_grounding_confidence`` on the
 insight rows, from ``insights.grounding_confidence`` (``insights.natural_id`` is the GI node id).
-Not here: storylines and news. This module is not wired into the index build, which still reads
-files.
+Not here: storylines and news. :func:`item_chunk_rows` cuts the transcript chunks to their
+``search_chunks`` rows. ``search.two_tier_rows`` builds the index from these.
 """
 
 from __future__ import annotations
@@ -76,18 +76,28 @@ _NODE_TYPE = {"person": "Person", "org": "Organization", "topic": "Topic", "obje
 def _kg_rows(
     conn: Connection, item_id: int, scope_tag: str, episode_id: str, feed_id: Any, published: Any
 ) -> List[Row]:
+    """One row per canonical entity the item's KG names (plan row 22, M1): the id is the
+    canonical's, as every reader names an entity, and the text the item's own node's; two members
+    of one group in an item are one row, the first in the file's node order."""
+    canon = entities.alias("canon")
     found = conn.execute(
-        select(entities.c.natural_id, entities.c.type, item_nodes.c.props, person_roles.c.role)
+        select(canon.c.natural_id, canon.c.type, item_nodes.c.props, person_roles.c.role)
         .select_from(
             with_node_role(
-                item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id)
+                item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id).join(
+                    canon, canon.c.entity_id == entities.c.canonical_id
+                )
             )
         )
         .where(item_nodes.c.item_id == item_id)
         .order_by(item_nodes.c.position)
     ).all()
     rows: List[Row] = []
+    seen: set[str] = set()
     for natural_id, kind, props, role in found:
+        if natural_id in seen:
+            continue
+        seen.add(natural_id)
         row = _kg_vector_row(
             _NODE_TYPE.get(kind),
             natural_id,
@@ -113,6 +123,57 @@ def _served_variants(conn: Connection, item_id: int) -> Dict[str, int]:
         )
     ).all()
     return {variant: document_id for variant, document_id in found}
+
+
+def _chunked_documents(
+    conn: Connection, item_id: int, episode_language: Optional[str]
+) -> Tuple[Optional[int], Optional[int], Optional[str]]:
+    """``(analysis document, source-layer document, the analysis chunks' language)`` the build
+    chunks. An ``en`` document is the swap having happened (``translation_swap_happened``): the
+    English render is the analysis body and the ``raw`` document (``<base>.<lang>.txt``) the
+    source layer. A never-translated episode has its one body ``raw``
+    (``corpus_documents.file_variant``) in its own language, and no source layer, as the file
+    build indexes it."""
+    variants = _served_variants(conn, item_id)
+    translated = "en" in variants and episode_language not in (None, TARGET_LANGUAGE)
+    source_document = variants.get("raw") if translated else None
+    chunk_language = TARGET_LANGUAGE if translated else episode_language
+    chosen = variant_for(ANALYSIS, variants, episode_language)
+    analysis = variants.get(chosen) if chosen is not None else None
+    return analysis, source_document, chunk_language
+
+
+def item_chunk_rows(conn: Connection, item_id: int, rows: List[Row]) -> Optional[List[dict]]:
+    """The ``search_chunks`` rows of the transcript chunks in ``rows`` (:func:`item_docs_from_rows`'
+    for the item), each cut against the served document it was chunked from, the analysis body or
+    the source layer (plan row 22, H1: the rows build writes them, so no file walk is needed and
+    every chunk id the index holds has its row). ``None`` when a chunked body holds a ``\\r``: its
+    offsets are in the newline-translated text the chunker read, not the stored segments'."""
+    from podcast_scraper.db.search_chunks_writer import ChunkSpan, document_chunk_rows
+    from podcast_scraper.search.indexer import INDEX_LAYER_KEY, INDEX_LAYER_SOURCE
+
+    language = conn.execute(
+        select(content_items.c.language).where(content_items.c.item_id == item_id)
+    ).scalar_one_or_none()
+    analysis, source_document, _ = _chunked_documents(
+        conn, item_id, primary_language(language) or None
+    )
+    out: List[dict] = []
+    for document_id, source_layer in ((analysis, False), (source_document, True)):
+        spans = [
+            ChunkSpan(doc_id, int(meta["char_start"]), int(meta["char_end"]))
+            for doc_id, _t, meta in rows
+            if meta.get("doc_type") == "transcript"
+            and (meta.get(INDEX_LAYER_KEY) == INDEX_LAYER_SOURCE) == source_layer
+            and meta.get("char_start") is not None
+            and meta.get("char_end") is not None
+        ]
+        if document_id is None or not spans:
+            continue
+        if "\r" in joined_body(conn, item_id, document_id):
+            return None
+        out.extend(document_chunk_rows(conn, item_id, document_id, spans))
+    return out
 
 
 def _universal_newlines(text: str) -> str:
@@ -256,17 +317,7 @@ def _docs(
         )
     )
 
-    variants = _served_variants(conn, item_id)
-    # An ``en`` document is the swap having happened (``translation_swap_happened``): the English
-    # render is the analysis body and the ``raw`` document (``<base>.<lang>.txt``) the source
-    # layer. A never-translated episode has its one body ``raw`` (``corpus_documents.file_variant``)
-    # in its own language, and no source layer, as the file build indexes it.
-    translated = "en" in variants and episode_language not in (None, TARGET_LANGUAGE)
-    source_document = variants.get("raw") if translated else None
-    chunk_language = TARGET_LANGUAGE if translated else episode_language
-
-    chosen = variant_for(ANALYSIS, variants, episode_language)
-    analysis = variants.get(chosen) if chosen is not None else None
+    analysis, source_document, chunk_language = _chunked_documents(conn, item_id, episode_language)
     if analysis is not None:
         text, times = _body_and_times(conn, item_id, analysis)
         if text.strip():

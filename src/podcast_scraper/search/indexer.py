@@ -941,7 +941,7 @@ def _index_corpus_locked(
     # ``index_fingerprints``. The builder upserts idempotently (merge on id).
     from .hybrid_search import lance_index_dir
     from .two_tier_indexer import _fingerprints_path  # lazy: avoids indexer<->two_tier cycle
-    from .two_tier_rows import build_index_from_corpus_rows
+    from .two_tier_rows import build_index_from_corpus_rows, config_build_settings
 
     lance_path = lance_index_dir(out)
     if rebuild:
@@ -965,11 +965,8 @@ def _index_corpus_locked(
         tt = build_index_from_corpus_rows(
             out,
             lance_path,
-            model_id=cfg.vector_embedding_model,
-            target_tokens=cfg.vector_chunk_size_tokens,
-            overlap_tokens=cfg.vector_chunk_overlap_tokens,
+            **config_build_settings(cfg),
             allow_download=False,
-            upsert_batch_size=cfg.vector_upsert_batch_size,
             backbone_changed_relpaths=backbone_changed_relpaths,
         )
     except NoCorpusDatabase:

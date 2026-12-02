@@ -1,24 +1,172 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2024-08-26T00:00:00",
+    "document_ref": "transcripts/p02_e03.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-d8cc458a5f0049a8",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Frame the Decision: Pragmatic Threat Models",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p02",
+        "feed_id": "p02",
+        "published_at": "2024-08-26T00:00:00"
+      }
+    },
+    {
+      "id": "topic:design-security",
+      "type": "Topic",
+      "properties": {
+        "label": "security design",
+        "slug": "security-design"
+      }
+    },
+    {
+      "id": "topic:reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "reliability",
+        "slug": "reliability"
+      }
+    },
+    {
+      "id": "topic:frame",
+      "type": "Topic",
+      "properties": {
+        "label": "frame",
+        "slug": "frame"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:authn-authz-separation",
+      "type": "Topic",
+      "properties": {
+        "label": "authn authz separation",
+        "slug": "authn-authz-separation"
+      }
+    },
+    {
+      "id": "topic:compliance-real-security-vs",
+      "type": "Topic",
+      "properties": {
+        "label": "compliance vs real security",
+        "slug": "compliance-vs-real-security"
+      }
+    },
+    {
+      "id": "topic:decision-framing",
+      "type": "Topic",
+      "properties": {
+        "label": "decision framing",
+        "slug": "decision-framing"
+      }
+    },
+    {
+      "id": "topic:embedded-ownership",
+      "type": "Topic",
+      "properties": {
+        "label": "embedded ownership",
+        "slug": "embedded-ownership"
+      }
+    },
+    {
+      "id": "topic:angle-operational",
+      "type": "Topic",
+      "properties": {
+        "label": "operational angle",
+        "slug": "operational-angle"
+      }
+    },
+    {
+      "id": "topic:incident-reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "reliability incidents",
+        "slug": "reliability-incidents"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "topic:incident-security",
+      "type": "Topic",
+      "properties": {
+        "label": "security incidents",
+        "slug": "security-incidents"
+      }
+    },
+    {
+      "id": "topic:modeling-threat",
+      "type": "Topic",
+      "properties": {
+        "label": "threat modeling",
+        "slug": "threat-modeling"
+      }
+    },
+    {
+      "id": "topic:tooling-visibility",
+      "type": "Topic",
+      "properties": {
+        "label": "tooling visibility",
+        "slug": "tooling-visibility"
+      }
+    },
+    {
+      "id": "person:ethan",
+      "type": "Person",
+      "properties": {
+        "name": "Ethan",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:priya-nair",
+      "type": "Person",
+      "properties": {
+        "name": "Priya Nair",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
-      "from": "topic:security-design",
-      "to": "episode:ep-d8cc458a5f0049a8",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:design-security",
+      "to": "episode:ep-d8cc458a5f0049a8"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:reliability",
-      "to": "episode:ep-d8cc458a5f0049a8",
-      "type": "MENTIONS"
+      "to": "episode:ep-d8cc458a5f0049a8"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:frame",
-      "to": "episode:ep-d8cc458a5f0049a8",
-      "type": "MENTIONS"
+      "to": "episode:ep-d8cc458a5f0049a8"
     },
     {
-      "from": "topic:risk-management",
-      "to": "episode:ep-d8cc458a5f0049a8",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-d8cc458a5f0049a8"
     },
     {
       "type": "MENTIONS",
@@ -27,7 +175,7 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:compliance-vs-real-security",
+      "from": "topic:compliance-real-security-vs",
       "to": "episode:ep-d8cc458a5f0049a8"
     },
     {
@@ -42,27 +190,27 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:operational-angle",
+      "from": "topic:angle-operational",
       "to": "episode:ep-d8cc458a5f0049a8"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:reliability-incidents",
+      "from": "topic:incident-reliability",
       "to": "episode:ep-d8cc458a5f0049a8"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-d8cc458a5f0049a8"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:security-incidents",
+      "from": "topic:incident-security",
       "to": "episode:ep-d8cc458a5f0049a8"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:threat-modeling",
+      "from": "topic:modeling-threat",
       "to": "episode:ep-d8cc458a5f0049a8"
     },
     {
@@ -71,164 +219,16 @@
       "to": "episode:ep-d8cc458a5f0049a8"
     },
     {
+      "type": "MENTIONS",
       "from": "person:ethan",
-      "to": "episode:ep-d8cc458a5f0049a8",
-      "type": "MENTIONS"
+      "to": "episode:ep-d8cc458a5f0049a8"
     },
     {
+      "type": "MENTIONS",
       "from": "person:priya-nair",
-      "to": "episode:ep-d8cc458a5f0049a8",
-      "type": "MENTIONS"
+      "to": "episode:ep-d8cc458a5f0049a8"
     }
   ],
-  "extraction": {
-    "extracted_at": "2024-08-26T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p02_e03.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-d8cc458a5f0049a8",
-      "properties": {
-        "title": "Frame the Decision: Pragmatic Threat Models",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p02",
-        "feed_id": "p02",
-        "published_at": "2024-08-26T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:security-design",
-      "properties": {
-        "label": "security design",
-        "slug": "security-design"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:reliability",
-      "properties": {
-        "label": "reliability",
-        "slug": "reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:frame",
-      "properties": {
-        "label": "frame",
-        "slug": "frame"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:authn-authz-separation",
-      "properties": {
-        "label": "authn authz separation",
-        "slug": "authn-authz-separation"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:compliance-vs-real-security",
-      "properties": {
-        "label": "compliance vs real security",
-        "slug": "compliance-vs-real-security"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:decision-framing",
-      "properties": {
-        "label": "decision framing",
-        "slug": "decision-framing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:embedded-ownership",
-      "properties": {
-        "label": "embedded ownership",
-        "slug": "embedded-ownership"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:operational-angle",
-      "properties": {
-        "label": "operational angle",
-        "slug": "operational-angle"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:reliability-incidents",
-      "properties": {
-        "label": "reliability incidents",
-        "slug": "reliability-incidents"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:security-incidents",
-      "properties": {
-        "label": "security incidents",
-        "slug": "security-incidents"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:threat-modeling",
-      "properties": {
-        "label": "threat modeling",
-        "slug": "threat-modeling"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:tooling-visibility",
-      "properties": {
-        "label": "tooling visibility",
-        "slug": "tooling-visibility"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:ethan",
-      "properties": {
-        "name": "Ethan",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:priya-nair",
-      "properties": {
-        "name": "Priya Nair",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-d8cc458a5f0049a8",
   "content_type": "podcast_episode"
 }

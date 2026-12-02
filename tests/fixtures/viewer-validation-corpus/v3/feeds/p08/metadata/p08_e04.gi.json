@@ -7,7 +7,7 @@
     },
     {
       "from": "episode:1b3a6ea0-3cfe-5f9b-a562-a0e49e2b4130",
-      "to": "topic:corrections-policy",
+      "to": "topic:correction-policy",
       "type": "MENTIONS"
     },
     {
@@ -17,7 +17,7 @@
     },
     {
       "from": "episode:1b3a6ea0-3cfe-5f9b-a562-a0e49e2b4130",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
@@ -32,7 +32,7 @@
     },
     {
       "from": "episode:1b3a6ea0-3cfe-5f9b-a562-a0e49e2b4130",
-      "to": "topic:science-research",
+      "to": "topic:research-science",
       "type": "MENTIONS"
     },
     {
@@ -148,7 +148,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:corrections-policy",
+      "id": "topic:correction-policy",
       "properties": {
         "label": "corrections policy"
       },
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
@@ -183,7 +183,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research"
       },

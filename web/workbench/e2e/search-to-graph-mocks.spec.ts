@@ -131,7 +131,7 @@ test.describe('Search → graph (mocked API)', () => {
               text: 'Climate policy topic (stub).',
               metadata: {
                 doc_type: 'kg_topic',
-                source_id: 'topic:ci-policy',
+                source_id: 'topic:climate-policy',
                 episode_id: 'ci-fixture',
                 source_metadata_relative_path: 'metadata/ci_sample.metadata.json',
               },

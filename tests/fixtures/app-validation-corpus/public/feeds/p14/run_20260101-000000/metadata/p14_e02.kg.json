@@ -7,12 +7,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
       "to": "episode:ep-88fec846e9003e86",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-88fec846e9003e86",
       "type": "MENTIONS"
     },
@@ -22,22 +22,22 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:tire-pressure-selection",
+      "from": "topic:pressure-selection-tire",
       "to": "episode:ep-88fec846e9003e86",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:erosion-patterns",
+      "from": "topic:erosion-pattern",
       "to": "episode:ep-88fec846e9003e86",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:setup-compromises",
+      "from": "topic:compromis-setup",
       "to": "episode:ep-88fec846e9003e86",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:cascadia-alliance",
+      "from": "topic:alliance-cascadia",
       "to": "episode:ep-88fec846e9003e86",
       "type": "MENTIONS"
     },
@@ -47,17 +47,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:suspension-adjustment",
+      "from": "topic:adjustment-suspension",
       "to": "episode:ep-88fec846e9003e86",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:race-line-optimization",
+      "from": "topic:line-optimization-race",
       "to": "episode:ep-88fec846e9003e86",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:team-performance-consistency",
+      "from": "topic:consistency-performance-team",
       "to": "episode:ep-88fec846e9003e86",
       "type": "MENTIONS"
     }
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
@@ -98,7 +98,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -114,7 +114,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:tire-pressure-selection",
+      "id": "topic:pressure-selection-tire",
       "properties": {
         "label": "tire pressure selection",
         "slug": "tire-pressure-selection"
@@ -122,7 +122,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:erosion-patterns",
+      "id": "topic:erosion-pattern",
       "properties": {
         "label": "erosion patterns",
         "slug": "erosion-patterns"
@@ -130,7 +130,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:setup-compromises",
+      "id": "topic:compromis-setup",
       "properties": {
         "label": "setup compromises",
         "slug": "setup-compromises"
@@ -138,7 +138,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:cascadia-alliance",
+      "id": "topic:alliance-cascadia",
       "properties": {
         "label": "cascadia alliance",
         "slug": "cascadia-alliance"
@@ -148,13 +148,13 @@
     {
       "id": "topic:spoke-wrench",
       "properties": {
-        "label": "spoke wrench",
+        "label": "spoke & wrench",
         "slug": "spoke-wrench"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:suspension-adjustment",
+      "id": "topic:adjustment-suspension",
       "properties": {
         "label": "suspension adjustment",
         "slug": "suspension-adjustment"
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:race-line-optimization",
+      "id": "topic:line-optimization-race",
       "properties": {
         "label": "race line optimization",
         "slug": "race-line-optimization"
@@ -170,7 +170,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:team-performance-consistency",
+      "id": "topic:consistency-performance-team",
       "properties": {
         "label": "team performance consistency",
         "slug": "team-performance-consistency"

@@ -1,38 +1,178 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2024-12-01T00:00:00",
+    "document_ref": "transcripts/p13_e01.txt",
+    "variant": "en"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-c0ab3bfb1ebdab6d",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Wege Bauen, Die Bleiben",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p13",
+        "feed_id": "p13",
+        "published_at": "2024-12-01T00:00:00"
+      }
+    },
+    {
+      "id": "topic:building-trail",
+      "type": "Topic",
+      "properties": {
+        "label": "trail building",
+        "slug": "trail-building"
+      }
+    },
+    {
+      "id": "topic:erosion-soil",
+      "type": "Topic",
+      "properties": {
+        "label": "soil erosion",
+        "slug": "soil-erosion"
+      }
+    },
+    {
+      "id": "topic:land-stewardship",
+      "type": "Topic",
+      "properties": {
+        "label": "land stewardship",
+        "slug": "land-stewardship"
+      }
+    },
+    {
+      "id": "topic:curb-design-slope",
+      "type": "Topic",
+      "properties": {
+        "label": "curb design on slopes",
+        "slug": "curb-design-on-slopes"
+      }
+    },
+    {
+      "id": "topic:design-drainage",
+      "type": "Topic",
+      "properties": {
+        "label": "drainage design",
+        "slug": "drainage-design"
+      }
+    },
+    {
+      "id": "topic:failure-identification-mode",
+      "type": "Topic",
+      "properties": {
+        "label": "failure mode identification",
+        "slug": "failure-mode-identification"
+      }
+    },
+    {
+      "id": "topic:iteration-practice-through",
+      "type": "Topic",
+      "properties": {
+        "label": "iteration through practice",
+        "slug": "iteration-through-practice"
+      }
+    },
+    {
+      "id": "topic:land-management-planning",
+      "type": "Topic",
+      "properties": {
+        "label": "land management planning",
+        "slug": "land-management-planning"
+      }
+    },
+    {
+      "id": "topic:built-hand-machine-trail-vs",
+      "type": "Topic",
+      "properties": {
+        "label": "machine vs hand-built trails",
+        "slug": "machine-vs-hand-built-trails"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "topic:management-slope",
+      "type": "Topic",
+      "properties": {
+        "label": "slope management",
+        "slug": "slope-management"
+      }
+    },
+    {
+      "id": "topic:off-structural-trade",
+      "type": "Topic",
+      "properties": {
+        "label": "structural trade-offs",
+        "slug": "structural-trade-offs"
+      }
+    },
+    {
+      "id": "topic:access-tooling",
+      "type": "Topic",
+      "properties": {
+        "label": "tooling access",
+        "slug": "tooling-access"
+      }
+    },
+    {
+      "id": "person:katrin-vogel",
+      "type": "Person",
+      "properties": {
+        "name": "Katrin Vogel",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:stefan-brandt",
+      "type": "Person",
+      "properties": {
+        "name": "Stefan Brandt",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
-      "from": "topic:trail-building",
-      "to": "episode:ep-c0ab3bfb1ebdab6d",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:building-trail",
+      "to": "episode:ep-c0ab3bfb1ebdab6d"
     },
     {
-      "from": "topic:soil-erosion",
-      "to": "episode:ep-c0ab3bfb1ebdab6d",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-c0ab3bfb1ebdab6d"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:land-stewardship",
-      "to": "episode:ep-c0ab3bfb1ebdab6d",
-      "type": "MENTIONS"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:curb-design-on-slopes",
       "to": "episode:ep-c0ab3bfb1ebdab6d"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:drainage-design",
+      "from": "topic:curb-design-slope",
       "to": "episode:ep-c0ab3bfb1ebdab6d"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:failure-mode-identification",
+      "from": "topic:design-drainage",
       "to": "episode:ep-c0ab3bfb1ebdab6d"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:iteration-through-practice",
+      "from": "topic:failure-identification-mode",
+      "to": "episode:ep-c0ab3bfb1ebdab6d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:iteration-practice-through",
       "to": "episode:ep-c0ab3bfb1ebdab6d"
     },
     {
@@ -42,180 +182,40 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:machine-vs-hand-built-trails",
+      "from": "topic:built-hand-machine-trail-vs",
       "to": "episode:ep-c0ab3bfb1ebdab6d"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-c0ab3bfb1ebdab6d"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:slope-management",
+      "from": "topic:management-slope",
       "to": "episode:ep-c0ab3bfb1ebdab6d"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:structural-trade-offs",
+      "from": "topic:off-structural-trade",
       "to": "episode:ep-c0ab3bfb1ebdab6d"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:tooling-access",
+      "from": "topic:access-tooling",
       "to": "episode:ep-c0ab3bfb1ebdab6d"
     },
     {
+      "type": "MENTIONS",
       "from": "person:katrin-vogel",
-      "to": "episode:ep-c0ab3bfb1ebdab6d",
-      "type": "MENTIONS"
+      "to": "episode:ep-c0ab3bfb1ebdab6d"
     },
     {
+      "type": "MENTIONS",
       "from": "person:stefan-brandt",
-      "to": "episode:ep-c0ab3bfb1ebdab6d",
-      "type": "MENTIONS"
+      "to": "episode:ep-c0ab3bfb1ebdab6d"
     }
   ],
-  "extraction": {
-    "extracted_at": "2024-12-01T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p13_e01.txt",
-    "variant": "en"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-c0ab3bfb1ebdab6d",
-      "properties": {
-        "title": "Wege Bauen, Die Bleiben",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p13",
-        "feed_id": "p13",
-        "published_at": "2024-12-01T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:trail-building",
-      "properties": {
-        "label": "trail building",
-        "slug": "trail-building"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:soil-erosion",
-      "properties": {
-        "label": "soil erosion",
-        "slug": "soil-erosion"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:land-stewardship",
-      "properties": {
-        "label": "land stewardship",
-        "slug": "land-stewardship"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:curb-design-on-slopes",
-      "properties": {
-        "label": "curb design on slopes",
-        "slug": "curb-design-on-slopes"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:drainage-design",
-      "properties": {
-        "label": "drainage design",
-        "slug": "drainage-design"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:failure-mode-identification",
-      "properties": {
-        "label": "failure mode identification",
-        "slug": "failure-mode-identification"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:iteration-through-practice",
-      "properties": {
-        "label": "iteration through practice",
-        "slug": "iteration-through-practice"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:land-management-planning",
-      "properties": {
-        "label": "land management planning",
-        "slug": "land-management-planning"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:machine-vs-hand-built-trails",
-      "properties": {
-        "label": "machine vs hand built trails",
-        "slug": "machine-vs-hand-built-trails"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:slope-management",
-      "properties": {
-        "label": "slope management",
-        "slug": "slope-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:structural-trade-offs",
-      "properties": {
-        "label": "structural trade offs",
-        "slug": "structural-trade-offs"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:tooling-access",
-      "properties": {
-        "label": "tooling access",
-        "slug": "tooling-access"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:katrin-vogel",
-      "properties": {
-        "name": "Katrin Vogel",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:stefan-brandt",
-      "properties": {
-        "name": "Stefan Brandt",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-c0ab3bfb1ebdab6d",
   "content_type": "podcast_episode"
 }

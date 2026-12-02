@@ -17,17 +17,17 @@
     },
     {
       "from": "insight:authored-p09_e04-0",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:authored-p09_e04-1",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:authored-p09_e04-1",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
@@ -47,17 +47,17 @@
     },
     {
       "from": "episode:ep-4d94c63887afbd1a",
+      "to": "topic:management-risk",
+      "type": "MENTIONS"
+    },
+    {
+      "from": "episode:ep-4d94c63887afbd1a",
       "to": "topic:reliability",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-4d94c63887afbd1a",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-4d94c63887afbd1a",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
@@ -151,14 +151,14 @@
       "type": "Episode"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },

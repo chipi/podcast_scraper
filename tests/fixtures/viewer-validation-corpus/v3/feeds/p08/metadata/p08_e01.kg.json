@@ -31,7 +31,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:science-research",
+      "from": "topic:research-science",
       "to": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
       "type": "MENTIONS"
     }
@@ -103,7 +103,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"

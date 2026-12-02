@@ -6,12 +6,12 @@
       "type": "HAS_EPISODE"
     },
     {
-      "from": "topic:show-a-ai-safety",
+      "from": "topic:ai-safety",
       "to": "concept:topic-ai-safety",
       "type": "RELATED_TO"
     },
     {
-      "from": "topic:show-a-clean-energy",
+      "from": "topic:clean-energy",
       "to": "concept:topic-clean-energy",
       "type": "RELATED_TO"
     }
@@ -56,14 +56,14 @@
       "type": "Person"
     },
     {
-      "id": "topic:show-a-ai-safety",
+      "id": "topic:ai-safety",
       "properties": {
         "label": "AI safety"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:show-a-clean-energy",
+      "id": "topic:clean-energy",
       "properties": {
         "label": "clean energy"
       },

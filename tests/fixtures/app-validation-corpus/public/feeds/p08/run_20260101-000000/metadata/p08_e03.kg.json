@@ -7,7 +7,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:newsroom-operations",
+      "from": "topic:newsroom-operation",
       "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     },
@@ -42,12 +42,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:trust-as-asset",
+      "from": "topic:as-asset-trust",
       "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     }
@@ -80,7 +80,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:newsroom-operations",
+      "id": "topic:newsroom-operation",
       "properties": {
         "label": "newsroom operations",
         "slug": "newsroom-operations"
@@ -136,15 +136,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:trust-as-asset",
+      "id": "topic:as-asset-trust",
       "properties": {
         "label": "trust as asset",
         "slug": "trust-as-asset"

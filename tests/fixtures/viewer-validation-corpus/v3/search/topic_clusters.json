@@ -29,7 +29,7 @@
     },
     {
       "canonical_label": "macroeconomics",
-      "cil_alias_target_topic_id": "topic:macroeconomics",
+      "cil_alias_target_topic_id": "topic:macroeconomic",
       "graph_compound_parent_id": "tc:macroeconomics",
       "member_count": 5,
       "members": [
@@ -48,7 +48,7 @@
           ],
           "label": "Business & markets",
           "similarity_to_centroid": 0.716329,
-          "topic_id": "topic:business-markets"
+          "topic_id": "topic:business-market"
         },
         {
           "episode_ids": [
@@ -56,7 +56,7 @@
           ],
           "label": "labor markets",
           "similarity_to_centroid": 0.748272,
-          "topic_id": "topic:labor-markets"
+          "topic_id": "topic:labor-market"
         },
         {
           "episode_ids": [
@@ -74,7 +74,7 @@
           ],
           "label": "macroeconomics",
           "similarity_to_centroid": 0.866498,
-          "topic_id": "topic:macroeconomics"
+          "topic_id": "topic:macroeconomic"
         },
         {
           "episode_ids": [
@@ -98,7 +98,7 @@
           ],
           "label": "corrections policy",
           "similarity_to_centroid": 0.738988,
-          "topic_id": "topic:corrections-policy"
+          "topic_id": "topic:correction-policy"
         },
         {
           "episode_ids": [
@@ -106,7 +106,7 @@
           ],
           "label": "incident postmortems",
           "similarity_to_centroid": 0.795853,
-          "topic_id": "topic:incident-postmortems"
+          "topic_id": "topic:incident-postmortem"
         },
         {
           "episode_ids": [
@@ -172,7 +172,7 @@
           ],
           "label": "wreck diving",
           "similarity_to_centroid": 0.915224,
-          "topic_id": "topic:wreck-diving"
+          "topic_id": "topic:diving-wreck"
         }
       ]
     },
@@ -196,7 +196,7 @@
           ],
           "label": "roundtable photography",
           "similarity_to_centroid": 0.775073,
-          "topic_id": "topic:roundtable-photography"
+          "topic_id": "topic:photography-roundtable"
         },
         {
           "episode_ids": [
@@ -204,7 +204,7 @@
           ],
           "label": "underwater photography",
           "similarity_to_centroid": 0.800284,
-          "topic_id": "topic:underwater-photography"
+          "topic_id": "topic:photography-underwater"
         }
       ]
     },
@@ -220,7 +220,7 @@
           ],
           "label": "drivetrain mechanics",
           "similarity_to_centroid": 0.831307,
-          "topic_id": "topic:drivetrain-mechanics"
+          "topic_id": "topic:drivetrain-mechanic"
         },
         {
           "episode_ids": [
@@ -255,7 +255,7 @@
           ],
           "label": "engineering communication",
           "similarity_to_centroid": 0.741565,
-          "topic_id": "topic:engineering-communication"
+          "topic_id": "topic:communication-engineering"
         },
         {
           "episode_ids": [
@@ -280,7 +280,7 @@
           ],
           "label": "Science & research",
           "similarity_to_centroid": 0.774528,
-          "topic_id": "topic:science-research"
+          "topic_id": "topic:research-science"
         },
         {
           "episode_ids": [
@@ -386,13 +386,13 @@
           ],
           "label": "newsroom operations",
           "similarity_to_centroid": 0.860577,
-          "topic_id": "topic:newsroom-operations"
+          "topic_id": "topic:newsroom-operation"
         }
       ]
     },
     {
       "canonical_label": "lighting design",
-      "cil_alias_target_topic_id": "topic:lighting-design",
+      "cil_alias_target_topic_id": "topic:design-lighting",
       "graph_compound_parent_id": "tc:lighting-design",
       "member_count": 2,
       "members": [
@@ -402,7 +402,7 @@
           ],
           "label": "lighting design",
           "similarity_to_centroid": 0.892449,
-          "topic_id": "topic:lighting-design"
+          "topic_id": "topic:design-lighting"
         },
         {
           "episode_ids": [
@@ -412,7 +412,7 @@
           ],
           "label": "strobe lighting",
           "similarity_to_centroid": 0.892449,
-          "topic_id": "topic:strobe-lighting"
+          "topic_id": "topic:lighting-strobe"
         }
       ]
     },
@@ -458,7 +458,7 @@
     },
     {
       "canonical_label": "marine biology",
-      "cil_alias_target_topic_id": "topic:marine-biology",
+      "cil_alias_target_topic_id": "topic:biology-marine",
       "graph_compound_parent_id": "tc:marine-biology",
       "member_count": 2,
       "members": [
@@ -469,7 +469,7 @@
           ],
           "label": "marine biology",
           "similarity_to_centroid": 0.854612,
-          "topic_id": "topic:marine-biology"
+          "topic_id": "topic:biology-marine"
         },
         {
           "episode_ids": [
@@ -478,13 +478,13 @@
           ],
           "label": "reef conservation",
           "similarity_to_centroid": 0.854612,
-          "topic_id": "topic:reef-conservation"
+          "topic_id": "topic:conservation-reef"
         }
       ]
     },
     {
       "canonical_label": "on call rotation",
-      "cil_alias_target_topic_id": "topic:on-call-rotation",
+      "cil_alias_target_topic_id": "topic:call-rotation",
       "graph_compound_parent_id": "tc:on-call-rotation",
       "member_count": 2,
       "members": [
@@ -494,7 +494,7 @@
           ],
           "label": "on call",
           "similarity_to_centroid": 0.890152,
-          "topic_id": "topic:on-call"
+          "topic_id": "topic:call"
         },
         {
           "episode_ids": [
@@ -502,13 +502,13 @@
           ],
           "label": "on call rotation",
           "similarity_to_centroid": 0.890153,
-          "topic_id": "topic:on-call-rotation"
+          "topic_id": "topic:call-rotation"
         }
       ]
     },
     {
       "canonical_label": "trail building",
-      "cil_alias_target_topic_id": "topic:trail-building",
+      "cil_alias_target_topic_id": "topic:building-trail",
       "graph_compound_parent_id": "tc:trail-building",
       "member_count": 2,
       "members": [
@@ -525,7 +525,7 @@
           ],
           "label": "outdoor activities",
           "similarity_to_centroid": 0.863226,
-          "topic_id": "topic:outdoor-activities"
+          "topic_id": "topic:activity-outdoor"
         },
         {
           "episode_ids": [
@@ -533,13 +533,13 @@
           ],
           "label": "trail building",
           "similarity_to_centroid": 0.863226,
-          "topic_id": "topic:trail-building"
+          "topic_id": "topic:building-trail"
         }
       ]
     },
     {
       "canonical_label": "security design",
-      "cil_alias_target_topic_id": "topic:security-design",
+      "cil_alias_target_topic_id": "topic:design-security",
       "graph_compound_parent_id": "tc:security-design",
       "member_count": 2,
       "members": [
@@ -569,7 +569,7 @@
           ],
           "label": "risk management",
           "similarity_to_centroid": 0.822516,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         },
         {
           "episode_ids": [
@@ -577,7 +577,7 @@
           ],
           "label": "security design",
           "similarity_to_centroid": 0.822516,
-          "topic_id": "topic:security-design"
+          "topic_id": "topic:design-security"
         }
       ]
     }

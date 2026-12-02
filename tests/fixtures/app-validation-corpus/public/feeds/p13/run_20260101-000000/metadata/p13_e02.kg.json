@@ -7,12 +7,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
       "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
@@ -22,42 +22,42 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:tire-pressure-selection",
+      "from": "topic:pressure-selection-tire",
       "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:erosion-patterns",
+      "from": "topic:erosion-pattern",
       "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:suspension-adjustment",
+      "from": "topic:adjustment-suspension",
       "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:spoke-wrench-process",
+      "from": "topic:process-spoke-wrench",
       "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:cascadia-alliance-platform",
+      "from": "topic:alliance-cascadia-platform",
       "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:team-performance-patterns",
+      "from": "topic:pattern-performance-team",
       "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:design-compromise",
+      "from": "topic:compromise-design",
       "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     }
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
@@ -98,7 +98,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -114,7 +114,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:tire-pressure-selection",
+      "id": "topic:pressure-selection-tire",
       "properties": {
         "label": "tire pressure selection",
         "slug": "tire-pressure-selection"
@@ -122,7 +122,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:erosion-patterns",
+      "id": "topic:erosion-pattern",
       "properties": {
         "label": "erosion patterns",
         "slug": "erosion-patterns"
@@ -130,7 +130,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:suspension-adjustment",
+      "id": "topic:adjustment-suspension",
       "properties": {
         "label": "suspension adjustment",
         "slug": "suspension-adjustment"
@@ -138,15 +138,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:spoke-wrench-process",
+      "id": "topic:process-spoke-wrench",
       "properties": {
-        "label": "spoke wrench process",
+        "label": "spoke & wrench process",
         "slug": "spoke-wrench-process"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:cascadia-alliance-platform",
+      "id": "topic:alliance-cascadia-platform",
       "properties": {
         "label": "cascadia alliance platform",
         "slug": "cascadia-alliance-platform"
@@ -154,7 +154,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:team-performance-patterns",
+      "id": "topic:pattern-performance-team",
       "properties": {
         "label": "team performance patterns",
         "slug": "team-performance-patterns"
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:design-compromise",
+      "id": "topic:compromise-design",
       "properties": {
         "label": "design compromise",
         "slug": "design-compromise"
@@ -170,9 +170,9 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"

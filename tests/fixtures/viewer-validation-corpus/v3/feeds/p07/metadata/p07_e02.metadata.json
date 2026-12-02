@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "macroeconomics",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:macroeconomics"
+      "topic_id": "topic:macroeconomic"
     },
     {
       "in_topic_cluster": true,
@@ -80,9 +80,9 @@
     "title": "The Long View \u2014 Episode 2 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:macroeconomics",
-    "topic:systems-thinking",
-    "topic:risk-management",
+    "topic:macroeconomic",
+    "topic:system-thinking",
+    "topic:management-risk",
     "topic:environment",
     "topic:health",
     "topic:technology"

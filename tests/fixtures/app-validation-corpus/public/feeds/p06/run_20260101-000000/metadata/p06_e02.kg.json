@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:long-form",
+      "from": "topic:form-long",
       "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
@@ -22,7 +22,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:dialogue-heavy-formats",
+      "from": "topic:dialogue-format-heavy",
       "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
@@ -32,7 +32,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:grounding-vs-texture",
+      "from": "topic:grounding-texture-vs",
       "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
@@ -42,22 +42,22 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:long-form-intersection",
+      "from": "topic:form-intersection-long",
       "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:operational-angle",
+      "from": "topic:angle-operational",
       "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:platform-specific-patterns",
+      "from": "topic:pattern-platform-specific",
       "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:structural-angle",
+      "from": "topic:angle-structural",
       "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     }
@@ -82,7 +82,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form",
         "slug": "long-form"
@@ -114,9 +114,9 @@
       "type": "Topic"
     },
     {
-      "id": "topic:dialogue-heavy-formats",
+      "id": "topic:dialogue-format-heavy",
       "properties": {
-        "label": "dialogue heavy formats",
+        "label": "dialogue-heavy formats",
         "slug": "dialogue-heavy-formats"
       },
       "type": "Topic"
@@ -130,7 +130,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:grounding-vs-texture",
+      "id": "topic:grounding-texture-vs",
       "properties": {
         "label": "grounding vs texture",
         "slug": "grounding-vs-texture"
@@ -146,15 +146,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:long-form-intersection",
+      "id": "topic:form-intersection-long",
       "properties": {
-        "label": "long form intersection",
+        "label": "long-form intersection",
         "slug": "long-form-intersection"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:operational-angle",
+      "id": "topic:angle-operational",
       "properties": {
         "label": "operational angle",
         "slug": "operational-angle"
@@ -162,15 +162,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:platform-specific-patterns",
+      "id": "topic:pattern-platform-specific",
       "properties": {
-        "label": "platform specific patterns",
+        "label": "platform-specific patterns",
         "slug": "platform-specific-patterns"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:structural-angle",
+      "id": "topic:angle-structural",
       "properties": {
         "label": "structural angle",
         "slug": "structural-angle"

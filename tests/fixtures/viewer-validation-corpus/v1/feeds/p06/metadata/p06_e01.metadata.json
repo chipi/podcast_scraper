@@ -4,13 +4,13 @@
       "in_topic_cluster": false,
       "label": "Science & research",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:science-research"
+      "topic_id": "topic:research-science"
     },
     {
       "in_topic_cluster": false,
       "label": "welcome back to",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:welcome-back-to"
+      "topic_id": "topic:back-welcome"
     }
   ],
   "episode": {
@@ -53,9 +53,9 @@
     "title": "Edge Cases Podcast \u2014 Episode 1 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:science-research",
-    "topic:welcome-back-to",
-    "topic:what-do-you-recommend"
+    "topic:research-science",
+    "topic:back-welcome",
+    "topic:do-recommend-what-you"
   ],
   "summary_bullets": [
     "# Singletrack Sessions \u2014 Episode\n## Building Trails That Last\nHost: Maya\nGuest: Liam\nMaya: Welcome back to Singletrack Sessions.",

@@ -2,20 +2,15 @@
 
 from __future__ import annotations
 
-import json
 import logging
-import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from podcast_scraper import config
 from podcast_scraper.providers.ml.model_registry import ModelRegistry
-from podcast_scraper.search.corpus_scope import discover_metadata_files
-from podcast_scraper.search.index_source_mtime import newest_index_source_mtime_epoch
 from podcast_scraper.utils.corpus_episode_paths import corpus_search_parent_hint
-from podcast_scraper.utils.path_validation import safe_fixed_file_under_root
 
 logger = logging.getLogger(__name__)
 
@@ -50,20 +45,15 @@ def _epoch_to_utc_iso(epoch: float) -> str:
     return dt.isoformat().replace("+00:00", "Z")
 
 
-def _read_multi_feed_overall_ok(parent: Path) -> Optional[bool]:
-    summary = safe_fixed_file_under_root(parent, "corpus_run_summary.json")
-    # codeql[py/path-injection] -- summary from normpath+startswith in safe_fixed_file.
-    if not summary or not os.path.isfile(summary):
-        return None
-    try:
-        # codeql[py/path-injection] -- summary sanitized above.
-        with open(summary, encoding="utf-8") as fh:
-            doc = json.load(fh)
-    except json.JSONDecodeError:
-        logger.debug("Unreadable corpus_run_summary.json at %s", parent)
-        return None
-    ok = doc.get("overall_ok")
-    return ok if isinstance(ok, bool) else None
+def _source_state() -> Dict[str, Any]:
+    """``intents.index_source_state`` on the corpus's read-only connection: the rows that stand
+    for the metadata files' mtimes, their presence and ``corpus_run_summary.json``, which this
+    module read before (plan row 22 search M5)."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return intents.index_source_state(conn)
 
 
 @dataclass(frozen=True)
@@ -93,21 +83,18 @@ def compute_index_staleness(
     if hints:
         reasons.append(REASON_CORPUS_SEARCH_PARENT_HINT)
 
-    artifact_epoch = newest_index_source_mtime_epoch(corpus_root)
+    state = _source_state()
+    newest = state["newest"]
+    artifact_epoch = newest.timestamp() if newest is not None else None
     artifact_iso = _epoch_to_utc_iso(artifact_epoch) if artifact_epoch is not None else None
 
     recommend = False
 
-    batch_ok = _read_multi_feed_overall_ok(corpus_root)
-    if batch_ok is False:
+    if state["batch_ok"] is False:
         reasons.append(REASON_MULTI_FEED_BATCH_INCOMPLETE)
 
     if not index_available:
-        # Only this branch needs "is there any metadata?", and it is a full corpus walk (2.0 s on
-        # prod, 2026-10-15): computed for every /api/index/stats call, it was the second walk of
-        # an 8.5 s request that the post-deploy operator smoke timed out on.
-        has_metadata = bool(discover_metadata_files(corpus_root))
-        if has_metadata and index_reason in ("no_index", "load_failed"):
+        if state["has_items"] and index_reason in ("no_index", "load_failed"):
             reasons.append(REASON_NO_INDEX_BUT_METADATA)
             recommend = True
         return IndexStalenessFields(

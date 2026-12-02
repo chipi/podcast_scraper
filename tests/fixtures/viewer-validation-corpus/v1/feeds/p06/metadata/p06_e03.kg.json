@@ -12,17 +12,17 @@
     },
     {
       "from": "episode:01835c28-431e-5b5a-adbb-5ec01411a299",
-      "to": "topic:business-markets",
+      "to": "topic:business-market",
       "type": "RELATES_TO"
     },
     {
       "from": "episode:01835c28-431e-5b5a-adbb-5ec01411a299",
-      "to": "topic:welcome-back-to",
+      "to": "topic:back-welcome",
       "type": "RELATES_TO"
     },
     {
       "from": "episode:01835c28-431e-5b5a-adbb-5ec01411a299",
-      "to": "topic:what-do-you-recommend",
+      "to": "topic:do-recommend-what-you",
       "type": "RELATES_TO"
     }
   ],
@@ -58,21 +58,21 @@
       "type": "Entity"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:welcome-back-to",
+      "id": "topic:back-welcome",
       "properties": {
         "label": "welcome back to"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:what-do-you-recommend",
+      "id": "topic:do-recommend-what-you",
       "properties": {
         "label": "what do you recommend"
       },

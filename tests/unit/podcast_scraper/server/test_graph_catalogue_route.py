@@ -11,7 +11,7 @@ from starlette.testclient import TestClient
 
 from podcast_scraper.db import graph
 from podcast_scraper.server.app import create_app
-from podcast_scraper.server.routes import health
+from podcast_scraper.server.routes import graph as graph_routes, health
 
 pytestmark = [pytest.mark.unit]
 
@@ -128,3 +128,29 @@ def test_the_revision_read_returns_the_databases_revision(
         assert health._read_corpus_revision() == expected
     finally:
         engines.reset_engines()
+
+
+def test_the_labels_route_names_each_id_it_knows_and_bounds_the_ask(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``GET /api/graph/labels``: the shown label of each written id the rows know, for a viewer
+    that holds a topic only by id (plan row 22); an id it does not know is left out."""
+    monkeypatch.setenv("APP_DATA_DIR", str(tmp_path / "appdata"))
+    asked: list[list[str]] = []
+
+    def labels(ids: list[str]) -> dict[str, str]:
+        asked.append(ids)
+        return {"topic:integration-technology": "technology integration"}
+
+    monkeypatch.setattr(graph_routes, "_shown_labels", labels)
+    client = TestClient(create_app(output_dir=tmp_path))
+    resp = client.get(
+        "/api/graph/labels", params=[("ids", "topic:integration-technology"), ("ids", "topic:x")]
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {"labels": {"topic:integration-technology": "technology integration"}}
+    assert asked == [["topic:integration-technology", "topic:x"]]
+    assert client.get("/api/graph/labels").status_code == 422
+    too_many = [("ids", f"topic:{i}") for i in range(graph_routes.MAX_LABEL_IDS + 1)]
+    assert client.get("/api/graph/labels", params=too_many).status_code == 422
+    assert len(asked) == 1

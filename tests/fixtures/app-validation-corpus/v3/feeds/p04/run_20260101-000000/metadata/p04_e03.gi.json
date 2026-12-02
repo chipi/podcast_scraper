@@ -32,17 +32,17 @@
     },
     {
       "from": "episode:ep-9f97daef33906cf6",
+      "to": "topic:design-lighting",
+      "type": "MENTIONS"
+    },
+    {
+      "from": "episode:ep-9f97daef33906cf6",
       "to": "topic:frame",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-9f97daef33906cf6",
-      "to": "topic:lighting-design",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-9f97daef33906cf6",
-      "to": "topic:strobe-lighting",
+      "to": "topic:lighting-strobe",
       "type": "MENTIONS"
     },
     {
@@ -106,14 +106,14 @@
       "type": "Episode"
     },
     {
-      "id": "topic:lighting-design",
+      "id": "topic:design-lighting",
       "properties": {
         "label": "lighting design"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:strobe-lighting",
+      "id": "topic:lighting-strobe",
       "properties": {
         "label": "strobe lighting"
       },

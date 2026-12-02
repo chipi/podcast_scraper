@@ -10,7 +10,7 @@
       "in_topic_cluster": false,
       "label": "Business & markets",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:business-markets"
+      "topic_id": "topic:business-market"
     }
   ],
   "episode": {
@@ -54,8 +54,8 @@
   },
   "summary_bullet_graph_topic_ids": [
     "topic:technology",
-    "topic:business-markets",
-    "topic:security-as"
+    "topic:business-market",
+    "topic:as-security"
   ],
   "summary_bullets": [
     "# Practical Systems \u2014 Episode\n## Security as Design, Not a Checklist\nHost: Ethan\nGuest: Camila\nEthan: Welcome back to Practical Systems.",

@@ -2,7 +2,7 @@
   "edges": [
     {
       "from": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
@@ -12,7 +12,7 @@
     },
     {
       "from": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
@@ -22,7 +22,7 @@
     },
     {
       "from": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
-      "to": "topic:science-research",
+      "to": "topic:research-science",
       "type": "MENTIONS"
     },
     {
@@ -131,7 +131,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
@@ -145,7 +145,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
@@ -159,7 +159,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research"
       },

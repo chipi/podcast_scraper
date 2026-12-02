@@ -12,7 +12,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-bccfce5798a83a6e",
       "type": "MENTIONS"
     },
@@ -22,7 +22,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:behavioral-risk-management",
+      "from": "topic:behavioral-management-risk",
       "to": "episode:ep-bccfce5798a83a6e",
       "type": "MENTIONS"
     },
@@ -32,42 +32,42 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:index-fund-strategy",
+      "from": "topic:fund-index-strategy",
       "to": "episode:ep-bccfce5798a83a6e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:low-cost-structure",
+      "from": "topic:cost-low-structure",
       "to": "episode:ep-bccfce5798a83a6e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:market-reaction-framing",
+      "from": "topic:framing-market-reaction",
       "to": "episode:ep-bccfce5798a83a6e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:operational-iteration",
+      "from": "topic:iteration-operational",
       "to": "episode:ep-bccfce5798a83a6e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:platform-integration",
+      "from": "topic:integration-platform",
       "to": "episode:ep-bccfce5798a83a6e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:reliability-intersection",
+      "from": "topic:intersection-reliability",
       "to": "episode:ep-bccfce5798a83a6e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-bccfce5798a83a6e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:small-value-tilt",
+      "from": "topic:small-tilt-value",
       "to": "episode:ep-bccfce5798a83a6e",
       "type": "MENTIONS"
     }
@@ -108,7 +108,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -124,7 +124,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:behavioral-risk-management",
+      "id": "topic:behavioral-management-risk",
       "properties": {
         "label": "behavioral risk management",
         "slug": "behavioral-risk-management"
@@ -140,7 +140,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:index-fund-strategy",
+      "id": "topic:fund-index-strategy",
       "properties": {
         "label": "index fund strategy",
         "slug": "index-fund-strategy"
@@ -148,7 +148,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:low-cost-structure",
+      "id": "topic:cost-low-structure",
       "properties": {
         "label": "low cost structure",
         "slug": "low-cost-structure"
@@ -156,7 +156,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:market-reaction-framing",
+      "id": "topic:framing-market-reaction",
       "properties": {
         "label": "market reaction framing",
         "slug": "market-reaction-framing"
@@ -164,7 +164,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:operational-iteration",
+      "id": "topic:iteration-operational",
       "properties": {
         "label": "operational iteration",
         "slug": "operational-iteration"
@@ -172,7 +172,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:platform-integration",
+      "id": "topic:integration-platform",
       "properties": {
         "label": "platform integration",
         "slug": "platform-integration"
@@ -180,7 +180,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:reliability-intersection",
+      "id": "topic:intersection-reliability",
       "properties": {
         "label": "reliability intersection",
         "slug": "reliability-intersection"
@@ -188,17 +188,17 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:small-value-tilt",
+      "id": "topic:small-tilt-value",
       "properties": {
-        "label": "small value tilt",
+        "label": "small-value tilt",
         "slug": "small-value-tilt"
       },
       "type": "Topic"

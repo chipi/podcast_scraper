@@ -271,7 +271,9 @@ async function onFocusHit(hit: SearchHit): Promise<void> {
     loadSource: 'subject-external',
     camera: { kind: 'center-on-target' },
   })
-  subject.focusGraphNode(id)
+  // A kg_topic hit's text is the topic's label; any other hit's text is a passage, not a name.
+  const label = hit.metadata?.doc_type === 'kg_topic' ? hit.text?.trim() : ''
+  subject.focusGraphNode(id, label ? { uiTitle: label } : undefined)
   // Fall back to the hit's Episode node when the primary id has no graph node
   // (e.g. a `quote` hit — quotes aren't rendered as nodes). Without a resolvable
   // fallback the handoff hangs to its 15s stuck-timeout.

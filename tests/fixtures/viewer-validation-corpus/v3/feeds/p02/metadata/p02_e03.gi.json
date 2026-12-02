@@ -2,7 +2,7 @@
   "edges": [
     {
       "from": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
-      "to": "topic:security-design",
+      "to": "topic:design-security",
       "type": "MENTIONS"
     },
     {
@@ -17,7 +17,7 @@
     },
     {
       "from": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "from": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
-      "to": "topic:business-markets",
+      "to": "topic:business-market",
       "type": "MENTIONS"
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "from": "insight:762a9af431c0e8a6",
-      "to": "topic:security-design",
+      "to": "topic:design-security",
       "type": "ABOUT"
     },
     {
@@ -141,7 +141,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:security-design",
+      "id": "topic:design-security",
       "properties": {
         "label": "security design"
       },
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
@@ -176,7 +176,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets"
       },

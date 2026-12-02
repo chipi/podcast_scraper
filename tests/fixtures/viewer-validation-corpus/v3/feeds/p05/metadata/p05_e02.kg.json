@@ -6,7 +6,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:78741d49-00ad-5f5f-b127-8fd1c1b6844c",
       "type": "MENTIONS"
     },
@@ -48,7 +48,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"

@@ -1,7 +1,9 @@
 """The corpus consistency checks behind ``podcast_scraper db check-corpus`` (CRFC-005 §3.2/§3.4).
 
 One assertion per invariant, as data: a name, why it holds, and a query that returns the offending
-rows as one text column, ``id``. A consistent corpus returns no row from any of them. Adding a check
+rows as one text column, ``id``. A consistent corpus returns no row from any of them. The
+``present_`` checks ask that something exists at all (``corpus_completeness``'s gate, as rows): each
+returns one row naming the gap when nothing is found, so an empty corpus fails them. Adding a check
 is adding one entry to :data:`CHECKS`. A rule only Python states (a predicate over a label, as
 ``entities.placeholder`` is) is a check with a function that returns the offending ids instead of a
 query.
@@ -260,6 +262,51 @@ CHECKS: tuple[Check, ...] = (
         offenders=lambda conn: _item_flag_offenders(conn),
     ),
     Check(
+        "index_is_the_served_items",
+        "the search index's item fingerprints name exactly the served podcast items: the rows "
+        "build writes one for each item it indexes and withdraws an item no longer served, so a "
+        "served item with none is missing from search and an unserved one with one is still in "
+        "it (plan row 22 search M5)",
+        """
+        SELECT 'not indexed ' || i.natural_id AS id
+        FROM corpus.content_items i
+        WHERE i.content_type = 'podcast_episode' AND i.served = 1
+          AND NOT EXISTS (
+            SELECT 1 FROM corpus.index_fingerprints f
+            WHERE f.scope = 'item' AND f.object_id = i.natural_id)
+        UNION
+        SELECT 'indexed, not served ' || i.natural_id
+        FROM corpus.index_fingerprints f
+        JOIN corpus.content_items i ON i.natural_id = f.object_id
+        WHERE f.scope = 'item' AND NOT (i.content_type = 'podcast_episode' AND i.served = 1)
+        """,
+    ),
+    Check(
+        "served_bridge_has_its_sidecar",
+        "a served item whose type_attrs.has_bridge says a bridge file sits beside its metadata "
+        "has its bridge sidecar: the import and the nightly sync write one from that file (plan "
+        "row 22)",
+        """
+        SELECT i.natural_id AS id
+        FROM corpus.content_items i
+        WHERE i.served = 1 AND i.type_attrs @> '{"has_bridge": true}'
+          AND NOT EXISTS (
+            SELECT 1 FROM corpus.item_sidecars s
+            WHERE s.item_id = i.item_id AND s.kind = 'bridge')
+        """,
+    ),
+    Check(
+        "transcript_has_chunks",
+        "a served podcast item with a transcript has search_chunks rows: search hydrates a "
+        "transcript hit from them and drops it without (plan row 22 search H1, M5)",
+        """
+        SELECT i.natural_id AS id
+        FROM corpus.content_items i
+        WHERE i.content_type = 'podcast_episode' AND i.served = 1 AND i.has_transcript
+          AND NOT EXISTS (SELECT 1 FROM corpus.search_chunks c WHERE c.item_id = i.item_id)
+        """,
+    ),
+    Check(
         "served_vs_flags",
         "content_items.served is 1 exactly when the item is not unusable, not withheld and its "
         "text is kept (the rule corpus_0027's CHECK holds)",
@@ -350,15 +397,154 @@ CHECKS: tuple[Check, ...] = (
         WHERE type_attrs ? 'mineable' AND type_attrs -> 'mineable' <> 'false'::jsonb
         """,
     ),
+    Check(
+        "insight_grounded_is_quoted",
+        "an insight is grounded exactly when it has a supporting quote (NULL is neither): "
+        "the visibility rule (graph.insight_shown, plan row 22) asks for both, so a writer "
+        "that sets one without the other hides or shows an insight it did not mean to",
+        """
+        SELECT i.natural_id AS id
+        FROM corpus.insights i
+        WHERE i.grounded IS DISTINCT FROM EXISTS (
+            SELECT 1 FROM corpus.insight_support s WHERE s.insight_id = i.insight_id
+        )
+        """,
+    ),
+    Check(
+        "attribution_is_first_speaker",
+        "a shown insight's insight_attribution row is its first named quote's speaker "
+        "(graph.first_speaker, plan row 22 H1): no row missing, none naming another person, none "
+        "where no quote names one",
+        "",
+        offenders=lambda conn: _attribution_offenders(conn),
+    ),
+    Check(
+        "json_entity_ids",
+        "the entity ids no foreign key covers name a row: corpus_meta interest_index's keys, "
+        "and any string shaped like an entity id (person:, org:, topic:) inside "
+        "item_entities.edge_props or item_sidecars.body (plan row 22, seam review M7). Not "
+        "identity_changes.subject_a / subject_b: that is the history of merges, and an id that no "
+        "longer exists is what it records (Player's user-state rekeying reads them); no table "
+        "keeps a moved id to check them against (entity_identifiers holds none). Nor "
+        "interest_index's values: metadata file paths, which no row holds",
+        """
+        SELECT 'interest_index ' || k AS id
+        FROM corpus.corpus_meta m
+        CROSS JOIN LATERAL jsonb_object_keys(
+            CASE WHEN jsonb_typeof(m.value) = 'object' THEN m.value ELSE '{}'::jsonb END
+        ) AS k
+        WHERE m.key = 'interest_index'
+          AND NOT EXISTS (SELECT 1 FROM corpus.entities e WHERE e.natural_id = k)
+        UNION
+        SELECT 'item_entities ' || i.natural_id || ' ' || (v #>> '{}')
+        FROM corpus.item_entities ie
+        JOIN corpus.content_items i ON i.item_id = ie.item_id
+        CROSS JOIN LATERAL jsonb_path_query(ie.edge_props, CAST(:entity_like AS jsonpath)) v
+        WHERE NOT EXISTS (SELECT 1 FROM corpus.entities e WHERE e.natural_id = v #>> '{}')
+        UNION
+        SELECT 'item_sidecars ' || i.natural_id || ' ' || x.kind || ' ' || (v #>> '{}')
+        FROM corpus.item_sidecars x
+        JOIN corpus.content_items i ON i.item_id = x.item_id
+        CROSS JOIN LATERAL jsonb_path_query(x.body, CAST(:entity_like AS jsonpath)) v
+        WHERE NOT EXISTS (SELECT 1 FROM corpus.entities e WHERE e.natural_id = v #>> '{}')
+        """,
+        params=lambda: {"entity_like": ENTITY_LIKE},
+    ),
+    Check(
+        "present_insights",
+        "a served podcast item has insights: with none, every insight surface is empty "
+        "(corpus_completeness's gi.json count, as rows)",
+        """
+        SELECT 'no served podcast item with insights' AS id
+        WHERE NOT EXISTS (
+            SELECT 1 FROM corpus.content_items
+            WHERE content_type = 'podcast_episode' AND served = 1 AND has_gi)
+        """,
+    ),
+    Check(
+        "present_typed_mentions",
+        "each typed mention kind (MENTIONS_PERSON, MENTIONS_ORG, MENTIONS_OBJECT) has an "
+        "insight_mentions row: the entity tools traverse them (corpus_completeness's HARD stage "
+        "of the relational edges, #1497)",
+        """
+        SELECT 'no ' || k.kind || ' row' AS id
+        FROM unnest(ARRAY['MENTIONS_PERSON', 'MENTIONS_ORG', 'MENTIONS_OBJECT']) AS k(kind)
+        WHERE NOT EXISTS (SELECT 1 FROM corpus.insight_mentions m WHERE m.kind = k.kind)
+        """,
+    ),
+    Check(
+        "present_enrichment_build",
+        "a published enrichment build has an output: the enrichment signals read them "
+        "(corpus_completeness's enrichments dir, as rows)",
+        """
+        SELECT 'no published enrichment build with an output' AS id
+        WHERE NOT EXISTS (
+            SELECT 1 FROM corpus.enrichment_outputs o
+            JOIN corpus.enrichment_builds b ON b.build_id = o.build_id AND b.state = 'published')
+        """,
+    ),
+    Check(
+        "present_theme_build",
+        "when an installed extension offers themes (groupings.available), the published cluster "
+        "build has a theme: the themes surface serves them (corpus_completeness's "
+        "topic_clusters.json, as rows). With no extension nothing builds themes, so none is asked "
+        "for (ADR-168)",
+        """
+        SELECT 'no theme in a published cluster build' AS id
+        WHERE CAST(:themes_expected AS boolean)
+          AND NOT EXISTS (
+            SELECT 1 FROM corpus.clusters c
+            JOIN corpus.cluster_builds b ON b.build_id = c.build_id AND b.state = 'published'
+            WHERE c.kind = 'theme')
+        """,
+        params=lambda: {"themes_expected": _themes_expected()},
+    ),
+    Check(
+        "present_speakers",
+        "a quote names its speaker: the person tools read evidence.speaker_id "
+        "(corpus_completeness's SPOKEN_BY stage, here a failure: a corpus with no speaker at all "
+        "is broken, not merely undiarized)",
+        """
+        SELECT 'no quote with a speaker' AS id
+        WHERE NOT EXISTS (SELECT 1 FROM corpus.evidence WHERE speaker_id IS NOT NULL)
+        """,
+    ),
 )
 
+#: A JSON path to every string shaped like an entity's written id, at any depth.
+ENTITY_LIKE = '$.** ? (@.type() == "string" && @ like_regex "^(person|org|topic):")'
+
 NAMES = tuple(c.name for c in CHECKS)
+
+
+def _themes_expected() -> bool:
+    from podcast_scraper.search import groupings
+
+    return groupings.available()
 
 
 def _registry_ids() -> list[str]:
     from podcast_scraper.publishers import load_registry
 
     return [p.id for p in load_registry().publishers]
+
+
+def _attribution_offenders(conn: Connection) -> list[str]:
+    """The shown insights whose stored attribution is not :func:`graph.first_speaker` (see
+    ``attribution_is_first_speaker``): the rule's own expression, so the check cannot drift from
+    it."""
+    from sqlalchemy import and_, select
+
+    from podcast_scraper.db.graph import first_speaker, insight_shown
+    from podcast_scraper.db.schema import insight_attribution, insights
+
+    i, a = insights.alias("i"), insight_attribution.alias("a")
+    found = conn.execute(
+        select(i.c.natural_id)
+        .select_from(i.outerjoin(a, a.c.insight_id == i.c.insight_id))
+        .where(and_(insight_shown(i), a.c.person_id.is_distinct_from(first_speaker(i))))
+    ).scalars()
+    return [str(n) for n in found]
 
 
 def _item_flag_offenders(conn: Connection) -> list[str]:
@@ -368,17 +554,29 @@ def _item_flag_offenders(conn: Connection) -> list[str]:
     from podcast_scraper.news_items import _text_kept
 
     found: list[str] = []
+    # A topic's filler is decided on the plain slug of the node that inserted it (CADR-003,
+    # ``corpus_entities.entity_row``), which ``item_nodes`` stores only where it is not the id's
+    # tail. The inserting item is not recorded, but its node carries the entity's label: the flag
+    # must be what one of the nodes with that label gives (a node with no stored slug gives the
+    # id's), or the id's when no item_nodes row has the label.
     for row in conn.execute(
         text(
-            "SELECT natural_id, type, label, placeholder, filler FROM corpus.entities "
-            "WHERE type IN ('person', 'topic') OR placeholder OR filler"
+            "SELECT e.natural_id, e.type, e.label, e.placeholder, e.filler, "
+            "ARRAY(SELECT DISTINCT coalesce(n.props->>'slug', e.natural_id) "
+            "FROM corpus.item_nodes n WHERE n.entity_id = e.entity_id "
+            "AND coalesce(n.props->>'label', n.props->>'name') = e.label) AS slugs "
+            "FROM corpus.entities e "
+            "WHERE e.type IN ('person', 'topic') OR e.placeholder OR e.filler"
         )
     ):
         placeholder = row.type == "person" and is_unresolved_speaker_placeholder(
             row.natural_id, row.label
         )
-        filler = row.type == "topic" and is_filler_topic(row.label, row.natural_id)
-        if row.placeholder != placeholder or row.filler != filler:
+        fillers = {
+            row.type == "topic" and is_filler_topic(row.label, s)
+            for s in (row.slugs or [row.natural_id])
+        }
+        if row.placeholder != placeholder or row.filler not in fillers:
             found.append(f"{row.natural_id} placeholder/filler")
     for row in conn.execute(
         text(
@@ -438,6 +636,26 @@ def run_check(conn: Connection, check: Check) -> CheckResult:
         tuple(str(r.id) for r in rows),
         time.monotonic() - started,
     )
+
+
+def run_on_corpus_db(checks: Iterable[Check]) -> list[CheckResult]:
+    """:func:`run_checks` on the corpus database the environment names (``CorpusSettings``), as
+    corpus_ro reads (plan row 22 H4: the plane roles hold nothing in the corpus), with no statement
+    timeout: a check reads whole tables."""
+    from sqlalchemy import create_engine
+
+    from podcast_scraper.db.engines import unbounded_connect_args
+    from podcast_scraper.db.settings import CorpusSettings, normalize_url
+
+    engine = create_engine(
+        normalize_url(CorpusSettings.from_env().url),
+        connect_args=unbounded_connect_args(read_only=True),
+    )
+    try:
+        with engine.connect() as conn:
+            return run_checks(conn, checks)
+    finally:
+        engine.dispose()
 
 
 def run_checks(conn: Connection, checks: Iterable[Check]) -> list[CheckResult]:

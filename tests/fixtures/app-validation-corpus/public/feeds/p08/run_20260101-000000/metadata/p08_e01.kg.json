@@ -32,7 +32,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:format-vs-content",
+      "from": "topic:content-format-vs",
       "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
@@ -52,22 +52,22 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effect",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:team-consistency",
+      "from": "topic:consistency-team",
       "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:tooling-failure-mode",
+      "from": "topic:failure-mode-tooling",
       "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:trade-off-framing",
+      "from": "topic:framing-off-trade",
       "to": "episode:ep-efc13989b676df9d",
       "type": "MENTIONS"
     }
@@ -140,7 +140,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:format-vs-content",
+      "id": "topic:content-format-vs",
       "properties": {
         "label": "format vs content",
         "slug": "format-vs-content"
@@ -172,15 +172,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effect",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effect",
+        "label": "second-order effect",
         "slug": "second-order-effect"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:team-consistency",
+      "id": "topic:consistency-team",
       "properties": {
         "label": "team consistency",
         "slug": "team-consistency"
@@ -188,7 +188,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:tooling-failure-mode",
+      "id": "topic:failure-mode-tooling",
       "properties": {
         "label": "tooling failure mode",
         "slug": "tooling-failure-mode"
@@ -196,9 +196,9 @@
       "type": "Topic"
     },
     {
-      "id": "topic:trade-off-framing",
+      "id": "topic:framing-off-trade",
       "properties": {
-        "label": "trade off framing",
+        "label": "trade-off framing",
         "slug": "trade-off-framing"
       },
       "type": "Topic"

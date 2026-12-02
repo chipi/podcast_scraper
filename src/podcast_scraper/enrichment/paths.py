@@ -95,6 +95,8 @@ def discover_episode_bundles(corpus_root: Path) -> list[EpisodeArtifactBundle]:
 
     Episode id resolution prefers the metadata's ``episode.guid``, then
     ``episode_id``, then ``guid``, falling back to the filename stem.
+
+    Only what is served, as the walk keeps only that (plan row 22, 0061's trace).
     """
     from podcast_scraper.search.corpus_scope import discover_metadata_files
 

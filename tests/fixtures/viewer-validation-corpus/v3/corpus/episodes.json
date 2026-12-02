@@ -7,13 +7,13 @@
           "in_topic_cluster": false,
           "label": "trail building",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:trail-building"
+          "topic_id": "topic:building-trail"
         },
         {
           "in_topic_cluster": false,
           "label": "soil erosion",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:soil-erosion"
+          "topic_id": "topic:erosion-soil"
         }
       ],
       "duration_seconds": 1800,
@@ -32,12 +32,12 @@
       "metadata_relative_path": "feeds/p01/metadata/p01_e01.metadata.json",
       "publish_date": "2026-09-24",
       "summary_bullet_graph_topic_ids": [
-        "topic:trail-building",
-        "topic:soil-erosion",
+        "topic:building-trail",
+        "topic:erosion-soil",
         "topic:land-stewardship",
-        "topic:outdoor-activities",
+        "topic:activity-outdoor",
         "topic:gear",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "Today we're talking about trail building, and I'm joined by Liam Verbeek, trail builder for the Cascadia Alliance.",
@@ -67,7 +67,7 @@
           "in_topic_cluster": false,
           "label": "soil erosion",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:soil-erosion"
+          "topic_id": "topic:erosion-soil"
         }
       ],
       "duration_seconds": 1800,
@@ -87,9 +87,9 @@
       "publish_date": "2026-09-22",
       "summary_bullet_graph_topic_ids": [
         "topic:enduro-racing",
-        "topic:soil-erosion",
-        "topic:risk-management",
-        "topic:outdoor-activities",
+        "topic:erosion-soil",
+        "topic:management-risk",
+        "topic:activity-outdoor",
         "topic:gear",
         "topic:technology"
       ],
@@ -115,7 +115,7 @@
           "in_topic_cluster": false,
           "label": "drivetrain mechanics",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:drivetrain-mechanics"
+          "topic_id": "topic:drivetrain-mechanic"
         },
         {
           "in_topic_cluster": false,
@@ -140,12 +140,12 @@
       "metadata_relative_path": "feeds/p01/metadata/p01_e03.metadata.json",
       "publish_date": "2026-09-20",
       "summary_bullet_graph_topic_ids": [
-        "topic:drivetrain-mechanics",
+        "topic:drivetrain-mechanic",
         "topic:maintenance",
-        "topic:risk-management",
-        "topic:outdoor-activities",
+        "topic:management-risk",
+        "topic:activity-outdoor",
         "topic:gear",
-        "topic:business-markets"
+        "topic:business-market"
       ],
       "summary_bullets_preview": [
         "Today we're talking about drivetrain mechanics, and I'm joined by Noah Bryer, mechanic at Spoke & Wrench.",
@@ -169,13 +169,13 @@
           "in_topic_cluster": false,
           "label": "risk management",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         },
         {
           "in_topic_cluster": false,
           "label": "systems thinking",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:systems-thinking"
+          "topic_id": "topic:system-thinking"
         }
       ],
       "duration_seconds": 1800,
@@ -194,12 +194,12 @@
       "metadata_relative_path": "feeds/p01/metadata/p01_e04.metadata.json",
       "publish_date": "2026-09-24",
       "summary_bullet_graph_topic_ids": [
-        "topic:risk-management",
-        "topic:systems-thinking",
+        "topic:management-risk",
+        "topic:system-thinking",
         "topic:enduro-racing",
-        "topic:outdoor-activities",
+        "topic:activity-outdoor",
         "topic:gear",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "# Singletrack Sessions \u2014 Episode\n## The Risk You Didn't Name\nHost: Maya\nGuest: Sophie Laurent\n#fixture-v3: voice=en-US host_voice=en-US\nMaya: Welcome back to Singletrack Sessions.",
@@ -223,7 +223,7 @@
           "in_topic_cluster": false,
           "label": "on call rotation",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:on-call-rotation"
+          "topic_id": "topic:call-rotation"
         },
         {
           "in_topic_cluster": false,
@@ -248,12 +248,12 @@
       "metadata_relative_path": "feeds/p02/metadata/p02_e01.metadata.json",
       "publish_date": "2026-09-23",
       "summary_bullet_graph_topic_ids": [
-        "topic:on-call-rotation",
+        "topic:call-rotation",
         "topic:reliability",
         "topic:incident-response",
-        "topic:systems-thinking",
+        "topic:system-thinking",
         "topic:technology",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "Today we're talking about on call rotation, and I'm joined by Priya Nair, principal SRE at a payments platform.",
@@ -277,7 +277,7 @@
           "in_topic_cluster": false,
           "label": "engineering communication",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:engineering-communication"
+          "topic_id": "topic:communication-engineering"
         },
         {
           "in_topic_cluster": false,
@@ -302,10 +302,10 @@
       "metadata_relative_path": "feeds/p02/metadata/p02_e02.metadata.json",
       "publish_date": "2026-09-21",
       "summary_bullet_graph_topic_ids": [
-        "topic:engineering-communication",
+        "topic:communication-engineering",
         "topic:reliability",
-        "topic:incident-postmortems",
-        "topic:risk-management",
+        "topic:incident-postmortem",
+        "topic:management-risk",
         "topic:technology",
         "topic:technology"
       ],
@@ -331,7 +331,7 @@
           "in_topic_cluster": false,
           "label": "security design",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:security-design"
+          "topic_id": "topic:design-security"
         },
         {
           "in_topic_cluster": false,
@@ -356,12 +356,12 @@
       "metadata_relative_path": "feeds/p02/metadata/p02_e03.metadata.json",
       "publish_date": "2026-09-19",
       "summary_bullet_graph_topic_ids": [
-        "topic:security-design",
+        "topic:design-security",
         "topic:reliability",
         "topic:frame",
-        "topic:risk-management",
+        "topic:management-risk",
         "topic:technology",
-        "topic:business-markets"
+        "topic:business-market"
       ],
       "summary_bullets_preview": [
         "Today we're talking about security design, and I'm joined by Priya Nair, principal SRE at a payments platform.",
@@ -385,7 +385,7 @@
           "in_topic_cluster": false,
           "label": "systems thinking",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:systems-thinking"
+          "topic_id": "topic:system-thinking"
         },
         {
           "in_topic_cluster": false,
@@ -410,12 +410,12 @@
       "metadata_relative_path": "feeds/p02/metadata/p02_e04.metadata.json",
       "publish_date": "2026-09-23",
       "summary_bullet_graph_topic_ids": [
-        "topic:systems-thinking",
+        "topic:system-thinking",
         "topic:incident-response",
         "topic:reliability",
-        "topic:risk-management",
+        "topic:management-risk",
         "topic:technology",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "# Practical Systems \u2014 Episode\n## Reliability Is a Systems Property\nHost: Ethan\nGuest: Priya Nair\n#fixture-v3: voice=en-IN host_voice=en-US\nEthan: Welcome back to Practical Systems.",
@@ -445,7 +445,7 @@
           "in_topic_cluster": false,
           "label": "on call",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:on-call"
+          "topic_id": "topic:call"
         }
       ],
       "duration_seconds": 1800,
@@ -465,7 +465,7 @@
       "publish_date": "2026-09-21",
       "summary_bullet_graph_topic_ids": [
         "topic:reliability",
-        "topic:on-call",
+        "topic:call",
         "topic:technology",
         "topic:technology"
       ],
@@ -489,7 +489,7 @@
           "in_topic_cluster": false,
           "label": "wreck diving",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:wreck-diving"
+          "topic_id": "topic:diving-wreck"
         },
         {
           "in_topic_cluster": false,
@@ -514,12 +514,12 @@
       "metadata_relative_path": "feeds/p03/metadata/p03_e01.metadata.json",
       "publish_date": "2026-09-22",
       "summary_bullet_graph_topic_ids": [
-        "topic:wreck-diving",
+        "topic:diving-wreck",
         "topic:dive-planning",
-        "topic:soil-erosion",
-        "topic:outdoor-activities",
+        "topic:erosion-soil",
+        "topic:activity-outdoor",
         "topic:gear",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "Today we're talking about wreck diving, and I'm joined by Marco Sylva, technical diver and underwater archaeologist.",
@@ -543,13 +543,13 @@
           "in_topic_cluster": false,
           "label": "marine biology",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:marine-biology"
+          "topic_id": "topic:biology-marine"
         },
         {
           "in_topic_cluster": false,
           "label": "reef conservation",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:reef-conservation"
+          "topic_id": "topic:conservation-reef"
         }
       ],
       "duration_seconds": 1800,
@@ -568,10 +568,10 @@
       "metadata_relative_path": "feeds/p03/metadata/p03_e02.metadata.json",
       "publish_date": "2026-09-20",
       "summary_bullet_graph_topic_ids": [
-        "topic:marine-biology",
-        "topic:reef-conservation",
-        "topic:soil-erosion",
-        "topic:outdoor-activities",
+        "topic:biology-marine",
+        "topic:conservation-reef",
+        "topic:erosion-soil",
+        "topic:activity-outdoor",
         "topic:gear",
         "topic:technology"
       ],
@@ -597,13 +597,13 @@
           "in_topic_cluster": false,
           "label": "marine biology",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:marine-biology"
+          "topic_id": "topic:biology-marine"
         },
         {
           "in_topic_cluster": false,
           "label": "reef conservation",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:reef-conservation"
+          "topic_id": "topic:conservation-reef"
         }
       ],
       "duration_seconds": 1800,
@@ -622,12 +622,12 @@
       "metadata_relative_path": "feeds/p03/metadata/p03_e03.metadata.json",
       "publish_date": "2026-09-24",
       "summary_bullet_graph_topic_ids": [
-        "topic:marine-biology",
-        "topic:reef-conservation",
-        "topic:risk-management",
-        "topic:outdoor-activities",
+        "topic:biology-marine",
+        "topic:conservation-reef",
+        "topic:management-risk",
+        "topic:activity-outdoor",
         "topic:gear",
-        "topic:business-markets"
+        "topic:business-market"
       ],
       "summary_bullets_preview": [
         "Today we're talking about marine biology, and I'm joined by Hanna Krebohticker, marine biologist focused on reef systems.",
@@ -651,13 +651,13 @@
           "in_topic_cluster": false,
           "label": "risk management",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         },
         {
           "in_topic_cluster": false,
           "label": "systems thinking",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:systems-thinking"
+          "topic_id": "topic:system-thinking"
         }
       ],
       "duration_seconds": 1800,
@@ -676,12 +676,12 @@
       "metadata_relative_path": "feeds/p03/metadata/p03_e04.metadata.json",
       "publish_date": "2026-09-22",
       "summary_bullet_graph_topic_ids": [
-        "topic:risk-management",
-        "topic:systems-thinking",
+        "topic:management-risk",
+        "topic:system-thinking",
         "topic:dive-planning",
-        "topic:outdoor-activities",
+        "topic:activity-outdoor",
         "topic:gear",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "# Below the Surface \u2014 Episode\n## Plan the Dive, Manage the Risk\nHost: Rina\nGuest: Marco Silva\n#fixture-v3: voice=pt-BR host_voice=en-US\nRina: Welcome back to Below the Surface.",
@@ -705,7 +705,7 @@
           "in_topic_cluster": false,
           "label": "underwater photography",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:underwater-photography"
+          "topic_id": "topic:photography-underwater"
         },
         {
           "in_topic_cluster": false,
@@ -730,12 +730,12 @@
       "metadata_relative_path": "feeds/p04/metadata/p04_e01.metadata.json",
       "publish_date": "2026-09-21",
       "summary_bullet_graph_topic_ids": [
-        "topic:underwater-photography",
+        "topic:photography-underwater",
         "topic:frame",
-        "topic:strobe-lighting",
+        "topic:lighting-strobe",
         "topic:technology",
         "topic:gear",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "Today we're talking about underwater photography, and I'm joined by Ava Lemoine, underwater photographer.",
@@ -813,13 +813,13 @@
           "in_topic_cluster": false,
           "label": "lighting design",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:lighting-design"
+          "topic_id": "topic:design-lighting"
         },
         {
           "in_topic_cluster": false,
           "label": "strobe lighting",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:strobe-lighting"
+          "topic_id": "topic:lighting-strobe"
         }
       ],
       "duration_seconds": 1800,
@@ -838,12 +838,12 @@
       "metadata_relative_path": "feeds/p04/metadata/p04_e03.metadata.json",
       "publish_date": "2026-09-23",
       "summary_bullet_graph_topic_ids": [
-        "topic:lighting-design",
-        "topic:strobe-lighting",
+        "topic:design-lighting",
+        "topic:lighting-strobe",
         "topic:frame",
         "topic:technology",
         "topic:gear",
-        "topic:business-markets"
+        "topic:business-market"
       ],
       "summary_bullets_preview": [
         "Today we're talking about lighting design, and I'm joined by Daniel Olufemi, commercial lighting director.",
@@ -867,7 +867,7 @@
           "in_topic_cluster": false,
           "label": "roundtable photography",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:roundtable-photography"
+          "topic_id": "topic:photography-roundtable"
         },
         {
           "in_topic_cluster": false,
@@ -892,12 +892,12 @@
       "metadata_relative_path": "feeds/p04/metadata/p04_e04.metadata.json",
       "publish_date": "2026-09-21",
       "summary_bullet_graph_topic_ids": [
-        "topic:roundtable-photography",
+        "topic:photography-roundtable",
         "topic:frame",
-        "topic:strobe-lighting",
+        "topic:lighting-strobe",
         "topic:technology",
         "topic:gear",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "Today we're talking about roundtable photography, and I'm joined by Ava Lemoine, underwater photographer.",
@@ -948,9 +948,9 @@
       "summary_bullet_graph_topic_ids": [
         "topic:index-investing",
         "topic:reliability",
-        "topic:risk-management",
+        "topic:management-risk",
         "topic:frame",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "Today we're talking about index investing, and I'm joined by Daniel Cho, former bond trader turned index advocate.",
@@ -979,7 +979,7 @@
           "in_topic_cluster": false,
           "label": "risk management",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         }
       ],
       "duration_seconds": 1800,
@@ -999,7 +999,7 @@
       "publish_date": "2026-09-24",
       "summary_bullet_graph_topic_ids": [
         "topic:monetary-policy",
-        "topic:risk-management",
+        "topic:management-risk",
         "topic:reliability",
         "topic:technology"
       ],
@@ -1029,7 +1029,7 @@
           "in_topic_cluster": false,
           "label": "risk management",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         }
       ],
       "duration_seconds": 1800,
@@ -1049,10 +1049,10 @@
       "publish_date": "2026-09-22",
       "summary_bullet_graph_topic_ids": [
         "topic:macro-policy",
-        "topic:risk-management",
+        "topic:management-risk",
         "topic:reliability",
-        "topic:systems-thinking",
-        "topic:business-markets"
+        "topic:system-thinking",
+        "topic:business-market"
       ],
       "summary_bullets_preview": [
         "Today we're talking about macro policy, and I'm joined by Scott Bessett, hedge fund manager and policy adviser.",
@@ -1075,7 +1075,7 @@
           "in_topic_cluster": false,
           "label": "risk management",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         },
         {
           "in_topic_cluster": false,
@@ -1100,11 +1100,11 @@
       "metadata_relative_path": "feeds/p05/metadata/p05_e04.metadata.json",
       "publish_date": "2026-09-20",
       "summary_bullet_graph_topic_ids": [
-        "topic:risk-management",
+        "topic:management-risk",
         "topic:index-investing",
-        "topic:systems-thinking",
+        "topic:system-thinking",
         "topic:reliability",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "# Long Horizon Notes \u2014 Episode\n## The Risk Panel: Diversify or Concentrate?",
@@ -1133,7 +1133,7 @@
           "in_topic_cluster": false,
           "label": "risk management",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         }
       ],
       "duration_seconds": 1800,
@@ -1153,7 +1153,7 @@
       "publish_date": "2026-09-24",
       "summary_bullet_graph_topic_ids": [
         "topic:index-investing",
-        "topic:risk-management",
+        "topic:management-risk",
         "topic:technology"
       ],
       "summary_bullets_preview": [
@@ -1202,8 +1202,8 @@
       "summary_bullet_graph_topic_ids": [
         "topic:cultural-drift",
         "topic:dialogue",
-        "topic:long-form",
-        "topic:science-research"
+        "topic:form-long",
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "Today we're talking about cultural drift, and I'm joined by Jordan Park, cultural critic.",
@@ -1225,7 +1225,7 @@
           "in_topic_cluster": false,
           "label": "long form",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:long-form"
+          "topic_id": "topic:form-long"
         },
         {
           "in_topic_cluster": false,
@@ -1250,7 +1250,7 @@
       "metadata_relative_path": "feeds/p06/metadata/p06_e02.metadata.json",
       "publish_date": "2026-09-23",
       "summary_bullet_graph_topic_ids": [
-        "topic:long-form",
+        "topic:form-long",
         "topic:dialogue",
         "topic:cultural-drift",
         "topic:technology"
@@ -1302,8 +1302,8 @@
       "summary_bullet_graph_topic_ids": [
         "topic:dialogue",
         "topic:cultural-drift",
-        "topic:long-form",
-        "topic:business-markets"
+        "topic:form-long",
+        "topic:business-market"
       ],
       "summary_bullets_preview": [
         "Today we're talking about dialogue, and I'm joined by Jordan Park, cultural critic.",
@@ -1352,8 +1352,8 @@
       "summary_bullet_graph_topic_ids": [
         "topic:cultural-drift",
         "topic:dialogue",
-        "topic:systems-thinking",
-        "topic:science-research"
+        "topic:system-thinking",
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "Today we're talking about cultural drift, and I'm joined by Jordan Park, cultural critic.",
@@ -1375,13 +1375,13 @@
           "in_topic_cluster": false,
           "label": "edge cases",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:edge-cases"
+          "topic_id": "topic:cas-edge"
         },
         {
           "in_topic_cluster": false,
           "label": "stage directions",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:stage-directions"
+          "topic_id": "topic:direction-stage"
         }
       ],
       "duration_seconds": 1800,
@@ -1400,8 +1400,8 @@
       "metadata_relative_path": "feeds/p06/metadata/p06_e05.metadata.json",
       "publish_date": "2026-09-23",
       "summary_bullet_graph_topic_ids": [
-        "topic:edge-cases",
-        "topic:stage-directions",
+        "topic:cas-edge",
+        "topic:direction-stage",
         "topic:technology"
       ],
       "summary_bullets_preview": [
@@ -1422,7 +1422,7 @@
           "in_topic_cluster": false,
           "label": "edge cases",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:edge-cases"
+          "topic_id": "topic:cas-edge"
         },
         {
           "in_topic_cluster": false,
@@ -1447,9 +1447,9 @@
       "metadata_relative_path": "feeds/p06/metadata/p06_e06.metadata.json",
       "publish_date": "2026-09-21",
       "summary_bullet_graph_topic_ids": [
-        "topic:edge-cases",
+        "topic:cas-edge",
         "topic:code-switching",
-        "topic:business-markets"
+        "topic:business-market"
       ],
       "summary_bullets_preview": [
         "# Edge Cases \u2014 Episode e06\n## Mixed Languages\nHost: Maya\nMaya: This is an edge-case fixture used for parser and processor robustness tests.",
@@ -1476,7 +1476,7 @@
           "in_topic_cluster": false,
           "label": "systems thinking",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:systems-thinking"
+          "topic_id": "topic:system-thinking"
         }
       ],
       "duration_seconds": 1800,
@@ -1496,12 +1496,12 @@
       "publish_date": "2026-09-24",
       "summary_bullet_graph_topic_ids": [
         "topic:sustainability",
-        "topic:systems-thinking",
-        "topic:risk-management",
+        "topic:system-thinking",
+        "topic:management-risk",
         "topic:reliability",
         "topic:environment",
         "topic:health",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "# The Long View \u2014 Sustainability \u2014 Episode\n## What Sustainability Really Means\nHost: Alex Morgan\nGuest: Dr.",
@@ -1526,13 +1526,13 @@
           "in_topic_cluster": false,
           "label": "macroeconomics",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:macroeconomics"
+          "topic_id": "topic:macroeconomic"
         },
         {
           "in_topic_cluster": false,
           "label": "systems thinking",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:systems-thinking"
+          "topic_id": "topic:system-thinking"
         }
       ],
       "duration_seconds": 1800,
@@ -1551,9 +1551,9 @@
       "metadata_relative_path": "feeds/p07/metadata/p07_e02.metadata.json",
       "publish_date": "2026-09-22",
       "summary_bullet_graph_topic_ids": [
-        "topic:macroeconomics",
-        "topic:systems-thinking",
-        "topic:risk-management",
+        "topic:macroeconomic",
+        "topic:system-thinking",
+        "topic:management-risk",
         "topic:environment",
         "topic:health",
         "topic:technology"
@@ -1580,7 +1580,7 @@
           "in_topic_cluster": false,
           "label": "systems thinking",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:systems-thinking"
+          "topic_id": "topic:system-thinking"
         },
         {
           "in_topic_cluster": false,
@@ -1605,12 +1605,12 @@
       "metadata_relative_path": "feeds/p07/metadata/p07_e03.metadata.json",
       "publish_date": "2026-09-20",
       "summary_bullet_graph_topic_ids": [
-        "topic:systems-thinking",
+        "topic:system-thinking",
         "topic:sustainability",
-        "topic:risk-management",
+        "topic:management-risk",
         "topic:environment",
         "topic:health",
-        "topic:business-markets"
+        "topic:business-market"
       ],
       "summary_bullets_preview": [
         "# The Long View \u2014 Sustainability \u2014 Episode\n## Sustainability Is a Systems Problem\nHost: Alex Morgan\nGuest: Dr.",
@@ -1634,13 +1634,13 @@
           "in_topic_cluster": false,
           "label": "risk management",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         },
         {
           "in_topic_cluster": false,
           "label": "systems thinking",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:systems-thinking"
+          "topic_id": "topic:system-thinking"
         }
       ],
       "duration_seconds": 1800,
@@ -1659,12 +1659,12 @@
       "metadata_relative_path": "feeds/p07/metadata/p07_e04.metadata.json",
       "publish_date": "2026-09-24",
       "summary_bullet_graph_topic_ids": [
-        "topic:risk-management",
-        "topic:systems-thinking",
-        "topic:macroeconomics",
+        "topic:management-risk",
+        "topic:system-thinking",
+        "topic:macroeconomic",
         "topic:environment",
         "topic:health",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "# The Long View \u2014 Sustainability \u2014 Episode\n## Macro as Risk Management\nHost: Alex Morgan\nGuest: Skanda Amarnath\n#fixture-v3: voice=en-IN host_voice=en-AU\nAlex Morgan: Welcome back to The Long View.",
@@ -1719,7 +1719,7 @@
         "topic:reliability",
         "topic:environment",
         "topic:technology",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "# Public Hour \u2014 Episode\n## Public Radio Format Conventions\nHost: A.",
@@ -1806,7 +1806,7 @@
           "in_topic_cluster": false,
           "label": "newsroom operations",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:newsroom-operations"
+          "topic_id": "topic:newsroom-operation"
         }
       ],
       "duration_seconds": 1800,
@@ -1826,12 +1826,12 @@
       "publish_date": "2026-09-19",
       "summary_bullet_graph_topic_ids": [
         "topic:journalism",
-        "topic:newsroom-operations",
+        "topic:newsroom-operation",
         "topic:public-radio",
         "topic:reliability",
         "topic:environment",
         "topic:technology",
-        "topic:business-markets"
+        "topic:business-market"
       ],
       "summary_bullets_preview": [
         "# Public Hour \u2014 Episode\n## The Desk That Never Sleeps\nHost: A.",
@@ -1862,7 +1862,7 @@
           "in_topic_cluster": false,
           "label": "corrections policy",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:corrections-policy"
+          "topic_id": "topic:correction-policy"
         }
       ],
       "duration_seconds": 1800,
@@ -1882,12 +1882,12 @@
       "publish_date": "2026-09-23",
       "summary_bullet_graph_topic_ids": [
         "topic:reliability",
-        "topic:corrections-policy",
+        "topic:correction-policy",
         "topic:journalism",
-        "topic:risk-management",
+        "topic:management-risk",
         "topic:environment",
         "topic:technology",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "# Public Hour \u2014 Episode\n## Corrections, Trust, and the Long Game\nHost: A.",
@@ -1912,7 +1912,7 @@
           "in_topic_cluster": false,
           "label": "systems thinking",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:systems-thinking"
+          "topic_id": "topic:system-thinking"
         },
         {
           "in_topic_cluster": false,
@@ -1937,12 +1937,12 @@
       "metadata_relative_path": "feeds/p09/metadata/p09_e01.metadata.json",
       "publish_date": "2026-09-22",
       "summary_bullet_graph_topic_ids": [
-        "topic:systems-thinking",
+        "topic:system-thinking",
         "topic:sustainability",
         "topic:reliability",
         "topic:technology",
         "topic:health",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "# Cross-Show \u2014 Episode\n## Systems Thinking, Two Years Later\nHost: Sam\nGuest: Dr.",
@@ -1966,13 +1966,13 @@
           "in_topic_cluster": false,
           "label": "macroeconomics",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:macroeconomics"
+          "topic_id": "topic:macroeconomic"
         },
         {
           "in_topic_cluster": false,
           "label": "risk management",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         }
       ],
       "duration_seconds": 1800,
@@ -1991,8 +1991,8 @@
       "metadata_relative_path": "feeds/p09/metadata/p09_e02.metadata.json",
       "publish_date": "2026-09-20",
       "summary_bullet_graph_topic_ids": [
-        "topic:macroeconomics",
-        "topic:risk-management",
+        "topic:macroeconomic",
+        "topic:management-risk",
         "topic:reliability",
         "topic:technology",
         "topic:health",
@@ -2020,13 +2020,13 @@
           "in_topic_cluster": false,
           "label": "labor markets",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:labor-markets"
+          "topic_id": "topic:labor-market"
         },
         {
           "in_topic_cluster": false,
           "label": "risk management",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         }
       ],
       "duration_seconds": 1800,
@@ -2045,12 +2045,12 @@
       "metadata_relative_path": "feeds/p09/metadata/p09_e03.metadata.json",
       "publish_date": "2026-09-24",
       "summary_bullet_graph_topic_ids": [
-        "topic:labor-markets",
-        "topic:risk-management",
-        "topic:systems-thinking",
+        "topic:labor-market",
+        "topic:management-risk",
+        "topic:system-thinking",
         "topic:technology",
         "topic:health",
-        "topic:business-markets"
+        "topic:business-market"
       ],
       "summary_bullets_preview": [
         "Today we're talking about labor markets, and I'm joined by Skanda Amarnath, returning macro economist.",
@@ -2074,13 +2074,13 @@
           "in_topic_cluster": false,
           "label": "risk management",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         },
         {
           "in_topic_cluster": false,
           "label": "systems thinking",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:systems-thinking"
+          "topic_id": "topic:system-thinking"
         }
       ],
       "duration_seconds": 1800,
@@ -2099,12 +2099,12 @@
       "metadata_relative_path": "feeds/p09/metadata/p09_e04.metadata.json",
       "publish_date": "2026-09-22",
       "summary_bullet_graph_topic_ids": [
-        "topic:risk-management",
-        "topic:systems-thinking",
+        "topic:management-risk",
+        "topic:system-thinking",
         "topic:reliability",
         "topic:technology",
         "topic:health",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "# Cross-Show \u2014 Episode\n## Risk Is a Systems Property\nHost: Sam\nGuest: Dr.",

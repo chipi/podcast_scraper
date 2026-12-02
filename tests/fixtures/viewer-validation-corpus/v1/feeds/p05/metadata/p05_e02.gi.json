@@ -7,12 +7,12 @@
     },
     {
       "from": "episode:78741d49-00ad-5f5f-b127-8fd1c1b6844c",
-      "to": "topic:welcome-back-to",
+      "to": "topic:back-welcome",
       "type": "MENTIONS"
     },
     {
       "from": "episode:78741d49-00ad-5f5f-b127-8fd1c1b6844c",
-      "to": "topic:what-does-that-look",
+      "to": "topic:doe-look-that-what",
       "type": "MENTIONS"
     },
     {
@@ -70,7 +70,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:welcome-back-to",
+      "id": "topic:back-welcome",
       "properties": {
         "label": "welcome back to",
         "score": 0.8
@@ -78,7 +78,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:what-does-that-look",
+      "id": "topic:doe-look-that-what",
       "properties": {
         "label": "what does that look",
         "score": 0.8

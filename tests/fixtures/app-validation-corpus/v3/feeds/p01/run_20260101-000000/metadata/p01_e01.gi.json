@@ -32,17 +32,17 @@
     },
     {
       "from": "episode:ep-db8f44d2e07a22bd",
+      "to": "topic:building-trail",
+      "type": "MENTIONS"
+    },
+    {
+      "from": "episode:ep-db8f44d2e07a22bd",
+      "to": "topic:erosion-soil",
+      "type": "MENTIONS"
+    },
+    {
+      "from": "episode:ep-db8f44d2e07a22bd",
       "to": "topic:land-stewardship",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-db8f44d2e07a22bd",
-      "to": "topic:soil-erosion",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-db8f44d2e07a22bd",
-      "to": "topic:trail-building",
       "type": "MENTIONS"
     },
     {
@@ -106,14 +106,14 @@
       "type": "Episode"
     },
     {
-      "id": "topic:trail-building",
+      "id": "topic:building-trail",
       "properties": {
         "label": "trail building"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },

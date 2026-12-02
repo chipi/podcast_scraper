@@ -7,7 +7,6 @@ import logging
 import re
 from dataclasses import dataclass, field
 from datetime import timedelta
-from functools import partial
 from pathlib import Path
 from typing import (
     Any,
@@ -33,8 +32,6 @@ from podcast_scraper.search.cli_handlers import (
     merged_episode_gi_paths,
 )
 from podcast_scraper.search.episode_gi import (
-    episode_gi,
-    file_gi_paths,
     gi_view,
     is_rows,
     rows_episode_gi,
@@ -55,6 +52,7 @@ from podcast_scraper.search.hybrid_search import (
     hybrid_candidates,
     QueryEmbeddingError,
 )
+from podcast_scraper.search.indexer import is_source_layer_chunk
 from podcast_scraper.search.protocol import SearchResult
 
 logger = logging.getLogger(__name__)
@@ -138,8 +136,13 @@ class CorpusSearchOutcome:
 
 
 def _attach_topic_cluster_metadata(rows: List[Dict[str, Any]], corpus_root: Path) -> None:
-    """Join ``topic_clusters.json`` into ``kg_topic`` metadata (query-time join)."""
-    m = load_theme_enrichment_map(corpus_root)
+    """Join ``topic_clusters.json`` into ``kg_topic`` metadata (query-time join); served from rows,
+    the published build's themes (:func:`_served_groupings`)."""
+    m = (
+        _served_groupings(corpus_root)[0]
+        if _from_rows()
+        else load_theme_enrichment_map(corpus_root)
+    )
     if not m:
         return
     for row in rows:
@@ -183,12 +186,16 @@ def _attach_storyline_metadata(
         for r in rows
     ):
         return rows
-    summaries = {
-        str(s["id"]): s for s in top_storylines_by_member_count(corpus_root, 10_000, min_members=1)
-    }
     # The episodes a storyline draws on, so a listening-scoped caller can decide whether it is
     # "mine". A storyline has no single episode, so this union IS its only membership.
-    episodes_by_cluster = storyline_episode_ids(corpus_root)
+    if _from_rows():
+        _, summaries, episodes_by_cluster = _served_groupings(corpus_root)
+    else:
+        summaries = {
+            str(s["id"]): s
+            for s in top_storylines_by_member_count(corpus_root, 10_000, min_members=1)
+        }
+        episodes_by_cluster = storyline_episode_ids(corpus_root)
     out: List[Dict[str, Any]] = []
     for row in rows:
         meta = row.get("metadata")
@@ -207,6 +214,43 @@ def _attach_storyline_metadata(
     return out
 
 
+def _from_rows() -> bool:
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    return corpus_served_from_rows()
+
+
+#: ``(theme map by topic id, storyline summaries by id, storyline episode ids by id)``.
+_Groupings = Tuple[
+    Dict[str, Dict[str, str]], Dict[str, Dict[str, Any]], Dict[str, "frozenset[str]"]
+]
+
+
+def _served_groupings(corpus_root: Path) -> _Groupings:
+    """Served from rows, what the search joins read from the themes and storylines files, from the
+    published cluster build (``intents.clusters_of_kind``): no corpus file is opened. Cached on the
+    catalog token, as :func:`_speaker_id_map` is."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.search import groupings_rows
+    from podcast_scraper.server import catalog_cache
+
+    def _read() -> _Groupings:
+        with read_connection(corpus_ro_engine()) as conn:
+            themes = intents.clusters_of_kind(conn, "theme")
+            storylines = intents.clusters_of_kind(conn, "storyline")
+        summaries = {
+            c["natural_id"]: s for c in storylines if (s := groupings_rows.storyline_summary(c))
+        }
+        episodes = {c["natural_id"]: groupings_rows.storyline_episode_ids(c) for c in storylines}
+        return groupings_rows.theme_map(themes), summaries, episodes
+
+    found: _Groupings = perf_cache.get_or_compute(
+        "search_groupings", "rows", catalog_cache.catalog_token(), _read, stale_ok=True
+    )
+    return found
+
+
 #: ``intents.chunks_by_natural_ids`` takes at most this many ids a call.
 _CHUNK_IDS_PER_CALL = 500
 
@@ -221,6 +265,104 @@ def _chunk_rows(natural_ids: List[str]) -> List[Dict[str, Any]]:
             batch = natural_ids[start : start + _CHUNK_IDS_PER_CALL]
             found.extend(intents.chunks_by_natural_ids(conn, batch))
     return found
+
+
+def _quote_rows(natural_ids: List[str]) -> List[Dict[str, Any]]:
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine
+
+    found: List[Dict[str, Any]] = []
+    with corpus_ro_engine().connect() as conn:
+        for start in range(0, len(natural_ids), _CHUNK_IDS_PER_CALL):
+            batch = natural_ids[start : start + _CHUNK_IDS_PER_CALL]
+            found.extend(intents.quotes_by_natural_ids(conn, batch))
+    return found
+
+
+def _lift_rows(natural_ids: List[str]) -> Dict[str, Dict[str, Any]]:
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine
+
+    found: Dict[str, Dict[str, Any]] = {}
+    with corpus_ro_engine().connect() as conn:
+        for start in range(0, len(natural_ids), _CHUNK_IDS_PER_CALL):
+            batch = natural_ids[start : start + _CHUNK_IDS_PER_CALL]
+            found.update(intents.transcript_lifts(conn, batch))
+    return found
+
+
+def _lift_transcript_hits(
+    rows: List[Dict[str, Any]],
+    visible: Optional[Container[Any]] = None,
+    fetch: Optional[Callable[[List[str]], Dict[str, Dict[str, Any]]]] = None,
+) -> None:
+    """Set ``lifted`` on the transcript hits a shown insight's quote overlaps
+    (``intents.transcript_lifts``, plan row 22 search M2), in place. The hits carry no char
+    offsets, so the GI-file lift never fired on /api/search; the chunk's range is matched to the
+    quotes' ranges in rows instead, as the hits are hydrated from rows. A source-layer chunk is
+    not lifted (RFC-124 §6.2), nor one whose insight ``visible`` (``(episode, insight)``) does
+    not hold."""
+    ids = [
+        str(r["doc_id"])
+        for r in rows
+        if isinstance(r.get("metadata"), dict)
+        and r["metadata"].get("doc_type") == "transcript"
+        and not is_source_layer_chunk(r["metadata"])
+    ]
+    if not ids:
+        return
+    lifts = (fetch or _lift_rows)(list(dict.fromkeys(ids)))
+    for row in rows:
+        lifted = lifts.get(str(row.get("doc_id")))
+        if lifted is None:
+            continue
+        episode_id = row["metadata"].get("episode_id")
+        if visible is not None and (episode_id, lifted["insight"]["id"]) not in visible:
+            continue
+        row["lifted"] = lifted
+
+
+def _hydrate_quote_hits(
+    rows: List[Dict[str, Any]],
+    fetch: Optional[Callable[[List[str]], List[Dict[str, Any]]]] = None,
+) -> List[Dict[str, Any]]:
+    """Quote hits read from ``evidence`` (plan row 22, H2): the text and times of each quote
+    ``quote_shown`` shows (one supporting a shown insight, on a served item); every other quote
+    hit, one with no ``source_id`` included, is dropped and counted as ``quote_not_shown`` in
+    :data:`HYDRATION_DROPS`. The index's payload is never served for a quote."""
+    quotes = [
+        r["metadata"]
+        for r in rows
+        if isinstance(r.get("metadata"), dict) and r["metadata"].get("doc_type") == "quote"
+    ]
+    if not quotes:
+        return rows
+    ids = [str(m["source_id"]) for m in quotes if isinstance(m.get("source_id"), str)]
+    shown = {q["natural_id"]: q for q in (fetch or _quote_rows)(list(dict.fromkeys(ids)))}
+    out: List[Dict[str, Any]] = []
+    dropped = 0
+    for row in rows:
+        meta = row.get("metadata")
+        if not isinstance(meta, dict) or meta.get("doc_type") != "quote":
+            out.append(row)
+            continue
+        quote = shown.get(str(meta.get("source_id")))
+        if quote is None:
+            dropped += 1
+            continue
+        row["text"] = quote["text"]
+        for key, value in (
+            ("timestamp_start_ms", quote["start_ms"]),
+            ("timestamp_end_ms", quote["end_ms"]),
+        ):
+            if value is None:
+                meta.pop(key, None)
+            else:
+                meta[key] = value
+        out.append(row)
+    if dropped:
+        HYDRATION_DROPS["quote_not_shown"] += dropped
+    return out
 
 
 def _hydrate_transcript_hits(
@@ -303,15 +445,6 @@ def _lift_stats_for_page(enriched: List[Dict[str, Any]]) -> Dict[str, int]:
     }
 
 
-def _visible_in(visible: Container[Any], episode_id: str) -> Callable[[str], bool]:
-    """``visible(insight_id)`` for one episode's insights."""
-
-    def check(insight_id: str) -> bool:
-        return (episode_id, insight_id) in visible
-
-    return check
-
-
 def _enrich_lift_and_slice(
     filtered: List[SearchResult],
     output_dir: Path,
@@ -325,7 +458,10 @@ def _enrich_lift_and_slice(
     from podcast_scraper.identity.display import person_display
 
     people = person_display(output_dir)
-    title_cache: Dict[str, tuple[str, str]] = {}
+    from_rows = _from_rows()
+    # Served from rows the catalog fills the hit's path and titles (:func:`_fill_from_catalog`);
+    # the metadata.json walk does not run.
+    title_cache: Optional[Dict[str, tuple[str, str]]] = None if from_rows else {}
     docs: Dict[str, Any] = {}
 
     def finish(hits: List[SearchResult]) -> List[Dict[str, Any]]:
@@ -334,25 +470,18 @@ def _enrich_lift_and_slice(
                 h,
                 gi_cache,
                 metadata_relpath_by_scope=rel_by_scope,
-                corpus_root=output_dir,
+                corpus_root=None if from_rows else output_dir,
                 title_cache=title_cache,
                 people=people,
                 docs=docs,
             )
             for h in hits
         ]
+        if from_rows:
+            _fill_from_catalog(enriched, output_dir)
         # Before the lift, so a lifted hit is lifted from the text it serves.
-        enriched = _hydrate_transcript_hits(enriched)
-        # Served from rows there are no GI files to read: the lift is handed each episode's GI
-        # view built from the rows instead.
-        read_hooks.lift_transcript_hits(
-            enriched,
-            output_dir,
-            file_gi_paths(gi_cache),
-            visible_for=None if visible is None else partial(_visible_in, visible),
-            people=people,
-            gi_for=partial(episode_gi, gi_cache) if is_rows(gi_cache) else None,
-        )
+        enriched = _hydrate_quote_hits(_hydrate_transcript_hits(enriched))
+        _lift_transcript_hits(enriched, visible)
         if dedupe_kg_surfaces:
             enriched = dedupe_kg_surface_rows(enriched)
         _attach_topic_cluster_metadata(enriched, output_dir)
@@ -464,8 +593,10 @@ def _insight_scopes_from_gi(
             sid = ((q or {}).get("properties") or {}).get("speaker_id")
             if q and q.get("type") == "Quote" and isinstance(sid, str):
                 if rows:
+                    # Served from rows an insight is its first named quote's speaker's (plan row
+                    # 22 H1, ``graph.first_speaker``); a raw voice's quote carries no speaker_id.
                     speakers.extend(i.lower() for i in speaker_ids(sid, id_map))
-                    continue
+                    break
                 speakers.append(sid.lower())
                 canonical = (id_map or {}).get(sid)
                 if canonical and canonical != sid:
@@ -643,10 +774,15 @@ def _tier_scope(
             else None
         )
     }
-    if topic:
+    if topic and isinstance(paths, RowsEpisodeGi):
+        # The index names a topic by its canonical (plan row 22, M1): the rows of every group
+        # whose member's id or label matches, as the insights above are found.
+        scope["aux"] = {"doc_type": "kg_topic", "source_id__in": paths.topic_canonicals(t_key)}
+    elif topic:
         # A topic id is a slug: the scope's words joined by hyphens, as the result filter compares
         # them (``topic_key``).
         scope["aux"] = {"doc_type": "kg_topic", "source_id__contains": t_key.replace(" ", "-")}
+    if topic:
         scope["segment"] = None
         scope["segment_nonen"] = None
     return scope
@@ -756,6 +892,62 @@ def cached_episode_gi_paths(output_dir: Path) -> Mapping[str, Any]:
     return paths
 
 
+def _catalog_by_item(output_dir: Path) -> Dict[int, Any]:
+    """The served catalog's rows by item id (``catalog_cache.cached_catalog``), cached on the
+    catalog token."""
+    from podcast_scraper.server import catalog_cache
+
+    def _read() -> Dict[int, Any]:
+        return {int(r.item_id): r for r in catalog_cache.cached_catalog(output_dir) if r.item_id}
+
+    found: Dict[int, Any] = perf_cache.get_or_compute(
+        "search_catalog_by_item", "rows", catalog_cache.catalog_token(), _read, stale_ok=True
+    )
+    return found
+
+
+def _fill_from_catalog(rows: List[Dict[str, Any]], output_dir: Path) -> None:
+    """Served from rows, a hit's ``source_metadata_relative_path``, ``episode_title`` and
+    ``feed_title`` where the hit has none: the index built from rows stores none of them. By the
+    hit's episode (``intents.items_by_natural_ids``, one statement per page) to its catalog row,
+    as ``rows_source`` stamps them on the file-shaped rows: no ``(untitled)`` title, no empty feed
+    title. A hit with no episode (a storyline) or whose item has no catalog row gets nothing."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.search.rows_source import UNTITLED
+
+    episodes = list(
+        dict.fromkeys(
+            str(m["episode_id"])
+            for r in rows
+            if isinstance(m := r.get("metadata"), dict) and m.get("episode_id")
+        )
+    )
+    if not episodes:
+        return
+    item_of: Dict[str, int] = {}
+    with read_connection(corpus_ro_engine()) as conn:
+        for start in range(0, len(episodes), intents.MAX_KEYS):
+            for item in intents.items_by_natural_ids(
+                conn, episodes[start : start + intents.MAX_KEYS]
+            ):
+                item_of[str(item["natural_id"])] = int(item["item_id"])
+    catalog = _catalog_by_item(output_dir)
+    for r in rows:
+        meta = r.get("metadata")
+        if not isinstance(meta, dict):
+            continue
+        row = catalog.get(item_of.get(str(meta.get("episode_id") or ""), -1))
+        if row is None:
+            continue
+        if not meta.get("source_metadata_relative_path"):
+            meta["source_metadata_relative_path"] = row.metadata_relative_path
+        if not meta.get("episode_title") and row.episode_title and row.episode_title != UNTITLED:
+            meta["episode_title"] = row.episode_title
+        if not meta.get("feed_title") and row.feed_title:
+            meta["feed_title"] = row.feed_title
+
+
 def cached_metadata_relpath_by_scope(output_dir: Path) -> Dict[str, str]:
     """:func:`_metadata_relpath_by_scope_from_corpus`, cached the same way, for the same reason
     (see :func:`cached_episode_gi_paths`)."""
@@ -792,7 +984,10 @@ def _filter_and_enrich(
     """
     since_dt = _parse_since(since) if isinstance(since, str) and since.strip() else None
     gi_cache = cached_episode_gi_paths(output_dir)
-    rel_by_scope = cached_metadata_relpath_by_scope(output_dir)
+    if isinstance(gi_cache, RowsEpisodeGi):
+        candidates = (h.metadata.get("episode_id") for h in hits)
+        gi_cache.prefetch(list(dict.fromkeys(e for e in candidates if isinstance(e, str))))
+    rel_by_scope = {} if _from_rows() else cached_metadata_relpath_by_scope(output_dir)
     visible = _visible_insights(output_dir)
     id_map = _speaker_id_map(output_dir)
     filtered: List[SearchResult] = []

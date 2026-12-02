@@ -64,7 +64,7 @@
             "lift_to_cluster": 16.6667
           },
           {
-            "topic_id": "topic:marine-biology",
+            "topic_id": "topic:biology-marine",
             "label": "marine biology",
             "episode_ids": [
               "254fe2be-b570-592e-84cd-c22cb9e271e9",
@@ -73,7 +73,7 @@
             "lift_to_cluster": 28.3333
           },
           {
-            "topic_id": "topic:outdoor-activities",
+            "topic_id": "topic:activity-outdoor",
             "label": "outdoor activities",
             "episode_ids": [
               "254fe2be-b570-592e-84cd-c22cb9e271e9",
@@ -88,7 +88,7 @@
             "lift_to_cluster": 23.3333
           },
           {
-            "topic_id": "topic:reef-conservation",
+            "topic_id": "topic:conservation-reef",
             "label": "reef conservation",
             "episode_ids": [
               "254fe2be-b570-592e-84cd-c22cb9e271e9",
@@ -201,7 +201,7 @@
             "lift_to_cluster": 20.0
           },
           {
-            "topic_id": "topic:long-form",
+            "topic_id": "topic:form-long",
             "label": "long form",
             "episode_ids": [
               "01835c28-431e-5b5a-adbb-5ec01411a299",
@@ -237,7 +237,7 @@
             "lift_to_cluster": 10.0
           },
           {
-            "topic_id": "topic:macroeconomics",
+            "topic_id": "topic:macroeconomic",
             "label": "macroeconomics",
             "episode_ids": [
               "32b9679a-1a2d-5cce-b673-b489694ef798",
@@ -281,7 +281,7 @@
             "lift_to_cluster": 6.6667
           },
           {
-            "topic_id": "topic:strobe-lighting",
+            "topic_id": "topic:lighting-strobe",
             "label": "strobe lighting",
             "episode_ids": [
               "09ead36d-954f-5cbb-ae3f-6f0d5985233d",
@@ -311,7 +311,7 @@
             "lift_to_cluster": 2.8571
           },
           {
-            "topic_id": "topic:systems-thinking",
+            "topic_id": "topic:system-thinking",
             "label": "systems thinking",
             "episode_ids": [
               "22aa61d4-d535-5e72-ae9b-d44d9a3054d1",

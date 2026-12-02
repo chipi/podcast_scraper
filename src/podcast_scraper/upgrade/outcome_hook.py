@@ -323,7 +323,7 @@ def score_by_episode(root: Path) -> Dict[str, Dict[str, int]]:
     from .corpus_selection import select_served_artifacts
 
     out: Dict[str, Dict[str, int]] = {}
-    for meta in select_served_artifacts(Path(root), ".metadata.json")[0]:
+    for meta in select_served_artifacts(Path(root), ".metadata.json", include_unserved=True)[0]:
         got = score_episode(meta)
         if got is not None:
             out[str(meta.relative_to(root))] = {k: int(v) for k, v in got["counts"].items()}

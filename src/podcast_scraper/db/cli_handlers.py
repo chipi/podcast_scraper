@@ -52,7 +52,7 @@ import logging
 import os
 import sys
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 from sqlalchemy import create_engine
 
@@ -67,6 +67,7 @@ from podcast_scraper.db.settings import (
     ENV_PLANE,
     ENV_URL,
     normalize_url,
+    PipelineSettings,
     PLANES,
 )
 
@@ -255,6 +256,15 @@ def _import(args: argparse.Namespace, log: logging.Logger) -> int:
     return 1 if failed or inv.unclaimed else 0
 
 
+def _corpus_writer_engine() -> Any:
+    """The corpus imports' engine, as ``pipeline_rw`` (plan row 22 H4): the plane roles hold
+    nothing in the corpus schema, and ``migrator`` is one connection with a two-connection role
+    cap while the lease beats take a second; the imports write none of the ledger tables only
+    ``migrator`` may write (``test_the_corpus_imports_write_no_ledger_table``). Raises
+    ``DatabaseNotConfigured`` naming the variable when it is unset."""
+    return create_engine(PipelineSettings.from_env().url, connect_args=unbounded_connect_args())
+
+
 def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     from dataclasses import fields
 
@@ -268,9 +278,7 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
         return 1
     from podcast_scraper.db import analyze, leases
 
-    engine = create_engine(
-        DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args()
-    )
+    engine = _corpus_writer_engine()
     analyzed: int | None = None
     holder = f"import-corpus:{os.getpid()}"
     try:
@@ -344,9 +352,7 @@ def _import_assets(args: argparse.Namespace, log: logging.Logger) -> int:
     if target is None:
         log.error("set %s to the assets root", ENV_ASSETS_ROOT)
         return 1
-    engine = create_engine(
-        DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args()
-    )
+    engine = _corpus_writer_engine()
     holder = f"import-assets:{os.getpid()}"
     try:
         try:
@@ -387,9 +393,8 @@ def _import_assets(args: argparse.Namespace, log: logging.Logger) -> int:
 def _build_projections(args: argparse.Namespace, log: logging.Logger) -> int:
     from podcast_scraper.db import projections
 
-    engine = create_engine(
-        DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args()
-    )
+    # The nightly's step, as the nightly's writer pipeline_rw (plan row 22 H4).
+    engine = create_engine(PipelineSettings.from_env().url, connect_args=unbounded_connect_args())
     try:
         if args.dry_run:
             with engine.connect() as conn:
@@ -421,14 +426,7 @@ def _check_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
         log.error("check-corpus: %s", exc)
         print(f"check-corpus: {exc}", file=sys.stderr)
         return 1
-    engine = create_engine(
-        DatabaseSettings.from_env().rw_url, connect_args=unbounded_connect_args(read_only=True)
-    )
-    try:
-        with engine.connect() as conn:
-            results = corpus_checks.run_checks(conn, selected)
-    finally:
-        engine.dispose()
+    results = corpus_checks.run_on_corpus_db(selected)
     for r in results:
         if r.passed:
             print(f"PASS {r.name}")

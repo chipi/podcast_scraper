@@ -2,12 +2,12 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:macroeconomics",
+      "from": "topic:macroeconomic",
       "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
@@ -22,12 +22,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:data-trade-offs",
+      "from": "topic:data-off-trade",
       "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:dependable-signals",
+      "from": "topic:dependable-signal",
       "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
@@ -42,22 +42,22 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:macro-forecasting",
+      "from": "topic:forecasting-macro",
       "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:model-cleverness",
+      "from": "topic:cleverness-model",
       "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effect",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:tool-selection",
+      "from": "topic:selection-tool",
       "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     }
@@ -82,7 +82,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
       "properties": {
         "label": "macroeconomics",
         "slug": "macroeconomics"
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -114,15 +114,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:data-trade-offs",
+      "id": "topic:data-off-trade",
       "properties": {
-        "label": "data trade offs",
+        "label": "data trade-offs",
         "slug": "data-trade-offs"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:dependable-signals",
+      "id": "topic:dependable-signal",
       "properties": {
         "label": "dependable signals",
         "slug": "dependable-signals"
@@ -146,7 +146,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:macro-forecasting",
+      "id": "topic:forecasting-macro",
       "properties": {
         "label": "macro forecasting",
         "slug": "macro-forecasting"
@@ -154,7 +154,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:model-cleverness",
+      "id": "topic:cleverness-model",
       "properties": {
         "label": "model cleverness",
         "slug": "model-cleverness"
@@ -162,15 +162,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effect",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effect",
+        "label": "second-order effect",
         "slug": "second-order-effect"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:tool-selection",
+      "id": "topic:selection-tool",
       "properties": {
         "label": "tool selection",
         "slug": "tool-selection"

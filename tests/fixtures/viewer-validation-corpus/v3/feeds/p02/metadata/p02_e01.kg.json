@@ -1,7 +1,7 @@
 {
   "edges": [
     {
-      "from": "topic:on-call-rotation",
+      "from": "topic:call-rotation",
       "to": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
       "type": "MENTIONS"
     },
@@ -16,7 +16,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
       "type": "MENTIONS"
     },
@@ -26,7 +26,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:science-research",
+      "from": "topic:research-science",
       "to": "episode:3d0ec494-98ba-5f71-b2bd-c8559c779786",
       "type": "MENTIONS"
     }
@@ -50,7 +50,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:on-call-rotation",
+      "id": "topic:call-rotation",
       "properties": {
         "label": "on call rotation",
         "slug": "on-call-rotation"
@@ -74,7 +74,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"

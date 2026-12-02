@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:engineering-communication",
+      "from": "topic:communication-engineering",
       "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
@@ -12,17 +12,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:incident-postmortems",
+      "from": "topic:incident-postmortem",
       "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:architecture-tradeoffs",
+      "from": "topic:architecture-tradeoff",
       "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
@@ -32,17 +32,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:on-call-rotation-design",
+      "from": "topic:call-design-rotation",
       "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:platform-integration",
+      "from": "topic:integration-platform",
       "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:postmortem-focus",
+      "from": "topic:focu-postmortem",
       "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
@@ -52,17 +52,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-communication",
+      "from": "topic:communication-risk",
       "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systemic-failure-analysis",
+      "from": "topic:analysi-failure-systemic",
       "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:writing-things-down",
+      "from": "topic:down-thing-writing",
       "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     }
@@ -87,7 +87,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:engineering-communication",
+      "id": "topic:communication-engineering",
       "properties": {
         "label": "engineering communication",
         "slug": "engineering-communication"
@@ -103,7 +103,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:incident-postmortems",
+      "id": "topic:incident-postmortem",
       "properties": {
         "label": "incident postmortems",
         "slug": "incident-postmortems"
@@ -111,7 +111,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -119,7 +119,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:architecture-tradeoffs",
+      "id": "topic:architecture-tradeoff",
       "properties": {
         "label": "architecture tradeoffs",
         "slug": "architecture-tradeoffs"
@@ -135,15 +135,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:on-call-rotation-design",
+      "id": "topic:call-design-rotation",
       "properties": {
-        "label": "on call rotation design",
+        "label": "on-call rotation design",
         "slug": "on-call-rotation-design"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:platform-integration",
+      "id": "topic:integration-platform",
       "properties": {
         "label": "platform integration",
         "slug": "platform-integration"
@@ -151,7 +151,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:postmortem-focus",
+      "id": "topic:focu-postmortem",
       "properties": {
         "label": "postmortem focus",
         "slug": "postmortem-focus"
@@ -167,7 +167,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-communication",
+      "id": "topic:communication-risk",
       "properties": {
         "label": "risk communication",
         "slug": "risk-communication"
@@ -175,7 +175,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systemic-failure-analysis",
+      "id": "topic:analysi-failure-systemic",
       "properties": {
         "label": "systemic failure analysis",
         "slug": "systemic-failure-analysis"
@@ -183,7 +183,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:writing-things-down",
+      "id": "topic:down-thing-writing",
       "properties": {
         "label": "writing things down",
         "slug": "writing-things-down"

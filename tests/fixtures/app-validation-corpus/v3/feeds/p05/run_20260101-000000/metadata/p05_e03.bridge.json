@@ -7,7 +7,7 @@
     },
     {
       "display_name": "risk management",
-      "id": "topic:risk-management"
+      "id": "topic:management-risk"
     },
     {
       "display_name": "reliability",
@@ -15,7 +15,7 @@
     },
     {
       "display_name": "systems thinking",
-      "id": "topic:systems-thinking"
+      "id": "topic:system-thinking"
     }
   ],
   "schema_version": "1"

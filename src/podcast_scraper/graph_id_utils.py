@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import Any, Dict, Optional
+from typing import Any, Dict, FrozenSet, Iterable, Optional
 
 # Re-exported so callers that already depend on this module (the roster) reach the ONE
 # implementation rather than keeping a second copy. `canonical_person_name` lives in
@@ -275,7 +275,18 @@ def canonical_topic_slug(label: str, max_len: int = 80) -> str:
 
     Only the ID is canonicalised. The DISPLAY label is untouched — a reader still sees
     ``ai in education``, not ``ai education``.
+
+    A label on the reviewed exceptions list (:data:`TOPIC_MINT_EXCEPTIONS`, CADR-003 decision 2)
+    keeps its plain slug, so it never collapses onto a different concept whose words sort the
+    same ("machine learning" vs "learning machine").
     """
+    if slugify_label(label) in TOPIC_MINT_EXCEPTIONS:
+        return slugify_label(label, max_len=max_len)
+    return _sorted_topic_slug(label, max_len=max_len)
+
+
+def _sorted_topic_slug(label: str, max_len: int = 80) -> str:
+    """:func:`canonical_topic_slug` without the exceptions list: the word-sorted slug."""
     base = (label or "").strip()
     if not base:
         return "topic"
@@ -339,6 +350,62 @@ def episode_node_id(episode_id: str) -> str:
 def topic_node_id_from_slug(slug: str) -> str:
     """Topic node id from an already-normalized slug."""
     return f"topic:{slug}"
+
+
+def topic_node_id(label: str) -> str:
+    """A topic label's node id, the one mint GI and KG both call (CADR-003 decisions 1 and 9).
+
+    Minted from the whole label, stripped and never capped: GI's behaviour. KG capped the label at
+    500 characters before minting, and a word sorted to the front from past the cap would then
+    give KG a different id from GI's.
+    """
+    return topic_node_id_from_slug(canonical_topic_slug(label))
+
+
+#: The topic mint's version, recorded by every rows build and index build (CADR-003 decision 9).
+#: 1 was #1933's word-sorted slug; 2 adds :data:`TOPIC_MINT_EXCEPTIONS`. Changing the mint, its
+#: stopwords, its singulariser, its ``max_len`` or the exceptions list is a corpus re-id, run
+#: through the record framework, and raises this.
+TOPIC_MINT_VERSION = 2
+
+
+def load_topic_mint_exceptions(labels: Iterable[str]) -> FrozenSet[str]:
+    """The exceptions list's keys: each entry's plain slug, ``slugify_label(label)``.
+
+    Refuses an entry whose plain slug is its sorted slug: it would mint the shared id anyway and
+    separate nothing, so the other side of its pair is the entry (CADR-003 decision 2).
+    """
+    keys = set()
+    for label in labels:
+        plain = slugify_label(label)
+        if not str(label or "").strip() or plain == _sorted_topic_slug(label):
+            raise ValueError(
+                f"topic mint exception {label!r}: its plain slug {plain!r} is its sorted slug, "
+                "so it separates nothing; enter the other label of its pair"
+            )
+        keys.add(plain)
+    return frozenset(keys)
+
+
+#: Labels that mint their plain slug, one side of each topic pair the CADR-003 evidence review
+#: judged two concepts (Common ``docs/wip/cadr003/topic_pair_verdicts.json``). An entry is added
+#: or removed only from a review of the pair's evidence, as a corpus change.
+TOPIC_MINT_EXCEPTIONS = load_topic_mint_exceptions(
+    (
+        "ai for development",
+        "ai in intelligence",
+        "ai ethics in governance",
+        "strategy alignment",
+        "integration infrastructure",
+        "risk infrastructure",
+        "leadership for resilience",
+        "legacy of control",
+        "technology and integration",
+        "infrastructure adaptation",
+        "machine learning",
+        "resilience in storytelling",
+    )
+)
 
 
 def entity_node_id(entity_kind: str, name: str, episode_id: Optional[str] = None) -> str:

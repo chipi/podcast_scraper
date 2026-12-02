@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Iterator, Optional
 
 import pytest
-from sqlalchemy import create_engine, event, insert, select, Table, text
+from sqlalchemy import create_engine, delete, event, insert, select, Table, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import graph, projections
@@ -78,6 +78,8 @@ class Corpus:
     def __init__(self, conn: Connection) -> None:
         self.conn = conn
         self.e: dict[str, int] = {}
+        #: Insight id -> its placeholder quote, until :meth:`quote` gives it a real one.
+        self.placeholder: dict[int, int] = {}
         for natural_id in ("topic:ai", "person:ann", "person:bob", "org:acme", "topic:other"):
             self.entity(natural_id)
         self.e["topic:ai-2"] = _one(
@@ -149,6 +151,9 @@ class Corpus:
         )
         conn.execute(insert(insight_support).values(insight_id=self.n1, evidence_id=self.q1, ord=0))
         conn.execute(
+            delete(evidence).where(evidence.c.evidence_id == self.placeholder.pop(self.n1))
+        )
+        conn.execute(
             insert(insight_attribution).values(
                 insight_id=self.n1, person_id=self.e["person:bob"], item_id=i1
             )
@@ -210,7 +215,11 @@ class Corpus:
         about: Optional[list[str]] = None,
         people: Optional[list[str]] = None,
         visible: bool = True,
+        quoted: bool = True,
     ) -> int:
+        """A grounded insight; ``quoted`` gives it a speakerless placeholder quote, since an
+        insight is served only with a supporting quote (plan row 22). Its first :meth:`quote`
+        replaces the placeholder."""
         item, document = doc
         insight = _one(
             self.conn,
@@ -224,7 +233,25 @@ class Corpus:
             text_origin="authored",
             text=f"Insight {natural_id}",
             visible=visible,
+            grounded=True,
         )
+        if quoted:
+            support = _one(
+                self.conn,
+                evidence,
+                natural_id=f"quote:{natural_id}-support",
+                item_id=item,
+                document_id=document,
+                start_seq=0,
+                start_offset=0,
+                end_seq=0,
+                end_offset=1,
+                text="s",
+            )
+            self.conn.execute(
+                insert(insight_support).values(insight_id=insight, evidence_id=support, ord=0)
+            )
+            self.placeholder[insight] = support
         for kind, names in (("ABOUT", about or []), ("MENTIONS_PERSON", people or [])):
             for name in names:
                 self.conn.execute(
@@ -277,6 +304,12 @@ class Corpus:
         self.conn.execute(
             insert(insight_support).values(insight_id=support, evidence_id=quote, ord=1)
         )
+        own = self.conn.execute(
+            select(insights.c.document_id).where(insights.c.insight_id == support)
+        ).scalar_one()
+        placeholder = self.placeholder.pop(support, None) if own == document else None
+        if placeholder is not None:
+            self.conn.execute(delete(evidence).where(evidence.c.evidence_id == placeholder))
         return quote
 
 

@@ -58,7 +58,7 @@ def _checked_scope(root: Path, episodes: Sequence[str]) -> FrozenSet[str]:
         raise HookRefused(f"named more than once: {twice[:3]}")
     served = {
         p.relative_to(root).as_posix()
-        for p in select_served_artifacts(Path(root), ".metadata.json")[0]
+        for p in select_served_artifacts(Path(root), ".metadata.json", include_unserved=True)[0]
     }
     unknown = [line for line in lines if line not in served]
     if unknown:

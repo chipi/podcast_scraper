@@ -4,13 +4,13 @@
       "in_topic_cluster": false,
       "label": "Business & markets",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:business-markets"
+      "topic_id": "topic:business-market"
     },
     {
       "in_topic_cluster": false,
       "label": "management for",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:management-for"
+      "topic_id": "topic:management"
     }
   ],
   "episode": {
@@ -53,9 +53,9 @@
     "title": "Long Horizon Notes \u2014 Episode 3 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:business-markets",
-    "topic:management-for",
-    "topic:welcome-back-to"
+    "topic:business-market",
+    "topic:management",
+    "topic:back-welcome"
   ],
   "summary_bullets": [
     "# Long Horizon Notes \u2014 Episode\n## Risk Management for People Who Hate Spreadsheets\nHost: Nora\nGuest: Kasper\nNora: Welcome back to Long Horizon Notes.",

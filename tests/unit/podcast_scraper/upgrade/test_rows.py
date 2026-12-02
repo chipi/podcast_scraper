@@ -1296,20 +1296,18 @@ def test_a_plan_that_writes_other_rows_for_an_item_in_the_same_number_is_stopped
     assert _receipts(engine) == []
 
 
-def test_a_table_without_a_primary_key_is_refused_and_no_row_changes(
-    engine: Engine, items: dict[str, int]
-) -> None:
-    """``cluster_members`` has no primary key: with ``_pk`` empty a key ``{}`` matched it, and
-    ``_where`` built no condition, so one update or delete reached every row (ingestion,
-    2026-11-30)."""
+def _theme_with_members(
+    engine: Engine, names: tuple[str, ...], outside: tuple[str, ...] = ()
+) -> tuple[int, int, list[int]]:
+    """A built theme build with one cluster and a topic member per name, plus a topic that is no
+    member per ``outside``: (build, cluster, entity ids in that order)."""
     from podcast_scraper.db.corpus_entities import entity_row
 
     members = corpus_metadata.tables["corpus.cluster_members"]
-    assert not list(members.primary_key.columns)
-    tables = {n: corpus_metadata.tables[f"corpus.{n}"] for n in ("cluster_builds", "cluster_ids")}
+    builds, ids = (corpus_metadata.tables[f"corpus.{n}"] for n in ("cluster_builds", "cluster_ids"))
     clusters, entities = (corpus_metadata.tables[f"corpus.{n}"] for n in ("clusters", "entities"))
+    made: list[int] = []
     with engine.begin() as conn:
-        builds, ids = tables["cluster_builds"], tables["cluster_ids"]
         build = conn.execute(
             insert(builds).values(rule_version="t", state="built").returning(builds.c.build_id)
         ).scalar_one()
@@ -1321,7 +1319,7 @@ def test_a_table_without_a_primary_key_is_refused_and_no_row_changes(
                 position=0, build_id=build, cluster_id=group, kind="theme", label="T"
             )
         )
-        for name in ("a", "b"):
+        for name in names + outside:
             row = entity_row(f"topic:{name}", name)
             entity = conn.execute(
                 insert(entities)
@@ -1333,23 +1331,101 @@ def test_a_table_without_a_primary_key_is_refused_and_no_row_changes(
                 )
                 .returning(entities.c.entity_id)
             ).scalar_one()
+            made.append(entity)
+            if name in outside:
+                continue
             conn.execute(
                 insert(members).values(
                     build_id=build, cluster_id=group, entity_id=entity, strength=0.5
                 )
             )
+    return build, group, made
+
+
+def _member_ids(engine: Engine) -> dict[int, tuple[int, float]]:
+    members = corpus_metadata.tables["corpus.cluster_members"]
+    with engine.connect() as conn:
+        return {
+            r.member_id: (r.entity_id, r.strength)
+            for r in conn.execute(
+                select(members.c.member_id, members.c.entity_id, members.c.strength)
+            )
+        }
+
+
+class Remember(RowMigration):
+    """Moves member a to topic c (no member yet), removes b's member row and gives b a new one:
+    one update, delete and insert on ``cluster_members``."""
+
+    id = "9002_test_remember"
+    to_version = "9.0.2"
+
+    def __init__(self, group: tuple[int, int], a: int, b: int, c: int) -> None:
+        self.build, self.cluster = group
+        self.a, self.b, self.c = a, b, c
+
+    def apply_rows(self, ctx: RowContext) -> RowResult:
+        members = corpus_metadata.tables["corpus.cluster_members"]
+        by_entity = {
+            r.entity_id: r.member_id
+            for r in ctx.conn.execute(select(members.c.member_id, members.c.entity_id))
+        }
+        ctx.rows.update("cluster_members", {"member_id": by_entity[self.a]}, {"entity_id": self.c})
+        ctx.rows.delete("cluster_members", {"member_id": by_entity[self.b]})
+        ctx.rows.insert(
+            "cluster_members",
+            {
+                "build_id": self.build,
+                "cluster_id": self.cluster,
+                "entity_id": self.b,
+                "strength": 0.9,
+            },
+        )
+        return RowResult(item_ids=set(), message="re-membered", counts={"members": 3})
+
+    def verify_rows(self, conn: Connection) -> tuple[bool, str]:
+        return True, "ok"
+
+
+def test_cluster_members_take_an_update_insert_and_delete_with_receipts_and_undo_restores_them(
+    engine: Engine,
+) -> None:
+    """corpus_0029: ``cluster_members`` has a surrogate key (``member_id``, BY DEFAULT like every
+    corpus surrogate), so a rows migration can rewrite a published build's members (0066's
+    topic re-key, CADR-003) and its undo puts each back under the same ``member_id``."""
+    build, group, (a, b, c) = _theme_with_members(engine, ("a", "b"), outside=("c",))
     before = _every_corpus_row(engine)
-    assert len(before["cluster_members"]) == 2
-    with engine.begin() as conn:
-        rows = rows_mod.Rows(conn, migration_id=0, run_id=0)
-        for write in (
-            lambda: rows.update("cluster_members", {}, {"strength": 1.0}),
-            lambda: rows.delete("cluster_members", {}),
-            lambda: rows.get("cluster_members"),
-            lambda: rows.insert(
-                "cluster_members", {"build_id": build, "cluster_id": group, "entity_id": entity}
-            ),
-        ):
-            with pytest.raises(RowsRefused, match="rows migrations need a primary key"):
-                write()
-    assert _every_corpus_row(engine) == before
+    members_before = _member_ids(engine)
+    applied = run_migration(engine, Remember((build, group), a, b, c))
+    assert (applied.kind, applied.status, applied.receipts) == ("apply", "ok", 3)
+    after = _member_ids(engine)
+    assert sorted(after.values()) == sorted([(c, 0.5), (b, 0.9)])
+    assert len(set(after) & set(members_before)) == 1
+    assert {r.target_table for r in _receipts(engine)} == {"cluster_members"}
+
+    undone = undo_migration(engine, Remember.id)
+    assert (undone.status, undone.result["restored"]) == ("ok", 3)
+    assert _member_ids(engine) == members_before
+    # The run's own bookkeeping (ledger, receipts, revision counter) is the only other change.
+    books = {"corpus_migrations", "migration_receipts", "corpus_revision"}
+    restored = {k: v for k, v in _every_corpus_row(engine).items() if k not in books}
+    assert restored == {k: v for k, v in before.items() if k not in books}
+
+
+def test_every_corpus_table_has_a_primary_key() -> None:
+    """A rows migration needs one to key a receipt (``rows._pk``); cluster_members was the last
+    without (corpus_0029)."""
+    assert [t.name for t in corpus_metadata.sorted_tables if not list(t.primary_key.columns)] == []
+
+
+def test_a_table_without_a_primary_key_is_refused() -> None:
+    """With ``_pk`` empty a key ``{}`` matched every row and ``_where`` built no condition, so one
+    update or delete reached every row (cluster_members before corpus_0029, ingestion
+    2026-11-30)."""
+    from sqlalchemy import Column, Integer, MetaData, Table
+
+    keyless = Table("keyless", MetaData(), Column("n", Integer))
+    with pytest.raises(RowsRefused, match="rows migrations need a primary key"):
+        rows_mod._pk(keyless)
+    with pytest.raises(RowsRefused, match="rows migrations need a primary key"):
+        rows_mod._key_values(keyless, {})

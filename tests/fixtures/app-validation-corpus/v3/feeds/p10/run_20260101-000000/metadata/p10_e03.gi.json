@@ -2,22 +2,22 @@
   "edges": [
     {
       "from": "insight:31f5aa56d25a128a",
-      "to": "topic:risk-management",
+      "to": "topic:effect-order-second",
       "type": "ABOUT"
     },
     {
       "from": "insight:31f5aa56d25a128a",
-      "to": "topic:second-order-effects",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:59bfae3288707cd2",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:73c1c61a7cade275",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "from": "episode:ep-a341174daaf88193",
-      "to": "topic:drivetrain-mechanics",
+      "to": "topic:drivetrain-mechanic",
       "type": "MENTIONS"
     },
     {
@@ -47,7 +47,7 @@
     },
     {
       "from": "episode:ep-a341174daaf88193",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
@@ -111,7 +111,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:drivetrain-mechanics",
+      "id": "topic:drivetrain-mechanic",
       "properties": {
         "label": "drivetrain mechanics"
       },
@@ -125,7 +125,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
@@ -253,7 +253,7 @@
       "type": "Quote"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
         "label": "second-order effects"
       },

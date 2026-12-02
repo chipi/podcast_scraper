@@ -42,7 +42,8 @@ no fallback).
     (`search/two_tier_rows.py`), and needs `PODCAST_DATABASE_PIPELINE_RW_URL` (the `pipeline_rw`
     role). Without it the build raises `NoCorpusDatabase`, and the pipeline's post-run index
     fails loudly instead of skipping. To index a file corpus (fixtures, a local dir), import it
-    first: `cli db upgrade --plane player`, then `cli db import-corpus --root <corpus>`.
+    first: `cli db upgrade --plane player`, then `cli db import-corpus --root <corpus>` (as
+    `pipeline_rw`, on the same `PODCAST_DATABASE_PIPELINE_RW_URL`).
   - Incremental skip: per-item fingerprints are rows of `corpus.index_fingerprints` (scope `item`,
     and `storyline` per storyline). An index directory with no `index_meta` counts as fresh, so
     deleting `lance_index` rebuilds everything. A stored fingerprint is trusted only while the

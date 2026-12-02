@@ -75,6 +75,7 @@ from podcast_scraper.db.importers.corpus_groupings import import_groupings
 from podcast_scraper.db.importers.corpus_kg import import_kg, KgWritten, read_kg
 from podcast_scraper.db.importers.corpus_meta import import_corpus_meta
 from podcast_scraper.db.importers.podcast_modules import (
+    import_bridge_sidecar,
     import_item_sidecars,
     import_podcast_modules,
     read_time_maps,
@@ -192,7 +193,7 @@ def _write_kg(
 def _members(root: Path) -> tuple[list[_Member], list[tuple[str, str]]]:
     members: list[_Member] = []
     refused: list[tuple[str, str]] = []
-    for path in discover_metadata_files(root, include_sources=True):
+    for path in discover_metadata_files(root, include_sources=True, include_unserved=True):
         relpath = path.relative_to(root).as_posix()
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))
@@ -249,12 +250,15 @@ def _own_str(doc: Mapping[str, Any], name: str) -> Optional[str]:
 def _write_sidecars(
     conn: Connection, item_id: int, member: _Member, time_map: Any
 ) -> tuple[int, list[str]]:
-    """An episode's ``item_sidecars`` rows and skipped sidecars (:func:`import_item_sidecars`);
-    none for news."""
+    """An item's ``item_sidecars`` rows and skipped sidecars: its bridge, an episode's or a news
+    item's (:func:`import_bridge_sidecar`), and an episode's others
+    (:func:`import_item_sidecars`)."""
+    written, skipped = import_bridge_sidecar(conn, item_id, member.path)
     if is_news(member.doc):
-        return 0, []
+        return written, skipped
     directory, base = _transcripts_of(member)
-    return import_item_sidecars(conn, item_id, directory, base, member.path, time_map)
+    more, more_skipped = import_item_sidecars(conn, item_id, directory, base, member.path, time_map)
+    return written + more, skipped + more_skipped
 
 
 def _write_documents(

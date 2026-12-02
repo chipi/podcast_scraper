@@ -1169,7 +1169,19 @@ def test_an_embedding_refuses_a_bad_kind_or_a_vector_not_of_its_dims(
 
 
 def test_the_corpus_revision_is_one_row_starting_at_zero(conn: Connection) -> None:
-    assert conn.execute(text("SELECT id, revision FROM corpus.corpus_revision")).all() == [(1, 0)]
+    # The live count is not asserted: the rows harness keeps it counting across this worker's
+    # tests (tests/_corpus_rows.py), so it is 0 only when no import ran first.
+    assert conn.execute(text("SELECT id FROM corpus.corpus_revision")).scalars().all() == [1]
+    default = conn.execute(
+        text(
+            "SELECT column_default FROM information_schema.columns WHERE table_schema = 'corpus'"
+            " AND table_name = 'corpus_revision' AND column_name = 'revision'"
+        )
+    ).scalar_one()
+    assert default == "0"
+    with pytest.raises(sa_exc.IntegrityError, match="corpus_revision_revision_check"):
+        conn.execute(text("UPDATE corpus.corpus_revision SET revision = -1"))
+    conn.rollback()
     with pytest.raises(sa_exc.IntegrityError, match="corpus_revision_one_row_check"):
         conn.execute(text("INSERT INTO corpus.corpus_revision (id) VALUES (2)"))
     conn.rollback()
@@ -1846,6 +1858,8 @@ def test_an_item_sidecar_is_one_per_item_and_kind_and_goes_with_its_item(
     values = {"item_id": item, "kind": "translation", "body": {"status": "done"}}
     conn.execute(insert(table).values(values))
     conn.execute(insert(table).values({**values, "kind": "audio_time_map"}))
+    # corpus_0028: an item's bridge identities (plan row 22, read by Common's read_inputs).
+    conn.execute(insert(table).values({**values, "kind": "bridge"}))
     with pytest.raises(sa_exc.IntegrityError, match="item_sidecars_pkey"):
         conn.execute(insert(table).values(values))
     conn.rollback()
@@ -1981,7 +1995,7 @@ def test_the_edge_tables_vacuum_and_analyse_at_crfc_005s_scale_factors(conn: Con
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0027_model_converges"]
+    assert scripts.get_heads() == ["corpus_0029_cluster_member_key"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2010,8 +2024,10 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0025_content_types",
         "corpus_0026_enrichment_runs",
         "corpus_0027_model_converges",
+        "corpus_0028_bridge_sidecar",
+        "corpus_0029_cluster_member_key",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0027_model_converges"
+    assert migrate.head_revision("corpus") == "corpus_0029_cluster_member_key"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2650,9 +2666,13 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0025_content_types",
             "corpus_0026_enrichment_runs",
             "corpus_0027_model_converges",
+            "corpus_0028_bridge_sidecar",
+            "corpus_0029_cluster_member_key",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=27)
+        rows = migrate.history_rows(url, "corpus", limit=29)
         assert [r["revision"] for r in rows] == [
+            "corpus_0029_cluster_member_key",
+            "corpus_0028_bridge_sidecar",
             "corpus_0027_model_converges",
             "corpus_0026_enrichment_runs",
             "corpus_0025_content_types",
@@ -2742,7 +2762,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 27]
+        assert sorted(len(r) for r in results) == [0, 29]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()
@@ -3283,5 +3303,40 @@ def test_the_converges_revision_fails_when_a_row_still_breaks_the_served_rule(ur
                 c.commit()
                 command.upgrade(migrate._config("corpus", c), "head")
                 c.commit()
+    finally:
+        engine.dispose()
+
+
+def test_the_bridge_sidecar_revision_downgrades_without_its_rows_and_upgrades_again(
+    url: str,
+) -> None:
+    """corpus_0028's downgrade drops the bridge sidecars before it narrows the kind, so it never
+    fails on a row the old CHECK refuses; the upgrade admits the kind again."""
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as c:
+            item = _item(c, _source(c, "source:bridge-down"), "bridge-down")
+            table = corpus_metadata.tables["corpus.item_sidecars"]
+            c.execute(insert(table).values(item_id=item, kind="bridge", body={"identities": []}))
+            c.commit()
+            try:
+                command.downgrade(migrate._config("corpus", c), "corpus_0027_model_converges")
+                c.commit()
+                assert (
+                    c.execute(
+                        text("SELECT count(*) FROM corpus.item_sidecars WHERE kind = 'bridge'")
+                    ).scalar_one()
+                    == 0
+                )
+                with pytest.raises(sa_exc.IntegrityError, match="item_sidecars_kind_check"):
+                    c.execute(insert(table).values(item_id=item, kind="bridge", body={}))
+            finally:
+                c.rollback()
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.commit()
+            c.execute(insert(table).values(item_id=item, kind="bridge", body={}))
+            c.execute(text("DELETE FROM corpus.content_items WHERE item_id = :i"), {"i": item})
+            c.execute(text("DELETE FROM corpus.sources WHERE natural_id = 'source:bridge-down'"))
+            c.commit()
     finally:
         engine.dispose()

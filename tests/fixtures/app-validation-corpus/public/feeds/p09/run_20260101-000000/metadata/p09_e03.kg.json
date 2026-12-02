@@ -2,22 +2,22 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:labor-markets",
+      "from": "topic:labor-market",
       "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:bloomberg-data-caveats",
+      "from": "topic:bloomberg-caveat-data",
       "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
@@ -27,7 +27,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:ipcc-data-integration",
+      "from": "topic:data-integration-ipcc",
       "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
@@ -37,12 +37,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:labor-market-dynamics",
+      "from": "topic:dynamic-labor-market",
       "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:macroeconomic-abstraction",
+      "from": "topic:abstraction-macroeconomic",
       "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     },
@@ -52,7 +52,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:portfolio-level-risk",
+      "from": "topic:level-portfolio-risk",
       "to": "episode:ep-919c77e84ad37664",
       "type": "MENTIONS"
     }
@@ -77,7 +77,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:labor-markets",
+      "id": "topic:labor-market",
       "properties": {
         "label": "labor markets",
         "slug": "labor-markets"
@@ -85,7 +85,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -93,7 +93,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -101,7 +101,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:bloomberg-data-caveats",
+      "id": "topic:bloomberg-caveat-data",
       "properties": {
         "label": "bloomberg data caveats",
         "slug": "bloomberg-data-caveats"
@@ -117,7 +117,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:ipcc-data-integration",
+      "id": "topic:data-integration-ipcc",
       "properties": {
         "label": "ipcc data integration",
         "slug": "ipcc-data-integration"
@@ -133,7 +133,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:labor-market-dynamics",
+      "id": "topic:dynamic-labor-market",
       "properties": {
         "label": "labor market dynamics",
         "slug": "labor-market-dynamics"
@@ -141,7 +141,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:macroeconomic-abstraction",
+      "id": "topic:abstraction-macroeconomic",
       "properties": {
         "label": "macroeconomic abstraction",
         "slug": "macroeconomic-abstraction"
@@ -157,9 +157,9 @@
       "type": "Topic"
     },
     {
-      "id": "topic:portfolio-level-risk",
+      "id": "topic:level-portfolio-risk",
       "properties": {
-        "label": "portfolio level risk",
+        "label": "portfolio-level risk",
         "slug": "portfolio-level-risk"
       },
       "type": "Topic"

@@ -76,7 +76,7 @@ describe('DashboardView extension cards', () => {
     expect(w.find('#dash-intel-people').text()).toBe('People')
     expect(w.find('[data-testid="card-voices"]').element.parentElement!.className).toContain('xl:col-span-2')
     await w.find('[data-testid="card-first"]').trigger('click')
-    expect(w.emitted('go-graph')).toEqual([['t:first', undefined]])
+    expect(w.emitted('go-graph')).toEqual([['t:first', undefined, undefined]])
   })
 
   it('renders Coverage tab cards after the by-month chart with the coverage, and forwards open-library', async () => {

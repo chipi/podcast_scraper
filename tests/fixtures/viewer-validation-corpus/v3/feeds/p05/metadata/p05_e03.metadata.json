@@ -10,7 +10,7 @@
       "in_topic_cluster": false,
       "label": "risk management",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:risk-management"
+      "topic_id": "topic:management-risk"
     }
   ],
   "content": {
@@ -81,10 +81,10 @@
   },
   "summary_bullet_graph_topic_ids": [
     "topic:macro-policy",
-    "topic:risk-management",
+    "topic:management-risk",
     "topic:reliability",
-    "topic:systems-thinking",
-    "topic:business-markets"
+    "topic:system-thinking",
+    "topic:business-market"
   ],
   "summary_bullets": [
     "Today we're talking about macro policy, and I'm joined by Scott Bessett, hedge fund manager and policy adviser.",

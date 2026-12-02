@@ -44,7 +44,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.engine import Connection
 from sqlalchemy.sql.expression import FromClause, Join
 
@@ -76,7 +76,8 @@ def kg_node_properties(
     the same on props from before corpus_0027 that still hold it (podcast_test_drill0059c, 107,882
     nodes: 0 slugs, 0 person roles differ):
 
-    - a topic's ``slug`` is its natural id's tail;
+    - a topic's ``slug`` is its natural id's tail, unless the props keep their own (a CADR-003
+      word-sorted id, :func:`corpus_entities.stored_node_props`);
     - a person's ``role`` is its one non-author ``person_roles`` role (``role``, from
       :func:`with_node_role`), with a label or without (the app-validation corpus's older shape
       holds 112 hosts and guests with a name and no label); a news byline has none;
@@ -86,7 +87,7 @@ def kg_node_properties(
     """
     out = dict(props or {})
     if kind == "topic":
-        out["slug"] = natural_id.partition(":")[2] or natural_id
+        out.setdefault("slug", natural_id.partition(":")[2] or natural_id)
         return out
     if kind == "person" and role is not None:
         out["role"] = role
@@ -131,6 +132,28 @@ def _source_kind(content_type: str) -> str:
         return content_types.content_type(content_type).source_kind or content_type
     except content_types.UnknownContentType:
         return content_type
+
+
+def topic_spellings_from_rows(conn: Connection) -> Dict[str, Tuple[str, str]]:
+    """``{natural id: (label, slug)}`` for each topic one of whose items spells it otherwise than
+    its ``entities.label``: CADR-003 mints one id from labels that differ, and a graph over many
+    items shows the topic as every row-backed surface does (database, 2026-12-01). The slug is a
+    node's that carries that label (``corpus_checks``' match), else the id's tail."""
+    item_label = func.coalesce(
+        item_nodes.c.props["label"].astext, item_nodes.c.props["name"].astext
+    )
+    rows = conn.execute(
+        select(
+            entities.c.natural_id,
+            entities.c.label,
+            func.min(item_nodes.c.props["slug"].astext).filter(item_label == entities.c.label),
+        )
+        .join_from(entities, item_nodes, item_nodes.c.entity_id == entities.c.entity_id)
+        .where(entities.c.type == "topic")
+        .group_by(entities.c.entity_id)
+        .having(func.bool_or(item_label.is_distinct_from(entities.c.label)))
+    ).all()
+    return {nid: (label, slug or nid.partition(":")[2]) for nid, label, slug in rows}
 
 
 def kg_from_rows(conn: Connection, item_id: int) -> Optional[Dict[str, Any]]:
@@ -312,6 +335,7 @@ _GI_INSIGHT_PROPS = (
     "speaker_voice_type",
     "position_hint",
     "attributed",
+    "surfaced",
 )
 #: The quote fields a Quote node carries, by their GI 4.0 names.
 _GI_QUOTE_PROPS = ("text", "start_ms", "end_ms", "char_start", "char_end")

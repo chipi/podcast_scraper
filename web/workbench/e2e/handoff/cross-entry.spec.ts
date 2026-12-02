@@ -46,7 +46,7 @@ test.describe('Handoff matrix § Section 4 — Cross-entry sequences', () => {
       ).__GIKG_HANDOFF_STORE__
       store?.handoffRequested({
         kind: 'topic',
-        cyId: 'topic:ci-policy',
+        cyId: 'topic:climate-policy',
         source: 'search',
         loadSource: 'subject-external',
         camera: { kind: 'center-on-target' },
@@ -60,7 +60,7 @@ test.describe('Handoff matrix § Section 4 — Cross-entry sequences', () => {
       })
       store?.handoffRequested({
         kind: 'topic',
-        cyId: 'topic:ci-policy',
+        cyId: 'topic:climate-policy',
         source: 'search',
         loadSource: 'subject-external',
         camera: { kind: 'center-on-target' },

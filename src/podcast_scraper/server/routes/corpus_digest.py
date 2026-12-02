@@ -10,10 +10,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from podcast_scraper import perf_cache
-from podcast_scraper.graph_id_utils import (
-    canonical_topic_slug,
-    topic_node_id_from_slug,
-)
+from podcast_scraper.graph_id_utils import topic_node_id
 from podcast_scraper.search.corpus_search import run_corpus_search
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.cil_digest_topics import (
@@ -191,10 +188,8 @@ def _topic_band_for_query(
     hits = [h for _, h in ranked[:_MAX_HITS_PER_TOPIC]]
     if not hits:
         return None
-    # #1933: READ path — same canonicalisation as the KG write site.
-    graph_topic_id = _linkable_topic_id(
-        root, anchor, topic_node_id_from_slug(canonical_topic_slug(label))
-    )
+    # #1933: READ path — the one topic mint GI and KG write with (CADR-003).
+    graph_topic_id = _linkable_topic_id(root, anchor, topic_node_id(label))
     return CorpusDigestTopicBand(
         topic_id=topic_id,
         label=label,

@@ -4,13 +4,13 @@
       "in_topic_cluster": false,
       "label": "drivetrain mechanics",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:drivetrain-mechanics"
+      "topic_id": "topic:drivetrain-mechanic"
     },
     {
       "in_topic_cluster": true,
       "label": "outdoor activities",
       "topic_cluster_compound_id": "tc:outdoor-activities-cluster",
-      "topic_id": "topic:outdoor-activities"
+      "topic_id": "topic:activity-outdoor"
     }
   ],
   "content": {
@@ -80,12 +80,12 @@
     "title": "Singletrack Sessions \u2014 Episode 3 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:drivetrain-mechanics",
+    "topic:drivetrain-mechanic",
     "topic:maintenance",
-    "topic:risk-management",
-    "topic:outdoor-activities",
+    "topic:management-risk",
+    "topic:activity-outdoor",
     "topic:gear",
-    "topic:business-markets"
+    "topic:business-market"
   ],
   "summary_bullets": [
     "Today we're talking about drivetrain mechanics, and I'm joined by Noah Bryer, mechanic at Spoke & Wrench.",

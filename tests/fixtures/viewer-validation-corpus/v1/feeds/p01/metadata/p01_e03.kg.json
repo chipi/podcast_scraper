@@ -12,7 +12,7 @@
     },
     {
       "from": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
-      "to": "topic:outdoor-activities",
+      "to": "topic:activity-outdoor",
       "type": "RELATES_TO"
     },
     {
@@ -22,7 +22,7 @@
     },
     {
       "from": "episode:f6f1df34-2251-5301-b1c7-68ee8468bf65",
-      "to": "topic:business-markets",
+      "to": "topic:business-market",
       "type": "RELATES_TO"
     }
   ],
@@ -58,7 +58,7 @@
       "type": "Entity"
     },
     {
-      "id": "topic:outdoor-activities",
+      "id": "topic:activity-outdoor",
       "properties": {
         "label": "outdoor activities"
       },
@@ -72,7 +72,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets"
       },

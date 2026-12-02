@@ -49,3 +49,29 @@ def test_a_kg_file_with_no_extracted_topic_has_no_entry(tmp_path: Path) -> None:
     _tool().write_extracted_topics(tmp_path, {"b/two": ["topic:y", "topic:z"], "a/one": []})
     written = (tmp_path / "ground_truth" / "extracted_topics.json").read_text(encoding="utf-8")
     assert json.loads(written) == {"b/two": ["topic:y", "topic:z"]}
+
+
+def test_a_topic_with_no_slug_takes_its_labels_plain_slug_not_its_ids_tail() -> None:
+    """CADR-003: a topic's id is word-sorted, so its tail is not the label's slug. The pipeline
+    keeps the plain slug (``slugify_label``) on the node, and the filler check reads it."""
+    from podcast_scraper.graph_id_utils import slugify_label, topic_node_id
+
+    path = (
+        _REPO
+        / "tests/fixtures/app-validation-corpus/v3/feeds/p01/run_20260101-000000/metadata"
+        / "p01_e02.kg.json"
+    )
+    kg = json.loads(path.read_text(encoding="utf-8"))
+    label = "third-order effects"
+    node = next(n for n in kg["nodes"] if n.get("type") == "Topic")
+    old, new = node["id"], topic_node_id(label)
+    assert all(n["id"] != new for n in kg["nodes"])
+    node["id"], node["properties"] = new, {"label": label}
+    for edge in kg["edges"]:
+        for end in ("from", "to"):
+            if edge.get(end) == old:
+                edge[end] = new
+    out, _ = _tool().rewritten(kg, path)
+    (topic,) = [n for n in out["nodes"] if n["id"] == new]
+    assert new == "topic:effect-order-third"
+    assert topic["properties"]["slug"] == slugify_label(label) == "third-order-effects"

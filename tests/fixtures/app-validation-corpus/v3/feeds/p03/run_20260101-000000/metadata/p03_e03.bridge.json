@@ -3,15 +3,15 @@
   "identities": [
     {
       "display_name": "marine biology",
-      "id": "topic:marine-biology"
+      "id": "topic:biology-marine"
     },
     {
       "display_name": "reef conservation",
-      "id": "topic:reef-conservation"
+      "id": "topic:conservation-reef"
     },
     {
       "display_name": "risk management",
-      "id": "topic:risk-management"
+      "id": "topic:management-risk"
     }
   ],
   "schema_version": "1"

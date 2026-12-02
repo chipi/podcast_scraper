@@ -3,7 +3,7 @@
   "clusters": [
     {
       "canonical_label": "alerting actionability",
-      "cil_alias_target_topic_id": "topic:alerting-actionability",
+      "cil_alias_target_topic_id": "topic:actionability-alerting",
       "graph_compound_parent_id": "tc:alerting-actionability",
       "member_count": 4,
       "members": [
@@ -14,7 +14,7 @@
           "label": "actionable alerts",
           "news_item_ids": [],
           "similarity_to_centroid": 0.887033,
-          "topic_id": "topic:actionable-alerts"
+          "topic_id": "topic:actionable-alert"
         },
         {
           "episode_ids": [
@@ -41,14 +41,14 @@
           "label": "alerting actionability",
           "news_item_ids": [],
           "similarity_to_centroid": 0.902539,
-          "topic_id": "topic:alerting-actionability"
+          "topic_id": "topic:actionability-alerting"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "structural trade offs",
-      "cil_alias_target_topic_id": "topic:structural-trade-offs",
+      "cil_alias_target_topic_id": "topic:off-structural-trade",
       "graph_compound_parent_id": "tc:structural-trade-offs",
       "member_count": 9,
       "members": [
@@ -59,35 +59,35 @@
           "label": "architecture tradeoffs",
           "news_item_ids": [],
           "similarity_to_centroid": 0.73448,
-          "topic_id": "topic:architecture-tradeoffs"
+          "topic_id": "topic:architecture-tradeoff"
         },
         {
           "episode_ids": [
             "ep-8dce4ec000757097"
           ],
-          "label": "construction trade offs",
+          "label": "construction trade-offs",
           "news_item_ids": [],
           "similarity_to_centroid": 0.815369,
-          "topic_id": "topic:construction-trade-offs"
+          "topic_id": "topic:construction-off-trade"
         },
         {
           "episode_ids": [
             "ep-4d94c63887afbd1a",
             "ep-64ef09a7ee543045"
           ],
-          "label": "cross cutting trade offs",
+          "label": "cross-cutting trade-offs",
           "news_item_ids": [],
           "similarity_to_centroid": 0.689633,
-          "topic_id": "topic:cross-cutting-trade-offs"
+          "topic_id": "topic:cross-cutting-off-trade"
         },
         {
           "episode_ids": [
             "ep-a1342cd495b1165b"
           ],
-          "label": "data trade offs",
+          "label": "data trade-offs",
           "news_item_ids": [],
           "similarity_to_centroid": 0.630969,
-          "topic_id": "topic:data-trade-offs"
+          "topic_id": "topic:data-off-trade"
         },
         {
           "episode_ids": [
@@ -96,7 +96,7 @@
           "label": "design compromise",
           "news_item_ids": [],
           "similarity_to_centroid": 0.722798,
-          "topic_id": "topic:design-compromise"
+          "topic_id": "topic:compromise-design"
         },
         {
           "episode_ids": [
@@ -105,7 +105,7 @@
           "label": "low cost structure",
           "news_item_ids": [],
           "similarity_to_centroid": 0.690438,
-          "topic_id": "topic:low-cost-structure"
+          "topic_id": "topic:cost-low-structure"
         },
         {
           "episode_ids": [
@@ -115,7 +115,7 @@
           "label": "setup compromises",
           "news_item_ids": [],
           "similarity_to_centroid": 0.654729,
-          "topic_id": "topic:setup-compromises"
+          "topic_id": "topic:compromis-setup"
         },
         {
           "episode_ids": [
@@ -124,16 +124,16 @@
           "label": "structural compromise",
           "news_item_ids": [],
           "similarity_to_centroid": 0.776857,
-          "topic_id": "topic:structural-compromise"
+          "topic_id": "topic:compromise-structural"
         },
         {
           "episode_ids": [
             "ep-c0ab3bfb1ebdab6d"
           ],
-          "label": "structural trade offs",
+          "label": "structural trade-offs",
           "news_item_ids": [],
           "similarity_to_centroid": 0.84789,
-          "topic_id": "topic:structural-trade-offs"
+          "topic_id": "topic:off-structural-trade"
         }
       ],
       "news_members": []
@@ -167,7 +167,7 @@
     },
     {
       "canonical_label": "risk management",
-      "cil_alias_target_topic_id": "topic:risk-management",
+      "cil_alias_target_topic_id": "topic:management-risk",
       "graph_compound_parent_id": "tc:risk-management",
       "member_count": 24,
       "members": [
@@ -196,7 +196,7 @@
           "label": "behavioral risk management",
           "news_item_ids": [],
           "similarity_to_centroid": 0.742123,
-          "topic_id": "topic:behavioral-risk-management"
+          "topic_id": "topic:behavioral-management-risk"
         },
         {
           "episode_ids": [
@@ -214,7 +214,7 @@
           "label": "correlated risk systems",
           "news_item_ids": [],
           "similarity_to_centroid": 0.701137,
-          "topic_id": "topic:correlated-risk-systems"
+          "topic_id": "topic:correlated-risk-system"
         },
         {
           "episode_ids": [
@@ -223,7 +223,7 @@
           "label": "correlated risks",
           "news_item_ids": [],
           "similarity_to_centroid": 0.799099,
-          "topic_id": "topic:correlated-risks"
+          "topic_id": "topic:correlated-risk"
         },
         {
           "episode_ids": [
@@ -232,7 +232,7 @@
           "label": "discounted risks",
           "news_item_ids": [],
           "similarity_to_centroid": 0.781186,
-          "topic_id": "topic:discounted-risks"
+          "topic_id": "topic:discounted-risk"
         },
         {
           "episode_ids": [
@@ -241,7 +241,7 @@
           "label": "financial risk analogy",
           "news_item_ids": [],
           "similarity_to_centroid": 0.716111,
-          "topic_id": "topic:financial-risk-analogy"
+          "topic_id": "topic:analogy-financial-risk"
         },
         {
           "episode_ids": [
@@ -250,16 +250,16 @@
           "label": "independent risk assumptions",
           "news_item_ids": [],
           "similarity_to_centroid": 0.632909,
-          "topic_id": "topic:independent-risk-assumptions"
+          "topic_id": "topic:assumption-independent-risk"
         },
         {
           "episode_ids": [
             "ep-919c77e84ad37664"
           ],
-          "label": "portfolio level risk",
+          "label": "portfolio-level risk",
           "news_item_ids": [],
           "similarity_to_centroid": 0.73573,
-          "topic_id": "topic:portfolio-level-risk"
+          "topic_id": "topic:level-portfolio-risk"
         },
         {
           "episode_ids": [
@@ -277,7 +277,7 @@
           "label": "preemptive risk naming",
           "news_item_ids": [],
           "similarity_to_centroid": 0.751699,
-          "topic_id": "topic:preemptive-risk-naming"
+          "topic_id": "topic:naming-preemptive-risk"
         },
         {
           "episode_ids": [
@@ -295,7 +295,7 @@
           "label": "risk articulation",
           "news_item_ids": [],
           "similarity_to_centroid": 0.777273,
-          "topic_id": "topic:risk-articulation"
+          "topic_id": "topic:articulation-risk"
         },
         {
           "episode_ids": [
@@ -304,7 +304,7 @@
           "label": "risk communication",
           "news_item_ids": [],
           "similarity_to_centroid": 0.765089,
-          "topic_id": "topic:risk-communication"
+          "topic_id": "topic:communication-risk"
         },
         {
           "episode_ids": [
@@ -313,7 +313,7 @@
           "label": "risk control",
           "news_item_ids": [],
           "similarity_to_centroid": 0.855307,
-          "topic_id": "topic:risk-control"
+          "topic_id": "topic:control-risk"
         },
         {
           "episode_ids": [
@@ -356,7 +356,7 @@
             "item:news_article:b626e4b9538458cb6235"
           ],
           "similarity_to_centroid": 0.866476,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         },
         {
           "episode_ids": [
@@ -365,7 +365,7 @@
           "label": "risk management at central banks",
           "news_item_ids": [],
           "similarity_to_centroid": 0.67452,
-          "topic_id": "topic:risk-management-at-central-banks"
+          "topic_id": "topic:at-bank-central-management-risk"
         },
         {
           "episode_ids": [
@@ -374,7 +374,7 @@
           "label": "risk management integration",
           "news_item_ids": [],
           "similarity_to_centroid": 0.712719,
-          "topic_id": "topic:risk-management-integration"
+          "topic_id": "topic:integration-management-risk"
         },
         {
           "episode_ids": [
@@ -383,7 +383,7 @@
           "label": "risk naming",
           "news_item_ids": [],
           "similarity_to_centroid": 0.774976,
-          "topic_id": "topic:risk-naming"
+          "topic_id": "topic:naming-risk"
         },
         {
           "episode_ids": [
@@ -392,16 +392,16 @@
           "label": "risk of being wrong in public",
           "news_item_ids": [],
           "similarity_to_centroid": 0.551544,
-          "topic_id": "topic:risk-of-being-wrong-in-public"
+          "topic_id": "topic:being-public-risk-wrong"
         },
         {
           "episode_ids": [
             "ep-2a703b6f57d9020f"
           ],
-          "label": "silt out risk",
+          "label": "silt-out risk",
           "news_item_ids": [],
           "similarity_to_centroid": 0.663181,
-          "topic_id": "topic:silt-out-risk"
+          "topic_id": "topic:out-risk-silt"
         },
         {
           "episode_ids": [
@@ -410,7 +410,7 @@
           "label": "slow correlated risks",
           "news_item_ids": [],
           "similarity_to_centroid": 0.664835,
-          "topic_id": "topic:slow-correlated-risks"
+          "topic_id": "topic:correlated-risk-slow"
         },
         {
           "episode_ids": [
@@ -419,14 +419,14 @@
           "label": "systematic risk management",
           "news_item_ids": [],
           "similarity_to_centroid": 0.706697,
-          "topic_id": "topic:systematic-risk-management"
+          "topic_id": "topic:management-risk-systematic"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "on call rotation",
-      "cil_alias_target_topic_id": "topic:on-call-rotation",
+      "cil_alias_target_topic_id": "topic:call-rotation",
       "graph_compound_parent_id": "tc:on-call-rotation",
       "member_count": 4,
       "members": [
@@ -434,10 +434,10 @@
           "episode_ids": [
             "ep-362f5d463b877d2c"
           ],
-          "label": "back tested calls",
+          "label": "back-tested calls",
           "news_item_ids": [],
           "similarity_to_centroid": 0.698685,
-          "topic_id": "topic:back-tested-calls"
+          "topic_id": "topic:back-call-tested"
         },
         {
           "episode_ids": [
@@ -446,7 +446,7 @@
           "label": "on call",
           "news_item_ids": [],
           "similarity_to_centroid": 0.766248,
-          "topic_id": "topic:on-call"
+          "topic_id": "topic:call"
         },
         {
           "episode_ids": [
@@ -455,24 +455,24 @@
           "label": "on call rotation",
           "news_item_ids": [],
           "similarity_to_centroid": 0.904272,
-          "topic_id": "topic:on-call-rotation"
+          "topic_id": "topic:call-rotation"
         },
         {
           "episode_ids": [
             "ep-35f04bce441bf827",
             "ep-4a1a673a7005a6b5"
           ],
-          "label": "on call rotation design",
+          "label": "on-call rotation design",
           "news_item_ids": [],
           "similarity_to_centroid": 0.841436,
-          "topic_id": "topic:on-call-rotation-design"
+          "topic_id": "topic:call-design-rotation"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "measured systems behavior",
-      "cil_alias_target_topic_id": "topic:measured-systems-behavior",
+      "cil_alias_target_topic_id": "topic:behavior-measured-system",
       "graph_compound_parent_id": "tc:measured-systems-behavior",
       "member_count": 2,
       "members": [
@@ -483,7 +483,7 @@
           "label": "behavioral change through metrics",
           "news_item_ids": [],
           "similarity_to_centroid": 0.89638,
-          "topic_id": "topic:behavioral-change-through-metrics"
+          "topic_id": "topic:behavioral-change-metric-through"
         },
         {
           "episode_ids": [
@@ -492,14 +492,14 @@
           "label": "measured systems behavior",
           "news_item_ids": [],
           "similarity_to_centroid": 0.89638,
-          "topic_id": "topic:measured-systems-behavior"
+          "topic_id": "topic:behavior-measured-system"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "cut bank design",
-      "cil_alias_target_topic_id": "topic:cut-bank-design",
+      "cil_alias_target_topic_id": "topic:bank-cut-design",
       "graph_compound_parent_id": "tc:cut-bank-design",
       "member_count": 3,
       "members": [
@@ -510,7 +510,7 @@
           "label": "bench cuts",
           "news_item_ids": [],
           "similarity_to_centroid": 0.71234,
-          "topic_id": "topic:bench-cuts"
+          "topic_id": "topic:bench-cut"
         },
         {
           "episode_ids": [
@@ -519,7 +519,7 @@
           "label": "cut bank design",
           "news_item_ids": [],
           "similarity_to_centroid": 0.890966,
-          "topic_id": "topic:cut-bank-design"
+          "topic_id": "topic:bank-cut-design"
         },
         {
           "episode_ids": [
@@ -528,7 +528,7 @@
           "label": "cut banking",
           "news_item_ids": [],
           "similarity_to_centroid": 0.872043,
-          "topic_id": "topic:cut-banking"
+          "topic_id": "topic:banking-cut"
         }
       ],
       "news_members": []
@@ -565,7 +565,7 @@
           "label": "predictable bike behavior",
           "news_item_ids": [],
           "similarity_to_centroid": 0.823816,
-          "topic_id": "topic:predictable-bike-behavior"
+          "topic_id": "topic:behavior-bike-predictable"
         },
         {
           "episode_ids": [
@@ -575,7 +575,7 @@
           "label": "predictable bike feel",
           "news_item_ids": [],
           "similarity_to_centroid": 0.821706,
-          "topic_id": "topic:predictable-bike-feel"
+          "topic_id": "topic:bike-feel-predictable"
         }
       ],
       "news_members": []
@@ -593,16 +593,16 @@
           "label": "borrowing against assets",
           "news_item_ids": [],
           "similarity_to_centroid": 0.769151,
-          "topic_id": "topic:borrowing-against-assets"
+          "topic_id": "topic:against-asset-borrowing"
         },
         {
           "episode_ids": [
             "ep-6351d18dc6f1ff70"
           ],
-          "label": "financial blow ups",
+          "label": "financial blow-ups",
           "news_item_ids": [],
           "similarity_to_centroid": 0.66937,
-          "topic_id": "topic:financial-blow-ups"
+          "topic_id": "topic:blow-financial-up"
         },
         {
           "episode_ids": [
@@ -611,7 +611,7 @@
           "label": "investment financing",
           "news_item_ids": [],
           "similarity_to_centroid": 0.784687,
-          "topic_id": "topic:investment-financing"
+          "topic_id": "topic:financing-investment"
         },
         {
           "episode_ids": [
@@ -620,7 +620,7 @@
           "label": "leverage points",
           "news_item_ids": [],
           "similarity_to_centroid": 0.753429,
-          "topic_id": "topic:leverage-points"
+          "topic_id": "topic:leverage-point"
         },
         {
           "episode_ids": [
@@ -699,7 +699,7 @@
           "label": "public radio conventions",
           "news_item_ids": [],
           "similarity_to_centroid": 0.87867,
-          "topic_id": "topic:public-radio-conventions"
+          "topic_id": "topic:convention-public-radio"
         },
         {
           "episode_ids": [
@@ -715,9 +715,9 @@
     },
     {
       "canonical_label": "frame design compromises",
-      "cil_alias_target_topic_id": "topic:frame-design-compromises",
+      "cil_alias_target_topic_id": "topic:compromis-design-frame",
       "graph_compound_parent_id": "tc:frame-design-compromises",
-      "member_count": 13,
+      "member_count": 12,
       "members": [
         {
           "episode_ids": [
@@ -759,7 +759,7 @@
           "label": "frame composition",
           "news_item_ids": [],
           "similarity_to_centroid": 0.809185,
-          "topic_id": "topic:frame-composition"
+          "topic_id": "topic:composition-frame"
         },
         {
           "episode_ids": [
@@ -768,7 +768,7 @@
           "label": "frame compromises",
           "news_item_ids": [],
           "similarity_to_centroid": 0.852191,
-          "topic_id": "topic:frame-compromises"
+          "topic_id": "topic:compromis-frame"
         },
         {
           "episode_ids": [
@@ -777,7 +777,7 @@
           "label": "frame design",
           "news_item_ids": [],
           "similarity_to_centroid": 0.849935,
-          "topic_id": "topic:frame-design"
+          "topic_id": "topic:design-frame"
         },
         {
           "episode_ids": [
@@ -786,7 +786,7 @@
           "label": "frame design compromises",
           "news_item_ids": [],
           "similarity_to_centroid": 0.856027,
-          "topic_id": "topic:frame-design-compromises"
+          "topic_id": "topic:compromis-design-frame"
         },
         {
           "episode_ids": [
@@ -813,42 +813,34 @@
           "label": "framing risks",
           "news_item_ids": [],
           "similarity_to_centroid": 0.730835,
-          "topic_id": "topic:framing-risks"
+          "topic_id": "topic:framing-risk"
         },
         {
           "episode_ids": [
-            "ep-a89e6a42509c9af0"
+            "ep-64ef09a7ee543045",
+            "ep-a89e6a42509c9af0",
+            "ep-efc13989b676df9d"
           ],
-          "label": "framing trade offs",
+          "label": "framing trade-offs",
           "news_item_ids": [],
           "similarity_to_centroid": 0.716323,
-          "topic_id": "topic:framing-trade-offs"
+          "topic_id": "topic:framing-off-trade"
         },
         {
           "episode_ids": [
             "ep-9f97daef33906cf6"
           ],
-          "label": "on location framing",
+          "label": "on-location framing",
           "news_item_ids": [],
           "similarity_to_centroid": 0.795277,
-          "topic_id": "topic:on-location-framing"
-        },
-        {
-          "episode_ids": [
-            "ep-64ef09a7ee543045",
-            "ep-efc13989b676df9d"
-          ],
-          "label": "trade off framing",
-          "news_item_ids": [],
-          "similarity_to_centroid": 0.848832,
-          "topic_id": "topic:trade-off-framing"
+          "topic_id": "topic:framing-location"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "workflow integration",
-      "cil_alias_target_topic_id": "topic:workflow-integration",
+      "cil_alias_target_topic_id": "topic:integration-workflow",
       "graph_compound_parent_id": "tc:workflow-integration",
       "member_count": 3,
       "members": [
@@ -877,14 +869,14 @@
           "label": "workflow integration",
           "news_item_ids": [],
           "similarity_to_centroid": 0.876134,
-          "topic_id": "topic:workflow-integration"
+          "topic_id": "topic:integration-workflow"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "emissions optimization",
-      "cil_alias_target_topic_id": "topic:emissions-optimization",
+      "cil_alias_target_topic_id": "topic:emission-optimization",
       "graph_compound_parent_id": "tc:emissions-optimization",
       "member_count": 3,
       "members": [
@@ -895,7 +887,7 @@
           "label": "carbon accounting",
           "news_item_ids": [],
           "similarity_to_centroid": 0.773343,
-          "topic_id": "topic:carbon-accounting"
+          "topic_id": "topic:accounting-carbon"
         },
         {
           "episode_ids": [
@@ -904,7 +896,7 @@
           "label": "emissions optimization",
           "news_item_ids": [],
           "similarity_to_centroid": 0.795192,
-          "topic_id": "topic:emissions-optimization"
+          "topic_id": "topic:emission-optimization"
         },
         {
           "episode_ids": [
@@ -913,14 +905,14 @@
           "label": "gas management",
           "news_item_ids": [],
           "similarity_to_centroid": 0.749683,
-          "topic_id": "topic:gas-management"
+          "topic_id": "topic:ga-management"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "cascadia alliance platform",
-      "cil_alias_target_topic_id": "topic:cascadia-alliance-platform",
+      "cil_alias_target_topic_id": "topic:alliance-cascadia-platform",
       "graph_compound_parent_id": "tc:cascadia-alliance-platform",
       "member_count": 2,
       "members": [
@@ -931,7 +923,7 @@
           "label": "cascadia alliance",
           "news_item_ids": [],
           "similarity_to_centroid": 0.961591,
-          "topic_id": "topic:cascadia-alliance"
+          "topic_id": "topic:alliance-cascadia"
         },
         {
           "episode_ids": [
@@ -940,7 +932,7 @@
           "label": "cascadia alliance platform",
           "news_item_ids": [],
           "similarity_to_centroid": 0.961591,
-          "topic_id": "topic:cascadia-alliance-platform"
+          "topic_id": "topic:alliance-cascadia-platform"
         }
       ],
       "news_members": []
@@ -970,7 +962,7 @@
           "label": "chain wear indicator",
           "news_item_ids": [],
           "similarity_to_centroid": 0.896533,
-          "topic_id": "topic:chain-wear-indicator"
+          "topic_id": "topic:chain-indicator-wear"
         },
         {
           "episode_ids": [
@@ -979,7 +971,7 @@
           "label": "chain wear monitoring",
           "news_item_ids": [],
           "similarity_to_centroid": 0.904235,
-          "topic_id": "topic:chain-wear-monitoring"
+          "topic_id": "topic:chain-monitoring-wear"
         },
         {
           "episode_ids": [
@@ -1015,7 +1007,7 @@
           "label": "switchback construction",
           "news_item_ids": [],
           "similarity_to_centroid": 0.874602,
-          "topic_id": "topic:switchback-construction"
+          "topic_id": "topic:construction-switchback"
         }
       ],
       "news_members": []
@@ -1042,14 +1034,14 @@
           "label": "color temperature mistakes",
           "news_item_ids": [],
           "similarity_to_centroid": 0.870773,
-          "topic_id": "topic:color-temperature-mistakes"
+          "topic_id": "topic:color-mistake-temperature"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "strobe lighting",
-      "cil_alias_target_topic_id": "topic:strobe-lighting",
+      "cil_alias_target_topic_id": "topic:lighting-strobe",
       "graph_compound_parent_id": "tc:strobe-lighting",
       "member_count": 11,
       "members": [
@@ -1069,7 +1061,7 @@
           "label": "frame and light",
           "news_item_ids": [],
           "similarity_to_centroid": 0.674512,
-          "topic_id": "topic:frame-and-light"
+          "topic_id": "topic:frame-light"
         },
         {
           "episode_ids": [
@@ -1078,7 +1070,7 @@
           "label": "frame and light decisions",
           "news_item_ids": [],
           "similarity_to_centroid": 0.666419,
-          "topic_id": "topic:frame-and-light-decisions"
+          "topic_id": "topic:decision-frame-light"
         },
         {
           "episode_ids": [
@@ -1087,7 +1079,7 @@
           "label": "light shaping decisions",
           "news_item_ids": [],
           "similarity_to_centroid": 0.723513,
-          "topic_id": "topic:light-shaping-decisions"
+          "topic_id": "topic:decision-light-shaping"
         },
         {
           "episode_ids": [
@@ -1096,16 +1088,16 @@
           "label": "lighting design",
           "news_item_ids": [],
           "similarity_to_centroid": 0.781482,
-          "topic_id": "topic:lighting-design"
+          "topic_id": "topic:design-lighting"
         },
         {
           "episode_ids": [
             "ep-febd9a8f53bf3a3a"
           ],
-          "label": "lighting trade offs",
+          "label": "lighting trade-offs",
           "news_item_ids": [],
           "similarity_to_centroid": 0.7553,
-          "topic_id": "topic:lighting-trade-offs"
+          "topic_id": "topic:lighting-off-trade"
         },
         {
           "episode_ids": [
@@ -1116,7 +1108,7 @@
           "label": "strobe lighting",
           "news_item_ids": [],
           "similarity_to_centroid": 0.830694,
-          "topic_id": "topic:strobe-lighting"
+          "topic_id": "topic:lighting-strobe"
         },
         {
           "episode_ids": [
@@ -1125,16 +1117,16 @@
           "label": "strobe lighting intersection",
           "news_item_ids": [],
           "similarity_to_centroid": 0.732765,
-          "topic_id": "topic:strobe-lighting-intersection"
+          "topic_id": "topic:intersection-lighting-strobe"
         },
         {
           "episode_ids": [
             "ep-9b36e2e3b959298d"
           ],
-          "label": "strobe lighting trade offs",
+          "label": "strobe lighting trade-offs",
           "news_item_ids": [],
           "similarity_to_centroid": 0.829094,
-          "topic_id": "topic:strobe-lighting-trade-offs"
+          "topic_id": "topic:lighting-off-strobe-trade"
         },
         {
           "episode_ids": [
@@ -1143,23 +1135,23 @@
           "label": "strobe positioning",
           "news_item_ids": [],
           "similarity_to_centroid": 0.462313,
-          "topic_id": "topic:strobe-positioning"
+          "topic_id": "topic:positioning-strobe"
         },
         {
           "episode_ids": [
             "ep-9f97daef33906cf6"
           ],
-          "label": "two light setups",
+          "label": "two-light setups",
           "news_item_ids": [],
           "similarity_to_centroid": 0.691418,
-          "topic_id": "topic:two-light-setups"
+          "topic_id": "topic:light-setup-two"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "security incidents",
-      "cil_alias_target_topic_id": "topic:security-incidents",
+      "cil_alias_target_topic_id": "topic:incident-security",
       "graph_compound_parent_id": "tc:security-incidents",
       "member_count": 5,
       "members": [
@@ -1172,7 +1164,7 @@
           "label": "compliance automation",
           "news_item_ids": [],
           "similarity_to_centroid": 0.656568,
-          "topic_id": "topic:compliance-automation"
+          "topic_id": "topic:automation-compliance"
         },
         {
           "episode_ids": [
@@ -1181,7 +1173,7 @@
           "label": "compliance vs real security",
           "news_item_ids": [],
           "similarity_to_centroid": 0.774967,
-          "topic_id": "topic:compliance-vs-real-security"
+          "topic_id": "topic:compliance-real-security-vs"
         },
         {
           "episode_ids": [
@@ -1190,7 +1182,7 @@
           "label": "security design",
           "news_item_ids": [],
           "similarity_to_centroid": 0.786114,
-          "topic_id": "topic:security-design"
+          "topic_id": "topic:design-security"
         },
         {
           "episode_ids": [
@@ -1199,7 +1191,7 @@
           "label": "security incidents",
           "news_item_ids": [],
           "similarity_to_centroid": 0.78817,
-          "topic_id": "topic:security-incidents"
+          "topic_id": "topic:incident-security"
         },
         {
           "episode_ids": [
@@ -1208,7 +1200,7 @@
           "label": "threat modeling",
           "news_item_ids": [],
           "similarity_to_centroid": 0.683743,
-          "topic_id": "topic:threat-modeling"
+          "topic_id": "topic:modeling-threat"
         }
       ],
       "news_members": []
@@ -1235,7 +1227,7 @@
           "label": "correction as reliability signal",
           "news_item_ids": [],
           "similarity_to_centroid": 0.672716,
-          "topic_id": "topic:correction-as-reliability-signal"
+          "topic_id": "topic:as-correction-reliability-signal"
         },
         {
           "episode_ids": [
@@ -1244,7 +1236,7 @@
           "label": "crash causation patterns",
           "news_item_ids": [],
           "similarity_to_centroid": 0.443664,
-          "topic_id": "topic:crash-causation-patterns"
+          "topic_id": "topic:causation-crash-pattern"
         },
         {
           "episode_ids": [
@@ -1263,7 +1255,7 @@
           "label": "early failure detection",
           "news_item_ids": [],
           "similarity_to_centroid": 0.670213,
-          "topic_id": "topic:early-failure-detection"
+          "topic_id": "topic:detection-early-failure"
         },
         {
           "episode_ids": [
@@ -1272,7 +1264,7 @@
           "label": "expectations reliability",
           "news_item_ids": [],
           "similarity_to_centroid": 0.686781,
-          "topic_id": "topic:expectations-reliability"
+          "topic_id": "topic:expectation-reliability"
         },
         {
           "episode_ids": [
@@ -1281,7 +1273,7 @@
           "label": "failure interactions",
           "news_item_ids": [],
           "similarity_to_centroid": 0.739647,
-          "topic_id": "topic:failure-interactions"
+          "topic_id": "topic:failure-interaction"
         },
         {
           "episode_ids": [
@@ -1300,7 +1292,7 @@
           "label": "failure mode analysis",
           "news_item_ids": [],
           "similarity_to_centroid": 0.776577,
-          "topic_id": "topic:failure-mode-analysis"
+          "topic_id": "topic:analysi-failure-mode"
         },
         {
           "episode_ids": [
@@ -1311,7 +1303,7 @@
           "label": "failure mode identification",
           "news_item_ids": [],
           "similarity_to_centroid": 0.68861,
-          "topic_id": "topic:failure-mode-identification"
+          "topic_id": "topic:failure-identification-mode"
         },
         {
           "episode_ids": [
@@ -1339,7 +1331,7 @@
           "label": "operational failure mode",
           "news_item_ids": [],
           "similarity_to_centroid": 0.682202,
-          "topic_id": "topic:operational-failure-mode"
+          "topic_id": "topic:failure-mode-operational"
         },
         {
           "episode_ids": [
@@ -1348,7 +1340,7 @@
           "label": "policy signal reliability",
           "news_item_ids": [],
           "similarity_to_centroid": 0.603294,
-          "topic_id": "topic:policy-signal-reliability"
+          "topic_id": "topic:policy-reliability-signal"
         },
         {
           "episode_ids": [
@@ -1357,7 +1349,7 @@
           "label": "practical reliability of gear",
           "news_item_ids": [],
           "similarity_to_centroid": 0.616562,
-          "topic_id": "topic:practical-reliability-of-gear"
+          "topic_id": "topic:gear-practical-reliability"
         },
         {
           "episode_ids": [
@@ -1375,7 +1367,7 @@
           "label": "public failure management",
           "news_item_ids": [],
           "similarity_to_centroid": 0.608855,
-          "topic_id": "topic:public-failure-management"
+          "topic_id": "topic:failure-management-public"
         },
         {
           "episode_ids": [
@@ -1408,10 +1400,10 @@
           "episode_ids": [
             "ep-4a1a673a7005a6b5"
           ],
-          "label": "reliability and on call intersection",
+          "label": "reliability and on-call intersection",
           "news_item_ids": [],
           "similarity_to_centroid": 0.592581,
-          "topic_id": "topic:reliability-and-on-call-intersection"
+          "topic_id": "topic:call-intersection-reliability"
         },
         {
           "episode_ids": [
@@ -1420,7 +1412,7 @@
           "label": "reliability and sustainability",
           "news_item_ids": [],
           "similarity_to_centroid": 0.715852,
-          "topic_id": "topic:reliability-and-sustainability"
+          "topic_id": "topic:reliability-sustainability"
         },
         {
           "episode_ids": [
@@ -1429,7 +1421,7 @@
           "label": "reliability as property",
           "news_item_ids": [],
           "similarity_to_centroid": 0.73777,
-          "topic_id": "topic:reliability-as-property"
+          "topic_id": "topic:as-property-reliability"
         },
         {
           "episode_ids": [
@@ -1438,7 +1430,7 @@
           "label": "reliability engineering",
           "news_item_ids": [],
           "similarity_to_centroid": 0.810194,
-          "topic_id": "topic:reliability-engineering"
+          "topic_id": "topic:engineering-reliability"
         },
         {
           "episode_ids": [
@@ -1447,7 +1439,7 @@
           "label": "reliability incidents",
           "news_item_ids": [],
           "similarity_to_centroid": 0.792297,
-          "topic_id": "topic:reliability-incidents"
+          "topic_id": "topic:incident-reliability"
         },
         {
           "episode_ids": [
@@ -1456,7 +1448,7 @@
           "label": "reliability intersection",
           "news_item_ids": [],
           "similarity_to_centroid": 0.747799,
-          "topic_id": "topic:reliability-intersection"
+          "topic_id": "topic:intersection-reliability"
         },
         {
           "episode_ids": [
@@ -1471,10 +1463,10 @@
           "episode_ids": [
             "ep-4d94c63887afbd1a"
           ],
-          "label": "reliability trade offs",
+          "label": "reliability trade-offs",
           "news_item_ids": [],
           "similarity_to_centroid": 0.750678,
-          "topic_id": "topic:reliability-trade-offs"
+          "topic_id": "topic:off-reliability-trade"
         },
         {
           "episode_ids": [
@@ -1483,7 +1475,7 @@
           "label": "shimano component reliability",
           "news_item_ids": [],
           "similarity_to_centroid": 0.711776,
-          "topic_id": "topic:shimano-component-reliability"
+          "topic_id": "topic:component-reliability-shimano"
         },
         {
           "episode_ids": [
@@ -1493,7 +1485,7 @@
           "label": "systemic failure",
           "news_item_ids": [],
           "similarity_to_centroid": 0.561076,
-          "topic_id": "topic:systemic-failure"
+          "topic_id": "topic:failure-systemic"
         },
         {
           "episode_ids": [
@@ -1502,7 +1494,7 @@
           "label": "systemic failure analysis",
           "news_item_ids": [],
           "similarity_to_centroid": 0.663012,
-          "topic_id": "topic:systemic-failure-analysis"
+          "topic_id": "topic:analysi-failure-systemic"
         },
         {
           "episode_ids": [
@@ -1511,7 +1503,7 @@
           "label": "underrated reliability",
           "news_item_ids": [],
           "similarity_to_centroid": 0.724078,
-          "topic_id": "topic:underrated-reliability"
+          "topic_id": "topic:reliability-underrated"
         }
       ],
       "news_members": []
@@ -1538,7 +1530,7 @@
           "label": "spoke and wrench system",
           "news_item_ids": [],
           "similarity_to_centroid": 0.942241,
-          "topic_id": "topic:spoke-and-wrench-system"
+          "topic_id": "topic:spoke-system-wrench"
         },
         {
           "episode_ids": [
@@ -1546,7 +1538,7 @@
             "ep-2e3fcd5d8c418fb4",
             "ep-88fec846e9003e86"
           ],
-          "label": "spoke wrench",
+          "label": "spoke & wrench",
           "news_item_ids": [],
           "similarity_to_centroid": 0.950641,
           "topic_id": "topic:spoke-wrench"
@@ -1556,27 +1548,27 @@
             "ep-ca65ab78f4c50f2a",
             "ep-d005b87f4d3b1c0e"
           ],
-          "label": "spoke wrench process",
+          "label": "spoke & wrench process",
           "news_item_ids": [],
           "similarity_to_centroid": 0.942544,
-          "topic_id": "topic:spoke-wrench-process"
+          "topic_id": "topic:process-spoke-wrench"
         },
         {
           "episode_ids": [
             "ep-1d733f650ad9bff9",
             "ep-ec0bf35da3719170"
           ],
-          "label": "spoke wrench workflow",
+          "label": "spoke & wrench workflow",
           "news_item_ids": [],
           "similarity_to_centroid": 0.913994,
-          "topic_id": "topic:spoke-wrench-workflow"
+          "topic_id": "topic:spoke-workflow-wrench"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "mystery creaks",
-      "cil_alias_target_topic_id": "topic:mystery-creaks",
+      "cil_alias_target_topic_id": "topic:creak-mystery",
       "graph_compound_parent_id": "tc:mystery-creaks",
       "member_count": 3,
       "members": [
@@ -1587,7 +1579,7 @@
           "label": "contact surface creaks",
           "news_item_ids": [],
           "similarity_to_centroid": 0.852472,
-          "topic_id": "topic:contact-surface-creaks"
+          "topic_id": "topic:contact-creak-surface"
         },
         {
           "episode_ids": [
@@ -1596,7 +1588,7 @@
           "label": "creaking noise diagnosis",
           "news_item_ids": [],
           "similarity_to_centroid": 0.865509,
-          "topic_id": "topic:creaking-noise-diagnosis"
+          "topic_id": "topic:creaking-diagnosi-noise"
         },
         {
           "episode_ids": [
@@ -1605,14 +1597,14 @@
           "label": "mystery creaks",
           "news_item_ids": [],
           "similarity_to_centroid": 0.908988,
-          "topic_id": "topic:mystery-creaks"
+          "topic_id": "topic:creak-mystery"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "reef conservation",
-      "cil_alias_target_topic_id": "topic:reef-conservation",
+      "cil_alias_target_topic_id": "topic:conservation-reef",
       "graph_compound_parent_id": "tc:reef-conservation",
       "member_count": 4,
       "members": [
@@ -1623,7 +1615,7 @@
           "label": "coral bleaching events",
           "news_item_ids": [],
           "similarity_to_centroid": 0.717117,
-          "topic_id": "topic:coral-bleaching-events"
+          "topic_id": "topic:bleaching-coral-event"
         },
         {
           "episode_ids": [
@@ -1633,7 +1625,7 @@
           "label": "marine biology",
           "news_item_ids": [],
           "similarity_to_centroid": 0.689781,
-          "topic_id": "topic:marine-biology"
+          "topic_id": "topic:biology-marine"
         },
         {
           "episode_ids": [
@@ -1643,16 +1635,16 @@
           "label": "reef conservation",
           "news_item_ids": [],
           "similarity_to_centroid": 0.903157,
-          "topic_id": "topic:reef-conservation"
+          "topic_id": "topic:conservation-reef"
         },
         {
           "episode_ids": [
             "ep-a884b153355070f0"
           ],
-          "label": "reef conservation policy",
+          "label": "reef-conservation policy",
           "news_item_ids": [],
           "similarity_to_centroid": 0.854106,
-          "topic_id": "topic:reef-conservation-policy"
+          "topic_id": "topic:conservation-policy-reef"
         }
       ],
       "news_members": []
@@ -1679,7 +1671,7 @@
           "label": "coupling vs components",
           "news_item_ids": [],
           "similarity_to_centroid": 0.834892,
-          "topic_id": "topic:coupling-vs-components"
+          "topic_id": "topic:component-coupling-vs"
         },
         {
           "episode_ids": [
@@ -1688,7 +1680,7 @@
           "label": "systemic interaction",
           "news_item_ids": [],
           "similarity_to_centroid": 0.713571,
-          "topic_id": "topic:systemic-interaction"
+          "topic_id": "topic:interaction-systemic"
         }
       ],
       "news_members": []
@@ -1725,9 +1717,9 @@
     },
     {
       "canonical_label": "slope excavation",
-      "cil_alias_target_topic_id": "topic:slope-excavation",
+      "cil_alias_target_topic_id": "topic:excavation-slope",
       "graph_compound_parent_id": "tc:slope-excavation",
-      "member_count": 6,
+      "member_count": 5,
       "members": [
         {
           "episode_ids": [
@@ -1736,7 +1728,7 @@
           "label": "curb design on slopes",
           "news_item_ids": [],
           "similarity_to_centroid": 0.801096,
-          "topic_id": "topic:curb-design-on-slopes"
+          "topic_id": "topic:curb-design-slope"
         },
         {
           "episode_ids": [
@@ -1750,10 +1742,11 @@
           "label": "drainage design",
           "news_item_ids": [],
           "similarity_to_centroid": 0.645431,
-          "topic_id": "topic:drainage-design"
+          "topic_id": "topic:design-drainage"
         },
         {
           "episode_ids": [
+            "ep-28614332add8c2ae",
             "ep-7072d2e85dcd5233"
           ],
           "label": "excavation slope",
@@ -1763,22 +1756,13 @@
         },
         {
           "episode_ids": [
-            "ep-28614332add8c2ae"
-          ],
-          "label": "slope excavation",
-          "news_item_ids": [],
-          "similarity_to_centroid": 0.900031,
-          "topic_id": "topic:slope-excavation"
-        },
-        {
-          "episode_ids": [
             "ep-c0ab3bfb1ebdab6d",
             "ep-e2231244311ca964"
           ],
           "label": "slope management",
           "news_item_ids": [],
           "similarity_to_centroid": 0.870686,
-          "topic_id": "topic:slope-management"
+          "topic_id": "topic:management-slope"
         },
         {
           "episode_ids": [
@@ -1794,7 +1778,7 @@
     },
     {
       "canonical_label": "macroeconomics",
-      "cil_alias_target_topic_id": "topic:macroeconomics",
+      "cil_alias_target_topic_id": "topic:macroeconomic",
       "graph_compound_parent_id": "tc:macroeconomics",
       "member_count": 7,
       "members": [
@@ -1814,7 +1798,7 @@
           "label": "economic system dynamics",
           "news_item_ids": [],
           "similarity_to_centroid": 0.780715,
-          "topic_id": "topic:economic-system-dynamics"
+          "topic_id": "topic:dynamic-economic-system"
         },
         {
           "episode_ids": [
@@ -1823,7 +1807,7 @@
           "label": "labor market dynamics",
           "news_item_ids": [],
           "similarity_to_centroid": 0.753877,
-          "topic_id": "topic:labor-market-dynamics"
+          "topic_id": "topic:dynamic-labor-market"
         },
         {
           "episode_ids": [
@@ -1832,7 +1816,7 @@
           "label": "labor markets",
           "news_item_ids": [],
           "similarity_to_centroid": 0.762763,
-          "topic_id": "topic:labor-markets"
+          "topic_id": "topic:labor-market"
         },
         {
           "episode_ids": [
@@ -1841,7 +1825,7 @@
           "label": "macroeconomic abstraction",
           "news_item_ids": [],
           "similarity_to_centroid": 0.771596,
-          "topic_id": "topic:macroeconomic-abstraction"
+          "topic_id": "topic:abstraction-macroeconomic"
         },
         {
           "episode_ids": [
@@ -1852,7 +1836,7 @@
           "label": "macroeconomics",
           "news_item_ids": [],
           "similarity_to_centroid": 0.859994,
-          "topic_id": "topic:macroeconomics"
+          "topic_id": "topic:macroeconomic"
         },
         {
           "episode_ids": [
@@ -1868,7 +1852,7 @@
     },
     {
       "canonical_label": "dan adoption",
-      "cil_alias_target_topic_id": "topic:dan-adoption",
+      "cil_alias_target_topic_id": "topic:adoption-dan",
       "graph_compound_parent_id": "tc:dan-adoption",
       "member_count": 2,
       "members": [
@@ -1879,7 +1863,7 @@
           "label": "dan adoption",
           "news_item_ids": [],
           "similarity_to_centroid": 0.863979,
-          "topic_id": "topic:dan-adoption"
+          "topic_id": "topic:adoption-dan"
         },
         {
           "episode_ids": [
@@ -1888,7 +1872,7 @@
           "label": "dan safety stops",
           "news_item_ids": [],
           "similarity_to_centroid": 0.863979,
-          "topic_id": "topic:dan-safety-stops"
+          "topic_id": "topic:dan-safety-stop"
         }
       ],
       "news_members": []
@@ -1925,7 +1909,7 @@
           "label": "iteration and testing",
           "news_item_ids": [],
           "similarity_to_centroid": 0.850358,
-          "topic_id": "topic:iteration-and-testing"
+          "topic_id": "topic:iteration-testing"
         },
         {
           "episode_ids": [
@@ -1934,7 +1918,7 @@
           "label": "iteration over innovation",
           "news_item_ids": [],
           "similarity_to_centroid": 0.717084,
-          "topic_id": "topic:iteration-over-innovation"
+          "topic_id": "topic:innovation-iteration-over"
         },
         {
           "episode_ids": [
@@ -1967,7 +1951,7 @@
           "label": "iteration through practice",
           "news_item_ids": [],
           "similarity_to_centroid": 0.859565,
-          "topic_id": "topic:iteration-through-practice"
+          "topic_id": "topic:iteration-practice-through"
         },
         {
           "episode_ids": [
@@ -1976,7 +1960,7 @@
           "label": "iteration through testing",
           "news_item_ids": [],
           "similarity_to_centroid": 0.81826,
-          "topic_id": "topic:iteration-through-testing"
+          "topic_id": "topic:iteration-testing-through"
         },
         {
           "episode_ids": [
@@ -1996,7 +1980,7 @@
           "label": "iterative improvement",
           "news_item_ids": [],
           "similarity_to_centroid": 0.79707,
-          "topic_id": "topic:iterative-improvement"
+          "topic_id": "topic:improvement-iterative"
         },
         {
           "episode_ids": [
@@ -2023,7 +2007,7 @@
           "label": "operational iteration",
           "news_item_ids": [],
           "similarity_to_centroid": 0.822653,
-          "topic_id": "topic:operational-iteration"
+          "topic_id": "topic:iteration-operational"
         },
         {
           "episode_ids": [
@@ -2032,14 +2016,14 @@
           "label": "performance iteration",
           "news_item_ids": [],
           "similarity_to_centroid": 0.795434,
-          "topic_id": "topic:performance-iteration"
+          "topic_id": "topic:iteration-performance"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "operational decision making",
-      "cil_alias_target_topic_id": "topic:operational-decision-making",
+      "cil_alias_target_topic_id": "topic:decision-making-operational",
       "graph_compound_parent_id": "tc:operational-decision-making",
       "member_count": 4,
       "members": [
@@ -2048,19 +2032,19 @@
             "ep-1e526e495918fb27",
             "ep-d428e906f5affc60"
           ],
-          "label": "decision making under uncertainty",
+          "label": "decision-making under uncertainty",
           "news_item_ids": [],
           "similarity_to_centroid": 0.68096,
-          "topic_id": "topic:decision-making-under-uncertainty"
+          "topic_id": "topic:decision-making-uncertainty-under"
         },
         {
           "episode_ids": [
             "ep-1e526e495918fb27"
           ],
-          "label": "operational decision making",
+          "label": "operational decision-making",
           "news_item_ids": [],
           "similarity_to_centroid": 0.924856,
-          "topic_id": "topic:operational-decision-making"
+          "topic_id": "topic:decision-making-operational"
         },
         {
           "episode_ids": [
@@ -2070,7 +2054,7 @@
           "label": "operational insight",
           "news_item_ids": [],
           "similarity_to_centroid": 0.840267,
-          "topic_id": "topic:operational-insight"
+          "topic_id": "topic:insight-operational"
         },
         {
           "episode_ids": [
@@ -2106,7 +2090,7 @@
           "label": "model cleverness",
           "news_item_ids": [],
           "similarity_to_centroid": 0.833325,
-          "topic_id": "topic:model-cleverness"
+          "topic_id": "topic:cleverness-model"
         }
       ],
       "news_members": []
@@ -2124,7 +2108,7 @@
           "label": "dependable signals",
           "news_item_ids": [],
           "similarity_to_centroid": 0.828874,
-          "topic_id": "topic:dependable-signals"
+          "topic_id": "topic:dependable-signal"
         },
         {
           "episode_ids": [
@@ -2140,7 +2124,7 @@
     },
     {
       "canonical_label": "performance through design",
-      "cil_alias_target_topic_id": "topic:performance-through-design",
+      "cil_alias_target_topic_id": "topic:design-performance-through",
       "graph_compound_parent_id": "tc:performance-through-design",
       "member_count": 4,
       "members": [
@@ -2151,25 +2135,25 @@
           "label": "designing for resilience",
           "news_item_ids": [],
           "similarity_to_centroid": 0.739513,
-          "topic_id": "topic:designing-for-resilience"
+          "topic_id": "topic:designing-resilience"
         },
         {
           "episode_ids": [
             "ep-d428e906f5affc60"
           ],
-          "label": "feedback driven development",
+          "label": "feedback-driven development",
           "news_item_ids": [],
           "similarity_to_centroid": 0.701819,
-          "topic_id": "topic:feedback-driven-development"
+          "topic_id": "topic:development-driven-feedback"
         },
         {
           "episode_ids": [
             "ep-d428e906f5affc60"
           ],
-          "label": "long term system design",
+          "label": "long-term system design",
           "news_item_ids": [],
           "similarity_to_centroid": 0.751246,
-          "topic_id": "topic:long-term-system-design"
+          "topic_id": "topic:design-long-system-term"
         },
         {
           "episode_ids": [
@@ -2178,7 +2162,7 @@
           "label": "performance through design",
           "news_item_ids": [],
           "similarity_to_centroid": 0.764417,
-          "topic_id": "topic:performance-through-design"
+          "topic_id": "topic:design-performance-through"
         }
       ],
       "news_members": []
@@ -2205,10 +2189,10 @@
           "episode_ids": [
             "ep-f4b940a095192621"
           ],
-          "label": "dialogue heavy formats",
+          "label": "dialogue-heavy formats",
           "news_item_ids": [],
           "similarity_to_centroid": 0.85755,
-          "topic_id": "topic:dialogue-heavy-formats"
+          "topic_id": "topic:dialogue-format-heavy"
         },
         {
           "episode_ids": [
@@ -2233,7 +2217,7 @@
     },
     {
       "canonical_label": "meaning drift",
-      "cil_alias_target_topic_id": "topic:meaning-drift",
+      "cil_alias_target_topic_id": "topic:drift-meaning",
       "graph_compound_parent_id": "tc:meaning-drift",
       "member_count": 3,
       "members": [
@@ -2244,7 +2228,7 @@
           "label": "dialogue and drift",
           "news_item_ids": [],
           "similarity_to_centroid": 0.834859,
-          "topic_id": "topic:dialogue-and-drift"
+          "topic_id": "topic:dialogue-drift"
         },
         {
           "episode_ids": [
@@ -2253,7 +2237,7 @@
           "label": "drift detection",
           "news_item_ids": [],
           "similarity_to_centroid": 0.864794,
-          "topic_id": "topic:drift-detection"
+          "topic_id": "topic:detection-drift"
         },
         {
           "episode_ids": [
@@ -2262,7 +2246,7 @@
           "label": "meaning drift",
           "news_item_ids": [],
           "similarity_to_centroid": 0.908037,
-          "topic_id": "topic:meaning-drift"
+          "topic_id": "topic:drift-meaning"
         }
       ],
       "news_members": []
@@ -2299,7 +2283,7 @@
           "label": "operational dive safety",
           "news_item_ids": [],
           "similarity_to_centroid": 0.82568,
-          "topic_id": "topic:operational-dive-safety"
+          "topic_id": "topic:dive-operational-safety"
         },
         {
           "episode_ids": [
@@ -2308,7 +2292,7 @@
           "label": "underwater frame design",
           "news_item_ids": [],
           "similarity_to_centroid": 0.747885,
-          "topic_id": "topic:underwater-frame-design"
+          "topic_id": "topic:design-frame-underwater"
         },
         {
           "episode_ids": [
@@ -2317,7 +2301,7 @@
           "label": "underwater photography",
           "news_item_ids": [],
           "similarity_to_centroid": 0.749791,
-          "topic_id": "topic:underwater-photography"
+          "topic_id": "topic:photography-underwater"
         },
         {
           "episode_ids": [
@@ -2326,14 +2310,14 @@
           "label": "wreck diving",
           "news_item_ids": [],
           "similarity_to_centroid": 0.807015,
-          "topic_id": "topic:wreck-diving"
+          "topic_id": "topic:diving-wreck"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "index fund investing",
-      "cil_alias_target_topic_id": "topic:index-fund-investing",
+      "cil_alias_target_topic_id": "topic:fund-index-investing",
       "graph_compound_parent_id": "tc:index-fund-investing",
       "member_count": 6,
       "members": [
@@ -2353,7 +2337,7 @@
           "label": "index fund investing",
           "news_item_ids": [],
           "similarity_to_centroid": 0.887277,
-          "topic_id": "topic:index-fund-investing"
+          "topic_id": "topic:fund-index-investing"
         },
         {
           "episode_ids": [
@@ -2362,7 +2346,7 @@
           "label": "index fund strategy",
           "news_item_ids": [],
           "similarity_to_centroid": 0.88113,
-          "topic_id": "topic:index-fund-strategy"
+          "topic_id": "topic:fund-index-strategy"
         },
         {
           "episode_ids": [
@@ -2382,7 +2366,7 @@
           "label": "patience in investing",
           "news_item_ids": [],
           "similarity_to_centroid": 0.686947,
-          "topic_id": "topic:patience-in-investing"
+          "topic_id": "topic:investing-patience"
         },
         {
           "episode_ids": [
@@ -2391,14 +2375,14 @@
           "label": "portfolio construction",
           "news_item_ids": [],
           "similarity_to_centroid": 0.642178,
-          "topic_id": "topic:portfolio-construction"
+          "topic_id": "topic:construction-portfolio"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "documentary frames",
-      "cil_alias_target_topic_id": "topic:documentary-frames",
+      "cil_alias_target_topic_id": "topic:documentary-frame",
       "graph_compound_parent_id": "tc:documentary-frames",
       "member_count": 3,
       "members": [
@@ -2418,7 +2402,7 @@
           "label": "documentary frames",
           "news_item_ids": [],
           "similarity_to_centroid": 0.901449,
-          "topic_id": "topic:documentary-frames"
+          "topic_id": "topic:documentary-frame"
         },
         {
           "episode_ids": [
@@ -2445,7 +2429,7 @@
           "label": "drive mechanism maintenance",
           "news_item_ids": [],
           "similarity_to_centroid": 0.673372,
-          "topic_id": "topic:drive-mechanism-maintenance"
+          "topic_id": "topic:drive-maintenance-mechanism"
         },
         {
           "episode_ids": [
@@ -2463,7 +2447,7 @@
           "label": "maintenance compromise awareness",
           "news_item_ids": [],
           "similarity_to_centroid": 0.820695,
-          "topic_id": "topic:maintenance-compromise-awareness"
+          "topic_id": "topic:awareness-compromise-maintenance"
         },
         {
           "episode_ids": [
@@ -2472,7 +2456,7 @@
           "label": "maintenance flow",
           "news_item_ids": [],
           "similarity_to_centroid": 0.878191,
-          "topic_id": "topic:maintenance-flow"
+          "topic_id": "topic:flow-maintenance"
         },
         {
           "episode_ids": [
@@ -2483,7 +2467,7 @@
           "label": "maintenance intervals",
           "news_item_ids": [],
           "similarity_to_centroid": 0.816165,
-          "topic_id": "topic:maintenance-intervals"
+          "topic_id": "topic:interval-maintenance"
         },
         {
           "episode_ids": [
@@ -2492,14 +2476,14 @@
           "label": "maintenance mechanics",
           "news_item_ids": [],
           "similarity_to_centroid": 0.897125,
-          "topic_id": "topic:maintenance-mechanics"
+          "topic_id": "topic:maintenance-mechanic"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "transmission mechanics",
-      "cil_alias_target_topic_id": "topic:transmission-mechanics",
+      "cil_alias_target_topic_id": "topic:mechanic-transmission",
       "graph_compound_parent_id": "tc:transmission-mechanics",
       "member_count": 2,
       "members": [
@@ -2510,7 +2494,7 @@
           "label": "drivetrain mechanics",
           "news_item_ids": [],
           "similarity_to_centroid": 0.877882,
-          "topic_id": "topic:drivetrain-mechanics"
+          "topic_id": "topic:drivetrain-mechanic"
         },
         {
           "episode_ids": [
@@ -2521,14 +2505,14 @@
           "label": "transmission mechanics",
           "news_item_ids": [],
           "similarity_to_centroid": 0.877882,
-          "topic_id": "topic:transmission-mechanics"
+          "topic_id": "topic:mechanic-transmission"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "edge cases",
-      "cil_alias_target_topic_id": "topic:edge-cases",
+      "cil_alias_target_topic_id": "topic:cas-edge",
       "graph_compound_parent_id": "tc:edge-cases",
       "member_count": 3,
       "members": [
@@ -2536,19 +2520,19 @@
           "episode_ids": [
             "ep-26eaa57651247221"
           ],
-          "label": "edge case episode",
+          "label": "edge-case episode",
           "news_item_ids": [],
           "similarity_to_centroid": 0.858823,
-          "topic_id": "topic:edge-case-episode"
+          "topic_id": "topic:case-edge-episode"
         },
         {
           "episode_ids": [
             "ep-0c46a67a56b05689"
           ],
-          "label": "edge case validation",
+          "label": "edge-case validation",
           "news_item_ids": [],
           "similarity_to_centroid": 0.849279,
-          "topic_id": "topic:edge-case-validation"
+          "topic_id": "topic:case-edge-validation"
         },
         {
           "episode_ids": [
@@ -2558,14 +2542,14 @@
           "label": "edge cases",
           "news_item_ids": [],
           "similarity_to_centroid": 0.918639,
-          "topic_id": "topic:edge-cases"
+          "topic_id": "topic:cas-edge"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "race line strategy",
-      "cil_alias_target_topic_id": "topic:race-line-strategy",
+      "cil_alias_target_topic_id": "topic:line-race-strategy",
       "graph_compound_parent_id": "tc:race-line-strategy",
       "member_count": 5,
       "members": [
@@ -2586,7 +2570,7 @@
           "label": "race line optimization",
           "news_item_ids": [],
           "similarity_to_centroid": 0.863723,
-          "topic_id": "topic:race-line-optimization"
+          "topic_id": "topic:line-optimization-race"
         },
         {
           "episode_ids": [
@@ -2595,7 +2579,7 @@
           "label": "race line strategy",
           "news_item_ids": [],
           "similarity_to_centroid": 0.867316,
-          "topic_id": "topic:race-line-strategy"
+          "topic_id": "topic:line-race-strategy"
         },
         {
           "episode_ids": [
@@ -2604,7 +2588,7 @@
           "label": "reconnaissance runs",
           "news_item_ids": [],
           "similarity_to_centroid": 0.652898,
-          "topic_id": "topic:reconnaissance-runs"
+          "topic_id": "topic:reconnaissance-run"
         },
         {
           "episode_ids": [
@@ -2613,14 +2597,14 @@
           "label": "track line optimization",
           "news_item_ids": [],
           "similarity_to_centroid": 0.764968,
-          "topic_id": "topic:track-line-optimization"
+          "topic_id": "topic:line-optimization-track"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "engineering communication",
-      "cil_alias_target_topic_id": "topic:engineering-communication",
+      "cil_alias_target_topic_id": "topic:communication-engineering",
       "graph_compound_parent_id": "tc:engineering-communication",
       "member_count": 2,
       "members": [
@@ -2631,7 +2615,7 @@
           "label": "engineering communication",
           "news_item_ids": [],
           "similarity_to_centroid": 0.867417,
-          "topic_id": "topic:engineering-communication"
+          "topic_id": "topic:communication-engineering"
         },
         {
           "episode_ids": [
@@ -2640,7 +2624,7 @@
           "label": "engineering operations tools",
           "news_item_ids": [],
           "similarity_to_centroid": 0.867417,
-          "topic_id": "topic:engineering-operations-tools"
+          "topic_id": "topic:engineering-operation-tool"
         }
       ],
       "news_members": []
@@ -2658,7 +2642,7 @@
           "label": "equipment brand impact",
           "news_item_ids": [],
           "similarity_to_centroid": 0.824209,
-          "topic_id": "topic:equipment-brand-impact"
+          "topic_id": "topic:brand-equipment-impact"
         },
         {
           "episode_ids": [
@@ -2667,7 +2651,7 @@
           "label": "equipment ecosystem",
           "news_item_ids": [],
           "similarity_to_centroid": 0.814702,
-          "topic_id": "topic:equipment-ecosystem"
+          "topic_id": "topic:ecosystem-equipment"
         },
         {
           "episode_ids": [
@@ -2693,7 +2677,7 @@
     },
     {
       "canonical_label": "eroded wreck sites",
-      "cil_alias_target_topic_id": "topic:eroded-wreck-sites",
+      "cil_alias_target_topic_id": "topic:eroded-site-wreck",
       "graph_compound_parent_id": "tc:eroded-wreck-sites",
       "member_count": 2,
       "members": [
@@ -2704,7 +2688,7 @@
           "label": "eroded wreck sites",
           "news_item_ids": [],
           "similarity_to_centroid": 0.879201,
-          "topic_id": "topic:eroded-wreck-sites"
+          "topic_id": "topic:eroded-site-wreck"
         },
         {
           "episode_ids": [
@@ -2713,14 +2697,14 @@
           "label": "wreck penetration planning",
           "news_item_ids": [],
           "similarity_to_centroid": 0.879201,
-          "topic_id": "topic:wreck-penetration-planning"
+          "topic_id": "topic:penetration-planning-wreck"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "soil erosion",
-      "cil_alias_target_topic_id": "topic:soil-erosion",
+      "cil_alias_target_topic_id": "topic:erosion-soil",
       "graph_compound_parent_id": "tc:soil-erosion",
       "member_count": 6,
       "members": [
@@ -2735,7 +2719,7 @@
           "label": "erosion patterns",
           "news_item_ids": [],
           "similarity_to_centroid": 0.886222,
-          "topic_id": "topic:erosion-patterns"
+          "topic_id": "topic:erosion-pattern"
         },
         {
           "episode_ids": [
@@ -2744,7 +2728,7 @@
           "label": "sediment plumes",
           "news_item_ids": [],
           "similarity_to_centroid": 0.624601,
-          "topic_id": "topic:sediment-plumes"
+          "topic_id": "topic:plume-sediment"
         },
         {
           "episode_ids": [
@@ -2763,7 +2747,7 @@
             "item:news_article:6f5ab0dc6a7c03409dbf"
           ],
           "similarity_to_centroid": 0.916626,
-          "topic_id": "topic:soil-erosion"
+          "topic_id": "topic:erosion-soil"
         },
         {
           "episode_ids": [
@@ -2772,7 +2756,7 @@
           "label": "soil erosion impact",
           "news_item_ids": [],
           "similarity_to_centroid": 0.861509,
-          "topic_id": "topic:soil-erosion-impact"
+          "topic_id": "topic:erosion-impact-soil"
         },
         {
           "episode_ids": [
@@ -2792,7 +2776,7 @@
           "label": "track erosion patterns",
           "news_item_ids": [],
           "similarity_to_centroid": 0.809956,
-          "topic_id": "topic:track-erosion-patterns"
+          "topic_id": "topic:erosion-pattern-track"
         }
       ],
       "news_members": []
@@ -2846,14 +2830,14 @@
           "label": "planning and navigation",
           "news_item_ids": [],
           "similarity_to_centroid": 0.885789,
-          "topic_id": "topic:planning-and-navigation"
+          "topic_id": "topic:navigation-planning"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "market reaction framing",
-      "cil_alias_target_topic_id": "topic:market-reaction-framing",
+      "cil_alias_target_topic_id": "topic:framing-market-reaction",
       "graph_compound_parent_id": "tc:market-reaction-framing",
       "member_count": 5,
       "members": [
@@ -2882,7 +2866,7 @@
           "label": "market belief in policy",
           "news_item_ids": [],
           "similarity_to_centroid": 0.713012,
-          "topic_id": "topic:market-belief-in-policy"
+          "topic_id": "topic:belief-market-policy"
         },
         {
           "episode_ids": [
@@ -2891,7 +2875,7 @@
           "label": "market reaction framing",
           "news_item_ids": [],
           "similarity_to_centroid": 0.772991,
-          "topic_id": "topic:market-reaction-framing"
+          "topic_id": "topic:framing-market-reaction"
         },
         {
           "episode_ids": [
@@ -2907,7 +2891,7 @@
     },
     {
       "canonical_label": "preparation humility",
-      "cil_alias_target_topic_id": "topic:preparation-humility",
+      "cil_alias_target_topic_id": "topic:humility-preparation",
       "graph_compound_parent_id": "tc:preparation-humility",
       "member_count": 2,
       "members": [
@@ -2927,14 +2911,14 @@
           "label": "preparation humility",
           "news_item_ids": [],
           "similarity_to_centroid": 0.910199,
-          "topic_id": "topic:preparation-humility"
+          "topic_id": "topic:humility-preparation"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "top down interventions",
-      "cil_alias_target_topic_id": "topic:top-down-interventions",
+      "cil_alias_target_topic_id": "topic:down-intervention-top",
       "graph_compound_parent_id": "tc:top-down-interventions",
       "member_count": 3,
       "members": [
@@ -2945,7 +2929,7 @@
           "label": "forward guidance effectiveness",
           "news_item_ids": [],
           "similarity_to_centroid": 0.775625,
-          "topic_id": "topic:forward-guidance-effectiveness"
+          "topic_id": "topic:effectiveness-forward-guidance"
         },
         {
           "episode_ids": [
@@ -2954,16 +2938,16 @@
           "label": "modeling interventions",
           "news_item_ids": [],
           "similarity_to_centroid": 0.85088,
-          "topic_id": "topic:modeling-interventions"
+          "topic_id": "topic:intervention-modeling"
         },
         {
           "episode_ids": [
             "ep-1abf911df5bea2c3"
           ],
-          "label": "top down interventions",
+          "label": "top-down interventions",
           "news_item_ids": [],
           "similarity_to_centroid": 0.859532,
-          "topic_id": "topic:top-down-interventions"
+          "topic_id": "topic:down-intervention-top"
         }
       ],
       "news_members": []
@@ -2990,14 +2974,14 @@
           "label": "technology integration",
           "news_item_ids": [],
           "similarity_to_centroid": 0.8648,
-          "topic_id": "topic:technology-integration"
+          "topic_id": "topic:integration-technology"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "incident patterns",
-      "cil_alias_target_topic_id": "topic:incident-patterns",
+      "cil_alias_target_topic_id": "topic:incident-pattern",
       "graph_compound_parent_id": "tc:incident-patterns",
       "member_count": 5,
       "members": [
@@ -3008,7 +2992,7 @@
           "label": "incident patterns",
           "news_item_ids": [],
           "similarity_to_centroid": 0.841034,
-          "topic_id": "topic:incident-patterns"
+          "topic_id": "topic:incident-pattern"
         },
         {
           "episode_ids": [
@@ -3036,7 +3020,7 @@
           "label": "incident response ownership",
           "news_item_ids": [],
           "similarity_to_centroid": 0.737501,
-          "topic_id": "topic:incident-response-ownership"
+          "topic_id": "topic:incident-ownership-response"
         },
         {
           "episode_ids": [
@@ -3045,14 +3029,14 @@
           "label": "real incident detection",
           "news_item_ids": [],
           "similarity_to_centroid": 0.733371,
-          "topic_id": "topic:real-incident-detection"
+          "topic_id": "topic:detection-incident-real"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "incident postmortems",
-      "cil_alias_target_topic_id": "topic:incident-postmortems",
+      "cil_alias_target_topic_id": "topic:incident-postmortem",
       "graph_compound_parent_id": "tc:incident-postmortems",
       "member_count": 2,
       "members": [
@@ -3063,7 +3047,7 @@
           "label": "incident postmortems",
           "news_item_ids": [],
           "similarity_to_centroid": 0.929843,
-          "topic_id": "topic:incident-postmortems"
+          "topic_id": "topic:incident-postmortem"
         },
         {
           "episode_ids": [
@@ -3072,14 +3056,14 @@
           "label": "postmortem focus",
           "news_item_ids": [],
           "similarity_to_centroid": 0.929843,
-          "topic_id": "topic:postmortem-focus"
+          "topic_id": "topic:focu-postmortem"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "institutional credibility",
-      "cil_alias_target_topic_id": "topic:institutional-credibility",
+      "cil_alias_target_topic_id": "topic:credibility-institutional",
       "graph_compound_parent_id": "tc:institutional-credibility",
       "member_count": 2,
       "members": [
@@ -3090,7 +3074,7 @@
           "label": "institutional credibility",
           "news_item_ids": [],
           "similarity_to_centroid": 0.883193,
-          "topic_id": "topic:institutional-credibility"
+          "topic_id": "topic:credibility-institutional"
         },
         {
           "episode_ids": [
@@ -3099,14 +3083,14 @@
           "label": "institutional data infrastructure",
           "news_item_ids": [],
           "similarity_to_centroid": 0.883193,
-          "topic_id": "topic:institutional-data-infrastructure"
+          "topic_id": "topic:data-infrastructure-institutional"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "ipcc data integration",
-      "cil_alias_target_topic_id": "topic:ipcc-data-integration",
+      "cil_alias_target_topic_id": "topic:data-integration-ipcc",
       "graph_compound_parent_id": "tc:ipcc-data-integration",
       "member_count": 2,
       "members": [
@@ -3117,7 +3101,7 @@
           "label": "ipcc data integration",
           "news_item_ids": [],
           "similarity_to_centroid": 0.879419,
-          "topic_id": "topic:ipcc-data-integration"
+          "topic_id": "topic:data-integration-ipcc"
         },
         {
           "episode_ids": [
@@ -3126,14 +3110,14 @@
           "label": "ipcc teams",
           "news_item_ids": [],
           "similarity_to_centroid": 0.879419,
-          "topic_id": "topic:ipcc-teams"
+          "topic_id": "topic:ipcc-team"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "newsroom operations",
-      "cil_alias_target_topic_id": "topic:newsroom-operations",
+      "cil_alias_target_topic_id": "topic:newsroom-operation",
       "graph_compound_parent_id": "tc:newsroom-operations",
       "member_count": 3,
       "members": [
@@ -3156,7 +3140,7 @@
           "label": "newsroom operations",
           "news_item_ids": [],
           "similarity_to_centroid": 0.873783,
-          "topic_id": "topic:newsroom-operations"
+          "topic_id": "topic:newsroom-operation"
         },
         {
           "episode_ids": [
@@ -3219,14 +3203,14 @@
           "label": "territory management",
           "news_item_ids": [],
           "similarity_to_centroid": 0.836128,
-          "topic_id": "topic:territory-management"
+          "topic_id": "topic:management-territory"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "language alternation",
-      "cil_alias_target_topic_id": "topic:language-alternation",
+      "cil_alias_target_topic_id": "topic:alternation-language",
       "graph_compound_parent_id": "tc:language-alternation",
       "member_count": 2,
       "members": [
@@ -3237,7 +3221,7 @@
           "label": "language alternation",
           "news_item_ids": [],
           "similarity_to_centroid": 0.883515,
-          "topic_id": "topic:language-alternation"
+          "topic_id": "topic:alternation-language"
         },
         {
           "episode_ids": [
@@ -3246,14 +3230,14 @@
           "label": "multilingual input",
           "news_item_ids": [],
           "similarity_to_centroid": 0.883515,
-          "topic_id": "topic:multilingual-input"
+          "topic_id": "topic:input-multilingual"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "systems thinking",
-      "cil_alias_target_topic_id": "topic:systems-thinking",
+      "cil_alias_target_topic_id": "topic:system-thinking",
       "graph_compound_parent_id": "tc:systems-thinking",
       "member_count": 5,
       "members": [
@@ -3264,7 +3248,7 @@
           "label": "linear systems",
           "news_item_ids": [],
           "similarity_to_centroid": 0.723325,
-          "topic_id": "topic:linear-systems"
+          "topic_id": "topic:linear-system"
         },
         {
           "episode_ids": [
@@ -3273,7 +3257,7 @@
           "label": "linear task management",
           "news_item_ids": [],
           "similarity_to_centroid": 0.653157,
-          "topic_id": "topic:linear-task-management"
+          "topic_id": "topic:linear-management-task"
         },
         {
           "episode_ids": [
@@ -3282,7 +3266,7 @@
           "label": "systems problem",
           "news_item_ids": [],
           "similarity_to_centroid": 0.810947,
-          "topic_id": "topic:systems-problem"
+          "topic_id": "topic:problem-system"
         },
         {
           "episode_ids": [
@@ -3304,7 +3288,7 @@
           "label": "systems thinking",
           "news_item_ids": [],
           "similarity_to_centroid": 0.864725,
-          "topic_id": "topic:systems-thinking"
+          "topic_id": "topic:system-thinking"
         },
         {
           "episode_ids": [
@@ -3313,7 +3297,7 @@
           "label": "systems thinking integration",
           "news_item_ids": [],
           "similarity_to_centroid": 0.757678,
-          "topic_id": "topic:systems-thinking-integration"
+          "topic_id": "topic:integration-system-thinking"
         }
       ],
       "news_members": []
@@ -3349,7 +3333,7 @@
           "label": "trust as asset",
           "news_item_ids": [],
           "similarity_to_centroid": 0.752372,
-          "topic_id": "topic:trust-as-asset"
+          "topic_id": "topic:as-asset-trust"
         },
         {
           "episode_ids": [
@@ -3358,14 +3342,14 @@
           "label": "trust in public systems",
           "news_item_ids": [],
           "similarity_to_centroid": 0.805763,
-          "topic_id": "topic:trust-in-public-systems"
+          "topic_id": "topic:public-system-trust"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "long form",
-      "cil_alias_target_topic_id": "topic:long-form",
+      "cil_alias_target_topic_id": "topic:form-long",
       "graph_compound_parent_id": "tc:long-form",
       "member_count": 4,
       "members": [
@@ -3378,7 +3362,7 @@
           "label": "long form",
           "news_item_ids": [],
           "similarity_to_centroid": 0.883745,
-          "topic_id": "topic:long-form"
+          "topic_id": "topic:form-long"
         },
         {
           "episode_ids": [
@@ -3387,32 +3371,32 @@
           "label": "long form conversation",
           "news_item_ids": [],
           "similarity_to_centroid": 0.753839,
-          "topic_id": "topic:long-form-conversation"
+          "topic_id": "topic:conversation-form-long"
         },
         {
           "episode_ids": [
             "ep-f4b940a095192621"
           ],
-          "label": "long form intersection",
+          "label": "long-form intersection",
           "news_item_ids": [],
           "similarity_to_centroid": 0.713714,
-          "topic_id": "topic:long-form-intersection"
+          "topic_id": "topic:form-intersection-long"
         },
         {
           "episode_ids": [
             "ep-a89e6a42509c9af0"
           ],
-          "label": "long form posture",
+          "label": "long-form posture",
           "news_item_ids": [],
           "similarity_to_centroid": 0.735849,
-          "topic_id": "topic:long-form-posture"
+          "topic_id": "topic:form-long-posture"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "machine vs hand built",
-      "cil_alias_target_topic_id": "topic:machine-vs-hand-built",
+      "cil_alias_target_topic_id": "topic:built-hand-machine-vs",
       "graph_compound_parent_id": "tc:machine-vs-hand-built",
       "member_count": 3,
       "members": [
@@ -3420,19 +3404,19 @@
           "episode_ids": [
             "ep-7072d2e85dcd5233"
           ],
-          "label": "machine made vs handmade",
+          "label": "machine-made vs handmade",
           "news_item_ids": [],
           "similarity_to_centroid": 0.886361,
-          "topic_id": "topic:machine-made-vs-handmade"
+          "topic_id": "topic:handmade-machine-made-vs"
         },
         {
           "episode_ids": [
             "ep-28614332add8c2ae"
           ],
-          "label": "machine vs hand built",
+          "label": "machine vs hand-built",
           "news_item_ids": [],
           "similarity_to_centroid": 0.929908,
-          "topic_id": "topic:machine-vs-hand-built"
+          "topic_id": "topic:built-hand-machine-vs"
         },
         {
           "episode_ids": [
@@ -3441,10 +3425,10 @@
             "ep-db8f44d2e07a22bd",
             "ep-e2231244311ca964"
           ],
-          "label": "machine vs hand built trails",
+          "label": "machine vs hand-built trails",
           "news_item_ids": [],
           "similarity_to_centroid": 0.839839,
-          "topic_id": "topic:machine-vs-hand-built-trails"
+          "topic_id": "topic:built-hand-machine-trail-vs"
         }
       ],
       "news_members": []
@@ -3462,7 +3446,7 @@
           "label": "macro as risk management",
           "news_item_ids": [],
           "similarity_to_centroid": 0.865524,
-          "topic_id": "topic:macro-as-risk-management"
+          "topic_id": "topic:as-macro-management-risk"
         },
         {
           "episode_ids": [
@@ -3471,7 +3455,7 @@
           "label": "macro forecasting",
           "news_item_ids": [],
           "similarity_to_centroid": 0.796455,
-          "topic_id": "topic:macro-forecasting"
+          "topic_id": "topic:forecasting-macro"
         },
         {
           "episode_ids": [
@@ -3489,7 +3473,7 @@
           "label": "macro policy tools",
           "news_item_ids": [],
           "similarity_to_centroid": 0.86112,
-          "topic_id": "topic:macro-policy-tools"
+          "topic_id": "topic:macro-policy-tool"
         }
       ],
       "news_members": []
@@ -3534,7 +3518,7 @@
           "label": "voice reliability",
           "news_item_ids": [],
           "similarity_to_centroid": 0.76255,
-          "topic_id": "topic:voice-reliability"
+          "topic_id": "topic:reliability-voice"
         }
       ],
       "news_members": []
@@ -3562,14 +3546,14 @@
           "label": "rebuilding from scratch",
           "news_item_ids": [],
           "similarity_to_centroid": 0.90493,
-          "topic_id": "topic:rebuilding-from-scratch"
+          "topic_id": "topic:from-rebuilding-scratch"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "structural angle",
-      "cil_alias_target_topic_id": "topic:structural-angle",
+      "cil_alias_target_topic_id": "topic:angle-structural",
       "graph_compound_parent_id": "tc:structural-angle",
       "member_count": 2,
       "members": [
@@ -3583,7 +3567,7 @@
           "label": "operational angle",
           "news_item_ids": [],
           "similarity_to_centroid": 0.895106,
-          "topic_id": "topic:operational-angle"
+          "topic_id": "topic:angle-operational"
         },
         {
           "episode_ids": [
@@ -3592,7 +3576,7 @@
           "label": "structural angle",
           "news_item_ids": [],
           "similarity_to_centroid": 0.895107,
-          "topic_id": "topic:structural-angle"
+          "topic_id": "topic:angle-structural"
         }
       ],
       "news_members": []
@@ -3637,7 +3621,7 @@
           "label": "transcription robustness",
           "news_item_ids": [],
           "similarity_to_centroid": 0.698506,
-          "topic_id": "topic:transcription-robustness"
+          "topic_id": "topic:robustness-transcription"
         }
       ],
       "news_members": []
@@ -3671,7 +3655,7 @@
     },
     {
       "canonical_label": "platform integration",
-      "cil_alias_target_topic_id": "topic:platform-integration",
+      "cil_alias_target_topic_id": "topic:integration-platform",
       "graph_compound_parent_id": "tc:platform-integration",
       "member_count": 4,
       "members": [
@@ -3682,7 +3666,7 @@
           "label": "platform adoption",
           "news_item_ids": [],
           "similarity_to_centroid": 0.840821,
-          "topic_id": "topic:platform-adoption"
+          "topic_id": "topic:adoption-platform"
         },
         {
           "episode_ids": [
@@ -3693,17 +3677,17 @@
           "label": "platform integration",
           "news_item_ids": [],
           "similarity_to_centroid": 0.845554,
-          "topic_id": "topic:platform-integration"
+          "topic_id": "topic:integration-platform"
         },
         {
           "episode_ids": [
             "ep-f4b940a095192621",
             "ep-febd9a8f53bf3a3a"
           ],
-          "label": "platform specific patterns",
+          "label": "platform-specific patterns",
           "news_item_ids": [],
           "similarity_to_centroid": 0.780122,
-          "topic_id": "topic:platform-specific-patterns"
+          "topic_id": "topic:pattern-platform-specific"
         },
         {
           "episode_ids": [
@@ -3712,22 +3696,24 @@
           "label": "platforms in policy analysis",
           "news_item_ids": [],
           "similarity_to_centroid": 0.783576,
-          "topic_id": "topic:platforms-in-policy-analysis"
+          "topic_id": "topic:analysi-platform-policy"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "tooling impact",
-      "cil_alias_target_topic_id": "topic:tooling-impact",
+      "cil_alias_target_topic_id": "topic:impact-tooling",
       "graph_compound_parent_id": "tc:tooling-impact",
-      "member_count": 13,
+      "member_count": 11,
       "members": [
         {
           "episode_ids": [
-            "ep-a89e6a42509c9af0"
+            "ep-9b36e2e3b959298d",
+            "ep-a89e6a42509c9af0",
+            "ep-db8f44d2e07a22bd"
           ],
-          "label": "platform tooling",
+          "label": "tooling platforms",
           "news_item_ids": [],
           "similarity_to_centroid": 0.71116,
           "topic_id": "topic:platform-tooling"
@@ -3739,7 +3725,7 @@
           "label": "tool adoption",
           "news_item_ids": [],
           "similarity_to_centroid": 0.751195,
-          "topic_id": "topic:tool-adoption"
+          "topic_id": "topic:adoption-tool"
         },
         {
           "episode_ids": [
@@ -3748,7 +3734,7 @@
           "label": "tool integration",
           "news_item_ids": [],
           "similarity_to_centroid": 0.745477,
-          "topic_id": "topic:tool-integration"
+          "topic_id": "topic:integration-tool"
         },
         {
           "episode_ids": [
@@ -3757,7 +3743,7 @@
           "label": "tool selection",
           "news_item_ids": [],
           "similarity_to_centroid": 0.822105,
-          "topic_id": "topic:tool-selection"
+          "topic_id": "topic:selection-tool"
         },
         {
           "episode_ids": [
@@ -3766,7 +3752,7 @@
           "label": "tooling access",
           "news_item_ids": [],
           "similarity_to_centroid": 0.839981,
-          "topic_id": "topic:tooling-access"
+          "topic_id": "topic:access-tooling"
         },
         {
           "episode_ids": [
@@ -3775,25 +3761,17 @@
           "label": "tooling class differences",
           "news_item_ids": [],
           "similarity_to_centroid": 0.699005,
-          "topic_id": "topic:tooling-class-differences"
+          "topic_id": "topic:class-difference-tooling"
         },
         {
           "episode_ids": [
+            "ep-9f97daef33906cf6",
             "ep-efc13989b676df9d"
-          ],
-          "label": "tooling failure mode",
-          "news_item_ids": [],
-          "similarity_to_centroid": 0.729675,
-          "topic_id": "topic:tooling-failure-mode"
-        },
-        {
-          "episode_ids": [
-            "ep-9f97daef33906cf6"
           ],
           "label": "tooling failure modes",
           "news_item_ids": [],
-          "similarity_to_centroid": 0.781073,
-          "topic_id": "topic:tooling-failure-modes"
+          "similarity_to_centroid": 0.729675,
+          "topic_id": "topic:failure-mode-tooling"
         },
         {
           "episode_ids": [
@@ -3802,7 +3780,7 @@
           "label": "tooling impact",
           "news_item_ids": [],
           "similarity_to_centroid": 0.847447,
-          "topic_id": "topic:tooling-impact"
+          "topic_id": "topic:impact-tooling"
         },
         {
           "episode_ids": [
@@ -3811,17 +3789,7 @@
           "label": "tooling impact on reliability",
           "news_item_ids": [],
           "similarity_to_centroid": 0.800084,
-          "topic_id": "topic:tooling-impact-on-reliability"
-        },
-        {
-          "episode_ids": [
-            "ep-9b36e2e3b959298d",
-            "ep-db8f44d2e07a22bd"
-          ],
-          "label": "tooling platforms",
-          "news_item_ids": [],
-          "similarity_to_centroid": 0.814665,
-          "topic_id": "topic:tooling-platforms"
+          "topic_id": "topic:impact-reliability-tooling"
         },
         {
           "episode_ids": [
@@ -3830,7 +3798,7 @@
           "label": "tooling replacement",
           "news_item_ids": [],
           "similarity_to_centroid": 0.829473,
-          "topic_id": "topic:tooling-replacement"
+          "topic_id": "topic:replacement-tooling"
         },
         {
           "episode_ids": [
@@ -3846,7 +3814,7 @@
     },
     {
       "canonical_label": "regime change positioning",
-      "cil_alias_target_topic_id": "topic:regime-change-positioning",
+      "cil_alias_target_topic_id": "topic:change-positioning-regime",
       "graph_compound_parent_id": "tc:regime-change-positioning",
       "member_count": 2,
       "members": [
@@ -3857,7 +3825,7 @@
           "label": "regime change positioning",
           "news_item_ids": [],
           "similarity_to_centroid": 0.924365,
-          "topic_id": "topic:regime-change-positioning"
+          "topic_id": "topic:change-positioning-regime"
         },
         {
           "episode_ids": [
@@ -3866,59 +3834,51 @@
           "label": "regime change risk",
           "news_item_ids": [],
           "similarity_to_centroid": 0.924365,
-          "topic_id": "topic:regime-change-risk"
+          "topic_id": "topic:change-regime-risk"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "second order effects",
-      "cil_alias_target_topic_id": "topic:second-order-effects",
+      "cil_alias_target_topic_id": "topic:effect-order-second",
       "graph_compound_parent_id": "tc:second-order-effects",
-      "member_count": 3,
+      "member_count": 2,
       "members": [
         {
           "episode_ids": [
-            "ep-1979e93514355ea6",
-            "ep-64ef09a7ee543045",
-            "ep-a1342cd495b1165b",
-            "ep-a89e6a42509c9af0",
-            "ep-efc13989b676df9d",
-            "ep-fb2bb5f0f4044f1d"
-          ],
-          "label": "second order effect",
-          "news_item_ids": [],
-          "similarity_to_centroid": 0.947924,
-          "topic_id": "topic:second-order-effect"
-        },
-        {
-          "episode_ids": [
             "ep-034d8bc4204034df",
+            "ep-1979e93514355ea6",
             "ep-1abf911df5bea2c3",
             "ep-1e526e495918fb27",
             "ep-28614332add8c2ae",
             "ep-3158b8ff3e943b1e",
             "ep-60d667843dc40fca",
+            "ep-64ef09a7ee543045",
             "ep-7072d2e85dcd5233",
             "ep-7ccfb108302b3faa",
             "ep-8aa4d883afa10fa4",
             "ep-8dce4ec000757097",
             "ep-9b36e2e3b959298d",
             "ep-a0a7f86b34a4de26",
+            "ep-a1342cd495b1165b",
             "ep-a341174daaf88193",
             "ep-a884b153355070f0",
+            "ep-a89e6a42509c9af0",
             "ep-b3570c1ceb5eca41",
             "ep-bccfce5798a83a6e",
             "ep-c0ab3bfb1ebdab6d",
             "ep-ca65ab78f4c50f2a",
             "ep-d8cc458a5f0049a8",
             "ep-db8f44d2e07a22bd",
-            "ep-e2231244311ca964"
+            "ep-e2231244311ca964",
+            "ep-efc13989b676df9d",
+            "ep-fb2bb5f0f4044f1d"
           ],
-          "label": "second order effects",
+          "label": "second-order effects",
           "news_item_ids": [],
-          "similarity_to_centroid": 0.962839,
-          "topic_id": "topic:second-order-effects"
+          "similarity_to_centroid": 0.947924,
+          "topic_id": "topic:effect-order-second"
         },
         {
           "episode_ids": [
@@ -3927,14 +3887,14 @@
           "label": "secondary effects",
           "news_item_ids": [],
           "similarity_to_centroid": 0.846358,
-          "topic_id": "topic:secondary-effects"
+          "topic_id": "topic:effect-secondary"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "suspension service intervals",
-      "cil_alias_target_topic_id": "topic:suspension-service-intervals",
+      "cil_alias_target_topic_id": "topic:interval-service-suspension",
       "graph_compound_parent_id": "tc:suspension-service-intervals",
       "member_count": 5,
       "members": [
@@ -3945,7 +3905,7 @@
           "label": "service intervals",
           "news_item_ids": [],
           "similarity_to_centroid": 0.585659,
-          "topic_id": "topic:service-intervals"
+          "topic_id": "topic:interval-service"
         },
         {
           "episode_ids": [
@@ -3955,7 +3915,7 @@
           "label": "suspension adjustment",
           "news_item_ids": [],
           "similarity_to_centroid": 0.763699,
-          "topic_id": "topic:suspension-adjustment"
+          "topic_id": "topic:adjustment-suspension"
         },
         {
           "episode_ids": [
@@ -3964,7 +3924,7 @@
           "label": "suspension service",
           "news_item_ids": [],
           "similarity_to_centroid": 0.886018,
-          "topic_id": "topic:suspension-service"
+          "topic_id": "topic:service-suspension"
         },
         {
           "episode_ids": [
@@ -3974,7 +3934,7 @@
           "label": "suspension service intervals",
           "news_item_ids": [],
           "similarity_to_centroid": 0.920018,
-          "topic_id": "topic:suspension-service-intervals"
+          "topic_id": "topic:interval-service-suspension"
         },
         {
           "episode_ids": [
@@ -3991,7 +3951,7 @@
     },
     {
       "canonical_label": "shimano component use",
-      "cil_alias_target_topic_id": "topic:shimano-component-use",
+      "cil_alias_target_topic_id": "topic:component-shimano-use",
       "graph_compound_parent_id": "tc:shimano-component-use",
       "member_count": 2,
       "members": [
@@ -4002,7 +3962,7 @@
           "label": "shimano component use",
           "news_item_ids": [],
           "similarity_to_centroid": 0.969665,
-          "topic_id": "topic:shimano-component-use"
+          "topic_id": "topic:component-shimano-use"
         },
         {
           "episode_ids": [
@@ -4012,14 +3972,14 @@
           "label": "shimano components",
           "news_item_ids": [],
           "similarity_to_centroid": 0.969665,
-          "topic_id": "topic:shimano-components"
+          "topic_id": "topic:component-shimano"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "white balance correction",
-      "cil_alias_target_topic_id": "topic:white-balance-correction",
+      "cil_alias_target_topic_id": "topic:balance-correction-white",
       "graph_compound_parent_id": "tc:white-balance-correction",
       "member_count": 2,
       "members": [
@@ -4027,10 +3987,10 @@
           "episode_ids": [
             "ep-bccfce5798a83a6e"
           ],
-          "label": "small value tilt",
+          "label": "small-value tilt",
           "news_item_ids": [],
           "similarity_to_centroid": 0.826507,
-          "topic_id": "topic:small-value-tilt"
+          "topic_id": "topic:small-tilt-value"
         },
         {
           "episode_ids": [
@@ -4039,14 +3999,14 @@
           "label": "white balance correction",
           "news_item_ids": [],
           "similarity_to_centroid": 0.826507,
-          "topic_id": "topic:white-balance-correction"
+          "topic_id": "topic:balance-correction-white"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "team structure",
-      "cil_alias_target_topic_id": "topic:team-structure",
+      "cil_alias_target_topic_id": "topic:structure-team",
       "graph_compound_parent_id": "tc:team-structure",
       "member_count": 7,
       "members": [
@@ -4057,7 +4017,7 @@
           "label": "substack teams",
           "news_item_ids": [],
           "similarity_to_centroid": 0.651073,
-          "topic_id": "topic:substack-teams"
+          "topic_id": "topic:substack-team"
         },
         {
           "episode_ids": [
@@ -4067,7 +4027,7 @@
           "label": "team consistency",
           "news_item_ids": [],
           "similarity_to_centroid": 0.860894,
-          "topic_id": "topic:team-consistency"
+          "topic_id": "topic:consistency-team"
         },
         {
           "episode_ids": [
@@ -4076,7 +4036,7 @@
           "label": "team coordination",
           "news_item_ids": [],
           "similarity_to_centroid": 0.867938,
-          "topic_id": "topic:team-coordination"
+          "topic_id": "topic:coordination-team"
         },
         {
           "episode_ids": [
@@ -4085,7 +4045,7 @@
           "label": "team performance consistency",
           "news_item_ids": [],
           "similarity_to_centroid": 0.855114,
-          "topic_id": "topic:team-performance-consistency"
+          "topic_id": "topic:consistency-performance-team"
         },
         {
           "episode_ids": [
@@ -4095,7 +4055,7 @@
           "label": "team performance patterns",
           "news_item_ids": [],
           "similarity_to_centroid": 0.829976,
-          "topic_id": "topic:team-performance-patterns"
+          "topic_id": "topic:pattern-performance-team"
         },
         {
           "episode_ids": [
@@ -4104,7 +4064,7 @@
           "label": "team strategy",
           "news_item_ids": [],
           "similarity_to_centroid": 0.865179,
-          "topic_id": "topic:team-strategy"
+          "topic_id": "topic:strategy-team"
         },
         {
           "episode_ids": [
@@ -4113,7 +4073,7 @@
           "label": "team structure",
           "news_item_ids": [],
           "similarity_to_centroid": 0.88613,
-          "topic_id": "topic:team-structure"
+          "topic_id": "topic:structure-team"
         }
       ],
       "news_members": []
@@ -4142,7 +4102,7 @@
           "label": "sustainability discipline",
           "news_item_ids": [],
           "similarity_to_centroid": 0.921743,
-          "topic_id": "topic:sustainability-discipline"
+          "topic_id": "topic:discipline-sustainability"
         },
         {
           "episode_ids": [
@@ -4151,14 +4111,14 @@
           "label": "sustainability interventions",
           "news_item_ids": [],
           "similarity_to_centroid": 0.89871,
-          "topic_id": "topic:sustainability-interventions"
+          "topic_id": "topic:intervention-sustainability"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "tire pressure selection",
-      "cil_alias_target_topic_id": "topic:tire-pressure-selection",
+      "cil_alias_target_topic_id": "topic:pressure-selection-tire",
       "graph_compound_parent_id": "tc:tire-pressure-selection",
       "member_count": 2,
       "members": [
@@ -4169,7 +4129,7 @@
           "label": "tire pressure importance",
           "news_item_ids": [],
           "similarity_to_centroid": 0.945172,
-          "topic_id": "topic:tire-pressure-importance"
+          "topic_id": "topic:importance-pressure-tire"
         },
         {
           "episode_ids": [
@@ -4183,14 +4143,14 @@
           "label": "tire pressure selection",
           "news_item_ids": [],
           "similarity_to_centroid": 0.945172,
-          "topic_id": "topic:tire-pressure-selection"
+          "topic_id": "topic:pressure-selection-tire"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "trade off transparency",
-      "cil_alias_target_topic_id": "topic:trade-off-transparency",
+      "cil_alias_target_topic_id": "topic:off-trade-transparency",
       "graph_compound_parent_id": "tc:trade-off-transparency",
       "member_count": 2,
       "members": [
@@ -4198,10 +4158,10 @@
           "episode_ids": [
             "ep-1e526e495918fb27"
           ],
-          "label": "trade off transparency",
+          "label": "trade-off transparency",
           "news_item_ids": [],
           "similarity_to_centroid": 0.903211,
-          "topic_id": "topic:trade-off-transparency"
+          "topic_id": "topic:off-trade-transparency"
         },
         {
           "episode_ids": [
@@ -4210,17 +4170,17 @@
             "ep-9f97daef33906cf6",
             "ep-a884b153355070f0"
           ],
-          "label": "trade off visibility",
+          "label": "trade-off visibility",
           "news_item_ids": [],
           "similarity_to_centroid": 0.903211,
-          "topic_id": "topic:trade-off-visibility"
+          "topic_id": "topic:off-trade-visibility"
         }
       ],
       "news_members": []
     },
     {
       "canonical_label": "trail durability",
-      "cil_alias_target_topic_id": "topic:trail-durability",
+      "cil_alias_target_topic_id": "topic:durability-trail",
       "graph_compound_parent_id": "tc:trail-durability",
       "member_count": 6,
       "members": [
@@ -4231,7 +4191,7 @@
           "label": "trail benching",
           "news_item_ids": [],
           "similarity_to_centroid": 0.778819,
-          "topic_id": "topic:trail-benching"
+          "topic_id": "topic:benching-trail"
         },
         {
           "episode_ids": [
@@ -4245,7 +4205,7 @@
           "label": "trail building",
           "news_item_ids": [],
           "similarity_to_centroid": 0.801352,
-          "topic_id": "topic:trail-building"
+          "topic_id": "topic:building-trail"
         },
         {
           "episode_ids": [
@@ -4254,7 +4214,7 @@
           "label": "trail durability",
           "news_item_ids": [],
           "similarity_to_centroid": 0.864468,
-          "topic_id": "topic:trail-durability"
+          "topic_id": "topic:durability-trail"
         },
         {
           "episode_ids": [
@@ -4263,7 +4223,7 @@
           "label": "trail failure mode",
           "news_item_ids": [],
           "similarity_to_centroid": 0.794061,
-          "topic_id": "topic:trail-failure-mode"
+          "topic_id": "topic:failure-mode-trail"
         },
         {
           "episode_ids": [
@@ -4272,7 +4232,7 @@
           "label": "trail longevity",
           "news_item_ids": [],
           "similarity_to_centroid": 0.82944,
-          "topic_id": "topic:trail-longevity"
+          "topic_id": "topic:longevity-trail"
         },
         {
           "episode_ids": [
@@ -4281,7 +4241,7 @@
           "label": "trail run as a system",
           "news_item_ids": [],
           "similarity_to_centroid": 0.800291,
-          "topic_id": "topic:trail-run-as-a-system"
+          "topic_id": "topic:as-run-system-trail"
         }
       ],
       "news_members": []
@@ -4294,5 +4254,5 @@
   "schema_version": "3",
   "singletons": 32,
   "threshold": 0.35,
-  "topic_count": 401
+  "topic_count": 396
 }

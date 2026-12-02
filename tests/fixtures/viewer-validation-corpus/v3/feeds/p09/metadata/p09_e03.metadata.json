@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "labor markets",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:labor-markets"
+      "topic_id": "topic:labor-market"
     },
     {
       "in_topic_cluster": true,
@@ -80,12 +80,12 @@
     "title": "The Long View: Biohacking \u2014 Episode 3 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:labor-markets",
-    "topic:risk-management",
-    "topic:systems-thinking",
+    "topic:labor-market",
+    "topic:management-risk",
+    "topic:system-thinking",
     "topic:technology",
     "topic:health",
-    "topic:business-markets"
+    "topic:business-market"
   ],
   "summary_bullets": [
     "Today we're talking about labor markets, and I'm joined by Skanda Amarnath, returning macro economist.",

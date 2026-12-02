@@ -1,7 +1,7 @@
 {
   "edges": [
     {
-      "from": "topic:engineering-communication",
+      "from": "topic:communication-engineering",
       "to": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
       "type": "MENTIONS"
     },
@@ -11,12 +11,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:incident-postmortems",
+      "from": "topic:incident-postmortem",
       "to": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
       "type": "MENTIONS"
     },
@@ -45,7 +45,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:engineering-communication",
+      "id": "topic:communication-engineering",
       "properties": {
         "label": "engineering communication",
         "slug": "engineering-communication"
@@ -61,7 +61,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:incident-postmortems",
+      "id": "topic:incident-postmortem",
       "properties": {
         "label": "incident postmortems",
         "slug": "incident-postmortems"
@@ -69,7 +69,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"

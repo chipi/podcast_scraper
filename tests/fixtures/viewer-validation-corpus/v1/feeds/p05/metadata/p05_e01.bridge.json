@@ -3,15 +3,15 @@
   "identities": [
     {
       "display_name": "Science & research",
-      "id": "topic:science-research"
+      "id": "topic:research-science"
     },
     {
       "display_name": "without the",
-      "id": "topic:without-the"
+      "id": "topic:without"
     },
     {
       "display_name": "welcome back to",
-      "id": "topic:welcome-back-to"
+      "id": "topic:back-welcome"
     }
   ],
   "schema_version": "1"

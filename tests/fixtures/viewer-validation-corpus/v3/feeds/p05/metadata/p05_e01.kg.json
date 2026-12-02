@@ -11,7 +11,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
       "type": "MENTIONS"
     },
@@ -21,7 +21,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:science-research",
+      "from": "topic:research-science",
       "to": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
       "type": "MENTIONS"
     }
@@ -61,7 +61,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -77,7 +77,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"

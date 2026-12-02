@@ -3,13 +3,13 @@
   "clusters": [
     {
       "canonical_label": "Outdoor Activities",
-      "canonical_topic_id": "topic:outdoor-activities",
-      "cil_alias_target_topic_id": "topic:outdoor-activities",
+      "canonical_topic_id": "topic:activity-outdoor",
+      "cil_alias_target_topic_id": "topic:activity-outdoor",
       "graph_compound_parent_id": "tc:outdoor-activities-cluster",
       "member_count": 1,
       "members": [
         {
-          "topic_id": "topic:outdoor-activities"
+          "topic_id": "topic:activity-outdoor"
         }
       ]
     },

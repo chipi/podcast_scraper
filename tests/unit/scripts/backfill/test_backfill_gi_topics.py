@@ -61,7 +61,8 @@ class TestKgCanonicalTopicLabels:
 
 class TestRewriteGiTopics:
     def test_rewrites_labels_and_ids_and_edges(self):
-        # Old GI had ugly bullet-slugs; KG has clean canonical topics.
+        # Old GI had ugly bullet-slugs; KG has clean canonical topics. Ids are the one topic mint
+        # (CADR-003), so "Prediction markets" is topic:market-prediction.
         gi = _gi_with_topics(
             [
                 ("topic:the-long-bullet-slug-that-used-to-live-here", "Long bullet summary text"),
@@ -72,22 +73,22 @@ class TestRewriteGiTopics:
 
         topic_nodes = [n for n in new_gi["nodes"] if n["type"] == "Topic"]
         assert len(topic_nodes) == 1
-        assert topic_nodes[0]["id"] == "topic:prediction-markets"
+        assert topic_nodes[0]["id"] == "topic:market-prediction"
         assert topic_nodes[0]["properties"]["label"] == "Prediction markets"
 
         # Edges pointing at the old id are rewritten to the new id.
         about = [e for e in new_gi["edges"] if e["type"] == "ABOUT"][0]
-        assert about["to"] == "topic:prediction-markets"
+        assert about["to"] == "topic:market-prediction"
         mentions = [e for e in new_gi["edges"] if e["type"] == "MENTIONS"][0]
-        assert mentions["from"] == "topic:prediction-markets"
+        assert mentions["from"] == "topic:market-prediction"
 
     def test_no_change_when_already_canonical(self):
-        gi = _gi_with_topics([("topic:prediction-markets", "Prediction markets")])
+        gi = _gi_with_topics([("topic:market-prediction", "Prediction markets")])
         new_gi, changes = rewrite_gi_topics(gi, ["Prediction markets"])
         assert changes == 0
         # Artifact shape preserved.
         topic_nodes = [n for n in new_gi["nodes"] if n["type"] == "Topic"]
-        assert topic_nodes[0]["id"] == "topic:prediction-markets"
+        assert topic_nodes[0]["id"] == "topic:market-prediction"
 
     def test_mismatched_lengths_partial_rewrite(self):
         # GI has 2 topics, KG has only 1 — first topic gets KG canonical,
@@ -103,9 +104,9 @@ class TestRewriteGiTopics:
         labels = [n["properties"]["label"] for n in topic_nodes]
         assert labels == ["Prediction markets", "Second bullet kept"]
         ids = [n["id"] for n in topic_nodes]
-        assert ids[0] == "topic:prediction-markets"
+        assert ids[0] == "topic:market-prediction"
         # Second topic keeps its own label but gets re-slugged to canonical form
-        assert ids[1] == "topic:second-bullet-kept"
+        assert ids[1] == "topic:bullet-kept-second"
         assert changes == 2
 
     def test_empty_gi_returns_unchanged(self):

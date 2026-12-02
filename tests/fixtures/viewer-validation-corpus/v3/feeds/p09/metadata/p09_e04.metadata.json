@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "risk management",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:risk-management"
+      "topic_id": "topic:management-risk"
     },
     {
       "in_topic_cluster": true,
@@ -80,12 +80,12 @@
     "title": "The Long View: Biohacking \u2014 Episode 4 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:risk-management",
-    "topic:systems-thinking",
+    "topic:management-risk",
+    "topic:system-thinking",
     "topic:reliability",
     "topic:technology",
     "topic:health",
-    "topic:science-research"
+    "topic:research-science"
   ],
   "summary_bullets": [
     "# Cross-Show \u2014 Episode\n## Risk Is a Systems Property\nHost: Sam\nGuest: Dr.",

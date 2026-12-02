@@ -8,11 +8,12 @@ counting fake embedder, and asserts what was embedded (compute) and what is stor
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 from typing import Any, Iterator, List, Sequence
 
 import pytest
-from sqlalchemy import create_engine, delete, select, update
+from sqlalchemy import create_engine, delete, insert, select, update
 from sqlalchemy.engine import Engine
 
 pytestmark = [pytest.mark.integration]
@@ -22,10 +23,12 @@ pytest.importorskip("lancedb")
 from podcast_scraper.db.importers.corpus_items import import_corpus  # noqa: E402
 from podcast_scraper.db.schema import (  # noqa: E402
     content_items,
+    corpus_meta,
     corpus_metadata,
     corpus_revision,
     documents,
     embeddings,
+    entities,
     index_fingerprints,
     search_chunks,
     segments,
@@ -405,7 +408,7 @@ def test_the_storylines_vectors_are_live_and_kept_while_their_rows_are_unchanged
         ("storyline:a", "Rates arc", {"doc_type": "storyline", "text": "Rates arc"}),
         ("storyline:b", "Tariffs arc", {"doc_type": "storyline", "text": "Tariffs arc"}),
     ]
-    monkeypatch.setattr(two_tier_rows, "storyline_index_rows", lambda _root: list(rows))
+    monkeypatch.setattr(two_tier_rows, "storyline_index_rows", lambda _conn: list(rows))
     embed = _Embed()
     _build(engine, root, lance, embed)
     stored = {(k, o) for k, o in _vectors(engine) if k == "storyline"}
@@ -417,6 +420,41 @@ def test_the_storylines_vectors_are_live_and_kept_while_their_rows_are_unchanged
     assert {(k, o) for k, o in _vectors(engine) if k == "storyline"} == {
         ("storyline", "storyline:a")
     }
+
+
+def test_the_storylines_are_built_from_the_published_cluster_build_with_the_corpus_dir_empty(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """Plan row 22, item 1: the storyline rows come from the published cluster build
+    (``intents.clusters_of_kind``), not ``enrichments/topic_theme_clusters.json``: the build runs
+    with the corpus dir gone."""
+    import shutil
+
+    from podcast_scraper.db.importers.corpus_groupings import publish_groupings
+    from tests.unit.podcast_scraper.db.test_db_import_enrich import _groupings
+    from tests.unit.podcast_scraper.db.test_db_intents import _typed
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    with engine.begin() as c:
+        _typed(c, "topic:ai", "topic", "artificial intelligence")
+        _typed(c, "topic:ml", "topic", "machine learning")
+        _groupings(root)
+        assert publish_groupings(c, root).build_id is not None
+    shutil.rmtree(root)
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    backend = LanceDBBackend(str(lance), embed_dim=_DIM)
+    aux = backend._open_if_exists("aux")
+    assert aux is not None
+    found = {
+        r["id"]: r["text"]
+        for r in aux.search().where("doc_type = 'storyline'").limit(100).to_list()
+    }
+    assert found == {
+        "storyline:thc:machines": "machines thinking machines artificial intelligence machine learning"
+    }
+    assert ("storyline", "storyline:thc:machines") in _vectors(engine)
 
 
 def test_the_walk_logs_its_key_set_size_and_peak_rss_for_the_rehearsal(
@@ -753,3 +791,212 @@ def test_a_corpus_with_no_gi_rows_builds_with_no_hook(engine: Engine, tmp_path: 
     _corpus(engine, root)
     with _with_hooks():
         assert _build(engine, root, lance, _Embed()).episodes == 2
+
+
+def _chunks(engine: Engine) -> list:
+    columns = ("natural_id", "start_seq", "start_offset", "end_seq", "end_offset", "speakers")
+    with engine.connect() as c:
+        return sorted(tuple(r) for r in c.execute(select(*(search_chunks.c[k] for k in columns))))
+
+
+def test_the_build_writes_every_items_search_chunks_as_the_file_walk_cuts_them(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """Plan row 22, H1: the rows build writes each walked item's ``search_chunks``, so a corpus
+    served from rows has a row for every transcript chunk it indexes; the same rows the file
+    walk (``import_search_chunks``) writes. An item whose chunks were lost while its documents
+    did not change (skipped by its fingerprint) has them written again."""
+    from podcast_scraper.search.two_tier_indexer import import_search_chunks
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    with engine.connect() as c:
+        with c.begin() as tx:
+            import_search_chunks(c, root)
+            files = sorted(
+                tuple(r)
+                for r in c.execute(
+                    select(
+                        *(
+                            search_chunks.c[k]
+                            for k in (
+                                "natural_id",
+                                "start_seq",
+                                "start_offset",
+                                "end_seq",
+                                "end_offset",
+                                "speakers",
+                            )
+                        )
+                    )
+                )
+            )
+            tx.rollback()
+    assert files and _chunks(engine) == []
+    _build(engine, root, lance, _Embed())
+    assert _chunks(engine) == files
+    indexed = _ids(lance, "segment", "ep-1") | _ids(lance, "segment", "ep-2")
+    assert indexed == {r[0] for r in files}
+
+    with engine.begin() as c:
+        c.execute(delete(search_chunks).where(search_chunks.c.item_id == _item_id(engine, "ep-1")))
+    again = _build(engine, root, lance, _Embed())
+    assert again.episodes_skipped_unchanged == 2
+    assert _chunks(engine) == files
+
+
+def _interest(engine: Engine) -> Any:
+    with engine.connect() as c:
+        return c.execute(
+            select(corpus_meta.c.value).where(corpus_meta.c.key == "interest_index")
+        ).scalar_one_or_none()
+
+
+def _revision(engine: Engine) -> int:
+    with engine.connect() as c:
+        return int(c.execute(select(corpus_revision.c.revision)).scalar_one())
+
+
+def test_the_build_stores_the_interest_index_the_file_build_writes_by_canonical_id(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """Plan row 22 (database, 2026-12-01): ``corpus_meta.interest_index`` had no rows-era writer,
+    so the value import-corpus copied once went stale (keys a rename moved). The rows build
+    stores the map the file build writes for the same corpus, its keys the canonical ids, and
+    replaces whatever was stored; the revision moves only when the value does."""
+    from podcast_scraper.search.corpus_scope import episode_root_from_metadata_path
+    from podcast_scraper.search.indexer import _collect_docs_for_episode
+    from podcast_scraper.search.interest_index import build_interest_index
+    from tests.unit.podcast_scraper.search.test_rows_source import _kg
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    trails = {"id": "topic:trails", "type": "Topic", "properties": {"label": "Trails"}}
+    for n, person in ((1, "person:ann"), (2, "person:ann-b")):
+        node = {"id": person, "type": "Person", "properties": {"name": "Ann"}}
+        _write(
+            root,
+            f"000{n} - Episode {n}",
+            _full_doc(episode_id=f"ep-{n}", guid=f"guid-{n}", title=f"Episode {n}"),
+            body=_transcript(),
+            kg=_kg(f"ep-{n}", [trails, node]),
+        )
+    with engine.begin() as c:
+        import_corpus(c, root, registry=_REGISTRY)
+        c.execute(
+            update(entities)
+            .where(entities.c.natural_id == "person:ann-b")
+            .values(
+                canonical_id=select(entities.c.entity_id)
+                .where(entities.c.natural_id == "person:ann")
+                .scalar_subquery()
+            )
+        )
+        c.execute(insert(corpus_meta).values(key="interest_index", value={"person:gone": ["x"]}))
+
+    metas: dict = {}
+    for path in sorted(root.glob("feeds/*/*/metadata/*.metadata.json")):
+        for doc_id, _t, meta in _collect_docs_for_episode(
+            episode_root_from_metadata_path(path),
+            path,
+            json.loads(path.read_text(encoding="utf-8")),
+            target_tokens=DEFAULT_TARGET_TOKENS,
+            overlap_tokens=DEFAULT_OVERLAP_TOKENS,
+            metadata_relative_path=path.relative_to(root).as_posix(),
+        ):
+            canonical = {"person:ann-b": "person:ann"}.get(str(meta.get("source_id")))
+            metas[doc_id] = {**meta, "source_id": canonical} if canonical else meta
+    expected = build_interest_index(metas)
+    assert set(expected) == {"person:ann", "topic:trails"}
+    assert all(len(paths) == 2 for paths in expected.values())
+
+    _build(engine, root, lance, _Embed(), limit_episodes=1)
+    assert _interest(engine) == {"person:gone": ["x"]}
+    before = _revision(engine)
+    _build(engine, root, lance, _Embed())
+    assert _interest(engine) == expected
+    assert _revision(engine) == before + 1
+    _build(engine, root, lance, _Embed())
+    assert _revision(engine) == before + 1
+
+
+def test_a_topic_0066_re_ids_moves_its_index_rows_and_interest_key_with_no_new_embedding(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """CADR-003 decision 11 step 3 and decision 13.3. 0066 leaves the old KG id as an alias row of
+    the new topic and copies each ``<item>#topic:<old>`` vector to ``<item>#topic:<new>`` (insert
+    only, database's ruling). The next rows build then names the topic by its new id in the index
+    and in ``corpus_meta.interest_index``, embeds nothing, and its sweep drops the old keys."""
+    from tests.unit.podcast_scraper.search.test_rows_source import _kg
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    old = {"id": "topic:trails-old", "type": "Topic", "properties": {"label": "Trails"}}
+    for n in (1, 2):
+        _write(
+            root,
+            f"000{n} - Episode {n}",
+            _full_doc(episode_id=f"ep-{n}", guid=f"guid-{n}", title=f"Episode {n}"),
+            body=_transcript(),
+            kg=_kg(f"ep-{n}", [old]),
+        )
+    with engine.begin() as c:
+        import_corpus(c, root, registry=_REGISTRY)
+    _build(engine, root, lance, _Embed())
+    old_keys = {k for k in _vectors(engine) if k[1].endswith("#topic:trails-old")}
+    assert old_keys == {
+        ("kg_topic", "ep-1#topic:trails-old"),
+        ("kg_topic", "ep-2#topic:trails-old"),
+    }
+    assert "topic:trails-old" in (_interest(engine) or {})
+
+    with engine.begin() as c:
+        row = c.execute(select(entities).where(entities.c.natural_id == "topic:trails-old")).one()
+        new_id = c.execute(
+            insert(entities)
+            .values(
+                natural_id="topic:trails",
+                type="topic",
+                label=row.label,
+                normalized_label=row.normalized_label,
+                canonical_id=0,
+            )
+            .returning(entities.c.entity_id)
+        ).scalar_one()
+        c.execute(
+            update(entities).where(entities.c.entity_id == new_id).values(canonical_id=new_id)
+        )
+        c.execute(
+            update(entities)
+            .where(entities.c.entity_id == row.entity_id)
+            .values(canonical_id=new_id)
+        )
+        for kind, object_id in old_keys:
+            stored = c.execute(
+                select(embeddings).where(
+                    embeddings.c.kind == kind, embeddings.c.object_id == object_id
+                )
+            ).one()
+            c.execute(
+                insert(embeddings).values(
+                    kind=kind,
+                    object_id=object_id.replace("#topic:trails-old", "#topic:trails"),
+                    model=stored.model,
+                    text_hash=stored.text_hash,
+                    dims=stored.dims,
+                    vector=stored.vector,
+                )
+            )
+
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    assert embed.texts == []
+    for ep in ("ep-1", "ep-2"):
+        aux = _ids(lance, "aux", ep)
+        assert any(i.endswith(":topic:trails") for i in aux), aux
+        assert not any("topic:trails-old" in i for i in aux), aux
+    assert not any(k[1].endswith("#topic:trails-old") for k in _vectors(engine))
+    assert {("kg_topic", "ep-1#topic:trails"), ("kg_topic", "ep-2#topic:trails")} <= _vectors(
+        engine
+    )
+    interest = _interest(engine)
+    assert "topic:trails" in interest and "topic:trails-old" not in interest
+    assert len(interest["topic:trails"]) == 2

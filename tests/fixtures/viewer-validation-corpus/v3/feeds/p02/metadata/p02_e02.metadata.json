@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "engineering communication",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:engineering-communication"
+      "topic_id": "topic:communication-engineering"
     },
     {
       "in_topic_cluster": true,
@@ -80,10 +80,10 @@
     "title": "Practical Systems \u2014 Episode 2 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:engineering-communication",
+    "topic:communication-engineering",
     "topic:reliability",
-    "topic:incident-postmortems",
-    "topic:risk-management",
+    "topic:incident-postmortem",
+    "topic:management-risk",
     "topic:technology",
     "topic:technology"
   ],

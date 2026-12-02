@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:drivetrain-mechanics",
+      "from": "topic:drivetrain-mechanic",
       "to": "episode:ep-d005b87f4d3b1c0e",
       "type": "MENTIONS"
     },
@@ -12,57 +12,57 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-d005b87f4d3b1c0e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:chain-wear-monitoring",
+      "from": "topic:chain-monitoring-wear",
       "to": "episode:ep-d005b87f4d3b1c0e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:suspension-service-intervals",
+      "from": "topic:interval-service-suspension",
       "to": "episode:ep-d005b87f4d3b1c0e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:creaking-noise-diagnosis",
+      "from": "topic:creaking-diagnosi-noise",
       "to": "episode:ep-d005b87f4d3b1c0e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:drive-mechanism-maintenance",
+      "from": "topic:drive-maintenance-mechanism",
       "to": "episode:ep-d005b87f4d3b1c0e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management-integration",
+      "from": "topic:integration-management-risk",
       "to": "episode:ep-d005b87f4d3b1c0e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:spoke-wrench-process",
+      "from": "topic:process-spoke-wrench",
       "to": "episode:ep-d005b87f4d3b1c0e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:shimano-component-reliability",
+      "from": "topic:component-reliability-shimano",
       "to": "episode:ep-d005b87f4d3b1c0e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:predictable-bike-behavior",
+      "from": "topic:behavior-bike-predictable",
       "to": "episode:ep-d005b87f4d3b1c0e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:maintenance-compromise-awareness",
+      "from": "topic:awareness-compromise-maintenance",
       "to": "episode:ep-d005b87f4d3b1c0e",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:engineering-operations-tools",
+      "from": "topic:engineering-operation-tool",
       "to": "episode:ep-d005b87f4d3b1c0e",
       "type": "MENTIONS"
     }
@@ -87,7 +87,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:drivetrain-mechanics",
+      "id": "topic:drivetrain-mechanic",
       "properties": {
         "label": "drivetrain mechanics",
         "slug": "drivetrain-mechanics"
@@ -103,7 +103,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -111,7 +111,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:chain-wear-monitoring",
+      "id": "topic:chain-monitoring-wear",
       "properties": {
         "label": "chain wear monitoring",
         "slug": "chain-wear-monitoring"
@@ -119,7 +119,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:suspension-service-intervals",
+      "id": "topic:interval-service-suspension",
       "properties": {
         "label": "suspension service intervals",
         "slug": "suspension-service-intervals"
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:creaking-noise-diagnosis",
+      "id": "topic:creaking-diagnosi-noise",
       "properties": {
         "label": "creaking noise diagnosis",
         "slug": "creaking-noise-diagnosis"
@@ -135,7 +135,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:drive-mechanism-maintenance",
+      "id": "topic:drive-maintenance-mechanism",
       "properties": {
         "label": "drive mechanism maintenance",
         "slug": "drive-mechanism-maintenance"
@@ -143,7 +143,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management-integration",
+      "id": "topic:integration-management-risk",
       "properties": {
         "label": "risk management integration",
         "slug": "risk-management-integration"
@@ -151,15 +151,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:spoke-wrench-process",
+      "id": "topic:process-spoke-wrench",
       "properties": {
-        "label": "spoke wrench process",
+        "label": "spoke & wrench process",
         "slug": "spoke-wrench-process"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:shimano-component-reliability",
+      "id": "topic:component-reliability-shimano",
       "properties": {
         "label": "shimano component reliability",
         "slug": "shimano-component-reliability"
@@ -167,7 +167,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:predictable-bike-behavior",
+      "id": "topic:behavior-bike-predictable",
       "properties": {
         "label": "predictable bike behavior",
         "slug": "predictable-bike-behavior"
@@ -175,7 +175,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:maintenance-compromise-awareness",
+      "id": "topic:awareness-compromise-maintenance",
       "properties": {
         "label": "maintenance compromise awareness",
         "slug": "maintenance-compromise-awareness"
@@ -183,7 +183,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:engineering-operations-tools",
+      "id": "topic:engineering-operation-tool",
       "properties": {
         "label": "engineering operations tools",
         "slug": "engineering-operations-tools"

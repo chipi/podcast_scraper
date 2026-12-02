@@ -14,8 +14,9 @@ conversion, with the episode's language from its metadata and no publisher regis
 - every MENTIONS from the ``ContentItem`` to an entity is reversed, as ``kg/pipeline.py`` writes
   it; a MENTIONS edge between any other pair of node types stops the run, naming the file and the
   edge;
-- a Topic node with no ``slug`` gets the one its id was made from (``"topic:" + slug``,
-  ``graph_id_utils.topic_node_id_from_slug``); a Topic id without that prefix stops the run;
+- a Topic node with no ``slug`` gets its label's plain slug (``graph_id_utils.slugify_label``), as
+  ``kg/pipeline.py`` writes it: since CADR-003 the id is word-sorted, so its tail is not the slug.
+  A node with no label takes the id's tail; a Topic id without the ``topic:`` prefix stops the run;
 - the builder's ``topic_source: "extracted"`` marker leaves the KG, which v3 does not let carry it.
   The split it recorded, model-extracted topics against the authored ground truth, is written to
   ``<corpus>/ground_truth/extracted_topics.json`` (each KG file's path without ``.kg.json``, to
@@ -40,6 +41,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from podcast_scraper.db.importers.corpus_kg import ENTITY_NODES
+from podcast_scraper.graph_id_utils import slugify_label
 from podcast_scraper.kg.schema import validate_artifact
 from podcast_scraper.kg.v3_file import to_v3_file
 from podcast_scraper.upgrade.file_rewrite import dump_json
@@ -102,7 +104,8 @@ def rewritten(
                 raise Refused(
                     f"{path}: Topic {node_id} has no slug and no topic: id to take it from"
                 )
-            props["slug"] = node_id[len(TOPIC_PREFIX) :]
+            label = str(props.get("label") or "").strip()
+            props["slug"] = slugify_label(label) if label else node_id[len(TOPIC_PREFIX) :]
     types = _types(out)
     for edge in out.get("edges") or []:
         if edge.get("type") != "MENTIONS":

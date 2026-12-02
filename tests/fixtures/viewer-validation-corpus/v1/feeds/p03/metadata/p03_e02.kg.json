@@ -12,7 +12,7 @@
     },
     {
       "from": "episode:254fe2be-b570-592e-84cd-c22cb9e271e9",
-      "to": "topic:outdoor-activities",
+      "to": "topic:activity-outdoor",
       "type": "RELATES_TO"
     },
     {
@@ -58,7 +58,7 @@
       "type": "Entity"
     },
     {
-      "id": "topic:outdoor-activities",
+      "id": "topic:activity-outdoor",
       "properties": {
         "label": "outdoor activities"
       },

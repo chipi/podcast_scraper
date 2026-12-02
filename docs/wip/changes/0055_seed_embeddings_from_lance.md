@@ -226,6 +226,71 @@ holds it, with the Common pin of that re-gate.
   file migrations (dry rehearsal, 2026-12-01: 5 items differ, exactly the 5 episodes 0054
   renames). That is a separate revision, R4, after Common #126 merges; R3 does not claim it.
 
+**Revision R5 prediction** (plan row 22, public PR `fix/insight-visibility-and-search`; R4 stays
+the re-measure after Common #126). Database asked for it before the push, 2026-12-01.
+
+Dated: 2026-12-01T15:30, measured on podcast_test_rehearsal_dry_1201 against the gate's index
+(`snapshots/gate-0055/extract/corpus/search/lance_index`, built from snapshot-prod-20261129's files),
+code at row 22's head 1573e4e50 against its base a0e400e72. Script: the kg kinds of
+`_served_item_docs`, both versions of `rows_source._kg_rows` on every served podcast item, each
+key classified as the seed classifies it (`/work/closelistening/public/docs/wip/`
+`measure_0055_kg.py` and its output `measure_0055_kg.out`; not committed).
+
+- **The change:** none in 0055's `touches`. Through its import closure (`search/rows_source.py`,
+  `search/two_tier_rows.py`, `db/graph.py`, `db/intents.py`) two things move its documents:
+  - a KG document names the canonical entity (row 22 M1): its id is `kg_<kind>:<scope>:<canonical
+    natural id>`, its embedding key `<item>#<canonical natural id>`, its text the item's own node's
+    (the first member in the KG file's node order). Two members of one group in an item are one
+    document, the first in node order; the others are gone, not duplicates;
+  - an insight is shown only grounded and quoted (row 22 A), so fewer insight documents exist.
+- **The fold:** 22,039 keys of the 3,610 items move from an alias to its canonical and become 21,925
+  keys; 114 are folded away (two members of one group in one item). `duplicate_key` stays 0: the
+  fold is done before the key, so 0055 never sees a second document with one key and refuses nothing.
+- **Which vector a moved key takes:** the gate index's row with the canonical's id in that item, when
+  the item's KG file had the canonical's own node and that row's text is the first member's text;
+  else none (`not_in_index` or `text_differs`) and the first rows build embeds it.
+- **Expected kg counts on the dry DB, before → after:**
+  - kg_entity: seeded 51,195 → 49,689; `not_in_index` 4 → 1,334; `text_differs` 8 → 70;
+  - kg_topic: seeded 35,847 → 15,252; `not_in_index` 0 → 20,595; `text_differs` 0 → 0;
+  - kg seeded 87,042 → 64,941 (−22,101); kg left for the first build 12 → 21,999.
+- **Insight and quote, not measured through the seed:** Common's `index_rows_from_rows` is not
+  installed in public's environment, so I could not run its documents. On the dry DB the shown rule
+  takes the served podcast items' insights 160,687 → 157,860 (−2,827) and quotes 312,686 → 312,629
+  (−57, against the base's `_quote_ok`). If the hook reads `intents.item_insights`, `seeded: insight`
+  falls by at most 2,827 and `seeded: quote` by at most 57; the removed documents are walked by no
+  key, so no count names them, and their index rows are left to the build's sweep.
+- **Every other kind unchanged:** transcript, summary, episode_title, episode_description and
+  summary_short documents are made by code row 22 did not change in their text or key
+  (`_chunked_documents` is a refactor of `_docs`, the same documents).
+- **Must not move:** `gating_moves` {}; only `embeddings` written; the undo as R1.
+- **Moves:** seeded, `not_in_index` and `text_differs` as above; `plan_sha256`, code.sha,
+  code_digest, measured_at.
+- **Not covered:** the numbers on snapshot-prod-20261129 (the gate's database), which I did not
+  measure; the insight and quote kinds through Common's hook (above); the cost of the first build's
+  ~22,000 extra embeddings (local MiniLM, not measured).
+- **Against the gate on 45b9bd019** (podcast_test_gate0055, report `0055-gate-2730-45b9bd01.json`):
+  kg_topic seeded 15,252 and `not_in_index` 20,595 exact; kg_entity `text_differs` 70 exact;
+  kg_entity seeded 49,693 (R5 49,689, +4) and `not_in_index` 1,331 (R5 1,334, −3). The script
+  above made per key and run at 6789ebe41's src on both databases (EXIT=0 each) reproduces both
+  sets of totals exactly. Its key diff is 4 keys only on the gate DB and 3 only on the dry DB, all
+  persons in the 4 items Common's 0054 renames (its record, lines 26-28). The dry DB was imported
+  after 0054's file renames, the gate DB from snapshot-prod-20261129's files without them, and the
+  gate index was built from the pre-0054 files:
+  - only on the gate DB, each `seeded`:
+    `01a1f60c-1b1f-7366-a794-20e0b0bcdc8a#person:unresolved-christina-01a1f60c-1b1f-7366-a794-20e0b0bcdc8a`,
+    `https://iono.fm/e/1740350#person:unresolved-christine-https-iono-fm-e-1740350`,
+    `https://iono.fm/e/1741937#person:adik-hogg`,
+    `7c624127-5f6f-42b8-974e-ca4e131a19a1#person:iryna-krasnoshtan`;
+  - only on the dry DB, each `not_in_index`:
+    `01a1f60c-1b1f-7366-a794-20e0b0bcdc8a#person:cristina-cordova`,
+    `https://iono.fm/e/1740350#person:chris-steyn`, `https://iono.fm/e/1741937#person:alec-hogg`;
+  - 7c624127 has no dry-only key, checked: `person:adam-reichert`'s canonical is
+    `person:adam-reichardt` in both databases, so on the dry DB its 0054 node (adam-reichardt) and
+    its adam-reichert node are one document, key
+    `7c624127-5f6f-42b8-974e-ca4e131a19a1#person:adam-reichardt` (`not_in_index` on both);
+  - prod runs 0055 after 0054, so prod has the dry DB's shape, and the 3 new names are embedded by
+    the index build.
+
 ## 5. Acceptance
 
 Fresh reviewer (advisor, 2026-11-29, minutes 5). It read sections 1 to 4, the migration and
@@ -243,6 +308,7 @@ Fresh reviewer (advisor, 2026-11-29, minutes 5). It read sections 1 to 4, the mi
 8. The 73 as an exact split over the kinds that need no hook.
 
 Spot checks for step 8:
+
 - one transcript row: the index row's text, its sha256 against the receipt's `text_hash`, and a
   re-embedding with all-MiniLM-L6-v2 against the stored vector;
 - one insight and one quote: the object id is the node's `source_id`, and a node shared by two
@@ -297,12 +363,14 @@ ACCEPTANCE R1: ACCEPT WITH ROWS. The rows, for the re-gate of the commit holding
    - Those rows are still valid (text equality), so this is a recovery cost, not corruption.
 
 Its judgement:
+
 - No false refusal on prod.
 - A table holding every vector is not refused.
 - A refusal rolls back the ledger's "applied" row, and the ledger records the run as "refused"
   (rows.py:683, 751-771, 482-499).
 
 Its findings, not blocking:
+
 - The dims message interpolates the raw `dims`. Fixed: it uses `self._dims`.
 - A non-integer `embed_dim` raised ValueError, recorded as "failed". Fixed: it is refused.
 - Out of R1's scope, before R1: no code check that `index_meta.embedding_model` is the model
@@ -353,6 +421,7 @@ statement (rolled back, recorded `failed`), not before it. Rows:
 5. `make ci-fast` exits 0 on the R2 commit.
 
 Its findings, not blocking:
+
 - `test_rows.py`'s `items` fixture inserts a source with `content_type="podcast"`, which
   corpus_0024's `sources_content_type_check` refuses; whoever merges second owns it.
 - `RowsRefused`'s docstring lists three causes; the dims, no-match and no-key refusals are not
@@ -376,6 +445,7 @@ ACCEPTANCE R3: ACCEPT WITH ROWS. Registering 0063 cannot move a 0055 gate number
 7. registry.py and cli_handlers.py are content code and 0055 lists both under `touches` and is measured, so `check_edit` needs sections 4 and 5 each with a `Dated:` later than 2026-12-01T02:52 before the edit.
 
 Its findings, not blocking:
+
 - The release tip d292d0e0's closure digest equals the shipped outcome's (914cdf72ae75): the commits since ff12b84b do not touch the closure.
 - The closure is 543 modules on the tip; section 6 says 529 and 531, older counts.
 - 0063's own outcome will need `applied_before == ["0055_seed_embeddings_from_lance"]`, i.e. gated on a copy with 0055 applied; after both apply, a rows build re-embeds any document whose `type_attrs` text 0063 changed. 0063's record, not this one.
@@ -462,6 +532,7 @@ which the per-row plan was 125,124,804, too big for git. So the plan became per 
 on `podcast_test_gate0055` (snapshot-prod-20261129, embeddings and receipts at 0 to start). EXIT 0
 in 24m28s (21:55:54Z to 22:20:22Z). The secrets scan refused its report (the `keys` field name,
 section 6), so the field was renamed and the gate runs again on the new head. Its numbers:
+
 - 790,215 bytes; code dirty false; code_digest d3061f43270b, which equals `change_gate.current_digest`
   on that tree; plan_sha256 66aaee9b0257.
 - plan: 3,610 entries, one per served item.
@@ -475,6 +546,7 @@ section 6), so the field was renamed and the gate runs again on the new head. It
 **The shipped measurement** (`0055_seed_embeddings_from_lance.gate.json`): database's gate on
 3a525cc59 with Common 6c7c8fc, on the same clean clone. EXIT 0 in 29m53s (22:28:25Z to 22:58:18Z),
 under a machine load of about 38 on 32 cores.
+
 - 826,315 bytes; code dirty false; code_digest e41689e0b8d2, which equals
   `change_gate.current_digest` on the committed tree; plan_sha256 901e580ddd45. The secrets scan
   passes on it.
@@ -488,6 +560,7 @@ under a machine load of about 38 on 32 cores.
 the release branch's later work into 0055's import closure (531 files under
 `outcome_hook.module_closure`, most of `server/` and `db/`) moved the code digest, so the landing
 test refused the outcome as stale. Twice:
+
 - on 434a4f87, rebased onto 99114e949: EXIT 0, 07:21:31Z to 07:41:30Z, code_digest 4037e8ce32f2;
 - on 0526a14a, rebased onto 13c88fdb after #2704 and #2707 merged: EXIT 0, 08:09:56Z to
   08:34:35Z, code_digest 629f054d5dc8, which equals `change_gate.current_digest` on that tree.
@@ -514,6 +587,7 @@ index, `index_fingerprints` and every file are untouched. database, 2026-11-29: 
 public 3a525cc59 with Common 6c7c8fc, through `rows.run_migration` and `undo_migration`,
 `/work/t/undo0055.py`; EXIT 0 at 23:35:06Z after 36m48s). The gate rolls its own apply back, so
 this one is committed first.
+
 - Before: embeddings 0, receipts 0, ledger `[]`, pending True.
 - Apply (run 8): receipts 725,210; seeded 725,210, stored_already 0, text_differs 44,
   not_in_index 0, no_vector_kind 0, duplicate_key 0; verify ok with the same message. After:
@@ -610,6 +684,7 @@ Verdict: GO WITH CONDITIONS
 
 **Second review** (the fable advisor at 8736f70cc, via database, 2026-11-30): APPROVE, no blocking
 finding.
+
 - It re-derived the gate over all 3,610 served items: 725,856 = 725,210 + 44 + 602, every count
   equal to the three reports.
 - It re-embedded one index row per doc type with the repo's loader: cos 1.0, max abs difference
@@ -624,13 +699,22 @@ finding.
   - a test pinning that the undo leaves a row that was there before the seed.
 - The first two change the migration, so it was re-gated on the commit holding them.
 
-**Outcome (2026-12-01):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 2291d4bd (clean tree, 11:11:07Z; #2729, Podcasting 2.0 with 0063 registered, revision R3, which changes the import closure through registry.py, not the migration; against #2728's 5fdd44b5 report only code.sha, code_digest (6aa4fead251d) and measured_at differ: `applied_before` [], rows changed only in `embeddings` (725,210), every number and the plan equal to the 124472e2 report of revision R1, as R3's acceptance row 3 requires): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome b12c4ee93137973917c96e0202d0b1363003804f51b0cf04e9972629691147d4. It replaces outcomes 9b62f8dc (5fdd44b5), b78b77e5 (ff12b84b), 41ce3cc6 (3a525cc59), 7a8bfac6 (0526a14a), cbaa801c (124472e2), 13020449 (01cad3e4), 094a421b (dad747e2), ee056a27 (c1e2e6b6), 007df59c (856f55dd), 2031adb0 (b71129ea), a84270ab (61dd1405), c1f7988b (57bc42a3), ef84b417 (e5151aa7) and 93c03496 (050dfea8), each made stale by a later code change. Until 0055 is applied on prod and recorded landed, every merge into its import closure carries a re-gate like this one (operator, 2026-11-30).
+**Outcome (2026-12-02, #2730, final head):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at d7897647b (clean tree, 02:45:08Z; code digest 1b58270882083b65; #2730, row 22's corpus_search catalog fill commit, which changes the import closure, not the migration; the later commits 8c71692f8 and f2ce7b27c leave the digest at 1b58270882083b65; report sha256 07173362cd66043fe51f2baae735a71c44992099e4a987dc6800abd4795e5652; against the ade6f3a2e report only code.sha, code_digest and measured_at differ: rows changed only in `embeddings` (703,109), plan_sha256 b5180c59b392): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome f48c13ec654bc6ce98c57ba0c40340aaf64b72671d55bc8c98f7af95fc7adb0e. It replaces outcome 01a0670d (ade6f3a2e) below, made stale by that commit.
+
+**Outcome, superseded (2026-12-02, #2730):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at ade6f3a2e (clean tree, 01:08:37Z; code digest 0d1bd75142b5; #2730, row 22's bridge sidecar import, graph-session canonical ids and news has_bridge commits, which change the import closure, not the migration; report sha256 855a5e24cfff4dd3265e3d141e4ee070bf56fe78068029943f6d07866f5b5888; against the ee5401f54 report only code.sha, code_digest and measured_at differ: rows changed only in `embeddings` (703,109), plan_sha256 b5180c59b392): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome 01a0670ddff5df05af177a22021d3853d0ad1d91ac74f9cb6ec03b5fa7f1e4e9. It replaces outcome f2112a6d (ee5401f54) below, made stale by those commits.
+
+**Outcome, superseded (2026-12-02, #2730):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at ee5401f54 (clean tree, 00:44:22Z; code digest f8d6f01e33fe; #2730, row 22's kg_index spellings, corpus_0029 and label-fetch commits, which change the import closure, not the migration; report sha256 917258f786845d363ed321ec3a0624d183750b7c536d0eb7e4bdb42aea7e3a98; against the 6918b2a32 report only code.sha, code_digest and measured_at differ: rows changed only in `embeddings` (703,109), plan_sha256 b5180c59b392): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome f2112a6df7cfc1eedfd6eebdf961143ba4201c97028b3dd9067ff0a49c14b9f3. It replaces outcome b69ddffa (6918b2a32) below, made stale by those commits.
+
+**Outcome, superseded (2026-12-01, #2730):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 6918b2a32 (clean tree, 21:03:03Z; code digest 9a2f626f2632; #2730, row 22's fixtures and corpus-graph label commits, which change the import closure, not the migration; on snapshot-prod-20261129, rows changed only in `embeddings` (703,109), plan_sha256 b5180c59b392, the plan of the 891115e4c report): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome b69ddffac217669398aeca143cd86e51da6a209c712be49936843d3d1111d706. It replaces outcome b12c4ee9 (2291d4bd) below, made stale by #2730's code changes.
+
+**Outcome, superseded (2026-12-01):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 2291d4bd (clean tree, 11:11:07Z; #2729, Podcasting 2.0 with 0063 registered, revision R3, which changes the import closure through registry.py, not the migration; against #2728's 5fdd44b5 report only code.sha, code_digest (6aa4fead251d) and measured_at differ: `applied_before` [], rows changed only in `embeddings` (725,210), every number and the plan equal to the 124472e2 report of revision R1, as R3's acceptance row 3 requires): `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome b12c4ee93137973917c96e0202d0b1363003804f51b0cf04e9972629691147d4. It replaces outcomes 9b62f8dc (5fdd44b5), b78b77e5 (ff12b84b), 41ce3cc6 (3a525cc59), 7a8bfac6 (0526a14a), cbaa801c (124472e2), 13020449 (01cad3e4), 094a421b (dad747e2), ee056a27 (c1e2e6b6), 007df59c (856f55dd), 2031adb0 (b71129ea), a84270ab (61dd1405), c1f7988b (57bc42a3), ef84b417 (e5151aa7) and 93c03496 (050dfea8), each made stale by a later code change. Until 0055 is applied on prod and recorded landed, every merge into its import closure carries a re-gate like this one (operator, 2026-11-30).
 `make ci-fast` on 5aa9fbb1c, the commit holding the first outcome: `MAKE_EXIT=0`, `11578 passed, 86 skipped` (log `/work/closelistening/.pytest-tmp/ci-fast-0055-5aa9fbb1.log`).
 
 ## 9. Operator review
 
 **Operator, 2026-11-30:** go on step 8's open conditions. Given in the operator's session and
 relayed by database, then confirmed by the operator in this session ("Yes, record my go").
+
 - Condition 2: the five step-5 spot checks without a named artefact are accepted as not covered.
 - Conditions 3 and 4 stay checks before the apply. They are prod's embedding model and its
   override against `index_meta.json`, and section 10.

@@ -44,8 +44,9 @@ asserts each count.
 
 What is never served: an item that is not served or is withheld, an insight that is hidden
 (``visible`` false), routed ``drop`` (``routing_tag``, D5.1: the data layer decides, not each
-surface) or cut from a document something supersedes, a quote cut from such a
-document (CRFC-005 §3.4), and anything of an item that is not served. Node and edge ids in a slice
+surface), not ``grounded``, without a current supporting quote (plan row 22) or cut from a
+document something supersedes, a quote cut from such a document (CRFC-005 §3.4) or supporting no
+insight that is served, and anything of an item that is not served. Node and edge ids in a slice
 are natural ids; an entity's is its canonical row's.
 """
 
@@ -73,7 +74,7 @@ from sqlalchemy import (
     true,
     union_all,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.sql import ColumnElement, Select
 
@@ -89,6 +90,8 @@ from podcast_scraper.db.schema import (
     entities,
     entity_item_counts,
     evidence,
+    identity_builds,
+    identity_clusters,
     insight_attribution,
     insight_mentions,
     insight_support,
@@ -171,10 +174,18 @@ def _frontier(p: str) -> Any:
     )
 
 
+def _served(c: Any) -> ColumnElement[bool]:
+    """The one served rule over ``content_items`` or an alias: ``served = 1``, which
+    ``content_items_served_check`` sets only when the item is usable, kept and not withheld, so
+    no reader restates those (plan row 22, seam L2)."""
+    served: ColumnElement[bool] = c.c.served == 1
+    return served
+
+
 def _shown(item_id: Any) -> ColumnElement[bool]:
-    """The item is served and not withheld."""
+    """The item is served (:func:`_served`)."""
     c = content_items.alias()
-    return exists().where(c.c.item_id == item_id, c.c.served > 0, ~c.c.withheld)
+    return exists().where(c.c.item_id == item_id, _served(c))
 
 
 def not_superseded(row: Any) -> ColumnElement[bool]:
@@ -189,15 +200,121 @@ def _routed(i: Any) -> ColumnElement[bool]:
     return routed
 
 
-def _insight_ok(i: Any) -> ColumnElement[bool]:
-    """The one rule for an insight a surface may see (architecture review D5.1): current (its
-    document is not superseded), visible (editorial) and not routed ``drop``, on a shown item.
-    ``item_insights``, every graph edge and every projection read it."""
-    return and_(i.c.visible, _routed(i), not_superseded(i), _shown(i.c.item_id))
+def _display_name(canonical_id: Any) -> Any:
+    """The published identity build's ``display_name`` of the cluster whose canonical entity is
+    ``canonical_id`` (``cluster_id`` is the canonical's entity id), or null: also null where the
+    cluster has no ``display_evidence``, an undecided display (operator, 2026-11-28)."""
+    published = (
+        select(identity_builds.c.build_id)
+        .where(identity_builds.c.state == "published")
+        .scalar_subquery()
+    )
+    cluster = identity_clusters.alias()
+    return (
+        select(cluster.c.display_name)
+        .where(
+            cluster.c.build_id == published,
+            cluster.c.cluster_id == canonical_id,
+            cluster.c.display_evidence != literal({}, JSONB),
+        )
+        .scalar_subquery()
+    )
 
 
-def _quote_ok(ev: Any) -> ColumnElement[bool]:
-    return and_(not_superseded(ev), _shown(ev.c.item_id))
+def _shown_label_of(canonical: Any) -> Any:
+    """The label expression of :func:`shown_label`, for an ``entities`` alias already joined to
+    an entity's canonical row: every intent that returns a label for an entity uses this."""
+    return func.coalesce(_display_name(canonical.c.entity_id), canonical.c.label)
+
+
+#: ``graph_id_utils``' two raw-label patterns (``_BARE_SPEAKER_LABEL_RE``,
+#: ``_DETECTOR_DEFAULT_LABEL_RE``) as Postgres regular expressions, matched case-insensitively:
+#: ``is_raw_speaker_label`` in SQL. ``test_corpus_attribution`` holds the two in step.
+RAW_SPEAKER_LABEL_SQL = (
+    r"^\s*speaker[\s_-]*\d+\s*$",
+    r"^\s*unknown[\s_-]*guest[\s_-]*\d+\s*$",
+)
+
+
+def raw_speaker_label(label: Any) -> ColumnElement[bool]:
+    """``graph_id_utils.is_raw_speaker_label`` over a label expression: a numbered diarization
+    label or the speaker detector's failure default; false for null."""
+    return and_(
+        label.is_not(None), or_(*(label.op("~*")(literal(p)) for p in RAW_SPEAKER_LABEL_SQL))
+    )
+
+
+def first_speaker(i: Any) -> Any:
+    """The one attribution rule (plan row 22 H1, row 16's decision), as a scalar subquery: the
+    canonical entity id of the person who speaks the insight's first current supporting quote that
+    names one (lowest ``ord``, then evidence id, of the quotes whose document nothing supersedes),
+    or null when none does. A speaker is named as ``intents._attribute`` (Common's
+    ``insights_from_gi``) names one: its canonical's :func:`_shown_label_of` is not a raw label
+    (:func:`raw_speaker_label`); a role word such as "Host" is a name. So an insight ``attributed``
+    for a named quote has a person here. ``derive_attribution`` stores it; every speaker filter
+    (``intents._spoken_by``, ``_spoken_by_any``) reads it, and ``topic_speakers`` and
+    ``person_rankings`` read it and leave out a ``placeholder`` person besides, as they did."""
+    s, ev = insight_support.alias("fs"), evidence.alias("fe")
+    sp, k = entities.alias("fsp"), entities.alias("fsk")
+    shown = _shown_label_of(k)
+    return (
+        select(k.c.entity_id)
+        .select_from(
+            s.join(ev, ev.c.evidence_id == s.c.evidence_id)
+            .join(sp, and_(sp.c.entity_id == ev.c.speaker_id, sp.c.type == "person"))
+            .join(k, k.c.entity_id == sp.c.canonical_id)
+        )
+        .where(
+            s.c.insight_id == i.c.insight_id,
+            not_superseded(ev),
+            shown.is_not(None),
+            ~raw_speaker_label(shown),
+        )
+        .order_by(s.c.ord, s.c.evidence_id)
+        .limit(1)
+        .correlate_except(s, ev, sp, k)
+        .scalar_subquery()
+    )
+
+
+def _quoted(i: Any) -> ColumnElement[bool]:
+    """The insight has a supporting quote cut from a document nothing supersedes."""
+    s, ev = insight_support.alias(), evidence.alias()
+    return exists().where(
+        s.c.insight_id == i.c.insight_id, ev.c.evidence_id == s.c.evidence_id, not_superseded(ev)
+    )
+
+
+def insight_shown(i: Any) -> ColumnElement[bool]:
+    """The one rule for an insight a surface may see (architecture review D5.1), over ``insights``
+    or an alias of it: current (its document is not superseded), visible (editorial), not routed
+    ``drop``, ``grounded`` (NULL is not) and with a current supporting quote (plan row 22,
+    operator 2026-12-01: "we should not display ... no quote and not grounded insights"), on a
+    shown item. ``item_insights``, every graph edge and every projection read it; Common imports
+    it from ``db.intents`` rather than restate it."""
+    return and_(
+        i.c.visible,
+        _routed(i),
+        i.c.grounded.is_(True),
+        not_superseded(i),
+        _shown(i.c.item_id),
+        _quoted(i),
+    )
+
+
+def quote_shown(ev: Any) -> ColumnElement[bool]:
+    """The rule for a quote a surface may see, over ``evidence`` or an alias of it: current, on a
+    shown item, and supporting an insight :func:`insight_shown` shows, so a hidden insight's words
+    do not surface through its quotes (plan row 22)."""
+    s, i = insight_support.alias(), insights.alias()
+    supports_shown = exists().where(
+        s.c.evidence_id == ev.c.evidence_id, i.c.insight_id == s.c.insight_id, insight_shown(i)
+    )
+    return and_(not_superseded(ev), _shown(ev.c.item_id), supports_shown)
+
+
+_insight_ok = insight_shown
+_quote_ok = quote_shown
 
 
 def _cols(frm: Any, dst: Any, item: Any = None, prop: Any = None) -> list[Any]:
@@ -267,7 +384,7 @@ def _has_item_out(p: str) -> Select[Any]:
     c = content_items.alias("c")
     x = (
         select(c.c.item_id)
-        .where(c.c.source_id == f.c.id, c.c.served > 0, ~c.c.withheld)
+        .where(c.c.source_id == f.c.id, _served(c))
         .order_by(c.c.published_at.desc().nulls_last(), c.c.item_id.desc())
         .limit(FANOUT + 1)
         .lateral("x")
@@ -278,7 +395,7 @@ def _has_item_out(p: str) -> Select[Any]:
 def _has_item_in(p: str) -> Select[Any]:
     f = _frontier(p)
     c = content_items.alias("c")
-    on = and_(c.c.item_id == f.c.id, c.c.served > 0, ~c.c.withheld)
+    on = and_(c.c.item_id == f.c.id, _served(c))
     return select(*_cols(c.c.source_id, f.c.id, f.c.id)).select_from(f.join(c, on))
 
 
@@ -287,7 +404,7 @@ def _has_insight_out(p: str) -> Select[Any]:
     i = insights.alias("i")
     x = (
         select(i.c.insight_id)
-        .where(i.c.item_id == f.c.id, i.c.visible, _routed(i), not_superseded(i))
+        .where(i.c.item_id == f.c.id, _insight_ok(i))
         .order_by(i.c.rank, i.c.insight_id)
         .limit(FANOUT + 1)
         .lateral("x")
@@ -330,7 +447,7 @@ def _participates_out(p: str) -> Select[Any]:
     f, x = _per_member(
         p,
         lambda m: select(r.c.item_id, r.c.role, c.c.published_at)
-        .join(c, and_(c.c.item_id == r.c.item_id, c.c.served > 0, ~c.c.withheld))
+        .join(c, and_(c.c.item_id == r.c.item_id, _served(c)))
         .where(r.c.person_id == m.c.entity_id, r.c.role.in_(_PARTICIPANT_ROLES))
         .order_by(c.c.published_at.desc().nulls_last(), r.c.item_id.desc(), r.c.role),
         lambda y: [y.c.published_at.desc().nulls_last(), y.c.item_id.desc(), y.c.role],
@@ -851,7 +968,7 @@ def slice_items(
     c = content_items.alias("c")
     x = (
         select(c.c.item_id, c.c.natural_id)
-        .where(c.c.natural_id.in_(seeds), c.c.served > 0, ~c.c.withheld)
+        .where(c.c.natural_id.in_(seeds), _served(c))
         .lateral("x")
     )
     rows = conn.execute(
@@ -907,7 +1024,7 @@ def slice_recent(
     _with(s, with_)
     held = _exclude(s, exclude_items)
     c = content_items.alias("c")
-    conditions: list[Any] = [c.c.served > 0, ~c.c.withheld, _not_held(c.c.natural_id, held)]
+    conditions: list[Any] = [_served(c), _not_held(c.c.natural_id, held)]
     if content_types is not None:
         conditions.append(c.c.content_type.in_(list(content_types)))
     if sources is not None:
@@ -1074,8 +1191,7 @@ def slice_group(
         select(c.c.item_id)
         .where(
             c.c.item_id.in_(carriers),
-            c.c.served > 0,
-            ~c.c.withheld,
+            _served(c),
             _not_held(c.c.natural_id, held),
         )
         .order_by(c.c.published_at.desc().nulls_last(), c.c.item_id.desc())
@@ -1510,7 +1626,7 @@ def _item_rows(conn: Connection, s: _Slice) -> dict[int, dict[str, Any]]:
             so.c.title.label("source_title"),
         )
         .join(so, so.c.source_id == c.c.source_id)
-        .where(c.c.item_id.in_(ids), c.c.served > 0, ~c.c.withheld)
+        .where(c.c.item_id.in_(ids), _served(c))
     )
     return {row.item_id: dict(row._mapping) for row in conn.execute(statement)}
 

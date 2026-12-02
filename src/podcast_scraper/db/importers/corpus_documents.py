@@ -112,6 +112,8 @@ def file_variant(path: Path, language: Optional[str] = None) -> str:
 #: (search chunks, insights, evidence point at it) or the timeline an audio player follows.
 ANALYSIS = "analysis"
 PLAYBACK = "playback"
+READING = "reading"
+PURPOSES = (ANALYSIS, PLAYBACK, READING)
 
 
 def variant_for(
@@ -125,6 +127,8 @@ def variant_for(
       else ``en`` when the item was translated (an ``en`` document of an item whose ``language``
       is not English; for an English or unknown language the swap did not happen), else ``raw``.
     - ``playback``: ``raw``, the original timeline the audio runs on (``segments_view``).
+    - ``reading``: what a listener reads beside the audio: ``en`` when the item was translated,
+      else ``raw`` (its own language), else ``adfree`` (Player's ``SEGMENT_VARIANTS`` order).
     """
     if purpose == ANALYSIS:
         if "adfree" in variants:
@@ -134,7 +138,11 @@ def variant_for(
         return want if want in variants else None
     if purpose == PLAYBACK:
         return "raw" if "raw" in variants else None
-    raise ValueError(f"purpose {purpose!r} is not {ANALYSIS!r} or {PLAYBACK!r}")
+    if purpose == READING:
+        if "en" in variants and language not in (None, TARGET_LANGUAGE):
+            return "en"
+        return next((v for v in ("raw", "adfree") if v in variants), None)
+    raise ValueError(f"purpose {purpose!r} is not one of {PURPOSES}")
 
 
 def transcript_files(

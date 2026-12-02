@@ -122,30 +122,40 @@ def chunk_rows(
         if served is None or served[1] != digest:
             stale += 1
             continue
-        document_id = served[0]
-        cuts, speaker_by_seq = _cuts(conn, item_id, document_id)
-        for span in body.spans:
-            found = cut_range(cuts, span.char_start, span.char_end)
-            speakers = sorted(
-                {
-                    speaker_by_seq[seq]
-                    for seq in range(found.start_seq, found.end_seq + 1)
-                    if speaker_by_seq.get(seq) is not None
-                }
-            )
-            rows.append(
-                {
-                    "natural_id": span.natural_id,
-                    "item_id": item_id,
-                    "document_id": document_id,
-                    "start_seq": found.start_seq,
-                    "start_offset": found.start_offset,
-                    "end_seq": found.end_seq,
-                    "end_offset": found.end_offset,
-                    "speakers": speakers,
-                }
-            )
+        rows.extend(document_chunk_rows(conn, item_id, served[0], body.spans))
     return rows, stale
+
+
+def document_chunk_rows(
+    conn: Connection, item_id: int, document_id: int, spans: Sequence[ChunkSpan]
+) -> list[dict[str, Any]]:
+    """The ``search_chunks`` rows of ``spans``, character spans in the document's joined body,
+    each cut to its segment range with the range's speakers. Raises ``ValueError`` for a span
+    outside the body."""
+    cuts, speaker_by_seq = _cuts(conn, item_id, document_id)
+    rows: list[dict[str, Any]] = []
+    for span in spans:
+        found = cut_range(cuts, span.char_start, span.char_end)
+        speakers = sorted(
+            {
+                speaker_by_seq[seq]
+                for seq in range(found.start_seq, found.end_seq + 1)
+                if speaker_by_seq.get(seq) is not None
+            }
+        )
+        rows.append(
+            {
+                "natural_id": span.natural_id,
+                "item_id": item_id,
+                "document_id": document_id,
+                "start_seq": found.start_seq,
+                "start_offset": found.start_offset,
+                "end_seq": found.end_seq,
+                "end_offset": found.end_offset,
+                "speakers": speakers,
+            }
+        )
+    return rows
 
 
 _COMPARED = (

@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:edge-cases",
+      "from": "topic:cas-edge",
       "to": "episode:ep-26eaa57651247221",
       "type": "MENTIONS"
     },
@@ -17,17 +17,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:edge-case-episode",
+      "from": "topic:case-edge-episode",
       "to": "episode:ep-26eaa57651247221",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:language-alternation",
+      "from": "topic:alternation-language",
       "to": "episode:ep-26eaa57651247221",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:multilingual-input",
+      "from": "topic:input-multilingual",
       "to": "episode:ep-26eaa57651247221",
       "type": "MENTIONS"
     },
@@ -52,7 +52,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:transcription-robustness",
+      "from": "topic:robustness-transcription",
       "to": "episode:ep-26eaa57651247221",
       "type": "MENTIONS"
     }
@@ -77,7 +77,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:edge-cases",
+      "id": "topic:cas-edge",
       "properties": {
         "label": "edge cases",
         "slug": "edge-cases"
@@ -101,15 +101,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:edge-case-episode",
+      "id": "topic:case-edge-episode",
       "properties": {
-        "label": "edge case episode",
+        "label": "edge-case episode",
         "slug": "edge-case-episode"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:language-alternation",
+      "id": "topic:alternation-language",
       "properties": {
         "label": "language alternation",
         "slug": "language-alternation"
@@ -117,7 +117,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:multilingual-input",
+      "id": "topic:input-multilingual",
       "properties": {
         "label": "multilingual input",
         "slug": "multilingual-input"
@@ -157,7 +157,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:transcription-robustness",
+      "id": "topic:robustness-transcription",
       "properties": {
         "label": "transcription robustness",
         "slug": "transcription-robustness"

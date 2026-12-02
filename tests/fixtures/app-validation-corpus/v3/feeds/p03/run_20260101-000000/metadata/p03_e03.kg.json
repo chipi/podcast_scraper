@@ -1,19 +1,151 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2024-12-31T00:00:00",
+    "document_ref": "transcripts/p03_e03.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-a884b153355070f0",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Severe Surname Garbles: A Marine Biologist's Return",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p03",
+        "feed_id": "p03",
+        "published_at": "2024-12-31T00:00:00"
+      }
+    },
+    {
+      "id": "topic:biology-marine",
+      "type": "Topic",
+      "properties": {
+        "label": "marine biology",
+        "slug": "marine-biology"
+      }
+    },
+    {
+      "id": "topic:conservation-reef",
+      "type": "Topic",
+      "properties": {
+        "label": "reef conservation",
+        "slug": "reef-conservation"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:exit-planning",
+      "type": "Topic",
+      "properties": {
+        "label": "exit planning",
+        "slug": "exit-planning"
+      }
+    },
+    {
+      "id": "topic:improvement-iterative",
+      "type": "Topic",
+      "properties": {
+        "label": "iterative improvement",
+        "slug": "iterative-improvement"
+      }
+    },
+    {
+      "id": "topic:dive-operational-safety",
+      "type": "Topic",
+      "properties": {
+        "label": "operational dive safety",
+        "slug": "operational-dive-safety"
+      }
+    },
+    {
+      "id": "topic:planetary-scale",
+      "type": "Topic",
+      "properties": {
+        "label": "planetary scale",
+        "slug": "planetary-scale"
+      }
+    },
+    {
+      "id": "topic:conservation-policy-reef",
+      "type": "Topic",
+      "properties": {
+        "label": "reef-conservation policy",
+        "slug": "reef-conservation-policy"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "topic:problem-system",
+      "type": "Topic",
+      "properties": {
+        "label": "systems problem",
+        "slug": "systems-problem"
+      }
+    },
+    {
+      "id": "topic:adoption-tool",
+      "type": "Topic",
+      "properties": {
+        "label": "tool adoption",
+        "slug": "tool-adoption"
+      }
+    },
+    {
+      "id": "topic:off-trade-visibility",
+      "type": "Topic",
+      "properties": {
+        "label": "trade-off visibility",
+        "slug": "trade-off-visibility"
+      }
+    },
+    {
+      "id": "person:rina",
+      "type": "Person",
+      "properties": {
+        "name": "Rina",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:hanna-crebo-rediker",
+      "type": "Person",
+      "properties": {
+        "name": "Hanna Crebo-Rediker",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
-      "from": "topic:marine-biology",
-      "to": "episode:ep-a884b153355070f0",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:biology-marine",
+      "to": "episode:ep-a884b153355070f0"
     },
     {
-      "from": "topic:reef-conservation",
-      "to": "episode:ep-a884b153355070f0",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:conservation-reef",
+      "to": "episode:ep-a884b153355070f0"
     },
     {
-      "from": "topic:risk-management",
-      "to": "episode:ep-a884b153355070f0",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-a884b153355070f0"
     },
     {
       "type": "MENTIONS",
@@ -22,12 +154,12 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:iterative-improvement",
+      "from": "topic:improvement-iterative",
       "to": "episode:ep-a884b153355070f0"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:operational-dive-safety",
+      "from": "topic:dive-operational-safety",
       "to": "episode:ep-a884b153355070f0"
     },
     {
@@ -37,172 +169,40 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:reef-conservation-policy",
+      "from": "topic:conservation-policy-reef",
       "to": "episode:ep-a884b153355070f0"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-a884b153355070f0"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:systems-problem",
+      "from": "topic:problem-system",
       "to": "episode:ep-a884b153355070f0"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:tool-adoption",
+      "from": "topic:adoption-tool",
       "to": "episode:ep-a884b153355070f0"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:trade-off-visibility",
+      "from": "topic:off-trade-visibility",
       "to": "episode:ep-a884b153355070f0"
     },
     {
+      "type": "MENTIONS",
       "from": "person:rina",
-      "to": "episode:ep-a884b153355070f0",
-      "type": "MENTIONS"
+      "to": "episode:ep-a884b153355070f0"
     },
     {
+      "type": "MENTIONS",
       "from": "person:hanna-crebo-rediker",
-      "to": "episode:ep-a884b153355070f0",
-      "type": "MENTIONS"
+      "to": "episode:ep-a884b153355070f0"
     }
   ],
-  "extraction": {
-    "extracted_at": "2024-12-31T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p03_e03.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-a884b153355070f0",
-      "properties": {
-        "title": "Severe Surname Garbles: A Marine Biologist's Return",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p03",
-        "feed_id": "p03",
-        "published_at": "2024-12-31T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:marine-biology",
-      "properties": {
-        "label": "marine biology",
-        "slug": "marine-biology"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:reef-conservation",
-      "properties": {
-        "label": "reef conservation",
-        "slug": "reef-conservation"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:exit-planning",
-      "properties": {
-        "label": "exit planning",
-        "slug": "exit-planning"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:iterative-improvement",
-      "properties": {
-        "label": "iterative improvement",
-        "slug": "iterative-improvement"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:operational-dive-safety",
-      "properties": {
-        "label": "operational dive safety",
-        "slug": "operational-dive-safety"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:planetary-scale",
-      "properties": {
-        "label": "planetary scale",
-        "slug": "planetary-scale"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:reef-conservation-policy",
-      "properties": {
-        "label": "reef conservation policy",
-        "slug": "reef-conservation-policy"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:systems-problem",
-      "properties": {
-        "label": "systems problem",
-        "slug": "systems-problem"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:tool-adoption",
-      "properties": {
-        "label": "tool adoption",
-        "slug": "tool-adoption"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:trade-off-visibility",
-      "properties": {
-        "label": "trade off visibility",
-        "slug": "trade-off-visibility"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:rina",
-      "properties": {
-        "name": "Rina",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:hanna-crebo-rediker",
-      "properties": {
-        "name": "Hanna Crebo-Rediker",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-a884b153355070f0",
   "content_type": "podcast_episode"
 }

@@ -1,91 +1,91 @@
 {
-  "edges": [
-    {
-      "from": "topic:macroeconomics",
-      "to": "episode:ep-2cd5c6d11325a312",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:systems-thinking",
-      "to": "episode:ep-2cd5c6d11325a312",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:risk-management",
-      "to": "episode:ep-2cd5c6d11325a312",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "person:alex-morgan",
-      "to": "episode:ep-2cd5c6d11325a312",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "person:skanda-amarnath",
-      "to": "episode:ep-2cd5c6d11325a312",
-      "type": "MENTIONS"
-    }
-  ],
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-04-08T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-04-08T00:00:00",
     "document_ref": "transcripts/p07_e02.txt",
     "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-2cd5c6d11325a312",
+      "type": "ContentItem",
       "properties": {
         "title": "Severe Garbles: A Macro Discussion",
         "content_type": "podcast_episode",
         "source_id": "podcast:p07",
         "feed_id": "p07",
         "published_at": "2025-04-08T00:00:00"
-      },
-      "type": "ContentItem"
+      }
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
+      "type": "Topic",
       "properties": {
         "label": "macroeconomics",
         "slug": "macroeconomics"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
+      "type": "Topic",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "person:alex-morgan",
+      "type": "Person",
       "properties": {
         "name": "Alex Morgan",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:skanda-amarnath",
+      "type": "Person",
       "properties": {
         "name": "Skanda Amarnath",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "3.0",
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:macroeconomic",
+      "to": "episode:ep-2cd5c6d11325a312"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-2cd5c6d11325a312"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-2cd5c6d11325a312"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:alex-morgan",
+      "to": "episode:ep-2cd5c6d11325a312"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:skanda-amarnath",
+      "to": "episode:ep-2cd5c6d11325a312"
+    }
+  ],
   "item_id": "ep-2cd5c6d11325a312",
   "content_type": "podcast_episode"
 }

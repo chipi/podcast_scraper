@@ -2,32 +2,32 @@
   "edges": [
     {
       "from": "insight:4a3d08e86ed66c76",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:authored-p05_e04-0",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:authored-p05_e04-1",
-      "to": "topic:correlated-bets",
+      "to": "topic:bet-correlated",
       "type": "ABOUT"
     },
     {
       "from": "insight:authored-p05_e04-1",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
       "from": "insight:authored-p05_e04-2",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:authored-p05_e04-3",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
@@ -57,12 +57,12 @@
     },
     {
       "from": "episode:ep-16ff698c1bd21087",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-16ff698c1bd21087",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
@@ -186,7 +186,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
@@ -200,7 +200,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
@@ -431,7 +431,7 @@
       "type": "Quote"
     },
     {
-      "id": "topic:correlated-bets",
+      "id": "topic:bet-correlated",
       "properties": {
         "label": "correlated bets"
       },

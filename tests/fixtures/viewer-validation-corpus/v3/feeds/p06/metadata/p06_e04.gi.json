@@ -12,12 +12,12 @@
     },
     {
       "from": "episode:55e302e4-3319-59f2-8c17-fde08bffd658",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
       "from": "episode:55e302e4-3319-59f2-8c17-fde08bffd658",
-      "to": "topic:science-research",
+      "to": "topic:research-science",
       "type": "MENTIONS"
     },
     {
@@ -145,14 +145,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research"
       },

@@ -69,8 +69,9 @@ def test_topic_insights_keep_those_a_person_spoke_by_the_canonical_in_one_statem
         by_bob = intents.topic_insights(conn, ["topic:ai"], speaker="person:bob-2")
     assert len(seen) == 1
     assert [r["natural_id"] for r in by_bob] == ["insight:n1", "insight:n3"]
-    by_ann = intents.topic_insights(conn, ["topic:ai"], speaker="person:ann")
-    assert [r["natural_id"] for r in by_ann] == ["insight:n3"]
+    # Plan row 22 H1: an insight is its first quote's speaker's. n3's first quote is bob-2's, so
+    # ann's later quote does not make it hers (it did when any quote counted).
+    assert intents.topic_insights(conn, ["topic:ai"], speaker="person:ann") == []
     assert intents.topic_insights(conn, ["topic:ai"], speaker="person:nobody") == []
     assert intents.topic_insights(conn, ["topic:ai"], ["question"], speaker="person:bob") == []
     assert len(intents.topic_insights(conn, ["topic:ai"])) == 2

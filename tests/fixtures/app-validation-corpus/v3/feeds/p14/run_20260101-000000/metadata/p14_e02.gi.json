@@ -2,17 +2,17 @@
   "edges": [
     {
       "from": "insight:150d41aa5069e0f2",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:cae8b50a11f979a9",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:d3a90656d51dcfde",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
@@ -37,12 +37,12 @@
     },
     {
       "from": "episode:ep-88fec846e9003e86",
-      "to": "topic:risk-management",
+      "to": "topic:erosion-soil",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-88fec846e9003e86",
-      "to": "topic:soil-erosion",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
@@ -113,14 +113,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },

@@ -7,12 +7,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
       "to": "episode:ep-7fd3ec879c8c2b44",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-7fd3ec879c8c2b44",
       "type": "MENTIONS"
     },
@@ -22,12 +22,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:tire-pressure-selection",
+      "from": "topic:pressure-selection-tire",
       "to": "episode:ep-7fd3ec879c8c2b44",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:track-erosion-patterns",
+      "from": "topic:erosion-pattern-track",
       "to": "episode:ep-7fd3ec879c8c2b44",
       "type": "MENTIONS"
     },
@@ -37,27 +37,27 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:frame-design-compromises",
+      "from": "topic:compromis-design-frame",
       "to": "episode:ep-7fd3ec879c8c2b44",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:team-performance-patterns",
+      "from": "topic:pattern-performance-team",
       "to": "episode:ep-7fd3ec879c8c2b44",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:compliance-automation",
+      "from": "topic:automation-compliance",
       "to": "episode:ep-7fd3ec879c8c2b44",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:workflow-integration",
+      "from": "topic:integration-workflow",
       "to": "episode:ep-7fd3ec879c8c2b44",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:performance-iteration",
+      "from": "topic:iteration-performance",
       "to": "episode:ep-7fd3ec879c8c2b44",
       "type": "MENTIONS"
     }
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
@@ -98,7 +98,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -114,7 +114,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:tire-pressure-selection",
+      "id": "topic:pressure-selection-tire",
       "properties": {
         "label": "tire pressure selection",
         "slug": "tire-pressure-selection"
@@ -122,7 +122,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:track-erosion-patterns",
+      "id": "topic:erosion-pattern-track",
       "properties": {
         "label": "track erosion patterns",
         "slug": "track-erosion-patterns"
@@ -138,7 +138,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:frame-design-compromises",
+      "id": "topic:compromis-design-frame",
       "properties": {
         "label": "frame design compromises",
         "slug": "frame-design-compromises"
@@ -146,7 +146,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:team-performance-patterns",
+      "id": "topic:pattern-performance-team",
       "properties": {
         "label": "team performance patterns",
         "slug": "team-performance-patterns"
@@ -154,7 +154,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:compliance-automation",
+      "id": "topic:automation-compliance",
       "properties": {
         "label": "compliance automation",
         "slug": "compliance-automation"
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:workflow-integration",
+      "id": "topic:integration-workflow",
       "properties": {
         "label": "workflow integration",
         "slug": "workflow-integration"
@@ -170,7 +170,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:performance-iteration",
+      "id": "topic:iteration-performance",
       "properties": {
         "label": "performance iteration",
         "slug": "performance-iteration"

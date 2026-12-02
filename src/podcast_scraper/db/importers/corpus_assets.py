@@ -41,12 +41,17 @@ from podcast_scraper.db.schema import (
     identity_changes,
     sources,
 )
+from podcast_scraper.db.settings import assets_root
 from podcast_scraper.utils.corpus_artwork import (
     art_file,
     ASSETS_ART_DIR,
     CORPUS_ART_REL_PREFIX,
 )
 from podcast_scraper.utils.corpus_walk import corpus_rglob
+from podcast_scraper.utils.path_validation import (
+    resolves_under_root,
+    safe_relpath_under_corpus_root,
+)
 
 #: Corpus subtree -> its store under the assets root.
 STORES = {
@@ -99,6 +104,26 @@ def asset_path(corpus_relpath: str) -> Optional[str]:
         if norm.startswith(prefix + "/") and ".." not in norm.split("/"):
             return store + norm[len(prefix) :]
     return None
+
+
+def asset_file(corpus_root: Path, path: str) -> Optional[str]:
+    """The file an ``assets.path`` names: under :func:`assets_root` once it is set, else in the
+    corpus subtree :data:`STORES` copies that store from; ``None`` for a path outside the stores
+    (``..``, absolute, or a symlink inside the store that resolves out of it). Whether the file
+    exists is the caller's question."""
+    norm = (path or "").strip().replace("\\", "/")
+    if norm.startswith("/"):
+        return None
+    store, _, rest = norm.partition("/")
+    corpus_prefix = next((k for k, v in STORES.items() if v == store), None)
+    if corpus_prefix is None or not rest:
+        return None
+    placed = assets_root()
+    base = placed / store if placed is not None else Path(corpus_root) / corpus_prefix
+    target = safe_relpath_under_corpus_root(base, rest)
+    if not target or not resolves_under_root(target, base):
+        return None
+    return target
 
 
 def _binaries(corpus_root: Path) -> Iterator[Path]:

@@ -2,12 +2,12 @@
   "edges": [
     {
       "from": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
-      "to": "topic:lighting-design",
+      "to": "topic:design-lighting",
       "type": "MENTIONS"
     },
     {
       "from": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
-      "to": "topic:strobe-lighting",
+      "to": "topic:lighting-strobe",
       "type": "MENTIONS"
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "from": "episode:e1743bda-76ff-5586-9e39-3fa45e41ef9a",
-      "to": "topic:business-markets",
+      "to": "topic:business-market",
       "type": "MENTIONS"
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "from": "insight:4c10d2d79f5222d3",
-      "to": "topic:lighting-design",
+      "to": "topic:design-lighting",
       "type": "ABOUT"
     },
     {
@@ -141,14 +141,14 @@
       "type": "Episode"
     },
     {
-      "id": "topic:lighting-design",
+      "id": "topic:design-lighting",
       "properties": {
         "label": "lighting design"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:strobe-lighting",
+      "id": "topic:lighting-strobe",
       "properties": {
         "label": "strobe lighting"
       },
@@ -176,7 +176,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets"
       },

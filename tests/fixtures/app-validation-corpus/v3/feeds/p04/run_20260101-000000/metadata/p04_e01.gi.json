@@ -37,12 +37,12 @@
     },
     {
       "from": "episode:ep-febd9a8f53bf3a3a",
-      "to": "topic:strobe-lighting",
+      "to": "topic:lighting-strobe",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-febd9a8f53bf3a3a",
-      "to": "topic:underwater-photography",
+      "to": "topic:photography-underwater",
       "type": "MENTIONS"
     },
     {
@@ -106,7 +106,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:underwater-photography",
+      "id": "topic:photography-underwater",
       "properties": {
         "label": "underwater photography"
       },
@@ -120,7 +120,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:strobe-lighting",
+      "id": "topic:lighting-strobe",
       "properties": {
         "label": "strobe lighting"
       },

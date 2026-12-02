@@ -1,208 +1,208 @@
 {
-  "edges": [
-    {
-      "from": "topic:risk-management",
-      "to": "episode:ep-362f5d463b877d2c",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:systems-thinking",
-      "to": "episode:ep-362f5d463b877d2c",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:macroeconomics",
-      "to": "episode:ep-362f5d463b877d2c",
-      "type": "MENTIONS"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:back-tested-calls",
-      "to": "episode:ep-362f5d463b877d2c"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:correlated-risk-systems",
-      "to": "episode:ep-362f5d463b877d2c"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:economic-system-dynamics",
-      "to": "episode:ep-362f5d463b877d2c"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:independent-risk-assumptions",
-      "to": "episode:ep-362f5d463b877d2c"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:institutional-data-infrastructure",
-      "to": "episode:ep-362f5d463b877d2c"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:macro-as-risk-management",
-      "to": "episode:ep-362f5d463b877d2c"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:power-grid-analogy",
-      "to": "episode:ep-362f5d463b877d2c"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:regime-change-positioning",
-      "to": "episode:ep-362f5d463b877d2c"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:sustainability-discipline",
-      "to": "episode:ep-362f5d463b877d2c"
-    },
-    {
-      "from": "person:alex-morgan",
-      "to": "episode:ep-362f5d463b877d2c",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "person:skanda-amarnath",
-      "to": "episode:ep-362f5d463b877d2c",
-      "type": "MENTIONS"
-    }
-  ],
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-12-24T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-12-24T00:00:00",
     "document_ref": "transcripts/p07_e04.txt",
     "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-362f5d463b877d2c",
+      "type": "ContentItem",
       "properties": {
         "title": "Macro as Risk Management",
         "content_type": "podcast_episode",
         "source_id": "podcast:p07",
         "feed_id": "p07",
         "published_at": "2025-12-24T00:00:00"
-      },
-      "type": "ContentItem"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
+      "type": "Topic",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
+      "type": "Topic",
       "properties": {
         "label": "macroeconomics",
         "slug": "macroeconomics"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:back-tested-calls",
+      "id": "topic:back-call-tested",
+      "type": "Topic",
       "properties": {
-        "label": "back tested calls",
+        "label": "back-tested calls",
         "slug": "back-tested-calls"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:correlated-risk-systems",
+      "id": "topic:correlated-risk-system",
+      "type": "Topic",
       "properties": {
         "label": "correlated risk systems",
         "slug": "correlated-risk-systems"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:economic-system-dynamics",
+      "id": "topic:dynamic-economic-system",
+      "type": "Topic",
       "properties": {
         "label": "economic system dynamics",
         "slug": "economic-system-dynamics"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:independent-risk-assumptions",
+      "id": "topic:assumption-independent-risk",
+      "type": "Topic",
       "properties": {
         "label": "independent risk assumptions",
         "slug": "independent-risk-assumptions"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:institutional-data-infrastructure",
+      "id": "topic:data-infrastructure-institutional",
+      "type": "Topic",
       "properties": {
         "label": "institutional data infrastructure",
         "slug": "institutional-data-infrastructure"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:macro-as-risk-management",
+      "id": "topic:as-macro-management-risk",
+      "type": "Topic",
       "properties": {
         "label": "macro as risk management",
         "slug": "macro-as-risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:power-grid-analogy",
+      "id": "topic:analogy-grid-power",
+      "type": "Topic",
       "properties": {
         "label": "power grid analogy",
         "slug": "power-grid-analogy"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:regime-change-positioning",
+      "id": "topic:change-positioning-regime",
+      "type": "Topic",
       "properties": {
         "label": "regime change positioning",
         "slug": "regime-change-positioning"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:sustainability-discipline",
+      "id": "topic:discipline-sustainability",
+      "type": "Topic",
       "properties": {
         "label": "sustainability discipline",
         "slug": "sustainability-discipline"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "person:alex-morgan",
+      "type": "Person",
       "properties": {
         "name": "Alex Morgan",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:skanda-amarnath",
+      "type": "Person",
       "properties": {
         "name": "Skanda Amarnath",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "3.0",
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:macroeconomic",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:back-call-tested",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:correlated-risk-system",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:dynamic-economic-system",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:assumption-independent-risk",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:data-infrastructure-institutional",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:as-macro-management-risk",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:analogy-grid-power",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:change-positioning-regime",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:discipline-sustainability",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:alex-morgan",
+      "to": "episode:ep-362f5d463b877d2c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:skanda-amarnath",
+      "to": "episode:ep-362f5d463b877d2c"
+    }
+  ],
   "item_id": "ep-362f5d463b877d2c",
   "content_type": "podcast_episode"
 }

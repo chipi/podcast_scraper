@@ -2,17 +2,17 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:marine-biology",
+      "from": "topic:biology-marine",
       "to": "episode:ep-a884b153355070f0",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:reef-conservation",
+      "from": "topic:conservation-reef",
       "to": "episode:ep-a884b153355070f0",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-a884b153355070f0",
       "type": "MENTIONS"
     },
@@ -22,12 +22,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:iterative-improvement",
+      "from": "topic:improvement-iterative",
       "to": "episode:ep-a884b153355070f0",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:operational-dive-safety",
+      "from": "topic:dive-operational-safety",
       "to": "episode:ep-a884b153355070f0",
       "type": "MENTIONS"
     },
@@ -37,27 +37,27 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:reef-conservation-policy",
+      "from": "topic:conservation-policy-reef",
       "to": "episode:ep-a884b153355070f0",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-a884b153355070f0",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-problem",
+      "from": "topic:problem-system",
       "to": "episode:ep-a884b153355070f0",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:tool-adoption",
+      "from": "topic:adoption-tool",
       "to": "episode:ep-a884b153355070f0",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:trade-off-visibility",
+      "from": "topic:off-trade-visibility",
       "to": "episode:ep-a884b153355070f0",
       "type": "MENTIONS"
     }
@@ -82,7 +82,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:marine-biology",
+      "id": "topic:biology-marine",
       "properties": {
         "label": "marine biology",
         "slug": "marine-biology"
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:reef-conservation",
+      "id": "topic:conservation-reef",
       "properties": {
         "label": "reef conservation",
         "slug": "reef-conservation"
@@ -98,7 +98,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -114,7 +114,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:iterative-improvement",
+      "id": "topic:improvement-iterative",
       "properties": {
         "label": "iterative improvement",
         "slug": "iterative-improvement"
@@ -122,7 +122,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:operational-dive-safety",
+      "id": "topic:dive-operational-safety",
       "properties": {
         "label": "operational dive safety",
         "slug": "operational-dive-safety"
@@ -138,23 +138,23 @@
       "type": "Topic"
     },
     {
-      "id": "topic:reef-conservation-policy",
+      "id": "topic:conservation-policy-reef",
       "properties": {
-        "label": "reef conservation policy",
+        "label": "reef-conservation policy",
         "slug": "reef-conservation-policy"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:systems-problem",
+      "id": "topic:problem-system",
       "properties": {
         "label": "systems problem",
         "slug": "systems-problem"
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:tool-adoption",
+      "id": "topic:adoption-tool",
       "properties": {
         "label": "tool adoption",
         "slug": "tool-adoption"
@@ -170,9 +170,9 @@
       "type": "Topic"
     },
     {
-      "id": "topic:trade-off-visibility",
+      "id": "topic:off-trade-visibility",
       "properties": {
-        "label": "trade off visibility",
+        "label": "trade-off visibility",
         "slug": "trade-off-visibility"
       },
       "type": "Topic"

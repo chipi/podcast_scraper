@@ -12,7 +12,7 @@
     },
     {
       "from": "insight:76ffc5c35afca81f",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
@@ -42,12 +42,12 @@
     },
     {
       "from": "episode:ep-bccfce5798a83a6e",
-      "to": "topic:reliability",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-bccfce5798a83a6e",
-      "to": "topic:risk-management",
+      "to": "topic:reliability",
       "type": "MENTIONS"
     },
     {
@@ -125,7 +125,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },

@@ -1,0 +1,2149 @@
+{
+ "about": "CADR-003 decision 9: the exact topic id of each label. Labels: the 237 reviewed pairs (Common docs/wip/cadr003/topic_pair_verdicts.json) and edge cases. A changed id is a corpus re-id run through the record framework, never a regeneration of this file.",
+ "topic_mint_version": 2,
+ "pairs": [
+  {
+   "labels": [
+    "301 investigation",
+    "301 investigations"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "adaptation infrastructure",
+    "infrastructure adaptation"
+   ],
+   "verdict": "wrong"
+  },
+  {
+   "labels": [
+    "ai agent governance",
+    "governance of ai agents"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai agents in research",
+    "ai research agents"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and authorship",
+    "authorship with ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and climate solutions",
+    "ai for climate solutions"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and consciousness",
+    "ai consciousness"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and data centers",
+    "ai data centers"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and education",
+    "ai in education"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and energy demand",
+    "ai energy demand"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and energy demand",
+    "energy demand for ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and existential risk",
+    "ai existential risk"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and intelligence",
+    "ai in intelligence"
+   ],
+   "verdict": "wrong"
+  },
+  {
+   "labels": [
+    "ai and job displacement",
+    "ai job displacement"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and national security",
+    "national security and ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and productivity",
+    "ai productivity"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and robotics",
+    "robotics ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai as a tool",
+    "ai as tool"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai bias mitigation",
+    "bias mitigation in ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai cost efficiency",
+    "cost efficiency in ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai data privacy",
+    "data privacy in ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai development",
+    "ai for development"
+   ],
+   "verdict": "wrong"
+  },
+  {
+   "labels": [
+    "ai drug discovery",
+    "ai in drug discovery"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai economic impact",
+    "economic impact of ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai enterprise adoption",
+    "enterprise ai adoption"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai ethics and governance",
+    "ai ethics in governance"
+   ],
+   "verdict": "wrong"
+  },
+  {
+   "labels": [
+    "ai ethics and responsibility",
+    "ai ethics responsibility"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai for drug discovery",
+    "ai in drug discovery"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai for education",
+    "ai in education"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai for healthcare",
+    "ai in healthcare"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai for investment analysis",
+    "ai in investment analysis"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai for legal workflows",
+    "ai in legal workflows"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai for research",
+    "ai in research"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai for scientific discovery",
+    "ai scientific discovery"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai hallucination risk",
+    "ai hallucination risks"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai in enterprise",
+    "enterprise ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai in product development",
+    "ai product development"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai inference load",
+    "ai inference loads"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai infrastructure build out",
+    "ai infrastructure build-out"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai interpretability",
+    "interpretability in ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai labor market impact",
+    "ai labor market impacts"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai medical diagnostics",
+    "medical ai diagnostics"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai moderation in research",
+    "ai research moderation"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai native businesses",
+    "ai-native businesses"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai native startups",
+    "ai-native startups"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai personal assistants",
+    "personal ai assistants"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai productivity gain",
+    "ai productivity gains"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai prompt engineering",
+    "prompt engineering for ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai safety alignment",
+    "ai safety and alignment"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai security",
+    "security in ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai sycophancy",
+    "sycophancy in ai"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai tutors in education",
+    "education with ai tutors"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai-human collaboration",
+    "human-ai collaboration"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "alignment strategy",
+    "strategy alignment"
+   ],
+   "verdict": "wrong"
+  },
+  {
+   "labels": [
+    "benchmark evaluation",
+    "evaluation benchmarks"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "brain-computer interface",
+    "brain-computer interfaces"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "brain-gut connection",
+    "gut-brain connection"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "brazil-us relations",
+    "us-brazil relations"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "calibration in models",
+    "model calibration"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "cancer screening innovation",
+    "cancer screening innovations"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "capitalism and democracy",
+    "democracy and capitalism"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "car t cell therapy",
+    "car-t cell therapy"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "celebrity endorsement",
+    "celebrity endorsements"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "china biotech rise",
+    "chinas biotech rise"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "china-russia relations",
+    "russia-china relations"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "china-u s competition",
+    "u s -china competition"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "choke point leverage",
+    "leverage and choke points"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "citizen assemblies",
+    "citizens assemblies"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "coalition government",
+    "coalition governments"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "collaboration in fashion",
+    "fashion collaboration"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "combination therapies",
+    "combination therapy"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "compute bottleneck",
+    "compute bottlenecks"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "congressional investigation",
+    "congressional investigations"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "constitutional reform",
+    "constitutional reforms"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "correlated failure",
+    "correlated failures"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "corruption accountability",
+    "corruption and accountability"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "corruption and governance",
+    "corruption in governance"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "corruption in governance",
+    "governance corruption"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "corruption investigation",
+    "corruption investigations"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "cost of living concerns",
+    "cost-of-living concerns"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "crypto agility",
+    "crypto-agility"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "customer service failure",
+    "customer service failures"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "cybersecurity incident",
+    "cybersecurity incidents"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "da lead in metros",
+    "da leads in metros"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "demand elasticity",
+    "elasticity of demand"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "developer ecosystem",
+    "developer ecosystems"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "digital transformation in government",
+    "digital transformation of government"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "election outcome",
+    "election outcomes"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "energy ceasefire proposal",
+    "energy ceasefire proposals"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "energy price impact",
+    "energy price impacts"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "entrepreneurial ecosystem",
+    "entrepreneurial ecosystems"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "epic of gilgamesh",
+    "gilgamesh epic"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "evolution and suffering",
+    "suffering in evolution"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "exile and migration",
+    "migration and exile"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "existence of god",
+    "gods existence"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "export control enforcement",
+    "export controls enforcement"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "family reunification",
+    "reunification with family"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "financial stability risk",
+    "financial stability risks"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "fine-tuning models",
+    "model fine-tuning"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "fine-tuning open source models",
+    "fine-tuning open-source models"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "forward deployed engineering",
+    "forward-deployed engineering"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "gas price impact",
+    "gas price impacts"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "general purpose robotics",
+    "general-purpose robotics"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "global supply chain",
+    "global supply chains"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "governance structure",
+    "governance structures"
+   ],
+   "verdict": "ask"
+  },
+  {
+   "labels": [
+    "government of local unity",
+    "local government unity"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "government of local unity",
+    "local unity government"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "government of local unity",
+    "local unity governments"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "government of national unity",
+    "national unity government"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "hardware software co-design",
+    "hardware-software co-design"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "healthspan vs lifespan",
+    "lifespan vs healthspan"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "historical narrative",
+    "historical narratives"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "hostage negotiation",
+    "hostage negotiations"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "infrastructure gap",
+    "infrastructure gaps"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "infrastructure integration",
+    "integration infrastructure"
+   ],
+   "verdict": "wrong"
+  },
+  {
+   "labels": [
+    "infrastructure investment",
+    "infrastructure investments"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "infrastructure risk",
+    "risk infrastructure"
+   ],
+   "verdict": "wrong"
+  },
+  {
+   "labels": [
+    "innovation in materials science",
+    "material science innovation"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "integrity in leadership",
+    "leadership integrity"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "interactive simulation",
+    "interactive simulations"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "interest rate risk",
+    "interest rate risks"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "jailhouse informant",
+    "jailhouse informants"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "lambda cdm model",
+    "lambda-cdm model"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "lame duck presidency",
+    "lame-duck presidency"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "lame duck session",
+    "lame-duck session"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "leadership for resilience",
+    "leadership resilience"
+   ],
+   "verdict": "wrong"
+  },
+  {
+   "labels": [
+    "leadership transition risk",
+    "leadership transition risks"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "legacy control",
+    "legacy of control"
+   ],
+   "verdict": "wrong"
+  },
+  {
+   "labels": [
+    "legal challenge",
+    "legal challenges"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "long context reasoning",
+    "long-context reasoning"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "market sentiment shift",
+    "market sentiment shifts"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "marketing on social media",
+    "social media marketing"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "meaning in life",
+    "meaning of life"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "media and narrative control",
+    "media narrative control"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "media and propaganda",
+    "media propaganda"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "media and truth",
+    "media truth"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "media narrative",
+    "media narratives"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "media propaganda",
+    "propaganda and media"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "memory and nostalgia",
+    "nostalgia and memory"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "mindfulness practice",
+    "mindfulness practices"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "mobilization strategies",
+    "mobilization strategy"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "morning routine",
+    "morning routines"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "mortgage backed securities",
+    "mortgage-backed securities"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "multi-agent system",
+    "multi-agent systems"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "narrative power",
+    "narratives of power"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "national security risk",
+    "national security risks"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "national unified market",
+    "unified national market"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "open source ai models",
+    "open-source ai models"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "open source contribution",
+    "open source contributions"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "open source ecosystem",
+    "open source ecosystems"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "open source model risk",
+    "open source model risks"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "open source models",
+    "open-source models"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "open source research",
+    "open-source research"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "open weight models",
+    "open-weight models"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "open-source model ecosystem",
+    "open-source model ecosystems"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "partner ecosystem",
+    "partner ecosystems"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "partnership model",
+    "partnership models"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "payment infrastructure",
+    "payments infrastructure"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "political fiction",
+    "political fictions"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "private credit market",
+    "private credit markets"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "private vs public markets",
+    "public vs private markets"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "product market fit",
+    "product-market fit"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "product market fit discovery",
+    "product-market fit discovery"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "public opinion shift",
+    "public opinion shifts"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "public perception shift",
+    "public perception shifts"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "public private partnerships",
+    "public-private partnerships"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "public-private partnership",
+    "public-private partnerships"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "regulatory and compliance risks",
+    "regulatory compliance risk"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "robotic foundation model",
+    "robotic foundation models"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "robotic simulation",
+    "simulation for robotics"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "robotics simulation",
+    "simulation for robotics"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "schrodinger equation",
+    "schrödinger equation"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "self driving cars",
+    "self-driving cars"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "state surveillance",
+    "surveillance state"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "subscription model",
+    "subscription models"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "supply chain disruption",
+    "supply chain disruptions"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "supply chain vulnerabilities",
+    "supply chain vulnerability"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "supreme court ruling",
+    "supreme court rulings"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "t cell activation",
+    "t-cell activation"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "technology and ethics",
+    "technology ethics"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "technology and integration",
+    "technology integration"
+   ],
+   "verdict": "wrong"
+  },
+  {
+   "labels": [
+    "test time scaling",
+    "test-time scaling"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "third-country deportation",
+    "third-country deportations"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "treasury buyback program",
+    "treasury buyback programs"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "trump administration policies",
+    "trump administration policy"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ultra-orthodox exemption",
+    "ultra-orthodox exemptions"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ultra-processed food",
+    "ultra-processed foods"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "urban-rural divide",
+    "urban-rural divides"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "vision language models",
+    "vision-language models"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "women empowerment",
+    "womens empowerment"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "world model",
+    "world models"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "zero-day exploit",
+    "zero-day exploits"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "agent swarm",
+    "agent swarms"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "aging population",
+    "aging populations"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and automation",
+    "ai automation"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and creativity",
+    "ai creativity"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai and mathematical proofs",
+    "ai mathematical proof"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai business model",
+    "ai business models"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai company valuation",
+    "ai company valuations"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai compliance",
+    "ai in compliance"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "ai education",
+    "ai in education"
+   ],
+   "verdict": "ask"
+  },
+  {
+   "labels": [
+    "circadian rhythm",
+    "circadian rhythms"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "coalition negotiation",
+    "coalition negotiations"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "compute constraint",
+    "compute constraints"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "consciousness and explanation",
+    "consciousness explanation"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "conspiracy theories",
+    "conspiracy theory"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "corruption scandal",
+    "corruption scandals"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "corruption trial",
+    "corruption trials"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "cybersecurity risk",
+    "cybersecurity risks"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "dark factories",
+    "dark factory"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "demographic shift",
+    "demographic shifts"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "digital wallet",
+    "digital wallets"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "diplomatic tension",
+    "diplomatic tensions"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "economic partnership",
+    "economic partnerships"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "election year dynamics",
+    "election-year dynamics"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "energy price shock",
+    "energy price shocks"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "exposition technique",
+    "exposition techniques"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "faisal weizmann agreement",
+    "faisal-weizmann agreement"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "flow state",
+    "flow states"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "foreign intelligence threat",
+    "foreign intelligence threats"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "founder market fit",
+    "founder-market fit"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "identity pluralism",
+    "pluralism and identity"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "kingmaker parties",
+    "kingmaker party"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "leadership legacy",
+    "legacy of leadership"
+   ],
+   "verdict": "ask"
+  },
+  {
+   "labels": [
+    "learning machine",
+    "machine learning"
+   ],
+   "verdict": "wrong"
+  },
+  {
+   "labels": [
+    "lease renewal risk",
+    "lease renewal risks"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "liminal space",
+    "liminal spaces"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "mayoral preference",
+    "mayoral preferences"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "meaning making",
+    "meaning-making"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "mixed methods research",
+    "mixed-methods research"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "national security threat",
+    "national security threats"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "paradigm shift",
+    "paradigm shifts"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "phase transition",
+    "phase transitions"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "political vendetta",
+    "political vendettas"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "resilience in storytelling",
+    "resilience storytelling"
+   ],
+   "verdict": "wrong"
+  },
+  {
+   "labels": [
+    "schrodinger equation",
+    "schrödinger equation"
+   ],
+   "verdict": "right"
+  },
+  {
+   "labels": [
+    "work from home effect",
+    "work-from-home effect"
+   ],
+   "verdict": "right"
+  }
+ ],
+ "ids": {
+  "": "topic:topic",
+  "   ": "topic:topic",
+  "  MACHINE learning ": "topic:machine-learning",
+  "301 investigation": "topic:301-investigation",
+  "301 investigations": "topic:301-investigation",
+  "AI & Society": "topic:ai-society",
+  "Machine-Learning": "topic:machine-learning",
+  "adaptation infrastructure": "topic:adaptation-infrastructure",
+  "agent swarm": "topic:agent-swarm",
+  "agent swarms": "topic:agent-swarm",
+  "aging population": "topic:aging-population",
+  "aging populations": "topic:aging-population",
+  "ai agent governance": "topic:agent-ai-governance",
+  "ai agents in research": "topic:agent-ai-research",
+  "ai and authorship": "topic:ai-authorship",
+  "ai and automation": "topic:ai-automation",
+  "ai and climate solutions": "topic:ai-climate-solution",
+  "ai and consciousness": "topic:ai-consciousness",
+  "ai and creativity": "topic:ai-creativity",
+  "ai and data centers": "topic:ai-center-data",
+  "ai and education": "topic:ai-education",
+  "ai and energy demand": "topic:ai-demand-energy",
+  "ai and existential risk": "topic:ai-existential-risk",
+  "ai and intelligence": "topic:ai-intelligence",
+  "ai and job displacement": "topic:ai-displacement-job",
+  "ai and mathematical proofs": "topic:ai-mathematical-proof",
+  "ai and national security": "topic:ai-national-security",
+  "ai and productivity": "topic:ai-productivity",
+  "ai and robotics": "topic:ai-robotic",
+  "ai as a tool": "topic:ai-as-tool",
+  "ai as tool": "topic:ai-as-tool",
+  "ai automation": "topic:ai-automation",
+  "ai bias mitigation": "topic:ai-bia-mitigation",
+  "ai business model": "topic:ai-business-model",
+  "ai business models": "topic:ai-business-model",
+  "ai company valuation": "topic:ai-company-valuation",
+  "ai company valuations": "topic:ai-company-valuation",
+  "ai compliance": "topic:ai-compliance",
+  "ai consciousness": "topic:ai-consciousness",
+  "ai cost efficiency": "topic:ai-cost-efficiency",
+  "ai creativity": "topic:ai-creativity",
+  "ai data centers": "topic:ai-center-data",
+  "ai data privacy": "topic:ai-data-privacy",
+  "ai development": "topic:ai-development",
+  "ai drug discovery": "topic:ai-discovery-drug",
+  "ai economic impact": "topic:ai-economic-impact",
+  "ai education": "topic:ai-education",
+  "ai energy demand": "topic:ai-demand-energy",
+  "ai enterprise adoption": "topic:adoption-ai-enterprise",
+  "ai ethics and governance": "topic:ai-ethic-governance",
+  "ai ethics and responsibility": "topic:ai-ethic-responsibility",
+  "ai ethics in governance": "topic:ai-ethics-in-governance",
+  "ai ethics responsibility": "topic:ai-ethic-responsibility",
+  "ai existential risk": "topic:ai-existential-risk",
+  "ai for climate solutions": "topic:ai-climate-solution",
+  "ai for development": "topic:ai-for-development",
+  "ai for drug discovery": "topic:ai-discovery-drug",
+  "ai for education": "topic:ai-education",
+  "ai for healthcare": "topic:ai-healthcare",
+  "ai for investment analysis": "topic:ai-analysi-investment",
+  "ai for legal workflows": "topic:ai-legal-workflow",
+  "ai for research": "topic:ai-research",
+  "ai for scientific discovery": "topic:ai-discovery-scientific",
+  "ai hallucination risk": "topic:ai-hallucination-risk",
+  "ai hallucination risks": "topic:ai-hallucination-risk",
+  "ai in compliance": "topic:ai-compliance",
+  "ai in drug discovery": "topic:ai-discovery-drug",
+  "ai in education": "topic:ai-education",
+  "ai in enterprise": "topic:ai-enterprise",
+  "ai in healthcare": "topic:ai-healthcare",
+  "ai in intelligence": "topic:ai-in-intelligence",
+  "ai in investment analysis": "topic:ai-analysi-investment",
+  "ai in legal workflows": "topic:ai-legal-workflow",
+  "ai in product development": "topic:ai-development-product",
+  "ai in research": "topic:ai-research",
+  "ai inference load": "topic:ai-inference-load",
+  "ai inference loads": "topic:ai-inference-load",
+  "ai infrastructure build out": "topic:ai-build-infrastructure-out",
+  "ai infrastructure build-out": "topic:ai-build-infrastructure-out",
+  "ai interpretability": "topic:ai-interpretability",
+  "ai job displacement": "topic:ai-displacement-job",
+  "ai labor market impact": "topic:ai-impact-labor-market",
+  "ai labor market impacts": "topic:ai-impact-labor-market",
+  "ai mathematical proof": "topic:ai-mathematical-proof",
+  "ai medical diagnostics": "topic:ai-diagnostic-medical",
+  "ai moderation in research": "topic:ai-moderation-research",
+  "ai native businesses": "topic:ai-business-native",
+  "ai native startups": "topic:ai-native-startup",
+  "ai personal assistants": "topic:ai-assistant-personal",
+  "ai product development": "topic:ai-development-product",
+  "ai productivity": "topic:ai-productivity",
+  "ai productivity gain": "topic:ai-gain-productivity",
+  "ai productivity gains": "topic:ai-gain-productivity",
+  "ai prompt engineering": "topic:ai-engineering-prompt",
+  "ai research agents": "topic:agent-ai-research",
+  "ai research moderation": "topic:ai-moderation-research",
+  "ai safety alignment": "topic:ai-alignment-safety",
+  "ai safety and alignment": "topic:ai-alignment-safety",
+  "ai scientific discovery": "topic:ai-discovery-scientific",
+  "ai security": "topic:ai-security",
+  "ai sycophancy": "topic:ai-sycophancy",
+  "ai tutors in education": "topic:ai-education-tutor",
+  "ai-human collaboration": "topic:ai-collaboration-human",
+  "ai-native businesses": "topic:ai-business-native",
+  "ai-native startups": "topic:ai-native-startup",
+  "ai/ml in healthcare": "topic:ai-healthcare-ml",
+  "ai_safety": "topic:ai-safety",
+  "alignment strategy": "topic:alignment-strategy",
+  "authorship with ai": "topic:ai-authorship",
+  "benchmark evaluation": "topic:benchmark-evaluation",
+  "bias mitigation in ai": "topic:ai-bia-mitigation",
+  "brain-computer interface": "topic:brain-computer-interface",
+  "brain-computer interfaces": "topic:brain-computer-interface",
+  "brain-gut connection": "topic:brain-connection-gut",
+  "brazil-us relations": "topic:brazil-relation-us",
+  "businesses": "topic:business",
+  "café culture": "topic:caf-culture",
+  "calibration in models": "topic:calibration-model",
+  "cancer screening innovation": "topic:cancer-innovation-screening",
+  "cancer screening innovations": "topic:cancer-innovation-screening",
+  "capitalism and democracy": "topic:capitalism-democracy",
+  "car t cell therapy": "topic:car-cell-t-therapy",
+  "car-t cell therapy": "topic:car-cell-t-therapy",
+  "celebrity endorsement": "topic:celebrity-endorsement",
+  "celebrity endorsements": "topic:celebrity-endorsement",
+  "china biotech rise": "topic:biotech-china-rise",
+  "china-russia relations": "topic:china-relation-russia",
+  "china-u s competition": "topic:china-competition-s-u",
+  "china-us ai competition": "topic:ai-china-competition-us",
+  "chinas biotech rise": "topic:biotech-china-rise",
+  "choke point leverage": "topic:choke-leverage-point",
+  "circadian rhythm": "topic:circadian-rhythm",
+  "circadian rhythms": "topic:circadian-rhythm",
+  "citizen assemblies": "topic:assembly-citizen",
+  "citizens assemblies": "topic:assembly-citizen",
+  "coalition government": "topic:coalition-government",
+  "coalition governments": "topic:coalition-government",
+  "coalition negotiation": "topic:coalition-negotiation",
+  "coalition negotiations": "topic:coalition-negotiation",
+  "collaboration in fashion": "topic:collaboration-fashion",
+  "combination therapies": "topic:combination-therapy",
+  "combination therapy": "topic:combination-therapy",
+  "companies": "topic:company",
+  "compute bottleneck": "topic:bottleneck-compute",
+  "compute bottlenecks": "topic:bottleneck-compute",
+  "compute constraint": "topic:compute-constraint",
+  "compute constraints": "topic:compute-constraint",
+  "congressional investigation": "topic:congressional-investigation",
+  "congressional investigations": "topic:congressional-investigation",
+  "consciousness and explanation": "topic:consciousness-explanation",
+  "consciousness explanation": "topic:consciousness-explanation",
+  "conspiracy theories": "topic:conspiracy-theory",
+  "conspiracy theory": "topic:conspiracy-theory",
+  "constitutional reform": "topic:constitutional-reform",
+  "constitutional reforms": "topic:constitutional-reform",
+  "correlated failure": "topic:correlated-failure",
+  "correlated failures": "topic:correlated-failure",
+  "corruption accountability": "topic:accountability-corruption",
+  "corruption and accountability": "topic:accountability-corruption",
+  "corruption and governance": "topic:corruption-governance",
+  "corruption in governance": "topic:corruption-governance",
+  "corruption investigation": "topic:corruption-investigation",
+  "corruption investigations": "topic:corruption-investigation",
+  "corruption scandal": "topic:corruption-scandal",
+  "corruption scandals": "topic:corruption-scandal",
+  "corruption trial": "topic:corruption-trial",
+  "corruption trials": "topic:corruption-trial",
+  "cost efficiency in ai": "topic:ai-cost-efficiency",
+  "cost of living concerns": "topic:concern-cost-living",
+  "cost-of-living concerns": "topic:concern-cost-living",
+  "crypto agility": "topic:agility-crypto",
+  "crypto-agility": "topic:agility-crypto",
+  "customer service failure": "topic:customer-failure-service",
+  "customer service failures": "topic:customer-failure-service",
+  "cybersecurity incident": "topic:cybersecurity-incident",
+  "cybersecurity incidents": "topic:cybersecurity-incident",
+  "cybersecurity risk": "topic:cybersecurity-risk",
+  "cybersecurity risks": "topic:cybersecurity-risk",
+  "da lead in metros": "topic:da-lead-metro",
+  "da leads in metros": "topic:da-lead-metro",
+  "dark factories": "topic:dark-factory",
+  "dark factory": "topic:dark-factory",
+  "data privacy in ai": "topic:ai-data-privacy",
+  "demand elasticity": "topic:demand-elasticity",
+  "democracy and capitalism": "topic:capitalism-democracy",
+  "demographic shift": "topic:demographic-shift",
+  "demographic shifts": "topic:demographic-shift",
+  "developer ecosystem": "topic:developer-ecosystem",
+  "developer ecosystems": "topic:developer-ecosystem",
+  "digital transformation in government": "topic:digital-government-transformation",
+  "digital transformation of government": "topic:digital-government-transformation",
+  "digital wallet": "topic:digital-wallet",
+  "digital wallets": "topic:digital-wallet",
+  "diplomatic tension": "topic:diplomatic-tension",
+  "diplomatic tensions": "topic:diplomatic-tension",
+  "economic impact of ai": "topic:ai-economic-impact",
+  "economic partnership": "topic:economic-partnership",
+  "economic partnerships": "topic:economic-partnership",
+  "education with ai tutors": "topic:ai-education-tutor",
+  "elasticity of demand": "topic:demand-elasticity",
+  "election outcome": "topic:election-outcome",
+  "election outcomes": "topic:election-outcome",
+  "election year dynamics": "topic:dynamic-election-year",
+  "election-year dynamics": "topic:dynamic-election-year",
+  "energy ceasefire proposal": "topic:ceasefire-energy-proposal",
+  "energy ceasefire proposals": "topic:ceasefire-energy-proposal",
+  "energy demand for ai": "topic:ai-demand-energy",
+  "energy price impact": "topic:energy-impact-price",
+  "energy price impacts": "topic:energy-impact-price",
+  "energy price shock": "topic:energy-price-shock",
+  "energy price shocks": "topic:energy-price-shock",
+  "enterprise ai": "topic:ai-enterprise",
+  "enterprise ai adoption": "topic:adoption-ai-enterprise",
+  "entrepreneurial ecosystem": "topic:ecosystem-entrepreneurial",
+  "entrepreneurial ecosystems": "topic:ecosystem-entrepreneurial",
+  "epic of gilgamesh": "topic:epic-gilgamesh",
+  "evaluation benchmarks": "topic:benchmark-evaluation",
+  "evolution and suffering": "topic:evolution-suffering",
+  "exile and migration": "topic:exile-migration",
+  "existence of god": "topic:existence-god",
+  "export control enforcement": "topic:control-enforcement-export",
+  "export controls enforcement": "topic:control-enforcement-export",
+  "exposition technique": "topic:exposition-technique",
+  "exposition techniques": "topic:exposition-technique",
+  "faisal weizmann agreement": "topic:agreement-faisal-weizmann",
+  "faisal-weizmann agreement": "topic:agreement-faisal-weizmann",
+  "family reunification": "topic:family-reunification",
+  "fashion collaboration": "topic:collaboration-fashion",
+  "financial stability risk": "topic:financial-risk-stability",
+  "financial stability risks": "topic:financial-risk-stability",
+  "fine-tuning models": "topic:fine-model-tuning",
+  "fine-tuning open source models": "topic:fine-model-open-source-tuning",
+  "fine-tuning open-source models": "topic:fine-model-open-source-tuning",
+  "flow state": "topic:flow-state",
+  "flow states": "topic:flow-state",
+  "foreign intelligence threat": "topic:foreign-intelligence-threat",
+  "foreign intelligence threats": "topic:foreign-intelligence-threat",
+  "forward deployed engineering": "topic:deployed-engineering-forward",
+  "forward-deployed engineering": "topic:deployed-engineering-forward",
+  "founder market fit": "topic:fit-founder-market",
+  "founder-market fit": "topic:fit-founder-market",
+  "gas price impact": "topic:ga-impact-price",
+  "gas price impacts": "topic:ga-impact-price",
+  "general purpose robotics": "topic:general-purpose-robotic",
+  "general-purpose robotics": "topic:general-purpose-robotic",
+  "gilgamesh epic": "topic:epic-gilgamesh",
+  "glass": "topic:glass",
+  "global supply chain": "topic:chain-global-supply",
+  "global supply chains": "topic:chain-global-supply",
+  "gods existence": "topic:existence-god",
+  "governance corruption": "topic:corruption-governance",
+  "governance of ai agents": "topic:agent-ai-governance",
+  "governance structure": "topic:governance-structure",
+  "governance structures": "topic:governance-structure",
+  "government of local unity": "topic:government-local-unity",
+  "government of national unity": "topic:government-national-unity",
+  "gut-brain connection": "topic:brain-connection-gut",
+  "hardware software co-design": "topic:co-design-hardware-software",
+  "hardware-software co-design": "topic:co-design-hardware-software",
+  "healthspan vs lifespan": "topic:healthspan-lifespan-vs",
+  "historical narrative": "topic:historical-narrative",
+  "historical narratives": "topic:historical-narrative",
+  "hostage negotiation": "topic:hostage-negotiation",
+  "hostage negotiations": "topic:hostage-negotiation",
+  "human-ai collaboration": "topic:ai-collaboration-human",
+  "identity pluralism": "topic:identity-pluralism",
+  "infrastructure adaptation": "topic:infrastructure-adaptation",
+  "infrastructure gap": "topic:gap-infrastructure",
+  "infrastructure gaps": "topic:gap-infrastructure",
+  "infrastructure integration": "topic:infrastructure-integration",
+  "infrastructure investment": "topic:infrastructure-investment",
+  "infrastructure investments": "topic:infrastructure-investment",
+  "infrastructure risk": "topic:infrastructure-risk",
+  "innovation in materials science": "topic:innovation-material-science",
+  "integration infrastructure": "topic:integration-infrastructure",
+  "integrity in leadership": "topic:integrity-leadership",
+  "interactive simulation": "topic:interactive-simulation",
+  "interactive simulations": "topic:interactive-simulation",
+  "interest rate risk": "topic:interest-rate-risk",
+  "interest rate risks": "topic:interest-rate-risk",
+  "interpretability in ai": "topic:ai-interpretability",
+  "investor's outlook": "topic:investor-outlook-s",
+  "investors' outlooks": "topic:investor-outlook",
+  "jailhouse informant": "topic:informant-jailhouse",
+  "jailhouse informants": "topic:informant-jailhouse",
+  "kingmaker parties": "topic:kingmaker-party",
+  "kingmaker party": "topic:kingmaker-party",
+  "lambda cdm model": "topic:cdm-lambda-model",
+  "lambda-cdm model": "topic:cdm-lambda-model",
+  "lame duck presidency": "topic:duck-lame-presidency",
+  "lame duck session": "topic:duck-lame-session",
+  "lame-duck presidency": "topic:duck-lame-presidency",
+  "lame-duck session": "topic:duck-lame-session",
+  "leadership for resilience": "topic:leadership-for-resilience",
+  "leadership integrity": "topic:integrity-leadership",
+  "leadership legacy": "topic:leadership-legacy",
+  "leadership resilience": "topic:leadership-resilience",
+  "leadership transition risk": "topic:leadership-risk-transition",
+  "leadership transition risks": "topic:leadership-risk-transition",
+  "learning machine": "topic:learning-machine",
+  "lease renewal risk": "topic:lease-renewal-risk",
+  "lease renewal risks": "topic:lease-renewal-risk",
+  "legacy control": "topic:control-legacy",
+  "legacy of control": "topic:legacy-of-control",
+  "legacy of leadership": "topic:leadership-legacy",
+  "legal challenge": "topic:challenge-legal",
+  "legal challenges": "topic:challenge-legal",
+  "leverage and choke points": "topic:choke-leverage-point",
+  "lifespan vs healthspan": "topic:healthspan-lifespan-vs",
+  "liminal space": "topic:liminal-space",
+  "liminal spaces": "topic:liminal-space",
+  "local government unity": "topic:government-local-unity",
+  "local unity government": "topic:government-local-unity",
+  "local unity governments": "topic:government-local-unity",
+  "long context reasoning": "topic:context-long-reasoning",
+  "long-context reasoning": "topic:context-long-reasoning",
+  "machine learning": "topic:machine-learning",
+  "machine learning (ML)": "topic:learning-machine-ml",
+  "market sentiment shift": "topic:market-sentiment-shift",
+  "market sentiment shifts": "topic:market-sentiment-shift",
+  "marketing on social media": "topic:marketing-media-social",
+  "material science innovation": "topic:innovation-material-science",
+  "mayoral preference": "topic:mayoral-preference",
+  "mayoral preferences": "topic:mayoral-preference",
+  "meaning in life": "topic:life-meaning",
+  "meaning making": "topic:making-meaning",
+  "meaning of life": "topic:life-meaning",
+  "meaning-making": "topic:making-meaning",
+  "media and narrative control": "topic:control-media-narrative",
+  "media and propaganda": "topic:media-propaganda",
+  "media and truth": "topic:media-truth",
+  "media narrative": "topic:media-narrative",
+  "media narrative control": "topic:control-media-narrative",
+  "media narratives": "topic:media-narrative",
+  "media propaganda": "topic:media-propaganda",
+  "media truth": "topic:media-truth",
+  "medical ai diagnostics": "topic:ai-diagnostic-medical",
+  "memory and nostalgia": "topic:memory-nostalgia",
+  "migration and exile": "topic:exile-migration",
+  "mindfulness practice": "topic:mindfulness-practice",
+  "mindfulness practices": "topic:mindfulness-practice",
+  "mixed methods research": "topic:method-mixed-research",
+  "mixed-methods research": "topic:method-mixed-research",
+  "mobilization strategies": "topic:mobilization-strategy",
+  "mobilization strategy": "topic:mobilization-strategy",
+  "model calibration": "topic:calibration-model",
+  "model fine-tuning": "topic:fine-model-tuning",
+  "morning routine": "topic:morning-routine",
+  "morning routines": "topic:morning-routine",
+  "mortgage backed securities": "topic:backed-mortgage-security",
+  "mortgage-backed securities": "topic:backed-mortgage-security",
+  "multi-agent system": "topic:agent-multi-system",
+  "multi-agent systems": "topic:agent-multi-system",
+  "narrative power": "topic:narrative-power",
+  "narratives of power": "topic:narrative-power",
+  "national security and ai": "topic:ai-national-security",
+  "national security risk": "topic:national-risk-security",
+  "national security risks": "topic:national-risk-security",
+  "national security threat": "topic:national-security-threat",
+  "national security threats": "topic:national-security-threat",
+  "national unified market": "topic:market-national-unified",
+  "national unity government": "topic:government-national-unity",
+  "nostalgia and memory": "topic:memory-nostalgia",
+  "open source ai models": "topic:ai-model-open-source",
+  "open source contribution": "topic:contribution-open-source",
+  "open source contributions": "topic:contribution-open-source",
+  "open source ecosystem": "topic:ecosystem-open-source",
+  "open source ecosystems": "topic:ecosystem-open-source",
+  "open source model risk": "topic:model-open-risk-source",
+  "open source model risks": "topic:model-open-risk-source",
+  "open source models": "topic:model-open-source",
+  "open source research": "topic:open-research-source",
+  "open weight models": "topic:model-open-weight",
+  "open-source ai models": "topic:ai-model-open-source",
+  "open-source model ecosystem": "topic:ecosystem-model-open-source",
+  "open-source model ecosystems": "topic:ecosystem-model-open-source",
+  "open-source models": "topic:model-open-source",
+  "open-source research": "topic:open-research-source",
+  "open-weight models": "topic:model-open-weight",
+  "paradigm shift": "topic:paradigm-shift",
+  "paradigm shifts": "topic:paradigm-shift",
+  "partner ecosystem": "topic:ecosystem-partner",
+  "partner ecosystems": "topic:ecosystem-partner",
+  "partnership model": "topic:model-partnership",
+  "partnership models": "topic:model-partnership",
+  "payment infrastructure": "topic:infrastructure-payment",
+  "payments infrastructure": "topic:infrastructure-payment",
+  "personal ai assistants": "topic:ai-assistant-personal",
+  "phase transition": "topic:phase-transition",
+  "phase transitions": "topic:phase-transition",
+  "pluralism and identity": "topic:identity-pluralism",
+  "political fiction": "topic:fiction-political",
+  "political fictions": "topic:fiction-political",
+  "political vendetta": "topic:political-vendetta",
+  "political vendettas": "topic:political-vendetta",
+  "private credit market": "topic:credit-market-private",
+  "private credit markets": "topic:credit-market-private",
+  "private vs public markets": "topic:market-private-public-vs",
+  "product market fit": "topic:fit-market-product",
+  "product market fit discovery": "topic:discovery-fit-market-product",
+  "product-market fit": "topic:fit-market-product",
+  "product-market fit discovery": "topic:discovery-fit-market-product",
+  "prompt engineering for ai": "topic:ai-engineering-prompt",
+  "propaganda and media": "topic:media-propaganda",
+  "public opinion shift": "topic:opinion-public-shift",
+  "public opinion shifts": "topic:opinion-public-shift",
+  "public perception shift": "topic:perception-public-shift",
+  "public perception shifts": "topic:perception-public-shift",
+  "public private partnerships": "topic:partnership-private-public",
+  "public vs private markets": "topic:market-private-public-vs",
+  "public-private partnership": "topic:partnership-private-public",
+  "public-private partnerships": "topic:partnership-private-public",
+  "regulatory and compliance risks": "topic:compliance-regulatory-risk",
+  "regulatory compliance risk": "topic:compliance-regulatory-risk",
+  "resilience in storytelling": "topic:resilience-in-storytelling",
+  "resilience storytelling": "topic:resilience-storytelling",
+  "reunification with family": "topic:family-reunification",
+  "risk infrastructure": "topic:risk-infrastructure",
+  "robotic foundation model": "topic:foundation-model-robotic",
+  "robotic foundation models": "topic:foundation-model-robotic",
+  "robotic simulation": "topic:robotic-simulation",
+  "robotics ai": "topic:ai-robotic",
+  "robotics simulation": "topic:robotic-simulation",
+  "russia-china relations": "topic:china-relation-russia",
+  "schrodinger equation": "topic:equation-schrodinger",
+  "schrödinger equation": "topic:dinger-equation-schr",
+  "security in ai": "topic:ai-security",
+  "self driving cars": "topic:car-driving-self",
+  "self-driving cars": "topic:car-driving-self",
+  "simulation for robotics": "topic:robotic-simulation",
+  "social media marketing": "topic:marketing-media-social",
+  "state surveillance": "topic:state-surveillance",
+  "strategy alignment": "topic:strategy-alignment",
+  "subscription model": "topic:model-subscription",
+  "subscription models": "topic:model-subscription",
+  "suffering in evolution": "topic:evolution-suffering",
+  "supply chain disruption": "topic:chain-disruption-supply",
+  "supply chain disruptions": "topic:chain-disruption-supply",
+  "supply chain vulnerabilities": "topic:chain-supply-vulnerability",
+  "supply chain vulnerability": "topic:chain-supply-vulnerability",
+  "supreme court ruling": "topic:court-ruling-supreme",
+  "supreme court rulings": "topic:court-ruling-supreme",
+  "surveillance state": "topic:state-surveillance",
+  "sycophancy in ai": "topic:ai-sycophancy",
+  "t cell activation": "topic:activation-cell-t",
+  "t-cell activation": "topic:activation-cell-t",
+  "technology and ethics": "topic:ethic-technology",
+  "technology and integration": "topic:technology-and-integration",
+  "technology ethics": "topic:ethic-technology",
+  "technology integration": "topic:integration-technology",
+  "test time scaling": "topic:scaling-test-time",
+  "test-time scaling": "topic:scaling-test-time",
+  "the a of": "topic:the-a-of",
+  "the long and winding history of transatlantic shipping insurance markets in the nineteenth century": "topic:century-history-insurance-long-market-nineteenth-shipping-transatlantic-winding",
+  "third-country deportation": "topic:country-deportation-third",
+  "third-country deportations": "topic:country-deportation-third",
+  "treasury buyback program": "topic:buyback-program-treasury",
+  "treasury buyback programs": "topic:buyback-program-treasury",
+  "trump administration policies": "topic:administration-policy-trump",
+  "trump administration policy": "topic:administration-policy-trump",
+  "u s -china competition": "topic:china-competition-s-u",
+  "ultra-orthodox exemption": "topic:exemption-orthodox-ultra",
+  "ultra-orthodox exemptions": "topic:exemption-orthodox-ultra",
+  "ultra-processed food": "topic:food-processed-ultra",
+  "ultra-processed foods": "topic:food-processed-ultra",
+  "unified national market": "topic:market-national-unified",
+  "urban-rural divide": "topic:divide-rural-urban",
+  "urban-rural divides": "topic:divide-rural-urban",
+  "us-brazil relations": "topic:brazil-relation-us",
+  "us-china ai competition": "topic:ai-china-competition-us",
+  "visceral fat": "topic:fat-visceral",
+  "vision language models": "topic:language-model-vision",
+  "vision-language models": "topic:language-model-vision",
+  "women empowerment": "topic:empowerment-women",
+  "womens empowerment": "topic:empowerment-women",
+  "work from home effect": "topic:effect-from-home-work",
+  "work-from-home effect": "topic:effect-from-home-work",
+  "world model": "topic:model-world",
+  "world models": "topic:model-world",
+  "zero-day exploit": "topic:day-exploit-zero",
+  "zero-day exploits": "topic:day-exploit-zero",
+  "Ελληνική οικονομία": "topic:topic"
+ }
+}

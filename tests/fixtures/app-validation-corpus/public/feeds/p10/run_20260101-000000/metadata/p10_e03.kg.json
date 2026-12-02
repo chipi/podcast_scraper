@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:drivetrain-mechanics",
+      "from": "topic:drivetrain-mechanic",
       "to": "episode:ep-a341174daaf88193",
       "type": "MENTIONS"
     },
@@ -12,7 +12,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-a341174daaf88193",
       "type": "MENTIONS"
     },
@@ -22,42 +22,42 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:maintenance-mechanics",
+      "from": "topic:maintenance-mechanic",
       "to": "episode:ep-a341174daaf88193",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:chain-wear-indicator",
+      "from": "topic:chain-indicator-wear",
       "to": "episode:ep-a341174daaf88193",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:spoke-and-wrench-system",
+      "from": "topic:spoke-system-wrench",
       "to": "episode:ep-a341174daaf88193",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:suspension-service-intervals",
+      "from": "topic:interval-service-suspension",
       "to": "episode:ep-a341174daaf88193",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-a341174daaf88193",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:frame-compromises",
+      "from": "topic:compromis-frame",
       "to": "episode:ep-a341174daaf88193",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:transmission-mechanics",
+      "from": "topic:mechanic-transmission",
       "to": "episode:ep-a341174daaf88193",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:early-failure-detection",
+      "from": "topic:detection-early-failure",
       "to": "episode:ep-a341174daaf88193",
       "type": "MENTIONS"
     }
@@ -82,7 +82,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:drivetrain-mechanics",
+      "id": "topic:drivetrain-mechanic",
       "properties": {
         "label": "drivetrain mechanics",
         "slug": "drivetrain-mechanics"
@@ -98,7 +98,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -114,7 +114,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:maintenance-mechanics",
+      "id": "topic:maintenance-mechanic",
       "properties": {
         "label": "maintenance mechanics",
         "slug": "maintenance-mechanics"
@@ -122,7 +122,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:chain-wear-indicator",
+      "id": "topic:chain-indicator-wear",
       "properties": {
         "label": "chain wear indicator",
         "slug": "chain-wear-indicator"
@@ -130,7 +130,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:spoke-and-wrench-system",
+      "id": "topic:spoke-system-wrench",
       "properties": {
         "label": "spoke and wrench system",
         "slug": "spoke-and-wrench-system"
@@ -138,7 +138,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:suspension-service-intervals",
+      "id": "topic:interval-service-suspension",
       "properties": {
         "label": "suspension service intervals",
         "slug": "suspension-service-intervals"
@@ -146,15 +146,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:frame-compromises",
+      "id": "topic:compromis-frame",
       "properties": {
         "label": "frame compromises",
         "slug": "frame-compromises"
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:transmission-mechanics",
+      "id": "topic:mechanic-transmission",
       "properties": {
         "label": "transmission mechanics",
         "slug": "transmission-mechanics"
@@ -170,7 +170,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:early-failure-detection",
+      "id": "topic:detection-early-failure",
       "properties": {
         "label": "early failure detection",
         "slug": "early-failure-detection"

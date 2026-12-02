@@ -3,7 +3,7 @@
   "identities": [
     {
       "display_name": "wreck diving",
-      "id": "topic:wreck-diving"
+      "id": "topic:diving-wreck"
     },
     {
       "display_name": "dive planning",
@@ -11,11 +11,11 @@
     },
     {
       "display_name": "soil erosion",
-      "id": "topic:soil-erosion"
+      "id": "topic:erosion-soil"
     },
     {
       "display_name": "outdoor activities",
-      "id": "topic:outdoor-activities"
+      "id": "topic:activity-outdoor"
     },
     {
       "display_name": "gear",
@@ -23,7 +23,7 @@
     },
     {
       "display_name": "Science & research",
-      "id": "topic:science-research"
+      "id": "topic:research-science"
     }
   ],
   "schema_version": "1"

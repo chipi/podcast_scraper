@@ -10,6 +10,7 @@ Source node, no HAS_ITEM edge and no edge ``properties``, and ``published_at`` w
 from __future__ import annotations
 
 import json
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -30,13 +31,48 @@ TRIM_0027 = (
 )
 
 
+#: Why corpus_0027's cases run on legacy topics (database, 2026-12-01): 0027 runs at schema head on
+#: empty corpus tables, before any import (the cut-over's ``db upgrade``, then ``import-corpus``), so
+#: it never meets a CADR-003 id. Its trim drops every ``slug``; the importer's ``stored_node_props``
+#: keeps one that differs from the id's tail, and the rebuild cases below test that kept slug.
+
+
+def _legacy_topic_ids(kg: Dict[str, Any]) -> Dict[str, Any]:
+    """``kg`` with each Topic's id its plain slug (``topic:`` + ``slug``), as before CADR-003."""
+    legacy = {
+        n["id"]: f"topic:{n['properties']['slug']}"
+        for n in kg["nodes"]
+        if n["type"] == "Topic" and (n.get("properties") or {}).get("slug")
+    }
+    text = json.dumps(kg)
+    for new, old in legacy.items():
+        text = text.replace(json.dumps(new), json.dumps(old))
+    out: Dict[str, Any] = json.loads(text)
+    return out
+
+
+def _legacy_topic_slugs(corpus: Path, into: Path) -> Path:
+    """A copy of ``corpus`` whose Topic nodes hold their id's tail as ``slug``: the rows 0027 meets.
+    A merged id has no one legacy id across items, so the slug follows the id, not the reverse."""
+    shutil.copytree(corpus, into)
+    for path in sorted(into.rglob("*.kg.json")):
+        kg = json.loads(path.read_text(encoding="utf-8"))
+        for node in kg["nodes"]:
+            if node.get("type") == "Topic" and "slug" in (node.get("properties") or {}):
+                node["properties"]["slug"] = node["id"].partition(":")[2]
+        path.write_text(json.dumps(kg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return into
+
+
 def _untrimmed(monkeypatch: pytest.MonkeyPatch) -> None:
     """Import props as rows written before corpus_0027 hold them: the importer trims at insert, so
     without this there is nothing left for the migration's trim to do."""
     from podcast_scraper.db.importers import corpus_kg
 
     monkeypatch.setattr(
-        corpus_kg, "stored_node_props", lambda props: dict(props) if isinstance(props, dict) else {}
+        corpus_kg,
+        "stored_node_props",
+        lambda props, written_id="": dict(props) if isinstance(props, dict) else {},
     )
 
 
@@ -136,7 +172,8 @@ def test_every_props_reader_serves_the_same_after_corpus_0027_trims_the_props(
     from tests._database import worker_database_url
 
     _untrimmed(monkeypatch)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    corpus = _legacy_topic_slugs(APP_VALIDATION_CORPUS, tmp_path / "legacy-topics")
+    catalog_cache.cached_catalog(corpus)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         rows = [r for r in catalog_cache.cached_catalog(tmp_path / "none") if r.kg_relative_path]
@@ -191,16 +228,35 @@ def test_the_corpus_graph_from_rows_is_the_graph_from_the_files_with_the_corpus_
     The fixture's KG files predate the writer's shape (kg/v3.py): they have no Source node, so the
     rows' graph has, beyond the files', each show's source node and its HAS_ITEM (read as
     HAS_EPISODE) edges, and an episode's ``published_at`` carries its UTC offset (and its read-view
-    copy ``publish_date``). Those are taken off; nothing else of the KG layer may differ."""
+    copy ``publish_date``). Those are taken off; nothing else of the KG layer may differ.
+
+    A topic its items spell differently (one CADR-003 id from two labels) is shown by its entities
+    row, which the files do not hold: the files' graph is given the same spellings."""
+    from sqlalchemy import create_engine
+
     from podcast_scraper import read_hooks
+    from podcast_scraper.db.artifacts_from_rows import topic_spellings_from_rows
+    from podcast_scraper.db.settings import normalize_url
     from podcast_scraper.search.corpus_graph import CorpusGraph
     from tests._corpus_rows import corpus_rows_settled
+    from tests._database import worker_database_url
 
     monkeypatch.setattr(read_hooks, "graph_artifacts", lambda *_a, **_k: ())
     missing = tmp_path / "no-corpus-here"
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    files = _graph_state(CorpusGraph.build(APP_VALIDATION_CORPUS, reconcile_hosts=True))
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    url = worker_database_url()
+    assert url
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as conn:
+            spellings = topic_spellings_from_rows(conn)
+    finally:
+        engine.dispose()
+    assert spellings
+    files = _graph_state(
+        CorpusGraph.build(APP_VALIDATION_CORPUS, reconcile_hosts=True, topic_spellings=spellings)
+    )
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         rows = _graph_state(CorpusGraph.build(missing, reconcile_hosts=True))
@@ -229,22 +285,78 @@ def test_the_corpus_graph_from_rows_is_the_graph_from_the_files_with_the_corpus_
     assert differ[:3] == [] and not differ
 
 
+def test_a_merged_topic_in_the_corpus_graph_from_rows_is_its_entities_label(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CADR-003 mints one id from labels that differ ("tooling failure mode", "tooling failure
+    modes"). The corpus graph shows the topic as every row-backed surface does, by its
+    ``entities.label``, with the plain slug of a node carrying that label, not by whichever item
+    was read last (database, 2026-12-01)."""
+    from sqlalchemy import create_engine, text
+
+    from podcast_scraper import read_hooks
+    from podcast_scraper.db.settings import normalize_url
+    from podcast_scraper.search.corpus_graph import CorpusGraph
+    from tests._corpus_rows import corpus_rows_settled
+    from tests._database import worker_database_url
+
+    slugs: Dict[Tuple[str, str], set] = {}
+    for path in sorted(APP_VALIDATION_CORPUS.rglob("*.kg.json")):
+        for node in json.loads(path.read_text(encoding="utf-8"))["nodes"]:
+            props = node.get("properties") or {}
+            if node.get("type") == "Topic" and props.get("label"):
+                slugs.setdefault((node["id"], props["label"]), set()).add(props.get("slug"))
+    merged = {tid for tid, _ in slugs if sum(1 for t, _ in slugs if t == tid) > 1}
+    assert merged, "the fixture holds no topic id minted from two labels"
+
+    monkeypatch.setattr(read_hooks, "graph_artifacts", lambda *_a, **_k: ())
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        graph = CorpusGraph.build(tmp_path / "no-corpus-here", reconcile_hosts=True)
+    url = worker_database_url()
+    assert url
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as conn:
+            labels: Dict[str, str] = dict(
+                conn.execute(
+                    text(
+                        "SELECT natural_id, label FROM corpus.entities WHERE natural_id = ANY(:ids)"
+                    ),
+                    {"ids": sorted(merged)},
+                ).all()
+            )
+    finally:
+        engine.dispose()
+    shown = {}
+    for tid in sorted(merged):
+        node = graph.get_node(tid)
+        assert node is not None, tid
+        shown[tid] = (node.payload.get("label"), node.payload.get("slug"))
+    expected = {}
+    for tid in sorted(merged):
+        (slug,) = slugs[(tid, labels[tid])]
+        expected[tid] = (labels[tid], slug)
+    assert shown == expected
+
+
 PROD_SHAPE = Path(__file__).resolve().parents[2] / "fixtures" / "kg-prod-shape"
 
 
 def _imported_and_rebuilt(
     kg: Dict[str, Any], name: str, *, trimmed: bool
-) -> Tuple[Any, Optional[Dict[str, Any]], datetime]:
+) -> Tuple[Any, Optional[Dict[str, Any]], datetime, Dict[str, bool]]:
     """``kg`` imported by ``import_kg`` under its own item and source, its props trimmed as
     corpus_0027 will when ``trimmed``, and rebuilt, in a rolled-back transaction."""
     from unittest import mock
 
-    from sqlalchemy import create_engine, insert
+    from sqlalchemy import create_engine, insert, select
 
     from podcast_scraper.db.artifacts_from_rows import kg_from_rows
     from podcast_scraper.db.corpus_entities import stored_node_props
     from podcast_scraper.db.importers.corpus_kg import import_kg
-    from podcast_scraper.db.schema import content_items, sources
+    from podcast_scraper.db.schema import content_items, entities, sources
     from podcast_scraper.db.settings import normalize_url
     from tests._database import worker_database_url
 
@@ -285,7 +397,7 @@ def _imported_and_rebuilt(
             with mock.patch(
                 "podcast_scraper.db.importers.corpus_kg.stored_node_props",
                 (
-                    (lambda props: dict(props) if isinstance(props, dict) else {})
+                    (lambda props, written_id="": dict(props) if isinstance(props, dict) else {})
                     if trimmed
                     else stored_node_props
                 ),
@@ -296,10 +408,17 @@ def _imported_and_rebuilt(
             if trimmed:
                 assert _trim_0027(conn) > 0
             rebuilt = kg_from_rows(conn, item_id)
+            fillers: Dict[str, Any] = dict(
+                conn.execute(
+                    select(entities.c.natural_id, entities.c.filler).where(
+                        entities.c.natural_id.in_([n["id"] for n in kg["nodes"]])
+                    )
+                ).all()
+            )
             tx.rollback()
     finally:
         engine.dispose()
-    return written, rebuilt, published
+    return written, rebuilt, published, fillers
 
 
 def _entity_nodes(kg: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -313,7 +432,9 @@ def test_a_news_byline_and_publisher_rebuilt_from_rows_are_the_files(trimmed: bo
     ``PARTICIPATES_IN`` edge. Compared by entity node: a news file's Source node and
     ``PUBLISHED_BY`` edge are ``news/graph.py``'s, which this rebuild does not serve."""
     kg = json.loads((PROD_SHAPE / "news_byline.kg.json").read_text(encoding="utf-8"))
-    written, rebuilt, _ = _imported_and_rebuilt(kg, f"news-{trimmed}", trimmed=trimmed)
+    if trimmed:
+        kg = _legacy_topic_ids(kg)
+    written, rebuilt, _, _ = _imported_and_rebuilt(kg, f"news-{trimmed}", trimmed=trimmed)
     assert dict(written.unstored) == {"PUBLISHED_BY": 1}
     assert rebuilt is not None
     assert _entity_nodes(rebuilt) == _entity_nodes(kg)
@@ -338,9 +459,11 @@ def test_a_prod_kg_imported_and_rebuilt_from_rows_is_its_file(name: str, trimmed
     the UTC date too (``catalog_rows._publish_date``). With ``trimmed``, the props are as
     corpus_0027 leaves them and the rest is rebuilt (``kg_node_properties``)."""
     kg = json.loads((PROD_SHAPE / f"{name}.kg.json").read_text(encoding="utf-8"))
+    if trimmed:
+        kg = _legacy_topic_ids(kg)
     item, source = kg["nodes"][0], kg["nodes"][1]
     assert (item["type"], source["type"]) == ("ContentItem", "Source")
-    written, rebuilt, published = _imported_and_rebuilt(kg, name, trimmed=trimmed)
+    written, rebuilt, published, _ = _imported_and_rebuilt(kg, name, trimmed=trimmed)
     assert dict(written.unstored) == {}
     assert rebuilt is not None
     assert rebuilt["nodes"][1]["properties"]["title"] == "The show's own title"
@@ -357,3 +480,24 @@ def test_a_prod_kg_imported_and_rebuilt_from_rows_is_its_file(name: str, trimmed
     differ: List[str] = []
     _differences("", rebuilt, expected, differ)
     assert differ == []
+
+
+def test_a_cut_label_topic_is_imported_as_filler_by_its_plain_slug() -> None:
+    """CADR-003: the id is word-sorted with stopwords dropped, so only the node's plain slug shows
+    the label was cut. The import keeps that slug in the props and sets ``filler`` from it."""
+    from podcast_scraper.graph_id_utils import slugify_label, topic_node_id
+
+    whole, label = (
+        "Trust in the age of AI and the role of the state in it",
+        "Trust in the age of AI",
+    )
+    topic_id, slug = topic_node_id(whole), slugify_label(whole)
+    kg = json.loads((PROD_SHAPE / "plain.kg.json").read_text(encoding="utf-8"))
+    kg["nodes"].append(
+        {"id": topic_id, "type": "Topic", "properties": {"label": label, "slug": slug}}
+    )
+    _written, rebuilt, _, fillers = _imported_and_rebuilt(kg, "cut-topic", trimmed=False)
+    assert fillers[topic_id] is True
+    assert rebuilt is not None
+    (node,) = [n for n in rebuilt["nodes"] if n["id"] == topic_id]
+    assert node["properties"]["slug"] == slug

@@ -54,8 +54,10 @@ def normalized_label(label: str) -> str:
     return " ".join(str(label).lower().split())
 
 
-def entity_row(written_id: str, label: str) -> dict[str, Any]:
-    """The ``entities`` row of a written id named ``label``."""
+def entity_row(written_id: str, label: str, slug: str | None = None) -> dict[str, Any]:
+    """The ``entities`` row of a written id named ``label``. ``slug`` is a KG topic node's plain
+    slug: since CADR-003 the id is word-sorted, and only the plain slug shows a cut label, so
+    ``filler`` is decided on it (``kg.filters.topic_evidence_slug``)."""
     kind = entity_type(written_id)
     if not str(label or "").strip():
         raise NotAnEntity(f"{written_id!r} has no label")
@@ -65,23 +67,31 @@ def entity_row(written_id: str, label: str) -> dict[str, Any]:
         "label": label,
         "normalized_label": normalized_label(label),
         "placeholder": kind == "person" and is_unresolved_speaker_placeholder(written_id, label),
-        "filler": kind == "topic" and is_filler_topic(label, written_id),
+        "filler": kind == "topic" and is_filler_topic(label, slug or written_id),
     }
 
 
 #: The keys of a KG node's properties that an item's ``item_nodes`` row does not keep (corpus_0027):
-#: the written id holds the slug and ``person_roles`` holds a person's role in the item. A node's
+#: the written id holds the slug (unless it differs from the id's tail, see
+#: :func:`stored_node_props`) and ``person_roles`` holds a person's role in the item. A node's
 #: ``label`` stays (it is the item's own spelling, which differs from the entity's on 1,049 nodes
 #: of the drill database); its ``name`` stays only where it differs from it.
 DERIVED_NODE_PROPS = ("role", "slug")
 
 
-def stored_node_props(props: Any) -> dict[str, Any]:
+def stored_node_props(props: Any, written_id: str = "") -> dict[str, Any]:
     """The node properties an ``item_nodes`` row stores: those of ``props`` that no other row
-    holds (:data:`DERIVED_NODE_PROPS` removed, and ``name`` where it repeats ``label``)."""
+    holds (:data:`DERIVED_NODE_PROPS` removed, and ``name`` where it repeats ``label``).
+
+    A topic's ``slug`` stays when it is not ``written_id``'s tail: since CADR-003 the id is the
+    label's word-sorted slug and ``slug`` its plain one, the only place a cut label's lost words
+    are kept (``kg.filters.topic_evidence_slug``)."""
     if not isinstance(props, dict):
         return {}
     kept = {key: value for key, value in props.items() if key not in DERIVED_NODE_PROPS}
+    slug = props.get("slug")
+    if slug and slug != written_id.partition(":")[2]:
+        kept["slug"] = slug
     if "label" in kept and kept.get("name") == kept["label"]:
         del kept["name"]
     return kept

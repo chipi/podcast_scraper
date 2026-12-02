@@ -1,22 +1,22 @@
 {
   "edges": [
     {
-      "from": "topic:marine-biology",
+      "from": "topic:biology-marine",
       "to": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:reef-conservation",
+      "from": "topic:conservation-reef",
       "to": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:outdoor-activities",
+      "from": "topic:activity-outdoor",
       "to": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
       "type": "MENTIONS"
     },
@@ -26,7 +26,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:business-markets",
+      "from": "topic:business-market",
       "to": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
       "type": "MENTIONS"
     }
@@ -50,7 +50,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:marine-biology",
+      "id": "topic:biology-marine",
       "properties": {
         "label": "marine biology",
         "slug": "marine-biology"
@@ -58,7 +58,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:reef-conservation",
+      "id": "topic:conservation-reef",
       "properties": {
         "label": "reef conservation",
         "slug": "reef-conservation"
@@ -66,7 +66,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -74,7 +74,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:outdoor-activities",
+      "id": "topic:activity-outdoor",
       "properties": {
         "label": "outdoor activities",
         "slug": "outdoor-activities"
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets",
         "slug": "business-markets"

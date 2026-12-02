@@ -16,6 +16,7 @@ from podcast_scraper.db.schema import (
     entities,
     evidence,
     identity_clusters,
+    insight_mentions,
     insight_support,
     insights,
     item_entities,
@@ -626,6 +627,7 @@ def _insight(
         "insight_type": "claim",
         "rank": rank,
         "routing_tag": "surface",
+        "grounded": True,
         "text_origin": "authored",
         "text": f"Insight {n}",
         **kw,
@@ -663,8 +665,8 @@ def _quote(
 def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
     conn: Connection,  # noqa: F811
 ) -> None:
-    """Rank order, quotes in ``ord`` order with the canonical's label as the speaker, a quoteless
-    insight with ``[]``; hidden insights and those of a superseded document are left out."""
+    """Rank order, quotes in ``ord`` order with the canonical's label as the speaker; hidden
+    insights and those of a superseded document are left out."""
     source = _source(conn)
     item = _item(conn, source, "1", served=1)
     doc = _document(conn, item)
@@ -673,10 +675,13 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
     alias = _typed(conn, "person:ada", "person", "Ada", canonical_id=canon)
     second = _insight(conn, item, newer, "b", 2, salience=0.4)
     first = _insight(conn, item, newer, "a", 1, salience=0.9, position_hint=0.3)
-    _insight(conn, item, newer, "hidden", 0, visible=False)
-    _insight(conn, item, doc, "old", 0)
+    hidden = _insight(conn, item, newer, "hidden", 0, visible=False)
+    old = _insight(conn, item, doc, "old", 0)
     _quote(conn, item, newer, "q2", first, 2, start_ms=2000, end_ms=3000)
     _quote(conn, item, newer, "q1", first, 1, speaker_id=alias, start_ms=1000, end_ms=1500)
+    _quote(conn, item, newer, "b1", second, 1)
+    _quote(conn, item, newer, "h1", hidden, 1)
+    _quote(conn, item, doc, "o1", old, 1)
     with _statements(conn) as seen:
         got = intents.item_insights(conn, [item])
     assert len(seen) == 1
@@ -689,7 +694,7 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
         ("quote:q2", None, None),
     ]
     assert got[0]["quotes"][0]["start_ms"] == 1000 and got[0]["salience"] == pytest.approx(0.9)
-    assert got[1]["quotes"] == []
+    assert [q["natural_id"] for q in got[1]["quotes"]] == ["quote:b1"]
     assert got[0]["position_hint"] == 0.3 and got[1]["position_hint"] is None
     assert intents.item_insights(conn, []) == []
     conn.rollback()
@@ -772,8 +777,10 @@ def test_item_insights_apply_commons_read_time_attribution_rule(
     mixed = _insight(conn, item, doc, "mixed", 2)
     _quote(conn, item, doc, "m1", mixed, 1, speaker_id=raw)
     _quote(conn, item, doc, "m2", mixed, 2, speaker_id=named)
-    _insight(conn, item, doc, "unsurfaceable", 3, routing_tag="connect")
-    _insight(conn, item, doc, "quoteless", 4)
+    unsurfaceable = _insight(conn, item, doc, "unsurfaceable", 3, routing_tag="connect")
+    _quote(conn, item, doc, "x1", unsurfaceable, 1, speaker_id=named)
+    unnamed = _insight(conn, item, doc, "unnamed", 4)
+    _quote(conn, item, doc, "n1", unnamed, 1)
     got = {r["natural_id"]: r for r in intents.item_insights(conn, [item])}
     assert got["insight:raw"]["attributed"] is False
     assert got["insight:raw"]["quotes"][0]["speaker"] is None
@@ -781,7 +788,49 @@ def test_item_insights_apply_commons_read_time_attribution_rule(
     assert got["insight:mixed"]["attributed"] is True
     assert [q["speaker"] for q in got["insight:mixed"]["quotes"]] == [None, "Ada"]
     assert got["insight:unsurfaceable"]["attributed"] is False
-    assert got["insight:quoteless"]["attributed"] is True
+    assert got["insight:unnamed"]["attributed"] is True
+    conn.rollback()
+
+
+def test_an_insight_is_shown_only_grounded_with_a_quote_and_a_quote_only_with_a_shown_insight(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 22 (operator, 2026-12-01: "we should not display ... no quote and not grounded
+    insights"): ``graph._insight_ok`` needs ``grounded`` true and a current supporting quote, and
+    ``graph._quote_ok`` a shown insight the quote supports, so a hidden insight's words do not
+    reach a surface through its quotes."""
+    source = _source(conn)
+    item = _item(conn, source, "1", served=1)
+    doc = _document(conn, item)
+    newer = _document(conn, item, version=2, supersedes_id=doc)
+    ada = _typed(conn, "person:ada", "person", "Ada")
+    shown = _insight(conn, item, newer, "shown", 1, grounded=True)
+    quoteless = _insight(conn, item, newer, "quoteless", 2, grounded=True)
+    ungrounded = _insight(conn, item, newer, "ungrounded", 3, grounded=False)
+    unknown = _insight(conn, item, newer, "unknown", 4, grounded=None)
+    stale_only = _insight(conn, item, newer, "stale-only", 5, grounded=True)
+    _quote(conn, item, newer, "s1", shown, 1, speaker_id=ada)
+    shared = _quote(conn, item, newer, "both", ungrounded, 1, speaker_id=ada)
+    conn.execute(insert(insight_support).values(insight_id=shown, evidence_id=shared, ord=2))
+    _quote(conn, item, newer, "u1", ungrounded, 2, speaker_id=ada)
+    _quote(conn, item, newer, "n1", unknown, 1, speaker_id=ada)
+    _quote(conn, item, doc, "old", stale_only, 1, speaker_id=ada)
+    got = intents.item_insights(conn, [item])
+    assert [r["natural_id"] for r in got] == ["insight:shown"]
+    assert [q["natural_id"] for q in got[0]["quotes"]] == ["quote:s1", "quote:both"]
+    assert quoteless not in {r["insight_id"] for r in got}
+    brief = intents.person_brief(conn, "person:ada")
+    assert [r["natural_id"] for r in brief["insights"]] == ["insight:shown"]
+    assert [q["natural_id"] for q in brief["quotes"]] == ["quote:s1", "quote:both"]
+    asked = ["quote:s1", "quote:both", "quote:u1", "quote:n1", "quote:old", "quote:missing"]
+    with _statements(conn) as seen:
+        hits = intents.quotes_by_natural_ids(conn, asked)
+    assert len(seen) == 1
+    assert [(q["natural_id"], q["item_natural_id"], q["speaker"]) for q in hits] == [
+        ("quote:both", "item:1", "Ada"),
+        ("quote:s1", "item:1", "Ada"),
+    ]
+    assert intents.quotes_by_natural_ids(conn, []) == []
     conn.rollback()
 
 
@@ -930,6 +979,72 @@ def test_enrichment_intents_read_the_published_builds_outputs_in_one_statement_e
     conn.rollback()
 
 
+def test_entity_enrichments_and_pairs_are_read_by_the_canonical_group(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 22, seam review H3: an enricher wrote some outputs and pairs under an alias's
+    written id (person_web 73, org_web 23, temporal_velocity 1,255 and 314 + 6,389 pairs on the
+    snapshot). A read by any id of the group finds them; pairs are the canonicals', once each."""
+    from podcast_scraper.db.schema import enrichment_outputs, entity_pairs
+
+    a = _entity(conn, "a")
+    a2 = _entity(conn, "a2", canonical=a)
+    b, c = _entity(conn, "b"), _entity(conn, "c")
+    c2 = _entity(conn, "c2", canonical=c)
+    web = _enrichment_build(conn, "person_web")
+    pairs = _enrichment_build(conn, "guest_coappearance")
+    for entity, data in ((a2, {"bio": "under the alias"}), (c, {"bio": "c"}), (c2, {"bio": "c2"})):
+        conn.execute(
+            insert(enrichment_outputs).values(
+                build_id=web,
+                enricher_id="person_web",
+                scope="entity",
+                output=data,
+                entity_id=entity,
+            )
+        )
+    for x, y, score, position in (
+        (a, b, 2.0, 1),
+        (a2, b, 5.0, 0),
+        (a, a2, 9.0, 2),
+        (b, c2, 1.0, 3),
+    ):
+        conn.execute(
+            insert(entity_pairs).values(
+                position=position,
+                build_id=pairs,
+                enricher_id="guest_coappearance",
+                a=min(x, y),
+                b=max(x, y),
+                score=score,
+                detail={} if x < y else {"swapped": True},
+            )
+        )
+    got = intents.entity_enrichments(conn, "person_web", ["a", "a2", "c", "c2", "b"])
+    # Keyed by the id asked: its own output first, then its canonical's, then a member's.
+    assert [(r["natural_id"], r["output"]["bio"]) for r in got] == [
+        ("a", "under the alias"),
+        ("a2", "under the alias"),
+        ("c", "c"),
+        ("c2", "c2"),
+    ]
+    every = intents.entity_enrichments(conn, "person_web", None)
+    assert [(r["natural_id"], r["output"]["bio"]) for r in every] == [
+        ("a", "under the alias"),
+        ("c", "c"),
+    ]
+    # One pair per two canonicals, the first in the enricher's order; a group with itself is none.
+    assert [
+        (r["a"], r["b"], r["score"]) for r in intents.entity_pairs_of(conn, "guest_coappearance")
+    ] == [
+        ("a", "b", 5.0),
+        ("b", "c", 1.0),
+    ]
+    by_alias = intents.entity_pairs_of(conn, "guest_coappearance", ["c2"])
+    assert [(r["a"], r["b"]) for r in by_alias] == [("b", "c")]
+    conn.rollback()
+
+
 def test_cluster_build_meta_is_the_published_builds_fields_for_the_kinds_file(
     conn: Connection,  # noqa: F811
 ) -> None:
@@ -1000,4 +1115,127 @@ def test_undecided_canonicals_are_the_published_clusters_without_display_evidenc
         got = intents.undecided_canonicals(conn)
     assert len(seen) == 1
     assert got == {"person:chip-nguyen", "topic:rome"}
+    conn.rollback()
+
+
+def test_a_transcript_chunk_lifts_to_the_shown_insight_whose_quote_overlaps_it_most(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 22 search M2: the lift never fired on /api/search, whose hits carry no char
+    offsets. ``transcript_lifts`` matches a chunk's range to its document's quote ranges: the
+    quote overlapping it by the most characters among the shown insights' quotes, in
+    ``transcript_chunk_lift``'s ``lifted`` shape; a raw-label voice gives no speaker. One
+    statement."""
+    source = _source(conn)
+    item = _item(conn, source, "1", served=1)
+    doc = _document(conn, item)
+    for seq, body in enumerate(["Hello world. ", "Second part here. ", "Third."]):
+        conn.execute(insert(segments).values(item_id=item, document_id=doc, seq=seq, text=body))
+    for natural_id, (s0, o0, s1, o1) in (
+        ("chunk:a", (0, 6, 0, 11)),
+        ("chunk:b", (0, 6, 2, 5)),
+        ("chunk:c", (2, 0, 2, 6)),
+        ("chunk:d", (1, 0, 1, 6)),
+    ):
+        conn.execute(
+            insert(search_chunks).values(
+                natural_id=natural_id,
+                item_id=item,
+                document_id=doc,
+                start_seq=s0,
+                start_offset=o0,
+                end_seq=s1,
+                end_offset=o1,
+            )
+        )
+    ada = _typed(conn, "person:ada", "person", "Ada")
+    raw = _typed(conn, "person:speaker-07", "person", "SPEAKER_07")
+    ai = _typed(conn, "topic:ai", "topic", "AI")
+    a = _insight(conn, item, doc, "a", 1)
+    b = _insight(conn, item, doc, "b", 2)
+    hidden = _insight(conn, item, doc, "h", 3, grounded=False)
+    conn.execute(
+        insert(insight_mentions).values(
+            insight_id=a, entity_id=ai, kind="ABOUT", item_id=item, rank=0
+        )
+    )
+    for n, insight, (s0, o0, s1, o1), speaker in (
+        ("qa", a, (0, 0, 0, 12), ada),
+        ("qb", b, (1, 0, 2, 3), raw),
+        ("qh", hidden, (2, 0, 2, 6), ada),
+    ):
+        quote = conn.execute(
+            insert(evidence)
+            .values(
+                natural_id=f"quote:{n}",
+                item_id=item,
+                document_id=doc,
+                start_seq=s0,
+                start_offset=o0,
+                end_seq=s1,
+                end_offset=o1,
+                start_ms=1000,
+                end_ms=2000,
+                text=f"Quote {n}",
+                speaker_id=speaker,
+            )
+            .returning(evidence.c.evidence_id)
+        ).scalar_one()
+        conn.execute(insert(insight_support).values(insight_id=insight, evidence_id=quote, ord=0))
+    with _statements(conn) as seen:
+        lifts = intents.transcript_lifts(
+            conn, ["chunk:a", "chunk:b", "chunk:c", "chunk:d", "chunk:none"]
+        )
+    assert len(seen) == 1
+    assert lifts["chunk:a"] == {
+        "insight": {
+            "id": "insight:a",
+            "text": "Insight a",
+            "grounded": True,
+            "insight_type": "claim",
+            "position_hint": None,
+        },
+        "quote": {"timestamp_start_ms": 1000, "timestamp_end_ms": 2000},
+        "speaker": {"id": "person:ada", "display_name": "Ada"},
+        "topic": {"id": "topic:ai", "display_name": "AI"},
+    }
+    # 21 characters of quote b against 6 of quote a; the hidden insight's longer overlap loses.
+    assert {k: v["insight"]["id"] for k, v in lifts.items()} == {
+        "chunk:a": "insight:a",
+        "chunk:b": "insight:b",
+        "chunk:c": "insight:b",
+        "chunk:d": "insight:b",
+    }
+    assert "speaker" not in lifts["chunk:b"] and "topic" not in lifts["chunk:b"]
+    assert intents.transcript_lifts(conn, []) == {}
+    conn.rollback()
+
+
+def test_the_index_source_state_is_the_newest_served_podcast_write_and_the_run_summary(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 22 search M5: index staleness read the metadata files' mtimes, their presence
+    and ``corpus_run_summary.json``; ``index_source_state`` reads the rows that stand for them,
+    in one statement."""
+    from podcast_scraper.db.schema import corpus_meta
+
+    empty = intents.index_source_state(conn)
+    assert (empty["newest"], empty["has_items"], empty["batch_ok"]) == (None, False, None)
+    source = _source(conn)
+    _item(conn, source, "1", served=1, updated_at=T0)
+    _item(conn, source, "2", served=1, updated_at=T0 - timedelta(days=1))
+    _item(conn, source, "3", served=0, unusable=True, updated_at=T0 + timedelta(days=1))
+    _item(
+        conn,
+        source,
+        "4",
+        served=1,
+        content_type="news_article",
+        updated_at=T0 + timedelta(days=2),
+    )
+    conn.execute(insert(corpus_meta).values(key="corpus_run_summary", value={"overall_ok": False}))
+    with _statements(conn) as seen:
+        state = intents.index_source_state(conn)
+    assert len(seen) == 1
+    assert (state["newest"], state["has_items"], state["batch_ok"]) == (T0, True, False)
     conn.rollback()

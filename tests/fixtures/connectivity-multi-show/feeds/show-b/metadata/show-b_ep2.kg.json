@@ -6,7 +6,7 @@
       "type": "HAS_EPISODE"
     },
     {
-      "from": "topic:show-b-ai-alignment",
+      "from": "topic:ai-alignment",
       "to": "concept:topic-ai-safety",
       "type": "RELATED_TO"
     }
@@ -51,7 +51,7 @@
       "type": "Person"
     },
     {
-      "id": "topic:show-b-ai-alignment",
+      "id": "topic:ai-alignment",
       "properties": {
         "label": "AI alignment"
       },

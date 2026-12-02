@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 import pytest
 
 from podcast_scraper import perf_cache
-from podcast_scraper.db import engines, transcript_segments
+from podcast_scraper.db import engines, intents, transcript_segments
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.document_cut import turn_text
 from podcast_scraper.server import app_episode_search as search
@@ -70,6 +70,11 @@ def test_rows_with_only_the_ad_free_transcript_serve_it_and_find_no_ads(
 
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     monkeypatch.setattr(transcript_segments, "raw_segments", raw_segments)
+    monkeypatch.setattr(
+        intents,
+        "served_variant",
+        lambda _c, _i, purpose: "adfree" if purpose == "reading" else None,
+    )
     monkeypatch.setattr(engines, "corpus_ro_engine", lambda: None)
     monkeypatch.setattr(engines, "read_connection", lambda _engine: contextlib.nullcontext())
     monkeypatch.setattr(perf_cache, "corpus_mtime", lambda _root: 0.0)
@@ -81,7 +86,7 @@ def test_rows_with_only_the_ad_free_transcript_serve_it_and_find_no_ads(
     assert search.episode_ad_spans(tmp_path, row) == []
     timeline = search.episode_timeline(tmp_path, row)
     assert timeline[0] == segments and timeline[1] == []
-    assert sorted(set(asked)) == ["adfree", "en", "raw"]
+    assert sorted(set(asked)) == ["adfree"]
     for namespace in ("app_episode_segments", "app_episode_ad_spans"):
         perf_cache.clear(namespace)
 

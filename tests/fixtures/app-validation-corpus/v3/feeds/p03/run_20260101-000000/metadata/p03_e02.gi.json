@@ -17,17 +17,17 @@
     },
     {
       "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "topic:marine-biology",
+      "to": "topic:biology-marine",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "topic:reef-conservation",
+      "to": "topic:conservation-reef",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "topic:soil-erosion",
+      "to": "topic:erosion-soil",
       "type": "MENTIONS"
     },
     {
@@ -91,21 +91,21 @@
       "type": "Episode"
     },
     {
-      "id": "topic:marine-biology",
+      "id": "topic:biology-marine",
       "properties": {
         "label": "marine biology"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:reef-conservation",
+      "id": "topic:conservation-reef",
       "properties": {
         "label": "reef conservation"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },

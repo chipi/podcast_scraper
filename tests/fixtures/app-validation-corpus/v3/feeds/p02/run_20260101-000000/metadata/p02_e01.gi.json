@@ -7,12 +7,12 @@
     },
     {
       "from": "insight:7dedb3fe7894adb2",
-      "to": "topic:on-call-rotation",
+      "to": "topic:call-rotation",
       "type": "ABOUT"
     },
     {
       "from": "insight:a5d5b0916d406f3d",
-      "to": "topic:on-call-rotation",
+      "to": "topic:call-rotation",
       "type": "ABOUT"
     },
     {
@@ -32,12 +32,12 @@
     },
     {
       "from": "episode:ep-4a1a673a7005a6b5",
-      "to": "topic:incident-response",
+      "to": "topic:call-rotation",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-4a1a673a7005a6b5",
-      "to": "topic:on-call-rotation",
+      "to": "topic:incident-response",
       "type": "MENTIONS"
     },
     {
@@ -47,7 +47,7 @@
     },
     {
       "from": "episode:ep-4a1a673a7005a6b5",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
@@ -111,7 +111,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:on-call-rotation",
+      "id": "topic:call-rotation",
       "properties": {
         "label": "on call rotation"
       },
@@ -132,7 +132,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },

@@ -32,7 +32,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:documentary-frames",
+      "from": "topic:documentary-frame",
       "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
@@ -42,22 +42,22 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:operational-angle",
+      "from": "topic:angle-operational",
       "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:peak-design-slings",
+      "from": "topic:design-peak-sling",
       "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:platform-integration",
+      "from": "topic:integration-platform",
       "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effect",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-fb2bb5f0f4044f1d",
       "type": "MENTIONS"
     }
@@ -130,7 +130,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:documentary-frames",
+      "id": "topic:documentary-frame",
       "properties": {
         "label": "documentary frames",
         "slug": "documentary-frames"
@@ -146,7 +146,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:operational-angle",
+      "id": "topic:angle-operational",
       "properties": {
         "label": "operational angle",
         "slug": "operational-angle"
@@ -154,7 +154,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:peak-design-slings",
+      "id": "topic:design-peak-sling",
       "properties": {
         "label": "peak design slings",
         "slug": "peak-design-slings"
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:platform-integration",
+      "id": "topic:integration-platform",
       "properties": {
         "label": "platform integration",
         "slug": "platform-integration"
@@ -170,9 +170,9 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effect",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effect",
+        "label": "second-order effect",
         "slug": "second-order-effect"
       },
       "type": "Topic"

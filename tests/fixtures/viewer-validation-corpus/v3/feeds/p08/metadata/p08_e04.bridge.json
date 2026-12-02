@@ -7,7 +7,7 @@
     },
     {
       "display_name": "corrections policy",
-      "id": "topic:corrections-policy"
+      "id": "topic:correction-policy"
     },
     {
       "display_name": "journalism",
@@ -15,7 +15,7 @@
     },
     {
       "display_name": "risk management",
-      "id": "topic:risk-management"
+      "id": "topic:management-risk"
     },
     {
       "display_name": "environment",
@@ -27,7 +27,7 @@
     },
     {
       "display_name": "Science & research",
-      "id": "topic:science-research"
+      "id": "topic:research-science"
     }
   ],
   "schema_version": "1"

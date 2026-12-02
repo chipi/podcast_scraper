@@ -1,23 +1,155 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2024-10-01T00:00:00",
+    "document_ref": "transcripts/p11_e01.txt",
+    "variant": "en"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-e2231244311ca964",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Costruire Sentieri Che Durano",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p11",
+        "feed_id": "p11",
+        "published_at": "2024-10-01T00:00:00"
+      }
+    },
+    {
+      "id": "topic:building-trail",
+      "type": "Topic",
+      "properties": {
+        "label": "trail building",
+        "slug": "trail-building"
+      }
+    },
+    {
+      "id": "topic:erosion-soil",
+      "type": "Topic",
+      "properties": {
+        "label": "soil erosion",
+        "slug": "soil-erosion"
+      }
+    },
+    {
+      "id": "topic:land-stewardship",
+      "type": "Topic",
+      "properties": {
+        "label": "land stewardship",
+        "slug": "land-stewardship"
+      }
+    },
+    {
+      "id": "topic:design-drainage",
+      "type": "Topic",
+      "properties": {
+        "label": "drainage design",
+        "slug": "drainage-design"
+      }
+    },
+    {
+      "id": "topic:framework-integration",
+      "type": "Topic",
+      "properties": {
+        "label": "framework integration",
+        "slug": "framework-integration"
+      }
+    },
+    {
+      "id": "topic:land-management",
+      "type": "Topic",
+      "properties": {
+        "label": "land management",
+        "slug": "land-management"
+      }
+    },
+    {
+      "id": "topic:built-hand-machine-trail-vs",
+      "type": "Topic",
+      "properties": {
+        "label": "machine vs hand-built trails",
+        "slug": "machine-vs-hand-built-trails"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "topic:management-slope",
+      "type": "Topic",
+      "properties": {
+        "label": "slope management",
+        "slug": "slope-management"
+      }
+    },
+    {
+      "id": "topic:compromise-structural",
+      "type": "Topic",
+      "properties": {
+        "label": "structural compromise",
+        "slug": "structural-compromise"
+      }
+    },
+    {
+      "id": "topic:construction-switchback",
+      "type": "Topic",
+      "properties": {
+        "label": "switchback construction",
+        "slug": "switchback-construction"
+      }
+    },
+    {
+      "id": "topic:durability-trail",
+      "type": "Topic",
+      "properties": {
+        "label": "trail durability",
+        "slug": "trail-durability"
+      }
+    },
+    {
+      "id": "person:giulia-ferrara",
+      "type": "Person",
+      "properties": {
+        "name": "Giulia Ferrara",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:marco-bellini",
+      "type": "Person",
+      "properties": {
+        "name": "Marco Bellini",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
-      "from": "topic:trail-building",
-      "to": "episode:ep-e2231244311ca964",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:soil-erosion",
-      "to": "episode:ep-e2231244311ca964",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:land-stewardship",
-      "to": "episode:ep-e2231244311ca964",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:building-trail",
+      "to": "episode:ep-e2231244311ca964"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:drainage-design",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-e2231244311ca964"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:land-stewardship",
+      "to": "episode:ep-e2231244311ca964"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:design-drainage",
       "to": "episode:ep-e2231244311ca964"
     },
     {
@@ -32,177 +164,45 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:machine-vs-hand-built-trails",
+      "from": "topic:built-hand-machine-trail-vs",
       "to": "episode:ep-e2231244311ca964"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-e2231244311ca964"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:slope-management",
+      "from": "topic:management-slope",
       "to": "episode:ep-e2231244311ca964"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:structural-compromise",
+      "from": "topic:compromise-structural",
       "to": "episode:ep-e2231244311ca964"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:switchback-construction",
+      "from": "topic:construction-switchback",
       "to": "episode:ep-e2231244311ca964"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:trail-durability",
+      "from": "topic:durability-trail",
       "to": "episode:ep-e2231244311ca964"
     },
     {
+      "type": "MENTIONS",
       "from": "person:giulia-ferrara",
-      "to": "episode:ep-e2231244311ca964",
-      "type": "MENTIONS"
+      "to": "episode:ep-e2231244311ca964"
     },
     {
+      "type": "MENTIONS",
       "from": "person:marco-bellini",
-      "to": "episode:ep-e2231244311ca964",
-      "type": "MENTIONS"
+      "to": "episode:ep-e2231244311ca964"
     }
   ],
-  "extraction": {
-    "extracted_at": "2024-10-01T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p11_e01.txt",
-    "variant": "en"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-e2231244311ca964",
-      "properties": {
-        "title": "Costruire Sentieri Che Durano",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p11",
-        "feed_id": "p11",
-        "published_at": "2024-10-01T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:trail-building",
-      "properties": {
-        "label": "trail building",
-        "slug": "trail-building"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:soil-erosion",
-      "properties": {
-        "label": "soil erosion",
-        "slug": "soil-erosion"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:land-stewardship",
-      "properties": {
-        "label": "land stewardship",
-        "slug": "land-stewardship"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:drainage-design",
-      "properties": {
-        "label": "drainage design",
-        "slug": "drainage-design"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:framework-integration",
-      "properties": {
-        "label": "framework integration",
-        "slug": "framework-integration"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:land-management",
-      "properties": {
-        "label": "land management",
-        "slug": "land-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:machine-vs-hand-built-trails",
-      "properties": {
-        "label": "machine vs hand built trails",
-        "slug": "machine-vs-hand-built-trails"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:slope-management",
-      "properties": {
-        "label": "slope management",
-        "slug": "slope-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:structural-compromise",
-      "properties": {
-        "label": "structural compromise",
-        "slug": "structural-compromise"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:switchback-construction",
-      "properties": {
-        "label": "switchback construction",
-        "slug": "switchback-construction"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:trail-durability",
-      "properties": {
-        "label": "trail durability",
-        "slug": "trail-durability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:giulia-ferrara",
-      "properties": {
-        "name": "Giulia Ferrara",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:marco-bellini",
-      "properties": {
-        "name": "Marco Bellini",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-e2231244311ca964",
   "content_type": "podcast_episode"
 }

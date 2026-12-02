@@ -2,12 +2,12 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:trail-building",
+      "from": "topic:building-trail",
       "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
       "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
@@ -17,7 +17,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:drainage-design",
+      "from": "topic:design-drainage",
       "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
@@ -32,32 +32,32 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:machine-vs-hand-built-trails",
+      "from": "topic:built-hand-machine-trail-vs",
       "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:slope-management",
+      "from": "topic:management-slope",
       "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:structural-compromise",
+      "from": "topic:compromise-structural",
       "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:switchback-construction",
+      "from": "topic:construction-switchback",
       "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:trail-durability",
+      "from": "topic:durability-trail",
       "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     }
@@ -82,7 +82,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:trail-building",
+      "id": "topic:building-trail",
       "properties": {
         "label": "trail building",
         "slug": "trail-building"
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
@@ -106,7 +106,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:drainage-design",
+      "id": "topic:design-drainage",
       "properties": {
         "label": "drainage design",
         "slug": "drainage-design"
@@ -130,23 +130,23 @@
       "type": "Topic"
     },
     {
-      "id": "topic:machine-vs-hand-built-trails",
+      "id": "topic:built-hand-machine-trail-vs",
       "properties": {
-        "label": "machine vs hand built trails",
+        "label": "machine vs hand-built trails",
         "slug": "machine-vs-hand-built-trails"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:slope-management",
+      "id": "topic:management-slope",
       "properties": {
         "label": "slope management",
         "slug": "slope-management"
@@ -154,7 +154,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:structural-compromise",
+      "id": "topic:compromise-structural",
       "properties": {
         "label": "structural compromise",
         "slug": "structural-compromise"
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:switchback-construction",
+      "id": "topic:construction-switchback",
       "properties": {
         "label": "switchback construction",
         "slug": "switchback-construction"
@@ -170,7 +170,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:trail-durability",
+      "id": "topic:durability-trail",
       "properties": {
         "label": "trail durability",
         "slug": "trail-durability"

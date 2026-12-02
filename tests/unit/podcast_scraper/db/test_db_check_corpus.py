@@ -33,8 +33,10 @@ from podcast_scraper.db.schema import (
     evidence,
     index_fingerprints,
     insight_attribution,
+    insight_mentions,
     insights,
     item_entities,
+    item_nodes,
     nli_scores,
     person_rankings,
     projection_builds,
@@ -77,12 +79,56 @@ def _insights(conn: Connection, item_id: int, document_id: int, natural_id: str)
                 insight_type="claim",
                 rank=0,
                 routing_tag="surface",
+                grounded=False,
                 text_origin="authored",
                 text="a claim",
             )
             .returning(insights.c.insight_id)
         ).scalar_one()
     )
+
+
+def _second_item(conn: Connection, source: int) -> None:
+    """ep-2: a second served episode with an insight, so a case that withdraws ep-1 still leaves
+    the corpus one (check-corpus present_insights)."""
+    item = conn.execute(
+        insert(content_items)
+        .values(
+            natural_id="ep-2",
+            slug="ep-2",
+            source_id=source,
+            external_item_id="ep-2",
+            content_type="podcast_episode",
+            title="Second",
+            published_at=PUBLISHED,
+            served=1,
+            has_gi=True,
+            has_transcript=True,
+        )
+        .returning(content_items.c.item_id)
+    ).scalar_one()
+    document = conn.execute(
+        insert(documents)
+        .values(item_id=item, kind="transcript", variant="raw")
+        .returning(documents.c.document_id)
+    ).scalar_one()
+    conn.execute(
+        insert(search_chunks).values(
+            natural_id="chunk:ep-2:0",
+            item_id=item,
+            document_id=document,
+            start_seq=0,
+            start_offset=0,
+            end_seq=0,
+            end_offset=5,
+        )
+    )
+    conn.execute(
+        insert(index_fingerprints).values(
+            scope="item", object_id="ep-2", model="m", fingerprint="f"
+        )
+    )
+    _insights(conn, item, document, "insight:2")
 
 
 def _corpus(conn: Connection) -> SimpleNamespace:
@@ -140,7 +186,37 @@ def _corpus(conn: Connection) -> SimpleNamespace:
             text="Hello",
         )
     )
+    # A second quote carries the speaker (check-corpus present_speakers); quote:1 names no one,
+    # which the attribution cases below rely on.
+    conn.execute(
+        insert(evidence).values(
+            natural_id="quote:2",
+            item_id=item,
+            document_id=document,
+            start_seq=0,
+            start_offset=0,
+            end_seq=0,
+            end_offset=5,
+            start_ms=1000,
+            end_ms=2000,
+            text="Hello",
+            speaker_id=person,
+        )
+    )
     insight = _insights(conn, item, document, "insight:1")
+    _second_item(conn, source)
+    org = _entity(conn, "org:acme", "Acme")
+    conn.execute(
+        insert(insight_mentions),
+        [
+            dict(insight_id=insight, entity_id=entity, kind=kind, item_id=item, rank=0)
+            for kind, entity in (
+                ("MENTIONS_PERSON", person),
+                ("MENTIONS_ORG", org),
+                ("MENTIONS_OBJECT", topic),
+            )
+        ],
+    )
     conn.execute(
         insert(insight_attribution).values(insight_id=insight, person_id=person, item_id=item)
     )
@@ -295,8 +371,40 @@ def test_a_consistent_corpus_passes_every_check(conn: Connection, corpus: Simple
     assert _failed(conn) == {}
 
 
-def test_an_empty_corpus_passes_every_check(conn: Connection) -> None:
-    assert _failed(conn) == {}
+#: The checks that something exists (plan row 22: corpus_completeness's walks, as rows).
+PRESENCE = {
+    "present_insights": 1,
+    "present_typed_mentions": 3,
+    "present_enrichment_build": 1,
+    "present_theme_build": 1,
+    "present_speakers": 1,
+}
+
+
+@pytest.fixture(autouse=True)
+def themes_expected(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An extension offers themes, so ``present_theme_build`` asks for one (it is off without)."""
+    monkeypatch.setattr(corpus_checks, "_themes_expected", lambda: True)
+
+
+def test_an_empty_corpus_fails_exactly_the_presence_checks(conn: Connection) -> None:
+    assert _failed(conn) == PRESENCE
+
+
+def test_with_no_extension_offering_themes_no_theme_build_is_asked_for(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(corpus_checks, "_themes_expected", lambda: False)
+    assert "present_theme_build" not in _failed(conn)
+
+
+def test_the_theme_check_asks_the_extension_seam(monkeypatch: pytest.MonkeyPatch) -> None:
+    from podcast_scraper.search import groupings
+
+    monkeypatch.undo()
+    for offered in (True, False):
+        monkeypatch.setattr(groupings, "available", lambda offered=offered: offered)
+        assert corpus_checks._themes_expected() is offered
 
 
 def _drop(index: str) -> str:
@@ -307,6 +415,7 @@ def _update(table: str, assignment: str, where: str = "true") -> str:
     return f"UPDATE corpus.{table} SET {assignment} WHERE {where}"  # nosec B608
 
 
+_HAS_BRIDGE = """type_attrs = type_attrs || '{"has_bridge": true}'"""
 _ENTITY_COLUMNS = "natural_id, type, label, normalized_label, canonical_id"
 
 
@@ -324,6 +433,12 @@ _ITEM_ENTITY = (
     "INSERT INTO corpus.item_entities (item_id, entity_id, role, published_at, content_type)"
 )
 _BUILD = "INSERT INTO corpus.{}_builds ({}) VALUES ({})"
+#: insight:1 shown (graph.insight_shown): grounded, and supported by quote:1.
+_SHOWN = [
+    "INSERT INTO corpus.insight_support (insight_id, evidence_id, ord) "
+    "SELECT :insight, evidence_id, 0 FROM corpus.evidence WHERE natural_id = 'quote:1'",
+    _update("insights", "grounded = true", "natural_id = 'insight:1'"),
+]
 
 # (check, the statements that break one row of the consistent corpus, with ``:name`` binds from
 # the corpus namespace). Each must fail that check and no other.
@@ -371,7 +486,7 @@ BROKEN: list[tuple[str, list[str]]] = [
     ),
     ("item_flags", [_update("entities", "placeholder = true", "natural_id = 'person:jane-doe'")]),
     ("item_flags", [_update("entities", "filler = true", "natural_id = 'topic:vibes'")]),
-    ("item_flags", [_update("content_items", "has_gi = false")]),
+    ("item_flags", [_update("content_items", "has_gi = false", "natural_id = 'ep-1'")]),
     ("item_flags", [_update("content_items", "has_transcript = false")]),
     ("item_flags", [_update("content_items", "has_kg = true")]),
     (
@@ -381,6 +496,27 @@ BROKEN: list[tuple[str, list[str]]] = [
             "INSERT INTO corpus.content_items (natural_id, slug, source_id, external_item_id,"
             " content_type, title, served, type_attrs) VALUES ('news:1', 'news-1', :source,"
             " 'news-1', 'news_article', 'T', 1, '{\"text_status\": \"video\"}')"
+        ],
+    ),
+    ("index_is_the_served_items", ["DELETE FROM corpus.index_fingerprints WHERE scope = 'item'"]),
+    (
+        "index_is_the_served_items",
+        [
+            "INSERT INTO corpus.sources (natural_id, content_type, title)"
+            " VALUES ('podcast:s2', 'podcast_episode', 'Gone')",
+            "INSERT INTO corpus.content_items (natural_id, slug, source_id, external_item_id,"
+            " content_type, title, served, unusable)"
+            " SELECT 'ep-gone', 'ep-gone', source_id, 'ep-gone', 'podcast_episode', 'Gone', 0, true"
+            " FROM corpus.sources WHERE natural_id = 'podcast:s2'",
+            "INSERT INTO corpus.index_fingerprints (scope, object_id, model, fingerprint)"
+            " VALUES ('item', 'ep-gone', 'm', 'f')",
+        ],
+    ),
+    (
+        "transcript_has_chunks",
+        [
+            "DELETE FROM corpus.embeddings WHERE kind = 'transcript'",
+            "DELETE FROM corpus.search_chunks",
         ],
     ),
     (
@@ -437,16 +573,25 @@ BROKEN: list[tuple[str, list[str]]] = [
             )
         ],
     ),
-    ("cluster_detail_ids", [_update("content_items", "served = 0, unusable = true")]),
+    # An item no longer served is withdrawn from the index too (index_is_the_served_items).
+    (
+        "cluster_detail_ids",
+        [
+            _update("content_items", "served = 0, unusable = true", "natural_id = 'ep-1'"),
+            "DELETE FROM corpus.index_fingerprints WHERE scope = 'item' AND object_id = 'ep-1'",
+        ],
+    ),
     (
         "news_publisher_ids",
         [
             _update(
                 "content_items",
                 """type_attrs = type_attrs || '{"publisher_id": "no-such-publisher"}'""",
+                "natural_id = 'ep-1'",
             ),
-            _update("content_items", "content_type = 'news_article'"),
+            _update("content_items", "content_type = 'news_article'", "natural_id = 'ep-1'"),
             _update("item_entities", "content_type = 'news_article'"),
+            "DELETE FROM corpus.index_fingerprints WHERE scope = 'item' AND object_id = 'ep-1'",
         ],
     ),
     (
@@ -471,7 +616,13 @@ BROKEN: list[tuple[str, list[str]]] = [
     ("natural_id_refs", _embedding("kg_topic", "ghost#topic:vibes")),
     ("natural_id_refs", _embedding("transcript", "chunk:ghost:0")),
     ("natural_id_refs", _embedding("storyline", "thc:ghost")),
-    ("natural_id_refs", [_update("index_fingerprints", "object_id = 'ghost'", "scope = 'item'")]),
+    (
+        "natural_id_refs",
+        [
+            "INSERT INTO corpus.index_fingerprints (scope, object_id, model, fingerprint)"
+            " VALUES ('item', 'ghost', 'm', 'f')"
+        ],
+    ),
     (
         "natural_id_refs",
         [_update("index_fingerprints", "object_id = 'thc:ghost'", "scope = 'storyline'")],
@@ -506,7 +657,91 @@ BROKEN: list[tuple[str, list[str]]] = [
             _BUILD.format("enrichment", "enricher_id, state", "'e', 'published'"),
         ],
     ),
+    ("insight_grounded_is_quoted", [_update("insights", "grounded = true")]),
+    ("insight_grounded_is_quoted", [_update("insights", "grounded = NULL")]),
+    # insight:1 shown: grounded and quoted. Its quote names no one, so its attribution is extra.
+    ("attribution_is_first_speaker", _SHOWN),
+    # ... its quote is jane's, and the attribution row is gone: missing.
+    (
+        "attribution_is_first_speaker",
+        [
+            *_SHOWN,
+            _update("evidence", "speaker_id = :person"),
+            "DELETE FROM corpus.insight_attribution",
+        ],
+    ),
+    # ... its quote is jane's, the row names the topic: another person.
+    (
+        "attribution_is_first_speaker",
+        [
+            *_SHOWN,
+            _update("evidence", "speaker_id = :person"),
+            _update("insight_attribution", "person_id = :topic"),
+        ],
+    ),
+    (
+        "json_entity_ids",
+        [
+            "INSERT INTO corpus.corpus_meta (key, value) VALUES ('interest_index', "
+            '\'{"topic:vibes": ["a.json"], "topic:gone": ["b.json"]}\')'
+        ],
+    ),
+    (
+        "json_entity_ids",
+        [_update("item_entities", 'edge_props = \'[{"role": "host", "of": "person:gone"}]\'')],
+    ),
+    (
+        "json_entity_ids",
+        [
+            "INSERT INTO corpus.item_sidecars (item_id, kind, body) VALUES "
+            '(:item, \'turns\', \'{"turns": [{"person": "person:gone"}]}\')'
+        ],
+    ),
+    ("served_bridge_has_its_sidecar", [_update("content_items", _HAS_BRIDGE)]),
+    # ep-1 withheld: no served item is left, so none with insights; its index fingerprint and
+    # its place in the theme's detail go with it, as the writers withdraw them.
+    (
+        "present_insights",
+        [
+            _update("content_items", "withheld = true, served = 0"),
+            "DELETE FROM corpus.index_fingerprints WHERE scope = 'item'",
+            _update("clusters", "detail = '{}'"),
+        ],
+    ),
+    (
+        "present_typed_mentions",
+        ["DELETE FROM corpus.insight_mentions WHERE kind = 'MENTIONS_ORG'"],
+    ),
+    ("present_enrichment_build", ["DELETE FROM corpus.enrichment_outputs"]),
+    (
+        "present_theme_build",
+        [_update("cluster_builds", "state = 'retired', published_at = NULL")],
+    ),
+    ("present_speakers", ["DELETE FROM corpus.evidence WHERE natural_id = 'quote:2'"]),
+    (
+        "served_bridge_has_its_sidecar",
+        [
+            "INSERT INTO corpus.content_items (natural_id, slug, source_id, external_item_id,"
+            " content_type, title, served, type_attrs) VALUES ('news:1', 'news-1', :source,"
+            " 'news-1', 'news_article', 'T', 1,"
+            ' \'{"text_status": "full", "has_bridge": true}\')'
+        ],
+    ),
 ]
+
+
+def test_a_served_item_with_its_bridge_sidecar_and_an_unserved_one_without_pass(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    conn.execute(text(_update("content_items", _HAS_BRIDGE, "natural_id = 'ep-1'")))
+    conn.execute(
+        text("INSERT INTO corpus.item_sidecars (item_id, kind, body) VALUES (:i, 'bridge', '{}')"),
+        dict(i=corpus.item),
+    )
+    assert _failed(conn) == {}
+    conn.execute(text("DELETE FROM corpus.item_sidecars WHERE kind = 'bridge'"))
+    conn.execute(text(_update("content_items", "withheld = true, served = 0")))
+    assert "served_bridge_has_its_sidecar" not in _failed(conn)
 
 
 def test_every_check_has_a_broken_case() -> None:
@@ -529,13 +764,52 @@ def test_a_broken_row_fails_exactly_its_check(
     assert 1 <= len(result.examples) <= corpus_checks.EXAMPLES and result.count >= 1
 
 
+def test_a_cut_label_topic_is_filler_by_its_stored_slug_and_the_check_agrees(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    """CADR-003: the id is word-sorted with stopwords dropped, so only the node's plain slug shows
+    that the label was cut. The import sets ``filler`` from that slug and the check reads the slug
+    ``item_nodes`` stores; a flag no slug of the entity explains is still flagged."""
+    from podcast_scraper.db.corpus_entities import stored_node_props
+    from podcast_scraper.graph_id_utils import slugify_label, topic_node_id
+
+    whole, label = (
+        "Trust in the age of AI and the role of the state in it",
+        "Trust in the age of AI",
+    )
+    written_id, slug = topic_node_id(whole), slugify_label(whole)
+    row = entity_row(written_id, label, slug)
+    assert row["filler"]
+    entity_id = conn.execute(
+        insert(entities).values(**row).returning(entities.c.entity_id)
+    ).scalar_one()
+    conn.execute(
+        insert(item_nodes).values(
+            item_id=corpus.item,
+            entity_id=entity_id,
+            position=99,
+            props=stored_node_props({"label": label, "slug": slug}, written_id),
+        )
+    )
+    conn.execute(
+        text("UPDATE corpus.content_items SET has_kg = true WHERE item_id = :i"), {"i": corpus.item}
+    )
+    flags = next(c for c in CHECKS if c.name == "item_flags")
+    assert run_check(conn, flags).passed
+    conn.execute(
+        text("UPDATE corpus.entities SET filler = false WHERE entity_id = :e"), {"e": entity_id}
+    )
+    assert run_check(conn, flags).count == 1
+
+
 def test_a_retired_cluster_build_is_not_checked(conn: Connection, corpus: SimpleNamespace) -> None:
     """A retired build is history, not served; an insight a GI rewrite deletes cascades out of its
     members (corpus_writer), so a retired build's stored counts may disagree."""
     conn.execute(text("UPDATE corpus.cluster_builds SET state = 'retired', published_at = NULL"))
     conn.execute(text(_update("clusters", "member_count = 2")))
     conn.execute(text(_update("clusters", """detail = '{"member_items": {"topic:ghost": {}}}'""")))
-    assert _failed(conn) == {}
+    # Only that no theme build is published any more.
+    assert _failed(conn) == {"present_theme_build": 1}
 
 
 def test_the_examples_are_capped_and_the_count_is_whole(
@@ -563,7 +837,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 18
+    assert len(set(NAMES)) == len(NAMES) == 29
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS
@@ -575,8 +849,9 @@ def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
 
 @pytest.fixture
 def committed(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
+    # check-corpus reads as corpus_ro (plan row 22 H4); the test database's owner stands in.
     monkeypatch.setenv(
-        "PODCAST_DATABASE_URL", str(engine.url.render_as_string(hide_password=False))
+        "PODCAST_DATABASE_CORPUS_RO_URL", str(engine.url.render_as_string(hide_password=False))
     )
     yield engine
     with engine.begin() as connection:

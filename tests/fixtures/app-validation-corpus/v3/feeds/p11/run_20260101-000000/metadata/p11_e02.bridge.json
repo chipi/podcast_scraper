@@ -7,11 +7,11 @@
     },
     {
       "display_name": "soil erosion",
-      "id": "topic:soil-erosion"
+      "id": "topic:erosion-soil"
     },
     {
       "display_name": "risk management",
-      "id": "topic:risk-management"
+      "id": "topic:management-risk"
     }
   ],
   "schema_version": "1"

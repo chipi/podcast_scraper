@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     },
@@ -17,27 +17,27 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:iteration-and-testing",
+      "from": "topic:iteration-testing",
       "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:leverage-points",
+      "from": "topic:leverage-point",
       "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:reliability-and-sustainability",
+      "from": "topic:reliability-sustainability",
       "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:top-down-interventions",
+      "from": "topic:down-intervention-top",
       "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     }
@@ -62,7 +62,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -86,7 +86,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:iteration-and-testing",
+      "id": "topic:iteration-testing",
       "properties": {
         "label": "iteration and testing",
         "slug": "iteration-and-testing"
@@ -94,7 +94,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:leverage-points",
+      "id": "topic:leverage-point",
       "properties": {
         "label": "leverage points",
         "slug": "leverage-points"
@@ -102,7 +102,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:reliability-and-sustainability",
+      "id": "topic:reliability-sustainability",
       "properties": {
         "label": "reliability and sustainability",
         "slug": "reliability-and-sustainability"
@@ -110,17 +110,17 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
+        "label": "second-order effects",
         "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:top-down-interventions",
+      "id": "topic:down-intervention-top",
       "properties": {
-        "label": "top down interventions",
+        "label": "top-down interventions",
         "slug": "top-down-interventions"
       },
       "type": "Topic"

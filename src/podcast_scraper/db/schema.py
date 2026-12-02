@@ -261,7 +261,7 @@ _DOCUMENT_CHANGE_KINDS = (
 _ENTITY_TYPES = "'person', 'org', 'topic', 'object'"
 _SIDECAR_KINDS = (
     "'speaker_diagnostics', 'asr', 'translation', 'context', 'turns', 'audioref', "
-    "'audio_time_map'"
+    "'audio_time_map', 'bridge'"
 )
 
 
@@ -1548,6 +1548,9 @@ cluster_members = Table(
     # The member's index in its cluster's file list (corpus_0026), as clusters.position is the
     # cluster's.
     Column("position", Integer, nullable=True),
+    # corpus_0029: the key a rows migration's receipts need (0066 re-keys topic members); last,
+    # where the migration's ADD COLUMN puts it.
+    _surrogate("member_id"),
     ForeignKeyConstraint(
         ["build_id", "cluster_id"],
         ["clusters.build_id", "clusters.cluster_id"],

@@ -3,11 +3,11 @@
   "identities": [
     {
       "display_name": "lighting design",
-      "id": "topic:lighting-design"
+      "id": "topic:design-lighting"
     },
     {
       "display_name": "strobe lighting",
-      "id": "topic:strobe-lighting"
+      "id": "topic:lighting-strobe"
     },
     {
       "display_name": "frame",

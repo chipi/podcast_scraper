@@ -1,18 +1,86 @@
 {
-  "edges": [
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2026-04-18T00:00:00",
+    "document_ref": "transcripts/p06_e05.txt",
+    "variant": "raw"
+  },
+  "nodes": [
     {
-      "from": "topic:edge-cases",
-      "to": "episode:ep-0c46a67a56b05689",
-      "type": "MENTIONS"
+      "id": "episode:ep-0c46a67a56b05689",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Stage Directions",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p06",
+        "feed_id": "p06",
+        "published_at": "2026-04-18T00:00:00"
+      }
     },
     {
-      "from": "topic:stage-directions",
-      "to": "episode:ep-0c46a67a56b05689",
-      "type": "MENTIONS"
+      "id": "topic:cas-edge",
+      "type": "Topic",
+      "properties": {
+        "label": "edge cases",
+        "slug": "edge-cases"
+      }
+    },
+    {
+      "id": "topic:direction-stage",
+      "type": "Topic",
+      "properties": {
+        "label": "stage directions",
+        "slug": "stage-directions"
+      }
+    },
+    {
+      "id": "topic:case-edge-validation",
+      "type": "Topic",
+      "properties": {
+        "label": "edge-case validation",
+        "slug": "edge-case-validation"
+      }
+    },
+    {
+      "id": "topic:parser-robustness-testing",
+      "type": "Topic",
+      "properties": {
+        "label": "parser robustness testing",
+        "slug": "parser-robustness-testing"
+      }
+    },
+    {
+      "id": "topic:processor-reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "processor reliability",
+        "slug": "processor-reliability"
+      }
+    },
+    {
+      "id": "person:maya",
+      "type": "Person",
+      "properties": {
+        "name": "Maya",
+        "role": "host"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:cas-edge",
+      "to": "episode:ep-0c46a67a56b05689"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:edge-case-validation",
+      "from": "topic:direction-stage",
+      "to": "episode:ep-0c46a67a56b05689"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:case-edge-validation",
       "to": "episode:ep-0c46a67a56b05689"
     },
     {
@@ -26,79 +94,11 @@
       "to": "episode:ep-0c46a67a56b05689"
     },
     {
+      "type": "MENTIONS",
       "from": "person:maya",
-      "to": "episode:ep-0c46a67a56b05689",
-      "type": "MENTIONS"
+      "to": "episode:ep-0c46a67a56b05689"
     }
   ],
-  "extraction": {
-    "extracted_at": "2026-04-18T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p06_e05.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-0c46a67a56b05689",
-      "properties": {
-        "title": "Stage Directions",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p06",
-        "feed_id": "p06",
-        "published_at": "2026-04-18T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:edge-cases",
-      "properties": {
-        "label": "edge cases",
-        "slug": "edge-cases"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:stage-directions",
-      "properties": {
-        "label": "stage directions",
-        "slug": "stage-directions"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:edge-case-validation",
-      "properties": {
-        "label": "edge case validation",
-        "slug": "edge-case-validation"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:parser-robustness-testing",
-      "properties": {
-        "label": "parser robustness testing",
-        "slug": "parser-robustness-testing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:processor-reliability",
-      "properties": {
-        "label": "processor reliability",
-        "slug": "processor-reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:maya",
-      "properties": {
-        "name": "Maya",
-        "role": "host"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-0c46a67a56b05689",
   "content_type": "podcast_episode"
 }

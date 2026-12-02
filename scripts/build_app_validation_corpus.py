@@ -81,6 +81,9 @@ from build_synthetic_validation_corpus import (  # noqa: E402
     parse_diarized_segments,
     parse_rss_feed_metadata,
     slug,
+    topic_id,
+    topic_label_from_id,
+    UNLABELLED_TOPIC_IDS,
 )
 
 # Three clearly-distinct consumer shows (canonical RSS per podcast). Chosen so the
@@ -275,7 +278,13 @@ def _capture_english_renders(
 
 
 def _captured_topics_for(ep_label: str, version: str) -> list[str]:
-    """Topic ids a REAL extraction produced for this episode, replayed from disk.
+    """The topic ids of `_captured_topic_labels`, in its order."""
+    return list(_captured_topic_labels(ep_label, version))
+
+
+def _captured_topic_labels(ep_label: str, version: str) -> dict[str, str]:
+    """Topic ids a REAL extraction produced for this episode, each to the label it recorded,
+    replayed from disk.
 
     ADDED TO the authored topics, never substituted for them, and the distinction is the whole
     design. Measured over the 44 episodes of the 2026-10-01 run:
@@ -299,20 +308,29 @@ def _captured_topics_for(ep_label: str, version: str) -> list[str]:
     """
     path = CAPTURED_KG_DIR / version / f"{ep_label}.json"
     if not path.is_file():
-        return []
+        return {}
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return []
-    out: list[str] = []
+        return {}
+    out: dict[str, str] = {}
     for entry in doc.get("topics") or []:
-        tid = str((entry or {}).get("id") or "").strip()
-        if tid.startswith("topic:") and tid not in out:
-            out.append(tid)
+        old = str((entry or {}).get("id") or "").strip()
+        if not old.startswith("topic:"):
+            continue
+        # The run recorded its label; the id is re-minted from it (CADR-003), as the pipeline
+        # mints it now. The recording keeps the id that run wrote.
+        label = str((entry or {}).get("label") or "").strip() or old.split(":", 1)[1].replace(
+            "-", " "
+        )
+        # Two labels of one episode on one id are one topic, labelled by the first (as KG mints).
+        out.setdefault(topic_id(label), label)
     return out
 
 
-def _add_extracted_topics(kg: dict[str, Any], topic_ids: list[str], episode_id: str) -> int:
+def _add_extracted_topics(
+    kg: dict[str, Any], topic_ids: list[str], episode_id: str, labels: dict[str, str]
+) -> int:
     """Add REAL extracted topics to the KG, marked `topic_source: "extracted"` while it is built.
 
     The authored ones carry no such marker. KG 3.0 has no such property, so the writer
@@ -335,7 +353,7 @@ def _add_extracted_topics(kg: dict[str, Any], topic_ids: list[str], episode_id: 
                 "id": tid,
                 "type": "Topic",
                 "properties": {
-                    "label": tid.split(":", 1)[-1].replace("-", " "),
+                    "label": labels.get(tid) or topic_label_from_id(tid),
                     #: Marks model output until the KG is written (see the docstring).
                     "topic_source": "extracted",
                 },
@@ -1461,8 +1479,10 @@ def _inject_authored_claims(
         if pid not in ids:
             nodes.append({"id": pid, "type": "Person", "properties": {"name": name}})
             ids.add(pid)
+        # The ground truth keys a claim's topic by its label's slug: the label, then its id.
+        label = tid.replace("topic:", "").replace("-", " ")
+        tid = topic_id(label)
         if tid not in ids:
-            label = tid.replace("topic:", "").replace("-", " ")
             # GI topic_node allows {label, aliases} — NOT slug (that is a KG-only field).
             nodes.append({"id": tid, "type": "Topic", "properties": {"label": label}})
             ids.add(tid)
@@ -1791,7 +1811,7 @@ def _clean_insight_quote_excerpts(
             continue
         sentences.append(line)
         speakers.append(str(seg.get("speaker_label") or ""))
-    topic_pairs = [(f"topic:{slug(t)}", t) for t in topics]
+    topic_pairs = [(topic_id(t), t) for t in topics]
     chosen = speaker_balanced(
         list(zip(sentences, speakers)),
         3,
@@ -2008,7 +2028,11 @@ def _content_series_data(
             rows.append(
                 {
                     id_key: eid,
-                    lab_key: eid.split(":", 1)[-1].replace("-", " "),
+                    lab_key: (
+                        topic_label_from_id(eid)
+                        if eid.startswith("topic:")
+                        else eid.split(":", 1)[-1].replace("-", " ")
+                    ),
                     "weekly_counts": dict(sorted(counts.items())),
                     "total": len(weeks),
                 }
@@ -2040,7 +2064,7 @@ def _temporal_velocity_data(topic_months: dict[str, list[str]]) -> dict[str, Any
         topics.append(
             {
                 "topic_id": tid,
-                "topic_label": tid.replace("topic:", "").replace("-", " "),
+                "topic_label": topic_label_from_id(tid),
                 "monthly_counts": {m: counts.get(m, 0) for m in window_months},
                 "velocity_last_over_6mo": _velocity_last_over_6mo(series),
                 "total": sum(series),
@@ -2065,33 +2089,37 @@ STORYLINES: list[tuple[str, str, list[tuple[str, str, float]]]] = [
         "thc:managing-risk",
         "Managing risk across domains",
         [
-            ("topic:risk-management", "risk management", 2.6),
-            ("topic:systems-thinking", "systems thinking", 2.1),
+            (topic_id("risk management"), "risk management", 2.6),
+            (topic_id("systems thinking"), "systems thinking", 2.1),
             # Was safety practices + endurance sport: both were only ever STAMPED by the old
             # cross-cutting map, and the natural corpus (2026-10-12) has neither. These two are
             # what the episodes themselves say about risk, across finance and engineering shows.
-            ("topic:correlated-bets", "correlated bets", 1.7),
-            ("topic:decision-making-under-uncertainty", "decision making under uncertainty", 1.5),
+            (topic_id("correlated bets"), "correlated bets", 1.7),
+            (
+                topic_id("decision making under uncertainty"),
+                "decision making under uncertainty",
+                1.5,
+            ),
         ],
     ),
     (
         "thc:second-order-effects",
         "Second-order effects",
         [
-            ("topic:second-order-effects", "second-order effects", 2.4),
-            ("topic:reliability", "reliability", 2.0),
-            ("topic:incident-response", "incident response", 1.6),
-            ("topic:iteration-practice", "iteration practice", 1.4),
+            (topic_id("second-order effects"), "second-order effects", 2.4),
+            (topic_id("reliability"), "reliability", 2.0),
+            (topic_id("incident response"), "incident response", 1.6),
+            (topic_id("iteration practice"), "iteration practice", 1.4),
         ],
     ),
     (
         "thc:building-trails",
         "Building trails that last",
         [
-            ("topic:trail-building", "trail building", 2.8),
-            ("topic:soil-erosion", "soil erosion", 2.5),
-            ("topic:drainage-design", "drainage design", 2.2),
-            ("topic:land-stewardship", "land stewardship", 1.9),
+            (topic_id("trail building"), "trail building", 2.8),
+            (topic_id("soil erosion"), "soil erosion", 2.5),
+            (topic_id("drainage design"), "drainage design", 2.2),
+            (topic_id("land stewardship"), "land stewardship", 1.9),
         ],
     ),
 ]
@@ -2241,7 +2269,7 @@ def _topic_consensus_data(
         if len(persons) < 2:
             continue
         (pid_a, name_a), (pid_b, name_b) = persons[0], persons[1]
-        label = tid.replace("topic:", "").replace("-", " ")
+        label = topic_label_from_id(tid)
         txt_a = (
             f"With {label}, the durable wins come from managing the whole system, not one-off bets."
         )
@@ -2316,7 +2344,7 @@ def _topic_similarity_data(
     """
 
     def _label(tid: str) -> str:
-        return tid.replace("topic:", "").replace("-", " ")
+        return topic_label_from_id(tid)
 
     topics = sorted(topic_episodes)
     ep_sets = {t: set(topic_episodes.get(t, [])) for t in topics}
@@ -2684,7 +2712,8 @@ def main() -> int:
             # product's actual extraction behaviour — including its lack of canonicalisation —
             # while the authored ones above keep the cross-show overlap the picker needs. See
             # `_captured_topics_for` for the measurements behind doing both.
-            extracted = [t for t in _captured_topics_for(ep_label, version) if t not in topics]
+            extracted_labels = _captured_topic_labels(ep_label, version)
+            extracted = [t for t in extracted_labels if t not in topics]
             # Insights/quotes from CLEAN diarized utterances (not the raw header block). A
             # translated episode takes them from its captured ENGLISH ad-free body (D-44).
             captured, en_segments = _translated_analysis(
@@ -2738,7 +2767,7 @@ def main() -> int:
             )
             # The viewer build_kg emits no Person nodes; add the diarized roster so the
             # consumer entity-card people surface has real data (host/guest).
-            _add_extracted_topics(kg, extracted, episode_id)
+            _add_extracted_topics(kg, extracted, episode_id, extracted_labels)
             _enrich_kg_with_people(kg, roster)
             # #1148: canonicalize Person ids (speaker-NN → name-slug) so the
             # cross-episode enrichers (guest_coappearance / grounding_rate) work,
@@ -3154,6 +3183,10 @@ def main() -> int:
             "  and every duration was the same 1800s default. Neither is visible to a file count.\n"
         )
         return 1
+    if UNLABELLED_TOPIC_IDS:
+        print(f"\n  topics labelled from their id ({len(UNLABELLED_TOPIC_IDS)}):")
+        for tid in sorted(UNLABELLED_TOPIC_IDS):
+            print(f"      {tid}")
     print("\n  corpus audit: OK")
     return 0
 

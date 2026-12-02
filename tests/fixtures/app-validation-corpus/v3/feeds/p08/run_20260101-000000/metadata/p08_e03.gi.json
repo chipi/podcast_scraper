@@ -7,12 +7,12 @@
     },
     {
       "from": "insight:2e9e180d694a8799",
-      "to": "topic:reliability",
+      "to": "topic:effect-order-second",
       "type": "ABOUT"
     },
     {
       "from": "insight:2e9e180d694a8799",
-      "to": "topic:second-order-effects",
+      "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
@@ -42,7 +42,7 @@
     },
     {
       "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "topic:newsroom-operations",
+      "to": "topic:newsroom-operation",
       "type": "MENTIONS"
     },
     {
@@ -123,7 +123,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:newsroom-operations",
+      "id": "topic:newsroom-operation",
       "properties": {
         "label": "newsroom operations"
       },
@@ -235,7 +235,7 @@
       "type": "Quote"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
         "label": "second-order effects"
       },

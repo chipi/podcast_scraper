@@ -119,12 +119,12 @@ def partition_topic_nodes(art: dict[str, Any]) -> tuple[list[dict[str, Any]], li
     Callers put the dropped COUNT in their payload and, when it accounts for everything they had,
     in ``partial_reason`` — the #1208 no-silent-fail contract.
     """
-    from podcast_scraper.kg.filters import is_filler_topic
+    from podcast_scraper.kg.filters import is_filler_topic, topic_evidence_slug
 
     kept: list[dict[str, Any]] = []
     dropped: list[dict[str, Any]] = []
     for n in nodes_of_type(art, "Topic"):
-        target = dropped if is_filler_topic(node_label(n), str(n.get("id") or "")) else kept
+        target = dropped if is_filler_topic(node_label(n), topic_evidence_slug(n)) else kept
         target.append(n)
     return kept, dropped
 

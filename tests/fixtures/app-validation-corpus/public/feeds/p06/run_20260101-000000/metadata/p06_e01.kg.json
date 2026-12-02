@@ -12,7 +12,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:long-form",
+      "from": "topic:form-long",
       "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
@@ -27,7 +27,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:framing-trade-offs",
+      "from": "topic:framing-off-trade",
       "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
@@ -37,12 +37,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:long-form-posture",
+      "from": "topic:form-long-posture",
       "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:operational-angle",
+      "from": "topic:angle-operational",
       "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
@@ -52,12 +52,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:second-order-effect",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:tooling-replacement",
+      "from": "topic:replacement-tooling",
       "to": "episode:ep-a89e6a42509c9af0",
       "type": "MENTIONS"
     }
@@ -98,7 +98,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form",
         "slug": "long-form"
@@ -122,9 +122,9 @@
       "type": "Topic"
     },
     {
-      "id": "topic:framing-trade-offs",
+      "id": "topic:framing-off-trade",
       "properties": {
-        "label": "framing trade offs",
+        "label": "framing trade-offs",
         "slug": "framing-trade-offs"
       },
       "type": "Topic"
@@ -138,15 +138,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:long-form-posture",
+      "id": "topic:form-long-posture",
       "properties": {
-        "label": "long form posture",
+        "label": "long-form posture",
         "slug": "long-form-posture"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:operational-angle",
+      "id": "topic:angle-operational",
       "properties": {
         "label": "operational angle",
         "slug": "operational-angle"
@@ -162,15 +162,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effect",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effect",
+        "label": "second-order effect",
         "slug": "second-order-effect"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:tooling-replacement",
+      "id": "topic:replacement-tooling",
       "properties": {
         "label": "tooling replacement",
         "slug": "tooling-replacement"

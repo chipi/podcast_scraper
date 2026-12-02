@@ -97,16 +97,27 @@ def _umbrella_topics_from_rows() -> frozenset[str]:
         return frozenset(intents.umbrella_natural_ids(conn))
 
 
+def _groups_from_rows() -> dict[str, list[str]]:
+    """The published build's themes and storylines, each to its members' topic ids
+    (``groupings_rows.cluster_members``)."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.search.groupings_rows import cluster_members
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return cluster_members(conn, ("theme", "storyline"))
+
+
 def umbrella_tokens(root: Path) -> frozenset[str]:
     """The topics, themes (``tc:``) and storylines (``thc:``) on at least ``UMBRELLA_TOPIC_SHARE``
     of the corpus's episodes; empty below ``UMBRELLA_MIN_EPISODES``. A group's reach is the union
     of its members' episodes. Served from rows the topics are ``intents.umbrella``'s (one
     implementation of the rule), listed under their canonical id and every written id of it,
-    which the surfaces that still hold written ids compare against; themes and storylines are
-    still counted here, over the catalog's episodes, until the Player's recompute is retired (plan
-    row 18). Never raises: a guard that fails must not take a page down, so a failure is logged at
-    WARNING with its exception and the guard is empty (the files path reads ``corpus_ro`` too
-    when served from rows, so it is no fallback for it)."""
+    which the surfaces that still hold written ids compare against; themes and storylines (the
+    published build's, :func:`_groups_from_rows`) are still counted here, over the catalog's
+    episodes, until the Player's recompute is retired (plan row 18). Never raises: a guard that
+    fails must not take a page down, so a failure is logged at WARNING with its exception and the
+    guard is empty (the files path reads ``corpus_ro`` too when served from rows, so it is no
+    fallback for it)."""
 
     def build() -> frozenset[str]:
         from podcast_scraper.db.settings import corpus_served_from_rows
@@ -127,14 +138,18 @@ def umbrella_tokens(root: Path) -> frozenset[str]:
                 df.update(topics)
             out = {t for t, n in df.items() if n >= ceiling}
         members: dict[str, set[str]] = {}
-        for tid, info in theme_map_by_topic(root).items():
-            members.setdefault(str(info.get("cluster_id") or ""), set()).add(
-                canonical.get(tid, tid)
-            )
-        for tid, info in storyline_map_by_topic(root).items():
-            members.setdefault(str(info.get("storyline_id") or ""), set()).add(
-                canonical.get(tid, tid)
-            )
+        if from_rows:
+            for group, tids in _groups_from_rows().items():
+                members[group] = {canonical.get(t, t) for t in tids}
+        else:
+            for tid, info in theme_map_by_topic(root).items():
+                members.setdefault(str(info.get("cluster_id") or ""), set()).add(
+                    canonical.get(tid, tid)
+                )
+            for tid, info in storyline_map_by_topic(root).items():
+                members.setdefault(str(info.get("storyline_id") or ""), set()).add(
+                    canonical.get(tid, tid)
+                )
         for group, member_ids in members.items():
             if group and sum(1 for ep in episodes if ep & member_ids) >= ceiling:
                 out.add(group)

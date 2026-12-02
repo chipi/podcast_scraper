@@ -215,7 +215,7 @@ describe('ShowRailPanel — show signals', () => {
     await flushPromises()
 
     await w.findAll('[data-testid="show-rail-topic"]')[0].trigger('click')
-    expect(spy).toHaveBeenCalledWith('topic:ai')
+    expect(spy).toHaveBeenCalledWith('topic:ai', { uiTitle: 'AI' })
     expect(subject.kind).toBe('graph-node')
     expect(subject.canGoBack).toBe(true)
   })
@@ -282,7 +282,7 @@ describe('ShowRailPanel — show signals', () => {
     const w = mount(ShowRailPanel)
     await flushPromises()
     await w.get('[data-testid="show-rail-trending"]').trigger('click')
-    expect(spy).toHaveBeenCalledWith('topic:ai')
+    expect(spy).toHaveBeenCalledWith('topic:ai', { uiTitle: 'AI' })
   })
 
   // The theme-chip navigation test that lived here asserted `focusTopic('thc:ai-stuff')` — it
@@ -386,7 +386,8 @@ describe('ShowRailPanel — episode rows, sort, graph', () => {
     const focus = vi.spyOn(subject, 'focusTopic')
     await w.find('[data-testid="show-rail-theme"]').trigger('click')
 
-    expect(focus).toHaveBeenCalledWith('topic:ai')
+    // The theme's label names the theme, not its anchor topic, so it is not passed as the topic's.
+    expect(focus).toHaveBeenCalledWith('topic:ai', undefined)
     // The thc: id is not a routable node — focusing it opens an empty or misidentified panel.
     expect(focus).not.toHaveBeenCalledWith('thc:ai-stuff')
   })

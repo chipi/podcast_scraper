@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "risk management",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:risk-management"
+      "topic_id": "topic:management-risk"
     },
     {
       "in_topic_cluster": false,
@@ -80,11 +80,11 @@
     "title": "Long Horizon Notes \u2014 Episode 4 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:risk-management",
+    "topic:management-risk",
     "topic:index-investing",
-    "topic:systems-thinking",
+    "topic:system-thinking",
     "topic:reliability",
-    "topic:science-research"
+    "topic:research-science"
   ],
   "summary_bullets": [
     "# Long Horizon Notes \u2014 Episode\n## The Risk Panel: Diversify or Concentrate?",

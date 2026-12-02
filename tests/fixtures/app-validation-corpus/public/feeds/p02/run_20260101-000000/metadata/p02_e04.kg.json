@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
@@ -17,27 +17,27 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:correlated-bets",
+      "from": "topic:bet-correlated",
       "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:designing-for-resilience",
+      "from": "topic:designing-resilience",
       "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:failure-interactions",
+      "from": "topic:failure-interaction",
       "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:incident-patterns",
+      "from": "topic:incident-pattern",
       "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
@@ -52,12 +52,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:reliability-as-property",
+      "from": "topic:as-property-reliability",
       "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-naming",
+      "from": "topic:naming-risk",
       "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     }
@@ -82,7 +82,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -106,7 +106,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -114,7 +114,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:correlated-bets",
+      "id": "topic:bet-correlated",
       "properties": {
         "label": "correlated bets",
         "slug": "correlated-bets"
@@ -122,7 +122,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:designing-for-resilience",
+      "id": "topic:designing-resilience",
       "properties": {
         "label": "designing for resilience",
         "slug": "designing-for-resilience"
@@ -130,7 +130,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:failure-interactions",
+      "id": "topic:failure-interaction",
       "properties": {
         "label": "failure interactions",
         "slug": "failure-interactions"
@@ -138,7 +138,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:incident-patterns",
+      "id": "topic:incident-pattern",
       "properties": {
         "label": "incident patterns",
         "slug": "incident-patterns"
@@ -162,7 +162,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:reliability-as-property",
+      "id": "topic:as-property-reliability",
       "properties": {
         "label": "reliability as property",
         "slug": "reliability-as-property"
@@ -170,7 +170,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-naming",
+      "id": "topic:naming-risk",
       "properties": {
         "label": "risk naming",
         "slug": "risk-naming"

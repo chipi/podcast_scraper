@@ -14,7 +14,7 @@ import {
  */
 
 /** A podcast topic one shown article and one withheld article also carry (the fixture README). */
-const TOPIC = 'topic:risk-management'
+const TOPIC = 'topic:management-risk'
 
 async function open(page: Page): Promise<void> {
   await page.goto('/')

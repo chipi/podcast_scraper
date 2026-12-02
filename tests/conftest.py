@@ -17,6 +17,14 @@ from pathlib import Path
 
 os.environ["TERM"] = "dumb"  # Disable rich terminal features
 
+# pytest's ``pythonpath = ["src"]`` reaches this process only; a child (``python -m
+# podcast_scraper.cli``) would import the worktree the shared venv's editable install points at.
+_CHECKOUT_SRC = str(Path(__file__).resolve().parents[1] / "src")
+if os.environ.get("PYTHONPATH", "").split(os.pathsep)[0] != _CHECKOUT_SRC:
+    os.environ["PYTHONPATH"] = os.pathsep.join(
+        p for p in (_CHECKOUT_SRC, os.environ.get("PYTHONPATH")) if p
+    )
+
 # Prefer repo-local Hugging Face hub when ``make preload-ml-models`` has populated
 # ``.cache/huggingface/hub`` (matches ``get_transformers_cache_dir`` tier-3). Without
 # this, libraries default to ``~/.cache/...`` and offline tests miss the preload tree.

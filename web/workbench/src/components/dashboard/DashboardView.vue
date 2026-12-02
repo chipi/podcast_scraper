@@ -32,7 +32,7 @@ import PipelineStageChart from './PipelineStageChart.vue'
 import VerticalBarChart from './VerticalBarChart.vue'
 
 const emit = defineEmits<{
-  'go-graph': [targetId?: string, focusFallbackId?: string]
+  'go-graph': [targetId?: string, focusFallbackId?: string, targetLabel?: string]
   'open-library': []
   'open-digest': []
 }>()
@@ -371,7 +371,7 @@ function openLibraryFailures(): void {
         :key="card.id"
         v-bind="card.props ?? {}"
         :coverage="coverage"
-        @go-graph="(id?: string, fb?: string) => emit('go-graph', id, fb)"
+        @go-graph="(id?: string, fb?: string, label?: string) => emit('go-graph', id, fb, label)"
         @open-library="emit('open-library')"
       />
       <FeedCoverageTable
@@ -404,7 +404,7 @@ function openLibraryFailures(): void {
         v-for="card in overviewCards"
         :key="card.id"
         v-bind="card.props ?? {}"
-        @go-graph="(id?: string, fb?: string) => emit('go-graph', id, fb)"
+        @go-graph="(id?: string, fb?: string, label?: string) => emit('go-graph', id, fb, label)"
         @open-library="emit('open-library')"
       />
 
@@ -430,7 +430,7 @@ function openLibraryFailures(): void {
             <component
               :is="card.component"
               v-bind="card.props ?? {}"
-              @go-graph="(id?: string, fb?: string) => emit('go-graph', id, fb)"
+              @go-graph="(id?: string, fb?: string, label?: string) => emit('go-graph', id, fb, label)"
               @open-library="emit('open-library')"
             />
           </div>
@@ -473,7 +473,7 @@ function openLibraryFailures(): void {
             <component
               :is="card.component"
               v-bind="card.props ?? {}"
-              @go-graph="(id?: string, fb?: string) => emit('go-graph', id, fb)"
+              @go-graph="(id?: string, fb?: string, label?: string) => emit('go-graph', id, fb, label)"
               @open-library="emit('open-library')"
             />
           </div>

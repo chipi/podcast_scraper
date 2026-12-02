@@ -21,7 +21,7 @@ from podcast_scraper.db.schema import (
     podcast_word_timings,
 )
 from podcast_scraper.publishers import Registry
-from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
+from tests.unit.podcast_scraper.db.test_corpus_rows import _episode, _news
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 
 _REGISTRY = Registry(publishers=())
@@ -217,6 +217,61 @@ def test_a_sidecar_that_cannot_be_stored_is_skipped_and_the_episode_imported(
     assert [reason.split(":")[0] for _, reason in report.skipped] == ["turns sidecar"]
     assert _sidecars(conn) == {"asr": ASR}
     assert (report.word_timings, report.ad_maps) == (1, 1)
+    conn.rollback()
+
+
+BRIDGE = {"identities": [{"id": "person:maya", "sources": {"gi": True, "kg": True}}]}
+
+
+def test_an_episodes_bridge_is_its_bridge_sidecar_the_files_json_whole(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    t = _write(tmp_path)
+    (t.parent / "metadata" / f"{BASE}.bridge.json").write_text(json.dumps(BRIDGE), "utf-8")
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert (report.items, report.refused, report.sidecars) == (1, [], 1)
+    assert _sidecars(conn) == {"bridge": BRIDGE}
+    conn.rollback()
+
+
+def test_an_episode_with_no_bridge_has_no_bridge_sidecar(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    _write(tmp_path)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert (report.items, report.refused, report.sidecars) == (1, [], 0)
+    assert "bridge" not in _sidecars(conn)
+    conn.rollback()
+
+
+def test_a_bridge_that_is_not_json_is_skipped_and_the_episode_imported(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    t = _write(tmp_path)
+    (t.parent / "metadata" / f"{BASE}.bridge.json").write_text("{not json", "utf-8")
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert (report.items, report.refused, report.sidecars) == (1, [], 0)
+    assert [reason.split(":")[0] for _, reason in report.skipped] == ["bridge sidecar"]
+    conn.rollback()
+
+
+def test_a_news_items_bridge_under_sources_is_its_bridge_sidecar_and_its_has_bridge(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    from podcast_scraper.publishers import Publisher
+
+    meta = tmp_path / "sources" / "news_article" / "example" / "run_20261124-060000" / "metadata"
+    meta.mkdir(parents=True)
+    (meta / "0001 - A headline.metadata.json").write_text(json.dumps(_news()), "utf-8")
+    (meta / "0001 - A headline.bridge.json").write_text(json.dumps(BRIDGE), "utf-8")
+    registry = Registry(
+        publishers=(Publisher(id="org:example", name="Example", domains=("example.com",)),)
+    )
+    report = import_corpus(conn, tmp_path, registry=registry)
+    assert (report.items, report.refused, report.sidecars) == (1, [], 1)
+    assert _sidecars(conn) == {"bridge": BRIDGE}
+    attrs = conn.execute(select(content_items.c.type_attrs)).scalar_one()
+    assert attrs["has_bridge"] is True
     conn.rollback()
 
 

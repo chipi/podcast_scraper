@@ -11,12 +11,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:long-form",
+      "from": "topic:form-long",
       "to": "episode:e741f35a-8dd9-5c40-9d5c-905f4dca4122",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:science-research",
+      "from": "topic:research-science",
       "to": "episode:e741f35a-8dd9-5c40-9d5c-905f4dca4122",
       "type": "MENTIONS"
     }
@@ -56,7 +56,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form",
         "slug": "long-form"
@@ -64,7 +64,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"

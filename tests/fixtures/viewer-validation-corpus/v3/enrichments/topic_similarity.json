@@ -20,7 +20,7 @@
             "similarity": 0.520177
           },
           {
-            "topic_id": "topic:engineering-communication",
+            "topic_id": "topic:communication-engineering",
             "topic_label": "engineering communication",
             "similarity": 0.364552
           },
@@ -35,38 +35,38 @@
             "similarity": 0.280428
           },
           {
-            "topic_id": "topic:newsroom-operations",
+            "topic_id": "topic:newsroom-operation",
             "topic_label": "newsroom operations",
             "similarity": 0.262855
           },
           {
-            "topic_id": "topic:long-form",
+            "topic_id": "topic:form-long",
             "topic_label": "long form",
             "similarity": 0.196643
           },
           {
-            "topic_id": "topic:stage-directions",
+            "topic_id": "topic:direction-stage",
             "topic_label": "stage directions",
             "similarity": 0.192856
           }
         ]
       },
       {
-        "topic_id": "topic:business-markets",
+        "topic_id": "topic:business-market",
         "topic_label": "Business & markets",
         "top_k": [
           {
-            "topic_id": "topic:labor-markets",
+            "topic_id": "topic:labor-market",
             "topic_label": "labor markets",
             "similarity": 0.609119
           },
           {
-            "topic_id": "topic:macroeconomics",
+            "topic_id": "topic:macroeconomic",
             "topic_label": "macroeconomics",
             "similarity": 0.531258
           },
           {
-            "topic_id": "topic:science-research",
+            "topic_id": "topic:research-science",
             "topic_label": "Science & research",
             "similarity": 0.406126
           },
@@ -86,7 +86,7 @@
             "similarity": 0.349711
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.345181
           }
@@ -97,12 +97,12 @@
         "topic_label": "code switching",
         "top_k": [
           {
-            "topic_id": "topic:on-call-rotation",
+            "topic_id": "topic:call-rotation",
             "topic_label": "on call rotation",
             "similarity": 0.285458
           },
           {
-            "topic_id": "topic:systems-thinking",
+            "topic_id": "topic:system-thinking",
             "topic_label": "systems thinking",
             "similarity": 0.259391
           },
@@ -117,7 +117,7 @@
             "similarity": 0.233482
           },
           {
-            "topic_id": "topic:security-design",
+            "topic_id": "topic:design-security",
             "topic_label": "security design",
             "similarity": 0.190659
           },
@@ -134,7 +134,7 @@
         ]
       },
       {
-        "topic_id": "topic:corrections-policy",
+        "topic_id": "topic:correction-policy",
         "topic_label": "corrections policy",
         "top_k": [
           {
@@ -148,7 +148,7 @@
             "similarity": 0.354581
           },
           {
-            "topic_id": "topic:incident-postmortems",
+            "topic_id": "topic:incident-postmortem",
             "topic_label": "incident postmortems",
             "similarity": 0.353864
           },
@@ -163,7 +163,7 @@
             "similarity": 0.281295
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.276632
           },
@@ -199,17 +199,17 @@
             "similarity": 0.227873
           },
           {
-            "topic_id": "topic:science-research",
+            "topic_id": "topic:research-science",
             "topic_label": "Science & research",
             "similarity": 0.219665
           },
           {
-            "topic_id": "topic:labor-markets",
+            "topic_id": "topic:labor-market",
             "topic_label": "labor markets",
             "similarity": 0.21492
           },
           {
-            "topic_id": "topic:macroeconomics",
+            "topic_id": "topic:macroeconomic",
             "topic_label": "macroeconomics",
             "similarity": 0.212932
           }
@@ -230,7 +230,7 @@
             "similarity": 0.368493
           },
           {
-            "topic_id": "topic:on-call",
+            "topic_id": "topic:call",
             "topic_label": "on call",
             "similarity": 0.332285
           },
@@ -261,32 +261,32 @@
         "topic_label": "dive planning",
         "top_k": [
           {
-            "topic_id": "topic:wreck-diving",
+            "topic_id": "topic:diving-wreck",
             "topic_label": "wreck diving",
             "similarity": 0.675269
           },
           {
-            "topic_id": "topic:underwater-photography",
+            "topic_id": "topic:photography-underwater",
             "topic_label": "underwater photography",
             "similarity": 0.532235
           },
           {
-            "topic_id": "topic:reef-conservation",
+            "topic_id": "topic:conservation-reef",
             "topic_label": "reef conservation",
             "similarity": 0.390353
           },
           {
-            "topic_id": "topic:outdoor-activities",
+            "topic_id": "topic:activity-outdoor",
             "topic_label": "outdoor activities",
             "similarity": 0.388133
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.294633
           },
           {
-            "topic_id": "topic:marine-biology",
+            "topic_id": "topic:biology-marine",
             "topic_label": "marine biology",
             "similarity": 0.293178
           },
@@ -302,12 +302,12 @@
         "topic_label": "documentary photography",
         "top_k": [
           {
-            "topic_id": "topic:underwater-photography",
+            "topic_id": "topic:photography-underwater",
             "topic_label": "underwater photography",
             "similarity": 0.533495
           },
           {
-            "topic_id": "topic:roundtable-photography",
+            "topic_id": "topic:photography-roundtable",
             "topic_label": "roundtable photography",
             "similarity": 0.472777
           },
@@ -327,7 +327,7 @@
             "similarity": 0.312957
           },
           {
-            "topic_id": "topic:science-research",
+            "topic_id": "topic:research-science",
             "topic_label": "Science & research",
             "similarity": 0.293555
           },
@@ -339,7 +339,7 @@
         ]
       },
       {
-        "topic_id": "topic:drivetrain-mechanics",
+        "topic_id": "topic:drivetrain-mechanic",
         "topic_label": "drivetrain mechanics",
         "top_k": [
           {
@@ -358,29 +358,29 @@
             "similarity": 0.195687
           },
           {
-            "topic_id": "topic:engineering-communication",
+            "topic_id": "topic:communication-engineering",
             "topic_label": "engineering communication",
             "similarity": 0.191258
           },
           {
-            "topic_id": "topic:stage-directions",
+            "topic_id": "topic:direction-stage",
             "topic_label": "stage directions",
             "similarity": 0.184593
           },
           {
-            "topic_id": "topic:trail-building",
+            "topic_id": "topic:building-trail",
             "topic_label": "trail building",
             "similarity": 0.177858
           },
           {
-            "topic_id": "topic:wreck-diving",
+            "topic_id": "topic:diving-wreck",
             "topic_label": "wreck diving",
             "similarity": 0.177049
           }
         ]
       },
       {
-        "topic_id": "topic:edge-cases",
+        "topic_id": "topic:cas-edge",
         "topic_label": "edge cases",
         "top_k": [
           {
@@ -389,17 +389,17 @@
             "similarity": 0.313356
           },
           {
-            "topic_id": "topic:security-design",
+            "topic_id": "topic:design-security",
             "topic_label": "security design",
             "similarity": 0.273876
           },
           {
-            "topic_id": "topic:business-markets",
+            "topic_id": "topic:business-market",
             "topic_label": "Business & markets",
             "similarity": 0.273511
           },
           {
-            "topic_id": "topic:labor-markets",
+            "topic_id": "topic:labor-market",
             "topic_label": "labor markets",
             "similarity": 0.255304
           },
@@ -409,12 +409,12 @@
             "similarity": 0.23447
           },
           {
-            "topic_id": "topic:incident-postmortems",
+            "topic_id": "topic:incident-postmortem",
             "topic_label": "incident postmortems",
             "similarity": 0.222226
           },
           {
-            "topic_id": "topic:systems-thinking",
+            "topic_id": "topic:system-thinking",
             "topic_label": "systems thinking",
             "similarity": 0.219075
           }
@@ -430,12 +430,12 @@
             "similarity": 0.23966
           },
           {
-            "topic_id": "topic:newsroom-operations",
+            "topic_id": "topic:newsroom-operation",
             "topic_label": "newsroom operations",
             "similarity": 0.233431
           },
           {
-            "topic_id": "topic:corrections-policy",
+            "topic_id": "topic:correction-policy",
             "topic_label": "corrections policy",
             "similarity": 0.223586
           },
@@ -445,7 +445,7 @@
             "similarity": 0.206258
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.167019
           },
@@ -466,12 +466,12 @@
         "topic_label": "enduro racing",
         "top_k": [
           {
-            "topic_id": "topic:drivetrain-mechanics",
+            "topic_id": "topic:drivetrain-mechanic",
             "topic_label": "drivetrain mechanics",
             "similarity": 0.345539
           },
           {
-            "topic_id": "topic:wreck-diving",
+            "topic_id": "topic:diving-wreck",
             "topic_label": "wreck diving",
             "similarity": 0.339799
           },
@@ -481,7 +481,7 @@
             "similarity": 0.270114
           },
           {
-            "topic_id": "topic:long-form",
+            "topic_id": "topic:form-long",
             "topic_label": "long form",
             "similarity": 0.258965
           },
@@ -491,19 +491,19 @@
             "similarity": 0.257281
           },
           {
-            "topic_id": "topic:trail-building",
+            "topic_id": "topic:building-trail",
             "topic_label": "trail building",
             "similarity": 0.239084
           },
           {
-            "topic_id": "topic:stage-directions",
+            "topic_id": "topic:direction-stage",
             "topic_label": "stage directions",
             "similarity": 0.209532
           }
         ]
       },
       {
-        "topic_id": "topic:engineering-communication",
+        "topic_id": "topic:communication-engineering",
         "topic_label": "engineering communication",
         "top_k": [
           {
@@ -517,12 +517,12 @@
             "similarity": 0.364552
           },
           {
-            "topic_id": "topic:security-design",
+            "topic_id": "topic:design-security",
             "topic_label": "security design",
             "similarity": 0.338442
           },
           {
-            "topic_id": "topic:systems-thinking",
+            "topic_id": "topic:system-thinking",
             "topic_label": "systems thinking",
             "similarity": 0.320405
           },
@@ -537,7 +537,7 @@
             "similarity": 0.287456
           },
           {
-            "topic_id": "topic:science-research",
+            "topic_id": "topic:research-science",
             "topic_label": "Science & research",
             "similarity": 0.286447
           }
@@ -558,7 +558,7 @@
             "similarity": 0.434014
           },
           {
-            "topic_id": "topic:outdoor-activities",
+            "topic_id": "topic:activity-outdoor",
             "topic_label": "outdoor activities",
             "similarity": 0.40504
           },
@@ -604,7 +604,7 @@
             "similarity": 0.317322
           },
           {
-            "topic_id": "topic:edge-cases",
+            "topic_id": "topic:cas-edge",
             "topic_label": "edge cases",
             "similarity": 0.313356
           },
@@ -619,7 +619,7 @@
             "similarity": 0.283685
           },
           {
-            "topic_id": "topic:stage-directions",
+            "topic_id": "topic:direction-stage",
             "topic_label": "stage directions",
             "similarity": 0.256107
           }
@@ -635,7 +635,7 @@
             "similarity": 0.424405
           },
           {
-            "topic_id": "topic:drivetrain-mechanics",
+            "topic_id": "topic:drivetrain-mechanic",
             "topic_label": "drivetrain mechanics",
             "similarity": 0.382142
           },
@@ -691,7 +691,7 @@
             "similarity": 0.349359
           },
           {
-            "topic_id": "topic:science-research",
+            "topic_id": "topic:research-science",
             "topic_label": "Science & research",
             "similarity": 0.326264
           },
@@ -708,7 +708,7 @@
         ]
       },
       {
-        "topic_id": "topic:incident-postmortems",
+        "topic_id": "topic:incident-postmortem",
         "topic_label": "incident postmortems",
         "top_k": [
           {
@@ -717,12 +717,12 @@
             "similarity": 0.508295
           },
           {
-            "topic_id": "topic:corrections-policy",
+            "topic_id": "topic:correction-policy",
             "topic_label": "corrections policy",
             "similarity": 0.353864
           },
           {
-            "topic_id": "topic:wreck-diving",
+            "topic_id": "topic:diving-wreck",
             "topic_label": "wreck diving",
             "similarity": 0.332824
           },
@@ -742,7 +742,7 @@
             "similarity": 0.236012
           },
           {
-            "topic_id": "topic:edge-cases",
+            "topic_id": "topic:cas-edge",
             "topic_label": "edge cases",
             "similarity": 0.222226
           }
@@ -753,12 +753,12 @@
         "topic_label": "incident response",
         "top_k": [
           {
-            "topic_id": "topic:incident-postmortems",
+            "topic_id": "topic:incident-postmortem",
             "topic_label": "incident postmortems",
             "similarity": 0.508295
           },
           {
-            "topic_id": "topic:corrections-policy",
+            "topic_id": "topic:correction-policy",
             "topic_label": "corrections policy",
             "similarity": 0.375241
           },
@@ -773,7 +773,7 @@
             "similarity": 0.292883
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.257735
           },
@@ -794,27 +794,27 @@
         "topic_label": "index investing",
         "top_k": [
           {
-            "topic_id": "topic:business-markets",
+            "topic_id": "topic:business-market",
             "topic_label": "Business & markets",
             "similarity": 0.369649
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.314914
           },
           {
-            "topic_id": "topic:macroeconomics",
+            "topic_id": "topic:macroeconomic",
             "topic_label": "macroeconomics",
             "similarity": 0.27948
           },
           {
-            "topic_id": "topic:science-research",
+            "topic_id": "topic:research-science",
             "topic_label": "Science & research",
             "similarity": 0.271391
           },
           {
-            "topic_id": "topic:labor-markets",
+            "topic_id": "topic:labor-market",
             "topic_label": "labor markets",
             "similarity": 0.249973
           },
@@ -835,7 +835,7 @@
         "topic_label": "journalism",
         "top_k": [
           {
-            "topic_id": "topic:newsroom-operations",
+            "topic_id": "topic:newsroom-operation",
             "topic_label": "newsroom operations",
             "similarity": 0.481186
           },
@@ -850,12 +850,12 @@
             "similarity": 0.429905
           },
           {
-            "topic_id": "topic:science-research",
+            "topic_id": "topic:research-science",
             "topic_label": "Science & research",
             "similarity": 0.41621
           },
           {
-            "topic_id": "topic:business-markets",
+            "topic_id": "topic:business-market",
             "topic_label": "Business & markets",
             "similarity": 0.349711
           },
@@ -872,16 +872,16 @@
         ]
       },
       {
-        "topic_id": "topic:labor-markets",
+        "topic_id": "topic:labor-market",
         "topic_label": "labor markets",
         "top_k": [
           {
-            "topic_id": "topic:business-markets",
+            "topic_id": "topic:business-market",
             "topic_label": "Business & markets",
             "similarity": 0.609119
           },
           {
-            "topic_id": "topic:macroeconomics",
+            "topic_id": "topic:macroeconomic",
             "topic_label": "macroeconomics",
             "similarity": 0.563513
           },
@@ -901,12 +901,12 @@
             "similarity": 0.268484
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.25561
           },
           {
-            "topic_id": "topic:edge-cases",
+            "topic_id": "topic:cas-edge",
             "topic_label": "edge cases",
             "similarity": 0.255304
           }
@@ -927,12 +927,12 @@
             "similarity": 0.333997
           },
           {
-            "topic_id": "topic:reef-conservation",
+            "topic_id": "topic:conservation-reef",
             "topic_label": "reef conservation",
             "similarity": 0.307258
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.294547
           },
@@ -942,38 +942,38 @@
             "similarity": 0.287199
           },
           {
-            "topic_id": "topic:soil-erosion",
+            "topic_id": "topic:erosion-soil",
             "topic_label": "soil erosion",
             "similarity": 0.26424
           },
           {
-            "topic_id": "topic:business-markets",
+            "topic_id": "topic:business-market",
             "topic_label": "Business & markets",
             "similarity": 0.253779
           }
         ]
       },
       {
-        "topic_id": "topic:lighting-design",
+        "topic_id": "topic:design-lighting",
         "topic_label": "lighting design",
         "top_k": [
           {
-            "topic_id": "topic:strobe-lighting",
+            "topic_id": "topic:lighting-strobe",
             "topic_label": "strobe lighting",
             "similarity": 0.59293
           },
           {
-            "topic_id": "topic:security-design",
+            "topic_id": "topic:design-security",
             "topic_label": "security design",
             "similarity": 0.324561
           },
           {
-            "topic_id": "topic:underwater-photography",
+            "topic_id": "topic:photography-underwater",
             "topic_label": "underwater photography",
             "similarity": 0.313773
           },
           {
-            "topic_id": "topic:roundtable-photography",
+            "topic_id": "topic:photography-roundtable",
             "topic_label": "roundtable photography",
             "similarity": 0.308837
           },
@@ -983,7 +983,7 @@
             "similarity": 0.253404
           },
           {
-            "topic_id": "topic:outdoor-activities",
+            "topic_id": "topic:activity-outdoor",
             "topic_label": "outdoor activities",
             "similarity": 0.21462
           },
@@ -995,7 +995,7 @@
         ]
       },
       {
-        "topic_id": "topic:long-form",
+        "topic_id": "topic:form-long",
         "topic_label": "long form",
         "top_k": [
           {
@@ -1004,7 +1004,7 @@
             "similarity": 0.282198
           },
           {
-            "topic_id": "topic:wreck-diving",
+            "topic_id": "topic:diving-wreck",
             "topic_label": "wreck diving",
             "similarity": 0.27095
           },
@@ -1029,7 +1029,7 @@
             "similarity": 0.247556
           },
           {
-            "topic_id": "topic:business-markets",
+            "topic_id": "topic:business-market",
             "topic_label": "Business & markets",
             "similarity": 0.246123
           }
@@ -1040,7 +1040,7 @@
         "topic_label": "macro policy",
         "top_k": [
           {
-            "topic_id": "topic:macroeconomics",
+            "topic_id": "topic:macroeconomic",
             "topic_label": "macroeconomics",
             "similarity": 0.595191
           },
@@ -1050,12 +1050,12 @@
             "similarity": 0.538791
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.340315
           },
           {
-            "topic_id": "topic:corrections-policy",
+            "topic_id": "topic:correction-policy",
             "topic_label": "corrections policy",
             "similarity": 0.301071
           },
@@ -1077,7 +1077,7 @@
         ]
       },
       {
-        "topic_id": "topic:macroeconomics",
+        "topic_id": "topic:macroeconomic",
         "topic_label": "macroeconomics",
         "top_k": [
           {
@@ -1091,12 +1091,12 @@
             "similarity": 0.586746
           },
           {
-            "topic_id": "topic:labor-markets",
+            "topic_id": "topic:labor-market",
             "topic_label": "labor markets",
             "similarity": 0.563513
           },
           {
-            "topic_id": "topic:business-markets",
+            "topic_id": "topic:business-market",
             "topic_label": "Business & markets",
             "similarity": 0.531258
           },
@@ -1152,33 +1152,33 @@
             "similarity": 0.388507
           },
           {
-            "topic_id": "topic:newsroom-operations",
+            "topic_id": "topic:newsroom-operation",
             "topic_label": "newsroom operations",
             "similarity": 0.344624
           }
         ]
       },
       {
-        "topic_id": "topic:marine-biology",
+        "topic_id": "topic:biology-marine",
         "topic_label": "marine biology",
         "top_k": [
           {
-            "topic_id": "topic:reef-conservation",
+            "topic_id": "topic:conservation-reef",
             "topic_label": "reef conservation",
             "similarity": 0.460724
           },
           {
-            "topic_id": "topic:underwater-photography",
+            "topic_id": "topic:photography-underwater",
             "topic_label": "underwater photography",
             "similarity": 0.394426
           },
           {
-            "topic_id": "topic:science-research",
+            "topic_id": "topic:research-science",
             "topic_label": "Science & research",
             "similarity": 0.334991
           },
           {
-            "topic_id": "topic:wreck-diving",
+            "topic_id": "topic:diving-wreck",
             "topic_label": "wreck diving",
             "similarity": 0.314793
           },
@@ -1204,7 +1204,7 @@
         "topic_label": "monetary policy",
         "top_k": [
           {
-            "topic_id": "topic:macroeconomics",
+            "topic_id": "topic:macroeconomic",
             "topic_label": "macroeconomics",
             "similarity": 0.586746
           },
@@ -1214,22 +1214,22 @@
             "similarity": 0.538791
           },
           {
-            "topic_id": "topic:labor-markets",
+            "topic_id": "topic:labor-market",
             "topic_label": "labor markets",
             "similarity": 0.418405
           },
           {
-            "topic_id": "topic:corrections-policy",
+            "topic_id": "topic:correction-policy",
             "topic_label": "corrections policy",
             "similarity": 0.354581
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.337949
           },
           {
-            "topic_id": "topic:business-markets",
+            "topic_id": "topic:business-market",
             "topic_label": "Business & markets",
             "similarity": 0.31649
           },
@@ -1241,7 +1241,7 @@
         ]
       },
       {
-        "topic_id": "topic:newsroom-operations",
+        "topic_id": "topic:newsroom-operation",
         "topic_label": "newsroom operations",
         "top_k": [
           {
@@ -1255,7 +1255,7 @@
             "similarity": 0.344624
           },
           {
-            "topic_id": "topic:business-markets",
+            "topic_id": "topic:business-market",
             "topic_label": "Business & markets",
             "similarity": 0.324024
           },
@@ -1270,7 +1270,7 @@
             "similarity": 0.262855
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.243287
           },
@@ -1282,11 +1282,11 @@
         ]
       },
       {
-        "topic_id": "topic:on-call",
+        "topic_id": "topic:call",
         "topic_label": "on call",
         "top_k": [
           {
-            "topic_id": "topic:on-call-rotation",
+            "topic_id": "topic:call-rotation",
             "topic_label": "on call rotation",
             "similarity": 0.584743
           },
@@ -1296,7 +1296,7 @@
             "similarity": 0.332285
           },
           {
-            "topic_id": "topic:science-research",
+            "topic_id": "topic:research-science",
             "topic_label": "Science & research",
             "similarity": 0.272903
           },
@@ -1316,18 +1316,18 @@
             "similarity": 0.238174
           },
           {
-            "topic_id": "topic:long-form",
+            "topic_id": "topic:form-long",
             "topic_label": "long form",
             "similarity": 0.234979
           }
         ]
       },
       {
-        "topic_id": "topic:on-call-rotation",
+        "topic_id": "topic:call-rotation",
         "topic_label": "on call rotation",
         "top_k": [
           {
-            "topic_id": "topic:on-call",
+            "topic_id": "topic:call",
             "topic_label": "on call",
             "similarity": 0.584743
           },
@@ -1347,7 +1347,7 @@
             "similarity": 0.250348
           },
           {
-            "topic_id": "topic:roundtable-photography",
+            "topic_id": "topic:photography-roundtable",
             "topic_label": "roundtable photography",
             "similarity": 0.217495
           },
@@ -1364,11 +1364,11 @@
         ]
       },
       {
-        "topic_id": "topic:outdoor-activities",
+        "topic_id": "topic:activity-outdoor",
         "topic_label": "outdoor activities",
         "top_k": [
           {
-            "topic_id": "topic:trail-building",
+            "topic_id": "topic:building-trail",
             "topic_label": "trail building",
             "similarity": 0.490318
           },
@@ -1398,7 +1398,7 @@
             "similarity": 0.258881
           },
           {
-            "topic_id": "topic:reef-conservation",
+            "topic_id": "topic:conservation-reef",
             "topic_label": "reef conservation",
             "similarity": 0.253669
           }
@@ -1424,7 +1424,7 @@
             "similarity": 0.235701
           },
           {
-            "topic_id": "topic:on-call-rotation",
+            "topic_id": "topic:call-rotation",
             "topic_label": "on call rotation",
             "similarity": 0.214785
           },
@@ -1460,12 +1460,12 @@
             "similarity": 0.44245
           },
           {
-            "topic_id": "topic:engineering-communication",
+            "topic_id": "topic:communication-engineering",
             "topic_label": "engineering communication",
             "similarity": 0.289969
           },
           {
-            "topic_id": "topic:newsroom-operations",
+            "topic_id": "topic:newsroom-operation",
             "topic_label": "newsroom operations",
             "similarity": 0.284469
           },
@@ -1487,11 +1487,11 @@
         ]
       },
       {
-        "topic_id": "topic:reef-conservation",
+        "topic_id": "topic:conservation-reef",
         "topic_label": "reef conservation",
         "top_k": [
           {
-            "topic_id": "topic:marine-biology",
+            "topic_id": "topic:biology-marine",
             "topic_label": "marine biology",
             "similarity": 0.460724
           },
@@ -1511,7 +1511,7 @@
             "similarity": 0.334303
           },
           {
-            "topic_id": "topic:wreck-diving",
+            "topic_id": "topic:diving-wreck",
             "topic_label": "wreck diving",
             "similarity": 0.316403
           },
@@ -1521,7 +1521,7 @@
             "similarity": 0.307258
           },
           {
-            "topic_id": "topic:underwater-photography",
+            "topic_id": "topic:photography-underwater",
             "topic_label": "underwater photography",
             "similarity": 0.297286
           }
@@ -1537,7 +1537,7 @@
             "similarity": 0.441466
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.341551
           },
@@ -1557,7 +1557,7 @@
             "similarity": 0.310794
           },
           {
-            "topic_id": "topic:security-design",
+            "topic_id": "topic:design-security",
             "topic_label": "security design",
             "similarity": 0.303058
           },
@@ -1569,16 +1569,16 @@
         ]
       },
       {
-        "topic_id": "topic:risk-management",
+        "topic_id": "topic:management-risk",
         "topic_label": "risk management",
         "top_k": [
           {
-            "topic_id": "topic:security-design",
+            "topic_id": "topic:design-security",
             "topic_label": "security design",
             "similarity": 0.353066
           },
           {
-            "topic_id": "topic:business-markets",
+            "topic_id": "topic:business-market",
             "topic_label": "Business & markets",
             "similarity": 0.345181
           },
@@ -1610,7 +1610,7 @@
         ]
       },
       {
-        "topic_id": "topic:roundtable-photography",
+        "topic_id": "topic:photography-roundtable",
         "topic_label": "roundtable photography",
         "top_k": [
           {
@@ -1619,12 +1619,12 @@
             "similarity": 0.472777
           },
           {
-            "topic_id": "topic:underwater-photography",
+            "topic_id": "topic:photography-underwater",
             "topic_label": "underwater photography",
             "similarity": 0.393903
           },
           {
-            "topic_id": "topic:lighting-design",
+            "topic_id": "topic:design-lighting",
             "topic_label": "lighting design",
             "similarity": 0.308837
           },
@@ -1634,24 +1634,24 @@
             "similarity": 0.221896
           },
           {
-            "topic_id": "topic:on-call-rotation",
+            "topic_id": "topic:call-rotation",
             "topic_label": "on call rotation",
             "similarity": 0.217495
           },
           {
-            "topic_id": "topic:stage-directions",
+            "topic_id": "topic:direction-stage",
             "topic_label": "stage directions",
             "similarity": 0.209686
           },
           {
-            "topic_id": "topic:edge-cases",
+            "topic_id": "topic:cas-edge",
             "topic_label": "edge cases",
             "similarity": 0.204058
           }
         ]
       },
       {
-        "topic_id": "topic:science-research",
+        "topic_id": "topic:research-science",
         "topic_label": "Science & research",
         "top_k": [
           {
@@ -1665,7 +1665,7 @@
             "similarity": 0.41621
           },
           {
-            "topic_id": "topic:business-markets",
+            "topic_id": "topic:business-market",
             "topic_label": "Business & markets",
             "similarity": 0.406126
           },
@@ -1675,7 +1675,7 @@
             "similarity": 0.344133
           },
           {
-            "topic_id": "topic:marine-biology",
+            "topic_id": "topic:biology-marine",
             "topic_label": "marine biology",
             "similarity": 0.334991
           },
@@ -1692,21 +1692,21 @@
         ]
       },
       {
-        "topic_id": "topic:security-design",
+        "topic_id": "topic:design-security",
         "topic_label": "security design",
         "top_k": [
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.353066
           },
           {
-            "topic_id": "topic:engineering-communication",
+            "topic_id": "topic:communication-engineering",
             "topic_label": "engineering communication",
             "similarity": 0.338442
           },
           {
-            "topic_id": "topic:lighting-design",
+            "topic_id": "topic:design-lighting",
             "topic_label": "lighting design",
             "similarity": 0.324561
           },
@@ -1721,19 +1721,19 @@
             "similarity": 0.291499
           },
           {
-            "topic_id": "topic:systems-thinking",
+            "topic_id": "topic:system-thinking",
             "topic_label": "systems thinking",
             "similarity": 0.284568
           },
           {
-            "topic_id": "topic:edge-cases",
+            "topic_id": "topic:cas-edge",
             "topic_label": "edge cases",
             "similarity": 0.273876
           }
         ]
       },
       {
-        "topic_id": "topic:soil-erosion",
+        "topic_id": "topic:erosion-soil",
         "topic_label": "soil erosion",
         "top_k": [
           {
@@ -1747,7 +1747,7 @@
             "similarity": 0.256873
           },
           {
-            "topic_id": "topic:outdoor-activities",
+            "topic_id": "topic:activity-outdoor",
             "topic_label": "outdoor activities",
             "similarity": 0.242187
           },
@@ -1762,7 +1762,7 @@
             "similarity": 0.178546
           },
           {
-            "topic_id": "topic:reef-conservation",
+            "topic_id": "topic:conservation-reef",
             "topic_label": "reef conservation",
             "similarity": 0.177735
           },
@@ -1774,7 +1774,7 @@
         ]
       },
       {
-        "topic_id": "topic:stage-directions",
+        "topic_id": "topic:direction-stage",
         "topic_label": "stage directions",
         "top_k": [
           {
@@ -1793,12 +1793,12 @@
             "similarity": 0.256107
           },
           {
-            "topic_id": "topic:trail-building",
+            "topic_id": "topic:building-trail",
             "topic_label": "trail building",
             "similarity": 0.228973
           },
           {
-            "topic_id": "topic:roundtable-photography",
+            "topic_id": "topic:photography-roundtable",
             "topic_label": "roundtable photography",
             "similarity": 0.209686
           },
@@ -1808,18 +1808,18 @@
             "similarity": 0.209532
           },
           {
-            "topic_id": "topic:long-form",
+            "topic_id": "topic:form-long",
             "topic_label": "long form",
             "similarity": 0.205541
           }
         ]
       },
       {
-        "topic_id": "topic:strobe-lighting",
+        "topic_id": "topic:lighting-strobe",
         "topic_label": "strobe lighting",
         "top_k": [
           {
-            "topic_id": "topic:lighting-design",
+            "topic_id": "topic:design-lighting",
             "topic_label": "lighting design",
             "similarity": 0.59293
           },
@@ -1829,12 +1829,12 @@
             "similarity": 0.168299
           },
           {
-            "topic_id": "topic:underwater-photography",
+            "topic_id": "topic:photography-underwater",
             "topic_label": "underwater photography",
             "similarity": 0.149642
           },
           {
-            "topic_id": "topic:outdoor-activities",
+            "topic_id": "topic:activity-outdoor",
             "topic_label": "outdoor activities",
             "similarity": 0.149387
           },
@@ -1875,7 +1875,7 @@
             "similarity": 0.397629
           },
           {
-            "topic_id": "topic:reef-conservation",
+            "topic_id": "topic:conservation-reef",
             "topic_label": "reef conservation",
             "similarity": 0.383815
           },
@@ -1890,14 +1890,14 @@
             "similarity": 0.333997
           },
           {
-            "topic_id": "topic:risk-management",
+            "topic_id": "topic:management-risk",
             "topic_label": "risk management",
             "similarity": 0.331592
           }
         ]
       },
       {
-        "topic_id": "topic:systems-thinking",
+        "topic_id": "topic:system-thinking",
         "topic_label": "systems thinking",
         "top_k": [
           {
@@ -1906,7 +1906,7 @@
             "similarity": 0.428175
           },
           {
-            "topic_id": "topic:engineering-communication",
+            "topic_id": "topic:communication-engineering",
             "topic_label": "engineering communication",
             "similarity": 0.320405
           },
@@ -1916,7 +1916,7 @@
             "similarity": 0.303166
           },
           {
-            "topic_id": "topic:security-design",
+            "topic_id": "topic:design-security",
             "topic_label": "security design",
             "similarity": 0.284568
           },
@@ -1926,7 +1926,7 @@
             "similarity": 0.280223
           },
           {
-            "topic_id": "topic:science-research",
+            "topic_id": "topic:research-science",
             "topic_label": "Science & research",
             "similarity": 0.27428
           },
@@ -1942,17 +1942,17 @@
         "topic_label": "technology",
         "top_k": [
           {
-            "topic_id": "topic:science-research",
+            "topic_id": "topic:research-science",
             "topic_label": "Science & research",
             "similarity": 0.547592
           },
           {
-            "topic_id": "topic:engineering-communication",
+            "topic_id": "topic:communication-engineering",
             "topic_label": "engineering communication",
             "similarity": 0.469538
           },
           {
-            "topic_id": "topic:systems-thinking",
+            "topic_id": "topic:system-thinking",
             "topic_label": "systems thinking",
             "similarity": 0.428175
           },
@@ -1962,7 +1962,7 @@
             "similarity": 0.403283
           },
           {
-            "topic_id": "topic:business-markets",
+            "topic_id": "topic:business-market",
             "topic_label": "Business & markets",
             "similarity": 0.39121
           },
@@ -1979,11 +1979,11 @@
         ]
       },
       {
-        "topic_id": "topic:trail-building",
+        "topic_id": "topic:building-trail",
         "topic_label": "trail building",
         "top_k": [
           {
-            "topic_id": "topic:outdoor-activities",
+            "topic_id": "topic:activity-outdoor",
             "topic_label": "outdoor activities",
             "similarity": 0.490318
           },
@@ -2008,7 +2008,7 @@
             "similarity": 0.239084
           },
           {
-            "topic_id": "topic:stage-directions",
+            "topic_id": "topic:direction-stage",
             "topic_label": "stage directions",
             "similarity": 0.228973
           },
@@ -2020,7 +2020,7 @@
         ]
       },
       {
-        "topic_id": "topic:underwater-photography",
+        "topic_id": "topic:photography-underwater",
         "topic_label": "underwater photography",
         "top_k": [
           {
@@ -2034,34 +2034,34 @@
             "similarity": 0.532235
           },
           {
-            "topic_id": "topic:wreck-diving",
+            "topic_id": "topic:diving-wreck",
             "topic_label": "wreck diving",
             "similarity": 0.440844
           },
           {
-            "topic_id": "topic:marine-biology",
+            "topic_id": "topic:biology-marine",
             "topic_label": "marine biology",
             "similarity": 0.394426
           },
           {
-            "topic_id": "topic:roundtable-photography",
+            "topic_id": "topic:photography-roundtable",
             "topic_label": "roundtable photography",
             "similarity": 0.393903
           },
           {
-            "topic_id": "topic:lighting-design",
+            "topic_id": "topic:design-lighting",
             "topic_label": "lighting design",
             "similarity": 0.313773
           },
           {
-            "topic_id": "topic:reef-conservation",
+            "topic_id": "topic:conservation-reef",
             "topic_label": "reef conservation",
             "similarity": 0.297286
           }
         ]
       },
       {
-        "topic_id": "topic:wreck-diving",
+        "topic_id": "topic:diving-wreck",
         "topic_label": "wreck diving",
         "top_k": [
           {
@@ -2070,7 +2070,7 @@
             "similarity": 0.675269
           },
           {
-            "topic_id": "topic:underwater-photography",
+            "topic_id": "topic:photography-underwater",
             "topic_label": "underwater photography",
             "similarity": 0.440844
           },
@@ -2080,17 +2080,17 @@
             "similarity": 0.339799
           },
           {
-            "topic_id": "topic:incident-postmortems",
+            "topic_id": "topic:incident-postmortem",
             "topic_label": "incident postmortems",
             "similarity": 0.332824
           },
           {
-            "topic_id": "topic:reef-conservation",
+            "topic_id": "topic:conservation-reef",
             "topic_label": "reef conservation",
             "similarity": 0.316403
           },
           {
-            "topic_id": "topic:marine-biology",
+            "topic_id": "topic:biology-marine",
             "topic_label": "marine biology",
             "similarity": 0.314793
           },

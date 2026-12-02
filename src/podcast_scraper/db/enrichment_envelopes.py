@@ -19,7 +19,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.importers.corpus_enrichments import PAIRS, PER_ENTITY
-from podcast_scraper.db.intents import entity_pairs_of
+from podcast_scraper.db.intents import written_pairs
 from podcast_scraper.db.schema import enrichment_builds, enrichment_outputs, entities
 
 
@@ -37,7 +37,7 @@ def _per_entity(conn: Connection, build_id: int, key: str) -> List[Dict[str, Any
 def _pairs(conn: Connection, enricher_id: str) -> List[Dict[str, Any]]:
     a_key, b_key, score_key = PAIRS[enricher_id]
     out = []
-    for row in entity_pairs_of(conn, enricher_id):
+    for row in written_pairs(conn, enricher_id):
         score = float(row["score"])
         pair: Dict[str, Any] = {
             a_key: row["a"],

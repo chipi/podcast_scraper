@@ -1,23 +1,147 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-08-06T00:00:00",
+    "document_ref": "transcripts/p07_e03.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-a86da8f148d3bf29",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Sustainability Is a Systems Problem",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p07",
+        "feed_id": "p07",
+        "published_at": "2025-08-06T00:00:00"
+      }
+    },
+    {
+      "id": "topic:system-thinking",
+      "type": "Topic",
+      "properties": {
+        "label": "systems thinking",
+        "slug": "systems-thinking"
+      }
+    },
+    {
+      "id": "topic:sustainability",
+      "type": "Topic",
+      "properties": {
+        "label": "sustainability",
+        "slug": "sustainability"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:correlated-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "correlated risks",
+        "slug": "correlated-risks"
+      }
+    },
+    {
+      "id": "topic:coupling-management",
+      "type": "Topic",
+      "properties": {
+        "label": "coupling management",
+        "slug": "coupling-management"
+      }
+    },
+    {
+      "id": "topic:discounted-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "discounted risks",
+        "slug": "discounted-risks"
+      }
+    },
+    {
+      "id": "topic:emission-optimization",
+      "type": "Topic",
+      "properties": {
+        "label": "emissions optimization",
+        "slug": "emissions-optimization"
+      }
+    },
+    {
+      "id": "topic:intervention-modeling",
+      "type": "Topic",
+      "properties": {
+        "label": "modeling interventions",
+        "slug": "modeling-interventions"
+      }
+    },
+    {
+      "id": "topic:portfolio-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "portfolio risk",
+        "slug": "portfolio-risk"
+      }
+    },
+    {
+      "id": "topic:intervention-sustainability",
+      "type": "Topic",
+      "properties": {
+        "label": "sustainability interventions",
+        "slug": "sustainability-interventions"
+      }
+    },
+    {
+      "id": "topic:failure-systemic",
+      "type": "Topic",
+      "properties": {
+        "label": "systemic failure",
+        "slug": "systemic-failure"
+      }
+    },
+    {
+      "id": "person:alex-morgan",
+      "type": "Person",
+      "properties": {
+        "name": "Alex Morgan",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:dr-elena-fischer",
+      "type": "Person",
+      "properties": {
+        "name": "Dr. Elena Fischer",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
-      "from": "topic:systems-thinking",
-      "to": "episode:ep-a86da8f148d3bf29",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:sustainability",
-      "to": "episode:ep-a86da8f148d3bf29",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:risk-management",
-      "to": "episode:ep-a86da8f148d3bf29",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-a86da8f148d3bf29"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:correlated-risks",
+      "from": "topic:sustainability",
+      "to": "episode:ep-a86da8f148d3bf29"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-a86da8f148d3bf29"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:correlated-risk",
       "to": "episode:ep-a86da8f148d3bf29"
     },
     {
@@ -27,17 +151,17 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:discounted-risks",
+      "from": "topic:discounted-risk",
       "to": "episode:ep-a86da8f148d3bf29"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:emissions-optimization",
+      "from": "topic:emission-optimization",
       "to": "episode:ep-a86da8f148d3bf29"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:modeling-interventions",
+      "from": "topic:intervention-modeling",
       "to": "episode:ep-a86da8f148d3bf29"
     },
     {
@@ -47,149 +171,25 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:sustainability-interventions",
+      "from": "topic:intervention-sustainability",
       "to": "episode:ep-a86da8f148d3bf29"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:systemic-failure",
+      "from": "topic:failure-systemic",
       "to": "episode:ep-a86da8f148d3bf29"
     },
     {
+      "type": "MENTIONS",
       "from": "person:alex-morgan",
-      "to": "episode:ep-a86da8f148d3bf29",
-      "type": "MENTIONS"
+      "to": "episode:ep-a86da8f148d3bf29"
     },
     {
+      "type": "MENTIONS",
       "from": "person:dr-elena-fischer",
-      "to": "episode:ep-a86da8f148d3bf29",
-      "type": "MENTIONS"
+      "to": "episode:ep-a86da8f148d3bf29"
     }
   ],
-  "extraction": {
-    "extracted_at": "2025-08-06T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p07_e03.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-a86da8f148d3bf29",
-      "properties": {
-        "title": "Sustainability Is a Systems Problem",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p07",
-        "feed_id": "p07",
-        "published_at": "2025-08-06T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:systems-thinking",
-      "properties": {
-        "label": "systems thinking",
-        "slug": "systems-thinking"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:sustainability",
-      "properties": {
-        "label": "sustainability",
-        "slug": "sustainability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:correlated-risks",
-      "properties": {
-        "label": "correlated risks",
-        "slug": "correlated-risks"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:coupling-management",
-      "properties": {
-        "label": "coupling management",
-        "slug": "coupling-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:discounted-risks",
-      "properties": {
-        "label": "discounted risks",
-        "slug": "discounted-risks"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:emissions-optimization",
-      "properties": {
-        "label": "emissions optimization",
-        "slug": "emissions-optimization"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:modeling-interventions",
-      "properties": {
-        "label": "modeling interventions",
-        "slug": "modeling-interventions"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:portfolio-risk",
-      "properties": {
-        "label": "portfolio risk",
-        "slug": "portfolio-risk"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:sustainability-interventions",
-      "properties": {
-        "label": "sustainability interventions",
-        "slug": "sustainability-interventions"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:systemic-failure",
-      "properties": {
-        "label": "systemic failure",
-        "slug": "systemic-failure"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:alex-morgan",
-      "properties": {
-        "name": "Alex Morgan",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:dr-elena-fischer",
-      "properties": {
-        "name": "Dr. Elena Fischer",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-a86da8f148d3bf29",
   "content_type": "podcast_episode"
 }

@@ -1,19 +1,151 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-02-15T00:00:00",
+    "document_ref": "transcripts/p14_e02.txt",
+    "variant": "en"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-88fec846e9003e86",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Técnica de Enduro Sem Exagero",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p14",
+        "feed_id": "p14",
+        "published_at": "2025-02-15T00:00:00"
+      }
+    },
+    {
+      "id": "topic:enduro-racing",
+      "type": "Topic",
+      "properties": {
+        "label": "enduro racing",
+        "slug": "enduro-racing"
+      }
+    },
+    {
+      "id": "topic:erosion-soil",
+      "type": "Topic",
+      "properties": {
+        "label": "soil erosion",
+        "slug": "soil-erosion"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:braking-technique",
+      "type": "Topic",
+      "properties": {
+        "label": "braking technique",
+        "slug": "braking-technique"
+      }
+    },
+    {
+      "id": "topic:pressure-selection-tire",
+      "type": "Topic",
+      "properties": {
+        "label": "tire pressure selection",
+        "slug": "tire-pressure-selection"
+      }
+    },
+    {
+      "id": "topic:erosion-pattern",
+      "type": "Topic",
+      "properties": {
+        "label": "erosion patterns",
+        "slug": "erosion-patterns"
+      }
+    },
+    {
+      "id": "topic:compromis-setup",
+      "type": "Topic",
+      "properties": {
+        "label": "setup compromises",
+        "slug": "setup-compromises"
+      }
+    },
+    {
+      "id": "topic:alliance-cascadia",
+      "type": "Topic",
+      "properties": {
+        "label": "cascadia alliance",
+        "slug": "cascadia-alliance"
+      }
+    },
+    {
+      "id": "topic:spoke-wrench",
+      "type": "Topic",
+      "properties": {
+        "label": "spoke & wrench",
+        "slug": "spoke-wrench"
+      }
+    },
+    {
+      "id": "topic:adjustment-suspension",
+      "type": "Topic",
+      "properties": {
+        "label": "suspension adjustment",
+        "slug": "suspension-adjustment"
+      }
+    },
+    {
+      "id": "topic:line-optimization-race",
+      "type": "Topic",
+      "properties": {
+        "label": "race line optimization",
+        "slug": "race-line-optimization"
+      }
+    },
+    {
+      "id": "topic:consistency-performance-team",
+      "type": "Topic",
+      "properties": {
+        "label": "team performance consistency",
+        "slug": "team-performance-consistency"
+      }
+    },
+    {
+      "id": "person:beatriz-antunes",
+      "type": "Person",
+      "properties": {
+        "name": "Beatriz Antunes",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:ines-carvalho",
+      "type": "Person",
+      "properties": {
+        "name": "Inês Carvalho",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
+      "type": "MENTIONS",
       "from": "topic:enduro-racing",
-      "to": "episode:ep-88fec846e9003e86",
-      "type": "MENTIONS"
+      "to": "episode:ep-88fec846e9003e86"
     },
     {
-      "from": "topic:soil-erosion",
-      "to": "episode:ep-88fec846e9003e86",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-88fec846e9003e86"
     },
     {
-      "from": "topic:risk-management",
-      "to": "episode:ep-88fec846e9003e86",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-88fec846e9003e86"
     },
     {
       "type": "MENTIONS",
@@ -22,22 +154,22 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:tire-pressure-selection",
+      "from": "topic:pressure-selection-tire",
       "to": "episode:ep-88fec846e9003e86"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:erosion-patterns",
+      "from": "topic:erosion-pattern",
       "to": "episode:ep-88fec846e9003e86"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:setup-compromises",
+      "from": "topic:compromis-setup",
       "to": "episode:ep-88fec846e9003e86"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:cascadia-alliance",
+      "from": "topic:alliance-cascadia",
       "to": "episode:ep-88fec846e9003e86"
     },
     {
@@ -47,162 +179,30 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:suspension-adjustment",
+      "from": "topic:adjustment-suspension",
       "to": "episode:ep-88fec846e9003e86"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:race-line-optimization",
+      "from": "topic:line-optimization-race",
       "to": "episode:ep-88fec846e9003e86"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:team-performance-consistency",
+      "from": "topic:consistency-performance-team",
       "to": "episode:ep-88fec846e9003e86"
     },
     {
+      "type": "MENTIONS",
       "from": "person:beatriz-antunes",
-      "to": "episode:ep-88fec846e9003e86",
-      "type": "MENTIONS"
+      "to": "episode:ep-88fec846e9003e86"
     },
     {
+      "type": "MENTIONS",
       "from": "person:ines-carvalho",
-      "to": "episode:ep-88fec846e9003e86",
-      "type": "MENTIONS"
+      "to": "episode:ep-88fec846e9003e86"
     }
   ],
-  "extraction": {
-    "extracted_at": "2025-02-15T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p14_e02.txt",
-    "variant": "en"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-88fec846e9003e86",
-      "properties": {
-        "title": "Técnica de Enduro Sem Exagero",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p14",
-        "feed_id": "p14",
-        "published_at": "2025-02-15T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:enduro-racing",
-      "properties": {
-        "label": "enduro racing",
-        "slug": "enduro-racing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:soil-erosion",
-      "properties": {
-        "label": "soil erosion",
-        "slug": "soil-erosion"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:braking-technique",
-      "properties": {
-        "label": "braking technique",
-        "slug": "braking-technique"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:tire-pressure-selection",
-      "properties": {
-        "label": "tire pressure selection",
-        "slug": "tire-pressure-selection"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:erosion-patterns",
-      "properties": {
-        "label": "erosion patterns",
-        "slug": "erosion-patterns"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:setup-compromises",
-      "properties": {
-        "label": "setup compromises",
-        "slug": "setup-compromises"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:cascadia-alliance",
-      "properties": {
-        "label": "cascadia alliance",
-        "slug": "cascadia-alliance"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:spoke-wrench",
-      "properties": {
-        "label": "spoke wrench",
-        "slug": "spoke-wrench"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:suspension-adjustment",
-      "properties": {
-        "label": "suspension adjustment",
-        "slug": "suspension-adjustment"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:race-line-optimization",
-      "properties": {
-        "label": "race line optimization",
-        "slug": "race-line-optimization"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:team-performance-consistency",
-      "properties": {
-        "label": "team performance consistency",
-        "slug": "team-performance-consistency"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:beatriz-antunes",
-      "properties": {
-        "name": "Beatriz Antunes",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:ines-carvalho",
-      "properties": {
-        "name": "Inês Carvalho",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-88fec846e9003e86",
   "content_type": "podcast_episode"
 }

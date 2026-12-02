@@ -1,19 +1,151 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-03-11T00:00:00",
+    "document_ref": "transcripts/p12_e02.txt",
+    "variant": "en"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-16fcdef77d624069",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Le Pilotage Enduro Sans le Battage",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p12",
+        "feed_id": "p12",
+        "published_at": "2025-03-11T00:00:00"
+      }
+    },
+    {
+      "id": "topic:enduro-racing",
+      "type": "Topic",
+      "properties": {
+        "label": "enduro racing",
+        "slug": "enduro-racing"
+      }
+    },
+    {
+      "id": "topic:erosion-soil",
+      "type": "Topic",
+      "properties": {
+        "label": "soil erosion",
+        "slug": "soil-erosion"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:braking-technique",
+      "type": "Topic",
+      "properties": {
+        "label": "braking technique",
+        "slug": "braking-technique"
+      }
+    },
+    {
+      "id": "topic:pressure-selection-tire",
+      "type": "Topic",
+      "properties": {
+        "label": "tire pressure selection",
+        "slug": "tire-pressure-selection"
+      }
+    },
+    {
+      "id": "topic:erosion-pattern",
+      "type": "Topic",
+      "properties": {
+        "label": "erosion patterns",
+        "slug": "erosion-patterns"
+      }
+    },
+    {
+      "id": "topic:compromis-setup",
+      "type": "Topic",
+      "properties": {
+        "label": "setup compromises",
+        "slug": "setup-compromises"
+      }
+    },
+    {
+      "id": "topic:reconnaissance-run",
+      "type": "Topic",
+      "properties": {
+        "label": "reconnaissance runs",
+        "slug": "reconnaissance-runs"
+      }
+    },
+    {
+      "id": "topic:brand-equipment-impact",
+      "type": "Topic",
+      "properties": {
+        "label": "equipment brand impact",
+        "slug": "equipment-brand-impact"
+      }
+    },
+    {
+      "id": "topic:effect-secondary",
+      "type": "Topic",
+      "properties": {
+        "label": "secondary effects",
+        "slug": "secondary-effects"
+      }
+    },
+    {
+      "id": "topic:automation-compliance",
+      "type": "Topic",
+      "properties": {
+        "label": "compliance automation",
+        "slug": "compliance-automation"
+      }
+    },
+    {
+      "id": "topic:improvement-iterative",
+      "type": "Topic",
+      "properties": {
+        "label": "iterative improvement",
+        "slug": "iterative-improvement"
+      }
+    },
+    {
+      "id": "person:camille-dubois",
+      "type": "Person",
+      "properties": {
+        "name": "Camille Dubois",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:elodie-chevalier",
+      "type": "Person",
+      "properties": {
+        "name": "Élodie Chevalier",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
+      "type": "MENTIONS",
       "from": "topic:enduro-racing",
-      "to": "episode:ep-16fcdef77d624069",
-      "type": "MENTIONS"
+      "to": "episode:ep-16fcdef77d624069"
     },
     {
-      "from": "topic:soil-erosion",
-      "to": "episode:ep-16fcdef77d624069",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-16fcdef77d624069"
     },
     {
-      "from": "topic:risk-management",
-      "to": "episode:ep-16fcdef77d624069",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-16fcdef77d624069"
     },
     {
       "type": "MENTIONS",
@@ -22,187 +154,55 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:tire-pressure-selection",
+      "from": "topic:pressure-selection-tire",
       "to": "episode:ep-16fcdef77d624069"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:erosion-patterns",
+      "from": "topic:erosion-pattern",
       "to": "episode:ep-16fcdef77d624069"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:setup-compromises",
+      "from": "topic:compromis-setup",
       "to": "episode:ep-16fcdef77d624069"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:reconnaissance-runs",
+      "from": "topic:reconnaissance-run",
       "to": "episode:ep-16fcdef77d624069"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:equipment-brand-impact",
+      "from": "topic:brand-equipment-impact",
       "to": "episode:ep-16fcdef77d624069"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:secondary-effects",
+      "from": "topic:effect-secondary",
       "to": "episode:ep-16fcdef77d624069"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:compliance-automation",
+      "from": "topic:automation-compliance",
       "to": "episode:ep-16fcdef77d624069"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:iterative-improvement",
+      "from": "topic:improvement-iterative",
       "to": "episode:ep-16fcdef77d624069"
     },
     {
+      "type": "MENTIONS",
       "from": "person:camille-dubois",
-      "to": "episode:ep-16fcdef77d624069",
-      "type": "MENTIONS"
+      "to": "episode:ep-16fcdef77d624069"
     },
     {
+      "type": "MENTIONS",
       "from": "person:elodie-chevalier",
-      "to": "episode:ep-16fcdef77d624069",
-      "type": "MENTIONS"
+      "to": "episode:ep-16fcdef77d624069"
     }
   ],
-  "extraction": {
-    "extracted_at": "2025-03-11T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p12_e02.txt",
-    "variant": "en"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-16fcdef77d624069",
-      "properties": {
-        "title": "Le Pilotage Enduro Sans le Battage",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p12",
-        "feed_id": "p12",
-        "published_at": "2025-03-11T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:enduro-racing",
-      "properties": {
-        "label": "enduro racing",
-        "slug": "enduro-racing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:soil-erosion",
-      "properties": {
-        "label": "soil erosion",
-        "slug": "soil-erosion"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:braking-technique",
-      "properties": {
-        "label": "braking technique",
-        "slug": "braking-technique"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:tire-pressure-selection",
-      "properties": {
-        "label": "tire pressure selection",
-        "slug": "tire-pressure-selection"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:erosion-patterns",
-      "properties": {
-        "label": "erosion patterns",
-        "slug": "erosion-patterns"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:setup-compromises",
-      "properties": {
-        "label": "setup compromises",
-        "slug": "setup-compromises"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:reconnaissance-runs",
-      "properties": {
-        "label": "reconnaissance runs",
-        "slug": "reconnaissance-runs"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:equipment-brand-impact",
-      "properties": {
-        "label": "equipment brand impact",
-        "slug": "equipment-brand-impact"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:secondary-effects",
-      "properties": {
-        "label": "secondary effects",
-        "slug": "secondary-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:compliance-automation",
-      "properties": {
-        "label": "compliance automation",
-        "slug": "compliance-automation"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:iterative-improvement",
-      "properties": {
-        "label": "iterative improvement",
-        "slug": "iterative-improvement"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:camille-dubois",
-      "properties": {
-        "name": "Camille Dubois",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:elodie-chevalier",
-      "properties": {
-        "name": "Élodie Chevalier",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-16fcdef77d624069",
   "content_type": "podcast_episode"
 }

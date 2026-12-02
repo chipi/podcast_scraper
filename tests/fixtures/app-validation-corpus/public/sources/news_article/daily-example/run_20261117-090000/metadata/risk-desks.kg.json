@@ -12,12 +12,12 @@
       "type": "PUBLISHED_BY"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "item:news_article:a8d6e89ce92ef7521ed5",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:trading-desks",
+      "from": "topic:desk-trading",
       "to": "item:news_article:a8d6e89ce92ef7521ed5",
       "type": "MENTIONS"
     },
@@ -72,7 +72,7 @@
       "type": "Organization"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "Risk Management",
         "slug": "risk-management"
@@ -80,7 +80,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:trading-desks",
+      "id": "topic:desk-trading",
       "properties": {
         "label": "Trading Desks",
         "slug": "trading-desks"

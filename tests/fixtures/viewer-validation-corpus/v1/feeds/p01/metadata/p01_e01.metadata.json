@@ -4,7 +4,7 @@
       "in_topic_cluster": true,
       "label": "outdoor activities",
       "topic_cluster_compound_id": "tc:outdoor-activities-cluster",
-      "topic_id": "topic:outdoor-activities"
+      "topic_id": "topic:activity-outdoor"
     },
     {
       "in_topic_cluster": true,
@@ -53,9 +53,9 @@
     "title": "Singletrack Sessions \u2014 Episode 1 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:outdoor-activities",
+    "topic:activity-outdoor",
     "topic:gear",
-    "topic:science-research"
+    "topic:research-science"
   ],
   "summary_bullets": [
     "# Singletrack Sessions \u2014 Episode\n## Building Trails That Last\nHost: Maya\nGuest: Liam\nMaya: Welcome back to Singletrack Sessions.",

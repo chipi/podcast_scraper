@@ -53,13 +53,21 @@ def _minimal_vector_config(
     vector_embedding_endpoint: Optional[str] = None,
     vector_embedding_provider: Optional[str] = None,
     vector_index_types: Optional[List[str]] = None,
+    config_path: Optional[str] = None,
 ) -> config.Config:
-    """Build a Config sufficient for embedding + index paths (RSS is unused)."""
+    """Build a Config sufficient for embedding + index paths (RSS is unused): the ``vector_*``
+    settings of the config file at ``config_path`` when given, the named overrides on top."""
     payload: Dict[str, Any] = {
         "rss_url": _PLACEHOLDER_RSS,
         "output_dir": output_dir,
         "vector_search": True,
     }
+    if config_path:
+        payload.update(
+            (k, v)
+            for k, v in config.load_config_file(config_path).items()
+            if k.startswith("vector_")
+        )
     if vector_index_path is not None:
         payload["vector_index_path"] = vector_index_path
     if vector_embedding_model is not None:
@@ -445,7 +453,8 @@ def _hit_passes_topic_filter(
 ) -> bool:
     """Topic filter branch for _hit_passes_cli_filters (Search v3 §S1 follow-up).
 
-    - ``kg_topic`` — match on ``source_id`` (slug) + ``topic_label``.
+    - ``kg_topic`` — match on ``source_id`` (slug) + ``topic_label``, and served from rows the
+      labels of the topic's canonical group (the row is the canonical's, plan row 22 M1).
     - ``insight`` — read GI artifact, match ABOUT-edge topic id/label.
     - other doc_types — drop (no topic linkage on the row).
     """
@@ -454,9 +463,11 @@ def _hit_passes_topic_filter(
         src = meta.get("source_id")
         label = meta.get("topic_label") or meta.get("label") or ""
         key = topic_key(topic_substr)
+        group = (getattr(gi_by_episode, "topic_labels", None) or {}).get(src, ())
         return bool(
             (isinstance(src, str) and key in topic_key(src))
             or (isinstance(label, str) and key in topic_key(label))
+            or any(key in topic_key(g) for g in group)
         )
     if dt == "insight":
         src = meta.get("source_id")
@@ -1044,6 +1055,12 @@ def parse_index_two_tier_argv(argv: Sequence[str]) -> Namespace:
         help="LanceDB index dir (default: <output-dir>/search/lance_index).",
     )
     parser.add_argument("--embedding-model", default=None, help="Override embedding model id.")
+    parser.add_argument(
+        "--config",
+        default=None,
+        help="The pipeline's config file: its vector_* settings (model, chunk sizes, upsert "
+        "batch) are the build's, as index_corpus builds with them.",
+    )
     parser.add_argument("--limit-episodes", type=int, default=None, help="Cap episodes (smoke).")
     parser.add_argument(
         "--allow-download", action="store_true", help="Allow embedding-model download."
@@ -1067,8 +1084,10 @@ def run_index_two_tier_cli(args: Namespace, logger: logging.Logger) -> int:
         return EXIT_INVALID_ARGS
 
     from podcast_scraper.search.hybrid_search import lance_index_dir
-    from podcast_scraper.search.two_tier_indexer import DEFAULT_MODEL, DEFAULT_UPSERT_BATCH_SIZE
-    from podcast_scraper.search.two_tier_rows import build_index_from_corpus_rows
+    from podcast_scraper.search.two_tier_rows import (
+        build_index_from_corpus_rows,
+        config_build_settings,
+    )
 
     lance_path = getattr(args, "lance_path", None) or str(lance_index_dir(Path(output_dir)))
     from filelock import Timeout
@@ -1081,7 +1100,16 @@ def run_index_two_tier_cli(args: Namespace, logger: logging.Logger) -> int:
     except NoCorpusDatabase as exc:
         logger.error("index-two-tier: %s", exc)
         return EXIT_INVALID_ARGS
-    model_id = getattr(args, "embedding_model", None) or DEFAULT_MODEL
+    # The settings ``index_corpus`` builds with (plan row 22, H3), the flags overriding them.
+    settings = config_build_settings(
+        _minimal_vector_config(
+            output_dir,
+            vector_embedding_model=getattr(args, "embedding_model", None),
+            config_path=getattr(args, "config", None),
+        )
+    )
+    if getattr(args, "upsert_batch_size", None):
+        settings["upsert_batch_size"] = args.upsert_batch_size
     # The lock ``index_corpus`` holds: a pipeline run's update or the API's rebuild must not
     # write the index, its fingerprints or its vectors while this does.
     lock = _index_write_lock(Path(output_dir))
@@ -1094,13 +1122,12 @@ def run_index_two_tier_cli(args: Namespace, logger: logging.Logger) -> int:
         stats = build_index_from_corpus_rows(
             output_dir,
             lance_path,
-            model_id=model_id,
+            **settings,
             limit_episodes=getattr(args, "limit_episodes", None),
             allow_download=bool(getattr(args, "allow_download", False)),
             # ``index-two-tier`` is a full reindex: start from a clean slate so per-document
             # upsert fragments can't accumulate across runs (the build compacts at the end).
             drop_existing=True,
-            upsert_batch_size=getattr(args, "upsert_batch_size", None) or DEFAULT_UPSERT_BATCH_SIZE,
         )
     except NoCorpusDatabase as exc:
         logger.error("index-two-tier: %s", exc)

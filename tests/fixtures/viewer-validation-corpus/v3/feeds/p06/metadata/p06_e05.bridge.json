@@ -3,11 +3,11 @@
   "identities": [
     {
       "display_name": "edge cases",
-      "id": "topic:edge-cases"
+      "id": "topic:cas-edge"
     },
     {
       "display_name": "stage directions",
-      "id": "topic:stage-directions"
+      "id": "topic:direction-stage"
     },
     {
       "display_name": "Technology",

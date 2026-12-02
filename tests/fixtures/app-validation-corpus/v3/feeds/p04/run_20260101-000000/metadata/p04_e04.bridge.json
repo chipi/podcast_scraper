@@ -3,7 +3,7 @@
   "identities": [
     {
       "display_name": "roundtable photography",
-      "id": "topic:roundtable-photography"
+      "id": "topic:photography-roundtable"
     },
     {
       "display_name": "frame",
@@ -11,7 +11,7 @@
     },
     {
       "display_name": "strobe lighting",
-      "id": "topic:strobe-lighting"
+      "id": "topic:lighting-strobe"
     }
   ],
   "schema_version": "1"

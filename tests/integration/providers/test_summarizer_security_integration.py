@@ -19,7 +19,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from tests.integration.conftest import stub_torch, stub_transformers
+from tests.integration.conftest import modules_overlay, stub_torch, stub_transformers
 
 # Allow importing the package when tests run from within the package directory.
 PACKAGE_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -85,7 +85,7 @@ def _clear_transformers_lazy_cache_attrs() -> None:
 @pytest.mark.integration
 @pytest.mark.slow
 @unittest.skipIf(not SUMMARIZER_AVAILABLE, "Summarization dependencies not available")
-@patch.dict(sys.modules, stub_transformers())
+@modules_overlay(stub_transformers())
 class TestRevisionPinning(unittest.TestCase):
     """Test revision pinning functionality for security and reproducibility."""
 
@@ -400,7 +400,7 @@ class TestPruneCacheSecurity(unittest.TestCase):
 @pytest.mark.integration
 @pytest.mark.slow
 @unittest.skipIf(not SUMMARIZER_AVAILABLE, "Summarization dependencies not available")
-@patch.dict(sys.modules, stub_transformers())
+@modules_overlay(stub_transformers())
 class TestMemoryCleanup(unittest.TestCase):
     """Test memory cleanup and model unloading."""
 
@@ -513,7 +513,7 @@ class TestMemoryCleanup(unittest.TestCase):
 @pytest.mark.integration
 @pytest.mark.slow
 @unittest.skipIf(not SUMMARIZER_AVAILABLE, "Summarization dependencies not available")
-@patch.dict(sys.modules, {**stub_transformers(), **stub_torch()})
+@modules_overlay({**stub_transformers(), **stub_torch()})
 class TestModelLoadingFailures(unittest.TestCase):
     """Test error conditions during model loading."""
 

@@ -538,31 +538,32 @@ def test_a_flag_only_change_bumps_the_revision(
     monkeypatch.setattr(
         corpus_writer,
         "item_flags",
-        lambda *args: {"has_gi": True, "has_kg": False, "has_moments": False},
+        lambda *args: {"has_gi": True, "has_kg": False, "has_moments": True},
     )
     sync_episode(meta, None)
-    assert _row(conn, "content_items", "item:c")["has_gi"] is True
+    assert _row(conn, "content_items", "item:c")["has_moments"] is True
     assert _revision(conn) == start + 1
 
 
 def test_write_flags_returns_whether_it_changed_a_flag(
-    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from podcast_scraper.languages import UNUSABLE_FIELD
-
     meta = _corpus_episode(tmp_path)
-    meta.with_name("item_c.gi.json").write_text("{}", encoding="utf-8")
     sync_episode(meta, None)
     rel = "feeds/show/run_20261101-000000/metadata/item_c.metadata.json"
     item_id = _row(conn, "content_items", "item:c")["item_id"]
     item = item_row(_doc("item:c"), metadata_relpath=rel)
     assert corpus_writer.write_flags(conn, tmp_path, rel, item_id, item) is False
-    # The catalog shows no row for an unusable episode, so its flags are cleared.
-    doc = json.loads(meta.read_text())
-    doc["episode"][UNUSABLE_FIELD] = {"reason": "silence"}
-    meta.write_text(json.dumps(doc), encoding="utf-8")
+    shown = {"has_gi": False, "has_kg": False, "has_moments": True}
+    monkeypatch.setattr(corpus_writer, "item_flags", lambda *args: shown)
     assert corpus_writer.write_flags(conn, tmp_path, rel, item_id, item) is True
     assert corpus_writer.write_flags(conn, tmp_path, rel, item_id, item) is False
+    # The catalog shows no row for an unusable episode: its moments flag is cleared.
+    monkeypatch.setattr(corpus_writer, "item_flags", lambda *args: None)
+    assert corpus_writer.write_flags(conn, tmp_path, rel, item_id, item) is True
     conn.rollback()
 
 
@@ -851,6 +852,40 @@ def test_a_news_item_writes_its_source_item_and_article(
     assert item["has_transcript"] is False
 
 
+def _bridge_of(db: Connection, natural_id: str) -> object:
+    return db.execute(
+        text(
+            "SELECT s.body FROM corpus.item_sidecars s JOIN corpus.content_items i USING (item_id)"
+            " WHERE i.natural_id = :n AND s.kind = 'bridge'"
+        ),
+        {"n": natural_id},
+    ).scalar()
+
+
+def test_a_news_items_bridge_is_synced_as_its_bridge_sidecar_and_a_changed_one_replaces_it(
+    pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, body = _news_item(tmp_path)
+    bridge = meta.with_name("0001 - A headline.bridge.json")
+    bridge.write_text('{"identities": []}', encoding="utf-8")
+    assert sync_episode(meta, body) == "written"
+    assert _bridge_of(conn, "item:news_article:0001") == {"identities": []}
+    assert _row(conn, "content_items", "item:news_article:0001")["type_attrs"]["has_bridge"]
+    conn.rollback()
+    bridge.write_text('{"identities": [{"id": "org:x"}]}', encoding="utf-8")
+    sync_episode(meta, body)
+    assert _bridge_of(conn, "item:news_article:0001") == {"identities": [{"id": "org:x"}]}
+
+
+def test_an_episode_with_no_transcript_still_syncs_its_bridge(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta = _metadata(tmp_path, "item:b1")
+    meta.with_name("item_b1.bridge.json").write_text('{"identities": []}', encoding="utf-8")
+    sync_episode(meta, None)
+    assert _bridge_of(conn, "item:b1") == {"identities": []}
+
+
 def test_a_changed_article_is_an_updated_version(
     pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
@@ -931,6 +966,9 @@ def test_an_episode_in_a_corpus_gets_its_flags(
 ) -> None:
     from podcast_scraper.db.corpus_flags import item_flags
 
+    """``has_moments`` from the files; ``has_kg`` from the KG rows the sync wrote (none here);
+    ``has_gi`` not from the GI file: it is the GI writer's, from the insights it writes (plan
+    row 22, seam M2), so a GI file with no insight rows leaves it false."""
     meta = _corpus_episode(tmp_path)
     meta.with_name("item_c.gi.json").write_text("{}", encoding="utf-8")
     assert sync_episode(meta, None) == "no_files"
@@ -938,8 +976,8 @@ def test_an_episode_in_a_corpus_gets_its_flags(
     rel = "feeds/show/run_20261101-000000/metadata/item_c.metadata.json"
     wanted = item_flags(tmp_path, rel)
     assert wanted is not None and wanted["has_gi"] is True
-    for flag, value in wanted.items():
-        assert item[flag] == value, flag
+    assert (item["has_gi"], item["has_kg"]) == (False, False)
+    assert item["has_moments"] == wanted["has_moments"]
 
 
 def test_the_artifact_hooks_run_after_a_kept_sync_and_not_after_a_refused_one(
@@ -967,23 +1005,36 @@ def test_the_artifact_hooks_run_after_a_kept_sync_and_not_after_a_refused_one(
     assert calls == [(meta, gi, None)]
 
 
-def test_an_episode_that_becomes_unusable_has_its_flags_cleared(
-    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+def test_a_sync_leaves_the_gi_writers_flag_and_clears_an_unusable_episodes_moments(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # As the importer leaves an item it writes no flags for (review of #2597, point 3).
+    # An unusable episode's moments flag is cleared, as the importer leaves an item it writes no
+    # flags for (review of #2597, point 3); has_gi stays the GI writer's (plan row 22, seam M2).
     from podcast_scraper.languages import UNUSABLE_FIELD
 
+    monkeypatch.setattr(
+        corpus_writer,
+        "item_flags",
+        lambda root, rel: (
+            None
+            if UNUSABLE_FIELD in json.loads((root / rel).read_text())["episode"]
+            else {"has_gi": True, "has_kg": False, "has_moments": True}
+        ),
+    )
     meta = _corpus_episode(tmp_path)
-    meta.with_name("item_c.gi.json").write_text("{}", encoding="utf-8")
     assert sync_episode(meta, None) == "no_files"
-    assert _row(conn, "content_items", "item:c")["has_gi"] is True
-    conn.rollback()
+    assert _row(conn, "content_items", "item:c")["has_moments"] is True
+    conn.execute(text("UPDATE corpus.content_items SET has_gi = true"))
+    conn.commit()
     doc = json.loads(meta.read_text())
     doc["episode"][UNUSABLE_FIELD] = {"reason": "silence"}
     meta.write_text(json.dumps(doc), encoding="utf-8")
     assert sync_episode(meta, None) == "no_files"
     item = _row(conn, "content_items", "item:c")
-    assert (item["has_gi"], item["has_kg"], item["has_moments"]) == (False, False, False)
+    assert (item["has_gi"], item["has_kg"], item["has_moments"]) == (True, False, False)
 
 
 def test_flags_that_cannot_be_read_refuse_the_item_and_are_not_retried(

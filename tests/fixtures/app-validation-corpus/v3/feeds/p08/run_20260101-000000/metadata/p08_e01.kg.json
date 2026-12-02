@@ -1,24 +1,172 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-03-11T00:00:00",
+    "document_ref": "transcripts/p08_e01.txt",
+    "variant": "raw"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-efc13989b676df9d",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Public Radio Format Conventions",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p08",
+        "feed_id": "p08",
+        "published_at": "2025-03-11T00:00:00"
+      }
+    },
+    {
+      "id": "topic:public-radio",
+      "type": "Topic",
+      "properties": {
+        "label": "public radio",
+        "slug": "public-radio"
+      }
+    },
+    {
+      "id": "topic:broadcast-format",
+      "type": "Topic",
+      "properties": {
+        "label": "broadcast format",
+        "slug": "broadcast-format"
+      }
+    },
+    {
+      "id": "topic:journalism",
+      "type": "Topic",
+      "properties": {
+        "label": "journalism",
+        "slug": "journalism"
+      }
+    },
+    {
+      "id": "topic:reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "reliability",
+        "slug": "reliability"
+      }
+    },
+    {
+      "id": "topic:deliberate-style",
+      "type": "Topic",
+      "properties": {
+        "label": "deliberate style",
+        "slug": "deliberate-style"
+      }
+    },
+    {
+      "id": "topic:format-reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "format reliability",
+        "slug": "format-reliability"
+      }
+    },
+    {
+      "id": "topic:content-format-vs",
+      "type": "Topic",
+      "properties": {
+        "label": "format vs content",
+        "slug": "format-vs-content"
+      }
+    },
+    {
+      "id": "topic:listener-trust",
+      "type": "Topic",
+      "properties": {
+        "label": "listener trust",
+        "slug": "listener-trust"
+      }
+    },
+    {
+      "id": "topic:pronunciation-reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "pronunciation reliability",
+        "slug": "pronunciation-reliability"
+      }
+    },
+    {
+      "id": "topic:public-radio-voice",
+      "type": "Topic",
+      "properties": {
+        "label": "public radio voice",
+        "slug": "public-radio-voice"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effect",
+        "slug": "second-order-effect"
+      }
+    },
+    {
+      "id": "topic:consistency-team",
+      "type": "Topic",
+      "properties": {
+        "label": "team consistency",
+        "slug": "team-consistency"
+      }
+    },
+    {
+      "id": "topic:failure-mode-tooling",
+      "type": "Topic",
+      "properties": {
+        "label": "tooling failure mode",
+        "slug": "tooling-failure-mode"
+      }
+    },
+    {
+      "id": "topic:framing-off-trade",
+      "type": "Topic",
+      "properties": {
+        "label": "trade-off framing",
+        "slug": "trade-off-framing"
+      }
+    },
+    {
+      "id": "person:a-correspondent",
+      "type": "Person",
+      "properties": {
+        "name": "A. correspondent",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:renee-montagne-park",
+      "type": "Person",
+      "properties": {
+        "name": "Renee Montagne-Park",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
+      "type": "MENTIONS",
       "from": "topic:public-radio",
-      "to": "episode:ep-efc13989b676df9d",
-      "type": "MENTIONS"
+      "to": "episode:ep-efc13989b676df9d"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:broadcast-format",
-      "to": "episode:ep-efc13989b676df9d",
-      "type": "MENTIONS"
+      "to": "episode:ep-efc13989b676df9d"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:journalism",
-      "to": "episode:ep-efc13989b676df9d",
-      "type": "MENTIONS"
+      "to": "episode:ep-efc13989b676df9d"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:reliability",
-      "to": "episode:ep-efc13989b676df9d",
-      "type": "MENTIONS"
+      "to": "episode:ep-efc13989b676df9d"
     },
     {
       "type": "MENTIONS",
@@ -32,7 +180,7 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:format-vs-content",
+      "from": "topic:content-format-vs",
       "to": "episode:ep-efc13989b676df9d"
     },
     {
@@ -52,183 +200,35 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effect",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-efc13989b676df9d"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:team-consistency",
+      "from": "topic:consistency-team",
       "to": "episode:ep-efc13989b676df9d"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:tooling-failure-mode",
+      "from": "topic:failure-mode-tooling",
       "to": "episode:ep-efc13989b676df9d"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:trade-off-framing",
+      "from": "topic:framing-off-trade",
       "to": "episode:ep-efc13989b676df9d"
     },
     {
+      "type": "MENTIONS",
       "from": "person:a-correspondent",
-      "to": "episode:ep-efc13989b676df9d",
-      "type": "MENTIONS"
+      "to": "episode:ep-efc13989b676df9d"
     },
     {
+      "type": "MENTIONS",
       "from": "person:renee-montagne-park",
-      "to": "episode:ep-efc13989b676df9d",
-      "type": "MENTIONS"
+      "to": "episode:ep-efc13989b676df9d"
     }
   ],
-  "extraction": {
-    "extracted_at": "2025-03-11T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p08_e01.txt",
-    "variant": "raw"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-efc13989b676df9d",
-      "properties": {
-        "title": "Public Radio Format Conventions",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p08",
-        "feed_id": "p08",
-        "published_at": "2025-03-11T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:public-radio",
-      "properties": {
-        "label": "public radio",
-        "slug": "public-radio"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:broadcast-format",
-      "properties": {
-        "label": "broadcast format",
-        "slug": "broadcast-format"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:journalism",
-      "properties": {
-        "label": "journalism",
-        "slug": "journalism"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:reliability",
-      "properties": {
-        "label": "reliability",
-        "slug": "reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:deliberate-style",
-      "properties": {
-        "label": "deliberate style",
-        "slug": "deliberate-style"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:format-reliability",
-      "properties": {
-        "label": "format reliability",
-        "slug": "format-reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:format-vs-content",
-      "properties": {
-        "label": "format vs content",
-        "slug": "format-vs-content"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:listener-trust",
-      "properties": {
-        "label": "listener trust",
-        "slug": "listener-trust"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:pronunciation-reliability",
-      "properties": {
-        "label": "pronunciation reliability",
-        "slug": "pronunciation-reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:public-radio-voice",
-      "properties": {
-        "label": "public radio voice",
-        "slug": "public-radio-voice"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effect",
-      "properties": {
-        "label": "second order effect",
-        "slug": "second-order-effect"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:team-consistency",
-      "properties": {
-        "label": "team consistency",
-        "slug": "team-consistency"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:tooling-failure-mode",
-      "properties": {
-        "label": "tooling failure mode",
-        "slug": "tooling-failure-mode"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:trade-off-framing",
-      "properties": {
-        "label": "trade off framing",
-        "slug": "trade-off-framing"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:a-correspondent",
-      "properties": {
-        "name": "A. correspondent",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:renee-montagne-park",
-      "properties": {
-        "name": "Renee Montagne-Park",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-efc13989b676df9d",
   "content_type": "podcast_episode"
 }

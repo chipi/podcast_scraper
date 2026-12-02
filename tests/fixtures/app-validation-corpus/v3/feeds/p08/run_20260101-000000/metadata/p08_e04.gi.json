@@ -27,7 +27,7 @@
     },
     {
       "from": "episode:ep-d428e906f5affc60",
-      "to": "topic:corrections-policy",
+      "to": "topic:correction-policy",
       "type": "MENTIONS"
     },
     {
@@ -37,12 +37,12 @@
     },
     {
       "from": "episode:ep-d428e906f5affc60",
-      "to": "topic:reliability",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-d428e906f5affc60",
-      "to": "topic:risk-management",
+      "to": "topic:reliability",
       "type": "MENTIONS"
     },
     {
@@ -113,7 +113,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:corrections-policy",
+      "id": "topic:correction-policy",
       "properties": {
         "label": "corrections policy"
       },
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },

@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-a86da8f148d3bf29",
       "type": "MENTIONS"
     },
@@ -12,12 +12,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-a86da8f148d3bf29",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:correlated-risks",
+      "from": "topic:correlated-risk",
       "to": "episode:ep-a86da8f148d3bf29",
       "type": "MENTIONS"
     },
@@ -27,17 +27,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:discounted-risks",
+      "from": "topic:discounted-risk",
       "to": "episode:ep-a86da8f148d3bf29",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:emissions-optimization",
+      "from": "topic:emission-optimization",
       "to": "episode:ep-a86da8f148d3bf29",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:modeling-interventions",
+      "from": "topic:intervention-modeling",
       "to": "episode:ep-a86da8f148d3bf29",
       "type": "MENTIONS"
     },
@@ -47,12 +47,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:sustainability-interventions",
+      "from": "topic:intervention-sustainability",
       "to": "episode:ep-a86da8f148d3bf29",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systemic-failure",
+      "from": "topic:failure-systemic",
       "to": "episode:ep-a86da8f148d3bf29",
       "type": "MENTIONS"
     }
@@ -77,7 +77,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -93,7 +93,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -101,7 +101,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:correlated-risks",
+      "id": "topic:correlated-risk",
       "properties": {
         "label": "correlated risks",
         "slug": "correlated-risks"
@@ -117,7 +117,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:discounted-risks",
+      "id": "topic:discounted-risk",
       "properties": {
         "label": "discounted risks",
         "slug": "discounted-risks"
@@ -125,7 +125,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:emissions-optimization",
+      "id": "topic:emission-optimization",
       "properties": {
         "label": "emissions optimization",
         "slug": "emissions-optimization"
@@ -133,7 +133,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:modeling-interventions",
+      "id": "topic:intervention-modeling",
       "properties": {
         "label": "modeling interventions",
         "slug": "modeling-interventions"
@@ -149,7 +149,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:sustainability-interventions",
+      "id": "topic:intervention-sustainability",
       "properties": {
         "label": "sustainability interventions",
         "slug": "sustainability-interventions"
@@ -157,7 +157,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systemic-failure",
+      "id": "topic:failure-systemic",
       "properties": {
         "label": "systemic failure",
         "slug": "systemic-failure"

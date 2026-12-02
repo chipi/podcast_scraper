@@ -274,7 +274,7 @@ class BackfillFeedLanguageMigration(Migration):
         """
         timeout = float(ctx.options.get("fetch_timeout") or DEFAULT_FETCH_TIMEOUT)
         root = ctx.corpus_root
-        served, _superseded = select_served_artifacts(root, ".metadata.json")
+        served, _superseded = select_served_artifacts(root, ".metadata.json", include_unserved=True)
         urls, episodes, unparsable = _shows_and_episodes(served)
         receipts: List[Dict[str, str]] = []
         files_written = 0
@@ -436,7 +436,9 @@ class BackfillFeedLanguageMigration(Migration):
         network would fail on a publisher outage long after the migration was correctly applied,
         which is a verify that reports someone else's availability as our defect.
         """
-        served, _superseded = select_served_artifacts(ctx.corpus_root, ".metadata.json")
+        served, _superseded = select_served_artifacts(
+            ctx.corpus_root, ".metadata.json", include_unserved=True
+        )
         stale: List[str] = []
         for path in served:
             payload, _err = _load_json(path)

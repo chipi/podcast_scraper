@@ -1,195 +1,195 @@
 {
-  "edges": [
-    {
-      "from": "topic:risk-management",
-      "to": "episode:ep-4d94c63887afbd1a",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:systems-thinking",
-      "to": "episode:ep-4d94c63887afbd1a",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:reliability",
-      "to": "episode:ep-4d94c63887afbd1a",
-      "type": "MENTIONS"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:coupling-vs-components",
-      "to": "episode:ep-4d94c63887afbd1a"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:cross-cutting-trade-offs",
-      "to": "episode:ep-4d94c63887afbd1a"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:framing-risks",
-      "to": "episode:ep-4d94c63887afbd1a"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:ipcc-teams",
-      "to": "episode:ep-4d94c63887afbd1a"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:iterative-improvement",
-      "to": "episode:ep-4d94c63887afbd1a"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:measured-systems-behavior",
-      "to": "episode:ep-4d94c63887afbd1a"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:reliability-trade-offs",
-      "to": "episode:ep-4d94c63887afbd1a"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:slow-correlated-risks",
-      "to": "episode:ep-4d94c63887afbd1a"
-    },
-    {
-      "from": "person:sam",
-      "to": "episode:ep-4d94c63887afbd1a",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "person:dr-elena-fischer",
-      "to": "episode:ep-4d94c63887afbd1a",
-      "type": "MENTIONS"
-    }
-  ],
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2026-07-16T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2026-07-16T00:00:00",
     "document_ref": "transcripts/p09_e04.txt",
     "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-4d94c63887afbd1a",
+      "type": "ContentItem",
       "properties": {
         "title": "Risk Is a Systems Property",
         "content_type": "podcast_episode",
         "source_id": "podcast:p09",
         "feed_id": "p09",
         "published_at": "2026-07-16T00:00:00"
-      },
-      "type": "ContentItem"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
+      "type": "Topic",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:reliability",
+      "type": "Topic",
       "properties": {
         "label": "reliability",
         "slug": "reliability"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:coupling-vs-components",
+      "id": "topic:component-coupling-vs",
+      "type": "Topic",
       "properties": {
         "label": "coupling vs components",
         "slug": "coupling-vs-components"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:cross-cutting-trade-offs",
+      "id": "topic:cross-cutting-off-trade",
+      "type": "Topic",
       "properties": {
-        "label": "cross cutting trade offs",
+        "label": "cross-cutting trade-offs",
         "slug": "cross-cutting-trade-offs"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:framing-risks",
+      "id": "topic:framing-risk",
+      "type": "Topic",
       "properties": {
         "label": "framing risks",
         "slug": "framing-risks"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:ipcc-teams",
+      "id": "topic:ipcc-team",
+      "type": "Topic",
       "properties": {
         "label": "ipcc teams",
         "slug": "ipcc-teams"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:iterative-improvement",
+      "id": "topic:improvement-iterative",
+      "type": "Topic",
       "properties": {
         "label": "iterative improvement",
         "slug": "iterative-improvement"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:measured-systems-behavior",
+      "id": "topic:behavior-measured-system",
+      "type": "Topic",
       "properties": {
         "label": "measured systems behavior",
         "slug": "measured-systems-behavior"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:reliability-trade-offs",
+      "id": "topic:off-reliability-trade",
+      "type": "Topic",
       "properties": {
-        "label": "reliability trade offs",
+        "label": "reliability trade-offs",
         "slug": "reliability-trade-offs"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:slow-correlated-risks",
+      "id": "topic:correlated-risk-slow",
+      "type": "Topic",
       "properties": {
         "label": "slow correlated risks",
         "slug": "slow-correlated-risks"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "person:sam",
+      "type": "Person",
       "properties": {
         "name": "Sam",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:dr-elena-fischer",
+      "type": "Person",
       "properties": {
         "name": "Dr. Elena Fischer",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "3.0",
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-4d94c63887afbd1a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-4d94c63887afbd1a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:reliability",
+      "to": "episode:ep-4d94c63887afbd1a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:component-coupling-vs",
+      "to": "episode:ep-4d94c63887afbd1a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:cross-cutting-off-trade",
+      "to": "episode:ep-4d94c63887afbd1a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:framing-risk",
+      "to": "episode:ep-4d94c63887afbd1a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:ipcc-team",
+      "to": "episode:ep-4d94c63887afbd1a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:improvement-iterative",
+      "to": "episode:ep-4d94c63887afbd1a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:behavior-measured-system",
+      "to": "episode:ep-4d94c63887afbd1a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:off-reliability-trade",
+      "to": "episode:ep-4d94c63887afbd1a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:correlated-risk-slow",
+      "to": "episode:ep-4d94c63887afbd1a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:sam",
+      "to": "episode:ep-4d94c63887afbd1a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:dr-elena-fischer",
+      "to": "episode:ep-4d94c63887afbd1a"
+    }
+  ],
   "item_id": "ep-4d94c63887afbd1a",
   "content_type": "podcast_episode"
 }

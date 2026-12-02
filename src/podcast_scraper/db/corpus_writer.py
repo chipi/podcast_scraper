@@ -1,5 +1,7 @@
 """The pipeline's writes to the corpus database: an item's source and item rows, its transcript
-documents and their segments.
+documents and their segments, and a podcast episode's KG rows, sidecars, word timings and ad map
+(:func:`write_kg`, :func:`write_modules`: what the one-shot import writes for the episode, through
+the importer's per-item writers, plan row 22).
 
 CRFC-005 §3.5, tracker row ``w-public``. After a stage writes an episode's files the pipeline syncs
 them, one transaction per item on the ``pipeline_rw`` engine
@@ -32,8 +34,10 @@ The rules, settled with the database session (tracker ``w-public``, ``note_rules
   merge ``source_row_for`` uses. So the row is the same whatever order items arrive in, and an
   item that stops being served stops deciding it. A source with no served item keeps its columns.
 - The item row is upserted on its natural id, every column ``item_row`` decides overwritten.
-  ``has_transcript`` is this writer's: whether the item has a transcript document after the sync.
-  The other ``has_*`` flags, the publisher and the artwork are their writers'. An item whose
+  ``has_transcript`` is this writer's: whether the item has a transcript document after the sync;
+  so are ``has_kg`` (whether it has ``item_nodes`` rows) and ``has_moments`` (:func:`write_flags`).
+  ``has_gi`` is the GI writer's (Common's ``artifact_rows`` hook, from the insights it writes);
+  the publisher and the artwork are their writers'. An item whose
   stored source differs, or whose slug or ``(source_id, external_item_id)`` is another item's, is
   refused: moving or merging items is a migration.
 - A body that equals the served version's (the one nothing supersedes) writes nothing. What a
@@ -66,13 +70,13 @@ from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
 import yaml
-from sqlalchemy import and_, delete, exists, func, insert, or_, select, update
+from sqlalchemy import and_, delete, exists, func, insert, or_, select, Text, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
 from podcast_scraper.content_types import PODCAST_EPISODE
 from podcast_scraper.db import audio_fingerprints, leases
-from podcast_scraper.db.corpus_flags import FLAGS, item_flags
+from podcast_scraper.db.corpus_flags import item_flags
 from podcast_scraper.db.corpus_keys import (
     external_item_id,
     is_news,
@@ -102,10 +106,16 @@ from podcast_scraper.db.importers.corpus_documents import (
     transcript_files,
     TranscriptFile,
 )
+from podcast_scraper.db.importers.podcast_modules import read_time_maps
 from podcast_scraper.db.schema import (
     content_items,
     documents,
     evidence,
+    item_entities,
+    item_nodes,
+    person_roles,
+    podcast_ad_maps,
+    podcast_word_timings,
     search_chunks,
     segments,
     sources,
@@ -442,19 +452,24 @@ def mark_has_transcript(conn: Connection, item_id: int) -> bool:
 def write_flags(
     conn: Connection, corpus_root: Path, metadata_relpath: str, item_id: int, item: dict[str, Any]
 ) -> bool:
-    """The episode's ``has_gi``, ``has_kg`` and ``has_moments`` flags (CRFC-005 §3.2: the item's
-    writers write them in the item's transaction), from ``corpus_flags.item_flags``, the
-    importer's; returns whether a flag changed. An episode the catalog does not show (unusable)
-    has none, so its flags are cleared, as the importer leaves an item it writes none for. Files
-    that cannot be read (``ValueError``, a corrupt GI file) refuse the item, as the importer
-    refuses it, rather than failing it on every run. The flags are the item row's:
+    """The episode's ``has_kg`` and ``has_moments`` flags (CRFC-005 §3.2: the item's writers write
+    them in the item's transaction); returns whether a flag changed. ``has_kg`` is whether the
+    item has ``item_nodes`` rows, the rows this transaction wrote (:func:`write_kg`), as
+    check-corpus's ``item_flags`` states it; ``has_moments`` is ``corpus_flags.item_flags``' from
+    the files, cleared for an episode the catalog does not show (unusable). ``has_gi`` is the GI
+    writer's (Common's ``artifact_rows`` hook, which writes the insights it summarises; plan row
+    22, seam M2). Files that cannot be read (``ValueError``, a corrupt GI file) refuse the item,
+    as the importer refuses it, rather than failing it on every run. The flags are the item row's:
     :func:`bump_revision` sees them there."""
     try:
-        flags = item_flags(corpus_root, metadata_relpath)
+        from_files = item_flags(corpus_root, metadata_relpath)
     except ValueError as exc:
         raise RowRefused(f"item {item.get('natural_id')}: its flags cannot be read: {exc}") from exc
-    if flags is None:
-        flags = {flag: False for flag in FLAGS}
+    has_kg = conn.execute(select(exists().where(item_nodes.c.item_id == item_id))).scalar_one()
+    flags = {
+        "has_kg": bool(has_kg),
+        "has_moments": bool(from_files and from_files["has_moments"]),
+    }
     changed = conn.execute(
         update(content_items)
         .where(
@@ -466,6 +481,102 @@ def write_flags(
         .values(**flags, updated_at=func.now())
     ).rowcount
     return bool(changed)
+
+
+def _kg_rows(conn: Connection, item_id: int) -> tuple[list[Any], ...]:
+    """The item's KG rows as :func:`write_kg` writes them, to tell whether a write changed them."""
+    found = []
+    for table, columns in (
+        (item_nodes, ("entity_id", "position", "props")),
+        (item_entities, ("entity_id", "role", "edge_props", "published_at")),
+        (person_roles, ("person_id", "role")),
+    ):
+        found.append(
+            sorted(
+                tuple(r)
+                for r in conn.execute(
+                    select(*(table.c[c].cast(Text) for c in columns)).where(
+                        table.c.item_id == item_id
+                    )
+                )
+            )
+        )
+    return tuple(found)
+
+
+def write_kg(conn: Connection, metadata_path: Path, item_id: int, item: Mapping[str, Any]) -> bool:
+    """The item's KG rows from its ``*.kg.json`` (``importers.corpus_kg.import_kg``, the
+    importer's per-item writer), in the item's transaction; no file clears them, as an import of
+    the item writes none. Returns whether they changed. A file the importer refuses refuses the
+    item (plan row 22: the nightly wrote no KG rows, so every episode synced after the cut-over
+    failed ``item_flags`` and its card showed no people or topics)."""
+    from podcast_scraper.db.importers.corpus_kg import import_kg, read_kg
+
+    before = _kg_rows(conn, item_id)
+    kg_path = artifact_paths(metadata_path)[1]
+    if kg_path is None:
+        for table in (item_nodes, person_roles):
+            conn.execute(delete(table).where(table.c.item_id == item_id))
+        conn.execute(
+            delete(item_entities).where(
+                item_entities.c.item_id == item_id,
+                item_entities.c.role.in_(("mentions", "contributes_to")),
+            )
+        )
+    else:
+        import_kg(
+            conn,
+            item_id,
+            read_kg(kg_path),
+            published_at=item["published_at"],
+            content_type=item["content_type"],
+        )
+    return _kg_rows(conn, item_id) != before
+
+
+def write_modules(
+    conn: Connection,
+    item_id: int,
+    files: Sequence[TranscriptFile],
+    synced: Sequence[SyncedDocument],
+    transcript_path: Path,
+    metadata_path: Path,
+    time_map: Any,
+) -> bool:
+    """The episode's word timings, ad map and ``item_sidecars`` from the files beside its
+    transcript, through the importer's per-item writers (``importers.podcast_modules``), in the
+    item's transaction, replacing a stored row a rerun changed. Returns whether a row changed.
+    A sidecar that is not JSON is skipped and logged, as the importer skips it."""
+    from podcast_scraper.db.importers.podcast_modules import (
+        import_item_sidecars,
+        import_podcast_modules,
+    )
+
+    timings, ad_maps = import_podcast_modules(conn, item_id, files, synced, replace=True)
+    sidecars, skipped = import_item_sidecars(
+        conn,
+        item_id,
+        transcript_path.parent,
+        _base(transcript_path),
+        metadata_path,
+        time_map,
+        replace=True,
+    )
+    for why in skipped:
+        logger.warning("corpus write: %s: %s", metadata_path.name, why)
+    return bool(timings or ad_maps or sidecars)
+
+
+def write_bridge(conn: Connection, item_id: int, metadata_path: Path) -> bool:
+    """The item's ``bridge`` sidecar from the ``*.bridge.json`` beside its metadata, an episode's
+    or a news item's, replacing a stored row a rerun changed (``importers.podcast_modules``).
+    Returns whether the row changed. One that is not JSON is skipped and logged."""
+    from podcast_scraper.db.importers.podcast_modules import import_bridge_sidecar
+
+    written, skipped = import_bridge_sidecar(conn, item_id, metadata_path, replace=True)
+    for why in skipped:
+        logger.warning("corpus write: %s: %s", metadata_path.name, why)
+    return bool(written)
 
 
 _REGISTRY: Optional[Registry] = None
@@ -523,8 +634,9 @@ def artifact_paths(metadata_path: Path) -> tuple[Optional[Path], Optional[Path]]
 #: states its policy when it is added.
 DOCUMENT_VERSIONS: Mapping[str, bool] = {PODCAST_EPISODE: False, NEWS_ARTICLE: True}
 
-#: Every table holding rows cut from a document's body, by ``(item_id, document_id)``.
-_CUT_FROM_BODY = (search_chunks, evidence, segments)
+#: Every table holding rows cut from a document's body or read from the files beside it (its
+#: word timings and ad map), by ``(item_id, document_id)``.
+_CUT_FROM_BODY = (search_chunks, evidence, segments, podcast_word_timings, podcast_ad_maps)
 
 
 def keeps_versions(conn: Connection, item_id: int) -> bool:
@@ -799,10 +911,21 @@ def sync_rows(
             else:
                 synced = sync_documents(conn, item_id, files, change_kind=change_kind)
                 mark_has_transcript(conn, item_id)
-                if relpath is not None:
-                    item = item_row(doc, metadata_relpath=relpath, has_bridge=has_bridge)
-                    root = _corpus_root(metadata_path, relpath)
-                    carded = write_flags(conn, root, relpath, item_id, item)
+                item = item_row(doc, metadata_relpath=relpath or "", has_bridge=has_bridge)
+                root = _corpus_root(metadata_path, relpath) if relpath is not None else None
+                if transcript_path is not None:
+                    time_map = (
+                        read_time_maps(root).get(relpath)
+                        if root is not None and relpath is not None
+                        else None
+                    )
+                    carded |= write_modules(
+                        conn, item_id, files, synced, transcript_path, metadata_path, time_map
+                    )
+                carded |= write_kg(conn, metadata_path, item_id, item)
+                if root is not None and relpath is not None:
+                    carded |= write_flags(conn, root, relpath, item_id, item)
+            carded |= write_bridge(conn, item_id, metadata_path)
             bump_revision(conn, item_id, source_id, carded or any(d.written for d in synced))
         audio_fingerprints.forget_held(feed, fingerprints)
         _DEFERRED.pop(str(metadata_path), None)

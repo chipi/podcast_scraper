@@ -112,7 +112,7 @@
       "expected_top_k_doc_ids": [
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:0",
         "insight:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:insight:9e81c80cb0d583e7",
-        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:topic:trail-building",
+        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:topic:building-trail",
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:3",
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:4",
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:2",
@@ -150,7 +150,7 @@
       "intent_expected": "raw_evidence",
       "expected_top_k_doc_ids": [
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:0",
-        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:topic:drivetrain-mechanics",
+        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:topic:drivetrain-mechanic",
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:3",
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:2",
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:1",
@@ -214,7 +214,7 @@
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:1",
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:2",
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:4",
-        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:topic:trail-building",
+        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:topic:building-trail",
         "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:topic:gear",
         "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__4a626fea-ed45-5ce0-a5c1-4e39d22beaad:topic:gear",
         "bullet:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__5b39965f-22a2-54c9-9c42-e7a19d8da2da:0"
@@ -347,7 +347,7 @@
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:1",
         "insight:sha256_255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8__e5f72053-f000-519e-95cb-204c957f7ab3:insight:9224ea104d8f83b3",
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:2",
-        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:topic:drivetrain-mechanics",
+        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:topic:drivetrain-mechanic",
         "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:topic:gear",
         "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__4a626fea-ed45-5ce0-a5c1-4e39d22beaad:topic:gear",
         "kg_topic:sha256_1f9abe36d575d2737a998280601b57b1005b188d2303f356327d3e633ca1eb4b__a283fe88-fdec-51b4-8014-431b4a7ce670:topic:gear",
@@ -388,7 +388,7 @@
         "chunk:sha256_255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8__79fb44f3-5be0-5fc7-9d43-2f39049f7f2d:1",
         "chunk:sha256_db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13__78741d49-00ad-5f5f-b127-8fd1c1b6844c:1",
         "insight:sha256_5875c9486ca99c480727b8aafdc99c54b92a29d9d77cfec00f3f38303ea9d35d__a6d9a4a0-6c21-5c3e-ba1f-3fb5fdb79207:insight:b7a61e52be922c8a",
-        "kg_topic:sha256_db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13__7f877683-ea36-55d1-94f7-a5cc051ff3d0:topic:business-markets",
+        "kg_topic:sha256_db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13__7f877683-ea36-55d1-94f7-a5cc051ff3d0:topic:business-market",
         "bullet:sha256_c5df4ffdf9a45b0c75fbcf3b416e78ac14f7a8af21d0155471f55502c7c01bcc__5250652d-f8da-5799-91da-8b1ce4991232:1"
       ],
       "min_ndcg_at_10": null,
@@ -408,7 +408,7 @@
         "insight:sha256_5875c9486ca99c480727b8aafdc99c54b92a29d9d77cfec00f3f38303ea9d35d__a6d9a4a0-6c21-5c3e-ba1f-3fb5fdb79207:insight:24fe8b9d030c34f2",
         "chunk:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__799ba6c0-3117-50e1-8c97-c2d8b695cce4:1",
         "quote:sha256_c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af__70b6d4cd-5f59-5606-a432-48ecc739bb4f:quote:1e434be8f7a0f73c",
-        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:topic:risk-management"
+        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__f6f1df34-2251-5301-b1c7-68ee8468bf65:topic:management-risk"
       ],
       "min_ndcg_at_10": null,
       "label_status": "regression-anchor",
@@ -443,11 +443,11 @@
         "kg_topic:sha256_992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04__77ae2478-6495-5707-a35f-04ab67e5386a:topic:technology",
         "insight:sha256_992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04__3d0ec494-98ba-5f71-b2bd-c8559c779786:insight:2104f2725b7b11dc",
         "insight:sha256_992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04__096240a2-e115-5a3c-98b4-2d852b096eda:insight:dd91019976ad2564",
-        "kg_topic:sha256_1f9abe36d575d2737a998280601b57b1005b188d2303f356327d3e633ca1eb4b__2922a74e-5598-537f-a2d1-1ac08059e49d:topic:outdoor-activities",
+        "kg_topic:sha256_1f9abe36d575d2737a998280601b57b1005b188d2303f356327d3e633ca1eb4b__2922a74e-5598-537f-a2d1-1ac08059e49d:topic:activity-outdoor",
         "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__799ba6c0-3117-50e1-8c97-c2d8b695cce4:topic:technology",
-        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__4a626fea-ed45-5ce0-a5c1-4e39d22beaad:topic:outdoor-activities",
-        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__799ba6c0-3117-50e1-8c97-c2d8b695cce4:topic:outdoor-activities",
-        "kg_topic:sha256_1f9abe36d575d2737a998280601b57b1005b188d2303f356327d3e633ca1eb4b__254fe2be-b570-592e-84cd-c22cb9e271e9:topic:outdoor-activities"
+        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__4a626fea-ed45-5ce0-a5c1-4e39d22beaad:topic:activity-outdoor",
+        "kg_topic:sha256_9265a36310974b0f8bb67afe62f6990162e72baf2b090ed6492175b6f7e746ea__799ba6c0-3117-50e1-8c97-c2d8b695cce4:topic:activity-outdoor",
+        "kg_topic:sha256_1f9abe36d575d2737a998280601b57b1005b188d2303f356327d3e633ca1eb4b__254fe2be-b570-592e-84cd-c22cb9e271e9:topic:activity-outdoor"
       ],
       "min_ndcg_at_10": null,
       "label_status": "regression-anchor"

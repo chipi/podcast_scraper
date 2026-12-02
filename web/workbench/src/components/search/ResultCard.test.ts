@@ -226,7 +226,7 @@ describe('ResultCard', () => {
 
   it('a kg_topic row is clickable + focuses the topic subject on row click', async () => {
     const w = mountCard({
-      hit: hitOf({ metadata: { doc_type: 'kg_topic', source_id: 'topic:ai' } }),
+      hit: hitOf({ metadata: { doc_type: 'kg_topic', source_id: 'topic:ai' }, text: 'AI' }),
     })
     const row = w.get('article')
     expect(row.attributes('role')).toBe('button')
@@ -235,6 +235,8 @@ describe('ResultCard', () => {
     await row.trigger('click')
     expect(subject.kind).toBe('graph-node')
     expect(subject.graphNodeCyId).toBe('topic:ai')
+    // A kg_topic row's text is the topic's label: the rail is titled with what the row showed.
+    expect(subject.graphNodeUiLabel).toBe('AI')
   })
 
   it('a kg_entity row is clickable + focuses the person subject on row click', async () => {

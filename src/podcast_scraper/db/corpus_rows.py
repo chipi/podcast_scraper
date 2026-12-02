@@ -410,10 +410,13 @@ def item_row(
     """The ``content_items`` columns the item's metadata decides, keyed by column name.
     ``metadata_relpath`` is the metadata file's path from the served corpus root: an episode's
     ``type_attrs.metadata_relative_path``, and the slug of an episode with no ``episode_id``.
-    ``has_bridge`` (whether the bridge file beside the metadata exists) is stored when given."""
+    ``has_bridge`` (whether the bridge file beside the metadata exists) is stored when given, for
+    an episode and a news item alike."""
     if is_news(doc):
         own = _block(doc, NEWS_ARTICLE)
         type_attrs = _news_type_attrs(doc)
+        if has_bridge is not None:
+            type_attrs["has_bridge"] = has_bridge
         editorial = own.get(F_EDITORIAL_TYPE)
         title = _str(doc.get(F_TITLE)) or ""
         published = _instant(doc.get(F_PUBLISHED_AT))

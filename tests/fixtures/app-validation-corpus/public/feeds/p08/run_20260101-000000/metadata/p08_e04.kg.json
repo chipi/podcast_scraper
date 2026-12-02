@@ -7,7 +7,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:corrections-policy",
+      "from": "topic:correction-policy",
       "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
@@ -17,22 +17,22 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:correction-as-reliability-signal",
+      "from": "topic:as-correction-reliability-signal",
       "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:decision-making-under-uncertainty",
+      "from": "topic:decision-making-uncertainty-under",
       "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:feedback-driven-development",
+      "from": "topic:development-driven-feedback",
       "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
@@ -42,32 +42,32 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:long-term-system-design",
+      "from": "topic:design-long-system-term",
       "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:public-failure-management",
+      "from": "topic:failure-management-public",
       "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:rebuilding-from-scratch",
+      "from": "topic:from-rebuilding-scratch",
       "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-of-being-wrong-in-public",
+      "from": "topic:being-public-risk-wrong",
       "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:trust-in-public-systems",
+      "from": "topic:public-system-trust",
       "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:underrated-reliability",
+      "from": "topic:reliability-underrated",
       "to": "episode:ep-d428e906f5affc60",
       "type": "MENTIONS"
     }
@@ -100,7 +100,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:corrections-policy",
+      "id": "topic:correction-policy",
       "properties": {
         "label": "corrections policy",
         "slug": "corrections-policy"
@@ -116,7 +116,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -124,7 +124,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:correction-as-reliability-signal",
+      "id": "topic:as-correction-reliability-signal",
       "properties": {
         "label": "correction as reliability signal",
         "slug": "correction-as-reliability-signal"
@@ -132,17 +132,17 @@
       "type": "Topic"
     },
     {
-      "id": "topic:decision-making-under-uncertainty",
+      "id": "topic:decision-making-uncertainty-under",
       "properties": {
-        "label": "decision making under uncertainty",
+        "label": "decision-making under uncertainty",
         "slug": "decision-making-under-uncertainty"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:feedback-driven-development",
+      "id": "topic:development-driven-feedback",
       "properties": {
-        "label": "feedback driven development",
+        "label": "feedback-driven development",
         "slug": "feedback-driven-development"
       },
       "type": "Topic"
@@ -156,15 +156,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:long-term-system-design",
+      "id": "topic:design-long-system-term",
       "properties": {
-        "label": "long term system design",
+        "label": "long-term system design",
         "slug": "long-term-system-design"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:public-failure-management",
+      "id": "topic:failure-management-public",
       "properties": {
         "label": "public failure management",
         "slug": "public-failure-management"
@@ -172,7 +172,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:rebuilding-from-scratch",
+      "id": "topic:from-rebuilding-scratch",
       "properties": {
         "label": "rebuilding from scratch",
         "slug": "rebuilding-from-scratch"
@@ -180,7 +180,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-of-being-wrong-in-public",
+      "id": "topic:being-public-risk-wrong",
       "properties": {
         "label": "risk of being wrong in public",
         "slug": "risk-of-being-wrong-in-public"
@@ -188,7 +188,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:trust-in-public-systems",
+      "id": "topic:public-system-trust",
       "properties": {
         "label": "trust in public systems",
         "slug": "trust-in-public-systems"
@@ -196,7 +196,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:underrated-reliability",
+      "id": "topic:reliability-underrated",
       "properties": {
         "label": "underrated reliability",
         "slug": "underrated-reliability"

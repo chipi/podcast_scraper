@@ -16,6 +16,9 @@ set -uo pipefail
 unset NODE_OPTIONS  # see the top of the Makefile: an inherited shim path breaks every node step
 
 cd "$(git rev-parse --show-toplevel)" || exit 2
+# This checkout's code for every gate and every process a test starts, not the worktree the
+# shared venv's editable install points at.
+export PYTHONPATH="$PWD/src:$PWD${PYTHONPATH:+:$PYTHONPATH}"
 PY=.venv/bin/python
 [ -x "$PY" ] || PY=python3
 

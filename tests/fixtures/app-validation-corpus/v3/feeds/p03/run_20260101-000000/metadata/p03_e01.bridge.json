@@ -3,7 +3,7 @@
   "identities": [
     {
       "display_name": "wreck diving",
-      "id": "topic:wreck-diving"
+      "id": "topic:diving-wreck"
     },
     {
       "display_name": "dive planning",
@@ -11,7 +11,7 @@
     },
     {
       "display_name": "soil erosion",
-      "id": "topic:soil-erosion"
+      "id": "topic:erosion-soil"
     }
   ],
   "schema_version": "1"

@@ -2,7 +2,7 @@
   "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
@@ -12,7 +12,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systems-thinking",
+      "from": "topic:system-thinking",
       "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
@@ -22,7 +22,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:account-data-analysis",
+      "from": "topic:account-analysi-data",
       "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
@@ -37,12 +37,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:conviction-based-sizing",
+      "from": "topic:based-conviction-sizing",
       "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:correlated-bets",
+      "from": "topic:bet-correlated",
       "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
@@ -52,22 +52,22 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:portfolio-construction",
+      "from": "topic:construction-portfolio",
       "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:risk-control",
+      "from": "topic:control-risk",
       "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:systematic-risk-management",
+      "from": "topic:management-risk-systematic",
       "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:understanding-vs-ignorance",
+      "from": "topic:ignorance-understanding-vs",
       "to": "episode:ep-16ff698c1bd21087",
       "type": "MENTIONS"
     }
@@ -92,7 +92,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -108,7 +108,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -124,7 +124,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:account-data-analysis",
+      "id": "topic:account-analysi-data",
       "properties": {
         "label": "account data analysis",
         "slug": "account-data-analysis"
@@ -148,15 +148,15 @@
       "type": "Topic"
     },
     {
-      "id": "topic:conviction-based-sizing",
+      "id": "topic:based-conviction-sizing",
       "properties": {
-        "label": "conviction based sizing",
+        "label": "conviction-based sizing",
         "slug": "conviction-based-sizing"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:correlated-bets",
+      "id": "topic:bet-correlated",
       "properties": {
         "label": "correlated bets",
         "slug": "correlated-bets"
@@ -172,7 +172,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:portfolio-construction",
+      "id": "topic:construction-portfolio",
       "properties": {
         "label": "portfolio construction",
         "slug": "portfolio-construction"
@@ -180,7 +180,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-control",
+      "id": "topic:control-risk",
       "properties": {
         "label": "risk control",
         "slug": "risk-control"
@@ -188,7 +188,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systematic-risk-management",
+      "id": "topic:management-risk-systematic",
       "properties": {
         "label": "systematic risk management",
         "slug": "systematic-risk-management"
@@ -196,7 +196,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:understanding-vs-ignorance",
+      "id": "topic:ignorance-understanding-vs",
       "properties": {
         "label": "understanding vs ignorance",
         "slug": "understanding-vs-ignorance"

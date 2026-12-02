@@ -67,7 +67,7 @@ def _corpus(monkeypatch, tmp_path, variants: dict, embedder: _Embedder):
     corpus = tmp_path / "corpus"
     (corpus / "metadata").mkdir(parents=True, exist_ok=True)
     paths = [corpus / "metadata" / f"{ep}.metadata.json" for ep in EPISODES]
-    monkeypatch.setattr(tti, "discover_metadata_files", lambda root: list(paths))
+    monkeypatch.setattr(tti, "discover_metadata_files", lambda root, **_k: list(paths))
     monkeypatch.setattr(
         tti, "_load_metadata_file", lambda p: {"episode": {"episode_id": p.name.split(".")[0]}}
     )

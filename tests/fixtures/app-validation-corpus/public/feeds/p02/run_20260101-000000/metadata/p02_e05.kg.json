@@ -7,12 +7,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:on-call",
+      "from": "topic:call",
       "to": "episode:ep-a05e37624721d37c",
       "type": "MENTIONS"
     },
     {
-      "from": "topic:actionable-alerts",
+      "from": "topic:actionable-alert",
       "to": "episode:ep-a05e37624721d37c",
       "type": "MENTIONS"
     },
@@ -32,7 +32,7 @@
       "type": "MENTIONS"
     },
     {
-      "from": "topic:real-incident-detection",
+      "from": "topic:detection-incident-real",
       "to": "episode:ep-a05e37624721d37c",
       "type": "MENTIONS"
     }
@@ -65,7 +65,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:on-call",
+      "id": "topic:call",
       "properties": {
         "label": "on call",
         "slug": "on-call"
@@ -73,7 +73,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:actionable-alerts",
+      "id": "topic:actionable-alert",
       "properties": {
         "label": "actionable alerts",
         "slug": "actionable-alerts"
@@ -105,7 +105,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:real-incident-detection",
+      "id": "topic:detection-incident-real",
       "properties": {
         "label": "real incident detection",
         "slug": "real-incident-detection"

@@ -4,13 +4,13 @@
       "in_topic_cluster": false,
       "label": "marine biology",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:marine-biology"
+      "topic_id": "topic:biology-marine"
     },
     {
       "in_topic_cluster": true,
       "label": "outdoor activities",
       "topic_cluster_compound_id": "tc:outdoor-activities-cluster",
-      "topic_id": "topic:outdoor-activities"
+      "topic_id": "topic:activity-outdoor"
     }
   ],
   "content": {
@@ -80,10 +80,10 @@
     "title": "Below the Surface \u2014 Episode 2 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:marine-biology",
-    "topic:reef-conservation",
-    "topic:soil-erosion",
-    "topic:outdoor-activities",
+    "topic:biology-marine",
+    "topic:conservation-reef",
+    "topic:erosion-soil",
+    "topic:activity-outdoor",
     "topic:gear",
     "topic:technology"
   ],

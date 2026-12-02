@@ -7,9 +7,9 @@ build is published in the same transaction, so a read during a rebuild sees the 
 Its id is the graph's ``graph_build_id``: preset caches, ETags and a client's stale mark key on
 it (§4), not on ``corpus_revision``, which moves hundreds of times a night.
 
-Every projection counts what the graph serves (``db.graph``): shown items (served, not
-withheld), and insights that ``graph._insight_ok`` serves: visible, not routed ``drop``,
-current and on a shown item. Entities count under
+Every projection counts what the graph serves (``db.graph``): shown items (``graph._served``),
+and insights that ``graph.insight_shown`` serves: visible, not routed ``drop``, grounded, with a
+current supporting quote, current and on a shown item. Entities count under
 their canonical id, every member's rows included (§3.3).
 
 - :data:`~podcast_scraper.db.schema.entity_item_counts`: per canonical entity, its distinct
@@ -75,7 +75,6 @@ from sqlalchemy import (
     Date,
     delete,
     distinct,
-    exists,
     func,
     insert,
     literal,
@@ -87,14 +86,13 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import (
     aggregate_order_by,
     ARRAY,
-    distinct_on,
     insert as pg_insert,
 )
 from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db import leases
-from podcast_scraper.db.graph import _insight_ok
+from podcast_scraper.db.graph import _insight_ok, _served, _shown, first_speaker
 from podcast_scraper.db.schema import (
     cluster_builds,
     cluster_members,
@@ -105,10 +103,8 @@ from podcast_scraper.db.schema import (
     entities,
     entity_item_counts,
     entity_weeks,
-    evidence,
     identity_builds,
     insight_mentions,
-    insight_support,
     insights,
     item_entities,
     item_nodes,
@@ -158,11 +154,6 @@ def graph_build_id(conn: Connection) -> Optional[int]:
         select(projection_builds.c.build_id).where(projection_builds.c.state == "published")
     ).scalar_one_or_none()
     return found
-
-
-def _shown(item_id: Any) -> Any:
-    c = content_items.alias()
-    return exists().where(c.c.item_id == item_id, c.c.served > 0, ~c.c.withheld)
 
 
 def _written(conn: Connection, statement: Any) -> int:
@@ -224,8 +215,7 @@ def umbrella_rule(conn: Connection, content_types: Collection[str] = PODCAST_ONL
     if not types:
         return set()
     with_kg = and_(
-        content_items.c.served > 0,
-        ~content_items.c.withheld,
+        _served(content_items),
         content_items.c.has_kg.is_(True),
         content_items.c.content_type.in_(types),
     )
@@ -383,10 +373,7 @@ def _write_person_rankings(conn: Connection, build_id: int) -> int:
     topic natural id. The file code weighs each ABOUT edge by its confidence; that column has no
     source (ingestion, 2026-11-30: 77 of 1.74M edges carry one) and the weight is a count.
     Topics are the GI and KG ids' canonical, where the file keeps GI's own."""
-    sp = entities.alias("sp")
     k = entities.alias("pk")
-    s = insight_support.alias("s")
-    ev = evidence.alias("ev")
     i = insights.alias("i")
     quoted = (
         select(
@@ -395,18 +382,8 @@ def _write_person_rankings(conn: Connection, build_id: int) -> int:
             i.c.insight_id.label("insight_id"),
             i.c.item_id.label("item_id"),
         )
-        .distinct()
-        .select_from(
-            s.join(ev, ev.c.evidence_id == s.c.evidence_id)
-            .join(sp, sp.c.entity_id == ev.c.speaker_id)
-            .join(k, k.c.entity_id == sp.c.canonical_id)
-            .join(i, i.c.insight_id == s.c.insight_id)
-        )
-        .where(
-            sp.c.type == "person",
-            ~k.c.placeholder,
-            _insight_ok(i),
-        )
+        .select_from(i.join(k, k.c.entity_id == first_speaker(i)))
+        .where(~k.c.placeholder, _insight_ok(i))
         .cte("quoted")
     )
     insight_count = func.count(quoted.c.insight_id)
@@ -515,15 +492,6 @@ def _write_topic_relations(conn: Connection, build_id: int) -> int:
 
 
 def _write_topic_speakers(conn: Connection, build_id: int) -> int:
-    s = insight_support.alias("fs")
-    ev = evidence.alias("fe")
-    first = (
-        select(s.c.insight_id.label("insight_id"), ev.c.speaker_id.label("speaker_id"))
-        .ext(distinct_on(s.c.insight_id))
-        .select_from(s.join(ev, ev.c.evidence_id == s.c.evidence_id))
-        .order_by(s.c.insight_id, s.c.ord)
-        .subquery("first_quote")
-    )
     e = entities.alias("ae")
     m = insight_mentions.alias("am")
     i = insights.alias("ai")
@@ -532,6 +500,7 @@ def _write_topic_speakers(conn: Connection, build_id: int) -> int:
             e.c.canonical_id.label("topic_id"),
             m.c.insight_id.label("insight_id"),
             i.c.item_id.label("item_id"),
+            first_speaker(i).label("person_id"),
         )
         .distinct()
         .select_from(
@@ -540,7 +509,7 @@ def _write_topic_speakers(conn: Connection, build_id: int) -> int:
         .where(m.c.kind == "ABOUT", e.c.type == "topic", _insight_ok(i))
         .subquery("about")
     )
-    sp, k = entities.alias("ss"), entities.alias("sk")
+    k = entities.alias("sk")
     insight_count = func.count(distinct(about.c.insight_id))
     ranked = (
         select(
@@ -552,15 +521,8 @@ def _write_topic_speakers(conn: Connection, build_id: int) -> int:
             .over(partition_by=about.c.topic_id, order_by=(insight_count.desc(), k.c.natural_id))
             .label("rank"),
         )
-        .select_from(
-            about.join(first, first.c.insight_id == about.c.insight_id)
-            .join(sp, sp.c.entity_id == first.c.speaker_id)
-            .join(k, k.c.entity_id == sp.c.canonical_id)
-        )
-        .where(
-            sp.c.type == "person",
-            ~k.c.placeholder,
-        )
+        .select_from(about.join(k, k.c.entity_id == about.c.person_id))
+        .where(~k.c.placeholder)
         .group_by(about.c.topic_id, k.c.entity_id, k.c.natural_id)
         .subquery("ranked")
     )

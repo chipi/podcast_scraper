@@ -1,43 +1,175 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-03-25T00:00:00",
+    "document_ref": "transcripts/p11_e03.txt",
+    "variant": "en"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-ec0bf35da3719170",
+      "type": "ContentItem",
+      "properties": {
+        "title": "La Meccanica di Una Bici Silenziosa e Veloce",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p11",
+        "feed_id": "p11",
+        "published_at": "2025-03-25T00:00:00"
+      }
+    },
+    {
+      "id": "topic:drivetrain-mechanic",
+      "type": "Topic",
+      "properties": {
+        "label": "drivetrain mechanics",
+        "slug": "drivetrain-mechanics"
+      }
+    },
+    {
+      "id": "topic:maintenance",
+      "type": "Topic",
+      "properties": {
+        "label": "maintenance",
+        "slug": "maintenance"
+      }
+    },
+    {
+      "id": "topic:management-risk",
+      "type": "Topic",
+      "properties": {
+        "label": "risk management",
+        "slug": "risk-management"
+      }
+    },
+    {
+      "id": "topic:importance-pressure-tire",
+      "type": "Topic",
+      "properties": {
+        "label": "tire pressure importance",
+        "slug": "tire-pressure-importance"
+      }
+    },
+    {
+      "id": "topic:interval-maintenance",
+      "type": "Topic",
+      "properties": {
+        "label": "maintenance intervals",
+        "slug": "maintenance-intervals"
+      }
+    },
+    {
+      "id": "topic:chain-indicator-wear",
+      "type": "Topic",
+      "properties": {
+        "label": "chain wear indicator",
+        "slug": "chain-wear-indicator"
+      }
+    },
+    {
+      "id": "topic:cleaning-contact-surface",
+      "type": "Topic",
+      "properties": {
+        "label": "contact surface cleaning",
+        "slug": "contact-surface-cleaning"
+      }
+    },
+    {
+      "id": "topic:mechanic-transmission",
+      "type": "Topic",
+      "properties": {
+        "label": "transmission mechanics",
+        "slug": "transmission-mechanics"
+      }
+    },
+    {
+      "id": "topic:component-reliability",
+      "type": "Topic",
+      "properties": {
+        "label": "component reliability",
+        "slug": "component-reliability"
+      }
+    },
+    {
+      "id": "topic:bike-feel-predictable",
+      "type": "Topic",
+      "properties": {
+        "label": "predictable bike feel",
+        "slug": "predictable-bike-feel"
+      }
+    },
+    {
+      "id": "topic:spoke-workflow-wrench",
+      "type": "Topic",
+      "properties": {
+        "label": "spoke & wrench workflow",
+        "slug": "spoke-wrench-workflow"
+      }
+    },
+    {
+      "id": "topic:component-shimano-use",
+      "type": "Topic",
+      "properties": {
+        "label": "shimano component use",
+        "slug": "shimano-component-use"
+      }
+    },
+    {
+      "id": "person:giulia-ferrara",
+      "type": "Person",
+      "properties": {
+        "name": "Giulia Ferrara",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:luca-moretti",
+      "type": "Person",
+      "properties": {
+        "name": "Luca Moretti",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
-      "from": "topic:drivetrain-mechanics",
-      "to": "episode:ep-ec0bf35da3719170",
-      "type": "MENTIONS"
+      "type": "MENTIONS",
+      "from": "topic:drivetrain-mechanic",
+      "to": "episode:ep-ec0bf35da3719170"
     },
     {
+      "type": "MENTIONS",
       "from": "topic:maintenance",
-      "to": "episode:ep-ec0bf35da3719170",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:risk-management",
-      "to": "episode:ep-ec0bf35da3719170",
-      "type": "MENTIONS"
-    },
-    {
-      "type": "MENTIONS",
-      "from": "topic:tire-pressure-importance",
       "to": "episode:ep-ec0bf35da3719170"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:maintenance-intervals",
+      "from": "topic:management-risk",
       "to": "episode:ep-ec0bf35da3719170"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:chain-wear-indicator",
+      "from": "topic:importance-pressure-tire",
       "to": "episode:ep-ec0bf35da3719170"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:contact-surface-cleaning",
+      "from": "topic:interval-maintenance",
       "to": "episode:ep-ec0bf35da3719170"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:transmission-mechanics",
+      "from": "topic:chain-indicator-wear",
+      "to": "episode:ep-ec0bf35da3719170"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:cleaning-contact-surface",
+      "to": "episode:ep-ec0bf35da3719170"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:mechanic-transmission",
       "to": "episode:ep-ec0bf35da3719170"
     },
     {
@@ -47,162 +179,30 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:predictable-bike-feel",
+      "from": "topic:bike-feel-predictable",
       "to": "episode:ep-ec0bf35da3719170"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:spoke-wrench-workflow",
+      "from": "topic:spoke-workflow-wrench",
       "to": "episode:ep-ec0bf35da3719170"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:shimano-component-use",
+      "from": "topic:component-shimano-use",
       "to": "episode:ep-ec0bf35da3719170"
     },
     {
+      "type": "MENTIONS",
       "from": "person:giulia-ferrara",
-      "to": "episode:ep-ec0bf35da3719170",
-      "type": "MENTIONS"
+      "to": "episode:ep-ec0bf35da3719170"
     },
     {
+      "type": "MENTIONS",
       "from": "person:luca-moretti",
-      "to": "episode:ep-ec0bf35da3719170",
-      "type": "MENTIONS"
+      "to": "episode:ep-ec0bf35da3719170"
     }
   ],
-  "extraction": {
-    "extracted_at": "2025-03-25T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p11_e03.txt",
-    "variant": "en"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-ec0bf35da3719170",
-      "properties": {
-        "title": "La Meccanica di Una Bici Silenziosa e Veloce",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p11",
-        "feed_id": "p11",
-        "published_at": "2025-03-25T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:drivetrain-mechanics",
-      "properties": {
-        "label": "drivetrain mechanics",
-        "slug": "drivetrain-mechanics"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:maintenance",
-      "properties": {
-        "label": "maintenance",
-        "slug": "maintenance"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:risk-management",
-      "properties": {
-        "label": "risk management",
-        "slug": "risk-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:tire-pressure-importance",
-      "properties": {
-        "label": "tire pressure importance",
-        "slug": "tire-pressure-importance"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:maintenance-intervals",
-      "properties": {
-        "label": "maintenance intervals",
-        "slug": "maintenance-intervals"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:chain-wear-indicator",
-      "properties": {
-        "label": "chain wear indicator",
-        "slug": "chain-wear-indicator"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:contact-surface-cleaning",
-      "properties": {
-        "label": "contact surface cleaning",
-        "slug": "contact-surface-cleaning"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:transmission-mechanics",
-      "properties": {
-        "label": "transmission mechanics",
-        "slug": "transmission-mechanics"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:component-reliability",
-      "properties": {
-        "label": "component reliability",
-        "slug": "component-reliability"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:predictable-bike-feel",
-      "properties": {
-        "label": "predictable bike feel",
-        "slug": "predictable-bike-feel"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:spoke-wrench-workflow",
-      "properties": {
-        "label": "spoke wrench workflow",
-        "slug": "spoke-wrench-workflow"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:shimano-component-use",
-      "properties": {
-        "label": "shimano component use",
-        "slug": "shimano-component-use"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:giulia-ferrara",
-      "properties": {
-        "name": "Giulia Ferrara",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:luca-moretti",
-      "properties": {
-        "name": "Luca Moretti",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-ec0bf35da3719170",
   "content_type": "podcast_episode"
 }

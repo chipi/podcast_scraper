@@ -1,28 +1,168 @@
 {
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:synthetic-validation-corpus-v1",
+    "extracted_at": "2025-01-01T00:00:00",
+    "document_ref": "transcripts/p14_e01.txt",
+    "variant": "en"
+  },
+  "nodes": [
+    {
+      "id": "episode:ep-28614332add8c2ae",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Construir Trilhas Que Duram",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p14",
+        "feed_id": "p14",
+        "published_at": "2025-01-01T00:00:00"
+      }
+    },
+    {
+      "id": "topic:building-trail",
+      "type": "Topic",
+      "properties": {
+        "label": "trail building",
+        "slug": "trail-building"
+      }
+    },
+    {
+      "id": "topic:erosion-soil",
+      "type": "Topic",
+      "properties": {
+        "label": "soil erosion",
+        "slug": "soil-erosion"
+      }
+    },
+    {
+      "id": "topic:land-stewardship",
+      "type": "Topic",
+      "properties": {
+        "label": "land stewardship",
+        "slug": "land-stewardship"
+      }
+    },
+    {
+      "id": "topic:banking-cut",
+      "type": "Topic",
+      "properties": {
+        "label": "cut banking",
+        "slug": "cut-banking"
+      }
+    },
+    {
+      "id": "topic:design-drainage",
+      "type": "Topic",
+      "properties": {
+        "label": "drainage design",
+        "slug": "drainage-design"
+      }
+    },
+    {
+      "id": "topic:land-management",
+      "type": "Topic",
+      "properties": {
+        "label": "land management",
+        "slug": "land-management"
+      }
+    },
+    {
+      "id": "topic:built-hand-machine-vs",
+      "type": "Topic",
+      "properties": {
+        "label": "machine vs hand-built",
+        "slug": "machine-vs-hand-built"
+      }
+    },
+    {
+      "id": "topic:effect-order-second",
+      "type": "Topic",
+      "properties": {
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
+    },
+    {
+      "id": "topic:excavation-slope",
+      "type": "Topic",
+      "properties": {
+        "label": "slope excavation",
+        "slug": "slope-excavation"
+      }
+    },
+    {
+      "id": "topic:soil-structure",
+      "type": "Topic",
+      "properties": {
+        "label": "soil structure",
+        "slug": "soil-structure"
+      }
+    },
+    {
+      "id": "topic:structure-team",
+      "type": "Topic",
+      "properties": {
+        "label": "team structure",
+        "slug": "team-structure"
+      }
+    },
+    {
+      "id": "topic:management-territory",
+      "type": "Topic",
+      "properties": {
+        "label": "territory management",
+        "slug": "territory-management"
+      }
+    },
+    {
+      "id": "topic:impact-tooling",
+      "type": "Topic",
+      "properties": {
+        "label": "tooling impact",
+        "slug": "tooling-impact"
+      }
+    },
+    {
+      "id": "person:beatriz-antunes",
+      "type": "Person",
+      "properties": {
+        "name": "Beatriz Antunes",
+        "role": "host"
+      }
+    },
+    {
+      "id": "person:rafael-vasconcelos",
+      "type": "Person",
+      "properties": {
+        "name": "Rafael Vasconcelos",
+        "role": "guest"
+      }
+    }
+  ],
   "edges": [
     {
-      "from": "topic:trail-building",
-      "to": "episode:ep-28614332add8c2ae",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:soil-erosion",
-      "to": "episode:ep-28614332add8c2ae",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "topic:land-stewardship",
-      "to": "episode:ep-28614332add8c2ae",
-      "type": "MENTIONS"
-    },
-    {
       "type": "MENTIONS",
-      "from": "topic:cut-banking",
+      "from": "topic:building-trail",
       "to": "episode:ep-28614332add8c2ae"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:drainage-design",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-28614332add8c2ae"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:land-stewardship",
+      "to": "episode:ep-28614332add8c2ae"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:banking-cut",
+      "to": "episode:ep-28614332add8c2ae"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:design-drainage",
       "to": "episode:ep-28614332add8c2ae"
     },
     {
@@ -32,17 +172,17 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:machine-vs-hand-built",
+      "from": "topic:built-hand-machine-vs",
       "to": "episode:ep-28614332add8c2ae"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
       "to": "episode:ep-28614332add8c2ae"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:slope-excavation",
+      "from": "topic:excavation-slope",
       "to": "episode:ep-28614332add8c2ae"
     },
     {
@@ -52,170 +192,30 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:team-structure",
+      "from": "topic:structure-team",
       "to": "episode:ep-28614332add8c2ae"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:territory-management",
+      "from": "topic:management-territory",
       "to": "episode:ep-28614332add8c2ae"
     },
     {
       "type": "MENTIONS",
-      "from": "topic:tooling-impact",
+      "from": "topic:impact-tooling",
       "to": "episode:ep-28614332add8c2ae"
     },
     {
+      "type": "MENTIONS",
       "from": "person:beatriz-antunes",
-      "to": "episode:ep-28614332add8c2ae",
-      "type": "MENTIONS"
+      "to": "episode:ep-28614332add8c2ae"
     },
     {
+      "type": "MENTIONS",
       "from": "person:rafael-vasconcelos",
-      "to": "episode:ep-28614332add8c2ae",
-      "type": "MENTIONS"
+      "to": "episode:ep-28614332add8c2ae"
     }
   ],
-  "extraction": {
-    "extracted_at": "2025-01-01T00:00:00",
-    "model_version": "provider:synthetic-validation-corpus-v1",
-    "document_ref": "transcripts/p14_e01.txt",
-    "variant": "en"
-  },
-  "nodes": [
-    {
-      "id": "episode:ep-28614332add8c2ae",
-      "properties": {
-        "title": "Construir Trilhas Que Duram",
-        "content_type": "podcast_episode",
-        "source_id": "podcast:p14",
-        "feed_id": "p14",
-        "published_at": "2025-01-01T00:00:00"
-      },
-      "type": "ContentItem"
-    },
-    {
-      "id": "topic:trail-building",
-      "properties": {
-        "label": "trail building",
-        "slug": "trail-building"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:soil-erosion",
-      "properties": {
-        "label": "soil erosion",
-        "slug": "soil-erosion"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:land-stewardship",
-      "properties": {
-        "label": "land stewardship",
-        "slug": "land-stewardship"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:cut-banking",
-      "properties": {
-        "label": "cut banking",
-        "slug": "cut-banking"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:drainage-design",
-      "properties": {
-        "label": "drainage design",
-        "slug": "drainage-design"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:land-management",
-      "properties": {
-        "label": "land management",
-        "slug": "land-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:machine-vs-hand-built",
-      "properties": {
-        "label": "machine vs hand built",
-        "slug": "machine-vs-hand-built"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:second-order-effects",
-      "properties": {
-        "label": "second order effects",
-        "slug": "second-order-effects"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:slope-excavation",
-      "properties": {
-        "label": "slope excavation",
-        "slug": "slope-excavation"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:soil-structure",
-      "properties": {
-        "label": "soil structure",
-        "slug": "soil-structure"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:team-structure",
-      "properties": {
-        "label": "team structure",
-        "slug": "team-structure"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:territory-management",
-      "properties": {
-        "label": "territory management",
-        "slug": "territory-management"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "topic:tooling-impact",
-      "properties": {
-        "label": "tooling impact",
-        "slug": "tooling-impact"
-      },
-      "type": "Topic"
-    },
-    {
-      "id": "person:beatriz-antunes",
-      "properties": {
-        "name": "Beatriz Antunes",
-        "role": "host"
-      },
-      "type": "Person"
-    },
-    {
-      "id": "person:rafael-vasconcelos",
-      "properties": {
-        "name": "Rafael Vasconcelos",
-        "role": "guest"
-      },
-      "type": "Person"
-    }
-  ],
-  "schema_version": "3.0",
   "item_id": "ep-28614332add8c2ae",
   "content_type": "podcast_episode"
 }

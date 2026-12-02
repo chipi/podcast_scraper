@@ -27,7 +27,7 @@
       }
     },
     {
-      "id": "topic:oil-reserve-depletion",
+      "id": "topic:depletion-oil-reserve",
       "type": "Topic",
       "properties": {
         "label": "oil reserve depletion",
@@ -36,7 +36,7 @@
       }
     },
     {
-      "id": "topic:oil-futures-curve",
+      "id": "topic:curve-future-oil",
       "type": "Topic",
       "properties": {
         "label": "oil futures curve",
@@ -45,7 +45,7 @@
       }
     },
     {
-      "id": "topic:strait-of-hormuz-shipping",
+      "id": "topic:hormuz-shipping-strait",
       "type": "Topic",
       "properties": {
         "label": "strait of hormuz shipping",
@@ -54,7 +54,7 @@
       }
     },
     {
-      "id": "topic:oil-price-spike-scenarios",
+      "id": "topic:oil-price-scenario-spike",
       "type": "Topic",
       "properties": {
         "label": "oil price spike scenarios",
@@ -63,7 +63,7 @@
       }
     },
     {
-      "id": "topic:jet-fuel-supply-for-europe",
+      "id": "topic:europe-fuel-jet-supply",
       "type": "Topic",
       "properties": {
         "label": "jet fuel supply for europe",
@@ -72,7 +72,7 @@
       }
     },
     {
-      "id": "topic:barnacle-accumulation-on-tankers",
+      "id": "topic:accumulation-barnacle-tanker",
       "type": "Topic",
       "properties": {
         "label": "barnacle accumulation on tankers",
@@ -177,37 +177,37 @@
       "properties": {}
     },
     {
-      "from": "topic:oil-reserve-depletion",
+      "from": "topic:depletion-oil-reserve",
       "to": "episode:6a0f600080978431dab7fe13",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:oil-futures-curve",
+      "from": "topic:curve-future-oil",
       "to": "episode:6a0f600080978431dab7fe13",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:strait-of-hormuz-shipping",
+      "from": "topic:hormuz-shipping-strait",
       "to": "episode:6a0f600080978431dab7fe13",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:oil-price-spike-scenarios",
+      "from": "topic:oil-price-scenario-spike",
       "to": "episode:6a0f600080978431dab7fe13",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:jet-fuel-supply-for-europe",
+      "from": "topic:europe-fuel-jet-supply",
       "to": "episode:6a0f600080978431dab7fe13",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:barnacle-accumulation-on-tankers",
+      "from": "topic:accumulation-barnacle-tanker",
       "to": "episode:6a0f600080978431dab7fe13",
       "type": "MENTIONS",
       "properties": {}

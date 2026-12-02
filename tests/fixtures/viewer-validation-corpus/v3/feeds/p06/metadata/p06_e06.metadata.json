@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "edge cases",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:edge-cases"
+      "topic_id": "topic:cas-edge"
     },
     {
       "in_topic_cluster": false,
@@ -75,9 +75,9 @@
     "title": "The Drift \u2014 Episode 6 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:edge-cases",
+    "topic:cas-edge",
     "topic:code-switching",
-    "topic:business-markets"
+    "topic:business-market"
   ],
   "summary_bullets": [
     "# Edge Cases \u2014 Episode e06\n## Mixed Languages\nHost: Maya\nMaya: This is an edge-case fixture used for parser and processor robustness tests.",

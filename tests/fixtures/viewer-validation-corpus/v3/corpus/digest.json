@@ -8,13 +8,13 @@
           "in_topic_cluster": false,
           "label": "trail building",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:trail-building"
+          "topic_id": "topic:building-trail"
         },
         {
           "in_topic_cluster": false,
           "label": "soil erosion",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:soil-erosion"
+          "topic_id": "topic:erosion-soil"
         }
       ],
       "duration_seconds": 1800,
@@ -33,12 +33,12 @@
       "metadata_relative_path": "feeds/p01/metadata/p01_e01.metadata.json",
       "publish_date": "2026-09-24",
       "summary_bullet_graph_topic_ids": [
-        "topic:trail-building",
-        "topic:soil-erosion",
+        "topic:building-trail",
+        "topic:erosion-soil",
         "topic:land-stewardship",
-        "topic:outdoor-activities",
+        "topic:activity-outdoor",
         "topic:gear",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "Today we're talking about trail building, and I'm joined by Liam Verbeek, trail builder for the Cascadia Alliance.",
@@ -68,7 +68,7 @@
           "in_topic_cluster": false,
           "label": "soil erosion",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:soil-erosion"
+          "topic_id": "topic:erosion-soil"
         }
       ],
       "duration_seconds": 1800,
@@ -88,9 +88,9 @@
       "publish_date": "2026-09-22",
       "summary_bullet_graph_topic_ids": [
         "topic:enduro-racing",
-        "topic:soil-erosion",
-        "topic:risk-management",
-        "topic:outdoor-activities",
+        "topic:erosion-soil",
+        "topic:management-risk",
+        "topic:activity-outdoor",
         "topic:gear",
         "topic:technology"
       ],
@@ -116,7 +116,7 @@
           "in_topic_cluster": false,
           "label": "drivetrain mechanics",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:drivetrain-mechanics"
+          "topic_id": "topic:drivetrain-mechanic"
         },
         {
           "in_topic_cluster": false,
@@ -141,12 +141,12 @@
       "metadata_relative_path": "feeds/p01/metadata/p01_e03.metadata.json",
       "publish_date": "2026-09-20",
       "summary_bullet_graph_topic_ids": [
-        "topic:drivetrain-mechanics",
+        "topic:drivetrain-mechanic",
         "topic:maintenance",
-        "topic:risk-management",
-        "topic:outdoor-activities",
+        "topic:management-risk",
+        "topic:activity-outdoor",
         "topic:gear",
-        "topic:business-markets"
+        "topic:business-market"
       ],
       "summary_bullets_preview": [
         "Today we're talking about drivetrain mechanics, and I'm joined by Noah Bryer, mechanic at Spoke & Wrench.",
@@ -170,13 +170,13 @@
           "in_topic_cluster": false,
           "label": "risk management",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:risk-management"
+          "topic_id": "topic:management-risk"
         },
         {
           "in_topic_cluster": false,
           "label": "systems thinking",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:systems-thinking"
+          "topic_id": "topic:system-thinking"
         }
       ],
       "duration_seconds": 1800,
@@ -195,12 +195,12 @@
       "metadata_relative_path": "feeds/p01/metadata/p01_e04.metadata.json",
       "publish_date": "2026-09-24",
       "summary_bullet_graph_topic_ids": [
-        "topic:risk-management",
-        "topic:systems-thinking",
+        "topic:management-risk",
+        "topic:system-thinking",
         "topic:enduro-racing",
-        "topic:outdoor-activities",
+        "topic:activity-outdoor",
         "topic:gear",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "# Singletrack Sessions \u2014 Episode\n## The Risk You Didn't Name\nHost: Maya\nGuest: Sophie Laurent\n#fixture-v3: voice=en-US host_voice=en-US\nMaya: Welcome back to Singletrack Sessions.",
@@ -224,7 +224,7 @@
           "in_topic_cluster": false,
           "label": "on call rotation",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:on-call-rotation"
+          "topic_id": "topic:call-rotation"
         },
         {
           "in_topic_cluster": false,
@@ -249,12 +249,12 @@
       "metadata_relative_path": "feeds/p02/metadata/p02_e01.metadata.json",
       "publish_date": "2026-09-23",
       "summary_bullet_graph_topic_ids": [
-        "topic:on-call-rotation",
+        "topic:call-rotation",
         "topic:reliability",
         "topic:incident-response",
-        "topic:systems-thinking",
+        "topic:system-thinking",
         "topic:technology",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "Today we're talking about on call rotation, and I'm joined by Priya Nair, principal SRE at a payments platform.",
@@ -641,7 +641,7 @@
       "topic_id": "t-environment"
     },
     {
-      "graph_topic_id": "topic:outdoor-activities",
+      "graph_topic_id": "topic:activity-outdoor",
       "hits": [
         {
           "episode_id": "5b39965f-22a2-54c9-9c42-e7a19d8da2da",

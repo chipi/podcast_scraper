@@ -2,7 +2,12 @@
   "edges": [
     {
       "from": "insight:1e5909a394b87507",
-      "to": "topic:long-form",
+      "to": "topic:effect-order-second",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:1e5909a394b87507",
+      "to": "topic:form-long",
       "type": "ABOUT"
     },
     {
@@ -37,7 +42,7 @@
     },
     {
       "from": "episode:ep-a89e6a42509c9af0",
-      "to": "topic:long-form",
+      "to": "topic:form-long",
       "type": "MENTIONS"
     },
     {
@@ -115,7 +120,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form"
       },
@@ -218,6 +223,13 @@
         "transcript_ref": "transcripts/p06_e01.txt"
       },
       "type": "Quote"
+    },
+    {
+      "id": "topic:effect-order-second",
+      "properties": {
+        "label": "second-order effects"
+      },
+      "type": "Topic"
     }
   ],
   "prompt_version": "n/a",

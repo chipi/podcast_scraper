@@ -164,7 +164,7 @@ def test_the_fixture_items_list_their_kg_nodes_and_author() -> None:
     kg = item_kg(_FIXTURE / "v3", risk["metadata_relative_path"])
     assert kg["kg_relative_path"].endswith("risk-desks.kg.json")
     by_id = {n["id"]: n for n in kg["kg_nodes"]}
-    assert by_id["topic:risk-management"]["label"] == "Risk Management"
+    assert by_id["topic:management-risk"]["label"] == "Risk Management"
     assert by_id["person:ana-example"]["role"] == "author"
     assert "role" not in by_id["person:skanda-amarnath"]
     assert by_id["org:daily-example"]["type"] == "Organization"

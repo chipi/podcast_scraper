@@ -141,3 +141,45 @@ def test_graph_events_admin_summary_sessions_and_timeline(tmp_path: Path) -> Non
         "graph_rail_nav",
         "graph_redraw",
     ]
+
+
+def test_a_session_stored_with_an_old_topic_id_replays_under_its_canonical(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CADR-003 decision 6: once the corpus is served from rows, the replay route resolves each
+    stored node id through ``entities.canonical_id``; before it, the events read as stored."""
+    from podcast_scraper.server.routes import app_graph_events as route
+
+    asked: list[list[str]] = []
+
+    def canonical(ids: list[str]) -> dict[str, str]:
+        asked.append(sorted(ids))
+        return {"topic:ai-in-education": "topic:ai-education"}
+
+    monkeypatch.setattr(route, "_canonical_ids", canonical)
+    client = _admin_client(tmp_path)
+    client.post(
+        "/api/app/graph-events",
+        json={
+            "events": [
+                {
+                    "action": "graph_recenter",
+                    "target_id": "topic:ai-in-education",
+                    "session_id": "s9",
+                    "ts": 1,
+                },
+                {"action": "graph_rail_nav", "to_id": "person:b", "session_id": "s9", "ts": 2},
+            ]
+        },
+    )
+
+    monkeypatch.delenv("PODCAST_CORPUS_SERVED_FROM_ROWS", raising=False)
+    before = client.get("/api/app/graph-events/session/s9").json()["events"]
+    assert before[0]["target_id"] == "topic:ai-in-education" and asked == []
+
+    monkeypatch.setenv("PODCAST_CORPUS_SERVED_FROM_ROWS", "1")
+    after = client.get("/api/app/graph-events/session/s9").json()["events"]
+    assert [after[0]["target_id"], after[1]["to_id"]] == ["topic:ai-education", "person:b"]
+    assert asked == [["person:b", "topic:ai-in-education"]]
+    stored = app_graph_telemetry.read_all_events(tmp_path / "appdata")
+    assert {e.get("target_id") for e in stored} >= {"topic:ai-in-education"}

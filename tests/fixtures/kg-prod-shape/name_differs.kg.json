@@ -27,7 +27,7 @@
       }
     },
     {
-      "id": "topic:beef-supply-chain",
+      "id": "topic:beef-chain-supply",
       "type": "Topic",
       "properties": {
         "label": "beef supply chain",
@@ -36,7 +36,7 @@
       }
     },
     {
-      "id": "topic:cattle-herd-contraction",
+      "id": "topic:cattle-contraction-herd",
       "type": "Topic",
       "properties": {
         "label": "cattle herd contraction",
@@ -45,7 +45,7 @@
       }
     },
     {
-      "id": "topic:rancher-profit-margins",
+      "id": "topic:margin-profit-rancher",
       "type": "Topic",
       "properties": {
         "label": "rancher profit margins",
@@ -54,7 +54,7 @@
       }
     },
     {
-      "id": "topic:meatpacker-losses",
+      "id": "topic:loss-meatpacker",
       "type": "Topic",
       "properties": {
         "label": "meatpacker losses",
@@ -63,7 +63,7 @@
       }
     },
     {
-      "id": "topic:beef-price-inflation",
+      "id": "topic:beef-inflation-price",
       "type": "Topic",
       "properties": {
         "label": "beef price inflation",
@@ -72,7 +72,7 @@
       }
     },
     {
-      "id": "topic:cattle-auction-dynamics",
+      "id": "topic:auction-cattle-dynamic",
       "type": "Topic",
       "properties": {
         "label": "cattle auction dynamics",
@@ -81,7 +81,7 @@
       }
     },
     {
-      "id": "topic:drought-impact-on-ranching",
+      "id": "topic:drought-impact-ranching",
       "type": "Topic",
       "properties": {
         "label": "drought impact on ranching",
@@ -99,7 +99,7 @@
       }
     },
     {
-      "id": "topic:screwworm-parasite-threat",
+      "id": "topic:parasite-screwworm-threat",
       "type": "Topic",
       "properties": {
         "label": "screwworm parasite threat",
@@ -108,7 +108,7 @@
       }
     },
     {
-      "id": "topic:consumer-beef-demand",
+      "id": "topic:beef-consumer-demand",
       "type": "Topic",
       "properties": {
         "label": "consumer beef demand",
@@ -205,43 +205,43 @@
       "properties": {}
     },
     {
-      "from": "topic:beef-supply-chain",
+      "from": "topic:beef-chain-supply",
       "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:cattle-herd-contraction",
+      "from": "topic:cattle-contraction-herd",
       "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:rancher-profit-margins",
+      "from": "topic:margin-profit-rancher",
       "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:meatpacker-losses",
+      "from": "topic:loss-meatpacker",
       "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:beef-price-inflation",
+      "from": "topic:beef-inflation-price",
       "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:cattle-auction-dynamics",
+      "from": "topic:auction-cattle-dynamic",
       "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:drought-impact-on-ranching",
+      "from": "topic:drought-impact-ranching",
       "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
       "type": "MENTIONS",
       "properties": {}
@@ -253,13 +253,13 @@
       "properties": {}
     },
     {
-      "from": "topic:screwworm-parasite-threat",
+      "from": "topic:parasite-screwworm-threat",
       "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "topic:consumer-beef-demand",
+      "from": "topic:beef-consumer-demand",
       "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
       "type": "MENTIONS",
       "properties": {}

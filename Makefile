@@ -45,8 +45,8 @@ INDEX_FIXTURE_CORPUS = \
 	DBDIR=$$(mktemp -d "$${TMPDIR:-/tmp}/podcast-index-db.XXXXXX"); \
 	trap 'rm -rf "$$DBDIR"' EXIT; \
 	PODCAST_DEV_DB_DIR="$$DBDIR" PODCAST_DEV_DB_FIXTURES=0 $(DEV_DB_RUN) sh -c \
-		'"$$0" -m podcast_scraper.cli db import-corpus --root "$$1" && \
-		PODCAST_DATABASE_PIPELINE_RW_URL="$$PODCAST_DATABASE_URL" \
+		'export PODCAST_DATABASE_PIPELINE_RW_URL="$$PODCAST_DATABASE_URL"; \
+		"$$0" -m podcast_scraper.cli db import-corpus --root "$$1" && \
 		"$$0" -m podcast_scraper.cli index-two-tier --output-dir "$$1"' "$(PYTHON)" "$(1)"
 
 # Fixture version: resolved from tests/fixtures/FIXTURES_VERSION (single source of truth).
