@@ -42,6 +42,11 @@ _NO_DATABASE = "set PODCAST_TEST_DATABASE_URL (make test-db-up)"
 _NAMESPACES = ("app_catalog_rows", "app_slug_index")
 #: The API's own catalog functions, while :func:`corpus_rows_patch` replaces them.
 _REAL: dict[str, Any] = {}
+#: Open :func:`corpus_rows_settled` blocks: while any is, the harness's catalog functions call the
+#: API's own. A flag, not a swap of the module attributes: a test's ``monkeypatch.setattr`` inside
+#: the block then records the harness's function and restores it (a swap made it restore the API's,
+#: and the worker imported nothing on a read for the rest of its session, test_harness_settled).
+_SETTLED = [0]
 
 
 #: Rows ``import_corpus`` never writes; a test's own job and lease rows outlive a re-import.
@@ -137,11 +142,13 @@ def corpus_rows_patch() -> Iterator[None]:
     def key(root: Path) -> str:
         # ``cached_catalog`` evaluates its key before its token: importing here, the token it
         # stores the rows under is the one after the import, so the next read is a hit.
-        ensure(root)
+        if not _SETTLED[0]:
+            ensure(root)
         return key_of(root)
 
     def rows(root: Path) -> list:
-        ensure(root)
+        if not _SETTLED[0]:
+            ensure(root)
         return read(root)
 
     hydrate = corpus_search._enrich_lift_and_slice
@@ -169,7 +176,11 @@ def corpus_rows_patch() -> Iterator[None]:
     real_build = two_tier_rows.build_index_from_corpus_rows
     index_rows.__wrapped__ = real_build  # type: ignore[attr-defined]
 
+    real_token = catalog_cache.catalog_token
+
     def current_token() -> float:
+        if _SETTLED[0]:
+            return real_token()
         connect()
         request = _REQUEST_ROOT.get()
         if request is not None and request["root"].is_dir():
@@ -216,15 +227,12 @@ def corpus_rows_settled() -> Iterator[None]:
 
     if not _REAL:
         raise RuntimeError("corpus_rows_settled needs corpus_rows_patch active")
-    patched = {name: getattr(catalog_cache, name) for name in _REAL}
-    for name, real in _REAL.items():
-        setattr(catalog_cache, name, real)
     catalog_cache._held_token._held = None
+    _SETTLED[0] += 1
     try:
         yield
     finally:
-        for name, value in patched.items():
-            setattr(catalog_cache, name, value)
+        _SETTLED[0] -= 1
 
 
 def corpus_rows_fixture() -> Iterator[None]:
