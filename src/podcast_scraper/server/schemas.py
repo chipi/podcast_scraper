@@ -3310,7 +3310,9 @@ class ArtifactItem(BaseModel):
     name: str = Field(description="File name (basename).")
     relative_path: str = Field(description="Path relative to the listed corpus root (POSIX).")
     kind: Literal["gi", "kg", "bridge"] = Field(description="Artifact kind.")
-    size_bytes: int = Field(ge=0, description="File size in bytes.")
+    size_bytes: int = Field(
+        ge=0, description="File size in bytes; 0 served from rows, where there is no file."
+    )
     mtime_utc: str = Field(
         description="Last modification time (UTC ISO-8601 with Z suffix).",
     )

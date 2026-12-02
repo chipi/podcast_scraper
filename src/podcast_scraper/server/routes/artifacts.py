@@ -90,9 +90,9 @@ def list_artifacts(
 
 def _list_artifacts(base: Path) -> ArtifactListResponse:
     if corpus_served_from_rows():
-        from podcast_scraper.server.rows_artifacts import kg_listing
+        from podcast_scraper.server.rows_artifacts import listing
 
-        listed = sorted(kg_listing(base), key=lambda x: (x.relative_path, x.kind))
+        listed = sorted(listing(base), key=lambda x: (x.relative_path, x.kind))
         return ArtifactListResponse(path=str(base), artifacts=listed, hints=[])
     # One walk for every kind, then the membership filter BEFORE any per-file work, so a
     # superseded copy never costs a publish date (2026-10-15: a date for each of 9,531 files).
@@ -140,10 +140,9 @@ def get_artifact(
     base = resolve_corpus_path_param(path, anchor)
     target = _safe_artifact_target(base, artifact_path)
     if corpus_served_from_rows():
-        from podcast_scraper.server.rows_artifacts import kg_artifact
+        from podcast_scraper.server.rows_artifacts import artifact
 
-        rel = target.relative_to(base.resolve()).as_posix()
-        data = kg_artifact(base, rel) if rel.endswith(".kg.json") else None
+        data = artifact(base, target.relative_to(base.resolve()).as_posix())
         if data is None:
             raise HTTPException(status_code=404, detail="Artifact not found.")
         return JSONResponse(content=data)
