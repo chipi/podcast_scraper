@@ -712,7 +712,9 @@ jobs:
     name: Intents' by-key cap at 2 (served, search, db)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    needs: [detect-changes, test-unit]
+    # The search sets embed with the preloaded models (the ml-models artifact), as
+    # test-integration-fast does; without them they fail reaching huggingface.co.
+    needs: [detect-changes, preload-ml-models, test-unit]
     if: needs.detect-changes.outputs.python == 'true'
     services:
       postgres:
@@ -730,14 +732,46 @@ jobs:
     env:
       PODCAST_TEST_DATABASE_URL: postgresql://podcast:podcast@127.0.0.1:5432/postgres
       PODCAST_TEST_INTENT_CAP: "2"
+      HF_HOME: /home/runner/.cache/huggingface
+      HF_HUB_CACHE: /home/runner/.cache/huggingface/hub
     steps:
     - uses: actions/checkout@v7
+    - name: Free disk space
+      run: |
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /home/linuxbrew/.linuxbrew
+        docker image prune -af || true
+        sudo apt-get clean
+        sudo rm -rf /var/lib/apt/lists/*
+        df -h
     - name: Set up Python
       uses: actions/setup-python@v7
       with:
         python-version-file: .python-version
         cache: "pip"
         cache-dependency-path: pyproject.toml
+    - name: Download ML models from preload job
+      uses: actions/download-artifact@v8
+      with:
+        name: ml-models
+        path: /home/runner/ml-models
+    - name: Unpack ML models (the tar keeps the Hugging Face cache's symlinks)
+      run: |
+        mkdir -p /home/runner/.cache
+        tar -C /home/runner/.cache -xf /home/runner/ml-models/ml-models.tar
+        rm -rf /home/runner/ml-models
+    - name: Validate ML model cache
+      id: validate-cache
+      run: |
+        if python scripts/cache/verify_required_models.py; then
+          echo "models_complete=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "models_complete=false" >> "$GITHUB_OUTPUT"
+          exit 1
+        fi
+    - name: Set ML_MODELS_VALIDATED (only if cache validated)
+      if: steps.validate-cache.outputs.models_complete == 'true'
+      run: |
+        echo "ML_MODELS_VALIDATED=true" >> "$GITHUB_ENV"
     - name: Install dev and search dependencies
       run: |
         python -m pip install --upgrade pip
