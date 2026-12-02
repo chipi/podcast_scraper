@@ -1099,9 +1099,9 @@ def test_a_seed_taken_in_a_groupings_publish_that_fails_is_pending_again(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Database, 2026-12-02: the storyline run takes its seed in the groupings publish's
-    transaction, so a publish that raises leaves the seed pending and a failed nightly never
-    consumes one."""
+    """Database, 2026-12-02: a publish carrying ``seed_id`` takes the seed in its own
+    transaction, so a publish that raises for another reason (here :class:`EmptiedKind`) leaves the
+    seed pending and a failed nightly never consumes one."""
     from podcast_scraper.db import cluster_seeds
     from podcast_scraper.db.importers.corpus_groupings import (
         EmptiedKind,
@@ -1116,9 +1116,10 @@ def test_a_seed_taken_in_a_groupings_publish_that_fails_is_pending_again(
             assert cluster_seeds.write_seed(db, "s-1", {"next_id": 7})
         with pytest.raises(EmptiedKind):
             with engine.begin() as db:
-                assert cluster_seeds.take_pending_seed(db, None) is not None
                 publish_groupings(
-                    db, Groupings(payloads={_THEMES: {"clusters": []}}), carry_over=True
+                    db,
+                    Groupings(payloads={_THEMES: {"clusters": []}}, seed_id="s-1"),
+                    carry_over=True,
                 )
         with engine.connect() as db:
             assert db.execute(

@@ -115,6 +115,8 @@ class GroupingsWritten:
     refused: list[tuple[str, str]] = field(default_factory=list)
     carried: collections.Counter[str] = field(default_factory=collections.Counter)
     seeds: int = 0
+    #: The seed :func:`publish_groupings` took for the build (``Groupings.seed_id``), or None.
+    seed_taken: Optional[str] = None
 
 
 @dataclass
@@ -123,11 +125,14 @@ class Groupings:
     :data:`STORYLINES` and :data:`INSIGHT_CLUSTERS` (each the parsed file, a bare document or an
     enricher envelope), ``history`` by the :data:`HISTORY` files, each its parsed lines in order.
     A ``None`` line is passed over (a blank or unreadable line of a file, so a line's position is
-    its line number). ``refused`` is what reading them refused (:func:`read_groupings`)."""
+    its line number). ``refused`` is what reading them refused (:func:`read_groupings`).
+    ``seed_id`` is the registry seed the storyline run took into its registry
+    (``cluster_seeds.pending_seed``), which the publish takes for its build."""
 
     payloads: Mapping[str, Any] = field(default_factory=dict)
     history: Mapping[str, Sequence[Any]] = field(default_factory=dict)
     refused: list[tuple[str, str]] = field(default_factory=list)
+    seed_id: Optional[str] = None
 
 
 def read_groupings(corpus_root: Path) -> Groupings:
@@ -734,13 +739,22 @@ def publish_groupings(
     (:func:`_carry`) rather than left empty, and a document that holds no group of a kind the
     published build has raises :class:`EmptiedKind` unless the kind is in ``allow_empty_kinds``
     (no nightly caller passes it). On files every document is read, so a missing file still means
-    no group of its kind."""
+    no group of its kind.
+
+    With ``groupings.seed_id`` set and a build written, the seed is taken for the build in the
+    same transaction (``cluster_seeds.take_seed``): one not pending raises
+    ``cluster_seeds.SeedNotPending``, and any raise leaves the seed pending."""
     written = GroupingsWritten(refused=list(groupings.refused))
     _write_build(conn, groupings, written, "built")
     if carry_over:
         _refuse_emptied(conn, written, allow_empty_kinds)
         _carry(conn, written)
     if written.build_id is not None:
+        if groupings.seed_id is not None:
+            from podcast_scraper.db.cluster_seeds import take_seed
+
+            take_seed(conn, groupings.seed_id, written.build_id)
+            written.seed_taken = groupings.seed_id
         builds = cluster_builds.c
         conn.execute(
             update(cluster_builds).where(builds.state == "published").values(state="retired")

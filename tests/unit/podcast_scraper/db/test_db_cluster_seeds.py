@@ -17,6 +17,7 @@ from podcast_scraper.db.importers.corpus_groupings import (
     publish_groupings,
     STORYLINES,
 )
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("conn")
@@ -65,16 +66,21 @@ def test_a_seed_is_written_pending_taken_once_oldest_first_and_withdrawn_only_wh
         ("s-1", {"next_id": 1}, False, False, False),
         ("s-2", {"next_id": 2}, False, False, False),
     ]
+    assert cluster_seeds.pending_seed(conn) == {"seed_id": "s-1", "registry": {"next_id": 1}}
     build = _build(conn)
-    assert cluster_seeds.take_pending_seed(conn, build) == {
-        "seed_id": "s-1",
-        "registry": {"next_id": 1},
-    }
+    cluster_seeds.take_seed(conn, "s-1", build)
+    with pytest.raises(cluster_seeds.SeedNotPending, match="s-1"):
+        cluster_seeds.take_seed(conn, "s-1", build)
+    assert cluster_seeds.pending_seed(conn) == {"seed_id": "s-2", "registry": {"next_id": 2}}
     assert not cluster_seeds.withdraw_seed(conn, "s-1")
     assert cluster_seeds.withdraw_seed(conn, "s-2")
     assert not cluster_seeds.withdraw_seed(conn, "s-2")
     assert not cluster_seeds.withdraw_seed(conn, "s-unknown")
-    assert cluster_seeds.take_pending_seed(conn, build) is None
+    with pytest.raises(cluster_seeds.SeedNotPending, match="s-2"):
+        cluster_seeds.take_seed(conn, "s-2", build)
+    with pytest.raises(cluster_seeds.SeedNotPending, match="s-unknown"):
+        cluster_seeds.take_seed(conn, "s-unknown", build)
+    assert cluster_seeds.pending_seed(conn) is None
     assert _rows(conn) == [
         ("s-1", {"next_id": 1}, True, True, False),
         ("s-2", {"next_id": 2}, False, False, True),
@@ -84,7 +90,7 @@ def test_a_seed_is_written_pending_taken_once_oldest_first_and_withdrawn_only_wh
 def test_a_taken_seed_stays_taken_after_its_build_is_pruned(conn: Connection) -> None:  # noqa: F811
     cluster_seeds.write_seed(conn, "s-1", {"next_id": 1})
     build = _build(conn)
-    assert cluster_seeds.take_pending_seed(conn, build) is not None
+    cluster_seeds.take_seed(conn, "s-1", build)
     _build(conn)
     _build(conn)
     assert (
@@ -94,7 +100,7 @@ def test_a_taken_seed_stays_taken_after_its_build_is_pruned(conn: Connection) ->
         == 0
     )
     assert _rows(conn) == [("s-1", {"next_id": 1}, False, True, False)]
-    assert cluster_seeds.take_pending_seed(conn, None) is None
+    assert cluster_seeds.pending_seed(conn) is None
 
 
 def _corpus(root: Path, seeded_from: Any, seed: Any) -> None:
@@ -133,3 +139,71 @@ def test_import_corpus_imports_a_pending_seed_file_once(
     assert _rows(conn) == want
     assert import_groupings(conn, tmp_path).seeds == 0
     assert _rows(conn) == want
+
+
+def test_a_publish_carrying_a_seed_id_takes_that_seed_for_its_build(
+    conn: Connection,  # noqa: F811
+) -> None:
+    cluster_seeds.write_seed(conn, "s-1", {"next_id": 7})
+    written = publish_groupings(
+        conn, Groupings(payloads={STORYLINES: _storylines("s-1")}, seed_id="s-1")
+    )
+    assert written.seed_taken == "s-1"
+    assert (
+        conn.execute(
+            text("SELECT taken_build_id FROM corpus.cluster_registry_seeds WHERE seed_id = 's-1'")
+        ).scalar_one()
+        == written.build_id
+    )
+    assert (
+        publish_groupings(conn, Groupings(payloads={STORYLINES: _storylines()})).seed_taken is None
+    )
+
+
+@pytest.mark.parametrize("state", ["taken", "withdrawn", "unknown"])
+def test_a_publish_carrying_a_seed_that_is_not_pending_raises_and_publishes_nothing(
+    conn: Connection, state: str  # noqa: F811
+) -> None:
+    cluster_seeds.write_seed(conn, "s-1", {"next_id": 7})
+    if state == "taken":
+        cluster_seeds.take_seed(conn, "s-1", _build(conn))
+    elif state == "withdrawn":
+        cluster_seeds.withdraw_seed(conn, "s-1")
+    seed = "s-9" if state == "unknown" else "s-1"
+    before = conn.execute(
+        text("SELECT build_id, state FROM corpus.cluster_builds ORDER BY build_id")
+    ).all()
+    seeds = _rows(conn)
+    with pytest.raises(cluster_seeds.SeedNotPending, match=seed):
+        with conn.begin_nested():
+            publish_groupings(
+                conn, Groupings(payloads={STORYLINES: _storylines(seed)}, seed_id=seed)
+            )
+    assert (
+        conn.execute(
+            text("SELECT build_id, state FROM corpus.cluster_builds ORDER BY build_id")
+        ).all()
+        == before
+    )
+    assert _rows(conn) == seeds
+
+
+def test_reading_the_pending_seed_takes_no_lock(pipeline_db: None, url: str) -> None:  # noqa: F811
+    """Common reads the pending seed, runs the storyline step, then publishes taking it: the read
+    must not hold the row, or a second run's take would wait on the first's transaction."""
+    from sqlalchemy import create_engine
+
+    from podcast_scraper.db.settings import normalize_url
+
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.begin() as db:
+            cluster_seeds.write_seed(db, "s-1", {"next_id": 7})
+        with engine.connect() as reader, engine.connect() as taker:
+            with reader.begin():
+                assert cluster_seeds.pending_seed(reader) is not None
+                with taker.begin():
+                    taker.execute(text("SET LOCAL lock_timeout = '1s'"))
+                    cluster_seeds.take_seed(taker, "s-1", None)
+    finally:
+        engine.dispose()
