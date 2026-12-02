@@ -124,9 +124,14 @@ def test_the_cap_keeps_the_newest_items_and_says_more_exist(rows: Path) -> None:
     assert widest in capped._nodes and set(capped._nodes) < set(full._nodes)
 
 
-def test_a_scoped_build_is_seven_statements_however_many_items(rows: Path) -> None:
+def test_a_scoped_build_is_seven_statements_however_many_items(
+    rows: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from tests._corpus_rows import corpus_rows_settled
+    from tests._small_intent_cap import at_the_real_cap
 
+    # The statements counted are chunks of the real cap, which PODCAST_TEST_INTENT_CAP lowers.
+    at_the_real_cap(monkeypatch)
     whole = _whole(rows)
     topics = _subjects(whole, "topic")
     sizes = {}

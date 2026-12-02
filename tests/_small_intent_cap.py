@@ -62,6 +62,7 @@ def small_intent_cap_fixture(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
             raise ValueError(f"{len(found)} {what} is more than {cap}")
         return found
 
+    keys.real = (intents._keys, real_cap)  # type: ignore[attr-defined]
     monkeypatch.setattr(intents, "MAX_KEYS", limit)
     monkeypatch.setattr(intents, "_keys", keys)
     yield
@@ -70,3 +71,14 @@ def small_intent_cap_fixture(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
             f"{ENV}={limit}: a src caller passed an intent more keys than one call takes: "
             + ", ".join(raised)
         )
+
+
+def at_the_real_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Undo the small cap for one test: a test counting statements counts chunks of the real cap,
+    and src callers then pass up to it."""
+    from podcast_scraper.db import intents
+
+    real = getattr(intents._keys, "real", None)
+    if real is not None:
+        monkeypatch.setattr(intents, "_keys", real[0])
+        monkeypatch.setattr(intents, "MAX_KEYS", real[1])
