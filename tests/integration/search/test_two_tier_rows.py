@@ -882,3 +882,86 @@ def test_the_build_stores_the_interest_index_the_file_build_writes_by_canonical_
     assert _revision(engine) == before + 1
     _build(engine, root, lance, _Embed())
     assert _revision(engine) == before + 1
+
+
+def test_a_topic_0066_re_ids_moves_its_index_rows_and_interest_key_with_no_new_embedding(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """CADR-003 decision 11 step 3 and decision 13.3. 0066 leaves the old KG id as an alias row of
+    the new topic and copies each ``<item>#topic:<old>`` vector to ``<item>#topic:<new>`` (insert
+    only, database's ruling). The next rows build then names the topic by its new id in the index
+    and in ``corpus_meta.interest_index``, embeds nothing, and its sweep drops the old keys."""
+    from tests.unit.podcast_scraper.search.test_rows_source import _kg
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    old = {"id": "topic:trails-old", "type": "Topic", "properties": {"label": "Trails"}}
+    for n in (1, 2):
+        _write(
+            root,
+            f"000{n} - Episode {n}",
+            _full_doc(episode_id=f"ep-{n}", guid=f"guid-{n}", title=f"Episode {n}"),
+            body=_transcript(),
+            kg=_kg(f"ep-{n}", [old]),
+        )
+    with engine.begin() as c:
+        import_corpus(c, root, registry=_REGISTRY)
+    _build(engine, root, lance, _Embed())
+    old_keys = {k for k in _vectors(engine) if k[1].endswith("#topic:trails-old")}
+    assert old_keys == {
+        ("kg_topic", "ep-1#topic:trails-old"),
+        ("kg_topic", "ep-2#topic:trails-old"),
+    }
+    assert "topic:trails-old" in (_interest(engine) or {})
+
+    with engine.begin() as c:
+        row = c.execute(select(entities).where(entities.c.natural_id == "topic:trails-old")).one()
+        new_id = c.execute(
+            insert(entities)
+            .values(
+                natural_id="topic:trails",
+                type="topic",
+                label=row.label,
+                normalized_label=row.normalized_label,
+                canonical_id=0,
+            )
+            .returning(entities.c.entity_id)
+        ).scalar_one()
+        c.execute(
+            update(entities).where(entities.c.entity_id == new_id).values(canonical_id=new_id)
+        )
+        c.execute(
+            update(entities)
+            .where(entities.c.entity_id == row.entity_id)
+            .values(canonical_id=new_id)
+        )
+        for kind, object_id in old_keys:
+            stored = c.execute(
+                select(embeddings).where(
+                    embeddings.c.kind == kind, embeddings.c.object_id == object_id
+                )
+            ).one()
+            c.execute(
+                insert(embeddings).values(
+                    kind=kind,
+                    object_id=object_id.replace("#topic:trails-old", "#topic:trails"),
+                    model=stored.model,
+                    text_hash=stored.text_hash,
+                    dims=stored.dims,
+                    vector=stored.vector,
+                )
+            )
+
+    embed = _Embed()
+    _build(engine, root, lance, embed)
+    assert embed.texts == []
+    for ep in ("ep-1", "ep-2"):
+        aux = _ids(lance, "aux", ep)
+        assert any(i.endswith(":topic:trails") for i in aux), aux
+        assert not any("topic:trails-old" in i for i in aux), aux
+    assert not any(k[1].endswith("#topic:trails-old") for k in _vectors(engine))
+    assert {("kg_topic", "ep-1#topic:trails"), ("kg_topic", "ep-2#topic:trails")} <= _vectors(
+        engine
+    )
+    interest = _interest(engine)
+    assert "topic:trails" in interest and "topic:trails-old" not in interest
+    assert len(interest["topic:trails"]) == 2
