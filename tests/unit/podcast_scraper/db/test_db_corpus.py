@@ -28,7 +28,7 @@ from podcast_scraper.db import init_engines, migrate, reset_engines, rw_engine
 from podcast_scraper.db.cli_handlers import parse_db_argv, run_db_cli
 from podcast_scraper.db.corpus_writer import CHANGE_KINDS, DOCUMENT_CHANGE_KINDS, WITHDRAW
 from podcast_scraper.db.engines import corpus_ro_engine, DatabaseNotReady, init_corpus_engine
-from podcast_scraper.db.schema import corpus_metadata
+from podcast_scraper.db.schema import corpus_metadata, DECIDED_DISPLAY, identity_clusters
 from podcast_scraper.db.settings import CorpusSettings, DatabaseSettings, normalize_url
 from tests._database import captured_statements, worker_database_url
 from tests.unit.podcast_scraper.db.test_db_migrate import _shape, REPO
@@ -141,7 +141,7 @@ INDEXES = {
     "search_chunks_speakers_idx",
     "embeddings_model_idx",
     "insights_item_rank_idx",
-    "evidence_item_idx",
+    "identity_clusters_decided_idx",
     "evidence_document_idx",
     "insights_document_idx",
     "insight_attribution_item_idx",
@@ -2001,13 +2001,43 @@ def test_the_edge_tables_vacuum_and_analyse_at_crfc_005s_scale_factors(conn: Con
         "insight_attribution",
         "item_entities",
         "evidence",
+        # corpus_0033: the tables an item's re-import rewrites (database's review M2).
+        "insights",
+        "search_chunks",
+        "entities",
+        "topic_relations",
+        "item_nodes",
+        "embeddings",
     ):
         assert sorted(options[name] or []) == expected, name
 
 
+def test_the_decided_names_map_is_written_with_the_partial_index_predicate(
+    conn: Connection,
+) -> None:
+    """The planner proves a partial index serves a scan only from the scan's own predicate, so the
+    map ``graph._display_name`` reads and the index it reads through carry one text (R5)."""
+    from podcast_scraper.db import graph
+    from podcast_scraper.db.migrations_corpus.versions import corpus_0033_reimport_storage as m33
+
+    assert DECIDED_DISPLAY == "display_evidence <> '{}'::jsonb"
+    index = next(i for i in identity_clusters.indexes if i.name == "identity_clusters_decided_idx")
+    assert str(index.dialect_options["postgresql"]["where"]) == DECIDED_DISPLAY
+    assert m33._DECIDED_DISPLAY == DECIDED_DISPLAY
+    cte = str(select(graph._DECIDED_NAMES.c.names).compile(dialect=postgresql.dialect()))
+    assert f"AND {DECIDED_DISPLAY})" in cte, cte
+    indexdef = conn.execute(
+        text(
+            "SELECT indexdef FROM pg_indexes "
+            "WHERE schemaname = 'corpus' AND indexname = 'identity_clusters_decided_idx'"
+        )
+    ).scalar_one()
+    assert indexdef.endswith(f"(build_id) WHERE ({DECIDED_DISPLAY})"), indexdef
+
+
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0032_canonical_insights"]
+    assert scripts.get_heads() == ["corpus_0033_reimport_storage"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2041,8 +2071,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0030_segment_voice_id",
         "corpus_0031_registry_seeds",
         "corpus_0032_canonical_insights",
+        "corpus_0033_reimport_storage",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0032_canonical_insights"
+    assert migrate.head_revision("corpus") == "corpus_0033_reimport_storage"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2686,9 +2717,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0030_segment_voice_id",
             "corpus_0031_registry_seeds",
             "corpus_0032_canonical_insights",
+            "corpus_0033_reimport_storage",
         ]
         rows = migrate.history_rows(url, "corpus", limit=40)
         assert [r["revision"] for r in rows] == [
+            "corpus_0033_reimport_storage",
             "corpus_0032_canonical_insights",
             "corpus_0031_registry_seeds",
             "corpus_0030_segment_voice_id",
@@ -2783,7 +2816,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 32]
+        assert sorted(len(r) for r in results) == [0, 33]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()

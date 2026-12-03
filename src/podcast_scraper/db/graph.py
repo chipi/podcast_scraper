@@ -74,7 +74,7 @@ from sqlalchemy import (
     true,
     union_all,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.sql import ColumnElement, Select
 
@@ -86,6 +86,7 @@ from podcast_scraper.db.schema import (
     clusters,
     content_items,
     corpus_revision,
+    DECIDED_DISPLAY,
     documents,
     entities,
     entity_item_counts,
@@ -207,22 +208,43 @@ def _display_name(canonical_id: Any) -> Any:
 
     The build is one row however many are published: a unique index keeps it one, and
     ``db check-corpus`` runs where that may be broken, where a bare subquery would end every check
-    that reads a label (``one_published_build`` reports it)."""
+    that reads a label (``one_published_build`` reports it).
+
+    The decided names are read once a statement, as one map by cluster id (:data:`_DECIDED_NAMES`),
+    and looked up per row. The subquery a row this replaces ran an index lookup for every quote and
+    mention: 102,888 in the perspectives statement of ``thc:reward-hacking``, against 355 decided
+    names on g66 (database's review R5, 2026-12-03)."""
+    names = select(_DECIDED_NAMES.c.names).scalar_subquery()
+    return names.op("->>", return_type=Text)(cast(canonical_id, Text))
+
+
+def _decided_names() -> Any:
+    cluster = identity_clusters.alias()
     published = (
         select(func.max(identity_builds.c.build_id))
         .where(identity_builds.c.state == "published")
         .scalar_subquery()
     )
-    cluster = identity_clusters.alias()
     return (
-        select(cluster.c.display_name)
+        select(
+            func.jsonb_object_agg(cast(cluster.c.cluster_id, Text), cluster.c.display_name).label(
+                "names"
+            )
+        )
         .where(
             cluster.c.build_id == published,
-            cluster.c.cluster_id == canonical_id,
-            cluster.c.display_evidence != literal({}, JSONB),
+            text(DECIDED_DISPLAY),
         )
-        .scalar_subquery()
+        .cte("decided_names")
+        .prefix_with("MATERIALIZED")
     )
+
+
+#: The published build's decided display names, one JSON object by cluster id, as one CTE at the
+#: top of the statement however many labels read it. MATERIALIZED, so its scan is planned and run
+#: once there: as a subquery under each per-row subplan its cost counted once a row, and the
+#: estimate crossed ``jit_above_cost`` (47.6 ms of JIT in a 70 ms statement that ran 9 ms before).
+_DECIDED_NAMES = _decided_names()
 
 
 def _shown_label_of(canonical: Any) -> Any:

@@ -724,6 +724,56 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
     conn.rollback()
 
 
+def test_quote_speakers_and_mentions_show_the_published_decided_display_name(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Review R5: the quotes and mentions read the published build's decided names once a
+    statement, not a subquery a row, and show what :func:`intents.shown_label` shows: the
+    published cluster's ``display_name`` when its display is decided, else the canonical's own
+    label, never a retired build's name."""
+    source = _source(conn)
+    item = _item(conn, source, "1", served=1)
+    doc = _document(conn, item)
+    decided = _typed(conn, "person:tom-holland", "person", "tom holland")
+    alias = _typed(conn, "person:tom", "person", "Tom", canonical_id=decided)
+    undecided = _typed(conn, "person:chip", "person", "Chip")
+    retired = _typed(conn, "person:ann", "person", "Ann")
+    topic = _typed(conn, "topic:rome", "topic", "rome")
+    served, old = _build(conn, "published"), _build(conn, "retired")
+    conn.execute(
+        insert(identity_clusters),
+        [
+            _named(served, decided, "Tom Holland", {"rule": "publisher"}),
+            _named(served, undecided, "Chip Nguyen", {}),
+            _named(old, retired, "Ann Smith", {"rule": "frequency"}),
+            _named(served, topic, "Rome", {"rule": "frequency"}, scope="topic"),
+        ],
+    )
+    insight = _insight(conn, item, doc, "a", 1)
+    for n, speaker in enumerate((alias, undecided, retired)):
+        _quote(conn, item, doc, f"q{n}", insight, n, speaker_id=speaker)
+    conn.execute(
+        insert(insight_mentions),
+        [
+            {"insight_id": insight, "entity_id": e, "kind": kind, "item_id": item, "rank": 0}
+            for e, kind in ((topic, "ABOUT"), (alias, "MENTIONS_PERSON"))
+        ],
+    )
+    (got,) = intents.item_insights(conn, [item])
+    assert [q["speaker"] for q in got["quotes"]] == ["Tom Holland", "Chip", "Ann"]
+    assert [(m["natural_id"], m["shown_label"]) for m in got["mentions"]] == [
+        ("topic:rome", "Rome"),
+        ("person:tom", "Tom Holland"),
+    ]
+    assert intents.shown_label(conn, [decided, undecided, retired, topic]) == {
+        decided: "Tom Holland",
+        undecided: "Chip",
+        retired: "Ann",
+        topic: "Rome",
+    }
+    conn.rollback()
+
+
 def test_item_insights_carry_the_gi_views_remaining_fields(
     conn: Connection,  # noqa: F811
 ) -> None:

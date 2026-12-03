@@ -657,6 +657,15 @@ documents = Table(
 
 _SCOPES = "'person', 'organisation', 'topic', 'object'"
 
+# CRFC-005 section 6's autovacuum settings: on the edge tables since corpus_0009, and since
+# corpus_0033 on every table an item's re-import rewrites (database's review M2, 2026-12-03).
+_EDGE_STORAGE = {"autovacuum_vacuum_scale_factor": 0.01, "autovacuum_analyze_scale_factor": 0.005}
+
+#: An identity cluster whose display name was decided. The partial index
+#: ``identity_clusters_decided_idx`` and the decided-names map of ``graph._display_name`` are
+#: written with this one text, so the planner can prove the map's scan is the index's (R5).
+DECIDED_DISPLAY = "display_evidence <> '{}'::jsonb"
+
 # Every written id is a row; ``canonical_id`` is the id its identity resolves to (itself for a
 # canonical row, filled by the ``entities_canonical_default`` insert trigger that corpus_0005
 # creates and the metadata cannot describe). Deferred, so a merge can repoint a group in one commit;
@@ -694,6 +703,7 @@ entities = Table(
         postgresql_using="gin",
         postgresql_ops={"normalized_label": "gin_trgm_ops"},
     ),
+    postgresql_with=_EDGE_STORAGE,
 )
 
 entity_identifiers = Table(
@@ -793,6 +803,7 @@ identity_clusters = Table(
     CheckConstraint("member_count >= 1", name="identity_clusters_member_count_check"),
     CheckConstraint("cluster_id = canonical_id", name="identity_clusters_cluster_id_check"),
     Index("identity_clusters_canonical_idx", "canonical_id"),
+    Index("identity_clusters_decided_idx", "build_id", postgresql_where=text(DECIDED_DISPLAY)),
 )
 
 identity_members = Table(
@@ -894,6 +905,7 @@ search_chunks = Table(
     ),
     Index("search_chunks_document_idx", "item_id", "document_id", "start_seq"),
     Index("search_chunks_speakers_idx", "speakers", postgresql_using="gin"),
+    postgresql_with=_EDGE_STORAGE,
 )
 
 _EMBEDDING_KINDS = (
@@ -922,6 +934,7 @@ embeddings = Table(
         name="embeddings_dims_check",
     ),
     Index("embeddings_model_idx", "model"),
+    postgresql_with=_EDGE_STORAGE,
 )
 
 # The search index build's last fingerprint per indexed object and model (corpus_0019): an object
@@ -1050,8 +1063,7 @@ corpus_revision = Table(
 )
 
 # CRFC-005 3.4: an item's insights (of one document version), the quotes that support them, and the
-# entity edges. The edge tables carry the autovacuum settings of section 6.
-_EDGE_STORAGE = {"autovacuum_vacuum_scale_factor": 0.01, "autovacuum_analyze_scale_factor": 0.005}
+# entity edges. The edge tables carry the autovacuum settings of section 6 (``_EDGE_STORAGE``).
 _INSIGHT_TYPES = "'claim', 'recommendation', 'observation', 'question', 'unknown'"
 _MENTION_KINDS = "'ABOUT', 'MENTIONS_PERSON', 'MENTIONS_ORG', 'MENTIONS_OBJECT'"
 _PERSON_ROLES = "'host', 'guest', 'mentioned', 'author'"
@@ -1102,6 +1114,7 @@ insights = Table(
     ),
     Index("insights_item_rank_idx", "item_id", "rank"),
     Index("insights_document_idx", "item_id", "document_id"),
+    postgresql_with=_EDGE_STORAGE,
 )
 
 evidence = Table(
@@ -1150,7 +1163,6 @@ evidence = Table(
         "AND (char_start IS NULL OR (char_start >= 0 AND char_end > char_start))",
         name="evidence_char_check",
     ),
-    Index("evidence_item_idx", "item_id"),
     Index("evidence_document_idx", "item_id", "document_id"),
     Index(
         "evidence_speaker_idx",
@@ -1304,6 +1316,7 @@ item_nodes = Table(
     ForeignKeyConstraint(["entity_id"], ["entities.entity_id"], name="item_nodes_entity_fkey"),
     CheckConstraint("position >= 0", name="item_nodes_position_check"),
     Index("item_nodes_entity_idx", "entity_id", "item_id"),
+    postgresql_with=_EDGE_STORAGE,
 )
 
 person_roles = Table(
@@ -1343,6 +1356,7 @@ topic_relations = Table(
     CheckConstraint("topic_a <> topic_b", name="topic_relations_distinct_check"),
     Index("topic_relations_a_idx", "topic_a", "kind", text("weight DESC"), "topic_b"),
     Index("topic_relations_b_idx", "topic_b", "kind", text("weight DESC"), "topic_a"),
+    postgresql_with=_EDGE_STORAGE,
 )
 
 # The audio dedup gate's index (#1656), one row per digest a source's episode was transcribed from
