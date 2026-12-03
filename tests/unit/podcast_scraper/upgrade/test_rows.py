@@ -8,7 +8,7 @@ import logging
 from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import pytest
 from sqlalchemy import cast, create_engine, func, insert, select, Text, text
@@ -1341,7 +1341,7 @@ class Steps(RowMigration):
     id = "9007_test_steps"
     to_version = "9.0.7"
 
-    def __init__(self, items: dict[str, int], steps: list[tuple[str, ...]]) -> None:
+    def __init__(self, items: dict[str, int], steps: Sequence[tuple[str, ...]]) -> None:
         self.items = items
         self.steps = steps
 
@@ -1382,7 +1382,7 @@ def _members(receipts: list[Any]) -> list[tuple[str, tuple[Any, ...]]]:
 
 def _row_hashes(engine: Engine) -> dict[tuple[str, tuple[Any, ...]], str]:
     with engine.connect() as conn:
-        got = {
+        got: dict[tuple[str, tuple[Any, ...]], str] = {
             ("embeddings", (r.kind, r.object_id, r.model)): r.h
             for r in conn.execute(
                 text(
