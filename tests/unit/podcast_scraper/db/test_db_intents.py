@@ -1022,6 +1022,36 @@ def test_item_sidecars_are_read_by_item_and_kind_and_the_revision_is_the_cache_t
     conn.rollback()
 
 
+def test_a_feeds_speaker_diagnostics_are_its_served_items_bodies_by_raw_feed_id(
+    conn: Connection,  # noqa: F811
+) -> None:
+    from podcast_scraper.db.schema import item_sidecars
+
+    feed = _source(conn, raw_feed_id="sha256:feed")
+    other = _source(conn, "source:b", raw_feed_id="sha256:other")
+    two, one = _item(conn, feed, "2"), _item(conn, feed, "1")
+    gone, bare = _item(conn, feed, "3", served=0), _item(conn, feed, "4")
+    elsewhere = _item(conn, other, "5")
+    conn.execute(
+        insert(item_sidecars).values(
+            [
+                {"item_id": i, "kind": "speaker_diagnostics", "body": {"voices": [n]}}
+                for i, n in ((one, "1"), (two, "2"), (gone, "3"), (elsewhere, "5"))
+            ]
+            + [{"item_id": bare, "kind": "asr", "body": {}}]
+        )
+    )
+    with _statements(conn) as seen:
+        rows = intents.feed_speaker_diagnostics(conn, "sha256:feed")
+    assert len(seen) == 1
+    assert rows == [
+        {"natural_id": "item:1", "body": {"voices": ["1"]}},
+        {"natural_id": "item:2", "body": {"voices": ["2"]}},
+    ]
+    assert intents.feed_speaker_diagnostics(conn, "sha256:none") == []
+    conn.rollback()
+
+
 def _enrichment_build(c: Connection, enricher: str, state: str = "published") -> int:
     from podcast_scraper.db.schema import enrichment_builds
 

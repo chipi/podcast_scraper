@@ -1524,6 +1524,28 @@ def item_sidecars_of(
     )
 
 
+def feed_speaker_diagnostics(conn: Connection, raw_feed_id: str) -> list[dict[str, Any]]:
+    """Each served item of the source with this ``raw_feed_id`` that has a
+    ``speaker_diagnostics`` sidecar: its ``natural_id`` (the episode id) and the sidecar ``body``,
+    by natural id. What Common's diarization reads from a feed's sibling episodes on rows. One
+    statement."""
+    c = content_items
+    statement = (
+        select(c.c.natural_id, item_sidecars.c.body)
+        .join(sources, sources.c.source_id == c.c.source_id)
+        .join(
+            item_sidecars,
+            and_(
+                item_sidecars.c.item_id == c.c.item_id,
+                item_sidecars.c.kind == "speaker_diagnostics",
+            ),
+        )
+        .where(sources.c.raw_feed_id == raw_feed_id, _served(c))
+        .order_by(c.c.natural_id)
+    )
+    return _rows(conn, statement)
+
+
 def revision(conn: Connection) -> int:
     """The corpus revision, bumped last in every content transaction: the cache token a reader
     keys on in place of file times (0 before the first write). One statement."""
