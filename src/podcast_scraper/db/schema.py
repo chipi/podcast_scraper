@@ -441,7 +441,8 @@ jobs = Table(
     Index("jobs_created_idx", text("created_at DESC")),
 )
 
-# A writer re-checks its lease in every chunk: ``holder = :me AND expires_at > now()``.
+# A writer re-checks its lease in every chunk: ``holder = :me AND expires_at > clock_timestamp()``
+# (the wall clock: ``now()`` is the transaction's start).
 job_leases = Table(
     "job_leases",
     corpus_metadata,

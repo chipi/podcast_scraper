@@ -101,6 +101,20 @@ def test_a_job_that_lost_one_of_its_leases_is_stopped(engine: Engine) -> None:
         heartbeat(conn, "ingest:1", held)
 
 
+def test_a_heartbeat_in_a_long_transaction_extends_from_the_wall_clock(engine: Engine) -> None:
+    """``now()`` is the transaction's start: an import transaction longer than the TTL committed
+    an expiry already past, and its next keep-alive beat found 0 of 1 leases (rehearsal
+    import-corpus, 2026-12-03)."""
+    held = acquire(engine, [LeaseRequest(CORPUS, EXCLUSIVE)], "import:1")
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_sleep(1)"))
+        heartbeat(conn, "import:1", held, ttl=timedelta(milliseconds=500))
+    with engine.connect() as conn:
+        assert conn.execute(
+            text("SELECT expires_at > clock_timestamp() FROM corpus.job_leases")
+        ).scalar_one()
+
+
 def test_a_holder_retaking_its_own_lease_refreshes_it(engine: Engine) -> None:
     acquire(engine, _ingest(), "ingest:1")
     acquire(engine, _ingest(), "ingest:1")

@@ -98,7 +98,10 @@ def _take(
     )
     conn.execute(
         delete(job_leases).where(
-            and_(job_leases.c.resource == request.resource, job_leases.c.expires_at <= func.now())
+            and_(
+                job_leases.c.resource == request.resource,
+                job_leases.c.expires_at <= func.clock_timestamp(),
+            )
         )
     )
     held = conn.execute(
@@ -115,11 +118,16 @@ def _take(
         raise LeaseRefused(
             f"{request.resource} {request.mode} refused: held by {', '.join(conflicts)}"
         )
-    expires = func.now() + ttl
+    expires = func.clock_timestamp() + ttl
     existing = conn.execute(
         update(job_leases)
         .where(and_(job_leases.c.resource == request.resource, job_leases.c.holder == holder))
-        .values(mode=request.mode, expires_at=expires, heartbeat_at=func.now(), job_id=job_id)
+        .values(
+            mode=request.mode,
+            expires_at=expires,
+            heartbeat_at=func.clock_timestamp(),
+            job_id=job_id,
+        )
     ).rowcount
     if not existing:
         conn.execute(
@@ -162,11 +170,16 @@ def heartbeat(
 
     Raises :class:`LeaseLost` when fewer than ``held`` are unexpired: the caller's transaction
     then rolls back, the partial extension with it.
+
+    Times are ``clock_timestamp()``: ``now()`` is the transaction's start, so a chunk transaction
+    longer than ``ttl`` would commit an expiry already past.
     """
     extended = conn.execute(
         update(job_leases)
-        .where(and_(job_leases.c.holder == holder, job_leases.c.expires_at > func.now()))
-        .values(expires_at=func.now() + ttl, heartbeat_at=func.now())
+        .where(
+            and_(job_leases.c.holder == holder, job_leases.c.expires_at > func.clock_timestamp())
+        )
+        .values(expires_at=func.clock_timestamp() + ttl, heartbeat_at=func.clock_timestamp())
     ).rowcount
     if extended != held:
         raise LeaseLost(f"{holder}: {extended} of its {held} leases are unexpired")
