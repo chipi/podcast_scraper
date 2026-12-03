@@ -415,7 +415,19 @@ Verdict: GO WITH CONDITIONS
 
 - **Condition 2:** the landing test green only after 0055's owner re-gates on the final head.
 
-**Outcome (2026-12-02, PR #2735, `catalog_items_of`, final head):** `scripts/measure/build_outcome.py
+**Outcome (2026-12-03, the L3 review fixes, feat/corpus-database-release at a9bc8d3b4):**
+`scripts/measure/build_outcome.py --migration 0063_podcasting_tags` on the gate report measured at
+a9bc8d3b4 (clean tree, 15:30:04Z; code digest 64f97485f2f727ab; the 18 review commits
+dcbee94b3..a9bc8d3b4 in the import closure; run with Common d144f47, the release head; report sha256
+0fd7917728760929b5195165dd9d882b89e8c1f1ab2124f7292f211a321f982c, run by the database session on
+podcast_test_gate0063, rolled back): against the 767b5580b report only code.sha, code_digest and
+measured_at differ. plan_sha256 62719fecf044, rows changed 3,552 (45 sources, 3,507 items),
+`gating_moves` {}, `applied_before` [0055_seed_embeddings_from_lance], computed_class full, verify
+ok: `upgrade/outcomes/0063_podcasting_tags.json`, outcome
+b1da203cbc7711ca6e155dc5e6a6ca4ebb85694c059f5cdf9a7d84e56f4eae1c. It replaces outcome 7f6ce8a9
+(767b5580b) below, made stale by those commits.
+
+**Outcome, superseded (2026-12-02, PR #2735, `catalog_items_of`, final head):** `scripts/measure/build_outcome.py
 --migration 0063_podcasting_tags` on the gate report measured at 767b5580b (clean tree, 22:40:15Z;
 code digest 6cb943a36225073f; PR #2735's `intents.catalog_items_of` in the import closure; run with
 Common 62f4c2c; report sha256 47e12567d8bb3155c3d797b29f9808700aa755a38a8fcda55de4d42ff041f0b8, run
