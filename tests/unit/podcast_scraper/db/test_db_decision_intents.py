@@ -266,6 +266,16 @@ def test_item_segments_default_to_the_variant_variant_for_names_per_item(
     assert intents.served_variant(conn, ad, ANALYSIS) == "adfree"
     assert intents.served_variant(conn, ad, PLAYBACK) == "raw"
     assert intents.served_variant(conn, 0, READING) is None
+    # Database's review R9: Player batches its highlights re-anchor on the public name.
+    with _statements(conn) as seen:
+        served = intents.served_variants_of(conn, [ad, plain, foreign, 0])
+    assert len(seen) == 1
+    assert served == {
+        ad: ("en", {"raw": raw_ad, "adfree": free}),
+        plain: ("en", {"raw": raw_plain}),
+        foreign: ("de", {"raw": raw_de, "en": english}),
+    }
+    assert intents._served_variants_of is intents.served_variants_of
     explicit = intents.item_segments(conn, [ad], "raw")
     assert [r["text"] for r in explicit] == ["ad raw"]
     with pytest.raises(ValueError, match="purpose"):

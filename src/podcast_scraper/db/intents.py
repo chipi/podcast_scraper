@@ -1396,12 +1396,16 @@ SEGMENT_COLUMNS = (
 )
 
 
-def _served_variants_of(
+def served_variants_of(
     conn: Connection, keys: list[int], kind: str = "transcript"
 ) -> dict[int, tuple[Any, dict[str, int]]]:
-    """Per item, its language and each variant of its served document of ``kind`` to the
-    document id (the document nothing supersedes; of two, the higher version, as
-    ``corpus_documents.served_document`` takes)."""
+    """Per item of ``keys``, ``(language, {variant: document_id})``: the item's language and each
+    variant of its served document of ``kind`` (the document nothing supersedes; of two, the higher
+    version, as ``corpus_documents.served_document`` takes), one statement for all of them. An item
+    with no such document is absent. A caller picks a variant per item with
+    :func:`variant_for` ``(purpose, variants, language)``, as :func:`served_variant` does for one
+    item and :func:`item_segments` for many; Player's highlights re-anchor batches the same way
+    (database's review R9)."""
     d, newer = documents.alias("d"), documents.alias("newer")
     statement = (
         select(d.c.item_id, content_items.c.language, d.c.variant, d.c.document_id)
@@ -1421,6 +1425,10 @@ def _served_variants_of(
     return out
 
 
+#: The name Player called before R9; kept until its callers move to :func:`served_variants_of`.
+_served_variants_of = served_variants_of
+
+
 def served_variant(
     conn: Connection, item_id: int, purpose: str, kind: str = "transcript"
 ) -> Optional[str]:
@@ -1429,7 +1437,7 @@ def served_variant(
     or None when it has none that purpose can use."""
     if purpose not in PURPOSES:
         raise ValueError(f"purpose {purpose!r} is not one of {PURPOSES}")
-    language, served = _served_variants_of(conn, [item_id], kind).get(item_id, (None, {}))
+    language, served = served_variants_of(conn, [item_id], kind).get(item_id, (None, {}))
     return variant_for(purpose, served, language)
 
 
@@ -1471,7 +1479,7 @@ def item_segments(
         ]
     else:
         chosen = []
-        for language, served in _served_variants_of(conn, keys, kind).values():
+        for language, served in served_variants_of(conn, keys, kind).values():
             picked = variant_for(purpose, served, language)
             if picked is not None:
                 chosen.append(served[picked])

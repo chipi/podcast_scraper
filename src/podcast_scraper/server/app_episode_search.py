@@ -332,7 +332,7 @@ def _rows_timelines(item_ids: Sequence[int]) -> Dict[int, _RowsTimeline]:
     if not keys:
         return {}
     with read_connection(corpus_ro_engine()) as conn:
-        served = intents._served_variants_of(conn, keys)
+        served = intents.served_variants_of(conn, keys)
         picked: Dict[int, Tuple[Optional[int], Optional[int]]] = {}
         wanted: Dict[int, int] = {}
         for item_id in keys:
