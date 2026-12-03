@@ -34,7 +34,7 @@ import logging
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 from . import __version__, config, content_types
 from .utils import filesystem
@@ -47,7 +47,7 @@ from .workflow.corpus_operations import (
     MultiFeedFeedResult,
     utc_iso_now,
 )
-from .workflow.stages import setup
+from .workflow.stages import scraping, setup
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +105,22 @@ def _run_multi_feed(cfg: config.Config, entries: List[config.RssFeedEntry]) -> S
     )
 
     summary_doc: Optional[Dict[str, Any]] = None
+    if scraping.reprocess_reads_rows(getattr(cfg, "pipeline_stage", None)):
+
+        def feed_configs() -> Iterator[config.Config]:
+            for entry in entries:
+                child_dir = filesystem.corpus_source_output_dir(
+                    parent, entry.url, getattr(entry, "content_type", None)
+                )
+                base = cfg.model_copy(
+                    update={"rss_url": None, "rss_urls": None, "output_dir": child_dir}
+                )
+                try:
+                    yield merge_feed_entry_into_config(base, entry)
+                except (ValueError, RuntimeError):  # pydantic's ValidationError is a ValueError
+                    continue  # the batch loop reports it as that feed's failure
+
+        scraping.refuse_files_mode_reprocess_on_rows_for_feeds(feed_configs())
     workflow.begin_multi_feed_ml_batch()
     try:
         try:

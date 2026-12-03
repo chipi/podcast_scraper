@@ -9,7 +9,7 @@ import json
 import logging
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple, TYPE_CHECKING
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, TYPE_CHECKING
 
 from ... import config, config_constants, models
 
@@ -835,6 +835,28 @@ def _feed_served_episode_ids(cfg: config.Config) -> List[str]:
 _NAMED = 10
 
 
+def reprocess_reads_rows(stage: Optional[str]) -> bool:
+    """Whether a run of ``stage`` is a reprocess that must find its records on disk while the
+    corpus is served from rows (:func:`refuse_files_mode_reprocess_on_rows`)."""
+    from ...db.settings import corpus_served_from_rows
+
+    return stage in config.STAGES_REUSING_ON_DISK_ARTIFACTS and corpus_served_from_rows()
+
+
+def refuse_files_mode_reprocess_on_rows_for_feeds(cfgs: Iterable[config.Config]) -> None:
+    """A batch's feeds, each checked as :func:`refuse_files_mode_reprocess_on_rows`, before the
+    batch takes its corpus lock: one refusal naming every refused feed, so a refused batch writes
+    nothing and fetches no feed."""
+    refused: List[str] = []
+    for cfg in cfgs:
+        try:
+            refuse_files_mode_reprocess_on_rows(cfg)
+        except FilesModeReprocess as exc:
+            refused.append(str(exc))
+    if refused:
+        raise FilesModeReprocess(" | ".join(refused))
+
+
 def refuse_files_mode_reprocess_on_rows(cfg: config.Config) -> None:
     """Every reprocess stage (``config.STAGES_REUSING_ON_DISK_ARTIFACTS``) works from the
     episode's files on disk. Served from rows the corpus dir can lack them, and the run then
@@ -845,10 +867,8 @@ def refuse_files_mode_reprocess_on_rows(cfg: config.Config) -> None:
     entries (``cli``, ``service.run``) call it before the corpus lock and ``run_pipeline`` before
     the run dir and the RSS fetch: a refused reprocess writes nothing and needs no network.
     Files mode is unchanged."""
-    from ...db.settings import corpus_served_from_rows
-
     stage = getattr(cfg, "pipeline_stage", None)
-    if stage not in config.STAGES_REUSING_ON_DISK_ARTIFACTS or not corpus_served_from_rows():
+    if not reprocess_reads_rows(stage):
         return
     targets = _feed_served_episode_ids(cfg)
     wanted = set(getattr(cfg, "reprocess_episode_ids", None) or ())

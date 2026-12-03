@@ -4813,6 +4813,29 @@ def _main(  # noqa: C901 - main function handles multiple command paths
             utc_iso_now,
         )
         from .workflow.cost_monitoring import CostCapExceeded
+        from .workflow.stages import scraping as _scraping
+
+        if _scraping.reprocess_reads_rows(getattr(args, "pipeline_stage", None)):
+
+            def _feed_configs() -> Iterator[config.Config]:
+                for entry in feed_targets:
+                    try:
+                        yield _build_config_for_feed_entry(
+                            args,
+                            entry,
+                            output_dir_override=filesystem.corpus_source_output_dir(
+                                corpus_parent, entry.url, getattr(entry, "content_type", None)
+                            ),
+                        )
+                    except (ValidationError, ValueError, RuntimeError):
+                        continue  # the batch loop reports it as that feed's failure
+
+            try:
+                _scraping.refuse_files_mode_reprocess_on_rows_for_feeds(_feed_configs())
+            except _scraping.FilesModeReprocess as exc:
+                log.error("%s", exc)
+                run_events.note_error(exc)
+                return 1
 
         try:
             with corpus_parent_lock(corpus_parent, logger=log):

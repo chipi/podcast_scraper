@@ -22,6 +22,7 @@ import pytest
 from podcast_scraper import cli, config, service
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.models import RssFeed
+from podcast_scraper.rss.feeds_spec import RssFeedEntry
 from podcast_scraper.server import jobs
 from podcast_scraper.workflow import run_pipeline
 from podcast_scraper.workflow.corpus_operations import classify_multi_feed_feed_exception
@@ -209,3 +210,39 @@ def test_on_files_and_for_a_full_run_nothing_is_read_from_rows(
         scraping.prepare_episodes_from_feed(_feed(), cfg)
     assert not isinstance(files.value, scraping.FilesModeReprocess)
     assert served == []
+
+
+FEED_2 = "https://example.com/other.xml"
+
+
+def test_a_cli_batch_is_refused_before_its_lock_naming_every_feed(
+    tmp_path: Path, served: list[str], offline: None, caplog: pytest.LogCaptureFixture
+) -> None:
+    corpus = tmp_path / "corpus"
+    corpus.mkdir()
+    args = ["--output-dir", str(corpus), FEED_URL, "--rss", FEED_2]
+    args += ["--pipeline-stage", "relabel_only", "--reprocess-existing-only", "--no-skip-existing"]
+    assert cli.main(args, apply_log_level_fn=lambda *_: None) == 1
+    assert served == [FEED_URL, FEED_2]
+    refusal = [r.getMessage() for r in caplog.records if "files-mode only" in r.getMessage()]
+    assert len(refusal) == 1 and FEED_URL in refusal[0] and FEED_2 in refusal[0]
+    assert _listing(corpus) == []
+
+
+def test_a_service_batch_is_refused_before_its_lock_naming_every_feed(
+    tmp_path: Path, served: list[str], offline: None
+) -> None:
+    corpus = tmp_path / "corpus"
+    corpus.mkdir()
+    cfg = config.Config(
+        rss_urls=[RssFeedEntry(url=FEED_URL), RssFeedEntry(url=FEED_2)],
+        output_dir=str(corpus),
+        pipeline_stage="translate_only",
+        reprocess_existing_only=True,
+    )
+    result = service.run(cfg)
+    assert result.success is False
+    assert "translate_only is files-mode only" in str(result.error)
+    assert FEED_URL in str(result.error) and FEED_2 in str(result.error)
+    assert served == [FEED_URL, FEED_2]
+    assert _listing(corpus) == []
