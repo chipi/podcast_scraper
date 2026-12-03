@@ -12,7 +12,10 @@ and refuse, never wait, while anyone else holds it.
 A table in :data:`PROJECTED_RECEIPTS` keeps only the named columns in its receipts, where a whole
 row would make the receipts larger than the table (an ``embeddings`` row is its vector; database,
 2026-11-29). A migration may only insert into such a table, so its undo only deletes; a row that
-no longer holds its receipt's projection was rewritten since by its own writer and is kept.
+no longer holds its receipt's projection was rewritten since by its own writer and is kept. Its
+inserts under one plan row, in a row, share one receipt whose ``after`` is the list of their
+projections (database's review R6, 2026-12-03: 0055 wrote 702,992 receipts, one per vector, where
+one per item does); the undo judges each member as it would a receipt of its own.
 """
 
 from __future__ import annotations
@@ -497,14 +500,21 @@ _ANALYZE_EVERY = 128_000
 
 
 class Rows:
-    """The only way a row migration writes: every change leaves a receipt (RFC-135 §1)."""
+    """The only way a row migration writes: every change leaves a receipt (RFC-135 §1).
+
+    ``receipts`` counts changed rows, ``receipt_rows`` the receipts written: one per row, except a
+    run of inserts into a :data:`PROJECTED_RECEIPTS` table under one plan row, which share one
+    whose ``after`` is the list of their projections. That receipt is held until another receipt
+    is written or :meth:`flush` runs, so ``seq`` follows the order of the writes."""
 
     def __init__(self, conn: Connection, migration_id: int, run_id: int) -> None:
         self.conn = conn
         self._migration_id = migration_id
         self._run_id = run_id
         self.receipts = 0
+        self.receipt_rows = 0
         self.by_table: dict[str, int] = {}
+        self._held: Optional[Tuple[Table, str, list[dict[str, Any]]]] = None
         # The plan's evidence (RFC-135 §5): the sha256 of every row read before its write, and
         # what was written, each under the item it belongs to.
         self.reads: dict[str, dict[str, str]] = {}
@@ -684,15 +694,41 @@ class Rows:
         counts = self.writes.setdefault(meta, {})
         counts[table.name] = counts.get(table.name, 0) + 1
         self.written.setdefault(meta, []).append(self._names.plan_name(table, key, before or after))
+        projected = _receipt_state(table, after)
+        if table.name in PROJECTED_RECEIPTS and before is None and projected is not None:
+            if self._held is not None and (self._held[0].name, self._held[1]) != (table.name, meta):
+                self.flush()
+            if self._held is None:
+                self._held = (table, meta, [])
+            self._held[2].append(projected)
+            return
+        self.flush()
+        self._write_receipt(
+            table,
+            json.dumps(_key_values(table, key), separators=(",", ":"), default=str),
+            _receipt_state(table, before),
+            projected,
+        )
+
+    def flush(self) -> None:
+        """Write the held receipt, if any. The runner calls it when ``apply_rows`` returns."""
+        if self._held is None:
+            return
+        table, meta, states = self._held
+        self._held = None
+        self._write_receipt(table, json.dumps({"plan": meta}, separators=(",", ":")), None, states)
+
+    def _write_receipt(self, table: Table, target_key: str, before: Any, after: Any) -> None:
+        self.receipt_rows += 1
         self.conn.execute(
             insert(migration_receipts).values(
                 migration_id=self._migration_id,
                 run_id=self._run_id,
-                seq=self.receipts,
+                seq=self.receipt_rows,
                 target_table=table.name,
-                target_key=json.dumps(_key_values(table, key), separators=(",", ":"), default=str),
-                before=_receipt_state(table, before),
-                after=_receipt_state(table, after),
+                target_key=target_key,
+                before=before,
+                after=after,
             )
         )
 
@@ -1004,6 +1040,7 @@ def _apply_in(
     res = migration.apply_rows(
         RowContext(conn=conn, rows=rows, dry_run=dry_run, options=dict(options or {}))
     )
+    rows.flush()
     plan[:] = rows.plan()
     per_key = rows.plan_inputs()
     if inputs is not None:
@@ -1022,6 +1059,7 @@ def _apply_in(
         "counts": res.counts,
         "receipts": rows.receipts,
         "receipts_by_table": rows.by_table,
+        "receipt_rows": rows.receipt_rows,
         "items": len(items),
         "item_ids": sorted(items),
     }
@@ -1275,23 +1313,35 @@ def undo_migration(engine: Engine, natural_id: str, *, dry_run: bool = False) ->
                 items: set[int] = set()
                 for r in receipts:
                     table = _table(r.target_table)
-                    key = dict(zip(_pk(table), json.loads(r.target_key)))
-                    now = _receipt_state(table, _state(conn, table, key))
-                    if now == r.before:
-                        restored += 1
-                        continue
-                    if now != r.after:
-                        if table.name in PROJECTED_RECEIPTS:
-                            # Rewritten since by its own writer (another text): not this run's.
-                            kept.append(f"{r.target_table} {r.target_key}")
+                    if isinstance(r.after, list):
+                        # One receipt for a run of projected inserts: each member as its own.
+                        members = [
+                            ({n: m[n] for n in _pk(table)}, None, m) for m in reversed(r.after)
+                        ]
+                    else:
+                        members = [
+                            (dict(zip(_pk(table), json.loads(r.target_key))), r.before, r.after)
+                        ]
+                    for key, before, after in members:
+                        name = f"{r.target_table} " + json.dumps(
+                            _key_values(table, key), separators=(",", ":"), default=str
+                        )
+                        now = _receipt_state(table, _state(conn, table, key))
+                        if now == before:
+                            restored += 1
                             continue
-                        refused.append(f"{r.target_table} {r.target_key}")
-                        continue
-                    _restore(conn, table, key, r.before, exists=now is not None)
-                    restored += 1
-                    item = (r.before or r.after or {}).get("item_id")
-                    if isinstance(item, int):
-                        items.add(item)
+                        if now != after:
+                            if table.name in PROJECTED_RECEIPTS:
+                                # Rewritten since by its own writer (another text): not this run's.
+                                kept.append(name)
+                                continue
+                            refused.append(name)
+                            continue
+                        _restore(conn, table, key, before, exists=now is not None)
+                        restored += 1
+                        item = (before or after or {}).get("item_id")
+                        if isinstance(item, int):
+                            items.add(item)
                 if refused:
                     raise UndoRefused(refused)
                 run_id = _new_run(conn, natural_id, "undo")

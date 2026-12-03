@@ -393,6 +393,92 @@ Dated: 2026-12-02T05:58, code at 7848c6422 (R6 at 9af952f41), no gate run yet. (
   outcome; which key differs is in the gate's local `.gate.inputs.json` and the stop's printout,
   not in git.
 
+**Revision R8 prediction** (database's review pass 2, R6, 2026-12-03, option B). 0055 wrote
+702,992 receipts on g66 (`g66_6b548ef`, read-only: scratchpad `g66_receipts.sql`, 2026-12-03
+13:27Z, "0055_seed_embeddings_from_lance | 702992 | 286 MB"), one per vector, 286 MB of rows
+(pg_column_size) plus three indexes
+(pkey 41 MB, `migration_receipts_run_idx` 57 MB, `migration_receipts_migration_idx` 12 MB), from
+about 3,600 items. Database's ruling: one receipt per item per insert-only projected table, with
+RFC-135 §2 and §4 amended in the same commit.
+
+Dated: 2026-12-03T13:23, code at 45297c246, no gate run yet. (First written at 13:19 as
+"13:25", a time no clock gave; the session transcript records that edit at 13:19:30Z. A first
+reviewer accepted it with ten rows at 13:21Z; the block "Added from R8's acceptance" below folds
+those rows in and was written at 13:23, so the acceptance in section 5 is a second, fresh review
+of this text.)
+
+- **The change, in `upgrade/rows.py` and RFC-135:**
+  - an insert into a `PROJECTED_RECEIPTS` table (`embeddings` only) is counted in the plan as now
+    (`writes`, `written`, `by_table` and `receipts` per row, in `_receipt`), but its receipt is
+    held: one receipt per plan row per table, `before` null, `after` the list of the rows'
+    projections in insert order, `target_key` `{"plan":"<plan key>"}`. A held receipt is written
+    when the next projected insert names another plan row, and by `Rows.flush()`, which the runner
+    calls when `apply_rows` returns, before the plan, the surfaces and `verify_rows`;
+  - `seq` numbers receipt rows (a new `receipt_rows` counter); `receipts` keeps counting changed
+    rows, the number every report calls `receipts` or `rows_changed`;
+  - the undo expands a list receipt and judges each member by today's rule for a projected row:
+    absent is restored, equal to its projection is deleted, anything else is kept and named by its
+    key, `embeddings ["<kind>","<object_id>","<model>"]` as now. A per-row receipt written before
+    the change undoes as now.
+- **What it does to 0055:** m0055 inserts item by item (the loop at m0055:174-211, `item=` on
+  each insert), so an item's vectors are contiguous and each plan row gets exactly one receipt.
+- **Must not move:** `plan`, `plan_sha256` (5fc2196f886d… in the shipped outcome), `apply_counts`
+  (seeded 700,145, not_in_index 21,926, text_differs 106, the rest 0), `rows_changed` 700,145,
+  `rows_changed_by_table` `{"embeddings": 700145}`, `gating_moves` {}, `applied_before` [],
+  `computed_class` full, `verify` ok ending "384 dims". `gate_report` takes `rows_changed` from
+  `result["receipts"]` and `rows_changed_by_table` from `result["receipts_by_table"]`
+  (rows.py:1155-1169), both still per row.
+- **Moves:**
+  - receipt rows written by one 0055 apply: 700,145 → 3,610, one per plan row;
+  - the undo: `restored` 700,145 and `kept` 0 as before; its result's `receipts` (receipt rows
+    read) 700,145 → 3,610;
+  - the run result gains `receipt_rows` (3,610); the gate report does not copy it;
+  - `code.sha`, `code_digest` (rows.py is in the closure), `measured_at`.
+- **Not predicted in integers:** `migration_receipts`' size after the apply (heap and the three
+  indexes). It is measured on `podcast_test_r6`, a clone of `podcast_test_gate0055`, with the
+  receipts that run adds counted apart from the 1,450,420 an earlier, undone run left there.
+- **Evidence before the edit:** the shipped outcome
+  (`src/podcast_scraper/upgrade/outcomes/0055_seed_embeddings_from_lance.json`, read by scratchpad
+  `outcome_count.py`): "plan_rows 3610 writing 3610 sum 700145", plan_sha256
+  5fc2196f886dcb029fdaf82c58b60b7885c45f20f68dfb6f17c706663a69ecac. No test or gate run. RFC-135 lines 126-129 (a receipt per `ctx.rows` call),
+  224-233 (the undo locks each row and compares it with `after`) and 362 (the census) are the
+  contract this amends.
+- **Not covered:** no code deletes receipts (grep of src, scripts and tests for a delete on
+  `migration_receipts`: none), so an undone run's receipts stay; this change does not touch them.
+  The census test RFC-135 line 362 names does not exist in the tests (grep for "census" in tests:
+  no match in upgrade tests); this revision adds it. Common's row migrations were not read for
+  inserts into `embeddings`; in this repo only m0055 inserts there (grep of
+  `src/podcast_scraper/upgrade/migrations`). A migration that interleaves inserts of two plan rows
+  into `embeddings` gets one receipt per run of contiguous inserts, more than one per plan row.
+- **Added from R8's acceptance (rows 1 to 10):**
+  - measured, not only predicted, on `podcast_test_r6` after a real apply: `SELECT count(*),
+    sum(jsonb_array_length(after)) FROM corpus.migration_receipts WHERE run_id = <the apply's run>`
+    gives exactly 3,610 and 700,145; the undo's `restored` 700,145, `kept` 0, `receipts` 3,610. The
+    1,450,420 receipts an earlier, undone run left (`corpus_migrations` id 8) stay in that
+    database and are not predicted;
+  - the undo branches on `isinstance(r.after, list)`, never on `target_key`'s shape; a per-row
+    receipt written before the change still undoes as now (the existing tests);
+  - order: any receipt of another table first writes the held one, so `seq` follows the order of
+    the writes; a test inserts into `embeddings`, then updates another table, and undoes both;
+  - `result["receipts"]` is changed rows on an apply and receipt rows on an undo
+    (cli_handlers.py:536 prints 700,145 for 0055's apply and 3,610 for its undo); the undo's
+    `restored`, `kept` and `kept_keys` count rows (list members);
+  - `Rows.flush()` runs when `apply_rows` returns and before `rows.plan()`, in a dry run too; an
+    exception before it rolls the transaction back with nothing held written;
+  - tests: the census (every row that differs after a test migration is in exactly one receipt,
+    list members counted); a list receipt of at least three members (one `item=`) undone whole,
+    which a mutant that skips one member fails; one list receipt mixing an absent member
+    (restored), an equal one (deleted) and a rewritten one (kept, named by key); a `RowsRefused`
+    after a held insert leaves no receipt; `test_an_embeddings_receipt_keeps_the_key_and_text_hash_
+    not_the_vector` reads `after` as a list;
+  - Common's row migrations change nothing unless they insert into `embeddings`
+    (`_refuse_projected` allows only inserts there); RFC-136's "one receipt per row" is about
+    another table and is not amended;
+  - RFC-135 is amended at lines 125-129, 224-233 and 362, and the `Rows` docstring (rows.py:500)
+    with it, and states (database's ruling, 2026-12-03) that an undone run's receipts stay as the
+    audit trail and nothing reads them after the undo. Only `code.sha`, `code_digest` and
+    `measured_at` move in the gate report.
+
 ## 5. Acceptance
 
 Fresh reviewer (advisor, 2026-11-29, minutes 5). It read sections 1 to 4, the migration and
@@ -591,6 +677,35 @@ The prediction's integers for 0055 are right and the number b521446d290c48751604
 7. Section 7 carries, by name with command and PASS/FAIL line, the R7 tests green at the R7 commit: the two new/changed test_rows.py cases, the three test_rows_plan_stable.py cases of row 2 and `..._for_0055`, `test_the_write_set_is_every_column_the_database_stamps_on_write` (references `rows_mod.RANDOM` and `rows_mod.IMPORT_STAMPED`, neither in rows.py at 7848c6422: grep EXIT=1), and `make ci-fast` EXIT 0.
 
 Not checked: I ran no test and no gate; I did not read Common's modules or whether anything outside this repo reads `migration_runs.plan` (test_m0055_seed_embeddings.py:124-133 reads only `meta` and `counts`); a grep of docs/rfcs, docs/guides, docs/adrs for `inputs` returned nothing and I did not re-run it at the repo root; I did not verify the test_rows_plan_stable.py HELD list or the sequence-advance fixture.
+
+**Revision R8 acceptance** (fresh reviewer: sonnet `reviewer`, 2026-12-03, about 2 minutes by `date -u`, 13:24 to 13:26. It read this record 380-490 and grep hits, CORPUS_CHANGE_METHOD.md (grep, lines 222 and 301), rows.py 439-720, 990-1135, 1140-1180 and 1214-1345, m0055 127-260, cli_handlers.py 520-545, schema.py 300-330 and 920-938, the corpus_0002 migration 40-75, RFC-135 111-166, 218-242 and 352-368, test_rows.py 1160-1200 and 1275-1330 plus greps, and the shipped outcome and the tracked .gate.json with jq. It ran jq and grep only: no test, gate or database. A first reviewer, at 13:19 to 13:21, gave ten rows on the text before the block "Added from R8's acceptance"; those rows are that block. Its row 9 is applied in section 4: the g66 figures are re-measured there by a named read-only query (the heap is 296 MB, the indexes 41, 57 and 12 MB). This sentence and that source line were added after the acceptance; they change no prediction.)
+
+Dated: 2026-12-03T13:26
+
+ACCEPTANCE R8b: ACCEPT WITH ROWS
+
+The must-not-move numbers hold. The shipped outcome has 3,610 plan rows, each with `counts.embeddings`; they sum to 700,145, the largest is 615 members, plan_sha256 is 5fc2196f886dcb02…, computed_class is "full" and applied_before is []. `rows_changed`, `apply_counts`, `verify` and `gating_moves` are not in the outcome; they come from the tracked gate.json: rows_changed 700145, by_table {"embeddings":700145}, seeded 700145, not_in_index 21926, text_differs 106, gating_moves {}, verify ok ending "384 dims", code.sha 767b5580b. The block should say it reads them from the gate report. None of them move under the change. `_receipt` still counts `receipts`, `by_table`, `writes` and `written` per row at insert time, and gate_report reads only those (rows.py:1155-1169). `plan()` reads `reads`, `writes` and `written`, which do not change. m0055 inserts item by item with `item=` (m0055:174-211), so each item's inserts are contiguous and one receipt per plan row gives 3,610. The embeddings primary key is (kind, object_id, model), and the projection holds all three. I found no code path that deletes receipts. I could not check the 1,450,420 receipts the earlier undone run left: they are in a database I did not open. The hazards are covered: seq order, flush in a dry run, exceptions (the whole transaction rolls back), old per-row receipts (branch on `isinstance(after, list)`), interleaved inserts (stated as more than one receipt per plan row), and the census test.
+
+What is missing from "Moves" and from the build's conditions:
+
+- `RunOutcome.receipts` and the emitted `corpus_migration.run` event (rows.py:833, 1334-1337) carry `result["receipts"]` for an undo. For 0055 that falls from 700,145 to 3,610, and `upgrade undo --json` and the migration_runs result move with it. The block names only the print at cli_handlers.py:536.
+- `undo_migration` line 1292 does `(r.before or r.after or {}).get("item_id")`. With a list `after`, this raises AttributeError, and the block does not name the line. For embeddings, `items` and `item_ids` are empty today and must stay empty.
+- RFC-135 §2 lines 153-155 ("`target_key` is the row's primary key", "`before` and `after` are the whole row") are not among the amended lines (125-129, 224-233, 362), although the ruling amends §2. Lines 123 and 128 ("appends a receipt") are covered only if 125-129 is read to include them.
+- "702,992 receipts on g66" matches no number I read (700,145, 703,109, 725,210). It is context only, and the block gives no source for it.
+
+The Not covered is mostly honest. What it leaves out is the existing tests that will break and be rewritten. It names `test_an_embeddings_receipt_keeps_the_key_and_text_hash_not_the_vector`. It does not name `test_a_seed_is_undone...` or `test_undo_keeps_a_seeded_row...`, which pin `restored`, `kept` and the `kept_keys` string format. `SeedEmbeddings` inserts with `item=None`, so each row is its own plan row and gets a list of one.
+
+1. Undo, items: replace line 1292 so that a list `after` never calls `.get`. A test asserts that 0055's undo still gives `items` 0 and `item_ids` [].
+2. Undo, keys: a member's key is rebuilt in primary-key order (kind, object_id, model). `kept_keys` keeps the exact format `embeddings ["episode_title","item:2","m"]` (compact JSON, as `_key_values` makes it). The existing test at test_rows.py:1194 pins this and must pass unchanged.
+3. Undo, counts: add to Moves the undo's `RunOutcome.receipts` (3,610), the emitted event's `receipts` field and the `--json` payload. The apply side stays at 700,145. Name the asymmetry in the RFC text: an apply counts changed rows, an undo counts receipt rows.
+4. Plan-row identity: the held receipt is keyed by the same meta key `_receipt` computes. Test an `item=None` insert (its own plan row, a list of one) and an A, B, A interleaving (two receipts for A; the undo restores all of them).
+5. Mixed members: the list-receipt test of absent, equal and rewritten members also asserts the totals `restored`, `kept` and `kept_keys`. The 3-member mutant test fails if any member is skipped.
+6. The gate report's apply counts, plan and plan_sha256 are asserted equal to the tracked gate.json, with no keys added. Only `code.sha`, `code_digest` and `measured_at` differ. `receipt_rows` must not reach `gate_report`'s dict.
+7. Measure on `podcast_test_r6` as the block says: the count and the sum of `jsonb_array_length` per run_id (3,610 and 700,145), then the undo (`restored` 700,145, `kept` 0). Add that the undo reads the `migration_receipts` rows in descending `seq`, and that `seq` is dense over receipt rows.
+8. Amend RFC-135 §2 lines 153-155 along with the other lines, and state there the list-receipt shape and the ruling that an undone run's receipts stay.
+9. Give a source for "702,992 on g66" or drop it.
+
+Not checked: I ran no tests and opened no database. I read test_rows_plan_stable.py and test_db_corpus.py only through grep hits; both touch `migration_receipts` and `seq`. I did not read RFC-136, Common's migrations, or this record outside section 4 and the grep hits. I did not check the g66 and `podcast_test_r6` counts, the memory held lists use beyond the 615-member maximum, or whether `_after_commit` surfaces read receipts. I ran no secrets scanner.
 
 ## 6. Build
 

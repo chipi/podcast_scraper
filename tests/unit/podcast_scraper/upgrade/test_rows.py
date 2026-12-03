@@ -1163,12 +1163,13 @@ def _embedding_keys(engine: Engine) -> list[str]:
 
 
 def test_an_embeddings_receipt_keeps_the_key_and_text_hash_not_the_vector(engine: Engine) -> None:
+    """Each insert names no item, so each is its own plan row and its receipt a list of one."""
     run_migration(engine, SeedEmbeddings())
     receipts = _receipts(engine)
     assert len(receipts) == 2
     for r in receipts:
         assert r.before is None
-        assert sorted(r.after) == ["dims", "kind", "model", "object_id", "text_hash"]
+        assert [sorted(m) for m in r.after] == [["dims", "kind", "model", "object_id", "text_hash"]]
 
 
 def test_a_seed_is_undone_by_deleting_the_rows_it_inserted(engine: Engine) -> None:
@@ -1331,6 +1332,185 @@ def test_a_plan_that_writes_other_rows_for_an_item_in_the_same_number_is_stopped
     assert "item:1" in str(caught.value)
     assert _embedding_keys(engine) == []
     assert _receipts(engine) == []
+
+
+class Steps(RowMigration):
+    """Runs ``steps`` in order: ``("emb", n, object_id)`` inserts an embeddings row under item
+    ``n``, ``("title", n, title)`` retitles item ``n``, ``("refuse",)`` raises RowsRefused."""
+
+    id = "9007_test_steps"
+    to_version = "9.0.7"
+
+    def __init__(self, items: dict[str, int], steps: list[tuple[str, ...]]) -> None:
+        self.items = items
+        self.steps = steps
+
+    def apply_rows(self, ctx: RowContext) -> RowResult:
+        for step in self.steps:
+            if step[0] == "emb":
+                ctx.rows.insert(
+                    "embeddings",
+                    {
+                        "kind": "transcript",
+                        "object_id": step[2],
+                        "model": "m",
+                        "text_hash": hashlib.sha256(step[2].encode()).hexdigest(),
+                        "dims": 3,
+                        "vector": [0.1, 0.2, 0.3],
+                    },
+                    item=self.items[step[1]],
+                )
+            elif step[0] == "title":
+                ctx.rows.update(
+                    "content_items", {"item_id": self.items[step[1]]}, {"title": step[2]}
+                )
+            else:
+                raise RowsRefused("refused after a held insert")
+        return RowResult(item_ids=set(), message="steps", counts={})
+
+
+def _members(receipts: list[Any]) -> list[tuple[str, tuple[Any, ...]]]:
+    """Every row the receipts name: each member of a list receipt, else the receipt's key."""
+    out: list[tuple[str, tuple[Any, ...]]] = []
+    for r in receipts:
+        if isinstance(r.after, list):
+            out += [(r.target_table, (m["kind"], m["object_id"], m["model"])) for m in r.after]
+        else:
+            out.append((r.target_table, tuple(json.loads(r.target_key))))
+    return out
+
+
+def _row_hashes(engine: Engine) -> dict[tuple[str, tuple[Any, ...]], str]:
+    with engine.connect() as conn:
+        got = {
+            ("embeddings", (r.kind, r.object_id, r.model)): r.h
+            for r in conn.execute(
+                text(
+                    "SELECT kind, object_id, model, md5(to_jsonb(e)::text) AS h"
+                    " FROM corpus.embeddings e"
+                )
+            )
+        }
+        got.update(
+            {
+                ("content_items", (r.item_id,)): r.h
+                for r in conn.execute(
+                    text("SELECT item_id, md5(to_jsonb(c)::text) AS h FROM corpus.content_items c")
+                )
+            }
+        )
+    return got
+
+
+def test_inserts_under_one_item_share_one_receipt_and_every_changed_row_is_in_exactly_one(
+    engine: Engine, items: dict[str, int]
+) -> None:
+    """Database's review R6 (option B): one receipt per item per projected table, ``after`` the
+    rows inserted. The census (RFC-135 §6): every row that differs after the run is a member of
+    exactly one receipt, list members counted, and no receipt names a row that did not change."""
+    before = _row_hashes(engine)
+    steps = [
+        ("emb", "1", "a"),
+        ("emb", "1", "b"),
+        ("emb", "1", "c"),
+        ("title", "2", "T"),
+        ("emb", "2", "d"),
+    ]
+    out = run_migration(engine, Steps(items, steps))
+    after = _row_hashes(engine)
+    changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+    receipts = _receipts(engine)
+    assert sorted(_members(receipts)) == changed
+    assert len(changed) == 5
+    assert [(r.seq, r.target_table) for r in receipts] == [
+        (1, "embeddings"),
+        (2, "content_items"),
+        (3, "embeddings"),
+    ]
+    assert json.loads(receipts[0].target_key) == {"plan": f"item_id:{items['1']}"}
+    assert [m["object_id"] for m in receipts[0].after] == ["a", "b", "c"]
+    assert (out.receipts, out.result["receipts"], out.result["receipt_rows"]) == (5, 5, 3)
+    assert out.result["receipts_by_table"] == {"embeddings": 4, "content_items": 1}
+
+
+def test_a_list_receipt_is_undone_member_by_member_and_counted_by_rows(
+    engine: Engine, items: dict[str, int]
+) -> None:
+    """Absent since is counted restored, equal is deleted, rewritten since is kept and named by
+    its key. ``receipts`` on an undo counts receipt rows, the others count rows."""
+    run_migration(engine, Steps(items, [("emb", "1", "a"), ("emb", "1", "b"), ("emb", "1", "c")]))
+    with engine.begin() as conn:
+        conn.execute(EMBEDDINGS.delete().where(EMBEDDINGS.c.object_id == "a"))
+        conn.execute(
+            EMBEDDINGS.update()
+            .where(EMBEDDINGS.c.object_id == "c")
+            .values(text_hash=hashlib.sha256(b"a newer text").hexdigest())
+        )
+    undone = undo_migration(engine, Steps.id)
+    assert undone.status == "ok"
+    assert (undone.receipts, undone.result["receipts"]) == (1, 1)
+    assert (undone.result["restored"], undone.result["kept"]) == (2, 1)
+    assert undone.result["kept_keys"] == ['embeddings ["transcript","c","m"]']
+    assert (undone.result["items"], undone.result["item_ids"]) == (0, [])
+    assert _embedding_keys(engine) == ["c"]
+
+
+def test_every_member_of_a_list_receipt_is_undone(engine: Engine, items: dict[str, int]) -> None:
+    """Three members under one item, one receipt: the undo deletes all three (a member skipped
+    leaves its row) and the table is as before."""
+    before = _row_hashes(engine)
+    run_migration(engine, Steps(items, [("emb", "1", "a"), ("emb", "1", "b"), ("emb", "1", "c")]))
+    assert [len(r.after) for r in _receipts(engine)] == [3]
+    undone = undo_migration(engine, Steps.id)
+    assert (undone.result["restored"], undone.result["kept"]) == (3, 0)
+    assert _embedding_keys(engine) == []
+    assert _row_hashes(engine) == before
+
+
+def test_an_item_inserted_again_after_another_gets_a_second_receipt(
+    engine: Engine, items: dict[str, int]
+) -> None:
+    """A, B, A: a receipt per run of inserts, so item 1 has two; the undo removes every row."""
+    run_migration(engine, Steps(items, [("emb", "1", "a"), ("emb", "2", "b"), ("emb", "1", "c")]))
+    receipts = _receipts(engine)
+    assert [[m["object_id"] for m in r.after] for r in receipts] == [["a"], ["b"], ["c"]]
+    undone = undo_migration(engine, Steps.id)
+    assert (undone.result["receipts"], undone.result["restored"]) == (3, 3)
+    assert _embedding_keys(engine) == []
+
+
+def test_a_held_receipt_is_written_before_a_receipt_of_another_table(
+    engine: Engine, items: dict[str, int]
+) -> None:
+    """``seq`` follows the order of the writes, so the undo (by descending ``seq``) restores the
+    title first and deletes the vector after it."""
+    before = _row_hashes(engine)
+    run_migration(engine, Steps(items, [("emb", "1", "a"), ("title", "1", "Retitled")]))
+    assert [(r.seq, r.target_table) for r in _receipts(engine)] == [
+        (1, "embeddings"),
+        (2, "content_items"),
+    ]
+    undone = undo_migration(engine, Steps.id)
+    assert (undone.result["receipts"], undone.result["restored"]) == (2, 2)
+    assert _row_hashes(engine) == before
+
+
+def test_a_refusal_after_a_held_insert_leaves_no_receipt(
+    engine: Engine, items: dict[str, int]
+) -> None:
+    with pytest.raises(RowsRefused, match="refused after a held insert"):
+        run_migration(engine, Steps(items, [("emb", "1", "a"), ("refuse",)]))
+    assert _embedding_keys(engine) == []
+    assert _receipts(engine) == []
+
+
+def test_a_dry_run_writes_the_held_receipt_before_it_rolls_back(
+    engine: Engine, items: dict[str, int]
+) -> None:
+    out = run_migration(engine, Steps(items, [("emb", "1", "a"), ("emb", "1", "b")]), dry_run=True)
+    assert (out.result["receipts"], out.result["receipt_rows"]) == (2, 1)
+    assert _receipts(engine) == []
+    assert _embedding_keys(engine) == []
 
 
 def _theme_with_members(

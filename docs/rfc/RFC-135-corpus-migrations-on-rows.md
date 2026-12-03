@@ -125,8 +125,10 @@ There is no separate `plan_rows`: the plan is what `ctx.rows` saw during the app
 - `RowContext` carries the open transaction's connection and `ctx.rows`, the only way a row
   migration writes: `rows.update(table, key, values)`, `rows.insert(table, values)`,
   `rows.delete(table, key)`. Each call reads the row's current state `FOR UPDATE`, writes, and
-  appends a receipt (§2). A write outside `ctx.rows` is a review finding; a test asserts that
-  every row a test migration changed has a receipt (the changed-row census in §Testing).
+  appends a receipt (§2), except that inserts into a projected table (§2) under one plan row, one
+  after another, share one receipt. A write outside `ctx.rows` is a review finding; a test asserts
+  that every row a test migration changed is in exactly one receipt (the changed-row census in
+  §Testing).
 - `ctx.rows` refuses (`RowsRefused`, nothing written) the writes the database would carry to
   rows with no receipt: a `delete` while another table holds rows that reference it by a foreign
   key with `ON DELETE CASCADE`, `SET NULL` or `SET DEFAULT` (read from `pg_constraint`; delete
@@ -153,6 +155,16 @@ There is no separate `plan_rows`: the plan is what `ctx.rows` saw during the app
 - `target_key` is the row's primary key as canonical JSON (`[42]`, or `["a", 3]` for a composite
   key); `before` and `after` are the whole row as JSONB (`to_jsonb(t)`), `before` null for an
   insert and `after` null for a delete.
+- **Projected tables** (`PROJECTED_RECEIPTS`, `embeddings` only: a whole row is its vector) keep
+  only the named columns in a receipt, and a migration may only insert into them. Inserts into one
+  under one plan row, one after another, share one receipt (database's review R6, 2026-12-03:
+  0055 wrote 702,992 receipts, one per vector, where one per item does): `target_key` is
+  `{"plan":"<plan key>"}`, `before` null, `after` the JSON list of the rows' projections in insert
+  order. The receipt is held until another receipt is written or the apply returns, so `seq`
+  numbers receipt rows in the order of the writes. A run's `receipts` counts changed rows (one
+  per member); `receipt_rows` counts the receipts written.
+- An undone run's receipts stay, as the audit trail; nothing reads them after the undo, and
+  nothing prunes them (database's ruling, 2026-12-03).
 - Grants (infra's step): `migrator` owns all three; `corpus_ro` reads them (status, the Workbench);
   `pipeline_rw` reads `corpus_migrations` (a writer refuses to start on a pending migration, as
   readiness does for schema heads) and has no privilege on the other two. Infra (2026-11-26): its
@@ -228,12 +240,17 @@ exit codes) and carries the same guards: `--yes`, refused on a non-TTY without i
 
 - reads the receipts of the migration's `last_run_id`, in reverse `seq`;
 - for each, locks the row and compares it with `after` (JSONB equality of the whole row); a row
-  already equal to `before` counts as restored (the file rule); any other state refuses;
+  already equal to `before` counts as restored (the file rule); any other state refuses. A list
+  receipt (§2) is judged member by member, last inserted first: a member's row that is absent
+  counts as restored, one equal to its projection is deleted, and one rewritten since (by its own
+  writer, another text) is kept and named by its key in `kept_keys`, never refused;
 - restores `before` (update, re-insert, or delete for an insert);
 - all in one transaction: one refusal rolls back the whole undo and lists every refused row;
 - on success: `corpus_migrations.status = 'undone'`, a `migration_runs` row (`kind = undo`), the
   `corpus_revision` bump (none when the run had no receipts), then the derived surfaces for the
-  restored items.
+  restored items. The undo's `receipts` counts the receipt rows it read; `restored`, `kept` and
+  `kept_keys` count rows. So an apply's `receipts` (changed rows) and its undo's differ for a run
+  with list receipts: 0055's apply reports 700,145, its undo 3,610.
 
 ### 5. The outcome hook on rows
 
@@ -359,7 +376,8 @@ a test-only row migration over `content_items` and `item_cards`:
   a failure in an in-transaction refresh leaves no row, receipt or ledger change; a failure in an
   after-commit step exits 6 with the migration applied, the failure in `migration_runs.result`,
   and the step re-run on its own completes it;
-- the changed-row census: every row that differs after the test migration has a receipt;
+- the changed-row census: every row that differs after the test migration is in exactly one
+  receipt, list members counted;
 - two processes: a migration refused while an ingest holds the lease, and an ingest refused while
   a migration holds it;
 - the regime on rows: digest mismatch exit 3, plan diff exit 4, accept file, outcome mismatch exit
