@@ -306,8 +306,12 @@ def first_speaker(i: Any) -> Any:
 def _quoted(i: Any) -> ColumnElement[bool]:
     """The insight has a supporting quote cut from a document nothing supersedes."""
     s, ev = insight_support.alias(), evidence.alias()
-    return exists().where(
-        s.c.insight_id == i.c.insight_id, ev.c.evidence_id == s.c.evidence_id, not_superseded(ev)
+    # The join in the FROM, not the WHERE: inside a LATERAL the FROM linter does not see a WHERE
+    # join and warns "cartesian product".
+    return exists(
+        select(1)
+        .select_from(s.join(ev, ev.c.evidence_id == s.c.evidence_id))
+        .where(s.c.insight_id == i.c.insight_id, not_superseded(ev))
     )
 
 
@@ -340,8 +344,10 @@ def quote_shown(ev: Any) -> ColumnElement[bool]:
     shown item, and supporting an insight :func:`insight_shown` shows, so a hidden insight's words
     do not surface through its quotes (plan row 22)."""
     s, i = insight_support.alias(), insights.alias()
-    supports_shown = exists().where(
-        s.c.evidence_id == ev.c.evidence_id, i.c.insight_id == s.c.insight_id, insight_shown(i)
+    supports_shown = exists(
+        select(1)
+        .select_from(s.join(i, i.c.insight_id == s.c.insight_id))
+        .where(s.c.evidence_id == ev.c.evidence_id, insight_shown(i))
     )
     return and_(quote_current(ev), supports_shown)
 

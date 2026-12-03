@@ -1068,3 +1068,23 @@ def test_without_held_items_no_node_is_a_stub_and_the_bound_is_refused(conn: Con
     assert len(got["items"]) == 2
     with pytest.raises(ValueError, match="exclude_items"):
         graph.slice_items(conn, ["episode:1"], exclude_items=[f"episode:{n}" for n in range(2_001)])
+
+
+def test_no_edge_statement_trips_the_cartesian_product_lint() -> None:
+    """SQLAlchemy's FROM linter cannot see a join written in the WHERE of an EXISTS nested in a
+    LATERAL, so ``_quoted`` and ``quote_shown`` warned "cartesian product" on every edge that
+    reads them (11 warnings over 9 statements); the join is in the FROM instead."""
+    import warnings
+
+    from sqlalchemy.dialects import postgresql
+    from sqlalchemy.sql import compiler
+
+    lint = compiler.COLLECT_CARTESIAN_PRODUCTS | compiler.WARN_LINTING
+    got = []
+    for name, edge in graph.EDGES.items():
+        for direction, build in (("out", edge.out), ("in", edge.in_)):
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                build("p0").compile(dialect=postgresql.dialect(), linting=lint)
+            got += [f"{name} {direction}: {w.message}" for w in caught]
+    assert got == []
