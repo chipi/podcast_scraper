@@ -42,6 +42,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import leases
 from podcast_scraper.db.corpus_keys import item_natural_id, KeyNotDerivable, source_natural_id
+from podcast_scraper.db.embeddings import delete_embeddings
 from podcast_scraper.db.graph import not_superseded
 from podcast_scraper.db.importers.corpus_documents import file_variant
 from podcast_scraper.db.schema import content_items, documents, search_chunks, segments
@@ -174,15 +175,27 @@ def _key(row: Any) -> tuple[Any, ...]:
 
 
 def replace_item_chunks(conn: Connection, item_id: int, rows: Sequence[Mapping[str, Any]]) -> bool:
-    """Make the item's ``search_chunks`` exactly ``rows``; returns whether anything changed."""
-    stored = conn.execute(
-        select(*(search_chunks.c[c] for c in _COMPARED)).where(search_chunks.c.item_id == item_id)
-    ).mappings()
+    """Make the item's ``search_chunks`` exactly ``rows``; returns whether anything changed.
+
+    The vectors of the chunks that go are deleted in the same transaction: a transcript vector's
+    ``object_id`` is its chunk's ``natural_id``, so no other row holds it, and left in place it
+    waited for a full build's sweep (database's review M3, 2026-12-03)."""
+    stored = (
+        conn.execute(
+            select(*(search_chunks.c[c] for c in _COMPARED)).where(
+                search_chunks.c.item_id == item_id
+            )
+        )
+        .mappings()
+        .all()
+    )
     if sorted(_key(r) for r in stored) == sorted(_key(r) for r in rows):
         return False
     conn.execute(delete(search_chunks).where(search_chunks.c.item_id == item_id))
     if rows:
         conn.execute(insert(search_chunks), [dict(r) for r in rows])
+    gone = {r["natural_id"] for r in stored} - {r["natural_id"] for r in rows}
+    delete_embeddings(conn, TRANSCRIPT, gone)
     return True
 
 

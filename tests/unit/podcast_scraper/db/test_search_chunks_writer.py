@@ -18,6 +18,7 @@ from podcast_scraper.db.schema import (
     content_items,
     corpus_metadata,
     corpus_revision,
+    embeddings,
     search_chunks,
     segments,
     sources,
@@ -149,6 +150,43 @@ def test_a_second_sync_of_the_same_chunks_changes_nothing(
     conn.rollback()
     assert sync_episode_chunks(doc, bodies, "en") == "unchanged"
     assert conn.execute(select(search_chunks.c.chunk_id)).scalars().all() == first
+
+
+def test_a_chunk_replaced_away_takes_its_vectors_in_the_same_transaction(
+    db: Any, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Review M3: the vectors of a chunk that goes go with it, of every model; the kept chunks'
+    vectors and another kind's vector with the same object id stay."""
+    run, meta, doc = _episode(tmp_path)
+    item_id = _item_with_documents(db, run, doc)
+    rows, _ = _chunks(run, meta, doc)
+    assert sync_episode_chunks(doc, chunked_bodies(run, meta, doc, rows), "en") == "written"
+    columns = [c for c in search_chunks.c if c.name not in ("chunk_id", "created_at")]
+    stored = [
+        dict(r)
+        for r in conn.execute(
+            select(*columns)
+            .where(search_chunks.c.item_id == item_id)
+            .order_by(search_chunks.c.natural_id)
+        ).mappings()
+    ]
+    assert len(stored) > 3
+    vector = {"text_hash": "h", "dims": 2, "vector": [0.1, 0.2]}
+    vectors = [
+        {"kind": "transcript", "object_id": r["natural_id"], "model": m, **vector}
+        for r in stored
+        for m in ("minilm", "mpnet")
+    ]
+    vectors.append({"kind": "insight", "object_id": stored[-1]["natural_id"], "model": "minilm"})
+    vectors[-1].update(vector)
+    conn.execute(insert(embeddings), vectors)
+
+    assert search_chunks_writer.replace_item_chunks(conn, item_id, stored[:-1]) is True
+
+    left = set(conn.execute(select(embeddings.c.kind, embeddings.c.object_id, embeddings.c.model)))
+    kept = {("transcript", r["natural_id"], m) for r in stored[:-1] for m in ("minilm", "mpnet")}
+    assert left == kept | {("insight", stored[-1]["natural_id"], "minilm")}
+    conn.rollback()
 
 
 def test_an_untranslated_item_in_another_language_is_cut_against_its_raw_document(
