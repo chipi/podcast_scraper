@@ -105,3 +105,35 @@ def test_unsafe_output_dir_falls_back(tmp_path, monkeypatch):
     # A path containing '..' is rejected by safe_resolve_directory → None (caller: no_index).
     unsafe = str(tmp_path / "a" / ".." / "b")
     assert hs.hybrid_candidates(unsafe, "q", top_k=5) is None
+
+
+def test_one_query_is_embedded_once_across_a_pages_category_searches(tmp_path, monkeypatch):
+    """Player's search page runs one hybrid search per category with the same query, and each
+    embedded it again (19-27 ms each, under the GIL; database 2026-12-03). The query vector is
+    kept by model, provider and text, so five category searches embed once and rank the same."""
+    _patch_backend(monkeypatch)
+    calls = []
+
+    def _encode(text, model_id, **_k):
+        calls.append((text, model_id))
+        return [0.5] * 384
+
+    seen = []
+
+    class _Layer:
+        def __init__(self, *a, **k):
+            pass
+
+        def retrieve(self, query, qemb, **_k):
+            seen.append(list(qemb))
+            raise RuntimeError("stop after the embed")
+
+    monkeypatch.setattr(hs.embedding_loader, "encode", _encode)
+    monkeypatch.setattr("podcast_scraper.search.retrieval.RetrievalLayer", _Layer)
+    corpus = _index(tmp_path)
+    for doc_types in (["insight"], ["quote"], ["transcript"], ["kg_topic"], ["kg_entity"]):
+        hs.hybrid_candidates(corpus, "open models", top_k=5, doc_types=doc_types)
+    assert calls == [("open models", "m")]
+    assert seen == [[0.5] * 384] * 5
+    hs.hybrid_candidates(corpus, "closed models", top_k=5)
+    assert calls == [("open models", "m"), ("closed models", "m")]

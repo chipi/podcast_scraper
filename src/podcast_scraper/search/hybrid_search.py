@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
+from collections import OrderedDict
 from pathlib import Path
-from typing import Any, cast, Dict, List, Optional, Sequence, TYPE_CHECKING
+from typing import Any, cast, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 import yaml
 
@@ -37,6 +39,45 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 logger = logging.getLogger(__name__)
 
 _DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+
+#: Query vectors by (model, provider, endpoint, text), the most recent kept. Player's search page
+#: runs one search per category with the same query, and each embedded it again: 19-27 ms a call
+#: under the GIL, 20-35% of a page (database, 2026-12-03).
+_QUERY_VECTORS: "OrderedDict[Tuple[str, str, str, str], Tuple[float, ...]]" = OrderedDict()
+_QUERY_VECTORS_KEPT = 64
+_QUERY_VECTORS_LOCK = threading.Lock()
+
+
+def clear_query_vectors() -> None:
+    """Drop the kept query vectors (tests: an ``encode`` stub's vectors are its test's alone)."""
+    with _QUERY_VECTORS_LOCK:
+        _QUERY_VECTORS.clear()
+
+
+def _query_vector(query: str, model_id: str) -> Any:
+    """The query's embedding in *model_id*'s space, embedded once per text while kept. Only a
+    non-empty list of floats is kept, so a failed or malformed embed is retried."""
+    cfg = _config.Config()
+    key = (model_id, str(cfg.vector_embedding_provider), str(cfg.vector_embedding_endpoint), query)
+    with _QUERY_VECTORS_LOCK:
+        kept = _QUERY_VECTORS.get(key)
+        if kept is not None:
+            _QUERY_VECTORS.move_to_end(key)
+            return list(kept)
+    qvec = embedding_loader.encode(
+        query,
+        model_id,
+        return_numpy=False,
+        allow_download=False,
+        remote_endpoint=cfg.vector_embedding_endpoint,
+        provider=cfg.vector_embedding_provider,
+    )
+    if isinstance(qvec, list) and qvec and all(isinstance(x, float) for x in qvec):
+        with _QUERY_VECTORS_LOCK:
+            _QUERY_VECTORS[key] = tuple(cast(List[float], qvec))
+            while len(_QUERY_VECTORS) > _QUERY_VECTORS_KEPT:
+                _QUERY_VECTORS.popitem(last=False)
+    return qvec
 
 
 def _search_config_path() -> Optional[Path]:
@@ -294,15 +335,7 @@ def hybrid_candidates(
         else str(meta.get("embedding_model") or _DEFAULT_MODEL)
     )
     try:
-        _cfg = _config.Config()
-        qvec = embedding_loader.encode(
-            query,
-            model_id,
-            return_numpy=False,
-            allow_download=False,
-            remote_endpoint=_cfg.vector_embedding_endpoint,
-            provider=_cfg.vector_embedding_provider,
-        )
+        qvec = _query_vector(query, model_id)
     except Exception as exc:  # noqa: BLE001 - any embed failure → embed_failed (not no_index)
         logger.warning("hybrid_search embed failed (%s); reporting embed_failed", exc)
         raise QueryEmbeddingError(str(exc)) from exc

@@ -62,6 +62,7 @@ except ImportError:
 
 import argparse
 import gc
+import sys
 import unittest.mock
 
 # Bandit: tests construct safe XML elements
@@ -373,6 +374,16 @@ def _reset_signal_context():
     _clear()
     yield
     _clear()
+
+
+@pytest.fixture(autouse=True)
+def _clear_query_vectors():
+    """Kept query vectors are process-global; a test's ``encode`` stub's vectors are its own,
+    so a later test embedding the same text gets its stub's, not an earlier test's."""
+    yield
+    hybrid = sys.modules.get("podcast_scraper.search.hybrid_search")
+    if hybrid is not None:
+        hybrid.clear_query_vectors()
 
 
 @pytest.fixture(autouse=True)
