@@ -5,9 +5,11 @@ The walk is over the served podcast items of ``content_items``. Each item is rea
 ``REPEATABLE READ`` transaction as ``pipeline_rw``: its documents
 (``rows_source.item_docs_from_rows``, the same ``(doc_id, text)`` the file build makes), their
 fingerprint (``_episode_fingerprint``), and, when that is not the item's ``index_fingerprints``
-row for the model, its vectors through ``db.embeddings.get_or_embed`` (a text embedded before is
-never embedded again) and its insights' grounding quotes. The documents are made and flushed by
-the file build's own ``_episode_documents`` and ``_TierWriter``.
+row for the model, its stored vectors (``db.embeddings.lookup_vectors``: a text embedded before is
+never embedded again) and its insights' grounding quotes. The transaction is closed before the
+model embeds the missing texts, which are then written in a short transaction of their own
+(database's review R14, 2026-12-03: no model compute while a transaction is open). The documents
+are made and flushed by the file build's own ``_episode_documents`` and ``_TierWriter``.
 
 What differs from the file build, by database's design:
 
@@ -45,7 +47,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from .. import stage_hooks as _stage_hooks
 from ..db import leases
-from ..db.embeddings import delete_embeddings, get_or_embed
+from ..db.embeddings import delete_embeddings, Lookup, lookup_vectors
 from ..db.engines import pipeline_rw_engine
 from ..db.graph import _served
 from ..db.schema import content_items, embeddings, index_fingerprints, insights, sources
@@ -198,20 +200,40 @@ def _rows_present(rows: List[Row], item: str, present: Dict[str, Set[str]]) -> b
     return all(item in present[logical_tier(meta.get("doc_type"))] for _d, _t, meta in rows)
 
 
-def item_vectors(
-    conn: Connection, rows: List[Row], item_natural_id: str, model_id: str, embed: Embed
-) -> Dict[str, List[float]]:
-    """Each embedded row's vector by ``doc_id``, through ``get_or_embed`` per kind, in the
-    caller's transaction. A row with no vector (:func:`embedding_key`) is left out."""
+ItemLookup = List[Tuple[List[str], Lookup]]
+
+
+def item_lookups(
+    conn: Connection, rows: List[Row], item_natural_id: str, model_id: str
+) -> ItemLookup:
+    """Each kind's stored vectors for the item's embedded rows, read in the caller's transaction,
+    with the ``doc_id`` of each pair. A row with no vector (:func:`embedding_key`) is left out."""
     by_kind: Dict[str, List[Tuple[str, str, str]]] = {}
     for doc_id, text, meta in rows:
         key = embedding_key(doc_id, meta, item_natural_id)
         if key is not None:
             by_kind.setdefault(key[0], []).append((doc_id, key[1], text))
+    return [
+        (
+            [doc_id for doc_id, _, _ in found],
+            lookup_vectors(conn, kind, model_id, [(obj, text) for _, obj, text in found]),
+        )
+        for kind, found in sorted(by_kind.items())
+    ]
+
+
+def item_vectors(engine: Engine, lookups: ItemLookup, embed: Embed) -> Dict[str, List[float]]:
+    """Each embedded row's vector by ``doc_id``: the missing texts are embedded with no
+    transaction open, then written in one short transaction (none when every text was stored)."""
+    made = [lookup.embed(embed) for _, lookup in lookups]
     vectors: Dict[str, List[float]] = {}
-    for kind, found in sorted(by_kind.items()):
-        got = get_or_embed(conn, kind, model_id, [(obj, text) for _, obj, text in found], embed)
-        vectors.update({doc_id: vector for (doc_id, _, _), vector in zip(found, got)})
+    if any(made):
+        with engine.begin() as conn:
+            got = [lookup.store(conn, m) for (_, lookup), m in zip(lookups, made)]
+    else:
+        got = [[v for v in lookup.found if v is not None] for _, lookup in lookups]
+    for (doc_ids, _), vectors_of_kind in zip(lookups, got):
+        vectors.update(zip(doc_ids, vectors_of_kind))
     return vectors
 
 
@@ -402,7 +424,7 @@ def _storylines(
     As in the file build, the set is the unit: when every storyline's fingerprint is its
     ``index_fingerprints`` row (scope ``storyline``) and none was added or removed, nothing is
     buffered, so an unchanged corpus opens no backend and finalizes nothing; otherwise all are,
-    and ``get_or_embed`` embeds only the texts it has not embedded before."""
+    and only the texts not embedded before are embedded, with no transaction open."""
     with engine.connect() as conn:
         rows = storyline_index_rows(conn)
     ids = {doc_id for doc_id, _t, _m in rows}
@@ -414,9 +436,9 @@ def _storylines(
     }
     if not rows or (not fresh and _stored_fingerprints(engine, STORYLINE, model_id) == fps):
         return 0, ids, {}
-    with engine.begin() as conn:
-        got = get_or_embed(conn, STORYLINE, model_id, [(d, t) for d, t, _ in rows], embed)
-    vectors = {doc_id: vector for (doc_id, _t, _m), vector in zip(rows, got)}
+    with engine.connect() as conn:
+        found = lookup_vectors(conn, STORYLINE, model_id, [(d, t) for d, t, _ in rows])
+    vectors = item_vectors(engine, [([d for d, _t, _m in rows], found)], embed)
     writer.buffers["aux"].extend(storyline_documents(rows, lambda doc_id, _t, _m: vectors[doc_id]))
     logger.info("indexed %d storyline row(s)", len(rows))
     return len(rows), ids, fps
@@ -548,10 +570,11 @@ def build_two_tier_index_from_rows(
                             index_metadata[doc_id] = {k: v for k, v in meta.items() if k != "text"}
                         stats.episodes_skipped_unchanged += 1
                         continue
-                    vectors = item_vectors(conn, rows, natural_id, model_id, embed_batch)
+                    lookups = item_lookups(conn, rows, natural_id, model_id)
                     grounding_text, grounding = _stage_hooks.insight_grounding_from_rows(
                         conn, item_id
                     )
+            vectors = item_vectors(engine, lookups, embed_batch)
         finally:
             if holder:
                 leases.release(engine, holder)

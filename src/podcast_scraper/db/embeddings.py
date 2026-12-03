@@ -6,14 +6,17 @@ index, or an enricher that needs a vector, never embeds a text it has embedded b
 ``object_id`` each kind takes. ``model`` is the full model id with its version.
 
 :func:`get_or_embed` is the one writer: every caller (the index build, Common's enrichers) goes
-through it. A stored row is reused when its ``text_hash`` (:func:`text_hash`, the sha256 of the
-exact text) matches; every other text is embedded in one call and upserted on the key.
+through it, or through its three steps (:func:`lookup_vectors`, :meth:`Lookup.embed`,
+:meth:`Lookup.store`) when the model must run outside a transaction. A stored row is reused when
+its ``text_hash`` (:func:`text_hash`, the sha256 of the exact text) matches; every other text is
+embedded in one call and upserted on the key.
 :func:`delete_embeddings` removes the vectors of objects that no longer exist.
 """
 
 from __future__ import annotations
 
 import hashlib
+from dataclasses import dataclass
 from typing import Callable, Collection, List, Optional, Sequence, Tuple
 
 from sqlalchemy import delete, func, select
@@ -37,6 +40,101 @@ def _chunks(values: Sequence[str]) -> List[Sequence[str]]:
     return [values[i : i + CHUNK] for i in range(0, len(values), CHUNK)]
 
 
+@dataclass
+class Lookup:
+    """What :func:`lookup_vectors` found for one kind and model: the stored vectors, in the order of
+    ``pairs``, with ``None`` where a text has no row of its ``text_hash``."""
+
+    kind: str
+    model: str
+    pairs: Sequence[Tuple[str, str]]
+    hashes: List[str]
+    found: List[Optional[List[float]]]
+
+    @property
+    def missing(self) -> List[int]:
+        """The positions in ``pairs`` that must be embedded."""
+        return [i for i, vector in enumerate(self.found) if vector is None]
+
+    def embed(self, embed: Embed) -> List[List[float]]:
+        """The vectors of the missing texts from one ``embed`` call (none when nothing is missing),
+        checked: the right number, none empty, one length. Needs no connection, so the caller runs
+        the model with no transaction open (database's review R14, 2026-12-03)."""
+        missing = self.missing
+        if not missing:
+            return []
+        made = [list(map(float, v)) for v in embed([self.pairs[i][1] for i in missing])]
+        if len(made) != len(missing):
+            raise ValueError(f"embed returned {len(made)} vectors for {len(missing)} texts")
+        dims = {len(v) for v in made}
+        if 0 in dims or len(dims) != 1:
+            raise ValueError(f"embed returned vectors of lengths {sorted(dims)}")
+        return made
+
+    def store(self, conn: Connection, made: Sequence[List[float]]) -> List[List[float]]:
+        """Upsert ``made`` (from :meth:`embed`) on the key and return every vector in the order of
+        ``pairs``. The upsert on ``embeddings_pkey`` is what lets a concurrent writer of the same
+        key pass: neither fails, the last one's text and vector stay."""
+        missing = self.missing
+        if len(made) != len(missing):
+            raise ValueError(f"{len(made)} vectors for {len(missing)} missing texts")
+        out = list(self.found)
+        rows = []
+        for i, vector in zip(missing, made):
+            out[i] = vector
+            rows.append(
+                {
+                    "kind": self.kind,
+                    "object_id": self.pairs[i][0],
+                    "model": self.model,
+                    "text_hash": self.hashes[i],
+                    "dims": len(vector),
+                    "vector": vector,
+                }
+            )
+        if rows:
+            statement = insert(embeddings)
+            conn.execute(
+                statement.on_conflict_do_update(
+                    constraint="embeddings_pkey",
+                    set_={
+                        "text_hash": statement.excluded.text_hash,
+                        "dims": statement.excluded.dims,
+                        "vector": statement.excluded.vector,
+                        "created_at": func.now(),
+                    },
+                ),
+                rows,
+            )
+        return [vector for vector in out if vector is not None]
+
+
+def lookup_vectors(
+    conn: Connection, kind: str, model: str, pairs: Sequence[Tuple[str, str]]
+) -> Lookup:
+    """The stored vector of each ``(object_id, text)`` whose row of this kind and model has the
+    text's ``text_hash``. An object id given twice raises :class:`ValueError`."""
+    ids = [object_id for object_id, _ in pairs]
+    if len(set(ids)) != len(ids):
+        raise ValueError(f"an object id is given twice for kind {kind}")
+    stored: dict[str, Tuple[str, List[float]]] = {}
+    for chunk in _chunks(ids):
+        for object_id, stored_hash, vector in conn.execute(
+            select(embeddings.c.object_id, embeddings.c.text_hash, embeddings.c.vector).where(
+                embeddings.c.kind == kind,
+                embeddings.c.model == model,
+                embeddings.c.object_id.in_(list(chunk)),
+            )
+        ):
+            stored[object_id] = (stored_hash, list(vector))
+    hashes = [text_hash(text) for _, text in pairs]
+    found: List[Optional[List[float]]] = [
+        stored[object_id][1] if stored.get(object_id, ("", []))[0] == hashes[i] else None
+        for i, (object_id, _) in enumerate(pairs)
+    ]
+    return Lookup(kind, model, pairs, hashes, found)
+
+
 def get_or_embed(
     conn: Connection,
     kind: str,
@@ -50,66 +148,12 @@ def get_or_embed(
     The rest are embedded with one ``embed(texts)`` call and upserted, in the caller's
     transaction. ``embed`` is not called when every text is stored. An object id given twice, or
     an ``embed`` that returns the wrong number of vectors, an empty one, or vectors of different
-    lengths, raises :class:`ValueError` before anything is written."""
-    ids = [object_id for object_id, _ in pairs]
-    if len(set(ids)) != len(ids):
-        raise ValueError(f"an object id is given twice for kind {kind}")
-    if not pairs:
-        return []
-    stored: dict[str, Tuple[str, List[float]]] = {}
-    for chunk in _chunks(ids):
-        for object_id, stored_hash, vector in conn.execute(
-            select(embeddings.c.object_id, embeddings.c.text_hash, embeddings.c.vector).where(
-                embeddings.c.kind == kind,
-                embeddings.c.model == model,
-                embeddings.c.object_id.in_(list(chunk)),
-            )
-        ):
-            stored[object_id] = (stored_hash, list(vector))
-    hashes = [text_hash(text) for _, text in pairs]
-    missing = [
-        i
-        for i, (object_id, _) in enumerate(pairs)
-        if stored.get(object_id, ("", []))[0] != hashes[i]
-    ]
-    pending = set(missing)
-    out: List[Optional[List[float]]] = [
-        None if i in pending else stored[object_id][1] for i, (object_id, _) in enumerate(pairs)
-    ]
-    if missing:
-        made = [list(map(float, v)) for v in embed([pairs[i][1] for i in missing])]
-        if len(made) != len(missing):
-            raise ValueError(f"embed returned {len(made)} vectors for {len(missing)} texts")
-        dims = {len(v) for v in made}
-        if 0 in dims or len(dims) != 1:
-            raise ValueError(f"embed returned vectors of lengths {sorted(dims)}")
-        rows = []
-        for i, vector in zip(missing, made):
-            out[i] = vector
-            rows.append(
-                {
-                    "kind": kind,
-                    "object_id": pairs[i][0],
-                    "model": model,
-                    "text_hash": hashes[i],
-                    "dims": len(vector),
-                    "vector": vector,
-                }
-            )
-        statement = insert(embeddings)
-        conn.execute(
-            statement.on_conflict_do_update(
-                constraint="embeddings_pkey",
-                set_={
-                    "text_hash": statement.excluded.text_hash,
-                    "dims": statement.excluded.dims,
-                    "vector": statement.excluded.vector,
-                    "created_at": func.now(),
-                },
-            ),
-            rows,
-        )
-    return [vector for vector in out if vector is not None]
+    lengths, raises :class:`ValueError` before anything is written.
+
+    It runs the model on ``conn``: a caller that holds a transaction open uses
+    :func:`lookup_vectors`, :meth:`Lookup.embed` and :meth:`Lookup.store` instead."""
+    found = lookup_vectors(conn, kind, model, pairs)
+    return found.store(conn, found.embed(embed))
 
 
 def delete_embeddings(

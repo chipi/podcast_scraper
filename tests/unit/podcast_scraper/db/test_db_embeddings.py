@@ -8,7 +8,12 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.db.embeddings import delete_embeddings, get_or_embed, text_hash
+from podcast_scraper.db.embeddings import (
+    delete_embeddings,
+    get_or_embed,
+    lookup_vectors,
+    text_hash,
+)
 from podcast_scraper.db.schema import embeddings
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 
@@ -112,4 +117,28 @@ def test_delete_embeddings_removes_only_the_named_objects(conn: Connection) -> N
     assert [r[1] for r in _stored(conn)] == ["i#b0", "i#b1"]
     assert delete_embeddings(conn, "summary", ["i#b0", "i#b1", "i#gone"]) == 2
     assert _stored(conn) == []
+    conn.rollback()
+
+
+def test_the_three_steps_read_embed_with_no_connection_and_write(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Database's review R14: ``lookup_vectors`` reads, ``Lookup.embed`` runs the model with no
+    connection, ``Lookup.store`` writes; a row another writer put on the key since is written
+    over, not refused."""
+    embed = _Embedder()
+    get_or_embed(conn, "quote", MODEL, [("q:1", "one")], embed)
+    found = lookup_vectors(conn, "quote", MODEL, [("q:1", "one"), ("q:2", "three")])
+    assert (found.missing, found.found[0]) == ([1], [3.0, 0.5, -1.0])
+    made = found.embed(embed)
+    assert embed.calls[-1] == ["three"]
+    get_or_embed(conn, "quote", MODEL, [("q:2", "three, by another writer")], embed)
+    assert found.store(conn, made) == [[3.0, 0.5, -1.0], [5.0, 0.5, -1.0]]
+    assert _stored(conn) == [
+        ("quote", "q:1", text_hash("one"), 3),
+        ("quote", "q:2", text_hash("three"), 3),
+    ]
+    stored = lookup_vectors(conn, "quote", MODEL, [("q:1", "one"), ("q:2", "three")])
+    calls = len(embed.calls)
+    assert (stored.missing, stored.embed(embed), len(embed.calls)) == ([], [], calls)
     conn.rollback()

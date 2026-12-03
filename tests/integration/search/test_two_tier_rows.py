@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Iterator, List, Sequence
 
 import pytest
-from sqlalchemy import create_engine, delete, insert, select, update
+from sqlalchemy import create_engine, delete, event, insert, select, update
 from sqlalchemy.engine import Engine
 
 pytestmark = [pytest.mark.integration]
@@ -168,6 +168,47 @@ def test_a_second_build_of_unchanged_rows_embeds_and_writes_nothing(
     second = _build(engine, root, lance, embed)
     assert second.episodes_skipped_unchanged == 2
     assert len(embed.texts) == embedded
+
+
+class _OpenTransactions:
+    """The connections of ``engine`` with a transaction open now (engine events)."""
+
+    def __init__(self, engine: Engine) -> None:
+        self.open: set = set()
+        event.listen(engine, "begin", lambda conn: self.open.add(id(conn)))
+        event.listen(engine, "commit", lambda conn: self.open.discard(id(conn)))
+        event.listen(engine, "rollback", lambda conn: self.open.discard(id(conn)))
+
+
+class _EmbedOutsideTransactions(_Embed):
+    """The fake model, refusing to run while any connection of the build has a transaction open."""
+
+    def __init__(self, watched: _OpenTransactions) -> None:
+        super().__init__()
+        self.watched = watched
+
+    def __call__(self, texts: List[str]) -> Sequence[Sequence[float]]:
+        assert not self.watched.open, "embed() called with a transaction open"
+        return super().__call__(texts)
+
+
+def test_the_model_runs_with_no_transaction_open(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Database's review R14: the item is read in its REPEATABLE READ transaction, which is closed
+    before the model embeds; the vectors are written in a short transaction after. The storylines
+    too."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    rows = [("storyline:a", "Rates arc", {"doc_type": "storyline", "text": "Rates arc"})]
+    monkeypatch.setattr(two_tier_rows, "storyline_index_rows", lambda _conn: list(rows))
+    embed = _EmbedOutsideTransactions(_OpenTransactions(engine))
+    _build(engine, root, lance, embed)
+    assert "Rates arc" in embed.texts and len(embed.texts) > 1
+    assert ("storyline", "storyline:a") in _vectors(engine)
+    assert {k for k in _vectors(engine) if k[0] != "storyline"} == _keys(engine, "ep-1") | _keys(
+        engine, "ep-2"
+    )
 
 
 def test_a_new_build_reuses_the_stored_vectors_and_embeds_nothing(
@@ -617,7 +658,11 @@ def test_a_changed_item_that_now_emits_nothing_loses_every_row_and_vector_with_n
     stats = _build(engine, root, lance, embed)
     assert stats.episodes_skipped_unchanged == 1
     assert stats.stale_rows_pruned > 0
-    assert stats.stale_vectors_deleted == len(old)
+    # Its transcript chunks' vectors go with its chunks in the walk (review M3); the sweep takes
+    # the rest.
+    chunks = {k for k in old if k[0] == "transcript"}
+    assert chunks
+    assert stats.stale_vectors_deleted == len(old - chunks)
     for tier in ("segment", "insight", "aux"):
         assert _ids(lance, tier, "ep-2") == set(), tier
     assert not old & _vectors(engine)
