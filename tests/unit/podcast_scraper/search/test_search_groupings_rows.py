@@ -115,3 +115,25 @@ def test_a_storyline_with_no_marked_anchor_opens_at_its_highest_lift_member() ->
     assert groupings_rows.storyline_anchor({"anchor": None, "members": members}) == "topic:a"
     assert groupings_rows.storyline_anchor({"anchor": "topic:c", "members": members}) == "topic:c"
     assert groupings_rows.storyline_anchor({"anchor": None, "members": []}) is None
+
+
+def test_search_and_the_served_groupings_read_the_clusters_once(
+    served: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Search's groupings take ``groupings_served``'s cached clusters: a cold request that needs
+    both reads each kind once, not once for each (database's review R2.3)."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.search import groupings_served
+
+    calls: List[str] = []
+    real = intents.clusters_of_kind
+
+    def counting(conn: Connection, kind: str) -> List[Dict[str, Any]]:  # noqa: F811
+        calls.append(kind)
+        return real(conn, kind)
+
+    monkeypatch.setattr(intents, "clusters_of_kind", counting)
+    corpus_search._served_groupings(served)
+    groupings_served._clusters()
+    corpus_search._served_groupings(served)
+    assert sorted(calls) == ["storyline", "theme"]

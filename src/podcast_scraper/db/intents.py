@@ -196,7 +196,11 @@ def _keys(values: Sequence[Any], what: str) -> list[Any]:
 
 
 def _rows(conn: Connection, statement: Any) -> list[dict[str, Any]]:
-    return [dict(row) for row in conn.execute(statement).mappings()]
+    # The keys once: dict(row) over .mappings() built a key view per row, 121 ms of a theme read's
+    # 12,280 rows on g66 (database's review R2.3).
+    result = conn.execute(statement)
+    keys = list(result.keys())
+    return [dict(zip(keys, row)) for row in result]
 
 
 def items_by_slugs(conn: Connection, slugs: Sequence[str]) -> list[dict[str, Any]]:
@@ -1909,8 +1913,11 @@ def _reach(
 ) -> tuple[dict[int, list[tuple[str, str, Any]]], dict[str, int], set[str]]:
     """In one statement: the served items whose ``item_entities`` rows (any role) name a topic of
     each canonical's alias group, as ``(natural id, content type, published_at)``; the canonical
-    of each news-only topic; and which of ``news`` are served items."""
+    of each news-only topic; and which of ``news`` are served items. The id lists are array
+    parameters: some 4,500 expanded literals took 60-100 ms to compile and send for the themes on
+    g66 (database's review R2.3)."""
     e, canon = entities.alias("e"), entities.alias("canon")
+    news_topic = canon.c.natural_id == any_(literal(sorted(news_topics), ARRAY(Text)))
     reached = (
         select(
             e.c.canonical_id.label("canonical"),
@@ -1926,10 +1933,8 @@ def _reach(
         )
         .where(
             or_(
-                e.c.canonical_id.in_(sorted(canonicals)),
-                e.c.canonical_id.in_(
-                    select(canon.c.canonical_id).where(canon.c.natural_id.in_(sorted(news_topics)))
-                ),
+                e.c.canonical_id == any_(literal(sorted(canonicals), ARRAY(BigInteger))),
+                e.c.canonical_id.in_(select(canon.c.canonical_id).where(news_topic)),
             ),
             _served(content_items),
         )
@@ -1941,14 +1946,17 @@ def _reach(
         literal(None, Text),
         literal(None, DateTime(timezone=True)),
         canon.c.natural_id,
-    ).where(canon.c.natural_id.in_(sorted(news_topics)))
+    ).where(news_topic)
     scored = select(
         literal(None, BigInteger),
         content_items.c.natural_id,
         content_items.c.content_type,
         literal(None, DateTime(timezone=True)),
         literal(None, Text),
-    ).where(content_items.c.natural_id.in_(sorted(news)), _served(content_items))
+    ).where(
+        content_items.c.natural_id == any_(literal(sorted(news), ARRAY(Text))),
+        _served(content_items),
+    )
     by_canonical: dict[int, list[tuple[str, str, Any]]] = {}
     topic_canonical: dict[str, int] = {}
     served_news: set[str] = set()

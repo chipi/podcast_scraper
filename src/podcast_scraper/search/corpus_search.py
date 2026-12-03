@@ -229,16 +229,13 @@ _Groupings = Tuple[
 def _served_groupings(corpus_root: Path) -> _Groupings:
     """Served from rows, what the search joins read from the themes and storylines files, from the
     published cluster build (``intents.clusters_of_kind``): no corpus file is opened. Cached on the
-    catalog token, as :func:`_speaker_id_map` is."""
-    from podcast_scraper.db import intents
-    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-    from podcast_scraper.search import groupings_rows
+    catalog token, as :func:`_speaker_id_map` is; the clusters are ``groupings_served``'s cached
+    read, so a cold request reads the themes once, not once for each (database's review R2.3)."""
+    from podcast_scraper.search import groupings_rows, groupings_served
     from podcast_scraper.server import catalog_cache
 
     def _read() -> _Groupings:
-        with read_connection(corpus_ro_engine()) as conn:
-            themes = intents.clusters_of_kind(conn, "theme")
-            storylines = intents.clusters_of_kind(conn, "storyline")
+        themes, storylines = groupings_served._clusters()
         summaries = {
             c["natural_id"]: s for c in storylines if (s := groupings_rows.storyline_summary(c))
         }
