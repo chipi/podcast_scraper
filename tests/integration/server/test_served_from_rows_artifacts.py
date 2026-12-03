@@ -147,12 +147,14 @@ def test_a_kg_is_read_from_rows_and_anything_else_is_not_found(
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     client = TestClient(create_app(missing, static_dir=False))
     params = {"path": str(missing)}
+    from podcast_scraper.search.corpus_scope import episode_artifact_kinds
+
     with corpus_rows_settled():
         kg = client.get(f"/api/artifacts/{row.kg_relative_path}", params=params)
+        gi = client.get(f"/api/artifacts/{row.gi_relative_path}", params=params)
         others = [
             client.get(f"/api/artifacts/{rel}", params=params).status_code
             for rel in (
-                row.gi_relative_path,
                 row.kg_relative_path.replace(row.kg_relative_path.rsplit("/", 1)[-1], "x.kg.json"),
                 row.metadata_relative_path,
             )
@@ -161,4 +163,11 @@ def test_a_kg_is_read_from_rows_and_anything_else_is_not_found(
     body = kg.json()
     assert body["schema_version"] == "3.0"
     assert body["nodes"][0]["id"] == f"episode:{row.episode_id}"
-    assert others == [404, 404, 404]
+    # The GI is served only with an installed stage that has the kind (Common's insight stage),
+    # and then rebuilt from rows: the corpus directory does not exist.
+    if "gi" in {kind for kind, _suffix in episode_artifact_kinds()}:
+        assert gi.status_code == 200, gi.text
+        assert (gi.json()["schema_version"], gi.json()["item_id"]) == ("4.0", row.episode_id)
+    else:
+        assert gi.status_code == 404
+    assert others == [404, 404]
