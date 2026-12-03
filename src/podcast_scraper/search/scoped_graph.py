@@ -136,8 +136,22 @@ def host_facts_of(
     )
 
 
-def _build_host_facts(root: Path) -> HostFacts:
+def _shown_speakers(engine: Any) -> Dict[str, str]:
+    """``intents.shown_quote_speakers`` with parallel hash joins off, in a transaction of its own
+    so the setting ends with it (plan item 50 (f)). Over the whole corpus its plan has 26 Parallel
+    Hash nodes, whose shared memory outgrew a 64 MB /dev/shm ("could not resize shared memory
+    segment"); without them it ran 1.03 s on a dry0066 clone. The read connection is autocommit,
+    where a ``SET LOCAL`` does nothing."""
+    from sqlalchemy import func, select
+
     from podcast_scraper.db import intents
+
+    with engine.connect() as conn, conn.begin():
+        conn.execute(select(func.set_config("enable_parallel_hash", "off", True)))
+        return intents.shown_quote_speakers(conn)
+
+
+def _build_host_facts(root: Path) -> HostFacts:
     from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.kg.corpus import kg_read_view
@@ -146,8 +160,8 @@ def _build_host_facts(root: Path) -> HostFacts:
 
     identity_map, _people, _spellings = _scope_inputs(root)
     ids = [r.item_id for r in cached_catalog(root) if r.item_id is not None]
+    speakers = _shown_speakers(corpus_ro_engine()) if read_hooks.has_graph_layers() else {}
     with read_connection(corpus_ro_engine()) as conn:
-        speakers = intents.shown_quote_speakers(conn) if read_hooks.has_graph_layers() else {}
 
         def kg() -> Iterator[Dict[str, Any]]:
             for start in range(0, len(ids), HOST_FACTS_CHUNK):

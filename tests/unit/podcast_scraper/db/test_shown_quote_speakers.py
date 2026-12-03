@@ -7,7 +7,7 @@ statement in place of those docs, so a speaker is one the graph would have, and 
 
 from __future__ import annotations
 
-from typing import Dict
+from typing import Any, Dict
 
 from sqlalchemy import event
 from sqlalchemy.engine import Connection
@@ -81,3 +81,32 @@ def test_the_speakers_are_the_served_gi_graphs_in_one_statement(
     finally:
         event.remove(conn, "before_cursor_execute", count)
     assert len(statements) == 1
+
+
+def test_host_facts_read_the_speakers_without_parallel_hash_and_the_setting_ends_there(
+    url: str, monkeypatch: Any  # noqa: F811
+) -> None:
+    """Plan item 50 (f): on a full corpus the statement's 26 Parallel Hash nodes outgrew the dev
+    container's 64 MB /dev/shm ("could not resize shared memory segment"), and every relational
+    route answered 500 on the host facts' first build. The read connection is autocommit, where a
+    ``SET LOCAL`` does nothing, so the statement gets a transaction of its own."""
+    from sqlalchemy import create_engine, text
+
+    from podcast_scraper.db.settings import normalize_url
+    from podcast_scraper.search import scoped_graph
+
+    seen = []
+
+    def speakers(c: Connection) -> Dict[str, str]:
+        seen.append(c.execute(text("SHOW enable_parallel_hash")).scalar())
+        return {}
+
+    monkeypatch.setattr(intents, "shown_quote_speakers", speakers)
+    engine = create_engine(normalize_url(url), pool_size=1, max_overflow=0)
+    try:
+        assert scoped_graph._shown_speakers(engine) == {}
+        assert seen == ["off"]
+        with engine.connect() as after:
+            assert after.execute(text("SHOW enable_parallel_hash")).scalar() == "on"
+    finally:
+        engine.dispose()
