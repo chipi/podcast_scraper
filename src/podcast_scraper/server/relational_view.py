@@ -1317,7 +1317,44 @@ def build_topic_perspectives(
     )
     if not page["perspective_count"]:
         return None
-    photos = hosted_photo_urls(root)
+    return _topic_perspectives_response(topic_id, page, hosted_photo_urls(root))
+
+
+def build_topics_perspectives(
+    root: Path,
+    topic_ids: Sequence[str],
+    *,
+    mine_slugs: set[str] | None = None,
+    speakers_offset: int = 0,
+    speakers_limit: int | None = None,
+    insights_per_speaker: int | None = None,
+) -> dict[str, AppTopicPerspectivesResponse | None]:
+    """Per topic id, :func:`build_topic_perspectives` of that topic, the topics read together
+    (database's review R10: a follows list of many topics is one read, not one per topic)."""
+    rows = cached_catalog(root)
+    keep: set[str] | None = None
+    if mine_slugs is not None:
+        keep = {r.episode_id for r in rows if r.episode_id and slug_for_row(r) in mine_slugs}
+    slug_by_episode = {r.episode_id: slug_for_row(r) for r in rows if r.episode_id}
+    pages = read_hooks.topics_perspectives_each(
+        root,
+        list(dict.fromkeys(topic_ids)),
+        keep_episode_ids=keep,
+        slug_by_episode=slug_by_episode,
+        speakers_offset=speakers_offset,
+        speakers_limit=speakers_limit,
+        insights_per_speaker=insights_per_speaker,
+    )
+    photos = hosted_photo_urls(root) if any(p["perspective_count"] for p in pages.values()) else {}
+    return {
+        t: _topic_perspectives_response(t, page, photos) if page["perspective_count"] else None
+        for t, page in pages.items()
+    }
+
+
+def _topic_perspectives_response(
+    topic_id: str, page: dict[str, Any], photos: dict[str, str]
+) -> AppTopicPerspectivesResponse:
     perspectives = [
         AppTopicPerspective(
             person_id=str(g["person_id"]),

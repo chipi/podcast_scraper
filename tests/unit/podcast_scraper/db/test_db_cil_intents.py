@@ -95,6 +95,53 @@ def test_topic_insights_order_topics_by_code_point_whatever_the_database_collati
     conn.rollback()
 
 
+def test_topic_perspective_takes_say_which_asked_topics_each_insight_is_about(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Database's review R10: ``about`` holds the asked ids whose canonical each insight is about,
+    sorted, so a caller asking for many topics in one statement can group the takes per topic.
+    Two written ids of one canonical are each named; the rest of each row is unchanged."""
+    c = Corpus(conn)
+    conn.execute(
+        update(entities)
+        .where(entities.c.entity_id == c.e["topic:ai-2"])
+        .values(canonical_id=c.e["topic:ai"])
+    )
+    c.entity("topic:law")
+    c.insight("both", c.items["1"], 5, about=["topic:ai-2", "topic:law"])
+    c.insight("law", c.items["2"], 6, about=["topic:law"])
+    asked = ["topic:law", "topic:ai", "topic:ai-2"]
+    with _statements(conn) as seen:
+        rows = intents.topic_perspective_takes(conn, asked)
+    assert len(seen) == 1
+    ai = ["topic:ai", "topic:ai-2"]
+    assert {r["natural_id"]: r["about"] for r in rows} == {
+        "insight:n1": ai,
+        "insight:n3": ai,
+        "insight:both": ai + ["topic:law"],
+        "insight:law": ["topic:law"],
+    }
+    alone = intents.topic_perspective_takes(conn, ["topic:law"])
+    assert sorted(r["natural_id"] for r in alone) == ["insight:both", "insight:law"]
+    assert {r["natural_id"]: r["about"] for r in alone}["insight:both"] == ["topic:law"]
+    columns = {
+        "item_natural_id",
+        "has_gi",
+        "insight_id",
+        "natural_id",
+        "item_id",
+        "salience",
+        "routing_tag",
+        "position_hint",
+        "quotes",
+        "attributed",
+        "translated_from",
+        "about",
+    }
+    assert {k for r in rows for k in r} == columns
+    conn.rollback()
+
+
 # --- B. topic_arc -----------------------------------------------------------------------------
 
 

@@ -2320,6 +2320,35 @@ def _about_set(keys: list[str]) -> Any:
     )
 
 
+def _about_asked(keys: list[str]) -> Any:
+    """Per insight ABOUT these topics (written ids), ``about``: the asked ids whose canonical it
+    is about, sorted by code point. The insights are :func:`_about_set`'s: an ABOUT mention's
+    entity resolves to its canonical, and every asked id of that canonical names it."""
+    m = insight_mentions.alias("m")
+    member, seed = entities.alias("member"), entities.alias("seed")
+    pairs = (
+        select(seed.c.natural_id.label("key"), m.c.insight_id.label("insight_id"))
+        .distinct()
+        .select_from(
+            m.join(member, member.c.entity_id == m.c.entity_id).join(
+                seed, seed.c.canonical_id == member.c.canonical_id
+            )
+        )
+        .where(m.c.kind == "ABOUT", seed.c.natural_id.in_(keys))
+        .subquery("pairs")
+    )
+    return (
+        select(
+            pairs.c.insight_id,
+            func.array_agg(aggregate_order_by(pairs.c.key, pairs.c.key.collate("C"))).label(
+                "about"
+            ),
+        )
+        .group_by(pairs.c.insight_id)
+        .subquery("about")
+    )
+
+
 def _canonical_of(natural_id: str) -> Any:
     """The canonical entity id of a written id, as a scalar subquery: null for an unknown id."""
     seed = entities.alias("seed")
@@ -2420,13 +2449,15 @@ def topic_perspective_takes(
     :func:`topic_insights`' are (``attributed``). No quote text, no mentions and no sort: a
     storyline's 8,440 (topic, insight) rows were packed into JSON and sorted on disk to be
     counted; the caller orders the insights itself and reads the whole rows of the ones it shows
-    (:func:`insights_by_natural_id`). One statement."""
+    (:func:`insights_by_natural_id`). ``about`` names the asked ids each insight is about
+    (:func:`_about_asked`), so a caller asking for many topics at once groups the takes per
+    topic (database's review R10). One statement."""
     keys = _keys(topic_ids, "topic ids")
     if not keys:
         return []
     i = insights.alias("i")
-    about = _about_set(keys)
-    where = [_insight_ok(i), i.c.insight_id.in_(select(about.c.insight_id))]
+    about = _about_asked(keys)
+    where = [_insight_ok(i)]
     if insight_types is not None:
         wanted = sorted(set(insight_types))
         if not wanted:
@@ -2445,8 +2476,13 @@ def topic_perspective_takes(
             _quotes_of(i, fields=("speaker_natural_id", "speaker", "translated_from")).label(
                 "quotes"
             ),
+            about.c.about,
         )
-        .select_from(i.join(content_items, content_items.c.item_id == i.c.item_id))
+        .select_from(
+            i.join(about, about.c.insight_id == i.c.insight_id).join(
+                content_items, content_items.c.item_id == i.c.item_id
+            )
+        )
         .where(*where)
     )
     return _with_attribution(_rows(conn, statement))

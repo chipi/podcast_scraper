@@ -54,6 +54,9 @@ class ReadHooks:
     #: topics, the number of speakers and one page of them, a group per speaker with its insights
     #: as ``AppInsight``.
     topic_perspectives: Optional[Callable[..., Dict[str, Any]]] = None
+    #: ``(root, topic_ids, *, <topic_perspectives' keywords>) -> {topic_id: page}``: each topic's
+    #: ``topic_perspectives(root, [topic_id], ...)``, read together (database's review R10).
+    topics_perspectives_each: Optional[Callable[..., Dict[str, Dict[str, Any]]]] = None
     #: ``(root, person_rows) -> (bio_from, photo_from)``: which joined member lends its bio / photo.
     group_borrows: Optional[Callable[[Path, List[Any]], Tuple[Dict[str, str], Dict[str, str]]]] = (
         None
@@ -171,6 +174,32 @@ def topic_perspectives(
         insights_per_speaker=insights_per_speaker,
     )
     return out
+
+
+def topics_perspectives_each(
+    root: Path,
+    topic_ids: Sequence[str],
+    *,
+    keep_episode_ids: Optional[Set[str]],
+    slug_by_episode: Dict[str, str],
+    speakers_offset: int = 0,
+    speakers_limit: Optional[int] = None,
+    insights_per_speaker: Optional[int] = None,
+) -> Dict[str, Dict[str, Any]]:
+    """Per topic id, what :func:`topic_perspectives` answers for that topic alone; an owner reads
+    the topics together (database's review R10), and without one each topic is asked in turn."""
+    kwargs: Dict[str, Any] = {
+        "keep_episode_ids": keep_episode_ids,
+        "slug_by_episode": slug_by_episode,
+        "speakers_offset": speakers_offset,
+        "speakers_limit": speakers_limit,
+        "insights_per_speaker": insights_per_speaker,
+    }
+    fn = _owner("topics_perspectives_each")
+    if fn is not None:
+        out: Dict[str, Dict[str, Any]] = fn(root, list(topic_ids), **kwargs)
+        return out
+    return {t: topic_perspectives(root, [t], **kwargs) for t in dict.fromkeys(topic_ids)}
 
 
 def group_borrows(root: Path, rows: List[Any]) -> Tuple[Dict[str, str], Dict[str, str]]:
@@ -301,5 +330,6 @@ __all__ = [
     "segment_speaker",
     "served_id_map",
     "topic_perspectives",
+    "topics_perspectives_each",
     "unidentified_label",
 ]
