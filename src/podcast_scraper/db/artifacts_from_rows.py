@@ -366,6 +366,14 @@ def _gi_item_node(item: Any) -> Dict[str, Any]:
     return {"id": episode_node_id(str(item.natural_id)), "type": "ContentItem", "properties": props}
 
 
+def gi_insight_node(row: Dict[str, Any]) -> Dict[str, Any]:
+    """The GI 4.0 Insight node of one ``item_insights`` (or ``insights_by_natural_id``) row."""
+    props = {k: row[k] for k in _GI_INSIGHT_PROPS if row.get(k) is not None}
+    if isinstance(props.get("position_hint"), str):
+        props["position_hint"] = float(props["position_hint"])
+    return {"id": row["natural_id"], "type": "Insight", "properties": props}
+
+
 def _gi_insight_graph(
     rows: List[Dict[str, Any]],
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
@@ -375,10 +383,7 @@ def _gi_insight_graph(
     edges: List[Dict[str, Any]] = []
     people: Dict[str, str] = {}
     for row in rows:
-        props = {k: row[k] for k in _GI_INSIGHT_PROPS if row.get(k) is not None}
-        if isinstance(props.get("position_hint"), str):
-            props["position_hint"] = float(props["position_hint"])
-        nodes.append({"id": row["natural_id"], "type": "Insight", "properties": props})
+        nodes.append(gi_insight_node(row))
         for quote in row.get("quotes") or []:
             qp: Dict[str, Any] = {k: quote[k] for k in _GI_QUOTE_PROPS if quote.get(k) is not None}
             speaker = quote.get("speaker_natural_id")

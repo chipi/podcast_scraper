@@ -49,9 +49,11 @@ class ReadHooks:
     entity_id_map: Optional[Callable[[Union[Path, str]], Dict[str, str]]] = None
     #: ``(corpus_root) -> assessment``: the GI integrity report the ops route returns.
     gi_integrity: Optional[Callable[[Path], Dict[str, Any]]] = None
-    #: ``(root, topic_ids, *, keep_episode_ids, slug_by_episode) -> [group]``: what speakers said
-    #: about the topics, one group per speaker with its insights as ``AppInsight``.
-    topic_perspectives: Optional[Callable[..., List[Dict[str, Any]]]] = None
+    #: ``(root, topic_ids, *, keep_episode_ids, slug_by_episode, speakers_offset, speakers_limit,
+    #: insights_per_speaker) -> {perspective_count, perspectives}``: what speakers said about the
+    #: topics, the number of speakers and one page of them, a group per speaker with its insights
+    #: as ``AppInsight``.
+    topic_perspectives: Optional[Callable[..., Dict[str, Any]]] = None
     #: ``(root, person_rows) -> (bio_from, photo_from)``: which joined member lends its bio / photo.
     group_borrows: Optional[Callable[[Path, List[Any]], Tuple[Dict[str, str], Dict[str, str]]]] = (
         None
@@ -148,13 +150,25 @@ def topic_perspectives(
     *,
     keep_episode_ids: Optional[Set[str]],
     slug_by_episode: Dict[str, str],
-) -> List[Dict[str, Any]]:
-    """What speakers said about the topics; without an insight stage, nothing (honest-empty)."""
+    speakers_offset: int = 0,
+    speakers_limit: Optional[int] = None,
+    insights_per_speaker: Optional[int] = None,
+) -> Dict[str, Any]:
+    """What speakers said about the topics: ``perspective_count``, every speaker, and
+    ``perspectives``, ``speakers_limit`` of them from ``speakers_offset``, each with its first
+    ``insights_per_speaker`` insights (``insight_count`` stays its total). Without an insight
+    stage, nothing (honest-empty)."""
     fn = _owner("topic_perspectives")
     if fn is None:
-        return []
-    out: List[Dict[str, Any]] = fn(
-        root, topic_ids, keep_episode_ids=keep_episode_ids, slug_by_episode=slug_by_episode
+        return {"perspective_count": 0, "perspectives": []}
+    out: Dict[str, Any] = fn(
+        root,
+        topic_ids,
+        keep_episode_ids=keep_episode_ids,
+        slug_by_episode=slug_by_episode,
+        speakers_offset=speakers_offset,
+        speakers_limit=speakers_limit,
+        insights_per_speaker=insights_per_speaker,
     )
     return out
 

@@ -381,6 +381,39 @@ def test_item_insights_say_which_insights_the_panel_surfaces_as_commons_fallback
     conn.rollback()
 
 
+def test_insights_read_by_natural_id_are_item_insights_rows_judged_over_their_whole_item(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Database's review R1: a page of topic perspectives reads only the insights it shows, and
+    each is the row ``item_insights`` returns for it, ``mentions`` aside: ``surfaced`` is still
+    judged over the whole item, so a ``connect`` insight beside an attributed one is not surfaced
+    and one in an item with none is, though its peers are not asked for."""
+    source = _source(conn)
+    named = _item(conn, source, "named", served=1)
+    unnamed = _item(conn, source, "unnamed", served=1)
+    d1, d2 = _document(conn, named), _document(conn, unnamed)
+    kept = _insight(conn, named, d1, "kept", 1, routing_tag="surface")
+    beside = _insight(conn, named, d1, "beside", 3, routing_tag="connect", tier=3)
+    fallback = _insight(conn, unnamed, d2, "fallback", 1, routing_tag="connect", tier=3)
+    advert = _insight(
+        conn, unnamed, d2, "advert", 2, routing_tag="connect", speaker_voice_type="commercial"
+    )
+    for n, (item, doc, insight) in enumerate(
+        ((named, d1, kept), (named, d1, beside), (unnamed, d2, fallback), (unnamed, d2, advert))
+    ):
+        _quote(conn, item, doc, f"s{n}", insight, 1)
+    whole = {
+        r["natural_id"]: {k: v for k, v in r.items() if k != "mentions"}
+        for r in intents.item_insights(conn, [named, unnamed])
+    }
+    asked = sorted(n for n, r in whole.items() if r["insight_id"] in (beside, fallback))
+    got = intents.insights_by_natural_id(conn, asked)
+    assert got == [whole[n] for n in sorted(asked, key=lambda n: whole[n]["item_id"])]
+    assert {r["insight_id"]: r["surfaced"] for r in got} == {beside: False, fallback: True}
+    assert intents.insights_by_natural_id(conn, []) == []
+    conn.rollback()
+
+
 def test_the_graph_and_the_projections_leave_out_drop_tagged_insights_too(
     conn: Connection,  # noqa: F811
 ) -> None:

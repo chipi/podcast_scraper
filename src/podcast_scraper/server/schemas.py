@@ -5353,10 +5353,12 @@ class CilTopicPerspective(BaseModel):
 
 
 class CilTopicPerspectivesResponse(BaseModel):
-    """Response for GET /api/topics/{topic_id}/perspectives (#1146)."""
+    """Response for GET /api/topics/{topic_id}/perspectives (#1146): one page of the speakers."""
 
     path: str
     topic_id: str
+    #: Every speaker, of which ``perspectives`` is one page.
+    perspective_count: int | None = Field(default=None, ge=0)
     perspectives: list[CilTopicPerspective] = Field(default_factory=list)
 
 

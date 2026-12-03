@@ -25,12 +25,9 @@ def test_without_any_stage_each_hook_answers_its_plain_default() -> None:
         assert read_hooks.looks_like_publisher("NPR") is False
         assert read_hooks.entity_id_map(Path("/c")) == {}
         assert read_hooks.gi_integrity(Path("/c")) is None
-        assert (
-            read_hooks.topic_perspectives(
-                Path("/c"), ["topic:ai"], keep_episode_ids=None, slug_by_episode={}
-            )
-            == []
-        )
+        assert read_hooks.topic_perspectives(
+            Path("/c"), ["topic:ai"], keep_episode_ids=None, slug_by_episode={}
+        ) == {"perspective_count": 0, "perspectives": []}
         assert read_hooks.group_borrows(Path("/c"), []) == ({}, {})
         assert read_hooks.served_id_map(Path("/c")) == {}
         assert read_hooks.bridge_node_episodes("/c", "/c", "g:topic:ai") == (

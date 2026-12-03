@@ -231,7 +231,8 @@ def _topic(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     translated_from: str | None = None
     byline: str | None = None
     voices = len(card.related_people or [])
-    persp = build_topic_perspectives(root, ident)
+    # The card shows the leading voice's top take and the number of voices: one of each is read.
+    persp = build_topic_perspectives(root, ident, speakers_limit=1, insights_per_speaker=1)
     if persp and persp.perspectives:
         voices = persp.perspective_count or voices
         lead = persp.perspectives[0]

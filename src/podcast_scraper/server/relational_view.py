@@ -1100,6 +1100,9 @@ def build_cluster_perspectives(
     kind: Literal["theme", "storyline"],
     *,
     mine_slugs: set[str] | None = None,
+    speakers_offset: int = 0,
+    speakers_limit: int | None = None,
+    insights_per_speaker: int | None = None,
 ) -> AppTopicPerspectivesResponse | None:
     """What is SAID across a grouping — its members' insights, grouped by speaker.
 
@@ -1115,6 +1118,8 @@ def build_cluster_perspectives(
     into a 404 and the client renders as absence. That is the honest outcome for a grouping whose
     members are abstract labels nobody says aloud, and it is common enough to be the normal case
     rather than an error.
+
+    One page of the speakers, as :func:`build_topic_perspectives` pages them.
     """
     label, members = _cluster_member_topic_ids(root, cluster_id, kind)
     if not members:
@@ -1127,10 +1132,16 @@ def build_cluster_perspectives(
             if r.episode_id and slug_for_row(r) in mine_slugs
         }
     slug_by_episode = {r.episode_id: slug_for_row(r) for r in cached_catalog(root) if r.episode_id}
-    groups = read_hooks.topic_perspectives(
-        root, members, keep_episode_ids=keep, slug_by_episode=slug_by_episode
+    page = read_hooks.topic_perspectives(
+        root,
+        members,
+        keep_episode_ids=keep,
+        slug_by_episode=slug_by_episode,
+        speakers_offset=speakers_offset,
+        speakers_limit=speakers_limit,
+        insights_per_speaker=insights_per_speaker,
     )
-    if not groups:
+    if not page["perspective_count"]:
         return None
     photos = hosted_photo_urls(root)
     perspectives = [
@@ -1142,7 +1153,7 @@ def build_cluster_perspectives(
             episode_count=int(g["episode_count"]),
             insights=g["insights"],
         )
-        for g in groups
+        for g in page["perspectives"]
     ]
     # `topic_id` / `topic_label` carry the CLUSTER here. The response shape is shared with the topic
     # page on purpose — the client renders one component for all three surfaces, and inventing a
@@ -1150,7 +1161,7 @@ def build_cluster_perspectives(
     return AppTopicPerspectivesResponse(
         topic_id=cluster_id,
         topic_label=label or cluster_id.split(":", 1)[-1],
-        perspective_count=len(perspectives),
+        perspective_count=int(page["perspective_count"]),
         perspectives=perspectives,
     )
 
@@ -1272,13 +1283,22 @@ def build_org_card(
 
 
 def build_topic_perspectives(
-    root: Path, topic_id: str, *, mine_slugs: set[str] | None = None
+    root: Path,
+    topic_id: str,
+    *,
+    mine_slugs: set[str] | None = None,
+    speakers_offset: int = 0,
+    speakers_limit: int | None = None,
+    insights_per_speaker: int | None = None,
 ) -> AppTopicPerspectivesResponse | None:
     """Group a topic's grounded insights by speaker — one take per speaker (#1146).
 
     ``mine_slugs`` (scope=mine, #1149) restricts to episodes in the user's heard∪captured
     set; an empty set yields no perspectives (honest-empty). Returns ``None`` when the topic
-    has no speaker-attributable insight in the (scoped) GI.
+    has no speaker-attributable insight in the (scoped) GI. One page of the speakers:
+    ``speakers_limit`` from ``speakers_offset``, each with its first ``insights_per_speaker``
+    insights; ``perspective_count`` and each ``insight_count`` stay the totals (database's
+    review R1: only the page is read whole).
     """
     keep: set[str] | None = None
     if mine_slugs is not None:
@@ -1286,10 +1306,16 @@ def build_topic_perspectives(
         keep = {r.episode_id for r in rows if r.episode_id and slug_for_row(r) in mine_slugs}
     # episode id -> slug, so each perspective insight can carry a jump-to-moment link (#2032).
     slug_by_episode = {r.episode_id: slug_for_row(r) for r in cached_catalog(root) if r.episode_id}
-    groups = read_hooks.topic_perspectives(
-        root, [topic_id], keep_episode_ids=keep, slug_by_episode=slug_by_episode
+    page = read_hooks.topic_perspectives(
+        root,
+        [topic_id],
+        keep_episode_ids=keep,
+        slug_by_episode=slug_by_episode,
+        speakers_offset=speakers_offset,
+        speakers_limit=speakers_limit,
+        insights_per_speaker=insights_per_speaker,
     )
-    if not groups:
+    if not page["perspective_count"]:
         return None
     photos = hosted_photo_urls(root)
     perspectives = [
@@ -1301,11 +1327,11 @@ def build_topic_perspectives(
             episode_count=int(g["episode_count"]),
             insights=g["insights"],
         )
-        for g in groups
+        for g in page["perspectives"]
     ]
     return AppTopicPerspectivesResponse(
         topic_id=topic_id,
         topic_label=topic_id.split(":", 1)[-1],
-        perspective_count=len(perspectives),
+        perspective_count=int(page["perspective_count"]),
         perspectives=perspectives,
     )

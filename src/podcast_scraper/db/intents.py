@@ -2344,6 +2344,86 @@ def topic_insights(
     return _with_attribution(_rows(conn, statement))
 
 
+def topic_perspective_takes(
+    conn: Connection,
+    topic_ids: Sequence[str],
+    insight_types: Optional[Collection[str]] = None,
+) -> list[dict[str, Any]]:
+    """The insights :func:`topic_insights` returns for these topics, each ONCE and in no order,
+    with only what grouping them by speaker needs (Common's topic perspectives, database's review
+    R1): the item's ``item_natural_id`` and ``has_gi`` (an insight of an item without GI has no
+    GI node), the insight's ``insight_id``, ``natural_id``, ``item_id``, ``salience``,
+    ``routing_tag`` and ``position_hint``, and ``quotes`` with only each quote's
+    ``speaker_natural_id``, ``speaker`` and ``translated_from``, attributed as
+    :func:`topic_insights`' are (``attributed``). No quote text, no mentions and no sort: a
+    storyline's 8,440 (topic, insight) rows were packed into JSON and sorted on disk to be
+    counted; the caller orders the insights itself and reads the whole rows of the ones it shows
+    (:func:`insights_by_natural_id`). One statement."""
+    keys = _keys(topic_ids, "topic ids")
+    if not keys:
+        return []
+    i = insights.alias("i")
+    about = _about_set(keys)
+    where = [_insight_ok(i), i.c.insight_id.in_(select(about.c.insight_id))]
+    if insight_types is not None:
+        wanted = sorted(set(insight_types))
+        if not wanted:
+            return []
+        where.append(i.c.insight_type.in_(wanted))
+    statement = (
+        select(
+            content_items.c.natural_id.label("item_natural_id"),
+            content_items.c.has_gi,
+            i.c.insight_id,
+            i.c.natural_id,
+            i.c.item_id,
+            i.c.salience,
+            i.c.routing_tag,
+            cast(cast(i.c.position_hint, Text), Float(53)).label("position_hint"),
+            _quotes_of(i, fields=("speaker_natural_id", "speaker", "translated_from")).label(
+                "quotes"
+            ),
+        )
+        .select_from(i.join(content_items, content_items.c.item_id == i.c.item_id))
+        .where(*where)
+    )
+    return _with_attribution(_rows(conn, statement))
+
+
+def insights_by_natural_id(conn: Connection, natural_ids: Sequence[str]) -> list[dict[str, Any]]:
+    """The rows :func:`item_insights` returns for these insights (natural ids), by item then
+    ``rank``, without ``mentions``: the insights a page of :func:`topic_perspective_takes` shows
+    (Common's topic perspectives, database's review R1), read alone rather than with every other
+    insight of their items. ``attributed``, ``translated_from`` and ``surfaced`` are
+    :func:`item_insights`'; ``surfaced`` is judged over the whole item (:func:`mark_surfaced`), so
+    the items of any unattributed one are read once more for their insights' speakers. One
+    statement, two when an insight is unattributed."""
+    keys = _keys(natural_ids, "insight ids")
+    if not keys:
+        return []
+    i = insights.alias("i")
+    statement = (
+        select(*[c for c in _insight_columns(i) if c.name != "mentions"])
+        .where(i.c.natural_id.in_(keys), _insight_ok(i))
+        .order_by(i.c.item_id, i.c.rank, i.c.insight_id)
+    )
+    rows = _with_attribution(_rows(conn, statement))
+    loose = sorted({r["item_id"] for r in rows if not r["attributed"]})
+    peers: list[dict[str, Any]] = []
+    if loose:
+        speakers = _quotes_of(i, fields=("speaker_natural_id", "speaker", "translated_from"))
+        peers = _with_attribution(
+            _rows(
+                conn,
+                select(i.c.item_id, i.c.routing_tag, speakers.label("quotes")).where(
+                    i.c.item_id.in_(loose), _insight_ok(i)
+                ),
+            )
+        )
+    mark_surfaced(peers + rows)
+    return rows
+
+
 def topic_perspective_leaders(conn: Connection, limit: int = 12) -> list[dict[str, Any]]:
     """The topics with more than one perspective (``topic_perspective_leaders`` of Common's CIL,
     the #1146 dashboard), from the published projections build's ``topic_speakers``: topics with
