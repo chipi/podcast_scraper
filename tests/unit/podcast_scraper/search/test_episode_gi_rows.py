@@ -415,7 +415,8 @@ def test_the_search_prefetches_only_the_episodes_whose_gi_a_hit_reads(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, speaker: Any, asked: Any
 ) -> None:
     """Plan row 38: an insight hit reads its episode's GI (supporting quotes, the speaker and
-    topic filters); a quote hit only under a speaker filter; a transcript or KG hit never. The
+    topic filters); a quote hit only under a speaker filter; a KG hit never, and a transcript
+    hit only when it lifts, which the lift prefetches itself. The
     prefetch built every candidate's episode, 93-140 whole GI builds and 1.0-1.6 s of a new
     query on a dry0066 clone."""
     got = []
@@ -456,3 +457,33 @@ def test_the_search_prefetches_only_the_episodes_whose_gi_a_hit_reads(
         collect_cap=10,
     )
     assert got == asked
+
+
+def test_the_transcript_lift_builds_the_lifted_episodes_gi_in_one_connection(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Plan row 38: a lifted transcript hit's insight is checked against the episode view, which
+    reads that episode's GI. The search no longer prefetches a transcript hit's episode, so each
+    lifted one was built in its own connection (19 on one cold query on an R13 dry0066 clone)."""
+    source = _source(conn)
+    item_ids = {}
+    for n in ("1", "2", "3"):
+        item = _item(conn, source, n, served=1, has_gi=True)
+        doc = _document(conn, item)
+        _insight(conn, item, doc, f"i{n}", 1)
+        item_ids[f"item:{n}"] = item
+    opened = []
+
+    @contextmanager
+    def connect() -> Iterator[Connection]:
+        opened.append(1)
+        yield conn
+
+    visible = corpus_search._VisibleInsights(RowsEpisodeGi(item_ids, {}, connect))
+    rows = [
+        {"doc_id": f"transcript:t{n}", "metadata": {"doc_type": "transcript", "episode_id": e}}
+        for n, e in enumerate(item_ids)
+    ]
+    lifts = {f"transcript:t{n}": {"insight": {"id": f"i{n + 1}"}} for n in range(3)}
+    corpus_search._lift_transcript_hits(rows, visible, fetch=lambda _ids: lifts)
+    assert len(opened) == 1, f"{len(opened)} connections for 3 lifted episodes"

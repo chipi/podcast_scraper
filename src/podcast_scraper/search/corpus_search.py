@@ -305,6 +305,12 @@ def _lift_transcript_hits(
     if not ids:
         return
     lifts = (fetch or _lift_rows)(list(dict.fromkeys(ids)))
+    if isinstance(visible, _VisibleInsights):
+        # The visibility check reads each lifted hit's episode GI, which the search's prefetch
+        # leaves out for transcript hits (plan row 38).
+        visible.prefetch(
+            [row["metadata"].get("episode_id") for row in rows if str(row.get("doc_id")) in lifts]
+        )
     for row in rows:
         lifted = lifts.get(str(row.get("doc_id")))
         if lifted is None:
@@ -760,6 +766,16 @@ class _VisibleInsights:
             self._by_episode[episode_id] = got
         return got
 
+    def prefetch(self, episode_ids: Sequence[Any]) -> None:
+        """Served from rows, build the GI of these episodes not read yet in one connection."""
+        missing = [
+            e
+            for e in dict.fromkeys(episode_ids)
+            if isinstance(e, str) and e not in self._by_episode
+        ]
+        if missing and isinstance(self._paths, RowsEpisodeGi):
+            self._paths.prefetch(missing)
+
     def __contains__(self, key: object) -> bool:
         if not isinstance(key, tuple) or len(key) != 2:
             return False
@@ -1045,8 +1061,8 @@ def _filter_and_enrich(
     gi_cache = cached_episode_gi_paths(output_dir)
     if isinstance(gi_cache, RowsEpisodeGi):
         # Only the episodes a hit reads GI for (plan row 38): an insight's (its supporting quotes,
-        # the speaker and topic filters), a quote's under a speaker filter; a transcript or KG hit
-        # never reads it.
+        # the speaker and topic filters), a quote's under a speaker filter. A KG hit never reads
+        # it; a transcript hit only when it lifts, and the lift prefetches those itself.
         reads_gi = {"insight", "quote"} if speaker else {"insight"}
         candidates = (
             h.metadata.get("episode_id") for h in hits if h.metadata.get("doc_type") in reads_gi
