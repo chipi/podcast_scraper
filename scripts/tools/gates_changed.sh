@@ -21,6 +21,7 @@ cd "$(git rev-parse --show-toplevel)" || exit 2
 export PYTHONPATH="$PWD/src:$PWD${PYTHONPATH:+:$PYTHONPATH}"
 PY=.venv/bin/python
 [ -x "$PY" ] || PY=python3
+CHANGE_GATE_TEST=tests/unit/podcast_scraper/quality/test_change_gate.py
 
 mode=since
 base=origin/main
@@ -99,6 +100,13 @@ if [ -n "$py" ]; then
     [ "$stem" = "__init__" ] && stem=$(basename "$(dirname "$f")")
     tests="$tests"$'\n'$(git grep -lE "${mod//./\\.}|\\b${stem}\\b" -- 'tests/**/test_*.py' 2>/dev/null || true)
   done
+  # A registered migration's outcome carries a digest of its import closure, nearly all of src/:
+  # any src change can make it stale, and the test that says so names no module (a9bc8d3b4 went
+  # red in CI on it, 2026-12-03).
+  if [ -n "$src_py" ]; then
+    echo "    src changed: + $CHANGE_GATE_TEST (registered migrations' outcome digests)"
+    tests="$tests"$'\n'"$CHANGE_GATE_TEST"
+  fi
   tests=$(printf '%s\n' "$tests" | sed '/^$/d' | sort -u)
   if [ -n "$tests" ]; then
     echo "    $(printf '%s\n' "$tests" | wc -l | tr -d ' ') test file(s) name a changed module or changed"
