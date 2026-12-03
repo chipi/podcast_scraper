@@ -487,3 +487,81 @@ def test_the_transcript_lift_builds_the_lifted_episodes_gi_in_one_connection(
     lifts = {f"transcript:t{n}": {"insight": {"id": f"i{n + 1}"}} for n in range(3)}
     corpus_search._lift_transcript_hits(rows, visible, fetch=lambda _ids: lifts)
     assert len(opened) == 1, f"{len(opened)} connections for 3 lifted episodes"
+
+
+def _shown_and_not(conn: Connection) -> RowsEpisodeGi:  # noqa: F811
+    """Two mapped items and one outside the map, with one insight of each kind the episode view
+    hides: unattributed (routed ``connect``, or only a raw-label speaker), hidden, ungrounded,
+    with no quote."""
+    source = _source(conn)
+    one = _item(conn, source, "1", served=1, has_gi=True)
+    two = _item(conn, source, "2", served=1, has_gi=True)
+    out = _item(conn, source, "3", served=1, has_gi=True)
+    named = _typed(conn, "person:ada", "person", "Ada")
+    raw = _typed(conn, "person:speaker-07", "person", "SPEAKER_07")
+    docs = {item: _document(conn, item) for item in (one, two, out)}
+    cases: list[tuple[int, str, dict[str, Any], int | None]] = [
+        (one, "a", {}, named),
+        (one, "connect", {"surfaceable": False, "routing_tag": "connect"}, named),
+        (one, "raw", {}, raw),
+        (one, "hidden", {"visible": False}, named),
+        (one, "ungrounded", {"grounded": False}, named),
+        (one, "unquoted", {}, None),
+        (two, "g", {}, named),
+        (out, "out", {}, named),
+    ]
+    for rank, (item, n, kw, speaker) in enumerate(cases, start=1):
+        insight = _insight(conn, item, docs[item], n, rank, **kw)
+        if n != "unquoted":
+            _quote(conn, item, docs[item], f"q-{n}", insight, 1, speaker_id=speaker)
+
+    @contextmanager
+    def connect() -> Iterator[Connection]:
+        yield conn
+
+    return RowsEpisodeGi({"item:1": one, "item:2": two}, {}, connect)
+
+
+_ASKED = [
+    f"insight:{n}"
+    for n in ("a", "connect", "raw", "hidden", "ungrounded", "unquoted", "g", "out", "missing")
+]
+
+
+def test_the_shown_insights_among_some_ids_agree_with_the_episode_view(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """``shown_among`` reads only the asked insights, and finds the set the per-episode build
+    (``_VisibleInsights``) does: unattributed, hidden, ungrounded and unquoted insights and an
+    insight of an item outside the map are not shown."""
+    gi = _shown_and_not(conn)
+    per_episode = {iid for _episode, iid in corpus_search._VisibleInsights(gi)}
+    assert per_episode == {"insight:a", "insight:g"}
+    assert gi.shown_among(_ASKED) == per_episode
+    assert gi.shown_among(["insight:g", "insight:hidden"]) == {"insight:g"}
+    conn.rollback()
+
+
+def test_consensus_pairs_served_from_rows_never_build_the_visible_set(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch, tmp_path: Path  # noqa: F811
+) -> None:
+    """Database, 2026-12-03: building every episode's visible insights for a person card took
+    105 s cold on a full-size corpus. Served from rows the consensus filter asks for the pairs'
+    insights alone."""
+    from podcast_scraper.server import corpus_signals
+
+    gi = _shown_and_not(conn)
+
+    def refuse(_self: Any) -> Any:
+        raise AssertionError("served from rows, the whole visible-insight set was built")
+
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d: gi)
+    monkeypatch.setattr(corpus_search._VisibleInsights, "__iter__", refuse)
+    pairs = [
+        {"insight_a_id": "insight:a", "insight_b_id": "insight:g"},
+        {"insight_a_id": "insight:a", "insight_b_id": "insight:raw"},
+        {"insight_a_id": "insight:ungrounded", "insight_b_id": "insight:g"},
+    ]
+    assert corpus_signals._shown_pairs(pairs, tmp_path) == pairs[:1]
+    assert corpus_search.shown_insight_ids_among(tmp_path, _ASKED) == {"insight:a", "insight:g"}
+    conn.rollback()

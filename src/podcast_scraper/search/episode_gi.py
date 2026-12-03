@@ -139,6 +139,24 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
             )
         return {(e, i) for e, i in found if e in self._item_ids}
 
+    def shown_among(self, insight_ids: Sequence[str]) -> Set[str]:
+        """Of these insight ids, the ones :func:`shown_insight_ids` finds in this map's episodes,
+        read for those insights alone (:func:`~podcast_scraper.db.intents.shown_insights_among`):
+        no episode's GI is built to find them."""
+        from podcast_scraper.db import intents
+
+        keys = list(dict.fromkeys(str(i) for i in insight_ids))
+        items = set(self._item_ids.values())
+        shown: Set[str] = set()
+        with self._connect() as conn:
+            for start in range(0, len(keys), intents.MAX_KEYS):
+                for row in intents.shown_insights_among(
+                    conn, keys[start : start + intents.MAX_KEYS]
+                ):
+                    if row["attributed"] and row["item_id"] in items:
+                        shown.add(str(row["natural_id"]))
+        return shown
+
     def topic_canonicals(self, topic_key: str) -> List[str]:
         """The canonical topic ids a topic scope matches
         (:func:`~podcast_scraper.db.intents.topic_scope_canonicals`): the ``kg_topic`` rows it

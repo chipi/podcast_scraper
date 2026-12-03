@@ -13,6 +13,7 @@ from typing import (
     Callable,
     Container,
     Dict,
+    Iterable,
     Iterator,
     List,
     Mapping,
@@ -804,6 +805,20 @@ def _visible_insights(output_dir: Path) -> _VisibleInsights:
         _VISIBLE_BY_PATH_MAP.clear()
     _VISIBLE_BY_PATH_MAP[id(paths)] = (paths, visible)
     return visible
+
+
+def shown_insight_ids_among(output_dir: Path, insight_ids: Iterable[Any]) -> Set[str]:
+    """Of these insight ids, the ones the episode view shows (:func:`_visible_insights`' rule),
+    for a caller that holds insight ids without their episodes (a ``topic_consensus`` pair).
+    Served from rows, one read of those insights alone; building the whole visible set instead
+    took 105 s cold on a full-size corpus (database, 2026-12-03)."""
+    wanted = {i for i in insight_ids if isinstance(i, str)}
+    if not wanted:
+        return set()
+    paths = cached_episode_gi_paths(output_dir)
+    if isinstance(paths, RowsEpisodeGi):
+        return paths.shown_among(sorted(wanted))
+    return {iid for _episode, iid in _visible_insights(output_dir) if iid in wanted}
 
 
 def _tier_scope(

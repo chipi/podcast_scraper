@@ -162,9 +162,11 @@ def _shown_pairs(pairs: list[dict[str, Any]], root: Path) -> list[dict[str, Any]
     insight, and a pair carries its insights' ids and text (the operator's 2026-12-01 rule)."""
     if not pairs:
         return pairs
-    from podcast_scraper.search.corpus_search import _visible_insights
+    from podcast_scraper.search.corpus_search import shown_insight_ids_among
 
-    shown = {insight_id for _episode, insight_id in _visible_insights(root)}
+    shown = shown_insight_ids_among(
+        root, [p.get(k) for p in pairs for k in ("insight_a_id", "insight_b_id")]
+    )
     return [p for p in pairs if p.get("insight_a_id") in shown and p.get("insight_b_id") in shown]
 
 

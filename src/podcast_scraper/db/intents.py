@@ -1057,6 +1057,23 @@ def item_insights(
     return mark_surfaced(_with_attribution(_rows(conn, statement)))
 
 
+def shown_insights_among(conn: Connection, natural_ids: Sequence[str]) -> list[dict[str, Any]]:
+    """Of these insights, by natural id, the :func:`item_insights` rows (shown, with
+    ``attributed``), without reading the rest of their items: an enrichment row names insights,
+    not episodes. ``attributed`` is judged on each row's own quotes, so it is ``item_insights``'
+    value; ``surfaced`` is not set, as it depends on the item's other insights."""
+    keys = _keys([str(n) for n in natural_ids], "insight ids")
+    if not keys:
+        return []
+    i = insights.alias("i")
+    statement = (
+        select(*_insight_columns(i, _quote_ok))
+        .where(i.c.natural_id.in_(keys), _insight_ok(i))
+        .order_by(i.c.item_id, i.c.rank, i.c.insight_id)
+    )
+    return _with_attribution(_rows(conn, statement))
+
+
 #: The quotes :func:`canonical_members` returns per member, first by ``ord``.
 CANONICAL_QUOTES = 3
 #: How many id changes :func:`canonical_successors` follows from an old id.
