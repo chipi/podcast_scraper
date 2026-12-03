@@ -1052,6 +1052,64 @@ def test_a_feeds_speaker_diagnostics_are_its_served_items_bodies_by_raw_feed_id(
     conn.rollback()
 
 
+def test_a_feeds_speaker_diagnostics_stamp_moves_with_each_served_sidecar_and_reads_no_body(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """What Common's feed cache keys on (database's review R11): it changes when a served item's
+    sidecar is rewritten (an older ``updated_at`` too: a sync that started first and committed
+    last), added or removed; not for another feed's or another
+    kind's rows, nor an unserved item's. One statement."""
+    from podcast_scraper.db.schema import item_sidecars
+
+    feed = _source(conn, raw_feed_id="sha256:feed")
+    other = _source(conn, "source:b", raw_feed_id="sha256:other")
+    one, two = _item(conn, feed, "1"), _item(conn, feed, "2")
+    elsewhere, gone = _item(conn, other, "5"), _item(conn, feed, "4", served=0)
+
+    def at(day: int) -> datetime:
+        return datetime(2026, 12, day, tzinfo=timezone.utc)
+
+    conn.execute(
+        insert(item_sidecars).values(
+            [
+                {"item_id": i, "kind": "speaker_diagnostics", "body": {}, "updated_at": at(d)}
+                for i, d in ((one, 1), (two, 3), (elsewhere, 1), (gone, 1))
+            ]
+            + [{"item_id": one, "kind": "asr", "body": {}, "updated_at": at(1)}]
+        )
+    )
+
+    def stamp() -> str:
+        with _statements(conn) as seen:
+            found = intents.feed_speaker_diagnostics_stamp(conn, "sha256:feed")
+        assert len(seen) == 1 and "body" not in seen[0]
+        return found
+
+    def touch(item: int, kind: str, day: int) -> None:
+        conn.execute(
+            item_sidecars.update()
+            .where(item_sidecars.c.item_id == item, item_sidecars.c.kind == kind)
+            .values(updated_at=at(day))
+        )
+
+    first = stamp()
+    touch(elsewhere, "speaker_diagnostics", 9)
+    touch(one, "asr", 9)
+    touch(gone, "speaker_diagnostics", 9)
+    assert stamp() == first
+    touch(one, "speaker_diagnostics", 2)
+    rewritten = stamp()
+    assert rewritten != first
+    three = _item(conn, feed, "3")
+    conn.execute(insert(item_sidecars).values(item_id=three, kind="speaker_diagnostics", body={}))
+    added = stamp()
+    assert added not in (first, rewritten)
+    conn.execute(item_sidecars.delete().where(item_sidecars.c.item_id == three))
+    assert stamp() == rewritten
+    assert intents.feed_speaker_diagnostics_stamp(conn, "sha256:none") == ""
+    conn.rollback()
+
+
 def _enrichment_build(c: Connection, enricher: str, state: str = "published") -> int:
     from podcast_scraper.db.schema import enrichment_builds
 

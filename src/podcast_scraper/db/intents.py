@@ -1524,14 +1524,13 @@ def item_sidecars_of(
     )
 
 
-def feed_speaker_diagnostics(conn: Connection, raw_feed_id: str) -> list[dict[str, Any]]:
-    """Each served item of the source with this ``raw_feed_id`` that has a
-    ``speaker_diagnostics`` sidecar: its ``natural_id`` (the episode id) and the sidecar ``body``,
-    by natural id. What Common's diarization reads from a feed's sibling episodes on rows. One
-    statement."""
+def _feed_speaker_diagnostics(raw_feed_id: str, *columns: Any) -> Any:
+    """``columns`` over the served items of the source with this ``raw_feed_id`` joined to their
+    ``speaker_diagnostics`` sidecars."""
     c = content_items
-    statement = (
-        select(c.c.natural_id, item_sidecars.c.body)
+    return (
+        select(*columns)
+        .select_from(c)
         .join(sources, sources.c.source_id == c.c.source_id)
         .join(
             item_sidecars,
@@ -1541,9 +1540,28 @@ def feed_speaker_diagnostics(conn: Connection, raw_feed_id: str) -> list[dict[st
             ),
         )
         .where(sources.c.raw_feed_id == raw_feed_id, _served(c))
-        .order_by(c.c.natural_id)
     )
-    return _rows(conn, statement)
+
+
+def feed_speaker_diagnostics(conn: Connection, raw_feed_id: str) -> list[dict[str, Any]]:
+    """Each served item of the source with this ``raw_feed_id`` that has a
+    ``speaker_diagnostics`` sidecar: its ``natural_id`` (the episode id) and the sidecar ``body``,
+    by natural id. What Common's diarization reads from a feed's sibling episodes on rows. One
+    statement."""
+    c = content_items
+    statement = _feed_speaker_diagnostics(raw_feed_id, c.c.natural_id, item_sidecars.c.body)
+    return _rows(conn, statement.order_by(c.c.natural_id))
+
+
+def feed_speaker_diagnostics_stamp(conn: Connection, raw_feed_id: str) -> str:
+    """A stamp of what :func:`feed_speaker_diagnostics` returns, reading no body: the md5 of each
+    row's item and sidecar ``updated_at``, so it moves when one is rewritten (whatever its
+    ``updated_at``: a sync that began first and committed last), added or removed. ``""`` for a
+    feed with none. The key Common's feed cache reads per episode. One statement."""
+    entry = func.concat(item_sidecars.c.item_id, ":", item_sidecars.c.updated_at)
+    stamp = func.md5(func.string_agg(entry, aggregate_order_by(literal(","), entry)))
+    found = conn.execute(_feed_speaker_diagnostics(raw_feed_id, stamp)).scalar_one_or_none()
+    return str(found or "")
 
 
 def revision(conn: Connection) -> int:
