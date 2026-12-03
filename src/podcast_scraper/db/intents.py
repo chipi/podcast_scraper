@@ -1572,6 +1572,20 @@ def feed_speaker_diagnostics_stamp(conn: Connection, raw_feed_id: str) -> str:
     return str(found or "")
 
 
+def feed_served_episode_ids(conn: Connection, raw_feed_id: str) -> list[str]:
+    """The natural ids (episode ids) of the served items of the source with this
+    ``raw_feed_id``, sorted: what a reprocess on rows checks the records on disk against. One
+    statement."""
+    c = content_items
+    statement = (
+        select(c.c.natural_id)
+        .join(sources, sources.c.source_id == c.c.source_id)
+        .where(sources.c.raw_feed_id == raw_feed_id, _served(c))
+        .order_by(c.c.natural_id)
+    )
+    return [str(natural_id) for natural_id in conn.execute(statement).scalars()]
+
+
 def revision(conn: Connection) -> int:
     """The corpus revision, bumped last in every content transaction: the cache token a reader
     keys on in place of file times (0 before the first write). One statement."""

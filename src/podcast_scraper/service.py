@@ -311,7 +311,9 @@ def run(cfg: config.Config) -> ServiceResult:
         # post-validator, so ``cfg.output_dir`` is already in its final form
         # here — no extra wrapping needed in this hot path.
         from podcast_scraper.utils.corpus_lock import corpus_parent_lock
+        from podcast_scraper.workflow.stages.scraping import refuse_files_mode_reprocess_on_rows
 
+        refuse_files_mode_reprocess_on_rows(cfg)
         with corpus_parent_lock(cfg.output_dir or ".", logger=logger):
             # The one dispatch point, for a single source as for a batch (ADR-177 decision 7).
             count, summary = content_types.run_source(

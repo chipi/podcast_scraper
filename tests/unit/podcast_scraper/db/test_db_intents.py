@@ -1110,6 +1110,23 @@ def test_a_feeds_speaker_diagnostics_stamp_moves_with_each_served_sidecar_and_re
     conn.rollback()
 
 
+def test_a_feeds_served_episode_ids_are_its_served_items_natural_ids(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """What a reprocess on rows checks the records on disk against (database's review R11 (b)):
+    the feed's served items only, sorted, in one statement."""
+    feed = _source(conn, raw_feed_id="sha256:feed")
+    other = _source(conn, "source:b", raw_feed_id="sha256:other")
+    _item(conn, feed, "2"), _item(conn, feed, "1"), _item(conn, feed, "3", served=0)
+    _item(conn, other, "5")
+    with _statements(conn) as seen:
+        ids = intents.feed_served_episode_ids(conn, "sha256:feed")
+    assert len(seen) == 1
+    assert ids == ["item:1", "item:2"]
+    assert intents.feed_served_episode_ids(conn, "sha256:none") == []
+    conn.rollback()
+
+
 def _enrichment_build(c: Connection, enricher: str, state: str = "published") -> int:
     from podcast_scraper.db.schema import enrichment_builds
 

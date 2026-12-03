@@ -5088,6 +5088,14 @@ def _main(  # noqa: C901 - main function handles multiple command paths
     # long-lived service, a test worker) otherwise reported the last run's ids as unfinished and
     # exited 1 (2026-10-11).
     reset_worklist_report()
+    from .workflow.stages.scraping import FilesModeReprocess, refuse_files_mode_reprocess_on_rows
+
+    try:
+        refuse_files_mode_reprocess_on_rows(cfg)
+    except FilesModeReprocess as exc:
+        log.error("%s", exc)
+        run_events.note_error(exc)
+        return 1
     try:
         with _single_feed_corpus_lock(cfg.output_dir or ".", logger=log):
             try:

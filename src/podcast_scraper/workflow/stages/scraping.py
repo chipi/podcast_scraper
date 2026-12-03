@@ -815,6 +815,60 @@ def _reprocess_existing_episodes(
     return episodes
 
 
+class FilesModeReprocess(ValueError):
+    """A reprocess of episodes with no metadata record on disk while the corpus is served from
+    rows (database's review R11 (b)). A ``ValueError``, so a multi-feed run classifies it "hard"
+    and exits non-zero."""
+
+
+def _feed_served_episode_ids(cfg: config.Config) -> List[str]:
+    """This run's feed's served episode ids in rows."""
+    from ...db import intents
+    from ...db.engines import corpus_ro_engine, read_connection
+    from ..metadata_generation import generate_feed_id
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return intents.feed_served_episode_ids(conn, generate_feed_id(str(cfg.rss_url)))
+
+
+#: How many missing episode ids a refusal names; the count is always given.
+_NAMED = 10
+
+
+def refuse_files_mode_reprocess_on_rows(cfg: config.Config) -> None:
+    """Every reprocess stage (``config.STAGES_REUSING_ON_DISK_ARTIFACTS``) works from the
+    episode's files on disk. Served from rows the corpus dir can lack them, and the run then
+    recorded each episode unresolved (episodes from the feed) or skipped the ones with no record
+    without a word (``reprocess_existing_only``). So on rows a reprocess of this feed's served
+    episodes (the work-list's, when there is one) that are not all on disk is refused, naming
+    them. It needs only the feed URL, the work-list and the records on disk, so the single-feed
+    entries (``cli``, ``service.run``) call it before the corpus lock and ``run_pipeline`` before
+    the run dir and the RSS fetch: a refused reprocess writes nothing and needs no network.
+    Files mode is unchanged."""
+    from ...db.settings import corpus_served_from_rows
+
+    stage = getattr(cfg, "pipeline_stage", None)
+    if stage not in config.STAGES_REUSING_ON_DISK_ARTIFACTS or not corpus_served_from_rows():
+        return
+    targets = _feed_served_episode_ids(cfg)
+    wanted = set(getattr(cfg, "reprocess_episode_ids", None) or ())
+    if wanted:
+        targets = [t for t in targets if t in wanted]
+    on_disk = (
+        {str(e[1].get("episode_id") or "") for e in _on_disk_guid_index(cfg.output_dir).values()}
+        if cfg.output_dir
+        else set()
+    )
+    missing = [t for t in targets if t not in on_disk]
+    if missing:
+        shown = ", ".join(missing[:_NAMED]) + (" …" if len(missing) > _NAMED else "")
+        raise FilesModeReprocess(
+            f"{stage} is files-mode only: the corpus is served from rows and {len(missing)} of "
+            f"{len(targets)} episode(s) of {cfg.rss_url} have no metadata record under "
+            f"{cfg.output_dir}: {shown}. Nothing was reprocessed."
+        )
+
+
 def prepare_episodes_from_feed(
     feed: RssFeed, cfg: config.Config  # type: ignore[valid-type]
 ) -> List[Episode]:  # type: ignore[valid-type]

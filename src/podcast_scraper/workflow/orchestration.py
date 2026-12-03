@@ -3246,6 +3246,7 @@ def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
             "RSS URL is required: set `rss` (positional / --rss / --rss-file), a `--feeds-spec`, "
             "or `rss_urls` in config before running the pipeline."
         )
+    wf_stages.scraping.refuse_files_mode_reprocess_on_rows(cfg)
     cfg, effective_output_dir, run_suffix, full_config_string, pipeline_metrics = _begin_run(cfg)
     _corpus_deferred("retry_deferred", cfg.output_dir)
     _open_run_row(cfg, effective_output_dir)
