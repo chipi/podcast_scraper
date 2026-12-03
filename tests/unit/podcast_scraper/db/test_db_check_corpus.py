@@ -367,7 +367,7 @@ def _corpus(conn: Connection) -> SimpleNamespace:
         ("episode_title", "ep-1"),
         ("summary", "ep-1#b0"),
         ("kg_topic", "ep-1#topic:vibes"),
-        ("storyline", "thc:vibes"),
+        ("storyline", "storyline:thc:vibes"),
     ):
         conn.execute(
             insert(embeddings).values(
@@ -378,7 +378,7 @@ def _corpus(conn: Connection) -> SimpleNamespace:
         insert(index_fingerprints),
         [
             dict(scope="item", object_id="ep-1", model="m", fingerprint="f"),
-            dict(scope="storyline", object_id="thc:vibes", model="m", fingerprint="f"),
+            dict(scope="storyline", object_id="storyline:thc:vibes", model="m", fingerprint="f"),
         ],
     )
     conn.execute(
@@ -691,7 +691,9 @@ BROKEN: list[tuple[str, list[str]]] = [
     ("natural_id_refs", _embedding("kg_topic", "ep-1#topic:ghost")),
     ("natural_id_refs", _embedding("kg_topic", "ghost#topic:vibes")),
     ("natural_id_refs", _embedding("transcript", "chunk:ghost:0")),
-    ("natural_id_refs", _embedding("storyline", "thc:ghost")),
+    ("natural_id_refs", _embedding("storyline", "storyline:thc:ghost")),
+    # The cluster's bare id: the writer keys a storyline "storyline:" + it (groupings_rows).
+    ("natural_id_refs", _embedding("storyline", "thc:vibes")),
     (
         "natural_id_refs",
         [
@@ -701,7 +703,7 @@ BROKEN: list[tuple[str, list[str]]] = [
     ),
     (
         "natural_id_refs",
-        [_update("index_fingerprints", "object_id = 'thc:ghost'", "scope = 'storyline'")],
+        [_update("index_fingerprints", "object_id = 'storyline:thc:ghost'", "scope = 'storyline'")],
     ),
     ("natural_id_refs", [_update("nli_scores", "insight_b = 'insight:ghost'")]),
     (
@@ -787,6 +789,14 @@ BROKEN: list[tuple[str, list[str]]] = [
         [
             "INSERT INTO corpus.item_sidecars (item_id, kind, body) VALUES "
             '(:item, \'turns\', \'{"turns": [{"person": "person:gone"}]}\')'
+        ],
+    ),
+    # A bridge identity's own id names a row; only its aliases and the fuzzy merges are exempt.
+    (
+        "json_entity_ids",
+        [
+            "INSERT INTO corpus.item_sidecars (item_id, kind, body) VALUES "
+            '(:item, \'bridge\', \'{"identities": [{"id": "person:gone"}]}\')'
         ],
     ),
     ("served_bridge_has_its_sidecar", [_update("content_items", _HAS_BRIDGE)]),
@@ -1030,3 +1040,20 @@ def test_a_news_items_publisher_id_of_the_registry_passes(
     )
     check = next(c for c in CHECKS if c.name == "news_publisher_ids")
     assert run_check(conn, check).count == 0
+
+
+def test_a_bridge_names_folded_ids_in_its_aliases_and_fuzzy_merges_and_passes(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    """A bridge records the ids it folded into an identity: its aliases, and the GI / KG ids its
+    fuzzy merges joined. Like identity_changes, they name ids no row keeps (rehearsal loop 1: 18
+    bridge offenders on gate0063, 4 of them aliases, 14 fuzzy-merge ids)."""
+    body = (
+        '{"identities": [{"id": "person:jane-doe", "aliases": ["person:dr-jane-doe"]}],'
+        ' "fuzzy_merges": [{"gi_id": "person:jd", "kg_id": "person:jane-d", "similarity": 0.9}]}'
+    )
+    conn.execute(
+        text("INSERT INTO corpus.item_sidecars (item_id, kind, body) VALUES (:i, 'bridge', :b)"),
+        dict(i=corpus.item, b=body),
+    )
+    assert "json_entity_ids" not in _failed(conn)

@@ -269,7 +269,8 @@ CHECKS: tuple[Check, ...] = (
     Check(
         "natural_id_refs",
         "embeddings.object_id and index_fingerprints.object_id name a row of the table their "
-        "kind or scope keys to, and nli_scores.insight_a / insight_b name an insight",
+        "kind or scope keys to (a storyline's is 'storyline:' and its cluster's natural id, as "
+        "the groupings writer keys it), and nli_scores.insight_a / insight_b name an insight",
         """
         SELECT 'embeddings ' || m.kind || ' ' || m.object_id AS id
         FROM corpus.embeddings m
@@ -291,14 +292,16 @@ CHECKS: tuple[Check, ...] = (
                 OR NOT EXISTS (SELECT 1 FROM corpus.entities x
                                WHERE x.natural_id = substring(m.object_id FROM '#([^#]*)$'))))
            OR (m.kind = 'storyline' AND NOT EXISTS (
-                SELECT 1 FROM corpus.cluster_ids x WHERE x.natural_id = m.object_id))
+                SELECT 1 FROM corpus.cluster_ids x
+                WHERE 'storyline:' || x.natural_id = m.object_id))
         UNION ALL
         SELECT 'index_fingerprints ' || f.scope || ' ' || f.object_id
         FROM corpus.index_fingerprints f
         WHERE (f.scope = 'item' AND NOT EXISTS (
                 SELECT 1 FROM corpus.content_items x WHERE x.natural_id = f.object_id))
            OR (f.scope = 'storyline' AND NOT EXISTS (
-                SELECT 1 FROM corpus.cluster_ids x WHERE x.natural_id = f.object_id))
+                SELECT 1 FROM corpus.cluster_ids x
+                WHERE 'storyline:' || x.natural_id = f.object_id))
         UNION ALL
         SELECT 'nli_scores ' || n.insight_a || ' ' || n.insight_b
         FROM corpus.nli_scores n
@@ -481,7 +484,9 @@ CHECKS: tuple[Check, ...] = (
         "identity_changes.subject_a / subject_b: that is the history of merges, and an id that no "
         "longer exists is what it records (Player's user-state rekeying reads them); no table "
         "keeps a moved id to check them against (entity_identifiers holds none). Nor "
-        "interest_index's values: metadata file paths, which no row holds",
+        "interest_index's values: metadata file paths, which no row holds. Nor a bridge "
+        "sidecar's identities[*].aliases and fuzzy_merges: they name the ids the bridge folded "
+        "into an identity, which by design are not rows",
         """
         SELECT 'interest_index ' || k AS id
         FROM corpus.corpus_meta m
@@ -500,7 +505,19 @@ CHECKS: tuple[Check, ...] = (
         SELECT 'item_sidecars ' || i.natural_id || ' ' || x.kind || ' ' || (v #>> '{}')
         FROM corpus.item_sidecars x
         JOIN corpus.content_items i ON i.item_id = x.item_id
-        CROSS JOIN LATERAL jsonb_path_query(x.body, CAST(:entity_like AS jsonpath)) v
+        CROSS JOIN LATERAL (
+            SELECT CASE WHEN x.kind = 'bridge' AND jsonb_typeof(x.body) = 'object' THEN
+                (x.body - 'fuzzy_merges')
+                || CASE WHEN jsonb_typeof(x.body -> 'identities') = 'array' THEN
+                    jsonb_build_object('identities', (
+                        SELECT COALESCE(jsonb_agg(CASE WHEN jsonb_typeof(e) = 'object'
+                                                       THEN e - 'aliases' ELSE e END),
+                                        '[]'::jsonb)
+                        FROM jsonb_array_elements(x.body -> 'identities') e))
+                   ELSE '{}'::jsonb END
+            ELSE x.body END AS body
+        ) c
+        CROSS JOIN LATERAL jsonb_path_query(c.body, CAST(:entity_like AS jsonpath)) v
         WHERE NOT EXISTS (SELECT 1 FROM corpus.entities e WHERE e.natural_id = v #>> '{}')
         """,
         params=lambda: {"entity_like": ENTITY_LIKE},
