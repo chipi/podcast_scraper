@@ -52,6 +52,16 @@ _BLOCKS = [0]
 _QUEUED: Dict[Tuple[str, Hashable, float], Callable[[], Any]] = {}
 _ORDER: "queue.SimpleQueue[Tuple[str, Hashable, float]]" = queue.SimpleQueue()
 _BUILDER: list[threading.Thread] = []
+# :func:`clear` calls, per namespace and of the whole cache. A build started before a clear does not
+# store its value: a stale rebuild still running when a test cleared the namespace stored the
+# previous test's value after the clear, and the next stale_ok read served it.
+_CLEARS: Dict[str, int] = {}
+_CLEARS_ALL = [0]
+
+
+def _generation(namespace: str) -> Tuple[int, int]:
+    """Call with ``_LOCK`` held."""
+    return _CLEARS_ALL[0], _CLEARS.get(namespace, 0)
 
 
 def _ns(namespace: str) -> Dict[Hashable, Tuple[float, Any]]:
@@ -189,13 +199,16 @@ def _build(
     done: threading.Event,
 ) -> Any:
     try:
+        with _LOCK:
+            generation = _generation(namespace)
         started = time.perf_counter()
         with fresh():
             value = compute()
         elapsed = time.perf_counter() - started
         with _LOCK:
-            _ns(namespace)[key] = (token, value)
-            _STATS[namespace][2] += elapsed
+            if _generation(namespace) == generation:
+                _ns(namespace)[key] = (token, value)
+                _STATS[namespace][2] += elapsed
         return value
     finally:
         with _LOCK:
@@ -254,9 +267,11 @@ def clear(namespace: str | None = None) -> None:
         if namespace is None:
             _STORE.clear()
             _STATS.clear()
+            _CLEARS_ALL[0] += 1
         else:
             _STORE.pop(namespace, None)
             _STATS.pop(namespace, None)
+            _CLEARS[namespace] = _CLEARS.get(namespace, 0) + 1
 
 
 def stats() -> Dict[str, Dict[str, Any]]:

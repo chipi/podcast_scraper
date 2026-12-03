@@ -73,3 +73,28 @@ def test_a_new_token_is_a_new_build() -> None:
     assert perf_cache.get_or_compute("ns", "k", 1.0, lambda: "old") == "old"
     assert perf_cache.get_or_compute("ns", "k", 2.0, lambda: "new") == "new"
     assert perf_cache.get_or_compute("ns", "k", 2.0, lambda: "unused") == "new"
+
+
+def test_a_build_running_when_its_namespace_is_cleared_does_not_store_into_it() -> None:
+    """``clear`` dropped the stored values only: a stale_ok rebuild already queued or running
+    stored its value afterwards, so a test whose fixture cleared the namespace read the previous
+    test's facts as "stale" (suspected for the scoped-graph flake on 4ec97ee99, CI job
+    144384747663)."""
+    ns = "test_clear_vs_build"
+    perf_cache.clear(ns)
+    perf_cache.get_or_compute(ns, "k", 1.0, lambda: "old")
+    started, release = threading.Event(), threading.Event()
+
+    def slow() -> str:
+        started.set()
+        release.wait(5)
+        return "built before the clear"
+
+    assert perf_cache.get_or_compute(ns, "k", 2.0, slow, stale_ok=True) == "old"
+    assert started.wait(5)
+    perf_cache.clear(ns)
+    release.set()
+    assert perf_cache.wait_for_rebuilds(5)
+    got = perf_cache.get_or_compute(ns, "k", 3.0, lambda: "after the clear", stale_ok=True)
+    assert got == "after the clear"
+    perf_cache.clear(ns)
