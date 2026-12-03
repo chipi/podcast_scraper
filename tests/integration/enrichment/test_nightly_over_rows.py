@@ -278,3 +278,125 @@ def _run_one(root: Path, enricher: Any) -> None:
         executor.run(episode_bundles=discover_episode_bundles(root), options=ExecutorOptions())
     )
     assert result.status == "ok", result.run_summary
+
+
+class _EntityLike:
+    """Entity scope with the contract of Common's person_web (not installed here): ``enrich``
+    carries forward the rows of its file in the corpus dir, ``enrich_incremental`` those of the
+    previous output it is given. It derives no new person, as a run whose budget is spent."""
+
+    def __init__(self, version: str) -> None:
+        self.manifest = EnricherManifest(
+            id="person_web",
+            version=version,
+            scope=EnricherScope.ENTITY,
+            tier=EnricherTier.DETERMINISTIC,
+            reads=["kg"],
+            writes="person_web.json",
+            description="test",
+            supports_incremental=True,
+        )
+        self.runs: list[str] = []
+
+    async def enrich(self, *, corpus_root: Path, **_kw: Any) -> EnricherResult:
+        self.runs.append("full")
+        try:
+            doc = json.loads((corpus_root / "enrichments" / "person_web.json").read_text("utf-8"))
+            persons = list(doc["data"]["persons"])
+        except (OSError, ValueError, KeyError):
+            persons = []
+        return EnricherResult(status="ok", data={"provider": "fixture", "persons": persons})
+
+    async def enrich_incremental(
+        self, *, prior_output: Dict[str, Any] | None, **_kw: Any
+    ) -> EnricherResult:
+        self.runs.append("delta")
+        persons = list((prior_output or {}).get("persons") or [])
+        return EnricherResult(status="ok", data={"provider": "fixture", "persons": persons})
+
+
+def _published_persons() -> list[str]:
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.enrichment_envelopes import corpus_envelope
+
+    with read_connection(corpus_ro_engine()) as conn:
+        env = corpus_envelope(conn, "person_web")
+    assert env is not None
+    return sorted(p["person_id"] for p in env["data"]["persons"])
+
+
+def _person_web_version() -> str:
+    from podcast_scraper.db import rw_engine
+    from podcast_scraper.db.schema import enrichment_builds
+
+    b = enrichment_builds.c
+    with rw_engine().connect() as conn:
+        return str(
+            conn.execute(
+                select(b.enricher_version).where(
+                    b.enricher_id == "person_web", b.state == "published"
+                )
+            ).scalar_one()
+        )
+
+
+def test_an_entity_enrichers_full_pass_over_rows_keeps_its_published_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No cursor, and the corpus dir holds no person_web.json (database, 2026-12-03): the full
+    pass carries the published build's persons forward instead of publishing only what one run
+    derives."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    served = _served(tmp_path)
+    _over_rows(monkeypatch)
+    with corpus_rows_settled():
+        before = _published_persons()
+        enricher = _EntityLike(_person_web_version())
+        _run_one(served, enricher)
+        after = _published_persons()
+
+    assert enricher.runs == ["delta"]
+    assert len(before) > 1
+    assert after == before
+    assert _files(served) == sorted([*OPERATOR_FILES, *RUN_STATE])
+
+
+def test_after_the_seed_an_entity_enrichers_first_nightly_over_rows_is_a_delta(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``db seed-enrichment-inputs`` writes person_web's delta cursor from the rows, so the dry
+    run finds no episode stale (not ``full_pass``) and the run keeps the published persons."""
+    from podcast_scraper.db import rw_engine
+    from podcast_scraper.db.enrichment_rows import seed_enrichment_inputs
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    served = _served(tmp_path)
+    _over_rows(monkeypatch)
+    with corpus_rows_settled():
+        with rw_engine().begin() as conn:
+            seeded = seed_enrichment_inputs(conn)
+        bundles = discover_episode_bundles(served)
+        assert seeded.cursors.get("person_web") == len(bundles) > 0
+        before = _published_persons()
+        enricher = _EntityLike(_person_web_version())
+        registry = EnricherRegistry()
+        registry.register(enricher)
+        executor = EnrichmentExecutor(
+            corpus_root=served,
+            registry=registry,
+            enricher_set=EnricherSet(enabled_enrichers=["person_web"]),
+        )
+        (count,) = executor.staleness(episode_bundles=bundles)
+        _run_one(served, enricher)
+        after = _published_persons()
+
+    assert (count.stale, count.items, count.reasons) == (0, len(bundles), {})
+    assert enricher.runs == ["delta"]
+    assert after == before and len(before) > 1

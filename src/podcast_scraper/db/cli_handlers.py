@@ -44,7 +44,9 @@ import-corpus | import-assets | seed-enrichment-inputs | build-projections | che
   written for the published build: for a cut-over retry after an earlier seed only, as in normal
   operation it would mark real input changes current. Prints the items seeded per enricher and
   each map overwritten with the build it named; ``--dry-run`` rolls back. ``--schema-version`` is
-  the executor's ``enricher_schema_version`` (default ``1.0``).
+  the executor's ``enricher_schema_version`` (default ``1.0``). It also writes the delta cursor of
+  person_web and org_web (``enrichment_rows.CURSOR_SEEDED``) when absent, or with ``--replace``,
+  so their first nightly is a delta, not a full pass; it prints them on their own line.
 - ``build-projections [--dry-run]``: build and publish one projections build
   (``db.projections.build``, its leases taken), and print its id and counts. ``--dry-run`` builds
   it in a transaction rolled back, with no lease (the cut-over runs with every writer stopped).
@@ -452,6 +454,9 @@ def _seed_enrichment_inputs(args: argparse.Namespace, log: logging.Logger) -> in
         note = f" ({over} its map of build {old})" if old is not None else ""
         named.append(f"{eid} {seeded.written[eid]}{note}")
     print(f"enrichment inputs: {verb} {', '.join(named) or 'nothing'}")
+    if seeded.cursors:
+        cursors = ", ".join(f"{eid} {n}" for eid, n in sorted(seeded.cursors.items()))
+        print(f"enrichment delta cursors: {verb} {cursors}")
     return 0
 
 

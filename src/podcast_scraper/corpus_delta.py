@@ -27,7 +27,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from podcast_scraper.enrichment.protocol import EpisodeArtifactBundle
 
@@ -103,15 +103,17 @@ class CorpusDelta:
         return sorted(out)
 
 
-def episode_derivation_fingerprint(bundle: EpisodeArtifactBundle) -> str:
+def episode_derivation_fingerprint(bundle: EpisodeArtifactBundle, conn: Any = None) -> str:
     """Content hash of one episode's derivation inputs (gi + kg), mtime-immune. A bundle from
-    rows (plan row 24, item 7) hashes the canonical JSON of the documents the rows build."""
+    rows (plan row 24, item 7) hashes the canonical JSON of the documents the rows build, read on
+    ``conn`` when given (the seed's transaction)."""
     h = hashlib.sha256()
     h.update(f"v{FINGERPRINT_SCHEMA_VERSION}".encode("utf-8"))
     if bundle.item_id is not None:
         from podcast_scraper.enrichment import rows_inputs
 
-        for doc in (rows_inputs.gi_doc(bundle.item_id), rows_inputs.kg_doc(bundle.item_id)):
+        docs = (rows_inputs.gi_doc(bundle.item_id, conn), rows_inputs.kg_doc(bundle.item_id, conn))
+        for doc in docs:
             h.update(b"\x1e")
             h.update(rows_inputs.canonical(doc) if doc else _ABSENT)
         return h.hexdigest()
@@ -177,7 +179,7 @@ def write_fingerprint_manifest(corpus_root: Path, fingerprints: Dict[str, str]) 
         logger.warning("corpus_delta: could not write %s: %s", p, exc)
 
 
-def fingerprint_bundles(bundles: List[EpisodeArtifactBundle]) -> Dict[str, str]:
+def fingerprint_bundles(bundles: List[EpisodeArtifactBundle], conn: Any = None) -> Dict[str, str]:
     """Fingerprint every bundle → ``{episode_id: fingerprint}`` (last duplicate wins)."""
     fresh: Dict[str, str] = {}
     for b in bundles:
@@ -187,7 +189,7 @@ def fingerprint_bundles(bundles: List[EpisodeArtifactBundle]) -> Dict[str, str]:
                 b.episode_id,
                 b.stem,
             )
-        fresh[b.episode_id] = episode_derivation_fingerprint(b)
+        fresh[b.episode_id] = episode_derivation_fingerprint(b, conn)
     return fresh
 
 

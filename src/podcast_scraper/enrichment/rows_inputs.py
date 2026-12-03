@@ -40,13 +40,14 @@ def _using(conn: Any) -> Iterator[Any]:
         yield used
 
 
-def bundles_from_rows(corpus_root: Path) -> list[EpisodeArtifactBundle]:
-    """One bundle per served item with a ``metadata_relative_path``, in path order."""
+def bundles_from_rows(corpus_root: Path, conn: Any = None) -> list[EpisodeArtifactBundle]:
+    """One bundle per served item with a ``metadata_relative_path``, in path order; read on
+    ``conn`` when given."""
     from podcast_scraper.db.intents import _served
     from podcast_scraper.db.schema import content_items
 
     relpath = content_items.c.type_attrs["metadata_relative_path"].astext
-    with _connection() as conn:
+    with _using(conn) as conn:
         rows = conn.execute(
             select(content_items.c.item_id, content_items.c.external_item_id, relpath)
             .where(and_(_served(content_items), relpath.is_not(None)))

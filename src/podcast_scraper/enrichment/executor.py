@@ -859,6 +859,16 @@ class EnrichmentExecutor:
             and all_bundles is not None
         ):
             incremental = self._incremental_delta_for(enricher, all_bundles)
+        if (
+            incremental is None
+            and bundle is None
+            and manifest.scope is EnricherScope.ENTITY
+            and manifest.supports_incremental
+            and hasattr(enricher, "enrich_incremental")
+            and all_bundles is not None
+            and corpus_served_from_rows()
+        ):
+            incremental = self._rows_entity_full_pass(manifest.id, all_bundles)
 
         # Bind before the loop so a cancel-before-first-attempt still yields a real
         # (near-zero) duration rather than the fragile ``locals()`` guard below
@@ -1294,6 +1304,27 @@ class EnrichmentExecutor:
             len(delta.all_bundles),
         )
         return delta, prior_output
+
+    @staticmethod
+    def _rows_entity_full_pass(
+        enricher_id: str, all_bundles: list[EpisodeArtifactBundle]
+    ) -> tuple[CorpusDelta, dict[str, Any] | None]:
+        """An entity enricher's full pass over rows, as a delta naming every episode with the
+        published build as its previous output. ``enrich`` takes the rows it carries forward
+        from its file in the corpus dir, which over rows holds none, so a full pass there would
+        publish only the entities one run's budget derives (database, 2026-12-03: 200 of 2716
+        persons). Not ``forced``: that is the enricher's ``refresh``, which re-fetches all."""
+        from podcast_scraper.enrichment import rows_inputs
+
+        delta = build_delta(fingerprint_bundles(all_bundles), {}, all_bundles)
+        prior = rows_inputs.corpus_previous(enricher_id)
+        logger.info(
+            "enrichment rows: %s full pass over %d episodes from its published build (%s)",
+            enricher_id,
+            len(all_bundles),
+            "present" if prior is not None else "absent",
+        )
+        return delta, prior.get("data") if isinstance(prior, dict) else None
 
     def _resolve_active(
         self, opts: ExecutorOptions, health: HealthRegistry

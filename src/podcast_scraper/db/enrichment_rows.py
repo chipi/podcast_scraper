@@ -38,7 +38,7 @@ import json
 import logging
 import threading
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional
@@ -240,11 +240,15 @@ def _write_inputs(conn: Connection, enricher_id: str, build_id: int, outputs: An
 
 
 def _put_inputs(conn: Connection, enricher_id: str, value: dict[str, Any]) -> None:
+    _put_meta(conn, inputs_key(enricher_id), value)
+
+
+def _put_meta(conn: Connection, key: str, value: dict[str, Any]) -> None:
     from sqlalchemy.dialects.postgresql import insert
 
     from podcast_scraper.db.schema import corpus_meta
 
-    statement = insert(corpus_meta).values(key=inputs_key(enricher_id), value=value)
+    statement = insert(corpus_meta).values(key=key, value=value)
     conn.execute(
         statement.on_conflict_do_update(
             index_elements=[corpus_meta.c.key],
@@ -528,11 +532,19 @@ __all__ = [
 
 @dataclass(frozen=True)
 class InputsSeeded:
-    """What :func:`seed_enrichment_inputs` wrote: the entries by enricher, and for each map it
-    overwrote, the build that map named."""
+    """What :func:`seed_enrichment_inputs` wrote: the entries by enricher, for each map it
+    overwrote the build that map named, and the episodes of each delta cursor it wrote."""
 
     written: dict[str, int]
     overwritten: dict[str, Any]
+    cursors: dict[str, int] = field(default_factory=dict)
+
+
+#: The enrichers whose delta cursor the seed writes: the entity enrichers, which carry their
+#: published rows forward by entity id, so a delta pass derives what a full pass derives and
+#: fetches only the entities it has not seen. Without a cursor the first nightly over rows is a
+#: full pass of every episode (database, 2026-12-03: full_pass=3610 for both).
+CURSOR_SEEDED = ("person_web", "org_web")
 
 
 def seed_enrichment_inputs(
@@ -589,4 +601,45 @@ def seed_enrichment_inputs(
         logger.info(
             "enrichment rows: seeded the inputs of %s: %d items", enricher_id, len(fingerprints)
         )
+    _seed_cursors(conn, seeded, replace=replace)
     return seeded
+
+
+def _seed_cursors(conn: Connection, seeded: InputsSeeded, *, replace: bool) -> None:
+    """Write the delta cursor of each :data:`CURSOR_SEEDED` enricher with a published build and
+    no cursor (or any, with ``replace``): the fingerprints the executor computes over the served
+    episodes, at the build's enricher version, as if its run had consumed them."""
+    from podcast_scraper.corpus_delta import fingerprint_bundles, FINGERPRINT_SCHEMA_VERSION
+    from podcast_scraper.db.schema import corpus_meta, enrichment_builds
+    from podcast_scraper.enrichment.executor import EnrichmentExecutor
+    from podcast_scraper.enrichment.rows_inputs import bundles_from_rows
+
+    b = enrichment_builds.c
+    fingerprints: Optional[dict[str, str]] = None
+    for enricher_id in CURSOR_SEEDED:
+        version = conn.execute(
+            select(b.enricher_version).where(b.enricher_id == enricher_id, b.state == "published")
+        ).scalar_one_or_none()
+        if version is None:
+            continue
+        key = EnrichmentExecutor._cursor_key(enricher_id)
+        stored = conn.execute(
+            select(corpus_meta.c.value).where(corpus_meta.c.key == key)
+        ).scalar_one_or_none()
+        if stored is not None and not replace:
+            continue
+        if fingerprints is None:
+            fingerprints = fingerprint_bundles(bundles_from_rows(Path("."), conn), conn)
+        cursor = {
+            "schema": EnrichmentExecutor._CURSOR_SCHEMA_VERSION,
+            "fp_schema": FINGERPRINT_SCHEMA_VERSION,
+            "enricher_version": version,
+            "fingerprints": fingerprints,
+        }
+        _put_meta(conn, key, cursor)
+        seeded.cursors[enricher_id] = len(fingerprints)
+        logger.info(
+            "enrichment rows: seeded the delta cursor of %s: %d episodes",
+            enricher_id,
+            len(fingerprints),
+        )
