@@ -62,6 +62,7 @@ from sqlalchemy import (
     func,
     literal,
     literal_column,
+    null,
     or_,
     select,
     Text,
@@ -3491,13 +3492,23 @@ def insight_scope_matches(
         if not matched:
             return set()
         where.append(_about_topic_matching(i, topic_key))
+    quotes_of = _quotes_of(i, ("speaker_natural_id", "speaker"))
+    if speaker_key is None:
+        # An insight with a stored attribution has a named quote (graph.first_speaker, which
+        # ``db check-corpus`` holds for every shown insight), so it is attributed unless routed
+        # ``connect``: its quotes are not read. They were 2.3 s of 2.6 s for topic=ai on g66
+        # (database's review R7).
+        named = (
+            select(literal(1)).where(insight_attribution.c.insight_id == i.c.insight_id).exists()
+        )
+        quotes_of = case((named, null()), else_=quotes_of)
     statement = (
         select(
             c.c.natural_id.label("item"),
             i.c.natural_id.label("insight"),
             i.c.surfaceable,
             i.c.routing_tag,
-            _quotes_of(i, ("speaker_natural_id", "speaker")).label("quotes"),
+            quotes_of.label("quotes"),
         )
         .select_from(i.join(c, c.c.item_id == i.c.item_id))
         .where(
@@ -3505,11 +3516,15 @@ def insight_scope_matches(
             c.c.has_gi,
             _served(c),
             c.c.content_type.in_(GI_CONTENT_TYPES),
+            i.c.routing_tag.is_distinct_from("connect"),
             *where,
         )
     )
     out: set[tuple[str, str]] = set()
     for item, insight, surfaceable, routing_tag, quotes in conn.execute(statement):
+        if quotes is None and speaker_key is None:
+            out.add((str(item), str(insight)))
+            continue
         row = {"surfaceable": surfaceable, "routing_tag": routing_tag, "quotes": quotes}
         _attribute(row)
         if not row["attributed"]:
