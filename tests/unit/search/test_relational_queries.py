@@ -248,6 +248,22 @@ def test_episode_related_insights_accepts_bare_id(graph: FakeGraph) -> None:
     assert [r.id for r in episode_related_insights(graph, "e1")] == ["insight:2"]
 
 
+def test_episode_related_insights_finds_others_when_its_own_fill_the_cap() -> None:
+    # The episode's own insights share the topic and come first in graph order (as in a graph
+    # scoped over rows, rehearsal loop 2): they are skipped, not counted against k.
+    nodes: Dict[str, Tuple[str, Dict[str, object]]] = {
+        "episode:e1": ("episode", {}),
+        "topic:t": ("topic", {}),
+        **{f"insight:own{i}": ("insight", {}) for i in range(3)},
+        "insight:z-other": ("insight", {}),
+    }
+    edges = [("episode:e1", f"insight:own{i}", "HAS_INSIGHT") for i in range(3)]
+    edges += [(f"insight:own{i}", "topic:t", "ABOUT") for i in range(3)]
+    edges += [("insight:z-other", "topic:t", "ABOUT")]
+    g = FakeGraph(nodes, edges)
+    assert [r.id for r in episode_related_insights(g, "episode:e1", k=2)] == ["insight:z-other"]
+
+
 def test_queries_are_total_on_missing_ids(graph: FakeGraph) -> None:
     assert positions_of(graph, "person:nobody") == []
     assert insights_about(graph, "org:nobody") == []

@@ -79,6 +79,10 @@ def gi_read_view(artifact: _T) -> _T:
         props = node.get("properties")
         if isinstance(props, dict):
             _fill_props(props, str(kind))
+            # A GI built from rows names its item once, at the top, and not on each node, so its
+            # fingerprint (corpus_delta) stays what the enrichers' cursors hold.
+            if kind in ("Insight", "Quote") and "episode_id" not in props and out.get("item_id"):
+                props["episode_id"] = out["item_id"]
     for edge in out.get("edges") or []:
         if isinstance(edge, dict) and edge.get("type") in _EDGE_TYPE_3_1:
             edge["type"] = _EDGE_TYPE_3_1[edge["type"]]

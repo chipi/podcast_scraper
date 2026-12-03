@@ -130,6 +130,8 @@ def test_the_read_view_gives_the_31_names_the_readers_use() -> None:
     view = gi_read_view(afr._gi_artifact(ITEM, [_row()]))
     nodes = {n["id"]: n for n in view["nodes"]}
     assert view["episode_id"] == "flightcast:01ABC"
+    assert nodes["insight:a"]["properties"]["episode_id"] == "flightcast:01ABC"
+    assert nodes["quote:a"]["properties"]["episode_id"] == "flightcast:01ABC"
     assert nodes["episode:flightcast:01ABC"]["type"] == "Episode"
     quote = nodes["quote:a"]["properties"]
     assert (quote["timestamp_start_ms"], quote["timestamp_end_ms"]) == (0, 900)

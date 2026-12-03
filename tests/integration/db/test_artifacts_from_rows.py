@@ -155,6 +155,49 @@ def test_every_items_kg_from_rows_is_its_file(
     assert differ == []
 
 
+def test_every_items_gi_from_rows_names_its_episode_and_show_as_its_file_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Read as the 3.1 names (``gi_read_view``), the artifact's ``episode_id`` and each Insight's
+    ``episode_id`` and ``show_id`` are the file's: the relational routes link an insight to its
+    episode and show through them (rehearsal loop 2, 2026-12-03: empty over rows)."""
+    from podcast_scraper.db.artifacts_from_rows import gi_artifacts_from_rows
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.grounded_insights_view import gi_read_view
+    from tests._corpus_rows import corpus_rows_settled
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        rows = [r for r in catalog_cache.cached_catalog(tmp_path / "none") if r.gi_relative_path]
+    with read_connection(corpus_ro_engine()) as conn:
+        built = gi_artifacts_from_rows(conn, [r.item_id for r in rows if r.item_id is not None])
+    assert rows and len(built) == len(rows)
+
+    def named(gi: Dict[str, Any]) -> Tuple[Any, Dict[str, Tuple[Any, Any]]]:
+        insights = {
+            n["id"]: (n["properties"].get("episode_id"), n["properties"].get("show_id"))
+            for n in gi["nodes"]
+            if n["type"] == "Insight"
+        }
+        return gi.get("episode_id"), insights
+
+    differ = []
+    compared = 0
+    for r in rows:
+        assert r.item_id is not None
+        file_gi = json.loads((APP_VALIDATION_CORPUS / r.gi_relative_path).read_text("utf-8"))
+        file_episode, file_insights = named(gi_read_view(file_gi))
+        rows_episode, rows_insights = named(gi_read_view(built[r.item_id]))
+        assert file_episode
+        compared += len(rows_insights)
+        if rows_episode != file_episode or any(
+            file_insights.get(i) != v for i, v in rows_insights.items()
+        ):
+            differ.append(r.gi_relative_path)
+    assert compared and differ == []
+
+
 def test_every_props_reader_serves_the_same_after_corpus_0027_trims_the_props(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
