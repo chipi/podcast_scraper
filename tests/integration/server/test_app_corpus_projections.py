@@ -184,3 +184,55 @@ def test_operator_entity_signals_rejects_bad_kind(tmp_path: Path) -> None:
         "/api/corpus/entity-signals", params={"path": str(tmp_path), "kind": "show", "id": "x"}
     )
     assert r.status_code == 422
+
+
+def _consensus_pair(insight_a: str, insight_b: str, person_b: str) -> dict[str, object]:
+    return {
+        "topic_id": "topic:ai",
+        "person_a_id": "person:jane",
+        "person_b_id": person_b,
+        "insight_a_id": insight_a,
+        "insight_b_id": insight_b,
+        "insight_a_text": f"text of {insight_a}",
+        "insight_b_text": f"text of {insight_b}",
+        "contradiction": 0.1,
+    }
+
+
+def test_a_consensus_pair_naming_a_hidden_insight_is_not_served(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The enricher pairs every insight; entity signals serve a pair only when the episode view
+    shows both its insights, so a hidden insight's id and text do not surface. Checked on the
+    operator route and on :func:`filtered_entity_signals`, which the Player's
+    ``/api/app/corpus/entity-signals`` serves."""
+    from podcast_scraper.search import corpus_search
+    from podcast_scraper.server.corpus_signals import filtered_entity_signals
+
+    _env(
+        tmp_path,
+        "topic_consensus",
+        {
+            "consensus": [
+                _consensus_pair("insight:shown1", "insight:shown2", "person:bob"),
+                _consensus_pair("insight:shown1", "insight:hidden", "person:carol"),
+                _consensus_pair("insight:hidden", "insight:shown2", "person:dan"),
+            ]
+        },
+    )
+    shown = {("ep-1", "insight:shown1"), ("ep-2", "insight:shown2")}
+    monkeypatch.setattr(corpus_search, "_visible_insights", lambda _root: shown)
+    body = (
+        _client(tmp_path)
+        .get(
+            "/api/corpus/entity-signals",
+            params={"path": str(tmp_path), "kind": "person", "id": "person:jane"},
+        )
+        .json()
+    )
+    served = filtered_entity_signals(tmp_path, "person", "person:jane")
+    for signals in (body["signals"], served):
+        pairs = signals["topic_consensus"]["consensus"]
+        assert [(p["insight_a_id"], p["insight_b_id"]) for p in pairs] == [
+            ("insight:shown1", "insight:shown2")
+        ]

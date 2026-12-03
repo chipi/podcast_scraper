@@ -145,7 +145,7 @@ def filtered_entity_signals(root: Path, kind: str, id: str) -> dict[str, Any]:
 
     if kind == "person":
         # grounding_rate deliberately absent — see _PERSON_ENRICHERS (#1927).
-        _person_rows(raw, out, id, read_hooks.served_id_map(root), people)
+        _person_rows(raw, out, id, read_hooks.served_id_map(root), people, root)
     else:
         _filtered("temporal_velocity", "topics", lambda r: _hit(r.get("topic_id")))
         _filtered(
@@ -157,8 +157,24 @@ def filtered_entity_signals(root: Path, kind: str, id: str) -> dict[str, Any]:
     return out
 
 
+def _shown_pairs(pairs: list[dict[str, Any]], root: Path) -> list[dict[str, Any]]:
+    """The consensus pairs whose two insights the episode view shows: the enricher pairs every
+    insight, and a pair carries its insights' ids and text (the operator's 2026-12-01 rule)."""
+    if not pairs:
+        return pairs
+    from podcast_scraper.search.corpus_search import _visible_insights
+
+    shown = {insight_id for _episode, insight_id in _visible_insights(root)}
+    return [p for p in pairs if p.get("insight_a_id") in shown and p.get("insight_b_id") in shown]
+
+
 def _person_rows(
-    raw: dict[str, Any], out: dict[str, Any], person_id: str, id_map: dict[str, str], people: Any
+    raw: dict[str, Any],
+    out: dict[str, Any],
+    person_id: str,
+    id_map: dict[str, str],
+    people: Any,
+    root: Path,
 ) -> None:
     """One person's co-appearance and consensus rows, every id of the person joined.
 
@@ -204,7 +220,7 @@ def _person_rows(
         out["guest_coappearance"] = spell_enrichment_people(
             "guest_coappearance", {"pairs": merged}, people
         )
-    consensus = _rows("topic_consensus", "consensus")
+    consensus = _shown_pairs(_rows("topic_consensus", "consensus"), root)
     if consensus:
         out["topic_consensus"] = spell_enrichment_people(
             "topic_consensus", {"consensus": consensus}, people
