@@ -44,6 +44,8 @@ _STATS: Dict[str, list] = {}
 _IN_FLIGHT: Dict[Tuple[str, Hashable, float], threading.Event] = {}
 # depth > 0 on a thread inside fresh(): no stale values for it.
 _FRESH = threading.local()
+# The last outermost fresh() block id handed out, under _LOCK.
+_BLOCKS = [0]
 # Stale rebuilds queued for the one background builder, not yet started: flight key -> compute.
 # A caller that needs the value now (inside fresh(), or without stale_ok) claims it and builds it
 # itself, so a build that needs a key queued behind it cannot deadlock the builder.
@@ -86,6 +88,10 @@ def fresh() -> Iterator[None]:
     runs inside one), so a value cached under a new token is never built from a stale input.
     """
     depth = getattr(_FRESH, "depth", 0)
+    if not depth:
+        with _LOCK:
+            _BLOCKS[0] += 1
+            _FRESH.block = _BLOCKS[0]
     _FRESH.depth = depth + 1
     try:
         yield
@@ -96,6 +102,13 @@ def fresh() -> Iterator[None]:
 def in_fresh() -> bool:
     """Whether this thread is inside :func:`fresh`."""
     return bool(getattr(_FRESH, "depth", 0))
+
+
+def fresh_block() -> int:
+    """The id of this thread's outermost :func:`fresh` block, 0 outside one: a token read once in
+    a block holds for the reads after it there, since every input the block reads afterwards is
+    at least as new as that token."""
+    return getattr(_FRESH, "block", 0) if in_fresh() else 0
 
 
 def get_or_compute(

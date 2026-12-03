@@ -155,9 +155,11 @@ def test_after_the_harness_re_imports_a_slug_resolves_to_the_new_rows(tmp_path: 
     assert after.item_id != before.item_id
 
 
-def test_the_token_is_read_once_in_its_hold_and_every_time_inside_fresh(monkeypatch) -> None:
+def test_the_token_is_read_once_in_its_hold_and_once_per_fresh_block(monkeypatch) -> None:
     """A request that reads the catalog several times pays one token query (the Player's
-    round-trip budgets); the operator's current reads (``fresh()``) never reuse a held token."""
+    round-trip budgets). Inside ``fresh()`` (the operator's current reads and every cache build) a
+    held token from outside, or from an earlier block, is never reused: each outermost block reads
+    it once, and its nested builds reuse that read within the hold (database's review R3)."""
     reads = [0]
 
     def read() -> float:
@@ -172,11 +174,45 @@ def test_the_token_is_read_once_in_its_hold_and_every_time_inside_fresh(monkeypa
     assert reads[0] == 1
     with perf_cache.fresh():
         assert hold() == 2.0
+        with perf_cache.fresh():
+            assert hold() == 2.0
+        assert hold() == 2.0
+        clock[0] += 2.1
         assert hold() == 3.0
+    with perf_cache.fresh():
+        assert hold() == 4.0
+        assert hold() == 4.0
     clock[0] += 1.9
-    assert hold() == 3.0
-    clock[0] += 0.2
     assert hold() == 4.0
+    clock[0] += 0.2
+    assert hold() == 5.0
+
+
+def test_a_fresh_block_on_another_thread_reads_its_own_token(monkeypatch) -> None:
+    """The block memo is per thread: a build on another thread, inside its own block, never takes
+    this block's token."""
+    import threading
+
+    reads = [0]
+
+    def read() -> float:
+        reads[0] += 1
+        return float(reads[0])
+
+    hold = catalog_cache._TokenHold(read, 60.0)
+    seen = []
+    with perf_cache.fresh():
+        assert hold() == 1.0
+
+        def other() -> None:
+            with perf_cache.fresh():
+                seen.append(hold())
+
+        worker = threading.Thread(target=other)
+        worker.start()
+        worker.join()
+        assert hold() == 1.0
+    assert seen == [2.0]
 
 
 def test_a_settled_block_reads_the_token_once_and_serves_the_cached_catalog(

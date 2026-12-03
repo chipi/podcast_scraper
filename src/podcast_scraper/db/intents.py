@@ -57,6 +57,7 @@ from sqlalchemy import (
     DateTime,
     distinct,
     exists,
+    false,
     Float,
     func,
     literal,
@@ -1394,7 +1395,8 @@ def _served_variants_of(
     conn: Connection, keys: list[int], kind: str = "transcript"
 ) -> dict[int, tuple[Any, dict[str, int]]]:
     """Per item, its language and each variant of its served document of ``kind`` to the
-    document id (the document nothing supersedes)."""
+    document id (the document nothing supersedes; of two, the higher version, as
+    ``corpus_documents.served_document`` takes)."""
     d, newer = documents.alias("d"), documents.alias("newer")
     statement = (
         select(d.c.item_id, content_items.c.language, d.c.variant, d.c.document_id)
@@ -1406,6 +1408,7 @@ def _served_variants_of(
             .where(newer.c.item_id == d.c.item_id, newer.c.supersedes_id == d.c.document_id)
             .exists(),
         )
+        .order_by(d.c.item_id, d.c.variant, d.c.version)
     )
     out: dict[int, tuple[Any, dict[str, int]]] = {}
     for item_id, language, variant, document_id in conn.execute(statement).all():
@@ -3324,6 +3327,20 @@ def _topic_key_of(value: Any) -> Any:
     )
 
 
+def _topic_key_contains(value: Any, key: str) -> Any:
+    """``strpos(_topic_key_of(value), key) > 0``, its regular expression run only where every word
+    of ``key`` is in ``lower(value)``, which holds wherever the key does: ``_topic_key_of`` only
+    turns hyphens and whitespace runs into one space, so a word of ``key`` (split on its spaces) is
+    in ``lower(value)`` as written. The regular expression over every entity was 200-250 ms a scan
+    on g66 (database's review R4, 2026-12-03)."""
+    exact = func.strpos(_topic_key_of(value), key) > 0
+    words = [word for word in key.split(" ") if word]
+    if not words:
+        return exact
+    present = and_(*(func.strpos(func.lower(value), word) > 0 for word in words))
+    return case((present, exact), else_=false())
+
+
 def _speaker_canonicals(conn: Connection, key: str) -> set[str]:
     """The written ids of the person canonicals whose group (the canonical and every id joined to
     it, ``entity_id_map``'s members) has an id containing ``key``, lowercased: the people a speaker
@@ -3349,13 +3366,13 @@ def _topics_matching(key: str, column: str = "entity_id") -> Any:
     ``key``, all compared as ``topic_key``s: a group by its members' labels."""
     w, g = entities.alias("w"), entities.alias("g")
     groups = select(g.c.canonical_id).where(
-        g.c.type == "topic", func.strpos(_topic_key_of(g.c.label), key) > 0
+        g.c.type == "topic", _topic_key_contains(g.c.label, key)
     )
     return select(w.c[column]).where(
         func.left(w.c.natural_id, 6) == "topic:",
         or_(
-            func.strpos(_topic_key_of(w.c.natural_id), key) > 0,
-            func.strpos(_topic_key_of(w.c.label), key) > 0,
+            _topic_key_contains(w.c.natural_id, key),
+            _topic_key_contains(w.c.label, key),
             and_(w.c.type == "topic", w.c.canonical_id.in_(groups)),
         ),
     )

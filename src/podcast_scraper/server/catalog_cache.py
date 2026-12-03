@@ -13,8 +13,10 @@ migrations bump it, not an ingest.
 
 A read token is reused for :data:`TOKEN_HOLD_S` outside :func:`perf_cache.fresh`, so a request
 that reads the catalog several times pays one token query, not one a read (the Player's
-round-trip budgets, 2026-11-27). A change then reaches the catalog that much later; inside
-``fresh()``, as :func:`current_catalog` reads, the token is read every time.
+round-trip budgets, 2026-11-27). A change then reaches the catalog that much later. Inside
+``fresh()``, as :func:`current_catalog` and every cache build read, it is read once per outermost
+block per thread and reused there for the same time: whatever the block reads after it is at
+least as new.
 
 The file era had two shapes, the cumulative scan over every run and the last run's. Rows hold one
 item per episode, the import's and the writer's newest run, so both names return the same rows; the
@@ -65,22 +67,34 @@ def _read_token() -> float:
 
 
 class _TokenHold:
-    """A token reader that reuses its last answer for ``seconds`` outside ``perf_cache.fresh()``."""
+    """A token reader that reuses its last answer for ``seconds``: outside ``perf_cache.fresh()``
+    across threads, inside one within the same outermost block on the same thread. A cold
+    reel-topics call read the token 212 times, nearly all inside builds (database's review R3,
+    2026-12-03)."""
 
     def __init__(self, read: Callable[[], float], seconds: float) -> None:
         self._read = read
         self._seconds = seconds
         self._held: Optional[tuple[float, float]] = None
         self._lock = threading.Lock()
+        self._in_block = threading.local()
 
     def __call__(self) -> float:
-        if not perf_cache.in_fresh():
+        block = perf_cache.fresh_block()
+        if block:
+            mine = getattr(self._in_block, "held", None)
+            if mine is not None and mine[0] == block and time.monotonic() - mine[1] < self._seconds:
+                return float(mine[2])
+        else:
             with self._lock:
                 if self._held is not None and time.monotonic() - self._held[0] < self._seconds:
                     return self._held[1]
         token = self._read()
+        now = time.monotonic()
         with self._lock:
-            self._held = (time.monotonic(), token)
+            self._held = (now, token)
+        if block:
+            self._in_block.held = (block, now, token)
         return token
 
 
@@ -89,7 +103,7 @@ _held_token = _TokenHold(lambda: _read_token(), TOKEN_HOLD_S)
 
 def catalog_token() -> float:
     """The catalog's cache token: it changes whenever an item row is written or a row migration
-    runs; reused for :data:`TOKEN_HOLD_S` outside ``perf_cache.fresh()``."""
+    runs; reused for :data:`TOKEN_HOLD_S` (:class:`_TokenHold`)."""
     return _held_token()
 
 

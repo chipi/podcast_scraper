@@ -34,6 +34,7 @@ from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.document_cut import seconds_to_ms
 from podcast_scraper.server.content_source import transcript_corpus_relpath, transcript_relpath
 from podcast_scraper.server.corpus_catalog import _load_metadata_doc, CatalogEpisodeRow
+from podcast_scraper.server.schemas import TranscriptSegment
 from podcast_scraper.server.segments_view import (
     segments_relpaths_for_transcript,
     to_contract_segments,
@@ -318,6 +319,42 @@ def _rows_timeline(row: CatalogEpisodeRow) -> _RowsTimeline:
     return _RowsTimeline(adfree, True, adfree)
 
 
+def _rows_timelines(item_ids: Sequence[int]) -> Dict[int, _RowsTimeline]:
+    """:func:`_rows_timeline` of many items in two statements, the served variants of their
+    transcripts and the segments of the documents read (R2 of database's review, 2026-12-03: a cold
+    reel-topics call read five statements an episode)."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.importers.corpus_documents import variant_for
+    from podcast_scraper.db.transcript_segments import raw_segments_of_documents
+
+    keys = sorted(set(item_ids))
+    if not keys:
+        return {}
+    with read_connection(corpus_ro_engine()) as conn:
+        served = intents._served_variants_of(conn, keys)
+        picked: Dict[int, Tuple[Optional[int], Optional[int]]] = {}
+        wanted: Dict[int, int] = {}
+        for item_id in keys:
+            language, variants = served.get(item_id, (None, {}))
+            adfree_doc = variants.get("adfree")
+            variant = variant_for(intents.READING, variants, language)
+            reading_doc = variants[variant] if variant is not None and variant != "adfree" else None
+            picked[item_id] = (adfree_doc, reading_doc)
+            wanted.update({doc: item_id for doc in (adfree_doc, reading_doc) if doc is not None})
+        entries_of = raw_segments_of_documents(conn, wanted)
+    out: Dict[int, _RowsTimeline] = {}
+    for item_id, (adfree_doc, reading_doc) in picked.items():
+        adfree = entries_of[adfree_doc] if adfree_doc is not None else None
+        entries = entries_of[reading_doc] if reading_doc is not None else None
+        out[item_id] = (
+            _RowsTimeline(entries, False, adfree)
+            if entries is not None
+            else _RowsTimeline(adfree, True, adfree)
+        )
+    return out
+
+
 def _rows_cached(root: Path, namespace: str, row: CatalogEpisodeRow, build: Any) -> Any:
     from podcast_scraper import perf_cache
 
@@ -360,7 +397,11 @@ def _ms(seconds: Any) -> int:
 
 
 def _segments_of(raw: Any) -> List[Segment]:
-    return [(_ms(s.start), _ms(s.end), s.text) for s in to_contract_segments(raw)]
+    return _segments_from(to_contract_segments(raw))
+
+
+def _segments_from(contract: List[TranscriptSegment]) -> List[Segment]:
+    return [(_ms(s.start), _ms(s.end), s.text) for s in contract]
 
 
 def _segment_dicts_of(raw: Any) -> List[Dict[str, Any]]:
@@ -495,9 +536,13 @@ def episode_turn_starts(root: Path, row: CatalogEpisodeRow) -> frozenset[int]:
 
 
 def _turn_starts_of(raw: Any) -> frozenset[int]:
+    return _turn_starts_from(to_contract_segments(raw))
+
+
+def _turn_starts_from(contract: List[TranscriptSegment]) -> frozenset[int]:
     starts: set[int] = set()
     prev: Optional[str] = None
-    for seg in to_contract_segments(raw):
+    for seg in contract:
         if seg.speaker and prev and seg.speaker != prev:
             starts.add(_ms(seg.start))
         if seg.speaker:
@@ -511,13 +556,10 @@ def episode_timeline(
     """:func:`episode_segments`, :func:`episode_ad_spans` and :func:`episode_turn_starts` from ONE
     read of the metadata and the segments file, uncached: for scoring every episode's reel clips,
     where each of the three read both files again (2026-10-16: 3 parses of each per episode,
-    ~30% of the scoring time)."""
+    ~30% of the scoring time). The segments are converted to the contract once, for both the
+    segments and the turns (R2 of database's review: 4.2 s of a cold reel-topics call)."""
     if _from_rows(row):
-        read = _rows_timeline(row)
-        if read.entries is None:
-            return None, [], frozenset()
-        rows_ads = [] if read.adfree_only else ad_spans_from_segments(read.entries, read.adfree)
-        return _segments_of(read.entries), rows_ads, _turn_starts_of(read.entries)
+        return _timeline_of_rows(_rows_timeline(row))
     safe = episode_segments_relpath(root, row)
     if safe is None:
         return None, [], frozenset()
@@ -528,7 +570,33 @@ def episode_timeline(
     ads = (
         [] if safe.endswith(".adfree.segments.json") else _ad_spans_at(path, _segment_dicts_of(raw))
     )
-    return _segments_of(raw), ads, _turn_starts_of(raw)
+    contract = to_contract_segments(raw)
+    return _segments_from(contract), ads, _turn_starts_from(contract)
+
+
+Timeline = Tuple[Optional[List[Segment]], List[Tuple[int, int]], frozenset[int]]
+
+
+def _timeline_of_rows(read: _RowsTimeline) -> Timeline:
+    if read.entries is None:
+        return None, [], frozenset()
+    rows_ads = [] if read.adfree_only else ad_spans_from_segments(read.entries, read.adfree)
+    contract = to_contract_segments(read.entries)
+    return _segments_from(contract), rows_ads, _turn_starts_from(contract)
+
+
+def episode_timelines(root: Path, rows: Sequence[CatalogEpisodeRow]) -> List[Timeline]:
+    """:func:`episode_timeline` of each row, in order: the rows-served ones read in two statements
+    for all of them, the others as :func:`episode_timeline` reads them."""
+    batch = _rows_timelines([row.item_id for row in rows if _from_rows(row) and row.item_id])
+    return [
+        (
+            _timeline_of_rows(batch[row.item_id])
+            if _from_rows(row) and row.item_id in batch
+            else episode_timeline(root, row)
+        )
+        for row in rows
+    ]
 
 
 def time_hits_by_episode(root: Path, results: List[Any], rows: Iterable[CatalogEpisodeRow]) -> None:

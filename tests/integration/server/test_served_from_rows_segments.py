@@ -110,3 +110,35 @@ def test_a_translated_episode_serves_its_english_renders_segments(
         segments = search.episode_segments(missing, row)
     assert segments is not None
     assert segments[0][2] == "Welcome back to Trail Sessions."
+
+
+def test_the_batch_timelines_are_each_episodes_timeline_in_two_statements(
+    missing: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``episode_timelines`` (R2 of database's review): every served episode's timeline equals
+    ``episode_timeline``'s, translated and ad-free-only ones included, read in two statements, the
+    served variants and the segments, not five an episode."""
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine
+
+    from tests._corpus_rows import corpus_rows_settled
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    statements: list[str] = []
+
+    def count(_conn: Any, _cursor: Any, statement: str, *_args: Any) -> None:
+        statements.append(statement)
+
+    with corpus_rows_settled():
+        served = catalog_cache.cached_catalog(missing)
+        one_by_one = [search.episode_timeline(missing, r) for r in served]
+        event.listen(Engine, "before_cursor_execute", count)
+        try:
+            batch = search.episode_timelines(missing, served)
+        finally:
+            event.remove(Engine, "before_cursor_execute", count)
+    assert sum(t[0] is not None for t in one_by_one) == 55
+    assert batch == one_by_one
+    assert len(statements) == 2
+    assert search.episode_timelines(missing, []) == []

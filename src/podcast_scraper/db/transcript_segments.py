@@ -21,7 +21,7 @@ cuts carried one) has no segments: ``None``, as a missing ``.segments.json`` is.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from sqlalchemy import and_, select
 from sqlalchemy.engine import Connection
@@ -30,6 +30,17 @@ from podcast_scraper.db.importers.corpus_documents import served_document, TRANS
 from podcast_scraper.db.schema import segments
 from podcast_scraper.document_cut import turn_text
 
+_ENTRY_COLUMNS = (
+    segments.c.text,
+    segments.c.start_ms,
+    segments.c.end_ms,
+    segments.c.speaker_label,
+    segments.c.voice_type,
+    segments.c.speaker_role,
+    segments.c.source_segment_id,
+    segments.c.voice_id,
+)
+
 
 def raw_segments(conn: Connection, item_id: int, variant: str) -> Optional[List[Dict[str, Any]]]:
     """The segment entries of the item's served ``variant`` transcript, or ``None``."""
@@ -37,19 +48,35 @@ def raw_segments(conn: Connection, item_id: int, variant: str) -> Optional[List[
     if served is None:
         return None
     rows = conn.execute(
-        select(
-            segments.c.text,
-            segments.c.start_ms,
-            segments.c.end_ms,
-            segments.c.speaker_label,
-            segments.c.voice_type,
-            segments.c.speaker_role,
-            segments.c.source_segment_id,
-            segments.c.voice_id,
-        )
+        select(*_ENTRY_COLUMNS)
         .where(and_(segments.c.item_id == item_id, segments.c.document_id == served[0]))
         .order_by(segments.c.seq)
     ).all()
+    return _entries_of(rows)
+
+
+def raw_segments_of_documents(
+    conn: Connection, documents: Mapping[int, int]
+) -> Dict[int, Optional[List[Dict[str, Any]]]]:
+    """:func:`raw_segments` of many documents (``document_id`` to its ``item_id``), each the
+    served document of its variant, in one statement: per document id, its entries or ``None``."""
+    if not documents:
+        return {}
+    rows = conn.execute(
+        select(segments.c.document_id, *_ENTRY_COLUMNS)
+        .where(
+            segments.c.item_id.in_(sorted(set(documents.values()))),
+            segments.c.document_id.in_(sorted(documents)),
+        )
+        .order_by(segments.c.document_id, segments.c.seq)
+    ).all()
+    by_document: Dict[int, List[Any]] = {}
+    for row in rows:
+        by_document.setdefault(row[0], []).append(row[1:])
+    return {document_id: _entries_of(by_document.get(document_id, [])) for document_id in documents}
+
+
+def _entries_of(rows: Sequence[Any]) -> Optional[List[Dict[str, Any]]]:
     entries: List[Dict[str, Any]] = []
     last_end_ms = 0
     for text, start_ms, end_ms, label, voice_type, role, position, voice in rows:

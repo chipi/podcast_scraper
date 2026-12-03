@@ -334,3 +334,53 @@ def test_a_scope_matching_more_canonicals_than_the_cap_is_refused_before_the_ins
         event.remove(conn, "before_cursor_execute", count)
     assert _new(gi, "babbage", "climate") == _old(gi, conn, "babbage", "climate")
     conn.rollback()
+
+
+def test_the_word_check_before_the_topic_key_match_never_changes_it(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """``intents._topic_key_contains`` runs the regular expression only where every word of the
+    key is in the lowered value (database's review R4); the answer is the bare match's for ids,
+    labels, hyphens, whitespace runs, case, accents and keys that are no topic key at all."""
+    from sqlalchemy import func, literal, select
+
+    values = [
+        "topic:acqui-hire-strategy",
+        "acqui-hire strategies",
+        "Fine-Tuning  Open-Source\tModels",
+        "Kraków mass shooting",
+        "AI",
+        "",
+        "50% growth_rate",
+    ]
+    keys = [
+        "acqui hire",
+        "hire strategy",
+        "tuning open",
+        "open source models",
+        "kraków",
+        "ai",
+        "AI",
+        "a-b",
+        "",
+        " ",
+        "%",
+        "_",
+        "growth_rate",
+        "50% growth",
+        "model  tuning",
+    ]
+    checked = 0
+    for value in values:
+        for key in keys:
+            bare = func.strpos(intents._topic_key_of(literal(value)), key) > 0
+            new = intents._topic_key_contains(literal(value), key)
+            assert conn.execute(select(bare, new)).one() in [(True, True), (False, False)], (
+                value,
+                key,
+            )
+            checked += 1
+    assert checked == len(values) * len(keys)
+    assert conn.execute(
+        select(intents._topic_key_contains(literal("Open-Source  Models"), "source models"))
+    ).scalar_one()
