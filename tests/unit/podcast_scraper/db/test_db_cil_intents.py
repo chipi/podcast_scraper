@@ -7,14 +7,16 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from sqlalchemy import insert, update
+from sqlalchemy import insert, select, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
+from podcast_scraper.db.graph import _insight_ok, first_speaker
 from podcast_scraper.db.schema import (
     content_items,
     enrichment_outputs,
     entities,
+    insights,
     item_nodes,
     person_roles,
 )
@@ -231,6 +233,34 @@ def test_person_brief_is_the_persons_insights_and_quotes_in_two_statements(
     assert quotes[0]["speaker_natural_id"] == "person:bob"
     assert quotes[0]["speaker"] == "Person:Bob"
     assert {"text", "start_ms", "start_seq", "start_offset", "published_at"} <= set(quotes[0])
+    conn.rollback()
+
+
+def test_person_brief_keeps_the_insights_first_speaker_gives_every_shown_insight(
+    conn: Connection,  # noqa: F811
+) -> None:
+    c = Corpus(conn)
+    _alias_of(c, "person:bob-2", "person:bob")
+    c.quote(c.items["2"], "person:bob-2", c.n3, "a3")
+    c.quote(c.items["1"], "person:ann", c.n1, "second")
+    c.quote(c.stale, "person:ann", c.n2, "stale")
+    c.quote(c.stale, "person:bob", c.n1, "old")
+    i = insights.alias("i")
+    for person in ("person:bob-2", "person:bob", "person:ann", "org:acme", "person:nobody"):
+        before = set(
+            conn.execute(
+                select(i.c.natural_id).where(
+                    _insight_ok(i), first_speaker(i) == intents._canonical_of(person)
+                )
+            ).scalars()
+        )
+        brief = intents.person_brief(conn, person)
+        assert {r["natural_id"] for r in brief["insights"]} == before, person
+    assert {r["natural_id"] for r in intents.person_brief(conn, "person:bob")["insights"]} == {
+        "insight:n1",
+        "insight:n3",
+    }
+    assert intents.person_brief(conn, "person:ann")["insights"] == []
     conn.rollback()
 
 

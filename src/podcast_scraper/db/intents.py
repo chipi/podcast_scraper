@@ -2751,7 +2751,28 @@ def person_brief(conn: Connection, person_id: str) -> dict[str, Any]:
         .select_from(named)
         .scalar_subquery()
     )
-    spoken = i.join(content_items, content_items.c.item_id == i.c.item_id)
+    # The insights one of the person's quotes supports, a superset of those first_speaker gives
+    # them, so the rule runs on these alone: over every shown insight it ran 157,860 times for
+    # one person's 46 (2.3 s, rehearsal loop 2, 2026-12-03).
+    support, said, speaker = (
+        insight_support.alias("cs"),
+        evidence.alias("ce"),
+        entities.alias("csp"),
+    )
+    quoted = (
+        select(support.c.insight_id)
+        .select_from(
+            support.join(said, said.c.evidence_id == support.c.evidence_id).join(
+                speaker, speaker.c.entity_id == said.c.speaker_id
+            )
+        )
+        .where(speaker.c.canonical_id == _canonical_of(person_id))
+        .distinct()
+        .subquery("quoted")
+    )
+    spoken = quoted.join(i, i.c.insight_id == quoted.c.insight_id).join(
+        content_items, content_items.c.item_id == i.c.item_id
+    )
     statement = (
         select(
             canonical.c.natural_id.label("canonical"),
