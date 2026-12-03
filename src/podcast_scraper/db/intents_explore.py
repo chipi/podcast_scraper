@@ -21,7 +21,6 @@ from sqlalchemy import (
     and_,
     case,
     distinct,
-    exists,
     func,
     literal,
     not_,
@@ -242,16 +241,29 @@ def topic_insight_leaderboard(
         .where(i.c.item_id.in_(select(items.c.item_id)), _insight_ok(i))
         .cte("shown")
     )
-    about = and_(
-        m.c.insight_id == shown.c.insight_id,
-        m.c.kind == "ABOUT",
-        w.c.entity_id == m.c.entity_id,
-        w.c.type == "topic",
-        w.c.label != "",
+    topic = and_(m.c.kind == "ABOUT", w.c.type == "topic", w.c.label != "")
+    labelled = (
+        select(shown.c.insight_id, shown.c.item_id, w.c.label)
+        .select_from(
+            shown.join(m, m.c.insight_id == shown.c.insight_id).join(
+                w, w.c.entity_id == m.c.entity_id
+            )
+        )
+        .where(topic)
     )
-    labelled = select(shown.c.insight_id, shown.c.item_id, w.c.label).where(about)
+    m2, w2 = insight_mentions.alias("m2"), entities.alias("w2")
+    tagged = (
+        select(m2.c.insight_id)
+        .join(w2, w2.c.entity_id == m2.c.entity_id)
+        .where(
+            m2.c.insight_id == shown.c.insight_id,
+            m2.c.kind == "ABOUT",
+            w2.c.type == "topic",
+            w2.c.label != "",
+        )
+    )
     untagged = select(shown.c.insight_id, shown.c.item_id, literal(UNTAGGED).label("label")).where(
-        ~exists().where(about)
+        ~tagged.exists()
     )
     pairs = union_all(labelled, untagged).subquery("pairs")
     per_label = (
