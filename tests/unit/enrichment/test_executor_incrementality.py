@@ -286,3 +286,25 @@ class TestCorpusIncrementalDispatch:
         _run(_corpus_executor(tmp_path, recovering), bundles)
         assert len(recovering.incremental_deltas) == 1
         assert recovering.incremental_deltas[0].changed_ids == {bundles[0].episode_id}
+
+    def test_a_dry_run_counts_what_the_dispatch_would_redo_and_runs_nothing(
+        self, tmp_path: Path
+    ) -> None:
+        """``podcast enrich --dry-run`` (rehearsal step 8b): no cursor is a full pass over every
+        bundle; after a run, nothing; after a change, the changed episode only."""
+        bundles = [_make_episode(tmp_path, f"000{i} - ep") for i in range(3)]
+        idle = _CorpusIncrementalEnricher()
+
+        def counts() -> list[tuple[int | None, dict[str, int], list[str]]]:
+            return [
+                (c.stale, c.reasons, c.stale_items)
+                for c in _corpus_executor(tmp_path, idle).staleness(episode_bundles=bundles)
+            ]
+
+        assert counts() == [(3, {"full_pass": 3}, [])]
+        _run(_corpus_executor(tmp_path, _CorpusIncrementalEnricher()), bundles)
+        assert counts() == [(0, {}, [])]
+        assert bundles[1].gi_path is not None
+        bundles[1].gi_path.write_text(json.dumps({"nodes": [{"id": "v2"}]}), encoding="utf-8")
+        assert counts() == [(1, {"changed": 1}, [bundles[1].episode_id])]
+        assert idle.full_calls == 0 and idle.incremental_deltas == []

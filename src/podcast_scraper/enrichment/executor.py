@@ -191,6 +191,23 @@ class EnrichmentRunResult:
     run_summary: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass
+class StaleCount:
+    """One enricher's staleness as a run would decide it (``podcast enrich --dry-run``).
+
+    ``stale`` is ``None`` for a corpus-scope enricher with no delta: a run redoes it whole every
+    time, so no staleness decision is taken for it. ``reasons`` counts the stale items by the
+    decision's reason; ``items`` is how many items the decisions covered.
+    """
+
+    enricher_id: str
+    scope: str
+    stale: int | None
+    items: int
+    reasons: dict[str, int] = field(default_factory=dict)
+    stale_items: list[str] = field(default_factory=list)
+
+
 class EnrichmentExecutor:
     """Runs an ``EnricherSet`` over a corpus — async, resilient, observed.
 
@@ -486,6 +503,72 @@ class EnrichmentExecutor:
             per_enricher_metrics=metrics_by_id,
             run_summary=run_summary,
         )
+
+    # ------------------------------------------------------------------ dry run
+
+    def staleness(
+        self,
+        *,
+        episode_bundles: list[EpisodeArtifactBundle] | None = None,
+        options: ExecutorOptions | None = None,
+    ) -> list[StaleCount]:
+        """Each active enricher's staleness, decided as :meth:`run` decides it, with no enricher
+        run and nothing written: no event, status, health, summary, cursor or pending file.
+
+        Episode scope: :meth:`_staleness_for` per bundle. Corpus scope with
+        ``supports_incremental``: the delta against its cursor (changed and removed items are
+        stale; with no usable cursor a run does a full pass, so every bundle is stale). Any other
+        corpus or entity enricher is redone whole by every run: ``stale`` is ``None``.
+        """
+        opts = options or ExecutorOptions()
+        health = HealthRegistry(self._corpus_root)
+        health.load()
+        active, _unavailable = self._resolve_active(opts, health)
+        bundles = episode_bundles or []
+        out: list[StaleCount] = []
+        for enricher in active:
+            manifest = enricher.manifest
+            if manifest.scope is EnricherScope.EPISODE:
+                if opts.corpus_only or not bundles:
+                    continue
+                count = StaleCount(manifest.id, manifest.scope.value, 0, len(bundles))
+                for bundle in bundles:
+                    decision = self._staleness_for(enricher, bundle, opts)
+                    if decision.should_run:
+                        count.stale = (count.stale or 0) + 1
+                        count.reasons[decision.reason] = count.reasons.get(decision.reason, 0) + 1
+                        count.stale_items.append(str(bundle.episode_id))
+                out.append(count)
+                continue
+            if manifest.supports_incremental and not opts.force and episode_bundles is not None:
+                incremental = self._incremental_delta_for(enricher, episode_bundles)
+                if incremental is None:
+                    out.append(
+                        StaleCount(
+                            manifest.id,
+                            manifest.scope.value,
+                            len(bundles),
+                            len(bundles),
+                            {"full_pass": len(bundles)} if bundles else {},
+                        )
+                    )
+                    continue
+                delta = incremental[0]
+                changed, removed = sorted(delta.changed_ids), sorted(delta.removed_ids)
+                reasons = {"changed": len(changed), "removed": len(removed)}
+                out.append(
+                    StaleCount(
+                        manifest.id,
+                        manifest.scope.value,
+                        len(changed) + len(removed),
+                        len(delta.all_bundles),
+                        {k: n for k, n in reasons.items() if n},
+                        [str(i) for i in changed + removed],
+                    )
+                )
+                continue
+            out.append(StaleCount(manifest.id, manifest.scope.value, None, len(bundles)))
+        return out
 
     # ------------------------------------------------------------------ skip path
 
