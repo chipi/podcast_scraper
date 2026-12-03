@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import {
+  liveArtifactKinds,
   liveCorpusRoot,
   mainViewsNav,
   mockSignIn,
@@ -140,19 +141,24 @@ test.describe('Search — command palette (#1233)', () => {
   /**
    * "Show on graph" is enabled only on insight / quote content hits (topics go to the subject
    * section), and those are GI's: a build without GI returns transcript chunks there, so every
-   * button stays disabled. The enabled case runs in the downstream build's e2e (E04 move).
+   * button stays disabled. A build with GI (the stack with the downstream stage installed, as prod
+   * runs) returns insight hits, and the action is enabled on them.
    */
-  test('"Show on graph" is offered but disabled on a build without GI', async ({
+  test('"Show on graph" is offered, and enabled only on a build with GI', async ({
     page,
   }, testInfo) => {
     await landOnDigestWithCorpus(page, 'palette-show-graph', testInfo)
+    const withGi = (await liveArtifactKinds(page)).includes('gi')
     await openPalette(page)
     await queryPalette(page, 'alert fatigue')
     const buttons = page.getByTestId('command-palette-action-show-graph')
     await expect(buttons.first()).toBeVisible()
-    await expect(
-      page.locator('[data-testid="command-palette-action-show-graph"]:not([disabled])'),
-    ).toHaveCount(0)
+    const enabled = page.locator('[data-testid="command-palette-action-show-graph"]:not([disabled])')
+    if (withGi) {
+      await expect(enabled.first()).toBeVisible()
+    } else {
+      await expect(enabled).toHaveCount(0)
+    }
   })
 
   test('Escape closes the palette', async ({ page }, testInfo) => {

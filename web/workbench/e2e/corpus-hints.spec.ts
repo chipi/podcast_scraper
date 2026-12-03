@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import {
   liveFeedMetadataDir,
+  liveServedFromRows,
   mockSignIn,
   statusBarCorpusPathInput,
 } from './helpers'
@@ -22,6 +23,10 @@ test.describe('Corpus path hints', () => {
     page,
   }) => {
     await page.goto('/')
+    test.skip(
+      await liveServedFromRows(page),
+      'Served from rows the corpus has no directories: the listing is the catalog and gives no hints',
+    )
 
     const metadataDir = await liveFeedMetadataDir(page)
     await statusBarCorpusPathInput(page).fill(metadataDir)
