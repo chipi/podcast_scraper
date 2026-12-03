@@ -127,3 +127,42 @@ def test_the_news_served_from_rows_is_the_files_with_the_corpus_dir_absent(
     }
     assert any(files["clusters"].values())
     assert rows["naming"] == files["naming"] and files["naming"]
+
+
+def test_a_withheld_item_on_a_theme_member_is_not_listed_from_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """L3 review M3 on rows, with the corpus directory absent: the fixture's theme
+    ``tc:risk-management`` names the withheld item on its member ``topic:management-risk``; the
+    theme's rail lists only the served ones it names."""
+    import json
+
+    from tests._corpus_rows import corpus_rows_settled
+
+    withheld = "item:news_article:2043d8230c86beddfb95"
+    doc = json.loads((APP_VALIDATION_CORPUS / "search/topic_clusters.json").read_text("utf-8"))
+    [theme] = [c for c in doc["clusters"] if c["graph_compound_parent_id"] == "tc:risk-management"]
+    named = {i for m in theme["members"] for i in m.get("news_item_ids") or []}
+    assert withheld in named
+    monkeypatch.setenv(
+        "PODCAST_PUBLISHERS_FILE", str(APP_VALIDATION_CORPUS.parent / "publishers.fixture.yaml")
+    )
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    missing = tmp_path / "no-corpus-here"
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    client = TestClient(create_app(missing, static_dir=False))
+    with corpus_rows_settled():
+        served = {i["item_id"] for i in news_access.cached_served_items(missing)}
+        rail = [
+            i["item_id"] for i in news_access.news_items_in_cluster(missing, "tc:risk-management")
+        ]
+        assert withheld not in served and withheld not in rail
+        assert sorted(rail) == sorted(named & served) and rail
+        res = client.post(
+            "/api/corpus/node-episodes",
+            json={"node_id": "g:tc:risk-management", "content_types": ["news_article"]},
+        )
+    assert res.status_code == 200, res.text
+    listed = [i["item_id"] for i in res.json()["news_items"]]
+    assert sorted(listed) == sorted(named & served) and listed
+    assert not missing.exists()
