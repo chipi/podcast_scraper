@@ -181,19 +181,24 @@ def test_on_the_cache_token_is_the_rows_and_a_revision_bump_moves_it(
     missing: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A row migration reaches the caches keyed on ``corpus_mtime`` through
-    ``bump_corpus_revision``, as 0055's seed does; a file stamp would never move here."""
+    ``bump_corpus_revision``, as 0055's seed does; a file stamp would never move here. The next
+    ``fresh()`` block sees it; the block that read the token before the bump keeps that token
+    (database's review R3: one token read per outermost block)."""
     from podcast_scraper.db import rw_engine
     from podcast_scraper.upgrade.rows import bump_corpus_revision
     from tests._corpus_rows import corpus_rows_settled
 
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    with corpus_rows_settled(), perf_cache.fresh():
-        before = perf_cache.corpus_mtime(missing)
-        assert before == catalog_cache.catalog_token()
-        with rw_engine().begin() as conn:
-            assert bump_corpus_revision(conn)
-        assert perf_cache.corpus_mtime(missing) != before
+    with corpus_rows_settled():
+        with perf_cache.fresh():
+            before = perf_cache.corpus_mtime(missing)
+            assert before == catalog_cache.catalog_token()
+            with rw_engine().begin() as conn:
+                assert bump_corpus_revision(conn)
+            assert perf_cache.corpus_mtime(missing) == before
+        with perf_cache.fresh():
+            assert perf_cache.corpus_mtime(missing) != before
 
 
 @pytest.mark.parametrize("audit", ["integrity", "preprocessing"])
