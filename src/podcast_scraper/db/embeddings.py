@@ -7,8 +7,9 @@ index, or an enricher that needs a vector, never embeds a text it has embedded b
 
 :func:`get_or_embed` is the one writer: every caller (the index build, Common's enrichers) goes
 through it, or through its three steps (:func:`lookup_vectors`, :meth:`Lookup.embed`,
-:meth:`Lookup.store`) when the model must run outside a transaction. A stored row is reused when
-its ``text_hash`` (:func:`text_hash`, the sha256 of the exact text) matches; every other text is
+:meth:`Lookup.store`) when the model must run outside a transaction. :func:`stored_vectors` only
+reads, for a caller that uses another writer's vectors. A stored row is reused when its
+``text_hash`` (:func:`text_hash`, the sha256 of the exact text) matches; every other text is
 embedded in one call and upserted on the key.
 :func:`delete_embeddings` removes the vectors of objects that no longer exist.
 """
@@ -17,7 +18,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from typing import Callable, Collection, List, Optional, Sequence, Tuple
+from typing import Callable, Collection, Dict, List, Optional, Sequence, Tuple
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -109,16 +110,15 @@ class Lookup:
         return [vector for vector in out if vector is not None]
 
 
-def lookup_vectors(
+def stored_vectors(
     conn: Connection, kind: str, model: str, pairs: Sequence[Tuple[str, str]]
-) -> Lookup:
-    """The stored vector of each ``(object_id, text)`` whose row of this kind and model has the
-    text's ``text_hash``. An object id given twice raises :class:`ValueError`."""
-    ids = [object_id for object_id, _ in pairs]
-    if len(set(ids)) != len(ids):
-        raise ValueError(f"an object id is given twice for kind {kind}")
-    stored: dict[str, Tuple[str, List[float]]] = {}
-    for chunk in _chunks(ids):
+) -> Dict[str, List[float]]:
+    """The stored vector of each ``(object_id, text)`` in ``pairs`` whose row (same kind, object
+    and model) has the text's ``text_hash``, by object id. A text with no row or a changed text is
+    left out. Reads only: a caller that does not own ``kind``'s rows embeds the rest itself."""
+    wanted = {object_id: text_hash(text) for object_id, text in pairs}
+    found: Dict[str, List[float]] = {}
+    for chunk in _chunks(list(wanted)):
         for object_id, stored_hash, vector in conn.execute(
             select(embeddings.c.object_id, embeddings.c.text_hash, embeddings.c.vector).where(
                 embeddings.c.kind == kind,
@@ -126,12 +126,23 @@ def lookup_vectors(
                 embeddings.c.object_id.in_(list(chunk)),
             )
         ):
-            stored[object_id] = (stored_hash, list(vector))
+            if stored_hash == wanted[object_id]:
+                found[object_id] = list(vector)
+    return found
+
+
+def lookup_vectors(
+    conn: Connection, kind: str, model: str, pairs: Sequence[Tuple[str, str]]
+) -> Lookup:
+    """The stored vector of each ``(object_id, text)`` whose row of this kind and model has the
+    text's ``text_hash`` (:func:`stored_vectors`). An object id given twice raises
+    :class:`ValueError`."""
+    ids = [object_id for object_id, _ in pairs]
+    if len(set(ids)) != len(ids):
+        raise ValueError(f"an object id is given twice for kind {kind}")
+    stored = stored_vectors(conn, kind, model, pairs)
     hashes = [text_hash(text) for _, text in pairs]
-    found: List[Optional[List[float]]] = [
-        stored[object_id][1] if stored.get(object_id, ("", []))[0] == hashes[i] else None
-        for i, (object_id, _) in enumerate(pairs)
-    ]
+    found: List[Optional[List[float]]] = [stored.get(object_id) for object_id, _ in pairs]
     return Lookup(kind, model, pairs, hashes, found)
 
 

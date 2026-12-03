@@ -12,6 +12,7 @@ from podcast_scraper.db.embeddings import (
     delete_embeddings,
     get_or_embed,
     lookup_vectors,
+    stored_vectors,
     text_hash,
 )
 from podcast_scraper.db.schema import embeddings
@@ -141,4 +142,27 @@ def test_the_three_steps_read_embed_with_no_connection_and_write(
     stored = lookup_vectors(conn, "quote", MODEL, [("q:1", "one"), ("q:2", "three")])
     calls = len(embed.calls)
     assert (stored.missing, stored.embed(embed), len(embed.calls)) == ([], [], calls)
+    conn.rollback()
+
+
+def test_stored_vectors_are_the_rows_whose_text_is_unchanged_and_nothing_is_written(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Common's insight clusters build (database's review R15) reads the vectors the index build
+    stored and embeds only the rest itself: a row of the same kind, object and model whose
+    ``text_hash`` is the text's is returned; a changed text, a missing row, another kind or
+    another model is left out, and no row is written."""
+    get_or_embed(conn, "insight", MODEL, [("i:1", "one"), ("i:2", "two")], _Embedder())
+    get_or_embed(conn, "quote", MODEL, [("i:3", "three")], _Embedder())
+    before = _stored(conn)
+    found = stored_vectors(
+        conn,
+        "insight",
+        MODEL,
+        [("i:1", "one"), ("i:2", "changed"), ("i:3", "three"), ("i:4", "four")],
+    )
+    assert found == {"i:1": [3.0, 0.5, -1.0]}
+    assert stored_vectors(conn, "insight", MODEL + "-v2", [("i:1", "one")]) == {}
+    assert stored_vectors(conn, "insight", MODEL, []) == {}
+    assert _stored(conn) == before
     conn.rollback()
