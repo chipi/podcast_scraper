@@ -1143,11 +1143,10 @@ def _finalize_index_build(
     # across full AND incremental reindexes.
     backend.compact()
     # Re-emit the FAISS-era ``metadata.json`` sidecar (doc_id -> meta) next to the index; the GIL
-    # chunk-offset verifier reads char_start/char_end from it.
-    (Path(lance_path).parent / "metadata.json").write_text(
-        json.dumps(index_metadata, ensure_ascii=False, sort_keys=True),
-        encoding="utf-8",
-    )
+    # chunk-offset verifier reads char_start/char_end from it. Streamed: as one str it was 606 M
+    # chars and held 2.3 GB on g66, plus its UTF-8 copy (database's review R13).
+    with (Path(lance_path).parent / "metadata.json").open("w", encoding="utf-8") as sidecar:
+        json.dump(index_metadata, sidecar, ensure_ascii=False, sort_keys=True)
     # The serving path's interest index, so no request ever parses metadata.json (500 MB on prod).
     write_interest_index(Path(lance_path).parent, build_interest_index(index_metadata))
     # D2: LanceDB upserts write into per-table SUBDIRS and don't bump the top-level index dir
