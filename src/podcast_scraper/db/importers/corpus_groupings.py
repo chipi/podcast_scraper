@@ -422,12 +422,13 @@ def _insight_clusters(w: _Writer, doc: Mapping[str, Any], insight_ids: Mapping[s
             w.written.refused.append((INSIGHT_CLUSTERS, f"a cluster has no ic: id: {natural_id!r}"))
             continue
         rows: dict[int, dict[str, Any]] = {}
+        unresolved: list[str] = []
         for member_position, m in enumerate(c.get("members") or []):
             if not isinstance(m, dict) or not isinstance(m.get("insight_id"), str):
                 continue
             insight_id = insight_ids.get(m["insight_id"])
             if insight_id is None:
-                missing.append(m["insight_id"])
+                unresolved.append(m["insight_id"])
                 continue
             rows.setdefault(
                 insight_id,
@@ -440,6 +441,17 @@ def _insight_clusters(w: _Writer, doc: Mapping[str, Any], insight_ids: Mapping[s
                     position=member_position,
                 ),
             )
+        missing.extend(unresolved)
+        if not rows:
+            # A cluster none of whose members has a row is no group (database's review R8: 429 of
+            # snapshot-prod-20261128's were written with member_count 0): refused by name.
+            w.written.refused.append(
+                (
+                    INSIGHT_CLUSTERS,
+                    f"{natural_id} has no member the corpus has a row for: {', '.join(unresolved)}",
+                )
+            )
+            continue
         cluster_id = w.group(
             natural_id,
             "insight",

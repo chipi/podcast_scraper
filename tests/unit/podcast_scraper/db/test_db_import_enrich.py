@@ -456,6 +456,64 @@ def test_an_insight_cluster_member_is_its_insight_row_and_one_with_no_row_is_ref
     conn.rollback()
 
 
+def test_an_insight_cluster_with_no_member_row_is_not_written_and_is_refused_by_name(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Database's review R8: 429 insight clusters of snapshot-prod-20261128 name only insights the
+    corpus has no row for, and were written with member_count 0. Such a cluster is no group: it is
+    refused with its id and its missing members. A partial one keeps the members it has."""
+    _corpus(tmp_path)
+    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    item_id = conn.execute(select(content_items.c.item_id)).scalar_one()
+    document_id = conn.execute(select(documents.c.document_id)).scalar_one()
+    for n, natural_id in enumerate(("insight:a", "insight:b")):
+        conn.execute(
+            text(
+                "INSERT INTO corpus.insights (natural_id, item_id, document_id, insight_type, rank,"
+                " routing_tag, text_origin, text) VALUES (:n, :i, :d, 'claim', :r, 'surface',"
+                " 'authored', 'A claim.')"
+            ),
+            {"n": natural_id, "i": item_id, "d": document_id, "r": n},
+        )
+
+    def cluster(natural_id: str, *members: str) -> dict[str, Any]:
+        return {
+            "cluster_id": natural_id,
+            "canonical_insight": natural_id,
+            "member_count": len(members),
+            "members": [{"insight_id": m, "similarity_to_centroid": 0.9} for m in members],
+        }
+
+    _json(
+        tmp_path,
+        "search/insight_clusters.json",
+        {
+            "clusters": [
+                cluster("ic:whole", "insight:a"),
+                cluster("ic:empty", "insight:gone-2", "insight:gone-1"),
+                cluster("ic:partial", "insight:b", "insight:gone-3"),
+            ]
+        },
+    )
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    assert (report.groups, report.group_members) == (2, 2)
+    counted = _rows(
+        conn,
+        "SELECT i.natural_id, c.member_count, count(m.insight_id) FROM corpus.clusters c"
+        " JOIN corpus.cluster_ids i USING (cluster_id)"
+        " LEFT JOIN corpus.cluster_members m USING (build_id, cluster_id)"
+        " WHERE c.kind = 'insight' GROUP BY i.natural_id, c.member_count ORDER BY 1",
+    )
+    assert counted == [("ic:partial", 1, 1), ("ic:whole", 1, 1)]
+    assert _rows(conn, "SELECT 1 FROM corpus.cluster_ids WHERE natural_id = 'ic:empty'") == []
+    refused = [r for rel, r in report.refused if rel == "search/insight_clusters.json"]
+    assert refused == [
+        "ic:empty has no member the corpus has a row for: insight:gone-2, insight:gone-1",
+        "3 members name a insight the corpus has no row for, e.g. insight:gone-2",
+    ]
+    conn.rollback()
+
+
 def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
