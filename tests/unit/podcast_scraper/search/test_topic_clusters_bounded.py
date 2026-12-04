@@ -97,3 +97,25 @@ def test_a_nan_vector_stays_alone_and_does_not_flatten_the_rest() -> None:
     # ...and the others cluster exactly as they would without vector 0 at all.
     without = tc.cluster_labels_by_threshold(v[1:], 0.7)
     assert sorted(rest) == sorted(tuple(i + 1 for i in g) for g in _partition(without))
+
+
+def test_the_row_block_pass_holds_one_block_at_a_time() -> None:
+    # Rehearsal 7e, 2026-12-03: 157,860 insight vectors in 2,048-row blocks held the previous
+    # block's distances, the product and its ``1 - x`` and clipped copies at once (anon 6.2 to
+    # 8.3 GB for 7.5 minutes, peak 9,119 MB; OOM-killed under prod's 6G + 2G swap).
+    n, block = 4000, 500
+    v = _sparse_topics(11, n=n)
+    block_bytes = block * n * 4
+    tc.cluster_labels_by_threshold(_clustered(0, n=24), 0.99)
+
+    tracemalloc.start()
+    tc.cluster_labels_by_threshold(v, 0.99, block_rows=block)
+    _cur, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    assert peak < 2 * block_bytes, (peak, block_bytes)
+
+
+def test_the_default_block_is_bounded_at_the_corpus_size() -> None:
+    # The rehearsal's 157,860 insights: one default block of float32 similarities.
+    assert tc.CLUSTER_BLOCK_ROWS * 157_860 * 4 <= 400 * 2**20
