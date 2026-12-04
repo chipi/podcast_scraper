@@ -181,6 +181,12 @@ jobs:
             - '.dockerignore'
             - '.github/workflows/**'
             - 'web/workbench/**'
+            # Every path ``python`` runs the test jobs for is here too: a compose change with a
+            # README edit ran them with no ml-models artifact (9c1c60139).
+            - 'docker/api/**'
+            - 'config/acceptance/**'
+            - 'config/profiles/**'
+            - 'compose/**'
           python:
             - 'src/podcast_scraper/upgrade/outcomes/**'
             - 'docs/wip/changes/**'
