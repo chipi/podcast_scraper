@@ -1,43 +1,43 @@
 {
   "edges": [
     {
+      "from": "insight:1e7dd0566c4688ad",
+      "to": "topic:dive-planning",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:1e7dd0566c4688ad",
+      "to": "topic:management-risk",
+      "type": "ABOUT"
+    },
+    {
       "from": "insight:authored-p03_e04-0",
       "to": "topic:dive-planning",
       "type": "ABOUT"
     },
     {
       "from": "insight:authored-p03_e04-0",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:authored-p03_e04-1",
-      "to": "topic:systems-thinking",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:c1a333a563abe849",
-      "to": "topic:dive-planning",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:c1a333a563abe849",
-      "to": "topic:risk-management",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-916dab1698f88aec",
-      "to": "insight:8d5667985a6bf6f1",
+      "to": "insight:1e7dd0566c4688ad",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-916dab1698f88aec",
-      "to": "insight:a7c9178cc26caaf1",
+      "to": "insight:2f5f8aaef92d4e00",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-916dab1698f88aec",
-      "to": "insight:c1a333a563abe849",
+      "to": "insight:6b04df237c4cf9b5",
       "type": "HAS_INSIGHT"
     },
     {
@@ -47,21 +47,26 @@
     },
     {
       "from": "episode:ep-916dab1698f88aec",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-916dab1698f88aec",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:8d5667985a6bf6f1",
+      "from": "insight:1e7dd0566c4688ad",
+      "to": "person:marco-silva",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:2f5f8aaef92d4e00",
       "to": "person:rina",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:a7c9178cc26caaf1",
+      "from": "insight:6b04df237c4cf9b5",
       "to": "person:rina",
       "type": "MENTIONS_PERSON"
     },
@@ -72,11 +77,6 @@
     },
     {
       "from": "insight:authored-p03_e04-1",
-      "to": "person:marco-silva",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:c1a333a563abe849",
       "to": "person:marco-silva",
       "type": "MENTIONS_PERSON"
     },
@@ -106,12 +106,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:8d5667985a6bf6f1",
+      "from": "insight:1e7dd0566c4688ad",
+      "to": "quote:74bd2be937edcc83",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:2f5f8aaef92d4e00",
       "to": "quote:ac670460e3b9ad16",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:a7c9178cc26caaf1",
+      "from": "insight:6b04df237c4cf9b5",
       "to": "quote:3dc7aa9281860a1b",
       "type": "SUPPORTED_BY"
     },
@@ -123,11 +128,6 @@
     {
       "from": "insight:authored-p03_e04-1",
       "to": "quote:authored-p03_e04-1",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:c1a333a563abe849",
-      "to": "quote:74bd2be937edcc83",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -146,14 +146,14 @@
       "type": "Episode"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
@@ -167,7 +167,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:a7c9178cc26caaf1",
+      "id": "insight:6b04df237c4cf9b5",
       "properties": {
         "episode_id": "ep-916dab1698f88aec",
         "grounded": true,
@@ -181,7 +181,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:c1a333a563abe849",
+      "id": "insight:1e7dd0566c4688ad",
       "properties": {
         "episode_id": "ep-916dab1698f88aec",
         "grounded": true,
@@ -195,7 +195,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:8d5667985a6bf6f1",
+      "id": "insight:2f5f8aaef92d4e00",
       "properties": {
         "episode_id": "ep-916dab1698f88aec",
         "grounded": true,
@@ -221,7 +221,7 @@
         "char_end": 363,
         "char_start": 302,
         "episode_id": "ep-916dab1698f88aec",
-        "speaker_id": "person:speaker-01",
+        "speaker_id": "person:rina",
         "text": "New divers think planning is paperwork. You call it survival.",
         "timestamp_end_ms": 25626,
         "timestamp_start_ms": 21012,
@@ -242,7 +242,7 @@
         "char_end": 579,
         "char_start": 377,
         "episode_id": "ep-916dab1698f88aec",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:marco-silva",
         "text": "Dive planning is risk management, plain and simple. It's the gas you don't use and the ascent you don't rush. The incident that hurts you is the one nobody named on the boat \u2014 so we name them all first.",
         "timestamp_end_ms": 39888,
         "timestamp_start_ms": 25626,
@@ -256,7 +256,7 @@
         "char_end": 803,
         "char_start": 579,
         "episode_id": "ep-916dab1698f88aec",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:marco-silva",
         "text": "And you plan the whole dive as one system \u2014 depth, gas, team, current \u2014 because the accidents live in how those interact, not in any single number. When we reviewed a decade of incident reports, that pattern held every time.",
         "timestamp_end_ms": 55704,
         "timestamp_start_ms": 39888,

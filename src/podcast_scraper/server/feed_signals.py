@@ -25,7 +25,7 @@ from podcast_scraper.enrichment.enrichers._loaders import (
     node_label,
     nodes_of_type,
 )
-from podcast_scraper.kg.filters import is_filler_topic
+from podcast_scraper.kg.filters import is_filler_topic, topic_evidence_slug
 from podcast_scraper.server.app_umbrellas import corpus_episode_topics, umbrella_tokens
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_access import cached_json_artifact
@@ -129,7 +129,7 @@ def _accumulate_kg_entities(
         # in every episode would otherwise become the show's #1 topic chip AND pair with every
         # real topic, inflating `recurring_pairs` — corrupting the exact metric #1932 added to
         # decide whether deepening a feed is worth the ingest budget.
-        if is_filler_topic(label, tid):
+        if is_filler_topic(label, topic_evidence_slug(n)):
             continue
         _, eps = topic_eps.setdefault(tid, (label, set()))
         eps.add(ep_key)
@@ -214,6 +214,8 @@ def _dominant_storylines(
     Reads the ``topic_theme_clusters`` artifact, whose FILENAME keeps the old spelling because
     renaming it would force a re-enrichment of every corpus including prod.
     """
+    # Served from rows the file is its envelope over the published build's storylines
+    # (corpus_access._storylines_from_rows), read through the same path.
     data = _read_enrichment_data(root, "topic_theme_clusters")
     if not data:
         return []
@@ -261,9 +263,17 @@ def _dominant_themes(
     The show page had no themes at all (operator 2026-10-12); a theme groups topics that MEAN the
     same thing, so it is the show's subject at one level above its topics.
     """
+    from podcast_scraper.db.settings import corpus_served_from_rows
     from podcast_scraper.search.groupings import grouping_id, load_theme_payload
+    from podcast_scraper.server.corpus_access import groupings_from_rows
 
-    payload = load_theme_payload(root)
+    # Served from rows the published build's themes, whatever extension is installed: the build is
+    # the fact (database, 2026-11-30), as for the topic pills.
+    payload = (
+        groupings_from_rows(Path(root), "theme")
+        if corpus_served_from_rows()
+        else load_theme_payload(root)
+    )
     clusters = payload.get("clusters") if isinstance(payload, dict) else None
     out: list[FeedSignalTheme] = []
     for c in clusters if isinstance(clusters, list) else []:
@@ -522,10 +532,22 @@ def compute_feed_signals(
     person_roles: dict[str, list[str]] = {}
     show_episode_ids: set[str] = set()
     scanned = 0
+    # Served from rows, an episode's nodes are its item_nodes rows, as app_umbrellas and the KG
+    # index read them: the show's signals read only the KG's Topic and Person nodes.
+    from podcast_scraper.db.settings import corpus_served_from_rows
+    from podcast_scraper.server.kg_index import served_kg_nodes
+
+    by_item = served_kg_nodes() if corpus_served_from_rows() else None
     for r in rows[:max_episodes]:
-        if not r.has_kg or not r.kg_relative_path:
+        art: dict[str, Any] | None
+        if by_item is not None:
+            if not r.has_kg or r.item_id is None:
+                continue
+            art = {"nodes": by_item.get(r.item_id, [])}
+        elif not r.has_kg or not r.kg_relative_path:
             continue
-        art = _read_kg_artifact(str(root), r.kg_relative_path)
+        else:
+            art = _read_kg_artifact(str(root), r.kg_relative_path)
         if art is None:
             continue
         scanned += 1

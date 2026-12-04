@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast, Optional, Protocol
 
+from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.server.app_moments import episode_has_moments
 from podcast_scraper.server.artwork import artwork_url
 from podcast_scraper.server.catalog_cache import cached_catalog
@@ -96,6 +97,7 @@ class ContentSource(Protocol):
         *,
         feed_id: Optional[str] = None,
         status: Optional[str] = None,
+        has_video: Optional[bool] = None,
         offset: int = 0,
         limit: int = 20,
     ) -> EpisodeListResult:
@@ -137,6 +139,38 @@ def transcript_corpus_relpath(metadata_relpath: str, transcript_rel: str) -> str
     return posixpath.normpath(posixpath.join(run_dir, transcript_rel.lstrip("/")))
 
 
+def _rows_content_block(row: CatalogEpisodeRow) -> dict[str, Any]:
+    """An episode's ``content`` block from its item row: ``media_url``, ``media_type`` and
+    ``media_id`` (``type_attrs``) and, when it has a transcript, the run-relative
+    ``transcript_file_path`` the files' metadata names (the derived
+    ``transcripts/<stem>.txt``, ``rows_transcript_files.derived_transcript_relpath``)."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import item_type_attrs
+    from podcast_scraper.server.rows_transcript_files import derived_transcript_relpath
+
+    assert row.item_id is not None
+    with read_connection(corpus_ro_engine()) as conn:
+        found = item_type_attrs(conn, [row.item_id])
+    attrs = (found[0]["type_attrs"] if found else None) or {}
+    block: dict[str, Any] = {
+        k: attrs[k] for k in ("media_url", "media_type", "media_id") if attrs.get(k) is not None
+    }
+    derived = derived_transcript_relpath(row.metadata_relative_path) if row.has_transcript else None
+    if derived:
+        block["transcript_file_path"] = f"transcripts/{derived.partition('/transcripts/')[2]}"
+    return block
+
+
+def episode_content_block(corpus_root: Path, row: CatalogEpisodeRow) -> dict[str, Any]:
+    """The episode's metadata ``content`` block (empty when absent): served from rows its item
+    row's (:func:`_rows_content_block`), with no file read; else the metadata file's."""
+    if corpus_served_from_rows() and row.item_id is not None:
+        return _rows_content_block(row)
+    doc = _load_metadata_doc(corpus_root / row.metadata_relative_path)
+    content = doc.get("content") if isinstance(doc, dict) else None
+    return content if isinstance(content, dict) else {}
+
+
 def _has_transcript(corpus_root: Path, metadata_relpath: str) -> bool:
     """Whether the episode's metadata references a transcript file (playable signal)."""
     doc = _load_metadata_doc(corpus_root / metadata_relpath)
@@ -147,8 +181,16 @@ def _has_transcript(corpus_root: Path, metadata_relpath: str) -> bool:
 
 
 def row_to_summary(corpus_root: Path, row: CatalogEpisodeRow) -> AppEpisodeSummary:
-    """Map a catalog row to the consumer card shape (one metadata read for transcript)."""
-    has_transcript = _has_transcript(corpus_root, row.metadata_relative_path)
+    """Map a catalog row to the consumer card shape (one metadata read for transcript).
+
+    Served from rows, the transcript and moments flags are the row's, with no file read."""
+    from_rows = corpus_served_from_rows() and row.has_transcript is not None
+    if from_rows:
+        has_transcript = bool(row.has_transcript)
+        has_moments = bool(row.has_moments)
+    else:
+        has_transcript = _has_transcript(corpus_root, row.metadata_relative_path)
+        has_moments = episode_has_moments(corpus_root, row)
     has_summary = bool(row.summary_title or row.summary_bullets or row.summary_text)
     local_art = row.episode_image_local_relpath or row.feed_image_local_relpath
     return AppEpisodeSummary(
@@ -158,6 +200,7 @@ def row_to_summary(corpus_root: Path, row: CatalogEpisodeRow) -> AppEpisodeSumma
         language=row.episode_language,
         podcast_title=row.feed_title,
         publish_date=row.publish_date,
+        published_at=row.published_at,
         duration_seconds=row.duration_seconds,
         episode_image_url=row.episode_image_url,
         feed_image_url=row.feed_image_url,
@@ -173,9 +216,10 @@ def row_to_summary(corpus_root: Path, row: CatalogEpisodeRow) -> AppEpisodeSumma
         has_transcript=has_transcript,
         has_summary=has_summary,
         has_gi=row.has_gi,
-        has_moments=episode_has_moments(corpus_root, row),
+        has_moments=has_moments,
         has_kg=row.has_kg,
         has_bridge=row.has_bridge,
+        has_video=row.has_video,
     )
 
 
@@ -190,10 +234,11 @@ class LocalCorpusSource:
         *,
         feed_id: Optional[str] = None,
         status: Optional[str] = None,
+        has_video: Optional[bool] = None,
         offset: int = 0,
         limit: int = 20,
     ) -> EpisodeListResult:
-        """Newest-first page from the corpus scan, optionally scoped by feed/status.
+        """Newest-first page from the corpus scan, optionally scoped by feed/video/status.
 
         Common path (no status filter) maps only the page slice — bounded metadata reads.
         A status filter maps the full filtered set first (O(episodes) reads, acceptable at
@@ -201,7 +246,7 @@ class LocalCorpusSource:
         """
         off = max(0, offset)
         lim = max(1, min(200, limit))
-        rows = filter_rows(cached_catalog(self._root), feed_id=feed_id)
+        rows = filter_rows(cached_catalog(self._root), feed_id=feed_id, has_video=has_video)
 
         if status in ("ready", "pending"):
             mapped = [row_to_summary(self._root, r) for r in rows]

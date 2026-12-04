@@ -156,9 +156,8 @@ operator used.
 | deterministic | `guest_coappearance` | corpus | `.gi.json` | `enrichments/guest_coappearance.json` | ✅ |
 | deterministic | `insight_density` | episode | `.gi.json`, `.metadata.json` | `metadata/enrichments/{stem}.insight_density.json` | ✅ |
 | deterministic | `insight_sentiment` | episode | `.gi.json` | `metadata/enrichments/{stem}.insight_sentiment.json` | ✅ (VADER — timeline colour) |
-| embedding | `topic_similarity` | corpus | `.kg.json` | `enrichments/topic_similarity.json` | ✅ (needs a provider) |
+| embedding | `topic_similarity` | corpus | `.kg.json` | `enrichments/topic_similarity.json` | ✅ (needs a provider; no surface reads its output, operator 2026-11-30) |
 | ml | `topic_consensus` | corpus | `.gi.json` | `enrichments/topic_consensus.json` | ✅ promoted (precision 0.91, composite) |
-| query | `query_topic_relatedness` | per-request | `enrichments/topic_similarity.json` | annotates search hits | ✅ |
 
 > **Note:** the one gated ML enricher is `topic_consensus` — the reimagining of the retired
 > 0%-precision `nli_contradiction`, a **composite** (embedding cosine + low NLI contradiction) that
@@ -342,12 +341,6 @@ neutral factual insight is a fine grey). The CIL timeline queries (`position-arc
 > (per-`(person, topic)` arc), `GET /api/topics/{id}/timeline` (all speakers), and `GET
 > /api/topics/{id}/conversation-arc` (aggregate-first weekly volume × sentiment) — coloured by
 > `insight_sentiment`. No gated ML enricher, no LLM.
-
-### `query_topic_relatedness` (query enricher, per-request)
-
-Decorates search hits with `topic_similarity` Top-K when the
-corpus has an `enrichments/topic_similarity.json` envelope. Not a
-batch enricher; the search route opt-in calls it inline.
 
 ## Configuration
 
@@ -784,6 +777,10 @@ step 1 does not touch it:
 make topic-clusters CORPUS_DIR=<corpus-dir>       # the extension's Makefile; needs the search extras
 make index-two-tier-docker CORPUS_DIR=<corpus-dir>  # if the index itself is stale
 ```
+
+The index is built from the corpus database rows: `index-two-tier` needs
+`PODCAST_DATABASE_PIPELINE_RW_URL`, and `index-two-tier-docker` imports the corpus into a throwaway
+Postgres first.
 
 Leave `THRESHOLD` unset. Unset means the CLI applies
 `search/topic_clusters.DEFAULT_TOPIC_CLUSTER_THRESHOLD`; passing a literal is how

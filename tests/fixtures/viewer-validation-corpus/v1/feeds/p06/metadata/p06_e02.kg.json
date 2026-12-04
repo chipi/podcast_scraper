@@ -17,12 +17,12 @@
     },
     {
       "from": "episode:e3d8c7e5-2b7b-572b-a226-ddec128285ca",
-      "to": "topic:welcome-back-to",
+      "to": "topic:back-welcome",
       "type": "RELATES_TO"
     },
     {
       "from": "episode:e3d8c7e5-2b7b-572b-a226-ddec128285ca",
-      "to": "topic:what-do-you-recommend",
+      "to": "topic:do-recommend-what-you",
       "type": "RELATES_TO"
     }
   ],
@@ -65,14 +65,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:welcome-back-to",
+      "id": "topic:back-welcome",
       "properties": {
         "label": "welcome back to"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:what-do-you-recommend",
+      "id": "topic:do-recommend-what-you",
       "properties": {
         "label": "what do you recommend"
       },

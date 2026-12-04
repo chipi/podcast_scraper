@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "on call rotation",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:on-call-rotation"
+      "topic_id": "topic:call-rotation"
     },
     {
       "in_topic_cluster": true,
@@ -80,12 +80,12 @@
     "title": "Practical Systems \u2014 Episode 1 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:on-call-rotation",
+    "topic:call-rotation",
     "topic:reliability",
     "topic:incident-response",
-    "topic:systems-thinking",
+    "topic:system-thinking",
     "topic:technology",
-    "topic:science-research"
+    "topic:research-science"
   ],
   "summary_bullets": [
     "Today we're talking about on call rotation, and I'm joined by Priya Nair, principal SRE at a payments platform.",

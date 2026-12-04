@@ -20,6 +20,28 @@
       "source_feed_url": "http://localhost/",
       "status": "no_explicit_licence_found"
     },
+    "podcast_ns": {
+      "elements": [
+        {
+          "attrs": {
+            "type": "text/vtt",
+            "url": "/transcripts/p02_e03.vtt"
+          },
+          "children": [],
+          "tag": "transcript",
+          "text": null
+        }
+      ],
+      "fields": {
+        "episode_type": "full",
+        "transcripts": [
+          {
+            "type": "text/vtt",
+            "url": "/transcripts/p02_e03.vtt"
+          }
+        ]
+      }
+    },
     "published_date": "2024-08-26T00:00:00",
     "title": "Frame the Decision: Pragmatic Threat Models"
   },
@@ -71,6 +93,24 @@
       "retrieved_at": "2026-01-01T00:00:00+00:00",
       "source_feed_url": "http://localhost/",
       "status": "declared"
+    },
+    "podcast_ns": {
+      "elements": [
+        {
+          "attrs": {
+            "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+          },
+          "children": [],
+          "tag": "license",
+          "text": "cc-by-nc-sa-4.0"
+        }
+      ],
+      "fields": {
+        "license": {
+          "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+          "value": "cc-by-nc-sa-4.0"
+        }
+      }
     },
     "title": "Practical Systems",
     "url": "http://localhost/"

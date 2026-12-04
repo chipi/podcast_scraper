@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Iterator
 
 import pytest
 
@@ -14,6 +15,23 @@ from fastapi.testclient import TestClient
 from podcast_scraper.server.app import create_app
 
 pytestmark = [pytest.mark.integration]
+
+
+@pytest.fixture
+def corpus_engine(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """A corpus engine of this test's own on the worker database: the routes open a connection
+    before the stubbed intent runs, and without one they relied on an earlier test's engine."""
+    from podcast_scraper.db import engines
+    from podcast_scraper.db.settings import ENV_CORPUS_RO_URL
+    from tests._database import worker_database_url
+
+    url = worker_database_url()
+    if url is None:
+        pytest.skip("no test database URL")
+    monkeypatch.setenv(ENV_CORPUS_RO_URL, url)
+    engines.reset_engines()
+    yield
+    engines.reset_engines()
 
 
 def _episode_doc(
@@ -241,3 +259,65 @@ def test_corpus_runs_summary_legacy_string_episode_statuses(tmp_path: Path) -> N
     row = r.json()["runs"][0]
     assert row["episode_outcomes"]["ok"] == 1
     assert row["episode_outcomes"]["failed"] == 1
+
+
+def test_served_from_rows_the_run_summary_document_is_its_corpus_meta_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, corpus_engine: None
+) -> None:
+    """The import keeps ``corpus_run_summary.json`` as the ``corpus_run_summary`` row (#2709);
+    served from rows the route returns it with no corpus directory, and answers as the file
+    route does when the row is missing (404) or not an object (500)."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+
+    missing = tmp_path / "no-corpus-here"
+    stored: dict = {}
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(
+        intents,
+        "corpus_meta_values",
+        lambda _conn, keys: {
+            k: {"value": stored[k], "updated_at": None} for k in keys if k in stored
+        },
+    )
+    client = TestClient(create_app(missing, static_dir=False), raise_server_exceptions=False)
+    url = "/api/corpus/documents/run-summary"
+
+    assert client.get(url, params={"path": str(missing)}).status_code == 404
+    stored["corpus_run_summary"] = {"schema_version": "1.0.0", "overall_ok": True, "feeds": []}
+    ok = client.get(url, params={"path": str(missing)})
+    assert ok.status_code == 200, ok.text
+    assert ok.json() == stored["corpus_run_summary"]
+    stored["corpus_run_summary"] = ["not", "an", "object"]
+    assert client.get(url, params={"path": str(missing)}).status_code == 500
+    assert not missing.exists()
+
+
+def test_served_from_rows_the_manifest_document_is_its_corpus_meta_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, corpus_engine: None
+) -> None:
+    """As the run summary, but a corpus with no manifest is a normal state: ``null``, not 404."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+
+    missing = tmp_path / "no-corpus-here"
+    stored: dict = {}
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(
+        intents,
+        "corpus_meta_values",
+        lambda _conn, keys: {
+            k: {"value": stored[k], "updated_at": None} for k in keys if k in stored
+        },
+    )
+    client = TestClient(create_app(missing, static_dir=False), raise_server_exceptions=False)
+    url = "/api/corpus/documents/manifest"
+
+    none = client.get(url, params={"path": str(missing)})
+    assert (none.status_code, none.json()) == (200, None)
+    stored["corpus_manifest"] = {"schema_version": "1.0.0", "feeds": [{"stable_feed_dir": "f1"}]}
+    ok = client.get(url, params={"path": str(missing)})
+    assert (ok.status_code, ok.json()) == (200, stored["corpus_manifest"])
+    stored["corpus_manifest"] = "not an object"
+    assert client.get(url, params={"path": str(missing)}).status_code == 500
+    assert not missing.exists()

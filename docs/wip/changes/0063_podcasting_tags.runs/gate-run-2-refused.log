@@ -1,0 +1,20 @@
+Traceback (most recent call last):
+  File "/work/closelistening/wt-p20-gate0063/scripts/measure/corpus_change_gate.py", line 357, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/work/closelistening/wt-p20-gate0063/scripts/measure/corpus_change_gate.py", line 259, in main
+    return rows_gate(migration, args.database_url, args.snapshot, args.out, options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/closelistening/wt-p20-gate0063/scripts/measure/corpus_change_gate.py", line 193, in rows_gate
+    report = rows.gate_report(engine, migration, snapshot=snapshot, options=options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/closelistening/wt-p20-gate0063/src/podcast_scraper/upgrade/rows.py", line 814, in gate_report
+    _run_id, result, _items = _apply_in(conn, migration, "dry_run", True, None, plan, options)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/closelistening/wt-p20-gate0063/src/podcast_scraper/upgrade/rows.py", line 697, in _apply_in
+    res = migration.apply_rows(
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "/work/closelistening/wt-p20-gate0063/src/podcast_scraper/upgrade/migrations/m0063_podcasting_tags.py", line 230, in apply_rows
+    raise RowsRefused(
+podcast_scraper.upgrade.rows.RowsRefused: 0063_podcasting_tags: the snapshot names none of the 80 podcast sources: is it this corpus's?
+EXIT=1

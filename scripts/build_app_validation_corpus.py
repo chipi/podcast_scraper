@@ -74,12 +74,16 @@ from build_synthetic_validation_corpus import (  # noqa: E402
     build_gi,
     build_kg,
     episode_topics_for,
+    fixture_kg,
     format_screenplay_with_offsets,
     is_greeting_or_filler,
     normalize_language_tag,
     parse_diarized_segments,
     parse_rss_feed_metadata,
     slug,
+    topic_id,
+    topic_label_from_id,
+    UNLABELLED_TOPIC_IDS,
 )
 
 # Three clearly-distinct consumer shows (canonical RSS per podcast). Chosen so the
@@ -274,7 +278,13 @@ def _capture_english_renders(
 
 
 def _captured_topics_for(ep_label: str, version: str) -> list[str]:
-    """Topic ids a REAL extraction produced for this episode, replayed from disk.
+    """The topic ids of `_captured_topic_labels`, in its order."""
+    return list(_captured_topic_labels(ep_label, version))
+
+
+def _captured_topic_labels(ep_label: str, version: str) -> dict[str, str]:
+    """Topic ids a REAL extraction produced for this episode, each to the label it recorded,
+    replayed from disk.
 
     ADDED TO the authored topics, never substituted for them, and the distinction is the whole
     design. Measured over the 44 episodes of the 2026-10-01 run:
@@ -294,29 +304,40 @@ def _captured_topics_for(ep_label: str, version: str) -> list[str]:
     shows, and with the ground-truth topics 57 — so the stamps are gone (see the note where they
     were defined).
 
-    Labelled: see `topic_source` on the KG node.
+    Labelled: the corpus's `ground_truth/extracted_topics.json` lists them per KG file.
     """
     path = CAPTURED_KG_DIR / version / f"{ep_label}.json"
     if not path.is_file():
-        return []
+        return {}
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return []
-    out: list[str] = []
+        return {}
+    out: dict[str, str] = {}
     for entry in doc.get("topics") or []:
-        tid = str((entry or {}).get("id") or "").strip()
-        if tid.startswith("topic:") and tid not in out:
-            out.append(tid)
+        old = str((entry or {}).get("id") or "").strip()
+        if not old.startswith("topic:"):
+            continue
+        # The run recorded its label; the id is re-minted from it (CADR-003), as the pipeline
+        # mints it now. The recording keeps the id that run wrote.
+        label = str((entry or {}).get("label") or "").strip() or old.split(":", 1)[1].replace(
+            "-", " "
+        )
+        # Two labels of one episode on one id are one topic, labelled by the first (as KG mints).
+        out.setdefault(topic_id(label), label)
     return out
 
 
-def _add_extracted_topics(kg: dict[str, Any], topic_ids: list[str], episode_id: str) -> int:
-    """Add REAL extracted topics to the KG, marked `topic_source: "extracted"`.
+def _add_extracted_topics(
+    kg: dict[str, Any], topic_ids: list[str], episode_id: str, labels: dict[str, str]
+) -> int:
+    """Add REAL extracted topics to the KG, marked `topic_source: "extracted"` while it is built.
 
-    The authored ones carry no such marker, so the two are always tellable apart in the committed
-    artifact. That matters more than it sounds: a reader who cannot tell which topics a model
-    produced from which a human wrote cannot use this corpus to measure extraction at all, and
+    The authored ones carry no such marker. KG 3.0 has no such property, so the writer
+    (`fixture_kg().write_kg`) takes it off the node and the build writes the split to the corpus's
+    `ground_truth/extracted_topics.json`: the two stay tellable apart in the committed corpus.
+    That matters more than it sounds: a reader who cannot tell which topics a model produced from
+    which a human wrote cannot use this corpus to measure extraction at all, and
     the mix would quietly become "the fixture's topics" to everyone downstream.
 
     Returns how many were added.
@@ -332,8 +353,8 @@ def _add_extracted_topics(kg: dict[str, Any], topic_ids: list[str], episode_id: 
                 "id": tid,
                 "type": "Topic",
                 "properties": {
-                    "label": tid.split(":", 1)[-1].replace("-", " "),
-                    #: Marks model output. Absent on the authored (ground-truth) topics.
+                    "label": labels.get(tid) or topic_label_from_id(tid),
+                    #: Marks model output until the KG is written (see the docstring).
                     "topic_source": "extracted",
                 },
             }
@@ -932,6 +953,24 @@ def _measured_duration_for(ep_label: str, rss_dir: Path) -> int | None:
 _LICENCE_READ_AT = "2026-01-01T00:00:00+00:00"
 
 
+def _podcast_ns_records(rss_path: Path) -> tuple[dict | None, dict[str, dict]]:
+    """The channel's Podcasting 2.0 block and each item's, keyed by guid (= episode label), read by
+    the pipeline's own parser (``rss.podcast_ns``, RFC-136) so the corpus is what ingestion would
+    store. p09_e04 carries a smaller audio alternate (Player PRD-049 "Audio versions")."""
+    from defusedxml.ElementTree import fromstring
+
+    from podcast_scraper.rss.podcast_ns import podcast_ns_block
+
+    channel_el = fromstring(rss_path.read_bytes()).find("channel")
+    if channel_el is None:
+        return None, {}
+    items = {
+        (item.findtext("guid") or "").strip(): podcast_ns_block(item, level="episode")
+        for item in channel_el.findall("item")
+    }
+    return podcast_ns_block(channel_el, level="show"), {k: v for k, v in items.items() if v}
+
+
 def _licence_records(rss_path: Path, source_url: str) -> tuple[dict, dict[str, dict]]:
     """The show's licence record and each episode's own, keyed by guid (= episode label), read by
     the pipeline's own parser (``rss.licence``) so the corpus is what ingestion would store."""
@@ -1191,6 +1230,19 @@ def _canonicalize_persons_in(
     doc["nodes"] = kept
 
 
+def _speaker_ids_follow_spoken_by(gi: dict[str, Any]) -> None:
+    """A Quote's ``speaker_id`` is the Person its SPOKEN_BY edge points at, as in a real GI.
+
+    ``build_gi`` writes the diarization label (``person:speaker-02``) as ``speaker_id`` and
+    :func:`_canonicalize_persons_in` renames the Person nodes and edges but not that field, so it
+    named a node the file does not have. Run after the canonicalization.
+    """
+    spoken_by = {e["from"]: e["to"] for e in gi.get("edges", []) if e.get("type") == "SPOKEN_BY"}
+    for node in gi.get("nodes", []):
+        if node.get("type") == "Quote" and node["id"] in spoken_by:
+            node["properties"]["speaker_id"] = spoken_by[node["id"]]
+
+
 def _stamp_publish_date(publish_iso: str, *docs: dict[str, Any]) -> None:
     """Set each artifact's Episode node ``properties.publish_date`` (#1148).
 
@@ -1305,6 +1357,16 @@ def authored_quote_anchor(
         at = transcript.find(text)
         if at >= 0:
             anchor["char_start"], anchor["char_end"] = at, at + len(text)
+            return anchor
+        # Said, but with other casing or punctuation ("A portfolio ...; a handful" against
+        # "a portfolio ... . A handful"). A quote is verbatim speech, so it becomes the
+        # transcript's own substring, never the claim's wording over an offset that does not slice.
+        said = re.search(
+            r"\W+".join(re.escape(w) for w in re.findall(r"\w+", text)), transcript, re.IGNORECASE
+        )
+        if said:
+            anchor["text"] = said.group(0)
+            anchor["char_start"], anchor["char_end"] = said.start(), said.end()
         return anchor
     claim = {w for w in want.split() if len(w) > 3}
     best: tuple[int, dict[str, Any]] | None = None
@@ -1324,6 +1386,44 @@ def authored_quote_anchor(
     if at >= 0:
         anchor["char_start"], anchor["char_end"] = at, at + len(verbatim)
     return anchor
+
+
+def anchor_quote_spans(gi: dict[str, Any], bodies: dict[str, str]) -> int:
+    """Point every Quote's span at its text in the body its ``transcript_ref`` names; count moved.
+
+    ``bodies`` maps a ref to that body's text. A span is what slices the declared body to the
+    quote's text, so it is found there rather than carried from whichever text the quote was cut
+    from. The occurrence nearest the old ``char_start`` wins. A quote whose text is nowhere in its
+    body, or whose ref has no body, raises: the fixture is wrong and a silent offset would hide it.
+    """
+    moved = 0
+    for node in gi.get("nodes", []):
+        if node.get("type") != "Quote":
+            continue
+        props = node["properties"]
+        text, start = str(props["text"]), int(props.get("char_start") or 0)
+        body = bodies[str(props["transcript_ref"])]
+        if body[start : start + len(text)] == text:
+            continue
+        at, found = [], body.find(text)
+        while found != -1:
+            at.append(found)
+            found = body.find(text, found + 1)
+        if not at:
+            raise ValueError(f"{node['id']}: its text is not in the transcript: {text[:60]!r}")
+        best = min(at, key=lambda o: abs(o - start))
+        props["char_start"], props["char_end"] = best, best + len(text)
+        moved += 1
+    return moved
+
+
+def _anchor_written_gi(gi_path: Path, run_dir: Path) -> None:
+    """Re-anchor a written GI's quotes in the transcript files their refs name."""
+    gi = json.loads(gi_path.read_text(encoding="utf-8"))
+    refs = {n["properties"]["transcript_ref"] for n in gi["nodes"] if n["type"] == "Quote"}
+    bodies = {r: (run_dir / r).read_text(encoding="utf-8") for r in refs}
+    if anchor_quote_spans(gi, bodies):
+        gi_path.write_text(json.dumps(gi, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def _inject_authored_claims(
@@ -1379,8 +1479,10 @@ def _inject_authored_claims(
         if pid not in ids:
             nodes.append({"id": pid, "type": "Person", "properties": {"name": name}})
             ids.add(pid)
+        # The ground truth keys a claim's topic by its label's slug: the label, then its id.
+        label = tid.replace("topic:", "").replace("-", " ")
+        tid = topic_id(label)
         if tid not in ids:
-            label = tid.replace("topic:", "").replace("-", " ")
             # GI topic_node allows {label, aliases} — NOT slug (that is a KG-only field).
             nodes.append({"id": tid, "type": "Topic", "properties": {"label": label}})
             ids.add(tid)
@@ -1709,7 +1811,7 @@ def _clean_insight_quote_excerpts(
             continue
         sentences.append(line)
         speakers.append(str(seg.get("speaker_label") or ""))
-    topic_pairs = [(f"topic:{slug(t)}", t) for t in topics]
+    topic_pairs = [(topic_id(t), t) for t in topics]
     chosen = speaker_balanced(
         list(zip(sentences, speakers)),
         3,
@@ -1926,7 +2028,11 @@ def _content_series_data(
             rows.append(
                 {
                     id_key: eid,
-                    lab_key: eid.split(":", 1)[-1].replace("-", " "),
+                    lab_key: (
+                        topic_label_from_id(eid)
+                        if eid.startswith("topic:")
+                        else eid.split(":", 1)[-1].replace("-", " ")
+                    ),
                     "weekly_counts": dict(sorted(counts.items())),
                     "total": len(weeks),
                 }
@@ -1958,7 +2064,7 @@ def _temporal_velocity_data(topic_months: dict[str, list[str]]) -> dict[str, Any
         topics.append(
             {
                 "topic_id": tid,
-                "topic_label": tid.replace("topic:", "").replace("-", " "),
+                "topic_label": topic_label_from_id(tid),
                 "monthly_counts": {m: counts.get(m, 0) for m in window_months},
                 "velocity_last_over_6mo": _velocity_last_over_6mo(series),
                 "total": sum(series),
@@ -1983,33 +2089,37 @@ STORYLINES: list[tuple[str, str, list[tuple[str, str, float]]]] = [
         "thc:managing-risk",
         "Managing risk across domains",
         [
-            ("topic:risk-management", "risk management", 2.6),
-            ("topic:systems-thinking", "systems thinking", 2.1),
+            (topic_id("risk management"), "risk management", 2.6),
+            (topic_id("systems thinking"), "systems thinking", 2.1),
             # Was safety practices + endurance sport: both were only ever STAMPED by the old
             # cross-cutting map, and the natural corpus (2026-10-12) has neither. These two are
             # what the episodes themselves say about risk, across finance and engineering shows.
-            ("topic:correlated-bets", "correlated bets", 1.7),
-            ("topic:decision-making-under-uncertainty", "decision making under uncertainty", 1.5),
+            (topic_id("correlated bets"), "correlated bets", 1.7),
+            (
+                topic_id("decision making under uncertainty"),
+                "decision making under uncertainty",
+                1.5,
+            ),
         ],
     ),
     (
         "thc:second-order-effects",
         "Second-order effects",
         [
-            ("topic:second-order-effects", "second-order effects", 2.4),
-            ("topic:reliability", "reliability", 2.0),
-            ("topic:incident-response", "incident response", 1.6),
-            ("topic:iteration-practice", "iteration practice", 1.4),
+            (topic_id("second-order effects"), "second-order effects", 2.4),
+            (topic_id("reliability"), "reliability", 2.0),
+            (topic_id("incident response"), "incident response", 1.6),
+            (topic_id("iteration practice"), "iteration practice", 1.4),
         ],
     ),
     (
         "thc:building-trails",
         "Building trails that last",
         [
-            ("topic:trail-building", "trail building", 2.8),
-            ("topic:soil-erosion", "soil erosion", 2.5),
-            ("topic:drainage-design", "drainage design", 2.2),
-            ("topic:land-stewardship", "land stewardship", 1.9),
+            (topic_id("trail building"), "trail building", 2.8),
+            (topic_id("soil erosion"), "soil erosion", 2.5),
+            (topic_id("drainage design"), "drainage design", 2.2),
+            (topic_id("land stewardship"), "land stewardship", 1.9),
         ],
     ),
 ]
@@ -2159,7 +2269,7 @@ def _topic_consensus_data(
         if len(persons) < 2:
             continue
         (pid_a, name_a), (pid_b, name_b) = persons[0], persons[1]
-        label = tid.replace("topic:", "").replace("-", " ")
+        label = topic_label_from_id(tid)
         txt_a = (
             f"With {label}, the durable wins come from managing the whole system, not one-off bets."
         )
@@ -2234,7 +2344,7 @@ def _topic_similarity_data(
     """
 
     def _label(tid: str) -> str:
-        return tid.replace("topic:", "").replace("-", " ")
+        return topic_label_from_id(tid)
 
     topics = sorted(topic_episodes)
     ep_sets = {t: set(topic_episodes.get(t, [])) for t in topics}
@@ -2501,6 +2611,9 @@ def main() -> int:
     # garbled spelling → canonical name, so one guest is one Person across the corpus (#obs-9).
     name_variants = _load_name_variants(gt_dir.parent / "manifest.json")
     episode_index: list[dict[str, Any]] = []  # for the regenerate-summary print
+    kg_writer = fixture_kg()
+    #: Each KG file's model-extracted topic ids (``ground_truth/extracted_topics.json``).
+    extracted_topics: dict[str, list[str]] = {}
     # Real pipeline summaries, keyed by episode label; empty when --pipeline-run is not given.
     pipeline_outputs = _load_pipeline_outputs(args.pipeline_run) if args.pipeline_run else {}
     allow_synthesized = bool(args.allow_synthesized_summaries)
@@ -2543,6 +2656,9 @@ def main() -> int:
         # feed this corpus's episodes are served from, and where build_corpus_feeds declares them.
         show_licence, episode_licences = _licence_records(
             args.rss_dir / f"{show_dir}_corpus.xml", feed_meta["rss_url"]
+        )
+        show_podcast_ns, episode_podcast_ns = _podcast_ns_records(
+            args.rss_dir / f"{show_dir}_corpus.xml"
         )
         # The app keys feeds by a readable feed id (the show dir), not the sha feed id,
         # so the on-disk feeds/<show_dir>/ path is human-readable in specs/debugging.
@@ -2596,7 +2712,8 @@ def main() -> int:
             # product's actual extraction behaviour — including its lack of canonicalisation —
             # while the authored ones above keep the cross-show overlap the picker needs. See
             # `_captured_topics_for` for the measurements behind doing both.
-            extracted = [t for t in _captured_topics_for(ep_label, version) if t not in topics]
+            extracted_labels = _captured_topic_labels(ep_label, version)
+            extracted = [t for t in extracted_labels if t not in topics]
             # Insights/quotes from CLEAN diarized utterances (not the raw header block). A
             # translated episode takes them from its captured ENGLISH ad-free body (D-44).
             captured, en_segments = _translated_analysis(
@@ -2630,7 +2747,11 @@ def main() -> int:
                 # and an insight's own filters already keep ads and non-person voices out.
                 quote_segments=en_segments or offset_segs,
                 roster=roster,
-                transcript_ref=transcript_run_rel,
+                # A translated episode's quotes are cut from the English ad-free body (D-44), so
+                # that body is the ref: the quote's document variant is read from the file name.
+                transcript_ref=(
+                    f"transcripts/{ep_label}.adfree.txt" if en_segments else transcript_run_rel
+                ),
                 metadata_relative_path=metadata_rel,
                 duration_seconds=duration_seconds,
             )
@@ -2646,12 +2767,13 @@ def main() -> int:
             )
             # The viewer build_kg emits no Person nodes; add the diarized roster so the
             # consumer entity-card people surface has real data (host/guest).
-            _add_extracted_topics(kg, extracted, episode_id)
+            _add_extracted_topics(kg, extracted, episode_id, extracted_labels)
             _enrich_kg_with_people(kg, roster)
             # #1148: canonicalize Person ids (speaker-NN → name-slug) so the
             # cross-episode enrichers (guest_coappearance / grounding_rate) work,
             # and stamp the Episode publish_date so temporal_velocity sees it.
             _canonicalize_persons(gi, kg, name_variants=name_variants)
+            _speaker_ids_follow_spoken_by(gi)
             _stamp_publish_date(publish + _PUBLISH_TIME_OF_DAY, gi, kg)
             _vary_grounding(gi, ep_label, gt_dir)  # #1148: real grounding variation
             # #1148: surface the authored claims (perspectives + opposition) the
@@ -2669,8 +2791,9 @@ def main() -> int:
             (run_meta_dir / f"{ep_label}.gi.json").write_text(
                 json.dumps(gi, indent=2, sort_keys=True) + "\n", encoding="utf-8"
             )
-            (run_meta_dir / f"{ep_label}.kg.json").write_text(
-                json.dumps(kg, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            kg_file = run_meta_dir / f"{ep_label}.kg.json"
+            extracted_topics[kg_file.relative_to(out).as_posix()[: -len(".kg.json")]] = (
+                kg_writer.write_kg(kg_file, kg, normalize_language_tag(feed_meta.get("language")))
             )
             # CIL bridge — unblocks the #1146 perspectives surface (see
             # _bridge_from_gi). Sibling of the .gi.json so iter_cil_episode_bundles
@@ -2753,6 +2876,7 @@ def main() -> int:
             # the source body directly), so this is keyed on a captured render existing, not on
             # the episode's language.
             _replay_english_stack(run_tr_dir, ep_label, version)
+            _anchor_written_gi(run_meta_dir / f"{ep_label}.gi.json", run_tr_dir.parent)
             # Diarization diagnostics next to the transcript — what the diarized-speaker read
             # surfaces (MCP episode_speaker_roster) read (talk-share, roster, host/guest).
             (run_tr_dir / f"{ep_label}.speakers.diagnostics.json").write_text(
@@ -2833,6 +2957,8 @@ def main() -> int:
                     "last_updated": show_last_updated,
                     # #2325: what the feed declares about licence and copyright.
                     "licence": show_licence,
+                    # RFC-136: every podcast: tag of the channel, as ingestion stores it.
+                    "podcast_ns": show_podcast_ns,
                 },
                 "episode": {
                     "episode_id": episode_id,
@@ -2850,6 +2976,8 @@ def main() -> int:
                     "description": _feed_description_for(ep_label, args.rss_dir),
                     # #2325: the episode's OWN declarations (its item-level licence tag, notices).
                     "licence": episode_licences.get(ep_label),
+                    # RFC-136: every podcast: tag of the item (alternates, transcripts, season...).
+                    "podcast_ns": episode_podcast_ns.get(ep_label),
                 },
                 "summary": {
                     "title": summary_title,
@@ -2961,9 +3089,9 @@ def main() -> int:
         encoding="utf-8",
     )
 
-    # topic_similarity — the operator EnrichmentEdges "similar" surface + consumer "Similar topics".
-    # The real enricher is embedding-cosine (ML, runs separately --with-ml); the fixture authors a
-    # no-ML shared-episode-Jaccard proxy so the surface renders + pivots on committed data.
+    # topic_similarity: the enricher still runs, so the fixture carries its output, but no surface
+    # reads it (operator, 2026-11-30). The real enricher is embedding-cosine (ML, --with-ml); the
+    # fixture authors a no-ML shared-episode-Jaccard proxy.
     similarity = _topic_similarity_data(corpus_topic_episodes)
     (corpus_enrich_dir / "topic_similarity.json").write_text(
         json.dumps(_enrichment_envelope("topic_similarity", similarity), indent=2, sort_keys=True)
@@ -2981,6 +3109,7 @@ def main() -> int:
     # for a reason that has nothing to do with the apps. It happened exactly once, in review.
     art_patched = _apply_cover_art(out)
     total_size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
+    kg_writer.write_extracted_topics(out, extracted_topics)
     print(f"\napp validation corpus written to {out}")
     print(f"  shows: {len(shows)}  episodes: {len(episode_index)}  clusters: {len(clusters)}")
     print(f"  cover art: {art_patched}")
@@ -3054,6 +3183,10 @@ def main() -> int:
             "  and every duration was the same 1800s default. Neither is visible to a file count.\n"
         )
         return 1
+    if UNLABELLED_TOPIC_IDS:
+        print(f"\n  topics labelled from their id ({len(UNLABELLED_TOPIC_IDS)}):")
+        for tid in sorted(UNLABELLED_TOPIC_IDS):
+            print(f"      {tid}")
     print("\n  corpus audit: OK")
     return 0
 

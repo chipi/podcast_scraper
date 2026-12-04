@@ -35,7 +35,7 @@
 {"action": "graph_recenter", "target_id": "__unified_ep__:5b39965f-22a2-54c9-9c42-e7a19d8da2da", "source": "restore-preference", "kind": "graph-node", "load_source": "subject-external", "session_id": "fd10515f-7ad0-4683-bdff-cb21a8ec25d9", "ts": 1784300925907, "user_id": "u_99909b7926e383971e165ef0"}
 {"action": "graph_recenter", "source": "episode-panel", "kind": "episode", "load_source": "subject-external", "session_id": "b0f6e5b4-4234-42a7-99ee-a50d05dffcb1", "ts": 1784301967557, "user_id": "u_99909b7926e383971e165ef0"}
 {"action": "graph_redraw", "nodes": 44, "edges": 181, "trail_size": 0, "session_id": "b0f6e5b4-4234-42a7-99ee-a50d05dffcb1", "ts": 1784301967874, "user_id": "u_99909b7926e383971e165ef0"}
-{"action": "graph_rail_nav", "to_id": "g:topic:outdoor-activities", "to_kind": "topic", "trail_size": 1, "session_id": "b0f6e5b4-4234-42a7-99ee-a50d05dffcb1", "ts": 1784301968086, "user_id": "u_99909b7926e383971e165ef0"}
+{"action": "graph_rail_nav", "to_id": "g:topic:activity-outdoor", "to_kind": "topic", "trail_size": 1, "session_id": "b0f6e5b4-4234-42a7-99ee-a50d05dffcb1", "ts": 1784301968086, "user_id": "u_99909b7926e383971e165ef0"}
 {"action": "graph_rail_nav", "to_id": "person:speaker-01", "to_kind": "person", "trail_size": 2, "session_id": "b0f6e5b4-4234-42a7-99ee-a50d05dffcb1", "ts": 1784301968445, "user_id": "u_99909b7926e383971e165ef0"}
 {"action": "graph_rail_nav", "to_id": "g:person:speaker-01", "to_kind": "person", "trail_size": 3, "session_id": "b0f6e5b4-4234-42a7-99ee-a50d05dffcb1", "ts": 1784301968454, "user_id": "u_99909b7926e383971e165ef0"}
 {"action": "graph_redraw", "nodes": 44, "edges": 181, "trail_size": 3, "session_id": "b0f6e5b4-4234-42a7-99ee-a50d05dffcb1", "ts": 1784301968722, "user_id": "u_99909b7926e383971e165ef0"}

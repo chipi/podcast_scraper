@@ -44,12 +44,24 @@ _STATS: Dict[str, list] = {}
 _IN_FLIGHT: Dict[Tuple[str, Hashable, float], threading.Event] = {}
 # depth > 0 on a thread inside fresh(): no stale values for it.
 _FRESH = threading.local()
+# The last outermost fresh() block id handed out, under _LOCK.
+_BLOCKS = [0]
 # Stale rebuilds queued for the one background builder, not yet started: flight key -> compute.
 # A caller that needs the value now (inside fresh(), or without stale_ok) claims it and builds it
 # itself, so a build that needs a key queued behind it cannot deadlock the builder.
 _QUEUED: Dict[Tuple[str, Hashable, float], Callable[[], Any]] = {}
 _ORDER: "queue.SimpleQueue[Tuple[str, Hashable, float]]" = queue.SimpleQueue()
 _BUILDER: list[threading.Thread] = []
+# :func:`clear` calls, per namespace and of the whole cache. A build started before a clear does not
+# store its value: a stale rebuild still running when a test cleared the namespace stored the
+# previous test's value after the clear, and the next stale_ok read served it.
+_CLEARS: Dict[str, int] = {}
+_CLEARS_ALL = [0]
+
+
+def _generation(namespace: str) -> Tuple[int, int]:
+    """Call with ``_LOCK`` held."""
+    return _CLEARS_ALL[0], _CLEARS.get(namespace, 0)
 
 
 def _ns(namespace: str) -> Dict[Hashable, Tuple[float, Any]]:
@@ -86,11 +98,27 @@ def fresh() -> Iterator[None]:
     runs inside one), so a value cached under a new token is never built from a stale input.
     """
     depth = getattr(_FRESH, "depth", 0)
+    if not depth:
+        with _LOCK:
+            _BLOCKS[0] += 1
+            _FRESH.block = _BLOCKS[0]
     _FRESH.depth = depth + 1
     try:
         yield
     finally:
         _FRESH.depth = depth
+
+
+def in_fresh() -> bool:
+    """Whether this thread is inside :func:`fresh`."""
+    return bool(getattr(_FRESH, "depth", 0))
+
+
+def fresh_block() -> int:
+    """The id of this thread's outermost :func:`fresh` block, 0 outside one: a token read once in
+    a block holds for the reads after it there, since every input the block reads afterwards is
+    at least as new as that token."""
+    return getattr(_FRESH, "block", 0) if in_fresh() else 0
 
 
 def get_or_compute(
@@ -171,13 +199,16 @@ def _build(
     done: threading.Event,
 ) -> Any:
     try:
+        with _LOCK:
+            generation = _generation(namespace)
         started = time.perf_counter()
         with fresh():
             value = compute()
         elapsed = time.perf_counter() - started
         with _LOCK:
-            _ns(namespace)[key] = (token, value)
-            _STATS[namespace][2] += elapsed
+            if _generation(namespace) == generation:
+                _ns(namespace)[key] = (token, value)
+                _STATS[namespace][2] += elapsed
         return value
     finally:
         with _LOCK:
@@ -236,9 +267,11 @@ def clear(namespace: str | None = None) -> None:
         if namespace is None:
             _STORE.clear()
             _STATS.clear()
+            _CLEARS_ALL[0] += 1
         else:
             _STORE.pop(namespace, None)
             _STATS.pop(namespace, None)
+            _CLEARS[namespace] = _CLEARS.get(namespace, 0) + 1
 
 
 def stats() -> Dict[str, Dict[str, Any]]:
@@ -291,7 +324,19 @@ _IDENTITY_LEDGER_NAME = "identity_ledger.json"
 
 def corpus_mtime(root: Path | str) -> float:
     """Ingest signal: the corpus run-summary mtime (rewritten each run), falling
-    back to the manifest, then the corpus dir mtime. Includes the identity ledger."""
+    back to the manifest, then the corpus dir mtime. Includes the identity ledger.
+
+    Served from rows there are no such files, and this token would never move: it is the
+    catalog's row token instead (item rows written, or a row migration's revision bump). It is a
+    hash, not a time, so a caller compares it for equality only. Outside :func:`fresh` it is
+    reused for ``catalog_cache.TOKEN_HOLD_S`` (2 s), so a write reaches these caches that much
+    later; with the database down the read raises, as every rows reader does."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        from podcast_scraper.server.catalog_cache import catalog_token
+
+        return catalog_token()
     return _stamp_mtime(Path(root), _CONTENT_STAMP_NAMES + (_IDENTITY_LEDGER_NAME,), True)
 
 

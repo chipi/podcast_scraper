@@ -1,64 +1,68 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-1abf911df5bea2c3",
-      "to": "topic:systems-thinking",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-1abf911df5bea2c3",
-      "to": "topic:sustainability",
+      "from": "topic:sustainability",
+      "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-1abf911df5bea2c3",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1abf911df5bea2c3",
-      "target": "topic:iteration-and-testing",
+      "from": "topic:iteration-testing",
+      "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1abf911df5bea2c3",
-      "target": "topic:leverage-points",
+      "from": "topic:leverage-point",
+      "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1abf911df5bea2c3",
-      "target": "topic:reliability-and-sustainability",
+      "from": "topic:reliability-sustainability",
+      "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1abf911df5bea2c3",
-      "target": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1abf911df5bea2c3",
-      "target": "topic:top-down-interventions",
+      "from": "topic:down-intervention-top",
+      "to": "episode:ep-1abf911df5bea2c3",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-1abf911df5bea2c3",
   "extraction": {
+    "document_ref": "transcripts/p09_e01.txt",
     "extracted_at": "2025-05-12T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p09_e01.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-1abf911df5bea2c3",
   "nodes": [
     {
       "id": "episode:ep-1abf911df5bea2c3",
       "properties": {
-        "podcast_id": "p09",
-        "publish_date": "2025-05-12T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p09",
+        "published_at": "2025-05-12T00:00:00",
+        "source_id": "podcast:p09",
         "title": "Systems Thinking, Two Years Later"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -82,45 +86,45 @@
       "type": "Topic"
     },
     {
-      "id": "topic:iteration-and-testing",
+      "id": "topic:iteration-testing",
       "properties": {
         "label": "iteration and testing",
-        "topic_source": "extracted"
+        "slug": "iteration-and-testing"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:leverage-points",
+      "id": "topic:leverage-point",
       "properties": {
         "label": "leverage points",
-        "topic_source": "extracted"
+        "slug": "leverage-points"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:reliability-and-sustainability",
+      "id": "topic:reliability-sustainability",
       "properties": {
         "label": "reliability and sustainability",
-        "topic_source": "extracted"
+        "slug": "reliability-and-sustainability"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
-        "topic_source": "extracted"
+        "label": "second-order effects",
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:top-down-interventions",
+      "id": "topic:down-intervention-top",
       "properties": {
-        "label": "top down interventions",
-        "topic_source": "extracted"
+        "label": "top-down interventions",
+        "slug": "top-down-interventions"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

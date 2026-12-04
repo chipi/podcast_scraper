@@ -4,13 +4,13 @@
       "in_topic_cluster": false,
       "label": "wreck diving",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:wreck-diving"
+      "topic_id": "topic:diving-wreck"
     },
     {
       "in_topic_cluster": true,
       "label": "outdoor activities",
       "topic_cluster_compound_id": "tc:outdoor-activities-cluster",
-      "topic_id": "topic:outdoor-activities"
+      "topic_id": "topic:activity-outdoor"
     }
   ],
   "content": {
@@ -80,12 +80,12 @@
     "title": "Below the Surface \u2014 Episode 1 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:wreck-diving",
+    "topic:diving-wreck",
     "topic:dive-planning",
-    "topic:soil-erosion",
-    "topic:outdoor-activities",
+    "topic:erosion-soil",
+    "topic:activity-outdoor",
     "topic:gear",
-    "topic:science-research"
+    "topic:research-science"
   ],
   "summary_bullets": [
     "Today we're talking about wreck diving, and I'm joined by Marco Sylva, technical diver and underwater archaeologist.",

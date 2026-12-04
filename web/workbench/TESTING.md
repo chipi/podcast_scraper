@@ -95,7 +95,13 @@ make ci-ui-validation CORPUS="$(pwd)/tests/fixtures/viewer-validation-corpus/$(c
 The `search/` artifacts are **gitignored** (binary, embedding-model-hash-keyed,
 regenerable) so they are NOT committed — you must build them once per checkout
 (and after any fixtures/embedding-model bump). `make build-validation-index`
-builds all three, in order:
+builds all three, in order. The index is built from corpus database rows, not the
+files: the target imports the fixture into a throwaway database
+(`scripts/tools/dev_db.py`; outside CI it refuses when `PODCAST_DATABASE_URL` is
+set) and runs `index-two-tier` with `PODCAST_DATABASE_PIPELINE_RW_URL` pointing at
+it. The viewer e2e (`web/workbench/e2e/prepare-corpus.mjs`) imports, then builds.
+Indexing your own file corpus by hand: `cli db upgrade --plane player`, `cli db
+import-corpus --root <corpus>`, then `index-two-tier` with that variable set.
 
 | # | Artifact | Built by (`cli …`) | Unlocks |
 | --- | --- | --- | --- |

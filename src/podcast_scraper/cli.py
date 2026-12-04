@@ -3311,6 +3311,12 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         archive_argv = list(argv[1:]) if len(argv) > 1 else []
         return parse_archive_argv(archive_argv)
 
+    if argv and len(argv) > 0 and argv[0] == "news-recheck":
+        # The pipeline's own arguments, so each source's config is built as the batch loop's.
+        recheck_args = parse_args(list(argv[1:]))
+        recheck_args.command = "news-recheck"
+        return recheck_args
+
     if argv and len(argv) > 0 and argv[0] == "index-two-tier":
         from .search.cli_handlers import parse_index_two_tier_argv
 
@@ -4575,6 +4581,17 @@ def _main(  # noqa: C901 - main function handles multiple command paths
 
         return run_index_two_tier_cli(args, log)
 
+    if hasattr(args, "command") and args.command == "news-recheck":
+        from .news.recheck_cli import run_news_recheck_cli
+
+        apply_log_level_fn(args.log_level, None, getattr(args, "json_logs", False))
+        return run_news_recheck_cli(
+            args,
+            log,
+            resolve_targets=resolve_cli_feed_targets,
+            build_config=_build_config_for_feed_entry,
+        )
+
     if isinstance(getattr(args, "command", None), str):
         from .extensions import cli_command
 
@@ -4796,6 +4813,29 @@ def _main(  # noqa: C901 - main function handles multiple command paths
             utc_iso_now,
         )
         from .workflow.cost_monitoring import CostCapExceeded
+        from .workflow.stages import scraping as _scraping
+
+        if _scraping.reprocess_reads_rows(getattr(args, "pipeline_stage", None)):
+
+            def _feed_configs() -> Iterator[config.Config]:
+                for entry in feed_targets:
+                    try:
+                        yield _build_config_for_feed_entry(
+                            args,
+                            entry,
+                            output_dir_override=filesystem.corpus_source_output_dir(
+                                corpus_parent, entry.url, getattr(entry, "content_type", None)
+                            ),
+                        )
+                    except (ValidationError, ValueError, RuntimeError):
+                        continue  # the batch loop reports it as that feed's failure
+
+            try:
+                _scraping.refuse_files_mode_reprocess_on_rows_for_feeds(_feed_configs())
+            except _scraping.FilesModeReprocess as exc:
+                log.error("%s", exc)
+                run_events.note_error(exc)
+                return 1
 
         try:
             with corpus_parent_lock(corpus_parent, logger=log):
@@ -5071,6 +5111,14 @@ def _main(  # noqa: C901 - main function handles multiple command paths
     # long-lived service, a test worker) otherwise reported the last run's ids as unfinished and
     # exited 1 (2026-10-11).
     reset_worklist_report()
+    from .workflow.stages.scraping import FilesModeReprocess, refuse_files_mode_reprocess_on_rows
+
+    try:
+        refuse_files_mode_reprocess_on_rows(cfg)
+    except FilesModeReprocess as exc:
+        log.error("%s", exc)
+        run_events.note_error(exc)
+        return 1
     try:
         with _single_feed_corpus_lock(cfg.output_dir or ".", logger=log):
             try:

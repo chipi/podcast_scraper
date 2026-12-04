@@ -105,11 +105,11 @@ export function captureConsoleErrors(page: Page): { errors: string[] } {
  * Optional rich fixtures (default off — most matrix specs only need the
  * minimum):
  *   - `digest`: populates `/api/corpus/digest` with one recent row that has
- *     CIL pills targeting ``topic:ci-policy`` (a node already present in
+ *     CIL pills targeting ``topic:climate-policy`` (a node already present in
  *     the CI GI fixture), plus a topic band hit referencing the same
  *     episode. Unblocks D1 / D2 / D3 cold-start and hot-state matrix rows.
  *   - `search`: populates `/api/search` with one result wired to the same
- *     ``topic:ci-policy`` node so the search "Show on graph" handoff
+ *     ``topic:climate-policy`` node so the search "Show on graph" handoff
  *     reaches the same target. Unblocks S1 rows.
  */
 export async function setupHandoffMatrixMocks(
@@ -299,7 +299,7 @@ export async function setupHandoffMatrixMocks(
                   publish_date: '2024-06-05',
                   summary_title: 'Mock summary',
                   summary_bullets_preview: ['Mock bullet'],
-                  summary_bullet_graph_topic_ids: ['topic:ci-policy'],
+                  summary_bullet_graph_topic_ids: ['topic:climate-policy'],
                   summary_preview: 'Mock summary — Mock bullet',
                   gi_relative_path: giPath,
                   kg_relative_path: 'metadata/ep1.kg.json',
@@ -307,7 +307,7 @@ export async function setupHandoffMatrixMocks(
                   has_kg: true,
                   cil_digest_topics: [
                     {
-                      topic_id: 'topic:ci-policy',
+                      topic_id: 'topic:climate-policy',
                       label: 'CI Policy',
                       in_topic_cluster: false,
                       topic_cluster_compound_id: null,
@@ -320,7 +320,7 @@ export async function setupHandoffMatrixMocks(
                   topic_id: 't1',
                   label: 'CI Policy Band',
                   query: 'ci policy',
-                  graph_topic_id: 'topic:ci-policy',
+                  graph_topic_id: 'topic:climate-policy',
                   hits: [
                     {
                       metadata_relative_path: 'metadata/ep1.metadata.json',
@@ -362,10 +362,10 @@ export async function setupHandoffMatrixMocks(
                 // ``kg_topic`` is in ``FOCUSABLE_DOC_TYPES`` so the result
                 // card renders a clickable "Show on graph" (G) button.
                 doc_type: 'kg_topic',
-                source_id: 'topic:ci-policy',
+                source_id: 'topic:climate-policy',
                 episode_id: 'ci-fixture',
                 source_metadata_relative_path: 'metadata/ep1.metadata.json',
-                graph_topic_id: 'topic:ci-policy',
+                graph_topic_id: 'topic:climate-policy',
               },
             },
           ],
@@ -731,10 +731,10 @@ export async function assertHandoffApplied(
   // consistent — keep both legal here, surface the distinction at the
   // FSM-envelope layer (``assertFsmEventEnvelope``) instead:
   //   - ``subject.kind='topic'``  + ``topicId`` set to the bare CIL id
-  //     (``topic:ci-policy``). This is what App.activateGraphTab does
+  //     (``topic:climate-policy``). This is what App.activateGraphTab does
   //     when the target arrives WITHOUT a ``g:`` / ``k:`` prefix.
   //   - ``subject.kind='graph-node'`` + ``graphNodeCyId`` set to the full
-  //     cy id (``g:topic:ci-policy``). This is what happens when the
+  //     cy id (``g:topic:climate-policy``). This is what happens when the
   //     target arrives prefixed; the rail still renders the right
   //     surface because NodeDetail dispatches on the resolved cy node.
   const subj = await readSubjectState(page)

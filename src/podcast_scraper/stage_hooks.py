@@ -12,6 +12,7 @@ moves to an extension, its built-in entry goes and the extension's ``pipeline_ho
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import (
@@ -32,6 +33,8 @@ from typing import (
 
 from .content_types import AD_CLEANING, GI, stage_runs
 
+logger = logging.getLogger(__name__)
+
 #: ``(cfg)``. Before any feed is fetched; raise to stop the run (a missing dependency).
 RunStartedHook = Callable[[Any], None]
 #: ``(corpus_root)``. Corpus-wide derivations from what is on disk, once the run's (or the
@@ -42,7 +45,8 @@ CorpusDerivedHook = Callable[[Path], None]
 #: enrichment follow-up is queued. Must not raise.
 BatchFinalizedHook = Callable[[Path], None]
 #: ``(corpus_root)``. Once the corpus search index is built: by the multi-feed batch (after
-#: its topic clusters) and by ``index --with-clusters``, at the corpus root. For what an owner
+#: its topic clusters), by a single-feed run's finalize (after its topic clusters) and by
+#: ``index --with-clusters``, at the corpus root. For what an owner
 #: derives from the index (the insight clusters, Common #49). Not called when the index build
 #: did not complete. Must not raise.
 CorpusIndexedHook = Callable[[Path], None]
@@ -52,6 +56,10 @@ RunFinalizedHook = Callable[[str, str], None]
 #: ``(episode_root, metadata_path, doc, *, scope_tag, episode_id, raw_feed_id, published) ->
 #: [(doc_id, text, metadata)]``: search-index rows a stage adds for its own artifacts.
 IndexRowsHook = Callable[..., List[Tuple[str, str, Dict[str, Any]]]]
+#: ``(conn, item_id, *, scope_tag, episode_id, raw_feed_id, published) -> [(doc_id, text,
+#: metadata)]``: the rows ``IndexRowsHook`` makes, read from the item's corpus rows instead of its
+#: files (``search.rows_source``).
+IndexRowsFromRowsHook = Callable[..., List[Tuple[str, str, Dict[str, Any]]]]
 #: ``(episode_root, metadata_path, doc) -> [path]``: a stage's artifacts the search index is built
 #: from, so a newer one makes the index stale.
 IndexSourcePathsHook = Callable[[Path, Path, Dict[str, Any]], List[Path]]
@@ -64,9 +72,26 @@ InsightGrounding = Callable[
     [Path, Path, Dict[str, Any]],
     Tuple[Dict[str, str], Dict[str, Tuple[float, Optional[float]]]],
 ]
+#: ``(conn, item_id) -> (quote_text_by_insight, quote_times_by_insight)``: ``InsightGrounding``
+#: read from the item's corpus rows.
+#: ``(conn, corpus_root) -> None``: an owner's rows of a file corpus (Common's identity and GI
+#: rows), written in the import's transaction after its items and before the enricher outputs and
+#: groupings that name them; raises to roll the import back. Takes no lease: the import's caller
+#: holds what the import needs.
+CorpusRowsImportedHook = Callable[[Any, Path], None]
+InsightGroundingFromRows = Callable[
+    [Any, int],
+    Tuple[Dict[str, str], Dict[str, Tuple[float, Optional[float]]]],
+]
 #: ``(cfg, output_dir)``. After every episode of the run is finalized and on disk, before the
 #: run is marked done. Must not raise.
 RunCompletedHook = Callable[[Any, str], None]
+#: ``(metadata_path, gi_path, kg_path) -> outcome``: an item's rows from its artifacts, run
+#: after the pipeline's corpus writer synced the item's rows and documents
+#: (``db.corpus_writer.sync_episode``). ``gi_path`` / ``kg_path`` are ``None`` when the file is
+#: not there. Each owner's writer takes its own transaction, counts and logs its outcome, and
+#: raises only under its strict setting.
+ArtifactRowsHook = Callable[[Path, Optional[Path], Optional[Path]], Optional[str]]
 #: ``(transcript_text, cfg, kg_extraction_provider, max_entities) -> (hints, prompt_version)``.
 #: Entity hints for the KG extraction prompt. One owner answers: the first that is set. Without
 #: one the prompt is the plain ``v4`` with no hints.
@@ -244,10 +269,14 @@ class PipelineHooks:
     run_finalized: Sequence[RunFinalizedHook] = field(default_factory=tuple)
     index_rows: Sequence[IndexRowsHook] = field(default_factory=tuple)
     insight_grounding: Optional[InsightGrounding] = None
+    index_rows_from_rows: Sequence[IndexRowsFromRowsHook] = field(default_factory=tuple)
+    insight_grounding_from_rows: Optional[InsightGroundingFromRows] = None
+    corpus_rows_imported: Sequence[CorpusRowsImportedHook] = field(default_factory=tuple)
     enrich_edges: Optional[EnrichEdges] = None
     artifact_kinds: Sequence[ArtifactKind] = field(default_factory=tuple)
     index_source_paths: Sequence[IndexSourcePathsHook] = field(default_factory=tuple)
     run_completed: Sequence[RunCompletedHook] = field(default_factory=tuple)
+    artifact_rows: Sequence[ArtifactRowsHook] = field(default_factory=tuple)
     kg_prompt_hints: Optional[KgPromptHints] = None
     adfree_base: Optional[AdfreeBase] = None
     excise_ads: Optional[ExciseAds] = None
@@ -341,10 +370,17 @@ def batch_finalized(corpus_parent: Path) -> None:
 
 def corpus_indexed(corpus_root: Path) -> None:
     """Run every ``corpus_indexed`` stage hook: the built-in ones, then each extension's, in
-    load order."""
+    load order; then the projections build (``db.projections.after_batch``), last, so it counts
+    the grouping build an extension's hook just published (a cluster build it did not count would
+    have no reach rows). The hooks must not raise; the build raises ``corpus_writer.SyncFailed``
+    when it fails under ``PODCAST_CORPUS_WRITE_STRICT``, as the row writer does, and not
+    otherwise."""
     for hooks in _all():
         for hook in hooks.corpus_indexed:
             hook(corpus_root)
+    from podcast_scraper.db import projections
+
+    projections.after_batch()
 
 
 def index_rows(
@@ -367,6 +403,39 @@ def index_rows(
                     episode_root,
                     metadata_path,
                     doc,
+                    scope_tag=scope_tag,
+                    episode_id=episode_id,
+                    raw_feed_id=raw_feed_id,
+                    published=published,
+                )
+            )
+    return rows
+
+
+def provides_index_rows_from_rows() -> bool:
+    """Whether any loaded stage, built-in or an extension's, adds ``index_rows_from_rows`` rows."""
+    return any(hooks.index_rows_from_rows for hooks in _all())
+
+
+def index_rows_from_rows(
+    conn: Any,
+    item_id: int,
+    *,
+    scope_tag: str,
+    episode_id: str,
+    raw_feed_id: Any,
+    published: Any,
+) -> List[Tuple[str, str, Dict[str, Any]]]:
+    """Every ``index_rows_from_rows`` stage hook's rows, the built-in ones first, then each
+    extension's, in load order; without a stage that adds rows, none (the index holds public's
+    own)."""
+    rows: List[Tuple[str, str, Dict[str, Any]]] = []
+    for hooks in _all():
+        for hook in hooks.index_rows_from_rows:
+            rows.extend(
+                hook(
+                    conn,
+                    item_id,
                     scope_tag=scope_tag,
                     episode_id=episode_id,
                     raw_feed_id=raw_feed_id,
@@ -412,6 +481,25 @@ def insight_grounding(
     return {}, {}
 
 
+def insight_grounding_from_rows(
+    conn: Any, item_id: int
+) -> Tuple[Dict[str, str], Dict[str, Tuple[float, Optional[float]]]]:
+    """Each insight's grounding quote read from the item's corpus rows, as
+    :func:`insight_grounding` returns it: the first owner that sets it answers; without one, none
+    (no insight is linked)."""
+    for hooks in _all():
+        if hooks.insight_grounding_from_rows is not None:
+            return hooks.insight_grounding_from_rows(conn, item_id)
+    return {}, {}
+
+
+def corpus_rows_imported(conn: Any, corpus_root: Path) -> None:
+    """Run every ``corpus_rows_imported`` hook on the import's connection, in load order."""
+    for hooks in _all():
+        for hook in hooks.corpus_rows_imported:
+            hook(conn, corpus_root)
+
+
 def run_finalized(corpus_root: str, run_dir: str) -> None:
     """Run every ``run_finalized`` stage hook: the built-in ones, then each extension's, in load
     order."""
@@ -426,6 +514,28 @@ def run_completed(cfg: Any, output_dir: str) -> None:
     for hooks in _all():
         for hook in hooks.run_completed:
             hook(cfg, output_dir)
+
+
+def artifact_rows(
+    metadata_path: Path, gi_path: Optional[Path], kg_path: Optional[Path]
+) -> List[Optional[str]]:
+    """Run every ``artifact_rows`` stage hook (built-in, then extensions in load order); returns
+    their outcomes. A hook that raises is logged and reported as ``"failed"``, and the hooks after
+    it still run."""
+    outcomes: List[Optional[str]] = []
+    for hooks in _all():
+        for hook in hooks.artifact_rows:
+            try:
+                outcomes.append(hook(metadata_path, gi_path, kg_path))
+            except Exception:  # noqa: BLE001 - one writer's failure is not the next writer's
+                logger.warning(
+                    "artifact_rows hook %s failed for %s",
+                    getattr(hook, "__qualname__", hook),
+                    metadata_path.name,
+                    exc_info=True,
+                )
+                outcomes.append("failed")
+    return outcomes
 
 
 def kg_prompt_hints(
@@ -938,6 +1048,7 @@ __all__ = [
     "BundledNamingHook",
     "CarrySpeakerIdentity",
     "CorpusDerivedHook",
+    "CorpusRowsImportedHook",
     "CreateSpeakerDetector",
     "DefaultSpeakerNames",
     "KgGraphPass",
@@ -969,11 +1080,14 @@ __all__ = [
     "batch_finalized",
     "enrich_edges",
     "index_rows",
+    "index_rows_from_rows",
     "index_source_paths",
     "insight_grounding",
+    "insight_grounding_from_rows",
     "bundled_naming",
     "carry_speaker_identity",
     "corpus_derived",
+    "corpus_rows_imported",
     "create_speaker_detector",
     "default_speaker_names",
     "episode_hosts",

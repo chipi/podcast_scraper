@@ -1,34 +1,44 @@
 {
   "edges": [
     {
-      "from": "insight:283eb3d0ae80c495",
+      "from": "insight:242fc362f7d9d309",
       "to": "topic:land-stewardship",
       "type": "ABOUT"
     },
     {
-      "from": "insight:bf9b3bf4a21ee6f8",
+      "from": "insight:40f91b3526db5854",
       "to": "topic:land-stewardship",
       "type": "ABOUT"
     },
     {
-      "from": "insight:c22b9683f882c837",
+      "from": "insight:91d52e02dcef0d96",
       "to": "topic:land-stewardship",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-db8f44d2e07a22bd",
-      "to": "insight:283eb3d0ae80c495",
+      "to": "insight:242fc362f7d9d309",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-db8f44d2e07a22bd",
-      "to": "insight:bf9b3bf4a21ee6f8",
+      "to": "insight:40f91b3526db5854",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-db8f44d2e07a22bd",
-      "to": "insight:c22b9683f882c837",
+      "to": "insight:91d52e02dcef0d96",
       "type": "HAS_INSIGHT"
+    },
+    {
+      "from": "episode:ep-db8f44d2e07a22bd",
+      "to": "topic:building-trail",
+      "type": "MENTIONS"
+    },
+    {
+      "from": "episode:ep-db8f44d2e07a22bd",
+      "to": "topic:erosion-soil",
+      "type": "MENTIONS"
     },
     {
       "from": "episode:ep-db8f44d2e07a22bd",
@@ -36,27 +46,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-db8f44d2e07a22bd",
-      "to": "topic:soil-erosion",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-db8f44d2e07a22bd",
-      "to": "topic:trail-building",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "insight:283eb3d0ae80c495",
+      "from": "insight:242fc362f7d9d309",
       "to": "person:liam-verbeek",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:bf9b3bf4a21ee6f8",
+      "from": "insight:40f91b3526db5854",
       "to": "person:liam-verbeek",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:c22b9683f882c837",
+      "from": "insight:91d52e02dcef0d96",
       "to": "person:liam-verbeek",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:283eb3d0ae80c495",
-      "to": "quote:42777d20ebd724e1",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:bf9b3bf4a21ee6f8",
+      "from": "insight:242fc362f7d9d309",
       "to": "quote:40009322e9bb2513",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:c22b9683f882c837",
+      "from": "insight:40f91b3526db5854",
       "to": "quote:d699951d3cd39b62",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:91d52e02dcef0d96",
+      "to": "quote:42777d20ebd724e1",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -106,14 +106,14 @@
       "type": "Episode"
     },
     {
-      "id": "topic:trail-building",
+      "id": "topic:building-trail",
       "properties": {
         "label": "trail building"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },
@@ -127,7 +127,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:bf9b3bf4a21ee6f8",
+      "id": "insight:242fc362f7d9d309",
       "properties": {
         "episode_id": "ep-db8f44d2e07a22bd",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:c22b9683f882c837",
+      "id": "insight:40f91b3526db5854",
       "properties": {
         "episode_id": "ep-db8f44d2e07a22bd",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:283eb3d0ae80c495",
+      "id": "insight:91d52e02dcef0d96",
       "properties": {
         "episode_id": "ep-db8f44d2e07a22bd",
         "grounded": true,
@@ -181,7 +181,7 @@
         "char_end": 1253,
         "char_start": 1057,
         "episode_id": "ep-db8f44d2e07a22bd",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:liam-verbeek",
         "text": "Sure. Land-stewardship conversations have to happen before the first dig. We've seen this play out at teams using RockShox. The framing matters because it tells you which trade-offs you're making.",
         "timestamp_end_ms": 81551,
         "timestamp_start_ms": 67102,
@@ -195,7 +195,7 @@
         "char_end": 3685,
         "char_start": 3453,
         "episode_id": "ep-db8f44d2e07a22bd",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:liam-verbeek",
         "text": "Let me give you the version I actually believe. Land-stewardship conversations have to happen before the first dig. We've seen this play out at teams using Spoke & Wrench. I've watched this pattern hold across three different teams.",
         "timestamp_end_ms": 236453,
         "timestamp_start_ms": 220117,
@@ -209,7 +209,7 @@
         "char_end": 6069,
         "char_start": 5833,
         "episode_id": "ep-db8f44d2e07a22bd",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:liam-verbeek",
         "text": "Let me give you the version I actually believe. Land-stewardship conversations have to happen before the first dig. We've seen this play out at teams using Spoke & Wrench. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 385593,
         "timestamp_start_ms": 368305,

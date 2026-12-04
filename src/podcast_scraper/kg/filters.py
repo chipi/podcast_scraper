@@ -20,7 +20,7 @@ from __future__ import annotations
 import difflib
 import re
 import unicodedata
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 # ---------------------------------------------------------------------------
 # Topic normalizer (Finding 2)
@@ -655,6 +655,21 @@ _TRUNCATION_WORD_GAP = 3
 #: perception", "global oil supply chain") sit well under it, so 8 rejects sentences without
 #: touching anything the cap was widened for.
 _TOPIC_MAX_RAW_WORDS = 8
+
+
+def topic_evidence_slug(node: Any) -> str:
+    """What a KG Topic node's filler check compares its label with: the node's plain ``slug``
+    property, else its id.
+
+    Since CADR-003 a topic id is word-sorted with stopwords dropped, so it no longer carries more
+    words than a cut label and :func:`_label_was_truncated` cannot see the cut. The plain slug of
+    the whole label still can. Nodes written before CADR-003 have an id that is their plain slug.
+    """
+    if not isinstance(node, dict):
+        return ""
+    props = node.get("properties")
+    slug = props.get("slug") if isinstance(props, dict) else None
+    return str(slug or node.get("id") or "")
 
 
 def is_filler_topic(label: str, topic_id: str | None = None) -> bool:

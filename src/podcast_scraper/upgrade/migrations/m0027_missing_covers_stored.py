@@ -72,7 +72,7 @@ def _failed(root: Path) -> set:
 
 def _wanted(root: Path) -> Tuple[Dict[str, List[Tuple[Path, str]]], int]:
     """``({url: [(metadata path, block)]}, served count)``."""
-    served, _superseded = select_served_artifacts(root, ".metadata.json")
+    served, _superseded = select_served_artifacts(root, ".metadata.json", include_unserved=True)
     by_url: Dict[str, List[Tuple[Path, str]]] = {}
     for path in served:
         payload = _load(path)

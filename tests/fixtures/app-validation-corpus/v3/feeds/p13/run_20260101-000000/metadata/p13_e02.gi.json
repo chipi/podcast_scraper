@@ -1,28 +1,28 @@
 {
   "edges": [
     {
-      "from": "insight:377b669da4390e44",
-      "to": "topic:risk-management",
+      "from": "insight:50fa4f709e65054e",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
-      "from": "insight:f0b48000fc67a378",
-      "to": "topic:risk-management",
+      "from": "insight:6d1131671de00bae",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "insight:377b669da4390e44",
+      "to": "insight:50fa4f709e65054e",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "insight:9b50b4751f5febaa",
+      "to": "insight:6d1131671de00bae",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "insight:f0b48000fc67a378",
+      "to": "insight:ec25d6b0a26de3f7",
       "type": "HAS_INSIGHT"
     },
     {
@@ -32,27 +32,27 @@
     },
     {
       "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "topic:risk-management",
+      "to": "topic:erosion-soil",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "topic:soil-erosion",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:377b669da4390e44",
+      "from": "insight:50fa4f709e65054e",
       "to": "person:katrin-vogel",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:9b50b4751f5febaa",
-      "to": "person:katrin-vogel",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:f0b48000fc67a378",
+      "from": "insight:6d1131671de00bae",
       "to": "person:lena-hofmann",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:ec25d6b0a26de3f7",
+      "to": "person:katrin-vogel",
       "type": "MENTIONS_PERSON"
     },
     {
@@ -71,18 +71,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:377b669da4390e44",
+      "from": "insight:50fa4f709e65054e",
       "to": "quote:f8da80b8ea8991ad",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:9b50b4751f5febaa",
-      "to": "quote:0cb0577611666d04",
+      "from": "insight:6d1131671de00bae",
+      "to": "quote:173164fc7a2d7e1f",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:f0b48000fc67a378",
-      "to": "quote:173164fc7a2d7e1f",
+      "from": "insight:ec25d6b0a26de3f7",
+      "to": "quote:0cb0577611666d04",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -108,21 +108,21 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:377b669da4390e44",
+      "id": "insight:50fa4f709e65054e",
       "properties": {
         "episode_id": "ep-ca65ab78f4c50f2a",
         "grounded": true,
@@ -136,7 +136,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:f0b48000fc67a378",
+      "id": "insight:6d1131671de00bae",
       "properties": {
         "episode_id": "ep-ca65ab78f4c50f2a",
         "grounded": true,
@@ -150,7 +150,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:9b50b4751f5febaa",
+      "id": "insight:ec25d6b0a26de3f7",
       "properties": {
         "episode_id": "ep-ca65ab78f4c50f2a",
         "grounded": true,
@@ -176,11 +176,11 @@
         "char_end": 1365,
         "char_start": 1127,
         "episode_id": "ep-ca65ab78f4c50f2a",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:lena-hofmann",
         "text": "To be honest, risk management in racing isn't about avoiding crashes; it's about choosing which crashes you can survive. We've seen this with teams that use Shimano. If you ignore that, you'll have to rebuild it from scratch a year later.",
         "timestamp_end_ms": 109996,
         "timestamp_start_ms": 91736,
-        "transcript_ref": "transcripts/p13_e02.txt",
+        "transcript_ref": "transcripts/p13_e02.adfree.txt",
         "translation": {
           "en_sha256": "6311e8348381bf67d1f5f6045245974907f9da835b6c38459c0797495003ead1",
           "model": "google/translategemma-12b-it",
@@ -200,11 +200,11 @@
         "char_end": 2956,
         "char_start": 2742,
         "episode_id": "ep-ca65ab78f4c50f2a",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:lena-hofmann",
         "text": "Yes, so \u2013 risk management in racing isn't about avoiding crashes; it's about choosing which crashes are survivable. We've seen this with teams that use RockShox. I've observed this pattern in three different teams.",
         "timestamp_end_ms": 237248,
         "timestamp_start_ms": 219873,
-        "transcript_ref": "transcripts/p13_e02.txt",
+        "transcript_ref": "transcripts/p13_e02.adfree.txt",
         "translation": {
           "en_sha256": "6311e8348381bf67d1f5f6045245974907f9da835b6c38459c0797495003ead1",
           "model": "google/translategemma-12b-it",
@@ -231,11 +231,11 @@
         "char_end": 4780,
         "char_start": 4709,
         "episode_id": "ep-ca65ab78f4c50f2a",
-        "speaker_id": "person:speaker-01",
+        "speaker_id": "person:katrin-vogel",
         "text": "That fits.\nThat works.\nThat's perfect.\nThat's right.\nThat's a good fit.",
         "timestamp_end_ms": 346996,
         "timestamp_start_ms": 346270,
-        "transcript_ref": "transcripts/p13_e02.txt",
+        "transcript_ref": "transcripts/p13_e02.adfree.txt",
         "translation": {
           "en_sha256": "6311e8348381bf67d1f5f6045245974907f9da835b6c38459c0797495003ead1",
           "model": "google/translategemma-12b-it",

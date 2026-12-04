@@ -3,7 +3,7 @@
   "identities": [
     {
       "display_name": "on call rotation",
-      "id": "topic:on-call-rotation"
+      "id": "topic:call-rotation"
     },
     {
       "display_name": "reliability",
@@ -15,7 +15,7 @@
     },
     {
       "display_name": "systems thinking",
-      "id": "topic:systems-thinking"
+      "id": "topic:system-thinking"
     }
   ],
   "schema_version": "1"

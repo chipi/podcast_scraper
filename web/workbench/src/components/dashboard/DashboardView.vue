@@ -9,6 +9,7 @@ import { useDashboardNavStore } from '../../stores/dashboardNav'
 import { useIndexStatsStore } from '../../stores/indexStats'
 import { useShellStore } from '../../stores/shell'
 import { lastYmdOfMonth } from '../../utils/dashboardTime'
+import { localDay } from '../../utils/formatting'
 import { StaleGeneration } from '../../utils/staleGeneration'
 import ArtifactActivityChart from './ArtifactActivityChart.vue'
 import DashboardNewsCounts from './DashboardNewsCounts.vue'
@@ -31,7 +32,7 @@ import PipelineStageChart from './PipelineStageChart.vue'
 import VerticalBarChart from './VerticalBarChart.vue'
 
 const emit = defineEmits<{
-  'go-graph': [targetId?: string, focusFallbackId?: string]
+  'go-graph': [targetId?: string, focusFallbackId?: string, targetLabel?: string]
   'open-library': []
   'open-digest': []
 }>()
@@ -227,7 +228,7 @@ const durationFive = computed(() => {
   }
   return {
     title,
-    labels: last5.map((r) => (r.created_at ?? '').slice(0, 10)),
+    labels: last5.map((r) => (localDay(r.created_at) ?? '')),
     values: last5.map((r) => r.run_duration_seconds ?? 0),
   }
 })
@@ -244,7 +245,7 @@ const episodesPerRun = computed(() => {
       : `Average ${avg.toFixed(0)} episodes per run`
   return {
     title,
-    labels: cap.map((r) => (r.created_at ?? '').slice(0, 10)),
+    labels: cap.map((r) => (localDay(r.created_at) ?? '')),
     values: eps,
   }
 })
@@ -370,7 +371,7 @@ function openLibraryFailures(): void {
         :key="card.id"
         v-bind="card.props ?? {}"
         :coverage="coverage"
-        @go-graph="(id?: string, fb?: string) => emit('go-graph', id, fb)"
+        @go-graph="(id?: string, fb?: string, label?: string) => emit('go-graph', id, fb, label)"
         @open-library="emit('open-library')"
       />
       <FeedCoverageTable
@@ -403,7 +404,7 @@ function openLibraryFailures(): void {
         v-for="card in overviewCards"
         :key="card.id"
         v-bind="card.props ?? {}"
-        @go-graph="(id?: string, fb?: string) => emit('go-graph', id, fb)"
+        @go-graph="(id?: string, fb?: string, label?: string) => emit('go-graph', id, fb, label)"
         @open-library="emit('open-library')"
       />
 
@@ -429,7 +430,7 @@ function openLibraryFailures(): void {
             <component
               :is="card.component"
               v-bind="card.props ?? {}"
-              @go-graph="(id?: string, fb?: string) => emit('go-graph', id, fb)"
+              @go-graph="(id?: string, fb?: string, label?: string) => emit('go-graph', id, fb, label)"
               @open-library="emit('open-library')"
             />
           </div>
@@ -472,7 +473,7 @@ function openLibraryFailures(): void {
             <component
               :is="card.component"
               v-bind="card.props ?? {}"
-              @go-graph="(id?: string, fb?: string) => emit('go-graph', id, fb)"
+              @go-graph="(id?: string, fb?: string, label?: string) => emit('go-graph', id, fb, label)"
               @open-library="emit('open-library')"
             />
           </div>

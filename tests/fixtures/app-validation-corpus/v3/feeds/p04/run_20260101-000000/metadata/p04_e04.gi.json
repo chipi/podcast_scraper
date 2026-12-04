@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:4cfb4432e8e1fa37",
+      "from": "insight:22aeec264dbd1037",
       "to": "topic:frame",
       "type": "ABOUT"
     },
     {
-      "from": "insight:b016febad91803c7",
+      "from": "insight:28afae6a86255b85",
       "to": "topic:frame",
       "type": "ABOUT"
     },
     {
-      "from": "insight:bfb716eef9159918",
+      "from": "insight:946728d3ee8cb5a3",
       "to": "topic:frame",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-9b36e2e3b959298d",
-      "to": "insight:4cfb4432e8e1fa37",
+      "to": "insight:22aeec264dbd1037",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-9b36e2e3b959298d",
-      "to": "insight:b016febad91803c7",
+      "to": "insight:28afae6a86255b85",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-9b36e2e3b959298d",
-      "to": "insight:bfb716eef9159918",
+      "to": "insight:946728d3ee8cb5a3",
       "type": "HAS_INSIGHT"
     },
     {
@@ -37,26 +37,26 @@
     },
     {
       "from": "episode:ep-9b36e2e3b959298d",
-      "to": "topic:roundtable-photography",
+      "to": "topic:lighting-strobe",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-9b36e2e3b959298d",
-      "to": "topic:strobe-lighting",
+      "to": "topic:photography-roundtable",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:4cfb4432e8e1fa37",
+      "from": "insight:22aeec264dbd1037",
       "to": "person:ava-lemoine",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:b016febad91803c7",
+      "from": "insight:28afae6a86255b85",
       "to": "person:ava-lemoine",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:bfb716eef9159918",
+      "from": "insight:946728d3ee8cb5a3",
       "to": "person:ava-lemoine",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:4cfb4432e8e1fa37",
+      "from": "insight:22aeec264dbd1037",
+      "to": "quote:34c1211d6dc0a52a",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:28afae6a86255b85",
       "to": "quote:0a721468477abf62",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:b016febad91803c7",
+      "from": "insight:946728d3ee8cb5a3",
       "to": "quote:2267a82059796ee4",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:bfb716eef9159918",
-      "to": "quote:34c1211d6dc0a52a",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -106,7 +106,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:roundtable-photography",
+      "id": "topic:photography-roundtable",
       "properties": {
         "label": "roundtable photography"
       },
@@ -120,14 +120,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:strobe-lighting",
+      "id": "topic:lighting-strobe",
       "properties": {
         "label": "strobe lighting"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:4cfb4432e8e1fa37",
+      "id": "insight:28afae6a86255b85",
       "properties": {
         "episode_id": "ep-9b36e2e3b959298d",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:b016febad91803c7",
+      "id": "insight:946728d3ee8cb5a3",
       "properties": {
         "episode_id": "ep-9b36e2e3b959298d",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:bfb716eef9159918",
+      "id": "insight:22aeec264dbd1037",
       "properties": {
         "episode_id": "ep-9b36e2e3b959298d",
         "grounded": true,
@@ -181,7 +181,7 @@
         "char_end": 1544,
         "char_start": 1420,
         "episode_id": "ep-9b36e2e3b959298d",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:ava-lemoine",
         "text": "Honestly, Frame and light decisions converge across genres. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 98770,
         "timestamp_start_ms": 91393,
@@ -195,7 +195,7 @@
         "char_end": 2888,
         "char_start": 2763,
         "episode_id": "ep-9b36e2e3b959298d",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:ava-lemoine",
         "text": "Yeah, so \u2014 Frame and light decisions converge across genres. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 178331,
         "timestamp_start_ms": 170731,
@@ -209,7 +209,7 @@
         "char_end": 4130,
         "char_start": 3985,
         "episode_id": "ep-9b36e2e3b959298d",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:ava-lemoine",
         "text": "It comes down to this: Frame and light decisions converge across genres. The framing matters because it tells you which trade-offs you're making.",
         "timestamp_end_ms": 245975,
         "timestamp_start_ms": 237773,

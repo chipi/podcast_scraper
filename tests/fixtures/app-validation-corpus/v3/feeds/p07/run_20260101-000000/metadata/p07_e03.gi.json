@@ -1,13 +1,18 @@
 {
   "edges": [
     {
-      "from": "insight:4dd75a8b258e871f",
+      "from": "insight:2702492c8803ada3",
+      "to": "topic:system-thinking",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:4967d7102d184178",
       "to": "topic:sustainability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:5932fe62e5b1fd58",
-      "to": "topic:risk-management",
+      "from": "insight:735deb9704919432",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
@@ -17,37 +22,32 @@
     },
     {
       "from": "insight:authored-p07_e03-0",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
       "from": "insight:authored-p07_e03-1",
-      "to": "topic:risk-management",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:ee43fd63c3d28951",
-      "to": "topic:systems-thinking",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-a86da8f148d3bf29",
-      "to": "insight:4dd75a8b258e871f",
+      "to": "insight:2702492c8803ada3",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a86da8f148d3bf29",
-      "to": "insight:5932fe62e5b1fd58",
+      "to": "insight:4967d7102d184178",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a86da8f148d3bf29",
-      "to": "insight:ee43fd63c3d28951",
+      "to": "insight:735deb9704919432",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a86da8f148d3bf29",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
@@ -57,16 +57,21 @@
     },
     {
       "from": "episode:ep-a86da8f148d3bf29",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:4dd75a8b258e871f",
+      "from": "insight:2702492c8803ada3",
       "to": "person:dr-elena-fischer",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:5932fe62e5b1fd58",
+      "from": "insight:4967d7102d184178",
+      "to": "person:dr-elena-fischer",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:735deb9704919432",
       "to": "person:dr-elena-fischer",
       "type": "MENTIONS_PERSON"
     },
@@ -77,11 +82,6 @@
     },
     {
       "from": "insight:authored-p07_e03-1",
-      "to": "person:dr-elena-fischer",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:ee43fd63c3d28951",
       "to": "person:dr-elena-fischer",
       "type": "MENTIONS_PERSON"
     },
@@ -111,12 +111,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:4dd75a8b258e871f",
+      "from": "insight:2702492c8803ada3",
+      "to": "quote:7d70e80ac449b4d1",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:4967d7102d184178",
       "to": "quote:d6af1cd334585fab",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:5932fe62e5b1fd58",
+      "from": "insight:735deb9704919432",
       "to": "quote:9d059685b7afd392",
       "type": "SUPPORTED_BY"
     },
@@ -128,11 +133,6 @@
     {
       "from": "insight:authored-p07_e03-1",
       "to": "quote:authored-p07_e03-1",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:ee43fd63c3d28951",
-      "to": "quote:7d70e80ac449b4d1",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -151,7 +151,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
@@ -165,14 +165,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:4dd75a8b258e871f",
+      "id": "insight:4967d7102d184178",
       "properties": {
         "episode_id": "ep-a86da8f148d3bf29",
         "grounded": true,
@@ -186,7 +186,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:ee43fd63c3d28951",
+      "id": "insight:2702492c8803ada3",
       "properties": {
         "episode_id": "ep-a86da8f148d3bf29",
         "grounded": true,
@@ -200,7 +200,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:5932fe62e5b1fd58",
+      "id": "insight:735deb9704919432",
       "properties": {
         "episode_id": "ep-a86da8f148d3bf29",
         "grounded": true,
@@ -226,7 +226,7 @@
         "char_end": 660,
         "char_start": 417,
         "episode_id": "ep-a86da8f148d3bf29",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:dr-elena-fischer",
         "text": "Because it hides the hard part. Sustainability is a systems problem \u2014 you cannot optimize one part without moving another. Fix emissions in isolation and you push the cost into water, or land, or the grid. The interactions are the whole story.",
         "timestamp_end_ms": 42342,
         "timestamp_start_ms": 23966,
@@ -240,7 +240,7 @@
         "char_end": 868,
         "char_start": 660,
         "episode_id": "ep-a86da8f148d3bf29",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:dr-elena-fischer",
         "text": "So it is systems thinking, first and last: manage the couplings, not the components. When we modeled a decade of interventions, the ones that failed failed because someone treated a system as a list of parts.",
         "timestamp_end_ms": 58071,
         "timestamp_start_ms": 42342,
@@ -254,7 +254,7 @@
         "char_end": 1163,
         "char_start": 940,
         "episode_id": "ep-a86da8f148d3bf29",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:dr-elena-fischer",
         "text": "The dangerous risks are the slow ones you can name but discount. Risk management here is the same discipline as anywhere \u2014 a portfolio, a power grid, a reef \u2014 name the risk before it names you, and respect the correlations.",
         "timestamp_end_ms": 76190,
         "timestamp_start_ms": 60191,

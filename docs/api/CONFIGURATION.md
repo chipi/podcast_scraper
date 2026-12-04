@@ -1298,7 +1298,11 @@ applies nothing writes nothing, and `db upgrade --sql` prints the table's DDL bu
 exits 2 when the plane is behind. `GET /api/version` reports the same facts over HTTP
 (`database.schema_at_head`; revisions for an admin), and with `PODCAST_METRICS_ENABLED` the
 `/metrics` endpoint carries `podcast_build_info{component,version,git_sha,release}` and
-`podcast_db_schema_info{plane,revision,at_head}`.
+`podcast_db_schema_info{plane,revision,at_head}`. The revision both serve is the `database` health
+probe's last read (every 10 s, a plain SELECT of `alembic_version`), so a scrape reads nothing.
+The same endpoint carries the health contract's `health_component_up{system,component}` (1 up,
+0.5 degraded, 0 down; absent while unknown) and `health_capability_ready{system,capability}`,
+from the probes `GET /api/health/ready` serves.
 
 ### Usage Examples
 
@@ -1485,9 +1489,9 @@ parks nothing. State is **`parked_episodes.json`** beside **`corpus_incidents.js
 
 - **Single feed** keeps the existing behavior: `output_dir` can default from env; the pipeline root is typically `output_dir` itself (no `feeds/` segment for the lone feed).
 
-**Unified discovery and batch metadata (GitHub #505 / #506):** With **`vector_search: true`**, per-feed runs skip automatic indexing and a **single** vector index is built under **`<output_dir>/search`** after the batch. Semantic **`index`**, **`search`** (and the extension's **`gi explore --topic`**, where installed) and the viewer should use the **same corpus parent** path. The batch also writes **`corpus_manifest.json`**, **`corpus_run_summary.json`**, and a structured log line; inspect with **`corpus-status`**. Advanced: **`skip_auto_vector_index`** (default `false`) suppresses finalize-time indexing when you need to call **`index_corpus`** yourself.
+**Unified discovery and batch metadata (GitHub #505 / #506):** With **`vector_search: true`**, per-feed runs skip automatic indexing and a **single** vector index is built under **`<output_dir>/search`** after the batch. Semantic **`index`**, **`search`** (and the extension's **`gi explore --topic`**, where installed) and the viewer should use the **same corpus parent** path. The batch also writes **`corpus_manifest.json`**, **`corpus_run_summary.json`**, and a structured log line; inspect with **`corpus-status`**. Advanced: **`skip_auto_vector_index`** (default `false`) suppresses finalize-time indexing when you need to call **`index_corpus`** yourself. The index is built from the corpus database rows only: without **`PODCAST_DATABASE_PIPELINE_RW_URL`** (the `pipeline_rw` role) the build raises `NoCorpusDatabase` and the pipeline fails rather than skipping the index.
 
-**Hybrid retrieval config (RFC-090).** The hybrid search backend is configured **separately** in **`config/search.yaml`** (not the pipeline `Config` above): **`router.mode`** (`rules` | `ml`). When a two-tier LanceDB index exists at **`<corpus>/search/lance_index`**, `GET /api/search` and `python -m podcast_scraper.cli search` route through hybrid (BM25 + dense + RRF, compounds); when no usable index is present they report `no_index` (FAISS was retired in #995, ADR-099; there is no fallback). Build the index with **`make index-two-tier`**; derive relational edges with **`make enrich-relational-edges`**, a target of the extension's Makefile. See [Semantic Search Guide — Hybrid retrieval](../guides/SEMANTIC_SEARCH_GUIDE.md#hybrid-retrieval-rfc-090).
+**Hybrid retrieval config (RFC-090).** The hybrid search backend is configured **separately** in **`config/search.yaml`** (not the pipeline `Config` above): **`router.mode`** (`rules` | `ml`). When a two-tier LanceDB index exists at **`<corpus>/search/lance_index`**, `GET /api/search` and `python -m podcast_scraper.cli search` route through hybrid (BM25 + dense + RRF, compounds); when no usable index is present they report `no_index` (FAISS was retired in #995, ADR-099; there is no fallback). Build the index with **`make index-two-tier`** (from the corpus database rows; needs **`PODCAST_DATABASE_PIPELINE_RW_URL`**); derive relational edges with **`make enrich-relational-edges`**, a target of the extension's Makefile. See [Semantic Search Guide — Hybrid retrieval](../guides/SEMANTIC_SEARCH_GUIDE.md#hybrid-retrieval-rfc-090).
 
 **Interim search maintenance checkpoints:** During long runs, orchestration can trigger best-effort interim
 indexing/topic clustering before finalize. Optional fields:

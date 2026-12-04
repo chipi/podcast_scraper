@@ -8,6 +8,7 @@
 import { computed, ref, watch } from 'vue'
 import { nodeEnrichmentRows } from '../../extensions'
 import { getCorpusEntitySignals } from '../../api/enrichmentApi'
+import { fetchShownLabels } from '../../api/graphLabelsApi'
 import { useShellStore } from '../../stores/shell'
 import { useSubjectStore } from '../../stores/subject'
 import { titleCaseWords } from '../../utils/nameCase'
@@ -130,8 +131,16 @@ async function load(): Promise<void> {
         if (p.topic_a_id === id) partners.push({ topic_id: p.topic_b_id, topic_label: p.topic_b_label, episode_count: p.episode_count, lift: p.lift ?? 0, npmi: p.npmi })
         else if (p.topic_b_id === id) partners.push({ topic_id: p.topic_a_id, topic_label: p.topic_a_label, episode_count: p.episode_count, lift: p.lift ?? 0, npmi: p.npmi })
       }
+      // A partner the envelope did not name gets its label from the rows (a topic id is no
+      // spelling of it, CADR-003); one the rows cannot name either is not shown.
+      const unnamed = partners.filter((p) => !p.topic_label).map((p) => p.topic_id)
+      if (unnamed.length) {
+        const labels = await fetchShownLabels(unnamed.slice(0, 100)).catch(() => ({}) as Record<string, string>)
+        if (props.nodeId?.trim() !== id) return
+        for (const p of partners) p.topic_label ||= labels[p.topic_id]
+      }
       // Store unranked; cooccurByCount (A) and cooccurByLift (B) do the ordering.
-      cooccurrence.value = partners
+      cooccurrence.value = partners.filter((p) => p.topic_label)
     }
   } else if (isPerson()) {
     // #1927: no per-person grounding. The metric was per-Person and scored exactly 1.0 for all
@@ -183,8 +192,8 @@ watch(() => props.nodeId, () => void load(), { immediate: true })
               (typeof r.npmi === 'number' ? `npmi ${r.npmi.toFixed(2)} · ` : '') +
               `lift ${r.lift.toFixed(2)}× · ${r.episode_count} episodes`
             "
-            @click="subject.focusTopic(r.topic_id)"
-          >{{ r.topic_label || shortId(r.topic_id) }}<span class="ml-1 text-muted">·{{ r.lift.toFixed(1) }}×</span></button>
+            @click="subject.focusTopic(r.topic_id, { uiTitle: r.topic_label })"
+          >{{ r.topic_label }}<span class="ml-1 text-muted">·{{ r.lift.toFixed(1) }}×</span></button>
         </div>
       </div>
       <component

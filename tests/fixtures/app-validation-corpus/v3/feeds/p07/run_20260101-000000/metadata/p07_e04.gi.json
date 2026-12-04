@@ -1,67 +1,62 @@
 {
   "edges": [
     {
-      "from": "insight:470ba52a0500f649",
-      "to": "topic:risk-management",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:470ba52a0500f649",
-      "to": "topic:systems-thinking",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:646137f8417f698c",
-      "to": "topic:risk-management",
+      "from": "insight:8b712a0ab0b5c62a",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:authored-p07_e04-0",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "insight:authored-p07_e04-1",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:cad899dfaa27a84d",
+      "to": "topic:management-risk",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:cad899dfaa27a84d",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-362f5d463b877d2c",
-      "to": "insight:470ba52a0500f649",
+      "to": "insight:8b712a0ab0b5c62a",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-362f5d463b877d2c",
-      "to": "insight:646137f8417f698c",
+      "to": "insight:cad899dfaa27a84d",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-362f5d463b877d2c",
-      "to": "insight:b6f21cd375836de8",
+      "to": "insight:e89cdb6d3593c33c",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-362f5d463b877d2c",
-      "to": "topic:macroeconomics",
+      "to": "topic:macroeconomic",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-362f5d463b877d2c",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-362f5d463b877d2c",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:470ba52a0500f649",
-      "to": "person:alex-morgan",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:646137f8417f698c",
+      "from": "insight:8b712a0ab0b5c62a",
       "to": "person:alex-morgan",
       "type": "MENTIONS_PERSON"
     },
@@ -76,7 +71,12 @@
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:b6f21cd375836de8",
+      "from": "insight:cad899dfaa27a84d",
+      "to": "person:alex-morgan",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:e89cdb6d3593c33c",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
@@ -106,12 +106,7 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:470ba52a0500f649",
-      "to": "quote:a73fd6c880b063d8",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:646137f8417f698c",
+      "from": "insight:8b712a0ab0b5c62a",
       "to": "quote:0dc0215013cb2533",
       "type": "SUPPORTED_BY"
     },
@@ -126,7 +121,12 @@
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:b6f21cd375836de8",
+      "from": "insight:cad899dfaa27a84d",
+      "to": "quote:a73fd6c880b063d8",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:e89cdb6d3593c33c",
       "to": "quote:cce0c1fa7a7d8254",
       "type": "SUPPORTED_BY"
     }
@@ -146,28 +146,28 @@
       "type": "Episode"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
       "properties": {
         "label": "macroeconomics"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:646137f8417f698c",
+      "id": "insight:8b712a0ab0b5c62a",
       "properties": {
         "episode_id": "ep-362f5d463b877d2c",
         "grounded": true,
@@ -181,7 +181,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:b6f21cd375836de8",
+      "id": "insight:e89cdb6d3593c33c",
       "properties": {
         "episode_id": "ep-362f5d463b877d2c",
         "grounded": true,
@@ -195,7 +195,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:470ba52a0500f649",
+      "id": "insight:cad899dfaa27a84d",
       "properties": {
         "episode_id": "ep-362f5d463b877d2c",
         "grounded": true,
@@ -221,7 +221,7 @@
         "char_end": 592,
         "char_start": 387,
         "episode_id": "ep-362f5d463b877d2c",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:skanda-amarnath",
         "text": "Macro is risk management at scale. The job is mostly not being on the wrong side of a regime change \u2014 and the regime change you can name in advance is the one you can position for. The rest is just hoping.",
         "timestamp_end_ms": 36903,
         "timestamp_start_ms": 22683,
@@ -242,7 +242,7 @@
         "char_end": 871,
         "char_start": 812,
         "episode_id": "ep-362f5d463b877d2c",
-        "speaker_id": "person:speaker-01",
+        "speaker_id": "person:alex-morgan",
         "text": "So the same discipline Elena talks about in sustainability.",
         "timestamp_end_ms": 54846,
         "timestamp_start_ms": 51193,
@@ -256,7 +256,7 @@
         "char_end": 1063,
         "char_start": 889,
         "episode_id": "ep-362f5d463b877d2c",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:skanda-amarnath",
         "text": "Exactly the same. A macro book and a power grid are both systems of correlated risk. Systems thinking and risk management are one discipline \u2014 you just change the vocabulary.",
         "timestamp_end_ms": 66938,
         "timestamp_start_ms": 54846,
@@ -301,7 +301,7 @@
         "position_hint": 0.5,
         "routing_tag": "surface",
         "salience": 1.0,
-        "text": "The economy is a system, not a set of levers.",
+        "text": "the economy is a system, not a set of levers",
         "tier": 3
       },
       "type": "Insight"
@@ -309,11 +309,11 @@
     {
       "id": "quote:authored-p07_e04-1",
       "properties": {
-        "char_end": 45,
-        "char_start": 0,
+        "char_end": 640,
+        "char_start": 596,
         "episode_id": "ep-362f5d463b877d2c",
         "speaker_id": "person:skanda-amarnath",
-        "text": "The economy is a system, not a set of levers.",
+        "text": "the economy is a system, not a set of levers",
         "timestamp_end_ms": 51193,
         "timestamp_start_ms": 36903,
         "transcript_ref": "transcripts/p07_e04.txt"

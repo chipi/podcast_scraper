@@ -185,8 +185,3 @@ def person_id(name: str) -> str:
 def org_id(name: str) -> str:
     """Return canonical ``org:{slug}`` (Phase 2+)."""
     return f"org:{slugify(name)}"
-
-
-def topic_id(label: str) -> str:
-    """Return canonical ``topic:{slug}`` (aligned with existing ``topic:`` nodes)."""
-    return f"topic:{slugify(label)}"

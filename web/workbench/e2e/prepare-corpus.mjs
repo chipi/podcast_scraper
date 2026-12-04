@@ -15,7 +15,7 @@
  * already serving 8012, `reuseExistingServer` means the whole command — this included — never
  * runs, which is correct: that path seeds its own copy.)
  *
- * Two things happen, both idempotent.
+ * Three things happen, all idempotent.
  *
  * 1. A DISPOSABLE corpus copy. The operator plane writes into whatever corpus it is given:
  *    `GET /api/operator-config` creates `viewer_operator.yaml` when absent, and the jobs API
@@ -24,7 +24,10 @@
  *    tracked tree — and the next run starts from a corpus the last one mutated, so "fresh corpus"
  *    assertions quietly stop being fresh.
  *
- * 2. The two-tier search index. The corpus is committed; `search/lance_index/` is not (binary,
+ * 2. The copy imported into the database (`db upgrade --plane player`, `db import-corpus`): the
+ *    catalog reads the corpus rows, and so does the index build below.
+ *
+ * 3. The two-tier search index, built from those rows. The corpus is committed; `search/lance_index/` is not (binary,
  *    coupled to a lance format version). Ten specs reach `/api/search`, and routes branch on
  *    `has_index` — so an absent index does not fail loudly, it changes which claim the page
  *    surfaces. Needs the `[search]` extras and a cached MiniLM: `index-two-tier` runs with
@@ -72,14 +75,32 @@ console.log(`[prepare-corpus] seeded a disposable corpus copy at ${corpus}`)
 //    was ever committed. dashboard.spec.ts now performs its own searches, so the events it
 //    asserts on are created during the run and cannot age out of any window.
 
+const venvPython = join(repoRoot, ".venv", "bin", "python")
+const interpreter = existsSync(venvPython) ? venvPython : "python3"
+const cli = (...args) =>
+  execFileSync(interpreter, ["-m", "podcast_scraper.cli", ...args], {
+    cwd: repoRoot,
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      PYTHONPATH: join(repoRoot, "src"),
+      // db import-corpus connects as pipeline_rw (plan row 22 H4); the test database has one role.
+      PODCAST_DATABASE_PIPELINE_RW_URL:
+        process.env.PODCAST_DATABASE_PIPELINE_RW_URL || process.env.PODCAST_DATABASE_URL || "",
+    },
+  })
+
+// The catalog and the search index both read the corpus rows, so the copy is imported before the
+// index is built from them (the index build has no file path since nf-w-public-search).
+cli("db", "upgrade", "--plane", "player")
+cli("db", "import-corpus", "--root", corpus)
+
 const lanceDir = join(corpus, "search", "lance_index")
 if (existsSync(lanceDir) && readdirSync(lanceDir).length > 0) {
   console.log("[prepare-corpus] search index already present in the copy; not rebuilding")
   process.exit(0)
 }
 
-const venvPython = join(repoRoot, ".venv", "bin", "python")
-const interpreter = existsSync(venvPython) ? venvPython : "python3"
 console.log("[prepare-corpus] building the two-tier search index…")
 execFileSync(interpreter, ["-m", "podcast_scraper.cli", "index-two-tier", "--output-dir", corpus], {
   cwd: repoRoot,
@@ -87,6 +108,9 @@ execFileSync(interpreter, ["-m", "podcast_scraper.cli", "index-two-tier", "--out
   env: {
     ...process.env,
     PYTHONPATH: join(repoRoot, "src"),
+    // The build writes its fingerprints and vectors as pipeline_rw; the test database has one role.
+    PODCAST_DATABASE_PIPELINE_RW_URL:
+      process.env.PODCAST_DATABASE_PIPELINE_RW_URL || process.env.PODCAST_DATABASE_URL || "",
     // index_corpus runs allow_download=False, so the model must already be in the HF cache.
     HF_HUB_OFFLINE: "1",
     TRANSFORMERS_OFFLINE: "1",

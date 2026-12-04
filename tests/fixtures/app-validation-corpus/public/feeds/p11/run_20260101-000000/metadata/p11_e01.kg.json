@@ -1,84 +1,88 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-e2231244311ca964",
-      "to": "topic:trail-building",
+      "from": "topic:building-trail",
+      "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-e2231244311ca964",
-      "to": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-e2231244311ca964",
-      "to": "topic:land-stewardship",
+      "from": "topic:land-stewardship",
+      "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-e2231244311ca964",
-      "target": "topic:drainage-design",
+      "from": "topic:design-drainage",
+      "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-e2231244311ca964",
-      "target": "topic:framework-integration",
+      "from": "topic:framework-integration",
+      "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-e2231244311ca964",
-      "target": "topic:land-management",
+      "from": "topic:land-management",
+      "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-e2231244311ca964",
-      "target": "topic:machine-vs-hand-built-trails",
+      "from": "topic:built-hand-machine-trail-vs",
+      "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-e2231244311ca964",
-      "target": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-e2231244311ca964",
-      "target": "topic:slope-management",
+      "from": "topic:management-slope",
+      "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-e2231244311ca964",
-      "target": "topic:structural-compromise",
+      "from": "topic:compromise-structural",
+      "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-e2231244311ca964",
-      "target": "topic:switchback-construction",
+      "from": "topic:construction-switchback",
+      "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-e2231244311ca964",
-      "target": "topic:trail-durability",
+      "from": "topic:durability-trail",
+      "to": "episode:ep-e2231244311ca964",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-e2231244311ca964",
   "extraction": {
+    "document_ref": "transcripts/p11_e01.txt",
     "extracted_at": "2024-10-01T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p11_e01.txt"
+    "variant": "en"
   },
+  "item_id": "ep-e2231244311ca964",
   "nodes": [
     {
       "id": "episode:ep-e2231244311ca964",
       "properties": {
-        "podcast_id": "p11",
-        "publish_date": "2024-10-01T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p11",
+        "published_at": "2024-10-01T00:00:00",
+        "source_id": "podcast:p11",
         "title": "Costruire Sentieri Che Durano"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:trail-building",
+      "id": "topic:building-trail",
       "properties": {
         "label": "trail building",
         "slug": "trail-building"
@@ -86,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
@@ -102,10 +106,10 @@
       "type": "Topic"
     },
     {
-      "id": "topic:drainage-design",
+      "id": "topic:design-drainage",
       "properties": {
         "label": "drainage design",
-        "topic_source": "extracted"
+        "slug": "drainage-design"
       },
       "type": "Topic"
     },
@@ -113,7 +117,7 @@
       "id": "topic:framework-integration",
       "properties": {
         "label": "framework integration",
-        "topic_source": "extracted"
+        "slug": "framework-integration"
       },
       "type": "Topic"
     },
@@ -121,58 +125,58 @@
       "id": "topic:land-management",
       "properties": {
         "label": "land management",
-        "topic_source": "extracted"
+        "slug": "land-management"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:machine-vs-hand-built-trails",
+      "id": "topic:built-hand-machine-trail-vs",
       "properties": {
-        "label": "machine vs hand built trails",
-        "topic_source": "extracted"
+        "label": "machine vs hand-built trails",
+        "slug": "machine-vs-hand-built-trails"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
-        "topic_source": "extracted"
+        "label": "second-order effects",
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:slope-management",
+      "id": "topic:management-slope",
       "properties": {
         "label": "slope management",
-        "topic_source": "extracted"
+        "slug": "slope-management"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:structural-compromise",
+      "id": "topic:compromise-structural",
       "properties": {
         "label": "structural compromise",
-        "topic_source": "extracted"
+        "slug": "structural-compromise"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:switchback-construction",
+      "id": "topic:construction-switchback",
       "properties": {
         "label": "switchback construction",
-        "topic_source": "extracted"
+        "slug": "switchback-construction"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:trail-durability",
+      "id": "topic:durability-trail",
       "properties": {
         "label": "trail durability",
-        "topic_source": "extracted"
+        "slug": "trail-durability"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

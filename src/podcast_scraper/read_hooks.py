@@ -49,9 +49,14 @@ class ReadHooks:
     entity_id_map: Optional[Callable[[Union[Path, str]], Dict[str, str]]] = None
     #: ``(corpus_root) -> assessment``: the GI integrity report the ops route returns.
     gi_integrity: Optional[Callable[[Path], Dict[str, Any]]] = None
-    #: ``(root, topic_ids, *, keep_episode_ids, slug_by_episode) -> [group]``: what speakers said
-    #: about the topics, one group per speaker with its insights as ``AppInsight``.
-    topic_perspectives: Optional[Callable[..., List[Dict[str, Any]]]] = None
+    #: ``(root, topic_ids, *, keep_episode_ids, slug_by_episode, speakers_offset, speakers_limit,
+    #: insights_per_speaker) -> {perspective_count, perspectives}``: what speakers said about the
+    #: topics, the number of speakers and one page of them, a group per speaker with its insights
+    #: as ``AppInsight``.
+    topic_perspectives: Optional[Callable[..., Dict[str, Any]]] = None
+    #: ``(root, topic_ids, *, <topic_perspectives' keywords>) -> {topic_id: page}``: each topic's
+    #: ``topic_perspectives(root, [topic_id], ...)``, read together (database's review R10).
+    topics_perspectives_each: Optional[Callable[..., Dict[str, Dict[str, Any]]]] = None
     #: ``(root, person_rows) -> (bio_from, photo_from)``: which joined member lends its bio / photo.
     group_borrows: Optional[Callable[[Path, List[Any]], Tuple[Dict[str, str], Dict[str, str]]]] = (
         None
@@ -66,8 +71,10 @@ class ReadHooks:
     #: ``(root, anchor, node_id, *, max_episodes) -> (canonical_id, rows, truncated, total)``: the
     #: episodes whose cross-layer bridge lists a node.
     bridge_node_episodes: Optional[Callable[..., NodeEpisodes]] = None
-    #: ``(rows, corpus_root, gi_paths, *, visible_for, people) -> None``: set ``lifted`` on the
-    #: transcript hits a GI quote covers (in place).
+    #: ``(rows, corpus_root, gi_paths, *, visible_for, people[, gi_for]) -> None``: set ``lifted``
+    #: on the transcript hits a GI quote covers (in place). ``gi_for(episode_id) -> gi or None`` is
+    #: the episode's GI view when the caller holds it (rows) rather than a file under ``gi_paths``;
+    #: it is passed only then.
     lift_transcript_hits: Optional[Callable[..., None]] = None
     #: ``(corpus_dir, *, validate) -> [(source, artifact)]``: graph layers beyond KG, ingested
     #: after it (GI: newest run per episode).
@@ -146,15 +153,53 @@ def topic_perspectives(
     *,
     keep_episode_ids: Optional[Set[str]],
     slug_by_episode: Dict[str, str],
-) -> List[Dict[str, Any]]:
-    """What speakers said about the topics; without an insight stage, nothing (honest-empty)."""
+    speakers_offset: int = 0,
+    speakers_limit: Optional[int] = None,
+    insights_per_speaker: Optional[int] = None,
+) -> Dict[str, Any]:
+    """What speakers said about the topics: ``perspective_count``, every speaker, and
+    ``perspectives``, ``speakers_limit`` of them from ``speakers_offset``, each with its first
+    ``insights_per_speaker`` insights (``insight_count`` stays its total). Without an insight
+    stage, nothing (honest-empty)."""
     fn = _owner("topic_perspectives")
     if fn is None:
-        return []
-    out: List[Dict[str, Any]] = fn(
-        root, topic_ids, keep_episode_ids=keep_episode_ids, slug_by_episode=slug_by_episode
+        return {"perspective_count": 0, "perspectives": []}
+    out: Dict[str, Any] = fn(
+        root,
+        topic_ids,
+        keep_episode_ids=keep_episode_ids,
+        slug_by_episode=slug_by_episode,
+        speakers_offset=speakers_offset,
+        speakers_limit=speakers_limit,
+        insights_per_speaker=insights_per_speaker,
     )
     return out
+
+
+def topics_perspectives_each(
+    root: Path,
+    topic_ids: Sequence[str],
+    *,
+    keep_episode_ids: Optional[Set[str]],
+    slug_by_episode: Dict[str, str],
+    speakers_offset: int = 0,
+    speakers_limit: Optional[int] = None,
+    insights_per_speaker: Optional[int] = None,
+) -> Dict[str, Dict[str, Any]]:
+    """Per topic id, what :func:`topic_perspectives` answers for that topic alone; an owner reads
+    the topics together (database's review R10), and without one each topic is asked in turn."""
+    kwargs: Dict[str, Any] = {
+        "keep_episode_ids": keep_episode_ids,
+        "slug_by_episode": slug_by_episode,
+        "speakers_offset": speakers_offset,
+        "speakers_limit": speakers_limit,
+        "insights_per_speaker": insights_per_speaker,
+    }
+    fn = _owner("topics_perspectives_each")
+    if fn is not None:
+        out: Dict[str, Dict[str, Any]] = fn(root, list(topic_ids), **kwargs)
+        return out
+    return {t: topic_perspectives(root, [t], **kwargs) for t in dict.fromkeys(topic_ids)}
 
 
 def group_borrows(root: Path, rows: List[Any]) -> Tuple[Dict[str, str], Dict[str, str]]:
@@ -218,11 +263,16 @@ def lift_transcript_hits(
     *,
     visible_for: Optional[Callable[[str], Callable[[str], bool]]] = None,
     people: Any = None,
+    gi_for: Optional[Callable[[str], Optional[Mapping[str, Any]]]] = None,
 ) -> None:
-    """Lift transcript hits to the insights that quote them; without an insight stage, none are."""
+    """Lift transcript hits to the insights that quote them; without an insight stage, none are.
+    ``gi_for`` is the episode's GI view where it is held as rows, handed to the owner only when
+    given (an owner that predates it does not take it)."""
     fn = _owner("lift_transcript_hits")
-    if fn is not None:
-        fn(rows, corpus_root, gi_paths, visible_for=visible_for, people=people)
+    if fn is None:
+        return
+    extra = {} if gi_for is None else {"gi_for": gi_for}
+    fn(rows, corpus_root, gi_paths, visible_for=visible_for, people=people, **extra)
 
 
 def graph_artifacts(
@@ -240,6 +290,12 @@ def graph_artifacts(
         for source, data in fn(corpus_dir, validate=validate)
     )
     return out
+
+
+def has_graph_layers() -> bool:
+    """Whether a stage owns :func:`graph_artifacts` (the GI layer): served from rows, a graph built
+    over some items reads that layer itself, from the same rows the owner reads."""
+    return _owner("graph_artifacts") is not None
 
 
 def host_variants(a: str, b: str) -> bool:
@@ -265,6 +321,7 @@ __all__ = [
     "gi_integrity",
     "graph_artifacts",
     "group_borrows",
+    "has_graph_layers",
     "host_variants",
     "insights_from_gi",
     "lift_transcript_hits",
@@ -273,5 +330,6 @@ __all__ = [
     "segment_speaker",
     "served_id_map",
     "topic_perspectives",
+    "topics_perspectives_each",
     "unidentified_label",
 ]

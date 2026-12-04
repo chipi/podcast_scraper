@@ -23,7 +23,7 @@ from tests.integration.conftest import requires
 
 def _stub_extraction(monkeypatch, tmp_path, rows):
     meta_path = tmp_path / "corpus" / "metadata" / "ep1.json"
-    monkeypatch.setattr(tti, "discover_metadata_files", lambda root: [meta_path])
+    monkeypatch.setattr(tti, "discover_metadata_files", lambda root, **_k: [meta_path])
     monkeypatch.setattr(tti, "_load_metadata_file", lambda p: {"episode": {"episode_id": "ep1"}})
     monkeypatch.setattr(tti, "episode_root_from_metadata_path", lambda p: tmp_path / "corpus")
     monkeypatch.setattr(tti, "_collect_docs_for_episode", lambda *a, **k: rows)
@@ -251,7 +251,7 @@ def test_limit_episodes_caps_walk(tmp_path, monkeypatch):
     rows = [("insight:1", "x", {"doc_type": "insight", "episode_id": "ep1", "feed_id": "s"})]
     # Two metadata files, but limit_episodes=0 stops before any work.
     meta = tmp_path / "corpus" / "metadata" / "ep1.json"
-    monkeypatch.setattr(tti, "discover_metadata_files", lambda root: [meta, meta])
+    monkeypatch.setattr(tti, "discover_metadata_files", lambda root, **_k: [meta, meta])
     monkeypatch.setattr(tti, "_load_metadata_file", lambda p: {"episode": {"episode_id": "ep1"}})
     monkeypatch.setattr(tti, "episode_root_from_metadata_path", lambda p: tmp_path / "corpus")
     monkeypatch.setattr(tti, "_collect_docs_for_episode", lambda *a, **k: rows)
@@ -385,7 +385,7 @@ def test_limit_episodes_breaks_after_first_episode(tmp_path, monkeypatch):
     (covers the mid-walk break after a prior episode was counted)."""
     rows = [("insight:1", "x", {"doc_type": "insight", "episode_id": "ep1", "feed_id": "s"})]
     meta = tmp_path / "corpus" / "metadata" / "ep1.json"
-    monkeypatch.setattr(tti, "discover_metadata_files", lambda root: [meta, meta])
+    monkeypatch.setattr(tti, "discover_metadata_files", lambda root, **_k: [meta, meta])
     monkeypatch.setattr(tti, "_load_metadata_file", lambda p: {"episode": {"episode_id": "ep1"}})
     monkeypatch.setattr(tti, "episode_root_from_metadata_path", lambda p: tmp_path / "corpus")
     monkeypatch.setattr(tti, "_collect_docs_for_episode", lambda *a, **k: rows)
@@ -404,7 +404,7 @@ def test_skips_episode_with_empty_metadata(tmp_path, monkeypatch):
     rows = [("insight:1", "x", {"doc_type": "insight", "episode_id": "ep1", "feed_id": "s"})]
     meta_a = tmp_path / "corpus" / "metadata" / "ep_empty.json"
     meta_b = tmp_path / "corpus" / "metadata" / "ep_ok.json"
-    monkeypatch.setattr(tti, "discover_metadata_files", lambda root: [meta_a, meta_b])
+    monkeypatch.setattr(tti, "discover_metadata_files", lambda root, **_k: [meta_a, meta_b])
     # First file loads empty (skipped), second loads fine.
     monkeypatch.setattr(
         tti,

@@ -1,204 +1,208 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-fb2bb5f0f4044f1d",
-      "to": "topic:documentary-photography",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-fb2bb5f0f4044f1d",
-      "to": "topic:frame",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-fb2bb5f0f4044f1d",
-      "to": "topic:editing-workflow",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:capture-one-workflow",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:color-grading",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:documentary-essay",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:documentary-frames",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:frame-positioning",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:operational-angle",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:peak-design-slings",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:platform-integration",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-fb2bb5f0f4044f1d",
-      "target": "topic:second-order-effect",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-fb2bb5f0f4044f1d",
-      "to": "person:leo",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-fb2bb5f0f4044f1d",
-      "to": "person:tariq-hassan",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-fb2bb5f0f4044f1d",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2024-10-04T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p04_e02.txt"
+    "extracted_at": "2024-10-04T00:00:00",
+    "document_ref": "transcripts/p04_e02.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-fb2bb5f0f4044f1d",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p04",
-        "publish_date": "2024-10-04T00:00:00",
-        "title": "Documentary Workflow in the Field"
-      },
-      "type": "Episode"
+        "title": "Documentary Workflow in the Field",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p04",
+        "feed_id": "p04",
+        "published_at": "2024-10-04T00:00:00"
+      }
     },
     {
       "id": "topic:documentary-photography",
+      "type": "Topic",
       "properties": {
         "label": "documentary photography",
         "slug": "documentary-photography"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:frame",
+      "type": "Topic",
       "properties": {
         "label": "frame",
         "slug": "frame"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:editing-workflow",
+      "type": "Topic",
       "properties": {
         "label": "editing workflow",
         "slug": "editing-workflow"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:capture-one-workflow",
+      "type": "Topic",
       "properties": {
         "label": "capture one workflow",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "capture-one-workflow"
+      }
     },
     {
       "id": "topic:color-grading",
+      "type": "Topic",
       "properties": {
         "label": "color grading",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "color-grading"
+      }
     },
     {
       "id": "topic:documentary-essay",
+      "type": "Topic",
       "properties": {
         "label": "documentary essay",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "documentary-essay"
+      }
     },
     {
-      "id": "topic:documentary-frames",
+      "id": "topic:documentary-frame",
+      "type": "Topic",
       "properties": {
         "label": "documentary frames",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "documentary-frames"
+      }
     },
     {
       "id": "topic:frame-positioning",
+      "type": "Topic",
       "properties": {
         "label": "frame positioning",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "frame-positioning"
+      }
     },
     {
-      "id": "topic:operational-angle",
+      "id": "topic:angle-operational",
+      "type": "Topic",
       "properties": {
         "label": "operational angle",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "operational-angle"
+      }
     },
     {
-      "id": "topic:peak-design-slings",
+      "id": "topic:design-peak-sling",
+      "type": "Topic",
       "properties": {
         "label": "peak design slings",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "peak-design-slings"
+      }
     },
     {
-      "id": "topic:platform-integration",
+      "id": "topic:integration-platform",
+      "type": "Topic",
       "properties": {
         "label": "platform integration",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "platform-integration"
+      }
     },
     {
-      "id": "topic:second-order-effect",
+      "id": "topic:effect-order-second",
+      "type": "Topic",
       "properties": {
-        "label": "second order effect",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "second-order effect",
+        "slug": "second-order-effect"
+      }
     },
     {
       "id": "person:leo",
+      "type": "Person",
       "properties": {
         "name": "Leo",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:tariq-hassan",
+      "type": "Person",
       "properties": {
         "name": "Tariq Hassan",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:documentary-photography",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:frame",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:editing-workflow",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:capture-one-workflow",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:color-grading",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:documentary-essay",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:documentary-frame",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:frame-positioning",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:angle-operational",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:design-peak-sling",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:integration-platform",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:leo",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:tariq-hassan",
+      "to": "episode:ep-fb2bb5f0f4044f1d"
+    }
+  ],
+  "item_id": "ep-fb2bb5f0f4044f1d",
+  "content_type": "podcast_episode"
 }

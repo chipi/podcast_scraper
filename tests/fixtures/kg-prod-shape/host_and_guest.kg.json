@@ -1,0 +1,406 @@
+{
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4",
+    "extracted_at": "2026-10-02T17:20:00Z",
+    "document_ref": "transcripts/0002 - From chaos to order_ China_s new_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227.adfree.txt",
+    "variant": "adfree"
+  },
+  "nodes": [
+    {
+      "id": "episode:1_2766044",
+      "type": "ContentItem",
+      "properties": {
+        "title": "From chaos to order: China's new national shared bike standards",
+        "feed_id": "sha256:ccef3c8cf2651fb68610ffada284fd9821ab9926ce4d18b92707809c3f615c18",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256ccef3c8cf2651fb68610ffada284fd9821ab9926ce4d18b92707809c3f615c18",
+        "published_at": "2026-10-02T06:00:00+00:00"
+      }
+    },
+    {
+      "id": "podcast:sha256ccef3c8cf2651fb68610ffada284fd9821ab9926ce4d18b92707809c3f615c18",
+      "type": "Source",
+      "properties": {
+        "title": "Sha256Ccef3C8Cf2651Fb68610Ffada284Fd9821Ab9926Ce4D18B92707809C3F615C18",
+        "source_kind": "podcast"
+      }
+    },
+    {
+      "id": "topic:bike-chao-shared",
+      "type": "Topic",
+      "properties": {
+        "label": "shared bike chaos",
+        "slug": "shared-bike-chaos",
+        "description": "The disarray caused by poorly managed shared bikes, including cluttered sidewalks, abandoned bikes, and uneven distribution across urban areas."
+      }
+    },
+    {
+      "id": "topic:bike-deployment-planning",
+      "type": "Topic",
+      "properties": {
+        "label": "bike deployment planning",
+        "slug": "bike-deployment-planning",
+        "description": "Strategic placement and redistribution of bikes based on demand patterns, using data to optimize availability in high-traffic zones."
+      }
+    },
+    {
+      "id": "topic:enforcement-parking-zone",
+      "type": "Topic",
+      "properties": {
+        "label": "parking zone enforcement",
+        "slug": "parking-zone-enforcement",
+        "description": "Use of geo-fencing and GPS technology to ensure bikes are parked only in designated zones, preventing improper parking."
+      }
+    },
+    {
+      "id": "topic:name-real-registration",
+      "type": "Topic",
+      "properties": {
+        "label": "real name registration",
+        "slug": "real-name-registration",
+        "description": "Requirement for users to register with verified identity before renting a bike, enhancing accountability and traceability."
+      }
+    },
+    {
+      "id": "topic:behavior-tracking-user",
+      "type": "Topic",
+      "properties": {
+        "label": "user behavior tracking",
+        "slug": "user-behavior-tracking",
+        "description": "Monitoring and rating of user rental and return behavior, with credit scores influencing access across platforms."
+      }
+    },
+    {
+      "id": "topic:oversight-staff-training",
+      "type": "Topic",
+      "properties": {
+        "label": "staff training and oversight",
+        "slug": "staff-training-and-oversight",
+        "description": "Mandatory training, uniforms, and work permits for company personnel responsible for maintenance, repair, and parking management."
+      }
+    },
+    {
+      "id": "topic:bicycle-safety-standard",
+      "type": "Topic",
+      "properties": {
+        "label": "bicycle safety standards",
+        "slug": "bicycle-safety-standards",
+        "description": "Enforcement of national safety regulations, including unique ID codes and structural integrity, to ensure safe operation."
+      }
+    },
+    {
+      "id": "topic:integration-smart-terminal",
+      "type": "Topic",
+      "properties": {
+        "label": "smart terminal integration",
+        "slug": "smart-terminal-integration",
+        "description": "Embedded smart devices enabling automated locking, unlocking, and location tracking via GPS and QR code scanning."
+      }
+    },
+    {
+      "id": "topic:collection-data-privacy",
+      "type": "Topic",
+      "properties": {
+        "label": "data collection and privacy",
+        "slug": "data-collection-and-privacy",
+        "description": "Systematic gathering of user data including ride timing, location, and behavior, with implications for service quality and regulation."
+      }
+    },
+    {
+      "id": "topic:fleet-maintenance-response",
+      "type": "Topic",
+      "properties": {
+        "label": "fleet maintenance response",
+        "slug": "fleet-maintenance-response",
+        "description": "Timely retrieval and repair of malfunctioning or improperly parked bikes to maintain system reliability and cleanliness."
+      }
+    },
+    {
+      "id": "person:steve-hatherly",
+      "type": "Person",
+      "properties": {
+        "name": "Steve Hatherly",
+        "label": "Steve Hatherly",
+        "role": "host",
+        "description": "Host of the Roundtable podcast, leading the discussion and guiding the episode's narrative."
+      }
+    },
+    {
+      "id": "person:unresolved-yushan-1-2766044",
+      "type": "Person",
+      "properties": {
+        "name": "Yushan",
+        "label": "Yushan",
+        "role": "guest",
+        "description": "Guest contributor sharing personal experiences and observations about shared bikes in Chinese cities."
+      }
+    },
+    {
+      "id": "person:yang-yang",
+      "type": "Person",
+      "properties": {
+        "name": "Yang Yang",
+        "label": "Yang Yang",
+        "role": "mentioned",
+        "description": "Guest contributor providing insights into user behavior, infrastructure challenges, and regional bike culture."
+      }
+    },
+    {
+      "id": "object:roundtable",
+      "type": "Object",
+      "properties": {
+        "name": "Roundtable",
+        "label": "Roundtable",
+        "role": "mentioned",
+        "description": "Podcast series hosted by Steve Hatherly, focusing on urban mobility and technological trends in China."
+      }
+    },
+    {
+      "id": "org:adipay",
+      "type": "Organization",
+      "properties": {
+        "name": "Adipay",
+        "label": "Adipay",
+        "role": "mentioned",
+        "description": "Mobile payment platform used by riders to unlock and pay for shared bikes."
+      }
+    },
+    {
+      "id": "org:wechat",
+      "type": "Organization",
+      "properties": {
+        "name": "WeChat",
+        "label": "WeChat",
+        "role": "mentioned",
+        "description": "Popular Chinese social media and payment app integrated with shared bike systems."
+      }
+    },
+    {
+      "id": "org:flying-pigeon",
+      "type": "Organization",
+      "properties": {
+        "name": "Flying Pigeon",
+        "label": "Flying Pigeon",
+        "role": "mentioned",
+        "description": "Traditional Chinese bicycle brand that launched themed orange bikes with cultural elements like Kui Ba music."
+      }
+    },
+    {
+      "id": "org:didi-chingju",
+      "type": "Organization",
+      "properties": {
+        "name": "Didi Chingju",
+        "label": "Didi Chingju",
+        "role": "mentioned",
+        "description": "Subsidiary of Didi that introduced pink and purple bikes with floral designs and seasonal promotions."
+      }
+    },
+    {
+      "id": "org:tianjin",
+      "type": "Organization",
+      "properties": {
+        "name": "Tianjin",
+        "label": "Tianjin",
+        "role": "mentioned",
+        "description": "City in China where local brands like Flying Pigeon launched culturally themed shared bikes."
+      }
+    },
+    {
+      "id": "org:beijing",
+      "type": "Organization",
+      "properties": {
+        "name": "Beijing",
+        "label": "Beijing",
+        "role": "mentioned",
+        "description": "Capital city of China where shared bike congestion and subway station issues were observed."
+      }
+    },
+    {
+      "id": "object:kui-ba",
+      "type": "Object",
+      "properties": {
+        "name": "Kui Ba",
+        "label": "Kui Ba",
+        "role": "mentioned",
+        "description": "Traditional Chinese percussion instrument associated with local music and cultural expression in Tianjin."
+      }
+    },
+    {
+      "id": "org:meituan",
+      "type": "Organization",
+      "properties": {
+        "name": "Meituan",
+        "label": "Meituan",
+        "role": "mentioned",
+        "description": "Chinese tech platform offering services including shared bike rentals and delivery."
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "HAS_ITEM",
+      "from": "podcast:sha256ccef3c8cf2651fb68610ffada284fd9821ab9926ce4d18b92707809c3f615c18",
+      "to": "episode:1_2766044",
+      "properties": {}
+    },
+    {
+      "from": "topic:bike-chao-shared",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:bike-deployment-planning",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:enforcement-parking-zone",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:name-real-registration",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:behavior-tracking-user",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:oversight-staff-training",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:bicycle-safety-standard",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:integration-smart-terminal",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:collection-data-privacy",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:fleet-maintenance-response",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:steve-hatherly",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:unresolved-yushan-1-2766044",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:yang-yang",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "object:roundtable",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:adipay",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:wechat",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:flying-pigeon",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:didi-chingju",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:tianjin",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:beijing",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "object:kui-ba",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:meituan",
+      "to": "episode:1_2766044",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:steve-hatherly",
+      "to": "podcast:sha256ccef3c8cf2651fb68610ffada284fd9821ab9926ce4d18b92707809c3f615c18",
+      "type": "CONTRIBUTES_TO",
+      "properties": {
+        "role": "host"
+      }
+    },
+    {
+      "from": "person:steve-hatherly",
+      "to": "podcast:sha256ccef3c8cf2651fb68610ffada284fd9821ab9926ce4d18b92707809c3f615c18",
+      "type": "CONTRIBUTES_TO",
+      "properties": {
+        "role": "guest"
+      }
+    },
+    {
+      "from": "person:unresolved-yushan-1-2766044",
+      "to": "podcast:sha256ccef3c8cf2651fb68610ffada284fd9821ab9926ce4d18b92707809c3f615c18",
+      "type": "CONTRIBUTES_TO",
+      "properties": {
+        "role": "guest"
+      }
+    }
+  ],
+  "item_id": "1_2766044",
+  "content_type": "podcast_episode"
+}

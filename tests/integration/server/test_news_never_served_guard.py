@@ -29,6 +29,7 @@ pytest.importorskip("lancedb")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from podcast_scraper.db import graph  # noqa: E402
 from podcast_scraper.search import two_tier_indexer as tti  # noqa: E402
 from podcast_scraper.search.hybrid_search import lance_index_dir  # noqa: E402
 from podcast_scraper.server.app import create_app  # noqa: E402
@@ -41,7 +42,7 @@ _MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 _MARKER = "NEWS-BODY-MARKER"
 _WITHHELD = "WITHHELD-ITEM-TITLE"
 _UNUSABLE = "UNUSABLE-ITEM-TITLE"
-_TOPIC = "topic:risk-management"
+_TOPIC = "topic:management-risk"
 _PERSON = "person:skanda-amarnath"
 _SOURCE = "source:125361805bbcfcb84b90"
 _ITEM = "item:news_article:a8d6e89ce92ef7521ed5"
@@ -84,13 +85,17 @@ def _values(root: Path) -> Dict[str, List[Any]]:
         "artifact_path": files,
         "metadata_relpath": metas + [_POD_META],
         "episode_ids": [[_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM, "ep-db8f44d2e07a22bd"]],
+        # The shown labels of ids (GET /api/graph/labels): a label, never an item's text.
+        "ids": [[_TOPIC, _PERSON, "org:daily-example"]],
         "email": ["guard@example.test"],
         "item_id": [_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM],
         "q": queries,
         "topic": [_TOPIC],
         "person": [_PERSON],
         "entity": [_PERSON, "org:daily-example"],
-        "insight": ["insight:bf9b3bf4a21ee6f8"],
+        "insight": ["insight:242fc362f7d9d309"],
+        # No canonical is built on this fixture: the route answers 404 and is still checked.
+        "canonical_id": ["019ad2c4-7f1e-7c3a-9b2e-5d4f6a8b0c11"],
         "episode": [_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM, "ep-db8f44d2e07a22bd"],
         "podcast": [_SOURCE, "p01"],
         "feed_id": [_SOURCE, "p01"],
@@ -108,10 +113,10 @@ def _values(root: Path) -> Dict[str, List[Any]]:
         # database session's run of this guard with both installed, 2026-11-18).
         "topic_id": [
             _TOPIC,
-            "topic:trading-desks",
+            "topic:desk-trading",
             "topic:reliability",
-            "topic:soil-erosion",
-            "topic:trail-building",
+            "topic:erosion-soil",
+            "topic:building-trail",
         ],
         "person_id": [
             "person:ana-example",
@@ -128,6 +133,8 @@ def _values(root: Path) -> Dict[str, List[Any]]:
         "slug": [_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM, _podcast_slug(root)],
         "ref": [_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM],
         "index": ["0"],
+        # The graph API's presets (ADR-183), each with no parameters: its defaults.
+        "name": sorted(graph.PRESETS),
         "rail": ["trending", "for-you"],
         "collection_id": ["x"],
         "highlight_id": ["x"],
@@ -226,7 +233,13 @@ def _schema_value(spec: Dict[str, Any], name: str, values: Dict[str, List[str]],
     kind = spec.get("type")
     if kind == "object" or "properties" in spec:
         return _fill(spec, values, doc)
-    return {"integer": 1, "number": 1, "boolean": False, "array": []}.get(str(kind), "x")
+    if kind == "array":
+        # ``topic_ids`` takes the ``topic_id`` guard value; a route that needs one item gets one.
+        item = _schema_value(
+            spec.get("items") or {}, name[:-1] if name.endswith("s") else name, values, doc
+        )
+        return [item] * int(spec.get("minItems") or 0)
+    return {"integer": 1, "number": 1, "boolean": False}.get(str(kind), "x")
 
 
 def _fill(schema: Dict[str, Any], values: Dict[str, List[str]], doc: Dict) -> Dict[str, Any]:
@@ -236,15 +249,21 @@ def _fill(schema: Dict[str, Any], values: Dict[str, List[str]], doc: Dict) -> Di
     }
 
 
-def _body(doc: Dict, op: Dict, values: Dict[str, List[str]]) -> Any:
-    """A request body that satisfies the route's schema, so its handler runs."""
-    content = (op.get("requestBody") or {}).get("content", {}).get("application/json")
-    if not content:
-        return None
-    schema = content["schema"]
-    if "$ref" in schema:
-        schema = doc["components"]["schemas"][schema["$ref"].split("/")[-1]]
-    return _fill(schema, values, doc)
+#: The request body encodings the guard can fill, and the client argument each is sent as.
+_ENCODINGS = {"application/json": "json", "application/x-www-form-urlencoded": "data"}
+
+
+def _body(doc: Dict, op: Dict, values: Dict[str, List[str]]) -> Dict[str, Any]:
+    """A request body that satisfies the route's schema, so its handler runs, as the client's
+    keyword argument: JSON, or form fields (Common's MCP OAuth routes). No body: ``{}``."""
+    contents = (op.get("requestBody") or {}).get("content", {})
+    for media, arg in _ENCODINGS.items():
+        if media in contents:
+            schema = contents[media]["schema"]
+            if "$ref" in schema:
+                schema = doc["components"]["schemas"][schema["$ref"].split("/")[-1]]
+            return {arg: _fill(schema, values, doc)}
+    return {}
 
 
 def _served(text: str, sent: Any) -> bool:
@@ -290,6 +309,14 @@ def test_no_read_route_serves_a_news_body(client: TestClient, corpus: Path) -> N
             },
         ),
     ]
+    # The graph presets over a JSON body (ADR-183), with the news items and nodes as their seeds.
+    posts += [
+        ("/api/graph/presets/slice.recent", {"window": "all", "exclude_items": [_ITEM]}),
+        ("/api/graph/presets/slice.items", {"items": values["item_id"]}),
+        ("/api/graph/presets/slice.neighbourhood", {"node": _TOPIC, "path": "node.items"}),
+        ("/api/graph/presets/slice.group", {"group": "tc:risk-management"}),
+        ("/api/graph/presets/groups.summary", {"kind": "theme"}),
+    ]
     for url, body in posts:
         res = client.post(url, json=body)
         seen.append(url)
@@ -305,6 +332,8 @@ def test_no_read_route_serves_a_news_body(client: TestClient, corpus: Path) -> N
 #: State-changing routes the guard leaves out: each starts a background rebuild over the whole
 #: corpus and answers with a job status.
 _NOT_CALLED = {"/api/index/rebuild", "/api/corpus/topic-clusters/rebuild"}
+#: POST routes that only read, called with news-shaped bodies by the read test instead.
+_READS = {"/api/graph/presets/{name}"}
 
 
 def test_no_state_changing_route_serves_news_or_deletes_it(
@@ -325,7 +354,7 @@ def test_no_state_changing_route_serves_news_or_deletes_it(
     refused: List[str] = []
     called = 0
     for template, ops in app.openapi()["paths"].items():
-        if template in _NOT_CALLED:
+        if template in _NOT_CALLED or template in _READS:
             continue
         for method in ("post", "put", "patch", "delete"):
             op = ops.get(method)
@@ -343,7 +372,7 @@ def test_no_state_changing_route_serves_news_or_deletes_it(
                     else:
                         query[p["name"]] = value
                 body = _body(app.openapi(), op, values)
-                res = client.request(method.upper(), url, params=query, json=body)
+                res = client.request(method.upper(), url, params=query, **body)
                 if res.status_code == 422:
                     refused.append(f"{method.upper()} {url}: {res.text[:160]}")
                 called += 1

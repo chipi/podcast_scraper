@@ -1,89 +1,93 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-febd9a8f53bf3a3a",
-      "to": "topic:underwater-photography",
+      "from": "topic:photography-underwater",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-febd9a8f53bf3a3a",
-      "to": "topic:frame",
+      "from": "topic:frame",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-febd9a8f53bf3a3a",
-      "to": "topic:strobe-lighting",
+      "from": "topic:lighting-strobe",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-febd9a8f53bf3a3a",
-      "target": "topic:backscatter-management",
+      "from": "topic:backscatter-management",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-febd9a8f53bf3a3a",
-      "target": "topic:frame-composition",
+      "from": "topic:composition-frame",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-febd9a8f53bf3a3a",
-      "target": "topic:iteration-over-innovation",
+      "from": "topic:innovation-iteration-over",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-febd9a8f53bf3a3a",
-      "target": "topic:lighting-trade-offs",
+      "from": "topic:lighting-off-trade",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-febd9a8f53bf3a3a",
-      "target": "topic:operational-failure-mode",
+      "from": "topic:failure-mode-operational",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-febd9a8f53bf3a3a",
-      "target": "topic:platform-specific-patterns",
+      "from": "topic:pattern-platform-specific",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-febd9a8f53bf3a3a",
-      "target": "topic:strobe-positioning",
+      "from": "topic:positioning-strobe",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-febd9a8f53bf3a3a",
-      "target": "topic:tooling-class-differences",
+      "from": "topic:class-difference-tooling",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-febd9a8f53bf3a3a",
-      "target": "topic:underwater-frame-design",
+      "from": "topic:design-frame-underwater",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-febd9a8f53bf3a3a",
-      "target": "topic:white-balance-correction",
+      "from": "topic:balance-correction-white",
+      "to": "episode:ep-febd9a8f53bf3a3a",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-febd9a8f53bf3a3a",
   "extraction": {
+    "document_ref": "transcripts/p04_e01.txt",
     "extracted_at": "2024-07-06T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p04_e01.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-febd9a8f53bf3a3a",
   "nodes": [
     {
       "id": "episode:ep-febd9a8f53bf3a3a",
       "properties": {
-        "podcast_id": "p04",
-        "publish_date": "2024-07-06T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p04",
+        "published_at": "2024-07-06T00:00:00",
+        "source_id": "podcast:p04",
         "title": "Underwater Images That Feel Alive"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:underwater-photography",
+      "id": "topic:photography-underwater",
       "properties": {
         "label": "underwater photography",
         "slug": "underwater-photography"
@@ -99,7 +103,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:strobe-lighting",
+      "id": "topic:lighting-strobe",
       "properties": {
         "label": "strobe lighting",
         "slug": "strobe-lighting"
@@ -110,82 +114,82 @@
       "id": "topic:backscatter-management",
       "properties": {
         "label": "backscatter management",
-        "topic_source": "extracted"
+        "slug": "backscatter-management"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:frame-composition",
+      "id": "topic:composition-frame",
       "properties": {
         "label": "frame composition",
-        "topic_source": "extracted"
+        "slug": "frame-composition"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:iteration-over-innovation",
+      "id": "topic:innovation-iteration-over",
       "properties": {
         "label": "iteration over innovation",
-        "topic_source": "extracted"
+        "slug": "iteration-over-innovation"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:lighting-trade-offs",
+      "id": "topic:lighting-off-trade",
       "properties": {
-        "label": "lighting trade offs",
-        "topic_source": "extracted"
+        "label": "lighting trade-offs",
+        "slug": "lighting-trade-offs"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:operational-failure-mode",
+      "id": "topic:failure-mode-operational",
       "properties": {
         "label": "operational failure mode",
-        "topic_source": "extracted"
+        "slug": "operational-failure-mode"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:platform-specific-patterns",
+      "id": "topic:pattern-platform-specific",
       "properties": {
-        "label": "platform specific patterns",
-        "topic_source": "extracted"
+        "label": "platform-specific patterns",
+        "slug": "platform-specific-patterns"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:strobe-positioning",
+      "id": "topic:positioning-strobe",
       "properties": {
         "label": "strobe positioning",
-        "topic_source": "extracted"
+        "slug": "strobe-positioning"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:tooling-class-differences",
+      "id": "topic:class-difference-tooling",
       "properties": {
         "label": "tooling class differences",
-        "topic_source": "extracted"
+        "slug": "tooling-class-differences"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:underwater-frame-design",
+      "id": "topic:design-frame-underwater",
       "properties": {
         "label": "underwater frame design",
-        "topic_source": "extracted"
+        "slug": "underwater-frame-design"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:white-balance-correction",
+      "id": "topic:balance-correction-white",
       "properties": {
         "label": "white balance correction",
-        "topic_source": "extracted"
+        "slug": "white-balance-correction"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

@@ -2,7 +2,7 @@
 
 import pytest
 
-from podcast_scraper.identity.slugify import org_id, person_id, slugify, topic_id
+from podcast_scraper.identity.slugify import org_id, person_id, slugify
 
 pytestmark = [pytest.mark.unit]
 
@@ -56,10 +56,9 @@ def test_slugify_pure_non_ascii_emoji_raises() -> None:
         slugify("🔥")
 
 
-def test_person_org_topic_id_format() -> None:
+def test_person_org_id_format() -> None:
     assert person_id("Lex Fridman") == "person:lex-fridman"
     assert org_id("OpenAI") == "org:openai"
-    assert topic_id("AI Regulation") == "topic:ai-regulation"
 
 
 def test_person_id_empty_raises() -> None:

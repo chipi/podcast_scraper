@@ -289,6 +289,18 @@ describe('useSubjectStore', () => {
     expect(s.episodeId).toBeNull()
   })
 
+  it('focusTopic keeps the label the caller showed, and a re-focus of the same topic without one keeps it', () => {
+    // NodeDetail's "View in graph" re-focuses the topic it shows with no label; dropping the label
+    // there left an out-of-slice topic titled by its id.
+    const s = useSubjectStore()
+    s.focusTopic('topic:integration-technology', { uiTitle: 'technology integration' })
+    expect(s.graphNodeUiLabel).toBe('technology integration')
+    s.focusTopic('topic:integration-technology')
+    expect(s.graphNodeUiLabel).toBe('technology integration')
+    s.focusTopic('topic:other')
+    expect(s.graphNodeUiLabel).toBeNull()
+  })
+
   it('focusTopic with blank id clears and nulls kind', () => {
     const s = useSubjectStore()
     s.focusTopic('topic:1')

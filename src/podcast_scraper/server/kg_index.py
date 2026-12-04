@@ -20,11 +20,13 @@ from __future__ import annotations
 import logging
 import re
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator, NamedTuple, Sequence, TypeVar
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db import intents
+from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.identity.display import person_display
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_access import load_json_artifact
@@ -48,15 +50,53 @@ def normalize_label(text: str) -> str:
 def iter_kg_entities(
     root: Path, rows: Sequence[CatalogEpisodeRow]
 ) -> Iterator[tuple[CatalogEpisodeRow, list[AppEntity], list[AppEntity], list[AppTopic]]]:
-    """Yield ``(row, persons, orgs, topics)`` for each episode with a readable KG artifact."""
+    """Yield ``(row, persons, orgs, topics)`` for each episode with a readable KG artifact.
+
+    Served from rows, each episode's nodes are its ``item_nodes`` rows (one read for the corpus,
+    :func:`served_kg_nodes`), given to the same :func:`entities_from_kg` the file path uses, so
+    the filters, labels and roles are the file path's; no file is read."""
+    by_item = served_kg_nodes() if corpus_served_from_rows() else None
     for row in rows:
         if not row.has_kg:
             continue
-        artifact = load_json_artifact(root, row.kg_relative_path)
-        if artifact is None:
-            continue
+        if by_item is not None:
+            if row.item_id is None:
+                continue
+            artifact: Any = {"nodes": by_item.get(row.item_id, [])}
+        else:
+            artifact = load_json_artifact(root, row.kg_relative_path)
+            if artifact is None:
+                continue
         persons, orgs, topics = entities_from_kg(artifact, people=person_display(root))
         yield row, persons, orgs, topics
+
+
+def served_kg_nodes() -> dict[int, list[dict[str, Any]]]:
+    """Every served KG item's entity nodes, of the catalog's content types, item id to nodes in
+    file order (``intents.kg_item_nodes``), over the ``corpus_ro`` engine."""
+    from podcast_scraper.content_types import PODCAST_ONLY
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return intents.kg_item_nodes(conn, PODCAST_ONLY)
+
+
+def served_entity_id_map(types: tuple[str, ...]) -> dict[str, str]:
+    """Each joined entity of ``types`` (``entities.type``: ``org``, ``topic``), written id to its
+    canonical's written id (``intents.entity_id_map``), over the ``corpus_ro`` engine."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return intents.entity_id_map(conn, types)
+
+
+def served_shown_labels(types: tuple[str, ...]) -> dict[str, str]:
+    """Each entity of ``types`` (``org``, ``topic``), written id to its shown label
+    (``intents.shown_labels_by_type``), over the ``corpus_ro`` engine."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return intents.shown_labels_by_type(conn, types)
 
 
 class EpisodeEntities(NamedTuple):
@@ -87,6 +127,15 @@ class KgEntityIndex:
     person_ref_by_norm: dict[str, AppEntityRef]
     topic_ref_by_norm: dict[str, AppEntityRef]
     org_ref_by_norm: dict[str, AppEntityRef]
+    # Written id to canonical id for topics and orgs (empty from files): a lookup by a written
+    # id finds its canonical's episodes, the id the episodes are indexed under.
+    canonical_of: dict[str, str] = field(default_factory=dict)
+    # Written id to the entity's shown label (empty from files).
+    shown_of: dict[str, str] = field(default_factory=dict)
+
+    def canonicalize(self, items: list[_E]) -> list[_E]:
+        """``items`` under their canonical ids and shown labels, as the index holds them."""
+        return _by_canonical(items, self.canonical_of, self.shown_of)
 
     def person_episodes(self, person_id: str) -> list[EpisodeEntities]:
         """Episodes ``person_id`` appears in, in catalog order (empty when unknown)."""
@@ -94,10 +143,12 @@ class KgEntityIndex:
 
     def topic_episodes(self, topic_id: str) -> list[EpisodeEntities]:
         """Episodes about ``topic_id``, in catalog order (empty when unknown)."""
+        topic_id = self.canonical_of.get(topic_id, topic_id)
         return [self.episodes[i] for i in self.topic_to_eps.get(topic_id, ())]
 
     def org_episodes(self, org_id: str) -> list[EpisodeEntities]:
         """Episodes mentioning ``org_id``, in catalog order (empty when unknown) — #2031."""
+        org_id = self.canonical_of.get(org_id, org_id)
         return [self.episodes[i] for i in self.org_to_eps.get(org_id, ())]
 
 
@@ -133,6 +184,54 @@ def _canonical_person_ids(root: Path) -> dict[str, str]:
 _E = TypeVar("_E", AppEntity, AppTopic)
 
 
+def _canonical_topic_org_ids() -> dict[str, str]:
+    """``{written id: canonical id}`` for topics and orgs, from the rows (``intents.
+    entity_id_map``): the ledger map above covers people only, so served from rows a topic or an
+    org written under a second id (22,475 ``item_nodes`` rows on the drill) was a second entity
+    on every card. ``{}`` from files, or if the rows cannot be read, as for people."""
+    if not corpus_served_from_rows():
+        return {}
+    try:
+        return served_entity_id_map(("org", "topic"))
+    except Exception:  # noqa: BLE001 — a duplicate topic must not cost the reader their cards
+        logger.warning("topic and org canonicalisation unavailable; cards may show duplicates")
+        return {}
+
+
+def _shown_topic_org_labels() -> dict[str, str]:
+    """``{written id: shown label}`` for topics and orgs (``intents.shown_labels_by_type``), so a
+    card names the canonical by its one label, not the first-seen written name. ``{}`` from
+    files, or if the rows cannot be read."""
+    if not corpus_served_from_rows():
+        return {}
+    try:
+        return served_shown_labels(("org", "topic"))
+    except Exception:  # noqa: BLE001 — a written name must not cost the reader their cards
+        logger.warning("topic and org labels unavailable; cards may show a written name")
+        return {}
+
+
+def _by_canonical(
+    items: list[_E], canonical: dict[str, str], shown: dict[str, str] | None = None
+) -> list[_E]:
+    """``items`` under their canonical ids and shown labels, an entity once however many of its
+    ids the episode names (two written ids of one topic in one episode are one topic on its
+    card)."""
+    seen: set[str] = set()
+    out: list[_E] = []
+    for item in items:
+        cid = canonical.get(item.id, item.id)
+        if cid in seen:
+            continue
+        seen.add(cid)
+        update: dict[str, Any] = {} if cid == item.id else {"id": cid}
+        label = (shown or {}).get(item.id)
+        if label is not None:
+            update["label" if isinstance(item, AppTopic) else "name"] = label
+        out.append(item.model_copy(update=update) if update else item)
+    return out
+
+
 def _pooled(pool: dict[tuple[type, str], Any], items: list[_E]) -> list[_E]:
     """``items`` with each one replaced by the first equal entity the index already holds.
 
@@ -151,6 +250,8 @@ def build_kg_index(root: Path) -> KgEntityIndex:
     first-seen variant's, so the person card, its related people and the entity refs agree.
     """
     canonical = _canonical_person_ids(root)
+    others = _canonical_topic_org_ids()
+    shown_of = _shown_topic_org_labels()
     people = person_display(root)
     episodes: list[EpisodeEntities] = []
     person_to_eps: dict[str, list[int]] = defaultdict(list)
@@ -180,6 +281,10 @@ def build_kg_index(root: Path) -> KgEntityIndex:
                 else:
                     rewritten.append(p.model_copy(update={"id": cid, "name": shown}))
             persons = rewritten
+        written_topics = topics
+        if others or shown_of:
+            topics = _by_canonical(topics, others, shown_of)
+            orgs = _by_canonical(orgs, others, shown_of)
         persons, topics, orgs = _pooled(pool, persons), _pooled(pool, topics), _pooled(pool, orgs)
         episodes.append(EpisodeEntities(row=row, persons=persons, topics=topics, orgs=orgs))
         for p in persons:
@@ -194,6 +299,15 @@ def build_kg_index(root: Path) -> KgEntityIndex:
             topic_ref_by_norm.setdefault(
                 normalize_label(t.label), AppEntityRef(id=t.id, kind="topic", label=t.label)
             )
+        if written_topics is not topics:
+            # A merged topic shows one label, but each item's own spelling still finds it: the
+            # spelling is how that episode's reader knows it.
+            shown_topic = {t.id: t for t in topics}
+            for w in written_topics:
+                t = shown_topic[others.get(w.id, w.id)]
+                topic_ref_by_norm.setdefault(
+                    normalize_label(w.label), AppEntityRef(id=t.id, kind="topic", label=t.label)
+                )
         for o in orgs:
             org_to_eps[o.id].append(i)
             org_ref_by_norm.setdefault(
@@ -208,6 +322,8 @@ def build_kg_index(root: Path) -> KgEntityIndex:
         person_ref_by_norm=person_ref_by_norm,
         topic_ref_by_norm=topic_ref_by_norm,
         org_ref_by_norm=org_ref_by_norm,
+        canonical_of=others,
+        shown_of=shown_of,
     )
 
 

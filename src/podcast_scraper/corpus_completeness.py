@@ -16,6 +16,10 @@ HARD checks fail the gate (they come from deterministic stages that a full pipel
 produces); SOFT checks warn only (diarization is legitimately optional — bridge-only audio may be
 unavailable). The CLI (``corpus-completeness-check``) / ``make corpus-completeness-check`` turn a
 HARD failure into a non-zero exit so a deploy can gate on it.
+
+Served from rows (plan row 22) the corpus dir holds no GI, enrichments or theme files, so the walks
+do not run: :func:`check_corpus` is ``db check-corpus`` (whose ``present_`` checks state the same
+stages as rows) plus the index staleness, as the index is still a file built from the rows.
 """
 
 from __future__ import annotations
@@ -257,7 +261,31 @@ def format_report(report: CompletenessReport) -> str:
     return "\n".join(lines)
 
 
+def _check_rows(corpus_root: Path) -> Tuple[bool, str]:
+    """Served from rows: the index's staleness and every ``db check-corpus`` check."""
+    from podcast_scraper.db import corpus_checks
+
+    resolved = safe_resolve_directory(corpus_root)
+    index = assess_index_staleness(Path(resolved) if resolved is not None else Path(corpus_root))
+    results = corpus_checks.run_on_corpus_db(corpus_checks.CHECKS)
+    lines = [f"index: {index.reason()}"]
+    for r in results:
+        lines.append(
+            f"PASS {r.name}"
+            if r.passed
+            else f"FAIL {r.name}: {r.count} e.g. {', '.join(r.examples)}"
+        )
+    ok = index.ok and all(r.passed for r in results)
+    lines.append(f"VERDICT: {'PASS' if ok else 'FAIL'}")
+    return ok, "\n".join(lines)
+
+
 def check_corpus(corpus_root: Path) -> Tuple[bool, str]:
-    """Convenience: (ok, formatted_report). ``ok`` is the HARD-gate verdict."""
+    """Convenience: (ok, formatted_report). ``ok`` is the HARD-gate verdict. Served from rows it is
+    :func:`_check_rows`."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return _check_rows(corpus_root)
     report = assess_completeness(corpus_root)
     return report.ok, format_report(report)

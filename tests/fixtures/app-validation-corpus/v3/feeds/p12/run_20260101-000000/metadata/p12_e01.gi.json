@@ -1,24 +1,34 @@
 {
   "edges": [
     {
-      "from": "insight:5cc24d0bffa08f0c",
-      "to": "topic:drainage-design",
+      "from": "insight:153b076c1d1cf534",
+      "to": "topic:design-drainage",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-8dce4ec000757097",
-      "to": "insight:5cc24d0bffa08f0c",
+      "to": "insight:153b076c1d1cf534",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-8dce4ec000757097",
-      "to": "insight:9e6fb3b6d2b83f6d",
+      "to": "insight:99b1dde216db3ecb",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-8dce4ec000757097",
-      "to": "insight:d3e92fbac0f31905",
+      "to": "insight:c83e1452a70e3e60",
       "type": "HAS_INSIGHT"
+    },
+    {
+      "from": "episode:ep-8dce4ec000757097",
+      "to": "topic:building-trail",
+      "type": "MENTIONS"
+    },
+    {
+      "from": "episode:ep-8dce4ec000757097",
+      "to": "topic:erosion-soil",
+      "type": "MENTIONS"
     },
     {
       "from": "episode:ep-8dce4ec000757097",
@@ -26,28 +36,18 @@
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-8dce4ec000757097",
-      "to": "topic:soil-erosion",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-8dce4ec000757097",
-      "to": "topic:trail-building",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "insight:5cc24d0bffa08f0c",
+      "from": "insight:153b076c1d1cf534",
       "to": "person:camille-dubois",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:9e6fb3b6d2b83f6d",
-      "to": "person:camille-dubois",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:d3e92fbac0f31905",
+      "from": "insight:99b1dde216db3ecb",
       "to": "person:julien-mercier",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:c83e1452a70e3e60",
+      "to": "person:camille-dubois",
       "type": "MENTIONS_PERSON"
     },
     {
@@ -66,18 +66,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:5cc24d0bffa08f0c",
+      "from": "insight:153b076c1d1cf534",
       "to": "quote:622c49977b18a36f",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:9e6fb3b6d2b83f6d",
-      "to": "quote:a58a83663be4a55b",
+      "from": "insight:99b1dde216db3ecb",
+      "to": "quote:03a9247fad988477",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:d3e92fbac0f31905",
-      "to": "quote:03a9247fad988477",
+      "from": "insight:c83e1452a70e3e60",
+      "to": "quote:a58a83663be4a55b",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -96,14 +96,14 @@
       "type": "Episode"
     },
     {
-      "id": "topic:trail-building",
+      "id": "topic:building-trail",
       "properties": {
         "label": "trail building"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },
@@ -117,7 +117,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:5cc24d0bffa08f0c",
+      "id": "insight:153b076c1d1cf534",
       "properties": {
         "episode_id": "ep-8dce4ec000757097",
         "grounded": true,
@@ -131,7 +131,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:d3e92fbac0f31905",
+      "id": "insight:99b1dde216db3ecb",
       "properties": {
         "episode_id": "ep-8dce4ec000757097",
         "grounded": true,
@@ -145,7 +145,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:9e6fb3b6d2b83f6d",
+      "id": "insight:c83e1452a70e3e60",
       "properties": {
         "episode_id": "ep-8dce4ec000757097",
         "grounded": true,
@@ -171,11 +171,11 @@
         "char_end": 303,
         "char_start": 107,
         "episode_id": "ep-8dce4ec000757097",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:julien-mercier",
         "text": "Honestly, drainage is the most crucial design decision for any trail. We've seen this in teams that use the Alliance Cascadia. I've observed this pattern repeating itself in three different teams.",
         "timestamp_end_ms": 46722,
         "timestamp_start_ms": 33362,
-        "transcript_ref": "transcripts/p12_e01.txt",
+        "transcript_ref": "transcripts/p12_e01.adfree.txt",
         "translation": {
           "en_sha256": "43048b4692079acdd0b781500fa2dbe20971eb866772f1e2185e12189abd31cc",
           "model": "google/translategemma-12b-it",
@@ -195,11 +195,11 @@
         "char_end": 589,
         "char_start": 417,
         "episode_id": "ep-8dce4ec000757097",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:julien-mercier",
         "text": "Yes, listen \u2013 the most common mistake that beginner builders make is digging with too steep a slope. Once you understand that, the rest of the decisions become much easier.",
         "timestamp_end_ms": 63669,
         "timestamp_start_ms": 52040,
-        "transcript_ref": "transcripts/p12_e01.txt",
+        "transcript_ref": "transcripts/p12_e01.adfree.txt",
         "translation": {
           "en_sha256": "43048b4692079acdd0b781500fa2dbe20971eb866772f1e2185e12189abd31cc",
           "model": "google/translategemma-12b-it",
@@ -226,11 +226,11 @@
         "char_end": 3556,
         "char_start": 3421,
         "episode_id": "ep-8dce4ec000757097",
-        "speaker_id": "person:speaker-01",
+        "speaker_id": "person:camille-dubois",
         "text": "It's settled.\nOr:\nIt's a done deal.\nOr:\nThat's confirmed.\nOr:\nIt's arranged.\nOr:\nIt's agreed.\n(The best option depends on the context.)",
         "timestamp_end_ms": 242880,
         "timestamp_start_ms": 242016,
-        "transcript_ref": "transcripts/p12_e01.txt",
+        "transcript_ref": "transcripts/p12_e01.adfree.txt",
         "translation": {
           "en_sha256": "43048b4692079acdd0b781500fa2dbe20971eb866772f1e2185e12189abd31cc",
           "model": "google/translategemma-12b-it",
@@ -245,7 +245,7 @@
       "type": "Quote"
     },
     {
-      "id": "topic:drainage-design",
+      "id": "topic:design-drainage",
       "properties": {
         "label": "drainage design"
       },

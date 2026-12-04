@@ -18,7 +18,7 @@ pytestmark = pytest.mark.integration
 pytest.importorskip("lancedb")
 
 from podcast_scraper.upgrade.cli_handlers import parse_upgrade_argv, run_upgrade_cli  # noqa: E402
-from podcast_scraper.upgrade.registry import get_migrations  # noqa: E402
+from podcast_scraper.upgrade.runner import UpgradeRunner  # noqa: E402
 from podcast_scraper.upgrade.state import FilesystemStateStore  # noqa: E402
 from tests.integration.conftest import requires
 
@@ -86,8 +86,9 @@ def test_status_then_run_then_verify(tmp_path):
     store = FilesystemStateStore(corpus)
     # Derived from the registry, not a literal list: the invariant is "run --yes applies
     # EVERY registered migration", and a literal goes stale the moment one is added —
-    # which is exactly how m0007 turned this green test red on main.
-    registered = get_migrations()
+    # which is exactly how m0007 turned this green test red on main. A migration on rows runs
+    # only with --database, so the runner's own list is what a file run applies (0055 is one).
+    registered = UpgradeRunner(store).migrations
     assert store.applied_migration_ids() == {m.id for m in registered}
     assert store.current_version() == registered[-1].to_version
     assert (corpus / "search" / "lance_index").exists()
@@ -126,6 +127,6 @@ def test_no_faiss_index_is_clean_noop(tmp_path):
     # Derived from the registry, not hardcoded: this assertion is about "a full run lands on the
     # LAST migration's version", and every migration added since pinned it to a stale literal
     # instead (2.7.1 survived 0008 and 0009 being added).
-    expected_version = get_migrations()[-1].to_version
+    expected_version = UpgradeRunner(FilesystemStateStore(corpus)).migrations[-1].to_version
     assert FilesystemStateStore(corpus).current_version() == expected_version
     assert _run(corpus, "verify") == 0  # no-op verifies ok

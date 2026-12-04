@@ -422,6 +422,13 @@ def test_without_an_insight_stage_the_index_takes_no_gi_rows(tmp_path: Path) -> 
         )
         assert rows == []
         assert stage_hooks.insight_grounding(tmp_path, meta, {}) == ({}, {})
+        assert (
+            stage_hooks.index_rows_from_rows(
+                None, 1, scope_tag="t", episode_id="e", raw_feed_id="f", published=None
+            )
+            == []
+        )
+        assert stage_hooks.insight_grounding_from_rows(None, 1) == ({}, {})
         assert stage_hooks.index_source_paths(tmp_path, meta, {}) == []
         assert stage_hooks.enrich_edges(object(), None) is None
 
@@ -437,3 +444,60 @@ def test_index_rows_come_from_every_owner_built_in_first(tmp_path: Path) -> None
             tmp_path, tmp_path, {}, scope_tag="t", episode_id="e", raw_feed_id="f", published=None
         )
     assert [r[0] for r in rows] == ["builtin:1", "ext:1"]
+
+
+def test_index_rows_from_rows_come_from_every_owner_built_in_first() -> None:
+    seen: List[Tuple[Any, ...]] = []
+
+    def rows_of(tag: str) -> Any:
+        def hook(*args: Any, **kwargs: Any) -> Any:
+            seen.append((args, kwargs))
+            return [(f"{tag}:1", tag, {"doc_type": tag})]
+
+        return hook
+
+    ext = Extension(
+        name="x", pipeline_hooks=PipelineHooks(name="x", index_rows_from_rows=(rows_of("ext"),))
+    )
+    builtin = PipelineHooks(name="b", index_rows_from_rows=(rows_of("builtin"),))
+    with patch.object(builtin_stage_hooks, "BUILTIN", builtin), use_extensions([ext]):
+        rows = stage_hooks.index_rows_from_rows(
+            "conn", 7, scope_tag="t", episode_id="e", raw_feed_id="f", published="p"
+        )
+    assert [r[0] for r in rows] == ["builtin:1", "ext:1"]
+    expected = {"scope_tag": "t", "episode_id": "e", "raw_feed_id": "f", "published": "p"}
+    assert seen == [(("conn", 7), expected)] * 2
+
+
+def test_insight_grounding_from_rows_is_the_first_owner_that_sets_it() -> None:
+    first = PipelineHooks(name="a", insight_grounding_from_rows=lambda conn, item: ({"i": "q"}, {}))
+    second = PipelineHooks(
+        name="b", insight_grounding_from_rows=lambda conn, item: ({"j": "r"}, {})
+    )
+    skipped = PipelineHooks(name="c")
+    with (
+        patch.object(builtin_stage_hooks, "BUILTIN", skipped),
+        use_extensions([Extension(name="a", pipeline_hooks=first)]),
+    ):
+        assert stage_hooks.insight_grounding_from_rows("conn", 1) == ({"i": "q"}, {})
+    with (
+        patch.object(builtin_stage_hooks, "BUILTIN", first),
+        use_extensions([Extension(name="b", pipeline_hooks=second)]),
+    ):
+        assert stage_hooks.insight_grounding_from_rows("conn", 1) == ({"i": "q"}, {})
+
+
+def test_corpus_indexed_runs_the_projections_build_after_every_hook(tmp_path: Path) -> None:
+    """Last, so the projections count the grouping build an extension's hook just published."""
+    calls: List[str] = []
+
+    def hook(who: str) -> PipelineHooks:
+        return PipelineHooks(name=who, corpus_indexed=(lambda root: calls.append(who),))
+
+    with (
+        patch.object(builtin_stage_hooks, "BUILTIN", hook("builtin")),
+        use_extensions([Extension(name="common", pipeline_hooks=hook("common"))]),
+        patch("podcast_scraper.db.projections.after_batch", lambda: calls.append("projections")),
+    ):
+        stage_hooks.corpus_indexed(tmp_path)
+    assert calls == ["builtin", "common", "projections"]

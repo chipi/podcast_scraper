@@ -34,6 +34,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+
+def as_utc(value: datetime) -> datetime:
+    """``utils.utc.as_utc``, kept here: the hook loads this file by path on the system Python, so
+    it imports the standard library only (``scripts/hooks/corpus_change_gate_hook.py``)."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 CONFIG_PATH = Path("config") / "corpus_change_gate.json"
 TODO = "_TODO_"
 #: Steps whose sections must be done before any content code is written (method §4).
@@ -166,8 +175,8 @@ def _measured_at(rec: Record) -> Optional[datetime]:
         return None
     raw = json.loads(gate.read_text(encoding="utf-8")).get("measured_at")
     if raw:
-        return datetime.fromisoformat(str(raw).replace("Z", "+00:00")).replace(tzinfo=None)
-    return datetime.fromtimestamp(gate.stat().st_mtime, timezone.utc).replace(tzinfo=None)
+        return as_utc(datetime.fromisoformat(str(raw).replace("Z", "+00:00")))
+    return datetime.fromtimestamp(gate.stat().st_mtime, timezone.utc)
 
 
 def _revision_problems(rec: Record) -> List[str]:
@@ -181,7 +190,7 @@ def _revision_problems(rec: Record) -> List[str]:
     out = []
     for step, what in (("4", "prediction"), ("5", "acceptance (by the reviewer)")):
         stamps = [
-            datetime.fromisoformat(m.replace(" ", "T"))
+            as_utc(datetime.fromisoformat(m.replace(" ", "T")))
             for m in _DATED_AT.findall(rec.sections.get(step, ""))
         ]
         if not stamps or max(stamps) <= measured:

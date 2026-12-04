@@ -1,24 +1,29 @@
 {
   "edges": [
     {
-      "from": "insight:7c6a6d43bdeed31f",
+      "from": "insight:bc8eb806e03101ee",
+      "to": "topic:cas-edge",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:c28f96accecafe2a",
       "to": "topic:code-switching",
       "type": "ABOUT"
     },
     {
-      "from": "insight:ae4361058ac53839",
-      "to": "topic:edge-cases",
-      "type": "ABOUT"
-    },
-    {
       "from": "episode:ep-26eaa57651247221",
-      "to": "insight:7c6a6d43bdeed31f",
+      "to": "insight:bc8eb806e03101ee",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-26eaa57651247221",
-      "to": "insight:ae4361058ac53839",
+      "to": "insight:c28f96accecafe2a",
       "type": "HAS_INSIGHT"
+    },
+    {
+      "from": "episode:ep-26eaa57651247221",
+      "to": "topic:cas-edge",
+      "type": "MENTIONS"
     },
     {
       "from": "episode:ep-26eaa57651247221",
@@ -26,17 +31,12 @@
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-26eaa57651247221",
-      "to": "topic:edge-cases",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "insight:7c6a6d43bdeed31f",
+      "from": "insight:bc8eb806e03101ee",
       "to": "person:maya",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:ae4361058ac53839",
+      "from": "insight:c28f96accecafe2a",
       "to": "person:maya",
       "type": "MENTIONS_PERSON"
     },
@@ -51,13 +51,13 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:7c6a6d43bdeed31f",
-      "to": "quote:5a9449c867744134",
+      "from": "insight:bc8eb806e03101ee",
+      "to": "quote:f28857394d30accd",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:ae4361058ac53839",
-      "to": "quote:f28857394d30accd",
+      "from": "insight:c28f96accecafe2a",
+      "to": "quote:5a9449c867744134",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -76,7 +76,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:edge-cases",
+      "id": "topic:cas-edge",
       "properties": {
         "label": "edge cases"
       },
@@ -90,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:ae4361058ac53839",
+      "id": "insight:bc8eb806e03101ee",
       "properties": {
         "episode_id": "ep-26eaa57651247221",
         "grounded": true,
@@ -104,7 +104,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:7c6a6d43bdeed31f",
+      "id": "insight:c28f96accecafe2a",
       "properties": {
         "episode_id": "ep-26eaa57651247221",
         "grounded": true,
@@ -130,7 +130,7 @@
         "char_end": 82,
         "char_start": 6,
         "episode_id": "ep-26eaa57651247221",
-        "speaker_id": "person:speaker-01",
+        "speaker_id": "person:maya",
         "text": "This is an edge-case fixture used for parser and processor robustness tests.",
         "timestamp_end_ms": 5101,
         "timestamp_start_ms": 0,
@@ -144,7 +144,7 @@
         "char_end": 179,
         "char_start": 122,
         "episode_id": "ep-26eaa57651247221",
-        "speaker_id": "person:speaker-01",
+        "speaker_id": "person:maya",
         "text": "A bit of code-switching to test transcription robustness.",
         "timestamp_end_ms": 13346,
         "timestamp_start_ms": 9278,

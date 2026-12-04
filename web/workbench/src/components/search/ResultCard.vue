@@ -71,8 +71,13 @@ const detailEntity = computed((): { id: string; kind: 'person' | 'topic' } | nul
 function focusDetailEntity(): void {
   const e = detailEntity.value
   if (!e) return
-  if (e.kind === 'topic') subject.focusTopic(e.id)
-  else subject.focusPerson(e.id)
+  if (e.kind === 'topic') {
+    // A kg_topic row's text is the topic's label; any other row's text is its passage.
+    const label = docType.value === 'kg_topic' ? props.hit.text?.trim() : ''
+    subject.focusTopic(e.id, label ? { uiTitle: label } : undefined)
+  } else {
+    subject.focusPerson(e.id)
+  }
   void ensureDefaultCorpusGraphIfNeeded()
 }
 

@@ -20,18 +20,17 @@ from pathlib import Path
 from typing import Any, Literal, Mapping, Sequence
 
 from podcast_scraper import perf_cache, read_hooks
-from podcast_scraper.search.groupings import (
+from podcast_scraper.search.groupings import STORYLINES_REL, TOPIC_CLUSTERS_FILENAME
+from podcast_scraper.search.groupings_served import (
     storyline_anchors,
     storyline_lifecycle,
     storyline_map_by_topic,
     storyline_member_lift,
     storyline_siblings_by_topic,
-    STORYLINES_REL,
     theme_map_by_topic,
     theme_siblings_by_topic,
     top_storylines_by_member_count,
     top_themes_by_member_count,
-    TOPIC_CLUSTERS_FILENAME,
 )
 from podcast_scraper.server.app_umbrellas import umbrella_tokens
 from podcast_scraper.server.catalog_cache import cached_catalog
@@ -222,17 +221,27 @@ def _person_episodes(
     ]
 
 
+def _canonical_entity_id(root: Path, entity_id: str) -> str:
+    """A topic's or org's canonical id (the id the KG index holds its episodes under), or the id
+    itself from files or where it is its own canonical."""
+    return get_kg_index(root).canonical_of.get(entity_id, entity_id)
+
+
 def _topic_episodes(
     root: Path, topic_id: str, rows: Sequence[CatalogEpisodeRow] | None
 ) -> _MatchedEpisodes:
     """Episodes about ``topic_id``, in catalog order (index fast-path, or a ``rows`` scan)."""
+    index = get_kg_index(root)
     if rows is None:
-        return [(e.row, e.persons, e.topics) for e in get_kg_index(root).topic_episodes(topic_id)]
-    return [
-        (row, persons, topics)
-        for row, persons, _orgs, topics in iter_kg_entities(root, rows)
-        if any(t.id == topic_id for t in topics)
-    ]
+        return [(e.row, e.persons, e.topics) for e in index.topic_episodes(topic_id)]
+    # The same canonical ids the index holds, so a written id and its canonical agree here too.
+    wanted = index.canonical_of.get(topic_id, topic_id)
+    found = []
+    for row, persons, _orgs, topics in iter_kg_entities(root, rows):
+        topics = index.canonicalize(topics)
+        if any(t.id == wanted for t in topics):
+            found.append((row, persons, topics))
+    return found
 
 
 def _org_episodes(
@@ -243,15 +252,16 @@ def _org_episodes(
     Unlike the person/topic helpers, this carries ORGS through too, because the org card's
     co-occurrence lists both the people and the other orgs mentioned alongside it.
     """
+    index = get_kg_index(root)
     if rows is None:
-        return [
-            (e.row, e.persons, e.orgs, e.topics) for e in get_kg_index(root).org_episodes(org_id)
-        ]
-    return [
-        (row, persons, orgs, topics)
-        for row, persons, orgs, topics in iter_kg_entities(root, rows)
-        if any(o.id == org_id for o in orgs)
-    ]
+        return [(e.row, e.persons, e.orgs, e.topics) for e in index.org_episodes(org_id)]
+    wanted = index.canonical_of.get(org_id, org_id)
+    found = []
+    for row, persons, orgs, topics in iter_kg_entities(root, rows):
+        orgs = index.canonicalize(orgs)
+        if any(o.id == wanted for o in orgs):
+            found.append((row, persons, orgs, index.canonicalize(topics)))
+    return found
 
 
 # How many storylines the entity resolver indexes. The artifact is small (a corpus has tens of
@@ -324,7 +334,15 @@ def _artifact_mtime(root: Path, rel: str) -> float:
     They used to be ``lru_cache``d on the corpus root ALONE, so a re-enrichment that rewrote the
     storyline or theme artifact left entity search resolving against the old clusters until the
     process restarted (2026-10-09). The payload loaders already token on these same mtimes.
+    Served from rows the files are absent (a constant 0.0), so the token is the catalog's, which a
+    groupings publish bumps (``corpus_revision``).
     """
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        from podcast_scraper.server import catalog_cache
+
+        return catalog_cache.catalog_token()
     try:
         # callers pass a validated corpus root; `rel` is a module constant.
         # codeql[py/path-injection] -- validated corpus root + constant relative path (Type 1).
@@ -350,7 +368,7 @@ def _theme_ref_by_norm_at(root: Path, _token: float) -> Mapping[str, AppEntityRe
     typed verbatim returned nothing.
 
     LAST in the precedence chain, deliberately. A label can name both a topic and a theme
-    (`risk management` is `topic:risk-management` AND `tc:risk-management` in the v3 fixture),
+    (`risk management` is `topic:management-risk` AND `tc:risk-management` in the v3 fixture),
     and putting themes ahead of topics would silently change where every such query lands today.
     Going last makes this purely additive: a theme resolves only when nothing narrower claims the
     label. The cost is that an ambiguous label still opens the topic — the narrower thing wins —
@@ -726,6 +744,7 @@ def _build_cluster_card(
     labels: dict[str, str] = {}
 
     for tid in member_ids:
+        tid = _canonical_entity_id(root, tid)
         for row, persons, topics in _topic_episodes(root, tid, rows):
             match = next((t for t in topics if t.id == tid), None)
             if match is None:
@@ -986,6 +1005,7 @@ def build_topic_card(
     people_by_id: dict[str, AppEntity] = {}
     person_counts: Counter[str] = Counter()
 
+    topic_id = _canonical_entity_id(root, topic_id)
     for row, persons, topics in _topic_episodes(root, topic_id, rows):
         match = next((t for t in topics if t.id == topic_id), None)
         if match is None:
@@ -1044,7 +1064,7 @@ def _cluster_member_topic_ids(
     ``kind`` is REQUIRED, not sniffed from the id prefix, because the ids are not sufficient to
     disambiguate: ``/storyline/:id`` routes by ANCHOR TOPIC, so the storyline route legitimately
     passes a bare ``topic:`` id — and that same topic is usually a member of a theme as well.
-    Trying the theme map first resolved ``topic:risk-management`` to the THEME "Show Themes" and
+    Trying the theme map first resolved ``topic:management-risk`` to the THEME "Show Themes" and
     served a storyline page the wrong grouping's speakers.
 
     The member-topic second form is kept for storylines for the same reason
@@ -1080,6 +1100,9 @@ def build_cluster_perspectives(
     kind: Literal["theme", "storyline"],
     *,
     mine_slugs: set[str] | None = None,
+    speakers_offset: int = 0,
+    speakers_limit: int | None = None,
+    insights_per_speaker: int | None = None,
 ) -> AppTopicPerspectivesResponse | None:
     """What is SAID across a grouping — its members' insights, grouped by speaker.
 
@@ -1095,6 +1118,8 @@ def build_cluster_perspectives(
     into a 404 and the client renders as absence. That is the honest outcome for a grouping whose
     members are abstract labels nobody says aloud, and it is common enough to be the normal case
     rather than an error.
+
+    One page of the speakers, as :func:`build_topic_perspectives` pages them.
     """
     label, members = _cluster_member_topic_ids(root, cluster_id, kind)
     if not members:
@@ -1107,10 +1132,16 @@ def build_cluster_perspectives(
             if r.episode_id and slug_for_row(r) in mine_slugs
         }
     slug_by_episode = {r.episode_id: slug_for_row(r) for r in cached_catalog(root) if r.episode_id}
-    groups = read_hooks.topic_perspectives(
-        root, members, keep_episode_ids=keep, slug_by_episode=slug_by_episode
+    page = read_hooks.topic_perspectives(
+        root,
+        members,
+        keep_episode_ids=keep,
+        slug_by_episode=slug_by_episode,
+        speakers_offset=speakers_offset,
+        speakers_limit=speakers_limit,
+        insights_per_speaker=insights_per_speaker,
     )
-    if not groups:
+    if not page["perspective_count"]:
         return None
     photos = hosted_photo_urls(root)
     perspectives = [
@@ -1122,7 +1153,7 @@ def build_cluster_perspectives(
             episode_count=int(g["episode_count"]),
             insights=g["insights"],
         )
-        for g in groups
+        for g in page["perspectives"]
     ]
     # `topic_id` / `topic_label` carry the CLUSTER here. The response shape is shared with the topic
     # page on purpose — the client renders one component for all three surfaces, and inventing a
@@ -1130,7 +1161,7 @@ def build_cluster_perspectives(
     return AppTopicPerspectivesResponse(
         topic_id=cluster_id,
         topic_label=label or cluster_id.split(":", 1)[-1],
-        perspective_count=len(perspectives),
+        perspective_count=int(page["perspective_count"]),
         perspectives=perspectives,
     )
 
@@ -1209,6 +1240,7 @@ def build_org_card(
     org_counts: Counter[str] = Counter()
     topic_counts: Counter[str] = Counter()
 
+    org_id = _canonical_entity_id(root, org_id)
     for row, persons, orgs, topics in _org_episodes(root, org_id, rows):
         match = next((o for o in orgs if o.id == org_id), None)
         if match is None:
@@ -1251,13 +1283,22 @@ def build_org_card(
 
 
 def build_topic_perspectives(
-    root: Path, topic_id: str, *, mine_slugs: set[str] | None = None
+    root: Path,
+    topic_id: str,
+    *,
+    mine_slugs: set[str] | None = None,
+    speakers_offset: int = 0,
+    speakers_limit: int | None = None,
+    insights_per_speaker: int | None = None,
 ) -> AppTopicPerspectivesResponse | None:
     """Group a topic's grounded insights by speaker — one take per speaker (#1146).
 
     ``mine_slugs`` (scope=mine, #1149) restricts to episodes in the user's heard∪captured
     set; an empty set yields no perspectives (honest-empty). Returns ``None`` when the topic
-    has no speaker-attributable insight in the (scoped) GI.
+    has no speaker-attributable insight in the (scoped) GI. One page of the speakers:
+    ``speakers_limit`` from ``speakers_offset``, each with its first ``insights_per_speaker``
+    insights; ``perspective_count`` and each ``insight_count`` stay the totals (database's
+    review R1: only the page is read whole).
     """
     keep: set[str] | None = None
     if mine_slugs is not None:
@@ -1265,12 +1306,55 @@ def build_topic_perspectives(
         keep = {r.episode_id for r in rows if r.episode_id and slug_for_row(r) in mine_slugs}
     # episode id -> slug, so each perspective insight can carry a jump-to-moment link (#2032).
     slug_by_episode = {r.episode_id: slug_for_row(r) for r in cached_catalog(root) if r.episode_id}
-    groups = read_hooks.topic_perspectives(
-        root, [topic_id], keep_episode_ids=keep, slug_by_episode=slug_by_episode
+    page = read_hooks.topic_perspectives(
+        root,
+        [topic_id],
+        keep_episode_ids=keep,
+        slug_by_episode=slug_by_episode,
+        speakers_offset=speakers_offset,
+        speakers_limit=speakers_limit,
+        insights_per_speaker=insights_per_speaker,
     )
-    if not groups:
+    if not page["perspective_count"]:
         return None
-    photos = hosted_photo_urls(root)
+    return _topic_perspectives_response(topic_id, page, hosted_photo_urls(root))
+
+
+def build_topics_perspectives(
+    root: Path,
+    topic_ids: Sequence[str],
+    *,
+    mine_slugs: set[str] | None = None,
+    speakers_offset: int = 0,
+    speakers_limit: int | None = None,
+    insights_per_speaker: int | None = None,
+) -> dict[str, AppTopicPerspectivesResponse | None]:
+    """Per topic id, :func:`build_topic_perspectives` of that topic, the topics read together
+    (database's review R10: a follows list of many topics is one read, not one per topic)."""
+    rows = cached_catalog(root)
+    keep: set[str] | None = None
+    if mine_slugs is not None:
+        keep = {r.episode_id for r in rows if r.episode_id and slug_for_row(r) in mine_slugs}
+    slug_by_episode = {r.episode_id: slug_for_row(r) for r in rows if r.episode_id}
+    pages = read_hooks.topics_perspectives_each(
+        root,
+        list(dict.fromkeys(topic_ids)),
+        keep_episode_ids=keep,
+        slug_by_episode=slug_by_episode,
+        speakers_offset=speakers_offset,
+        speakers_limit=speakers_limit,
+        insights_per_speaker=insights_per_speaker,
+    )
+    photos = hosted_photo_urls(root) if any(p["perspective_count"] for p in pages.values()) else {}
+    return {
+        t: _topic_perspectives_response(t, page, photos) if page["perspective_count"] else None
+        for t, page in pages.items()
+    }
+
+
+def _topic_perspectives_response(
+    topic_id: str, page: dict[str, Any], photos: dict[str, str]
+) -> AppTopicPerspectivesResponse:
     perspectives = [
         AppTopicPerspective(
             person_id=str(g["person_id"]),
@@ -1280,11 +1364,11 @@ def build_topic_perspectives(
             episode_count=int(g["episode_count"]),
             insights=g["insights"],
         )
-        for g in groups
+        for g in page["perspectives"]
     ]
     return AppTopicPerspectivesResponse(
         topic_id=topic_id,
         topic_label=topic_id.split(":", 1)[-1],
-        perspective_count=len(perspectives),
+        perspective_count=int(page["perspective_count"]),
         perspectives=perspectives,
     )

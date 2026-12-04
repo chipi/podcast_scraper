@@ -17,7 +17,7 @@
     },
     {
       "from": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
-      "to": "topic:welcome-back-to",
+      "to": "topic:back-welcome",
       "type": "RELATES_TO"
     }
   ],
@@ -60,7 +60,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:welcome-back-to",
+      "id": "topic:back-welcome",
       "properties": {
         "label": "welcome back to"
       },

@@ -59,7 +59,7 @@ _PARAMS: Dict[str, str] = {
     "feed_id": "p01",
     "podcast": "p01",
     "episode": "ep-db8f44d2e07a22bd",
-    "insight": "insight:bf9b3bf4a21ee6f8",
+    "insight": "insight:242fc362f7d9d309",
     "metadata_relpath": f"{_RUN}/metadata/p01_e01.metadata.json",
     "relpath": f"{_RUN}/transcripts/p01_e01.txt",
     "enricher_id": "insight_sentiment",

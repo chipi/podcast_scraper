@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from podcast_scraper import config
-from podcast_scraper.search import indexer, two_tier_indexer
+from podcast_scraper.search import indexer, two_tier_indexer, two_tier_rows
 
 pytestmark = pytest.mark.unit
 
@@ -29,7 +29,7 @@ def _stub_build(monkeypatch, seen: dict) -> None:
         seen["sidecar_at_build"] = two_tier_indexer._fingerprints_path(lance).exists()
         return two_tier_indexer.TwoTierIndexStats(episodes=0, segments=0, insights=0)
 
-    monkeypatch.setattr(two_tier_indexer, "build_two_tier_index", _fake)
+    monkeypatch.setattr(two_tier_rows, "build_index_from_corpus_rows", _fake)
 
 
 def test_rebuild_removes_the_fingerprint_sidecar(tmp_path, monkeypatch) -> None:

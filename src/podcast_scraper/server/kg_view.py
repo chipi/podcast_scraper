@@ -14,7 +14,7 @@ from podcast_scraper.graph_id_utils import (
     is_scoped_placeholder_person_id,
 )
 from podcast_scraper.identity.bare_name_scope import is_scoped_person_id
-from podcast_scraper.kg.filters import is_filler_topic
+from podcast_scraper.kg.filters import is_filler_topic, topic_evidence_slug
 from podcast_scraper.server.schemas import AppEntity, AppTopic
 
 
@@ -110,7 +110,7 @@ def entities_from_kg(
             # chokepoint: filtering one and not the other produced a chip a listener could tap
             # whose entity card was guaranteed empty, since the card's signals come from the
             # already-filtered artifacts.
-            if is_filler_topic(topic_label, node_id):
+            if is_filler_topic(topic_label, topic_evidence_slug(node)):
                 continue
             topics.setdefault(node_id, AppTopic(id=node_id, label=topic_label))
             continue

@@ -1,71 +1,75 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "topic:journalism",
+      "from": "topic:journalism",
+      "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "topic:newsroom-operations",
+      "from": "topic:newsroom-operation",
+      "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "topic:public-radio",
+      "from": "topic:public-radio",
+      "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-b3570c1ceb5eca41",
-      "target": "topic:deadline-pressure",
+      "from": "topic:deadline-pressure",
+      "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-b3570c1ceb5eca41",
-      "target": "topic:iteration-practice",
+      "from": "topic:iteration-practice",
+      "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-b3570c1ceb5eca41",
-      "target": "topic:newsroom-reliability",
+      "from": "topic:newsroom-reliability",
+      "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-b3570c1ceb5eca41",
-      "target": "topic:reliability-system",
+      "from": "topic:reliability-system",
+      "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-b3570c1ceb5eca41",
-      "target": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-b3570c1ceb5eca41",
-      "target": "topic:trust-as-asset",
+      "from": "topic:as-asset-trust",
+      "to": "episode:ep-b3570c1ceb5eca41",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-b3570c1ceb5eca41",
   "extraction": {
+    "document_ref": "transcripts/p08_e03.txt",
     "extracted_at": "2025-09-02T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p08_e03.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-b3570c1ceb5eca41",
   "nodes": [
     {
       "id": "episode:ep-b3570c1ceb5eca41",
       "properties": {
-        "podcast_id": "p08",
-        "publish_date": "2025-09-02T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p08",
+        "published_at": "2025-09-02T00:00:00",
+        "source_id": "podcast:p08",
         "title": "The Desk That Never Sleeps"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:journalism",
@@ -76,7 +80,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:newsroom-operations",
+      "id": "topic:newsroom-operation",
       "properties": {
         "label": "newsroom operations",
         "slug": "newsroom-operations"
@@ -103,7 +107,7 @@
       "id": "topic:deadline-pressure",
       "properties": {
         "label": "deadline pressure",
-        "topic_source": "extracted"
+        "slug": "deadline-pressure"
       },
       "type": "Topic"
     },
@@ -111,7 +115,7 @@
       "id": "topic:iteration-practice",
       "properties": {
         "label": "iteration practice",
-        "topic_source": "extracted"
+        "slug": "iteration-practice"
       },
       "type": "Topic"
     },
@@ -119,7 +123,7 @@
       "id": "topic:newsroom-reliability",
       "properties": {
         "label": "newsroom reliability",
-        "topic_source": "extracted"
+        "slug": "newsroom-reliability"
       },
       "type": "Topic"
     },
@@ -127,26 +131,26 @@
       "id": "topic:reliability-system",
       "properties": {
         "label": "reliability system",
-        "topic_source": "extracted"
+        "slug": "reliability-system"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
-        "topic_source": "extracted"
+        "label": "second-order effects",
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:trust-as-asset",
+      "id": "topic:as-asset-trust",
       "properties": {
         "label": "trust as asset",
-        "topic_source": "extracted"
+        "slug": "trust-as-asset"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

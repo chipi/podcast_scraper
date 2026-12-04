@@ -70,7 +70,7 @@ def test_utime_failure_is_non_fatal(tmp_path, monkeypatch, caplog):
     corpus = tmp_path / "corpus"
     (corpus / "metadata").mkdir(parents=True)
     meta = corpus / "metadata" / "ep1.metadata.json"
-    monkeypatch.setattr(tti, "discover_metadata_files", lambda root: [meta])
+    monkeypatch.setattr(tti, "discover_metadata_files", lambda root, **_k: [meta])
     monkeypatch.setattr(tti, "_load_metadata_file", lambda p: {"episode": {"episode_id": "ep1"}})
     monkeypatch.setattr(tti, "episode_root_from_metadata_path", lambda p: corpus)
     monkeypatch.setattr(

@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
+from collections import OrderedDict
 from pathlib import Path
-from typing import Any, cast, Dict, List, Optional, Sequence, TYPE_CHECKING
+from typing import Any, cast, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 import yaml
 
@@ -37,6 +39,45 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 logger = logging.getLogger(__name__)
 
 _DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+
+#: Query vectors by (model, provider, endpoint, text), the most recent kept. Player's search page
+#: runs one search per category with the same query, and each embedded it again: 19-27 ms a call
+#: under the GIL, 20-35% of a page (database, 2026-12-03).
+_QUERY_VECTORS: "OrderedDict[Tuple[str, str, str, str], Tuple[float, ...]]" = OrderedDict()
+_QUERY_VECTORS_KEPT = 64
+_QUERY_VECTORS_LOCK = threading.Lock()
+
+
+def clear_query_vectors() -> None:
+    """Drop the kept query vectors (tests: an ``encode`` stub's vectors are its test's alone)."""
+    with _QUERY_VECTORS_LOCK:
+        _QUERY_VECTORS.clear()
+
+
+def _query_vector(query: str, model_id: str) -> Any:
+    """The query's embedding in *model_id*'s space, embedded once per text while kept. Only a
+    non-empty list of floats is kept, so a failed or malformed embed is retried."""
+    cfg = _config.Config()
+    key = (model_id, str(cfg.vector_embedding_provider), str(cfg.vector_embedding_endpoint), query)
+    with _QUERY_VECTORS_LOCK:
+        kept = _QUERY_VECTORS.get(key)
+        if kept is not None:
+            _QUERY_VECTORS.move_to_end(key)
+            return list(kept)
+    qvec = embedding_loader.encode(
+        query,
+        model_id,
+        return_numpy=False,
+        allow_download=False,
+        remote_endpoint=cfg.vector_embedding_endpoint,
+        provider=cfg.vector_embedding_provider,
+    )
+    if isinstance(qvec, list) and qvec and all(isinstance(x, float) for x in qvec):
+        with _QUERY_VECTORS_LOCK:
+            _QUERY_VECTORS[key] = tuple(cast(List[float], qvec))
+            while len(_QUERY_VECTORS) > _QUERY_VECTORS_KEPT:
+                _QUERY_VECTORS.popitem(last=False)
+    return qvec
 
 
 def _search_config_path() -> Optional[Path]:
@@ -75,9 +116,52 @@ def _serving_router() -> "Optional[QueryRouter]":
     return get_query_router(str(cfg.get("mode") or "rules"), model_path=cfg.get("model_path"))
 
 
+#: Where the LanceDB index lives, an absolute path; unset, beside the corpus. Read only here (plan
+#: row 14): the corpus served from rows has no corpus dir to hold it.
+SEARCH_INDEX_DIR_ENV = "PODCAST_SEARCH_INDEX_DIR"
+#: The index directory's name under a search dir: the corpus's, or an explicit
+#: ``--vector-index-path``.
+LANCE_INDEX_NAME = "lance_index"
+
+
 def lance_index_dir(output_dir: Path) -> Path:
-    """Per-corpus LanceDB index location (co-located with the corpus, #858/#862)."""
-    return Path(output_dir) / "search" / "lance_index"
+    """The LanceDB index: :data:`SEARCH_INDEX_DIR_ENV` when set, else co-located with the corpus
+    (``<corpus>/search/lance_index``, #858/#862). Every reader and writer of the index finds it
+    here. A relative setting is refused: it would name another place from each process's cwd."""
+    placed = os.environ.get(SEARCH_INDEX_DIR_ENV, "").strip()
+    if placed:
+        path = Path(placed).expanduser()
+        if not path.is_absolute():
+            raise ValueError(f"{SEARCH_INDEX_DIR_ENV} must be an absolute path, got {placed!r}")
+        return path
+    return Path(output_dir) / "search" / LANCE_INDEX_NAME
+
+
+def _searchable_index_dir(output_dir: Path) -> Optional[Path]:
+    """The index to search, or None when it is not a directory. Placed by
+    :data:`SEARCH_INDEX_DIR_ENV`, it is the operator's configuration, not request input, and the
+    corpus dir need not exist (served from rows). Beside the corpus, the request's corpus path goes
+    through the py/path-injection sanitizer chain (CodeQL Type 1, docs/ci/CODEQL_DISMISSALS.md;
+    mirrors jobs_log_path): resolve the corpus dir, confine the CONSTANT index subpath under it,
+    then pragma the sink. The corpus path is sanitized cross-function at the route, which CodeQL
+    cannot model."""
+    if os.environ.get(SEARCH_INDEX_DIR_ENV, "").strip():
+        placed = lance_index_dir(output_dir)
+        return placed if placed.is_dir() else None
+    root_res = safe_resolve_directory(Path(output_dir))
+    if root_res is None:
+        return None
+    root_s = os.path.normpath(str(root_res))
+    verified = safe_relpath_under_corpus_root(root_res, f"search/{LANCE_INDEX_NAME}")
+    if not verified:
+        return None
+    index_dir_str = normpath_if_under_root(os.path.normpath(verified), root_s)
+    if not index_dir_str:
+        return None
+    # codeql[py/path-injection] -- index_dir_str via normpath_if_under_root (Type 1).
+    if not os.path.isdir(index_dir_str):
+        return None
+    return Path(index_dir_str)
 
 
 _AUX_DOC_TYPES = frozenset({"kg_entity", "kg_topic", "storyline", "quote", "summary"})
@@ -205,24 +289,9 @@ def hybrid_candidates(
     ``no_index`` (FAISS was retired, #995; there is no fallback). An empty list means the
     index was searched and genuinely had no hits.
     """
-    # py/path-injection sanitizer chain (CodeQL Type 1, docs/ci/CODEQL_DISMISSALS.md;
-    # mirrors jobs_log_path): resolve the corpus dir, confine the CONSTANT index subpath
-    # under it, then pragma the sink. The corpus path is sanitized cross-function at the
-    # route, which CodeQL cannot model.
-    root_res = safe_resolve_directory(Path(output_dir))
-    if root_res is None:
+    index_dir = _searchable_index_dir(output_dir)
+    if index_dir is None:
         return None
-    root_s = os.path.normpath(str(root_res))
-    verified = safe_relpath_under_corpus_root(root_res, "search/lance_index")
-    if not verified:
-        return None
-    index_dir_str = normpath_if_under_root(os.path.normpath(verified), root_s)
-    if not index_dir_str:
-        return None
-    # codeql[py/path-injection] -- index_dir_str via normpath_if_under_root (Type 1).
-    if not os.path.isdir(index_dir_str):
-        return None
-    index_dir = Path(index_dir_str)
 
     # Self-healing schema guard: an index built before a schema bump lacks columns the
     # read path expects (e.g. publish_date → date filters silently drop every hit), so
@@ -266,15 +335,7 @@ def hybrid_candidates(
         else str(meta.get("embedding_model") or _DEFAULT_MODEL)
     )
     try:
-        _cfg = _config.Config()
-        qvec = embedding_loader.encode(
-            query,
-            model_id,
-            return_numpy=False,
-            allow_download=False,
-            remote_endpoint=_cfg.vector_embedding_endpoint,
-            provider=_cfg.vector_embedding_provider,
-        )
+        qvec = _query_vector(query, model_id)
     except Exception as exc:  # noqa: BLE001 - any embed failure → embed_failed (not no_index)
         logger.warning("hybrid_search embed failed (%s); reporting embed_failed", exc)
         raise QueryEmbeddingError(str(exc)) from exc

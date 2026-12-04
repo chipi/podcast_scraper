@@ -28,6 +28,7 @@ import { buildLibrarySearchHandoffQuery } from '../../utils/corpusSearchHandoff'
 import { digestRowFeedLabelWithCatalog } from '../../utils/digestRowDisplay'
 import { feedNameHoverWithCatalogLookup } from '../../utils/feedHoverTitle'
 import { formatDurationSeconds } from '../../utils/formatDuration'
+import { formatDateTimeForDisplay, formatPublishDayForDisplay } from '../../utils/formatting'
 import { normalizeFeedIdForViewer } from '../../utils/feedId'
 import {
   SEARCH_RESULT_COPY_TITLE_CHIP_CLASS,
@@ -178,7 +179,10 @@ const detailDiagnosticsEntries = computed(() => {
       rows.push({ label: 'Total vectors', value: String(st.total_vectors) })
       rows.push({ label: 'Embedding model', value: st.embedding_model || '—' })
       rows.push({ label: 'Embedding dim', value: String(st.embedding_dim) })
-      rows.push({ label: 'Index last updated', value: st.last_updated || '—' })
+      rows.push({
+        label: 'Index last updated',
+        value: st.last_updated ? formatDateTimeForDisplay(st.last_updated) : '—',
+      })
     }
   } else {
     rows.push({
@@ -709,7 +713,7 @@ watch(
                       "
                       class="inline-flex w-full min-w-0 flex-wrap items-baseline gap-x-1.5 text-left text-[10px] tabular-nums leading-tight text-muted"
                     >
-                      <span v-if="detail.publish_date">{{ detail.publish_date }}</span>
+                      <span v-if="detail.publish_date">{{ formatPublishDayForDisplay(detail.published_at, detail.publish_date) }}</span>
                       <span v-if="detail.episode_number != null">E{{ detail.episode_number }}</span>
                       <span v-if="formatDurationSeconds(detail.duration_seconds)">{{
                         formatDurationSeconds(detail.duration_seconds)

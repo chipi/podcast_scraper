@@ -38,6 +38,30 @@ no fallback).
 - **Build the index:**
   - Build the two-tier index (populates insight↔segment links + compounds):
     `make index-two-tier CORPUS_DIR=<corpus>` (runs `python -m podcast_scraper.cli index-two-tier`).
+    The build reads the corpus **database** rows, not the corpus files
+    (`search/two_tier_rows.py`), and needs `PODCAST_DATABASE_PIPELINE_RW_URL` (the `pipeline_rw`
+    role). Without it the build raises `NoCorpusDatabase`, and the pipeline's post-run index
+    fails loudly instead of skipping. To index a file corpus (fixtures, a local dir), import it
+    first: `cli db upgrade --plane player`, then `cli db import-corpus --root <corpus>` (as
+    `pipeline_rw`, on the same `PODCAST_DATABASE_PIPELINE_RW_URL`).
+  - Incremental skip: per-item fingerprints are rows of `corpus.index_fingerprints` (scope `item`,
+    and `storyline` per storyline). An index directory with no `index_meta` counts as fresh, so
+    deleting `lance_index` rebuilds everything. A stored fingerprint is trusted only while the
+    index still has the item's rows in every tier its documents go to. `index-two-tier` is a full
+    reindex, and takes the same index write lock as the pipeline's update (exit 5 when it is held).
+  - Vectors live in `corpus.embeddings` and are reused through `db.embeddings.get_or_embed`: a text
+    embedded before is not embedded again. An item no longer served loses its index rows and
+    fingerprint. A full walk ends with a sweep: every vector of the build's kinds and model that no
+    served item or storyline has any more, and that was stored before the build started, is
+    deleted, whatever the index held (a deleted or cleared index leaves no dead vector behind).
+    The build logs the size of that key set and the peak RSS after each walk.
+  - The insight and quote documents come only from an extension's `index_rows_from_rows` stage
+    hook, which its package entry point registers. A corpus with GI rows and no package
+    providing that hook is refused with `MissingInsightRowsHook` (exit 2 from `index-two-tier`,
+    an error from the pipeline's index step) before anything is written. The alternative would
+    be an index with no insights or quotes. Install the GI extension as a package; a checkout on
+    `PYTHONPATH` alone registers no entry point. A corpus with no GI rows (public alone) builds
+    without it.
   - Derive the relational edges into the corpus (`Person→Insight`, `MENTIONS`, `HAS_EPISODE`; #874):
     `make enrich-relational-edges CORPUS_DIR=<corpus>`, a target of the extension's Makefile (not in
     this repository's Makefile).

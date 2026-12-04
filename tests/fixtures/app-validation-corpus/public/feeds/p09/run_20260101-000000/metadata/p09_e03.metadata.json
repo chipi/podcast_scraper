@@ -20,6 +20,61 @@
       "source_feed_url": "http://localhost/",
       "status": "no_explicit_licence_found"
     },
+    "podcast_ns": {
+      "elements": [
+        {
+          "attrs": {
+            "type": "text/vtt",
+            "url": "/transcripts/p09_e03.vtt"
+          },
+          "children": [],
+          "tag": "transcript",
+          "text": null
+        },
+        {
+          "attrs": {
+            "height": "240",
+            "length": "1524897",
+            "title": "Video",
+            "type": "video/mp4"
+          },
+          "children": [
+            {
+              "attrs": {
+                "uri": "/alternates/p09_e03.mp4"
+              },
+              "children": [],
+              "tag": "source",
+              "text": null
+            }
+          ],
+          "tag": "alternateEnclosure",
+          "text": null
+        }
+      ],
+      "fields": {
+        "alternates": [
+          {
+            "height": 240,
+            "length": 1524897,
+            "sources": [
+              {
+                "uri": "/alternates/p09_e03.mp4"
+              }
+            ],
+            "title": "Video",
+            "type": "video/mp4"
+          }
+        ],
+        "episode_type": "full",
+        "transcripts": [
+          {
+            "type": "text/vtt",
+            "url": "/transcripts/p09_e03.vtt"
+          }
+        ]
+      }
+    },
     "published_date": "2026-01-07T00:00:00",
     "title": "When the Severe Garble Bites"
   },
@@ -43,6 +98,7 @@
       "source_feed_url": "http://localhost/",
       "status": "no_explicit_licence_found"
     },
+    "podcast_ns": null,
     "title": "Cross-Show",
     "url": "http://localhost/"
   },

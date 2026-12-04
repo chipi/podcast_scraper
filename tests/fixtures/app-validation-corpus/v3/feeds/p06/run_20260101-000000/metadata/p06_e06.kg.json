@@ -1,191 +1,195 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-26eaa57651247221",
-      "to": "topic:edge-cases",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-26eaa57651247221",
-      "to": "topic:code-switching",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:canonical-labeling",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:edge-case-episode",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:language-alternation",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:multilingual-input",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:parser-robustness",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:processor-testing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:robustness-testing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:system-validation",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-26eaa57651247221",
-      "target": "topic:transcription-robustness",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-26eaa57651247221",
-      "to": "person:maya",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-26eaa57651247221",
-      "to": "person:liam",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-26eaa57651247221",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2026-06-20T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e06.txt"
+    "extracted_at": "2026-06-20T00:00:00",
+    "document_ref": "transcripts/p06_e06.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-26eaa57651247221",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p06",
-        "publish_date": "2026-06-20T00:00:00",
-        "title": "Mixed Languages"
-      },
-      "type": "Episode"
+        "title": "Mixed Languages",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p06",
+        "feed_id": "p06",
+        "published_at": "2026-06-20T00:00:00"
+      }
     },
     {
-      "id": "topic:edge-cases",
+      "id": "topic:cas-edge",
+      "type": "Topic",
       "properties": {
         "label": "edge cases",
         "slug": "edge-cases"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:code-switching",
+      "type": "Topic",
       "properties": {
         "label": "code switching",
         "slug": "code-switching"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:canonical-labeling",
+      "type": "Topic",
       "properties": {
         "label": "canonical labeling",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "canonical-labeling"
+      }
     },
     {
-      "id": "topic:edge-case-episode",
+      "id": "topic:case-edge-episode",
+      "type": "Topic",
       "properties": {
-        "label": "edge case episode",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "edge-case episode",
+        "slug": "edge-case-episode"
+      }
     },
     {
-      "id": "topic:language-alternation",
+      "id": "topic:alternation-language",
+      "type": "Topic",
       "properties": {
         "label": "language alternation",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "language-alternation"
+      }
     },
     {
-      "id": "topic:multilingual-input",
+      "id": "topic:input-multilingual",
+      "type": "Topic",
       "properties": {
         "label": "multilingual input",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "multilingual-input"
+      }
     },
     {
       "id": "topic:parser-robustness",
+      "type": "Topic",
       "properties": {
         "label": "parser robustness",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "parser-robustness"
+      }
     },
     {
       "id": "topic:processor-testing",
+      "type": "Topic",
       "properties": {
         "label": "processor testing",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "processor-testing"
+      }
     },
     {
       "id": "topic:robustness-testing",
+      "type": "Topic",
       "properties": {
         "label": "robustness testing",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "robustness-testing"
+      }
     },
     {
       "id": "topic:system-validation",
+      "type": "Topic",
       "properties": {
         "label": "system validation",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "system-validation"
+      }
     },
     {
-      "id": "topic:transcription-robustness",
+      "id": "topic:robustness-transcription",
+      "type": "Topic",
       "properties": {
         "label": "transcription robustness",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "transcription-robustness"
+      }
     },
     {
       "id": "person:maya",
+      "type": "Person",
       "properties": {
         "name": "Maya",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:liam",
+      "type": "Person",
       "properties": {
         "name": "Liam",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:cas-edge",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:code-switching",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:canonical-labeling",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:case-edge-episode",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:alternation-language",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:input-multilingual",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:parser-robustness",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:processor-testing",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:robustness-testing",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:system-validation",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:robustness-transcription",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:maya",
+      "to": "episode:ep-26eaa57651247221"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:liam",
+      "to": "episode:ep-26eaa57651247221"
+    }
+  ],
+  "item_id": "ep-26eaa57651247221",
+  "content_type": "podcast_episode"
 }

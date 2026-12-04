@@ -1,84 +1,88 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-ec0bf35da3719170",
-      "to": "topic:drivetrain-mechanics",
+      "from": "topic:drivetrain-mechanic",
+      "to": "episode:ep-ec0bf35da3719170",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-ec0bf35da3719170",
-      "to": "topic:maintenance",
+      "from": "topic:maintenance",
+      "to": "episode:ep-ec0bf35da3719170",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-ec0bf35da3719170",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:ep-ec0bf35da3719170",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ec0bf35da3719170",
-      "target": "topic:tire-pressure-importance",
+      "from": "topic:importance-pressure-tire",
+      "to": "episode:ep-ec0bf35da3719170",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ec0bf35da3719170",
-      "target": "topic:maintenance-intervals",
+      "from": "topic:interval-maintenance",
+      "to": "episode:ep-ec0bf35da3719170",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ec0bf35da3719170",
-      "target": "topic:chain-wear-indicator",
+      "from": "topic:chain-indicator-wear",
+      "to": "episode:ep-ec0bf35da3719170",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ec0bf35da3719170",
-      "target": "topic:contact-surface-cleaning",
+      "from": "topic:cleaning-contact-surface",
+      "to": "episode:ep-ec0bf35da3719170",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ec0bf35da3719170",
-      "target": "topic:transmission-mechanics",
+      "from": "topic:mechanic-transmission",
+      "to": "episode:ep-ec0bf35da3719170",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ec0bf35da3719170",
-      "target": "topic:component-reliability",
+      "from": "topic:component-reliability",
+      "to": "episode:ep-ec0bf35da3719170",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ec0bf35da3719170",
-      "target": "topic:predictable-bike-feel",
+      "from": "topic:bike-feel-predictable",
+      "to": "episode:ep-ec0bf35da3719170",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ec0bf35da3719170",
-      "target": "topic:spoke-wrench-workflow",
+      "from": "topic:spoke-workflow-wrench",
+      "to": "episode:ep-ec0bf35da3719170",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ec0bf35da3719170",
-      "target": "topic:shimano-component-use",
+      "from": "topic:component-shimano-use",
+      "to": "episode:ep-ec0bf35da3719170",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-ec0bf35da3719170",
   "extraction": {
+    "document_ref": "transcripts/p11_e03.txt",
     "extracted_at": "2025-03-25T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p11_e03.txt"
+    "variant": "en"
   },
+  "item_id": "ep-ec0bf35da3719170",
   "nodes": [
     {
       "id": "episode:ep-ec0bf35da3719170",
       "properties": {
-        "podcast_id": "p11",
-        "publish_date": "2025-03-25T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p11",
+        "published_at": "2025-03-25T00:00:00",
+        "source_id": "podcast:p11",
         "title": "La Meccanica di Una Bici Silenziosa e Veloce"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:drivetrain-mechanics",
+      "id": "topic:drivetrain-mechanic",
       "properties": {
         "label": "drivetrain mechanics",
         "slug": "drivetrain-mechanics"
@@ -94,7 +98,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -102,42 +106,42 @@
       "type": "Topic"
     },
     {
-      "id": "topic:tire-pressure-importance",
+      "id": "topic:importance-pressure-tire",
       "properties": {
         "label": "tire pressure importance",
-        "topic_source": "extracted"
+        "slug": "tire-pressure-importance"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:maintenance-intervals",
+      "id": "topic:interval-maintenance",
       "properties": {
         "label": "maintenance intervals",
-        "topic_source": "extracted"
+        "slug": "maintenance-intervals"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:chain-wear-indicator",
+      "id": "topic:chain-indicator-wear",
       "properties": {
         "label": "chain wear indicator",
-        "topic_source": "extracted"
+        "slug": "chain-wear-indicator"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:contact-surface-cleaning",
+      "id": "topic:cleaning-contact-surface",
       "properties": {
         "label": "contact surface cleaning",
-        "topic_source": "extracted"
+        "slug": "contact-surface-cleaning"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:transmission-mechanics",
+      "id": "topic:mechanic-transmission",
       "properties": {
         "label": "transmission mechanics",
-        "topic_source": "extracted"
+        "slug": "transmission-mechanics"
       },
       "type": "Topic"
     },
@@ -145,34 +149,34 @@
       "id": "topic:component-reliability",
       "properties": {
         "label": "component reliability",
-        "topic_source": "extracted"
+        "slug": "component-reliability"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:predictable-bike-feel",
+      "id": "topic:bike-feel-predictable",
       "properties": {
         "label": "predictable bike feel",
-        "topic_source": "extracted"
+        "slug": "predictable-bike-feel"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:spoke-wrench-workflow",
+      "id": "topic:spoke-workflow-wrench",
       "properties": {
-        "label": "spoke wrench workflow",
-        "topic_source": "extracted"
+        "label": "spoke & wrench workflow",
+        "slug": "spoke-wrench-workflow"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:shimano-component-use",
+      "id": "topic:component-shimano-use",
       "properties": {
         "label": "shimano component use",
-        "topic_source": "extracted"
+        "slug": "shimano-component-use"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

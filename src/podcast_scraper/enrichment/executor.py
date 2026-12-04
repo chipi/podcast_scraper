@@ -48,6 +48,7 @@ from podcast_scraper.corpus_delta import (
     fingerprint_bundles,
     FINGERPRINT_SCHEMA_VERSION,
 )
+from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.enrichment.config_schema import EnrichmentConfigurationError
 from podcast_scraper.enrichment.envelope import build_envelope, utc_iso_now
 from podcast_scraper.enrichment.events import (
@@ -104,9 +105,9 @@ from podcast_scraper.enrichment.resilience import (
 )
 from podcast_scraper.enrichment.run_summary import build_run_summary, write_run_summary
 from podcast_scraper.enrichment.staleness import (
+    bundle_input_fingerprint,
     EnrichmentRunStats,
     envelope_is_current,
-    input_fingerprint,
     load_envelope,
     StalenessDecision,
 )
@@ -190,6 +191,23 @@ class EnrichmentRunResult:
     run_summary: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass
+class StaleCount:
+    """One enricher's staleness as a run would decide it (``podcast enrich --dry-run``).
+
+    ``stale`` is ``None`` for a corpus-scope enricher with no delta: a run redoes it whole every
+    time, so no staleness decision is taken for it. ``reasons`` counts the stale items by the
+    decision's reason; ``items`` is how many items the decisions covered.
+    """
+
+    enricher_id: str
+    scope: str
+    stale: int | None
+    items: int
+    reasons: dict[str, int] = field(default_factory=dict)
+    stale_items: list[str] = field(default_factory=list)
+
+
 class EnrichmentExecutor:
     """Runs an ``EnricherSet`` over a corpus — async, resilient, observed.
 
@@ -211,6 +229,19 @@ class EnrichmentExecutor:
         self._corpus_root = corpus_root
         self._registry = registry
         self._enricher_set = enricher_set
+        # Enrichers that wrote an envelope in this run, each with the metadata files (relative to
+        # the corpus root) of the episodes it wrote: each publishes its rows once after its run
+        # (:meth:`_publish_rows`), which checks those episodes made the build.
+        self._wrote: dict[str, set[str]] = {}
+        # The pending file was unreadable at the run's start: every enricher run publishes.
+        self._publish_all = False
+        # Over rows, a delta cursor waits for its enricher's build to be published: the next
+        # delta reads its previous output from that build, so the cursor must not pass it.
+        self._cursors: dict[str, dict[str, Any]] = {}
+        # Over rows, each enricher's envelopes of this run, by their path under the corpus root.
+        self._payloads: dict[str, dict[str, dict[str, Any]]] = {}
+        # Over rows, the groupings an enricher's result handed over (``EnricherResult.groupings``).
+        self._groupings: dict[str, Any] = {}
 
     # ------------------------------------------------------------------ run
 
@@ -232,6 +263,13 @@ class EnrichmentExecutor:
         """
         opts = options or ExecutorOptions()
         run_id = run_id or str(uuid.uuid4())
+        from podcast_scraper.db.enrichment_rows import take_unreadable
+
+        self._wrote = {}
+        self._cursors = {}
+        self._payloads = {}
+        self._groupings = {}
+        self._publish_all = take_unreadable(self._corpus_root)
         started_at_iso = utc_iso_now()
         started_at_s = time.monotonic()
 
@@ -435,6 +473,9 @@ class EnrichmentExecutor:
             write_run_summary(self._corpus_root, run_summary)
         except OSError as exc:
             logger.warning("enrichment run_summary write failed: %s", exc)
+        from podcast_scraper.db.enrichment_runs import record_run
+
+        record_run(run_summary)
 
         # Terminal completion line (#1811 E5). The run's final status previously lived ONLY in
         # enrichments/run_summary.json on disk — invisible to VictoriaLogs, so an 8-day-stale
@@ -462,6 +503,72 @@ class EnrichmentExecutor:
             per_enricher_metrics=metrics_by_id,
             run_summary=run_summary,
         )
+
+    # ------------------------------------------------------------------ dry run
+
+    def staleness(
+        self,
+        *,
+        episode_bundles: list[EpisodeArtifactBundle] | None = None,
+        options: ExecutorOptions | None = None,
+    ) -> list[StaleCount]:
+        """Each active enricher's staleness, decided as :meth:`run` decides it, with no enricher
+        run and nothing written: no event, status, health, summary, cursor or pending file.
+
+        Episode scope: :meth:`_staleness_for` per bundle. Corpus scope with
+        ``supports_incremental``: the delta against its cursor (changed and removed items are
+        stale; with no usable cursor a run does a full pass, so every bundle is stale). Any other
+        corpus or entity enricher is redone whole by every run: ``stale`` is ``None``.
+        """
+        opts = options or ExecutorOptions()
+        health = HealthRegistry(self._corpus_root)
+        health.load()
+        active, _unavailable = self._resolve_active(opts, health)
+        bundles = episode_bundles or []
+        out: list[StaleCount] = []
+        for enricher in active:
+            manifest = enricher.manifest
+            if manifest.scope is EnricherScope.EPISODE:
+                if opts.corpus_only or not bundles:
+                    continue
+                count = StaleCount(manifest.id, manifest.scope.value, 0, len(bundles))
+                for bundle in bundles:
+                    decision = self._staleness_for(enricher, bundle, opts)
+                    if decision.should_run:
+                        count.stale = (count.stale or 0) + 1
+                        count.reasons[decision.reason] = count.reasons.get(decision.reason, 0) + 1
+                        count.stale_items.append(str(bundle.episode_id))
+                out.append(count)
+                continue
+            if manifest.supports_incremental and not opts.force and episode_bundles is not None:
+                incremental = self._incremental_delta_for(enricher, episode_bundles)
+                if incremental is None:
+                    out.append(
+                        StaleCount(
+                            manifest.id,
+                            manifest.scope.value,
+                            len(bundles),
+                            len(bundles),
+                            {"full_pass": len(bundles)} if bundles else {},
+                        )
+                    )
+                    continue
+                delta = incremental[0]
+                changed, removed = sorted(delta.changed_ids), sorted(delta.removed_ids)
+                reasons = {"changed": len(changed), "removed": len(removed)}
+                out.append(
+                    StaleCount(
+                        manifest.id,
+                        manifest.scope.value,
+                        len(changed) + len(removed),
+                        len(delta.all_bundles),
+                        {k: n for k, n in reasons.items() if n},
+                        [str(i) for i in changed + removed],
+                    )
+                )
+                continue
+            out.append(StaleCount(manifest.id, manifest.scope.value, None, len(bundles)))
+        return out
 
     # ------------------------------------------------------------------ skip path
 
@@ -599,10 +706,74 @@ class EnrichmentExecutor:
                 for dep in waits_for.get(enricher.manifest.id, ()):
                     await done[dep].wait()
                 await _run_one_enricher(enricher)
+                await self._publish_rows(enricher.manifest.id)
             finally:
                 done[enricher.manifest.id].set()
 
         await asyncio.gather(*(_in_order(e) for e in enrichers))
+
+    def _metadata_relpath(self, metadata_path: Path) -> list[str]:
+        """The episode's metadata file as the rows name it (``type_attrs``'
+        ``metadata_relative_path``: relative to the corpus root, unresolved, as the importer and
+        the row writer write it); the resolved form when only that is under the root. A file
+        under neither is logged and not checked."""
+        root = self._corpus_root
+        for path, base in ((metadata_path, root), (metadata_path.resolve(), root.resolve())):
+            try:
+                return [path.relative_to(base).as_posix()]
+            except ValueError:
+                continue
+        logger.warning(
+            "enrichment rows: %s is not under the corpus root %s; its publish is not checked",
+            metadata_path,
+            root,
+        )
+        return []
+
+    async def _publish_rows(self, enricher_id: str) -> None:
+        """After one enricher's run: its outputs onto the corpus rows as its new build
+        (``db.enrichment_rows``), when it wrote an envelope this run or an earlier publish did not
+        land (``pending``). Before the enrichers that wait for it start, so they never read rows
+        older than its files. Off the event loop: the publish reads every served item's
+        envelopes."""
+        from podcast_scraper.db.enrichment_rows import pending, publish_after_run, RunOutputs
+
+        wrote = self._wrote.get(enricher_id)
+        if corpus_served_from_rows():
+            # Over rows a run's outputs live only in the run; one whose publish failed is re-run
+            # by the next, as the published build's inputs map does not hold its fingerprints.
+            payloads = self._payloads.pop(enricher_id, None)
+            groupings = self._groupings.pop(enricher_id, None)
+            if not payloads:
+                return
+            run = RunOutputs(
+                writes=self._registry.get(enricher_id).manifest.writes,
+                envelopes=payloads,
+                groupings=groupings,
+            )
+            outcome = await asyncio.to_thread(
+                publish_after_run, self._corpus_root, enricher_id, run=run
+            )
+        else:
+            if (
+                wrote is None
+                and not self._publish_all
+                and enricher_id not in pending(self._corpus_root)
+            ):
+                return
+            outcome = await asyncio.to_thread(
+                publish_after_run, self._corpus_root, enricher_id, touched=wrote or set()
+            )
+        cursor = self._cursors.pop(enricher_id, None)
+        if cursor is not None and outcome == "published":
+            from podcast_scraper.enrichment import rows_inputs
+
+            try:
+                rows_inputs.put_meta(self._cursor_key(enricher_id), cursor)
+            except Exception as exc:  # noqa: BLE001 - a lost cursor only costs a full pass
+                logger.warning(
+                    "enrichment: could not write delta cursor of %s: %s", enricher_id, exc
+                )
 
     # ------------------------------------------------------------------ single enricher
 
@@ -687,7 +858,25 @@ class EnrichmentExecutor:
             and not cost_opts.force
             and all_bundles is not None
         ):
-            incremental = self._incremental_delta_for(enricher, all_bundles)
+            # A worker thread: the fingerprints walk every episode (rows: each item's GI and KG),
+            # and on the loop thread they held back every co-running enricher's return past its
+            # hard timeout (row 42 on r7c14, 2026-12-04: four corpus enrichers done in 90 s timed
+            # out at 312 s behind person_web's and org_web's walks).
+            incremental = await asyncio.to_thread(
+                self._incremental_delta_for, enricher, all_bundles
+            )
+        if (
+            incremental is None
+            and bundle is None
+            and manifest.scope is EnricherScope.ENTITY
+            and manifest.supports_incremental
+            and hasattr(enricher, "enrich_incremental")
+            and all_bundles is not None
+            and corpus_served_from_rows()
+        ):
+            incremental = await asyncio.to_thread(
+                self._rows_entity_full_pass, manifest.id, all_bundles
+            )
 
         # Bind before the loop so a cancel-before-first-attempt still yields a real
         # (near-zero) duration rather than the fragile ``locals()`` guard below
@@ -902,7 +1091,7 @@ class EnrichmentExecutor:
                 fps = (
                     incremental[0].fingerprints
                     if incremental is not None
-                    else fingerprint_bundles(all_bundles or [])
+                    else await asyncio.to_thread(fingerprint_bundles, all_bundles or [])
                 )
                 self._write_incremental_cursor(eid, manifest.version, fps)
 
@@ -977,12 +1166,42 @@ class EnrichmentExecutor:
             # Nothing declared on disk to compare against — always run rather than guess.
             return StalenessDecision(True, "no_declared_output")
 
-        output_path = episode_enrichment_path(bundle, writes)
         # GI and KG are the enrichment inputs; the metadata sidecar is not (it changes on every
         # re-run for unrelated reasons, which would make every episode permanently stale).
-        fingerprint = input_fingerprint([bundle.gi_path, bundle.kg_path])
+        fingerprint = bundle_input_fingerprint(bundle)
+        if bundle.item_id is None:
+            return envelope_is_current(
+                load_envelope(episode_enrichment_path(bundle, writes)),
+                fingerprint=fingerprint,
+                enricher_version=enricher.manifest.version,
+                schema_version=opts.enricher_schema_version,
+            )
+        return self._staleness_over_rows(enricher, bundle, fingerprint, opts)
+
+    def _staleness_over_rows(
+        self,
+        enricher: Enricher,
+        bundle: EpisodeArtifactBundle,
+        fingerprint: str | None,
+        opts: ExecutorOptions,
+    ) -> StalenessDecision:
+        """The previous output is the published build's (plan row 24, item 7), and its input
+        fingerprint is the one recorded beside that build for the item, never one recorded for
+        another build. A skipped episode keeps its output: the publish takes it from that build.
+        """
+        from podcast_scraper.enrichment import rows_inputs
+
+        assert bundle.item_id is not None
+        prev = rows_inputs.previous(enricher.manifest.id, bundle.item_id)
+        if prev.build_id is None or prev.envelope is None:
+            return StalenessDecision(True, "no_previous_output", fingerprint)
+        if prev.inputs is None:
+            return StalenessDecision(True, "inputs_not_for_published_build", fingerprint)
+        recorded = (prev.inputs.get("fingerprints") or {}).get(prev.natural_id)
+        if not isinstance(recorded, dict):
+            return StalenessDecision(True, "no_recorded_fingerprint", fingerprint)
         return envelope_is_current(
-            load_envelope(output_path),
+            {**prev.envelope, **recorded},
             fingerprint=fingerprint,
             enricher_version=enricher.manifest.version,
             schema_version=opts.enricher_schema_version,
@@ -991,6 +1210,11 @@ class EnrichmentExecutor:
     # ------------------------------------------------------ RFC-118 incremental
 
     _CURSOR_SCHEMA_VERSION = 1
+
+    @staticmethod
+    def _cursor_key(enricher_id: str) -> str:
+        """The cursor's ``corpus_meta`` key over rows; the value is the file's JSON."""
+        return f"enrichment_cursor:{enricher_id}"
 
     def _incremental_cursor_path(self, enricher_id: str) -> Path:
         """Per-enricher consumed-fingerprint cursor, next to the enricher outputs."""
@@ -1004,10 +1228,17 @@ class EnrichmentExecutor:
         Invalid on absence, corruption, an enricher-version bump (the output recipe
         changed), or a fingerprint-schema bump (the backbone recipe changed).
         """
-        try:
-            raw = json.loads(self._incremental_cursor_path(enricher_id).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
+        if corpus_served_from_rows():
+            from podcast_scraper.enrichment import rows_inputs
+
+            raw = rows_inputs.meta_value(self._cursor_key(enricher_id))
+        else:
+            try:
+                raw = json.loads(
+                    self._incremental_cursor_path(enricher_id).read_text(encoding="utf-8")
+                )
+            except (OSError, ValueError):
+                return None
         if (
             not isinstance(raw, dict)
             or raw.get("schema") != self._CURSOR_SCHEMA_VERSION
@@ -1023,23 +1254,23 @@ class EnrichmentExecutor:
     def _write_incremental_cursor(
         self, enricher_id: str, enricher_version: str, fingerprints: dict[str, str]
     ) -> None:
-        """Atomically advance the cursor. Non-fatal: a lost cursor only costs a full pass."""
+        """Atomically advance the cursor. Non-fatal: a lost cursor only costs a full pass. Over
+        rows it is written as ``corpus_meta`` once the build is published (:meth:`_publish_rows`).
+        """
+        cursor = {
+            "schema": self._CURSOR_SCHEMA_VERSION,
+            "fp_schema": FINGERPRINT_SCHEMA_VERSION,
+            "enricher_version": enricher_version,
+            "fingerprints": fingerprints,
+        }
+        if corpus_served_from_rows():
+            self._cursors[enricher_id] = cursor
+            return
         p = self._incremental_cursor_path(enricher_id)
         try:
             ensure_directory(p.parent)
             tmp = p.with_name(p.name + ".tmp")
-            tmp.write_text(
-                json.dumps(
-                    {
-                        "schema": self._CURSOR_SCHEMA_VERSION,
-                        "fp_schema": FINGERPRINT_SCHEMA_VERSION,
-                        "enricher_version": enricher_version,
-                        "fingerprints": fingerprints,
-                    },
-                    sort_keys=True,
-                ),
-                encoding="utf-8",
-            )
+            tmp.write_text(json.dumps(cursor, sort_keys=True), encoding="utf-8")
             tmp.replace(p)
         except OSError as exc:
             logger.warning("enrichment: could not write delta cursor %s: %s", p, exc)
@@ -1066,7 +1297,12 @@ class EnrichmentExecutor:
             return None
         fresh = fingerprint_bundles(all_bundles)
         delta = build_delta(fresh, cursor, all_bundles)
-        prior = load_envelope(corpus_enrichment_path(self._corpus_root, manifest.writes))
+        if corpus_served_from_rows():
+            from podcast_scraper.enrichment import rows_inputs
+
+            prior = rows_inputs.corpus_previous(manifest.id)
+        else:
+            prior = load_envelope(corpus_enrichment_path(self._corpus_root, manifest.writes))
         prior_output = prior.get("data") if isinstance(prior, dict) else None
         logger.info(
             "enrichment incremental: %s delta changed=%d removed=%d total=%d",
@@ -1076,6 +1312,27 @@ class EnrichmentExecutor:
             len(delta.all_bundles),
         )
         return delta, prior_output
+
+    @staticmethod
+    def _rows_entity_full_pass(
+        enricher_id: str, all_bundles: list[EpisodeArtifactBundle]
+    ) -> tuple[CorpusDelta, dict[str, Any] | None]:
+        """An entity enricher's full pass over rows, as a delta naming every episode with the
+        published build as its previous output. ``enrich`` takes the rows it carries forward
+        from its file in the corpus dir, which over rows holds none, so a full pass there would
+        publish only the entities one run's budget derives (database, 2026-12-03: 200 of 2716
+        persons). Not ``forced``: that is the enricher's ``refresh``, which re-fetches all."""
+        from podcast_scraper.enrichment import rows_inputs
+
+        delta = build_delta(fingerprint_bundles(all_bundles), {}, all_bundles)
+        prior = rows_inputs.corpus_previous(enricher_id)
+        logger.info(
+            "enrichment rows: %s full pass over %d episodes from its published build (%s)",
+            enricher_id,
+            len(all_bundles),
+            "present" if prior is not None else "absent",
+        )
+        return delta, prior.get("data") if isinstance(prior, dict) else None
 
     def _resolve_active(
         self, opts: ExecutorOptions, health: HealthRegistry
@@ -1208,12 +1465,13 @@ class EnrichmentExecutor:
         result: EnricherResult,
         schema_version: str,
     ) -> None:
-        """Build + write the on-disk envelope for a successful result.
+        """Build + write the on-disk envelope for a successful result; over rows, hold it for
+        the publish instead (:meth:`_publish_rows`), as the corpus dir keeps no outputs.
 
         ``records_written`` accounting lives on ``EnrichmentMetrics``
         (the upstream ``record_result`` call already counted it from
         ``result.records_written``) — this method is purely the
-        on-disk write.
+        envelope's write.
         """
         manifest = enricher.manifest
         envelope = build_envelope(
@@ -1223,6 +1481,7 @@ class EnrichmentExecutor:
             schema_version=schema_version,
         )
         payload = envelope.to_dict()
+        rows = corpus_served_from_rows()
         if manifest.scope is EnricherScope.EPISODE:
             assert bundle is not None
             path = episode_enrichment_path(bundle, manifest.writes)
@@ -1230,16 +1489,28 @@ class EnrichmentExecutor:
             # "this episode's GI/KG are unchanged" from "this enricher is at the same version".
             # Only the first of those justifies skipping; conflating them is what would make a
             # post-repair re-run silently do nothing.
-            fingerprint = input_fingerprint([bundle.gi_path, bundle.kg_path])
+            fingerprint = bundle_input_fingerprint(bundle)
             if fingerprint:
                 payload["input_fingerprint"] = fingerprint
         else:
             path = corpus_enrichment_path(self._corpus_root, manifest.writes)
+        if rows:
+            # Over rows the corpus dir holds only operator files: the run's outputs go to the
+            # publish (:meth:`_publish_rows`) and nowhere else.
+            relpath = path.relative_to(self._corpus_root).as_posix()
+            self._payloads.setdefault(manifest.id, {})[relpath] = payload
+            if result.groupings is not None:
+                self._groupings[manifest.id] = result.groupings
+            self._wrote.setdefault(manifest.id, set())
+            return
         try:
             # Atomic: a crash mid-write must leave the previous envelope, never a truncated one.
             # The next run reads its own previous output (the storyline registry lives
             # in it), and a half-written file would read as "no previous run".
             write_json_atomic(path, payload, indent=2)
+            touched = self._wrote.setdefault(manifest.id, set())
+            if bundle is not None:
+                touched.update(self._metadata_relpath(bundle.metadata_path))
         except OSError as exc:
             logger.warning(
                 "enrichment envelope write failed: %s (enricher=%s, path=%s)",

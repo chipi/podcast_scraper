@@ -1,204 +1,208 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-a1342cd495b1165b",
-      "to": "topic:macroeconomics",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a1342cd495b1165b",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a1342cd495b1165b",
-      "to": "topic:reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:data-reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:data-trade-offs",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:dependable-signals",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:forecasting-humility",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:iteration-practice",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:macro-forecasting",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:model-cleverness",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:second-order-effect",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:tool-selection",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a1342cd495b1165b",
-      "to": "person:sam",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a1342cd495b1165b",
-      "to": "person:skanda-amarnath",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-a1342cd495b1165b",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-09-19T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p09_e02.txt"
+    "extracted_at": "2025-09-19T00:00:00",
+    "document_ref": "transcripts/p09_e02.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-a1342cd495b1165b",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p09",
-        "publish_date": "2025-09-19T00:00:00",
-        "title": "Macro Without the Theatrics"
-      },
-      "type": "Episode"
+        "title": "Macro Without the Theatrics",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p09",
+        "feed_id": "p09",
+        "published_at": "2025-09-19T00:00:00"
+      }
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
+      "type": "Topic",
       "properties": {
         "label": "macroeconomics",
         "slug": "macroeconomics"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:reliability",
+      "type": "Topic",
       "properties": {
         "label": "reliability",
         "slug": "reliability"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:data-reliability",
+      "type": "Topic",
       "properties": {
         "label": "data reliability",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "data-reliability"
+      }
     },
     {
-      "id": "topic:data-trade-offs",
+      "id": "topic:data-off-trade",
+      "type": "Topic",
       "properties": {
-        "label": "data trade offs",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "data trade-offs",
+        "slug": "data-trade-offs"
+      }
     },
     {
-      "id": "topic:dependable-signals",
+      "id": "topic:dependable-signal",
+      "type": "Topic",
       "properties": {
         "label": "dependable signals",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "dependable-signals"
+      }
     },
     {
       "id": "topic:forecasting-humility",
+      "type": "Topic",
       "properties": {
         "label": "forecasting humility",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "forecasting-humility"
+      }
     },
     {
       "id": "topic:iteration-practice",
+      "type": "Topic",
       "properties": {
         "label": "iteration practice",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "iteration-practice"
+      }
     },
     {
-      "id": "topic:macro-forecasting",
+      "id": "topic:forecasting-macro",
+      "type": "Topic",
       "properties": {
         "label": "macro forecasting",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "macro-forecasting"
+      }
     },
     {
-      "id": "topic:model-cleverness",
+      "id": "topic:cleverness-model",
+      "type": "Topic",
       "properties": {
         "label": "model cleverness",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "model-cleverness"
+      }
     },
     {
-      "id": "topic:second-order-effect",
+      "id": "topic:effect-order-second",
+      "type": "Topic",
       "properties": {
-        "label": "second order effect",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "second-order effect",
+        "slug": "second-order-effect"
+      }
     },
     {
-      "id": "topic:tool-selection",
+      "id": "topic:selection-tool",
+      "type": "Topic",
       "properties": {
         "label": "tool selection",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "tool-selection"
+      }
     },
     {
       "id": "person:sam",
+      "type": "Person",
       "properties": {
         "name": "Sam",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:skanda-amarnath",
+      "type": "Person",
       "properties": {
         "name": "Skanda Amarnath",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:macroeconomic",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:reliability",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:data-reliability",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:data-off-trade",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:dependable-signal",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:forecasting-humility",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:iteration-practice",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:forecasting-macro",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:cleverness-model",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:selection-tool",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:sam",
+      "to": "episode:ep-a1342cd495b1165b"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:skanda-amarnath",
+      "to": "episode:ep-a1342cd495b1165b"
+    }
+  ],
+  "item_id": "ep-a1342cd495b1165b",
+  "content_type": "podcast_episode"
 }

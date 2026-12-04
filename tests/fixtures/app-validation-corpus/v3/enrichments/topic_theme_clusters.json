@@ -50,7 +50,7 @@
               "item:news_article:a8d6e89ce92ef7521ed5",
               "item:news_article:b626e4b9538458cb6235"
             ],
-            "topic_id": "topic:risk-management"
+            "topic_id": "topic:management-risk"
           },
           {
             "episode_ids": [
@@ -72,7 +72,7 @@
             "label": "systems thinking",
             "lift_to_cluster": 2.1,
             "news_item_ids": [],
-            "topic_id": "topic:systems-thinking"
+            "topic_id": "topic:system-thinking"
           },
           {
             "episode_ids": [
@@ -83,7 +83,7 @@
             "label": "correlated bets",
             "lift_to_cluster": 1.7,
             "news_item_ids": [],
-            "topic_id": "topic:correlated-bets"
+            "topic_id": "topic:bet-correlated"
           },
           {
             "episode_ids": [
@@ -93,7 +93,7 @@
             "label": "decision making under uncertainty",
             "lift_to_cluster": 1.5,
             "news_item_ids": [],
-            "topic_id": "topic:decision-making-under-uncertainty"
+            "topic_id": "topic:decision-making-uncertainty-under"
           }
         ],
         "news_count": 2,
@@ -113,31 +113,37 @@
           {
             "episode_ids": [
               "ep-034d8bc4204034df",
+              "ep-1979e93514355ea6",
               "ep-1abf911df5bea2c3",
               "ep-1e526e495918fb27",
               "ep-28614332add8c2ae",
               "ep-3158b8ff3e943b1e",
               "ep-60d667843dc40fca",
+              "ep-64ef09a7ee543045",
               "ep-7072d2e85dcd5233",
               "ep-7ccfb108302b3faa",
               "ep-8aa4d883afa10fa4",
               "ep-8dce4ec000757097",
               "ep-9b36e2e3b959298d",
               "ep-a0a7f86b34a4de26",
+              "ep-a1342cd495b1165b",
               "ep-a341174daaf88193",
               "ep-a884b153355070f0",
+              "ep-a89e6a42509c9af0",
               "ep-b3570c1ceb5eca41",
               "ep-bccfce5798a83a6e",
               "ep-c0ab3bfb1ebdab6d",
               "ep-ca65ab78f4c50f2a",
               "ep-d8cc458a5f0049a8",
               "ep-db8f44d2e07a22bd",
-              "ep-e2231244311ca964"
+              "ep-e2231244311ca964",
+              "ep-efc13989b676df9d",
+              "ep-fb2bb5f0f4044f1d"
             ],
             "label": "second-order effects",
             "lift_to_cluster": 2.4,
             "news_item_ids": [],
-            "topic_id": "topic:second-order-effects"
+            "topic_id": "topic:effect-order-second"
           },
           {
             "episode_ids": [
@@ -213,7 +219,7 @@
             "label": "trail building",
             "lift_to_cluster": 2.8,
             "news_item_ids": [],
-            "topic_id": "topic:trail-building"
+            "topic_id": "topic:building-trail"
           },
           {
             "episode_ids": [
@@ -235,7 +241,7 @@
             "label": "soil erosion",
             "lift_to_cluster": 2.5,
             "news_item_ids": [],
-            "topic_id": "topic:soil-erosion"
+            "topic_id": "topic:erosion-soil"
           },
           {
             "episode_ids": [
@@ -249,7 +255,7 @@
             "label": "drainage design",
             "lift_to_cluster": 2.2,
             "news_item_ids": [],
-            "topic_id": "topic:drainage-design"
+            "topic_id": "topic:design-drainage"
           },
           {
             "episode_ids": [
@@ -285,28 +291,28 @@
       "peripheral_cap": 2,
       "storylines_with_news": 1,
       "support": {
-        "topic:correlated-bets": 0.4037,
-        "topic:cross-cutting-trade-offs": 0.3199,
-        "topic:decision-making-under-uncertainty": 0.3199,
-        "topic:drainage-design": 0.5667,
+        "topic:bet-correlated": 0.4037,
+        "topic:building-trail": 0.5667,
+        "topic:cross-cutting-off-trade": 0.3199,
+        "topic:decision-making-uncertainty-under": 0.3199,
+        "topic:design-drainage": 0.5667,
+        "topic:desk-trading": 0.0,
+        "topic:effect-order-second": 0.9001,
+        "topic:erosion-soil": 0.7886,
         "topic:incident-response": 0.3199,
         "topic:iteration-practice": 0.6055,
         "topic:land-stewardship": 0.5667,
+        "topic:management-risk": 1.0,
         "topic:reliability": 0.8417,
-        "topic:risk-management": 1.0,
-        "topic:second-order-effects": 0.9001,
-        "topic:soil-erosion": 0.7886,
-        "topic:systems-thinking": 0.7886,
-        "topic:trading-desks": 0.0,
-        "topic:trail-building": 0.5667
+        "topic:system-thinking": 0.7886
       },
       "theme_match": 0.6
     },
     "schema_version": "2",
-    "singletons": 389,
+    "singletons": 384,
     "super_theme_count": 3,
     "super_theme_method": "cross_cluster_lift_avg_linkage",
-    "topic_count": 401
+    "topic_count": 396
   },
   "duration_ms": 0,
   "enricher_id": "topic_theme_clusters",

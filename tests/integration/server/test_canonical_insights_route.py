@@ -1,0 +1,109 @@
+"""GET /api/canonical-insights/{canonical_id} (plan row 27): a current canonical, a merged old id
+that resolves, a split one answered 409 with the new ids, and nothing when not served from rows."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy.engine import Connection
+
+from podcast_scraper.db import engines
+from podcast_scraper.db.importers.corpus_groupings import CANONICAL, Groupings, publish_groupings
+from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.server.routes import canonical_insights
+from tests.unit.podcast_scraper.db.test_db_canonical_insights import (
+    _canonical,
+    _corpus,
+    _doc,
+    C1,
+    C2,
+    C3,
+    C4,
+)
+from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
+
+pytestmark = [pytest.mark.integration]
+
+
+@pytest.fixture
+def client(conn: Connection, monkeypatch: pytest.MonkeyPatch) -> Any:  # noqa: F811
+    """The route alone, reading the test's connection inside its rolled-back transaction."""
+
+    @contextmanager
+    def hold(_engine: Any) -> Any:
+        yield conn
+
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setattr(engines, "corpus_ro_engine", lambda: None)
+    monkeypatch.setattr(engines, "read_connection", hold)
+    app = FastAPI()
+    app.include_router(canonical_insights.router, prefix="/api")
+    return TestClient(app)
+
+
+def test_the_route_serves_a_canonical_resolves_a_merge_and_refuses_a_split(
+    conn: Connection, client: Any, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    _corpus(conn)
+    publish_groupings(
+        conn,
+        Groupings(
+            payloads={
+                CANONICAL: _doc(
+                    _canonical(C1, "a", "a", "b"),
+                    history=[{"old_id": C3, "new_id": C1, "kind": "merge"}],
+                )
+            }
+        ),
+    )
+    current = client.get(f"/api/canonical-insights/{C1}")
+    assert current.status_code == 200
+    body = current.json()
+    assert (body["canonical_id"], body["resolved_from"], body["representative"]) == (
+        C1,
+        None,
+        "insight:a",
+    )
+    assert (body["member_count"], body["item_count"], body["publisher_count"]) == (2, 2, 1)
+    assert body["first_published_at"].startswith("2026-11-01")
+    assert [(m["natural_id"], m["item_natural_id"]) for m in body["members"]] == [
+        ("insight:b", "item:2"),
+        ("insight:a", "item:1"),
+    ]
+    assert body["members"][0]["quotes"][0]["natural_id"] == "quote:b"
+    merged = client.get(f"/api/canonical-insights/{C3}")
+    assert (merged.status_code, merged.json()["canonical_id"], merged.json()["resolved_from"]) == (
+        200,
+        C1,
+        C3,
+    )
+    publish_groupings(
+        conn,
+        Groupings(
+            payloads={
+                CANONICAL: _doc(
+                    _canonical(C2, "a", "a", "b"),
+                    _canonical(C4, "c", "c", "d"),
+                    history=[
+                        {"old_id": C1, "new_id": C2, "kind": "split"},
+                        {"old_id": C1, "new_id": C4, "kind": "split"},
+                    ],
+                )
+            }
+        ),
+    )
+    split = client.get(f"/api/canonical-insights/{C1}")
+    assert split.status_code == 409
+    assert split.json() == {
+        "detail": "The canonical insight was split.",
+        "reason": "split",
+        "canonical_ids": [C2, C4],
+    }
+    assert client.get("/api/canonical-insights/not-a-uuid").status_code == 404
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "0")
+    assert client.get(f"/api/canonical-insights/{C2}").status_code == 404
+    conn.rollback()

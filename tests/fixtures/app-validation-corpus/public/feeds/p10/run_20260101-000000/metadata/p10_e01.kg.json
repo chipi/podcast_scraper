@@ -1,84 +1,88 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-7072d2e85dcd5233",
-      "to": "topic:trail-building",
+      "from": "topic:building-trail",
+      "to": "episode:ep-7072d2e85dcd5233",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-7072d2e85dcd5233",
-      "to": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-7072d2e85dcd5233",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-7072d2e85dcd5233",
-      "to": "topic:land-stewardship",
+      "from": "topic:land-stewardship",
+      "to": "episode:ep-7072d2e85dcd5233",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7072d2e85dcd5233",
-      "target": "topic:cut-bank-design",
+      "from": "topic:bank-cut-design",
+      "to": "episode:ep-7072d2e85dcd5233",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7072d2e85dcd5233",
-      "target": "topic:drainage-design",
+      "from": "topic:design-drainage",
+      "to": "episode:ep-7072d2e85dcd5233",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7072d2e85dcd5233",
-      "target": "topic:excavation-slope",
+      "from": "topic:excavation-slope",
+      "to": "episode:ep-7072d2e85dcd5233",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7072d2e85dcd5233",
-      "target": "topic:land-management",
+      "from": "topic:land-management",
+      "to": "episode:ep-7072d2e85dcd5233",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7072d2e85dcd5233",
-      "target": "topic:machine-made-vs-handmade",
+      "from": "topic:handmade-machine-made-vs",
+      "to": "episode:ep-7072d2e85dcd5233",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7072d2e85dcd5233",
-      "target": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-7072d2e85dcd5233",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7072d2e85dcd5233",
-      "target": "topic:soil-structure",
+      "from": "topic:soil-structure",
+      "to": "episode:ep-7072d2e85dcd5233",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7072d2e85dcd5233",
-      "target": "topic:tool-integration",
+      "from": "topic:integration-tool",
+      "to": "episode:ep-7072d2e85dcd5233",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-7072d2e85dcd5233",
-      "target": "topic:trail-failure-mode",
+      "from": "topic:failure-mode-trail",
+      "to": "episode:ep-7072d2e85dcd5233",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-7072d2e85dcd5233",
   "extraction": {
+    "document_ref": "transcripts/p10_e01.txt",
     "extracted_at": "2025-01-19T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p10_e01.txt"
+    "variant": "en"
   },
+  "item_id": "ep-7072d2e85dcd5233",
   "nodes": [
     {
       "id": "episode:ep-7072d2e85dcd5233",
       "properties": {
-        "podcast_id": "p10",
-        "publish_date": "2025-01-19T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p10",
+        "published_at": "2025-01-19T00:00:00",
+        "source_id": "podcast:p10",
         "title": "Construyendo Senderos Que Duran"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:trail-building",
+      "id": "topic:building-trail",
       "properties": {
         "label": "trail building",
         "slug": "trail-building"
@@ -86,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
@@ -102,18 +106,18 @@
       "type": "Topic"
     },
     {
-      "id": "topic:cut-bank-design",
+      "id": "topic:bank-cut-design",
       "properties": {
         "label": "cut bank design",
-        "topic_source": "extracted"
+        "slug": "cut-bank-design"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:drainage-design",
+      "id": "topic:design-drainage",
       "properties": {
         "label": "drainage design",
-        "topic_source": "extracted"
+        "slug": "drainage-design"
       },
       "type": "Topic"
     },
@@ -121,7 +125,7 @@
       "id": "topic:excavation-slope",
       "properties": {
         "label": "excavation slope",
-        "topic_source": "extracted"
+        "slug": "excavation-slope"
       },
       "type": "Topic"
     },
@@ -129,23 +133,23 @@
       "id": "topic:land-management",
       "properties": {
         "label": "land management",
-        "topic_source": "extracted"
+        "slug": "land-management"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:machine-made-vs-handmade",
+      "id": "topic:handmade-machine-made-vs",
       "properties": {
-        "label": "machine made vs handmade",
-        "topic_source": "extracted"
+        "label": "machine-made vs handmade",
+        "slug": "machine-made-vs-handmade"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
-        "topic_source": "extracted"
+        "label": "second-order effects",
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
@@ -153,26 +157,26 @@
       "id": "topic:soil-structure",
       "properties": {
         "label": "soil structure",
-        "topic_source": "extracted"
+        "slug": "soil-structure"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:tool-integration",
+      "id": "topic:integration-tool",
       "properties": {
         "label": "tool integration",
-        "topic_source": "extracted"
+        "slug": "tool-integration"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:trail-failure-mode",
+      "id": "topic:failure-mode-trail",
       "properties": {
         "label": "trail failure mode",
-        "topic_source": "extracted"
+        "slug": "trail-failure-mode"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

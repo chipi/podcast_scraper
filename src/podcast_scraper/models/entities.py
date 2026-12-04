@@ -52,6 +52,8 @@ class RssFeed:
     #: The channel's licence and copyright declarations (#2325): a
     #: ``podcast_scraper.rss.licence.LicenceRecord``, or ``None`` when not read.
     licence: Optional[Any] = None
+    #: The channel's Podcasting 2.0 block (RFC-136, ``rss.podcast_ns.podcast_ns_block``).
+    podcast_ns: Optional[Dict[str, Any]] = None
 
 
 @dataclass

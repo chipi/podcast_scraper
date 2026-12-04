@@ -3,7 +3,7 @@
   "identities": [
     {
       "display_name": "drivetrain mechanics",
-      "id": "topic:drivetrain-mechanics"
+      "id": "topic:drivetrain-mechanic"
     },
     {
       "display_name": "maintenance",
@@ -11,7 +11,7 @@
     },
     {
       "display_name": "risk management",
-      "id": "topic:risk-management"
+      "id": "topic:management-risk"
     }
   ],
   "schema_version": "1"

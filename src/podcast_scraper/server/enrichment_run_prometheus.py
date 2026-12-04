@@ -18,7 +18,6 @@ there is no second aggregation to drift from the one ``/api/enrichment/run-summa
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 from pathlib import Path
@@ -115,13 +114,13 @@ def _ensure_prom() -> None:
 
 
 def _read_run_summary(corpus_root: Path) -> dict[str, Any] | None:
-    path = Path(corpus_root) / "enrichments" / "run_summary.json"
+    from podcast_scraper.enrichment.run_summary import read_run_summary
+
     try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        logger.debug("enrichment run_summary unreadable at %s: %s", path, exc)
+        return read_run_summary(Path(corpus_root))
+    except Exception as exc:  # noqa: BLE001 - telemetry must not break the app (ADR-120)
+        logger.debug("enrichment run summary unreadable for %s: %s", corpus_root, exc)
         return None
-    return doc if isinstance(doc, dict) else None
 
 
 def install_enrichment_metrics(corpus_root: Path) -> bool:

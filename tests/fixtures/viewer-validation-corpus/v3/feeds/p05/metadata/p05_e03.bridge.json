@@ -7,7 +7,7 @@
     },
     {
       "display_name": "risk management",
-      "id": "topic:risk-management"
+      "id": "topic:management-risk"
     },
     {
       "display_name": "reliability",
@@ -15,11 +15,11 @@
     },
     {
       "display_name": "systems thinking",
-      "id": "topic:systems-thinking"
+      "id": "topic:system-thinking"
     },
     {
       "display_name": "Business & markets",
-      "id": "topic:business-markets"
+      "id": "topic:business-market"
     }
   ],
   "schema_version": "1"

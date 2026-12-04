@@ -1,43 +1,48 @@
 {
   "edges": [
     {
-      "from": "insight:60379597406af455",
-      "to": "topic:risk-management",
+      "from": "insight:1dfdb009393e5815",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
-      "from": "insight:f55d24a873ff55f7",
-      "to": "topic:risk-management",
+      "from": "insight:7b3c6d2ba6cad380",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
-      "from": "insight:fb4dbba05e6b88fc",
-      "to": "topic:risk-management",
+      "from": "insight:c063a62e5ae46928",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-35f04bce441bf827",
-      "to": "insight:60379597406af455",
+      "to": "insight:1dfdb009393e5815",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-35f04bce441bf827",
-      "to": "insight:f55d24a873ff55f7",
+      "to": "insight:7b3c6d2ba6cad380",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-35f04bce441bf827",
-      "to": "insight:fb4dbba05e6b88fc",
+      "to": "insight:c063a62e5ae46928",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-35f04bce441bf827",
-      "to": "topic:engineering-communication",
+      "to": "topic:communication-engineering",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-35f04bce441bf827",
-      "to": "topic:incident-postmortems",
+      "to": "topic:incident-postmortem",
+      "type": "MENTIONS"
+    },
+    {
+      "from": "episode:ep-35f04bce441bf827",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
@@ -46,22 +51,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-35f04bce441bf827",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "insight:60379597406af455",
+      "from": "insight:1dfdb009393e5815",
       "to": "person:jonas-weisenthal",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:f55d24a873ff55f7",
+      "from": "insight:7b3c6d2ba6cad380",
       "to": "person:jonas-weisenthal",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:fb4dbba05e6b88fc",
+      "from": "insight:c063a62e5ae46928",
       "to": "person:jonas-weisenthal",
       "type": "MENTIONS_PERSON"
     },
@@ -81,17 +81,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:60379597406af455",
+      "from": "insight:1dfdb009393e5815",
       "to": "quote:112395285e402aa9",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:f55d24a873ff55f7",
+      "from": "insight:7b3c6d2ba6cad380",
       "to": "quote:59dd71a83167914e",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:fb4dbba05e6b88fc",
+      "from": "insight:c063a62e5ae46928",
       "to": "quote:2e69ffb740e69786",
       "type": "SUPPORTED_BY"
     }
@@ -111,7 +111,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:engineering-communication",
+      "id": "topic:communication-engineering",
       "properties": {
         "label": "engineering communication"
       },
@@ -125,21 +125,21 @@
       "type": "Topic"
     },
     {
-      "id": "topic:incident-postmortems",
+      "id": "topic:incident-postmortem",
       "properties": {
         "label": "incident postmortems"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:60379597406af455",
+      "id": "insight:1dfdb009393e5815",
       "properties": {
         "episode_id": "ep-35f04bce441bf827",
         "grounded": true,
@@ -153,7 +153,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:fb4dbba05e6b88fc",
+      "id": "insight:c063a62e5ae46928",
       "properties": {
         "episode_id": "ep-35f04bce441bf827",
         "grounded": true,
@@ -167,7 +167,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:f55d24a873ff55f7",
+      "id": "insight:7b3c6d2ba6cad380",
       "properties": {
         "episode_id": "ep-35f04bce441bf827",
         "grounded": true,
@@ -193,7 +193,7 @@
         "char_end": 2254,
         "char_start": 2069,
         "episode_id": "ep-35f04bce441bf827",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:jonas-weisenthal",
         "text": "Here's how I think about it. Risk management is a communication problem. We've seen this play out at teams using Linear. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 149587,
         "timestamp_start_ms": 137972,
@@ -207,7 +207,7 @@
         "char_end": 4202,
         "char_start": 3998,
         "episode_id": "ep-35f04bce441bf827",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:jonas-weisenthal",
         "text": "Let me give you the version I actually believe. Risk management is a communication problem. We've seen this play out at teams using Notion. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 271092,
         "timestamp_start_ms": 258357,
@@ -221,7 +221,7 @@
         "char_end": 6061,
         "char_start": 5882,
         "episode_id": "ep-35f04bce441bf827",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:jonas-weisenthal",
         "text": "It comes down to this: Risk management is a communication problem. We've seen this play out at teams using Linear. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 381966,
         "timestamp_start_ms": 370577,

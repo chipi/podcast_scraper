@@ -3,7 +3,7 @@
   "identities": [
     {
       "display_name": "edge cases",
-      "id": "topic:edge-cases"
+      "id": "topic:cas-edge"
     },
     {
       "display_name": "code switching",
@@ -11,7 +11,7 @@
     },
     {
       "display_name": "Business & markets",
-      "id": "topic:business-markets"
+      "id": "topic:business-market"
     }
   ],
   "schema_version": "1"

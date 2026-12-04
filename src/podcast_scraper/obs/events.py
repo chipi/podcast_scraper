@@ -45,8 +45,9 @@ _fallback_logger = logging.getLogger(__name__)
 #
 # NEVER MAP AN EVENT TYPE INTO A FILE SOMETHING ELSE REWRITES. ``emit_event`` APPENDS; a mutable
 # registry is read-all / serialise-all / rename. ``"job"`` used to point at
-# ``.viewer/jobs.jsonl``, which ``server.pipeline_job_registry.write_jobs_atomic`` rewrites
-# WHOLE on every status change, so the first ``emit_event("job", ...)`` would have both
+# ``.viewer/jobs.jsonl``, which ``server.pipeline_job_registry.write_jobs_atomic`` rewrote
+# WHOLE on every status change (the registry has since moved to the ``corpus.jobs`` table; the
+# rule holds for any mutable file), so the first ``emit_event("job", ...)`` would have both
 # (a) appended a row the next registry write silently deletes, and (b) been parsed BY
 # ``read_jobs`` as a job record — a well-formed envelope with no ``job_id`` lands in the
 # ``no_id`` bucket of ``_dedupe_job_rows_by_id`` and is carried into the rewritten registry.

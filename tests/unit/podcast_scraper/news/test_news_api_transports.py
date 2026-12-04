@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 from podcast_scraper import content_types as ct
-from podcast_scraper.news import guardian, hn
+from podcast_scraper.news import guardian, hn, recheck, recheck_fetch
 from podcast_scraper.rss import downloader
 from podcast_scraper.rss.feeds_spec import NewsSourceSpec
 from podcast_scraper.utils.log_redaction import redact_for_log
@@ -71,6 +71,18 @@ def test_hn_lists_only_what_is_newer_than_its_cursor(monkeypatch: pytest.MonkeyP
     _serve(monkeypatch, HITS, [])
     items, cursor = hn.list_items(_Source("https://hn.test/api"), "200")
     assert [i.metadata["title"] for i in items] == ["C"]
+    assert cursor == "300"
+
+
+def test_hn_after_a_cursor_lists_the_oldest_first_and_every_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Next-cycle item 24: after a cursor the oldest come first, so the run's cap (2 here) takes
+    them first; the transport itself caps nothing (the run counts only items not yet written)."""
+    _serve(monkeypatch, HITS, [])
+    listed, cursor = hn.list_items(_Source("https://hn.test/api"), "50")
+    assert [i.metadata["title"] for i in listed] == ["A", "B", "C"]
+    assert [i.cursor for i in listed] == ["100", "200", "300"]
     assert cursor == "300"
 
 
@@ -169,7 +181,8 @@ def test_the_guardians_items_carry_their_text_and_record(
     assert [i.metadata["title"] for i in items] == ["A"]  # no body: nothing to write
     item = items[0]
     assert item.cursor == "2026-11-18T09:00:00Z"
-    assert f"page-size={guardian.PAGE_SIZE}" in seen[0] and "order-by=newest" in seen[0]
+    # A first run reads the newest cap's worth (2 for this source); after a cursor, pages of 50.
+    assert "page-size=2" in seen[0] and "order-by=newest" in seen[0]
     guardian.list_items(_Source("https://guardian.test/search"), "2026-11-17T00:00:00Z")
     assert "order-by=oldest" in seen[1] and "from-date=2026-11-17" in seen[1]
     assert guardian.TRANSPORT.max_items is not None
@@ -184,3 +197,122 @@ def test_the_guardians_items_carry_their_text_and_record(
     assert cursor == "2026-11-18T09:00:00Z"
     assert "api-key=FAKEKEYFAKEKEY" in seen[0]
     assert "FAKEKEYFAKEKEY" not in redact_for_log(seen[0])  # what the downloader logs
+
+
+def _result(n: int, when: str) -> Dict[str, Any]:
+    return {
+        "id": f"world/2026/nov/18/r{n}",
+        "webUrl": f"https://www.theguardian.com/world/2026/nov/18/r{n}",
+        "webTitle": f"R{n}",
+        "webPublicationDate": when,
+        "fields": {"body": BODY, "lang": "en"},
+    }
+
+
+def test_the_guardian_after_a_cursor_reads_oldest_first_and_pages_past_the_cursors_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Next-cycle item 24. ``from-date`` takes a day, so the day's articles up to the cursor come
+    first in an oldest-first listing. It pages to the last page whatever the cap: the run caps,
+    counting only what is not yet written (database's review of #2666)."""
+    monkeypatch.setenv(guardian.KEY_ENV, "FAKEKEYFAKEKEY")
+    pages = {
+        1: [_result(1, "2026-11-18T07:00:00Z"), _result(2, "2026-11-18T08:00:00Z")],
+        2: [_result(3, "2026-11-18T09:00:00Z"), _result(4, "2026-11-18T10:00:00Z")],
+        3: [_result(5, "2026-11-18T11:00:00Z")],
+    }
+    seen: List[str] = []
+
+    def fake(url: str, *a: Any, **k: Any) -> httpx.Response:
+        seen.append(url)
+        page = int(url.split("&page=")[1].split("&")[0]) if "&page=" in url else 1
+        body = {"response": {"pages": 3, "results": pages[page]}}
+        return httpx.Response(200, json=body, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(downloader, "fetch_url", fake)
+    source = _Source("https://guardian.test/search")
+    items, cursor = guardian.list_items(source, "2026-11-18T08:00:00Z")
+    assert [i.metadata["title"] for i in items] == ["R3", "R4", "R5"]  # R1, R2 at or before it
+    assert cursor == "2026-11-18T11:00:00Z"
+    assert len(seen) == 3 and "order-by=oldest" in seen[0] and "from-date=2026-11-18" in seen[0]
+    items, cursor = guardian.list_items(source, "2026-11-18T10:00:00Z")
+    assert [i.metadata["title"] for i in items] == ["R5"]
+
+
+# --- The Guardian re-read by id (the news re-check, CRFC-006 B.2 step 1) ---
+
+ARTICLE = RESULTS["response"]["results"][0]
+
+
+def _answer(monkeypatch: pytest.MonkeyPatch, status: int, body: Any, seen: List[str]) -> None:
+    def fake(url: str, *a: Any, **k: Any) -> httpx.Response:
+        seen.append(url)
+        return httpx.Response(status, json=body, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(downloader, "http_get_response", fake)
+
+
+def test_a_guardian_reread_asks_for_one_article_by_its_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(guardian.KEY_ENV, "FAKEKEYFAKEKEY")
+    seen: List[str] = []
+    _answer(monkeypatch, 200, {"response": {"status": "ok", "content": ARTICLE}}, seen)
+    status, record = guardian.reread(
+        _Source("https://guardian.test/search?section=world"), "world/2026/nov/18/a"
+    )
+    assert (status, record) == (200, ARTICLE)
+    assert seen[0].startswith("https://guardian.test/world/2026/nov/18/a?")
+    assert "show-fields=body%2Cbyline%2CtrailText%2Clang" in seen[0]
+
+
+def test_the_same_guardian_body_is_the_same_and_an_edit_is_a_new_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(guardian.KEY_ENV, "FAKEKEYFAKEKEY")
+    source = _Source("https://guardian.test/search")
+    served = guardian.body_text(ARTICLE)
+    _answer(monkeypatch, 200, {"response": {"content": ARTICLE}}, [])
+    same = recheck_fetch.check_guardian(served, "world/2026/nov/18/a", source)
+    assert same.status == recheck.SAME and same.record == ARTICLE
+
+    edited = json.loads(json.dumps(ARTICLE))
+    edited["fields"]["body"] = BODY.replace("Paragraph 3 of", "Paragraph three of")
+    _answer(monkeypatch, 200, {"response": {"content": edited}}, [])
+    got = recheck_fetch.check_guardian(served, "world/2026/nov/18/a", source)
+    assert got.status == recheck.CHANGED
+    version = guardian.item_from_record(got.record or {}, source)
+    assert version is not None and "Paragraph three of" in (version.text or "")
+    assert version.metadata["transport_ids"] == {"guardian": "world/2026/nov/18/a"}
+
+
+@pytest.mark.parametrize("status", [404, 410])
+def test_a_guardian_article_the_api_says_is_gone_is_gone(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    monkeypatch.setenv(guardian.KEY_ENV, "FAKEKEYFAKEKEY")
+    _answer(monkeypatch, status, {"response": {"status": "error"}}, [])
+    got = recheck_fetch.check_guardian("text", "world/x", _Source("https://guardian.test/search"))
+    assert (got.status, got.http_status) == (recheck.GONE, status)
+
+
+@pytest.mark.parametrize("status", [500, 429, 200])
+def test_a_guardian_reread_with_no_record_is_failed_not_gone(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    monkeypatch.setenv(guardian.KEY_ENV, "FAKEKEYFAKEKEY")
+    _answer(monkeypatch, status, {"response": {}}, [])
+    got = recheck_fetch.check_guardian("text", "world/x", _Source("https://guardian.test/search"))
+    assert got.status == recheck.FAILED
+
+
+def test_a_guardian_reread_without_a_key_fetches_nothing_and_fails(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.delenv(guardian.KEY_ENV, raising=False)
+    seen: List[str] = []
+    _answer(monkeypatch, 200, {}, seen)
+    with caplog.at_level(logging.WARNING):
+        got = recheck_fetch.check_guardian("t", "world/x", _Source("https://guardian.test/s"))
+    assert got.status == recheck.FAILED and seen == []
+    assert guardian.KEY_ENV not in caplog.text

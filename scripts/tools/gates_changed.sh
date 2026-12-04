@@ -16,8 +16,12 @@ set -uo pipefail
 unset NODE_OPTIONS  # see the top of the Makefile: an inherited shim path breaks every node step
 
 cd "$(git rev-parse --show-toplevel)" || exit 2
+# This checkout's code for every gate and every process a test starts, not the worktree the
+# shared venv's editable install points at.
+export PYTHONPATH="$PWD/src:$PWD${PYTHONPATH:+:$PYTHONPATH}"
 PY=.venv/bin/python
 [ -x "$PY" ] || PY=python3
+CHANGE_GATE_TEST=tests/unit/podcast_scraper/quality/test_change_gate.py
 
 mode=since
 base=origin/main
@@ -66,11 +70,27 @@ if [ -n "$py" ]; then
   gate isort "$PY" -m isort --check-only --quiet $py
   # shellcheck disable=SC2086
   gate flake8 "$PY" -m flake8 --config .flake8 $py
+  # Tests too: CI's `make type` runs mypy over the whole tree, so a test-only error is red there.
+  # Not pyproject's mypy exclude: a file named on the command line is checked even when excluded,
+  # and `mypy .` skips those (scripts/ alone: 18 errors in 7 files that CI never sees).
+  mypy_py=$(printf '%s\n' "$py" | grep -vE '^(scripts|tools|apps|eval-data|\.venv|\.venv-dev)/' || true)
+  if [ -n "$mypy_py" ]; then
+    # This checkout's src/ and root, as `make type` (PYTHONPATH=$PWD, and `.` names src/): a
+    # worktree's .venv is often shared, and its editable install points at another checkout.
+    # shellcheck disable=SC2086
+    gate mypy env MYPYPATH="$PWD/src" PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}" \
+      "$PY" -m mypy --config-file pyproject.toml $mypy_py
+  fi
+  # The flags of `make security-bandit`, which CI runs over the whole tree.
+  # shellcheck disable=SC2086
+  gate bandit "$PY" -m bandit -q --skip B113,B108,B110,B310 --severity-level medium $py
 fi
 if [ -n "$src_py" ]; then
-  # shellcheck disable=SC2086
-  gate mypy "$PY" -m mypy $src_py
   gate docstrings make --no-print-directory docstrings
+fi
+if printf '%s\n' "$py" | grep -qE '^tests/'; then
+  # CI's lint job runs it (`make check-test-policy`); a unit test's importorskip was red there only.
+  gate test-policy "$PY" scripts/tools/check_test_policy.py --fix-hint
 fi
 if [ -n "$py" ]; then
   tests=$(printf '%s\n' "$py" | grep -E '^tests/.*test_[^/]*\.py$' || true)
@@ -80,6 +100,13 @@ if [ -n "$py" ]; then
     [ "$stem" = "__init__" ] && stem=$(basename "$(dirname "$f")")
     tests="$tests"$'\n'$(git grep -lE "${mod//./\\.}|\\b${stem}\\b" -- 'tests/**/test_*.py' 2>/dev/null || true)
   done
+  # A registered migration's outcome carries a digest of its import closure, nearly all of src/:
+  # any src change can make it stale, and the test that says so names no module (a9bc8d3b4 went
+  # red in CI on it, 2026-12-03).
+  if [ -n "$src_py" ]; then
+    echo "    src changed: + $CHANGE_GATE_TEST (registered migrations' outcome digests)"
+    tests="$tests"$'\n'"$CHANGE_GATE_TEST"
+  fi
   tests=$(printf '%s\n' "$tests" | sed '/^$/d' | sort -u)
   if [ -n "$tests" ]; then
     echo "    $(printf '%s\n' "$tests" | wc -l | tr -d ' ') test file(s) name a changed module or changed"

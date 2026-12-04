@@ -1,28 +1,28 @@
 {
   "edges": [
     {
-      "from": "insight:79ee2ada770ac7cd",
+      "from": "insight:803e93b7b2492f53",
       "to": "topic:dialogue",
       "type": "ABOUT"
     },
     {
-      "from": "insight:d7e148c6bf91c0c2",
+      "from": "insight:c1eed872d2886bfb",
       "to": "topic:dialogue",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-f4b940a095192621",
-      "to": "insight:79ee2ada770ac7cd",
+      "to": "insight:2c0edb5c2a2856b6",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-f4b940a095192621",
-      "to": "insight:cf6d1b2c52767a5c",
+      "to": "insight:803e93b7b2492f53",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-f4b940a095192621",
-      "to": "insight:d7e148c6bf91c0c2",
+      "to": "insight:c1eed872d2886bfb",
       "type": "HAS_INSIGHT"
     },
     {
@@ -37,21 +37,21 @@
     },
     {
       "from": "episode:ep-f4b940a095192621",
-      "to": "topic:long-form",
+      "to": "topic:form-long",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:79ee2ada770ac7cd",
-      "to": "person:cam",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:cf6d1b2c52767a5c",
+      "from": "insight:2c0edb5c2a2856b6",
       "to": "person:jordan-park",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:d7e148c6bf91c0c2",
+      "from": "insight:803e93b7b2492f53",
+      "to": "person:cam",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:c1eed872d2886bfb",
       "to": "person:cam",
       "type": "MENTIONS_PERSON"
     },
@@ -71,18 +71,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:79ee2ada770ac7cd",
-      "to": "quote:2c0e6b5d6efaf40a",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:cf6d1b2c52767a5c",
+      "from": "insight:2c0edb5c2a2856b6",
       "to": "quote:340c569cc67cbfc1",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:d7e148c6bf91c0c2",
+      "from": "insight:803e93b7b2492f53",
       "to": "quote:bea30c9cdd5b3b8d",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:c1eed872d2886bfb",
+      "to": "quote:2c0e6b5d6efaf40a",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -101,7 +101,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form"
       },
@@ -122,7 +122,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:79ee2ada770ac7cd",
+      "id": "insight:c1eed872d2886bfb",
       "properties": {
         "episode_id": "ep-f4b940a095192621",
         "grounded": true,
@@ -136,7 +136,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:cf6d1b2c52767a5c",
+      "id": "insight:2c0edb5c2a2856b6",
       "properties": {
         "episode_id": "ep-f4b940a095192621",
         "grounded": false,
@@ -150,7 +150,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:d7e148c6bf91c0c2",
+      "id": "insight:803e93b7b2492f53",
       "properties": {
         "episode_id": "ep-f4b940a095192621",
         "grounded": true,
@@ -176,7 +176,7 @@
         "char_end": 948,
         "char_start": 813,
         "episode_id": "ep-f4b940a095192621",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:jordan-park",
         "text": "It comes down to this: Dialogue-heavy formats trade grounding for texture. I've watched this pattern hold across three different teams.",
         "timestamp_end_ms": 56659,
         "timestamp_start_ms": 47693,
@@ -197,7 +197,7 @@
         "char_end": 1810,
         "char_start": 1754,
         "episode_id": "ep-f4b940a095192621",
-        "speaker_id": "person:speaker-01",
+        "speaker_id": "person:cam",
         "text": "Right, right. I think about that all the time, honestly.",
         "timestamp_end_ms": 109471,
         "timestamp_start_ms": 106026,
@@ -211,7 +211,7 @@
         "char_end": 3724,
         "char_start": 3602,
         "episode_id": "ep-f4b940a095192621",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:jordan-park",
         "text": "Honestly, Dialogue-heavy formats trade grounding for texture. I've watched this pattern hold across three different teams.",
         "timestamp_end_ms": 221330,
         "timestamp_start_ms": 213139,

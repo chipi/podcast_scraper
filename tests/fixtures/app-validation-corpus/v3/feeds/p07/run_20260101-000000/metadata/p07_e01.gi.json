@@ -1,58 +1,58 @@
 {
   "edges": [
     {
-      "from": "insight:10a502a99307e296",
-      "to": "topic:sustainability",
+      "from": "insight:8c66987dd0323dd3",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
-      "from": "insight:10a502a99307e296",
-      "to": "topic:systems-thinking",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:328bdd59df1c1805",
-      "to": "topic:sustainability",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:328bdd59df1c1805",
-      "to": "topic:systems-thinking",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:a87530f08fec3a5f",
+      "from": "insight:8c66987dd0323dd3",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:a87530f08fec3a5f",
-      "to": "topic:risk-management",
+      "from": "insight:9a380352f7f7b0a7",
+      "to": "topic:sustainability",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:9a380352f7f7b0a7",
+      "to": "topic:system-thinking",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:ee7502526799282c",
+      "to": "topic:sustainability",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:ee7502526799282c",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-1979e93514355ea6",
-      "to": "insight:10a502a99307e296",
+      "to": "insight:8c66987dd0323dd3",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-1979e93514355ea6",
-      "to": "insight:328bdd59df1c1805",
+      "to": "insight:9a380352f7f7b0a7",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-1979e93514355ea6",
-      "to": "insight:a87530f08fec3a5f",
+      "to": "insight:ee7502526799282c",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:reliability",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:risk-management",
+      "to": "topic:reliability",
       "type": "MENTIONS"
     },
     {
@@ -62,21 +62,21 @@
     },
     {
       "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:10a502a99307e296",
+      "from": "insight:8c66987dd0323dd3",
       "to": "person:dr-elena-fischer",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:328bdd59df1c1805",
+      "from": "insight:9a380352f7f7b0a7",
       "to": "person:dr-elena-fischer",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:a87530f08fec3a5f",
+      "from": "insight:ee7502526799282c",
       "to": "person:dr-elena-fischer",
       "type": "MENTIONS_PERSON"
     },
@@ -96,18 +96,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:10a502a99307e296",
-      "to": "quote:8ededeb01bc1a208",
+      "from": "insight:8c66987dd0323dd3",
+      "to": "quote:8048fe7099791a11",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:328bdd59df1c1805",
+      "from": "insight:9a380352f7f7b0a7",
       "to": "quote:ec7eac1b161c9dc3",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:a87530f08fec3a5f",
-      "to": "quote:8048fe7099791a11",
+      "from": "insight:ee7502526799282c",
+      "to": "quote:8ededeb01bc1a208",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -133,14 +133,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
@@ -154,7 +154,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:10a502a99307e296",
+      "id": "insight:ee7502526799282c",
       "properties": {
         "episode_id": "ep-1979e93514355ea6",
         "grounded": true,
@@ -168,7 +168,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:a87530f08fec3a5f",
+      "id": "insight:8c66987dd0323dd3",
       "properties": {
         "episode_id": "ep-1979e93514355ea6",
         "grounded": true,
@@ -182,7 +182,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:328bdd59df1c1805",
+      "id": "insight:9a380352f7f7b0a7",
       "properties": {
         "episode_id": "ep-1979e93514355ea6",
         "grounded": true,
@@ -208,7 +208,7 @@
         "char_end": 846,
         "char_start": 604,
         "episode_id": "ep-1979e93514355ea6",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:dr-elena-fischer",
         "text": "Let me give you the version I actually believe. Sustainability is a systems-thinking problem before it's an environmental problem. We've seen this play out at teams using Carbon Trust. And the second-order effect is the part most people miss.",
         "timestamp_end_ms": 52848,
         "timestamp_start_ms": 36224,
@@ -222,7 +222,7 @@
         "char_end": 1439,
         "char_start": 1234,
         "episode_id": "ep-1979e93514355ea6",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:dr-elena-fischer",
         "text": "Yeah, so \u2014 Risk management at planetary scale looks like reliability engineering at company scale. We've seen this play out at teams using IPCC. I've watched this pattern hold across three different teams.",
         "timestamp_end_ms": 88630,
         "timestamp_start_ms": 74330,
@@ -236,7 +236,7 @@
         "char_end": 2465,
         "char_start": 2262,
         "episode_id": "ep-1979e93514355ea6",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:dr-elena-fischer",
         "text": "Yeah, so \u2014 Sustainability is a systems-thinking problem before it's an environmental problem. We've seen this play out at teams using IEA. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 151928,
         "timestamp_start_ms": 137269,

@@ -1839,11 +1839,32 @@ def _extract_episodes_from_index_json(index_json_path: Path) -> int:
 # we inject here at spawn rather than via runtime set_num_threads(). setdefault leaves an explicit
 # operator override untouched; the tiny fixture corpora make single-threaded native math a non-issue
 # for wall time.
-def _acceptance_subprocess_env() -> dict[str, str]:
+def _acceptance_subprocess_env(database_url: Optional[str] = None) -> dict[str, str]:
     env = os.environ.copy()
     for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
         env.setdefault(var, "1")
+    if database_url:
+        from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
+
+        env[ENV_PIPELINE_RW_URL] = database_url
     return env
+
+
+# The pipeline writes its corpus rows and builds the search index from them (ADR-169), and refuses
+# to build it with no pipeline_rw URL. Each run gets a database of its own on the test server, so
+# one run's index never holds another run's items. An explicit pipeline_rw URL is left alone.
+def _run_database_url(run_id: str) -> Optional[str]:
+    from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
+
+    if os.environ.get(ENV_PIPELINE_RW_URL, "").strip():
+        return None
+    server = os.environ.get("PODCAST_TEST_DATABASE_URL", "").strip()
+    if not server:
+        return None
+    from podcast_scraper.db.migrate import create_database
+
+    name = "acceptance_" + hashlib.sha256(run_id.encode("utf-8")).hexdigest()[:16]
+    return create_database(server, name)
 
 
 def _execute_process_with_streaming(
@@ -1853,6 +1874,7 @@ def _execute_process_with_streaming(
     config_name: str,
     timeout_seconds: Optional[int] = None,
     hide_debug_console: bool = True,
+    database_url: Optional[str] = None,
 ) -> tuple[int, Dict[str, Any]]:
     """Execute process with real-time log streaming.
 
@@ -1863,6 +1885,7 @@ def _execute_process_with_streaming(
         config_name: Config name for log prefix
         timeout_seconds: If set, kill process after this many seconds (per-run timeout).
         hide_debug_console: If True, omit DEBUG lines on the console (files unchanged).
+        database_url: The run's pipeline_rw database (``_run_database_url``), if any.
 
     Returns:
         Tuple of (exit_code, resource_usage_dict). exit_code is EXIT_TIMEOUT if timed out.
@@ -1874,7 +1897,7 @@ def _execute_process_with_streaming(
         cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        env=_acceptance_subprocess_env(),
+        env=_acceptance_subprocess_env(database_url),
         text=True,
         bufsize=1,  # Line buffered
     )
@@ -1959,6 +1982,7 @@ def _execute_process_without_streaming(
     stdout_path: Path,
     stderr_path: Path,
     timeout_seconds: Optional[int] = None,
+    database_url: Optional[str] = None,
 ) -> tuple[int, Dict[str, Any]]:
     """Execute process without log streaming (only save to files).
 
@@ -1967,6 +1991,7 @@ def _execute_process_without_streaming(
         stdout_path: Path to save stdout
         stderr_path: Path to save stderr
         timeout_seconds: If set, kill process after this many seconds (per-run timeout).
+        database_url: The run's pipeline_rw database (``_run_database_url``), if any.
 
     Returns:
         Tuple of (exit_code, resource_usage_dict). exit_code is EXIT_TIMEOUT if timed out.
@@ -1976,7 +2001,7 @@ def _execute_process_without_streaming(
             cmd,
             stdout=stdout_file,
             stderr=stderr_file,
-            env=_acceptance_subprocess_env(),
+            env=_acceptance_subprocess_env(database_url),
         )
 
         # Monitor resources continuously
@@ -2081,6 +2106,7 @@ def run_config(
     stderr_path = run_output_dir / "stderr.log"
 
     try:
+        database_url = _run_database_url(run_id)
         if show_logs:
             exit_code, resource_usage = _execute_process_with_streaming(
                 cmd,
@@ -2089,10 +2115,15 @@ def run_config(
                 config_name,
                 timeout_seconds=timeout_seconds,
                 hide_debug_console=hide_debug_console,
+                database_url=database_url,
             )
         else:
             exit_code, resource_usage = _execute_process_without_streaming(
-                cmd, stdout_path, stderr_path, timeout_seconds=timeout_seconds
+                cmd,
+                stdout_path,
+                stderr_path,
+                timeout_seconds=timeout_seconds,
+                database_url=database_url,
             )
     except Exception as e:
         logger.error(f"Failed to run config {config_name}: {e}", exc_info=True)

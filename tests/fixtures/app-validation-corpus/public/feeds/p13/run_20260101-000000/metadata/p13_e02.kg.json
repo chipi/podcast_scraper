@@ -1,81 +1,85 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "topic:enduro-racing",
+      "from": "topic:enduro-racing",
+      "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "topic:soil-erosion",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:braking-technique",
+      "from": "topic:braking-technique",
+      "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:tire-pressure-selection",
+      "from": "topic:pressure-selection-tire",
+      "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:erosion-patterns",
+      "from": "topic:erosion-pattern",
+      "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:suspension-adjustment",
+      "from": "topic:adjustment-suspension",
+      "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:spoke-wrench-process",
+      "from": "topic:process-spoke-wrench",
+      "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:cascadia-alliance-platform",
+      "from": "topic:alliance-cascadia-platform",
+      "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:team-performance-patterns",
+      "from": "topic:pattern-performance-team",
+      "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:design-compromise",
+      "from": "topic:compromise-design",
+      "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-ca65ab78f4c50f2a",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-ca65ab78f4c50f2a",
   "extraction": {
+    "document_ref": "transcripts/p13_e02.txt",
     "extracted_at": "2025-03-01T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p13_e02.txt"
+    "variant": "en"
   },
+  "item_id": "ep-ca65ab78f4c50f2a",
   "nodes": [
     {
       "id": "episode:ep-ca65ab78f4c50f2a",
       "properties": {
-        "podcast_id": "p13",
-        "publish_date": "2025-03-01T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p13",
+        "published_at": "2025-03-01T00:00:00",
+        "source_id": "podcast:p13",
         "title": "Enduro-Technik Ohne Hype"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:enduro-racing",
@@ -86,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
@@ -94,7 +98,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -105,74 +109,74 @@
       "id": "topic:braking-technique",
       "properties": {
         "label": "braking technique",
-        "topic_source": "extracted"
+        "slug": "braking-technique"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:tire-pressure-selection",
+      "id": "topic:pressure-selection-tire",
       "properties": {
         "label": "tire pressure selection",
-        "topic_source": "extracted"
+        "slug": "tire-pressure-selection"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:erosion-patterns",
+      "id": "topic:erosion-pattern",
       "properties": {
         "label": "erosion patterns",
-        "topic_source": "extracted"
+        "slug": "erosion-patterns"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:suspension-adjustment",
+      "id": "topic:adjustment-suspension",
       "properties": {
         "label": "suspension adjustment",
-        "topic_source": "extracted"
+        "slug": "suspension-adjustment"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:spoke-wrench-process",
+      "id": "topic:process-spoke-wrench",
       "properties": {
-        "label": "spoke wrench process",
-        "topic_source": "extracted"
+        "label": "spoke & wrench process",
+        "slug": "spoke-wrench-process"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:cascadia-alliance-platform",
+      "id": "topic:alliance-cascadia-platform",
       "properties": {
         "label": "cascadia alliance platform",
-        "topic_source": "extracted"
+        "slug": "cascadia-alliance-platform"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:team-performance-patterns",
+      "id": "topic:pattern-performance-team",
       "properties": {
         "label": "team performance patterns",
-        "topic_source": "extracted"
+        "slug": "team-performance-patterns"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:design-compromise",
+      "id": "topic:compromise-design",
       "properties": {
         "label": "design compromise",
-        "topic_source": "extracted"
+        "slug": "design-compromise"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
-        "topic_source": "extracted"
+        "label": "second-order effects",
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

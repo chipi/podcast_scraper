@@ -31,6 +31,24 @@ PACKAGE = podcast_scraper
 # loaded once, stopped when the API stops. No docker. A set PODCAST_DATABASE_URL is used as is.
 DEV_DB_RUN = $(PYTHON) scripts/tools/dev_db.py run --
 
+# The search index is built from the corpus rows (nf-w-public-search), so a fixture corpus is
+# imported into a database first: a throwaway one dev_db.py starts in a temporary data dir, with no
+# dev fixtures, stopped and removed afterwards. In CI the job's PODCAST_DATABASE_URL (a service
+# container) is used as is. Outside CI a set PODCAST_DATABASE_URL is refused: `db import-corpus`
+# writes into whatever database it is given, and that one may hold a corpus of its own.
+#   $(call INDEX_FIXTURE_CORPUS,<corpus dir>)
+INDEX_FIXTURE_CORPUS = \
+	if [ -n "$${PODCAST_DATABASE_URL:-}" ] && [ "$${CI:-}" != "true" ]; then \
+		echo "unset PODCAST_DATABASE_URL: the index build imports $(1) into a throwaway database"; \
+		exit 1; \
+	fi; \
+	DBDIR=$$(mktemp -d "$${TMPDIR:-/tmp}/podcast-index-db.XXXXXX"); \
+	trap 'rm -rf "$$DBDIR"' EXIT; \
+	PODCAST_DEV_DB_DIR="$$DBDIR" PODCAST_DEV_DB_FIXTURES=0 $(DEV_DB_RUN) sh -c \
+		'export PODCAST_DATABASE_PIPELINE_RW_URL="$$PODCAST_DATABASE_URL"; \
+		"$$0" -m podcast_scraper.cli db import-corpus --root "$$1" && \
+		"$$0" -m podcast_scraper.cli index-two-tier --output-dir "$$1"' "$(PYTHON)" "$(1)"
+
 # Fixture version: resolved from tests/fixtures/FIXTURES_VERSION (single source of truth).
 # Versioned fixture subdirs: tests/fixtures/{transcripts,audio}/$(FIXTURES_VERSION)/...
 FIXTURES_VERSION ?= $(shell cat tests/fixtures/FIXTURES_VERSION 2>/dev/null | tr -d '[:space:]')
@@ -1108,10 +1126,10 @@ index-two-tier:
 # named volume, indexed there, and copied back out. The REPO's src is mounted and put on
 # PYTHONPATH so the index is built by the working tree's code, not whatever the image baked in.
 #
-# Deleting episode_fingerprints.json alongside lance_index is NOT optional: the indexer skips
-# episodes whose fingerprint is unchanged, so leaving it behind yields a SILENTLY EMPTY index
-# ("episodes=36 segments=0 insights=0 aux=0") that still exits 0. The per-tier counts are checked
-# below rather than trusted.
+# The index is built from the corpus rows, so the copy is imported into a throwaway Postgres
+# (scripts/tools/test_db.sh, on a network of this run's own) that the build reads as pipeline_rw;
+# the trap removes it with the container. Its fingerprints are rows of that database, so every
+# run starts from none. The per-tier counts are still checked below rather than trusted.
 #
 #   make index-two-tier-docker CORPUS_DIR=tests/fixtures/app-validation-corpus/v3
 INDEX_DOCKER_IMAGE ?= podcast-scraper-stack-pipeline-llm:latest
@@ -1120,16 +1138,24 @@ index-two-tier-docker:
 	test -d "$${CORPUS_DIR}" || { echo "CORPUS_DIR does not exist: $${CORPUS_DIR}"; exit 1; }; \
 	set -e; \
 	VOL=podcast-index-$$$$; CT=podcast-index-ct-$$$$; LOG=/tmp/podcast-index-$$$$.log; \
-	trap 'docker rm -f $$CT >/dev/null 2>&1 || true; docker volume rm $$VOL >/dev/null 2>&1 || true' EXIT INT TERM; \
+	NET=podcast-index-net-$$$$; DB=podcast-index-db-$$$$; \
+	trap 'docker rm -f $$CT >/dev/null 2>&1 || true; docker volume rm $$VOL >/dev/null 2>&1 || true; \
+		PODCAST_TEST_DB_NAME=$$DB bash scripts/tools/test_db.sh down >/dev/null 2>&1 || true; \
+		docker network rm $$NET >/dev/null 2>&1 || true' EXIT INT TERM; \
+	echo "--> a throwaway database: the index is built from the corpus rows"; \
+	docker network create $$NET >/dev/null; \
+	PODCAST_TEST_DB_NAME=$$DB PODCAST_TEST_DB_NETWORK=$$NET bash scripts/tools/test_db.sh up >/dev/null; \
+	DB_URL=$$(PODCAST_TEST_DB_NAME=$$DB bash scripts/tools/test_db.sh docker-url); \
 	docker volume create $$VOL >/dev/null; \
-	docker run -d --name $$CT --user root -v $$VOL:/w -v "$(CURDIR)":/repo:ro \
+	docker run -d --name $$CT --user root --network $$NET -v $$VOL:/w -v "$(CURDIR)":/repo:ro \
+		-e PODCAST_DATABASE_URL="$$DB_URL" -e PODCAST_DATABASE_PIPELINE_RW_URL="$$DB_URL" \
 		--entrypoint sleep $(INDEX_DOCKER_IMAGE) 7200 >/dev/null; \
 	docker exec $$CT sh -c 'mkdir -p /w/corpus'; \
 	docker cp "$${CORPUS_DIR}/." $$CT:/w/corpus; \
-	echo "--> dropping stale index + fingerprint sidecar (else the rebuild indexes nothing)"; \
+	echo "--> dropping the copy's stale index and its old sidecars"; \
 	docker exec $$CT sh -c 'rm -rf /w/corpus/search/lance_index /w/corpus/search/episode_fingerprints.json /w/corpus/search/metadata.json'; \
 	echo "--> building index in $(INDEX_DOCKER_IMAGE) (detached; polling)"; \
-	docker exec -d $$CT sh -c 'PYTHONPATH=/repo/src python -u -m podcast_scraper.cli index-two-tier --output-dir /w/corpus --allow-download > /w/idx.log 2>&1; echo "rc=$$?" >> /w/idx.log; echo BUILD_DONE >> /w/idx.log'; \
+	docker exec -d $$CT sh -c 'export PYTHONPATH=/repo/src; { python -u -m podcast_scraper.cli db upgrade --plane player && python -u -m podcast_scraper.cli db import-corpus --root /w/corpus && python -u -m podcast_scraper.cli index-two-tier --output-dir /w/corpus --allow-download; } > /w/idx.log 2>&1; echo "rc=$$?" >> /w/idx.log; echo BUILD_DONE >> /w/idx.log'; \
 	i=0; \
 	while [ $$i -lt 120 ]; do \
 		docker cp $$CT:/w/idx.log $$LOG 2>/dev/null || true; \
@@ -1505,7 +1531,7 @@ test-unit: cleanup-processes
 	# Unit tests are lightweight (~100 MB per worker), so can use more workers
 	# Network isolation enabled to match CI behavior and catch network dependency issues early
 	# Note: cleanup-processes runs automatically via pytest fixture, but also called here for safety
-	$(PYTHON) -m pytest tests/unit/ tests/guardrails/ --cov=$(PACKAGE) --cov-report=term-missing -m 'not integration and not e2e' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type unit --max-workers 8 2>/dev/null || echo 4) --disable-socket --allow-hosts=127.0.0.1,localhost
+	$(PYTHON) -m pytest tests/unit/ tests/guardrails/ --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing -m 'not integration and not e2e' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type unit --max-workers 8 2>/dev/null || echo 4) --disable-socket --allow-hosts=127.0.0.1,localhost
 
 test-unit-no-ml: cleanup-processes
 	# Runs import guard + unit tests with *current* $(PYTHON) (.venv if present).
@@ -1513,14 +1539,14 @@ test-unit-no-ml: cleanup-processes
 	@echo "Verifying unit tests can import modules without ML dependencies..."
 	@export PYTHONPATH="${PYTHONPATH}:$(PWD)" && $(PYTHON) scripts/tools/check_unit_test_imports.py
 	@echo "Running unit tests..."
-	$(PYTHON) -m pytest tests/unit/ tests/guardrails/ --cov=$(PACKAGE) --cov-report=term-missing -m 'not integration and not e2e' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type unit --max-workers 8 2>/dev/null || echo 4) --disable-socket --allow-hosts=127.0.0.1,localhost
+	$(PYTHON) -m pytest tests/unit/ tests/guardrails/ --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing -m 'not integration and not e2e' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type unit --max-workers 8 2>/dev/null || echo 4) --disable-socket --allow-hosts=127.0.0.1,localhost
 
 test-unit-dev-venv: cleanup-processes
 	@test -x "$(VENVDEV_PY)" || { echo "Missing $(VENVDEV_PY). Run: make venv-dev-init [VENVDEV=$(VENVDEV)]"; exit 1; }
 	@echo "Verifying imports (CI-style, .[dev] only)..."
 	@export PYTHONPATH="${PYTHONPATH}:$(PWD)" && $(VENVDEV_PY) scripts/tools/check_unit_test_imports.py
 	@echo "Running unit tests in $(VENVDEV)..."
-	$(VENVDEV_PY) -m pytest tests/unit/ tests/guardrails/ --cov=$(PACKAGE) --cov-report=term-missing -m 'not integration and not e2e' -n $(shell $(VENVDEV_PY) scripts/tools/calculate_test_workers.py --test-type unit --max-workers 8 2>/dev/null || echo 4) --disable-socket --allow-hosts=127.0.0.1,localhost
+	$(VENVDEV_PY) -m pytest tests/unit/ tests/guardrails/ --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing -m 'not integration and not e2e' -n $(shell $(VENVDEV_PY) scripts/tools/calculate_test_workers.py --test-type unit --max-workers 8 2>/dev/null || echo 4) --disable-socket --allow-hosts=127.0.0.1,localhost
 
 test-integration: cleanup-processes
 	# Integration tests: parallel execution (3.4x faster, significant benefit)
@@ -1540,7 +1566,7 @@ test-integration: cleanup-processes
 	@echo "🔄 Starting integration tests at $$(date '+%Y-%m-%d %H:%M:%S')"
 	@set -e; \
 	pytest_exit=0; \
-	$(PYTHON) -m pytest tests/integration/ -m integration -v --tb=short -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type integration --max-workers 5 2>/dev/null || echo 3) --cov=$(PACKAGE) --cov-report=term-missing --reruns 2 --reruns-delay 1 --allow-hosts=127.0.0.1,localhost --durations=20 || pytest_exit=$$?; \
+	$(PYTHON) -m pytest tests/integration/ -m integration -v --tb=short -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type integration --max-workers 5 2>/dev/null || echo 3) --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing --reruns 2 --reruns-delay 1 --allow-hosts=127.0.0.1,localhost --durations=20 || pytest_exit=$$?; \
 	echo "📊 Tests completed, combining coverage files..."; \
 	$(MAKE) merge-cov-fragments || { echo "⚠️  Coverage fragment merge failed (non-fatal)"; true; }; \
 	echo "✅ Integration tests finished at $$(date '+%Y-%m-%d %H:%M:%S')"; \
@@ -1554,7 +1580,7 @@ test-integration-fast:
 	# Use --durations=20 to monitor slow tests and optimize them separately
 	# Coverage: measured independently but no threshold (fast tests are a subset, full suite enforces threshold)
 	# Note: Removed --disable-socket for pytest-rerunfailures compatibility with -n (parallel)
-	$(PYTHON) -m pytest tests/integration/ -m "integration and (critical_path or app) and not ml_models" -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type integration --max-workers 5 2>/dev/null || echo 3) --cov=$(PACKAGE) --cov-report=term-missing --allow-hosts=127.0.0.1,localhost --reruns 2 --reruns-delay 1 --durations=20
+	$(PYTHON) -m pytest tests/integration/ -m "integration and (critical_path or app) and not ml_models" -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type integration --max-workers 5 2>/dev/null || echo 3) --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing --allow-hosts=127.0.0.1,localhost --reruns 2 --reruns-delay 1 --durations=20
 
 .PHONY: audio-archive-local-e2e
 audio-archive-local-e2e:
@@ -1570,7 +1596,7 @@ test-ci:
 	# Includes: unit + critical path integration + critical path e2e (includes ML if models cached)
 	# Uses conservative worker calculation (default type, caps at 5) for mixed test types
 	# Note: Non-critical path tests run on main branch only
-	$(PYTHON) -m pytest -m '(not integration and not e2e) or (integration and (critical_path or (app and not ml_models))) or (e2e and critical_path)' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type default --max-workers 5 2>/dev/null || echo 3) --disable-socket --allow-hosts=127.0.0.1,localhost --cov=$(PACKAGE) --cov-report=term-missing
+	$(PYTHON) -m pytest -m '(not integration and not e2e) or (integration and (critical_path or (app and not ml_models))) or (e2e and critical_path)' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type default --max-workers 5 2>/dev/null || echo 3) --disable-socket --allow-hosts=127.0.0.1,localhost --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing
 
 test-ci-fast:
 	# Fast CI test suite: parallel execution for speed
@@ -1611,7 +1637,7 @@ test-e2e: cleanup-processes
 	# Includes reruns for flaky tests (matches CI behavior) - 3 retries for ML model variability
 	# Uses multi-episode feed (5 episodes) - set via E2E_TEST_MODE environment variable
 	# Note: Removed --disable-socket for pytest-rerunfailures compatibility with -n (parallel)
-	@E2E_TEST_MODE=multi_episode $(PYTHON) -m pytest tests/e2e/ -m "e2e and not analysis" -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type e2e --max-workers 4 2>/dev/null || echo 2) --cov=$(PACKAGE) --cov-report=term-missing --allow-hosts=127.0.0.1,localhost --reruns 3 --reruns-delay 1
+	@E2E_TEST_MODE=multi_episode $(PYTHON) -m pytest tests/e2e/ -m "e2e and not analysis" -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type e2e --max-workers 4 2>/dev/null || echo 2) --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing --allow-hosts=127.0.0.1,localhost --reruns 3 --reruns-delay 1
 
 test-e2e-sequential:
 	# E2E tests: sequential execution (slower but clearer output, useful for debugging)
@@ -1631,9 +1657,9 @@ test-e2e-fast:
 	# Coverage: measured independently but no threshold (fast tests are a subset, full suite enforces threshold)
 	# Note: Removed --disable-socket for pytest-rerunfailures compatibility with -n (parallel)
 	@WE=$$($(PYTHON) scripts/tools/calculate_test_workers.py --test-type e2e --max-workers 4 2>/dev/null || echo 2); \
-	E2E_TEST_MODE=fast $(PYTHON) -m pytest tests/e2e/ -m "e2e and critical_path and not analysis and not ml_models" -n $$WE --cov=$(PACKAGE) --cov-report=term-missing --allow-hosts=127.0.0.1,localhost --reruns 3 --reruns-delay 1 --durations=20 && \
+	E2E_TEST_MODE=fast $(PYTHON) -m pytest tests/e2e/ -m "e2e and critical_path and not analysis and not ml_models" -n $$WE --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing --allow-hosts=127.0.0.1,localhost --reruns 3 --reruns-delay 1 --durations=20 && \
 	set +e; \
-	E2E_TEST_MODE=fast $(PYTHON) -m pytest tests/e2e/ -m "e2e and critical_path and not analysis and ml_models" -n 1 --cov=$(PACKAGE) --cov-append --cov-report=term-missing --allow-hosts=127.0.0.1,localhost --reruns 3 --reruns-delay 1 --durations=20; \
+	E2E_TEST_MODE=fast $(PYTHON) -m pytest tests/e2e/ -m "e2e and critical_path and not analysis and ml_models" -n 1 --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-append --cov-report=term-missing --allow-hosts=127.0.0.1,localhost --reruns 3 --reruns-delay 1 --durations=20; \
 	ec=$$?; \
 	set -e; \
 	if [ $$ec -eq 5 ]; then ec=0; fi; \
@@ -1727,15 +1753,15 @@ test:
 	# Excludes nightly tests (run separately via make test-nightly)
 	# Excludes analytical tests (diagnostic tools, run separately via make test-analytical)
 	@echo "Running unit tests with coverage..."
-	@E2E_TEST_MODE=multi_episode $(PYTHON) -m pytest tests/unit/ -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type unit --max-workers 8 2>/dev/null || echo 4) --cov=$(PACKAGE) --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost -q
+	@E2E_TEST_MODE=multi_episode $(PYTHON) -m pytest tests/unit/ -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type unit --max-workers 8 2>/dev/null || echo 4) --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost -q
 	@echo "Running integration tests with coverage (appending)..."
 	# Note: --disable-socket is required to block real network calls (without it, tests hang)
 	# Note: --reruns removed because pytest-rerunfailures 14.0+ uses sockets with -n (parallel)
 	# which conflicts with --disable-socket. Reruns are available via make test-integration standalone.
-	@E2E_TEST_MODE=multi_episode $(PYTHON) -m pytest tests/integration/ -m integration -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type integration --max-workers 5 2>/dev/null || echo 3) --cov=$(PACKAGE) --cov-append --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost -q
+	@E2E_TEST_MODE=multi_episode $(PYTHON) -m pytest tests/integration/ -m integration -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type integration --max-workers 5 2>/dev/null || echo 3) --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-append --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost -q
 	@echo "Running E2E tests with coverage (appending)..."
 	# Note: Same as integration - --disable-socket for network isolation, no --reruns with -n
-	@E2E_TEST_MODE=multi_episode $(PYTHON) -m pytest tests/e2e/ -m "e2e and not nightly" -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type e2e --max-workers 4 2>/dev/null || echo 2) --cov=$(PACKAGE) --cov-append --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost -q
+	@E2E_TEST_MODE=multi_episode $(PYTHON) -m pytest tests/e2e/ -m "e2e and not nightly" -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type e2e --max-workers 4 2>/dev/null || echo 2) --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-append --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost -q
 	@echo "Final coverage:"
 	@$(MAKE) merge-cov-fragments
 	@$(PYTHON) -m coverage report 2>&1 | grep -E "^[[:space:]]*TOTAL" || (echo "No TOTAL line in coverage report (check for coverage errors above)"; exit 1)
@@ -1745,7 +1771,7 @@ test-sequential:
 	# Uses multi-episode feed for E2E tests (5 episodes) - set via E2E_TEST_MODE environment variable
 	# Excludes analytical tests (diagnostic tools, run separately via make test-analytical)
 	# Network isolation enabled to match CI behavior and catch network dependency issues early
-	E2E_TEST_MODE=multi_episode $(PYTHON) -m pytest tests/ -m "not analytical" --cov=$(PACKAGE) --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost
+	E2E_TEST_MODE=multi_episode $(PYTHON) -m pytest tests/ -m "not analytical" --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost
 
 # Fast tests: same coverage approach as 'test' — separate pytest runs per layer, then combine.
 # Avoids one large xdist session (which can hang at shutdown). Each layer uses its own worker count.
@@ -1757,20 +1783,20 @@ test-fast:
 	@echo "Running unit tests (fast) with coverage..."
 	@E2E_TEST_MODE=fast PYTHONUNBUFFERED=1 $(PYTHON) -m pytest tests/unit/ -m 'not integration and not e2e' \
 		-n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type unit --max-workers 8 2>/dev/null || echo 4) \
-		--cov=$(PACKAGE) --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost $(PYTEST_PROGRESS_OPTS)
+		--cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost $(PYTEST_PROGRESS_OPTS)
 	@echo "Running critical path integration tests with coverage (appending)..."
 	@E2E_TEST_MODE=fast PYTHONUNBUFFERED=1 $(PYTHON) -m pytest tests/integration/ -m 'integration and (critical_path or (app and not ml_models))' \
 		-n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type integration --max-workers 5 2>/dev/null || echo 3) \
-		--cov=$(PACKAGE) --cov-append --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost $(PYTEST_PROGRESS_OPTS)
+		--cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-append --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost $(PYTEST_PROGRESS_OPTS)
 	@echo "Running critical path E2E tests (non-ML, parallel) with coverage (appending)..."
 	@E2E_TEST_MODE=fast PYTHONUNBUFFERED=1 $(PYTHON) -m pytest tests/e2e/ -m 'e2e and critical_path and not nightly and not ml_models' \
 		-n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type e2e --max-workers 4 2>/dev/null || echo 2) \
-		--cov=$(PACKAGE) --cov-append --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost $(PYTEST_PROGRESS_OPTS) --durations=20
+		--cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-append --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost $(PYTEST_PROGRESS_OPTS) --durations=20
 	@echo "Running critical path E2E tests (ML models, sequential) with coverage (appending)..."
 	@set +e; \
 	E2E_TEST_MODE=fast PYTHONUNBUFFERED=1 $(PYTHON) -m pytest tests/e2e/ -m 'e2e and critical_path and not nightly and ml_models' \
 		-n 1 \
-		--cov=$(PACKAGE) --cov-append --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost $(PYTEST_PROGRESS_OPTS) --durations=20; \
+		--cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-append --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost $(PYTEST_PROGRESS_OPTS) --durations=20; \
 	ec=$$?; \
 	set -e; \
 	if [ $$ec -eq 5 ]; then ec=0; fi; \
@@ -1785,18 +1811,18 @@ test-fast-no-py-e2e:
 	@echo "Running unit tests (fast) with coverage..."
 	@E2E_TEST_MODE=fast PYTHONUNBUFFERED=1 $(PYTHON) -m pytest tests/unit/ -m 'not integration and not e2e' \
 		-n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type unit --max-workers 8 2>/dev/null || echo 4) \
-		--cov=$(PACKAGE) --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost $(PYTEST_PROGRESS_OPTS)
+		--cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost $(PYTEST_PROGRESS_OPTS)
 	@echo "Running critical path integration tests with coverage (appending)..."
 	@E2E_TEST_MODE=fast PYTHONUNBUFFERED=1 $(PYTHON) -m pytest tests/integration/ -m 'integration and (critical_path or (app and not ml_models))' \
 		-n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type integration --max-workers 5 2>/dev/null || echo 3) \
-		--cov=$(PACKAGE) --cov-append --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost $(PYTEST_PROGRESS_OPTS)
+		--cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-append --cov-report=term-missing --disable-socket --allow-hosts=127.0.0.1,localhost $(PYTEST_PROGRESS_OPTS)
 	@echo "Combining coverage..."
 	@$(MAKE) merge-cov-fragments
 	@$(PYTHON) -m coverage report 2>&1 | grep -E "^[[:space:]]*TOTAL" || (echo "No TOTAL line in coverage report"; exit 1)
 
 test-reruns:
 	# Network isolation enabled to match CI behavior and catch network dependency issues early
-	$(PYTHON) -m pytest --reruns 2 --reruns-delay 1 --cov=$(PACKAGE) --cov-report=term-missing -m 'not integration and not e2e' --disable-socket --allow-hosts=127.0.0.1,localhost
+	$(PYTHON) -m pytest --reruns 2 --reruns-delay 1 --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing -m 'not integration and not e2e' --disable-socket --allow-hosts=127.0.0.1,localhost
 
 test-acceptance:
 	@# Run E2E acceptance tests (multiple configs sequentially)
@@ -2139,19 +2165,19 @@ coverage-check: coverage-check-unit coverage-check-integration coverage-check-e2
 coverage-check-unit:
 	# Check unit test coverage meets minimum threshold ($(COVERAGE_THRESHOLD_UNIT)%)
 	@echo "Checking unit test coverage (minimum $(COVERAGE_THRESHOLD_UNIT)%)..."
-	@$(PYTHON) -m pytest tests/unit/ --cov=$(PACKAGE) --cov-report=term-missing --cov-fail-under=$(COVERAGE_THRESHOLD_UNIT) -m 'not integration and not e2e' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type unit --max-workers 8 2>/dev/null || echo 4) --disable-socket --allow-hosts=127.0.0.1,localhost -q
+	@$(PYTHON) -m pytest tests/unit/ --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing --cov-fail-under=$(COVERAGE_THRESHOLD_UNIT) -m 'not integration and not e2e' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type unit --max-workers 8 2>/dev/null || echo 4) --disable-socket --allow-hosts=127.0.0.1,localhost -q
 
 coverage-check-integration:
 	# Check integration test coverage meets minimum threshold ($(COVERAGE_THRESHOLD_INTEGRATION)%)
 	@echo "Checking integration test coverage (minimum $(COVERAGE_THRESHOLD_INTEGRATION)%)..."
 	# Note: Removed --disable-socket for pytest-rerunfailures compatibility with -n (parallel)
-	@$(PYTHON) -m pytest tests/integration/ --cov=$(PACKAGE) --cov-report=term-missing --cov-fail-under=$(COVERAGE_THRESHOLD_INTEGRATION) -m 'integration' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type integration --max-workers 5 2>/dev/null || echo 3) --allow-hosts=127.0.0.1,localhost --reruns 3 --reruns-delay 1 -q
+	@$(PYTHON) -m pytest tests/integration/ --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing --cov-fail-under=$(COVERAGE_THRESHOLD_INTEGRATION) -m 'integration' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type integration --max-workers 5 2>/dev/null || echo 3) --allow-hosts=127.0.0.1,localhost --reruns 3 --reruns-delay 1 -q
 
 coverage-check-e2e:
 	# Check E2E test coverage meets minimum threshold ($(COVERAGE_THRESHOLD_E2E)%)
 	@echo "Checking E2E test coverage (minimum $(COVERAGE_THRESHOLD_E2E)%)..."
 	# Note: Removed --disable-socket for pytest-rerunfailures compatibility with -n (parallel)
-	@E2E_TEST_MODE=multi_episode pytest tests/e2e/ --cov=$(PACKAGE) --cov-config=.coveragerc-e2e --cov-report=term-missing --cov-fail-under=$(COVERAGE_THRESHOLD_E2E) -m 'e2e and not nightly' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type e2e --max-workers 4 2>/dev/null || echo 2) --allow-hosts=127.0.0.1,localhost --reruns 3 --reruns-delay 1 -q
+	@E2E_TEST_MODE=multi_episode pytest tests/e2e/ --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-config=.coveragerc-e2e --cov-report=term-missing --cov-fail-under=$(COVERAGE_THRESHOLD_E2E) -m 'e2e and not nightly' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type e2e --max-workers 4 2>/dev/null || echo 2) --allow-hosts=127.0.0.1,localhost --reruns 3 --reruns-delay 1 -q
 
 coverage-check-combined:
 	# Check combined coverage meets threshold ($(COVERAGE_THRESHOLD_COMBINED)%)
@@ -2159,7 +2185,7 @@ coverage-check-combined:
 	# Uses conservative worker calculation (default type, caps at 5) for mixed test types
 	@echo "Checking combined coverage (minimum $(COVERAGE_THRESHOLD_COMBINED)%)..."
 	# Note: Removed --disable-socket for pytest-rerunfailures compatibility with -n (parallel)
-	@E2E_TEST_MODE=multi_episode pytest tests/ --cov=$(PACKAGE) --cov-report=term-missing --cov-fail-under=$(COVERAGE_THRESHOLD_COMBINED) -m 'not nightly' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type default --max-workers 5 2>/dev/null || echo 3) --allow-hosts=127.0.0.1,localhost --reruns 3 --reruns-delay 1
+	@E2E_TEST_MODE=multi_episode pytest tests/ --cov=$(PACKAGE) --cov=src/$(PACKAGE) --cov-report=term-missing --cov-fail-under=$(COVERAGE_THRESHOLD_COMBINED) -m 'not nightly' -n $(shell $(PYTHON) scripts/tools/calculate_test_workers.py --test-type default --max-workers 5 2>/dev/null || echo 3) --allow-hosts=127.0.0.1,localhost --reruns 3 --reruns-delay 1
 
 # Merge ``.coverage.*`` from pytest-xdist / subprocess coverage without clobbering ``.coverage``.
 # Plain ``coverage combine`` loads no existing DB and ``save()`` overwrites the full pytest dataset.
@@ -2414,19 +2440,17 @@ build-app-validation-index:
 	# The builder no longer overwrites it: _write_topic_clusters_scaffold keeps any file whose
 	# `model` is not "synthetic-app-validation-corpus".
 	#
-	# Clearing search/episode_fingerprints.json first is the load-bearing step. That ledger
-	# records which episodes are already indexed, so with it in place the indexer treats a GROWN
-	# corpus as fully covered, writes nothing, and exits 0. The corpus went 36 -> 40, so a build
-	# without this yields a 40-episode corpus with a 36-episode index and no complaint.
+	# It used to clear search/episode_fingerprints.json first: with that ledger in place a GROWN
+	# corpus read as fully covered (36 -> 40 episodes gave a 36-episode index and exit 0). The
+	# index is built from rows now, and the fingerprints are rows of the throwaway database
+	# INDEX_FIXTURE_CORPUS makes, so every build starts from none and there is no ledger to clear.
 	#
-	# Then it COUNTS, because `index-two-tier` exits 0 either way and the exit code is not
+	# It still COUNTS, because `index-two-tier` exits 0 either way and the exit code is not
 	# evidence.
-	@echo "=== 1/3 Clearing the incremental ledger at $(APP_IDX_CORPUS)/search ==="
-	@rm -f "$(APP_IDX_CORPUS)/search/episode_fingerprints.json"
-	@echo "=== 2/3 Building the LanceDB two-tier index at $(APP_IDX_CORPUS)/search/lance_index ==="
-	@$(PYTHON) -m podcast_scraper.cli index-two-tier --output-dir "$(APP_IDX_CORPUS)"
+	@echo "=== 1/2 Building the LanceDB two-tier index at $(APP_IDX_CORPUS)/search/lance_index ==="
+	@$(call INDEX_FIXTURE_CORPUS,$(APP_IDX_CORPUS))
 	@echo ""
-	@echo "=== 3/3 Verifying the index covers the corpus ==="
+	@echo "=== 2/2 Verifying the index covers the corpus ==="
 	@$(PYTHON) scripts/tools/count_indexed_episodes.py "$(APP_IDX_CORPUS)"
 
 # ONE threshold for both corpora. It lived only inside the recipe below, so the number that
@@ -2449,8 +2473,7 @@ build-validation-index:
 	# is committed — so a clean clone has it already and needs no ML to run them.
 	@CORPUS=$(if $(CORPUS),$(CORPUS),$(VIEWER_VALIDATION_CORPUS)); \
 	echo "=== Building LanceDB two-tier index at $$CORPUS/search/lance_index ==="; \
-	$(PYTHON) -m podcast_scraper.cli index-two-tier \
-		--output-dir $$CORPUS
+	$(call INDEX_FIXTURE_CORPUS,$$CORPUS)
 	@echo ""
 	@echo "Done — LanceDB two-tier index built. Now run:"
 	@echo "  make serve-for-validation       (terminal 1)"

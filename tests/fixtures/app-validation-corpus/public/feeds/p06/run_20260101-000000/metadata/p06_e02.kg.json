@@ -1,84 +1,88 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-f4b940a095192621",
-      "to": "topic:long-form",
+      "from": "topic:form-long",
+      "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-f4b940a095192621",
-      "to": "topic:dialogue",
+      "from": "topic:dialogue",
+      "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-f4b940a095192621",
-      "to": "topic:cultural-drift",
+      "from": "topic:cultural-drift",
+      "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:canonical-framing",
+      "from": "topic:canonical-framing",
+      "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:dialogue-heavy-formats",
+      "from": "topic:dialogue-format-heavy",
+      "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:failure-mode",
+      "from": "topic:failure-mode",
+      "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:grounding-vs-texture",
+      "from": "topic:grounding-texture-vs",
+      "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:iteration-practice",
+      "from": "topic:iteration-practice",
+      "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:long-form-intersection",
+      "from": "topic:form-intersection-long",
+      "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:operational-angle",
+      "from": "topic:angle-operational",
+      "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:platform-specific-patterns",
+      "from": "topic:pattern-platform-specific",
+      "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:structural-angle",
+      "from": "topic:angle-structural",
+      "to": "episode:ep-f4b940a095192621",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-f4b940a095192621",
   "extraction": {
+    "document_ref": "transcripts/p06_e02.txt",
     "extracted_at": "2025-03-17T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e02.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-f4b940a095192621",
   "nodes": [
     {
       "id": "episode:ep-f4b940a095192621",
       "properties": {
-        "podcast_id": "p06",
-        "publish_date": "2025-03-17T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p06",
+        "published_at": "2025-03-17T00:00:00",
+        "source_id": "podcast:p06",
         "title": "More Drift, Less Signal"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form",
         "slug": "long-form"
@@ -105,15 +109,15 @@
       "id": "topic:canonical-framing",
       "properties": {
         "label": "canonical framing",
-        "topic_source": "extracted"
+        "slug": "canonical-framing"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:dialogue-heavy-formats",
+      "id": "topic:dialogue-format-heavy",
       "properties": {
-        "label": "dialogue heavy formats",
-        "topic_source": "extracted"
+        "label": "dialogue-heavy formats",
+        "slug": "dialogue-heavy-formats"
       },
       "type": "Topic"
     },
@@ -121,15 +125,15 @@
       "id": "topic:failure-mode",
       "properties": {
         "label": "failure mode",
-        "topic_source": "extracted"
+        "slug": "failure-mode"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:grounding-vs-texture",
+      "id": "topic:grounding-texture-vs",
       "properties": {
         "label": "grounding vs texture",
-        "topic_source": "extracted"
+        "slug": "grounding-vs-texture"
       },
       "type": "Topic"
     },
@@ -137,42 +141,42 @@
       "id": "topic:iteration-practice",
       "properties": {
         "label": "iteration practice",
-        "topic_source": "extracted"
+        "slug": "iteration-practice"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:long-form-intersection",
+      "id": "topic:form-intersection-long",
       "properties": {
-        "label": "long form intersection",
-        "topic_source": "extracted"
+        "label": "long-form intersection",
+        "slug": "long-form-intersection"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:operational-angle",
+      "id": "topic:angle-operational",
       "properties": {
         "label": "operational angle",
-        "topic_source": "extracted"
+        "slug": "operational-angle"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:platform-specific-patterns",
+      "id": "topic:pattern-platform-specific",
       "properties": {
-        "label": "platform specific patterns",
-        "topic_source": "extracted"
+        "label": "platform-specific patterns",
+        "slug": "platform-specific-patterns"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:structural-angle",
+      "id": "topic:angle-structural",
       "properties": {
         "label": "structural angle",
-        "topic_source": "extracted"
+        "slug": "structural-angle"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

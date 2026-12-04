@@ -1,44 +1,46 @@
 {
   "edges": [
     {
-      "from": "episode:e3d8c7e5-2b7b-572b-a226-ddec128285ca",
-      "to": "topic:long-form",
+      "from": "topic:form-long",
+      "to": "episode:e3d8c7e5-2b7b-572b-a226-ddec128285ca",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e3d8c7e5-2b7b-572b-a226-ddec128285ca",
-      "to": "topic:dialogue",
+      "from": "topic:dialogue",
+      "to": "episode:e3d8c7e5-2b7b-572b-a226-ddec128285ca",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e3d8c7e5-2b7b-572b-a226-ddec128285ca",
-      "to": "topic:cultural-drift",
+      "from": "topic:cultural-drift",
+      "to": "episode:e3d8c7e5-2b7b-572b-a226-ddec128285ca",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e3d8c7e5-2b7b-572b-a226-ddec128285ca",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:e3d8c7e5-2b7b-572b-a226-ddec128285ca",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "e3d8c7e5-2b7b-572b-a226-ddec128285ca",
   "extraction": {
     "extracted_at": "2026-09-23T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e02.txt"
+    "document_ref": "transcripts/p06_e02.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:e3d8c7e5-2b7b-572b-a226-ddec128285ca",
       "properties": {
-        "podcast_id": "sha256:c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
-        "publish_date": "2026-09-23T12:00:00",
-        "title": "The Drift \u2014 Episode 2"
+        "title": "The Drift — Episode 2",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
+        "feed_id": "sha256:c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
+        "published_at": "2026-09-23T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form",
         "slug": "long-form"
@@ -70,5 +72,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "e3d8c7e5-2b7b-572b-a226-ddec128285ca",
+  "content_type": "podcast_episode"
 }

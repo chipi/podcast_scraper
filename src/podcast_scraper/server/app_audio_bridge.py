@@ -135,3 +135,72 @@ def resolve_audio(url: str, *, timeout: float = 5.0) -> AudioResolution:
         content_type=headers.get("content-type"),
         content_length=length,
     )
+
+
+_STREAM_TYPES = (
+    "application/x-mpegurl",
+    "application/vnd.apple.mpegurl",
+    "audio/mpegurl",
+    "application/dash+xml",
+)
+
+
+def _is_stream(mime: str, url: str) -> bool:
+    return mime in _STREAM_TYPES or url.lower().split("?", 1)[0].endswith((".m3u8", ".mpd"))
+
+
+def alternate_sources(
+    alternates_json: str | None, enclosure_mime: str | None
+) -> tuple[list[dict], bool]:
+    """An episode's alternates for the app (RFC-136, PRD-049 FR1), each with ``kind`` and
+    ``stream``, and whether the episode has video: the enclosure is ``video/*`` or an alternate
+    is. A stream is video when its type says so, it states a height, or its title says video (The
+    Every Podcast: "HLS Video Stream", no height); one with none of these is "other". An alternate
+    without a source URI is left out."""
+    import json
+
+    try:
+        raw = json.loads(alternates_json) if alternates_json else []
+    except ValueError:
+        raw = []
+    out: list[dict] = []
+    for alt in raw if isinstance(raw, list) else []:
+        if not isinstance(alt, dict):
+            continue
+        uri = next(
+            (
+                s.get("uri")
+                for s in alt.get("sources") or []
+                if isinstance(s, dict) and s.get("uri")
+            ),
+            None,
+        )
+        if not isinstance(uri, str) or not uri.strip():
+            continue
+        mime = str(alt.get("type") or "").strip().lower()
+        stream = _is_stream(mime, uri)
+        titled_video = "video" in str(alt.get("title") or "").lower()
+        if mime.startswith("video/") or (stream and (alt.get("height") or titled_video)):
+            kind = "video"
+        elif mime.startswith("audio/") and not stream:
+            kind = "audio"
+        else:
+            kind = "other"
+        out.append(
+            {
+                "url": uri.strip(),
+                "mime": alt.get("type") or None,
+                "kind": kind,
+                "stream": stream,
+                "title": alt.get("title"),
+                "bitrate": alt.get("bitrate"),
+                "height": alt.get("height"),
+                "length": alt.get("length"),
+                "lang": alt.get("lang"),
+                "default": alt.get("default") is True,
+            }
+        )
+    video = (enclosure_mime or "").lower().startswith("video/") or any(
+        a["kind"] == "video" for a in out
+    )
+    return out, video

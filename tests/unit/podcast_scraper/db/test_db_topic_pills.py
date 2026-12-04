@@ -1,0 +1,227 @@
+"""An episode's topics, one answer (operator, 2026-11-30;
+docs/wip/topic-pills-decision-20261130.md): ``intents.item_topic_pills`` and the library filter
+``intents.items_with_cluster_topic``, a test for each stated part of the rule."""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+import pytest
+from sqlalchemy import insert
+from sqlalchemy.engine import Connection
+
+from podcast_scraper.db import intents
+from podcast_scraper.db.schema import (
+    cluster_builds,
+    cluster_ids,
+    cluster_members,
+    clusters,
+    entities,
+    item_entities,
+    item_nodes,
+)
+from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
+    _item,
+    _source,
+    conn,
+    url,
+)
+from tests.unit.podcast_scraper.db.test_db_intents import _statements
+
+
+def _topic(c: Connection, natural_id: str, label: str, canonical: Optional[int] = None) -> int:
+    values: dict[str, Any] = {
+        "natural_id": natural_id,
+        "type": "topic",
+        "label": label,
+        "normalized_label": label.lower(),
+    }
+    if canonical is not None:
+        values["canonical_id"] = canonical
+    entity_id: int = c.execute(
+        insert(entities).values(values).returning(entities.c.entity_id)
+    ).scalar_one()
+    return entity_id
+
+
+def _carry(c: Connection, item: int, entity: int, role: str, position: Optional[int]) -> None:
+    c.execute(
+        insert(item_entities).values(
+            item_id=item, entity_id=entity, role=role, content_type="podcast"
+        )
+    )
+    if position is not None:
+        c.execute(insert(item_nodes).values(item_id=item, entity_id=entity, position=position))
+
+
+def _theme(
+    c: Connection,
+    build: int,
+    natural_id: str,
+    position: int,
+    members: list[int],
+    detail: Optional[dict] = None,
+) -> None:
+    cluster_id = c.execute(
+        insert(cluster_ids)
+        .values(kind="theme", natural_id=natural_id)
+        .returning(cluster_ids.c.cluster_id)
+    ).scalar_one()
+    c.execute(
+        insert(clusters).values(
+            build_id=build,
+            cluster_id=cluster_id,
+            kind="theme",
+            label=natural_id,
+            position=position,
+            member_count=len(members),
+            detail=detail or {},
+        )
+    )
+    for i, entity_id in enumerate(members):
+        c.execute(
+            insert(cluster_members).values(
+                build_id=build, cluster_id=cluster_id, entity_id=entity_id, position=i
+            )
+        )
+
+
+def _build(c: Connection, state: str) -> int:
+    build_id: int = c.execute(
+        insert(cluster_builds)
+        .values(rule_version="files", state=state)
+        .returning(cluster_builds.c.build_id)
+    ).scalar_one()
+    return build_id
+
+
+def _world(c: Connection) -> dict[str, int]:
+    """Item ``one`` carries: a canonical and its alias (KG nodes 4 and 1); ``two`` (2); a topic only
+    in a one-topic theme (3); two GI ``about`` topics with no node (Beta, Alpha); a topic in two
+    themes (9) whose theme membership lists another episode only; and a topic whose canonical's
+    other alias is the theme member (8). ``other`` carries only the one-topic theme's topic and
+    ``two`` (in a theme of a retired build only); ``hidden`` is not served."""
+    source = _source(c)
+    one = _item(c, source, "1", served=1)
+    other = _item(c, source, "2", served=1)
+    hidden = _item(c, source, "3", served=0)
+    kg_one = _topic(c, "topic:kg-one", "KG one")
+    alias = _topic(c, "topic:one-kg", "one KG (alias)", canonical=kg_one)
+    two = _topic(c, "topic:two", "Two")
+    single = _topic(c, "topic:single", "Single")
+    beta = _topic(c, "topic:beta", "Beta")
+    alpha = _topic(c, "topic:alpha", "Alpha")
+    clustered = _topic(c, "topic:clustered", "Clustered")
+    c2 = _topic(c, "topic:c2", "C2")
+    c2_written = _topic(c, "topic:c2-written", "C2 written", canonical=c2)
+    c2_member = _topic(c, "topic:c2-member", "C2 member", canonical=c2)
+    elsewhere = _topic(c, "topic:elsewhere", "Elsewhere")
+    person = c.execute(
+        insert(entities)
+        .values(natural_id="person:p", type="person", label="P", normalized_label="p")
+        .returning(entities.c.entity_id)
+    ).scalar_one()
+    for entity, role, position in (
+        (kg_one, "mentions", 4),
+        (alias, "mentions", 1),
+        (two, "contributes_to", 2),
+        (single, "mentions", 3),
+        (beta, "about", None),
+        (alpha, "about", None),
+        (clustered, "mentions", 9),
+        (c2_written, "mentions", 8),
+        (person, "mentions", 0),
+    ):
+        _carry(c, one, entity, role, position)
+    _carry(c, other, single, "mentions", 1)
+    _carry(c, other, two, "mentions", 2)
+    _carry(c, hidden, clustered, "mentions", 1)
+    retired = _build(c, "retired")
+    _theme(c, retired, "tc:retired", 0, [two, elsewhere])
+    published = _build(c, "published")
+    _theme(
+        c,
+        published,
+        "tc:second",
+        1,
+        [clustered, elsewhere],
+        detail={"member_items": {"topic:clustered": {"episode_ids": ["another-episode"]}}},
+    )
+    _theme(c, published, "tc:first", 0, [c2_member, clustered])
+    _theme(c, published, "tc:solo", 2, [single])
+    return {"one": one, "other": other, "hidden": hidden}
+
+
+def _pill(topic_id: str, label: str, cluster: Optional[str] = None) -> dict[str, Any]:
+    return {
+        "topic_id": topic_id,
+        "label": label,
+        "in_topic_cluster": cluster is not None,
+        "topic_cluster_compound_id": cluster,
+    }
+
+
+#: Item ``one``'s every pill, uncapped, in the rule's order.
+EVERY = [
+    _pill("topic:c2", "C2", "tc:first"),
+    _pill("topic:clustered", "Clustered", "tc:first"),
+    _pill("topic:kg-one", "KG one"),
+    _pill("topic:two", "Two"),
+    _pill("topic:single", "Single"),
+    _pill("topic:alpha", "Alpha"),
+    _pill("topic:beta", "Beta"),
+]
+
+
+def test_an_items_pills_follow_every_part_of_the_rule(conn: Connection) -> None:  # noqa: F811
+    """One pill per canonical, under the canonical's id and label (the alias at node 1 and its
+    canonical at 4 are one ``topic:kg-one`` at 1); KG node order; GI ``about`` topics with no node
+    after, by label; a topic is clustered through its canonical (``topic:c2``'s theme member is its
+    other alias) whatever the member's episode list says (``topic:clustered`` lists another
+    episode); a one-topic theme is not a cluster; a topic in two themes takes the first by
+    position; a retired build is not read; a person is not a topic; clustered topics first."""
+    world = _world(conn)
+    got = intents.item_topic_pills(conn, [world["one"]], cap=50)
+    assert got == {world["one"]: EVERY}
+    conn.rollback()
+
+
+def test_the_cap_keeps_the_first_pills(conn: Connection) -> None:  # noqa: F811
+    world = _world(conn)
+    assert intents.item_topic_pills(conn, [world["one"]]) == {world["one"]: EVERY[:5]}
+    assert intents.TOPIC_PILL_CAP == 5
+    assert intents.item_topic_pills(conn, [world["one"]], cap=2) == {world["one"]: EVERY[:2]}
+    conn.rollback()
+
+
+def test_items_are_read_in_two_statements_and_one_with_no_topic_is_left_out(
+    conn: Connection,  # noqa: F811
+) -> None:
+    world = _world(conn)
+    empty = _item(conn, _source(conn, "source:b"), "4", served=1)
+    with _statements(conn) as seen:
+        got = intents.item_topic_pills(conn, [world["one"], world["other"], empty])
+    assert len(seen) == 2
+    assert set(got) == {world["one"], world["other"]}
+    assert got[world["other"]] == [_pill("topic:single", "Single"), _pill("topic:two", "Two")]
+    with _statements(conn) as seen:
+        assert intents.item_topic_pills(conn, []) == {}
+    assert seen == []
+    with pytest.raises(ValueError, match="more than 500"):
+        intents.item_topic_pills(conn, list(range(501)))
+    conn.rollback()
+
+
+def test_the_library_filter_is_the_served_items_whose_pills_have_a_cluster(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """The same predicate as the pills, uncapped: ``other`` has only a one-topic theme's topic and
+    a retired build's; ``hidden`` is not served."""
+    world = _world(conn)
+    with _statements(conn) as seen:
+        got = intents.items_with_cluster_topic(conn)
+    assert len(seen) == 1
+    assert got == {world["one"]}
+    pills = intents.item_topic_pills(conn, [world["one"], world["other"]], cap=1)
+    assert got == {i for i, p in pills.items() if any(x["in_topic_cluster"] for x in p)}
+    conn.rollback()

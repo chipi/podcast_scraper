@@ -1,204 +1,208 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-a341174daaf88193",
-      "to": "topic:drivetrain-mechanics",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a341174daaf88193",
-      "to": "topic:maintenance",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a341174daaf88193",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a341174daaf88193",
-      "target": "topic:bike-silence",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a341174daaf88193",
-      "target": "topic:maintenance-mechanics",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a341174daaf88193",
-      "target": "topic:chain-wear-indicator",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a341174daaf88193",
-      "target": "topic:spoke-and-wrench-system",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a341174daaf88193",
-      "target": "topic:suspension-service-intervals",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a341174daaf88193",
-      "target": "topic:second-order-effects",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a341174daaf88193",
-      "target": "topic:frame-compromises",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a341174daaf88193",
-      "target": "topic:transmission-mechanics",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a341174daaf88193",
-      "target": "topic:early-failure-detection",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a341174daaf88193",
-      "to": "person:lucia-herrera",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a341174daaf88193",
-      "to": "person:diego-ferrer",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-a341174daaf88193",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-08-17T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p10_e03.txt"
+    "extracted_at": "2025-08-17T00:00:00",
+    "document_ref": "transcripts/p10_e03.txt",
+    "variant": "en"
   },
   "nodes": [
     {
       "id": "episode:ep-a341174daaf88193",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p10",
-        "publish_date": "2025-08-17T00:00:00",
-        "title": "La Mec\u00e1nica de Una Bici Silenciosa y R\u00e1pida"
-      },
-      "type": "Episode"
+        "title": "La Mecánica de Una Bici Silenciosa y Rápida",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p10",
+        "feed_id": "p10",
+        "published_at": "2025-08-17T00:00:00"
+      }
     },
     {
-      "id": "topic:drivetrain-mechanics",
+      "id": "topic:drivetrain-mechanic",
+      "type": "Topic",
       "properties": {
         "label": "drivetrain mechanics",
         "slug": "drivetrain-mechanics"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:maintenance",
+      "type": "Topic",
       "properties": {
         "label": "maintenance",
         "slug": "maintenance"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:bike-silence",
+      "type": "Topic",
       "properties": {
         "label": "bike silence",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "bike-silence"
+      }
     },
     {
-      "id": "topic:maintenance-mechanics",
+      "id": "topic:maintenance-mechanic",
+      "type": "Topic",
       "properties": {
         "label": "maintenance mechanics",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "maintenance-mechanics"
+      }
     },
     {
-      "id": "topic:chain-wear-indicator",
+      "id": "topic:chain-indicator-wear",
+      "type": "Topic",
       "properties": {
         "label": "chain wear indicator",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "chain-wear-indicator"
+      }
     },
     {
-      "id": "topic:spoke-and-wrench-system",
+      "id": "topic:spoke-system-wrench",
+      "type": "Topic",
       "properties": {
         "label": "spoke and wrench system",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "spoke-and-wrench-system"
+      }
     },
     {
-      "id": "topic:suspension-service-intervals",
+      "id": "topic:interval-service-suspension",
+      "type": "Topic",
       "properties": {
         "label": "suspension service intervals",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "suspension-service-intervals"
+      }
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
+      "type": "Topic",
       "properties": {
-        "label": "second order effects",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
     },
     {
-      "id": "topic:frame-compromises",
+      "id": "topic:compromis-frame",
+      "type": "Topic",
       "properties": {
         "label": "frame compromises",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "frame-compromises"
+      }
     },
     {
-      "id": "topic:transmission-mechanics",
+      "id": "topic:mechanic-transmission",
+      "type": "Topic",
       "properties": {
         "label": "transmission mechanics",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "transmission-mechanics"
+      }
     },
     {
-      "id": "topic:early-failure-detection",
+      "id": "topic:detection-early-failure",
+      "type": "Topic",
       "properties": {
         "label": "early failure detection",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "early-failure-detection"
+      }
     },
     {
       "id": "person:lucia-herrera",
+      "type": "Person",
       "properties": {
-        "name": "Luc\u00eda Herrera",
+        "name": "Lucía Herrera",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:diego-ferrer",
+      "type": "Person",
       "properties": {
         "name": "Diego Ferrer",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:drivetrain-mechanic",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:maintenance",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:bike-silence",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:maintenance-mechanic",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:chain-indicator-wear",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:spoke-system-wrench",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:interval-service-suspension",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:compromis-frame",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:mechanic-transmission",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:detection-early-failure",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:lucia-herrera",
+      "to": "episode:ep-a341174daaf88193"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:diego-ferrer",
+      "to": "episode:ep-a341174daaf88193"
+    }
+  ],
+  "item_id": "ep-a341174daaf88193",
+  "content_type": "podcast_episode"
 }

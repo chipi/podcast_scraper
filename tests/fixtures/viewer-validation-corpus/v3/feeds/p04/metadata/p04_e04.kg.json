@@ -1,54 +1,56 @@
 {
   "edges": [
     {
-      "from": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
-      "to": "topic:roundtable-photography",
+      "from": "topic:photography-roundtable",
+      "to": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
-      "to": "topic:frame",
+      "from": "topic:frame",
+      "to": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
-      "to": "topic:strobe-lighting",
+      "from": "topic:lighting-strobe",
+      "to": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
-      "to": "topic:gear",
+      "from": "topic:gear",
+      "to": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
-      "to": "topic:science-research",
+      "from": "topic:research-science",
+      "to": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "47fbed20-6172-5fec-a904-656de37b88ec",
   "extraction": {
     "extracted_at": "2026-09-21T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p04_e04.txt"
+    "document_ref": "transcripts/p04_e04.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:47fbed20-6172-5fec-a904-656de37b88ec",
       "properties": {
-        "podcast_id": "sha256:bc193c384cef2911f2202fdb5f0d8f96abf7e2a26d957bac0ec0c1d13825f34d",
-        "publish_date": "2026-09-21T12:00:00",
-        "title": "Frame & Light \u2014 Episode 4"
+        "title": "Frame & Light — Episode 4",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256bc193c384cef2911f2202fdb5f0d8f96abf7e2a26d957bac0ec0c1d13825f34d",
+        "feed_id": "sha256:bc193c384cef2911f2202fdb5f0d8f96abf7e2a26d957bac0ec0c1d13825f34d",
+        "published_at": "2026-09-21T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:roundtable-photography",
+      "id": "topic:photography-roundtable",
       "properties": {
         "label": "roundtable photography",
         "slug": "roundtable-photography"
@@ -64,7 +66,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:strobe-lighting",
+      "id": "topic:lighting-strobe",
       "properties": {
         "label": "strobe lighting",
         "slug": "strobe-lighting"
@@ -88,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "47fbed20-6172-5fec-a904-656de37b88ec",
+  "content_type": "podcast_episode"
 }

@@ -77,6 +77,26 @@ class SegmentsResponse(BaseModel):
     )
 
 
+class AlternateSource(BaseModel):
+    """One ``podcast:alternateEnclosure`` of an episode, as the feed states it (RFC-136)."""
+
+    url: str = Field(description="The first source URI (origin host; bridge, never rehost).")
+    mime: str | None = Field(default=None, description="The alternate's type attribute.")
+    kind: Literal["audio", "video", "other"] = Field(
+        description="From the type: audio/*, video/* or an HLS/DASH stream with a height is "
+        "video; anything else is other."
+    )
+    stream: bool = Field(
+        description="True for an HLS or DASH playlist (not a file: cannot be downloaded whole)."
+    )
+    title: str | None = Field(default=None, description="The feed's label, e.g. 'Low quality'.")
+    bitrate: float | None = Field(default=None, ge=0, description="Bits per second.")
+    height: int | None = Field(default=None, ge=0, description="Video height in pixels.")
+    length: int | None = Field(default=None, ge=0, description="Bytes, as the feed states.")
+    lang: str | None = Field(default=None, description="Language of this version.")
+    default: bool = Field(default=False, description="The feed marks it the default version.")
+
+
 class AudioSourceResponse(BaseModel):
     """Response for GET /api/app/episodes/{slug}/audio-source (bridge, never rehost)."""
 
@@ -106,6 +126,17 @@ class AudioSourceResponse(BaseModel):
     )
     content_length: int | None = Field(
         default=None, ge=0, description="Content-Length from validation when available."
+    )
+    alternates: list[AlternateSource] = Field(
+        default_factory=list,
+        description=(
+            "Other versions of the episode the feed lists (``podcast:alternateEnclosure``, "
+            "RFC-136): a smaller audio file, a video, another language. Empty when none."
+        ),
+    )
+    has_video: bool = Field(
+        default=False,
+        description="True when the enclosure or an alternate is video (PRD-049 FR1).",
     )
 
 
@@ -160,6 +191,12 @@ class AppEpisodeDetail(BaseModel):
     podcast_title: str | None = Field(default=None, description="Feed/show display title.")
     publish_date: str | None = Field(
         default=None, description="Publish date (YYYY-MM-DD) when known."
+    )
+    published_at: str | None = Field(
+        default=None,
+        description="The full publish instant, ISO 8601 UTC with Z; publish_date is its UTC "
+        "day. Null when the metadata stores no time of day. Show it in the viewer's local "
+        "time.",
     )
     duration_seconds: int | None = Field(
         default=None, ge=0, description="Episode duration when known."
@@ -242,6 +279,12 @@ class AppEpisodeSummary(BaseModel):
     publish_date: str | None = Field(
         default=None, description="Publish date (YYYY-MM-DD) when known."
     )
+    published_at: str | None = Field(
+        default=None,
+        description="The full publish instant, ISO 8601 UTC with Z; publish_date is its UTC "
+        "day. Null when the metadata stores no time of day. Show it in the viewer's local "
+        "time.",
+    )
     duration_seconds: int | None = Field(
         default=None, ge=0, description="Episode duration when known."
     )
@@ -308,6 +351,11 @@ class AppEpisodeSummary(BaseModel):
         "timed quote. Every Moments door reads this, not ``has_gi``.",
     )
     has_bridge: bool = Field(description="Whether a canonical-identity bridge artifact exists.")
+    has_video: bool = Field(
+        default=False,
+        description="Whether the feed lists a video of the episode beside its audio "
+        '(``podcast:alternateEnclosure``; PRD-049 FR1): the card\'s "Video" mark.',
+    )
     color: str | None = Field(
         default=None,
         description="Per-user saved-item colour token, present only on favourited episodes"
@@ -2668,6 +2716,35 @@ class OutboxStatusResponse(BaseModel):
     status: str = Field(description="Stored status; 'unknown' for an unrecognized id.")
 
 
+class InternalEnrichmentJobBody(BaseModel):
+    """POST /internal/jobs/enrichment body (the MCP server's ``reenrich``)."""
+
+    force: bool = Field(default=False, description="Full re-derive, past every staleness gate.")
+
+
+class InternalReindexJobBody(BaseModel):
+    """POST /internal/jobs/reindex body (the MCP server's ``reindex``)."""
+
+    rebuild: bool = Field(default=False, description="Full drop-and-rebuild of the index.")
+
+
+class InternalJobQueued(BaseModel):
+    """The queued job, as the MCP tools return it."""
+
+    job_id: str = Field(description="The job's id in corpus.jobs.")
+    status: str = Field(description="Its status: queued, or the job it coalesced with.")
+    command_type: str = Field(description="corpus_enrichment or corpus_reindex.")
+
+    @classmethod
+    def from_record(cls, rec: dict[str, Any]) -> "InternalJobQueued":
+        """From a job registry record."""
+        return cls(
+            job_id=str(rec.get("job_id")),
+            status=str(rec.get("status")),
+            command_type=str(rec.get("command_type")),
+        )
+
+
 class PlaybackPosition(BaseModel):
     """Per-user playback position for one episode."""
 
@@ -2955,6 +3032,10 @@ class AppPodcastItem(BaseModel):
     description: str | None = Field(default=None, description="Show description/blurb when known.")
     category: str | None = Field(default=None, description="Podcast category/genre if known.")
     episode_count: int = Field(ge=0, default=0, description="Episodes available for this show.")
+    has_video: bool = Field(
+        default=False,
+        description="Whether any episode's feed item lists a video beside its audio (PRD-049 FR1).",
+    )
     authors: list[str] = Field(
         default_factory=list,
         description="Feed-level author/host names from the RSS channel (#2043); empty when absent.",
@@ -3229,7 +3310,9 @@ class ArtifactItem(BaseModel):
     name: str = Field(description="File name (basename).")
     relative_path: str = Field(description="Path relative to the listed corpus root (POSIX).")
     kind: Literal["gi", "kg", "bridge"] = Field(description="Artifact kind.")
-    size_bytes: int = Field(ge=0, description="File size in bytes.")
+    size_bytes: int = Field(
+        ge=0, description="File size in bytes; 0 served from rows, where there is no file."
+    )
     mtime_utc: str = Field(
         description="Last modification time (UTC ISO-8601 with Z suffix).",
     )
@@ -3298,6 +3381,20 @@ class HealthResponse(BaseModel):
         default="",
         description="Running server package version (``podcast_scraper.__version__``).",
     )
+    graph_api: bool = Field(
+        default=False,
+        description=(
+            "True when this server mounts the graph API (``/api/graph/*``, ADR-183 decision 11)."
+        ),
+    )
+    corpus_revision: int | None = Field(
+        default=None,
+        description=(
+            "The corpus database's revision, which every committed corpus write moves (ADR-183 "
+            "decision 4): a client holding a graph slice of another revision marks it stale. None "
+            "without a corpus database. Read at most every 2 s."
+        ),
+    )
     player_version: str | None = Field(
         default=None,
         description=(
@@ -3338,13 +3435,6 @@ class HealthResponse(BaseModel):
     search_api: bool = Field(
         default=True,
         description="True when GET /api/search (semantic search) is mounted.",
-    )
-    enriched_search_available: bool = Field(
-        default=False,
-        description=(
-            "True when optional semantic-search enrichment (e.g. LLM join) is configured; "
-            "viewer shows Enhanced chip when true."
-        ),
     )
     explore_api: bool = Field(
         default=True,
@@ -4100,6 +4190,13 @@ class RelationalListResponse(BaseModel):
 
     subject: str = Field(description="The queried subject id (person/entity/insight/podcast).")
     results: list[RelatedNodeModel] = Field(default_factory=list)
+    truncated: bool = Field(
+        default=False,
+        description=(
+            "Served from rows: the subject's scope held more items than the cap, and the answer "
+            "is over the newest of them."
+        ),
+    )
     error: str | None = None
 
 
@@ -4127,6 +4224,13 @@ class RelationalGroupedResponse(BaseModel):
             "``source_id`` is null when no episode of the show carries a feed id."
         ),
     )
+    truncated: bool = Field(
+        default=False,
+        description=(
+            "Served from rows: the subject's scope held more items than the cap, and the answer "
+            "is over the newest of them."
+        ),
+    )
     error: str | None = None
 
 
@@ -4147,6 +4251,13 @@ class InsightDetailResponse(BaseModel):
     quotes: list[RelatedNodeModel] = Field(default_factory=list)
     topics: list[RelatedNodeModel] = Field(default_factory=list)
     entities: list[RelatedNodeModel] = Field(default_factory=list)
+    truncated: bool = Field(
+        default=False,
+        description=(
+            "Served from rows: the subject's scope held more items than the cap, and the answer "
+            "is over the newest of them."
+        ),
+    )
     error: str | None = None
 
 
@@ -4217,6 +4328,21 @@ class CorpusFeedItem(BaseModel):
     rss_url: str | None = Field(
         default=None,
         description="RSS / feed URL from ``feed.url`` in metadata when present.",
+    )
+    podcast_ns: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "The show's Podcasting 2.0 tags (RFC-136): ``elements`` (every ``podcast:`` element "
+            "of the channel as the feed gave it) and ``fields`` (the typed values). Null when the "
+            "feed has none or was not read since capture began."
+        ),
+    )
+    podcast_ns_episode_tags: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "RFC-136: for each Podcasting 2.0 tag the show's items carry, how many of its "
+            "episodes in the corpus carry it."
+        ),
     )
     description: str | None = Field(
         default=None,
@@ -4483,6 +4609,12 @@ class CorpusEpisodeListItem(BaseModel):
         default=None,
         description="YYYY-MM-DD when parseable from metadata.",
     )
+    published_at: str | None = Field(
+        default=None,
+        description="The full publish instant, ISO 8601 UTC with Z; publish_date is its UTC "
+        "day. Null when the metadata stores no time of day. Show it in the viewer's local "
+        "time.",
+    )
     feed_image_url: str | None = Field(
         default=None,
         description="From ``feed.image_url`` in metadata when present.",
@@ -4526,6 +4658,10 @@ class CorpusEpisodeListItem(BaseModel):
     )
     has_gi: bool = Field(default=False, description="True when GI artifact exists on disk.")
     has_kg: bool = Field(default=False, description="True when KG artifact exists on disk.")
+    has_video: bool = Field(
+        default=False,
+        description="True when the episode has a video enclosure or alternate (plan row 26).",
+    )
     # RFC-088 chunk-8 follow-up: per-episode enrichment availability flags.
     # Populated from `metadata/enrichments/{stem}.{id}.json` presence for
     # each episode-scope enricher (currently insight_density). Cheap probe —
@@ -4578,6 +4714,12 @@ class CorpusEpisodeDetailResponse(BaseModel):
     episode_id: str | None = None
     episode_title: str
     publish_date: str | None = None
+    published_at: str | None = Field(
+        default=None,
+        description="The full publish instant, ISO 8601 UTC with Z; publish_date is its UTC "
+        "day. Null when the metadata stores no time of day. Show it in the viewer's local "
+        "time.",
+    )
     summary_title: str | None = None
     summary_bullets: list[str] = Field(default_factory=list)
     summary_text: str | None = Field(
@@ -4686,6 +4828,12 @@ class CorpusSimilarEpisodeItem(BaseModel):
         description="Catalog metadata path when known; use with episodes/detail.",
     )
     publish_date: str | None = None
+    published_at: str | None = Field(
+        default=None,
+        description="The full publish instant, ISO 8601 UTC with Z; publish_date is its UTC "
+        "day. Null when the metadata stores no time of day. Show it in the viewer's local "
+        "time.",
+    )
     doc_type: str | None = Field(
         default=None,
         description="Vector doc_type of the highest-scoring chunk for this episode.",
@@ -4739,6 +4887,12 @@ class CorpusDigestRow(BaseModel):
     episode_id: str | None = None
     episode_title: str
     publish_date: str | None = None
+    published_at: str | None = Field(
+        default=None,
+        description="The full publish instant, ISO 8601 UTC with Z; publish_date is its UTC "
+        "day. Null when the metadata stores no time of day. Show it in the viewer's local "
+        "time.",
+    )
     summary_title: str | None = None
     summary_bullets_preview: list[str] = Field(default_factory=list)
     summary_bullet_graph_topic_ids: list[str] = Field(
@@ -4797,6 +4951,12 @@ class CorpusDigestTopicHit(BaseModel):
     publish_date: str | None = Field(
         default=None,
         description="Episode publish day from catalog (YYYY-MM-DD) when joined.",
+    )
+    published_at: str | None = Field(
+        default=None,
+        description="The full publish instant, ISO 8601 UTC with Z; publish_date is its UTC "
+        "day. Null when the metadata stores no time of day. Show it in the viewer's local "
+        "time.",
     )
     gi_relative_path: str = ""
     kg_relative_path: str = ""
@@ -4988,6 +5148,12 @@ class CorpusResolvedEpisodeArtifact(BaseModel):
 
     episode_id: str
     publish_date: str | None = None
+    published_at: str | None = Field(
+        default=None,
+        description="The full publish instant, ISO 8601 UTC with Z; publish_date is its UTC "
+        "day. Null when the metadata stores no time of day. Show it in the viewer's local "
+        "time.",
+    )
     gi_relative_path: str | None = None
     kg_relative_path: str | None = None
     bridge_relative_path: str | None = None
@@ -5027,15 +5193,27 @@ class CorpusNodeEpisodesRequest(BaseModel):
 class CorpusNodeEpisodeItem(BaseModel):
     """One episode whose bridge references the requested CIL id."""
 
-    gi_relative_path: str
-    kg_relative_path: str
-    bridge_relative_path: str
+    gi_relative_path: str | None = Field(
+        description="Null when the corpus is served from rows: there is no file."
+    )
+    kg_relative_path: str | None = Field(
+        description="Null when the corpus is served from rows: there is no file."
+    )
+    bridge_relative_path: str | None = Field(
+        description="Null when the corpus is served from rows: there is no file."
+    )
     episode_id: str | None = None
     # From the catalog row, so a rail lists the episode without reading its files.
     episode_title: str | None = None
     feed_id: str | None = None
     feed_title: str | None = None
     publish_date: str | None = None
+    published_at: str | None = Field(
+        default=None,
+        description="The full publish instant, ISO 8601 UTC with Z; publish_date is its UTC "
+        "day. Null when the metadata stores no time of day. Show it in the viewer's local "
+        "time.",
+    )
     metadata_relative_path: str | None = None
 
 
@@ -5064,6 +5242,12 @@ class CilArcEpisodeBlock(BaseModel):
 
     episode_id: str
     publish_date: str | None = None
+    published_at: str | None = Field(
+        default=None,
+        description="The full publish instant, ISO 8601 UTC with Z; publish_date is its UTC "
+        "day. Null when the metadata stores no time of day. Show it in the viewer's local "
+        "time.",
+    )
     episode_title: str | None = None
     feed_title: str | None = None
     episode_number: int | None = None
@@ -5169,10 +5353,12 @@ class CilTopicPerspective(BaseModel):
 
 
 class CilTopicPerspectivesResponse(BaseModel):
-    """Response for GET /api/topics/{topic_id}/perspectives (#1146)."""
+    """Response for GET /api/topics/{topic_id}/perspectives (#1146): one page of the speakers."""
 
     path: str
     topic_id: str
+    #: Every speaker, of which ``perspectives`` is one page.
+    perspective_count: int | None = Field(default=None, ge=0)
     perspectives: list[CilTopicPerspective] = Field(default_factory=list)
 
 
@@ -5215,6 +5401,13 @@ class NewsPublisher(BaseModel):
     id: str
     name: str
     domain: str = ""
+    icon_url: Optional[str] = Field(
+        default=None,
+        description=(
+            "The organisation's hosted logo route when its logo is registered (corpus.assets), "
+            "served from rows only; null otherwise, and the client shows no icon."
+        ),
+    )
 
 
 class NewsItem(BaseModel):
@@ -5314,3 +5507,39 @@ class AppClusterCardWithNews(AppClusterCard):
 SearchHitModel.model_rebuild()
 AppClusterCardWithNews.model_rebuild()
 CorpusNodeEpisodesResponse.model_rebuild()
+
+
+class CanonicalInsightMember(BaseModel):
+    """One member of a canonical insight: an insight a surface may see, on a served episode, in
+    its own words, with its first quotes (plan row 27)."""
+
+    natural_id: str
+    insight_type: str | None = None
+    text: str | None = None
+    similarity: float | None = None
+    attributed: bool = False
+    item_natural_id: str
+    item_slug: str | None = None
+    item_title: str | None = None
+    item_published_at: str | None = None
+    source_title: str | None = None
+    quotes: list[dict[str, Any]] = Field(default_factory=list)
+    quote_count: int = 0
+
+
+class CanonicalInsightResponse(BaseModel):
+    """``GET /api/canonical-insights/{canonical_id}``: one canonical insight of the published
+    cluster build and its members. ``resolved_from`` is the asked id when it was a retired id a
+    merge resolved to this one, else null."""
+
+    canonical_id: str
+    resolved_from: str | None = None
+    insight_type: str | None = None
+    representative: str
+    member_count: int
+    item_count: int
+    speaker_count: int
+    publisher_count: int
+    first_published_at: str | None = None
+    last_published_at: str | None = None
+    members: list[CanonicalInsightMember] = Field(default_factory=list)

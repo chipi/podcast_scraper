@@ -694,3 +694,31 @@ def test_search_compare_rejects_invalid_kind() -> None:
         },
     )
     assert response.status_code == 422
+
+
+def test_a_scope_too_broad_to_search_answers_400_on_search_and_compare(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A speaker or topic filter matching more canonicals than the search can scope by
+    (``intents.ScopeTooBroad``, served from rows) is the client's to narrow: a 400 naming the
+    filter, never the statement timeout's 500 (speaker=a on the prod snapshot, plan row 38)."""
+    from podcast_scraper.db.intents import ScopeTooBroad
+
+    def too_broad(_output_dir: Path, _query: str, **_kwargs: Any) -> CorpusSearchOutcome:
+        raise ScopeTooBroad("speaker", "a", 11545)
+
+    monkeypatch.setattr("podcast_scraper.search.capability.run_corpus_search", too_broad)
+    client = TestClient(create_app(tmp_path, static_dir=False))
+    response = client.get("/api/search", params={"q": "x", "path": str(tmp_path), "speaker": "a"})
+    assert response.status_code == 400
+    assert "speaker" in response.json()["detail"]
+    response = client.post(
+        "/api/search/compare",
+        json={
+            "subject_a": {"kind": "person", "id": "a"},
+            "subject_b": {"kind": "person", "id": "person:bob"},
+            "q": "x",
+            "path": str(tmp_path),
+        },
+    )
+    assert response.status_code == 400

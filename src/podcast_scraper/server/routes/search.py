@@ -91,7 +91,9 @@ def _news_hits(
                 score=score,
                 content_type="news_article",
                 news_item=NewsItem(**item),
-                metadata={"doc_type": "news_article", "item_id": item_id},
+                # source_id is the hit's graph node (n-source-id): an item's node id is its
+                # natural id, which for a news item is the metadata's item_id.
+                metadata={"doc_type": "news_article", "item_id": item_id, "source_id": item_id},
                 text="",
                 source_tier="news",
             )
@@ -174,10 +176,8 @@ async def search_corpus(
     enrich_results: bool = Query(
         default=False,
         description=(
-            "RFC-088 Phase 4: run the QueryEnricher chain over results. Currently runs "
-            "query_topic_relatedness only (decorates hits with topic_similarity ranks "
-            "when the corpus has an enrichments/topic_similarity.json output). Passing "
-            "through unmodified when no enrichment output is present."
+            "RFC-088 Phase 4: run the installed extensions' QueryEnricher chain over results; "
+            "with none installed the hits pass through unmodified."
         ),
     ),
     operator: str | None = Query(
@@ -275,8 +275,9 @@ async def search_corpus(
         except (TypeError, ValueError):
             lift_stats = None
     query_type = str(outcome["query_type"])
-    # FR6.2 — record search activity (timestamp + intent only). Best-effort.
-    append_query_event(root, query_type)
+    # FR6.2 — record search activity (timestamp + intent only). Best-effort. Off the event loop:
+    # served from rows it is a database insert.
+    await run_in_threadpool(append_query_event, root, query_type)
     if enrich_results:
         await apply_query_enrichers(request, root, q, hits)
     # ------------------------------------------------------------------

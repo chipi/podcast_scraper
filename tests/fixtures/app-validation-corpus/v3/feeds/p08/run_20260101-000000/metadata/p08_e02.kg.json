@@ -1,230 +1,234 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-64ef09a7ee543045",
-      "to": "topic:public-radio",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-64ef09a7ee543045",
-      "to": "topic:journalism",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-64ef09a7ee543045",
-      "to": "topic:pronunciation",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-64ef09a7ee543045",
-      "to": "topic:reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:cross-cutting-trade-offs",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:iteration-practice",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:listener-perception",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:mispronunciation-signal",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:preparation-humility",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:public-radio-conventions",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:second-order-effect",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:team-consistency",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:trade-off-framing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-64ef09a7ee543045",
-      "target": "topic:voice-reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-64ef09a7ee543045",
-      "to": "person:a-correspondent",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-64ef09a7ee543045",
-      "to": "person:renee-montagne-park",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-64ef09a7ee543045",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-04-25T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p08_e02.txt"
+    "extracted_at": "2025-04-25T00:00:00",
+    "document_ref": "transcripts/p08_e02.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-64ef09a7ee543045",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p08",
-        "publish_date": "2025-04-25T00:00:00",
-        "title": "Pronunciation as a Reliability Signal"
-      },
-      "type": "Episode"
+        "title": "Pronunciation as a Reliability Signal",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p08",
+        "feed_id": "p08",
+        "published_at": "2025-04-25T00:00:00"
+      }
     },
     {
       "id": "topic:public-radio",
+      "type": "Topic",
       "properties": {
         "label": "public radio",
         "slug": "public-radio"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:journalism",
+      "type": "Topic",
       "properties": {
         "label": "journalism",
         "slug": "journalism"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:pronunciation",
+      "type": "Topic",
       "properties": {
         "label": "pronunciation",
         "slug": "pronunciation"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:reliability",
+      "type": "Topic",
       "properties": {
         "label": "reliability",
         "slug": "reliability"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:cross-cutting-trade-offs",
+      "id": "topic:cross-cutting-off-trade",
+      "type": "Topic",
       "properties": {
-        "label": "cross cutting trade offs",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "cross-cutting trade-offs",
+        "slug": "cross-cutting-trade-offs"
+      }
     },
     {
       "id": "topic:iteration-practice",
+      "type": "Topic",
       "properties": {
         "label": "iteration practice",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "iteration-practice"
+      }
     },
     {
       "id": "topic:listener-perception",
+      "type": "Topic",
       "properties": {
         "label": "listener perception",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "listener-perception"
+      }
     },
     {
       "id": "topic:mispronunciation-signal",
+      "type": "Topic",
       "properties": {
         "label": "mispronunciation signal",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "mispronunciation-signal"
+      }
     },
     {
-      "id": "topic:preparation-humility",
+      "id": "topic:humility-preparation",
+      "type": "Topic",
       "properties": {
         "label": "preparation humility",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "preparation-humility"
+      }
     },
     {
-      "id": "topic:public-radio-conventions",
+      "id": "topic:convention-public-radio",
+      "type": "Topic",
       "properties": {
         "label": "public radio conventions",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "public-radio-conventions"
+      }
     },
     {
-      "id": "topic:second-order-effect",
+      "id": "topic:effect-order-second",
+      "type": "Topic",
       "properties": {
-        "label": "second order effect",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "second-order effect",
+        "slug": "second-order-effect"
+      }
     },
     {
-      "id": "topic:team-consistency",
+      "id": "topic:consistency-team",
+      "type": "Topic",
       "properties": {
         "label": "team consistency",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "team-consistency"
+      }
     },
     {
-      "id": "topic:trade-off-framing",
+      "id": "topic:framing-off-trade",
+      "type": "Topic",
       "properties": {
-        "label": "trade off framing",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "trade-off framing",
+        "slug": "trade-off-framing"
+      }
     },
     {
-      "id": "topic:voice-reliability",
+      "id": "topic:reliability-voice",
+      "type": "Topic",
       "properties": {
         "label": "voice reliability",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "voice-reliability"
+      }
     },
     {
       "id": "person:a-correspondent",
+      "type": "Person",
       "properties": {
         "name": "A. correspondent",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:renee-montagne-park",
+      "type": "Person",
       "properties": {
         "name": "Renee Montagne-Park",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:public-radio",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:journalism",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:pronunciation",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:reliability",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:cross-cutting-off-trade",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:iteration-practice",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:listener-perception",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:mispronunciation-signal",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:humility-preparation",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:convention-public-radio",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:consistency-team",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:framing-off-trade",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:reliability-voice",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:a-correspondent",
+      "to": "episode:ep-64ef09a7ee543045"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:renee-montagne-park",
+      "to": "episode:ep-64ef09a7ee543045"
+    }
+  ],
+  "item_id": "ep-64ef09a7ee543045",
+  "content_type": "podcast_episode"
 }

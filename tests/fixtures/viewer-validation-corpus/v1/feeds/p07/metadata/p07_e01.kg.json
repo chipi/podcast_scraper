@@ -22,7 +22,7 @@
     },
     {
       "from": "episode:5ef53e66-e083-5fcb-b555-a3814ebb6b39",
-      "to": "topic:science-research",
+      "to": "topic:research-science",
       "type": "RELATES_TO"
     }
   ],
@@ -72,7 +72,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research"
       },

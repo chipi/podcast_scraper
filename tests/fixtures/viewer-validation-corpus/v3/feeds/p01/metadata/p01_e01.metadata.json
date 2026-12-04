@@ -4,13 +4,13 @@
       "in_topic_cluster": false,
       "label": "trail building",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:trail-building"
+      "topic_id": "topic:building-trail"
     },
     {
       "in_topic_cluster": true,
       "label": "outdoor activities",
       "topic_cluster_compound_id": "tc:outdoor-activities-cluster",
-      "topic_id": "topic:outdoor-activities"
+      "topic_id": "topic:activity-outdoor"
     }
   ],
   "content": {
@@ -80,12 +80,12 @@
     "title": "Singletrack Sessions \u2014 Episode 1 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:trail-building",
-    "topic:soil-erosion",
+    "topic:building-trail",
+    "topic:erosion-soil",
     "topic:land-stewardship",
-    "topic:outdoor-activities",
+    "topic:activity-outdoor",
     "topic:gear",
-    "topic:science-research"
+    "topic:research-science"
   ],
   "summary_bullets": [
     "Today we're talking about trail building, and I'm joined by Liam Verbeek, trail builder for the Cascadia Alliance.",

@@ -97,6 +97,10 @@ ALLOWLIST: frozenset[str] = frozenset(
         # episode (byline, <podcast:person>), each entry {name, source, role, raw}. Added on
         # purpose, declared here; its entries are dicts (OPAQUE_DICT_FIELDS below says why).
         "episode.people_stated[]{}",
+        # RFC-136: each show's and episode's Podcasting 2.0 tags, kept whole. Added on purpose
+        # by that change, declared here (2026-11-30); OPAQUE_DICT_FIELDS below says why a dict.
+        "episode.podcast_ns{}",
+        "feed.podcast_ns{}",
         # #2325 / #2326: each show's and episode's licence and copyright declarations, as the
         # feed states them. Added on purpose by that change, declared here (2026-10-11).
         "episode.licence.conflicts[]",
@@ -199,6 +203,15 @@ def _key_paths(obj: Any, prefix: str = "") -> Iterator[str]:
 #: ``test_no_undeclared_opaque_fields`` until someone states why its contents are unmeasurable
 #: here. The blindness is then a recorded limitation instead of an accident of the walker.
 OPAQUE_DICT_FIELDS: Dict[str, str] = {
+    "episode.podcast_ns{}": (
+        "the item's Podcasting 2.0 elements as the feed gave them plus typed fields "
+        "(rss.podcast_ns.podcast_ns_block): open by design, since any podcast: tag a feed adds is "
+        "kept; its shape is pinned by tests/unit/podcast_scraper/rss/test_podcast_ns.py"
+    ),
+    "feed.podcast_ns{}": (
+        "the channel's Podcasting 2.0 block, as episode.podcast_ns{} (RFC-136); pinned by "
+        "tests/unit/podcast_scraper/rss/test_podcast_ns.py"
+    ),
     "episode.people_stated[]{}": (
         "one entry per person the RSS item states (rss.parser.extract_episode_people_stated): "
         "name, source, role and raw, a plain dict built by the parser, not a model the walker "

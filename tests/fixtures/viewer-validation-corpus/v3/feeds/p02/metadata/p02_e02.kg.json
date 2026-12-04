@@ -1,49 +1,51 @@
 {
   "edges": [
     {
-      "from": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
-      "to": "topic:engineering-communication",
+      "from": "topic:communication-engineering",
+      "to": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
-      "to": "topic:incident-postmortems",
+      "from": "topic:incident-postmortem",
+      "to": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "096240a2-e115-5a3c-98b4-2d852b096eda",
   "extraction": {
     "extracted_at": "2026-09-21T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p02_e02.txt"
+    "document_ref": "transcripts/p02_e02.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:096240a2-e115-5a3c-98b4-2d852b096eda",
       "properties": {
-        "podcast_id": "sha256:992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
-        "publish_date": "2026-09-21T12:00:00",
-        "title": "Practical Systems \u2014 Episode 2"
+        "title": "Practical Systems — Episode 2",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
+        "feed_id": "sha256:992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
+        "published_at": "2026-09-21T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:engineering-communication",
+      "id": "topic:communication-engineering",
       "properties": {
         "label": "engineering communication",
         "slug": "engineering-communication"
@@ -59,7 +61,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:incident-postmortems",
+      "id": "topic:incident-postmortem",
       "properties": {
         "label": "incident postmortems",
         "slug": "incident-postmortems"
@@ -67,7 +69,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -83,5 +85,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "096240a2-e115-5a3c-98b4-2d852b096eda",
+  "content_type": "podcast_episode"
 }

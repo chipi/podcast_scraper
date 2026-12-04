@@ -2,12 +2,12 @@
   "edges": [
     {
       "from": "episode:70b6d4cd-5f59-5606-a432-48ecc739bb4f",
-      "to": "topic:edge-cases",
+      "to": "topic:cas-edge",
       "type": "MENTIONS"
     },
     {
       "from": "episode:70b6d4cd-5f59-5606-a432-48ecc739bb4f",
-      "to": "topic:stage-directions",
+      "to": "topic:direction-stage",
       "type": "MENTIONS"
     },
     {
@@ -22,12 +22,12 @@
     },
     {
       "from": "insight:4ebfe7d44c60f9a4",
-      "to": "topic:edge-cases",
+      "to": "topic:cas-edge",
       "type": "ABOUT"
     },
     {
       "from": "insight:4ebfe7d44c60f9a4",
-      "to": "topic:stage-directions",
+      "to": "topic:direction-stage",
       "type": "ABOUT"
     },
     {
@@ -101,14 +101,14 @@
       "type": "Episode"
     },
     {
-      "id": "topic:edge-cases",
+      "id": "topic:cas-edge",
       "properties": {
         "label": "edge cases"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:stage-directions",
+      "id": "topic:direction-stage",
       "properties": {
         "label": "stage directions"
       },

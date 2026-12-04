@@ -542,3 +542,56 @@ def test_resolve_feed_display_title_prefers_row_then_map() -> None:
         has_bridge=False,
     )
     assert resolve_feed_display_title(row2, {"f": "Shared"}) == "Shared"
+
+
+def test_aggregate_feeds_carries_the_show_block_and_counts_item_tags(tmp_path: Path) -> None:
+    """RFC-136: the newest episode's channel block is the show's; item tags counted per episode."""
+    mdir = tmp_path / "metadata"
+    blocks = {
+        "a": ("2024-01-01T00:00:00", {"fields": {"medium": "old"}, "elements": []}, ["transcript"]),
+        "b": (
+            "2024-06-01T00:00:00",
+            {"fields": {"medium": "podcast"}, "elements": []},
+            ["transcript", "chapters"],
+        ),
+    }
+    for name, (published, channel, tags) in blocks.items():
+        _write_meta(
+            mdir / f"{name}.metadata.json", feed_id="f1", episode_id=name, published=published
+        )
+        p = mdir / f"{name}.metadata.json"
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        doc["feed"]["podcast_ns"] = channel
+        doc["episode"]["podcast_ns"] = {
+            "elements": [{"tag": t, "attrs": {}, "text": None, "children": []} for t in tags],
+            "fields": {},
+        }
+        p.write_text(json.dumps(doc), encoding="utf-8")
+    _write_meta(mdir / "c.metadata.json", feed_id="f2", episode_id="c")
+    agg = {x["feed_id"]: x for x in aggregate_feeds(build_catalog_rows(tmp_path))}
+    assert agg["f1"]["podcast_ns"]["fields"] == {"medium": "podcast"}
+    assert agg["f1"]["podcast_ns_episode_tags"] == {"transcript": 2, "chapters": 1}
+    assert agg["f2"]["podcast_ns"] is None and agg["f2"]["podcast_ns_episode_tags"] == {}
+
+
+def test_aggregate_feeds_says_a_show_has_video_when_any_episode_does(tmp_path: Path) -> None:
+    """PRD-049 FR1: "a show whose episodes have video says so on its page"."""
+    from dataclasses import replace
+
+    mdir = tmp_path / "metadata"
+    _write_meta(mdir / "a.metadata.json", feed_id="f1", episode_id="1")
+    _write_meta(mdir / "b.metadata.json", feed_id="f1", episode_id="2")
+    _write_meta(mdir / "c.metadata.json", feed_id="f2", episode_id="3")
+    mp4 = json.dumps(
+        [{"type": "video/mp4", "height": 240, "sources": [{"uri": "https://cdn/v.mp4"}]}]
+    )
+    rows = [
+        replace(r, episode_alternates_json=mp4) if r.episode_id == "2" else r
+        for r in build_catalog_rows(tmp_path)
+    ]
+    by = {x["feed_id"]: x["has_video"] for x in aggregate_feeds(rows)}
+    assert by == {"f1": True, "f2": False}
+    only_video = [
+        replace(r, episode_media_type="video/mp4") if r.episode_id == "3" else r for r in rows
+    ]
+    assert {x["feed_id"]: x["has_video"] for x in aggregate_feeds(only_video)}["f2"] is True

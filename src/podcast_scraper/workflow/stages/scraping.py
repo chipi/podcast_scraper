@@ -9,7 +9,7 @@ import json
 import logging
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple, TYPE_CHECKING
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, TYPE_CHECKING
 
 from ... import config, config_constants, models
 
@@ -35,6 +35,7 @@ from ...search.corpus_scope import (
     run_recency_epoch,
 )
 from ...utils import audio_fingerprint, filesystem
+from ...utils.utc import rfc2822_from_iso
 from ..types import FeedMetadata
 
 logger = logging.getLogger(__name__)
@@ -99,7 +100,7 @@ def fetch_and_parse_feed(cfg: config.Config) -> tuple[RssFeed, bytes]:  # type: 
     # back to `base`. Every new episode also recorded `language_source: profile_default`, which
     # is the "measured the configuration, not the corpus" signature the arc §3.1 warns about.
     from ...rss.licence import channel_licence_from_bytes
-    from ...rss.parser import _channel_description, _channel_language
+    from ...rss.parser import _channel_description, _channel_language, _channel_podcast_ns
 
     feed = RssFeed(
         title=feed_title,
@@ -110,6 +111,7 @@ def fetch_and_parse_feed(cfg: config.Config) -> tuple[RssFeed, bytes]:  # type: 
         language=_channel_language(rss_bytes),
         # #2325: what the publisher declares about licence and copyright, as evidence.
         licence=channel_licence_from_bytes(rss_bytes, feed_base_url, cfg.rss_url),
+        podcast_ns=_channel_podcast_ns(rss_bytes),
     )
     logger.debug("Fetched RSS feed title=%s (%s items)", feed.title, len(feed.items))
 
@@ -215,7 +217,8 @@ def _drop_already_ingested(items: List[Any], cfg: config.Config) -> List[Any]:
     # A content-duplicate skip (#1656) writes no metadata; without this its republish is
     # offered as new work every run.
     known |= audio_fingerprint.known_duplicate_identities(
-        audio_fingerprint.resolve_index_root(cfg, None)
+        audio_fingerprint.resolve_index_root(cfg, None),
+        feed_url=str(getattr(cfg, "rss_url", None) or "") or None,
     )
     if not known:
         logger.info(
@@ -444,7 +447,12 @@ def _synthesize_feed_item(guid: str, episode_meta: Dict[str, Any]) -> ET.Element
     ET.SubElement(item, "title").text = str(episode_meta.get("title") or "")
     published = episode_meta.get("published_date")
     if published:
-        ET.SubElement(item, "pubDate").text = str(published)
+        # RFC 2822, which rss.parser reads; the stored ISO string it cannot, so the episode lost
+        # its publish date on every reprocess. A naive stored value comes back as -0000, as sent.
+        try:
+            ET.SubElement(item, "pubDate").text = rfc2822_from_iso(str(published))
+        except ValueError:
+            logger.warning("guid %s: stored published_date %r is not ISO 8601", guid, published)
     description = episode_meta.get("description")
     if description:
         ET.SubElement(item, "description").text = str(description)
@@ -805,6 +813,80 @@ def _reprocess_existing_episodes(
         episodes, cfg, available=on_disk_total, scope=str(cfg.output_dir or "")
     )
     return episodes
+
+
+class FilesModeReprocess(ValueError):
+    """A reprocess of episodes with no metadata record on disk while the corpus is served from
+    rows (database's review R11 (b)). A ``ValueError``, so a multi-feed run classifies it "hard"
+    and exits non-zero."""
+
+
+def _feed_served_episode_ids(cfg: config.Config) -> List[str]:
+    """This run's feed's served episode ids in rows."""
+    from ...db import intents
+    from ...db.engines import corpus_ro_engine, read_connection
+    from ..metadata_generation import generate_feed_id
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return intents.feed_served_episode_ids(conn, generate_feed_id(str(cfg.rss_url)))
+
+
+#: How many missing episode ids a refusal names; the count is always given.
+_NAMED = 10
+
+
+def reprocess_reads_rows(stage: Optional[str]) -> bool:
+    """Whether a run of ``stage`` is a reprocess that must find its records on disk while the
+    corpus is served from rows (:func:`refuse_files_mode_reprocess_on_rows`)."""
+    from ...db.settings import corpus_served_from_rows
+
+    return stage in config.STAGES_REUSING_ON_DISK_ARTIFACTS and corpus_served_from_rows()
+
+
+def refuse_files_mode_reprocess_on_rows_for_feeds(cfgs: Iterable[config.Config]) -> None:
+    """A batch's feeds, each checked as :func:`refuse_files_mode_reprocess_on_rows`, before the
+    batch takes its corpus lock: one refusal naming every refused feed, so a refused batch writes
+    nothing and fetches no feed."""
+    refused: List[str] = []
+    for cfg in cfgs:
+        try:
+            refuse_files_mode_reprocess_on_rows(cfg)
+        except FilesModeReprocess as exc:
+            refused.append(str(exc))
+    if refused:
+        raise FilesModeReprocess(" | ".join(refused))
+
+
+def refuse_files_mode_reprocess_on_rows(cfg: config.Config) -> None:
+    """Every reprocess stage (``config.STAGES_REUSING_ON_DISK_ARTIFACTS``) works from the
+    episode's files on disk. Served from rows the corpus dir can lack them, and the run then
+    recorded each episode unresolved (episodes from the feed) or skipped the ones with no record
+    without a word (``reprocess_existing_only``). So on rows a reprocess of this feed's served
+    episodes (the work-list's, when there is one) that are not all on disk is refused, naming
+    them. It needs only the feed URL, the work-list and the records on disk, so the single-feed
+    entries (``cli``, ``service.run``) call it before the corpus lock and ``run_pipeline`` before
+    the run dir and the RSS fetch: a refused reprocess writes nothing and needs no network.
+    Files mode is unchanged."""
+    stage = getattr(cfg, "pipeline_stage", None)
+    if not reprocess_reads_rows(stage):
+        return
+    targets = _feed_served_episode_ids(cfg)
+    wanted = set(getattr(cfg, "reprocess_episode_ids", None) or ())
+    if wanted:
+        targets = [t for t in targets if t in wanted]
+    on_disk = (
+        {str(e[1].get("episode_id") or "") for e in _on_disk_guid_index(cfg.output_dir).values()}
+        if cfg.output_dir
+        else set()
+    )
+    missing = [t for t in targets if t not in on_disk]
+    if missing:
+        shown = ", ".join(missing[:_NAMED]) + (" …" if len(missing) > _NAMED else "")
+        raise FilesModeReprocess(
+            f"{stage} is files-mode only: the corpus is served from rows and {len(missing)} of "
+            f"{len(targets)} episode(s) of {cfg.rss_url} have no metadata record under "
+            f"{cfg.output_dir}: {shown}. Nothing was reprocessed."
+        )
 
 
 def prepare_episodes_from_feed(

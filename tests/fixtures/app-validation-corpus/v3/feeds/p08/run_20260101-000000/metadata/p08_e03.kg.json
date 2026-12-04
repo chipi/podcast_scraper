@@ -1,178 +1,182 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "topic:journalism",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "topic:newsroom-operations",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "topic:public-radio",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "topic:reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-b3570c1ceb5eca41",
-      "target": "topic:deadline-pressure",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-b3570c1ceb5eca41",
-      "target": "topic:iteration-practice",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-b3570c1ceb5eca41",
-      "target": "topic:newsroom-reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-b3570c1ceb5eca41",
-      "target": "topic:reliability-system",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-b3570c1ceb5eca41",
-      "target": "topic:second-order-effects",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-b3570c1ceb5eca41",
-      "target": "topic:trust-as-asset",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "person:a-correspondent",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "person:renee-montagne-park",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-b3570c1ceb5eca41",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-09-02T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p08_e03.txt"
+    "extracted_at": "2025-09-02T00:00:00",
+    "document_ref": "transcripts/p08_e03.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-b3570c1ceb5eca41",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p08",
-        "publish_date": "2025-09-02T00:00:00",
-        "title": "The Desk That Never Sleeps"
-      },
-      "type": "Episode"
+        "title": "The Desk That Never Sleeps",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p08",
+        "feed_id": "p08",
+        "published_at": "2025-09-02T00:00:00"
+      }
     },
     {
       "id": "topic:journalism",
+      "type": "Topic",
       "properties": {
         "label": "journalism",
         "slug": "journalism"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:newsroom-operations",
+      "id": "topic:newsroom-operation",
+      "type": "Topic",
       "properties": {
         "label": "newsroom operations",
         "slug": "newsroom-operations"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:public-radio",
+      "type": "Topic",
       "properties": {
         "label": "public radio",
         "slug": "public-radio"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:reliability",
+      "type": "Topic",
       "properties": {
         "label": "reliability",
         "slug": "reliability"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:deadline-pressure",
+      "type": "Topic",
       "properties": {
         "label": "deadline pressure",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "deadline-pressure"
+      }
     },
     {
       "id": "topic:iteration-practice",
+      "type": "Topic",
       "properties": {
         "label": "iteration practice",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "iteration-practice"
+      }
     },
     {
       "id": "topic:newsroom-reliability",
+      "type": "Topic",
       "properties": {
         "label": "newsroom reliability",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "newsroom-reliability"
+      }
     },
     {
       "id": "topic:reliability-system",
+      "type": "Topic",
       "properties": {
         "label": "reliability system",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "reliability-system"
+      }
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
+      "type": "Topic",
       "properties": {
-        "label": "second order effects",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
     },
     {
-      "id": "topic:trust-as-asset",
+      "id": "topic:as-asset-trust",
+      "type": "Topic",
       "properties": {
         "label": "trust as asset",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "trust-as-asset"
+      }
     },
     {
       "id": "person:a-correspondent",
+      "type": "Person",
       "properties": {
         "name": "A. correspondent",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:renee-montagne-park",
+      "type": "Person",
       "properties": {
         "name": "Renee Montagne-Park",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:journalism",
+      "to": "episode:ep-b3570c1ceb5eca41"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:newsroom-operation",
+      "to": "episode:ep-b3570c1ceb5eca41"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:public-radio",
+      "to": "episode:ep-b3570c1ceb5eca41"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:reliability",
+      "to": "episode:ep-b3570c1ceb5eca41"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:deadline-pressure",
+      "to": "episode:ep-b3570c1ceb5eca41"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:iteration-practice",
+      "to": "episode:ep-b3570c1ceb5eca41"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:newsroom-reliability",
+      "to": "episode:ep-b3570c1ceb5eca41"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:reliability-system",
+      "to": "episode:ep-b3570c1ceb5eca41"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-b3570c1ceb5eca41"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:as-asset-trust",
+      "to": "episode:ep-b3570c1ceb5eca41"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:a-correspondent",
+      "to": "episode:ep-b3570c1ceb5eca41"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:renee-montagne-park",
+      "to": "episode:ep-b3570c1ceb5eca41"
+    }
+  ],
+  "item_id": "ep-b3570c1ceb5eca41",
+  "content_type": "podcast_episode"
 }

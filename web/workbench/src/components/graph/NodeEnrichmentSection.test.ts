@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import NodeEnrichmentSection from './NodeEnrichmentSection.vue'
 import { useShellStore } from '../../stores/shell'
+import { useSubjectStore } from '../../stores/subject'
 import { getCorpusEntitySignals } from '../../api/enrichmentApi'
 
 // The node panel now fetches the lean, server-pre-filtered `/api/corpus/entity-signals` (one call)
@@ -12,6 +13,8 @@ import { getCorpusEntitySignals } from '../../api/enrichmentApi'
 vi.mock('../../api/enrichmentApi', () => ({
   getCorpusEntitySignals: vi.fn(),
 }))
+const fetchShownLabels = vi.hoisted(() => vi.fn())
+vi.mock('../../api/graphLabelsApi', () => ({ fetchShownLabels }))
 
 const getSignals = vi.mocked(getCorpusEntitySignals)
 
@@ -45,6 +48,8 @@ describe('NodeEnrichmentSection — has-content reporting', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     getSignals.mockReset()
+    fetchShownLabels.mockReset()
+    fetchShownLabels.mockResolvedValue({})
   })
 
   it('emits has-content=true for a topic that has a co-occurrence signal', async () => {
@@ -72,6 +77,8 @@ describe('NodeEnrichmentSection — renders the signal values', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     getSignals.mockReset()
+    fetchShownLabels.mockReset()
+    fetchShownLabels.mockResolvedValue({})
   })
 
   it('renders the co-occurring topic with its lift for a topic', async () => {
@@ -81,6 +88,29 @@ describe('NodeEnrichmentSection — renders the signal values', () => {
     expect(row.exists()).toBe(true)
     expect(row.text()).toContain('ML')
     expect(row.text()).toContain('2.5×')
+  })
+
+  it('names a co-occurring topic the envelope left unnamed from the rows, and opens each with its label', async () => {
+    getSignals.mockResolvedValue({
+      topic_cooccurrence_corpus: {
+        pairs: [
+          { topic_a_id: 'topic:ai', topic_b_id: 'topic:ml', topic_b_label: 'ML', episode_count: 3, lift: 2.5 },
+          { topic_a_id: 'topic:ai', topic_b_id: 'topic:integration-technology', episode_count: 2, lift: 2.0 },
+          { topic_a_id: 'topic:ai', topic_b_id: 'topic:nowhere', episode_count: 2, lift: 1.5 },
+        ],
+      },
+    } as never)
+    fetchShownLabels.mockResolvedValue({ 'topic:integration-technology': 'technology integration' })
+    const w = await mountFor({ nodeId: 'topic:ai', nodeType: 'topic' })
+    await flushPromises()
+    expect(fetchShownLabels).toHaveBeenLastCalledWith(['topic:integration-technology', 'topic:nowhere'])
+    const chips = w.findAll('[data-testid="node-enrichment-cooccurrence-lift"] button')
+    // A topic neither the envelope nor the rows name is left out: an id is never a name.
+    expect(chips.map((c) => c.text().split('·')[0])).toEqual(['ML', 'technology integration'])
+    const subject = useSubjectStore()
+    await chips[1].trigger('click')
+    expect(subject.graphNodeCyId).toBe('topic:integration-technology')
+    expect(subject.graphNodeUiLabel).toBe('technology integration')
   })
 
   it('does NOT render a per-person grounding rate — the metric is per-episode (#1927)', async () => {
@@ -126,6 +156,8 @@ describe('NodeEnrichmentSection registered rows', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     getSignals.mockReset()
+    fetchShownLabels.mockReset()
+    fetchShownLabels.mockResolvedValue({})
   })
 
   it('renders a registered topic row first with the signals, and counts it for has-content', async () => {

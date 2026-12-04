@@ -45,7 +45,7 @@ from datetime import datetime, timezone
 from email.utils import format_datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Literal, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Literal, Optional, Sequence, Set, Tuple
 
 from .. import config, content_types, stage_hooks
 from ..kg.v3 import ITEM_TIMES
@@ -218,6 +218,12 @@ def stored_items(
     """This source's items as they are stored: the newest run of each (by run directory name), its
     body from ``transcripts/``, listed again by the type's ``restore_item``. What ``rederive_only``
     re-runs the stages on, so nothing is fetched."""
+    return list(stored_items_by_id(source_dir, ctype).values())
+
+
+def _newest_copies(source_dir: str) -> Dict[str, Tuple[str, Path, Dict[str, Any]]]:
+    """Each item's newest stored copy (by run directory name) by its written id: the run, the
+    metadata file and its document."""
     newest: Dict[str, Tuple[str, Path, Dict[str, Any]]] = {}
     for path in corpus_rglob(Path(source_dir), "*.metadata.json"):
         if path.parent.name != "metadata":
@@ -231,8 +237,24 @@ def stored_items(
         if iid is None or (iid in newest and newest[iid][0] >= run):
             continue
         newest[iid] = (run, path, doc)
-    items: List[content_types.SourceItem] = []
-    for _iid, (_run, path, doc) in sorted(newest.items()):
+    return newest
+
+
+def stored_metadata_by_id(source_dir: str) -> Dict[str, Path]:
+    """The metadata file of each item's newest stored copy, by its written id: the copy
+    :func:`stored_items_by_id` lists, and the one the surfaces read."""
+    return {iid: path for iid, (_run, path, _doc) in sorted(_newest_copies(source_dir).items())}
+
+
+def stored_items_by_id(
+    source_dir: str, ctype: content_types.ContentType
+) -> Dict[str, content_types.SourceItem]:
+    """:func:`stored_items` by each item's written id (its metadata's ``item_id``, the rows'
+    ``content_items.natural_id``), in id order. ``restore_item`` gives an item its transport's id
+    again, so this is how a reader of the rows finds an item's stored copy (the news re-check)."""
+    newest = _newest_copies(source_dir)
+    items: Dict[str, content_types.SourceItem] = {}
+    for iid, (_run, path, doc) in sorted(newest.items()):
         stem = path.name[: -len(".metadata.json")]
         body = path.parent.parent / filesystem.TRANSCRIPTS_SUBDIR / f"{stem}.txt"
         try:
@@ -254,7 +276,7 @@ def stored_items(
             item = dataclasses.replace(
                 item, raw=raws[0].read_text(encoding="utf-8"), raw_suffix=raws[0].suffix
             )
-        items.append(item)
+        items[iid] = item
     return items
 
 
@@ -321,6 +343,7 @@ def _jobs_for_items(
     cap: Optional[int] = None,
     incidents: Optional[str] = None,
     feed_url: Optional[str] = None,
+    counts: Optional[Dict[str, int]] = None,
 ) -> Tuple[List[Episode], List[ProcessingJob], _Waiting]:  # type: ignore[valid-type]
     """``written``: the items the corpus already holds for this type, with their metadata files.
     One article is one item, so an item already written, by this source or another (two feeds
@@ -335,12 +358,18 @@ def _jobs_for_items(
 
     ``incidents``: the run's ``corpus_incidents.jsonl``. With it, an item parked after repeated
     failures (``episode_park``, as a podcast episode is) is skipped before its fetch, and each
-    fetch is recorded there and in the park's batch, under stage ``fetch``."""
+    fetch is recorded there and in the park's batch, under stage ``fetch``.
+
+    ``counts``, when given, gets ``new`` (the listed items not yet written and not parked) and
+    ``taken`` (those within the cap), for the transport's listing report."""
     episodes: List[Episode] = []  # type: ignore[valid-type]
     jobs: List[ProcessingJob] = []
     waiting: _Waiting = []
     on_disk: Dict[str, List[Path]] = written or {}
     seen: Set[str] = set(on_disk)
+    tally = counts if counts is not None else {}
+    tally.setdefault("new", 0)
+    tally.setdefault("taken", 0)
     for listed in items:
         try:
             listed_id: Optional[str] = content_types.item_id(ctype, listed)
@@ -353,9 +382,11 @@ def _jobs_for_items(
         key = park_key(ctype, listed)
         if _skip_parked(incidents, key, feed_url):
             continue
+        tally["new"] += 1
         if cap is not None and len(jobs) >= cap:
             waiting.append((listed, None))
             continue
+        tally["taken"] += 1
         item: Optional[content_types.SourceItem] = listed
         if listed.text is None and ctype.fetch_body is not None:
             fetched = ctype.fetch_body(listed, entry)
@@ -474,6 +505,10 @@ def _next_cursor(
     return max(older, key=key) if older else cursor
 
 
+#: What a run's items are: ``(items, the cursor to keep, whether every item is rewritten)``.
+ItemsOf = Callable[[str], Tuple[List[content_types.SourceItem], Optional[str], bool]]
+
+
 def run_text_source(
     cfg: config.Config,
     entry: Any,
@@ -481,30 +516,70 @@ def run_text_source(
     transport: content_types.Transport,
 ) -> Tuple[int, str]:
     """List the source's new items through ``transport`` and run ``ctype``'s stages on each."""
-    from . import orchestration as orch
-    from .stages import processing as processing_stage
-
     if transport.list_items is None:
         raise content_types.NoTextRunner(
             f"transport {transport.name!r} lists no items itself; it cannot feed the text-in path"
         )
+    list_items = transport.list_items
+
+    def items_of(source_dir: str) -> Tuple[List[content_types.SourceItem], Optional[str], bool]:
+        if str(getattr(cfg, "pipeline_stage", "") or "") == REDERIVE_ONLY:
+            # The stored items again, under this run's profile: nothing fetched, the cursor kept,
+            # and every item rewritten (a new run supersedes the old one, newest run per item).
+            return stored_items(source_dir, ctype), None, True
+        listed, next_cursor = list_items(entry, _read_cursor(source_dir, transport.name))
+        return listed, next_cursor, False
+
+    return _run_text(cfg, entry, ctype, transport, items_of)
+
+
+def run_text_items(
+    cfg: config.Config,
+    entry: Any,
+    ctype: content_types.ContentType,
+    transport: content_types.Transport,
+    items: Sequence[content_types.SourceItem],
+) -> Tuple[int, str]:
+    """Run ``ctype``'s stages on ``items``, items the source already holds, as one run: the
+    rederive path on just these (CRFC-006 B.2 step 5, the news re-check's changed pages). Nothing
+    is listed or fetched and the cursor is kept; each item is written again in this run, which
+    supersedes its older run (newest run per item), and on rows its article syncs as its next
+    version. ``cfg.pipeline_stage`` must be ``rederive_only``: that stage is what the processing
+    path treats as a reprocess, and what the row sync records the change under."""
+    stage = str(getattr(cfg, "pipeline_stage", "") or "")
+    if stage != REDERIVE_ONLY:
+        raise ValueError(f"run_text_items needs pipeline_stage={REDERIVE_ONLY!r}, not {stage!r}")
+    given = list(items)
+    return _run_text(cfg, entry, ctype, transport, lambda _source_dir: (given, None, True))
+
+
+def _run_text(
+    cfg: config.Config,
+    entry: Any,
+    ctype: content_types.ContentType,
+    transport: content_types.Transport,
+    items_of: ItemsOf,
+) -> Tuple[int, str]:
+    """One text-in run over the items ``items_of`` gives for the source directory: the shared
+    start, the processing worker and finalisation of :func:`run_text_source` and
+    :func:`run_text_items`."""
+    from . import orchestration as orch
+    from .stages import processing as processing_stage
+
     source_dir = cfg.output_dir or "."
     cfg, effective_output_dir, run_suffix, _cfg_str, pipeline_metrics = orch._begin_run(cfg)
+    orch._corpus_deferred("retry_deferred", source_dir)
     try:
         stage_hooks.run_started(cfg)
         jsonl_emitter = orch._setup_jsonl_emitter(cfg, effective_output_dir, pipeline_metrics)
         run_manifest = orch._create_run_manifest(cfg, effective_output_dir)
 
-        rederive = str(getattr(cfg, "pipeline_stage", "") or "") == REDERIVE_ONLY
-        if rederive:
-            # The stored items again, under this run's profile: nothing fetched, the cursor kept,
-            # and every item rewritten (a new run supersedes the old one, newest run per item).
-            cursor, items, next_cursor = None, stored_items(source_dir, ctype), None
-        else:
-            cursor = _read_cursor(source_dir, transport.name)
-            items, next_cursor = transport.list_items(entry, cursor)
-        cap = None if rederive or transport.max_items is None else transport.max_items(entry)
+        items, next_cursor, rewrite = items_of(source_dir)
+        # A rewrite (the stored items again) fetches nothing, keeps the cursor and caps nothing.
+        cursor = None if rewrite else _read_cursor(source_dir, transport.name)
+        cap = None if rewrite or transport.max_items is None else transport.max_items(entry)
         incidents = getattr(cfg, "incident_log_path", None)
+        counts: Dict[str, int] = {}
         episodes, jobs, waiting = _jobs_for_items(
             items,
             ctype,
@@ -513,10 +588,11 @@ def run_text_source(
             source_id=content_types.source_id(ctype, _source_url(cfg, entry)),
             transport=transport.name,
             entry=entry,
-            written=None if rederive else written_items(source_dir, ctype),
+            written=None if rewrite else written_items(source_dir, ctype),
             cap=cap,
-            incidents=None if rederive else incidents,
+            incidents=None if rewrite else incidents,
             feed_url=_source_url(cfg, entry),
+            counts=counts,
         )
         logger.info(
             "text-in: %s over %s: %d new item(s), %d with text, %d waiting",
@@ -561,8 +637,9 @@ def run_text_source(
             summary_provider=summary_provider,
             transcription_provider=None,
         )
+        orch._corpus_deferred("flush_deferred", effective_output_dir)
         stage_hooks.run_completed(cfg, effective_output_dir)
-        if not rederive:
+        if not rewrite:
             now_written = written_items(source_dir, ctype)
             unwritten = [listed for listed, minted in waiting if minted not in now_written]
             _note_metadata_outcomes(incidents, ctype, waiting, now_written, _source_url(cfg, entry))
@@ -576,8 +653,16 @@ def run_text_source(
                     len(unwritten),
                     next_cursor,
                 )
+            if transport.report_listing is not None:
+                transport.report_listing(
+                    entry, cursor, next_cursor, counts.get("new", 0), counts.get("taken", 0)
+                )
         _write_cursor(source_dir, transport.name, next_cursor)
         return result
+    except BaseException:
+        # Kept for the next run, not retried: the process may be stopping.
+        orch._corpus_deferred("flush_deferred", effective_output_dir, retry=False)
+        raise
     finally:
         from .show_events import unbind_show
 

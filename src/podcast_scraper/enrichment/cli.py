@@ -11,6 +11,7 @@ Usage:
                    [--only id,id]
                    [--skip id,id]
                    [--corpus-only]
+                   [--dry-run]
                    [--re-enable id]
                    [--config <yaml>]
 
@@ -44,6 +45,7 @@ from podcast_scraper.enrichment.executor import (
     EnrichmentExecutor,
     EnrichmentRunResult,
     ExecutorOptions,
+    StaleCount,
 )
 from podcast_scraper.enrichment.health import HealthRegistry
 from podcast_scraper.enrichment.paths import discover_episode_bundles, enrichment_health_path
@@ -98,6 +100,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
             "enrichment already re-runs automatically when an episode's GI/KG change, so this "
             "is for re-running at an unchanged enricher version (e.g. the corpus repair). "
             "If correctness ever depends on remembering this flag, the staleness key is wrong."
+        ),
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help=(
+            "Take every staleness decision a run would take, run no enricher and write nothing; "
+            "print per enricher how many items are stale and why, then the total."
         ),
     )
     parser.add_argument(
@@ -411,6 +421,15 @@ async def run_cli(args: argparse.Namespace) -> int:
         len(episode_bundles),
         corpus_root,
     )
+    if getattr(args, "dry_run", False):
+        try:
+            counts = executor.staleness(episode_bundles=episode_bundles, options=options)
+        except EnrichmentConfigurationError as exc:
+            logger.error("enrichment: %s", exc)
+            print(f"enrichment: FAILED — {exc}")
+            return 3
+        print_staleness(counts)
+        return 0
     try:
         result: EnrichmentRunResult = await executor.run(
             episode_bundles=episode_bundles,
@@ -437,6 +456,19 @@ async def run_cli(args: argparse.Namespace) -> int:
             print("enrichment: identity ledger refresh FAILED; the previous ledger stays")
             return 4
     return 0
+
+
+def print_staleness(counts: list[StaleCount]) -> None:
+    """One line per enricher, then ``total stale=<n>`` over the enrichers a run gates."""
+    for c in counts:
+        if c.stale is None:
+            print(f"dry-run: {c.enricher_id} ({c.scope}): not gated, a run redoes it whole")
+            continue
+        why = ", ".join(f"{reason}={n}" for reason, n in sorted(c.reasons.items()))
+        line = f"dry-run: {c.enricher_id} ({c.scope}): stale={c.stale} of {c.items}"
+        print(f"{line} ({why})" if why else line)
+    total = sum(c.stale for c in counts if c.stale is not None)
+    print(f"dry-run: total stale={total}")
 
 
 def build_enricher_set_from_yaml(config_path: Path | None) -> EnricherSet:

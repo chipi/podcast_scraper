@@ -1,49 +1,53 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-0c46a67a56b05689",
-      "to": "topic:edge-cases",
+      "from": "topic:cas-edge",
+      "to": "episode:ep-0c46a67a56b05689",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-0c46a67a56b05689",
-      "to": "topic:stage-directions",
+      "from": "topic:direction-stage",
+      "to": "episode:ep-0c46a67a56b05689",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-0c46a67a56b05689",
-      "target": "topic:edge-case-validation",
+      "from": "topic:case-edge-validation",
+      "to": "episode:ep-0c46a67a56b05689",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-0c46a67a56b05689",
-      "target": "topic:parser-robustness-testing",
+      "from": "topic:parser-robustness-testing",
+      "to": "episode:ep-0c46a67a56b05689",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-0c46a67a56b05689",
-      "target": "topic:processor-reliability",
+      "from": "topic:processor-reliability",
+      "to": "episode:ep-0c46a67a56b05689",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-0c46a67a56b05689",
   "extraction": {
+    "document_ref": "transcripts/p06_e05.txt",
     "extracted_at": "2026-04-18T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e05.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-0c46a67a56b05689",
   "nodes": [
     {
       "id": "episode:ep-0c46a67a56b05689",
       "properties": {
-        "podcast_id": "p06",
-        "publish_date": "2026-04-18T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p06",
+        "published_at": "2026-04-18T00:00:00",
+        "source_id": "podcast:p06",
         "title": "Stage Directions"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:edge-cases",
+      "id": "topic:cas-edge",
       "properties": {
         "label": "edge cases",
         "slug": "edge-cases"
@@ -51,7 +55,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:stage-directions",
+      "id": "topic:direction-stage",
       "properties": {
         "label": "stage directions",
         "slug": "stage-directions"
@@ -59,10 +63,10 @@
       "type": "Topic"
     },
     {
-      "id": "topic:edge-case-validation",
+      "id": "topic:case-edge-validation",
       "properties": {
-        "label": "edge case validation",
-        "topic_source": "extracted"
+        "label": "edge-case validation",
+        "slug": "edge-case-validation"
       },
       "type": "Topic"
     },
@@ -70,7 +74,7 @@
       "id": "topic:parser-robustness-testing",
       "properties": {
         "label": "parser robustness testing",
-        "topic_source": "extracted"
+        "slug": "parser-robustness-testing"
       },
       "type": "Topic"
     },
@@ -78,10 +82,10 @@
       "id": "topic:processor-reliability",
       "properties": {
         "label": "processor reliability",
-        "topic_source": "extracted"
+        "slug": "processor-reliability"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

@@ -18,6 +18,7 @@ from podcast_scraper.languages import (
     episode_language as _episode_language,
     feed_language as _feed_language,
 )
+from podcast_scraper.rss.podcast_ns import tag_names
 from podcast_scraper.search.corpus_scope import (
     discover_all_metadata_files,
     discover_metadata_files,
@@ -26,12 +27,13 @@ from podcast_scraper.search.corpus_scope import (
     run_recency_epoch,
     source_dir_and_run_segment_from_relpath,
 )
-from podcast_scraper.utils.corpus_artwork import CORPUS_ART_REL_PREFIX
+from podcast_scraper.utils.corpus_artwork import art_file
 from podcast_scraper.utils.path_validation import (
     normpath_if_under_root,
     safe_relpath_under_corpus_root,
     safe_resolve_directory,
 )
+from podcast_scraper.utils.utc import parse_stored, utc_iso
 
 
 def _feed_and_episode_ids(doc: Optional[dict[str, Any]]) -> tuple[Optional[str], Optional[str]]:
@@ -80,22 +82,34 @@ def _gi_kg_relpaths_from_metadata(metadata_relpath: str) -> tuple[str, str]:
     return f"{stem}.gi.json", f"{stem}.kg.json"
 
 
+def _published_instant(raw: Any) -> Optional[datetime]:
+    """A stored publish time with a time of day as an aware UTC datetime (``utils.utc``)."""
+    return parse_stored(raw)
+
+
+def _parse_published_at(raw: Any) -> Optional[str]:
+    """The full publish instant as ISO 8601 UTC with ``Z``, or ``None`` when no time is stored."""
+    instant = _published_instant(raw)
+    return utc_iso(instant) if instant is not None else None
+
+
 def _parse_publish_date_str(raw: Any) -> Optional[str]:
+    """The publish date as ``YYYY-MM-DD``: the UTC day of the stored instant (not the day in the
+    publisher's own offset), or a stored date with no time as it is."""
     if raw is None:
         return None
-    if isinstance(raw, datetime):
-        return raw.date().isoformat()
+    instant = _published_instant(raw)
+    if instant is not None:
+        return instant.date().isoformat()
     if isinstance(raw, date):
         return raw.isoformat()
     if isinstance(raw, str) and raw.strip():
         s = raw.strip()
         if len(s) >= 10 and s[4] == "-" and s[7] == "-":
-            return s[:10]
-        try:
-            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-            return dt.date().isoformat()
-        except ValueError:
-            return None
+            try:
+                return date.fromisoformat(s[:10]).isoformat()
+            except ValueError:
+                return None
     return None
 
 
@@ -204,6 +218,42 @@ def _episode_licence(doc: dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _feed_podcast_ns(doc: dict[str, Any]) -> Optional[str]:
+    """The channel's Podcasting 2.0 block (RFC-136) as JSON, so the frozen row stays hashable."""
+    feed = doc.get("feed")
+    if isinstance(feed, dict) and isinstance(feed.get("podcast_ns"), dict):
+        return json.dumps(feed["podcast_ns"], ensure_ascii=False, sort_keys=True)
+    return None
+
+
+def _episode_podcast_ns_tags(doc: dict[str, Any]) -> tuple[str, ...]:
+    """The Podcasting 2.0 tag names of the episode's item (RFC-136)."""
+    episode = doc.get("episode")
+    block = episode.get("podcast_ns") if isinstance(episode, dict) else None
+    return tuple(tag_names(block))
+
+
+def alternates_json(block: Any) -> Optional[str]:
+    """A ``podcast_ns`` block's ``fields.alternates`` as JSON (RFC-136), or None when it has none;
+    JSON so the frozen row stays hashable."""
+    fields = block.get("fields") if isinstance(block, dict) else None
+    alternates = fields.get("alternates") if isinstance(fields, dict) else None
+    if not isinstance(alternates, list) or not alternates:
+        return None
+    return json.dumps(alternates, ensure_ascii=False, sort_keys=True)
+
+
+def _episode_media_type(doc: dict[str, Any]) -> Optional[str]:
+    content = doc.get("content")
+    mime = content.get("media_type") if isinstance(content, dict) else None
+    return mime.strip() if isinstance(mime, str) and mime.strip() else None
+
+
+def _episode_alternates(doc: dict[str, Any]) -> Optional[str]:
+    episode = doc.get("episode")
+    return alternates_json(episode.get("podcast_ns") if isinstance(episode, dict) else None)
+
+
 def _optional_image_url(raw: Any) -> Optional[str]:
     if isinstance(raw, str) and raw.strip():
         return raw.strip()
@@ -229,18 +279,13 @@ def _optional_relpath_field(raw: Any) -> Optional[str]:
 
 
 def _verified_artwork_relpath(corpus_root: Path, rel: Optional[str]) -> Optional[str]:
-    """Return ``rel`` only when it points at a file under ``CORPUS_ART_REL_PREFIX``."""
+    """Return ``rel`` only when it points at a file under ``CORPUS_ART_REL_PREFIX``, in the art
+    store the readers serve (``art_store_dir``)."""
     if not rel:
         return None
     norm = rel.strip().replace("\\", "/").lstrip("/")
-    prefix = f"{CORPUS_ART_REL_PREFIX}/"
-    if norm == CORPUS_ART_REL_PREFIX or not norm.startswith(prefix):
-        return None
-    segments = [p for p in norm.split("/") if p]
-    if ".." in segments:
-        return None
-    target_str = safe_relpath_under_corpus_root(corpus_root, norm)
-    # codeql[py/path-injection] -- target_str from normpath+startswith in safe_relpath.
+    target_str = art_file(corpus_root, norm)
+    # codeql[py/path-injection] -- target_str from normpath+startswith in safe_relpath (art_file).
     if not target_str or not os.path.isfile(target_str):
         return None
     return norm
@@ -347,6 +392,38 @@ class CatalogEpisodeRow:
     feed_licence_json: Optional[str] = None
     #: The episode's own licence record (#2325) as JSON, or None (not checked).
     episode_licence_json: Optional[str] = None
+    #: The channel's Podcasting 2.0 block (RFC-136) as JSON, or None (none, or not read yet).
+    feed_podcast_ns_json: Optional[str] = None
+    #: The Podcasting 2.0 tag names this episode's item carries (RFC-136), sorted.
+    podcast_ns_tags: tuple[str, ...] = ()
+    #: The item's ``podcast:alternateEnclosure`` list (RFC-136 typed fields) as JSON, or None.
+    episode_alternates_json: Optional[str] = None
+    #: The enclosure's MIME type (``content.media_type``), or None: ``video/*`` when the episode's
+    #: only file is a video (PRD-049 FR1; Round Table China).
+    episode_media_type: Optional[str] = None
+    #: The full publish instant, ISO 8601 UTC with ``Z`` (``publish_date`` is its UTC day), or
+    #: None when the metadata stores no time of day (operator, 2026-11-26: UTC in the data, local
+    #: time only on display).
+    published_at: Optional[str] = None
+    #: From the corpus rows (``catalog_rows``); None on a row built from files. ``has_transcript``
+    #: is the item's: a transcript document exists. ``has_moments`` is the item's flag the card
+    #: writer sets.
+    item_id: Optional[int] = None
+    has_transcript: Optional[bool] = None
+    has_moments: Optional[bool] = None
+    #: From the corpus rows: the item's ``updated_at``, ISO 8601 UTC to the microsecond, which every
+    #: writer of what the item serves moves (plan row 46); readers key per-item caches on it. None
+    #: on a row built from files.
+    updated_at: Optional[str] = None
+
+    @property
+    def has_video(self) -> bool:
+        """A video enclosure or a video alternate (PRD-049 FR1; plan row 26)."""
+        if not (self.episode_alternates_json or self.episode_media_type):
+            return False
+        from podcast_scraper.server.app_audio_bridge import alternate_sources
+
+        return alternate_sources(self.episode_alternates_json, self.episode_media_type)[1]
 
     def sort_key(self) -> tuple[int, int, str]:
         """Newest-first: dated episodes before undated; then by ordinal desc; then path."""
@@ -410,6 +487,7 @@ def build_catalog_rows(
         if isinstance(ep, dict):
             pub_raw = ep.get("published_date")
         publish_date = _parse_publish_date_str(pub_raw)
+        published_at = _parse_published_at(pub_raw)
         stitle, sbullets = _summary_fields(doc)
         sbody = _summary_body_text(doc)
         f_img, e_img, dur_s, ep_n, f_loc, e_loc = _visual_fields_from_doc(root, doc)
@@ -443,6 +521,7 @@ def build_catalog_rows(
                 episode_id=eid,
                 episode_title=episode_title,
                 publish_date=publish_date,
+                published_at=published_at,
                 summary_title=stitle,
                 summary_bullets=tuple(sbullets),
                 summary_text=sbody,
@@ -468,6 +547,10 @@ def build_catalog_rows(
                 feed_last_updated=feed_updated,
                 feed_licence_json=_feed_licence(doc),
                 episode_licence_json=_episode_licence(doc),
+                feed_podcast_ns_json=_feed_podcast_ns(doc),
+                podcast_ns_tags=_episode_podcast_ns_tags(doc),
+                episode_alternates_json=_episode_alternates(doc),
+                episode_media_type=_episode_media_type(doc),
             )
         )
     rows.sort(key=lambda r: r.sort_key())
@@ -479,17 +562,14 @@ def build_catalog_rows_cumulative(
 ) -> list[CatalogEpisodeRow]:
     """Cumulative-unique catalog rows across ALL runs (v2.6.1 hotfix #818/#820/#821).
 
-    Differs from :func:`build_catalog_rows`:
+    Walks **every** ``run_*/metadata/*.metadata.json`` file (uses
+    :func:`discover_all_metadata_files`) and deduplicates by ``(feed_id, episode_id)``, newest
+    run winning (the recency rule below). :func:`build_catalog_rows` reaches the same set through
+    :func:`discover_metadata_files`, which applies that rule itself: on snapshot-prod-20261124
+    both return the same 3,522 rows.
 
-    - Walks **every** ``run_*/metadata/*.metadata.json`` file (uses
-      :func:`discover_all_metadata_files`), not just the latest run per feed.
-    - Deduplicates by ``(feed_id, episode_id)`` — when the same episode appears
-      in multiple runs (skip_existing scenario), the row whose metadata file
-      lives under the lexicographically-greatest ``run_*`` segment wins.
-
-    Use for the operator-facing library / stats endpoints. Index rebuild,
-    digest, and topic-clusters continue using :func:`build_catalog_rows`
-    (which is last-run-only and faster for rebuild work).
+    Used by the operator-facing library / stats endpoints; index rebuild, digest and
+    topic-clusters call :func:`build_catalog_rows`.
     """
     root = safe_resolve_directory(corpus_root)
     if root is None:
@@ -523,6 +603,7 @@ def build_catalog_rows_cumulative(
         if isinstance(ep, dict):
             pub_raw = ep.get("published_date")
         publish_date = _parse_publish_date_str(pub_raw)
+        published_at = _parse_published_at(pub_raw)
         stitle, sbullets = _summary_fields(doc)
         sbody = _summary_body_text(doc)
         f_img, e_img, dur_s, ep_n, f_loc, e_loc = _visual_fields_from_doc(root, doc)
@@ -556,6 +637,7 @@ def build_catalog_rows_cumulative(
                 episode_id=eid,
                 episode_title=episode_title,
                 publish_date=publish_date,
+                published_at=published_at,
                 summary_title=stitle,
                 summary_bullets=tuple(sbullets),
                 summary_text=sbody,
@@ -581,6 +663,10 @@ def build_catalog_rows_cumulative(
                 feed_last_updated=feed_updated,
                 feed_licence_json=_feed_licence(doc),
                 episode_licence_json=_episode_licence(doc),
+                feed_podcast_ns_json=_feed_podcast_ns(doc),
+                podcast_ns_tags=_episode_podcast_ns_tags(doc),
+                episode_alternates_json=_episode_alternates(doc),
+                episode_media_type=_episode_media_type(doc),
             )
         )
 
@@ -644,6 +730,7 @@ def catalog_row_for_metadata_path(
     if isinstance(ep, dict):
         pub_raw = ep.get("published_date")
     publish_date = _parse_publish_date_str(pub_raw)
+    published_at = _parse_published_at(pub_raw)
     stitle, sbullets = _summary_fields(doc)
     sbody = _summary_body_text(doc)
     f_img, e_img, dur_s, ep_n, f_loc, e_loc = _visual_fields_from_doc(root, doc)
@@ -676,6 +763,7 @@ def catalog_row_for_metadata_path(
         episode_id=eid,
         episode_title=episode_title,
         publish_date=publish_date,
+        published_at=published_at,
         summary_title=stitle,
         summary_bullets=tuple(sbullets),
         summary_text=sbody,
@@ -701,6 +789,10 @@ def catalog_row_for_metadata_path(
         feed_last_updated=feed_updated,
         feed_licence_json=_feed_licence(doc),
         episode_licence_json=_episode_licence(doc),
+        feed_podcast_ns_json=_feed_podcast_ns(doc),
+        podcast_ns_tags=_episode_podcast_ns_tags(doc),
+        episode_alternates_json=_episode_alternates(doc),
+        episode_media_type=_episode_media_type(doc),
     )
 
 
@@ -747,9 +839,15 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
                 "last_updated": None,
                 "licence": None,
                 "licence_history": [],
+                "podcast_ns": None,
+                "podcast_ns_episode_tags": {},
+                "has_video": False,
             },
         )
         bucket["episode_count"] = int(bucket["episode_count"]) + 1
+        # PRD-049 FR1: a show with video says so on its page; any episode with a video will do.
+        if not bucket["has_video"]:
+            bucket["has_video"] = row.has_video
         if bucket["display_title"] is None and row.feed_title:
             bucket["display_title"] = row.feed_title
         if bucket["image_url"] is None and row.feed_image_url:
@@ -772,6 +870,13 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
         # Licence (#2325): the newest episode's record is the show's; every distinct set of
         # declarations seen across episodes is kept with the dates it was read, so a change in
         # what the publisher declares stays visible.
+        # RFC-136: the newest episode's channel block is the show's; each item tag counted once
+        # per episode that carries it.
+        if bucket["podcast_ns"] is None and row.feed_podcast_ns_json:
+            bucket["podcast_ns"] = json.loads(row.feed_podcast_ns_json)
+        for tag in row.podcast_ns_tags:
+            counts = bucket["podcast_ns_episode_tags"]
+            counts[tag] = counts.get(tag, 0) + 1
         if row.feed_licence_json:
             record = json.loads(row.feed_licence_json)
             if bucket["licence"] is None:
@@ -963,8 +1068,10 @@ def filter_rows(
     until: Optional[str] = None,
     has_gi: Optional[bool] = None,
     has_kg: Optional[bool] = None,
+    has_video: Optional[bool] = None,
 ) -> list[CatalogEpisodeRow]:
-    """Filter catalog rows by feed id, title/topic substrings, publish date range, GI/KG."""
+    """Filter catalog rows by feed id, title/topic substrings, publish date range, GI/KG,
+    video."""
     out = rows
     if feed_id is not None:
         want = str(feed_id).strip()
@@ -1016,6 +1123,8 @@ def filter_rows(
         out = [r for r in out if r.has_kg]
     elif has_kg is False:
         out = [r for r in out if not r.has_kg]
+    if has_video is not None:
+        out = [r for r in out if r.has_video is has_video]
     return out
 
 

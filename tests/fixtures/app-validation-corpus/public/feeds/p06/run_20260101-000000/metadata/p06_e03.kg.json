@@ -1,66 +1,70 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-034d8bc4204034df",
-      "to": "topic:dialogue",
+      "from": "topic:dialogue",
+      "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-034d8bc4204034df",
-      "to": "topic:cultural-drift",
+      "from": "topic:cultural-drift",
+      "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-034d8bc4204034df",
-      "to": "topic:long-form",
+      "from": "topic:form-long",
+      "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-034d8bc4204034df",
-      "target": "topic:dialogue-resolution",
+      "from": "topic:dialogue-resolution",
+      "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-034d8bc4204034df",
-      "target": "topic:iteration-practice",
+      "from": "topic:iteration-practice",
+      "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-034d8bc4204034df",
-      "target": "topic:long-form-conversation",
+      "from": "topic:conversation-form-long",
+      "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-034d8bc4204034df",
-      "target": "topic:meaning-drift",
+      "from": "topic:drift-meaning",
+      "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-034d8bc4204034df",
-      "target": "topic:operational-insight",
+      "from": "topic:insight-operational",
+      "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-034d8bc4204034df",
-      "target": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-034d8bc4204034df",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-034d8bc4204034df",
   "extraction": {
+    "document_ref": "transcripts/p06_e03.txt",
     "extracted_at": "2025-07-05T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e03.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-034d8bc4204034df",
   "nodes": [
     {
       "id": "episode:ep-034d8bc4204034df",
       "properties": {
-        "podcast_id": "p06",
-        "publish_date": "2025-07-05T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p06",
+        "published_at": "2025-07-05T00:00:00",
+        "source_id": "podcast:p06",
         "title": "The Conversation About Conversations"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:dialogue",
@@ -79,7 +83,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form",
         "slug": "long-form"
@@ -90,7 +94,7 @@
       "id": "topic:dialogue-resolution",
       "properties": {
         "label": "dialogue resolution",
-        "topic_source": "extracted"
+        "slug": "dialogue-resolution"
       },
       "type": "Topic"
     },
@@ -98,42 +102,42 @@
       "id": "topic:iteration-practice",
       "properties": {
         "label": "iteration practice",
-        "topic_source": "extracted"
+        "slug": "iteration-practice"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:long-form-conversation",
+      "id": "topic:conversation-form-long",
       "properties": {
         "label": "long form conversation",
-        "topic_source": "extracted"
+        "slug": "long-form-conversation"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:meaning-drift",
+      "id": "topic:drift-meaning",
       "properties": {
         "label": "meaning drift",
-        "topic_source": "extracted"
+        "slug": "meaning-drift"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:operational-insight",
+      "id": "topic:insight-operational",
       "properties": {
         "label": "operational insight",
-        "topic_source": "extracted"
+        "slug": "operational-insight"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
-        "topic_source": "extracted"
+        "label": "second-order effects",
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

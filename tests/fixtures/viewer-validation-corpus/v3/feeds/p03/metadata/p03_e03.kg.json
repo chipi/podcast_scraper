@@ -1,54 +1,56 @@
 {
   "edges": [
     {
-      "from": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
-      "to": "topic:marine-biology",
+      "from": "topic:biology-marine",
+      "to": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
-      "to": "topic:reef-conservation",
+      "from": "topic:conservation-reef",
+      "to": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
-      "to": "topic:outdoor-activities",
+      "from": "topic:activity-outdoor",
+      "to": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
-      "to": "topic:gear",
+      "from": "topic:gear",
+      "to": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
-      "to": "topic:business-markets",
+      "from": "topic:business-market",
+      "to": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
   "extraction": {
     "extracted_at": "2026-09-24T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p03_e03.txt"
+    "document_ref": "transcripts/p03_e03.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
       "properties": {
-        "podcast_id": "sha256:1f9abe36d575d2737a998280601b57b1005b188d2303f356327d3e633ca1eb4b",
-        "publish_date": "2026-09-24T12:00:00",
-        "title": "Below the Surface \u2014 Episode 3"
+        "title": "Below the Surface — Episode 3",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2561f9abe36d575d2737a998280601b57b1005b188d2303f356327d3e633ca1eb4b",
+        "feed_id": "sha256:1f9abe36d575d2737a998280601b57b1005b188d2303f356327d3e633ca1eb4b",
+        "published_at": "2026-09-24T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:marine-biology",
+      "id": "topic:biology-marine",
       "properties": {
         "label": "marine biology",
         "slug": "marine-biology"
@@ -56,7 +58,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:reef-conservation",
+      "id": "topic:conservation-reef",
       "properties": {
         "label": "reef conservation",
         "slug": "reef-conservation"
@@ -64,7 +66,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -72,7 +74,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:outdoor-activities",
+      "id": "topic:activity-outdoor",
       "properties": {
         "label": "outdoor activities",
         "slug": "outdoor-activities"
@@ -88,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets",
         "slug": "business-markets"
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "9a2d05c1-8854-5ae6-8ad0-14fcf37d1de9",
+  "content_type": "podcast_episode"
 }

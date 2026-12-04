@@ -110,6 +110,27 @@ FEED_LICENCE: dict[str, dict[str, Any]] = {
         "license": ("cc-by-nc-sa-4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/"),
     },
 }
+#: Alternate files (`podcast:alternateEnclosure`, RFC-136; Player PRD-049) in the three shapes the
+#: corpus feeds list (scan 2026-11-30), each a real file under
+#: ``tests/fixtures/alternates/<version>`` written by ``scripts/tools/build_fixture_alternates.py``:
+#: a 28 kbps "Low quality" MP3 (BizNews, The Business of Africa), an MP4 video file (Round Table
+#: China's shape), and an HLS video stream titled "HLS Video Stream" with no height (The Every
+#: Podcast). Each is (file, type, extra attributes).
+EPISODE_ALTERNATES: dict[str, tuple[str, str, str]] = {
+    "p09_e04": ("p09_e04_low.mp3", "audio/mpeg", 'bitrate="28000" title="Low quality"'),
+    "p09_e03": ("p09_e03.mp4", "video/mp4", 'height="240" title="Video"'),
+    "p09_e02": (
+        "p09_e02.m3u8",
+        "application/x-mpegURL",
+        'title="HLS Video Stream" rel="alternate"',
+    ),
+}
+
+#: An episode whose ONLY file is a video (Round Table China lists a ``video/mp4`` enclosure and no
+#: audio): its enclosure is the MP4 under ``tests/fixtures/alternates/<version>``, not the MP3.
+#: The MP4's sound is the MP3's, so the duration and the transcript still hold.
+EPISODE_VIDEO_ENCLOSURE: dict[str, str] = {"p09_e01": "p09_e01.mp4"}
+
 EPISODE_LICENCE: dict[str, tuple[str, str]] = {
     "p05_e05": ("cc-by-4.0", "https://creativecommons.org/licenses/by/4.0/"),
 }
@@ -291,6 +312,7 @@ def _render_feed(
         f'    <itunes:image href="/images/{show}_cover.svg"/>',
     ]
 
+    alternates_dir = audio_dir.parents[1] / "alternates" / audio_dir.name
     for index, episode_id in enumerate(episodes, start=1):
         transcript = transcripts_dir / f"{episode_id}.txt"
         audio = audio_dir / f"{episode_id}.mp3"
@@ -319,8 +341,7 @@ def _render_feed(
             f'      <guid isPermaLink="false">{episode_id}</guid>',
             f"      <pubDate>{pub_date}</pubDate>",
             f"      <description>{_esc(description)}</description>",
-            f'      <enclosure url="/audio/{episode_id}.mp3" '
-            f'length="{audio.stat().st_size}" type="audio/mpeg"/>',
+            _enclosure_line(episode_id, audio, alternates_dir),
             # Advertise the .vtt twin that sits next to the audio. Without it a run
             # over these feeds takes the ASR path or, with transcribe_missing=false,
             # logs "no transcript for: <title>" and produces NOTHING — which is how
@@ -329,6 +350,7 @@ def _render_feed(
             # true of three hand-authored p01 feeds and of no generated feed.
             f'      <podcast:transcript url="/transcripts/{episode_id}.vtt" ' f'type="text/vtt"/>',
             *_licence_lines("      ", EPISODE_LICENCE.get(episode_id)),
+            *_alternate_lines("      ", EPISODE_ALTERNATES.get(episode_id), alternates_dir),
             f"      <itunes:episode>{index}</itunes:episode>",
             f"      <itunes:duration>{duration}</itunes:duration>",
             "      <itunes:episodeType>full</itunes:episodeType>",
@@ -337,6 +359,35 @@ def _render_feed(
 
     lines += ["  </channel>", "</rss>", ""]
     return "\n".join(lines)
+
+
+def _enclosure_line(episode_id: str, audio: Path, alternates_dir: Path) -> str:
+    video = EPISODE_VIDEO_ENCLOSURE.get(episode_id)
+    if video:
+        size = (alternates_dir / video).stat().st_size
+        return f'      <enclosure url="/alternates/{video}" length="{size}" type="video/mp4"/>'
+    return (
+        f'      <enclosure url="/audio/{episode_id}.mp3" '
+        f'length="{audio.stat().st_size}" type="audio/mpeg"/>'
+    )
+
+
+def _alternate_lines(
+    indent: str, alternate: tuple[str, str, str] | None, alternates_dir: Path
+) -> list[str]:
+    """The item's alternate file; a file's length is its size on disk, a stream has none."""
+    if not alternate:
+        return []
+    name, mime, extra = alternate
+    path = alternates_dir / name
+    if not path.is_file():
+        raise SystemExit(f"missing {path}: run scripts/tools/build_fixture_alternates.py first")
+    length = "" if name.endswith(".m3u8") else f' length="{path.stat().st_size}"'
+    return [
+        f'{indent}<podcast:alternateEnclosure type="{mime}"{length} {extra}>',
+        f'{indent}  <podcast:source uri="/alternates/{name}"/>',
+        f"{indent}</podcast:alternateEnclosure>",
+    ]
 
 
 _DURATION_RE = re.compile(r"<itunes:duration>(\d+):(\d{2}):(\d{2})</itunes:duration>")

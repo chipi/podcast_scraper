@@ -8,7 +8,7 @@
           "in_topic_cluster": true,
           "label": "outdoor activities",
           "topic_cluster_compound_id": "tc:outdoor-activities-cluster",
-          "topic_id": "topic:outdoor-activities"
+          "topic_id": "topic:activity-outdoor"
         },
         {
           "in_topic_cluster": true,
@@ -33,9 +33,9 @@
       "metadata_relative_path": "feeds/p01/metadata/p01_e01.metadata.json",
       "publish_date": "2026-05-16",
       "summary_bullet_graph_topic_ids": [
-        "topic:outdoor-activities",
+        "topic:activity-outdoor",
         "topic:gear",
-        "topic:science-research"
+        "topic:research-science"
       ],
       "summary_bullets_preview": [
         "# Singletrack Sessions \u2014 Episode\n## Building Trails That Last\nHost: Maya\nGuest: Liam\nMaya: Welcome back to Singletrack Sessions.",
@@ -56,7 +56,7 @@
           "in_topic_cluster": true,
           "label": "outdoor activities",
           "topic_cluster_compound_id": "tc:outdoor-activities-cluster",
-          "topic_id": "topic:outdoor-activities"
+          "topic_id": "topic:activity-outdoor"
         },
         {
           "in_topic_cluster": true,
@@ -81,7 +81,7 @@
       "metadata_relative_path": "feeds/p01/metadata/p01_e02.metadata.json",
       "publish_date": "2026-05-14",
       "summary_bullet_graph_topic_ids": [
-        "topic:outdoor-activities",
+        "topic:activity-outdoor",
         "topic:gear",
         "topic:technology"
       ],
@@ -104,7 +104,7 @@
           "in_topic_cluster": true,
           "label": "outdoor activities",
           "topic_cluster_compound_id": "tc:outdoor-activities-cluster",
-          "topic_id": "topic:outdoor-activities"
+          "topic_id": "topic:activity-outdoor"
         },
         {
           "in_topic_cluster": true,
@@ -129,9 +129,9 @@
       "metadata_relative_path": "feeds/p01/metadata/p01_e03.metadata.json",
       "publish_date": "2026-05-12",
       "summary_bullet_graph_topic_ids": [
-        "topic:outdoor-activities",
+        "topic:activity-outdoor",
         "topic:gear",
-        "topic:business-markets"
+        "topic:business-market"
       ],
       "summary_bullets_preview": [
         "# Singletrack Sessions \u2014 Episode\n## The Mechanics of a Quiet, Fast Bike\nHost: Maya\nGuest: Noah\nMaya: Welcome back to Singletrack Sessions.",
@@ -158,7 +158,7 @@
           "in_topic_cluster": false,
           "label": "Science & research",
           "topic_cluster_compound_id": null,
-          "topic_id": "topic:science-research"
+          "topic_id": "topic:research-science"
         }
       ],
       "duration_seconds": 1800,
@@ -178,8 +178,8 @@
       "publish_date": "2026-05-15",
       "summary_bullet_graph_topic_ids": [
         "topic:technology",
-        "topic:science-research",
-        "topic:welcome-back-to"
+        "topic:research-science",
+        "topic:back-welcome"
       ],
       "summary_bullets_preview": [
         "# Practical Systems \u2014 Episode\n## On-Call That Doesn\u2019t Break People\nHost: Ethan\nGuest: Priya\nEthan: Welcome back to Practical Systems.",
@@ -227,7 +227,7 @@
       "summary_bullet_graph_topic_ids": [
         "topic:technology",
         "topic:technology",
-        "topic:welcome-back-to"
+        "topic:back-welcome"
       ],
       "summary_bullets_preview": [
         "# Practical Systems \u2014 Episode\n## Staff Engineer Communication Patterns\nHost: Ethan\nGuest: Jonas\nEthan: Welcome back to Practical Systems.",
@@ -245,7 +245,7 @@
   ],
   "topic_bands": [
     {
-      "graph_topic_id": "topic:outdoor-activities",
+      "graph_topic_id": "topic:activity-outdoor",
       "hits": [
         {
           "episode_id": "5b39965f-22a2-54c9-9c42-e7a19d8da2da",

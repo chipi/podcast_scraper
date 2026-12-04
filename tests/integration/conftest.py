@@ -15,11 +15,12 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import os
+import sys
 import time as _real_time
 from contextlib import nullcontext
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from typing import Any
+from typing import Any, Callable, TypeVar
 from unittest.mock import MagicMock, patch
 
 # Imported for its SIDE EFFECT, before any test module is imported. Do not remove.
@@ -101,10 +102,25 @@ def requires(*modules: str) -> "pytest.MarkDecorator":
     )
 
 
+_T = TypeVar("_T")
+
+
+def modules_overlay(overlay: dict[str, Any]) -> Callable[[_T], _T]:
+    """``patch.dict(sys.modules, overlay)`` as a decorator, and nothing when ``overlay`` is empty.
+
+    An empty ``patch.dict`` still restores ``sys.modules`` on exit, which drops a module the test
+    imported for real; torch 2.15 then refuses the next import ("can only be initialized once per
+    process"), so with the ML stack installed every later torch user in the process failed.
+    """
+    if not overlay:
+        return lambda target: target
+    return patch.dict(sys.modules, overlay)  # type: ignore[return-value]
+
+
 def stub_transformers() -> dict[str, Any]:
     """A ``sys.modules`` overlay standing in for ``transformers``, or ``{}`` when it is installed.
 
-    Use with ``@patch.dict(sys.modules, stub_transformers())``.
+    Use with ``@modules_overlay(stub_transformers())``.
 
     Several tests need ``transformers`` present but never call it: they exist to assert OUR call
     shape — that a pinned ``revision`` reaches ``from_pretrained``, that ``unload_model`` is
@@ -212,6 +228,15 @@ def stub_torch(*, cuda: bool = False, mps: bool = False) -> dict[str, Any]:
 #: generated on demand by :func:`app_validation_search_index` below.
 APP_VALIDATION_CORPUS = (
     Path(__file__).resolve().parents[1] / "fixtures" / "app-validation-corpus" / "v3"
+)
+#: Its themes on one served episode with no served news, which rows do not serve (plan row 30 P1).
+APP_VALIDATION_ONE_EPISODE_THEMES = frozenset(
+    {
+        "tc:documentary-frames",
+        "tc:eroded-wreck-sites",
+        "tc:incident-postmortems",
+        "tc:language-alternation",
+    }
 )
 
 
@@ -380,16 +405,18 @@ def app_validation_search_index() -> Path:
                         shutil.rmtree(lance, ignore_errors=True)
                         sidecar.unlink(missing_ok=True)
 
-                # Clear the incremental ledger before ANY rebuild. With
-                # episode_fingerprints.json in place the indexer sees all 36 episodes as
-                # already indexed and writes nothing, so a checkout whose index was removed
-                # (or purged as poisoned, above) would skip these tests forever. Same trap as
-                # 90d092285 for prod reindex; verified here by watching a rebuild produce an
-                # empty directory until the ledger was removed.
-                (APP_VALIDATION_CORPUS / "search" / "episode_fingerprints.json").unlink(
-                    missing_ok=True
-                )
-                rc = cli_main(["index-two-tier", "--output-dir", str(APP_VALIDATION_CORPUS)])
+                # The index is built from the corpus rows (#2681): the CLI refuses with no
+                # pipeline URL, so the build is given the test database, which corpus_rows_patch
+                # imports the corpus into first. Its fingerprints are rows there too, so there is
+                # no ledger file to clear.
+                from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
+                from tests._database import worker_database_url
+
+                url = worker_database_url()
+                if not url:
+                    pytest.skip("set PODCAST_TEST_DATABASE_URL (make test-db-up)")
+                with patch.dict(os.environ, {ENV_PIPELINE_RW_URL: url}):
+                    rc = cli_main(["index-two-tier", "--output-dir", str(APP_VALIDATION_CORPUS)])
                 # Stamp the inputs this index was built FROM, before the _present() check below —
                 # which now requires the stamp, so writing it afterwards would make every fresh
                 # build look stale and fail the tests it just enabled.

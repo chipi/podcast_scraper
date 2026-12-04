@@ -20,6 +20,61 @@
       "source_feed_url": "http://localhost/",
       "status": "no_explicit_licence_found"
     },
+    "podcast_ns": {
+      "elements": [
+        {
+          "attrs": {
+            "type": "text/vtt",
+            "url": "/transcripts/p09_e04.vtt"
+          },
+          "children": [],
+          "tag": "transcript",
+          "text": null
+        },
+        {
+          "attrs": {
+            "bitrate": "28000",
+            "length": "650494",
+            "title": "Low quality",
+            "type": "audio/mpeg"
+          },
+          "children": [
+            {
+              "attrs": {
+                "uri": "/alternates/p09_e04_low.mp3"
+              },
+              "children": [],
+              "tag": "source",
+              "text": null
+            }
+          ],
+          "tag": "alternateEnclosure",
+          "text": null
+        }
+      ],
+      "fields": {
+        "alternates": [
+          {
+            "bitrate": 28000.0,
+            "length": 650494,
+            "sources": [
+              {
+                "uri": "/alternates/p09_e04_low.mp3"
+              }
+            ],
+            "title": "Low quality",
+            "type": "audio/mpeg"
+          }
+        ],
+        "episode_type": "full",
+        "transcripts": [
+          {
+            "type": "text/vtt",
+            "url": "/transcripts/p09_e04.vtt"
+          }
+        ]
+      }
+    },
     "published_date": "2026-07-16T00:00:00",
     "title": "Risk Is a Systems Property"
   },
@@ -43,6 +98,7 @@
       "source_feed_url": "http://localhost/",
       "status": "no_explicit_licence_found"
     },
+    "podcast_ns": null,
     "title": "Cross-Show",
     "url": "http://localhost/"
   },

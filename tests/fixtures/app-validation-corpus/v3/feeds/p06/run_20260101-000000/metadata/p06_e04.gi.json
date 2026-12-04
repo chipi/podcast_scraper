@@ -2,17 +2,17 @@
   "edges": [
     {
       "from": "episode:ep-3158b8ff3e943b1e",
-      "to": "insight:21f802caea7735e7",
+      "to": "insight:385c839b89532c82",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-3158b8ff3e943b1e",
-      "to": "insight:838e5efad224f1fa",
+      "to": "insight:4ec741bfa36a07fb",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-3158b8ff3e943b1e",
-      "to": "insight:85bb240e9fb93139",
+      "to": "insight:b865d6c9305736a5",
       "type": "HAS_INSIGHT"
     },
     {
@@ -27,21 +27,21 @@
     },
     {
       "from": "episode:ep-3158b8ff3e943b1e",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:21f802caea7735e7",
+      "from": "insight:385c839b89532c82",
       "to": "person:jordan-park",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:838e5efad224f1fa",
+      "from": "insight:4ec741bfa36a07fb",
       "to": "person:cam",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:85bb240e9fb93139",
+      "from": "insight:b865d6c9305736a5",
       "to": "person:cam",
       "type": "MENTIONS_PERSON"
     },
@@ -61,17 +61,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:21f802caea7735e7",
+      "from": "insight:385c839b89532c82",
       "to": "quote:69502688d98f7547",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:838e5efad224f1fa",
+      "from": "insight:4ec741bfa36a07fb",
       "to": "quote:afac168fb85c7494",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:85bb240e9fb93139",
+      "from": "insight:b865d6c9305736a5",
       "to": "quote:c88eb1437947e943",
       "type": "SUPPORTED_BY"
     }
@@ -105,14 +105,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:838e5efad224f1fa",
+      "id": "insight:4ec741bfa36a07fb",
       "properties": {
         "episode_id": "ep-3158b8ff3e943b1e",
         "grounded": true,
@@ -126,7 +126,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:21f802caea7735e7",
+      "id": "insight:385c839b89532c82",
       "properties": {
         "episode_id": "ep-3158b8ff3e943b1e",
         "grounded": false,
@@ -140,7 +140,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:85bb240e9fb93139",
+      "id": "insight:b865d6c9305736a5",
       "properties": {
         "episode_id": "ep-3158b8ff3e943b1e",
         "grounded": true,
@@ -166,7 +166,7 @@
         "char_end": 634,
         "char_start": 459,
         "episode_id": "ep-3158b8ff3e943b1e",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:jordan-park",
         "text": "Honestly, Culture is a system that never sits still. We've seen this play out at teams using Substack. The framing matters because it tells you which trade-offs you're making.",
         "timestamp_end_ms": 39045,
         "timestamp_start_ms": 27626,
@@ -180,7 +180,7 @@
         "char_end": 908,
         "char_start": 754,
         "episode_id": "ep-3158b8ff3e943b1e",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:jordan-park",
         "text": "Let me give you the version I actually believe. You can't grip drift; you can only notice it. I've watched this pattern hold across three different teams.",
         "timestamp_end_ms": 54573,
         "timestamp_start_ms": 44806,
@@ -201,7 +201,7 @@
         "char_end": 1714,
         "char_start": 1665,
         "episode_id": "ep-3158b8ff3e943b1e",
-        "speaker_id": "person:speaker-01",
+        "speaker_id": "person:cam",
         "text": "So, like, yeah \u2014 that's kind of where I land too.",
         "timestamp_end_ms": 104531,
         "timestamp_start_ms": 101030,

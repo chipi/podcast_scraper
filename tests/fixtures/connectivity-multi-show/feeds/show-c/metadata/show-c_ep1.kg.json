@@ -6,12 +6,12 @@
       "type": "HAS_EPISODE"
     },
     {
-      "from": "topic:show-c-alignment-problem",
+      "from": "topic:alignment-problem",
       "to": "concept:topic-ai-safety",
       "type": "RELATED_TO"
     },
     {
-      "from": "topic:show-c-renewable-energy-transition",
+      "from": "topic:energy-renewable-transition",
       "to": "concept:topic-clean-energy",
       "type": "RELATED_TO"
     }
@@ -56,14 +56,14 @@
       "type": "Person"
     },
     {
-      "id": "topic:show-c-alignment-problem",
+      "id": "topic:alignment-problem",
       "properties": {
         "label": "alignment problem"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:show-c-renewable-energy-transition",
+      "id": "topic:energy-renewable-transition",
       "properties": {
         "label": "renewable energy transition"
       },

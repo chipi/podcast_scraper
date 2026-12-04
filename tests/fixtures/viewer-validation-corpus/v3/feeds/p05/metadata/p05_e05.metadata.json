@@ -10,7 +10,7 @@
       "in_topic_cluster": false,
       "label": "risk management",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:risk-management"
+      "topic_id": "topic:management-risk"
     }
   ],
   "content": {
@@ -81,7 +81,7 @@
   },
   "summary_bullet_graph_topic_ids": [
     "topic:index-investing",
-    "topic:risk-management",
+    "topic:management-risk",
     "topic:technology"
   ],
   "summary_bullets": [

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 from pathlib import Path
 
 import pytest
@@ -286,3 +287,118 @@ class TestCorpusIncrementalDispatch:
         _run(_corpus_executor(tmp_path, recovering), bundles)
         assert len(recovering.incremental_deltas) == 1
         assert recovering.incremental_deltas[0].changed_ids == {bundles[0].episode_id}
+
+    def test_a_dry_run_counts_what_the_dispatch_would_redo_and_runs_nothing(
+        self, tmp_path: Path
+    ) -> None:
+        """``podcast enrich --dry-run`` (rehearsal step 8b): no cursor is a full pass over every
+        bundle; after a run, nothing; after a change, the changed episode only."""
+        bundles = [_make_episode(tmp_path, f"000{i} - ep") for i in range(3)]
+        idle = _CorpusIncrementalEnricher()
+
+        def counts() -> list[tuple[int | None, dict[str, int], list[str]]]:
+            return [
+                (c.stale, c.reasons, c.stale_items)
+                for c in _corpus_executor(tmp_path, idle).staleness(episode_bundles=bundles)
+            ]
+
+        assert counts() == [(3, {"full_pass": 3}, [])]
+        _run(_corpus_executor(tmp_path, _CorpusIncrementalEnricher()), bundles)
+        assert counts() == [(0, {}, [])]
+        assert bundles[1].gi_path is not None
+        bundles[1].gi_path.write_text(json.dumps({"nodes": [{"id": "v2"}]}), encoding="utf-8")
+        assert counts() == [(1, {"changed": 1}, [bundles[1].episode_id])]
+        assert idle.full_calls == 0 and idle.incremental_deltas == []
+
+
+class _LoopThreadRecorder(_CorpusIncrementalEnricher):
+    """Records the event loop's thread from inside its own coroutine."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.loop_thread: int | None = None
+
+    async def enrich(self, *, bundle, corpus_root, all_bundles, config, ctx) -> EnricherResult:
+        self.loop_thread = threading.get_ident()
+        return await super().enrich(
+            bundle=bundle, corpus_root=corpus_root, all_bundles=all_bundles, config=config, ctx=ctx
+        )
+
+    async def enrich_incremental(
+        self, *, delta, prior_output, corpus_root, config, ctx
+    ) -> EnricherResult:
+        self.loop_thread = threading.get_ident()
+        return await super().enrich_incremental(
+            delta=delta, prior_output=prior_output, corpus_root=corpus_root, config=config, ctx=ctx
+        )
+
+
+class TestNoCorpusWalkOnTheLoop:
+    """Row 42 on r7c14 (2026-12-04): person_web's and org_web's delta fingerprints, a walk over
+    every episode, ran on the event loop thread for minutes; four corpus enrichers whose threads
+    had finished could not return until the loop was free, after their 300 s hard timeout. Every
+    fingerprint pass runs on a worker thread."""
+
+    def _fingerprint_threads(self, monkeypatch: pytest.MonkeyPatch) -> list[int]:
+        import podcast_scraper.enrichment.executor as executor_module
+
+        threads: list[int] = []
+        real = executor_module.fingerprint_bundles
+
+        def recording(bundles, *a, **kw):
+            threads.append(threading.get_ident())
+            return real(bundles, *a, **kw)
+
+        monkeypatch.setattr(executor_module, "fingerprint_bundles", recording)
+        return threads
+
+    def test_the_full_pass_cursor_and_the_delta_are_fingerprinted_off_the_loop(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        bundles = [_make_episode(tmp_path, f"000{i} - ep") for i in range(3)]
+        threads = self._fingerprint_threads(monkeypatch)
+        full = _LoopThreadRecorder()
+        _run(_corpus_executor(tmp_path, full), bundles)
+        delta = _LoopThreadRecorder()
+        _run(_corpus_executor(tmp_path, delta), bundles)
+        assert full.full_calls == 1 and len(delta.incremental_deltas) == 1
+        assert len(threads) == 2, "the full pass's cursor and the delta (its cursor reuses it)"
+        assert full.loop_thread not in threads and delta.loop_thread not in threads
+
+    def test_an_entity_full_pass_over_rows_is_built_off_the_loop(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import podcast_scraper.enrichment.executor as executor_module
+
+        bundles = [_make_episode(tmp_path, "0001 - ep")]
+        enricher = _LoopThreadRecorder()
+        enricher._manifest = EnricherManifest(
+            id="corpus_inc",
+            version="1.0.0",
+            scope=EnricherScope.ENTITY,
+            tier=EnricherTier.DETERMINISTIC,
+            reads=[".gi.json"],
+            writes="corpus_inc.json",
+            description="records full vs incremental dispatch",
+            supports_incremental=True,
+        )
+        built: list[int] = []
+
+        def full_pass(_self, enricher_id, all_bundles):
+            built.append(threading.get_ident())
+            from podcast_scraper.corpus_delta import build_delta
+
+            return build_delta({}, {}, all_bundles), None
+
+        monkeypatch.setattr(executor_module, "corpus_served_from_rows", lambda: True)
+        monkeypatch.setattr(EnrichmentExecutor, "_rows_entity_full_pass", full_pass)
+        monkeypatch.setattr(EnrichmentExecutor, "_publish_rows", lambda *_a, **_k: _noop())
+        monkeypatch.setattr(EnrichmentExecutor, "_incremental_delta_for", lambda *_a: None)
+        monkeypatch.setattr(EnrichmentExecutor, "_write_incremental_cursor", lambda *_a: None)
+        _run(_corpus_executor(tmp_path, enricher), bundles)
+        assert len(built) == 1 and len(enricher.incremental_deltas) == 1
+        assert built[0] != enricher.loop_thread
+
+
+async def _noop() -> None:
+    return None

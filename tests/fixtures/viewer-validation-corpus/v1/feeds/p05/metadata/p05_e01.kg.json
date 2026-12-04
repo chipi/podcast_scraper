@@ -12,17 +12,17 @@
     },
     {
       "from": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
-      "to": "topic:science-research",
+      "to": "topic:research-science",
       "type": "RELATES_TO"
     },
     {
       "from": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
-      "to": "topic:without-the",
+      "to": "topic:without",
       "type": "RELATES_TO"
     },
     {
       "from": "episode:ac5784fa-1c94-5cd8-99c6-c4f0be157a64",
-      "to": "topic:welcome-back-to",
+      "to": "topic:back-welcome",
       "type": "RELATES_TO"
     }
   ],
@@ -58,21 +58,21 @@
       "type": "Entity"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:without-the",
+      "id": "topic:without",
       "properties": {
         "label": "without the"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:welcome-back-to",
+      "id": "topic:back-welcome",
       "properties": {
         "label": "welcome back to"
       },

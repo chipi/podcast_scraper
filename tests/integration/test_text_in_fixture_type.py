@@ -282,6 +282,24 @@ def test_a_service_run_text_source_moves_the_cache_token(tmp_path: Path) -> None
     assert not (corpus / "sources" / "test_text_item" / "corpus_manifest.json").exists()
 
 
+def test_a_text_run_retries_and_keeps_its_deferred_syncs_like_a_podcast_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from podcast_scraper.workflow import orchestration
+
+    corpus = tmp_path / "corpus"
+    entry = RssFeedEntry(url="https://example.com/fixture-source", content_type="test_text_item")
+    calls: List[Tuple[str, dict]] = []
+    monkeypatch.setattr(
+        orchestration,
+        "_corpus_deferred",
+        lambda step, directory, **kw: calls.append((step, kw)),
+    )
+    with use_extensions([_ext(_transport([]))]):
+        ct.run_source(_cfg(corpus, entry), entry)
+    assert calls == [("retry_deferred", {}), ("flush_deferred", {})]
+
+
 DATED = [
     ct.SourceItem(
         item_id=f"n{n}", text=f"Item {n}'s body.", cursor=str(n), metadata={"title": f"Item {n}"}
@@ -386,6 +404,28 @@ def test_items_past_the_cap_wait_for_a_later_run_and_written_ones_do_not_count(
     assert _guids(corpus) == ["n10", "n11", "n8", "n9"]
     assert _cursor(corpus) == "11"
     assert listed == [None, None]
+
+
+def test_the_run_reports_its_listing_with_what_was_new_and_what_the_cap_took(
+    tmp_path: Path,
+) -> None:
+    """The transport's ``report_listing`` gets the run's numbers (news: the
+    ``news_source_listing`` backlog): new items not yet written, and how many the cap took."""
+    corpus = tmp_path / "corpus"
+    entry = RssFeedEntry(url="https://example.com/fixture-source", content_type="test_text_item")
+    reports: List[Tuple[Optional[str], Optional[str], int, int]] = []
+    transport = dataclasses.replace(
+        _dated_transport([], cap=2),
+        report_listing=lambda source, before, after, new, taken: reports.append(
+            (before, after, new, taken)
+        ),
+    )
+    with use_extensions([_ext(transport)]):
+        ct.run_source(_cfg(corpus, entry), entry)
+        ct.run_source(_cfg(corpus, entry), entry)
+    # Run 1: four new, two taken, the cursor held (8 and 9 wait). Run 2: 11 and 10 are written,
+    # so two new and both taken, and the cursor moves past all four.
+    assert reports == [(None, None, 4, 2), (None, "11", 2, 2)]
 
 
 def test_a_capped_item_and_a_failed_one_in_one_run_hold_the_cursor_below_both(

@@ -6,7 +6,7 @@
       "type": "HAS_EPISODE"
     },
     {
-      "from": "topic:show-c-renewable-energy-transition",
+      "from": "topic:energy-renewable-transition",
       "to": "concept:topic-clean-energy",
       "type": "RELATED_TO"
     }
@@ -51,7 +51,7 @@
       "type": "Person"
     },
     {
-      "id": "topic:show-c-renewable-energy-transition",
+      "id": "topic:energy-renewable-transition",
       "properties": {
         "label": "renewable energy transition"
       },

@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "roundtable photography",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:roundtable-photography"
+      "topic_id": "topic:photography-roundtable"
     },
     {
       "in_topic_cluster": true,
@@ -80,12 +80,12 @@
     "title": "Frame & Light \u2014 Episode 4 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:roundtable-photography",
+    "topic:photography-roundtable",
     "topic:frame",
-    "topic:strobe-lighting",
+    "topic:lighting-strobe",
     "topic:technology",
     "topic:gear",
-    "topic:science-research"
+    "topic:research-science"
   ],
   "summary_bullets": [
     "Today we're talking about roundtable photography, and I'm joined by Ava Lemoine, underwater photographer.",

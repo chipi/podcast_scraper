@@ -122,6 +122,27 @@ export async function liveKgTopic(page: Page): Promise<{ topic_id: string; label
 }
 
 /**
+ * Whether the live API serves the corpus from rows: its artifact listing comes from the catalog,
+ * with nothing built, so every `size_bytes` is 0 (`server/rows_artifacts.py`); a file always has
+ * a size.
+ */
+export async function liveServedFromRows(page: Page): Promise<boolean> {
+  const root = await liveCorpusRoot(page)
+  const resp = await page.request.get(`/api/artifacts?path=${encodeURIComponent(root)}`)
+  if (!resp.ok()) throw new Error(`liveServedFromRows: /api/artifacts returned ${resp.status()}`)
+  const body = (await resp.json()) as { artifacts?: { size_bytes?: number }[] }
+  const listed = body.artifacts ?? []
+  return listed.length > 0 && listed.every((a) => (a.size_bytes ?? 0) === 0)
+}
+
+/** The kinds of per-episode artifact the live build serves (`/api/health` `artifact_kinds`). */
+export async function liveArtifactKinds(page: Page): Promise<string[]> {
+  const resp = await page.request.get('/api/health')
+  if (!resp.ok()) throw new Error(`liveArtifactKinds: /api/health returned ${resp.status()}`)
+  return ((await resp.json()) as { artifact_kinds?: string[] }).artifact_kinds ?? []
+}
+
+/**
  * A real per-run `.../metadata` directory inside the live corpus, discovered from the API.
  *
  * The run directory is named for the run that produced it (`run_20260101-000000` in the v3

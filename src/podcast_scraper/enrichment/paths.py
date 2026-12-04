@@ -95,8 +95,17 @@ def discover_episode_bundles(corpus_root: Path) -> list[EpisodeArtifactBundle]:
 
     Episode id resolution prefers the metadata's ``episode.guid``, then
     ``episode_id``, then ``guid``, falling back to the filename stem.
+
+    Only what is served, as the walk keeps only that (plan row 22, 0061's trace). With the corpus
+    served from rows, the served items instead (``rows_inputs.bundles_from_rows``).
     """
+    from podcast_scraper.db.settings import corpus_served_from_rows
     from podcast_scraper.search.corpus_scope import discover_metadata_files
+
+    if corpus_served_from_rows():
+        from podcast_scraper.enrichment.rows_inputs import bundles_from_rows
+
+        return bundles_from_rows(corpus_root)
 
     bundles: list[EpisodeArtifactBundle] = []
     for meta_path in discover_metadata_files(corpus_root):

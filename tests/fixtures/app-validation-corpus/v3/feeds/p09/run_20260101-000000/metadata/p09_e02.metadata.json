@@ -38,6 +38,59 @@
       "source_feed_url": "http://localhost/",
       "status": "no_explicit_licence_found"
     },
+    "podcast_ns": {
+      "elements": [
+        {
+          "attrs": {
+            "type": "text/vtt",
+            "url": "/transcripts/p09_e02.vtt"
+          },
+          "children": [],
+          "tag": "transcript",
+          "text": null
+        },
+        {
+          "attrs": {
+            "rel": "alternate",
+            "title": "HLS Video Stream",
+            "type": "application/x-mpegURL"
+          },
+          "children": [
+            {
+              "attrs": {
+                "uri": "/alternates/p09_e02.m3u8"
+              },
+              "children": [],
+              "tag": "source",
+              "text": null
+            }
+          ],
+          "tag": "alternateEnclosure",
+          "text": null
+        }
+      ],
+      "fields": {
+        "alternates": [
+          {
+            "rel": "alternate",
+            "sources": [
+              {
+                "uri": "/alternates/p09_e02.m3u8"
+              }
+            ],
+            "title": "HLS Video Stream",
+            "type": "application/x-mpegURL"
+          }
+        ],
+        "episode_type": "full",
+        "transcripts": [
+          {
+            "type": "text/vtt",
+            "url": "/transcripts/p09_e02.vtt"
+          }
+        ]
+      }
+    },
     "published_date": "2025-09-19T00:00:00",
     "title": "Macro Without the Theatrics"
   },
@@ -59,6 +112,7 @@
       "source_feed_url": "http://localhost/",
       "status": "no_explicit_licence_found"
     },
+    "podcast_ns": null,
     "title": "Cross-Show",
     "url": "http://localhost/",
     "image_local_relpath": ".podcast_scraper/corpus-art/p09.webp",

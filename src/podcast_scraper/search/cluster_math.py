@@ -76,8 +76,8 @@ def cluster_indices_by_threshold(sim: np.ndarray, threshold: float) -> np.ndarra
 
 
 #: Rows of the similarity matrix computed at once by :func:`cluster_labels_by_threshold`. The
-#: working set is ``block x n`` float32 (~180 MB at 22k vectors), never ``n x n``.
-CLUSTER_BLOCK_ROWS = 2048
+#: working set is ``block x n`` float32 (~320 MB at 157,860 insight vectors), never ``n x n``.
+CLUSTER_BLOCK_ROWS = 512
 
 #: Slack on the pair test that seeds components, so a pair a hair inside the threshold in the
 #: full matrix cannot fall a hair outside it in a row block (BLAS may sum in another order). A
@@ -129,9 +129,11 @@ def cluster_labels_by_threshold(
         # The seed test on the similarity itself: clip(1 - s, 0, 2) <= (1 - threshold) + slack
         # is s >= threshold - slack for a threshold in (-1, 1), without two block-sized
         # temporaries (on prod's 172,456 insight embeddings the distance mask took 616 s against
-        # the product's 92 s).
+        # the product's 92 s). One block alive at a time: three held together were 3 x 1.3 GB
+        # at 157,860 insights in 2,048-row blocks (rehearsal 7e, 2026-12-03: peak 9,119 MB).
         sim = vectors[start : start + step] @ vectors.T
         rows, cols = np.nonzero(sim >= threshold - _SEED_SLACK)
+        del sim
         for i, j in zip((rows + start).tolist(), cols.tolist()):
             if j > i:
                 ri, rj = find(i), find(j)

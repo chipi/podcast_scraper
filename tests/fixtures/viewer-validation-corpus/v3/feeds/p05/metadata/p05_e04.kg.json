@@ -1,49 +1,51 @@
 {
   "edges": [
     {
-      "from": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
-      "to": "topic:index-investing",
+      "from": "topic:index-investing",
+      "to": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
-      "to": "topic:systems-thinking",
+      "from": "topic:system-thinking",
+      "to": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
-      "to": "topic:science-research",
+      "from": "topic:research-science",
+      "to": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
   "extraction": {
     "extracted_at": "2026-09-20T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p05_e04.txt"
+    "document_ref": "transcripts/p05_e04.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
       "properties": {
-        "podcast_id": "sha256:db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13",
-        "publish_date": "2026-09-20T12:00:00",
-        "title": "Long Horizon Notes \u2014 Episode 4"
+        "title": "Long Horizon Notes — Episode 4",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13",
+        "feed_id": "sha256:db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13",
+        "published_at": "2026-09-20T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -59,7 +61,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -75,7 +77,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"
@@ -83,5 +85,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "d04b0413-4fbe-5d89-b3e8-774bbc15a3c4",
+  "content_type": "podcast_episode"
 }

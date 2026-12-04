@@ -1,62 +1,62 @@
 {
   "edges": [
     {
-      "from": "insight:8b3f1e28aa50a40e",
-      "to": "topic:labor-markets",
+      "from": "insight:a3af9432472e8e34",
+      "to": "topic:labor-market",
       "type": "ABOUT"
     },
     {
-      "from": "insight:90ae1acc06309c16",
-      "to": "topic:labor-markets",
+      "from": "insight:be0da702656a37bc",
+      "to": "topic:labor-market",
       "type": "ABOUT"
     },
     {
-      "from": "insight:b6a08ff88d833801",
-      "to": "topic:labor-markets",
+      "from": "insight:e144308179553a09",
+      "to": "topic:labor-market",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-919c77e84ad37664",
-      "to": "insight:8b3f1e28aa50a40e",
+      "to": "insight:a3af9432472e8e34",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-919c77e84ad37664",
-      "to": "insight:90ae1acc06309c16",
+      "to": "insight:be0da702656a37bc",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-919c77e84ad37664",
-      "to": "insight:b6a08ff88d833801",
+      "to": "insight:e144308179553a09",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-919c77e84ad37664",
-      "to": "topic:labor-markets",
+      "to": "topic:labor-market",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-919c77e84ad37664",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-919c77e84ad37664",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:8b3f1e28aa50a40e",
+      "from": "insight:a3af9432472e8e34",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:90ae1acc06309c16",
+      "from": "insight:be0da702656a37bc",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:b6a08ff88d833801",
+      "from": "insight:e144308179553a09",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:8b3f1e28aa50a40e",
-      "to": "quote:cbc6c2b83732be27",
+      "from": "insight:a3af9432472e8e34",
+      "to": "quote:9aefd1c2419e51c1",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:90ae1acc06309c16",
+      "from": "insight:be0da702656a37bc",
       "to": "quote:d2613e0c070960b0",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:b6a08ff88d833801",
-      "to": "quote:9aefd1c2419e51c1",
+      "from": "insight:e144308179553a09",
+      "to": "quote:cbc6c2b83732be27",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -106,28 +106,28 @@
       "type": "Episode"
     },
     {
-      "id": "topic:labor-markets",
+      "id": "topic:labor-market",
       "properties": {
         "label": "labor markets"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:90ae1acc06309c16",
+      "id": "insight:be0da702656a37bc",
       "properties": {
         "episode_id": "ep-919c77e84ad37664",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:8b3f1e28aa50a40e",
+      "id": "insight:e144308179553a09",
       "properties": {
         "episode_id": "ep-919c77e84ad37664",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:b6a08ff88d833801",
+      "id": "insight:a3af9432472e8e34",
       "properties": {
         "episode_id": "ep-919c77e84ad37664",
         "grounded": true,
@@ -181,7 +181,7 @@
         "char_end": 1107,
         "char_start": 927,
         "episode_id": "ep-919c77e84ad37664",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:skanda-amarnath",
         "text": "Yeah, so \u2014 Labor markets are where macro stops being abstract. We've seen this play out at teams using IPCC. If you ignore that, you end up rebuilding it from scratch a year later.",
         "timestamp_end_ms": 70408,
         "timestamp_start_ms": 56849,
@@ -195,7 +195,7 @@
         "char_end": 1912,
         "char_start": 1732,
         "episode_id": "ep-919c77e84ad37664",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:skanda-amarnath",
         "text": "Sure. Labor markets are where macro stops being abstract. We've seen this play out at teams using Bloomberg. If you ignore that, you end up rebuilding it from scratch a year later.",
         "timestamp_end_ms": 122675,
         "timestamp_start_ms": 109713,
@@ -209,7 +209,7 @@
         "char_end": 2674,
         "char_start": 2487,
         "episode_id": "ep-919c77e84ad37664",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:skanda-amarnath",
         "text": "Honestly, Labor markets are where macro stops being abstract. We've seen this play out at teams using BloombergNEF. If you ignore that, you end up rebuilding it from scratch a year later.",
         "timestamp_end_ms": 167482,
         "timestamp_start_ms": 154106,

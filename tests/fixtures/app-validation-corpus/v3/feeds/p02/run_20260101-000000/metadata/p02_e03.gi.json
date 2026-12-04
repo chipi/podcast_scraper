@@ -1,43 +1,53 @@
 {
   "edges": [
     {
-      "from": "insight:1d60d05c768c1c43",
+      "from": "insight:49116f7a22477f48",
+      "to": "topic:frame",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:4d5391fe344a1ca9",
+      "to": "topic:frame",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:c421c76cbc5ef59e",
+      "to": "topic:effect-order-second",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:c421c76cbc5ef59e",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:1d60d05c768c1c43",
-      "to": "topic:second-order-effects",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:62579f0bc62a88da",
-      "to": "topic:frame",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:f0317228c2ef2e49",
-      "to": "topic:frame",
-      "type": "ABOUT"
-    },
-    {
       "from": "episode:ep-d8cc458a5f0049a8",
-      "to": "insight:1d60d05c768c1c43",
+      "to": "insight:49116f7a22477f48",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-d8cc458a5f0049a8",
-      "to": "insight:62579f0bc62a88da",
+      "to": "insight:4d5391fe344a1ca9",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-d8cc458a5f0049a8",
-      "to": "insight:f0317228c2ef2e49",
+      "to": "insight:c421c76cbc5ef59e",
       "type": "HAS_INSIGHT"
+    },
+    {
+      "from": "episode:ep-d8cc458a5f0049a8",
+      "to": "topic:design-security",
+      "type": "MENTIONS"
     },
     {
       "from": "episode:ep-d8cc458a5f0049a8",
       "to": "topic:frame",
+      "type": "MENTIONS"
+    },
+    {
+      "from": "episode:ep-d8cc458a5f0049a8",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
@@ -46,27 +56,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-d8cc458a5f0049a8",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-d8cc458a5f0049a8",
-      "to": "topic:security-design",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "insight:1d60d05c768c1c43",
+      "from": "insight:49116f7a22477f48",
       "to": "person:priya-nair",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:62579f0bc62a88da",
+      "from": "insight:4d5391fe344a1ca9",
       "to": "person:priya-nair",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:f0317228c2ef2e49",
+      "from": "insight:c421c76cbc5ef59e",
       "to": "person:priya-nair",
       "type": "MENTIONS_PERSON"
     },
@@ -86,18 +86,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:1d60d05c768c1c43",
-      "to": "quote:58574d8176b79f79",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:62579f0bc62a88da",
+      "from": "insight:49116f7a22477f48",
       "to": "quote:5f0fb06f0b9cdb9a",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:f0317228c2ef2e49",
+      "from": "insight:4d5391fe344a1ca9",
       "to": "quote:6538f1bf2a2ee11c",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:c421c76cbc5ef59e",
+      "to": "quote:58574d8176b79f79",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -116,7 +116,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:security-design",
+      "id": "topic:design-security",
       "properties": {
         "label": "security design"
       },
@@ -137,14 +137,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:62579f0bc62a88da",
+      "id": "insight:49116f7a22477f48",
       "properties": {
         "episode_id": "ep-d8cc458a5f0049a8",
         "grounded": true,
@@ -158,7 +158,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:1d60d05c768c1c43",
+      "id": "insight:c421c76cbc5ef59e",
       "properties": {
         "episode_id": "ep-d8cc458a5f0049a8",
         "grounded": true,
@@ -172,7 +172,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:f0317228c2ef2e49",
+      "id": "insight:4d5391fe344a1ca9",
       "properties": {
         "episode_id": "ep-d8cc458a5f0049a8",
         "grounded": true,
@@ -198,7 +198,7 @@
         "char_end": 1245,
         "char_start": 986,
         "episode_id": "ep-d8cc458a5f0049a8",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:priya-nair",
         "text": "Let me give you the version I actually believe. Threat modeling is a framing exercise \u2014 frame the decision wrong and you build the wrong defenses. We've seen this play out at teams using Notion. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 103906,
         "timestamp_start_ms": 83257,
@@ -212,7 +212,7 @@
         "char_end": 1820,
         "char_start": 1646,
         "episode_id": "ep-d8cc458a5f0049a8",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:priya-nair",
         "text": "It comes down to this: Security incidents are reliability incidents. We've seen this play out at teams using Sentry. And the second-order effect is the part most people miss.",
         "timestamp_end_ms": 145098,
         "timestamp_start_ms": 130651,
@@ -226,7 +226,7 @@
         "char_end": 2635,
         "char_start": 2407,
         "episode_id": "ep-d8cc458a5f0049a8",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:priya-nair",
         "text": "It comes down to this: The frame for a security review is 'what could go wrong if this assumption is wrong'. We've seen this play out at teams using Sentry. If you ignore that, you end up rebuilding it from scratch a year later.",
         "timestamp_end_ms": 204848,
         "timestamp_start_ms": 187174,
@@ -235,7 +235,7 @@
       "type": "Quote"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
         "label": "second-order effects"
       },

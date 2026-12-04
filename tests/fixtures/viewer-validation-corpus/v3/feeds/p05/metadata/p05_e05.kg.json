@@ -1,36 +1,38 @@
 {
   "edges": [
     {
-      "from": "episode:da36bd38-cbbe-5d64-91c1-e73f0866b824",
-      "to": "topic:index-investing",
+      "from": "topic:index-investing",
+      "to": "episode:da36bd38-cbbe-5d64-91c1-e73f0866b824",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:da36bd38-cbbe-5d64-91c1-e73f0866b824",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:da36bd38-cbbe-5d64-91c1-e73f0866b824",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:da36bd38-cbbe-5d64-91c1-e73f0866b824",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:da36bd38-cbbe-5d64-91c1-e73f0866b824",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "da36bd38-cbbe-5d64-91c1-e73f0866b824",
   "extraction": {
     "extracted_at": "2026-09-24T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p05_e05.txt"
+    "document_ref": "transcripts/p05_e05.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:da36bd38-cbbe-5d64-91c1-e73f0866b824",
       "properties": {
-        "podcast_id": "sha256:db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13",
-        "publish_date": "2026-09-24T12:00:00",
-        "title": "Long Horizon Notes \u2014 Episode 5"
+        "title": "Long Horizon Notes — Episode 5",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13",
+        "feed_id": "sha256:db2a8d9bd397ae36fb9de934ba17688a9b85aebc0525ca7c926d2213913d8d13",
+        "published_at": "2026-09-24T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:index-investing",
@@ -41,7 +43,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -57,5 +59,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "da36bd38-cbbe-5d64-91c1-e73f0866b824",
+  "content_type": "podcast_episode"
 }

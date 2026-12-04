@@ -1,152 +1,156 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-1abf911df5bea2c3",
-      "to": "topic:systems-thinking",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-1abf911df5bea2c3",
-      "to": "topic:sustainability",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-1abf911df5bea2c3",
-      "to": "topic:reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1abf911df5bea2c3",
-      "target": "topic:iteration-and-testing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1abf911df5bea2c3",
-      "target": "topic:leverage-points",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1abf911df5bea2c3",
-      "target": "topic:reliability-and-sustainability",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1abf911df5bea2c3",
-      "target": "topic:second-order-effects",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1abf911df5bea2c3",
-      "target": "topic:top-down-interventions",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-1abf911df5bea2c3",
-      "to": "person:sam",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-1abf911df5bea2c3",
-      "to": "person:dr-elena-fischer",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-1abf911df5bea2c3",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-05-12T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p09_e01.txt"
+    "extracted_at": "2025-05-12T00:00:00",
+    "document_ref": "transcripts/p09_e01.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-1abf911df5bea2c3",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p09",
-        "publish_date": "2025-05-12T00:00:00",
-        "title": "Systems Thinking, Two Years Later"
-      },
-      "type": "Episode"
+        "title": "Systems Thinking, Two Years Later",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p09",
+        "feed_id": "p09",
+        "published_at": "2025-05-12T00:00:00"
+      }
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
+      "type": "Topic",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:sustainability",
+      "type": "Topic",
       "properties": {
         "label": "sustainability",
         "slug": "sustainability"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:reliability",
+      "type": "Topic",
       "properties": {
         "label": "reliability",
         "slug": "reliability"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:iteration-and-testing",
+      "id": "topic:iteration-testing",
+      "type": "Topic",
       "properties": {
         "label": "iteration and testing",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "iteration-and-testing"
+      }
     },
     {
-      "id": "topic:leverage-points",
+      "id": "topic:leverage-point",
+      "type": "Topic",
       "properties": {
         "label": "leverage points",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "leverage-points"
+      }
     },
     {
-      "id": "topic:reliability-and-sustainability",
+      "id": "topic:reliability-sustainability",
+      "type": "Topic",
       "properties": {
         "label": "reliability and sustainability",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "reliability-and-sustainability"
+      }
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
+      "type": "Topic",
       "properties": {
-        "label": "second order effects",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
     },
     {
-      "id": "topic:top-down-interventions",
+      "id": "topic:down-intervention-top",
+      "type": "Topic",
       "properties": {
-        "label": "top down interventions",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "top-down interventions",
+        "slug": "top-down-interventions"
+      }
     },
     {
       "id": "person:sam",
+      "type": "Person",
       "properties": {
         "name": "Sam",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:dr-elena-fischer",
+      "type": "Person",
       "properties": {
         "name": "Dr. Elena Fischer",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-1abf911df5bea2c3"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:sustainability",
+      "to": "episode:ep-1abf911df5bea2c3"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:reliability",
+      "to": "episode:ep-1abf911df5bea2c3"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:iteration-testing",
+      "to": "episode:ep-1abf911df5bea2c3"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:leverage-point",
+      "to": "episode:ep-1abf911df5bea2c3"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:reliability-sustainability",
+      "to": "episode:ep-1abf911df5bea2c3"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-1abf911df5bea2c3"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:down-intervention-top",
+      "to": "episode:ep-1abf911df5bea2c3"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:sam",
+      "to": "episode:ep-1abf911df5bea2c3"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:dr-elena-fischer",
+      "to": "episode:ep-1abf911df5bea2c3"
+    }
+  ],
+  "item_id": "ep-1abf911df5bea2c3",
+  "content_type": "podcast_episode"
 }

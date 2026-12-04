@@ -54,6 +54,7 @@ from ..providers.resilience import ResilienceFuseOpenError
 from ..schemas.summary_schema import parse_summary_output
 from ..utils import filesystem, llm_call_fuse
 from ..utils.log_redaction import format_exception_for_log, redact_for_log
+from ..utils.utc import utc_iso, utc_now
 from .transcript_resolution import resolve_text_path, TranscriptPurpose
 
 logger = logging.getLogger(__name__)
@@ -521,11 +522,14 @@ class FeedMetadata(BaseModel):
     #: declaration verbatim, its asset scope, source feed and read time. Evidence, not clearance.
     #: Absent on metadata written before it existed, which readers treat as "not checked".
     licence: Optional[LicenceRecord] = None
+    #: The channel's Podcasting 2.0 tags (RFC-136): ``{"elements", "fields"}`` from
+    #: ``rss.podcast_ns.podcast_ns_block``; None when the feed has none or before it existed.
+    podcast_ns: Optional[Dict[str, Any]] = None
 
     @field_serializer("last_updated")
     def serialize_last_updated(self, value: Optional[datetime]) -> Optional[str]:
-        """Serialize datetime as ISO 8601 string for database compatibility."""
-        return value.isoformat() if value else None
+        """Serialize datetime as ISO 8601 in UTC (``utils.utc``)."""
+        return utc_iso(value) if value else None
 
 
 class EpisodeMetadata(BaseModel):
@@ -558,11 +562,13 @@ class EpisodeMetadata(BaseModel):
     #: no role) and ``podcast_person`` (with role). Stored so naming and every relabel read the
     #: same input as ingest; None when the item states nobody.
     people_stated: Optional[List[Dict[str, Optional[str]]]] = None
+    #: The item's Podcasting 2.0 tags (RFC-136), as ``FeedMetadata.podcast_ns`` for the channel.
+    podcast_ns: Optional[Dict[str, Any]] = None
 
     @field_serializer("published_date")
     def serialize_published_date(self, value: Optional[datetime]) -> Optional[str]:
-        """Serialize datetime as ISO 8601 string for database compatibility."""
-        return value.isoformat() if value else None
+        """Serialize datetime as ISO 8601 in UTC (``utils.utc``)."""
+        return utc_iso(value) if value else None
 
 
 class TranscriptInfo(BaseModel):
@@ -841,7 +847,7 @@ class SummaryMetadata(BaseModel):
     @field_serializer("generated_at")
     def serialize_generated_at(self, value: datetime) -> str:
         """Serialize datetime as ISO 8601 string for database compatibility."""
-        return value.isoformat()
+        return utc_iso(value)
 
     @computed_field
     def short_summary(self) -> str:
@@ -870,7 +876,7 @@ class ProcessingMetadata(BaseModel):
     @field_serializer("processing_timestamp")
     def serialize_processing_timestamp(self, value: datetime) -> str:
         """Serialize datetime as ISO 8601 string for database compatibility."""
-        return value.isoformat()
+        return utc_iso(value)
 
 
 class GroundedInsightsMetadata(BaseModel):
@@ -888,7 +894,7 @@ class GroundedInsightsMetadata(BaseModel):
     @field_serializer("generated_at")
     def serialize_generated_at(self, value: datetime) -> str:
         """Serialize datetime as ISO 8601 string for database compatibility."""
-        return value.isoformat()
+        return utc_iso(value)
 
 
 class KnowledgeGraphMetadata(BaseModel):
@@ -906,7 +912,7 @@ class KnowledgeGraphMetadata(BaseModel):
     @field_serializer("generated_at")
     def serialize_generated_at(self, value: datetime) -> str:
         """Serialize datetime as ISO 8601 string for database compatibility."""
-        return value.isoformat()
+        return utc_iso(value)
 
 
 class EpisodeMetadataDocument(BaseModel):
@@ -1021,6 +1027,9 @@ def _build_feed_metadata(
         image_url=feed_image_url,
         last_updated=feed_last_updated,
         licence=getattr(feed, "licence", None),
+        podcast_ns=(
+            feed.podcast_ns if isinstance(getattr(feed, "podcast_ns", None), dict) else None
+        ),
     )
 
 
@@ -2572,7 +2581,7 @@ def _build_processing_metadata(
     )
 
     return ProcessingMetadata(
-        processing_timestamp=datetime.now(),
+        processing_timestamp=utc_now(),
         output_directory=output_dir,
         run_id=cfg.run_id,
         config_snapshot=config_snapshot,
@@ -3247,7 +3256,7 @@ def _generate_episode_summary(  # noqa: C901
             # Build SummaryMetadata with required schema fields
             return (
                 SummaryMetadata(
-                    generated_at=datetime.now(),
+                    generated_at=utc_now(),
                     word_count=word_count,
                     title=schema.title,
                     bullets=schema.bullets,
@@ -3680,8 +3689,10 @@ def _prepare_base_metadata_objects(
     item = getattr(episode, "item", None)
     if isinstance(item, ET.Element):
         from ..rss.parser import extract_episode_people_stated
+        from ..rss.podcast_ns import podcast_ns_block
 
         episode_metadata.people_stated = extract_episode_people_stated(item) or None
+        episode_metadata.podcast_ns = podcast_ns_block(item, level="episode")
     if channel_licence is not None and item is not None:
         episode_metadata.licence = episode_licence(
             item,
@@ -4449,6 +4460,24 @@ def _mark_episode_unusable(output_dir: str, transcript_relpath: Optional[str], r
         logger.warning("    marked episode UNUSABLE (%s): %s", reason, meta_path)
 
 
+def _sync_corpus_rows(
+    metadata_path: str,
+    output_dir: str,
+    transcript_relpath: Optional[str],
+    pipeline_stage: Optional[str] = None,
+) -> str:
+    """w-public: the episode's source and item rows and its transcript documents, once the
+    metadata they key on is written; an episode with no transcript still gets its rows. A stored
+    path is relative to ``output_dir`` or absolute (``/app/output/...``). A later transcript
+    version records the change the run's ``pipeline_stage`` makes (``change_kind_for``)."""
+    from ..db.corpus_writer import change_kind_for, sync_episode
+
+    transcript = Path(output_dir) / transcript_relpath if transcript_relpath else None
+    return sync_episode(
+        Path(metadata_path), transcript, change_kind=change_kind_for(pipeline_stage)
+    )
+
+
 def generate_episode_metadata(  # noqa: C901
     feed: RssFeed,  # type: ignore[valid-type]
     episode: Episode,  # type: ignore[valid-type]
@@ -4854,7 +4883,7 @@ def generate_episode_metadata(  # noqa: C901
                 # Legacy: #663 excise pre-roll / post-roll ads so KG entity/topic
                 # extraction doesn't pick up sponsor names (Ramp, WorkOS) as content.
                 transcript_text_kg, _, _ = stage_hooks.excise_ads(transcript_text_kg)
-        publish_date_str_kg = episode_published_date.isoformat() if episode_published_date else None
+        publish_date_str_kg = utc_iso(episode_published_date) if episode_published_date else None
         # ADR-156 / #2164: summary bullets are NOT a topic source. This block used to hand the
         # episode's bullets to the KG as ``topic_labels`` — verbatim, with no shortening, unlike the
         # GI path twenty lines up which ran them through ``_bullet_to_topic_phrase`` first. The same
@@ -4977,7 +5006,7 @@ def generate_episode_metadata(  # noqa: C901
                     artifact_path=os.path.relpath(kg_path, output_dir),
                     node_count=len(nodes_kg),
                     edge_count=len(edges_kg),
-                    generated_at=datetime.now(),
+                    generated_at=utc_now(),
                     schema_version=str(kg_payload.get("schema_version", "1.0")),
                 )
                 if pipeline_metrics is not None:
@@ -5054,6 +5083,7 @@ def generate_episode_metadata(  # noqa: C901
         logger.debug("[%s] Generated metadata file: %s", episode.idx, metadata_path)
         if _not_served:
             _mark_episode_unusable(output_dir, transcript_file_path, _not_served)
+        _sync_corpus_rows(metadata_path, output_dir, transcript_file_path, cfg.pipeline_stage)
 
         # RFC-109 / ADR-132: append the summary/GI/KG stage blocks to the per-episode manifest that
         # the transcript-side stages (ASR/diarization/naming) started. Best-effort — never fatal.

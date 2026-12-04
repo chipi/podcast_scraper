@@ -9,15 +9,21 @@ import os
 from argparse import Namespace
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, cast, Dict, List, Optional, Sequence, Tuple
+from typing import Any, cast, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from podcast_scraper import config
-from podcast_scraper.grounded_insights_view import gi_read_view
 from podcast_scraper.search.corpus_scope import (
     discover_metadata_files,
     gi_map_lookup_key_from_vector_meta,
     index_fingerprint_scope_key,
     normalize_feed_id,
+)
+from podcast_scraper.search.episode_gi import (
+    episode_gi,
+    is_rows,
+    speaker_ids,
+    topic_key,
+    topic_keys,
 )
 from podcast_scraper.search.indexer import _scope_display_titles, index_corpus
 from podcast_scraper.search.protocol import SearchResult
@@ -33,6 +39,8 @@ EXIT_SUCCESS = 0
 EXIT_INVALID_ARGS = 2
 EXIT_NO_ARTIFACTS = 3
 EXIT_LEDGER_FAILED = 4
+#: Another index update held the index write lock for the whole wait.
+EXIT_INDEX_BUSY = 5
 
 _PLACEHOLDER_RSS = "https://example.com/.podcast-scraper/vector-cli-placeholder"
 
@@ -45,13 +53,21 @@ def _minimal_vector_config(
     vector_embedding_endpoint: Optional[str] = None,
     vector_embedding_provider: Optional[str] = None,
     vector_index_types: Optional[List[str]] = None,
+    config_path: Optional[str] = None,
 ) -> config.Config:
-    """Build a Config sufficient for embedding + index paths (RSS is unused)."""
+    """Build a Config sufficient for embedding + index paths (RSS is unused): the ``vector_*``
+    settings of the config file at ``config_path`` when given, the named overrides on top."""
     payload: Dict[str, Any] = {
         "rss_url": _PLACEHOLDER_RSS,
         "output_dir": output_dir,
         "vector_search": True,
     }
+    if config_path:
+        payload.update(
+            (k, v)
+            for k, v in config.load_config_file(config_path).items()
+            if k.startswith("vector_")
+        )
     if vector_index_path is not None:
         payload["vector_index_path"] = vector_index_path
     if vector_embedding_model is not None:
@@ -63,6 +79,16 @@ def _minimal_vector_config(
     if vector_index_types is not None:
         payload["vector_index_types"] = vector_index_types
     return config.Config(**payload)
+
+
+def _stats_index_dir(output_dir: Path, index_dir: Path, index_path: Optional[str]) -> Path:
+    """The LanceDB index ``search --stats`` reads: under an explicit ``--vector-index-path``,
+    else ``lance_index_dir`` (the corpus's, or where the setting places it)."""
+    from podcast_scraper.search.hybrid_search import lance_index_dir, LANCE_INDEX_NAME
+
+    if index_path and str(index_path).strip():
+        return index_dir / LANCE_INDEX_NAME
+    return lance_index_dir(output_dir)
 
 
 def _resolve_index_dir(output_dir: Path, index_path: Optional[str]) -> Path:
@@ -266,10 +292,15 @@ def _quotes_for_insight(
     return quotes
 
 
-def _speaker_matches(sid: Any, key: str, id_map: Optional[Dict[str, str]]) -> bool:
-    """A speaker scope matches the id, or its group's canonical id."""
+def _speaker_matches(
+    sid: Any, key: str, id_map: Optional[Dict[str, str]], rows: bool = False
+) -> bool:
+    """A speaker scope matches the id, or its group's canonical id; served from rows, where a
+    quote names the canonical only, also every id joined to it."""
     if not isinstance(sid, str):
         return False
+    if rows:
+        return any(key in i.lower() for i in speaker_ids(sid, id_map))
     canonical = (id_map or {}).get(sid) or ""
     return key in sid.lower() or (bool(canonical) and key in canonical.lower())
 
@@ -279,10 +310,11 @@ def _insight_passes_speaker_filter(
     insight_id: str,
     speaker_key: str,
     id_map: Optional[Dict[str, str]] = None,
+    rows: bool = False,
 ) -> bool:
     key = speaker_key.lower()
     for q in _quotes_for_insight(artifact, insight_id):
-        if _speaker_matches(q.get("speaker_id"), key, id_map):
+        if _speaker_matches(q.get("speaker_id"), key, id_map, rows):
             return True
     return False
 
@@ -290,30 +322,28 @@ def _insight_passes_speaker_filter(
 def _quote_hit_passes_speaker_filter(
     meta: Dict[str, Any],
     key: str,
-    gi_by_episode: Dict[str, Path],
+    gi_by_episode: Mapping[str, Any],
     id_map: Optional[Dict[str, str]] = None,
 ) -> bool:
     # The LanceDB aux table stores no speaker_id, so a quote hit from the hybrid path carries
     # none: the speaker is read from the episode's GI, as the insight branch does.
-    if _speaker_matches(meta.get("speaker_id"), key, id_map):
+    rows = is_rows(gi_by_episode)
+    if _speaker_matches(meta.get("speaker_id"), key, id_map, rows):
         return True
-    ep, qid = meta.get("episode_id"), meta.get("source_id")
-    gpath = gi_by_episode.get(ep) if isinstance(ep, str) else None
-    if not isinstance(qid, str) or not gpath or not gpath.is_file():
-        return False
-    try:
-        art = cast(Dict[str, Any], gi_read_view(json.loads(gpath.read_text(encoding="utf-8"))))
-    except json.JSONDecodeError:
+    qid = meta.get("source_id")
+    art = episode_gi(gi_by_episode, meta.get("episode_id"))
+    if not isinstance(qid, str) or art is None:
         return False
     for n in art.get("nodes") or []:
         if isinstance(n, dict) and n.get("id") == qid and n.get("type") == "Quote":
-            if _speaker_matches((n.get("properties") or {}).get("speaker_id"), key, id_map):
+            sid = (n.get("properties") or {}).get("speaker_id")
+            if _speaker_matches(sid, key, id_map, rows):
                 return True
     return any(
         isinstance(e, dict)
         and e.get("type") == "SPOKEN_BY"
         and e.get("from") == qid
-        and _speaker_matches(e.get("to"), key, id_map)
+        and _speaker_matches(e.get("to"), key, id_map, rows)
         for e in art.get("edges") or []
     )
 
@@ -321,39 +351,25 @@ def _quote_hit_passes_speaker_filter(
 def _insight_passes_topic_filter(
     artifact: Dict[str, Any],
     insight_id: str,
-    topic_key: str,
+    topic_substr: str,
+    group_labels: Optional[Mapping[str, Sequence[str]]] = None,
 ) -> bool:
-    """True when the insight ABOUTs a topic whose id or label contains ``topic_key``.
+    """True when the insight ABOUTs a topic whose id or label (or, given, a label of its
+    canonical group) contains ``topic_substr``, compared as :func:`topic_key`s.
 
     Server-side equivalent of the client-side filter that shipped in the Search v3
     §S1 merge; folds SearchTopicChip out of client-side-only territory.
     """
-    key = topic_key.lower()
-    topic_ids: set[str] = set()
+    key = topic_key(topic_substr)
+    topic_ids: List[str] = []
     for e in artifact.get("edges", []) or []:
         if not isinstance(e, dict):
             continue
         if e.get("type") == "ABOUT" and e.get("from") == insight_id:
             to = e.get("to")
-            if isinstance(to, str) and to.startswith("topic:"):
-                topic_ids.add(to)
-    if not topic_ids:
-        return False
-    for nid in topic_ids:
-        if key in nid.lower():
-            return True
-    for n in artifact.get("nodes", []) or []:
-        if not isinstance(n, dict):
-            continue
-        if n.get("id") not in topic_ids:
-            continue
-        props = n.get("properties")
-        if isinstance(props, dict):
-            for field in ("label", "name", "display_name"):
-                v = props.get(field)
-                if isinstance(v, str) and key in v.lower():
-                    return True
-    return False
+            if isinstance(to, str) and to.startswith("topic:") and to not in topic_ids:
+                topic_ids.append(to)
+    return any(key in k for k in topic_keys(artifact, topic_ids, group_labels))
 
 
 def _parse_since(s: str) -> Optional[datetime]:
@@ -373,7 +389,7 @@ def _hit_passes_cli_filters(
     topic_substr: Optional[str] = None,
     episode_id: Optional[str] = None,
     grounded_only: bool,
-    gi_by_episode: Dict[str, Path],
+    gi_by_episode: Mapping[str, Any],
     id_map: Optional[Dict[str, str]] = None,
 ) -> bool:
     meta = hit.metadata
@@ -415,20 +431,12 @@ def _hit_passes_cli_filters(
             return False
 
     if speaker_substr and meta.get("doc_type") == "insight":
-        ep = meta.get("episode_id")
-        if not isinstance(ep, str):
-            return False
-        gpath = gi_by_episode.get(ep)
-        if not gpath or not gpath.is_file():
-            return False
-        try:
-            art = cast(Dict[str, Any], gi_read_view(json.loads(gpath.read_text(encoding="utf-8"))))
-        except json.JSONDecodeError:
-            return False
+        art = episode_gi(gi_by_episode, meta.get("episode_id"))
         src = meta.get("source_id")
-        if not isinstance(src, str):
+        if art is None or not isinstance(src, str):
             return False
-        if not _insight_passes_speaker_filter(art, src, speaker_substr, id_map):
+        rows = is_rows(gi_by_episode)
+        if not _insight_passes_speaker_filter(art, src, speaker_substr, id_map, rows):
             return False
 
     # Topic substring filter (extracted to keep complexity below flake8's C901 ceiling).
@@ -441,11 +449,12 @@ def _hit_passes_cli_filters(
 def _hit_passes_topic_filter(
     meta: Dict[str, Any],
     topic_substr: str,
-    gi_by_episode: Dict[str, Path],
+    gi_by_episode: Mapping[str, Any],
 ) -> bool:
     """Topic filter branch for _hit_passes_cli_filters (Search v3 §S1 follow-up).
 
-    - ``kg_topic`` — match on ``source_id`` (slug) + ``topic_label``.
+    - ``kg_topic`` — match on ``source_id`` (slug) + ``topic_label``, and served from rows the
+      labels of the topic's canonical group (the row is the canonical's, plan row 22 M1).
     - ``insight`` — read GI artifact, match ABOUT-edge topic id/label.
     - other doc_types — drop (no topic linkage on the row).
     """
@@ -453,24 +462,20 @@ def _hit_passes_topic_filter(
     if dt == "kg_topic":
         src = meta.get("source_id")
         label = meta.get("topic_label") or meta.get("label") or ""
-        key = topic_substr.lower()
+        key = topic_key(topic_substr)
+        group = (getattr(gi_by_episode, "topic_labels", None) or {}).get(src, ())
         return bool(
-            (isinstance(src, str) and key in src.lower())
-            or (isinstance(label, str) and key in label.lower())
+            (isinstance(src, str) and key in topic_key(src))
+            or (isinstance(label, str) and key in topic_key(label))
+            or any(key in topic_key(g) for g in group)
         )
     if dt == "insight":
-        ep = meta.get("episode_id")
         src = meta.get("source_id")
-        if not isinstance(ep, str) or not isinstance(src, str):
+        art = episode_gi(gi_by_episode, meta.get("episode_id"))
+        if art is None or not isinstance(src, str):
             return False
-        gpath = gi_by_episode.get(ep)
-        if not gpath or not gpath.is_file():
-            return False
-        try:
-            art = cast(Dict[str, Any], gi_read_view(json.loads(gpath.read_text(encoding="utf-8"))))
-        except json.JSONDecodeError:
-            return False
-        return _insight_passes_topic_filter(art, src, topic_substr)
+        group_labels = getattr(gi_by_episode, "topic_labels", None)
+        return _insight_passes_topic_filter(art, src, topic_substr, group_labels)
     # Segments / quotes / aux rows don't carry topic linkage; drop when set (same shape as speaker).
     return False
 
@@ -519,7 +524,7 @@ def _backfill_display_titles_from_corpus(
 
 def _enrich_hit(
     hit: SearchResult,
-    gi_by_episode: Dict[str, Path],
+    gi_by_episode: Mapping[str, Any],
     *,
     metadata_relpath_by_scope: Optional[Dict[str, str]] = None,
     corpus_root: Optional[Path] = None,
@@ -564,19 +569,12 @@ def _enrich_hit(
     src = meta.get("source_id")
     if not isinstance(ep, str) or not isinstance(src, str):
         return row
-    gpath = gi_by_episode.get(ep)
-    if not gpath or not gpath.is_file():
-        return row
-    key = str(gpath)
-    if docs is not None and key in docs:
-        art = docs[key]
+    if docs is not None and ep in docs:
+        art = docs[ep]
     else:
-        try:
-            art = cast(Dict[str, Any], gi_read_view(json.loads(gpath.read_text(encoding="utf-8"))))
-        except json.JSONDecodeError:
-            art = None
+        art = episode_gi(gi_by_episode, ep)
         if docs is not None:
-            docs[key] = art
+            docs[ep] = art
     if not isinstance(art, dict):
         return row
     row["supporting_quotes"] = _quotes_for_insight(art, src, people)
@@ -596,6 +594,7 @@ def run_search_cli(args: Namespace, logger: logging.Logger) -> int:
         return EXIT_INVALID_ARGS
 
     out = Path(output_dir)
+    from podcast_scraper.db.settings import DatabaseNotConfigured
     from podcast_scraper.search.corpus_search import run_corpus_search
 
     doc_type_raw = getattr(args, "doc_type", None)
@@ -603,19 +602,25 @@ def run_search_cli(args: Namespace, logger: logging.Logger) -> int:
     if isinstance(doc_type_raw, str) and doc_type_raw.strip():
         doc_types = [doc_type_raw.strip()]
 
-    outcome = run_corpus_search(
-        out,
-        query,
-        doc_types=doc_types,
-        feed=getattr(args, "feed", None),
-        since=getattr(args, "since", None),
-        speaker=getattr(args, "speaker", None),
-        grounded_only=bool(getattr(args, "grounded_only", False)),
-        top_k=max(1, int(getattr(args, "top_k", 10) or 10)),
-        index_path=getattr(args, "index_path", None),
-        embedding_model=getattr(args, "embedding_model", None),
-        dedupe_kg_surfaces=not bool(getattr(args, "no_dedupe_kg_surfaces", False)),
-    )
+    try:
+        outcome = run_corpus_search(
+            out,
+            query,
+            doc_types=doc_types,
+            feed=getattr(args, "feed", None),
+            since=getattr(args, "since", None),
+            speaker=getattr(args, "speaker", None),
+            grounded_only=bool(getattr(args, "grounded_only", False)),
+            top_k=max(1, int(getattr(args, "top_k", 10) or 10)),
+            index_path=getattr(args, "index_path", None),
+            embedding_model=getattr(args, "embedding_model", None),
+            dedupe_kg_surfaces=not bool(getattr(args, "no_dedupe_kg_surfaces", False)),
+        )
+    except DatabaseNotConfigured as exc:
+        # Transcript hits are read from the corpus rows only (r-search slice 3): one line, not a
+        # traceback, naming the variable to set.
+        logger.error("search: %s", exc)
+        return EXIT_INVALID_ARGS
 
     if outcome.error == "empty_query":
         logger.error("search: provide a non-empty query")
@@ -683,7 +688,10 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
     if getattr(args, "stats", False):
         from podcast_scraper.search.lance_index_stats import read_lance_index_stats
 
-        st = read_lance_index_stats(index_dir / "lance_index")
+        stats_dir = _stats_index_dir(
+            Path(output_dir), index_dir, getattr(args, "vector_index_path", None)
+        )
+        st = read_lance_index_stats(stats_dir)
         if st is None:
             # #1864: a missing index is an EXPECTED state (not built yet, or the pre-first-index
             # window at startup), not a fault — `stats` already degrades gracefully by returning
@@ -692,7 +700,7 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
             logger.warning(
                 "No search index at %s yet (not built, or pre-first-index window); "
                 "nothing to report.",
-                index_dir / "lance_index",
+                stats_dir,
             )
             return EXIT_NO_ARTIFACTS
         blob = {
@@ -1047,6 +1055,12 @@ def parse_index_two_tier_argv(argv: Sequence[str]) -> Namespace:
         help="LanceDB index dir (default: <output-dir>/search/lance_index).",
     )
     parser.add_argument("--embedding-model", default=None, help="Override embedding model id.")
+    parser.add_argument(
+        "--config",
+        default=None,
+        help="The pipeline's config file: its vector_* settings (model, chunk sizes, upsert "
+        "batch) are the build's, as index_corpus builds with them.",
+    )
     parser.add_argument("--limit-episodes", type=int, default=None, help="Cap episodes (smoke).")
     parser.add_argument(
         "--allow-download", action="store_true", help="Allow embedding-model download."
@@ -1069,30 +1083,62 @@ def run_index_two_tier_cli(args: Namespace, logger: logging.Logger) -> int:
         logger.error("index-two-tier: --output-dir is required")
         return EXIT_INVALID_ARGS
 
-    from podcast_scraper.search.two_tier_indexer import (
-        build_two_tier_index,
-        DEFAULT_MODEL,
-        DEFAULT_UPSERT_BATCH_SIZE,
+    from podcast_scraper.search.hybrid_search import lance_index_dir
+    from podcast_scraper.search.two_tier_rows import (
+        build_index_from_corpus_rows,
+        config_build_settings,
     )
 
-    lance_path = getattr(args, "lance_path", None) or str(
-        Path(output_dir) / "search" / "lance_index"
+    lance_path = getattr(args, "lance_path", None) or str(lance_index_dir(Path(output_dir)))
+    from filelock import Timeout
+
+    from podcast_scraper.db.settings import NoCorpusDatabase, require_pipeline_for_index
+    from podcast_scraper.search.indexer import _index_lock_wait_seconds, _index_write_lock
+
+    try:
+        require_pipeline_for_index()
+    except NoCorpusDatabase as exc:
+        logger.error("index-two-tier: %s", exc)
+        return EXIT_INVALID_ARGS
+    # The settings ``index_corpus`` builds with (plan row 22, H3), the flags overriding them.
+    settings = config_build_settings(
+        _minimal_vector_config(
+            output_dir,
+            vector_embedding_model=getattr(args, "embedding_model", None),
+            config_path=getattr(args, "config", None),
+        )
     )
-    model_id = getattr(args, "embedding_model", None) or DEFAULT_MODEL
-    stats = build_two_tier_index(
-        output_dir,
-        lance_path,
-        model_id=model_id,
-        limit_episodes=getattr(args, "limit_episodes", None),
-        allow_download=bool(getattr(args, "allow_download", False)),
-        # ``index-two-tier`` is a full reindex: start from a clean slate so per-document
-        # upsert fragments can't accumulate across runs (the build compacts at the end).
-        drop_existing=True,
-        upsert_batch_size=getattr(args, "upsert_batch_size", None) or DEFAULT_UPSERT_BATCH_SIZE,
-    )
+    if getattr(args, "upsert_batch_size", None):
+        settings["upsert_batch_size"] = args.upsert_batch_size
+    # The lock ``index_corpus`` holds: a pipeline run's update or the API's rebuild must not
+    # write the index, its fingerprints or its vectors while this does.
+    lock = _index_write_lock(Path(output_dir))
+    try:
+        lock.acquire(timeout=_index_lock_wait_seconds())
+    except Timeout:
+        logger.error("index-two-tier: another index update holds %s", lock.lock_file)
+        return EXIT_INDEX_BUSY
+    try:
+        stats = build_index_from_corpus_rows(
+            output_dir,
+            lance_path,
+            **settings,
+            limit_episodes=getattr(args, "limit_episodes", None),
+            allow_download=bool(getattr(args, "allow_download", False)),
+            # ``index-two-tier`` is a full reindex: start from a clean slate so per-document
+            # upsert fragments can't accumulate across runs (the build compacts at the end).
+            drop_existing=True,
+        )
+    except NoCorpusDatabase as exc:
+        logger.error("index-two-tier: %s", exc)
+        return EXIT_INVALID_ARGS
+    finally:
+        lock.release()
     print(
         f"Two-tier index built at {lance_path}: episodes={stats.episodes} "
-        f"segments={stats.segments} insights={stats.insights} aux={stats.aux}"
+        f"segments={stats.segments} insights={stats.insights} aux={stats.aux} "
+        f"stale_rows_pruned={stats.stale_rows_pruned} "
+        f"stale_vectors_deleted={stats.stale_vectors_deleted}"
     )
     return EXIT_SUCCESS
 

@@ -1,62 +1,62 @@
 {
   "edges": [
     {
-      "from": "insight:7a8b2bd11d3e7b9c",
-      "to": "topic:systems-thinking",
+      "from": "insight:30a4795b5d9a17b8",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
-      "from": "insight:a4d557ec1ddf9ecb",
-      "to": "topic:systems-thinking",
+      "from": "insight:9299dac4eee94acb",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
-      "from": "insight:e7ac419ad5a412ef",
-      "to": "topic:risk-management",
+      "from": "insight:d3d0ab6c3c663d92",
+      "to": "topic:system-thinking",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-2cd5c6d11325a312",
-      "to": "insight:7a8b2bd11d3e7b9c",
+      "to": "insight:30a4795b5d9a17b8",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-2cd5c6d11325a312",
-      "to": "insight:a4d557ec1ddf9ecb",
+      "to": "insight:9299dac4eee94acb",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-2cd5c6d11325a312",
-      "to": "insight:e7ac419ad5a412ef",
+      "to": "insight:d3d0ab6c3c663d92",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-2cd5c6d11325a312",
-      "to": "topic:macroeconomics",
+      "to": "topic:macroeconomic",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-2cd5c6d11325a312",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-2cd5c6d11325a312",
-      "to": "topic:systems-thinking",
+      "to": "topic:system-thinking",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:7a8b2bd11d3e7b9c",
+      "from": "insight:30a4795b5d9a17b8",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:a4d557ec1ddf9ecb",
+      "from": "insight:9299dac4eee94acb",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:e7ac419ad5a412ef",
+      "from": "insight:d3d0ab6c3c663d92",
       "to": "person:skanda-amarnath",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:7a8b2bd11d3e7b9c",
-      "to": "quote:1bb5bfcd6f21b027",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:a4d557ec1ddf9ecb",
+      "from": "insight:30a4795b5d9a17b8",
       "to": "quote:f78a40de9d85911f",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:e7ac419ad5a412ef",
+      "from": "insight:9299dac4eee94acb",
       "to": "quote:a7ce070362f1ef6c",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:d3d0ab6c3c663d92",
+      "to": "quote:1bb5bfcd6f21b027",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -106,28 +106,28 @@
       "type": "Episode"
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
       "properties": {
         "label": "macroeconomics"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:a4d557ec1ddf9ecb",
+      "id": "insight:30a4795b5d9a17b8",
       "properties": {
         "episode_id": "ep-2cd5c6d11325a312",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:e7ac419ad5a412ef",
+      "id": "insight:9299dac4eee94acb",
       "properties": {
         "episode_id": "ep-2cd5c6d11325a312",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:7a8b2bd11d3e7b9c",
+      "id": "insight:d3d0ab6c3c663d92",
       "properties": {
         "episode_id": "ep-2cd5c6d11325a312",
         "grounded": true,
@@ -181,7 +181,7 @@
         "char_end": 1296,
         "char_start": 1148,
         "episode_id": "ep-2cd5c6d11325a312",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:skanda-amarnath",
         "text": "Honestly, Systems thinking in macro means watching feedback loops, not point estimates. I've watched this pattern hold across three different teams.",
         "timestamp_end_ms": 81809,
         "timestamp_start_ms": 71452,
@@ -195,7 +195,7 @@
         "char_end": 1646,
         "char_start": 1433,
         "episode_id": "ep-2cd5c6d11325a312",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:skanda-amarnath",
         "text": "Here's how I think about it. Risk management at the central-bank level looks like reliability engineering. We've seen this play out at teams using IPCC. I've watched this pattern hold across three different teams.",
         "timestamp_end_ms": 102649,
         "timestamp_start_ms": 87680,
@@ -209,7 +209,7 @@
         "char_end": 2690,
         "char_start": 2518,
         "episode_id": "ep-2cd5c6d11325a312",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:skanda-amarnath",
         "text": "It comes down to this: Systems thinking in macro means watching feedback loops, not point estimates. If you ignore that, you end up rebuilding it from scratch a year later.",
         "timestamp_end_ms": 169075,
         "timestamp_start_ms": 156970,

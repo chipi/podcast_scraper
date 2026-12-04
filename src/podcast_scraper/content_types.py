@@ -203,6 +203,9 @@ def _as_is(value: str) -> Any:
     return value
 
 
+ReportListing = Callable[[Any, Optional[str], Optional[str], int, int], None]
+
+
 @dataclass(frozen=True)
 class Transport:
     """How a source's new items are listed. ``list_items`` of ``None``: the type's own runner
@@ -218,6 +221,9 @@ class Transport:
     #: The most items one run fetches for a source, counting only items not yet written (``None``:
     #: no cap). The transport lists every new item; the run applies the cap.
     max_items: Optional[Callable[[Any], int]] = None
+    #: ``(source, cursor_before, cursor_after, waiting, taken)`` after a run: ``waiting`` new
+    #: items listed, ``taken`` of them within the cap (news: ``news.listing.report_run``).
+    report_listing: Optional[ReportListing] = None
 
 
 PODCAST = ContentType(

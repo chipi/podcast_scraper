@@ -1,100 +1,104 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-0c46a67a56b05689",
-      "to": "topic:edge-cases",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-0c46a67a56b05689",
-      "to": "topic:stage-directions",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-0c46a67a56b05689",
-      "target": "topic:edge-case-validation",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-0c46a67a56b05689",
-      "target": "topic:parser-robustness-testing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-0c46a67a56b05689",
-      "target": "topic:processor-reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-0c46a67a56b05689",
-      "to": "person:maya",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-0c46a67a56b05689",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2026-04-18T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e05.txt"
+    "extracted_at": "2026-04-18T00:00:00",
+    "document_ref": "transcripts/p06_e05.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-0c46a67a56b05689",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p06",
-        "publish_date": "2026-04-18T00:00:00",
-        "title": "Stage Directions"
-      },
-      "type": "Episode"
+        "title": "Stage Directions",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p06",
+        "feed_id": "p06",
+        "published_at": "2026-04-18T00:00:00"
+      }
     },
     {
-      "id": "topic:edge-cases",
+      "id": "topic:cas-edge",
+      "type": "Topic",
       "properties": {
         "label": "edge cases",
         "slug": "edge-cases"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:stage-directions",
+      "id": "topic:direction-stage",
+      "type": "Topic",
       "properties": {
         "label": "stage directions",
         "slug": "stage-directions"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:edge-case-validation",
+      "id": "topic:case-edge-validation",
+      "type": "Topic",
       "properties": {
-        "label": "edge case validation",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "edge-case validation",
+        "slug": "edge-case-validation"
+      }
     },
     {
       "id": "topic:parser-robustness-testing",
+      "type": "Topic",
       "properties": {
         "label": "parser robustness testing",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "parser-robustness-testing"
+      }
     },
     {
       "id": "topic:processor-reliability",
+      "type": "Topic",
       "properties": {
         "label": "processor reliability",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "processor-reliability"
+      }
     },
     {
       "id": "person:maya",
+      "type": "Person",
       "properties": {
         "name": "Maya",
         "role": "host"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:cas-edge",
+      "to": "episode:ep-0c46a67a56b05689"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:direction-stage",
+      "to": "episode:ep-0c46a67a56b05689"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:case-edge-validation",
+      "to": "episode:ep-0c46a67a56b05689"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:parser-robustness-testing",
+      "to": "episode:ep-0c46a67a56b05689"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:processor-reliability",
+      "to": "episode:ep-0c46a67a56b05689"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:maya",
+      "to": "episode:ep-0c46a67a56b05689"
+    }
+  ],
+  "item_id": "ep-0c46a67a56b05689",
+  "content_type": "podcast_episode"
 }

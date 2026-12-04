@@ -12,7 +12,7 @@ from __future__ import annotations
 import os
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -233,11 +233,29 @@ def _corpus_root(request: Request) -> Path:
 # blocking filesystem walks belong in Starlette's threadpool, not on the event loop.
 
 
+def _unavailable_from_rows(what: str) -> Optional[dict]:
+    """Served from rows, a files-only audit's answer: ``UNAVAILABLE`` with ``"source": "rows"``
+    (database, 2026-11-30), rather than a verdict from a directory that is not the corpus."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if not corpus_served_from_rows():
+        return None
+    return {
+        "verdict": "UNAVAILABLE",
+        "source": "rows",
+        "reason": f"{what} audits the corpus files; the corpus is served from its rows",
+    }
+
+
 @router.get("/ops/corpus/integrity")
 def ops_corpus_integrity(request: Request) -> dict:
-    """GI integrity for every corpus-member episode — counts, defect lists, verdict."""
+    """GI integrity for every corpus-member episode — counts, defect lists, verdict. Served from
+    rows, ``UNAVAILABLE`` (:func:`_unavailable_from_rows`)."""
     from podcast_scraper import read_hooks
 
+    unavailable = _unavailable_from_rows("GI integrity")
+    if unavailable is not None:
+        return unavailable
     a = read_hooks.gi_integrity(_corpus_root(request))
     if a is None:
         raise HTTPException(status_code=404, detail="no GI stage is installed")
@@ -266,9 +284,13 @@ def ops_corpus_integrity(request: Request) -> dict:
 
 @router.get("/ops/corpus/preprocessing")
 def ops_corpus_preprocessing(request: Request) -> dict:
-    """Preprocessing damage assessment; the repair worklist is returned AS JSON, never written."""
+    """Preprocessing damage assessment; the repair worklist is returned AS JSON, never written.
+    Served from rows, ``UNAVAILABLE`` (:func:`_unavailable_from_rows`)."""
     from podcast_scraper.preprocessing.audit import assess_preprocessing, damaged_episode_ids
 
+    unavailable = _unavailable_from_rows("The preprocessing assessment")
+    if unavailable is not None:
+        return unavailable
     root = _corpus_root(request)
     runs = assess_preprocessing(root)
     damaged = [r for r in runs if r.damaged]
@@ -291,13 +313,36 @@ def ops_corpus_preprocessing(request: Request) -> dict:
     }
 
 
+def _rows_usage() -> dict:
+    """The corpus tables' footprint, each with its indexes and TOAST (a partitioned table with its
+    partitions'), largest first."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import corpus_table_sizes
+
+    with read_connection(corpus_ro_engine()) as conn:
+        sizes = corpus_table_sizes(conn)
+    by_table: list[dict[str, Any]] = [{"path": name, "bytes": size} for name, size in sizes]
+    return {
+        "total_bytes": sum(d["bytes"] for d in by_table),
+        "by_directory": by_table,
+        "source": "rows",
+    }
+
+
 @router.get("/ops/corpus/usage")
 def ops_corpus_usage(request: Request) -> dict:
-    """Corpus disk footprint by top-level directory (bytes actually on disk under the root)."""
+    """Corpus disk footprint by top-level directory (bytes actually on disk under the root).
+    Served from rows it is each corpus table's, with ``"source": "rows"`` (database, 2026-11-30):
+    the corpus directory may then be absent."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        return _rows_usage()
     root = _corpus_root(request)
     by_directory: list[dict[str, Any]] = []
     total = 0
-    for entry in sorted(root.iterdir()):
+    entries = sorted(root.iterdir()) if root.is_dir() else []
+    for entry in entries:
         if entry.is_file():
             size = entry.stat().st_size
         elif entry.is_dir():

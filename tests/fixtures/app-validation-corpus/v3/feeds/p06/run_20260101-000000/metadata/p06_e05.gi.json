@@ -1,27 +1,27 @@
 {
   "edges": [
     {
-      "from": "insight:ae4361058ac53839",
-      "to": "topic:edge-cases",
+      "from": "insight:f903f7560fe13528",
+      "to": "topic:cas-edge",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-0c46a67a56b05689",
-      "to": "insight:ae4361058ac53839",
+      "to": "insight:f903f7560fe13528",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-0c46a67a56b05689",
-      "to": "topic:edge-cases",
+      "to": "topic:cas-edge",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-0c46a67a56b05689",
-      "to": "topic:stage-directions",
+      "to": "topic:direction-stage",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:ae4361058ac53839",
+      "from": "insight:f903f7560fe13528",
       "to": "person:maya",
       "type": "MENTIONS_PERSON"
     },
@@ -31,7 +31,7 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:ae4361058ac53839",
+      "from": "insight:f903f7560fe13528",
       "to": "quote:5ab47e4f1e194c1f",
       "type": "SUPPORTED_BY"
     }
@@ -51,21 +51,21 @@
       "type": "Episode"
     },
     {
-      "id": "topic:edge-cases",
+      "id": "topic:cas-edge",
       "properties": {
         "label": "edge cases"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:stage-directions",
+      "id": "topic:direction-stage",
       "properties": {
         "label": "stage directions"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:ae4361058ac53839",
+      "id": "insight:f903f7560fe13528",
       "properties": {
         "episode_id": "ep-0c46a67a56b05689",
         "grounded": true,
@@ -91,7 +91,7 @@
         "char_end": 82,
         "char_start": 6,
         "episode_id": "ep-0c46a67a56b05689",
-        "speaker_id": "person:speaker-01",
+        "speaker_id": "person:maya",
         "text": "This is an edge-case fixture used for parser and processor robustness tests.",
         "timestamp_end_ms": 5660,
         "timestamp_start_ms": 0,

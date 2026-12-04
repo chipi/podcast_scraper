@@ -1,191 +1,195 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-0d9100843ee555f8",
-      "to": "topic:drivetrain-mechanics",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-0d9100843ee555f8",
-      "to": "topic:maintenance",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-0d9100843ee555f8",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:chain-wear",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:component-wear",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:maintenance-flow",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:mystery-creaks",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:predictable-bike-feel",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:service-intervals",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:spoke-wrench",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-0d9100843ee555f8",
-      "target": "topic:suspension-service",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-0d9100843ee555f8",
-      "to": "person:maya",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-0d9100843ee555f8",
-      "to": "person:noah-brier",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-0d9100843ee555f8",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2024-07-30T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p01_e03.txt"
+    "extracted_at": "2024-07-30T00:00:00",
+    "document_ref": "transcripts/p01_e03.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-0d9100843ee555f8",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p01",
-        "publish_date": "2024-07-30T00:00:00",
-        "title": "The Mechanics of a Quiet, Fast Bike"
-      },
-      "type": "Episode"
+        "title": "The Mechanics of a Quiet, Fast Bike",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p01",
+        "feed_id": "p01",
+        "published_at": "2024-07-30T00:00:00"
+      }
     },
     {
-      "id": "topic:drivetrain-mechanics",
+      "id": "topic:drivetrain-mechanic",
+      "type": "Topic",
       "properties": {
         "label": "drivetrain mechanics",
         "slug": "drivetrain-mechanics"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:maintenance",
+      "type": "Topic",
       "properties": {
         "label": "maintenance",
         "slug": "maintenance"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:chain-wear",
+      "type": "Topic",
       "properties": {
         "label": "chain wear",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "chain-wear"
+      }
     },
     {
       "id": "topic:component-wear",
+      "type": "Topic",
       "properties": {
         "label": "component wear",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "component-wear"
+      }
     },
     {
-      "id": "topic:maintenance-flow",
+      "id": "topic:flow-maintenance",
+      "type": "Topic",
       "properties": {
         "label": "maintenance flow",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "maintenance-flow"
+      }
     },
     {
-      "id": "topic:mystery-creaks",
+      "id": "topic:creak-mystery",
+      "type": "Topic",
       "properties": {
         "label": "mystery creaks",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "mystery-creaks"
+      }
     },
     {
-      "id": "topic:predictable-bike-feel",
+      "id": "topic:bike-feel-predictable",
+      "type": "Topic",
       "properties": {
         "label": "predictable bike feel",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "predictable-bike-feel"
+      }
     },
     {
-      "id": "topic:service-intervals",
+      "id": "topic:interval-service",
+      "type": "Topic",
       "properties": {
         "label": "service intervals",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "service-intervals"
+      }
     },
     {
       "id": "topic:spoke-wrench",
+      "type": "Topic",
       "properties": {
-        "label": "spoke wrench",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "spoke & wrench",
+        "slug": "spoke-wrench"
+      }
     },
     {
-      "id": "topic:suspension-service",
+      "id": "topic:service-suspension",
+      "type": "Topic",
       "properties": {
         "label": "suspension service",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "suspension-service"
+      }
     },
     {
       "id": "person:maya",
+      "type": "Person",
       "properties": {
         "name": "Maya",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:noah-brier",
+      "type": "Person",
       "properties": {
         "name": "Noah Brier",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:drivetrain-mechanic",
+      "to": "episode:ep-0d9100843ee555f8"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:maintenance",
+      "to": "episode:ep-0d9100843ee555f8"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-0d9100843ee555f8"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:chain-wear",
+      "to": "episode:ep-0d9100843ee555f8"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:component-wear",
+      "to": "episode:ep-0d9100843ee555f8"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:flow-maintenance",
+      "to": "episode:ep-0d9100843ee555f8"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:creak-mystery",
+      "to": "episode:ep-0d9100843ee555f8"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:bike-feel-predictable",
+      "to": "episode:ep-0d9100843ee555f8"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:interval-service",
+      "to": "episode:ep-0d9100843ee555f8"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:spoke-wrench",
+      "to": "episode:ep-0d9100843ee555f8"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:service-suspension",
+      "to": "episode:ep-0d9100843ee555f8"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:maya",
+      "to": "episode:ep-0d9100843ee555f8"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:noah-brier",
+      "to": "episode:ep-0d9100843ee555f8"
+    }
+  ],
+  "item_id": "ep-0d9100843ee555f8",
+  "content_type": "podcast_episode"
 }

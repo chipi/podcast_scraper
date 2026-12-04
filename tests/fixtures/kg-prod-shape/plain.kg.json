@@ -1,0 +1,63 @@
+{
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:extraction_failed",
+    "extracted_at": "2026-10-27T05:24:40Z",
+    "document_ref": "transcripts/0001 - Bose-Einstein Condensate_ Collis_fb659a6a-1f74-42ba-bbbf-4a0c4df08264_20261027-051403.adfree.txt",
+    "variant": "adfree"
+  },
+  "nodes": [
+    {
+      "id": "episode:47342fe8-1d49-413c-a43f-5c21a018c6e2",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Bose-Einstein Condensate, Collisions, The Physics of Fire –TYTYK",
+        "feed_id": "sha256:e0bb22b75ef7d76e8b7e35aacc6a0dbf86a3307207b0411bf8471f8967c5faea",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256e0bb22b75ef7d76e8b7e35aacc6a0dbf86a3307207b0411bf8471f8967c5faea",
+        "published_at": "2026-10-27T05:00:00+00:00"
+      }
+    },
+    {
+      "id": "podcast:sha256e0bb22b75ef7d76e8b7e35aacc6a0dbf86a3307207b0411bf8471f8967c5faea",
+      "type": "Source",
+      "properties": {
+        "title": "Sha256E0Bb22B75Ef7D76E8B7E35Aacc6A0Dbf86A3307207B0411Bf8471F8967C5Faea",
+        "source_kind": "podcast"
+      }
+    },
+    {
+      "id": "person:chuck-nice",
+      "type": "Person",
+      "properties": {
+        "name": "Chuck Nice",
+        "label": "Chuck Nice",
+        "role": "guest"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "HAS_ITEM",
+      "from": "podcast:sha256e0bb22b75ef7d76e8b7e35aacc6a0dbf86a3307207b0411bf8471f8967c5faea",
+      "to": "episode:47342fe8-1d49-413c-a43f-5c21a018c6e2",
+      "properties": {}
+    },
+    {
+      "from": "person:chuck-nice",
+      "to": "podcast:sha256e0bb22b75ef7d76e8b7e35aacc6a0dbf86a3307207b0411bf8471f8967c5faea",
+      "type": "CONTRIBUTES_TO",
+      "properties": {
+        "role": "guest"
+      }
+    },
+    {
+      "from": "person:chuck-nice",
+      "to": "episode:47342fe8-1d49-413c-a43f-5c21a018c6e2",
+      "type": "MENTIONS",
+      "properties": {}
+    }
+  ],
+  "item_id": "47342fe8-1d49-413c-a43f-5c21a018c6e2",
+  "content_type": "podcast_episode"
+}

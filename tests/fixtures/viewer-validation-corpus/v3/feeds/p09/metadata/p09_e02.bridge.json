@@ -3,11 +3,11 @@
   "identities": [
     {
       "display_name": "macroeconomics",
-      "id": "topic:macroeconomics"
+      "id": "topic:macroeconomic"
     },
     {
       "display_name": "risk management",
-      "id": "topic:risk-management"
+      "id": "topic:management-risk"
     },
     {
       "display_name": "reliability",

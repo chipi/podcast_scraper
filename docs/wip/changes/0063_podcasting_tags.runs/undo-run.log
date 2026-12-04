@@ -1,0 +1,12 @@
+STATE before: podcast items 3612, with podcast_ns 0, sources with feed_podcast_ns 0, receipts 725093, ledger [], pending True, digest 85a8678cafa1563f
+APPLY 1: run 7 apply ok receipts 3552
+APPLY 1 counts: {'sources': 80, 'sources_not_in_snapshot': 0, 'sources_not_fetched': 0, 'sources_unparseable': 0, 'sources_with_channel_tags': 45, 'items': 3612, 'items_matched': 3574, 'items_with_tags': 3355, 'items_not_in_feed': 38, 'feed_items_not_in_corpus': 26746}
+APPLY 1 verify: {'ok': True, 'message': '45 source(s) and 3507 item(s) hold their blocks, other keys unchanged'}
+STATE after apply 1: podcast items 3612, with podcast_ns 3355, sources with feed_podcast_ns 45, receipts 728645, ledger [('applied', 7)], pending False, digest bdf7cb3b579f7ab5
+APPLY 2: RowsRefused: 0063_podcasting_tags is applied already
+STATE after apply 2: podcast items 3612, with podcast_ns 3355, sources with feed_podcast_ns 45, receipts 728645, ledger [('applied', 7)], pending False, digest bdf7cb3b579f7ab5
+UNDO: run 9 undo ok restored 3552 kept 0
+STATE after undo: podcast items 3612, with podcast_ns 0, sources with feed_podcast_ns 0, receipts 728645, ledger [('undone', 9)], pending True, digest 85a8678cafa1563f
+RESTORED EQUALS BEFORE: True
+RECEIPTS by run: [(3, 'apply', 725093), (7, 'apply', 3552)]
+EXIT=0

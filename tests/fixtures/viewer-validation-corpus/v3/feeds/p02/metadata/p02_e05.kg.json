@@ -1,36 +1,38 @@
 {
   "edges": [
     {
-      "from": "episode:77ae2478-6495-5707-a35f-04ab67e5386a",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:77ae2478-6495-5707-a35f-04ab67e5386a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:77ae2478-6495-5707-a35f-04ab67e5386a",
-      "to": "topic:on-call",
+      "from": "topic:call",
+      "to": "episode:77ae2478-6495-5707-a35f-04ab67e5386a",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:77ae2478-6495-5707-a35f-04ab67e5386a",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:77ae2478-6495-5707-a35f-04ab67e5386a",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "77ae2478-6495-5707-a35f-04ab67e5386a",
   "extraction": {
     "extracted_at": "2026-09-21T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p02_e05.txt"
+    "document_ref": "transcripts/p02_e05.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:77ae2478-6495-5707-a35f-04ab67e5386a",
       "properties": {
-        "podcast_id": "sha256:992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
-        "publish_date": "2026-09-21T12:00:00",
-        "title": "Practical Systems \u2014 Episode 5"
+        "title": "Practical Systems — Episode 5",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
+        "feed_id": "sha256:992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
+        "published_at": "2026-09-21T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:reliability",
@@ -41,7 +43,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:on-call",
+      "id": "topic:call",
       "properties": {
         "label": "on call",
         "slug": "on-call"
@@ -57,5 +59,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "77ae2478-6495-5707-a35f-04ab67e5386a",
+  "content_type": "podcast_episode"
 }

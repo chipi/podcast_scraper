@@ -1,89 +1,93 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-35f04bce441bf827",
-      "to": "topic:engineering-communication",
+      "from": "topic:communication-engineering",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-35f04bce441bf827",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-35f04bce441bf827",
-      "to": "topic:incident-postmortems",
+      "from": "topic:incident-postmortem",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-35f04bce441bf827",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-35f04bce441bf827",
-      "target": "topic:architecture-tradeoffs",
+      "from": "topic:architecture-tradeoff",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-35f04bce441bf827",
-      "target": "topic:decision-iteration",
+      "from": "topic:decision-iteration",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-35f04bce441bf827",
-      "target": "topic:on-call-rotation-design",
+      "from": "topic:call-design-rotation",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-35f04bce441bf827",
-      "target": "topic:platform-integration",
+      "from": "topic:integration-platform",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-35f04bce441bf827",
-      "target": "topic:postmortem-focus",
+      "from": "topic:focu-postmortem",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-35f04bce441bf827",
-      "target": "topic:rfc-structure",
+      "from": "topic:rfc-structure",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-35f04bce441bf827",
-      "target": "topic:risk-communication",
+      "from": "topic:communication-risk",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-35f04bce441bf827",
-      "target": "topic:systemic-failure-analysis",
+      "from": "topic:analysi-failure-systemic",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-35f04bce441bf827",
-      "target": "topic:writing-things-down",
+      "from": "topic:down-thing-writing",
+      "to": "episode:ep-35f04bce441bf827",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-35f04bce441bf827",
   "extraction": {
+    "document_ref": "transcripts/p02_e02.txt",
     "extracted_at": "2024-04-18T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p02_e02.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-35f04bce441bf827",
   "nodes": [
     {
       "id": "episode:ep-35f04bce441bf827",
       "properties": {
-        "podcast_id": "p02",
-        "publish_date": "2024-04-18T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p02",
+        "published_at": "2024-04-18T00:00:00",
+        "source_id": "podcast:p02",
         "title": "Staff-Engineer Communication Patterns"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:engineering-communication",
+      "id": "topic:communication-engineering",
       "properties": {
         "label": "engineering communication",
         "slug": "engineering-communication"
@@ -99,7 +103,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:incident-postmortems",
+      "id": "topic:incident-postmortem",
       "properties": {
         "label": "incident postmortems",
         "slug": "incident-postmortems"
@@ -107,7 +111,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -115,10 +119,10 @@
       "type": "Topic"
     },
     {
-      "id": "topic:architecture-tradeoffs",
+      "id": "topic:architecture-tradeoff",
       "properties": {
         "label": "architecture tradeoffs",
-        "topic_source": "extracted"
+        "slug": "architecture-tradeoffs"
       },
       "type": "Topic"
     },
@@ -126,31 +130,31 @@
       "id": "topic:decision-iteration",
       "properties": {
         "label": "decision iteration",
-        "topic_source": "extracted"
+        "slug": "decision-iteration"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:on-call-rotation-design",
+      "id": "topic:call-design-rotation",
       "properties": {
-        "label": "on call rotation design",
-        "topic_source": "extracted"
+        "label": "on-call rotation design",
+        "slug": "on-call-rotation-design"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:platform-integration",
+      "id": "topic:integration-platform",
       "properties": {
         "label": "platform integration",
-        "topic_source": "extracted"
+        "slug": "platform-integration"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:postmortem-focus",
+      "id": "topic:focu-postmortem",
       "properties": {
         "label": "postmortem focus",
-        "topic_source": "extracted"
+        "slug": "postmortem-focus"
       },
       "type": "Topic"
     },
@@ -158,34 +162,34 @@
       "id": "topic:rfc-structure",
       "properties": {
         "label": "rfc structure",
-        "topic_source": "extracted"
+        "slug": "rfc-structure"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-communication",
+      "id": "topic:communication-risk",
       "properties": {
         "label": "risk communication",
-        "topic_source": "extracted"
+        "slug": "risk-communication"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:systemic-failure-analysis",
+      "id": "topic:analysi-failure-systemic",
       "properties": {
         "label": "systemic failure analysis",
-        "topic_source": "extracted"
+        "slug": "systemic-failure-analysis"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:writing-things-down",
+      "id": "topic:down-thing-writing",
       "properties": {
         "label": "writing things down",
-        "topic_source": "extracted"
+        "slug": "writing-things-down"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

@@ -24,6 +24,7 @@ from podcast_scraper.identity.display import person_display
 from podcast_scraper.languages import translated_from_label
 from podcast_scraper.search import groupings
 from podcast_scraper.server.og.card import accent_for_kind, OgCardModel
+from podcast_scraper.utils.utc import as_utc, utc_sort_key
 
 logger = logging.getLogger(__name__)
 
@@ -140,17 +141,38 @@ def _people(names: list[str], cap: int = 2) -> str:
     return ", ".join(names[:cap]) + f" +{len(names) - cap}"
 
 
+def _kg_of(root: Path, rows: list) -> list:
+    """Each row's KG artifact, in order: served from rows rebuilt from rows (one batch), else its
+    file; None for a row with no KG."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+    from podcast_scraper.server.corpus_access import load_json_artifact
+
+    if not corpus_served_from_rows():
+        return [
+            (
+                load_json_artifact(root, r.kg_relative_path)
+                if getattr(r, "kg_relative_path", None)
+                else None
+            )
+            for r in rows
+        ]
+    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    ids = [getattr(r, "item_id", None) for r in rows]
+    with read_connection(corpus_ro_engine()) as conn:
+        built = kg_artifacts_from_rows(conn, [i for i in ids if i is not None])
+    return [built.get(i) if i is not None else None for i in ids]
+
+
 def _episode_roster(root: Path, row: object) -> tuple[list[str], list[str], list[str]]:
     """(hosts, guests, topic-labels) named on an episode, from its KG."""
-    from podcast_scraper.server.corpus_access import load_json_artifact
     from podcast_scraper.server.kg_view import entities_from_kg
 
-    rel = getattr(row, "kg_relative_path", None)
-    if not rel:
+    if not getattr(row, "kg_relative_path", None):
         return [], [], []
-    persons, _orgs, topics = entities_from_kg(
-        load_json_artifact(root, rel), people=person_display(root)
-    )
+    (artifact,) = _kg_of(root, [row])
+    persons, _orgs, topics = entities_from_kg(artifact, people=person_display(root))
     hosts = [p.name for p in persons if (p.role or "") == "host"]
     guests = [p.name for p in persons if (p.role or "") == "guest"]
     return hosts, guests, [t.label for t in topics if t.label]
@@ -162,27 +184,21 @@ def _show_signals(root: Path, feed_id: str, rows: list) -> tuple[str | None, lis
     top topics are what the show is most ABOUT per our KG — the value-add over the feed's blurb."""
     from collections import Counter
 
-    from podcast_scraper.server.corpus_access import load_json_artifact
     from podcast_scraper.server.kg_view import entities_from_kg
 
     hosts: Counter[str] = Counter()
     topics: Counter[str] = Counter()
-    seen = 0
-    for r in rows:
-        if (getattr(r, "feed_id", None) or "") != feed_id or not r.kg_relative_path:
-            continue
-        persons, _orgs, tps = entities_from_kg(
-            load_json_artifact(root, r.kg_relative_path), people=person_display(root)
-        )
+    show = [
+        r for r in rows if (getattr(r, "feed_id", None) or "") == feed_id and r.kg_relative_path
+    ][:10]
+    for artifact in _kg_of(root, show):
+        persons, _orgs, tps = entities_from_kg(artifact, people=person_display(root))
         for p in persons:
             if (p.role or "") == "host":
                 hosts[p.name] += 1
         for t in tps:
             if t.label:
                 topics[t.label] += 1
-        seen += 1
-        if seen >= 10:
-            break
     host = hosts.most_common(1)[0][0] if hosts else None
     return host, [label for label, _ in topics.most_common(4)]
 
@@ -215,7 +231,8 @@ def _topic(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     translated_from: str | None = None
     byline: str | None = None
     voices = len(card.related_people or [])
-    persp = build_topic_perspectives(root, ident)
+    # The card shows the leading voice's top take and the number of voices: one of each is read.
+    persp = build_topic_perspectives(root, ident, speakers_limit=1, insights_per_speaker=1)
     if persp and persp.perspectives:
         voices = persp.perspective_count or voices
         lead = persp.perspectives[0]
@@ -354,7 +371,9 @@ def _show_tiles(root: Path, card: object) -> tuple[bytes, ...]:
             continue
         fid = row.feed_id or ""
         cur = by_feed.get(fid)
-        if cur is None or (row.publish_date or "") > (getattr(cur, "publish_date", "") or ""):
+        if cur is None or utc_sort_key(row.published_at or row.publish_date) > utc_sort_key(
+            getattr(cur, "published_at", None) or getattr(cur, "publish_date", None)
+        ):
             by_feed[fid] = row
     tiles = []
     for row in list(by_feed.values())[:4]:
@@ -645,10 +664,12 @@ def _cadence_and_length(rows: list, feed_id: str) -> tuple[str | None, int | Non
     for r in rows:
         if (getattr(r, "feed_id", None) or "") != feed_id:
             continue
-        pub = (getattr(r, "publish_date", "") or "").strip()
+        # The UTC instant, else the UTC day's midnight: a naive date's timestamp() is the host's
+        # local midnight, which moves with the server's zone.
+        pub = (getattr(r, "published_at", None) or getattr(r, "publish_date", "") or "").strip()
         if len(pub) >= 10:
             try:
-                dates.append(datetime.fromisoformat(pub[:10]).timestamp())
+                dates.append(as_utc(datetime.fromisoformat(pub.replace("Z", "+00:00"))).timestamp())
             except ValueError:
                 pass
         dur = getattr(r, "duration_seconds", None)

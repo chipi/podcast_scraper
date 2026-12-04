@@ -1,0 +1,326 @@
+{
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:podcast-flash-0731",
+    "extracted_at": "2026-08-12T21:29:10Z",
+    "document_ref": "transcripts/0015 - How Beef Got So Expensive_c8106727-689f-4857-b734-b39baa7d7ed3_20260812-212105_285e51f2.adfree.txt",
+    "variant": "adfree"
+  },
+  "nodes": [
+    {
+      "id": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "ContentItem",
+      "properties": {
+        "title": "How Beef Got So Expensive",
+        "feed_id": "sha256:2441bde6297de0efab1c6add06c0a80e1e4e96938f7ce303cbc7d7672688495c",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2562441bde6297de0efab1c6add06c0a80e1e4e96938f7ce303cbc7d7672688495c",
+        "published_at": "2026-06-10T20:05:00"
+      }
+    },
+    {
+      "id": "podcast:sha2562441bde6297de0efab1c6add06c0a80e1e4e96938f7ce303cbc7d7672688495c",
+      "type": "Source",
+      "properties": {
+        "title": "Sha2562441Bde6297De0Efab1C6Add06C0A80E1E4E96938F7Ce303Cbc7D7672688495C",
+        "source_kind": "podcast"
+      }
+    },
+    {
+      "id": "topic:beef-chain-supply",
+      "type": "Topic",
+      "properties": {
+        "label": "beef supply chain",
+        "slug": "beef-supply-chain",
+        "description": "The complex network from ranchers to meatpackers to consumers, currently disrupted by a historic cattle shortage."
+      }
+    },
+    {
+      "id": "topic:cattle-contraction-herd",
+      "type": "Topic",
+      "properties": {
+        "label": "cattle herd contraction",
+        "slug": "cattle-herd-contraction",
+        "description": "The US cattle herd has shrunk to its smallest size in 75 years due to COVID-19 disruptions and drought, driving up beef prices."
+      }
+    },
+    {
+      "id": "topic:margin-profit-rancher",
+      "type": "Topic",
+      "properties": {
+        "label": "rancher profit margins",
+        "slug": "rancher-profit-margins",
+        "description": "Ranchers are experiencing unprecedented profits, with margins rising from $2 per animal in 2020 to about $1,000 currently."
+      }
+    },
+    {
+      "id": "topic:loss-meatpacker",
+      "type": "Topic",
+      "properties": {
+        "label": "meatpacker losses",
+        "slug": "meatpacker-losses",
+        "description": "Meatpackers like Tyson are losing hundreds of dollars per animal processed due to high cattle costs and low supply, leading to plant closures."
+      }
+    },
+    {
+      "id": "topic:beef-inflation-price",
+      "type": "Topic",
+      "properties": {
+        "label": "beef price inflation",
+        "slug": "beef-price-inflation",
+        "description": "Consumer beef prices have risen sharply, with steaks costing $62–$137 at restaurants, reflecting the broader supply shortage."
+      }
+    },
+    {
+      "id": "topic:auction-cattle-dynamic",
+      "type": "Topic",
+      "properties": {
+        "label": "cattle auction dynamics",
+        "slug": "cattle-auction-dynamics",
+        "description": "Competitive bidding at bull sales, with top breeding bulls selling for tens of thousands of dollars, driven by herd rebuilding demand."
+      }
+    },
+    {
+      "id": "topic:drought-impact-ranching",
+      "type": "Topic",
+      "properties": {
+        "label": "drought impact on ranching",
+        "slug": "drought-impact-on-ranching",
+        "description": "Extreme drought in 2022 forced ranchers to sell or euthanize cattle, contributing to the herd reduction and subsequent price surge."
+      }
+    },
+    {
+      "id": "topic:beef-import-policy",
+      "type": "Topic",
+      "properties": {
+        "label": "beef import policy",
+        "slug": "beef-import-policy",
+        "description": "The Trump administration considered reducing tariffs on beef imports from South America to lower prices, but faced rancher opposition."
+      }
+    },
+    {
+      "id": "topic:parasite-screwworm-threat",
+      "type": "Topic",
+      "properties": {
+        "label": "screwworm parasite threat",
+        "slug": "screwworm-parasite-threat",
+        "description": "A flesh-eating parasite, the new world screwworm, has been detected in the US, posing an additional risk to cattle herds."
+      }
+    },
+    {
+      "id": "topic:beef-consumer-demand",
+      "type": "Topic",
+      "properties": {
+        "label": "consumer beef demand",
+        "slug": "consumer-beef-demand",
+        "description": "Despite high prices, American demand for beef remains strong, supported by cultural preferences and the protein craze."
+      }
+    },
+    {
+      "id": "person:patrick-thomas",
+      "type": "Person",
+      "properties": {
+        "name": "Patrick Thomas",
+        "label": "Patrick Thomas",
+        "role": "mentioned",
+        "description": "Wall Street Journal colleague who grew up in Nebraska and reported on the beef price surge, including attending a cattle auction and a family steak dinner."
+      }
+    },
+    {
+      "id": "person:sean-lockrey",
+      "type": "Person",
+      "properties": {
+        "name": "Sean Lockrey",
+        "label": "Sean Lockrey",
+        "role": "mentioned",
+        "description": "Sixth-generation Great Plains cattle rancher who competed in the bull auction and described the cutthroat competition and financial struggles during COVID."
+      }
+    },
+    {
+      "id": "person:ryan-knutson",
+      "type": "Person",
+      "properties": {
+        "name": "Ryan Knutson",
+        "label": "Ryan Knutson",
+        "role": "host",
+        "description": "Host of The Journal podcast, narrating the episode and interviewing guests."
+      }
+    },
+    {
+      "id": "org:tyson-foods",
+      "type": "Organization",
+      "properties": {
+        "name": "Tyson Foods",
+        "label": "Tyson Foods",
+        "role": "mentioned",
+        "description": "Major meatpacker that closed a large plant in Lexington, Nebraska due to unsustainable losses from high cattle prices."
+      }
+    },
+    {
+      "id": "org:jbs",
+      "type": "Organization",
+      "properties": {
+        "name": "JBS",
+        "label": "JBS",
+        "role": "mentioned",
+        "description": "One of the large meatpacking companies losing money per animal processed in the current market."
+      }
+    },
+    {
+      "id": "org:cargill",
+      "type": "Organization",
+      "properties": {
+        "name": "Cargill",
+        "label": "Cargill",
+        "role": "mentioned",
+        "description": "Another major meatpacker facing losses as cattle supply remains tight."
+      }
+    },
+    {
+      "id": "org:the-journal",
+      "type": "Organization",
+      "properties": {
+        "name": "The Journal",
+        "label": "The Journal",
+        "role": "mentioned",
+        "description": "The Wall Street Journal podcast that produced this episode on beef prices."
+      }
+    },
+    {
+      "id": "person:robert-f-kennedy-jr",
+      "type": "Person",
+      "properties": {
+        "name": "Robert F. Kennedy Jr",
+        "label": "Robert F. Kennedy Jr.",
+        "role": "mentioned",
+        "description": "Health and Human Services secretary who pleaded with ranchers to increase herd sizes at a cattle trade show."
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "HAS_ITEM",
+      "from": "podcast:sha2562441bde6297de0efab1c6add06c0a80e1e4e96938f7ce303cbc7d7672688495c",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "properties": {}
+    },
+    {
+      "from": "topic:beef-chain-supply",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:cattle-contraction-herd",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:margin-profit-rancher",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:loss-meatpacker",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:beef-inflation-price",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:auction-cattle-dynamic",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:drought-impact-ranching",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:beef-import-policy",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:parasite-screwworm-threat",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:beef-consumer-demand",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:patrick-thomas",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:sean-lockrey",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:ryan-knutson",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:tyson-foods",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:jbs",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:cargill",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:the-journal",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:robert-f-kennedy-jr",
+      "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:ryan-knutson",
+      "to": "podcast:sha2562441bde6297de0efab1c6add06c0a80e1e4e96938f7ce303cbc7d7672688495c",
+      "type": "CONTRIBUTES_TO",
+      "properties": {
+        "role": "host"
+      }
+    }
+  ],
+  "item_id": "244dd792-6508-11f1-9de8-43219ea6ca13",
+  "content_type": "podcast_episode"
+}

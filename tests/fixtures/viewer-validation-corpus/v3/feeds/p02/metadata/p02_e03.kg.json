@@ -1,54 +1,56 @@
 {
   "edges": [
     {
-      "from": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
-      "to": "topic:security-design",
+      "from": "topic:design-security",
+      "to": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
-      "to": "topic:frame",
+      "from": "topic:frame",
+      "to": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
-      "to": "topic:business-markets",
+      "from": "topic:business-market",
+      "to": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
   "extraction": {
     "extracted_at": "2026-09-19T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p02_e03.txt"
+    "document_ref": "transcripts/p02_e03.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
       "properties": {
-        "podcast_id": "sha256:992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
-        "publish_date": "2026-09-19T12:00:00",
-        "title": "Practical Systems \u2014 Episode 3"
+        "title": "Practical Systems — Episode 3",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
+        "feed_id": "sha256:992daa4ba82c0d8354ceb264bd87e0af53ac2631152da6de6550e74ad7125f04",
+        "published_at": "2026-09-19T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:security-design",
+      "id": "topic:design-security",
       "properties": {
         "label": "security design",
         "slug": "security-design"
@@ -72,7 +74,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -88,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets",
         "slug": "business-markets"
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
+  "content_type": "podcast_episode"
 }

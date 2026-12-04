@@ -28,7 +28,9 @@ import {
 } from '../../api/corpusLibraryApi'
 import LanguageBadge from '../shared/LanguageBadge.vue'
 import PodcastCover from '../shared/PodcastCover.vue'
+import PodcastingTagsPanel from '../subject/PodcastingTagsPanel.vue'
 import { spansLanguages } from '../../utils/language'
+import { publishDay } from '../../utils/formatting'
 
 const emit = defineEmits<{
   (e: 'switch-main-tab', tab: 'digest' | 'library' | 'graph' | 'dashboard'): void
@@ -102,9 +104,8 @@ const hasSignals = computed(
         .some((x) => x.region === 'signals' && x.hasContent?.(signals.value as unknown as Record<string, unknown>))),
 )
 
-function fmtDate(iso: string | null | undefined): string {
-  const s = (iso ?? '').trim()
-  return s ? s.slice(0, 10) : ''
+function fmtDate(e: { published_at?: string | null; publish_date?: string | null }): string {
+  return publishDay(e.published_at, e.publish_date) ?? ''
 }
 function episodeSummary(e: CorpusEpisodeListItem): string {
   return (e.summary_preview?.trim() || e.summary_title?.trim() || '').trim()
@@ -193,8 +194,8 @@ function selectEpisode(e: CorpusEpisodeListItem): void {
  * carries that id. The backend added `anchor_topic_id` in #2115 for exactly this, and the player
  * has used it since; the viewer had not caught up (cross-surface review 2026-09-18).
  */
-function openTopic(id: string): void {
-  subject.focusTopic(id)
+function openTopic(id: string, label?: string): void {
+  subject.focusTopic(id, label ? { uiTitle: label } : undefined)
 }
 function openPerson(id: string): void {
   subject.focusPerson(id)
@@ -321,6 +322,7 @@ watch(
             {{ descExpanded ? 'Show less' : 'Show more' }}
           </button>
           <p v-if="graphError" class="mt-1 text-[11px] text-danger">{{ graphError }}</p>
+          <PodcastingTagsPanel v-if="feed" :feed="feed" />
         </div>
       </div>
     </div>
@@ -410,7 +412,7 @@ watch(
             type="button"
             data-testid="show-rail-trending"
             class="rounded-full bg-accent/20 px-2 py-0.5 text-[11px] font-medium text-accent outline-none transition hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-primary"
-            @click="openTopic(tr.topic_id)"
+            @click="openTopic(tr.topic_id, tr.label)"
           >
             {{ tr.label }} <span class="opacity-80">· {{ tr.velocity }}×</span>
           </button>
@@ -428,7 +430,7 @@ watch(
             type="button"
             data-testid="show-rail-topic"
             class="rounded-full bg-overlay px-2 py-0.5 text-[11px] text-topic outline-none transition hover:bg-overlay-2 focus-visible:ring-2 focus-visible:ring-primary"
-            @click="openTopic(tp.topic_id)"
+            @click="openTopic(tp.topic_id, tp.label)"
           >
             {{ tp.label }} <span class="text-muted">· {{ tp.episode_count }}</span>
           </button>
@@ -540,8 +542,8 @@ watch(
                     class="min-w-0 flex-1 truncate font-medium text-surface-foreground group-hover:text-primary"
                     >{{ e.episode_title }}</span
                   >
-                  <span v-if="fmtDate(e.publish_date)" class="shrink-0 text-[11px] text-muted">{{
-                    fmtDate(e.publish_date)
+                  <span v-if="fmtDate(e)" class="shrink-0 text-[11px] text-muted">{{
+                    fmtDate(e)
                   }}</span>
                 </div>
                 <p v-if="episodeSummary(e)" class="mt-0.5 text-[11px] leading-snug text-muted">

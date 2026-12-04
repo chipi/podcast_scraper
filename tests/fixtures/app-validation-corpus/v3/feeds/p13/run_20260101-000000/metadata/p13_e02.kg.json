@@ -1,204 +1,208 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "topic:enduro-racing",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "topic:soil-erosion",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:braking-technique",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:tire-pressure-selection",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:erosion-patterns",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:suspension-adjustment",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:spoke-wrench-process",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:cascadia-alliance-platform",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:team-performance-patterns",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:design-compromise",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-ca65ab78f4c50f2a",
-      "target": "topic:second-order-effects",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "person:katrin-vogel",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-ca65ab78f4c50f2a",
-      "to": "person:lena-hofmann",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-ca65ab78f4c50f2a",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-03-01T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p13_e02.txt"
+    "extracted_at": "2025-03-01T00:00:00",
+    "document_ref": "transcripts/p13_e02.txt",
+    "variant": "en"
   },
   "nodes": [
     {
       "id": "episode:ep-ca65ab78f4c50f2a",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p13",
-        "publish_date": "2025-03-01T00:00:00",
-        "title": "Enduro-Technik Ohne Hype"
-      },
-      "type": "Episode"
+        "title": "Enduro-Technik Ohne Hype",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p13",
+        "feed_id": "p13",
+        "published_at": "2025-03-01T00:00:00"
+      }
     },
     {
       "id": "topic:enduro-racing",
+      "type": "Topic",
       "properties": {
         "label": "enduro racing",
         "slug": "enduro-racing"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
+      "type": "Topic",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:braking-technique",
+      "type": "Topic",
       "properties": {
         "label": "braking technique",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "braking-technique"
+      }
     },
     {
-      "id": "topic:tire-pressure-selection",
+      "id": "topic:pressure-selection-tire",
+      "type": "Topic",
       "properties": {
         "label": "tire pressure selection",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "tire-pressure-selection"
+      }
     },
     {
-      "id": "topic:erosion-patterns",
+      "id": "topic:erosion-pattern",
+      "type": "Topic",
       "properties": {
         "label": "erosion patterns",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "erosion-patterns"
+      }
     },
     {
-      "id": "topic:suspension-adjustment",
+      "id": "topic:adjustment-suspension",
+      "type": "Topic",
       "properties": {
         "label": "suspension adjustment",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "suspension-adjustment"
+      }
     },
     {
-      "id": "topic:spoke-wrench-process",
+      "id": "topic:process-spoke-wrench",
+      "type": "Topic",
       "properties": {
-        "label": "spoke wrench process",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "spoke & wrench process",
+        "slug": "spoke-wrench-process"
+      }
     },
     {
-      "id": "topic:cascadia-alliance-platform",
+      "id": "topic:alliance-cascadia-platform",
+      "type": "Topic",
       "properties": {
         "label": "cascadia alliance platform",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "cascadia-alliance-platform"
+      }
     },
     {
-      "id": "topic:team-performance-patterns",
+      "id": "topic:pattern-performance-team",
+      "type": "Topic",
       "properties": {
         "label": "team performance patterns",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "team-performance-patterns"
+      }
     },
     {
-      "id": "topic:design-compromise",
+      "id": "topic:compromise-design",
+      "type": "Topic",
       "properties": {
         "label": "design compromise",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "design-compromise"
+      }
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
+      "type": "Topic",
       "properties": {
-        "label": "second order effects",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
     },
     {
       "id": "person:katrin-vogel",
+      "type": "Person",
       "properties": {
         "name": "Katrin Vogel",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:lena-hofmann",
+      "type": "Person",
       "properties": {
         "name": "Lena Hofmann",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:enduro-racing",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:braking-technique",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:pressure-selection-tire",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:erosion-pattern",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:adjustment-suspension",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:process-spoke-wrench",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:alliance-cascadia-platform",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:pattern-performance-team",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:compromise-design",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:katrin-vogel",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:lena-hofmann",
+      "to": "episode:ep-ca65ab78f4c50f2a"
+    }
+  ],
+  "item_id": "ep-ca65ab78f4c50f2a",
+  "content_type": "podcast_episode"
 }

@@ -1,81 +1,85 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-6351d18dc6f1ff70",
-      "to": "topic:index-investing",
+      "from": "topic:index-investing",
+      "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-6351d18dc6f1ff70",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-6351d18dc6f1ff70",
-      "target": "topic:asset-risk",
+      "from": "topic:asset-risk",
+      "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-6351d18dc6f1ff70",
-      "target": "topic:borrowing-against-assets",
+      "from": "topic:against-asset-borrowing",
+      "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-6351d18dc6f1ff70",
-      "target": "topic:financial-blow-ups",
+      "from": "topic:blow-financial-up",
+      "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-6351d18dc6f1ff70",
-      "target": "topic:forced-selling",
+      "from": "topic:forced-selling",
+      "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-6351d18dc6f1ff70",
-      "target": "topic:index-fund-investing",
+      "from": "topic:fund-index-investing",
+      "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-6351d18dc6f1ff70",
-      "target": "topic:investment-financing",
+      "from": "topic:financing-investment",
+      "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-6351d18dc6f1ff70",
-      "target": "topic:leverage-risk",
+      "from": "topic:leverage-risk",
+      "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-6351d18dc6f1ff70",
-      "target": "topic:margin-trading",
+      "from": "topic:margin-trading",
+      "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-6351d18dc6f1ff70",
-      "target": "topic:market-timing",
+      "from": "topic:market-timing",
+      "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-6351d18dc6f1ff70",
-      "target": "topic:patience-in-investing",
+      "from": "topic:investing-patience",
+      "to": "episode:ep-6351d18dc6f1ff70",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-6351d18dc6f1ff70",
   "extraction": {
+    "document_ref": "transcripts/p05_e05.txt",
     "extracted_at": "2025-09-11T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p05_e05.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-6351d18dc6f1ff70",
   "nodes": [
     {
       "id": "episode:ep-6351d18dc6f1ff70",
       "properties": {
-        "podcast_id": "p05",
-        "publish_date": "2025-09-11T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p05",
+        "published_at": "2025-09-11T00:00:00",
+        "source_id": "podcast:p05",
         "title": "From the Archive"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:index-investing",
@@ -86,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -97,23 +101,23 @@
       "id": "topic:asset-risk",
       "properties": {
         "label": "asset risk",
-        "topic_source": "extracted"
+        "slug": "asset-risk"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:borrowing-against-assets",
+      "id": "topic:against-asset-borrowing",
       "properties": {
         "label": "borrowing against assets",
-        "topic_source": "extracted"
+        "slug": "borrowing-against-assets"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:financial-blow-ups",
+      "id": "topic:blow-financial-up",
       "properties": {
-        "label": "financial blow ups",
-        "topic_source": "extracted"
+        "label": "financial blow-ups",
+        "slug": "financial-blow-ups"
       },
       "type": "Topic"
     },
@@ -121,23 +125,23 @@
       "id": "topic:forced-selling",
       "properties": {
         "label": "forced selling",
-        "topic_source": "extracted"
+        "slug": "forced-selling"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:index-fund-investing",
+      "id": "topic:fund-index-investing",
       "properties": {
         "label": "index fund investing",
-        "topic_source": "extracted"
+        "slug": "index-fund-investing"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:investment-financing",
+      "id": "topic:financing-investment",
       "properties": {
         "label": "investment financing",
-        "topic_source": "extracted"
+        "slug": "investment-financing"
       },
       "type": "Topic"
     },
@@ -145,7 +149,7 @@
       "id": "topic:leverage-risk",
       "properties": {
         "label": "leverage risk",
-        "topic_source": "extracted"
+        "slug": "leverage-risk"
       },
       "type": "Topic"
     },
@@ -153,7 +157,7 @@
       "id": "topic:margin-trading",
       "properties": {
         "label": "margin trading",
-        "topic_source": "extracted"
+        "slug": "margin-trading"
       },
       "type": "Topic"
     },
@@ -161,18 +165,18 @@
       "id": "topic:market-timing",
       "properties": {
         "label": "market timing",
-        "topic_source": "extracted"
+        "slug": "market-timing"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:patience-in-investing",
+      "id": "topic:investing-patience",
       "properties": {
         "label": "patience in investing",
-        "topic_source": "extracted"
+        "slug": "patience-in-investing"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

@@ -444,3 +444,26 @@ def test_executor_options_profile_is_threaded_into_run_summary(tmp_path: Path) -
     events = _read_jsonl(tmp_path / "enrichments" / "run.jsonl")
     started = [e for e in events if e["event_type"] == "enrichment.run.started"]
     assert started and started[0]["profile"] == "airgapped_thin"
+
+
+def test_the_run_writes_its_enrichment_runs_row_with_the_file_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The executor hands the run summary it writes to ``db.enrichment_runs.record_run``, the
+    row every reader of the last run reads when served from rows (database, 2026-11-30)."""
+    from podcast_scraper.db import enrichment_runs
+
+    recorded: list[dict] = []
+
+    def _record(summary: dict) -> str:
+        recorded.append(summary)
+        return "written"
+
+    monkeypatch.setattr(enrichment_runs, "record_run", _record)
+    enr = ScriptedEnricher(
+        manifest=manifest("row_check"),
+        script=Script(steps=[EnricherResult(status=STATUS_OK, data={"k": 1})]),
+    )
+    result = asyncio.run(_executor(tmp_path, _registry(enr), _set("row_check")).run())
+    on_disk = json.loads((tmp_path / "enrichments" / "run_summary.json").read_text("utf-8"))
+    assert recorded == [result.run_summary] and recorded[0] == on_disk

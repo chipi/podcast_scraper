@@ -2,17 +2,17 @@
   "edges": [
     {
       "from": "episode:ep-2a703b6f57d9020f",
-      "to": "insight:7eef2b7f4b64517f",
+      "to": "insight:1c8937961e44252e",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-2a703b6f57d9020f",
-      "to": "insight:99f6f11e1d75bbca",
+      "to": "insight:7926ea7564c4d92b",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-2a703b6f57d9020f",
-      "to": "insight:b0b3df244ff167a6",
+      "to": "insight:e4ffea75ed24ce7e",
       "type": "HAS_INSIGHT"
     },
     {
@@ -22,26 +22,26 @@
     },
     {
       "from": "episode:ep-2a703b6f57d9020f",
-      "to": "topic:soil-erosion",
+      "to": "topic:diving-wreck",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-2a703b6f57d9020f",
-      "to": "topic:wreck-diving",
+      "to": "topic:erosion-soil",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:7eef2b7f4b64517f",
+      "from": "insight:1c8937961e44252e",
       "to": "person:marco-silva",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:99f6f11e1d75bbca",
+      "from": "insight:7926ea7564c4d92b",
       "to": "person:marco-silva",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:b0b3df244ff167a6",
+      "from": "insight:e4ffea75ed24ce7e",
       "to": "person:marco-silva",
       "type": "MENTIONS_PERSON"
     },
@@ -61,17 +61,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:7eef2b7f4b64517f",
-      "to": "quote:100d7689104587a1",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:99f6f11e1d75bbca",
+      "from": "insight:1c8937961e44252e",
       "to": "quote:b5466f7aec808040",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:b0b3df244ff167a6",
+      "from": "insight:7926ea7564c4d92b",
+      "to": "quote:100d7689104587a1",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:e4ffea75ed24ce7e",
       "to": "quote:6ba1ec3e9d6d846f",
       "type": "SUPPORTED_BY"
     }
@@ -91,7 +91,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:wreck-diving",
+      "id": "topic:diving-wreck",
       "properties": {
         "label": "wreck diving"
       },
@@ -105,14 +105,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:7eef2b7f4b64517f",
+      "id": "insight:7926ea7564c4d92b",
       "properties": {
         "episode_id": "ep-2a703b6f57d9020f",
         "grounded": true,
@@ -126,7 +126,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:b0b3df244ff167a6",
+      "id": "insight:e4ffea75ed24ce7e",
       "properties": {
         "episode_id": "ep-2a703b6f57d9020f",
         "grounded": true,
@@ -140,7 +140,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:99f6f11e1d75bbca",
+      "id": "insight:1c8937961e44252e",
       "properties": {
         "episode_id": "ep-2a703b6f57d9020f",
         "grounded": true,
@@ -166,7 +166,7 @@
         "char_end": 796,
         "char_start": 567,
         "episode_id": "ep-2a703b6f57d9020f",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:marco-silva",
         "text": "Let me give you the version I actually believe. Wreck penetration is a planning problem first, a buoyancy problem second. We've seen this play out at teams using GoPro. I've watched this pattern hold across three different teams.",
         "timestamp_end_ms": 52863,
         "timestamp_start_ms": 36449,
@@ -180,7 +180,7 @@
         "char_end": 1056,
         "char_start": 892,
         "episode_id": "ep-2a703b6f57d9020f",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:marco-silva",
         "text": "Honestly, Silt-out from poor finning technique kills more divers in wrecks than equipment failures. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 68699,
         "timestamp_start_ms": 57357,
@@ -194,7 +194,7 @@
         "char_end": 1356,
         "char_start": 1170,
         "episode_id": "ep-2a703b6f57d9020f",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:marco-silva",
         "text": "Yeah, so \u2014 Erosion on a wreck site changes the dive every season. We've seen this play out at teams using Suunto. The framing matters because it tells you which trade-offs you're making.",
         "timestamp_end_ms": 86298,
         "timestamp_start_ms": 73692,

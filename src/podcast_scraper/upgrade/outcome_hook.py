@@ -323,7 +323,7 @@ def score_by_episode(root: Path) -> Dict[str, Dict[str, int]]:
     from .corpus_selection import select_served_artifacts
 
     out: Dict[str, Dict[str, int]] = {}
-    for meta in select_served_artifacts(Path(root), ".metadata.json")[0]:
+    for meta in select_served_artifacts(Path(root), ".metadata.json", include_unserved=True)[0]:
         got = score_episode(meta)
         if got is not None:
             out[str(meta.relative_to(root))] = {k: int(v) for k, v in got["counts"].items()}
@@ -347,8 +347,10 @@ def deltas(
 
 
 def _inputs_only(entry: Dict[str, Any]) -> bool:
-    """A plan-diff entry for an episode both plans hold whose only differing field is ``inputs``."""
-    return entry.get("kind") == "differs" and list(entry.get("fields") or []) == ["inputs"]
+    """A plan-diff entry for an episode both plans hold whose only differing field is ``inputs``
+    (``inputs_sha256`` on rows, whose plan rows hash the per-key map)."""
+    fields = list(entry.get("fields") or [])
+    return entry.get("kind") == "differs" and fields in (["inputs"], ["inputs_sha256"])
 
 
 def compare(

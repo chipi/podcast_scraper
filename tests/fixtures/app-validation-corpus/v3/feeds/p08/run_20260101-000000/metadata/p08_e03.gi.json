@@ -1,38 +1,38 @@
 {
   "edges": [
     {
-      "from": "insight:16ab7f0c5943a59f",
+      "from": "insight:0482380e9e42d537",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:4c16af5d407280a4",
+      "from": "insight:2e9e180d694a8799",
+      "to": "topic:effect-order-second",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:2e9e180d694a8799",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:4c16af5d407280a4",
-      "to": "topic:second-order-effects",
-      "type": "ABOUT"
-    },
-    {
-      "from": "insight:641561d0d2786ae5",
+      "from": "insight:fc99a01c04124caf",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "insight:16ab7f0c5943a59f",
+      "to": "insight:0482380e9e42d537",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "insight:4c16af5d407280a4",
+      "to": "insight:2e9e180d694a8799",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "insight:641561d0d2786ae5",
+      "to": "insight:fc99a01c04124caf",
       "type": "HAS_INSIGHT"
     },
     {
@@ -42,7 +42,7 @@
     },
     {
       "from": "episode:ep-b3570c1ceb5eca41",
-      "to": "topic:newsroom-operations",
+      "to": "topic:newsroom-operation",
       "type": "MENTIONS"
     },
     {
@@ -56,17 +56,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:16ab7f0c5943a59f",
+      "from": "insight:0482380e9e42d537",
       "to": "person:renee-montagne-park",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:4c16af5d407280a4",
+      "from": "insight:2e9e180d694a8799",
       "to": "person:renee-montagne-park",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:641561d0d2786ae5",
+      "from": "insight:fc99a01c04124caf",
       "to": "person:renee-montagne-park",
       "type": "MENTIONS_PERSON"
     },
@@ -86,18 +86,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:16ab7f0c5943a59f",
-      "to": "quote:c2de0180709f83f4",
+      "from": "insight:0482380e9e42d537",
+      "to": "quote:f26fd37480528ebf",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:4c16af5d407280a4",
+      "from": "insight:2e9e180d694a8799",
       "to": "quote:37a8411555d86806",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:641561d0d2786ae5",
-      "to": "quote:f26fd37480528ebf",
+      "from": "insight:fc99a01c04124caf",
+      "to": "quote:c2de0180709f83f4",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -123,7 +123,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:newsroom-operations",
+      "id": "topic:newsroom-operation",
       "properties": {
         "label": "newsroom operations"
       },
@@ -144,7 +144,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:641561d0d2786ae5",
+      "id": "insight:0482380e9e42d537",
       "properties": {
         "episode_id": "ep-b3570c1ceb5eca41",
         "grounded": true,
@@ -158,7 +158,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:16ab7f0c5943a59f",
+      "id": "insight:fc99a01c04124caf",
       "properties": {
         "episode_id": "ep-b3570c1ceb5eca41",
         "grounded": true,
@@ -172,7 +172,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:4c16af5d407280a4",
+      "id": "insight:2e9e180d694a8799",
       "properties": {
         "episode_id": "ep-b3570c1ceb5eca41",
         "grounded": true,
@@ -198,7 +198,7 @@
         "char_end": 713,
         "char_start": 533,
         "episode_id": "ep-b3570c1ceb5eca41",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:renee-montagne-park",
         "text": "Yeah, so \u2014 A newsroom is a reliability system with a deadline. We've seen this play out at teams using BBC. The framing matters because it tells you which trade-offs you're making.",
         "timestamp_end_ms": 43405,
         "timestamp_start_ms": 31421,
@@ -212,7 +212,7 @@
         "char_end": 1570,
         "char_start": 1354,
         "episode_id": "ep-b3570c1ceb5eca41",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:renee-montagne-park",
         "text": "Let me give you the version I actually believe. A newsroom is a reliability system with a deadline. We've seen this play out at teams using BBC. If you ignore that, you end up rebuilding it from scratch a year later.",
         "timestamp_end_ms": 95374,
         "timestamp_start_ms": 81455,
@@ -226,7 +226,7 @@
         "char_end": 2394,
         "char_start": 2217,
         "episode_id": "ep-b3570c1ceb5eca41",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:renee-montagne-park",
         "text": "It comes down to this: A newsroom is a reliability system with a deadline. We've seen this play out at teams using BBC. And the second-order effect is the part most people miss.",
         "timestamp_end_ms": 140521,
         "timestamp_start_ms": 128817,
@@ -235,7 +235,7 @@
       "type": "Quote"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
         "label": "second-order effects"
       },

@@ -1,5 +1,5 @@
-"""Test database support (ADR-169): one throwaway database per pytest process, kernel tables
-emptied after every test.
+"""Test database support (ADR-169): one throwaway database per pytest process, kernel and corpus
+tables emptied after every test.
 
 ``PODCAST_TEST_DATABASE_URL`` points at a Postgres server (``make test-db-up`` starts one and
 prints the line to export). Each pytest process (each xdist worker) creates its own database on it,
@@ -19,7 +19,7 @@ import psycopg.types.json  # noqa: F401
 import pytest
 import sqlalchemy.dialects.postgresql.psycopg  # noqa: F401
 from sqlalchemy import create_engine, event, text
-from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.engine import Engine
 
 from podcast_scraper.db import (
     engines as _engines,
@@ -30,7 +30,7 @@ from podcast_scraper.db import (
     rw_engine,
 )
 from podcast_scraper.db.migrate import with_kernel
-from podcast_scraper.db.schema import app_releases, metadata
+from podcast_scraper.db.schema import app_releases, corpus_metadata, corpus_revision, metadata
 from podcast_scraper.db.settings import DatabaseSettings, normalize_url
 
 # Bound at import, not inside the cleanup: a test that strips podcast_scraper from sys.modules
@@ -60,17 +60,7 @@ def _database_name() -> str:
 
 def _create_worker_database(base_url: str) -> str:
     name = _database_name()
-    admin = create_engine(normalize_url(base_url), isolation_level="AUTOCOMMIT")
-    try:
-        with admin.connect() as conn:
-            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
-            conn.execute(text(f'CREATE DATABASE "{name}"'))
-    finally:
-        admin.dispose()
-    url = make_url(normalize_url(base_url)).set(database=name)
-    rendered = url.render_as_string(hide_password=False)
-    for plane in PLANES:
-        migrate.upgrade(rendered, plane)
+    rendered = migrate.create_database(base_url, name)
     _state["admin_url"] = base_url
     _state["name"] = name
     return rendered
@@ -89,7 +79,15 @@ def worker_database_url() -> str | None:
 def empty_kernel_tables() -> None:
     """Empty every kernel table and every installed module's tables that exist in each plane
     (a module table with no foreign key to ``users`` would otherwise outlive the test)."""
+    from podcast_scraper import perf_cache
 
+    # A rebuild a test queued (a stale_ok read) runs on the background builder, and its build
+    # imports a corpus through the rows harness: emptied under it, the tables keep half an import
+    # and the next test reads it (test_harness_rebuilds).
+    if not perf_cache.wait_for_rebuilds():
+        raise AssertionError(
+            "a perf-cache rebuild still runs after 30 s: the tables stay as they are"
+        )
     modules = [ext.database for ext in load_extensions() if ext.database is not None]
     with rw_engine().begin() as conn:
         for plane in PLANES:
@@ -103,6 +101,14 @@ def empty_kernel_tables() -> None:
             for table in reversed(metadata.sorted_tables):
                 planed.execute(table.delete())
         conn.execute(app_releases.delete())
+        for table in reversed(corpus_metadata.sorted_tables):
+            if table is corpus_revision:
+                # corpus_0007 seeds its one row, which stays: a test starts from that row, not
+                # from none. Its revision is never reset, so the catalog token (item count, newest
+                # ``updated_at``, revision) moves when the next test imports the same corpus again,
+                # whose item ids are new.
+                continue
+            conn.execute(table.delete())
     # In-process memory of what the emptied tables held (imported here: the server modules are
     # heavy and the window comment above applies to them too).
     from podcast_scraper.server import app_outbox_store, app_release_store
@@ -129,7 +135,12 @@ def captured_statements() -> Iterator[list[tuple[str, bool]]]:
 
 def database_fixture(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     # A developer's real database must never be what a test talks to.
-    for var in ("PODCAST_DATABASE_URL", "PODCAST_DATABASE_RO_URL", "PODCAST_DB_PLANE"):
+    for var in (
+        "PODCAST_DATABASE_URL",
+        "PODCAST_DATABASE_RO_URL",
+        "PODCAST_DATABASE_CORPUS_RO_URL",
+        "PODCAST_DB_PLANE",
+    ):
         monkeypatch.delenv(var, raising=False)
     url = worker_database_url()
     if url is None:
@@ -180,3 +191,29 @@ def _exists(conn: object, plane: str, table: str) -> bool:
         text("SELECT to_regclass(:name)"), {"name": f'"{plane}".{table}'}
     ).scalar()
     return found is not None
+
+
+def _empty_job_tables(url: str) -> None:
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM corpus.jobs"))
+            conn.execute(text("DELETE FROM corpus.ingestion_runs"))
+    finally:
+        engine.dispose()
+
+
+def job_store_fixture(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Give the job registry (``corpus.jobs``) this process's test database, empty before and
+    after: the registry refuses without ``PODCAST_DATABASE_PIPELINE_RW_URL``. A test that opts
+    out sets nothing and gets ``JobStoreNotConfigured``."""
+    url = worker_database_url()
+    if url is None:
+        yield
+        return
+    from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
+
+    monkeypatch.setenv(ENV_PIPELINE_RW_URL, url)
+    _empty_job_tables(url)
+    yield
+    _empty_job_tables(url)

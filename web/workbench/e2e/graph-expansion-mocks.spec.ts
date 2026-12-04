@@ -53,12 +53,12 @@ function assertNodeEpisodesExpandPostHasMaxEpisodes(route: Route): void {
 
 type KgJson = { nodes: { id: string; type: string; properties?: Record<string, unknown> }[]; edges: unknown[] }
 
-/** CI KG fixture plus a second edge into ``topic:ci-policy`` so Cytoscape ``degree() > 1`` (cross-episode expand gate). */
+/** CI KG fixture plus a second edge into ``topic:climate-policy`` so Cytoscape ``degree() > 1`` (cross-episode expand gate). */
 function kgJsonTopicDegreeAtLeastTwo(): string {
   const j = JSON.parse(readFileSync(KG_SAMPLE_FIXTURE, 'utf-8')) as KgJson
   // From the episode, which is never expand-eligible: an edge from another eligible node would make
   // it probe node-episodes too, and the POST counts below would see it.
-  j.edges.push({ type: 'RELATED_TO', from: 'episode:ci-fixture', to: 'topic:ci-policy' })
+  j.edges.push({ type: 'RELATED_TO', from: 'episode:ci-fixture', to: 'topic:climate-policy' })
   return JSON.stringify(j)
 }
 
@@ -77,11 +77,11 @@ const secondKgForMerge = JSON.stringify({
       },
     },
     { id: 'person:gxexp-e2e-guest', type: 'Person', properties: { name: 'Guest for merged graph size' } },
-    { id: 'topic:ci-policy', type: 'Topic', properties: { label: 'Climate policy' } },
+    { id: 'topic:climate-policy', type: 'Topic', properties: { label: 'Climate policy' } },
   ],
   edges: [
     { type: 'MENTIONS', from: 'episode:ep-gxexp-e2e', to: 'person:gxexp-e2e-guest' },
-    { type: 'MENTIONS', from: 'episode:ep-gxexp-e2e', to: 'topic:ci-policy' },
+    { type: 'MENTIONS', from: 'episode:ep-gxexp-e2e', to: 'topic:climate-policy' },
   ],
 })
 
@@ -387,7 +387,7 @@ async function gotoGraphWithMockCorpus(
   page: Page,
   opts?: { topicMinDegree?: number },
 ): Promise<void> {
-  // Default: wait for `topic:ci-policy` degree >= 1 (the node exists and
+  // Default: wait for `topic:climate-policy` degree >= 1 (the node exists and
   // renders). Tests that need the cross-episode expand gate open can pass
   // `topicMinDegree: 2` to wait for the second edge from the
   // `kgJsonTopicDegreeAtLeastTwo` fixture; the degree-1 raw-fixture test
@@ -408,7 +408,7 @@ async function gotoGraphWithMockCorpus(
         page.evaluate(() => {
           const cy = (window as unknown as { __GIKG_CY_DEV__?: import('cytoscape').Core }).__GIKG_CY_DEV__
           if (!cy) return 0
-          const n = cy.$id('topic:ci-policy')
+          const n = cy.$id('topic:climate-policy')
           if (n.empty() || typeof n.isNode !== 'function' || !n.isNode()) return 0
           return n.degree()
         }),
@@ -444,7 +444,7 @@ test.describe('Graph expansion (mocked API)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           path: '/mock/corpus',
-          node_id: 'topic:ci-policy',
+          node_id: 'topic:climate-policy',
           episodes: [],
           truncated: false,
           total_matched: null,
@@ -453,7 +453,7 @@ test.describe('Graph expansion (mocked API)', () => {
     })
 
     await gotoGraphWithMockCorpus(page)
-    await dblclickCyNode(page, 'topic:ci-policy')
+    await dblclickCyNode(page, 'topic:climate-policy')
 
     const strip = page.getByTestId('graph-expansion-truncation-line')
     await expect(strip).toBeVisible({ timeout: 15_000 })
@@ -478,7 +478,7 @@ test.describe('Graph expansion (mocked API)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           path: '/mock/corpus',
-          node_id: 'topic:ci-policy',
+          node_id: 'topic:climate-policy',
           episodes: [
             {
               gi_relative_path: '',
@@ -507,7 +507,7 @@ test.describe('Graph expansion (mocked API)', () => {
         res.url().includes('/api/corpus/node-episodes') && res.request().method() === 'POST',
       { timeout: 25_000 },
     )
-    await dblclickCyNode(page, 'topic:ci-policy')
+    await dblclickCyNode(page, 'topic:climate-policy')
     await expandDone
 
     const strip = page.getByTestId('graph-expansion-truncation-line')
@@ -531,7 +531,7 @@ test.describe('Graph expansion (mocked API)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           path: '/mock/corpus',
-          node_id: 'topic:ci-policy',
+          node_id: 'topic:climate-policy',
           episodes: [
             {
               gi_relative_path: '',
@@ -560,10 +560,10 @@ test.describe('Graph expansion (mocked API)', () => {
       (r) => isExpandPost(r),
     )
     const secondKgPromise = page.waitForRequest((r) => r.url().includes('gxexp_second.kg.json'))
-    await dblclickCyNode(page, 'topic:ci-policy')
+    await dblclickCyNode(page, 'topic:climate-policy')
     const postReq = await postPromise
     const body = postReq.postDataJSON() as { node_id?: string; path?: string; max_episodes?: number }
-    expect(body.node_id).toBe('topic:ci-policy')
+    expect(body.node_id).toBe('topic:climate-policy')
     expect(body.path).toBe('/mock/corpus')
     expect(body.max_episodes).toBe(GRAPH_NODE_EPISODES_EXPAND_MAX)
 
@@ -589,7 +589,7 @@ test.describe('Graph expansion (mocked API)', () => {
     })
 
     await gotoGraphWithMockCorpus(page)
-    await dblclickCyNode(page, 'topic:ci-policy')
+    await dblclickCyNode(page, 'topic:climate-policy')
 
     const strip = page.getByTestId('graph-expansion-truncation-line')
     await expect(strip).toBeVisible({ timeout: 30_000 })
@@ -617,7 +617,7 @@ test.describe('Graph expansion (mocked API)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           path: '/mock/corpus',
-          node_id: 'topic:ci-policy',
+          node_id: 'topic:climate-policy',
           episodes: [
             {
               gi_relative_path: '',
@@ -648,10 +648,10 @@ test.describe('Graph expansion (mocked API)', () => {
     const firstPost = page.waitForRequest(
       (r) => isExpandPost(r),
     )
-    await dblclickCyNode(page, 'topic:ci-policy')
+    await dblclickCyNode(page, 'topic:climate-policy')
     await firstPost
     expect(nodeEpisodesPostCount.n).toBe(1)
-    await dblclickCyNode(page, 'topic:ci-policy')
+    await dblclickCyNode(page, 'topic:climate-policy')
     expect(nodeEpisodesPostCount.n).toBe(1)
   })
 
@@ -669,7 +669,7 @@ test.describe('Graph expansion (mocked API)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           path: '/mock/corpus',
-          node_id: 'topic:ci-policy',
+          node_id: 'topic:climate-policy',
           episodes: [],
           truncated: false,
           total_matched: null,
@@ -678,7 +678,7 @@ test.describe('Graph expansion (mocked API)', () => {
     })
 
     await gotoGraphWithMockCorpus(page)
-    await clickCyNodeOnce(page, 'topic:ci-policy')
+    await clickCyNodeOnce(page, 'topic:climate-policy')
     await expect(page.getByTestId('graph-node-detail-rail')).toBeVisible({ timeout: 15_000 })
     // The tap selects a node already on the canvas: the handoff must finish at once, not sit in
     // `applying` until the 15 s stuck-timeout shows "Could not open ... in graph" (2026-11-17).
@@ -694,8 +694,8 @@ test.describe('Graph expansion (mocked API)', () => {
     const before = await cyNodeCount(page)
     expect(before).toBeGreaterThan(2)
     // Use **Topic** (not **Quote**): quote labels can overlap the hit target in COSE.
-    await shiftDblclickCyNode(page, 'topic:ci-policy')
-    await shiftDblclickCyNode(page, 'topic:ci-policy')
+    await shiftDblclickCyNode(page, 'topic:climate-policy')
+    await shiftDblclickCyNode(page, 'topic:climate-policy')
     await expect.poll(async () => cyNodeCount(page), { timeout: 15_000 }).toBe(before)
   })
 
@@ -748,7 +748,7 @@ test.describe('Graph expansion (mocked API)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           path: '/mock/corpus',
-          node_id: 'topic:ci-policy',
+          node_id: 'topic:climate-policy',
           episodes: [],
           truncated: false,
           total_matched: null,
@@ -758,7 +758,7 @@ test.describe('Graph expansion (mocked API)', () => {
     await gotoGraphWithMockCorpus(page)
     await page.waitForTimeout(600)
     postCount = 0
-    await dblclickCyNode(page, 'topic:ci-policy')
+    await dblclickCyNode(page, 'topic:climate-policy')
     expect(postCount).toBe(0)
   })
 
@@ -809,7 +809,7 @@ test.describe('Graph expansion (mocked API)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           path: '/mock/corpus',
-          node_id: 'topic:ci-policy',
+          node_id: 'topic:climate-policy',
           episodes: [],
           truncated: false,
           total_matched: null,
@@ -817,7 +817,7 @@ test.describe('Graph expansion (mocked API)', () => {
       })
     })
     await gotoGraphWithMockCorpus(page)
-    await dblclickCyNode(page, 'topic:ci-policy')
+    await dblclickCyNode(page, 'topic:climate-policy')
     const strip = page.getByTestId('graph-expansion-truncation-line')
     await expect(strip).toBeVisible({ timeout: 15_000 })
     await page.getByTestId('status-bar-list-artifacts').click()
@@ -873,7 +873,7 @@ test.describe('Graph expansion (mocked API)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           path: '/mock/corpus',
-          node_id: 'topic:ci-policy',
+          node_id: 'topic:climate-policy',
           episodes: [
             {
               gi_relative_path: '',
@@ -896,7 +896,7 @@ test.describe('Graph expansion (mocked API)', () => {
     })
 
     await gotoGraphWithMockCorpus(page)
-    await dblclickCyNode(page, 'topic:ci-policy')
+    await dblclickCyNode(page, 'topic:climate-policy')
 
     // Wait for the expanded node to land + let the COSE layout finish a
     // couple of frames past layoutstop so any stray rAF would have
@@ -930,7 +930,7 @@ test.describe('Graph expansion (mocked API)', () => {
  */
 function kgJsonForNodeRailRows(): string {
   const j = JSON.parse(readFileSync(KG_SAMPLE_FIXTURE, 'utf-8')) as KgJson
-  const topic = j.nodes.find((n) => n.id === 'topic:ci-policy')!
+  const topic = j.nodes.find((n) => n.id === 'topic:climate-policy')!
   topic.properties = { ...(topic.properties ?? {}), aliases: ['climate regulation', ' ', 'carbon policy'] }
   j.nodes.push({ id: 'person:nora', type: 'Person', properties: { name: 'Nora', role: 'host' } })
   return JSON.stringify(j)
@@ -952,14 +952,14 @@ test.describe('Graph node rail rows (UXS-004, fixture-driven)', () => {
   test.describe.configure({ mode: 'serial' })
 
   test('a topic lists its aliases, blanks dropped', async ({ page }) => {
-    await openNodeInRail(page, 'topic:ci-policy')
+    await openNodeInRail(page, 'topic:climate-policy')
     await expect(page.getByTestId('node-detail-topic-aliases')).toHaveText(
       /Aliases:\s*climate regulation, carbon policy$/,
     )
   })
 
   test('"Set Search topic filter" opens Search with the topic chip set to this topic', async ({ page }) => {
-    await openNodeInRail(page, 'topic:ci-policy')
+    await openNodeInRail(page, 'topic:climate-policy')
     await page.getByTestId('node-detail-topic-explore-filter').click()
     await expect(page.getByTestId('search-workspace')).toBeVisible()
     await expect(page.getByTestId('search-chip-topic-contains')).toHaveText('Topic: Climate policy ▾')

@@ -1,84 +1,88 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-18ede6ffbd63f18f",
-      "to": "topic:systems-thinking",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-18ede6ffbd63f18f",
-      "to": "topic:incident-response",
+      "from": "topic:incident-response",
+      "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-18ede6ffbd63f18f",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-18ede6ffbd63f18f",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-18ede6ffbd63f18f",
-      "target": "topic:correlated-bets",
+      "from": "topic:bet-correlated",
+      "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-18ede6ffbd63f18f",
-      "target": "topic:designing-for-resilience",
+      "from": "topic:designing-resilience",
+      "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-18ede6ffbd63f18f",
-      "target": "topic:failure-interactions",
+      "from": "topic:failure-interaction",
+      "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-18ede6ffbd63f18f",
-      "target": "topic:incident-patterns",
+      "from": "topic:incident-pattern",
+      "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-18ede6ffbd63f18f",
-      "target": "topic:observability",
+      "from": "topic:observability",
+      "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-18ede6ffbd63f18f",
-      "target": "topic:production-risk",
+      "from": "topic:production-risk",
+      "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-18ede6ffbd63f18f",
-      "target": "topic:reliability-as-property",
+      "from": "topic:as-property-reliability",
+      "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-18ede6ffbd63f18f",
-      "target": "topic:risk-naming",
+      "from": "topic:naming-risk",
+      "to": "episode:ep-18ede6ffbd63f18f",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-18ede6ffbd63f18f",
   "extraction": {
+    "document_ref": "transcripts/p02_e04.txt",
     "extracted_at": "2024-12-29T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p02_e04.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-18ede6ffbd63f18f",
   "nodes": [
     {
       "id": "episode:ep-18ede6ffbd63f18f",
       "properties": {
-        "podcast_id": "p02",
-        "publish_date": "2024-12-29T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p02",
+        "published_at": "2024-12-29T00:00:00",
+        "source_id": "podcast:p02",
         "title": "Reliability Is a Systems Property"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -102,7 +106,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -110,34 +114,34 @@
       "type": "Topic"
     },
     {
-      "id": "topic:correlated-bets",
+      "id": "topic:bet-correlated",
       "properties": {
         "label": "correlated bets",
-        "topic_source": "extracted"
+        "slug": "correlated-bets"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:designing-for-resilience",
+      "id": "topic:designing-resilience",
       "properties": {
         "label": "designing for resilience",
-        "topic_source": "extracted"
+        "slug": "designing-for-resilience"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:failure-interactions",
+      "id": "topic:failure-interaction",
       "properties": {
         "label": "failure interactions",
-        "topic_source": "extracted"
+        "slug": "failure-interactions"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:incident-patterns",
+      "id": "topic:incident-pattern",
       "properties": {
         "label": "incident patterns",
-        "topic_source": "extracted"
+        "slug": "incident-patterns"
       },
       "type": "Topic"
     },
@@ -145,7 +149,7 @@
       "id": "topic:observability",
       "properties": {
         "label": "observability",
-        "topic_source": "extracted"
+        "slug": "observability"
       },
       "type": "Topic"
     },
@@ -153,26 +157,26 @@
       "id": "topic:production-risk",
       "properties": {
         "label": "production risk",
-        "topic_source": "extracted"
+        "slug": "production-risk"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:reliability-as-property",
+      "id": "topic:as-property-reliability",
       "properties": {
         "label": "reliability as property",
-        "topic_source": "extracted"
+        "slug": "reliability-as-property"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-naming",
+      "id": "topic:naming-risk",
       "properties": {
         "label": "risk naming",
-        "topic_source": "extracted"
+        "slug": "risk-naming"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

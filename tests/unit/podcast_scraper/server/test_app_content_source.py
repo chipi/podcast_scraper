@@ -203,7 +203,12 @@ def _write_episode(
                 {
                     "id": "insight:1",
                     "type": "Insight",
-                    "properties": {"text": "A claim.", "insight_type": "claim"},
+                    # GI 3.1 gives every insight a routing tag; the corpus rows require one.
+                    "properties": {
+                        "text": "A claim.",
+                        "insight_type": "claim",
+                        "routing_tag": "surface",
+                    },
                 }
             ],
             "edges": [],
@@ -358,3 +363,54 @@ class TestTheShowsOwnArtworkIsSeparableFromTheEpisodesOwn:
         # suppress the fallback and render a broken image instead of the remote original.
         s = self._summary(tmp_path, episode_art=None, feed_art=None)
         assert s.feed_artwork_url is None
+
+
+def test_a_card_says_whether_the_episode_has_video(tmp_path: Path) -> None:
+    """PRD-049 FR1: the "Video" mark on episode cards, from the item's alternates (RFC-136)."""
+    import json
+    from dataclasses import replace
+
+    from podcast_scraper.server.content_source import row_to_summary
+
+    def card(alternates: list[dict] | None):
+        raw = json.dumps(alternates) if alternates is not None else None
+        return row_to_summary(tmp_path, replace(_row(), episode_alternates_json=raw))
+
+    hls = {
+        "type": "application/x-mpegURL",
+        "title": "HLS Video Stream",
+        "sources": [{"uri": "https://cdn/v.m3u8"}],
+    }
+    low = {"type": "audio/mpeg", "bitrate": 28000, "sources": [{"uri": "https://cdn/low.mp3"}]}
+    mp4 = {"type": "video/mp4", "height": 240, "sources": [{"uri": "https://cdn/v.mp4"}]}
+    assert card([mp4]).has_video is True
+    assert card([low, hls]).has_video is True
+    assert card([low]).has_video is False
+    assert card(None).has_video is False
+    # Round Table China: the enclosure itself is the video, and there are no alternates.
+    only_video = replace(_row(), episode_media_type="video/mp4")
+    assert row_to_summary(tmp_path, only_video).has_video is True
+
+
+def _make_video(root: Path, stem: str) -> None:
+    path = root / "metadata" / f"{stem}.metadata.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["content"]["media_type"] = "video/mp4"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def test_has_video_filters_before_the_page_so_the_total_counts_only_matches(
+    tmp_path: Path,
+) -> None:
+    """Plan row 26: the filter runs with feed_id before the slice, so ``total`` is the filtered
+    count, not the page's."""
+    _corpus(tmp_path)
+    _make_video(tmp_path, "0003")
+    src = LocalCorpusSource(tmp_path)
+    video = src.list_episodes(has_video=True, limit=1)
+    assert ([i.title for i in video.items], video.total) == (["B One"], 1)
+    assert video.items[0].has_video is True
+    audio = src.list_episodes(has_video=False, limit=1)
+    assert ([i.title for i in audio.items], audio.total) == (["A Two"], 2)
+    assert src.list_episodes(feed_id="showb", has_video=False).total == 0
+    assert src.list_episodes(status="pending", has_video=False).total == 0

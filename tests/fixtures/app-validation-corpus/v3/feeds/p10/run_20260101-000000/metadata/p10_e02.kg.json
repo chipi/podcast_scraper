@@ -1,204 +1,208 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-7fd3ec879c8c2b44",
-      "to": "topic:enduro-racing",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-7fd3ec879c8c2b44",
-      "to": "topic:soil-erosion",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-7fd3ec879c8c2b44",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-7fd3ec879c8c2b44",
-      "target": "topic:braking-technique",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-7fd3ec879c8c2b44",
-      "target": "topic:tire-pressure-selection",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-7fd3ec879c8c2b44",
-      "target": "topic:track-erosion-patterns",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-7fd3ec879c8c2b44",
-      "target": "topic:equipment-performance",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-7fd3ec879c8c2b44",
-      "target": "topic:frame-design-compromises",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-7fd3ec879c8c2b44",
-      "target": "topic:team-performance-patterns",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-7fd3ec879c8c2b44",
-      "target": "topic:compliance-automation",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-7fd3ec879c8c2b44",
-      "target": "topic:workflow-integration",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-7fd3ec879c8c2b44",
-      "target": "topic:performance-iteration",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-7fd3ec879c8c2b44",
-      "to": "person:lucia-herrera",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-7fd3ec879c8c2b44",
-      "to": "person:marta-solis",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-7fd3ec879c8c2b44",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-04-19T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p10_e02.txt"
+    "extracted_at": "2025-04-19T00:00:00",
+    "document_ref": "transcripts/p10_e02.txt",
+    "variant": "en"
   },
   "nodes": [
     {
       "id": "episode:ep-7fd3ec879c8c2b44",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p10",
-        "publish_date": "2025-04-19T00:00:00",
-        "title": "Habilidades de Enduro Sin el Bombo"
-      },
-      "type": "Episode"
+        "title": "Habilidades de Enduro Sin el Bombo",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p10",
+        "feed_id": "p10",
+        "published_at": "2025-04-19T00:00:00"
+      }
     },
     {
       "id": "topic:enduro-racing",
+      "type": "Topic",
       "properties": {
         "label": "enduro racing",
         "slug": "enduro-racing"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
+      "type": "Topic",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:braking-technique",
+      "type": "Topic",
       "properties": {
         "label": "braking technique",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "braking-technique"
+      }
     },
     {
-      "id": "topic:tire-pressure-selection",
+      "id": "topic:pressure-selection-tire",
+      "type": "Topic",
       "properties": {
         "label": "tire pressure selection",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "tire-pressure-selection"
+      }
     },
     {
-      "id": "topic:track-erosion-patterns",
+      "id": "topic:erosion-pattern-track",
+      "type": "Topic",
       "properties": {
         "label": "track erosion patterns",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "track-erosion-patterns"
+      }
     },
     {
       "id": "topic:equipment-performance",
+      "type": "Topic",
       "properties": {
         "label": "equipment performance",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "equipment-performance"
+      }
     },
     {
-      "id": "topic:frame-design-compromises",
+      "id": "topic:compromis-design-frame",
+      "type": "Topic",
       "properties": {
         "label": "frame design compromises",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "frame-design-compromises"
+      }
     },
     {
-      "id": "topic:team-performance-patterns",
+      "id": "topic:pattern-performance-team",
+      "type": "Topic",
       "properties": {
         "label": "team performance patterns",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "team-performance-patterns"
+      }
     },
     {
-      "id": "topic:compliance-automation",
+      "id": "topic:automation-compliance",
+      "type": "Topic",
       "properties": {
         "label": "compliance automation",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "compliance-automation"
+      }
     },
     {
-      "id": "topic:workflow-integration",
+      "id": "topic:integration-workflow",
+      "type": "Topic",
       "properties": {
         "label": "workflow integration",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "workflow-integration"
+      }
     },
     {
-      "id": "topic:performance-iteration",
+      "id": "topic:iteration-performance",
+      "type": "Topic",
       "properties": {
         "label": "performance iteration",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "performance-iteration"
+      }
     },
     {
       "id": "person:lucia-herrera",
+      "type": "Person",
       "properties": {
-        "name": "Luc\u00eda Herrera",
+        "name": "Lucía Herrera",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:marta-solis",
+      "type": "Person",
       "properties": {
-        "name": "Marta Sol\u00eds",
+        "name": "Marta Solís",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:enduro-racing",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:braking-technique",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:pressure-selection-tire",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:erosion-pattern-track",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:equipment-performance",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:compromis-design-frame",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:pattern-performance-team",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:automation-compliance",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:integration-workflow",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:iteration-performance",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:lucia-herrera",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:marta-solis",
+      "to": "episode:ep-7fd3ec879c8c2b44"
+    }
+  ],
+  "item_id": "ep-7fd3ec879c8c2b44",
+  "content_type": "podcast_episode"
 }

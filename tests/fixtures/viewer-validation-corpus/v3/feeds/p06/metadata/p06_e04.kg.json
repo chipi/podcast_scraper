@@ -1,41 +1,43 @@
 {
   "edges": [
     {
-      "from": "episode:55e302e4-3319-59f2-8c17-fde08bffd658",
-      "to": "topic:cultural-drift",
+      "from": "topic:cultural-drift",
+      "to": "episode:55e302e4-3319-59f2-8c17-fde08bffd658",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:55e302e4-3319-59f2-8c17-fde08bffd658",
-      "to": "topic:dialogue",
+      "from": "topic:dialogue",
+      "to": "episode:55e302e4-3319-59f2-8c17-fde08bffd658",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:55e302e4-3319-59f2-8c17-fde08bffd658",
-      "to": "topic:systems-thinking",
+      "from": "topic:system-thinking",
+      "to": "episode:55e302e4-3319-59f2-8c17-fde08bffd658",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:55e302e4-3319-59f2-8c17-fde08bffd658",
-      "to": "topic:science-research",
+      "from": "topic:research-science",
+      "to": "episode:55e302e4-3319-59f2-8c17-fde08bffd658",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "55e302e4-3319-59f2-8c17-fde08bffd658",
   "extraction": {
     "extracted_at": "2026-09-19T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e04.txt"
+    "document_ref": "transcripts/p06_e04.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:55e302e4-3319-59f2-8c17-fde08bffd658",
       "properties": {
-        "podcast_id": "sha256:c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
-        "publish_date": "2026-09-19T12:00:00",
-        "title": "The Drift \u2014 Episode 4"
+        "title": "The Drift — Episode 4",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
+        "feed_id": "sha256:c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
+        "published_at": "2026-09-19T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:cultural-drift",
@@ -54,7 +56,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -62,7 +64,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"
@@ -70,5 +72,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "55e302e4-3319-59f2-8c17-fde08bffd658",
+  "content_type": "podcast_episode"
 }

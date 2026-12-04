@@ -1,204 +1,208 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-a89e6a42509c9af0",
-      "to": "topic:cultural-drift",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a89e6a42509c9af0",
-      "to": "topic:dialogue",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a89e6a42509c9af0",
-      "to": "topic:long-form",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:dialogue-texture",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:failure-mode",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:framing-trade-offs",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:iteration-practice",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:long-form-posture",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:operational-angle",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:platform-tooling",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:second-order-effect",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a89e6a42509c9af0",
-      "target": "topic:tooling-replacement",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a89e6a42509c9af0",
-      "to": "person:cam",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a89e6a42509c9af0",
-      "to": "person:jordan-park",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-a89e6a42509c9af0",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2024-11-07T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e01.txt"
+    "extracted_at": "2024-11-07T00:00:00",
+    "document_ref": "transcripts/p06_e01.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-a89e6a42509c9af0",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p06",
-        "publish_date": "2024-11-07T00:00:00",
-        "title": "On Drifting (a meandering conversation)"
-      },
-      "type": "Episode"
+        "title": "On Drifting (a meandering conversation)",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p06",
+        "feed_id": "p06",
+        "published_at": "2024-11-07T00:00:00"
+      }
     },
     {
       "id": "topic:cultural-drift",
+      "type": "Topic",
       "properties": {
         "label": "cultural drift",
         "slug": "cultural-drift"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:dialogue",
+      "type": "Topic",
       "properties": {
         "label": "dialogue",
         "slug": "dialogue"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
+      "type": "Topic",
       "properties": {
         "label": "long form",
         "slug": "long-form"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:dialogue-texture",
+      "type": "Topic",
       "properties": {
         "label": "dialogue texture",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "dialogue-texture"
+      }
     },
     {
       "id": "topic:failure-mode",
+      "type": "Topic",
       "properties": {
         "label": "failure mode",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "failure-mode"
+      }
     },
     {
-      "id": "topic:framing-trade-offs",
+      "id": "topic:framing-off-trade",
+      "type": "Topic",
       "properties": {
-        "label": "framing trade offs",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "framing trade-offs",
+        "slug": "framing-trade-offs"
+      }
     },
     {
       "id": "topic:iteration-practice",
+      "type": "Topic",
       "properties": {
         "label": "iteration practice",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "iteration-practice"
+      }
     },
     {
-      "id": "topic:long-form-posture",
+      "id": "topic:form-long-posture",
+      "type": "Topic",
       "properties": {
-        "label": "long form posture",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "long-form posture",
+        "slug": "long-form-posture"
+      }
     },
     {
-      "id": "topic:operational-angle",
+      "id": "topic:angle-operational",
+      "type": "Topic",
       "properties": {
         "label": "operational angle",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "operational-angle"
+      }
     },
     {
       "id": "topic:platform-tooling",
+      "type": "Topic",
       "properties": {
         "label": "platform tooling",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "platform-tooling"
+      }
     },
     {
-      "id": "topic:second-order-effect",
+      "id": "topic:effect-order-second",
+      "type": "Topic",
       "properties": {
-        "label": "second order effect",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "second-order effect",
+        "slug": "second-order-effect"
+      }
     },
     {
-      "id": "topic:tooling-replacement",
+      "id": "topic:replacement-tooling",
+      "type": "Topic",
       "properties": {
         "label": "tooling replacement",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "tooling-replacement"
+      }
     },
     {
       "id": "person:cam",
+      "type": "Person",
       "properties": {
         "name": "Cam",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:jordan-park",
+      "type": "Person",
       "properties": {
         "name": "Jordan Park",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:cultural-drift",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:dialogue",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:form-long",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:dialogue-texture",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:failure-mode",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:framing-off-trade",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:iteration-practice",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:form-long-posture",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:angle-operational",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:platform-tooling",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:replacement-tooling",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:cam",
+      "to": "episode:ep-a89e6a42509c9af0"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:jordan-park",
+      "to": "episode:ep-a89e6a42509c9af0"
+    }
+  ],
+  "item_id": "ep-a89e6a42509c9af0",
+  "content_type": "podcast_episode"
 }

@@ -24,6 +24,7 @@ import hashlib
 import json
 import logging
 import os
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, cast, Dict, Iterable, Iterator, List, Optional, Tuple
@@ -38,15 +39,18 @@ from .corpus_scope import (
     index_fingerprint_scope_key,
 )
 from .groupings import STORYLINE_DOC_TYPE, storyline_index_rows
-from .indexer import _collect_docs_for_episode, _load_metadata_file
+from .indexer import _collect_docs_for_episode, _load_metadata_file, chunked_bodies
 from .interest_index import build_interest_index, write_interest_index
 from .segments import link_insights_to_segments, link_insights_to_segments_by_text
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
-DEFAULT_TARGET_TOKENS = 256
-DEFAULT_OVERLAP_TOKENS = 32
+# The config's chunk sizes, which the pipeline's build passes (indexer.index_corpus): a build that
+# passes none (the index-two-tier CLI, the m0002 / m0004 migrations) cuts the same spans, so each
+# chunk:<scope>:<n> id names one span whichever build last wrote the index. These were 256 / 32.
+DEFAULT_TARGET_TOKENS: int = _config.Config.model_fields["vector_chunk_size_tokens"].default
+DEFAULT_OVERLAP_TOKENS: int = _config.Config.model_fields["vector_chunk_overlap_tokens"].default
 # Rows accumulated (across episodes) before a tier is flushed in one merge_insert.
 # Each flush = one LanceDB transaction (data file + version), so this trades peak
 # memory for fewer fragments: ~total_rows/batch transactions per tier instead of
@@ -62,6 +66,100 @@ DEFAULT_UPSERT_BATCH_SIZE = _config_constants.DEFAULT_VECTOR_UPSERT_BATCH_SIZE
 #: 2026-10-07 the backlog grew to 367 episodes and search stayed stale. Override with
 #: ``PODCAST_INDEX_CHECKPOINT_EPISODES``.
 DEFAULT_CHECKPOINT_EPISODES = 25
+
+
+def _sync_search_chunks(
+    episode_root: Path, meta_path: Path, doc: Dict[str, Any], rows: List[Any]
+) -> None:
+    """The episode's transcript chunks as ``search_chunks`` rows (``db.search_chunks_writer``);
+    nothing without a pipeline database, and never stops the build."""
+    from podcast_scraper.db.settings import pipeline_is_configured
+
+    if not pipeline_is_configured():
+        return
+    try:
+        from podcast_scraper.db.search_chunks_writer import sync_episode_chunks
+        from podcast_scraper.languages import episode_language
+
+        sync_episode_chunks(
+            doc, chunked_bodies(episode_root, meta_path, doc, rows), episode_language(dict(doc))
+        )
+    except Exception:  # noqa: BLE001 - only the strict setting fails the build
+        from podcast_scraper.db.search_chunks_writer import _strict
+
+        if _strict():
+            raise
+        logger.warning("search chunks failed for %s", meta_path, exc_info=True)
+
+
+def import_search_chunks(
+    conn: Any,
+    corpus_dir: str | Path,
+    *,
+    target_tokens: Optional[int] = None,
+    overlap_tokens: Optional[int] = None,
+) -> Counter:
+    """Every servable episode's transcript chunks as ``search_chunks`` rows, in the caller's
+    transaction (``conn``), as the index build writes them: the build's walk and chunker, so the
+    same ``chunk:<scope>:<n>`` ids, and no embedding and no LanceDB read. The cut-over's import
+    calls it after ``import_corpus`` (hydration reads rows only, r-search slice 3); a dry run
+    rolls both back. ``target_tokens`` and ``overlap_tokens`` must be the build's, or each id
+    names another span of the body: they default to the config's ``vector_chunk_size_tokens``
+    and ``vector_chunk_overlap_tokens``, which the pipeline's build (``indexer.index_corpus``)
+    uses, not this module's defaults. Leases are the caller's. Returns the episodes per outcome:
+    ``written``, ``unchanged``, ``stale`` (a body with no served document of that text; its
+    chunks left out), ``no_item_row`` and ``refused`` (no item key, or a span outside its
+    document)."""
+    from sqlalchemy import select
+
+    from podcast_scraper.db.corpus_keys import item_natural_id, KeyNotDerivable
+    from podcast_scraper.db.schema import content_items
+    from podcast_scraper.db.search_chunks_writer import chunk_rows, replace_item_chunks
+    from podcast_scraper.languages import episode_language
+
+    fields = _config.Config.model_fields
+    if target_tokens is None:
+        target_tokens = int(fields["vector_chunk_size_tokens"].default)
+    if overlap_tokens is None:
+        overlap_tokens = int(fields["vector_chunk_overlap_tokens"].default)
+    out = Path(corpus_dir)
+    report: Counter = Counter()
+    for meta_path, doc in _servable_docs(discover_metadata_files(out), {}, set(), set()):
+        try:
+            natural_id = item_natural_id(doc)
+        except KeyNotDerivable:
+            report["refused"] += 1
+            continue
+        item_id = conn.execute(
+            select(content_items.c.item_id).where(content_items.c.natural_id == natural_id)
+        ).scalar_one_or_none()
+        if item_id is None:
+            report["no_item_row"] += 1
+            continue
+        try:
+            meta_rel = meta_path.resolve().relative_to(out.resolve()).as_posix()
+        except ValueError:
+            # A symlink out of the corpus: one refused episode, not a failed import.
+            report["refused"] += 1
+            continue
+        episode_root = episode_root_from_metadata_path(meta_path)
+        rows = _collect_docs_for_episode(
+            episode_root,
+            meta_path,
+            doc,
+            target_tokens=target_tokens,
+            overlap_tokens=overlap_tokens,
+            metadata_relative_path=meta_rel,
+        )
+        bodies = chunked_bodies(episode_root, meta_path, doc, rows)
+        try:
+            chunks, stale = chunk_rows(conn, item_id, bodies, episode_language(dict(doc)))
+        except ValueError:
+            report["refused"] += 1
+            continue
+        changed = replace_item_chunks(conn, item_id, chunks)
+        report["stale" if stale else "written" if changed else "unchanged"] += 1
+    return report
 
 
 def _checkpoint_every() -> int:
@@ -119,6 +217,9 @@ class TwoTierIndexStats:
     # Nonzero on an incremental build means the corpus had reprocessed episodes whose old
     # content-keyed rows were still being served by search.
     stale_rows_pruned: int = 0
+    # The rows build only: ``embeddings`` rows deleted because a re-indexed item no longer has
+    # their object (a dropped chunk or bullet).
+    stale_vectors_deleted: int = 0
 
 
 def _dedupe_rows_by_id(tier: str, buf: List) -> None:
@@ -379,22 +480,31 @@ def _append_storyline_rows(
         logger.debug("storylines unchanged (%d row(s)) — skipping embed", len(rows))
         return 0, ids
 
-    for doc_id, text, meta in rows:
-        aux_buf.append(
-            AuxDocument(
-                id=doc_id,
-                text=text,
-                show_id="",
-                episode_id="",
-                doc_type=str(meta["doc_type"]),
-                publish_date=None,
-                source_id=meta.get("source_id"),
-                embedding=_embed(text, model_id, allow_download=allow_download),
-            )
+    aux_buf.extend(
+        storyline_documents(
+            rows, lambda _doc_id, text, _meta: _embed(text, model_id, allow_download=allow_download)
         )
+    )
     if rows:
         logger.info("indexed %d storyline row(s)", len(rows))
     return len(rows), ids
+
+
+def storyline_documents(rows: List[Tuple[str, str, dict]], vector: "Vector") -> List[AuxDocument]:
+    """The storyline rows as aux documents: one corpus-wide row each, no ``episode_id``."""
+    return [
+        AuxDocument(
+            id=doc_id,
+            text=text,
+            show_id="",
+            episode_id="",
+            doc_type=str(meta["doc_type"]),
+            publish_date=None,
+            source_id=meta.get("source_id"),
+            embedding=vector(doc_id, text, meta),
+        )
+        for doc_id, text, meta in rows
+    ]
 
 
 def _record_emitted_ids(
@@ -565,6 +675,183 @@ class _ProgressCheckpointer:
         return pruned
 
 
+#: An index row's vector: ``(doc_id, text, meta)`` -> its embedding.
+Vector = Callable[[str, str, dict], List[float]]
+
+
+def _episode_documents(
+    rows: List[Tuple[str, str, dict]],
+    vector: Vector,
+    grounding_text: Dict[str, str],
+    grounding: Dict[str, Tuple[float, Optional[float]]],
+    index_metadata: Dict[str, dict],
+) -> Tuple[List[SegmentDocument], List[InsightDocument], List[AuxDocument], int]:
+    """One episode's rows as the three tiers' documents, each insight linked to the segment that
+    holds its grounding quote; returns them and how many insights were linked. The file build and
+    the rows build both make their documents here, so only where the rows and vectors come from
+    differs between them."""
+    seg_docs: List[SegmentDocument] = []
+    ins_docs: List[InsightDocument] = []
+    aux_docs: List[AuxDocument] = []
+    node_id_by_insight: Dict[str, Optional[str]] = {}
+    for doc_id, text, meta in rows:
+        # Strip the embedded chunk ``text``: the offset verifier reads only char_start/
+        # char_end/doc_type/episode_id, and keeping ``text`` would re-duplicate the whole
+        # transcript corpus into the sidecar JSON (the index-bloat class #1010 just fixed).
+        index_metadata[doc_id] = {k: v for k, v in meta.items() if k != "text"}
+        doc_type = meta.get("doc_type")
+        if doc_type == "insight":
+            ins_docs.append(
+                InsightDocument(
+                    id=doc_id,
+                    text=text,
+                    show_id=meta.get("feed_id") or "",
+                    episode_id=meta.get("episode_id") or "",
+                    entity_type="insight",
+                    confidence=_grounding_confidence(meta),
+                    derived=bool(meta.get("grounded")),
+                    publish_date=meta.get("publish_date"),
+                    source_id=meta.get("source_id"),
+                    insight_type=meta.get("insight_type"),
+                    embedding=vector(doc_id, text, meta),
+                )
+            )
+            node_id_by_insight[doc_id] = meta.get("source_id")
+        elif doc_type == "transcript":
+            seg_docs.append(
+                SegmentDocument(
+                    id=doc_id,
+                    text=text,
+                    show_id=meta.get("feed_id") or "",
+                    episode_id=meta.get("episode_id") or "",
+                    start_time=float(meta.get("timestamp_start_ms") or 0.0) / 1000.0,
+                    end_time=float(meta.get("timestamp_end_ms") or 0.0) / 1000.0,
+                    publish_date=meta.get("publish_date"),
+                    # S2.9: routes this chunk to `segments` or the vector-less
+                    # `segments_nonen` tier, which drops the embedding.
+                    language=meta.get("language"),
+                    embedding=vector(doc_id, text, meta),
+                )
+            )
+        elif doc_type in _AUX_DOC_TYPES:
+            aux_docs.append(
+                AuxDocument(
+                    id=doc_id,
+                    text=text,
+                    show_id=meta.get("feed_id") or "",
+                    episode_id=meta.get("episode_id") or "",
+                    doc_type=doc_type,
+                    publish_date=meta.get("publish_date"),
+                    source_id=meta.get("source_id"),
+                    embedding=vector(doc_id, text, meta),
+                )
+            )
+
+    # Text-containment linking (verbatim grounding quotes) is the primary path —
+    # it needs no segment timestamps, which the corpus often lacks. Fall back to
+    # timestamp overlap for any insight whose quote text isn't found verbatim.
+    text_quotes = [
+        (ins.id, grounding_text[node_id])
+        for ins in ins_docs
+        if (node_id := node_id_by_insight.get(ins.id)) in grounding_text
+    ]
+    mapping = link_insights_to_segments_by_text(seg_docs, text_quotes)
+    time_quotes = [
+        (ins.id, *grounding[node_id])
+        for ins in ins_docs
+        if ins.id not in mapping and (node_id := node_id_by_insight.get(ins.id)) in grounding
+    ]
+    mapping.update(link_insights_to_segments(seg_docs, time_quotes))
+    for ins in ins_docs:
+        if ins.id in mapping:
+            ins.source_segment_id = mapping[ins.id]
+    return seg_docs, ins_docs, aux_docs, len(mapping)
+
+
+class _TierWriter:
+    """A build's cross-episode upsert buffers and the backend they flush into.
+
+    Docs accumulate per tier and flush in one transaction once a buffer reaches ``batch`` (and
+    once more at the end), so transaction count scales with total_rows/batch, not with document
+    count. On a full/stale reindex the first flush of a tier ``overwrite``-replaces its table
+    (MVCC clear-in-place, no rmtree — #1206); later flushes upsert into it, recording the ids
+    each re-indexed episode emitted for the end-of-build prune (#1969).
+
+    The backend is opened lazily, sized from the first vector (or ``embed_dim``), so a
+    non-MiniLM model can't silently mismatch the schema and an empty corpus creates no index.
+    """
+
+    _CALLS = {
+        "segment": ("replace_segments", "upsert_segments"),
+        "insight": ("replace_insights", "upsert_insights"),
+        "aux": ("replace_auxes", "upsert_auxes"),
+    }
+
+    def __init__(
+        self,
+        lance_path: str | Path,
+        *,
+        embed_dim: Optional[int],
+        clear_requested: bool,
+        batch: int,
+        reindexed_episode_ids: set,
+        emitted_ids: Dict[str, Dict[str, set]],
+    ) -> None:
+        self.lance_path = str(lance_path)
+        self.embed_dim = embed_dim
+        self.clear_requested = clear_requested
+        self.batch = max(1, int(batch))
+        self.reindexed_episode_ids = reindexed_episode_ids
+        self.emitted_ids = emitted_ids
+        self.backend: Optional[LanceDBBackend] = None
+        self.overwritten_tiers: set[str] = set()
+        self.buffers: Dict[str, List[Any]] = {tier: [] for tier in self._CALLS}
+
+    def _ensure_backend(self, buf: List[Any]) -> LanceDBBackend:
+        if self.backend is None:
+            # A non-English segment carries no vector (the router drops it), so the size is the
+            # first row's that has one, in any buffer: a segment flush of non-English rows only
+            # would otherwise size every tier 0.
+            rows = [*buf, *(r for b in self.buffers.values() for r in b)]
+            vec_len = next((len(r.embedding) for r in rows if r.embedding), 0)
+            self.backend = LanceDBBackend(self.lance_path, embed_dim=self.embed_dim or vec_len)
+        return self.backend
+
+    def open_existing(self) -> Optional[LanceDBBackend]:
+        """The backend of the index already at ``lance_path``, sized as it was built, for a
+        build that deletes rows without writing any; ``None`` when there is no index."""
+        if self.backend is None and Path(self.lance_path).exists():
+            meta = LanceDBBackend(self.lance_path).read_index_meta() or {}
+            dim = self.embed_dim or meta.get("embed_dim")
+            if dim:
+                self.backend = LanceDBBackend(self.lance_path, embed_dim=int(dim))
+        return self.backend
+
+    def flush(self, tier: str) -> None:
+        buf = self.buffers[tier]
+        if not buf:
+            return
+        _dedupe_rows_by_id(tier, buf)
+        backend = self._ensure_backend(buf)
+        replace, upsert = self._CALLS[tier]
+        if self.clear_requested and tier not in self.overwritten_tiers:
+            getattr(backend, replace)(buf)
+            self.overwritten_tiers.add(tier)
+        else:
+            getattr(backend, upsert)(buf)
+            _record_emitted_ids(tier, buf, self.reindexed_episode_ids, self.emitted_ids)
+        buf.clear()
+
+    def flush_all(self) -> None:
+        for tier in self._CALLS:
+            self.flush(tier)
+
+    def add(self, tier: str, docs: List[Any]) -> None:
+        self.buffers[tier].extend(docs)
+        if len(self.buffers[tier]) >= self.batch:
+            self.flush(tier)
+
+
 def _servable_docs(
     meta_paths: Iterable[Path], stored_fps: Dict[str, str], served: set, withheld: set
 ) -> Iterator[Tuple[Path, dict]]:
@@ -598,15 +885,6 @@ def _servable_docs(
                 k for k in stored_fps if k == episode_id or k.endswith("\x1f" + episode_id)
             ]:
                 stored_fps.pop(key, None)
-
-
-def _existing_backend(lance_path: Path, embed_dim: Optional[int]) -> Optional[LanceDBBackend]:
-    """The backend of the index already at ``lance_path``, sized as it was built, for a build
-    that deletes rows without writing any; ``None`` when there is no index."""
-    if not lance_path.exists():
-        return None
-    dim = embed_dim or (LanceDBBackend(str(lance_path)).read_index_meta() or {}).get("embed_dim")
-    return LanceDBBackend(str(lance_path), embed_dim=int(dim)) if dim else None
 
 
 def _prune_withheld(backend: Any, served: set, withheld: set, clear_requested: bool) -> int:
@@ -658,12 +936,10 @@ def build_two_tier_index(
     # that existed but gets no rows this build is MVCC-emptied at the end (see the helpers).
     clear_reason, pre_existing_tiers = _plan_reindex_clear(Path(lance_path), drop_existing)
     clear_requested = bool(clear_reason)
-    overwritten_tiers: set[str] = set()
     if clear_requested:
         logger.info("%s: MVCC-clear (no rmtree) of LanceDB index at %s", clear_reason, lance_path)
 
     stats = TwoTierIndexStats()
-    backend: Optional[LanceDBBackend] = None
 
     # D8: load prior per-episode fingerprints so an incremental build can skip re-embedding
     # UNCHANGED episodes. A full/stale reindex (clear_requested) ignores them, rebuilds every
@@ -672,23 +948,7 @@ def build_two_tier_index(
     stored_fps: Dict[str, str] = {} if clear_requested else _load_episode_fingerprints(lance_path)
     result_fps: Dict[str, str] = {}
 
-    def _ensure_backend(vec_len: int) -> LanceDBBackend:
-        # Lazy: size the schema from the model's real dim (or an explicit override) on
-        # the first embedded doc, so a non-MiniLM model can't silently mismatch — and an
-        # empty corpus creates no index at all.
-        nonlocal backend
-        if backend is None:
-            backend = LanceDBBackend(str(lance_path), embed_dim=embed_dim or vec_len)
-        return backend
-
-    # Cross-episode upsert buffers: docs accumulate here and flush in one transaction
-    # per tier once a buffer reaches ``upsert_batch_size`` (and once more at the end),
-    # so transaction count scales with total_rows/batch, not with document count.
     reindexed_episode_ids: set = set()
-    seg_buf: List[SegmentDocument] = []
-    ins_buf: List[InsightDocument] = []
-    aux_buf: List[AuxDocument] = []
-    batch = max(1, int(upsert_batch_size))
     # FAISS retirement (#1010) dropped the ``search/metadata.json`` sidecar (doc_id -> chunk
     # meta incl. char_start/char_end) that the GIL chunk-offset verifier and ``make
     # verify-gil-offsets-after-acceptance`` still read. Re-emit it from the same row meta we
@@ -699,53 +959,25 @@ def build_two_tier_index(
     # Only re-indexed episodes are tracked, so this stays small (a nightly touches a handful);
     # a full reindex records nothing because ``replace`` already clears the table.
     emitted_ids: Dict[str, Dict[str, set]] = {"segment": {}, "insight": {}, "aux": {}}
+    writer = _TierWriter(
+        lance_path,
+        embed_dim=embed_dim,
+        clear_requested=clear_requested,
+        batch=upsert_batch_size,
+        reindexed_episode_ids=reindexed_episode_ids,
+        emitted_ids=emitted_ids,
+    )
 
-    def _flush_tier(tier: str, buf: List, replace: Callable, upsert: Callable) -> None:
-        # On a full/stale reindex the first flush of a tier ``overwrite``-replaces its table
-        # (MVCC clear-in-place, no rmtree — #1206); later flushes upsert into it as usual.
-        if not buf:
-            return
-        _dedupe_rows_by_id(tier, buf)
-        be = _ensure_backend(len(buf[0].embedding))
-        if clear_requested and tier not in overwritten_tiers:
-            replace(be, buf)
-            overwritten_tiers.add(tier)
-        else:
-            upsert(be, buf)
-            _record_emitted_ids(tier, buf, reindexed_episode_ids, emitted_ids)
-        buf.clear()
-
-    def _flush_segments() -> None:
-        _flush_tier(
-            "segment",
-            seg_buf,
-            lambda be, r: be.replace_segments(r),
-            lambda be, r: be.upsert_segments(r),
-        )
-
-    def _flush_insights() -> None:
-        _flush_tier(
-            "insight",
-            ins_buf,
-            lambda be, r: be.replace_insights(r),
-            lambda be, r: be.upsert_insights(r),
-        )
-
-    def _flush_auxes() -> None:
-        _flush_tier(
-            "aux",
-            aux_buf,
-            lambda be, r: be.replace_auxes(r),
-            lambda be, r: be.upsert_auxes(r),
-        )
+    def _vector(_doc_id: str, text: str, _meta: dict) -> List[float]:
+        return _embed(text, model_id, allow_download=allow_download)
 
     # Saves progress every N re-embedded episodes on an incremental full walk (see the class).
     checkpointer = _ProgressCheckpointer(
         enabled=not clear_requested and limit_episodes is None,
         every=_checkpoint_every(),
-        flushes=(_flush_segments, _flush_insights, _flush_auxes),
+        flushes=(writer.flush_all,),
         prune=lambda: _prune_superseded_rows(
-            backend, emitted_ids, reindexed_episode_ids, clear_requested
+            writer.backend, emitted_ids, reindexed_episode_ids, clear_requested
         ),
         reindexed_episode_ids=reindexed_episode_ids,
         emitted_ids=emitted_ids,
@@ -754,7 +986,10 @@ def build_two_tier_index(
 
     served_ids: set = set()
     withheld_ids: set = set()
-    servable = _servable_docs(discover_metadata_files(out), stored_fps, served_ids, withheld_ids)
+    # Every item: an unusable one is withheld, its rows withdrawn (``_servable_docs``).
+    servable = _servable_docs(
+        discover_metadata_files(out, include_unserved=True), stored_fps, served_ids, withheld_ids
+    )
     for meta_path, doc in servable:
         if limit_episodes is not None and stats.episodes >= limit_episodes:
             break
@@ -769,6 +1004,9 @@ def build_two_tier_index(
             overlap_tokens=overlap_tokens,
             metadata_relative_path=meta_rel,
         )
+        # r-search: its chunks as search_chunks rows, an unchanged episode's too (a no-op when the
+        # stored rows match), before the skip below.
+        _sync_search_chunks(episode_root, meta_path, doc, rows)
         # D8: skip re-embedding an UNCHANGED episode. ``_collect_docs_for_episode`` above is cheap;
         # ``_embed`` below is the O(N) cost. If the episode's content fingerprint matches the last
         # build, its rows are already embedded+upserted (merge on id) — skip embed+upsert.
@@ -790,105 +1028,23 @@ def build_two_tier_index(
         # Collect this episode's docs first, then link insights to the segment that
         # contains their grounding quote, then upsert — so linked_insight_ids /
         # source_segment_id are populated (the compound-result path needs them).
-        seg_docs: List[SegmentDocument] = []
-        ins_docs: List[InsightDocument] = []
-        aux_docs: List[AuxDocument] = []
-        node_id_by_insight: Dict[str, Optional[str]] = {}
-        for doc_id, text, meta in rows:
-            # Strip the embedded chunk ``text``: the offset verifier reads only char_start/
-            # char_end/doc_type/episode_id, and keeping ``text`` would re-duplicate the whole
-            # transcript corpus into the sidecar JSON (the index-bloat class #1010 just fixed).
-            index_metadata[doc_id] = {k: v for k, v in meta.items() if k != "text"}
-            doc_type = meta.get("doc_type")
-            if doc_type == "insight":
-                ins_docs.append(
-                    InsightDocument(
-                        id=doc_id,
-                        text=text,
-                        show_id=meta.get("feed_id") or "",
-                        episode_id=meta.get("episode_id") or "",
-                        entity_type="insight",
-                        confidence=_grounding_confidence(meta),
-                        derived=bool(meta.get("grounded")),
-                        publish_date=meta.get("publish_date"),
-                        source_id=meta.get("source_id"),
-                        insight_type=meta.get("insight_type"),
-                        embedding=_embed(text, model_id, allow_download=allow_download),
-                    )
-                )
-                node_id_by_insight[doc_id] = meta.get("source_id")
-            elif doc_type == "transcript":
-                seg_docs.append(
-                    SegmentDocument(
-                        id=doc_id,
-                        text=text,
-                        show_id=meta.get("feed_id") or "",
-                        episode_id=meta.get("episode_id") or "",
-                        start_time=float(meta.get("timestamp_start_ms") or 0.0) / 1000.0,
-                        end_time=float(meta.get("timestamp_end_ms") or 0.0) / 1000.0,
-                        publish_date=meta.get("publish_date"),
-                        # S2.9: routes this chunk to `segments` or the vector-less
-                        # `segments_nonen` tier. The embedding is still computed — it is simply
-                        # dropped by the router for a non-English row, which keeps the embed
-                        # path free of a language branch.
-                        language=meta.get("language"),
-                        embedding=_embed(text, model_id, allow_download=allow_download),
-                    )
-                )
-            elif doc_type in _AUX_DOC_TYPES:
-                aux_docs.append(
-                    AuxDocument(
-                        id=doc_id,
-                        text=text,
-                        show_id=meta.get("feed_id") or "",
-                        episode_id=meta.get("episode_id") or "",
-                        doc_type=doc_type,
-                        publish_date=meta.get("publish_date"),
-                        source_id=meta.get("source_id"),
-                        embedding=_embed(text, model_id, allow_download=allow_download),
-                    )
-                )
-
         grounding_text, grounding = _stage_hooks.insight_grounding(episode_root, meta_path, doc)
-        # Text-containment linking (verbatim grounding quotes) is the primary path —
-        # it needs no segment timestamps, which the corpus often lacks. Fall back to
-        # timestamp overlap for any insight whose quote text isn't found verbatim.
-        text_quotes = [
-            (ins.id, grounding_text[node_id])
-            for ins in ins_docs
-            if (node_id := node_id_by_insight.get(ins.id)) in grounding_text
-        ]
-        mapping = link_insights_to_segments_by_text(seg_docs, text_quotes)
-        time_quotes = [
-            (ins.id, *grounding[node_id])
-            for ins in ins_docs
-            if ins.id not in mapping and (node_id := node_id_by_insight.get(ins.id)) in grounding
-        ]
-        mapping.update(link_insights_to_segments(seg_docs, time_quotes))
-        for ins in ins_docs:
-            if ins.id in mapping:
-                ins.source_segment_id = mapping[ins.id]
-        stats.linked += len(mapping)
-
-        # Accumulate into cross-episode buffers; flush a tier in one transaction once it
-        # reaches the batch size. Counts reflect rows buffered (all get flushed below).
-        seg_buf.extend(seg_docs)
+        seg_docs, ins_docs, aux_docs, linked = _episode_documents(
+            rows, _vector, grounding_text, grounding, index_metadata
+        )
+        stats.linked += linked
+        # Counts reflect rows buffered (all get flushed below).
+        writer.add("segment", seg_docs)
         stats.segments += len(seg_docs)
-        ins_buf.extend(ins_docs)
+        writer.add("insight", ins_docs)
         stats.insights += len(ins_docs)
-        aux_buf.extend(aux_docs)
+        writer.add("aux", aux_docs)
         stats.aux += len(aux_docs)
-        if len(seg_buf) >= batch:
-            _flush_segments()
-        if len(ins_buf) >= batch:
-            _flush_insights()
-        if len(aux_buf) >= batch:
-            _flush_auxes()
         stats.stale_rows_pruned += checkpointer.tick(stats.episodes)
 
     storyline_added, storyline_ids = _append_storyline_rows(
         out,
-        aux_buf,
+        writer.buffers["aux"],
         index_metadata,
         model_id,
         allow_download=allow_download,
@@ -899,18 +1055,17 @@ def build_two_tier_index(
     stats.aux += storyline_added
 
     # Final flush of any partial buffers.
-    _flush_segments()
-    _flush_insights()
-    _flush_auxes()
+    writer.flush_all()
 
+    backend = writer.backend
     stats.stale_rows_pruned += _prune_superseded_rows(
         backend, emitted_ids, reindexed_episode_ids, clear_requested
     )
     stats.stale_rows_pruned += _prune_orphaned_storylines(backend, storyline_ids, clear_requested)
     if backend is None and not clear_requested and withheld_ids - served_ids:
         # A build whose only change is a withdrawal flushed nothing, so no backend is open; without
-        # one the withheld episode's rows stayed searchable while the catalog hid it.
-        backend = _existing_backend(Path(lance_path), embed_dim)
+        # one the withheld episode's rows stayed searchable while the catalog hid it (#2677).
+        backend = writer.open_existing()
     stats.stale_rows_pruned += _prune_withheld(backend, served_ids, withheld_ids, clear_requested)
 
     _finalize_index_build(
@@ -918,11 +1073,15 @@ def build_two_tier_index(
         lance_path,
         clear_requested=clear_requested,
         pre_existing_tiers=pre_existing_tiers,
-        overwritten_tiers=overwritten_tiers,
+        overwritten_tiers=writer.overwritten_tiers,
         index_metadata=index_metadata,
         model_id=model_id,
     )
-    _build_news_rows(backend, lance_path, out, model_id, allow_download)
+    from podcast_scraper.search.news_index import news_rows, news_topic_rows
+
+    _build_news_rows(
+        backend, lance_path, news_rows(out), news_topic_rows(out), model_id, allow_download
+    )
     # D8: persist fingerprints on success so the NEXT incremental build can skip unchanged episodes.
     # A mid-build failure returns/raises before here, leaving the old sidecar → next build re-embeds
     # (safe). Skipped on a limited walk (a partial episode set would drop fingerprints for un-walked
@@ -935,28 +1094,25 @@ def build_two_tier_index(
 def _build_news_rows(
     backend: Optional[LanceDBBackend],
     lance_path: str | Path,
-    corpus: Path,
+    news: List[Dict[str, Any]],
+    topics: List[Dict[str, Any]],
     model_id: str,
     allow_download: bool,
 ) -> None:
-    """News rows (RFC-134 §9): their own table, rebuilt whole, outside the podcast tiers. A
-    news-only corpus (no podcast index) gets the index directory and its model metadata here, so
-    its news is searchable; a corpus with neither still creates no index at all."""
-    from podcast_scraper.search.news_index import (
-        build_news_aux_table,
-        build_news_table,
-        news_rows,
-        news_topic_rows,
-    )
+    """News rows (RFC-134 §9): their own table, rebuilt whole, outside the podcast tiers, from
+    ``news`` and ``topics`` (``news_index.news_rows`` and ``news_topic_rows``, or both from the
+    corpus rows). A news-only corpus (no podcast index) gets the index directory and its model
+    metadata here, so its news is searchable; a corpus with neither still creates no index."""
+    from podcast_scraper.search.news_index import build_news_aux_table, build_news_table
 
     if backend is None:
-        if not news_rows(corpus) and not news_topic_rows(corpus):
+        if not news and not topics:
             return
         Path(lance_path).mkdir(parents=True, exist_ok=True)
         LanceDBBackend(str(lance_path)).write_index_meta(model_id)
-    n_news = build_news_table(Path(lance_path), corpus, model_id, allow_download=allow_download)
+    n_news = build_news_table(Path(lance_path), news, model_id, allow_download=allow_download)
     n_topics = build_news_aux_table(
-        Path(lance_path), corpus, model_id, allow_download=allow_download
+        Path(lance_path), topics, model_id, allow_download=allow_download
     )
     if n_news or n_topics:
         logger.info("news: %d paragraph rows, %d topic rows indexed", n_news, n_topics)
@@ -987,11 +1143,10 @@ def _finalize_index_build(
     # across full AND incremental reindexes.
     backend.compact()
     # Re-emit the FAISS-era ``metadata.json`` sidecar (doc_id -> meta) next to the index; the GIL
-    # chunk-offset verifier reads char_start/char_end from it.
-    (Path(lance_path).parent / "metadata.json").write_text(
-        json.dumps(index_metadata, ensure_ascii=False, sort_keys=True),
-        encoding="utf-8",
-    )
+    # chunk-offset verifier reads char_start/char_end from it. Streamed: as one str it was 606 M
+    # chars and held 2.3 GB on g66, plus its UTF-8 copy (database's review R13).
+    with (Path(lance_path).parent / "metadata.json").open("w", encoding="utf-8") as sidecar:
+        json.dump(index_metadata, sidecar, ensure_ascii=False, sort_keys=True)
     # The serving path's interest index, so no request ever parses metadata.json (500 MB on prod).
     write_interest_index(Path(lance_path).parent, build_interest_index(index_metadata))
     # D2: LanceDB upserts write into per-table SUBDIRS and don't bump the top-level index dir

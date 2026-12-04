@@ -243,6 +243,20 @@ def test_the_listing_filters_by_url_and_lists_every_article_newest_first(feed: N
     assert rss.TRANSPORT.max_items is not None and rss.TRANSPORT.max_items(src) == 2
 
 
+def test_after_a_cursor_every_item_is_listed_oldest_first(feed: None) -> None:
+    """Next-cycle item 24 (2026-11-23: 7 of 20 feeds published more a day than their caps): the
+    cursor moved to the newest item listed, so the ones over the cap were never taken. Now the
+    feed lists every item after the cursor, oldest first, each with its own cursor value; the run
+    takes its cap from the front and moves the cursor only past what wrote."""
+    src = _Source()
+    src.news = NewsSourceSpec(max_items=2, include_url_pattern="/articles/")
+    listed, cursor = rss.list_items(src, "2026-11-17T05:00:00Z")
+    assert [i.metadata["title"] for i in listed] == ["D", "C paper", "A", "E"]
+    cursors = [i.cursor or "" for i in listed]
+    assert cursors == sorted(cursors) and cursor == "2026-11-17T10:00:00Z"
+    assert rss.list_items(src, cursor) == ([], cursor)
+
+
 def test_a_feeds_spec_entry_carries_its_news_settings() -> None:
     doc = FeedsSpecDocument.model_validate(
         {

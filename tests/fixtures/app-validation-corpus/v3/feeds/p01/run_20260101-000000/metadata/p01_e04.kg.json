@@ -1,204 +1,208 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-de59d003651d9e5d",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-de59d003651d9e5d",
-      "to": "topic:systems-thinking",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-de59d003651d9e5d",
-      "to": "topic:enduro-racing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:correlated-bets",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:crash-causation-patterns",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:error-propagation",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:financial-risk-analogy",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:performance-through-design",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:preemptive-risk-naming",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:race-line-strategy",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:systemic-failure",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:trail-run-as-a-system",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-de59d003651d9e5d",
-      "to": "person:maya",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-de59d003651d9e5d",
-      "to": "person:sophie-laurent",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-de59d003651d9e5d",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2024-12-17T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p01_e04.txt"
+    "extracted_at": "2024-12-17T00:00:00",
+    "document_ref": "transcripts/p01_e04.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-de59d003651d9e5d",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p01",
-        "publish_date": "2024-12-17T00:00:00",
-        "title": "The Risk You Didn't Name"
-      },
-      "type": "Episode"
+        "title": "The Risk You Didn't Name",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p01",
+        "feed_id": "p01",
+        "published_at": "2024-12-17T00:00:00"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
+      "type": "Topic",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:enduro-racing",
+      "type": "Topic",
       "properties": {
         "label": "enduro racing",
         "slug": "enduro-racing"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:correlated-bets",
+      "id": "topic:bet-correlated",
+      "type": "Topic",
       "properties": {
         "label": "correlated bets",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "correlated-bets"
+      }
     },
     {
-      "id": "topic:crash-causation-patterns",
+      "id": "topic:causation-crash-pattern",
+      "type": "Topic",
       "properties": {
         "label": "crash causation patterns",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "crash-causation-patterns"
+      }
     },
     {
       "id": "topic:error-propagation",
+      "type": "Topic",
       "properties": {
         "label": "error propagation",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "error-propagation"
+      }
     },
     {
-      "id": "topic:financial-risk-analogy",
+      "id": "topic:analogy-financial-risk",
+      "type": "Topic",
       "properties": {
         "label": "financial risk analogy",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "financial-risk-analogy"
+      }
     },
     {
-      "id": "topic:performance-through-design",
+      "id": "topic:design-performance-through",
+      "type": "Topic",
       "properties": {
         "label": "performance through design",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "performance-through-design"
+      }
     },
     {
-      "id": "topic:preemptive-risk-naming",
+      "id": "topic:naming-preemptive-risk",
+      "type": "Topic",
       "properties": {
         "label": "preemptive risk naming",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "preemptive-risk-naming"
+      }
     },
     {
-      "id": "topic:race-line-strategy",
+      "id": "topic:line-race-strategy",
+      "type": "Topic",
       "properties": {
         "label": "race line strategy",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "race-line-strategy"
+      }
     },
     {
-      "id": "topic:systemic-failure",
+      "id": "topic:failure-systemic",
+      "type": "Topic",
       "properties": {
         "label": "systemic failure",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "systemic-failure"
+      }
     },
     {
-      "id": "topic:trail-run-as-a-system",
+      "id": "topic:as-run-system-trail",
+      "type": "Topic",
       "properties": {
         "label": "trail run as a system",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "trail-run-as-a-system"
+      }
     },
     {
       "id": "person:maya",
+      "type": "Person",
       "properties": {
         "name": "Maya",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:sophie-laurent",
+      "type": "Person",
       "properties": {
         "name": "Sophie Laurent",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:enduro-racing",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:bet-correlated",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:causation-crash-pattern",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:error-propagation",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:analogy-financial-risk",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:design-performance-through",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:naming-preemptive-risk",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:line-race-strategy",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:failure-systemic",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:as-run-system-trail",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:maya",
+      "to": "episode:ep-de59d003651d9e5d"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:sophie-laurent",
+      "to": "episode:ep-de59d003651d9e5d"
+    }
+  ],
+  "item_id": "ep-de59d003651d9e5d",
+  "content_type": "podcast_episode"
 }

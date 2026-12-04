@@ -25,6 +25,18 @@ export type CorpusFeedItem = {
   description?: string | null
   /** Feed language as a normalized primary subtag ('en'), or null when unknown (#2176). */
   language?: string | null
+  /** The show's Podcasting 2.0 tags (RFC-136); null when none are stored. */
+  podcast_ns?: { elements: PodcastNsElement[]; fields: Record<string, unknown> } | null
+  /** RFC-136: per item tag, how many of the show's episodes carry it. */
+  podcast_ns_episode_tags?: Record<string, number>
+}
+
+/** One ``podcast:`` element as the feed gave it (RFC-136). */
+export type PodcastNsElement = {
+  tag: string
+  attrs: Record<string, string>
+  text: string | null
+  children: PodcastNsElement[]
 }
 
 export type CorpusFeedsResponse = {
@@ -52,6 +64,7 @@ export type CorpusEpisodeListItem = {
   episode_id: string | null
   episode_title: string
   publish_date: string | null
+  published_at?: string | null
   feed_image_url?: string | null
   episode_image_url?: string | null
   duration_seconds?: number | null
@@ -100,6 +113,7 @@ export type CorpusEpisodeDetailResponse = {
   episode_id: string | null
   episode_title: string
   publish_date: string | null
+  published_at?: string | null
   summary_title: string | null
   summary_bullets: string[]
   summary_text: string | null
@@ -337,6 +351,7 @@ export type CorpusSimilarEpisodeItem = {
   episode_title: string
   metadata_relative_path: string | null
   publish_date: string | null
+  published_at?: string | null
   doc_type: string | null
   snippet: string
   feed_image_url?: string | null
@@ -386,6 +401,7 @@ export async function fetchCorpusSimilarEpisodes(
 export type CorpusResolvedEpisodeArtifact = {
   episode_id: string
   publish_date: string | null
+  published_at?: string | null
   gi_relative_path: string | null
   kg_relative_path: string | null
   bridge_relative_path: string | null
@@ -431,6 +447,7 @@ export type CorpusNodeEpisodeItem = {
   feed_id?: string | null
   feed_title?: string | null
   publish_date?: string | null
+  published_at?: string | null
   metadata_relative_path?: string | null
 }
 

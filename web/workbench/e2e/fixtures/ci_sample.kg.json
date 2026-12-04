@@ -17,7 +17,7 @@
       }
     },
     {
-      "id": "topic:ci-policy",
+      "id": "topic:climate-policy",
       "type": "Topic",
       "properties": {
         "label": "Climate policy",
@@ -37,7 +37,7 @@
     {
       "type": "MENTIONS",
       "from": "episode:ci-fixture",
-      "to": "topic:ci-policy"
+      "to": "topic:climate-policy"
     },
     {
       "type": "MENTIONS",

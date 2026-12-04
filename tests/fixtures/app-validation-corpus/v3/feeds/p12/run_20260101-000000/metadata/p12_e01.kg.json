@@ -1,204 +1,208 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-8dce4ec000757097",
-      "to": "topic:trail-building",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-8dce4ec000757097",
-      "to": "topic:soil-erosion",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-8dce4ec000757097",
-      "to": "topic:land-stewardship",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:construction-trade-offs",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:drainage-design",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:failure-mode-identification",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:land-management",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:machine-vs-hand-built-trails",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:second-order-effects",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:slope-steepness",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:territory-management",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-8dce4ec000757097",
-      "target": "topic:trail-benching",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-8dce4ec000757097",
-      "to": "person:camille-dubois",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-8dce4ec000757097",
-      "to": "person:julien-mercier",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-8dce4ec000757097",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2024-11-01T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p12_e01.txt"
+    "extracted_at": "2024-11-01T00:00:00",
+    "document_ref": "transcripts/p12_e01.txt",
+    "variant": "en"
   },
   "nodes": [
     {
       "id": "episode:ep-8dce4ec000757097",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p12",
-        "publish_date": "2024-11-01T00:00:00",
-        "title": "Construire Des Sentiers Qui Durent"
-      },
-      "type": "Episode"
+        "title": "Construire Des Sentiers Qui Durent",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p12",
+        "feed_id": "p12",
+        "published_at": "2024-11-01T00:00:00"
+      }
     },
     {
-      "id": "topic:trail-building",
+      "id": "topic:building-trail",
+      "type": "Topic",
       "properties": {
         "label": "trail building",
         "slug": "trail-building"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
+      "type": "Topic",
       "properties": {
         "label": "soil erosion",
         "slug": "soil-erosion"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:land-stewardship",
+      "type": "Topic",
       "properties": {
         "label": "land stewardship",
         "slug": "land-stewardship"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:construction-trade-offs",
+      "id": "topic:construction-off-trade",
+      "type": "Topic",
       "properties": {
-        "label": "construction trade offs",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "construction trade-offs",
+        "slug": "construction-trade-offs"
+      }
     },
     {
-      "id": "topic:drainage-design",
+      "id": "topic:design-drainage",
+      "type": "Topic",
       "properties": {
         "label": "drainage design",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "drainage-design"
+      }
     },
     {
-      "id": "topic:failure-mode-identification",
+      "id": "topic:failure-identification-mode",
+      "type": "Topic",
       "properties": {
         "label": "failure mode identification",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "failure-mode-identification"
+      }
     },
     {
       "id": "topic:land-management",
+      "type": "Topic",
       "properties": {
         "label": "land management",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "land-management"
+      }
     },
     {
-      "id": "topic:machine-vs-hand-built-trails",
+      "id": "topic:built-hand-machine-trail-vs",
+      "type": "Topic",
       "properties": {
-        "label": "machine vs hand built trails",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "machine vs hand-built trails",
+        "slug": "machine-vs-hand-built-trails"
+      }
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
+      "type": "Topic",
       "properties": {
-        "label": "second order effects",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "second-order effects",
+        "slug": "second-order-effects"
+      }
     },
     {
       "id": "topic:slope-steepness",
+      "type": "Topic",
       "properties": {
         "label": "slope steepness",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "slope-steepness"
+      }
     },
     {
-      "id": "topic:territory-management",
+      "id": "topic:management-territory",
+      "type": "Topic",
       "properties": {
         "label": "territory management",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "territory-management"
+      }
     },
     {
-      "id": "topic:trail-benching",
+      "id": "topic:benching-trail",
+      "type": "Topic",
       "properties": {
         "label": "trail benching",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "trail-benching"
+      }
     },
     {
       "id": "person:camille-dubois",
+      "type": "Person",
       "properties": {
         "name": "Camille Dubois",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:julien-mercier",
+      "type": "Person",
       "properties": {
         "name": "Julien Mercier",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:building-trail",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:erosion-soil",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:land-stewardship",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:construction-off-trade",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:design-drainage",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:failure-identification-mode",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:land-management",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:built-hand-machine-trail-vs",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:slope-steepness",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-territory",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:benching-trail",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:camille-dubois",
+      "to": "episode:ep-8dce4ec000757097"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:julien-mercier",
+      "to": "episode:ep-8dce4ec000757097"
+    }
+  ],
+  "item_id": "ep-8dce4ec000757097",
+  "content_type": "podcast_episode"
 }

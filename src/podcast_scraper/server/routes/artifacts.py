@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.news_items import is_news_item_file, news_kg_item_id
 from podcast_scraper.search.corpus_scope import episode_artifact_kinds, member_episode_artifacts
 from podcast_scraper.server.corpus_catalog import publish_calendar_date_for_artifact_listing
@@ -88,6 +89,11 @@ def list_artifacts(
 
 
 def _list_artifacts(base: Path) -> ArtifactListResponse:
+    if corpus_served_from_rows():
+        from podcast_scraper.server.rows_artifacts import listing
+
+        listed = sorted(listing(base), key=lambda x: (x.relative_path, x.kind))
+        return ArtifactListResponse(path=str(base), artifacts=listed, hints=[])
     # One walk for every kind, then the membership filter BEFORE any per-file work, so a
     # superseded copy never costs a publish date (2026-10-15: a date for each of 9,531 files).
     found: dict[str, Path] = {}
@@ -133,6 +139,13 @@ def get_artifact(
     anchor = getattr(request.app.state, "output_dir", None)
     base = resolve_corpus_path_param(path, anchor)
     target = _safe_artifact_target(base, artifact_path)
+    if corpus_served_from_rows():
+        from podcast_scraper.server.rows_artifacts import artifact
+
+        data = artifact(base, target.relative_to(base.resolve()).as_posix())
+        if data is None:
+            raise HTTPException(status_code=404, detail="Artifact not found.")
+        return JSONResponse(content=data)
     if not target.is_file():
         raise HTTPException(status_code=404, detail="Artifact not found.")
     # A news item's files are never served here (RFC-134 §10), except the KG of an item served now

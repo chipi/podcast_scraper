@@ -7,7 +7,7 @@
     },
     {
       "from": "insight:show-b-ep1-i0",
-      "to": "topic:show-b-ai-alignment",
+      "to": "topic:ai-alignment",
       "type": "ABOUT"
     },
     {

@@ -7,7 +7,7 @@
     },
     {
       "from": "insight:show-c-ep1-i0",
-      "to": "topic:show-c-alignment-problem",
+      "to": "topic:alignment-problem",
       "type": "ABOUT"
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "from": "insight:show-c-ep1-i1",
-      "to": "topic:show-c-renewable-energy-transition",
+      "to": "topic:energy-renewable-transition",
       "type": "ABOUT"
     },
     {

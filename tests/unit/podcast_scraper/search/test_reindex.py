@@ -12,12 +12,20 @@ from __future__ import annotations
 import signal
 import subprocess
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
+from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, NoCorpusDatabase
 from podcast_scraper.search import reindex
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def _pipeline_rw(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The index is built from rows: the runner refuses a process with no pipeline_rw URL.
+    monkeypatch.setenv(ENV_PIPELINE_RW_URL, "postgresql://u:p@db/corpus")
 
 
 def _fake_cfg():
@@ -35,6 +43,20 @@ def test_arrow_memory_pool_pinned_to_system_on_import() -> None:
 def test_clean_exit_is_success(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(reindex.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0))
     assert reindex.run_index_in_subprocess("/corpus", _fake_cfg()) is True
+
+
+def test_no_pipeline_database_refuses_before_any_subprocess(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A misconfiguration, not a failed build: it raises rather than resolve to False."""
+    monkeypatch.delenv(ENV_PIPELINE_RW_URL)
+
+    def _never(*a: Any, **k: Any) -> Any:
+        raise AssertionError("no subprocess starts without a pipeline_rw URL")
+
+    monkeypatch.setattr(reindex.subprocess, "run", _never)
+    with pytest.raises(NoCorpusDatabase, match=ENV_PIPELINE_RW_URL):
+        reindex.run_index_in_subprocess("/corpus", _fake_cfg())
 
 
 def test_nonzero_exit_is_nonfatal(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -114,3 +136,22 @@ def test_no_delta_omits_the_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(reindex.subprocess, "run", _capture)
     reindex.run_index_in_subprocess("/corpus", _fake_cfg())
     assert "--backbone-changed-file" not in seen["argv"]
+
+
+@pytest.mark.parametrize(
+    ("cfg", "child_ok", "ran"),
+    [
+        ({"vector_search": True}, True, True),
+        ({"vector_search": True}, False, False),
+        ({"vector_search": False}, True, False),
+        ({"vector_search": True, "skip_auto_vector_index": True}, True, False),
+    ],
+)
+def test_maybe_index_corpus_says_whether_a_build_completed(
+    monkeypatch: pytest.MonkeyPatch, cfg: dict, child_ok: bool, ran: bool
+) -> None:
+    # The single-feed finalize fires corpus_indexed only after a completed build.
+    from podcast_scraper.search import indexer
+
+    monkeypatch.setattr(reindex, "run_index_in_subprocess", lambda *a, **k: child_ok)
+    assert indexer.maybe_index_corpus("/corpus", cast(Any, SimpleNamespace(**cfg))) is ran

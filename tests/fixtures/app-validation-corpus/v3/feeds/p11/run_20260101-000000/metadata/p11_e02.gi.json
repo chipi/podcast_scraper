@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:112fadd20ea6ebbf",
-      "to": "topic:risk-management",
+      "from": "insight:8dcbd27a6edd2d10",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
-      "from": "insight:4e84611b8ce46a79",
-      "to": "topic:risk-management",
+      "from": "insight:a03c27828797677c",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
-      "from": "insight:783d55bbd2848410",
-      "to": "topic:risk-management",
+      "from": "insight:bbadc227557afd3b",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-7ccfb108302b3faa",
-      "to": "insight:112fadd20ea6ebbf",
+      "to": "insight:8dcbd27a6edd2d10",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-7ccfb108302b3faa",
-      "to": "insight:4e84611b8ce46a79",
+      "to": "insight:a03c27828797677c",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-7ccfb108302b3faa",
-      "to": "insight:783d55bbd2848410",
+      "to": "insight:bbadc227557afd3b",
       "type": "HAS_INSIGHT"
     },
     {
@@ -37,26 +37,26 @@
     },
     {
       "from": "episode:ep-7ccfb108302b3faa",
-      "to": "topic:risk-management",
+      "to": "topic:erosion-soil",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-7ccfb108302b3faa",
-      "to": "topic:soil-erosion",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:112fadd20ea6ebbf",
+      "from": "insight:8dcbd27a6edd2d10",
       "to": "person:chiara-ricci",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:4e84611b8ce46a79",
+      "from": "insight:a03c27828797677c",
       "to": "person:chiara-ricci",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:783d55bbd2848410",
+      "from": "insight:bbadc227557afd3b",
       "to": "person:chiara-ricci",
       "type": "MENTIONS_PERSON"
     },
@@ -76,17 +76,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:112fadd20ea6ebbf",
+      "from": "insight:8dcbd27a6edd2d10",
       "to": "quote:ec84a95f8db3f90d",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:4e84611b8ce46a79",
+      "from": "insight:a03c27828797677c",
       "to": "quote:f1a2a64d24d5ad6d",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:783d55bbd2848410",
+      "from": "insight:bbadc227557afd3b",
       "to": "quote:5554a3b4f48ad585",
       "type": "SUPPORTED_BY"
     }
@@ -113,21 +113,21 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:4e84611b8ce46a79",
+      "id": "insight:a03c27828797677c",
       "properties": {
         "episode_id": "ep-7ccfb108302b3faa",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:112fadd20ea6ebbf",
+      "id": "insight:8dcbd27a6edd2d10",
       "properties": {
         "episode_id": "ep-7ccfb108302b3faa",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:783d55bbd2848410",
+      "id": "insight:bbadc227557afd3b",
       "properties": {
         "episode_id": "ep-7ccfb108302b3faa",
         "grounded": true,
@@ -181,11 +181,11 @@
         "char_end": 1418,
         "char_start": 1174,
         "episode_id": "ep-7ccfb108302b3faa",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:chiara-ricci",
         "text": "Honestly, risk management in racing isn't about avoiding crashes \u2013 it's about choosing which crashes are survivable. We've seen this in teams that use Shimano. If you ignore it, you end up having to rebuild everything from scratch a year later.",
         "timestamp_end_ms": 92999,
         "timestamp_start_ms": 78871,
-        "transcript_ref": "transcripts/p11_e02.txt",
+        "transcript_ref": "transcripts/p11_e02.adfree.txt",
         "translation": {
           "en_sha256": "890e1874e4307b3599ac295e939e56174cb584a0d7aff269baec38c28e7fcf04",
           "model": "google/translategemma-12b-it",
@@ -205,11 +205,11 @@
         "char_end": 3063,
         "char_start": 2823,
         "episode_id": "ep-7ccfb108302b3faa",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:chiara-ricci",
         "text": "Yes, so \u2013 risk management in racing isn't about avoiding crashes altogether; it's about choosing which crashes are survivable. We've seen this in teams that use RockShox. I've observed this pattern repeating itself in three different teams.",
         "timestamp_end_ms": 205099,
         "timestamp_start_ms": 191630,
-        "transcript_ref": "transcripts/p11_e02.txt",
+        "transcript_ref": "transcripts/p11_e02.adfree.txt",
         "translation": {
           "en_sha256": "890e1874e4307b3599ac295e939e56174cb584a0d7aff269baec38c28e7fcf04",
           "model": "google/translategemma-12b-it",
@@ -229,11 +229,11 @@
         "char_end": 4883,
         "char_start": 4613,
         "episode_id": "ep-7ccfb108302b3faa",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:chiara-ricci",
         "text": "I'm giving you the version that I truly believe in. Risk management in racing isn't about avoiding crashes; it's about choosing which crashes are survivable. We've seen this in teams that use Spoke & Wrench. I've seen this pattern repeat itself in three different teams.",
         "timestamp_end_ms": 298232,
         "timestamp_start_ms": 283316,
-        "transcript_ref": "transcripts/p11_e02.txt",
+        "transcript_ref": "transcripts/p11_e02.adfree.txt",
         "translation": {
           "en_sha256": "890e1874e4307b3599ac295e939e56174cb584a0d7aff269baec38c28e7fcf04",
           "model": "google/translategemma-12b-it",

@@ -11,7 +11,7 @@
     },
     {
       "display_name": "risk management",
-      "id": "topic:risk-management"
+      "id": "topic:management-risk"
     },
     {
       "display_name": "frame",
@@ -19,7 +19,7 @@
     },
     {
       "display_name": "Science & research",
-      "id": "topic:science-research"
+      "id": "topic:research-science"
     }
   ],
   "schema_version": "1"

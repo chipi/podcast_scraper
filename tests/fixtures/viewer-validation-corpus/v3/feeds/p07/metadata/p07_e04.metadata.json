@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "risk management",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:risk-management"
+      "topic_id": "topic:management-risk"
     },
     {
       "in_topic_cluster": true,
@@ -75,12 +75,12 @@
     "title": "The Long View \u2014 Episode 4 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:risk-management",
-    "topic:systems-thinking",
-    "topic:macroeconomics",
+    "topic:management-risk",
+    "topic:system-thinking",
+    "topic:macroeconomic",
     "topic:environment",
     "topic:health",
-    "topic:science-research"
+    "topic:research-science"
   ],
   "summary_bullets": [
     "# The Long View \u2014 Sustainability \u2014 Episode\n## Macro as Risk Management\nHost: Alex Morgan\nGuest: Skanda Amarnath\n#fixture-v3: voice=en-IN host_voice=en-AU\nAlex Morgan: Welcome back to The Long View.",

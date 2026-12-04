@@ -1,56 +1,58 @@
 {
   "edges": [
     {
-      "from": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
-      "to": "topic:public-radio",
+      "from": "topic:public-radio",
+      "to": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
-      "to": "topic:broadcast-format",
+      "from": "topic:broadcast-format",
+      "to": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
-      "to": "topic:journalism",
+      "from": "topic:journalism",
+      "to": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
-      "to": "topic:environment",
+      "from": "topic:environment",
+      "to": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
-      "to": "topic:science-research",
+      "from": "topic:research-science",
+      "to": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "15a1cbea-1449-50ac-bb1c-11784d7421c3",
   "extraction": {
     "extracted_at": "2026-09-23T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p08_e01.txt"
+    "document_ref": "transcripts/p08_e01.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:15a1cbea-1449-50ac-bb1c-11784d7421c3",
       "properties": {
-        "podcast_id": "sha256:c5df4ffdf9a45b0c75fbcf3b416e78ac14f7a8af21d0155471f55502c7c01bcc",
-        "publish_date": "2026-09-23T12:00:00",
-        "title": "Public Hour \u2014 Episode 1"
+        "title": "Public Hour — Episode 1",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256c5df4ffdf9a45b0c75fbcf3b416e78ac14f7a8af21d0155471f55502c7c01bcc",
+        "feed_id": "sha256:c5df4ffdf9a45b0c75fbcf3b416e78ac14f7a8af21d0155471f55502c7c01bcc",
+        "published_at": "2026-09-23T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:public-radio",
@@ -101,7 +103,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"
@@ -109,5 +111,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "15a1cbea-1449-50ac-bb1c-11784d7421c3",
+  "content_type": "podcast_episode"
 }

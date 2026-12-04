@@ -32,6 +32,7 @@ from typing import Any
 
 import pytest
 
+from podcast_scraper.graph_id_utils import topic_node_id
 from podcast_scraper.kg.filters import is_filler_topic
 
 #: NOT marked ``e2e``, deliberately. PR CI runs ``pytest tests/e2e/ -m "e2e and critical_path"``,
@@ -55,12 +56,11 @@ _EXPECTED_DISTINCT_TOPICS = 51
 #: The filler the regex used to promote to Topic nodes. The corpus no longer contains ANY of
 #: these — that is the fix, not a regression — so they are now what we inject to prove the guard
 #: still runs (see ``enriched_with_filler``) and what we assert never appears in the shipped
-#: fixture (see ``test_the_fixture_carries_no_filler_at_source``).
+#: fixture (see ``test_the_fixture_carries_no_filler_at_source``). Minted from their labels
+#: (CADR-003), as the extractor would mint them now.
 _EXPECTED_FILLER = {
-    "topic:welcome-back-to",
-    "topic:great-to-be-back",
-    "topic:excited-for-this-one",
-    "topic:without-the",
+    topic_node_id(label)
+    for label in ("welcome back to", "great to be back", "excited for this one", "without the")
 }
 
 

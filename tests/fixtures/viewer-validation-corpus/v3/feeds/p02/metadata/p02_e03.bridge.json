@@ -3,7 +3,7 @@
   "identities": [
     {
       "display_name": "security design",
-      "id": "topic:security-design"
+      "id": "topic:design-security"
     },
     {
       "display_name": "reliability",
@@ -15,7 +15,7 @@
     },
     {
       "display_name": "risk management",
-      "id": "topic:risk-management"
+      "id": "topic:management-risk"
     },
     {
       "display_name": "technology",
@@ -23,7 +23,7 @@
     },
     {
       "display_name": "Business & markets",
-      "id": "topic:business-markets"
+      "id": "topic:business-market"
     }
   ],
   "schema_version": "1"

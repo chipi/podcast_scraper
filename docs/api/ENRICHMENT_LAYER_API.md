@@ -205,6 +205,7 @@ python -m podcast_scraper.cli enrich \
   [--opt-in <id,id>]                                    # for requires_opt_in enrichers \
   [--with-ml]                                           # wire ML enrichers from provider blocks \
   [--corpus-only] \
+  [--dry-run]                                           # staleness only: no enricher runs, nothing written \
   [--re-enable topic_consensus --re-enable-reason "transient HF outage"] \
   [--config viewer_operator.yaml] \
   [--log-level INFO]

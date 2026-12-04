@@ -266,6 +266,7 @@ nav:
       - ADR-181 A content type's own fields: adr/ADR-181-a-content-types-own-fields.md
       - ADR-182 Extension-owned configuration: adr/ADR-182-extension-owned-configuration.md
       - ADR-183 The graph API: adr/ADR-183-the-graph-api.md
+      - ADR-184 The corpus schema and its histories: adr/ADR-184-the-corpus-schema-and-its-histories.md
       - ADR Template: adr/ADR_TEMPLATE.md
   - RFCs:
       - rfc/index.md
@@ -355,6 +356,8 @@ nav:
       - RFC-124 Multilingual Transcription and Translation: rfc/RFC-124-multilingual-transcription-and-translation.md
       - RFC-130 An Episode in Another Language than Its Show: rfc/RFC-130-episode-language-other-than-its-show.md
       - RFC-134 News as the Second Content Type: rfc/RFC-134-news-as-the-second-content-type.md
+      - RFC-135 Corpus Migrations on Rows: rfc/RFC-135-corpus-migrations-on-rows.md
+      - RFC-136 Podcasting 2.0 Tags as Show and Episode Metadata: rfc/RFC-136-podcasting-2-0-tags.md
       - RFC Template: rfc/RFC_TEMPLATE.md
   - API:
       - API Overview: api/index.md

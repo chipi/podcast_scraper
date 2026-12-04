@@ -434,6 +434,27 @@ def _channel_language(xml_bytes: bytes) -> Optional[str]:
     return None
 
 
+def _channel_podcast_ns(xml_bytes: bytes) -> Optional[dict]:
+    """The channel's Podcasting 2.0 block (RFC-136, :func:`podcast_ns.podcast_ns_block`)."""
+    from .podcast_ns import podcast_ns_block
+
+    if not xml_bytes:
+        return None
+    try:
+        root = safe_fromstring(xml_bytes)
+    except (DefusedXMLParseError, ValueError, TypeError):
+        return None
+    if root is None:
+        return None
+    channel = root.find("channel")
+    if channel is None:
+        channel = next(
+            (e for e in root.iter() if isinstance(e.tag, str) and e.tag.endswith("channel")),
+            None,
+        )
+    return podcast_ns_block(channel, level="show")
+
+
 def _channel_description(xml_bytes: bytes) -> Optional[str]:
     """The channel-level ``<description>`` from feed XML — the show's blurb, which usually
     names the host(s) ("hosted by …").
@@ -1049,4 +1070,5 @@ def fetch_and_parse_rss(cfg: config.Config) -> RssFeed:  # type: ignore[valid-ty
         description=_channel_description(rss_bytes),
         language=_channel_language(rss_bytes),
         licence=channel_licence_from_bytes(rss_bytes, feed_base_url, cfg.rss_url),
+        podcast_ns=_channel_podcast_ns(rss_bytes),
     )

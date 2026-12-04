@@ -1,76 +1,80 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-3158b8ff3e943b1e",
-      "to": "topic:cultural-drift",
+      "from": "topic:cultural-drift",
+      "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-3158b8ff3e943b1e",
-      "to": "topic:dialogue",
+      "from": "topic:dialogue",
+      "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-3158b8ff3e943b1e",
-      "to": "topic:systems-thinking",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-3158b8ff3e943b1e",
-      "target": "topic:cultural-stability",
+      "from": "topic:cultural-stability",
+      "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-3158b8ff3e943b1e",
-      "target": "topic:day-to-day-mood",
+      "from": "topic:day-day-mood",
+      "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-3158b8ff3e943b1e",
-      "target": "topic:dialogue-and-drift",
+      "from": "topic:dialogue-drift",
+      "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-3158b8ff3e943b1e",
-      "target": "topic:drift-detection",
+      "from": "topic:detection-drift",
+      "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-3158b8ff3e943b1e",
-      "target": "topic:iteration-practice",
+      "from": "topic:iteration-practice",
+      "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-3158b8ff3e943b1e",
-      "target": "topic:rebuilding-from-scratch",
+      "from": "topic:from-rebuilding-scratch",
+      "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-3158b8ff3e943b1e",
-      "target": "topic:second-order-effects",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-3158b8ff3e943b1e",
-      "target": "topic:substack-teams",
+      "from": "topic:substack-team",
+      "to": "episode:ep-3158b8ff3e943b1e",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-3158b8ff3e943b1e",
   "extraction": {
+    "document_ref": "transcripts/p06_e04.txt",
     "extracted_at": "2026-01-11T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e04.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-3158b8ff3e943b1e",
   "nodes": [
     {
       "id": "episode:ep-3158b8ff3e943b1e",
       "properties": {
-        "podcast_id": "p06",
-        "publish_date": "2026-01-11T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p06",
+        "published_at": "2026-01-11T00:00:00",
+        "source_id": "podcast:p06",
         "title": "Signal, Noise, and the Space Between"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:cultural-drift",
@@ -89,7 +93,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -100,31 +104,31 @@
       "id": "topic:cultural-stability",
       "properties": {
         "label": "cultural stability",
-        "topic_source": "extracted"
+        "slug": "cultural-stability"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:day-to-day-mood",
+      "id": "topic:day-day-mood",
       "properties": {
-        "label": "day to day mood",
-        "topic_source": "extracted"
+        "label": "day-to-day mood",
+        "slug": "day-to-day-mood"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:dialogue-and-drift",
+      "id": "topic:dialogue-drift",
       "properties": {
         "label": "dialogue and drift",
-        "topic_source": "extracted"
+        "slug": "dialogue-and-drift"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:drift-detection",
+      "id": "topic:detection-drift",
       "properties": {
         "label": "drift detection",
-        "topic_source": "extracted"
+        "slug": "drift-detection"
       },
       "type": "Topic"
     },
@@ -132,34 +136,34 @@
       "id": "topic:iteration-practice",
       "properties": {
         "label": "iteration practice",
-        "topic_source": "extracted"
+        "slug": "iteration-practice"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:rebuilding-from-scratch",
+      "id": "topic:from-rebuilding-scratch",
       "properties": {
         "label": "rebuilding from scratch",
-        "topic_source": "extracted"
+        "slug": "rebuilding-from-scratch"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effects",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effects",
-        "topic_source": "extracted"
+        "label": "second-order effects",
+        "slug": "second-order-effects"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:substack-teams",
+      "id": "topic:substack-team",
       "properties": {
         "label": "substack teams",
-        "topic_source": "extracted"
+        "slug": "substack-teams"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

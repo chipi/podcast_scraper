@@ -1796,6 +1796,23 @@ def _finalize_run_index(
         return None, None
 
 
+def _run_key(cfg: config.Config, effective_output_dir: str) -> str:
+    """The run's ``ingestion_runs`` key: its ``--run-id``, else its run directory's name (both
+    known at its start; ``run.json``'s own ``run_id`` is stamped at its end when none was given)."""
+    return cfg.run_id or os.path.basename(os.path.normpath(effective_output_dir))
+
+
+def _open_run_row(cfg: config.Config, effective_output_dir: str) -> None:
+    """The run's row, ``running`` from its start (none for a dry run, as for ``run.json``)."""
+    if cfg.dry_run:
+        return
+    from podcast_scraper.db import ingestion_runs
+
+    ingestion_runs.record_run(
+        _run_key(cfg, effective_output_dir), cfg.rss_url, status=ingestion_runs.RUNNING
+    )
+
+
 def _finalize_run_summary(
     cfg: config.Config,
     run_manifest: Optional[Any],
@@ -1819,6 +1836,14 @@ def _finalize_run_summary(
             output_dir=effective_output_dir,
             run_id=cfg.run_id,
             failure_summary=failure_summary,
+        )
+        from podcast_scraper.db import ingestion_runs
+
+        ingestion_runs.record_run(
+            _run_key(cfg, effective_output_dir),
+            cfg.rss_url,
+            status=ingestion_runs.summary_status(run_summary),
+            summary=run_summary,
         )
         path = save_run_summary(run_summary, effective_output_dir)
         return os.path.abspath(path)
@@ -1974,7 +1999,7 @@ def _finalize_pipeline(
         )
         # Incremental upsert (skips unchanged episodes) — NOT a full rebuild. Adding one
         # episode stats the corpus and upserts only the new vectors.
-        maybe_index_corpus(
+        _indexed = maybe_index_corpus(
             _corpus_finalize_dir,
             cfg,
             backbone_changed_relpaths=(
@@ -1997,6 +2022,15 @@ def _finalize_pipeline(
                 delta=_corpus_delta,
             )
             stage_hooks.corpus_derived(Path(_corpus_finalize_dir))
+            # As the multi-feed batch does after its index and clusters: what an owner derives
+            # from the index (Common's insight clusters and groupings publish), then the
+            # projections build. A single-feed run never fired it, so its groupings never
+            # reached the rows. Not when the index build did not complete (the hook's contract),
+            # and not when the run changed nothing: Common's insight-clusters rebuild re-embeds
+            # every insight on each call (840 s on snapshot-prod-20261124, ingestion 2026-11-27).
+            # A delta that could not be computed (None) is not known to be empty, so it fires.
+            if _indexed is True and not (_corpus_delta is not None and _corpus_delta.is_empty):
+                stage_hooks.corpus_indexed(Path(_corpus_finalize_dir))
         if _corpus_delta is not None:
             from podcast_scraper.corpus_delta import write_fingerprint_manifest
 
@@ -2090,9 +2124,9 @@ def _maybe_spawn_enrichment_after_pipeline(cfg: config.Config, effective_output_
     The job runs the same ``enrich`` main-CLI verb as a manual / scheduled run
     (#1069 consistency).
 
-    The pipeline doesn't block on enrichment. The row lands QUEUED in
-    ``<effective_output_dir>/.viewer/jobs.jsonl`` and the API server promotes it
-    when a slot frees, so it must be the corpus root the API serves. A multi-feed
+    The pipeline doesn't block on enrichment. The row lands QUEUED in the
+    ``corpus.jobs`` table (one database serves one corpus); the API server promotes it
+    when a slot frees, so the database must be the one the API serves. A multi-feed
     batch child does not call this; ``finalize_multi_feed_batch`` calls it once at
     the corpus root.
 
@@ -2158,15 +2192,24 @@ def _maybe_spawn_enrichment_after_pipeline(cfg: config.Config, effective_output_
     # the child, the same code path does a full corpus pass — unqueued and uncancellable, and
     # potentially concurrent with the very repair that is rewriting its inputs.
     #
-    # The registry is a lock-guarded JSONL under ``<corpus>/.viewer/`` shared by every
-    # container, so this process can enqueue even though only the API server may spawn. It
-    # lands as QUEUED for exactly that reason (``force_queued``): RUNNING is a promise that a
-    # process was started, and this process cannot keep it. The API server drains the queue
-    # when a job finishes — including when THIS pipeline job finishes — so the chain still
+    # The registry is the ``corpus.jobs`` table, shared by every container through the
+    # pipeline_rw database, so this process can enqueue even though only the API server may
+    # spawn. It lands as QUEUED for exactly that reason (``force_queued``): RUNNING is a promise
+    # that a process was started, and this process cannot keep it. The API server drains the
+    # queue when a job finishes — including when THIS pipeline job finishes — so the chain still
     # fires, just visibly and in order.
     try:
         from podcast_scraper.server.jobs import enqueue_enrichment_job
-
+        from podcast_scraper.server.pipeline_job_registry import STORE_ERRORS
+    except ImportError as exc:
+        logger.warning(
+            "enrichment: could not enqueue the follow-up pass (%s); the pipeline returns "
+            "normally and enrichment must be queued manually",
+            exc,
+        )
+        return
+    not_enqueued: tuple[type[Exception], ...] = (OSError, ValueError, *STORE_ERRORS)
+    try:
         operator_yaml = _operator_yaml_for_enrichment(cfg, effective_output_dir)
         rec = enqueue_enrichment_job(
             Path(effective_output_dir),
@@ -2183,9 +2226,10 @@ def _maybe_spawn_enrichment_after_pipeline(cfg: config.Config, effective_output_
             profile,
             operator_yaml,
         )
-    except (ImportError, OSError, ValueError) as exc:
+    except not_enqueued as exc:
         # Never break the pipeline over the follow-up pass — but say so at WARNING, because a
-        # silent failure here is precisely what hid the old spawn for months.
+        # silent failure here is precisely what hid the old spawn for months. A run with no
+        # pipeline_rw URL is a supported state: its work is done, so it must not exit non-zero.
         logger.warning(
             "enrichment: could not enqueue the follow-up pass (%s); the pipeline returns "
             "normally and enrichment must be queued manually",
@@ -2316,8 +2360,10 @@ def _maybe_build_topic_clusters_after_index(
     live index's, because an embedding-model change re-embeds without changing
     gi/kg content (the one legitimate way the backbone under-reports).
     """
+    from podcast_scraper.search.hybrid_search import lance_index_dir
+
     index_dir = Path(output_dir).resolve() / "search"
-    lance_dir = index_dir / "lance_index"
+    lance_dir = lance_index_dir(Path(output_dir).resolve())
     if not (lance_dir.is_dir() and any(lance_dir.iterdir())):
         logger.warning("topic-clusters: skipped (missing LanceDB index at %s)", lance_dir)
         pipeline_metrics.topic_clusters_built = False
@@ -2331,7 +2377,9 @@ def _maybe_build_topic_clusters_after_index(
     from podcast_scraper.search.groupings import build_topic_clusters_for_corpus
 
     _t0 = time.perf_counter()
-    kwargs: Dict[str, Any] = {"index_dir": index_dir}
+    # No ``index_dir``: the builder resolves the index through ``lance_index_dir``, which honours
+    # PODCAST_SEARCH_INDEX_DIR (an index placed outside the corpus dir, cut-over step 4).
+    kwargs: Dict[str, Any] = {}
     if threshold is not None:
         kwargs["threshold"] = threshold
     payload = build_topic_clusters_for_corpus(output_dir, **kwargs)
@@ -2372,18 +2420,29 @@ def skip_topic_clusters_on_empty_delta(
     run summary reports real counts, plus ``topic_clusters_skipped_delta_empty`` so
     a skip is distinguishable from a build.
 
+    Over rows the artifact is the published theme build's recorded document fields
+    (``intents.cluster_build_meta``): there is no ``topic_clusters.json`` beside the index.
+
     Reads the index's ``index_meta.json`` sidecar directly (not via LanceDBBackend,
     whose constructor opens a live lancedb connection) — the gate must stay cheap
     and importable without the search ML stack.
     """
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    rows = corpus_served_from_rows()
     target = index_dir / "topic_clusters.json"
-    if not target.is_file():
+    if not rows and not target.is_file():
         return False
     try:
-        payload = json.loads(target.read_text(encoding="utf-8"))
+        payload = (
+            _published_theme_stats() if rows else json.loads(target.read_text(encoding="utf-8"))
+        )
         index_meta = json.loads((lance_dir / "index_meta.json").read_text(encoding="utf-8"))
         index_model = str(index_meta.get("embedding_model") or "")
     except Exception:  # noqa: BLE001 — unreadable artifact/index meta → build normally
+        logger.warning(
+            "topic-clusters: skip gate could not read the recorded themes", exc_info=True
+        )
         return False
     if not isinstance(payload, dict) or str(payload.get("model") or "") != index_model:
         return False
@@ -2395,10 +2454,21 @@ def skip_topic_clusters_on_empty_delta(
         pipeline_metrics.topic_cluster_singletons = int(payload.get("singletons") or 0)
     logger.info(
         "topic-clusters: skipped (corpus delta empty; %s current for model %s)",
-        target.name,
+        "the published theme build" if rows else target.name,
         index_model or "<unset>",
     )
     return True
+
+
+def _published_theme_stats() -> Optional[Dict[str, Any]]:
+    """The published theme build's recorded document fields (``model``, ``cluster_count`` and
+    the rest), or None with no published theme build."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import pipeline_rw_engine, read_connection
+
+    with read_connection(pipeline_rw_engine()) as conn:
+        meta = intents.cluster_build_meta(conn, "theme")
+    return None if meta is None else dict(meta["stats"])
 
 
 def _preload_ml_models_if_needed(cfg: config.Config) -> None:  # noqa: F811
@@ -3071,6 +3141,19 @@ def _begin_run(
     return cfg, effective_output_dir, run_suffix, full_config_string, pipeline_metrics
 
 
+def _corpus_deferred(step: str, directory: Optional[str], **kwargs: Any) -> None:
+    """w-public: retry the episodes whose corpus sync is to be tried again (``db.corpus_writer``'s
+    ``retry_deferred`` at a run's start, ``flush_deferred`` at its end); never stops the run."""
+    if not directory:
+        return
+    try:
+        from ..db import corpus_writer
+
+        getattr(corpus_writer, step)(directory, **kwargs)
+    except Exception:  # noqa: BLE001 - a corpus write never stops the pipeline (yet)
+        logger.warning("corpus write %s failed", step, exc_info=True)
+
+
 def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
     """Execute the main podcast scraping pipeline.
 
@@ -3163,7 +3246,10 @@ def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
             "RSS URL is required: set `rss` (positional / --rss / --rss-file), a `--feeds-spec`, "
             "or `rss_urls` in config before running the pipeline."
         )
+    wf_stages.scraping.refuse_files_mode_reprocess_on_rows(cfg)
     cfg, effective_output_dir, run_suffix, full_config_string, pipeline_metrics = _begin_run(cfg)
+    _corpus_deferred("retry_deferred", cfg.output_dir)
+    _open_run_row(cfg, effective_output_dir)
 
     monitor_proc: Optional[Any] = None
     py_spy_stop: Optional[Callable[[], None]] = None
@@ -3354,7 +3440,11 @@ def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
                     jsonl_emitter.__exit__(None, None, None)
                 except Exception:
                     pass
+            # Kept for the next run, not retried: the process may be stopping.
+            _corpus_deferred("flush_deferred", effective_output_dir, retry=False)
             raise
+
+        _corpus_deferred("flush_deferred", effective_output_dir)
 
         # Step 16: after per-episode finalize, so every artifact is on disk.
         stage_hooks.run_completed(cfg, effective_output_dir)

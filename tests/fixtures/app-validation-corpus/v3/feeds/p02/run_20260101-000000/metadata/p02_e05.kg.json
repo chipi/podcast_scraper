@@ -1,152 +1,156 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-a05e37624721d37c",
-      "to": "topic:reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a05e37624721d37c",
-      "to": "topic:on-call",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a05e37624721d37c",
-      "target": "topic:actionable-alerts",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a05e37624721d37c",
-      "target": "topic:alert-fatigue",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a05e37624721d37c",
-      "target": "topic:alert-tuning",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a05e37624721d37c",
-      "target": "topic:noise-problem",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-a05e37624721d37c",
-      "target": "topic:real-incident-detection",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a05e37624721d37c",
-      "to": "person:ethan",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a05e37624721d37c",
-      "to": "person:priya-nair",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-a05e37624721d37c",
-      "to": "person:caller",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-a05e37624721d37c",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-03-09T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p02_e05.txt"
+    "extracted_at": "2025-03-09T00:00:00",
+    "document_ref": "transcripts/p02_e05.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-a05e37624721d37c",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p02",
-        "publish_date": "2025-03-09T00:00:00",
-        "title": "Reliability, Live"
-      },
-      "type": "Episode"
+        "title": "Reliability, Live",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p02",
+        "feed_id": "p02",
+        "published_at": "2025-03-09T00:00:00"
+      }
     },
     {
       "id": "topic:reliability",
+      "type": "Topic",
       "properties": {
         "label": "reliability",
         "slug": "reliability"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:on-call",
+      "id": "topic:call",
+      "type": "Topic",
       "properties": {
         "label": "on call",
         "slug": "on-call"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:actionable-alerts",
+      "id": "topic:actionable-alert",
+      "type": "Topic",
       "properties": {
         "label": "actionable alerts",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "actionable-alerts"
+      }
     },
     {
       "id": "topic:alert-fatigue",
+      "type": "Topic",
       "properties": {
         "label": "alert fatigue",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "alert-fatigue"
+      }
     },
     {
       "id": "topic:alert-tuning",
+      "type": "Topic",
       "properties": {
         "label": "alert tuning",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "alert-tuning"
+      }
     },
     {
       "id": "topic:noise-problem",
+      "type": "Topic",
       "properties": {
         "label": "noise problem",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "noise-problem"
+      }
     },
     {
-      "id": "topic:real-incident-detection",
+      "id": "topic:detection-incident-real",
+      "type": "Topic",
       "properties": {
         "label": "real incident detection",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "real-incident-detection"
+      }
     },
     {
       "id": "person:ethan",
+      "type": "Person",
       "properties": {
         "name": "Ethan",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:priya-nair",
+      "type": "Person",
       "properties": {
         "name": "Priya Nair",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:caller",
+      "type": "Person",
       "properties": {
         "name": "Caller",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:reliability",
+      "to": "episode:ep-a05e37624721d37c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:call",
+      "to": "episode:ep-a05e37624721d37c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:actionable-alert",
+      "to": "episode:ep-a05e37624721d37c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:alert-fatigue",
+      "to": "episode:ep-a05e37624721d37c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:alert-tuning",
+      "to": "episode:ep-a05e37624721d37c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:noise-problem",
+      "to": "episode:ep-a05e37624721d37c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:detection-incident-real",
+      "to": "episode:ep-a05e37624721d37c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:ethan",
+      "to": "episode:ep-a05e37624721d37c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:priya-nair",
+      "to": "episode:ep-a05e37624721d37c"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:caller",
+      "to": "episode:ep-a05e37624721d37c"
+    }
+  ],
+  "item_id": "ep-a05e37624721d37c",
+  "content_type": "podcast_episode"
 }

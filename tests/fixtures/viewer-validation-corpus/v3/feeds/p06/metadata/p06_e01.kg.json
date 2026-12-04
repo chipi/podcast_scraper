@@ -1,41 +1,43 @@
 {
   "edges": [
     {
-      "from": "episode:e741f35a-8dd9-5c40-9d5c-905f4dca4122",
-      "to": "topic:cultural-drift",
+      "from": "topic:cultural-drift",
+      "to": "episode:e741f35a-8dd9-5c40-9d5c-905f4dca4122",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e741f35a-8dd9-5c40-9d5c-905f4dca4122",
-      "to": "topic:dialogue",
+      "from": "topic:dialogue",
+      "to": "episode:e741f35a-8dd9-5c40-9d5c-905f4dca4122",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e741f35a-8dd9-5c40-9d5c-905f4dca4122",
-      "to": "topic:long-form",
+      "from": "topic:form-long",
+      "to": "episode:e741f35a-8dd9-5c40-9d5c-905f4dca4122",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e741f35a-8dd9-5c40-9d5c-905f4dca4122",
-      "to": "topic:science-research",
+      "from": "topic:research-science",
+      "to": "episode:e741f35a-8dd9-5c40-9d5c-905f4dca4122",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "e741f35a-8dd9-5c40-9d5c-905f4dca4122",
   "extraction": {
     "extracted_at": "2026-09-19T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e01.txt"
+    "document_ref": "transcripts/p06_e01.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:e741f35a-8dd9-5c40-9d5c-905f4dca4122",
       "properties": {
-        "podcast_id": "sha256:c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
-        "publish_date": "2026-09-19T12:00:00",
-        "title": "The Drift \u2014 Episode 1"
+        "title": "The Drift — Episode 1",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
+        "feed_id": "sha256:c21ee2c669d9f68490326aaac0645ef2e98d795fde06720b8cbbc82428e3b6af",
+        "published_at": "2026-09-19T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:cultural-drift",
@@ -54,7 +56,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form",
         "slug": "long-form"
@@ -62,7 +64,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"
@@ -70,5 +72,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "e741f35a-8dd9-5c40-9d5c-905f4dca4122",
+  "content_type": "podcast_episode"
 }

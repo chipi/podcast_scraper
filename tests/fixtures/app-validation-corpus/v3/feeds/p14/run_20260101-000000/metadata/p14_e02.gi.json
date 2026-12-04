@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:3fdb1323e80168d6",
-      "to": "topic:risk-management",
+      "from": "insight:150d41aa5069e0f2",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
-      "from": "insight:9fe300a12ea2d8f3",
-      "to": "topic:risk-management",
+      "from": "insight:cae8b50a11f979a9",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
-      "from": "insight:beb933353a828b08",
-      "to": "topic:risk-management",
+      "from": "insight:d3a90656d51dcfde",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-88fec846e9003e86",
-      "to": "insight:3fdb1323e80168d6",
+      "to": "insight:150d41aa5069e0f2",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-88fec846e9003e86",
-      "to": "insight:9fe300a12ea2d8f3",
+      "to": "insight:cae8b50a11f979a9",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-88fec846e9003e86",
-      "to": "insight:beb933353a828b08",
+      "to": "insight:d3a90656d51dcfde",
       "type": "HAS_INSIGHT"
     },
     {
@@ -37,26 +37,26 @@
     },
     {
       "from": "episode:ep-88fec846e9003e86",
-      "to": "topic:risk-management",
+      "to": "topic:erosion-soil",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-88fec846e9003e86",
-      "to": "topic:soil-erosion",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:3fdb1323e80168d6",
+      "from": "insight:150d41aa5069e0f2",
       "to": "person:ines-carvalho",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:9fe300a12ea2d8f3",
+      "from": "insight:cae8b50a11f979a9",
       "to": "person:ines-carvalho",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:beb933353a828b08",
+      "from": "insight:d3a90656d51dcfde",
       "to": "person:ines-carvalho",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:3fdb1323e80168d6",
-      "to": "quote:d5448e237679ccd2",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:9fe300a12ea2d8f3",
+      "from": "insight:150d41aa5069e0f2",
       "to": "quote:de9e9a15198fa108",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:beb933353a828b08",
+      "from": "insight:cae8b50a11f979a9",
       "to": "quote:6bfb5bb834fd3f39",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:d3a90656d51dcfde",
+      "to": "quote:d5448e237679ccd2",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -113,21 +113,21 @@
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:beb933353a828b08",
+      "id": "insight:cae8b50a11f979a9",
       "properties": {
         "episode_id": "ep-88fec846e9003e86",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:3fdb1323e80168d6",
+      "id": "insight:d3a90656d51dcfde",
       "properties": {
         "episode_id": "ep-88fec846e9003e86",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:9fe300a12ea2d8f3",
+      "id": "insight:150d41aa5069e0f2",
       "properties": {
         "episode_id": "ep-88fec846e9003e86",
         "grounded": true,
@@ -181,11 +181,11 @@
         "char_end": 1415,
         "char_start": 1174,
         "episode_id": "ep-88fec846e9003e86",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:ines-carvalho",
         "text": "Honestly, risk management in racing isn't about avoiding crashes; it's about choosing which crashes are survivable. We've seen this in teams that use Shimano. If you ignore this, you'll end up rebuilding everything from scratch a year later.",
         "timestamp_end_ms": 112066,
         "timestamp_start_ms": 95961,
-        "transcript_ref": "transcripts/p14_e02.txt",
+        "transcript_ref": "transcripts/p14_e02.adfree.txt",
         "translation": {
           "en_sha256": "691cc067476ce27c688e12865fbac5059a9cb32670701c75c06a2148fd98f311",
           "model": "google/translategemma-12b-it",
@@ -205,11 +205,11 @@
         "char_end": 3014,
         "char_start": 2783,
         "episode_id": "ep-88fec846e9003e86",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:ines-carvalho",
         "text": "Yes, so \u2013 risk management in cycling isn't about avoiding crashes; it's about choosing which crashes are survivable. We saw this pattern in teams that use RockShox. I observed this pattern repeating itself in three different teams.",
         "timestamp_end_ms": 239032,
         "timestamp_start_ms": 223691,
-        "transcript_ref": "transcripts/p14_e02.txt",
+        "transcript_ref": "transcripts/p14_e02.adfree.txt",
         "translation": {
           "en_sha256": "691cc067476ce27c688e12865fbac5059a9cb32670701c75c06a2148fd98f311",
           "model": "google/translategemma-12b-it",
@@ -229,11 +229,11 @@
         "char_end": 4810,
         "char_start": 4532,
         "episode_id": "ep-88fec846e9003e86",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:ines-carvalho",
         "text": "I'm giving you the version that I truly believe in. Risk management in racing isn't about avoiding crashes; it's about choosing which crashes are survivable. We've seen this pattern in teams that use Spoke & Wrench. I've seen this pattern repeat itself in three different teams.",
         "timestamp_end_ms": 343388,
         "timestamp_start_ms": 326652,
-        "transcript_ref": "transcripts/p14_e02.txt",
+        "transcript_ref": "transcripts/p14_e02.adfree.txt",
         "translation": {
           "en_sha256": "691cc067476ce27c688e12865fbac5059a9cb32670701c75c06a2148fd98f311",
           "model": "google/translategemma-12b-it",

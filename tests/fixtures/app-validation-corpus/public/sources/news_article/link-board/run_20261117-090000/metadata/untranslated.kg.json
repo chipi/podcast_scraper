@@ -7,7 +7,7 @@
       "type": "HAS_ITEM"
     },
     {
-      "from": "topic:risk-management",
+      "from": "topic:management-risk",
       "to": "item:news_article:772f365b10f0cb5aeae2",
       "type": "MENTIONS"
     }
@@ -42,7 +42,7 @@
       "type": "ContentItem"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "Risk Management",
         "slug": "risk-management"

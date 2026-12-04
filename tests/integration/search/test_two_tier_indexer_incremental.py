@@ -70,7 +70,9 @@ def _install_corpus(monkeypatch, tmp_path, episodes: dict[str, str], counter: _E
     (corpus / "metadata").mkdir(parents=True, exist_ok=True)
     meta_paths = {ep: corpus / "metadata" / f"{ep}.metadata.json" for ep in episodes}
 
-    monkeypatch.setattr(tti, "discover_metadata_files", lambda root: list(meta_paths.values()))
+    monkeypatch.setattr(
+        tti, "discover_metadata_files", lambda root, **_k: list(meta_paths.values())
+    )
     monkeypatch.setattr(
         tti, "_load_metadata_file", lambda p: {"episode": {"episode_id": p.name.split(".")[0]}}
     )
@@ -190,13 +192,22 @@ def test_an_episode_withheld_on_a_build_that_changes_nothing_else_loses_its_rows
     assert backend.count_episode_rows("segment", "ep1") == 1
 
 
-def test_the_existing_backend_is_none_without_an_index_and_sized_as_built_with_one(
-    tmp_path, monkeypatch
-):
+def test_open_existing_is_none_without_an_index_and_sized_as_built_with_one(tmp_path, monkeypatch):
     counter = _EmbedCounter()
     corpus = _install_corpus(monkeypatch, tmp_path, {"ep1": "a"}, counter)
     lance = corpus / "search" / "lance_index"
-    assert tti._existing_backend(lance, None) is None
+    assert _writer(lance, None).open_existing() is None
     tti.build_two_tier_index(corpus, lance, drop_existing=True)
-    assert tti._existing_backend(lance, None).embed_dim == _EMBED_DIM
-    assert tti._existing_backend(lance, 16).embed_dim == 16
+    assert _writer(lance, None).open_existing().embed_dim == _EMBED_DIM
+    assert _writer(lance, 16).open_existing().embed_dim == 16
+
+
+def _writer(lance, embed_dim):
+    return tti._TierWriter(
+        lance,
+        embed_dim=embed_dim,
+        clear_requested=False,
+        batch=10,
+        reindexed_episode_ids=set(),
+        emitted_ids={},
+    )

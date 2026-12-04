@@ -1,0 +1,288 @@
+{
+  "schema_version": "3.0",
+  "extraction": {
+    "model_version": "provider:NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4",
+    "extracted_at": "2026-09-11T15:41:33Z",
+    "document_ref": "transcripts/0006 - Ep 78 - China_s secret weapon is_ca983415-9873-4c6d-a23a-a0b77ef5b6cf_20260911-143329.adfree.txt",
+    "variant": "adfree"
+  },
+  "nodes": [
+    {
+      "id": "episode:Buzzsprout-19591569",
+      "type": "ContentItem",
+      "properties": {
+        "title": "Ep 78 - China's secret weapon isn't subsidies, it's pain tolerance",
+        "feed_id": "sha256:adc7ca3a51f5ffb6f3379e70ee670cc8f0cbd8cca5c5912fe9c69d0f1e16c8a7",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256adc7ca3a51f5ffb6f3379e70ee670cc8f0cbd8cca5c5912fe9c69d0f1e16c8a7",
+        "published_at": "2026-08-06T05:00:00-04:00"
+      }
+    },
+    {
+      "id": "podcast:sha256adc7ca3a51f5ffb6f3379e70ee670cc8f0cbd8cca5c5912fe9c69d0f1e16c8a7",
+      "type": "Source",
+      "properties": {
+        "title": "Sha256Adc7Ca3A51F5Ffb6F3379E70Ee670Cc8F0Cbd8Cca5C5912Fe9C69D0F1E16C8A7",
+        "source_kind": "podcast"
+      }
+    },
+    {
+      "id": "topic:capability-chinese-innovation",
+      "type": "Topic",
+      "properties": {
+        "label": "chinese innovation capabilities",
+        "slug": "chinese-innovation-capabilities",
+        "description": "Discusses how China has moved beyond imitation to genuine frontier innovation in technologies like batteries and AI, challenging Western assumptions about leapfrogging."
+      }
+    },
+    {
+      "id": "topic:battery-evolution-technology",
+      "type": "Topic",
+      "properties": {
+        "label": "battery technology evolution",
+        "slug": "battery-technology-evolution",
+        "description": "Analyzes the shift from LFP dominance to next-generation chemistries like sodium-ion and solid-state as China pushes technological boundaries through market competition."
+      }
+    },
+    {
+      "id": "topic:industrial-mechanism-policy",
+      "type": "Topic",
+      "properties": {
+        "label": "industrial policy mechanisms",
+        "slug": "industrial-policy-mechanisms",
+        "description": "Examines how Beijing uses tax incentives and consumption taxes not to dictate winners, but to signal technology maturity and encourage R&D in emerging sectors."
+      }
+    },
+    {
+      "id": "topic:dynamic-involution-market",
+      "type": "Topic",
+      "properties": {
+        "label": "market involution dynamics",
+        "slug": "market-involution-dynamics",
+        "description": "Explores the intense domestic competition driving Chinese companies to invest heavily in R&D despite low margins, creating a self-propagating innovation cycle."
+      }
+    },
+    {
+      "id": "topic:integration-lateral-strategy",
+      "type": "Topic",
+      "properties": {
+        "label": "lateral integration strategies",
+        "slug": "lateral-integration-strategies",
+        "description": "Describes how clean tech giants are expanding beyond core products into adjacent markets like AI data centers and virtual power plants to diversify revenue streams."
+      }
+    },
+    {
+      "id": "topic:framework-licensing-technology",
+      "type": "Topic",
+      "properties": {
+        "label": "technology licensing frameworks",
+        "slug": "technology-licensing-frameworks",
+        "description": "Considers the potential for Western nations to license Chinese battery technology as a strategic alternative to attempting costly domestic replication or total decoupling."
+      }
+    },
+    {
+      "id": "topic:chain-integration-supply-vertical",
+      "type": "Topic",
+      "properties": {
+        "label": "supply chain vertical integration",
+        "slug": "supply-chain-vertical-integration",
+        "description": "Details China's control over critical mineral processing and manufacturing inputs, creating an ecosystem where material science and process innovation converge rapidly."
+      }
+    },
+    {
+      "id": "topic:concern-export-overcapacity",
+      "type": "Topic",
+      "properties": {
+        "label": "overcapacity export concerns",
+        "slug": "overcapacity-export-concerns",
+        "description": "Addresses the Western perception of Chinese dumping versus Beijing's view that excess capacity is a byproduct of domestic industrial upgrading rather than malicious intent."
+      }
+    },
+    {
+      "id": "person:andrew-polk",
+      "type": "Person",
+      "properties": {
+        "name": "Andrew Polk",
+        "label": "Andrew Polk",
+        "role": "host",
+        "description": "Co-founder and host of the Trivium China podcast, leading the discussion on Chinese innovation strategies."
+      }
+    },
+    {
+      "id": "person:corey-combs",
+      "type": "Person",
+      "properties": {
+        "name": "Cory Combs",
+        "label": "Cory Combs",
+        "role": "guest",
+        "description": "Head of supply chain and critical minerals research at Trivium China, providing expert analysis on battery markets and industrial policy.",
+        "respelled_from": "Corey Combs"
+      }
+    },
+    {
+      "id": "org:trivium-china",
+      "type": "Organization",
+      "properties": {
+        "name": "Trivium China",
+        "label": "Trivium China",
+        "role": "mentioned",
+        "description": "A strategic advisory firm specializing in Chinese policy intelligence and the host of this podcast series within the Seneca Podcast Network."
+      }
+    },
+    {
+      "id": "org:catl",
+      "type": "Organization",
+      "properties": {
+        "name": "CATL",
+        "label": "CATL",
+        "role": "mentioned",
+        "description": "China's leading battery manufacturer, noted for its rapid commercialization of sodium-ion technology and expansion into AI data center infrastructure."
+      }
+    },
+    {
+      "id": "org:byd",
+      "type": "Organization",
+      "properties": {
+        "name": "BYD",
+        "label": "BYD",
+        "role": "mentioned",
+        "description": "A major Chinese automaker and battery producer that has vertically integrated from raw materials to chip manufacturing, dominating the EV market."
+      }
+    },
+    {
+      "id": "org:zhonghang-electric",
+      "type": "Organization",
+      "properties": {
+        "name": "Zhonghang Electric",
+        "label": "Zhonghang Electric",
+        "role": "mentioned",
+        "description": "China's leading supplier of high-voltage DC power systems for data centers, in which CATL acquired a significant stake to enter the AI infrastructure sector."
+      }
+    },
+    {
+      "id": "person:cory-combs",
+      "type": "Person",
+      "properties": {
+        "name": "Cory Combs",
+        "label": "Cory Combs",
+        "role": "guest"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "HAS_ITEM",
+      "from": "podcast:sha256adc7ca3a51f5ffb6f3379e70ee670cc8f0cbd8cca5c5912fe9c69d0f1e16c8a7",
+      "to": "episode:Buzzsprout-19591569",
+      "properties": {}
+    },
+    {
+      "from": "topic:capability-chinese-innovation",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:battery-evolution-technology",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:industrial-mechanism-policy",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:dynamic-involution-market",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:integration-lateral-strategy",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:framework-licensing-technology",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:chain-integration-supply-vertical",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "topic:concern-export-overcapacity",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:andrew-polk",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "person:corey-combs",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:trivium-china",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:catl",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:byd",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:zhonghang-electric",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    },
+    {
+      "from": "org:trivium-china",
+      "to": "podcast:sha256adc7ca3a51f5ffb6f3379e70ee670cc8f0cbd8cca5c5912fe9c69d0f1e16c8a7",
+      "type": "CONTRIBUTES_TO",
+      "properties": {
+        "role": "host"
+      }
+    },
+    {
+      "from": "person:cory-combs",
+      "to": "podcast:sha256adc7ca3a51f5ffb6f3379e70ee670cc8f0cbd8cca5c5912fe9c69d0f1e16c8a7",
+      "type": "CONTRIBUTES_TO",
+      "properties": {
+        "role": "guest"
+      }
+    },
+    {
+      "from": "person:cory-combs",
+      "to": "episode:Buzzsprout-19591569",
+      "type": "MENTIONS",
+      "properties": {}
+    }
+  ],
+  "item_id": "Buzzsprout-19591569",
+  "content_type": "podcast_episode"
+}

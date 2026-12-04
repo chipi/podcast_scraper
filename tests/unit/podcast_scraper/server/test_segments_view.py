@@ -72,9 +72,10 @@ def test_segments_come_back_sorted_by_start() -> None:
     out = to_contract_segments(raw)
     assert [s.text for s in out] == ["first", "second", "third"]
     assert [s.start for s in out] == sorted(s.start for s in out)
-    # Ids are the artifact's own, NOT re-derived from the new position — a re-sort must not
-    # renumber, or every stored highlight anchor would point somewhere else.
-    assert [s.id for s in out] == ["seg_0000", "seg_0001", "seg_0002"]
+    # Ids are each entry's place in the file, NOT re-derived from the sorted order (a re-sort must
+    # not renumber), and not the file's own ``id`` field either: position is the one segment id
+    # the rows and the word timings share (database, 2026-11-30).
+    assert [s.id for s in out] == ["seg_0001", "seg_0002", "seg_0000"]
 
 
 def test_equal_starts_keep_their_file_order() -> None:

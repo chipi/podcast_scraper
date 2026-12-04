@@ -10,7 +10,7 @@
       "in_topic_cluster": false,
       "label": "Science & research",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:science-research"
+      "topic_id": "topic:research-science"
     }
   ],
   "episode": {
@@ -54,8 +54,8 @@
   },
   "summary_bullet_graph_topic_ids": [
     "topic:technology",
-    "topic:science-research",
-    "topic:welcome-back-to"
+    "topic:research-science",
+    "topic:back-welcome"
   ],
   "summary_bullets": [
     "# Practical Systems \u2014 Episode\n## On-Call That Doesn\u2019t Break People\nHost: Ethan\nGuest: Priya\nEthan: Welcome back to Practical Systems.",

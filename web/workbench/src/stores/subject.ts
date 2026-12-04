@@ -267,11 +267,14 @@ export const useSubjectStore = defineStore('subject', () => {
     if ((kind.value === 'graph-node' && graphNodeCyId.value !== t) || kind.value === 'show') {
       pushHistory()
     }
+    // "View in graph" re-focuses the node the rail shows, with no label of its own.
+    const shownLabel =
+      kind.value === 'graph-node' && graphNodeCyId.value === t ? graphNodeUiLabel.value : null
     clearFields()
     kind.value = 'graph-node'
     graphNodeCyId.value = t
     const lab = opts?.uiTitle?.trim()
-    graphNodeUiLabel.value = lab ? truncateUiLabel(lab) : null
+    graphNodeUiLabel.value = lab ? truncateUiLabel(lab) : shownLabel
     // #6 two-way sync: when the navigation comes from the detail rail (not a graph click, which
     // already has the node selected), ask the graph to select + centre this node so it reflects
     // where the details went. In-slice nodes apply immediately; a node the graph is loading via a

@@ -1,81 +1,85 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:sustainability",
+      "from": "topic:sustainability",
+      "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:systems-thinking",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:carbon-accounting",
+      "from": "topic:accounting-carbon",
+      "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:climate-delay-cost",
+      "from": "topic:climate-cost-delay",
+      "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:iterative-testing",
+      "from": "topic:iterative-testing",
+      "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:optionality-loss",
+      "from": "topic:loss-optionality",
+      "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:planetary-risk-scale",
+      "from": "topic:planetary-risk-scale",
+      "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:reliability-engineering",
+      "from": "topic:engineering-reliability",
+      "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:second-order-effect",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:trade-off-visibility",
+      "from": "topic:off-trade-visibility",
+      "to": "episode:ep-1979e93514355ea6",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-1979e93514355ea6",
   "extraction": {
+    "document_ref": "transcripts/p07_e01.txt",
     "extracted_at": "2025-01-08T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p07_e01.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-1979e93514355ea6",
   "nodes": [
     {
       "id": "episode:ep-1979e93514355ea6",
       "properties": {
-        "podcast_id": "p07",
-        "publish_date": "2025-01-08T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p07",
+        "published_at": "2025-01-08T00:00:00",
+        "source_id": "podcast:p07",
         "title": "What Sustainability Really Means"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
       "id": "topic:sustainability",
@@ -86,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -94,7 +98,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -110,18 +114,18 @@
       "type": "Topic"
     },
     {
-      "id": "topic:carbon-accounting",
+      "id": "topic:accounting-carbon",
       "properties": {
         "label": "carbon accounting",
-        "topic_source": "extracted"
+        "slug": "carbon-accounting"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:climate-delay-cost",
+      "id": "topic:climate-cost-delay",
       "properties": {
         "label": "climate delay cost",
-        "topic_source": "extracted"
+        "slug": "climate-delay-cost"
       },
       "type": "Topic"
     },
@@ -129,15 +133,15 @@
       "id": "topic:iterative-testing",
       "properties": {
         "label": "iterative testing",
-        "topic_source": "extracted"
+        "slug": "iterative-testing"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:optionality-loss",
+      "id": "topic:loss-optionality",
       "properties": {
         "label": "optionality loss",
-        "topic_source": "extracted"
+        "slug": "optionality-loss"
       },
       "type": "Topic"
     },
@@ -145,34 +149,34 @@
       "id": "topic:planetary-risk-scale",
       "properties": {
         "label": "planetary risk scale",
-        "topic_source": "extracted"
+        "slug": "planetary-risk-scale"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:reliability-engineering",
+      "id": "topic:engineering-reliability",
       "properties": {
         "label": "reliability engineering",
-        "topic_source": "extracted"
+        "slug": "reliability-engineering"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effect",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effect",
-        "topic_source": "extracted"
+        "label": "second-order effect",
+        "slug": "second-order-effect"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:trade-off-visibility",
+      "id": "topic:off-trade-visibility",
       "properties": {
-        "label": "trade off visibility",
-        "topic_source": "extracted"
+        "label": "trade-off visibility",
+        "slug": "trade-off-visibility"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

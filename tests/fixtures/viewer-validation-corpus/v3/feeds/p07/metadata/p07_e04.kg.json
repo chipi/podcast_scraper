@@ -1,54 +1,56 @@
 {
   "edges": [
     {
-      "from": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
-      "to": "topic:systems-thinking",
+      "from": "topic:system-thinking",
+      "to": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
-      "to": "topic:macroeconomics",
+      "from": "topic:macroeconomic",
+      "to": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
-      "to": "topic:environment",
+      "from": "topic:environment",
+      "to": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
-      "to": "topic:health",
+      "from": "topic:health",
+      "to": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
-      "to": "topic:science-research",
+      "from": "topic:research-science",
+      "to": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "32b9679a-1a2d-5cce-b673-b489694ef798",
   "extraction": {
     "extracted_at": "2026-09-24T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p07_e04.txt"
+    "document_ref": "transcripts/p07_e04.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:32b9679a-1a2d-5cce-b673-b489694ef798",
       "properties": {
-        "podcast_id": "sha256:5875c9486ca99c480727b8aafdc99c54b92a29d9d77cfec00f3f38303ea9d35d",
-        "publish_date": "2026-09-24T12:00:00",
-        "title": "The Long View \u2014 Episode 4"
+        "title": "The Long View — Episode 4",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2565875c9486ca99c480727b8aafdc99c54b92a29d9d77cfec00f3f38303ea9d35d",
+        "feed_id": "sha256:5875c9486ca99c480727b8aafdc99c54b92a29d9d77cfec00f3f38303ea9d35d",
+        "published_at": "2026-09-24T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -56,7 +58,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -64,7 +66,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
       "properties": {
         "label": "macroeconomics",
         "slug": "macroeconomics"
@@ -88,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "32b9679a-1a2d-5cce-b673-b489694ef798",
+  "content_type": "podcast_episode"
 }

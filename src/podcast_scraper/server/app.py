@@ -18,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from podcast_scraper import __version__, read_hooks
+from podcast_scraper.db.intents import ScopeTooBroad
 from podcast_scraper.extensions import load_extensions, run_app_configured, run_server_started
 from podcast_scraper.server import app_access_store, app_review_signin, app_roles
 from podcast_scraper.server.app_access import policy_from_env
@@ -26,6 +27,7 @@ from podcast_scraper.server.app_oauth import providers_from_env
 from podcast_scraper.server.app_operator_guard import OperatorWriteGuard
 from podcast_scraper.server.app_user_seed import seed_from_env
 from podcast_scraper.server.pathutil import CorpusPathRequestError
+from podcast_scraper.server.pipeline_job_registry import JobRegistryBusy, JobStoreNotConfigured
 from podcast_scraper.server.routes import (
     app_admin,
     app_auth,
@@ -34,6 +36,7 @@ from podcast_scraper.server.routes import (
     app_profile,
     app_user_preferences,
     artifacts,
+    canonical_insights,
     corpus_binary,
     corpus_coverage,
     corpus_digest,
@@ -48,9 +51,11 @@ from podcast_scraper.server.routes import (
     enrichment_config as enrichment_config_route,
     feed_overrides,
     feeds,
+    graph as graph_routes,
     health,
     index_rebuild,
     index_stats,
+    internal_jobs,
     internal_outbox,
     jobs,
     llm_gateway,
@@ -164,14 +169,19 @@ def _open_app_database(app: FastAPI) -> None:
     A server without one (the control-plane api, which never touches the users store) keeps
     starting; engines otherwise open lazily on first use, and a store call with no URL raises the
     named configuration error. With a URL, an unreachable or un-migrated database fails the start
-    (ADR-169). Prod migrates in its own step, never here.
+    (ADR-169). Prod migrates in its own step, never here. The ``corpus_ro`` engine opens the same
+    way from its own URL, so a server with only that URL (the control-plane api) starts on it alone.
     """
-    from podcast_scraper.db.settings import is_configured
+    from podcast_scraper.db.settings import corpus_is_configured, is_configured
 
     if is_configured():
         from podcast_scraper.db import init_engines
 
         init_engines()
+    if corpus_is_configured():
+        from podcast_scraper.db import init_corpus_engine
+
+        init_corpus_engine()
 
 
 def _default_static_dir() -> Path | None:
@@ -190,8 +200,10 @@ _OPERATOR_READ_ROUTES = (
     index_rebuild,
     search,
     relational,
+    graph_routes,
     query_activity,
     corpus_library,
+    canonical_insights,
     corpus_news,
     corpus_binary,
     corpus_media,
@@ -223,8 +235,10 @@ _OPERATOR_PUBLIC_READ_ROUTES = (
     index_stats,
     search,
     relational,
+    graph_routes,
     query_activity,
     corpus_library,
+    canonical_insights,
     corpus_news,
     corpus_binary,
     corpus_media,
@@ -270,6 +284,8 @@ def _mount_api_routers(app: FastAPI, *, app_only: bool, operator_public: bool = 
     elif not app_only:
         for module in _OPERATOR_READ_ROUTES:
             app.include_router(module.router, prefix="/api")
+    # /api/health's graph_api: the graph routes are in both operator sets, never the player's.
+    app.state.graph_api_enabled = operator_public or not app_only
     for module in _APP_ROUTES:
         app.include_router(module.router, prefix="/api/app")
     # Public OG-card images (#2036): served at /og/{kind}/{id}.png, UNAUTHENTICATED (unfurl bots
@@ -415,7 +431,15 @@ def _start_background_services(app: FastAPI) -> list[Callable[[], None]]:
     Module-level, like the queue sweeper, so its branches don't count against ``create_app``'s
     complexity budget.
     """
+    from podcast_scraper import health_contract
+    from podcast_scraper.db.health_probe import install_database_component
+
+    install_database_component()
     stops = run_server_started(app)
+    # After the extensions' hooks, so a component a surface registers there is probed too.
+    stops.append(health_contract.start_probes())
+    if _env_truthy("PODCAST_METRICS_ENABLED"):
+        health_contract.install_metrics()
     from podcast_scraper.server.mem_watchdog import start_mem_watchdog
 
     mem_watchdog_stop = start_mem_watchdog()
@@ -714,6 +738,34 @@ def _install_exception_handlers(app: FastAPI) -> None:
             content={"detail": "Storage temporarily unavailable (permission denied)."},
         )
 
+    @app.exception_handler(JobStoreNotConfigured)
+    async def _job_store_not_configured(
+        request: Request, exc: JobStoreNotConfigured
+    ) -> JSONResponse:
+        """The job registry is the ``corpus.jobs`` table and this process has no ``pipeline_rw``
+        URL: a deployment state the client cannot fix, so a 503, not a 500. The setting's name
+        goes to the log, not to the client."""
+        logger.warning(
+            "job store not configured on %s %s: %s", request.method, request.url.path, exc
+        )
+        return JSONResponse(
+            status_code=503, content={"detail": "The job store is not configured on this server."}
+        )
+
+    @app.exception_handler(JobRegistryBusy)
+    async def _job_registry_busy(request: Request, exc: JobRegistryBusy) -> JSONResponse:
+        """Another caller held the registry past ``LOCK_TIMEOUT_S``: worth retrying shortly."""
+        logger.warning("job registry busy on %s %s: %s", request.method, request.url.path, exc)
+        return JSONResponse(
+            status_code=503, content={"detail": str(exc)}, headers={"Retry-After": "5"}
+        )
+
+    @app.exception_handler(ScopeTooBroad)
+    async def _scope_too_broad(_request: Request, exc: ScopeTooBroad) -> JSONResponse:
+        """A search filter matched more canonicals than a search can scope by: the client's to
+        narrow, where the read it would take passes the statement timeout (plan row 38)."""
+        return JSONResponse(status_code=400, content={"detail": str(exc)})
+
 
 def create_app(
     output_dir: Path | None = None,
@@ -906,6 +958,9 @@ def create_app(
         # catalogue. Same jobs_api gate as the rest of the enrichment
         # routes.
         app.include_router(enrichment_config_route.router, prefix="/api")
+        # The MCP server's enqueue seam: only a server that runs jobs can queue one.
+        app.state.internal_jobs_token = os.environ.get("INTERNAL_JOBS_TOKEN", "")
+        app.include_router(internal_jobs.router, prefix="/internal")
 
     # #666 review item #8: resolve the pipeline exec mode ONCE at startup
     # and pin it on ``app.state``. Route handlers must read from

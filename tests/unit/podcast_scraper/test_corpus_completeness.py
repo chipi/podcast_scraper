@@ -220,3 +220,73 @@ def test_make_target_requires_corpus_dir():
     )
     assert r.returncode != 0
     assert "CORPUS_DIR required" in (r.stdout + r.stderr)
+
+
+# ---------------- served from rows (plan row 22) ----------------
+
+
+def _walks_refuse(monkeypatch: pytest.MonkeyPatch) -> None:
+    from podcast_scraper import corpus_completeness
+
+    def refuse(*args: object) -> None:
+        raise AssertionError("served from rows, a corpus file walk ran")
+
+    for name in ("_collect_edge_types", "_has_enrichments", "_has_topic_clusters"):
+        monkeypatch.setattr(corpus_completeness, name, refuse)
+
+
+def _served_from_rows(monkeypatch: pytest.MonkeyPatch, failing: dict[str, int]) -> list[str]:
+    """Served from rows, with check-corpus answering ``failing`` (name -> count); returns the
+    names of the checks it was asked to run."""
+    from podcast_scraper.db import corpus_checks
+    from podcast_scraper.db.corpus_checks import CheckResult
+    from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    _walks_refuse(monkeypatch)
+    asked: list[str] = []
+
+    def run(checks: list[corpus_checks.Check]) -> list[CheckResult]:
+        asked.extend(c.name for c in checks)
+        return [
+            CheckResult(c.name, failing.get(c.name, 0), ("x",) if c.name in failing else (), 0.0)
+            for c in checks
+        ]
+
+    monkeypatch.setattr(corpus_checks, "run_on_corpus_db", run)
+    return asked
+
+
+def test_served_from_rows_it_is_check_corpus_and_the_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from podcast_scraper.db.corpus_checks import NAMES
+
+    asked = _served_from_rows(monkeypatch, {})
+    _write_index(tmp_path, LANCE_SCHEMA_VERSION)
+    ok, text = check_corpus(tmp_path)
+    assert ok, text
+    assert asked == list(NAMES)
+    assert f"index: index schema v{LANCE_SCHEMA_VERSION} matches" in text
+    assert "PASS present_insights" in text and text.endswith("VERDICT: PASS")
+
+
+def test_served_from_rows_a_failing_check_fails_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _served_from_rows(monkeypatch, {"present_theme_build": 1})
+    _write_index(tmp_path, LANCE_SCHEMA_VERSION)
+    ok, text = check_corpus(tmp_path)
+    assert not ok
+    assert "FAIL present_theme_build: 1 e.g. x" in text and text.endswith("VERDICT: FAIL")
+
+
+def test_served_from_rows_a_stale_or_absent_index_fails_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _served_from_rows(monkeypatch, {})
+    ok, text = check_corpus(tmp_path)
+    assert not ok and "no LanceDB index" in text
+    _write_index(tmp_path, 1)
+    ok, text = check_corpus(tmp_path)
+    assert not ok and "stale" in text

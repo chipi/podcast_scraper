@@ -7,7 +7,7 @@
     },
     {
       "from": "insight:show-a-ep1-i0",
-      "to": "topic:show-a-ai-safety",
+      "to": "topic:ai-safety",
       "type": "ABOUT"
     },
     {
@@ -42,7 +42,7 @@
     },
     {
       "from": "insight:show-a-ep1-i1",
-      "to": "topic:show-a-clean-energy",
+      "to": "topic:clean-energy",
       "type": "ABOUT"
     },
     {

@@ -3,7 +3,7 @@
   "identities": [
     {
       "display_name": "engineering communication",
-      "id": "topic:engineering-communication"
+      "id": "topic:communication-engineering"
     },
     {
       "display_name": "reliability",
@@ -11,11 +11,11 @@
     },
     {
       "display_name": "incident postmortems",
-      "id": "topic:incident-postmortems"
+      "id": "topic:incident-postmortem"
     },
     {
       "display_name": "risk management",
-      "id": "topic:risk-management"
+      "id": "topic:management-risk"
     }
   ],
   "schema_version": "1"

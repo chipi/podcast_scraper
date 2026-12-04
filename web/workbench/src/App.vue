@@ -47,7 +47,7 @@ import {
   GRAPH_DEFAULT_EPISODE_CAP,
   selectRelPathsForGraphLoad,
 } from './utils/graphEpisodeSelection'
-import { localYmdDaysAgo } from './utils/localCalendarDate'
+import { utcYmdDaysAgo } from './utils/localCalendarDate'
 import { findRawNodeInArtifactByIdOrPrefixed } from './utils/parsing'
 import { stripLayerPrefixesForCil } from './utils/mergeGiKg'
 import { topicHandoffArtifactPaths } from './utils/topicHandoffEpisodes'
@@ -300,6 +300,8 @@ async function activateGraphTab(
   targetNodeId?: string,
   focusFallbackId?: string,
   source: EnvelopeSource = 'tab-switch',
+  /** The label the caller showed for the target: the rail's title until the graph holds it. */
+  targetLabel?: string,
 ): Promise<void> {
   mainTab.value = 'graph'
   const target = targetNodeId?.trim()
@@ -311,9 +313,9 @@ async function activateGraphTab(
     // slugs from topic_clusters.json) now open the unified NodeDetail rail — the
     // topic:/cy-id split below only controls how the graph itself bootstraps + focuses.
     if (topicTarget) {
-      subject.focusTopic(topicTarget)
+      subject.focusTopic(topicTarget, { uiTitle: targetLabel })
     } else {
-      subject.focusGraphNode(target)
+      subject.focusGraphNode(target, { uiTitle: targetLabel })
       graphHandoff.handoffRequested({
         kind: 'graph-node',
         cyId: target,
@@ -571,8 +573,8 @@ async function runCorpusGraphSyncBody(): Promise<void> {
   let wasCapped = false
   const widenSchedule: ReadonlyArray<{ sinceYmd: string; label: string }> = [
     { sinceYmd: graphExplorer.sinceYmd, label: 'default' },
-    { sinceYmd: localYmdDaysAgo(30), label: '30d' },
-    { sinceYmd: localYmdDaysAgo(90), label: '90d' },
+    { sinceYmd: utcYmdDaysAgo(30), label: '30d' },
+    { sinceYmd: utcYmdDaysAgo(90), label: '90d' },
     { sinceYmd: '', label: 'all' },
   ]
   let appliedStep: (typeof widenSchedule)[number] | null = null
@@ -1169,7 +1171,7 @@ watch(
             class="h-full min-h-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto p-3"
           >
             <DashboardView
-              @go-graph="(id, fb) => activateGraphTab(id, fb, 'dashboard')"
+              @go-graph="(id, fb, label) => activateGraphTab(id, fb, 'dashboard', label)"
               @open-library="mainTab = 'library'"
               @open-digest="mainTab = 'digest'"
             />

@@ -196,6 +196,11 @@ make topic-clusters  CORPUS_DIR=<corpus>   # the extension's Makefile
 make enrich CORPUS=<corpus>
 ```
 
+`index-two-tier` reads the corpus database rows and needs `PODCAST_DATABASE_PIPELINE_RW_URL`
+(without it: `NoCorpusDatabase`); a corpus held only as files is imported first with
+`cli db import-corpus --root <corpus>`, which connects as `pipeline_rw` (the same
+`PODCAST_DATABASE_PIPELINE_RW_URL`).
+
 Skipping these leaves the MCP/viewer serving stale or empty relational and search results —
 which is what `make corpus-completeness-check` exists to catch.
 

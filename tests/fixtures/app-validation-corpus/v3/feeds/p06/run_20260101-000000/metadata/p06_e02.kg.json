@@ -1,204 +1,208 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-f4b940a095192621",
-      "to": "topic:long-form",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-f4b940a095192621",
-      "to": "topic:dialogue",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-f4b940a095192621",
-      "to": "topic:cultural-drift",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:canonical-framing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:dialogue-heavy-formats",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:failure-mode",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:grounding-vs-texture",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:iteration-practice",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:long-form-intersection",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:operational-angle",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:platform-specific-patterns",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-f4b940a095192621",
-      "target": "topic:structural-angle",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-f4b940a095192621",
-      "to": "person:cam",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-f4b940a095192621",
-      "to": "person:jordan-park",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-f4b940a095192621",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-03-17T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p06_e02.txt"
+    "extracted_at": "2025-03-17T00:00:00",
+    "document_ref": "transcripts/p06_e02.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-f4b940a095192621",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p06",
-        "publish_date": "2025-03-17T00:00:00",
-        "title": "More Drift, Less Signal"
-      },
-      "type": "Episode"
+        "title": "More Drift, Less Signal",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p06",
+        "feed_id": "p06",
+        "published_at": "2025-03-17T00:00:00"
+      }
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
+      "type": "Topic",
       "properties": {
         "label": "long form",
         "slug": "long-form"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:dialogue",
+      "type": "Topic",
       "properties": {
         "label": "dialogue",
         "slug": "dialogue"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:cultural-drift",
+      "type": "Topic",
       "properties": {
         "label": "cultural drift",
         "slug": "cultural-drift"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:canonical-framing",
+      "type": "Topic",
       "properties": {
         "label": "canonical framing",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "canonical-framing"
+      }
     },
     {
-      "id": "topic:dialogue-heavy-formats",
+      "id": "topic:dialogue-format-heavy",
+      "type": "Topic",
       "properties": {
-        "label": "dialogue heavy formats",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "dialogue-heavy formats",
+        "slug": "dialogue-heavy-formats"
+      }
     },
     {
       "id": "topic:failure-mode",
+      "type": "Topic",
       "properties": {
         "label": "failure mode",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "failure-mode"
+      }
     },
     {
-      "id": "topic:grounding-vs-texture",
+      "id": "topic:grounding-texture-vs",
+      "type": "Topic",
       "properties": {
         "label": "grounding vs texture",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "grounding-vs-texture"
+      }
     },
     {
       "id": "topic:iteration-practice",
+      "type": "Topic",
       "properties": {
         "label": "iteration practice",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "iteration-practice"
+      }
     },
     {
-      "id": "topic:long-form-intersection",
+      "id": "topic:form-intersection-long",
+      "type": "Topic",
       "properties": {
-        "label": "long form intersection",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "long-form intersection",
+        "slug": "long-form-intersection"
+      }
     },
     {
-      "id": "topic:operational-angle",
+      "id": "topic:angle-operational",
+      "type": "Topic",
       "properties": {
         "label": "operational angle",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "operational-angle"
+      }
     },
     {
-      "id": "topic:platform-specific-patterns",
+      "id": "topic:pattern-platform-specific",
+      "type": "Topic",
       "properties": {
-        "label": "platform specific patterns",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "platform-specific patterns",
+        "slug": "platform-specific-patterns"
+      }
     },
     {
-      "id": "topic:structural-angle",
+      "id": "topic:angle-structural",
+      "type": "Topic",
       "properties": {
         "label": "structural angle",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "structural-angle"
+      }
     },
     {
       "id": "person:cam",
+      "type": "Person",
       "properties": {
         "name": "Cam",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:jordan-park",
+      "type": "Person",
       "properties": {
         "name": "Jordan Park",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:form-long",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:dialogue",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:cultural-drift",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:canonical-framing",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:dialogue-format-heavy",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:failure-mode",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:grounding-texture-vs",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:iteration-practice",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:form-intersection-long",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:angle-operational",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:pattern-platform-specific",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:angle-structural",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:cam",
+      "to": "episode:ep-f4b940a095192621"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:jordan-park",
+      "to": "episode:ep-f4b940a095192621"
+    }
+  ],
+  "item_id": "ep-f4b940a095192621",
+  "content_type": "podcast_episode"
 }

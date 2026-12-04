@@ -145,7 +145,7 @@
         "total": 24
       },
       {
-        "topic_id": "topic:risk-management",
+        "topic_id": "topic:management-risk",
         "topic_label": "risk management",
         "monthly_counts": {
           "2025-10": 0,
@@ -237,7 +237,7 @@
         "total": 21
       },
       {
-        "topic_id": "topic:science-research",
+        "topic_id": "topic:research-science",
         "topic_label": "Science & research",
         "monthly_counts": {
           "2025-10": 0,
@@ -421,7 +421,7 @@
         "total": 17
       },
       {
-        "topic_id": "topic:systems-thinking",
+        "topic_id": "topic:system-thinking",
         "topic_label": "systems thinking",
         "monthly_counts": {
           "2025-10": 0,
@@ -605,7 +605,7 @@
         "total": 12
       },
       {
-        "topic_id": "topic:business-markets",
+        "topic_id": "topic:business-market",
         "topic_label": "Business & markets",
         "monthly_counts": {
           "2025-10": 0,
@@ -881,7 +881,7 @@
         "total": 8
       },
       {
-        "topic_id": "topic:outdoor-activities",
+        "topic_id": "topic:activity-outdoor",
         "topic_label": "outdoor activities",
         "monthly_counts": {
           "2025-10": 0,
@@ -1341,7 +1341,7 @@
         "total": 4
       },
       {
-        "topic_id": "topic:soil-erosion",
+        "topic_id": "topic:erosion-soil",
         "topic_label": "soil erosion",
         "monthly_counts": {
           "2025-10": 0,
@@ -1525,7 +1525,7 @@
         "total": 3
       },
       {
-        "topic_id": "topic:long-form",
+        "topic_id": "topic:form-long",
         "topic_label": "long form",
         "monthly_counts": {
           "2025-10": 0,
@@ -1617,7 +1617,7 @@
         "total": 3
       },
       {
-        "topic_id": "topic:macroeconomics",
+        "topic_id": "topic:macroeconomic",
         "topic_label": "macroeconomics",
         "monthly_counts": {
           "2025-10": 0,
@@ -1801,7 +1801,7 @@
         "total": 3
       },
       {
-        "topic_id": "topic:strobe-lighting",
+        "topic_id": "topic:lighting-strobe",
         "topic_label": "strobe lighting",
         "monthly_counts": {
           "2025-10": 0,
@@ -2077,7 +2077,7 @@
         "total": 2
       },
       {
-        "topic_id": "topic:edge-cases",
+        "topic_id": "topic:cas-edge",
         "topic_label": "edge cases",
         "monthly_counts": {
           "2025-10": 0,
@@ -2353,7 +2353,7 @@
         "total": 2
       },
       {
-        "topic_id": "topic:marine-biology",
+        "topic_id": "topic:biology-marine",
         "topic_label": "marine biology",
         "monthly_counts": {
           "2025-10": 0,
@@ -2445,7 +2445,7 @@
         "total": 2
       },
       {
-        "topic_id": "topic:reef-conservation",
+        "topic_id": "topic:conservation-reef",
         "topic_label": "reef conservation",
         "monthly_counts": {
           "2025-10": 0,
@@ -2557,7 +2557,7 @@
           "total": 24
         },
         {
-          "topic_id": "topic:risk-management",
+          "topic_id": "topic:management-risk",
           "topic_label": "risk management",
           "weekly_counts": {
             "2026-W38": 6,
@@ -2566,7 +2566,7 @@
           "total": 21
         },
         {
-          "topic_id": "topic:science-research",
+          "topic_id": "topic:research-science",
           "topic_label": "Science & research",
           "weekly_counts": {
             "2026-W38": 4,
@@ -2584,7 +2584,7 @@
           "total": 17
         },
         {
-          "topic_id": "topic:systems-thinking",
+          "topic_id": "topic:system-thinking",
           "topic_label": "systems thinking",
           "weekly_counts": {
             "2026-W38": 3,
@@ -2602,7 +2602,7 @@
           "total": 12
         },
         {
-          "topic_id": "topic:business-markets",
+          "topic_id": "topic:business-market",
           "topic_label": "Business & markets",
           "weekly_counts": {
             "2026-W38": 4,
@@ -2629,7 +2629,7 @@
           "total": 8
         },
         {
-          "topic_id": "topic:outdoor-activities",
+          "topic_id": "topic:activity-outdoor",
           "topic_label": "outdoor activities",
           "weekly_counts": {
             "2026-W38": 2,
@@ -2674,7 +2674,7 @@
           "total": 4
         },
         {
-          "topic_id": "topic:soil-erosion",
+          "topic_id": "topic:erosion-soil",
           "topic_label": "soil erosion",
           "weekly_counts": {
             "2026-W38": 1,
@@ -2692,7 +2692,7 @@
           "total": 3
         },
         {
-          "topic_id": "topic:long-form",
+          "topic_id": "topic:form-long",
           "topic_label": "long form",
           "weekly_counts": {
             "2026-W38": 1,
@@ -2701,7 +2701,7 @@
           "total": 3
         },
         {
-          "topic_id": "topic:macroeconomics",
+          "topic_id": "topic:macroeconomic",
           "topic_label": "macroeconomics",
           "weekly_counts": {
             "2026-W38": 1,
@@ -2719,7 +2719,7 @@
           "total": 3
         },
         {
-          "topic_id": "topic:strobe-lighting",
+          "topic_id": "topic:lighting-strobe",
           "topic_label": "strobe lighting",
           "weekly_counts": {
             "2026-W39": 3
@@ -2744,7 +2744,7 @@
           "total": 2
         },
         {
-          "topic_id": "topic:edge-cases",
+          "topic_id": "topic:cas-edge",
           "topic_label": "edge cases",
           "weekly_counts": {
             "2026-W39": 2
@@ -2768,7 +2768,7 @@
           "total": 2
         },
         {
-          "topic_id": "topic:marine-biology",
+          "topic_id": "topic:biology-marine",
           "topic_label": "marine biology",
           "weekly_counts": {
             "2026-W38": 1,
@@ -2777,7 +2777,7 @@
           "total": 2
         },
         {
-          "topic_id": "topic:reef-conservation",
+          "topic_id": "topic:conservation-reef",
           "topic_label": "reef conservation",
           "weekly_counts": {
             "2026-W38": 1,
@@ -2802,7 +2802,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:corrections-policy",
+          "topic_id": "topic:correction-policy",
           "topic_label": "corrections policy",
           "weekly_counts": {
             "2026-W39": 1
@@ -2818,7 +2818,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:drivetrain-mechanics",
+          "topic_id": "topic:drivetrain-mechanic",
           "topic_label": "drivetrain mechanics",
           "weekly_counts": {
             "2026-W38": 1
@@ -2834,7 +2834,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:engineering-communication",
+          "topic_id": "topic:communication-engineering",
           "topic_label": "engineering communication",
           "weekly_counts": {
             "2026-W39": 1
@@ -2842,7 +2842,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:incident-postmortems",
+          "topic_id": "topic:incident-postmortem",
           "topic_label": "incident postmortems",
           "weekly_counts": {
             "2026-W39": 1
@@ -2850,7 +2850,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:labor-markets",
+          "topic_id": "topic:labor-market",
           "topic_label": "labor markets",
           "weekly_counts": {
             "2026-W39": 1
@@ -2866,7 +2866,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:lighting-design",
+          "topic_id": "topic:design-lighting",
           "topic_label": "lighting design",
           "weekly_counts": {
             "2026-W39": 1
@@ -2898,7 +2898,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:newsroom-operations",
+          "topic_id": "topic:newsroom-operation",
           "topic_label": "newsroom operations",
           "weekly_counts": {
             "2026-W38": 1
@@ -2906,7 +2906,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:on-call",
+          "topic_id": "topic:call",
           "topic_label": "on call",
           "weekly_counts": {
             "2026-W39": 1
@@ -2914,7 +2914,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:on-call-rotation",
+          "topic_id": "topic:call-rotation",
           "topic_label": "on call rotation",
           "weekly_counts": {
             "2026-W39": 1
@@ -2930,7 +2930,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:roundtable-photography",
+          "topic_id": "topic:photography-roundtable",
           "topic_label": "roundtable photography",
           "weekly_counts": {
             "2026-W39": 1
@@ -2938,7 +2938,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:security-design",
+          "topic_id": "topic:design-security",
           "topic_label": "security design",
           "weekly_counts": {
             "2026-W38": 1
@@ -2946,7 +2946,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:stage-directions",
+          "topic_id": "topic:direction-stage",
           "topic_label": "stage directions",
           "weekly_counts": {
             "2026-W39": 1
@@ -2954,7 +2954,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:trail-building",
+          "topic_id": "topic:building-trail",
           "topic_label": "trail building",
           "weekly_counts": {
             "2026-W39": 1
@@ -2962,7 +2962,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:underwater-photography",
+          "topic_id": "topic:photography-underwater",
           "topic_label": "underwater photography",
           "weekly_counts": {
             "2026-W39": 1
@@ -2970,7 +2970,7 @@
           "total": 1
         },
         {
-          "topic_id": "topic:wreck-diving",
+          "topic_id": "topic:diving-wreck",
           "topic_label": "wreck diving",
           "weekly_counts": {
             "2026-W39": 1

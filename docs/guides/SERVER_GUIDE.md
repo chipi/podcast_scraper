@@ -311,6 +311,9 @@ documented with that extension.
 | `PODCAST_SERVE_WARM_SEARCH` | Set to `0` to skip the best-effort search warm-up at startup. |
 | `PODCAST_SERVE_WORKERS` | Default for `--workers`. |
 | `PODCAST_SCHEDULER_TZ` | Timezone for the in-process feed-sweep scheduler (#708). Defaults to `TZ` env, then `UTC`. |
+| `PODCAST_CORPUS_SERVED_FROM_ROWS` | `1` once the corpus is served from its rows (the cut-over). `serve` then starts without the `--output-dir` directory, a `path=` naming the root passes the gate with it absent, and the caches keyed on `perf_cache.corpus_mtime` key on the catalog's row token. Off, all three behave as before. The readers still on files move to rows one PR at a time. |
+| `PODCAST_SEARCH_INDEX_DIR` | Absolute path of the LanceDB search index, for an index kept outside the corpus dir. Unset, the index is `<corpus>/search/lance_index`. Every reader and writer of the index (search, index stats, the indexer, corpus status, language withdrawal) takes it from `hybrid_search.lance_index_dir`. A relative path is refused. The rest of `<corpus>/search` (the write lock, `metadata.json`, topic clusters) stays in the corpus dir. |
+| `PODCAST_ASSETS_ROOT` | Absolute path the corpus's binaries live under once they leave the corpus dir: `corpus-art/` (feed and episode artwork and their downscales), `person_images/` and `org_logos/`. `podcast_scraper db import-assets --from <corpus>` (as `pipeline_rw`: `PODCAST_DATABASE_PIPELINE_RW_URL`) copies them there and registers them as `corpus.assets` rows (a person image's or org logo's licence and artist in `attrs`); the pipeline writes new art there and registers it when it syncs the item. Artwork URLs keep their `ref` (`.podcast_scraper/corpus-art/...`); the catalog takes an item's and its feed's art from `artwork_asset_id`, and `/api/corpus/binary` and the artwork helpers resolve the ref in the store `utils.corpus_artwork.art_store_dir` names. Unset, the store is the corpus's `.podcast_scraper/corpus-art`. A relative path is refused. |
 
 ### CLI entry point
 
@@ -560,11 +563,23 @@ and [ADR-064 addendum](../adr/ADR-064-canonical-server-layer-with-feature-flagge
 Configuration tab writes when the file is missing, because the pipeline reads it
 (`_ensure_default_viewer_operator_yaml` in `routes/operator_config.py`, called from `routes/jobs.py`).
 
-**Job runner operations note:** the job registry is `<corpus>/.viewer/jobs.jsonl`, guarded by a
-file lock, so the worker processes of one `serve --workers N` share it; the cron scheduler and
-the queue sweeper run in one leader per host (`server/leader.py`). Hosts that do not share the
-corpus directory do not share job state. **Cancel** is **POSIX-first** (`SIGTERM` to the child);
-Windows semantics differ.
+**Job runner operations note:** the job registry is the `corpus.jobs` table
+(`server/pipeline_job_registry.py`). Every read-modify-write takes one transaction-scoped
+advisory lock, so the worker processes of one `serve --workers N`, and any process given the same
+database, share it. Without `PODCAST_DATABASE_PIPELINE_RW_URL` the jobs API and the pipeline's
+enqueue refuse (`JobStoreNotConfigured`); there is no file fallback. A job the reconcile finds
+dead (`stale`, or `failed` with `exit_code` -1) closes its running `ingestion_runs` rows as
+`stale` in the same transaction. The cron scheduler and the queue sweeper run in one leader per
+host (`server/leader.py`). **Cancel** is **POSIX-first** (`SIGTERM` to the child); Windows
+semantics differ.
+
+**Internal job enqueue:** a process without the pipeline_rw URL (the MCP server's `reenrich` and
+`reindex`) queues a job through `POST /internal/jobs/enrichment` (`{"force": bool}`) or
+`POST /internal/jobs/reindex` (`{"rebuild": bool}`) on an api with the jobs API on
+(`routes/internal_jobs.py`). The `X-Internal-Token` header must equal `INTERNAL_JOBS_TOKEN`: 503
+when it is unset, 401 on a mismatch. A job always lands `queued`, and the drain spawns it. The
+enrichment profile comes from the corpus's operator config, with the same refusal as
+`POST /api/jobs/enrichment`. The answer is the job's `job_id`, `status` and `command_type`.
 
 **Still reserved:** `routes/platform/` and `enable_platform` are an unmounted stub and a
 retained no-op ([ADR-064](../adr/ADR-064-canonical-server-layer-with-feature-flagged-routes.md)).

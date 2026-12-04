@@ -88,6 +88,8 @@ def test_news_only_and_merged_searches(client: TestClient) -> None:
     assert news and all(r["content_type"] == "news_article" for r in news)
     assert all(r["text"] == "" and r["source_tier"] == "news" for r in news)
     assert len({r["doc_id"] for r in news}) == len(news)
+    # n-source-id: "Show on graph" opens the item's node, whose id is the item's natural id.
+    assert all(r["metadata"]["source_id"] == r["doc_id"] == r["news_item"]["item_id"] for r in news)
     both = client.get(
         "/api/search",
         params=[
@@ -181,7 +183,7 @@ def test_news_topic_rows_share_the_podcast_aux_shape(corpus: Path) -> None:
     rows = table.to_arrow().to_pylist()
     assert {r["id"] for r in rows} == {r["id"] for r in news_topic_rows(corpus)}
     assert table.schema == _aux_schema(len(rows[0]["embedding"]))
-    risk = next(r for r in rows if r["source_id"] == "topic:risk-management")
+    risk = next(r for r in rows if r["source_id"] == "topic:management-risk")
     assert risk["doc_type"] == "kg_topic" and risk["episode_id"].startswith("item:news_article:")
     assert risk["show_id"].startswith("source:") and risk["text"] == "Risk Management"
     assert AUX_TABLE not in LanceDBBackend.TABLES.values()
@@ -207,7 +209,7 @@ def test_a_failed_rebuild_keeps_the_old_news_table(
     lance = tmp_path / "lance"
     lance.mkdir()
     monkeypatch.setattr(two_tier_indexer, "_embed", _fake_embed)
-    built = build_news_table(lance, root, "fake", allow_download=False)
+    built = build_news_table(lance, news_rows(root), "fake", allow_download=False)
     assert built > 0
 
     calls = {"n": 0}
@@ -220,7 +222,7 @@ def test_a_failed_rebuild_keeps_the_old_news_table(
 
     monkeypatch.setattr(two_tier_indexer, "_embed", flaky)
     with pytest.raises(RuntimeError):
-        build_news_table(lance, root, "fake", allow_download=False)
+        build_news_table(lance, news_rows(root), "fake", allow_download=False)
     assert lancedb.connect(str(lance)).open_table(TABLE).count_rows() == built
 
 

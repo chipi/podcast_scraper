@@ -11,6 +11,7 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
 
+from podcast_scraper.kg.v3_file import to_v3_file
 from podcast_scraper.server.app import create_app
 
 pytestmark = [pytest.mark.integration]
@@ -42,7 +43,7 @@ def test_corpus_coverage_counts_and_buckets(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     (stem.with_suffix(".gi.json")).write_text("{}", encoding="utf-8")
-    (stem.with_suffix(".kg.json")).write_text("{}", encoding="utf-8")
+    (stem.with_suffix(".kg.json")).write_text(json.dumps(to_v3_file({})), encoding="utf-8")
 
     stem2 = meta / "two"
     (stem2.with_suffix(".metadata.json")).write_text(
@@ -85,7 +86,7 @@ def test_corpus_coverage_metadata_only_episodes_count_as_neither(tmp_path: Path)
         json.dumps(
             _episode_doc(
                 episode_id="e0",
-                feed_id="",
+                feed_id="z",
                 published="bad-month",
             ),
         ),
@@ -100,8 +101,10 @@ def test_corpus_coverage_metadata_only_episodes_count_as_neither(tmp_path: Path)
     assert body["with_neither"] == 1
     assert body["with_gi"] == 0
     assert body["by_month"] == []
+    # An item with no feed id is refused at import, so on rows no episode reaches the "(unknown)"
+    # feed bucket.
     feeds = {f["feed_id"]: f for f in body["by_feed"]}
-    assert "(unknown)" in feeds
+    assert set(feeds) == {"z"}
 
 
 def test_corpus_coverage_empty_corpus(tmp_path: Path) -> None:

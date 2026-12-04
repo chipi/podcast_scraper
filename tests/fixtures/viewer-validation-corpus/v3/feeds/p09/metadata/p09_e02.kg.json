@@ -1,49 +1,51 @@
 {
   "edges": [
     {
-      "from": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
-      "to": "topic:macroeconomics",
+      "from": "topic:macroeconomic",
+      "to": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
-      "to": "topic:health",
+      "from": "topic:health",
+      "to": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "d24c1620-8d16-54dd-b681-2f2e06c0b579",
   "extraction": {
     "extracted_at": "2026-09-20T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p09_e02.txt"
+    "document_ref": "transcripts/p09_e02.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:d24c1620-8d16-54dd-b681-2f2e06c0b579",
       "properties": {
-        "podcast_id": "sha256:255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8",
-        "publish_date": "2026-09-20T12:00:00",
-        "title": "The Long View: Biohacking \u2014 Episode 2"
+        "title": "The Long View: Biohacking — Episode 2",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8",
+        "feed_id": "sha256:255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8",
+        "published_at": "2026-09-20T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
       "properties": {
         "label": "macroeconomics",
         "slug": "macroeconomics"
@@ -51,7 +53,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -83,5 +85,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "d24c1620-8d16-54dd-b681-2f2e06c0b579",
+  "content_type": "podcast_episode"
 }

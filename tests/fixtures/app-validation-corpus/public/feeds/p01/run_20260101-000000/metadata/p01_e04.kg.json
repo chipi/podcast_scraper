@@ -1,84 +1,88 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-de59d003651d9e5d",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-de59d003651d9e5d",
-      "to": "topic:systems-thinking",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-de59d003651d9e5d",
-      "to": "topic:enduro-racing",
+      "from": "topic:enduro-racing",
+      "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:correlated-bets",
+      "from": "topic:bet-correlated",
+      "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:crash-causation-patterns",
+      "from": "topic:causation-crash-pattern",
+      "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:error-propagation",
+      "from": "topic:error-propagation",
+      "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:financial-risk-analogy",
+      "from": "topic:analogy-financial-risk",
+      "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:performance-through-design",
+      "from": "topic:design-performance-through",
+      "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:preemptive-risk-naming",
+      "from": "topic:naming-preemptive-risk",
+      "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:race-line-strategy",
+      "from": "topic:line-race-strategy",
+      "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:systemic-failure",
+      "from": "topic:failure-systemic",
+      "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-de59d003651d9e5d",
-      "target": "topic:trail-run-as-a-system",
+      "from": "topic:as-run-system-trail",
+      "to": "episode:ep-de59d003651d9e5d",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-de59d003651d9e5d",
   "extraction": {
+    "document_ref": "transcripts/p01_e04.txt",
     "extracted_at": "2024-12-17T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p01_e04.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-de59d003651d9e5d",
   "nodes": [
     {
       "id": "episode:ep-de59d003651d9e5d",
       "properties": {
-        "podcast_id": "p01",
-        "publish_date": "2024-12-17T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p01",
+        "published_at": "2024-12-17T00:00:00",
+        "source_id": "podcast:p01",
         "title": "The Risk You Didn't Name"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -86,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -102,18 +106,18 @@
       "type": "Topic"
     },
     {
-      "id": "topic:correlated-bets",
+      "id": "topic:bet-correlated",
       "properties": {
         "label": "correlated bets",
-        "topic_source": "extracted"
+        "slug": "correlated-bets"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:crash-causation-patterns",
+      "id": "topic:causation-crash-pattern",
       "properties": {
         "label": "crash causation patterns",
-        "topic_source": "extracted"
+        "slug": "crash-causation-patterns"
       },
       "type": "Topic"
     },
@@ -121,58 +125,58 @@
       "id": "topic:error-propagation",
       "properties": {
         "label": "error propagation",
-        "topic_source": "extracted"
+        "slug": "error-propagation"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:financial-risk-analogy",
+      "id": "topic:analogy-financial-risk",
       "properties": {
         "label": "financial risk analogy",
-        "topic_source": "extracted"
+        "slug": "financial-risk-analogy"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:performance-through-design",
+      "id": "topic:design-performance-through",
       "properties": {
         "label": "performance through design",
-        "topic_source": "extracted"
+        "slug": "performance-through-design"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:preemptive-risk-naming",
+      "id": "topic:naming-preemptive-risk",
       "properties": {
         "label": "preemptive risk naming",
-        "topic_source": "extracted"
+        "slug": "preemptive-risk-naming"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:race-line-strategy",
+      "id": "topic:line-race-strategy",
       "properties": {
         "label": "race line strategy",
-        "topic_source": "extracted"
+        "slug": "race-line-strategy"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:systemic-failure",
+      "id": "topic:failure-systemic",
       "properties": {
         "label": "systemic failure",
-        "topic_source": "extracted"
+        "slug": "systemic-failure"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:trail-run-as-a-system",
+      "id": "topic:as-run-system-trail",
       "properties": {
         "label": "trail run as a system",
-        "topic_source": "extracted"
+        "slug": "trail-run-as-a-system"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

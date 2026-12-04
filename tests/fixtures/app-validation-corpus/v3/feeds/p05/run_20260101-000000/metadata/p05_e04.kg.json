@@ -1,243 +1,247 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-16ff698c1bd21087",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-16ff698c1bd21087",
-      "to": "topic:index-investing",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-16ff698c1bd21087",
-      "to": "topic:systems-thinking",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-16ff698c1bd21087",
-      "to": "topic:reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:account-data-analysis",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:behavioral-risk",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:concentration-risk",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:conviction-based-sizing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:correlated-bets",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:diversification-strategy",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:portfolio-construction",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:risk-control",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:systematic-risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-16ff698c1bd21087",
-      "target": "topic:understanding-vs-ignorance",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-16ff698c1bd21087",
-      "to": "person:nora",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-16ff698c1bd21087",
-      "to": "person:daniel-cho",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-16ff698c1bd21087",
-      "to": "person:scott-bessent",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-16ff698c1bd21087",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-07-03T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p05_e04.txt"
+    "extracted_at": "2025-07-03T00:00:00",
+    "document_ref": "transcripts/p05_e04.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-16ff698c1bd21087",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p05",
-        "publish_date": "2025-07-03T00:00:00",
-        "title": "The Risk Panel: Diversify or Concentrate?"
-      },
-      "type": "Episode"
+        "title": "The Risk Panel: Diversify or Concentrate?",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p05",
+        "feed_id": "p05",
+        "published_at": "2025-07-03T00:00:00"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:index-investing",
+      "type": "Topic",
       "properties": {
         "label": "index investing",
         "slug": "index-investing"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
+      "type": "Topic",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:reliability",
+      "type": "Topic",
       "properties": {
         "label": "reliability",
         "slug": "reliability"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:account-data-analysis",
+      "id": "topic:account-analysi-data",
+      "type": "Topic",
       "properties": {
         "label": "account data analysis",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "account-data-analysis"
+      }
     },
     {
       "id": "topic:behavioral-risk",
+      "type": "Topic",
       "properties": {
         "label": "behavioral risk",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "behavioral-risk"
+      }
     },
     {
       "id": "topic:concentration-risk",
+      "type": "Topic",
       "properties": {
         "label": "concentration risk",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "concentration-risk"
+      }
     },
     {
-      "id": "topic:conviction-based-sizing",
+      "id": "topic:based-conviction-sizing",
+      "type": "Topic",
       "properties": {
-        "label": "conviction based sizing",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "conviction-based sizing",
+        "slug": "conviction-based-sizing"
+      }
     },
     {
-      "id": "topic:correlated-bets",
+      "id": "topic:bet-correlated",
+      "type": "Topic",
       "properties": {
         "label": "correlated bets",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "correlated-bets"
+      }
     },
     {
       "id": "topic:diversification-strategy",
+      "type": "Topic",
       "properties": {
         "label": "diversification strategy",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "diversification-strategy"
+      }
     },
     {
-      "id": "topic:portfolio-construction",
+      "id": "topic:construction-portfolio",
+      "type": "Topic",
       "properties": {
         "label": "portfolio construction",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "portfolio-construction"
+      }
     },
     {
-      "id": "topic:risk-control",
+      "id": "topic:control-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk control",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "risk-control"
+      }
     },
     {
-      "id": "topic:systematic-risk-management",
+      "id": "topic:management-risk-systematic",
+      "type": "Topic",
       "properties": {
         "label": "systematic risk management",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "systematic-risk-management"
+      }
     },
     {
-      "id": "topic:understanding-vs-ignorance",
+      "id": "topic:ignorance-understanding-vs",
+      "type": "Topic",
       "properties": {
         "label": "understanding vs ignorance",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "understanding-vs-ignorance"
+      }
     },
     {
       "id": "person:nora",
+      "type": "Person",
       "properties": {
         "name": "Nora",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:daniel-cho",
+      "type": "Person",
       "properties": {
         "name": "Daniel Cho",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:scott-bessent",
+      "type": "Person",
       "properties": {
         "name": "Scott Bessent",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:index-investing",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:reliability",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:account-analysi-data",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:behavioral-risk",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:concentration-risk",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:based-conviction-sizing",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:bet-correlated",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:diversification-strategy",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:construction-portfolio",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:control-risk",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk-systematic",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:ignorance-understanding-vs",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:nora",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:daniel-cho",
+      "to": "episode:ep-16ff698c1bd21087"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:scott-bessent",
+      "to": "episode:ep-16ff698c1bd21087"
+    }
+  ],
+  "item_id": "ep-16ff698c1bd21087",
+  "content_type": "podcast_episode"
 }

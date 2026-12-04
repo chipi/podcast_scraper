@@ -122,3 +122,37 @@ def test_catalog_latest_and_cumulative_converge_on_distinct_total(tmp_path: Path
 
     assert len(build_catalog_rows(tmp_path)) == 2  # converged on the true distinct total
     assert len(build_catalog_rows_cumulative(tmp_path)) == 2  # true distinct total
+
+
+def test_the_default_walk_is_the_served_items_and_the_all_form_every_item(tmp_path: Path) -> None:
+    """Plan row 22 (0061's trace, database 2026-12-01): the membership walk applies the served
+    rule (``corpus_rows.served_for``) at the source, so no caller can read an unusable episode by
+    forgetting it; ``include_unserved`` is the explicit form for the callers that must see it
+    (the import, the index's withdrawal). An unreadable file is kept, as the dedupe keeps it."""
+    import json
+
+    from podcast_scraper.search.corpus_scope import discover_metadata_files
+
+    meta = tmp_path / "metadata"
+    meta.mkdir()
+    docs = {
+        "kept": {"feed": {"feed_id": "f"}, "episode": {"episode_id": "kept"}},
+        "refused": {
+            "feed": {"feed_id": "f"},
+            "episode": {
+                "episode_id": "refused",
+                "unusable": True,
+                "unusable_reason": "language_refused",
+            },
+        },
+    }
+    for stem, doc in docs.items():
+        (meta / f"{stem}.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
+    (meta / "broken.metadata.json").write_text("{", encoding="utf-8")
+    names = lambda paths: sorted(p.name.split(".")[0] for p in paths)  # noqa: E731
+    assert names(discover_metadata_files(tmp_path)) == ["broken", "kept"]
+    assert names(discover_metadata_files(tmp_path, include_unserved=True)) == [
+        "broken",
+        "kept",
+        "refused",
+    ]

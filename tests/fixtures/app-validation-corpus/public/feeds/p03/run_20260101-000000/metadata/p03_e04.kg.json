@@ -1,69 +1,73 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-916dab1698f88aec",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-916dab1698f88aec",
-      "to": "topic:systems-thinking",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-916dab1698f88aec",
-      "to": "topic:dive-planning",
+      "from": "topic:dive-planning",
+      "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-916dab1698f88aec",
-      "target": "topic:ascent-control",
+      "from": "topic:ascent-control",
+      "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-916dab1698f88aec",
-      "target": "topic:current-assessment",
+      "from": "topic:assessment-current",
+      "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-916dab1698f88aec",
-      "target": "topic:gas-management",
+      "from": "topic:ga-management",
+      "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-916dab1698f88aec",
-      "target": "topic:incident-prevention",
+      "from": "topic:incident-prevention",
+      "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-916dab1698f88aec",
-      "target": "topic:systemic-interaction",
+      "from": "topic:interaction-systemic",
+      "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-916dab1698f88aec",
-      "target": "topic:team-coordination",
+      "from": "topic:coordination-team",
+      "to": "episode:ep-916dab1698f88aec",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-916dab1698f88aec",
   "extraction": {
+    "document_ref": "transcripts/p03_e04.txt",
     "extracted_at": "2025-07-09T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p03_e04.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-916dab1698f88aec",
   "nodes": [
     {
       "id": "episode:ep-916dab1698f88aec",
       "properties": {
-        "podcast_id": "p03",
-        "publish_date": "2025-07-09T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p03",
+        "published_at": "2025-07-09T00:00:00",
+        "source_id": "podcast:p03",
         "title": "Plan the Dive, Manage the Risk"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -71,7 +75,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -90,23 +94,23 @@
       "id": "topic:ascent-control",
       "properties": {
         "label": "ascent control",
-        "topic_source": "extracted"
+        "slug": "ascent-control"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:current-assessment",
+      "id": "topic:assessment-current",
       "properties": {
         "label": "current assessment",
-        "topic_source": "extracted"
+        "slug": "current-assessment"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:gas-management",
+      "id": "topic:ga-management",
       "properties": {
         "label": "gas management",
-        "topic_source": "extracted"
+        "slug": "gas-management"
       },
       "type": "Topic"
     },
@@ -114,26 +118,26 @@
       "id": "topic:incident-prevention",
       "properties": {
         "label": "incident prevention",
-        "topic_source": "extracted"
+        "slug": "incident-prevention"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:systemic-interaction",
+      "id": "topic:interaction-systemic",
       "properties": {
         "label": "systemic interaction",
-        "topic_source": "extracted"
+        "slug": "systemic-interaction"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:team-coordination",
+      "id": "topic:coordination-team",
       "properties": {
         "label": "team coordination",
-        "topic_source": "extracted"
+        "slug": "team-coordination"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

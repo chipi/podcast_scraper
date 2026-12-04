@@ -60,7 +60,7 @@ CROSS_CUTTING_TOPICS: dict[str, list[str]] = {
 
 
 def _tid(label: str) -> str:
-    return label if label.startswith("topic:") else f"topic:{builder.slug(label)}"
+    return label if label.startswith("topic:") else builder.topic_id(label)
 
 
 def stamped_for(show: str, ep_label: str, gt_dir: Path, version: str) -> set[str]:

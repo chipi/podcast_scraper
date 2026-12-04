@@ -1,33 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:058777af848d6ae8",
+      "from": "insight:37d2f1747576bcd3",
       "to": "topic:frame",
       "type": "ABOUT"
     },
     {
-      "from": "insight:b5ed57cacca5cb7f",
+      "from": "insight:3a6f37aed85e33b2",
       "to": "topic:frame",
       "type": "ABOUT"
     },
     {
-      "from": "insight:bb22f9e4540eef0f",
-      "to": "topic:risk-management",
+      "from": "insight:76ffc5c35afca81f",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-bccfce5798a83a6e",
-      "to": "insight:058777af848d6ae8",
+      "to": "insight:37d2f1747576bcd3",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-bccfce5798a83a6e",
-      "to": "insight:b5ed57cacca5cb7f",
+      "to": "insight:3a6f37aed85e33b2",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-bccfce5798a83a6e",
-      "to": "insight:bb22f9e4540eef0f",
+      "to": "insight:76ffc5c35afca81f",
       "type": "HAS_INSIGHT"
     },
     {
@@ -42,26 +42,26 @@
     },
     {
       "from": "episode:ep-bccfce5798a83a6e",
-      "to": "topic:reliability",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-bccfce5798a83a6e",
-      "to": "topic:risk-management",
+      "to": "topic:reliability",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:058777af848d6ae8",
+      "from": "insight:37d2f1747576bcd3",
       "to": "person:daniel-cho",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:b5ed57cacca5cb7f",
+      "from": "insight:3a6f37aed85e33b2",
       "to": "person:daniel-cho",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:bb22f9e4540eef0f",
+      "from": "insight:76ffc5c35afca81f",
       "to": "person:daniel-cho",
       "type": "MENTIONS_PERSON"
     },
@@ -81,17 +81,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:058777af848d6ae8",
-      "to": "quote:ddd7a54d3ff0e06d",
-      "type": "SUPPORTED_BY"
-    },
-    {
-      "from": "insight:b5ed57cacca5cb7f",
+      "from": "insight:37d2f1747576bcd3",
       "to": "quote:a84f0224c14697bb",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:bb22f9e4540eef0f",
+      "from": "insight:3a6f37aed85e33b2",
+      "to": "quote:ddd7a54d3ff0e06d",
+      "type": "SUPPORTED_BY"
+    },
+    {
+      "from": "insight:76ffc5c35afca81f",
       "to": "quote:2a639ff7d5f2dd4e",
       "type": "SUPPORTED_BY"
     }
@@ -125,7 +125,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
@@ -139,7 +139,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:058777af848d6ae8",
+      "id": "insight:3a6f37aed85e33b2",
       "properties": {
         "episode_id": "ep-bccfce5798a83a6e",
         "grounded": true,
@@ -153,7 +153,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:bb22f9e4540eef0f",
+      "id": "insight:76ffc5c35afca81f",
       "properties": {
         "episode_id": "ep-bccfce5798a83a6e",
         "grounded": true,
@@ -167,7 +167,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:b5ed57cacca5cb7f",
+      "id": "insight:37d2f1747576bcd3",
       "properties": {
         "episode_id": "ep-bccfce5798a83a6e",
         "grounded": true,
@@ -193,7 +193,7 @@
         "char_end": 1292,
         "char_start": 1076,
         "episode_id": "ep-bccfce5798a83a6e",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:daniel-cho",
         "text": "Sure. Frame the market reaction first, then look at fundamentals \u2014 most decisions get this backwards. We've seen this play out at teams using Vanguard. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 92709,
         "timestamp_start_ms": 75879,
@@ -207,7 +207,7 @@
         "char_end": 1725,
         "char_start": 1588,
         "episode_id": "ep-bccfce5798a83a6e",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:daniel-cho",
         "text": "Honestly, Risk management for individual investors is mostly behavioral. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 120046,
         "timestamp_start_ms": 109758,
@@ -221,7 +221,7 @@
         "char_end": 3128,
         "char_start": 2869,
         "episode_id": "ep-bccfce5798a83a6e",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:daniel-cho",
         "text": "Let me give you the version I actually believe. Frame the market reaction first, then look at fundamentals \u2014 most decisions get this backwards. We've seen this play out at teams using Bloomberg. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 217993,
         "timestamp_start_ms": 198592,

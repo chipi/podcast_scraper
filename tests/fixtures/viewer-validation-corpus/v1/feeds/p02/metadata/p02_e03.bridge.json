@@ -7,11 +7,11 @@
     },
     {
       "display_name": "Business & markets",
-      "id": "topic:business-markets"
+      "id": "topic:business-market"
     },
     {
       "display_name": "security as",
-      "id": "topic:security-as"
+      "id": "topic:as-security"
     }
   ],
   "schema_version": "1"

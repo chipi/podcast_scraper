@@ -2,46 +2,46 @@
   "edges": [
     {
       "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "insight:6874463f5b7f4934",
+      "to": "insight:578b5d811811ecf7",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "insight:8e7b63ae8b5204cb",
+      "to": "insight:b121e6aae32611d8",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "insight:d5a264d508b11355",
+      "to": "insight:dd30edc33ff89363",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "topic:marine-biology",
+      "to": "topic:biology-marine",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "topic:reef-conservation",
+      "to": "topic:conservation-reef",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-a0a7f86b34a4de26",
-      "to": "topic:soil-erosion",
+      "to": "topic:erosion-soil",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:6874463f5b7f4934",
+      "from": "insight:578b5d811811ecf7",
       "to": "person:hanna-crebo-rediker",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:8e7b63ae8b5204cb",
+      "from": "insight:b121e6aae32611d8",
       "to": "person:hanna-crebo-rediker",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:d5a264d508b11355",
+      "from": "insight:dd30edc33ff89363",
       "to": "person:hanna-crebo-rediker",
       "type": "MENTIONS_PERSON"
     },
@@ -61,18 +61,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:6874463f5b7f4934",
+      "from": "insight:578b5d811811ecf7",
       "to": "quote:e7665d0e1a00aa32",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:8e7b63ae8b5204cb",
-      "to": "quote:32c5b7a90fba22b7",
+      "from": "insight:b121e6aae32611d8",
+      "to": "quote:db0fb920895fd9de",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:d5a264d508b11355",
-      "to": "quote:db0fb920895fd9de",
+      "from": "insight:dd30edc33ff89363",
+      "to": "quote:32c5b7a90fba22b7",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -91,28 +91,28 @@
       "type": "Episode"
     },
     {
-      "id": "topic:marine-biology",
+      "id": "topic:biology-marine",
       "properties": {
         "label": "marine biology"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:reef-conservation",
+      "id": "topic:conservation-reef",
       "properties": {
         "label": "reef conservation"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:d5a264d508b11355",
+      "id": "insight:b121e6aae32611d8",
       "properties": {
         "episode_id": "ep-a0a7f86b34a4de26",
         "grounded": true,
@@ -126,7 +126,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:6874463f5b7f4934",
+      "id": "insight:578b5d811811ecf7",
       "properties": {
         "episode_id": "ep-a0a7f86b34a4de26",
         "grounded": true,
@@ -140,7 +140,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:8e7b63ae8b5204cb",
+      "id": "insight:dd30edc33ff89363",
       "properties": {
         "episode_id": "ep-a0a7f86b34a4de26",
         "grounded": true,
@@ -166,7 +166,7 @@
         "char_end": 893,
         "char_start": 729,
         "episode_id": "ep-a0a7f86b34a4de26",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:hanna-crebo-rediker",
         "text": "Sure. Coral bleaching events are not random. We've seen this play out at teams using Suunto. If you ignore that, you end up rebuilding it from scratch a year later.",
         "timestamp_end_ms": 54098,
         "timestamp_start_ms": 43608,
@@ -180,7 +180,7 @@
         "char_end": 1126,
         "char_start": 1002,
         "episode_id": "ep-a0a7f86b34a4de26",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:hanna-crebo-rediker",
         "text": "Yeah, so \u2014 Erosion in coastal areas drives sediment plumes. Once you internalize that, the rest of the decisions get easier.",
         "timestamp_end_ms": 67541,
         "timestamp_start_ms": 58931,
@@ -194,7 +194,7 @@
         "char_end": 1445,
         "char_start": 1257,
         "episode_id": "ep-a0a7f86b34a4de26",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:hanna-crebo-rediker",
         "text": "Yeah, so \u2014 Most reef damage from divers isn't fin contact \u2014 it's anchor strikes. We've seen this play out at teams using GoPro. I've watched this pattern hold across three different teams.",
         "timestamp_end_ms": 85780,
         "timestamp_start_ms": 73269,

@@ -1,84 +1,88 @@
 {
+  "content_type": "podcast_episode",
   "edges": [
     {
-      "from": "episode:ep-a1342cd495b1165b",
-      "to": "topic:macroeconomics",
+      "from": "topic:macroeconomic",
+      "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-a1342cd495b1165b",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:ep-a1342cd495b1165b",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:data-reliability",
+      "from": "topic:data-reliability",
+      "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:data-trade-offs",
+      "from": "topic:data-off-trade",
+      "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:dependable-signals",
+      "from": "topic:dependable-signal",
+      "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:forecasting-humility",
+      "from": "topic:forecasting-humility",
+      "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:iteration-practice",
+      "from": "topic:iteration-practice",
+      "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:macro-forecasting",
+      "from": "topic:forecasting-macro",
+      "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:model-cleverness",
+      "from": "topic:cleverness-model",
+      "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:second-order-effect",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     },
     {
-      "source": "episode:ep-a1342cd495b1165b",
-      "target": "topic:tool-selection",
+      "from": "topic:selection-tool",
+      "to": "episode:ep-a1342cd495b1165b",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "ep-a1342cd495b1165b",
   "extraction": {
+    "document_ref": "transcripts/p09_e02.txt",
     "extracted_at": "2025-09-19T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p09_e02.txt"
+    "variant": "raw"
   },
+  "item_id": "ep-a1342cd495b1165b",
   "nodes": [
     {
       "id": "episode:ep-a1342cd495b1165b",
       "properties": {
-        "podcast_id": "p09",
-        "publish_date": "2025-09-19T00:00:00",
+        "content_type": "podcast_episode",
+        "feed_id": "p09",
+        "published_at": "2025-09-19T00:00:00",
+        "source_id": "podcast:p09",
         "title": "Macro Without the Theatrics"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:macroeconomics",
+      "id": "topic:macroeconomic",
       "properties": {
         "label": "macroeconomics",
         "slug": "macroeconomics"
@@ -86,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -105,23 +109,23 @@
       "id": "topic:data-reliability",
       "properties": {
         "label": "data reliability",
-        "topic_source": "extracted"
+        "slug": "data-reliability"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:data-trade-offs",
+      "id": "topic:data-off-trade",
       "properties": {
-        "label": "data trade offs",
-        "topic_source": "extracted"
+        "label": "data trade-offs",
+        "slug": "data-trade-offs"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:dependable-signals",
+      "id": "topic:dependable-signal",
       "properties": {
         "label": "dependable signals",
-        "topic_source": "extracted"
+        "slug": "dependable-signals"
       },
       "type": "Topic"
     },
@@ -129,7 +133,7 @@
       "id": "topic:forecasting-humility",
       "properties": {
         "label": "forecasting humility",
-        "topic_source": "extracted"
+        "slug": "forecasting-humility"
       },
       "type": "Topic"
     },
@@ -137,42 +141,42 @@
       "id": "topic:iteration-practice",
       "properties": {
         "label": "iteration practice",
-        "topic_source": "extracted"
+        "slug": "iteration-practice"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:macro-forecasting",
+      "id": "topic:forecasting-macro",
       "properties": {
         "label": "macro forecasting",
-        "topic_source": "extracted"
+        "slug": "macro-forecasting"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:model-cleverness",
+      "id": "topic:cleverness-model",
       "properties": {
         "label": "model cleverness",
-        "topic_source": "extracted"
+        "slug": "model-cleverness"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:second-order-effect",
+      "id": "topic:effect-order-second",
       "properties": {
-        "label": "second order effect",
-        "topic_source": "extracted"
+        "label": "second-order effect",
+        "slug": "second-order-effect"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:tool-selection",
+      "id": "topic:selection-tool",
       "properties": {
         "label": "tool selection",
-        "topic_source": "extracted"
+        "slug": "tool-selection"
       },
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0"
 }

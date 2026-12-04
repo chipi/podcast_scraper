@@ -2,17 +2,17 @@
   "edges": [
     {
       "from": "episode:ep-034d8bc4204034df",
-      "to": "insight:3eeee2959fa7f7e9",
+      "to": "insight:2f65083e669d9148",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-034d8bc4204034df",
-      "to": "insight:510254a60310a8d3",
+      "to": "insight:4f2b47f7e1b67f2b",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-034d8bc4204034df",
-      "to": "insight:5787ea53983e25b0",
+      "to": "insight:e839fc3d08ee161f",
       "type": "HAS_INSIGHT"
     },
     {
@@ -27,22 +27,22 @@
     },
     {
       "from": "episode:ep-034d8bc4204034df",
-      "to": "topic:long-form",
+      "to": "topic:form-long",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:3eeee2959fa7f7e9",
+      "from": "insight:2f65083e669d9148",
+      "to": "person:cam",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:4f2b47f7e1b67f2b",
+      "to": "person:cam",
+      "type": "MENTIONS_PERSON"
+    },
+    {
+      "from": "insight:e839fc3d08ee161f",
       "to": "person:jordan-park",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:510254a60310a8d3",
-      "to": "person:cam",
-      "type": "MENTIONS_PERSON"
-    },
-    {
-      "from": "insight:5787ea53983e25b0",
-      "to": "person:cam",
       "type": "MENTIONS_PERSON"
     },
     {
@@ -61,18 +61,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:3eeee2959fa7f7e9",
-      "to": "quote:e568f10e63974a81",
+      "from": "insight:2f65083e669d9148",
+      "to": "quote:831e68fd32020315",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:510254a60310a8d3",
+      "from": "insight:4f2b47f7e1b67f2b",
       "to": "quote:d0e88f865d39719e",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:5787ea53983e25b0",
-      "to": "quote:831e68fd32020315",
+      "from": "insight:e839fc3d08ee161f",
+      "to": "quote:e568f10e63974a81",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -105,14 +105,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:5787ea53983e25b0",
+      "id": "insight:2f65083e669d9148",
       "properties": {
         "episode_id": "ep-034d8bc4204034df",
         "grounded": true,
@@ -126,7 +126,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:3eeee2959fa7f7e9",
+      "id": "insight:e839fc3d08ee161f",
       "properties": {
         "episode_id": "ep-034d8bc4204034df",
         "grounded": false,
@@ -140,7 +140,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:510254a60310a8d3",
+      "id": "insight:4f2b47f7e1b67f2b",
       "properties": {
         "episode_id": "ep-034d8bc4204034df",
         "grounded": true,
@@ -166,7 +166,7 @@
         "char_end": 608,
         "char_start": 433,
         "episode_id": "ep-034d8bc4204034df",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:jordan-park",
         "text": "It comes down to this: Meaning drifts faster than anyone admits. We've seen this play out at teams using Substack. I've watched this pattern hold across three different teams.",
         "timestamp_end_ms": 37195,
         "timestamp_start_ms": 25664,
@@ -180,7 +180,7 @@
         "char_end": 871,
         "char_start": 721,
         "episode_id": "ep-034d8bc4204034df",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:jordan-park",
         "text": "Let me give you the version I actually believe. The best conversations refuse to resolve. I've watched this pattern hold across three different teams.",
         "timestamp_end_ms": 51725,
         "timestamp_start_ms": 42259,
@@ -201,7 +201,7 @@
         "char_end": 1797,
         "char_start": 1743,
         "episode_id": "ep-034d8bc4204034df",
-        "speaker_id": "person:speaker-01",
+        "speaker_id": "person:cam",
         "text": "There's something almost \u2014 I don't know. Hard to name.",
         "timestamp_end_ms": 110195,
         "timestamp_start_ms": 107085,

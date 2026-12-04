@@ -1,62 +1,62 @@
 {
   "edges": [
     {
-      "from": "insight:141f8e7ab6b9a12f",
-      "to": "topic:reef-conservation",
+      "from": "insight:10c56fd53ca8a2ca",
+      "to": "topic:conservation-reef",
       "type": "ABOUT"
     },
     {
-      "from": "insight:149be35a939e40cb",
-      "to": "topic:risk-management",
+      "from": "insight:3c0f4f91258dfd25",
+      "to": "topic:conservation-reef",
       "type": "ABOUT"
     },
     {
-      "from": "insight:eaabf34ef9742990",
-      "to": "topic:reef-conservation",
+      "from": "insight:eb9aa4686b4f2c95",
+      "to": "topic:management-risk",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-a884b153355070f0",
-      "to": "insight:141f8e7ab6b9a12f",
+      "to": "insight:10c56fd53ca8a2ca",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a884b153355070f0",
-      "to": "insight:149be35a939e40cb",
+      "to": "insight:3c0f4f91258dfd25",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a884b153355070f0",
-      "to": "insight:eaabf34ef9742990",
+      "to": "insight:eb9aa4686b4f2c95",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a884b153355070f0",
-      "to": "topic:marine-biology",
+      "to": "topic:biology-marine",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-a884b153355070f0",
-      "to": "topic:reef-conservation",
+      "to": "topic:conservation-reef",
       "type": "MENTIONS"
     },
     {
       "from": "episode:ep-a884b153355070f0",
-      "to": "topic:risk-management",
+      "to": "topic:management-risk",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:141f8e7ab6b9a12f",
+      "from": "insight:10c56fd53ca8a2ca",
       "to": "person:hanna-crebo-rediker",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:149be35a939e40cb",
+      "from": "insight:3c0f4f91258dfd25",
       "to": "person:hanna-crebo-rediker",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:eaabf34ef9742990",
+      "from": "insight:eb9aa4686b4f2c95",
       "to": "person:hanna-crebo-rediker",
       "type": "MENTIONS_PERSON"
     },
@@ -76,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:141f8e7ab6b9a12f",
+      "from": "insight:10c56fd53ca8a2ca",
       "to": "quote:2f00ff3583c2508e",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:149be35a939e40cb",
-      "to": "quote:246991415090e01b",
+      "from": "insight:3c0f4f91258dfd25",
+      "to": "quote:0d30538ff00f6d93",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:eaabf34ef9742990",
-      "to": "quote:0d30538ff00f6d93",
+      "from": "insight:eb9aa4686b4f2c95",
+      "to": "quote:246991415090e01b",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -106,28 +106,28 @@
       "type": "Episode"
     },
     {
-      "id": "topic:marine-biology",
+      "id": "topic:biology-marine",
       "properties": {
         "label": "marine biology"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:reef-conservation",
+      "id": "topic:conservation-reef",
       "properties": {
         "label": "reef conservation"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:141f8e7ab6b9a12f",
+      "id": "insight:10c56fd53ca8a2ca",
       "properties": {
         "episode_id": "ep-a884b153355070f0",
         "grounded": true,
@@ -141,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:149be35a939e40cb",
+      "id": "insight:eb9aa4686b4f2c95",
       "properties": {
         "episode_id": "ep-a884b153355070f0",
         "grounded": true,
@@ -155,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:eaabf34ef9742990",
+      "id": "insight:3c0f4f91258dfd25",
       "properties": {
         "episode_id": "ep-a884b153355070f0",
         "grounded": true,
@@ -181,7 +181,7 @@
         "char_end": 977,
         "char_start": 781,
         "episode_id": "ep-a884b153355070f0",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:hanna-crebo-rediker",
         "text": "Yeah, so \u2014 Reef-conservation policy is a systems problem at planetary scale. We've seen this play out at teams using GoPro. The framing matters because it tells you which trade-offs you're making.",
         "timestamp_end_ms": 60551,
         "timestamp_start_ms": 47877,
@@ -195,7 +195,7 @@
         "char_end": 1585,
         "char_start": 1391,
         "episode_id": "ep-a884b153355070f0",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:hanna-crebo-rediker",
         "text": "Yeah, so \u2014 Risk management on extended dives is mostly about exit planning. We've seen this play out at teams using GoPro. If you ignore that, you end up rebuilding it from scratch a year later.",
         "timestamp_end_ms": 95003,
         "timestamp_start_ms": 82155,
@@ -209,7 +209,7 @@
         "char_end": 2355,
         "char_start": 2121,
         "episode_id": "ep-a884b153355070f0",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:hanna-crebo-rediker",
         "text": "Let me give you the version I actually believe. Reef-conservation policy is a systems problem at planetary scale. We've seen this play out at teams using Suunto. The framing matters because it tells you which trade-offs you're making.",
         "timestamp_end_ms": 141226,
         "timestamp_start_ms": 126683,

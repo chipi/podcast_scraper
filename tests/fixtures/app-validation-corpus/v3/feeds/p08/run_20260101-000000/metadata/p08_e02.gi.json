@@ -1,33 +1,43 @@
 {
   "edges": [
     {
-      "from": "insight:52b96ce237a68ec2",
+      "from": "insight:374f1a4af97be386",
+      "to": "topic:effect-order-second",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:374f1a4af97be386",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:9432ab8e8bcff3a7",
+      "from": "insight:49363f3216cba72b",
+      "to": "topic:effect-order-second",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:49363f3216cba72b",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
-      "from": "insight:95e0327e57d72641",
+      "from": "insight:ac1b84129735b0a2",
       "to": "topic:reliability",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-64ef09a7ee543045",
-      "to": "insight:52b96ce237a68ec2",
+      "to": "insight:374f1a4af97be386",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-64ef09a7ee543045",
-      "to": "insight:9432ab8e8bcff3a7",
+      "to": "insight:49363f3216cba72b",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-64ef09a7ee543045",
-      "to": "insight:95e0327e57d72641",
+      "to": "insight:ac1b84129735b0a2",
       "type": "HAS_INSIGHT"
     },
     {
@@ -51,17 +61,17 @@
       "type": "MENTIONS"
     },
     {
-      "from": "insight:52b96ce237a68ec2",
+      "from": "insight:374f1a4af97be386",
       "to": "person:renee-montagne-park",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:9432ab8e8bcff3a7",
+      "from": "insight:49363f3216cba72b",
       "to": "person:renee-montagne-park",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:95e0327e57d72641",
+      "from": "insight:ac1b84129735b0a2",
       "to": "person:renee-montagne-park",
       "type": "MENTIONS_PERSON"
     },
@@ -81,17 +91,17 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:52b96ce237a68ec2",
+      "from": "insight:374f1a4af97be386",
       "to": "quote:96eb8398e8235c39",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:9432ab8e8bcff3a7",
+      "from": "insight:49363f3216cba72b",
       "to": "quote:4cfae8c548be9ae8",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:95e0327e57d72641",
+      "from": "insight:ac1b84129735b0a2",
       "to": "quote:1df59e20b41a3052",
       "type": "SUPPORTED_BY"
     }
@@ -139,7 +149,7 @@
       "type": "Topic"
     },
     {
-      "id": "insight:52b96ce237a68ec2",
+      "id": "insight:374f1a4af97be386",
       "properties": {
         "episode_id": "ep-64ef09a7ee543045",
         "grounded": true,
@@ -153,7 +163,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:9432ab8e8bcff3a7",
+      "id": "insight:49363f3216cba72b",
       "properties": {
         "episode_id": "ep-64ef09a7ee543045",
         "grounded": true,
@@ -167,7 +177,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:95e0327e57d72641",
+      "id": "insight:ac1b84129735b0a2",
       "properties": {
         "episode_id": "ep-64ef09a7ee543045",
         "grounded": true,
@@ -193,7 +203,7 @@
         "char_end": 1260,
         "char_start": 1131,
         "episode_id": "ep-64ef09a7ee543045",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:renee-montagne-park",
         "text": "Yeah, so \u2014 Reliability of voice is partly preparation, partly humility. And the second-order effect is the part most people miss.",
         "timestamp_end_ms": 72541,
         "timestamp_start_ms": 63193,
@@ -207,7 +217,7 @@
         "char_end": 2146,
         "char_start": 2005,
         "episode_id": "ep-64ef09a7ee543045",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:renee-montagne-park",
         "text": "It comes down to this: Reliability of voice is partly preparation, partly humility. And the second-order effect is the part most people miss.",
         "timestamp_end_ms": 126832,
         "timestamp_start_ms": 117218,
@@ -221,13 +231,20 @@
         "char_end": 2987,
         "char_start": 2845,
         "episode_id": "ep-64ef09a7ee543045",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:renee-montagne-park",
         "text": "Honestly, Reliability of voice is partly preparation, partly humility. If you ignore that, you end up rebuilding it from scratch a year later.",
         "timestamp_end_ms": 173711,
         "timestamp_start_ms": 163935,
         "transcript_ref": "transcripts/p08_e02.txt"
       },
       "type": "Quote"
+    },
+    {
+      "id": "topic:effect-order-second",
+      "properties": {
+        "label": "second-order effects"
+      },
+      "type": "Topic"
     }
   ],
   "prompt_version": "n/a",

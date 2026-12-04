@@ -10,14 +10,11 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from podcast_scraper import perf_cache
-from podcast_scraper.graph_id_utils import (
-    canonical_topic_slug,
-    topic_node_id_from_slug,
-)
+from podcast_scraper.graph_id_utils import topic_node_id
 from podcast_scraper.search.corpus_search import run_corpus_search
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.cil_digest_topics import (
-    build_cil_digest_topics_for_row,
+    cil_digest_topics_for_rows,
     load_topic_cluster_index,
 )
 from podcast_scraper.server.corpus_catalog import (
@@ -173,6 +170,7 @@ def _topic_band_for_query(
                 summary_preview=episode_list_summary_preview(catalog_row),
                 episode_id=catalog_row.episode_id,
                 publish_date=catalog_row.publish_date,
+                published_at=catalog_row.published_at,
                 gi_relative_path=catalog_row.gi_relative_path,
                 kg_relative_path=catalog_row.kg_relative_path,
                 has_gi=catalog_row.has_gi,
@@ -190,10 +188,8 @@ def _topic_band_for_query(
     hits = [h for _, h in ranked[:_MAX_HITS_PER_TOPIC]]
     if not hits:
         return None
-    # #1933: READ path — same canonicalisation as the KG write site.
-    graph_topic_id = _linkable_topic_id(
-        root, anchor, topic_node_id_from_slug(canonical_topic_slug(label))
-    )
+    # #1933: READ path — the one topic mint GI and KG write with (CADR-003).
+    graph_topic_id = _linkable_topic_id(root, anchor, topic_node_id(label))
     return CorpusDigestTopicBand(
         topic_id=topic_id,
         label=label,
@@ -278,13 +274,14 @@ def corpus_digest(
     rss_by_feed = feed_rss_url_by_feed_id(catalog)
     desc_by_feed = feed_description_by_feed_id(catalog)
     cluster_index = None if compact else load_topic_cluster_index(root)
+    pills_by_row = (
+        cil_digest_topics_for_rows(root, picked, cluster_index)
+        if cluster_index is not None
+        else [[] for _ in picked]
+    )
     row_models: list[CorpusDigestRow] = []
-    for r in picked:
-        cil_payload: list[dict[str, Any]] = []
-        if cluster_index is not None:
-            cil_payload = [
-                p.model_dump() for p in build_cil_digest_topics_for_row(root, r, cluster_index)
-            ]
+    for r, pills in zip(picked, pills_by_row):
+        cil_payload: list[dict[str, Any]] = [p.model_dump() for p in pills]
         row_models.append(
             CorpusDigestRow(
                 **digest_row_dict(

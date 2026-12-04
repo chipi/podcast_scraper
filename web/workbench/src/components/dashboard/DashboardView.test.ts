@@ -419,8 +419,8 @@ describe('DashboardView', () => {
       connect()
       const w = await mountView()
       await openTab(w, 'intelligence')
-      comp(w, 'TopicBriefingCards').vm.$emit('go-graph', 'topic:a', 'fallback')
-      expect(w.emitted('go-graph')).toEqual([['topic:a', 'fallback']])
+      comp(w, 'TopicBriefingCards').vm.$emit('go-graph', 'topic:a', 'fallback', 'a topic')
+      expect(w.emitted('go-graph')).toEqual([['topic:a', 'fallback', 'a topic']])
     })
 
     it('passes the digest to the topic briefing card', async () => {
@@ -538,7 +538,7 @@ describe('DashboardView', () => {
       const dated = (durations: number[]) =>
         durations.map((d, i) =>
           run(`r${i}`, {
-            created_at: `2026-06-${String(i + 1).padStart(2, '0')}T00:00:00Z`,
+            created_at: `2026-06-${String(i + 1).padStart(2, '0')}T12:00:00Z`,
             run_duration_seconds: d,
           }),
         )
@@ -599,7 +599,7 @@ describe('DashboardView', () => {
       const dated = (eps: number[]) =>
         eps.map((e, i) =>
           run(`r${i}`, {
-            created_at: `2026-06-${String(i + 1).padStart(2, '0')}T00:00:00Z`,
+            created_at: `2026-06-${String(i + 1).padStart(2, '0')}T12:00:00Z`,
             episodes_scraped_total: e,
           }),
         )

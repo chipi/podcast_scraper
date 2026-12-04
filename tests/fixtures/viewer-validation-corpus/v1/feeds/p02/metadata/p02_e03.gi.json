@@ -7,12 +7,12 @@
     },
     {
       "from": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
-      "to": "topic:business-markets",
+      "to": "topic:business-market",
       "type": "MENTIONS"
     },
     {
       "from": "episode:d2fb36a0-6f97-55ee-a67a-e97dba3b7f27",
-      "to": "topic:security-as",
+      "to": "topic:as-security",
       "type": "MENTIONS"
     },
     {
@@ -70,7 +70,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets",
         "score": 0.8
@@ -78,7 +78,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:security-as",
+      "id": "topic:as-security",
       "properties": {
         "label": "security as",
         "score": 0.8

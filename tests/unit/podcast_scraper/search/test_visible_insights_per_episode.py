@@ -47,11 +47,11 @@ def test_a_membership_test_reads_only_that_episode(
     two_episodes: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     read: list[Path | None] = []
-    real: Callable[[Path | None], frozenset] = cs._visible_in_episode
+    real: Callable[[Path | None, bool], frozenset] = cs._visible_in_episode
 
-    def counting(path: Path | None) -> frozenset:
+    def counting(path: Path | None, rows: bool = False) -> frozenset:
         read.append(path)
-        return real(path)
+        return real(path, rows)
 
     monkeypatch.setattr(cs, "_visible_in_episode", counting)
     visible = cs._VisibleInsights(two_episodes)

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request
-from sqlalchemy import create_engine, Engine, text
+from sqlalchemy import create_engine, Engine
 
 from podcast_scraper import build_info
 from podcast_scraper.corpus_version import assess_corpus_version_compat, corpus_code_version
@@ -38,8 +38,15 @@ CACHE_SECONDS = 5.0
 
 
 def _database_snapshot() -> dict[str, Any]:
-    """Everything admins see about the database; the public block is a subset of it."""
-    from podcast_scraper.db import engines, migrate
+    """Everything admins see about the database; the public block is a subset of it.
+
+    The revision block is the ``database`` health probe's last read (``db.health_probe``, every
+    10 s), so a ``/metrics`` scrape reads nothing; before its first read, or in a process that runs
+    no probe, it is read here with plain SELECTs. Alembic's ``MigrationContext`` is not used: it
+    logged two INFO lines per call, and a scrape a minute made one call.
+    """
+    from podcast_scraper.db import engines
+    from podcast_scraper.db.health_probe import latest_schema_state, schema_state
     from podcast_scraper.db.settings import DatabaseSettings, is_configured
 
     if not (engines.engines_open() or is_configured()):
@@ -49,22 +56,18 @@ def _database_snapshot() -> dict[str, Any]:
     try:
         settings = engines.current_settings() or DatabaseSettings.from_env()
         out["plane"] = settings.plane
+        held = latest_schema_state()
+        if held is not None and held.get("plane") == settings.plane:
+            out.update({k: v for k, v in held.items() if k != "plane"})
+            return out
         if engines.engines_open():
             engine = engines.ro_engine()
         else:
             scratch = engine = create_engine(
                 settings.ro_url, connect_args=engines.app_connect_args(settings, read_only=True)
             )
-        head = migrate.head_revision()
         with engines.read_connection(engine) as conn:
-            current = migrate.current_revision(conn, settings.plane)
-            server_version = conn.execute(text("SHOW server_version")).scalar()
-        out.update(
-            current_revision=current,
-            head_revision=head,
-            server_version=server_version,
-            schema_at_head=current == head,
-        )
+            out.update(schema_state(conn, settings.plane))
     except Exception as exc:  # noqa: BLE001 — an unreachable database is a null, not a 500
         logger.warning("version: database probe failed: %s", exc)
     finally:

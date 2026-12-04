@@ -9,10 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
-from podcast_scraper.graph_id_utils import (
-    canonical_topic_slug,
-    topic_node_id_from_slug,
-)
+from podcast_scraper.graph_id_utils import topic_node_id
 from podcast_scraper.search.corpus_scope import normalize_feed_id
 from podcast_scraper.server.corpus_catalog import (
     CatalogEpisodeRow,
@@ -132,7 +129,16 @@ def utc_bounds_for_window(
 
 
 def episode_in_utc_window(row: CatalogEpisodeRow, start: datetime, end: datetime) -> bool:
-    """True when publish_date (UTC midnight) lies within [start, end]."""
+    """True when the episode's publish instant (``published_at``), else its publish date at UTC
+    midnight, lies within [start, end]. The instant matters for the 24h window: an episode from
+    yesterday evening is inside it, which its date's midnight is not."""
+    if row.published_at:
+        try:
+            instant = datetime.fromisoformat(row.published_at.replace("Z", "+00:00"))
+        except ValueError:
+            instant = None
+        if instant is not None:
+            return start <= instant <= end
     if not row.publish_date:
         return False
     try:
@@ -204,11 +210,8 @@ def digest_row_dict(
 ) -> dict[str, Any]:
     """JSON-serializable digest row for API responses (glance and full digest)."""
     bullets = list(row.summary_bullets[:4])
-    # #1933: READ path — must canonicalise identically to the KG write site or the lookup misses.
-    bullet_graph_topic_ids = [
-        topic_node_id_from_slug(canonical_topic_slug(str(b) if b is not None else ""))
-        for b in bullets
-    ]
+    # #1933: READ path — the one topic mint GI and KG write with (CADR-003), or the lookup misses.
+    bullet_graph_topic_ids = [topic_node_id(str(b) if b is not None else "") for b in bullets]
     titles = feed_titles_by_feed_id or {}
     rss_by = feed_rss_urls_by_feed_id or {}
     desc_by = feed_descriptions_by_feed_id or {}
@@ -222,6 +225,7 @@ def digest_row_dict(
         "episode_id": row.episode_id,
         "episode_title": row.episode_title,
         "publish_date": row.publish_date,
+        "published_at": row.published_at,
         "summary_title": row.summary_title,
         "summary_bullets_preview": bullets,
         "summary_bullet_graph_topic_ids": bullet_graph_topic_ids,

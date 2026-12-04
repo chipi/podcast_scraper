@@ -1,204 +1,208 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:sustainability",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:systems-thinking",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-1979e93514355ea6",
-      "to": "topic:reliability",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:carbon-accounting",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:climate-delay-cost",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:iterative-testing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:optionality-loss",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:planetary-risk-scale",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:reliability-engineering",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:second-order-effect",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-1979e93514355ea6",
-      "target": "topic:trade-off-visibility",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-1979e93514355ea6",
-      "to": "person:alex-morgan",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-1979e93514355ea6",
-      "to": "person:dr-elena-fischer",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-1979e93514355ea6",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-01-08T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p07_e01.txt"
+    "extracted_at": "2025-01-08T00:00:00",
+    "document_ref": "transcripts/p07_e01.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-1979e93514355ea6",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p07",
-        "publish_date": "2025-01-08T00:00:00",
-        "title": "What Sustainability Really Means"
-      },
-      "type": "Episode"
+        "title": "What Sustainability Really Means",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p07",
+        "feed_id": "p07",
+        "published_at": "2025-01-08T00:00:00"
+      }
     },
     {
       "id": "topic:sustainability",
+      "type": "Topic",
       "properties": {
         "label": "sustainability",
         "slug": "sustainability"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
+      "type": "Topic",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:reliability",
+      "type": "Topic",
       "properties": {
         "label": "reliability",
         "slug": "reliability"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:carbon-accounting",
+      "id": "topic:accounting-carbon",
+      "type": "Topic",
       "properties": {
         "label": "carbon accounting",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "carbon-accounting"
+      }
     },
     {
-      "id": "topic:climate-delay-cost",
+      "id": "topic:climate-cost-delay",
+      "type": "Topic",
       "properties": {
         "label": "climate delay cost",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "climate-delay-cost"
+      }
     },
     {
       "id": "topic:iterative-testing",
+      "type": "Topic",
       "properties": {
         "label": "iterative testing",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "iterative-testing"
+      }
     },
     {
-      "id": "topic:optionality-loss",
+      "id": "topic:loss-optionality",
+      "type": "Topic",
       "properties": {
         "label": "optionality loss",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "optionality-loss"
+      }
     },
     {
       "id": "topic:planetary-risk-scale",
+      "type": "Topic",
       "properties": {
         "label": "planetary risk scale",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "planetary-risk-scale"
+      }
     },
     {
-      "id": "topic:reliability-engineering",
+      "id": "topic:engineering-reliability",
+      "type": "Topic",
       "properties": {
         "label": "reliability engineering",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "reliability-engineering"
+      }
     },
     {
-      "id": "topic:second-order-effect",
+      "id": "topic:effect-order-second",
+      "type": "Topic",
       "properties": {
-        "label": "second order effect",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "second-order effect",
+        "slug": "second-order-effect"
+      }
     },
     {
-      "id": "topic:trade-off-visibility",
+      "id": "topic:off-trade-visibility",
+      "type": "Topic",
       "properties": {
-        "label": "trade off visibility",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "trade-off visibility",
+        "slug": "trade-off-visibility"
+      }
     },
     {
       "id": "person:alex-morgan",
+      "type": "Person",
       "properties": {
         "name": "Alex Morgan",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:dr-elena-fischer",
+      "type": "Person",
       "properties": {
         "name": "Dr. Elena Fischer",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:sustainability",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:reliability",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:accounting-carbon",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:climate-cost-delay",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:iterative-testing",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:loss-optionality",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:planetary-risk-scale",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:engineering-reliability",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:effect-order-second",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:off-trade-visibility",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:alex-morgan",
+      "to": "episode:ep-1979e93514355ea6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:dr-elena-fischer",
+      "to": "episode:ep-1979e93514355ea6"
+    }
+  ],
+  "item_id": "ep-1979e93514355ea6",
+  "content_type": "podcast_episode"
 }

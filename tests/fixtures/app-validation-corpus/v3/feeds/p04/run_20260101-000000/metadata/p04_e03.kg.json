@@ -1,217 +1,221 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-9f97daef33906cf6",
-      "to": "topic:lighting-design",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-9f97daef33906cf6",
-      "to": "topic:strobe-lighting",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-9f97daef33906cf6",
-      "to": "topic:frame",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9f97daef33906cf6",
-      "target": "topic:color-temperature-mistakes",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9f97daef33906cf6",
-      "target": "topic:commercial-lighting-workflow",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9f97daef33906cf6",
-      "target": "topic:frame-and-light",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9f97daef33906cf6",
-      "target": "topic:heuristic-iteration",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9f97daef33906cf6",
-      "target": "topic:light-shaping-decisions",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9f97daef33906cf6",
-      "target": "topic:on-location-framing",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9f97daef33906cf6",
-      "target": "topic:strobe-lighting-intersection",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9f97daef33906cf6",
-      "target": "topic:tooling-failure-modes",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9f97daef33906cf6",
-      "target": "topic:trade-off-visibility",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-9f97daef33906cf6",
-      "target": "topic:two-light-setups",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-9f97daef33906cf6",
-      "to": "person:leo",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-9f97daef33906cf6",
-      "to": "person:daniel-olufemi",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-9f97daef33906cf6",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-02-01T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p04_e03.txt"
+    "extracted_at": "2025-02-01T00:00:00",
+    "document_ref": "transcripts/p04_e03.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-9f97daef33906cf6",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p04",
-        "publish_date": "2025-02-01T00:00:00",
-        "title": "Lighting Decisions That Save a Shoot"
-      },
-      "type": "Episode"
+        "title": "Lighting Decisions That Save a Shoot",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p04",
+        "feed_id": "p04",
+        "published_at": "2025-02-01T00:00:00"
+      }
     },
     {
-      "id": "topic:lighting-design",
+      "id": "topic:design-lighting",
+      "type": "Topic",
       "properties": {
         "label": "lighting design",
         "slug": "lighting-design"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:strobe-lighting",
+      "id": "topic:lighting-strobe",
+      "type": "Topic",
       "properties": {
         "label": "strobe lighting",
         "slug": "strobe-lighting"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:frame",
+      "type": "Topic",
       "properties": {
         "label": "frame",
         "slug": "frame"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:color-temperature-mistakes",
+      "id": "topic:color-mistake-temperature",
+      "type": "Topic",
       "properties": {
         "label": "color temperature mistakes",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "color-temperature-mistakes"
+      }
     },
     {
       "id": "topic:commercial-lighting-workflow",
+      "type": "Topic",
       "properties": {
         "label": "commercial lighting workflow",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "commercial-lighting-workflow"
+      }
     },
     {
-      "id": "topic:frame-and-light",
+      "id": "topic:frame-light",
+      "type": "Topic",
       "properties": {
         "label": "frame and light",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "frame-and-light"
+      }
     },
     {
       "id": "topic:heuristic-iteration",
+      "type": "Topic",
       "properties": {
         "label": "heuristic iteration",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "heuristic-iteration"
+      }
     },
     {
-      "id": "topic:light-shaping-decisions",
+      "id": "topic:decision-light-shaping",
+      "type": "Topic",
       "properties": {
         "label": "light shaping decisions",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "light-shaping-decisions"
+      }
     },
     {
-      "id": "topic:on-location-framing",
+      "id": "topic:framing-location",
+      "type": "Topic",
       "properties": {
-        "label": "on location framing",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "on-location framing",
+        "slug": "on-location-framing"
+      }
     },
     {
-      "id": "topic:strobe-lighting-intersection",
+      "id": "topic:intersection-lighting-strobe",
+      "type": "Topic",
       "properties": {
         "label": "strobe lighting intersection",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "strobe-lighting-intersection"
+      }
     },
     {
-      "id": "topic:tooling-failure-modes",
+      "id": "topic:failure-mode-tooling",
+      "type": "Topic",
       "properties": {
         "label": "tooling failure modes",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "tooling-failure-modes"
+      }
     },
     {
-      "id": "topic:trade-off-visibility",
+      "id": "topic:off-trade-visibility",
+      "type": "Topic",
       "properties": {
-        "label": "trade off visibility",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "trade-off visibility",
+        "slug": "trade-off-visibility"
+      }
     },
     {
-      "id": "topic:two-light-setups",
+      "id": "topic:light-setup-two",
+      "type": "Topic",
       "properties": {
-        "label": "two light setups",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "label": "two-light setups",
+        "slug": "two-light-setups"
+      }
     },
     {
       "id": "person:leo",
+      "type": "Person",
       "properties": {
         "name": "Leo",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:daniel-olufemi",
+      "type": "Person",
       "properties": {
         "name": "Daniel Olufemi",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:design-lighting",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:lighting-strobe",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:frame",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:color-mistake-temperature",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:commercial-lighting-workflow",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:frame-light",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:heuristic-iteration",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:decision-light-shaping",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:framing-location",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:intersection-lighting-strobe",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:failure-mode-tooling",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:off-trade-visibility",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:light-setup-two",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:leo",
+      "to": "episode:ep-9f97daef33906cf6"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:daniel-olufemi",
+      "to": "episode:ep-9f97daef33906cf6"
+    }
+  ],
+  "item_id": "ep-9f97daef33906cf6",
+  "content_type": "podcast_episode"
 }

@@ -1,165 +1,169 @@
 {
-  "edges": [
-    {
-      "from": "episode:ep-916dab1698f88aec",
-      "to": "topic:risk-management",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-916dab1698f88aec",
-      "to": "topic:systems-thinking",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-916dab1698f88aec",
-      "to": "topic:dive-planning",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-916dab1698f88aec",
-      "target": "topic:ascent-control",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-916dab1698f88aec",
-      "target": "topic:current-assessment",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-916dab1698f88aec",
-      "target": "topic:gas-management",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-916dab1698f88aec",
-      "target": "topic:incident-prevention",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-916dab1698f88aec",
-      "target": "topic:systemic-interaction",
-      "type": "MENTIONS"
-    },
-    {
-      "source": "episode:ep-916dab1698f88aec",
-      "target": "topic:team-coordination",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-916dab1698f88aec",
-      "to": "person:rina",
-      "type": "MENTIONS"
-    },
-    {
-      "from": "episode:ep-916dab1698f88aec",
-      "to": "person:marco-silva",
-      "type": "MENTIONS"
-    }
-  ],
-  "episode_id": "ep-916dab1698f88aec",
+  "schema_version": "3.0",
   "extraction": {
-    "extracted_at": "2025-07-09T00:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p03_e04.txt"
+    "extracted_at": "2025-07-09T00:00:00",
+    "document_ref": "transcripts/p03_e04.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ep-916dab1698f88aec",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "p03",
-        "publish_date": "2025-07-09T00:00:00",
-        "title": "Plan the Dive, Manage the Risk"
-      },
-      "type": "Episode"
+        "title": "Plan the Dive, Manage the Risk",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:p03",
+        "feed_id": "p03",
+        "published_at": "2025-07-09T00:00:00"
+      }
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
+      "type": "Topic",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
-      },
-      "type": "Topic"
+      }
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
+      "type": "Topic",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:dive-planning",
+      "type": "Topic",
       "properties": {
         "label": "dive planning",
         "slug": "dive-planning"
-      },
-      "type": "Topic"
+      }
     },
     {
       "id": "topic:ascent-control",
+      "type": "Topic",
       "properties": {
         "label": "ascent control",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "ascent-control"
+      }
     },
     {
-      "id": "topic:current-assessment",
+      "id": "topic:assessment-current",
+      "type": "Topic",
       "properties": {
         "label": "current assessment",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "current-assessment"
+      }
     },
     {
-      "id": "topic:gas-management",
+      "id": "topic:ga-management",
+      "type": "Topic",
       "properties": {
         "label": "gas management",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "gas-management"
+      }
     },
     {
       "id": "topic:incident-prevention",
+      "type": "Topic",
       "properties": {
         "label": "incident prevention",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "incident-prevention"
+      }
     },
     {
-      "id": "topic:systemic-interaction",
+      "id": "topic:interaction-systemic",
+      "type": "Topic",
       "properties": {
         "label": "systemic interaction",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "systemic-interaction"
+      }
     },
     {
-      "id": "topic:team-coordination",
+      "id": "topic:coordination-team",
+      "type": "Topic",
       "properties": {
         "label": "team coordination",
-        "topic_source": "extracted"
-      },
-      "type": "Topic"
+        "slug": "team-coordination"
+      }
     },
     {
       "id": "person:rina",
+      "type": "Person",
       "properties": {
         "name": "Rina",
         "role": "host"
-      },
-      "type": "Person"
+      }
     },
     {
       "id": "person:marco-silva",
+      "type": "Person",
       "properties": {
         "name": "Marco Silva",
         "role": "guest"
-      },
-      "type": "Person"
+      }
     }
   ],
-  "schema_version": "2.0"
+  "edges": [
+    {
+      "type": "MENTIONS",
+      "from": "topic:management-risk",
+      "to": "episode:ep-916dab1698f88aec"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:system-thinking",
+      "to": "episode:ep-916dab1698f88aec"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:dive-planning",
+      "to": "episode:ep-916dab1698f88aec"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:ascent-control",
+      "to": "episode:ep-916dab1698f88aec"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:assessment-current",
+      "to": "episode:ep-916dab1698f88aec"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:ga-management",
+      "to": "episode:ep-916dab1698f88aec"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:incident-prevention",
+      "to": "episode:ep-916dab1698f88aec"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:interaction-systemic",
+      "to": "episode:ep-916dab1698f88aec"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "topic:coordination-team",
+      "to": "episode:ep-916dab1698f88aec"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:rina",
+      "to": "episode:ep-916dab1698f88aec"
+    },
+    {
+      "type": "MENTIONS",
+      "from": "person:marco-silva",
+      "to": "episode:ep-916dab1698f88aec"
+    }
+  ],
+  "item_id": "ep-916dab1698f88aec",
+  "content_type": "podcast_episode"
 }

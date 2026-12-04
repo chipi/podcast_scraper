@@ -262,11 +262,14 @@ def who_said(graph: GraphLike, topic_id: str, *, k: int = 20) -> Dict[str, List[
     return out
 
 
-def related_insights(graph: GraphLike, insight_id: str, *, k: int = 20) -> List[RelatedNode]:
+def related_insights(
+    graph: GraphLike, insight_id: str, *, k: int = 20, exclude: Iterable[str] = ()
+) -> List[RelatedNode]:
     """Sibling insights sharing a topic (`ABOUT`) or mentioned entity (`MENTIONS`).
 
     The structural "related" set for the Detail panel / Graph neighbourhood: walk
-    insight→topic→insight and insight→entity→insight (2 hops), excluding the seed.
+    insight→topic→insight and insight→entity→insight (2 hops), excluding the seed and
+    ``exclude`` (skipped, not counted against *k*).
     Deterministic graph order, de-duplicated; a hybrid-scored re-rank (RFC-090) by
     relevance to the seed is layered at the call site when an index is available.
     """
@@ -274,7 +277,7 @@ def related_insights(graph: GraphLike, insight_id: str, *, k: int = 20) -> List[
     if seed is None:
         return []
     out: List[RelatedNode] = []
-    seen = {insight_id}
+    seen = {insight_id, *exclude}
     for edge_type, hub_types in ((_ABOUT, ("topic",)), (_MENTIONS_FAMILY, _ENTITY)):
         for hub in _via(graph, insight_id, edge_type, hub_types):
             for sibling in _via(graph, hub.id, edge_type, _INSIGHT):
@@ -305,13 +308,13 @@ def episode_related_insights(
     out: List[RelatedNode] = []
     seen = set(own_ids)
     for insight in own:
-        for sibling in related_insights(graph, insight.id, k=k):
-            if sibling.id in seen:
-                continue
+        # Excluded inside the walk: a cap applied first can be filled by this episode's own
+        # insights alone, which then leaves nothing (rehearsal loop 2, scoped over rows).
+        for sibling in related_insights(graph, insight.id, k=k - len(out), exclude=seen):
             seen.add(sibling.id)
             out.append(sibling)
-            if len(out) >= k:
-                return out
+        if len(out) >= k:
+            return out
     return out
 
 

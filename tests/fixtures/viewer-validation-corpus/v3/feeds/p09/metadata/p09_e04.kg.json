@@ -1,54 +1,56 @@
 {
   "edges": [
     {
-      "from": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
-      "to": "topic:risk-management",
+      "from": "topic:management-risk",
+      "to": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
-      "to": "topic:systems-thinking",
+      "from": "topic:system-thinking",
+      "to": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
-      "to": "topic:reliability",
+      "from": "topic:reliability",
+      "to": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
-      "to": "topic:technology",
+      "from": "topic:technology",
+      "to": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
-      "to": "topic:health",
+      "from": "topic:health",
+      "to": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
       "type": "MENTIONS"
     },
     {
-      "from": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
-      "to": "topic:science-research",
+      "from": "topic:research-science",
+      "to": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
       "type": "MENTIONS"
     }
   ],
-  "episode_id": "e5f72053-f000-519e-95cb-204c957f7ab3",
   "extraction": {
     "extracted_at": "2026-09-22T12:00:00",
     "model_version": "provider:synthetic-validation-corpus-v1",
-    "transcript_ref": "transcripts/p09_e04.txt"
+    "document_ref": "transcripts/p09_e04.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:e5f72053-f000-519e-95cb-204c957f7ab3",
       "properties": {
-        "podcast_id": "sha256:255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8",
-        "publish_date": "2026-09-22T12:00:00",
-        "title": "The Long View: Biohacking \u2014 Episode 4"
+        "title": "The Long View: Biohacking — Episode 4",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8",
+        "feed_id": "sha256:255b515964dcdf7f0f2123a46053fbf8c961882868ea3c88bb8ba794824c52e8",
+        "published_at": "2026-09-22T12:00:00"
       },
-      "type": "Episode"
+      "type": "ContentItem"
     },
     {
-      "id": "topic:risk-management",
+      "id": "topic:management-risk",
       "properties": {
         "label": "risk management",
         "slug": "risk-management"
@@ -56,7 +58,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:systems-thinking",
+      "id": "topic:system-thinking",
       "properties": {
         "label": "systems thinking",
         "slug": "systems-thinking"
@@ -88,7 +90,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research",
         "slug": "science-research"
@@ -96,5 +98,7 @@
       "type": "Topic"
     }
   ],
-  "schema_version": "2.0"
+  "schema_version": "3.0",
+  "item_id": "e5f72053-f000-519e-95cb-204c957f7ab3",
+  "content_type": "podcast_episode"
 }

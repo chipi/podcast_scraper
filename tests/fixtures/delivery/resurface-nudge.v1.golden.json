@@ -25,7 +25,7 @@
       "episode_title": "Construyendo Senderos Que Duran",
       "t_ms": 20940,
       "graph_refs": [
-        { "id": "topic:trail-building", "kind": "topic", "label": "Trail building" }
+        { "id": "topic:building-trail", "kind": "topic", "label": "Trail building" }
       ],
       "deep_link": "/episode/p10-construyendo-senderos-que-duran?t=20",
       "source": "user"

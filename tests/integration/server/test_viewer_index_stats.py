@@ -26,6 +26,16 @@ _READ_STATS = "podcast_scraper.search.lance_index_stats.read_lance_index_stats"
 _READ_BY_MONTH = "podcast_scraper.search.lance_index_stats.read_lance_doc_type_by_month"
 
 
+@pytest.fixture(autouse=True)
+def _no_corpus_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The corpus side of the staleness (``intents.index_source_state``, plan row 22 search M5):
+    no served item, unless a test says otherwise."""
+    from podcast_scraper.server import index_staleness
+
+    state = {"newest": None, "has_items": False, "batch_ok": None}
+    monkeypatch.setattr(index_staleness, "_source_state", lambda: state)
+
+
 def test_index_stats_no_corpus_when_no_path_and_no_state(tmp_path: Path) -> None:
     app = create_app(None, static_dir=False)
     client = TestClient(app)
@@ -74,13 +84,21 @@ def test_index_stats_rejects_bad_path(tmp_path: Path) -> None:
     assert response.status_code == 400
 
 
-def test_index_stats_no_index_recommends_when_metadata_exists(tmp_path: Path) -> None:
-    meta = tmp_path / "metadata"
-    meta.mkdir(parents=True)
-    (meta / "a.metadata.json").write_text(
-        '{"episode": {"episode_id": "e1"}, "feed": {}}',
-        encoding="utf-8",
-    )
+def test_index_stats_no_index_recommends_when_metadata_exists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A served item in the rows (``intents.index_source_state``, plan row 22 search M5) and no
+    index: a rebuild is recommended."""
+    from datetime import datetime, timezone
+
+    from podcast_scraper.server import index_staleness
+
+    state = {
+        "newest": datetime(2026, 11, 1, tzinfo=timezone.utc),
+        "has_items": True,
+        "batch_ok": None,
+    }
+    monkeypatch.setattr(index_staleness, "_source_state", lambda: state)
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
     response = client.get("/api/index/stats", params={"path": str(tmp_path)})

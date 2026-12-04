@@ -17,6 +17,14 @@ from pathlib import Path
 
 os.environ["TERM"] = "dumb"  # Disable rich terminal features
 
+# pytest's ``pythonpath = ["src"]`` reaches this process only; a child (``python -m
+# podcast_scraper.cli``) would import the worktree the shared venv's editable install points at.
+_CHECKOUT_SRC = str(Path(__file__).resolve().parents[1] / "src")
+if os.environ.get("PYTHONPATH", "").split(os.pathsep)[0] != _CHECKOUT_SRC:
+    os.environ["PYTHONPATH"] = os.pathsep.join(
+        p for p in (_CHECKOUT_SRC, os.environ.get("PYTHONPATH")) if p
+    )
+
 # Prefer repo-local Hugging Face hub when ``make preload-ml-models`` has populated
 # ``.cache/huggingface/hub`` (matches ``get_transformers_cache_dir`` tier-3). Without
 # this, libraries default to ``~/.cache/...`` and offline tests miss the preload tree.
@@ -54,6 +62,7 @@ except ImportError:
 
 import argparse
 import gc
+import sys
 import unittest.mock
 
 # Bandit: tests construct safe XML elements
@@ -97,13 +106,19 @@ TEST_CONTENT_TYPE_SRT = "text/srt"
 # re-import silently swaps in a fresh ledger reading $0.00 spent. Importing at collection puts it
 # in sys.modules before any test's patch window opens.
 from podcast_scraper.workflow.run_budget import reset_run_budget as _reset_the_run_budget
+from tests._corpus_rows import (  # noqa: E402
+    corpus_rows_fixture as _corpus_rows_fixture,
+    corpus_rows_patch as _corpus_rows_patch,
+)
 
 # Same reason as above: the database layer is imported at collection, before any sys.modules patch
 # window opens (sqlalchemy and psycopg are C-extension-backed and must not be re-imported).
 from tests._database import (
     database_fixture as _database_fixture,
     drop_worker_database as _drop_worker_database,
+    job_store_fixture as _job_store_fixture,
 )
+from tests._small_intent_cap import small_intent_cap_fixture as _small_intent_cap_fixture
 
 #: Git exports these repo-context vars into a hook's environment (see ``git rev-parse
 #: --local-env-vars``) so its child processes target the repo under operation. When the test suite
@@ -359,6 +374,16 @@ def _reset_signal_context():
     _clear()
     yield
     _clear()
+
+
+@pytest.fixture(autouse=True)
+def _clear_query_vectors():
+    """Kept query vectors are process-global; a test's ``encode`` stub's vectors are its own,
+    so a later test embedding the same text gets its stub's, not an earlier test's."""
+    yield
+    hybrid = sys.modules.get("podcast_scraper.search.hybrid_search")
+    if hybrid is not None:
+        hybrid.clear_query_vectors()
 
 
 @pytest.fixture(autouse=True)
@@ -1083,3 +1108,33 @@ def _app_database(monkeypatch):
     fails with the "start the test database" message (``make test-db-up``).
     """
     yield from _database_fixture(monkeypatch)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _corpus_rows_session():
+    """The catalog reads rows: a test's file corpus is imported before the catalog reads it
+    (``tests._corpus_rows``)."""
+    yield from _corpus_rows_patch()
+
+
+@pytest.fixture(autouse=True)
+def _corpus_rows(_app_database):
+    """Empty catalog caches around each test (``tests._corpus_rows``)."""
+    yield from _corpus_rows_fixture()
+
+
+@pytest.fixture(autouse=True)
+def _small_intent_cap(monkeypatch):
+    """With ``PODCAST_TEST_INTENT_CAP`` set, the intents' by-key cap is that small for src callers
+    (``tests._small_intent_cap``); unset, nothing changes."""
+    yield from _small_intent_cap_fixture(monkeypatch)
+
+
+@pytest.fixture
+def job_store_db(monkeypatch):
+    """The job registry's database (``corpus.jobs``): empty before and after the test.
+
+    The directories whose tests enqueue jobs or read the registry turn it on for every test
+    (their ``conftest.py`` has an autouse wrapper); anything else asks for it by name.
+    """
+    yield from _job_store_fixture(monkeypatch)

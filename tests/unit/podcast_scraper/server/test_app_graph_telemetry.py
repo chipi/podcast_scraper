@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -142,3 +143,29 @@ def _accounts() -> None:
     """These tests name their users; cross-user work lists accounts from the users table."""
     for uid in ("u1", "u2", "anon"):
         register_user(uid)
+
+
+def test_a_replayed_events_node_ids_read_as_their_canonicals_and_the_stored_row_is_untouched() -> (
+    None
+):
+    """CADR-003 decision 6: graph_events keep the ids they were written with (history is not
+    rewritten); the replay names each node by its canonical, so an id 0066 moved still loads."""
+    stored: list[dict[str, Any]] = [
+        {"action": "graph_recenter", "target_id": "topic:ai-in-education", "ts": 1},
+        {"action": "graph_rail_nav", "to_id": "topic:ai-in-education", "to_kind": "topic"},
+        {"action": "graph_node_tap", "id": "topic:ai-in-education", "kind": "topic"},
+        {"action": "graph_node_tap", "id": "person:ann", "kind": "person"},
+        {"action": "graph_redraw", "nodes": 3, "id": 7},
+    ]
+    canonical = {"topic:ai-in-education": "topic:ai-education"}
+    assert tel.replayed_ids(stored) == {"topic:ai-in-education", "person:ann"}
+    got = tel.with_canonical_ids(stored, canonical)
+    assert [e.get("target_id") or e.get("to_id") or e.get("id") for e in got] == [
+        "topic:ai-education",
+        "topic:ai-education",
+        "topic:ai-education",
+        "person:ann",
+        7,
+    ]
+    assert got[1]["to_kind"] == "topic" and got[0]["ts"] == 1
+    assert stored[0]["target_id"] == "topic:ai-in-education"

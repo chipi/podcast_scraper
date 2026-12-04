@@ -2,7 +2,7 @@
   "edges": [
     {
       "from": "episode:ae754f41-0909-500a-bcb4-14199e04f20d",
-      "to": "topic:edge-cases",
+      "to": "topic:cas-edge",
       "type": "MENTIONS"
     },
     {
@@ -12,7 +12,7 @@
     },
     {
       "from": "episode:ae754f41-0909-500a-bcb4-14199e04f20d",
-      "to": "topic:business-markets",
+      "to": "topic:business-market",
       "type": "MENTIONS"
     },
     {
@@ -22,7 +22,7 @@
     },
     {
       "from": "insight:4b71d65abc0152f4",
-      "to": "topic:edge-cases",
+      "to": "topic:cas-edge",
       "type": "ABOUT"
     },
     {
@@ -121,7 +121,7 @@
       "type": "Episode"
     },
     {
-      "id": "topic:edge-cases",
+      "id": "topic:cas-edge",
       "properties": {
         "label": "edge cases"
       },
@@ -135,7 +135,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:business-markets",
+      "id": "topic:business-market",
       "properties": {
         "label": "Business & markets"
       },

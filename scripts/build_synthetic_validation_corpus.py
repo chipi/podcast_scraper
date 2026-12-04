@@ -49,6 +49,19 @@ from typing import Any
 import defusedxml.ElementTree as ET
 
 
+def fixture_kg():
+    """``scripts/tools/rewrite_fixture_kg_v3.py``, the one conversion from the KG these builders
+    construct (2.x names, as the pipeline's builder does) to the writer's KG 3.0 file."""
+    import importlib.util
+
+    path = Path(__file__).resolve().parent / "tools" / "rewrite_fixture_kg_v3.py"
+    spec = importlib.util.spec_from_file_location("rewrite_fixture_kg_v3", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def slug(text: str, max_len: int = 40) -> str:
     """Fixture slugifier — must agree with `podcast_scraper.identity.slugify` on any name.
 
@@ -65,6 +78,28 @@ def slug(text: str, max_len: int = 40) -> str:
     normalized = normalized.encode("ascii", "ignore").decode("ascii")
     s = re.sub(r"[^a-z0-9]+", "-", normalized.lower()).strip("-")
     return s[:max_len] or "x"
+
+
+#: A topic id -> the label it was minted from (the first one, when two labels share an id).
+_TOPIC_LABEL: dict[str, str] = {}
+#: Ids the build asked a label for and never minted: their label is derived from the id.
+UNLABELLED_TOPIC_IDS: set[str] = set()
+
+
+def topic_id(label: str) -> str:
+    """A topic label's id, from the pipeline's one mint (CADR-003): fixture and production agree."""
+    tid = topic_node_id(label)
+    _TOPIC_LABEL.setdefault(tid, label)
+    return tid
+
+
+def topic_label_from_id(tid: str) -> str:
+    """The label ``tid`` was minted from. An id never minted here has only its slug to go on, and
+    a word-sorted slug reads out of order, so those are recorded in ``UNLABELLED_TOPIC_IDS``."""
+    if tid in _TOPIC_LABEL:
+        return _TOPIC_LABEL[tid]
+    UNLABELLED_TOPIC_IDS.add(tid)
+    return tid.split(":", 1)[-1].replace("-", " ")
 
 
 # Cross-cutting umbrella topics injected into each podcast's episodes so
@@ -106,6 +141,10 @@ DIGEST_HEADLINE_TOPICS: list[str] = [
 def stable_feed_id(rss_basename: str) -> str:
     return "sha256:" + hashlib.sha256(rss_basename.encode("utf-8")).hexdigest()
 
+
+# Insight ids as the pipeline mints them (episode, index, text): a text-only hash gave a templated
+# line one id in every episode that used it, and the rows import refuses an id two items share.
+from podcast_scraper.graph_id_utils import gil_insight_node_id, topic_node_id  # noqa: E402
 
 # The fixture generators normalize exactly as the pipeline does, so a fixture cannot
 # disagree with production about what a tag means (#2185).
@@ -651,7 +690,7 @@ def build_gi(
     edges: list[dict[str, Any]] = []
     topic_ids: list[str] = []
     for label in excerpts["topics"]:
-        tid = f"topic:{slug(label)}"
+        tid = topic_id(label)
         topic_ids.append(tid)
         nodes.append(
             {
@@ -672,7 +711,7 @@ def build_gi(
     # topic label's significant tokens appear in the insight text; capped at ABOUT_EDGE top-2.
     insight_ids: list[str] = []
     for ii, txt in enumerate(excerpts["insights"]):
-        iid = f"insight:{short_hash(txt)}"
+        iid = gil_insight_node_id(episode_id, ii, txt)
         insight_ids.append(iid)
         nodes.append(
             {
@@ -841,7 +880,7 @@ def build_kg(
     # what production KGs do.
     seen_tids: set[str] = set()
     for label in excerpts["topics"]:
-        tid = f"topic:{slug(label)}"
+        tid = topic_id(label)
         if tid in seen_tids:
             continue
         seen_tids.add(tid)
@@ -1077,7 +1116,7 @@ def main() -> int:
             bridge_full = out / bridge_rel
             gi_full.parent.mkdir(parents=True, exist_ok=True)
             gi_full.write_text(json.dumps(gi, indent=2, sort_keys=True) + "\n")
-            kg_full.write_text(json.dumps(kg, indent=2, sort_keys=True) + "\n")
+            fixture_kg().write_kg(kg_full, kg, normalize_language_tag(feed_meta.get("language")))
 
             # Two-artifact transcript (#974): raw screenplay + ad-free sidecars,
             # laid out under <episode_root>/transcripts/ so the indexer's
@@ -1112,7 +1151,7 @@ def main() -> int:
                         "episode_id": ep_uuid,
                         "identities": [
                             {
-                                "id": f"topic:{slug(t)}",
+                                "id": topic_id(t),
                                 "display_name": t,
                             }
                             for t in excerpts["topics"]
@@ -1218,11 +1257,11 @@ def main() -> int:
                         ),
                         "topics": ep_topics_for_metadata,
                         "summary_bullet_graph_topic_ids": [
-                            f"topic:{slug(t)}" for t in ep_topics_for_metadata
+                            topic_id(t) for t in ep_topics_for_metadata
                         ],
                         "cil_digest_topics": [
                             {
-                                "topic_id": f"topic:{slug(t)}",
+                                "topic_id": topic_id(t),
                                 "label": t,
                                 "in_topic_cluster": t in umbrellas,
                                 "topic_cluster_compound_id": (
@@ -1279,9 +1318,7 @@ def main() -> int:
                     "topics": excerpts["topics"],
                     "summary_title": f"{title} — synthetic",
                     "summary_bullets_preview": ep_bullets,
-                    "summary_bullet_graph_topic_ids": [
-                        f"topic:{slug(t)}" for t in excerpts["topics"]
-                    ],
+                    "summary_bullet_graph_topic_ids": [topic_id(t) for t in excerpts["topics"]],
                     "summary_preview": (
                         (ep_summary[:140] + "…") if len(ep_summary) > 140 else ep_summary
                     ),
@@ -1297,7 +1334,7 @@ def main() -> int:
                     "has_kg": True,
                     "cil_digest_topics": [
                         {
-                            "topic_id": f"topic:{slug(t)}",
+                            "topic_id": topic_id(t),
                             "label": t,
                             "in_topic_cluster": False,
                             "topic_cluster_compound_id": None,
@@ -1365,22 +1402,22 @@ def main() -> int:
     for label, eps_in_umbrella in by_umbrella.items():
         if not eps_in_umbrella:
             continue
-        topic_id = f"topic:{slug(label)}"
+        umbrella_id = topic_id(label)
         compound_id = f"tc:{slug(label)}-cluster"
         clusters.append(
             {
                 "graph_compound_parent_id": compound_id,
-                "cil_alias_target_topic_id": topic_id,
+                "cil_alias_target_topic_id": umbrella_id,
                 "canonical_label": label.title(),
-                "canonical_topic_id": topic_id,
+                "canonical_topic_id": umbrella_id,
                 "member_count": 1,
-                "members": [{"topic_id": topic_id}],
+                "members": [{"topic_id": umbrella_id}],
             }
         )
         # Mark these episodes as participating in the cluster.
         for ep in eps_in_umbrella:
             for tid in ep["cil_digest_topics"]:
-                if tid["topic_id"] == topic_id:
+                if tid["topic_id"] == umbrella_id:
                     tid["in_topic_cluster"] = True
                     tid["topic_cluster_compound_id"] = compound_id
         # Digest topic band: list of hits per umbrella.
@@ -1389,7 +1426,7 @@ def main() -> int:
                 "topic_id": f"t-{slug(label)}",
                 "label": label.title(),
                 "query": label,
-                "graph_topic_id": topic_id,
+                "graph_topic_id": umbrella_id,
                 "hits": [
                     {
                         "metadata_relative_path": ep["metadata_relative_path"],
@@ -1415,7 +1452,7 @@ def main() -> int:
     for ep in episodes:
         for tid_info in ep["cil_digest_topics"]:
             all_topic_ids.add(tid_info["topic_id"])
-    umbrella_ids = {f"topic:{slug(label)}" for label in umbrella_labels}
+    umbrella_ids = {topic_id(label) for label in umbrella_labels}
     singletons = all_topic_ids - umbrella_ids
 
     write(

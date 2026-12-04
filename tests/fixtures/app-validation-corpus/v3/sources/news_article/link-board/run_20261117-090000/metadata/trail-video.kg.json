@@ -31,7 +31,7 @@
       }
     },
     {
-      "id": "topic:trail-building",
+      "id": "topic:building-trail",
       "type": "Topic",
       "properties": {
         "label": "Trail Building",
@@ -47,7 +47,7 @@
     },
     {
       "type": "MENTIONS",
-      "from": "topic:trail-building",
+      "from": "topic:building-trail",
       "to": "item:news_article:10f6e9ad61532e120b60"
     }
   ]

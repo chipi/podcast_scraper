@@ -1,28 +1,33 @@
 {
   "edges": [
     {
-      "from": "insight:36e47c2eb3647d13",
-      "to": "topic:long-form",
+      "from": "insight:1e5909a394b87507",
+      "to": "topic:effect-order-second",
       "type": "ABOUT"
     },
     {
-      "from": "insight:597daa173ce51d89",
+      "from": "insight:1e5909a394b87507",
+      "to": "topic:form-long",
+      "type": "ABOUT"
+    },
+    {
+      "from": "insight:ba7463cfc271fcb0",
       "to": "topic:dialogue",
       "type": "ABOUT"
     },
     {
       "from": "episode:ep-a89e6a42509c9af0",
-      "to": "insight:36e47c2eb3647d13",
+      "to": "insight:1e5909a394b87507",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a89e6a42509c9af0",
-      "to": "insight:510254a60310a8d3",
+      "to": "insight:ba7463cfc271fcb0",
       "type": "HAS_INSIGHT"
     },
     {
       "from": "episode:ep-a89e6a42509c9af0",
-      "to": "insight:597daa173ce51d89",
+      "to": "insight:dd5e931408c97b58",
       "type": "HAS_INSIGHT"
     },
     {
@@ -37,21 +42,21 @@
     },
     {
       "from": "episode:ep-a89e6a42509c9af0",
-      "to": "topic:long-form",
+      "to": "topic:form-long",
       "type": "MENTIONS"
     },
     {
-      "from": "insight:36e47c2eb3647d13",
+      "from": "insight:1e5909a394b87507",
       "to": "person:jordan-park",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:510254a60310a8d3",
+      "from": "insight:ba7463cfc271fcb0",
       "to": "person:cam",
       "type": "MENTIONS_PERSON"
     },
     {
-      "from": "insight:597daa173ce51d89",
+      "from": "insight:dd5e931408c97b58",
       "to": "person:cam",
       "type": "MENTIONS_PERSON"
     },
@@ -71,18 +76,18 @@
       "type": "SPOKEN_BY"
     },
     {
-      "from": "insight:36e47c2eb3647d13",
+      "from": "insight:1e5909a394b87507",
       "to": "quote:5f96d13faa284f47",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:510254a60310a8d3",
-      "to": "quote:f963f7c39e0f4581",
+      "from": "insight:ba7463cfc271fcb0",
+      "to": "quote:51f7d4e1eeb5dacd",
       "type": "SUPPORTED_BY"
     },
     {
-      "from": "insight:597daa173ce51d89",
-      "to": "quote:51f7d4e1eeb5dacd",
+      "from": "insight:dd5e931408c97b58",
+      "to": "quote:f963f7c39e0f4581",
       "type": "SUPPORTED_BY"
     }
   ],
@@ -115,14 +120,14 @@
       "type": "Topic"
     },
     {
-      "id": "topic:long-form",
+      "id": "topic:form-long",
       "properties": {
         "label": "long form"
       },
       "type": "Topic"
     },
     {
-      "id": "insight:597daa173ce51d89",
+      "id": "insight:ba7463cfc271fcb0",
       "properties": {
         "episode_id": "ep-a89e6a42509c9af0",
         "grounded": true,
@@ -136,7 +141,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:36e47c2eb3647d13",
+      "id": "insight:1e5909a394b87507",
       "properties": {
         "episode_id": "ep-a89e6a42509c9af0",
         "grounded": false,
@@ -150,7 +155,7 @@
       "type": "Insight"
     },
     {
-      "id": "insight:510254a60310a8d3",
+      "id": "insight:dd5e931408c97b58",
       "properties": {
         "episode_id": "ep-a89e6a42509c9af0",
         "grounded": true,
@@ -176,7 +181,7 @@
         "char_end": 919,
         "char_start": 804,
         "episode_id": "ep-a89e6a42509c9af0",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:jordan-park",
         "text": "Sure. The texture of dialogue is the work. The framing matters because it tells you which trade-offs you're making.",
         "timestamp_end_ms": 55950,
         "timestamp_start_ms": 48727,
@@ -190,7 +195,7 @@
         "char_end": 1195,
         "char_start": 1022,
         "episode_id": "ep-a89e6a42509c9af0",
-        "speaker_id": "person:speaker-02",
+        "speaker_id": "person:jordan-park",
         "text": "It comes down to this: Long-form is not a length, it's a posture. We've seen this play out at teams using Substack. And the second-order effect is the part most people miss.",
         "timestamp_end_ms": 72575,
         "timestamp_start_ms": 60707,
@@ -211,13 +216,20 @@
         "char_end": 3084,
         "char_start": 3030,
         "episode_id": "ep-a89e6a42509c9af0",
-        "speaker_id": "person:speaker-01",
+        "speaker_id": "person:cam",
         "text": "There's something almost \u2014 I don't know. Hard to name.",
         "timestamp_end_ms": 184865,
         "timestamp_start_ms": 181755,
         "transcript_ref": "transcripts/p06_e01.txt"
       },
       "type": "Quote"
+    },
+    {
+      "id": "topic:effect-order-second",
+      "properties": {
+        "label": "second-order effects"
+      },
+      "type": "Topic"
     }
   ],
   "prompt_version": "n/a",

@@ -2,12 +2,12 @@
   "edges": [
     {
       "from": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
-      "to": "topic:trail-building",
+      "to": "topic:building-trail",
       "type": "MENTIONS"
     },
     {
       "from": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
-      "to": "topic:soil-erosion",
+      "to": "topic:erosion-soil",
       "type": "MENTIONS"
     },
     {
@@ -17,7 +17,7 @@
     },
     {
       "from": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
-      "to": "topic:outdoor-activities",
+      "to": "topic:activity-outdoor",
       "type": "MENTIONS"
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "from": "episode:5b39965f-22a2-54c9-9c42-e7a19d8da2da",
-      "to": "topic:science-research",
+      "to": "topic:research-science",
       "type": "MENTIONS"
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "from": "insight:9e81c80cb0d583e7",
-      "to": "topic:trail-building",
+      "to": "topic:building-trail",
       "type": "ABOUT"
     },
     {
@@ -52,7 +52,7 @@
     },
     {
       "from": "insight:f247d55c98c9b199",
-      "to": "topic:trail-building",
+      "to": "topic:building-trail",
       "type": "ABOUT"
     },
     {
@@ -146,14 +146,14 @@
       "type": "Episode"
     },
     {
-      "id": "topic:trail-building",
+      "id": "topic:building-trail",
       "properties": {
         "label": "trail building"
       },
       "type": "Topic"
     },
     {
-      "id": "topic:soil-erosion",
+      "id": "topic:erosion-soil",
       "properties": {
         "label": "soil erosion"
       },
@@ -167,7 +167,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:outdoor-activities",
+      "id": "topic:activity-outdoor",
       "properties": {
         "label": "outdoor activities"
       },
@@ -181,7 +181,7 @@
       "type": "Topic"
     },
     {
-      "id": "topic:science-research",
+      "id": "topic:research-science",
       "properties": {
         "label": "Science & research"
       },

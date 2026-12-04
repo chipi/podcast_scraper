@@ -7,11 +7,11 @@
     },
     {
       "display_name": "welcome back to",
-      "id": "topic:welcome-back-to"
+      "id": "topic:back-welcome"
     },
     {
       "display_name": "what do you recommend",
-      "id": "topic:what-do-you-recommend"
+      "id": "topic:do-recommend-what-you"
     }
   ],
   "schema_version": "1"

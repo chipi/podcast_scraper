@@ -4,7 +4,7 @@
       "in_topic_cluster": false,
       "label": "security design",
       "topic_cluster_compound_id": null,
-      "topic_id": "topic:security-design"
+      "topic_id": "topic:design-security"
     },
     {
       "in_topic_cluster": true,
@@ -80,12 +80,12 @@
     "title": "Practical Systems \u2014 Episode 3 \u2014 synthetic"
   },
   "summary_bullet_graph_topic_ids": [
-    "topic:security-design",
+    "topic:design-security",
     "topic:reliability",
     "topic:frame",
-    "topic:risk-management",
+    "topic:management-risk",
     "topic:technology",
-    "topic:business-markets"
+    "topic:business-market"
   ],
   "summary_bullets": [
     "Today we're talking about security design, and I'm joined by Priya Nair, principal SRE at a payments platform.",

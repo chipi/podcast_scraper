@@ -1,8 +1,8 @@
 """Kernel tables (ADR-169): defined WITHOUT a schema, mapped onto the plane at connection time.
 
 Never add ``schema=`` to a ``metadata`` table: the engine's ``schema_translate_map={None: plane}``
-and Alembic's per-plane run depend on every kernel table having none. The one exception is the
-``shared`` schema at the end, with its own metadata and its own history.
+and Alembic's per-plane run depend on every kernel table having none. The exceptions are the
+``shared`` and ``corpus`` schemas at the end, each with its own metadata and its own history.
 """
 
 from __future__ import annotations
@@ -14,20 +14,25 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     func,
     Identity,
     Index,
     Integer,
     MetaData,
+    PrimaryKeyConstraint,
+    REAL,
     SmallInteger,
     Table,
     Text,
     text,
+    true,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, DOUBLE_PRECISION, JSONB, UUID
 
 metadata = MetaData()
 
@@ -229,4 +234,1798 @@ app_releases = Table(
     CheckConstraint(
         "version ~ '^[0-9]{1,4}(\\.[0-9]{1,4}){0,3}$'", name="app_releases_version_check"
     ),
+)
+
+
+#: The ``corpus`` schema: the platform's content tables, read by every plane and the pipeline
+#: (ADR-184). Its tables name their schema, like ``shared``'s. ``schema_history`` is the kernel's
+#: table definition, written there by ``migrate``.
+CORPUS_SCHEMA = "corpus"
+corpus_metadata = MetaData(schema=CORPUS_SCHEMA)
+
+
+def _created_at() -> Column[datetime]:
+    return Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+def _surrogate(name: str) -> Column[int]:
+    return Column(name, BigInteger, Identity(), primary_key=True)
+
+
+_VOICE_TYPES = "'person', 'cameo', 'commercial', 'unknown', 'unidentified'"
+# corpus_writer.DOCUMENT_CHANGE_KINDS, copied: corpus_writer imports this module. A unit test
+# holds the two equal.
+_DOCUMENT_CHANGE_KINDS = (
+    "'created', 'retranscribed', 'repunctuated', 'translated', 'corrected', 'updated', 'withdraw'"
+)
+_ENTITY_TYPES = "'person', 'org', 'topic', 'object'"
+_SIDECAR_KINDS = (
+    "'speaker_diagnostics', 'asr', 'translation', 'context', 'turns', 'audioref', "
+    "'audio_time_map', 'bridge'"
+)
+
+
+# Which migration ran, its dry run included, and the rows it changed: the undo reads the receipts.
+corpus_migrations = Table(
+    "corpus_migrations",
+    corpus_metadata,
+    _surrogate("migration_id"),
+    Column("natural_id", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("finished_at", DateTime(timezone=True), nullable=True),
+    _created_at(),
+    Column("to_version", Text, nullable=True),
+    Column("last_run_id", BigInteger, ForeignKey("migration_runs.run_id"), nullable=True),
+    UniqueConstraint("natural_id", name="corpus_migrations_natural_id_key"),
+    # 'dry_run' is allowed and unused: a dry run is a migration_runs row (RFC-135 §2).
+    CheckConstraint(
+        "status IN ('dry_run', 'applied', 'undone')", name="corpus_migrations_status_check"
+    ),
+    Index("corpus_migrations_last_run_idx", "last_run_id"),
+)
+
+# Every attempt of a migration on rows: dry run, apply, undo, rerun (RFC-135 §2).
+migration_runs = Table(
+    "migration_runs",
+    corpus_metadata,
+    _surrogate("run_id"),
+    Column("natural_id", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("code_digest", Text, nullable=True),
+    Column("outcome_sha256", Text, nullable=True),
+    Column("plan", JSONB, nullable=True),
+    Column("result", JSONB, nullable=True),
+    Column("started_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("finished_at", DateTime(timezone=True), nullable=True),
+    CheckConstraint(
+        "kind IN ('dry_run', 'apply', 'undo', 'rerun')", name="migration_runs_kind_check"
+    ),
+    CheckConstraint("status IN ('ok', 'refused', 'failed')", name="migration_runs_status_check"),
+    Index("migration_runs_natural_idx", "natural_id", "run_id"),
+)
+
+migration_receipts = Table(
+    "migration_receipts",
+    corpus_metadata,
+    _surrogate("receipt_id"),
+    Column(
+        "migration_id", BigInteger, ForeignKey("corpus_migrations.migration_id"), nullable=False
+    ),
+    Column("target_table", Text, nullable=False),
+    Column("target_key", Text, nullable=False),
+    Column("before", JSONB, nullable=True),
+    Column("after", JSONB, nullable=True),
+    _created_at(),
+    Column("run_id", BigInteger, ForeignKey("migration_runs.run_id"), nullable=True),
+    Column("seq", Integer, nullable=True),
+    Index("migration_receipts_migration_idx", "migration_id"),
+    Index("migration_receipts_run_idx", "run_id", "seq"),
+)
+
+corpus_meta = Table(
+    "corpus_meta",
+    corpus_metadata,
+    Column("key", Text, primary_key=True),
+    Column("value", JSONB, nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
+# ``source_id``'s foreign key is added in corpus_0003, once ``sources`` exists.
+ingestion_runs = Table(
+    "ingestion_runs",
+    corpus_metadata,
+    _surrogate("run_id"),
+    Column("natural_id", Text, nullable=False),
+    Column(
+        "source_id",
+        BigInteger,
+        ForeignKey("sources.source_id", name="ingestion_runs_source_id_fkey"),
+        nullable=True,
+    ),
+    Column("status", Text, nullable=False, server_default=text("'running'")),
+    Column("finished_at", DateTime(timezone=True), nullable=True),
+    _created_at(),
+    Column("summary", JSONB, nullable=True),
+    UniqueConstraint("natural_id", name="ingestion_runs_natural_id_key"),
+    # corpus_0022: ``stale`` is a run whose process died before it closed the row.
+    CheckConstraint(
+        "status IN ('running', 'succeeded', 'failed', 'stale')", name="ingestion_runs_status_check"
+    ),
+    Index("ingestion_runs_created_idx", text("created_at DESC")),
+    Index("ingestion_runs_source_idx", "source_id"),
+)
+
+run_item_outcomes = Table(
+    "run_item_outcomes",
+    corpus_metadata,
+    _surrogate("outcome_id"),
+    Column(
+        "run_id",
+        BigInteger,
+        ForeignKey("ingestion_runs.run_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column(
+        "item_id",
+        BigInteger,
+        ForeignKey(
+            "content_items.item_id", name="run_item_outcomes_item_id_fkey", ondelete="SET NULL"
+        ),
+        nullable=True,
+    ),
+    Column("outcome", Text, nullable=False),
+    Column("detail", JSONB, nullable=True),
+    _created_at(),
+    Index("run_item_outcomes_run_idx", "run_id"),
+    Index("run_item_outcomes_item_idx", "item_id"),
+)
+
+# What produced a row (stage, method version, model, prompt hash, git sha, run).
+processing_stages = Table(
+    "processing_stages",
+    corpus_metadata,
+    _surrogate("processing_stage_id"),
+    Column("stage", Text, nullable=False),
+    Column("method_version", Text, nullable=True),
+    Column("model", Text, nullable=True),
+    Column("prompt_hash", Text, nullable=True),
+    Column("git_sha", Text, nullable=True),
+    Column("run_id", BigInteger, ForeignKey("ingestion_runs.run_id"), nullable=True),
+    _created_at(),
+    # An item's processing manifest is its stage rows (corpus_0020).
+    Column(
+        "item_id",
+        BigInteger,
+        ForeignKey("content_items.item_id", name="processing_stages_item_fkey", ondelete="CASCADE"),
+        nullable=True,
+    ),
+    Column("status", Text, nullable=True),
+    Column("detail", JSONB, nullable=True),
+    Index("processing_stages_run_idx", "run_id"),
+    Index("processing_stages_item_idx", "item_id", "stage"),
+)
+
+enrichment_runs = Table(
+    "enrichment_runs",
+    corpus_metadata,
+    _surrogate("enrichment_run_id"),
+    Column("natural_id", Text, nullable=False),
+    Column("status", Text, nullable=False, server_default=text("'running'")),
+    Column("finished_at", DateTime(timezone=True), nullable=True),
+    _created_at(),
+    Column("summary", JSONB, nullable=True),
+    UniqueConstraint("natural_id", name="enrichment_runs_natural_id_key"),
+    Index("enrichment_runs_created_idx", text("created_at DESC")),
+)
+
+# The job's cursor lives on its row, so a restarted job resumes from it.
+jobs = Table(
+    "jobs",
+    corpus_metadata,
+    _surrogate("job_id"),
+    Column("natural_id", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("status", Text, nullable=False, server_default=text("'queued'")),
+    Column("cursor", JSONB, nullable=True),
+    _created_at(),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("detail", JSONB, nullable=True),
+    Column("finished_at", DateTime(timezone=True), nullable=True),
+    UniqueConstraint("natural_id", name="jobs_natural_id_key"),
+    # corpus_0022: the job registry's statuses (``server/jobs.py``).
+    CheckConstraint(
+        "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'stale')",
+        name="jobs_status_check",
+    ),
+    Index("jobs_created_idx", text("created_at DESC")),
+)
+
+# A writer re-checks its lease in every chunk: ``holder = :me AND expires_at > clock_timestamp()``
+# (the wall clock: ``now()`` is the transaction's start).
+job_leases = Table(
+    "job_leases",
+    corpus_metadata,
+    _surrogate("lease_id"),
+    Column("resource", Text, nullable=False),
+    Column("mode", Text, nullable=False),
+    Column("holder", Text, nullable=False),
+    Column("job_id", BigInteger, ForeignKey("jobs.job_id", ondelete="CASCADE"), nullable=True),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    Column("heartbeat_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    _created_at(),
+    UniqueConstraint("resource", "holder", name="job_leases_resource_holder_key"),
+    CheckConstraint("mode IN ('exclusive', 'shared')", name="job_leases_mode_check"),
+    Index("job_leases_expires_idx", "expires_at"),
+    Index("job_leases_job_idx", "job_id"),
+)
+
+assets = Table(
+    "assets",
+    corpus_metadata,
+    _surrogate("asset_id"),
+    Column("owner_kind", Text, nullable=False),
+    Column("owner_id", BigInteger, nullable=False),
+    Column("role", Text, nullable=False),
+    Column("path", Text, nullable=False),
+    Column("content_type", Text, nullable=False),
+    # corpus_0027: the image's licence and attribution sidecar body.
+    Column("attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    _created_at(),
+    UniqueConstraint("owner_kind", "owner_id", "role", name="assets_owner_role_key"),
+)
+
+sources = Table(
+    "sources",
+    corpus_metadata,
+    _surrogate("source_id"),
+    Column("natural_id", Text, nullable=False),
+    Column("raw_feed_id", Text, nullable=True),
+    Column("content_type", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    Column(
+        "publisher_id",
+        BigInteger,
+        ForeignKey("entities.entity_id", ondelete="SET NULL", name="sources_publisher_fkey"),
+        nullable=True,
+    ),
+    Column("language", Text, nullable=True),
+    Column("category", Text, nullable=True),
+    Column("licence", Text, nullable=True),
+    Column(
+        "artwork_asset_id",
+        BigInteger,
+        ForeignKey("assets.asset_id", ondelete="SET NULL"),
+        nullable=True,
+    ),
+    _created_at(),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # corpus_0010: the feed fields the catalog row reads that no column holds.
+    Column("type_attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    UniqueConstraint("natural_id", name="sources_natural_id_key"),
+    UniqueConstraint("raw_feed_id", name="sources_raw_feed_id_key"),
+    Index("sources_artwork_idx", "artwork_asset_id"),
+    Index("sources_publisher_idx", "publisher_id"),
+)
+
+
+def _flag(name: str) -> Column[bool]:
+    return Column(name, Boolean, nullable=False, server_default=text("false"))
+
+
+def _flags() -> list[Column[bool]]:
+    return [
+        _flag(n)
+        for n in ("has_transcript", "has_gi", "has_kg", "has_moments", "withheld", "unusable")
+    ]
+
+
+# ``served`` (0 not served, 1 served) replaces the read-time rule for the newest copy of an item; a
+# superseded copy is not a row. It is the rule over three stored reasons (corpus_0027's CHECK):
+# served iff not ``unusable``, not ``withheld`` and ``text_kept``.
+content_items = Table(
+    "content_items",
+    corpus_metadata,
+    _surrogate("item_id"),
+    Column("natural_id", Text, nullable=False),
+    Column("slug", Text, nullable=False),
+    Column("source_id", BigInteger, ForeignKey("sources.source_id"), nullable=False),
+    Column("external_item_id", Text, nullable=False),
+    Column("content_type", Text, nullable=False),
+    Column("editorial_type", Text, nullable=True),
+    Column("title", Text, nullable=False),
+    # Each time is nullable: unknown stays null, never a guess.
+    Column("published_at", DateTime(timezone=True), nullable=True),
+    Column("filed_at", DateTime(timezone=True), nullable=True),
+    Column("period_start", DateTime(timezone=True), nullable=True),
+    Column("period_end", DateTime(timezone=True), nullable=True),
+    Column("observed_at", DateTime(timezone=True), nullable=True),
+    Column("ingested_at", DateTime(timezone=True), nullable=True),
+    Column("duration_s", Integer, nullable=True),
+    Column("language", Text, nullable=True),
+    Column("served", SmallInteger, nullable=False, server_default=text("1")),
+    *_flags(),
+    Column("text_kept", Boolean, nullable=False, server_default=true()),
+    Column("type_attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    _created_at(),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # corpus_0008: the source columns this item states; the source row is merged from them.
+    Column("source_attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    # corpus_0027: the episode's artwork, moved from the dropped item_cards; the assets importer
+    # (row 14) links it.
+    Column(
+        "artwork_asset_id",
+        BigInteger,
+        ForeignKey("assets.asset_id", ondelete="SET NULL"),
+        nullable=True,
+    ),
+    UniqueConstraint("natural_id", name="content_items_natural_id_key"),
+    UniqueConstraint("slug", name="content_items_slug_key"),
+    UniqueConstraint("source_id", "external_item_id", name="content_items_source_external_key"),
+    CheckConstraint(
+        "served = CASE WHEN NOT unusable AND NOT withheld AND text_kept THEN 1 ELSE 0 END",
+        name="content_items_served_check",
+    ),
+    # No CHECK on content_type: an extension registers a type in code (ADR-177, ADR-181;
+    # corpus_0025).
+    Index("content_items_artwork_idx", "artwork_asset_id"),
+    Index(
+        "content_items_published_idx",
+        text("published_at DESC"),
+        "item_id",
+        postgresql_where=text("served > 0"),
+    ),
+    Index(
+        "content_items_source_published_idx",
+        "source_id",
+        text("published_at DESC"),
+        postgresql_where=text("served > 0"),
+    ),
+    Index(
+        "content_items_type_published_idx",
+        "content_type",
+        text("published_at DESC"),
+        postgresql_where=text("served > 0"),
+    ),
+    Index(
+        "content_items_title_trgm_idx",
+        "title",
+        postgresql_using="gin",
+        postgresql_ops={"title": "gin_trgm_ops"},
+    ),
+)
+
+# A document is one version of one kind and variant of an item; the served one is the one no row
+# supersedes.
+documents = Table(
+    "documents",
+    corpus_metadata,
+    _surrogate("document_id"),
+    Column(
+        "item_id",
+        BigInteger,
+        ForeignKey("content_items.item_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("kind", Text, nullable=False),
+    Column("variant", Text, nullable=False),
+    Column("version", Integer, nullable=False, server_default=text("1")),
+    Column("supersedes_id", BigInteger, nullable=True),
+    Column("change_kind", Text, nullable=True),
+    Column("body_sha256", Text, nullable=True),
+    Column("fetched_at", DateTime(timezone=True), nullable=True),
+    Column("extraction", Text, nullable=True),
+    Column("extractor_version", Text, nullable=True),
+    _created_at(),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    UniqueConstraint(
+        "item_id", "kind", "variant", "version", name="documents_item_kind_variant_version_key"
+    ),
+    UniqueConstraint("supersedes_id", name="documents_supersedes_key"),
+    UniqueConstraint("item_id", "document_id", name="documents_item_document_key"),
+    UniqueConstraint(
+        "item_id", "kind", "variant", "document_id", name="documents_series_document_key"
+    ),
+    ForeignKeyConstraint(
+        ["item_id", "kind", "variant", "supersedes_id"],
+        [
+            "documents.item_id",
+            "documents.kind",
+            "documents.variant",
+            "documents.document_id",
+        ],
+        name="documents_supersedes_fkey",
+    ),
+    CheckConstraint("kind IN ('transcript', 'article')", name="documents_kind_check"),
+    CheckConstraint(
+        "variant IN ('raw', 'cleaned', 'adfree', 'en')", name="documents_variant_check"
+    ),
+    CheckConstraint("version >= 1", name="documents_version_check"),
+    CheckConstraint(
+        f"change_kind IN ({_DOCUMENT_CHANGE_KINDS})", name="documents_change_kind_check"
+    ),
+    # One served document per series: the one no row supersedes.
+    Index(
+        "documents_series_root_key",
+        "item_id",
+        "kind",
+        "variant",
+        unique=True,
+        postgresql_where=text("supersedes_id IS NULL"),
+    ),
+    Index("documents_supersedes_idx", "item_id", "kind", "variant", "supersedes_id"),
+)
+
+_SCOPES = "'person', 'organisation', 'topic', 'object'"
+
+# CRFC-005 section 6's autovacuum settings: on the edge tables since corpus_0009, and since
+# corpus_0033 on every table an item's re-import rewrites (database's review M2, 2026-12-03).
+_EDGE_STORAGE = {"autovacuum_vacuum_scale_factor": 0.01, "autovacuum_analyze_scale_factor": 0.005}
+
+#: An identity cluster whose display name was decided. The partial index
+#: ``identity_clusters_decided_idx`` and the decided-names map of ``graph._display_name`` are
+#: written with this one text, so the planner can prove the map's scan is the index's (R5).
+DECIDED_DISPLAY = "display_evidence <> '{}'::jsonb"
+
+# Every written id is a row; ``canonical_id`` is the id its identity resolves to (itself for a
+# canonical row, filled by the ``entities_canonical_default`` insert trigger that corpus_0005
+# creates and the metadata cannot describe). Deferred, so a merge can repoint a group in one commit;
+# the deferred ``entities_canonical_is_canonical`` trigger (corpus_0024) refuses a chain at commit.
+entities = Table(
+    "entities",
+    corpus_metadata,
+    _surrogate("entity_id"),
+    Column("natural_id", Text, nullable=False),
+    Column("type", Text, nullable=False),
+    Column("label", Text, nullable=False),
+    Column("normalized_label", Text, nullable=False),
+    Column("canonical_id", BigInteger, nullable=False),
+    # corpus_0027: set at insert by ``corpus_entities.entity_row`` (the one predicate each).
+    # ``placeholder``: a person that is an unresolved diarization voice; ``filler``: a topic that is
+    # conversational boilerplate.
+    _flag("placeholder"),
+    _flag("filler"),
+    _created_at(),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    UniqueConstraint("natural_id", name="entities_natural_id_key"),
+    ForeignKeyConstraint(
+        ["canonical_id"],
+        ["entities.entity_id"],
+        name="entities_canonical_fkey",
+        deferrable=True,
+        initially="DEFERRED",
+    ),
+    CheckConstraint(f"type IN ({_ENTITY_TYPES})", name="entities_type_check"),
+    Index("entities_canonical_idx", "canonical_id"),
+    Index("entities_type_label_idx", "type", "normalized_label"),
+    Index(
+        "entities_label_trgm_idx",
+        "normalized_label",
+        postgresql_using="gin",
+        postgresql_ops={"normalized_label": "gin_trgm_ops"},
+    ),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+entity_identifiers = Table(
+    "entity_identifiers",
+    corpus_metadata,
+    Column(
+        "entity_id",
+        BigInteger,
+        ForeignKey("entities.entity_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("scheme", Text, nullable=False),
+    Column("value", Text, nullable=False),
+    PrimaryKeyConstraint("entity_id", "scheme", name="entity_identifiers_pkey"),
+    UniqueConstraint("scheme", "value", name="entity_identifiers_scheme_value_key"),
+)
+
+identity_builds = Table(
+    "identity_builds",
+    corpus_metadata,
+    _surrogate("build_id"),
+    Column("rule_version", Text, nullable=False),
+    Column("inputs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("built_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("state", Text, nullable=False),
+    Column("published_at", DateTime(timezone=True), nullable=True),
+    CheckConstraint(
+        "state IN ('built', 'published', 'retired', 'refused')", name="identity_builds_state_check"
+    ),
+    # One pointer to the served build; undo publishes the previous build again.
+    Index(
+        "identity_builds_one_published_idx",
+        text("(true)"),
+        unique=True,
+        postgresql_where=text("state = 'published'"),
+    ),
+)
+
+# The decision rows of an identity build: what was decided, on what basis, by whom.
+identity_changes = Table(
+    "identity_changes",
+    corpus_metadata,
+    Column(
+        "decision_id",
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    ),
+    Column(
+        "build_id",
+        BigInteger,
+        ForeignKey("identity_builds.build_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("scope", Text, nullable=False),
+    Column("action", Text, nullable=False),
+    Column("subject_a", Text, nullable=False),
+    Column("subject_b", Text, nullable=True),
+    Column("basis", Text, nullable=False),
+    Column("scorer", Text, nullable=True),
+    Column("scorer_version", Text, nullable=True),
+    Column("score", REAL, nullable=True),
+    Column("evidence", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("decided_by", Text, nullable=False),
+    Column("decided_at", DateTime(timezone=True), nullable=False),
+    Column("status", Text, nullable=False, server_default=text("'accepted'")),
+    CheckConstraint(f"scope IN ({_SCOPES})", name="identity_changes_scope_check"),
+    CheckConstraint(
+        "action IN ('merge', 'reject', 'confirm')", name="identity_changes_action_check"
+    ),
+    CheckConstraint("basis IN ('rule', 'scorer', 'human')", name="identity_changes_basis_check"),
+    CheckConstraint("status IN ('accepted')", name="identity_changes_status_check"),
+    Index("identity_changes_build_idx", "build_id"),
+)
+
+# ``cluster_id`` is assigned by the build, durable across builds while the canonical is unchanged.
+identity_clusters = Table(
+    "identity_clusters",
+    corpus_metadata,
+    Column(
+        "build_id",
+        BigInteger,
+        ForeignKey("identity_builds.build_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("cluster_id", BigInteger, nullable=False),
+    Column("scope", Text, nullable=False),
+    Column("canonical_id", BigInteger, ForeignKey("entities.entity_id"), nullable=False),
+    Column("display_name", Text, nullable=True),
+    Column("display_evidence", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("member_count", Integer, nullable=False),
+    PrimaryKeyConstraint("build_id", "cluster_id", name="identity_clusters_pkey"),
+    UniqueConstraint(
+        "build_id", "cluster_id", "scope", name="identity_clusters_build_cluster_scope_key"
+    ),
+    CheckConstraint(f"scope IN ({_SCOPES})", name="identity_clusters_scope_check"),
+    CheckConstraint("member_count >= 1", name="identity_clusters_member_count_check"),
+    CheckConstraint("cluster_id = canonical_id", name="identity_clusters_cluster_id_check"),
+    Index("identity_clusters_canonical_idx", "canonical_id"),
+    Index("identity_clusters_decided_idx", "build_id", postgresql_where=text(DECIDED_DISPLAY)),
+)
+
+identity_members = Table(
+    "identity_members",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("cluster_id", BigInteger, nullable=False),
+    Column("member_id", BigInteger, ForeignKey("entities.entity_id"), nullable=False),
+    Column("scope", Text, nullable=False),
+    Column(
+        "decision_id",
+        UUID(as_uuid=True),
+        ForeignKey("identity_changes.decision_id", ondelete="SET NULL"),
+        nullable=True,
+    ),
+    # One written id is in one cluster per build.
+    PrimaryKeyConstraint("build_id", "member_id", name="identity_members_pkey"),
+    ForeignKeyConstraint(
+        ["build_id", "cluster_id", "scope"],
+        ["identity_clusters.build_id", "identity_clusters.cluster_id", "identity_clusters.scope"],
+        name="identity_members_cluster_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint(f"scope IN ({_SCOPES})", name="identity_members_scope_check"),
+    Index("identity_members_member_idx", "member_id"),
+    Index("identity_members_cluster_idx", "build_id", "cluster_id", "scope"),
+    Index("identity_members_decision_idx", "decision_id"),
+)
+
+# Keyed by document, not variant, so an old version keeps the text its quotes were cut from. The
+# sixteen hash partitions (segments_p00..p15) are made by corpus_0004, not listed in the metadata.
+segments = Table(
+    "segments",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("document_id", BigInteger, nullable=False),
+    Column("seq", Integer, nullable=False),
+    Column("start_ms", Integer, nullable=True),
+    Column("end_ms", Integer, nullable=True),
+    Column("speaker_id", BigInteger, nullable=True),
+    Column("text", Text, nullable=False),
+    # What Player shows per segment (corpus_0020): the voice's label and type, its role, and the
+    # segment's id in its source list.
+    Column("speaker_label", Text, nullable=True),
+    Column("voice_type", Text, nullable=True),
+    Column("speaker_role", Text, nullable=True),
+    Column("source_segment_id", Text, nullable=True),
+    # The diarization voice the file names for the segment's entry (its ``speaker``, SPEAKER_NN),
+    # so a label's voices read from rows as from the file (corpus_0030).
+    Column("voice_id", Text, nullable=True),
+    PrimaryKeyConstraint("item_id", "document_id", "seq", name="segments_pkey"),
+    ForeignKeyConstraint(
+        ["item_id", "document_id"],
+        ["documents.item_id", "documents.document_id"],
+        name="segments_document_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["speaker_id"], ["entities.entity_id"], name="segments_speaker_fkey", ondelete="SET NULL"
+    ),
+    CheckConstraint(
+        "start_ms IS NULL OR end_ms IS NULL OR end_ms >= start_ms", name="segments_span_check"
+    ),
+    CheckConstraint(
+        f"voice_type IS NULL OR voice_type IN ({_VOICE_TYPES})", name="segments_voice_type_check"
+    ),
+    Index("segments_speaker_idx", "speaker_id"),
+    postgresql_partition_by="HASH (item_id)",
+)
+
+# A transcript span the search index cut by tokens, so it can cross voices: ``speakers`` holds
+# every speaker of its range. Offsets are characters into the cuts of ``document_cut``.
+search_chunks = Table(
+    "search_chunks",
+    corpus_metadata,
+    _surrogate("chunk_id"),
+    Column("natural_id", Text, nullable=False),
+    Column("item_id", BigInteger, nullable=False),
+    Column("document_id", BigInteger, nullable=False),
+    Column("start_seq", Integer, nullable=False),
+    Column("start_offset", Integer, nullable=False),
+    Column("end_seq", Integer, nullable=False),
+    Column("end_offset", Integer, nullable=False),
+    Column("speakers", ARRAY(BigInteger), nullable=False, server_default=text("'{}'::bigint[]")),
+    _created_at(),
+    UniqueConstraint("natural_id", name="search_chunks_natural_id_key"),
+    ForeignKeyConstraint(
+        ["item_id", "document_id"],
+        ["documents.item_id", "documents.document_id"],
+        name="search_chunks_document_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint(
+        "start_seq >= 0 AND start_offset >= 0 AND end_offset >= 0",
+        name="search_chunks_bounds_check",
+    ),
+    CheckConstraint(
+        "(end_seq, end_offset) > (start_seq, start_offset)", name="search_chunks_span_check"
+    ),
+    Index("search_chunks_document_idx", "item_id", "document_id", "start_seq"),
+    Index("search_chunks_speakers_idx", "speakers", postgresql_using="gin"),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+_EMBEDDING_KINDS = (
+    "'insight', 'quote', 'transcript', 'summary', 'summary_short', 'kg_topic', 'kg_entity', "
+    "'episode_title', 'episode_description', 'storyline', 'news', 'topic_label'"
+)
+
+# Keyed by the object's natural id (most kinds have no table yet); ``text_hash`` lets a re-index
+# embed only what changed. ``vector`` is real[] until E09 chooses its type. The search index build
+# owns every row of ``search.two_tier_rows.BUILD_KINDS`` for its model, and its sweep deletes those
+# no served item has: no other writer stores those kinds.
+embeddings = Table(
+    "embeddings",
+    corpus_metadata,
+    Column("kind", Text, nullable=False),
+    Column("object_id", Text, nullable=False),
+    Column("model", Text, nullable=False),
+    Column("text_hash", Text, nullable=False),
+    Column("dims", SmallInteger, nullable=False),
+    Column("vector", ARRAY(REAL), nullable=False),
+    _created_at(),
+    PrimaryKeyConstraint("kind", "object_id", "model", name="embeddings_pkey"),
+    CheckConstraint(f"kind IN ({_EMBEDDING_KINDS})", name="embeddings_kind_check"),
+    CheckConstraint(
+        "dims >= 1 AND array_ndims(vector) = 1 AND cardinality(vector) = dims",
+        name="embeddings_dims_check",
+    ),
+    Index("embeddings_model_idx", "model"),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+# The search index build's last fingerprint per indexed object and model (corpus_0019): an object
+# whose fingerprint from rows equals it is not indexed again. ``scope`` 'item' is a content item's
+# natural id, 'storyline' a storyline's.
+index_fingerprints = Table(
+    "index_fingerprints",
+    corpus_metadata,
+    Column("scope", Text, nullable=False),
+    Column("object_id", Text, nullable=False),
+    Column("model", Text, nullable=False),
+    Column("fingerprint", Text, nullable=False),
+    Column("indexed_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    PrimaryKeyConstraint("scope", "object_id", "model", name="index_fingerprints_pkey"),
+    CheckConstraint("scope IN ('item', 'storyline')", name="index_fingerprints_scope_check"),
+)
+
+# An item's document a stage reads whole, one per item and kind (corpus_0020): what its JSON
+# sidecar file held.
+item_sidecars = Table(
+    "item_sidecars",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("body", JSONB, nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    PrimaryKeyConstraint("item_id", "kind", name="item_sidecars_pkey"),
+    ForeignKeyConstraint(
+        ["item_id"], ["content_items.item_id"], name="item_sidecars_item_fkey", ondelete="CASCADE"
+    ),
+    CheckConstraint(f"kind IN ({_SIDECAR_KINDS})", name="item_sidecars_kind_check"),
+)
+
+# A run's or an item's failure as ``corpus_incidents.jsonl`` held it (corpus_0020).
+corpus_incidents = Table(
+    "corpus_incidents",
+    corpus_metadata,
+    _surrogate("incident_id"),
+    Column(
+        "run_id",
+        BigInteger,
+        ForeignKey("ingestion_runs.run_id", name="corpus_incidents_run_fkey", ondelete="SET NULL"),
+        nullable=True,
+    ),
+    Column("scope", Text, nullable=False),
+    Column("category", Text, nullable=False),
+    Column("stage", Text, nullable=True),
+    Column("exception_type", Text, nullable=True),
+    Column("message", Text, nullable=True),
+    Column("feed_url", Text, nullable=True),
+    Column("episode_id", Text, nullable=True),
+    _created_at(),
+    Index("corpus_incidents_created_idx", text("created_at DESC")),
+    Index("corpus_incidents_run_idx", "run_id"),
+)
+
+# An item parked after repeated failures, until it is released (``parked_episodes.json``).
+parked_items = Table(
+    "parked_items",
+    corpus_metadata,
+    Column("park_key", Text, primary_key=True),
+    Column("feed_url", Text, nullable=True),
+    Column("stage", Text, nullable=True),
+    Column("failures", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("parked_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("released_at", DateTime(timezone=True), nullable=True),
+)
+
+# A source's events, which ``show_metadata`` reads (``show_events/*.jsonl``).
+source_events = Table(
+    "source_events",
+    corpus_metadata,
+    _surrogate("event_id"),
+    Column(
+        "source_id",
+        BigInteger,
+        ForeignKey("sources.source_id", name="source_events_source_fkey", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column(
+        "run_id",
+        BigInteger,
+        ForeignKey("ingestion_runs.run_id", name="source_events_run_fkey", ondelete="SET NULL"),
+        nullable=True,
+    ),
+    Column("event", JSONB, nullable=False),
+    _created_at(),
+    Index("source_events_source_idx", "source_id", "created_at"),
+    Index("source_events_run_idx", "run_id"),
+)
+
+# One search, its time and type only (``search/query_log.jsonl``).
+search_queries = Table(
+    "search_queries",
+    corpus_metadata,
+    _surrogate("query_id"),
+    Column("at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("query_type", Text, nullable=False),
+    Index("search_queries_at_idx", "at"),
+)
+
+# Topic consensus's pair cache (``topic_consensus.pairs_cache.json``): one insight pair's cosine
+# and contradiction per model, the pair keyed by the insights' natural ids as the cache keys it.
+# A null contradiction is a pair that never reached NLI.
+nli_scores = Table(
+    "nli_scores",
+    corpus_metadata,
+    Column("insight_a", Text, nullable=False),
+    Column("insight_b", Text, nullable=False),
+    Column("model", Text, nullable=False),
+    Column("cosine", REAL, nullable=False),
+    Column("contradiction", REAL, nullable=True),
+    _created_at(),
+    PrimaryKeyConstraint("insight_a", "insight_b", "model", name="nli_scores_pkey"),
+)
+
+# One row (id 1), bumped last in every content transaction (DECISIONS rule 7); corpus_0007 seeds it.
+corpus_revision = Table(
+    "corpus_revision",
+    corpus_metadata,
+    Column("id", SmallInteger, primary_key=True, server_default=text("1")),
+    Column("revision", BigInteger, nullable=False, server_default=text("0")),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint("id = 1", name="corpus_revision_one_row_check"),
+    CheckConstraint("revision >= 0", name="corpus_revision_revision_check"),
+)
+
+# CRFC-005 3.4: an item's insights (of one document version), the quotes that support them, and the
+# entity edges. The edge tables carry the autovacuum settings of section 6 (``_EDGE_STORAGE``).
+_INSIGHT_TYPES = "'claim', 'recommendation', 'observation', 'question', 'unknown'"
+_MENTION_KINDS = "'ABOUT', 'MENTIONS_PERSON', 'MENTIONS_ORG', 'MENTIONS_OBJECT'"
+_PERSON_ROLES = "'host', 'guest', 'mentioned', 'author'"
+_ROUTING_TAGS = "'surface', 'connect', 'drop'"
+
+insights = Table(
+    "insights",
+    corpus_metadata,
+    _surrogate("insight_id"),
+    Column("natural_id", Text, nullable=False),
+    Column("item_id", BigInteger, nullable=False),
+    Column("document_id", BigInteger, nullable=False),
+    Column("insight_type", Text, nullable=False),
+    Column("rank", Integer, nullable=False),
+    Column("salience", REAL, nullable=True),
+    Column("routing_tag", Text, nullable=False),
+    Column("surfaceable", Boolean, nullable=True),
+    Column("grounded", Boolean, nullable=True),
+    Column("tier", SmallInteger, nullable=True),
+    Column("grounding_confidence", REAL, nullable=True),
+    Column("position_hint", REAL, nullable=True),
+    Column("text_origin", Text, nullable=False),
+    Column("visible", Boolean, nullable=False, server_default=true()),
+    Column("text", Text, nullable=False),
+    # corpus_0017: the GI view's own fields, filled by the GI writers.
+    Column("confidence", REAL, nullable=True),
+    Column("speaker_voice_type", Text, nullable=True),
+    UniqueConstraint("natural_id", name="insights_natural_id_key"),
+    ForeignKeyConstraint(
+        ["item_id", "document_id"],
+        ["documents.item_id", "documents.document_id"],
+        name="insights_document_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint(f"insight_type IN ({_INSIGHT_TYPES})", name="insights_type_check"),
+    CheckConstraint("text_origin IN ('authored')", name="insights_text_origin_check"),
+    CheckConstraint("rank >= 0", name="insights_rank_check"),
+    CheckConstraint(
+        f"speaker_voice_type IS NULL OR speaker_voice_type IN ({_VOICE_TYPES})",
+        name="insights_speaker_voice_type_check",
+    ),
+    CheckConstraint(f"routing_tag IN ({_ROUTING_TAGS})", name="insights_routing_tag_check"),
+    CheckConstraint("tier IS NULL OR tier BETWEEN 0 AND 3", name="insights_tier_check"),
+    CheckConstraint(
+        "(grounding_confidence IS NULL OR grounding_confidence BETWEEN 0 AND 1) "
+        "AND (position_hint IS NULL OR position_hint BETWEEN 0 AND 1)",
+        name="insights_unit_check",
+    ),
+    Index("insights_item_rank_idx", "item_id", "rank"),
+    Index("insights_document_idx", "item_id", "document_id"),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+evidence = Table(
+    "evidence",
+    corpus_metadata,
+    _surrogate("evidence_id"),
+    Column("natural_id", Text, nullable=False),
+    Column("item_id", BigInteger, nullable=False),
+    Column("document_id", BigInteger, nullable=False),
+    Column("speaker_id", BigInteger, nullable=True),
+    Column("start_seq", Integer, nullable=False),
+    Column("start_offset", Integer, nullable=False),
+    Column("end_seq", Integer, nullable=False),
+    Column("end_offset", Integer, nullable=False),
+    Column("start_ms", Integer, nullable=True),
+    Column("end_ms", Integer, nullable=True),
+    Column("text", Text, nullable=False),
+    # corpus_0017: the quote's span in its body (the one its segment range names) and the
+    # source language of a translated quote.
+    Column("translated_from", Text, nullable=True),
+    Column("char_start", Integer, nullable=True),
+    Column("char_end", Integer, nullable=True),
+    UniqueConstraint("natural_id", name="evidence_natural_id_key"),
+    ForeignKeyConstraint(
+        ["item_id", "document_id"],
+        ["documents.item_id", "documents.document_id"],
+        name="evidence_document_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["speaker_id"], ["entities.entity_id"], name="evidence_speaker_fkey", ondelete="SET NULL"
+    ),
+    CheckConstraint(
+        "start_seq >= 0 AND start_offset >= 0 AND end_offset >= 0", name="evidence_bounds_check"
+    ),
+    CheckConstraint(
+        "(end_seq, end_offset) > (start_seq, start_offset)", name="evidence_span_check"
+    ),
+    CheckConstraint(
+        "(start_ms IS NULL) = (end_ms IS NULL) "
+        "AND (start_ms IS NULL OR (start_ms >= 0 AND end_ms >= start_ms))",
+        name="evidence_ms_check",
+    ),
+    CheckConstraint(
+        "(char_start IS NULL) = (char_end IS NULL) "
+        "AND (char_start IS NULL OR (char_start >= 0 AND char_end > char_start))",
+        name="evidence_char_check",
+    ),
+    Index("evidence_document_idx", "item_id", "document_id"),
+    Index(
+        "evidence_speaker_idx",
+        "speaker_id",
+        "item_id",
+        postgresql_where=text("speaker_id IS NOT NULL"),
+    ),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+insight_support = Table(
+    "insight_support",
+    corpus_metadata,
+    Column("insight_id", BigInteger, nullable=False),
+    Column("evidence_id", BigInteger, nullable=False),
+    Column("ord", Integer, nullable=False),
+    PrimaryKeyConstraint("insight_id", "evidence_id", name="insight_support_pkey"),
+    ForeignKeyConstraint(
+        ["insight_id"],
+        ["insights.insight_id"],
+        name="insight_support_insight_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["evidence_id"],
+        ["evidence.evidence_id"],
+        name="insight_support_evidence_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("ord >= 0", name="insight_support_ord_check"),
+    Index("insight_support_evidence_idx", "evidence_id"),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+insight_mentions = Table(
+    "insight_mentions",
+    corpus_metadata,
+    Column("insight_id", BigInteger, nullable=False),
+    Column("entity_id", BigInteger, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("item_id", BigInteger, nullable=False),
+    Column("rank", Integer, nullable=False),
+    # The ABOUT edge's confidence (persons/top ranks a person's topics by its sum); null until the
+    # GI writers fill it (corpus_0016).
+    Column("confidence", REAL, nullable=True),
+    PrimaryKeyConstraint("insight_id", "kind", "entity_id", name="insight_mentions_pkey"),
+    ForeignKeyConstraint(
+        ["insight_id"],
+        ["insights.insight_id"],
+        name="insight_mentions_insight_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["entity_id"], ["entities.entity_id"], name="insight_mentions_entity_fkey"
+    ),
+    ForeignKeyConstraint(
+        ["item_id"],
+        ["content_items.item_id"],
+        name="insight_mentions_item_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint(f"kind IN ({_MENTION_KINDS})", name="insight_mentions_kind_check"),
+    CheckConstraint("rank >= 0", name="insight_mentions_rank_check"),
+    Index(
+        "insight_mentions_entity_rank_idx",
+        "entity_id",
+        "kind",
+        "rank",
+        "insight_id",
+        postgresql_include=["item_id"],
+    ),
+    Index("insight_mentions_item_idx", "item_id"),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+insight_attribution = Table(
+    "insight_attribution",
+    corpus_metadata,
+    Column("insight_id", BigInteger, nullable=False),
+    Column("person_id", BigInteger, nullable=False),
+    Column("item_id", BigInteger, nullable=False),
+    PrimaryKeyConstraint("insight_id", "person_id", name="insight_attribution_pkey"),
+    ForeignKeyConstraint(
+        ["insight_id"],
+        ["insights.insight_id"],
+        name="insight_attribution_insight_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["person_id"], ["entities.entity_id"], name="insight_attribution_person_fkey"
+    ),
+    ForeignKeyConstraint(
+        ["item_id"],
+        ["content_items.item_id"],
+        name="insight_attribution_item_fkey",
+        ondelete="CASCADE",
+    ),
+    Index("insight_attribution_person_idx", "person_id", "item_id"),
+    Index("insight_attribution_item_idx", "item_id"),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+# ``published_at`` and ``content_type`` are copied from the item so an entity's newest items, of
+# every type or of one, are an index range; the item's writer keeps them equal.
+item_entities = Table(
+    "item_entities",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("entity_id", BigInteger, nullable=False),
+    Column("role", Text, nullable=False),
+    Column("published_at", DateTime(timezone=True), nullable=True),
+    Column("content_type", Text, nullable=False),
+    # Each KG edge's ``properties`` as written, one element per edge of this (item, entity, role),
+    # in file order: a person can be both host and guest of one source.
+    Column("edge_props", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    PrimaryKeyConstraint("item_id", "entity_id", "role", name="item_entities_pkey"),
+    CheckConstraint(
+        "role IN ('mentions', 'contributes_to', 'about')", name="item_entities_role_check"
+    ),
+    CheckConstraint("jsonb_typeof(edge_props) = 'array'", name="item_entities_edge_props_check"),
+    ForeignKeyConstraint(
+        ["item_id"], ["content_items.item_id"], name="item_entities_item_fkey", ondelete="CASCADE"
+    ),
+    ForeignKeyConstraint(["entity_id"], ["entities.entity_id"], name="item_entities_entity_fkey"),
+    Index("item_entities_entity_published_idx", "entity_id", text("published_at DESC"), "item_id"),
+    Index(
+        "item_entities_entity_type_published_idx",
+        "entity_id",
+        "content_type",
+        text("published_at DESC"),
+        "item_id",
+    ),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+# Each node of an item's KG (corpus_0019): its index in the file's node list, the extractor's
+# importance order (strongest first), and the node's own properties as the file has them (its label,
+# name and description in this item, which the search index embeds). Every node has a row, with an
+# edge or without one.
+item_nodes = Table(
+    "item_nodes",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("entity_id", BigInteger, nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("props", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    PrimaryKeyConstraint("item_id", "entity_id", name="item_nodes_pkey"),
+    ForeignKeyConstraint(
+        ["item_id"], ["content_items.item_id"], name="item_nodes_item_fkey", ondelete="CASCADE"
+    ),
+    ForeignKeyConstraint(["entity_id"], ["entities.entity_id"], name="item_nodes_entity_fkey"),
+    CheckConstraint("position >= 0", name="item_nodes_position_check"),
+    Index("item_nodes_entity_idx", "entity_id", "item_id"),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+person_roles = Table(
+    "person_roles",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("person_id", BigInteger, nullable=False),
+    Column("role", Text, nullable=False),
+    PrimaryKeyConstraint("item_id", "person_id", "role", name="person_roles_pkey"),
+    ForeignKeyConstraint(
+        ["item_id"], ["content_items.item_id"], name="person_roles_item_fkey", ondelete="CASCADE"
+    ),
+    ForeignKeyConstraint(["person_id"], ["entities.entity_id"], name="person_roles_person_fkey"),
+    CheckConstraint(f"role IN ({_PERSON_ROLES})", name="person_roles_role_check"),
+    Index("person_roles_person_idx", "person_id", "item_id"),
+)
+
+# A projections build's rows (corpus_0016): ``build_id`` is a ``projection_builds`` row, and
+# the rows go with their build.
+topic_relations = Table(
+    "topic_relations",
+    corpus_metadata,
+    Column("topic_a", BigInteger, nullable=False),
+    Column("topic_b", BigInteger, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("weight", REAL, nullable=False),
+    Column("build_id", BigInteger, nullable=False),
+    PrimaryKeyConstraint("build_id", "topic_a", "topic_b", "kind", name="topic_relations_pkey"),
+    ForeignKeyConstraint(["topic_a"], ["entities.entity_id"], name="topic_relations_topic_a_fkey"),
+    ForeignKeyConstraint(["topic_b"], ["entities.entity_id"], name="topic_relations_topic_b_fkey"),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["projection_builds.build_id"],
+        name="topic_relations_build_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("topic_a <> topic_b", name="topic_relations_distinct_check"),
+    Index("topic_relations_a_idx", "topic_a", "kind", text("weight DESC"), "topic_b"),
+    Index("topic_relations_b_idx", "topic_b", "kind", text("weight DESC"), "topic_a"),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+# The audio dedup gate's index (#1656), one row per digest a source's episode was transcribed from
+# (operator, 2026-11-26: a corpus table, not a file beside the rows). ``identity`` is the episode's
+# GUID, else its media URL, as the gate keys it; ``item_id`` is that item when it is a row.
+# ``duplicates`` are the identities the gate skipped as copies of it, which the nightly's
+# ``episode_selection=unprocessed`` must not offer again.
+audio_fingerprints = Table(
+    "audio_fingerprints",
+    corpus_metadata,
+    Column("source_id", BigInteger, nullable=False),
+    Column("digest", Text, nullable=False),
+    Column("identity", Text, nullable=False),
+    Column("item_id", BigInteger, nullable=True),
+    Column("episode_title", Text, nullable=True),
+    Column("transcript_path", Text, nullable=True),
+    Column("recorded_at", DateTime(timezone=True), nullable=True),
+    Column("duplicates", ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
+    PrimaryKeyConstraint("source_id", "digest", name="audio_fingerprints_pkey"),
+    ForeignKeyConstraint(
+        ["source_id"],
+        ["sources.source_id"],
+        name="audio_fingerprints_source_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["item_id"],
+        ["content_items.item_id"],
+        name="audio_fingerprints_item_fkey",
+        ondelete="SET NULL",
+    ),
+    CheckConstraint("digest ~ '^[0-9a-f]{64}$'", name="audio_fingerprints_digest_check"),
+    Index("audio_fingerprints_item_idx", "item_id"),
+)
+
+
+def _document_fkey(name: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["item_id", "document_id"],
+        ["documents.item_id", "documents.document_id"],
+        name=name,
+        ondelete="CASCADE",
+    )
+
+
+# corpus_0023: a raw podcast transcript's word timings, one list per entry of its
+# ``.segments.json`` in file order (a cut does not keep one ``segments`` row per entry), each word
+# ``[start_ms, end_ms, text, probability]``.
+podcast_word_timings = Table(
+    "podcast_word_timings",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("document_id", BigInteger, nullable=False),
+    Column("words", JSONB, nullable=False),
+    PrimaryKeyConstraint("item_id", "document_id", name="podcast_word_timings_pkey"),
+    _document_fkey("podcast_word_timings_document_fkey"),
+)
+
+# corpus_0023: an ad-free transcript's ad map (``<base>.adfree.admap.json``), as written.
+podcast_ad_maps = Table(
+    "podcast_ad_maps",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("document_id", BigInteger, nullable=False),
+    Column("body", JSONB, nullable=False),
+    PrimaryKeyConstraint("item_id", "document_id", name="podcast_ad_maps_pkey"),
+    _document_fkey("podcast_ad_maps_document_fkey"),
+)
+
+# The news re-check (CRFC-006 Part B, G7). A source's window in days; a source with no row has a
+# window of 0 and is never re-checked, which is how W9 ships dark.
+news_recheck_sources = Table(
+    "news_recheck_sources",
+    corpus_metadata,
+    Column("source_id", BigInteger, nullable=False),
+    Column("window_days", Integer, nullable=False, server_default=text("0")),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    PrimaryKeyConstraint("source_id", name="news_recheck_sources_pkey"),
+    ForeignKeyConstraint(
+        ["source_id"],
+        ["sources.source_id"],
+        name="news_recheck_sources_source_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("window_days >= 0", name="news_recheck_sources_window_check"),
+)
+
+# One item's re-check state (``news.recheck.RecheckState``) and the validators its page last sent.
+# ``done`` and a null ``next_due_at`` go together.
+news_recheck = Table(
+    "news_recheck",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("first_fetched_at", DateTime(timezone=True), nullable=False),
+    Column("checks_done", Integer, nullable=False, server_default=text("0")),
+    Column("next_due_at", DateTime(timezone=True), nullable=True),
+    Column("last_status", Text, nullable=True),
+    Column("gone_in_a_row", Integer, nullable=False, server_default=text("0")),
+    Column("done", Boolean, nullable=False, server_default=text("false")),
+    Column("etag", Text, nullable=True),
+    Column("last_modified", Text, nullable=True),
+    Column("last_checked_at", DateTime(timezone=True), nullable=True),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    PrimaryKeyConstraint("item_id", name="news_recheck_pkey"),
+    ForeignKeyConstraint(
+        ["item_id"],
+        ["content_items.item_id"],
+        name="news_recheck_item_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("checks_done >= 0 AND gone_in_a_row >= 0", name="news_recheck_counts_check"),
+    CheckConstraint("done = (next_due_at IS NULL)", name="news_recheck_due_check"),
+    Index("news_recheck_due_idx", "next_due_at", postgresql_where=text("NOT done")),
+)
+
+_GROUP_KINDS = "'theme', 'storyline', 'super_theme', 'insight'"
+_BUILD_STATES = "'built', 'published', 'retired', 'refused'"
+
+# The clustering build (CRFC-005 §3.7): groups are written under a build and published by pointer
+# swap; undo publishes the previous build. ``registry_state`` is the storyline registry's durable
+# state the clustering reads back whole (candidates, together, retired, the seed).
+cluster_builds = Table(
+    "cluster_builds",
+    corpus_metadata,
+    _surrogate("build_id"),
+    Column("rule_version", Text, nullable=False),
+    Column("inputs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("min_link_weight", Integer, nullable=True),
+    Column("registry_state", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("stats", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("built_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("state", Text, nullable=False),
+    Column("published_at", DateTime(timezone=True), nullable=True),
+    CheckConstraint(f"state IN ({_BUILD_STATES})", name="cluster_builds_state_check"),
+    Index(
+        "cluster_builds_one_published_idx",
+        text("(true)"),
+        unique=True,
+        postgresql_where=text("state = 'published'"),
+    ),
+)
+
+# One durable id per group natural id (``tc:``, ``thc:``, ``sth:``, ``ic:``), allocated once and
+# never reused for another group (DECISIONS rule 8).
+cluster_ids = Table(
+    "cluster_ids",
+    corpus_metadata,
+    _surrogate("cluster_id"),
+    Column("kind", Text, nullable=False),
+    Column("natural_id", Text, nullable=False),
+    UniqueConstraint("natural_id", name="cluster_ids_natural_id_key"),
+    CheckConstraint(f"kind IN ({_GROUP_KINDS})", name="cluster_ids_kind_check"),
+)
+
+clusters = Table(
+    "clusters",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("cluster_id", BigInteger, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("label", Text, nullable=False),
+    # The group's index in its file list (super-themes: first appearance among the storylines)
+    # (corpus_0024).
+    Column("position", Integer, nullable=False),
+    Column("parent_id", BigInteger, nullable=True),
+    Column("member_count", Integer, nullable=True),
+    Column("anchor_entity_id", BigInteger, nullable=True),
+    Column("state", Text, nullable=True),
+    Column("aliases", ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
+    Column("created_at", DateTime(timezone=True), nullable=True),
+    Column("last_active_at", DateTime(timezone=True), nullable=True),
+    Column("detail", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    PrimaryKeyConstraint("build_id", "cluster_id", name="clusters_pkey"),
+    ForeignKeyConstraint(
+        ["build_id"], ["cluster_builds.build_id"], name="clusters_build_fkey", ondelete="CASCADE"
+    ),
+    ForeignKeyConstraint(["cluster_id"], ["cluster_ids.cluster_id"], name="clusters_cluster_fkey"),
+    ForeignKeyConstraint(
+        ["build_id", "parent_id"],
+        ["clusters.build_id", "clusters.cluster_id"],
+        name="clusters_parent_fkey",
+    ),
+    ForeignKeyConstraint(
+        ["anchor_entity_id"], ["entities.entity_id"], name="clusters_anchor_entity_fkey"
+    ),
+    CheckConstraint(f"kind IN ({_GROUP_KINDS})", name="clusters_kind_check"),
+    CheckConstraint("state IS NULL OR state IN ('active', 'quiet')", name="clusters_state_check"),
+    Index("clusters_cluster_idx", "cluster_id"),
+    Index("clusters_build_kind_idx", "build_id", "kind"),
+    Index("clusters_parent_idx", "build_id", "parent_id"),
+    Index("clusters_anchor_entity_idx", "anchor_entity_id"),
+)
+
+# A group's members: topics (as written) for themes and storylines, insights for insight
+# clusters. Episode lists are not stored: ``item_entities`` gives them.
+cluster_members = Table(
+    "cluster_members",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("cluster_id", BigInteger, nullable=False),
+    Column("entity_id", BigInteger, nullable=True),
+    Column("insight_id", BigInteger, nullable=True),
+    Column("strength", REAL, nullable=True),
+    Column("lift_to_cluster", REAL, nullable=True),
+    Column("is_anchor", Boolean, nullable=False, server_default=text("false")),
+    # The member's index in its cluster's file list (corpus_0026), as clusters.position is the
+    # cluster's.
+    Column("position", Integer, nullable=True),
+    # corpus_0029: the key a rows migration's receipts need (0066 re-keys topic members); last,
+    # where the migration's ADD COLUMN puts it.
+    _surrogate("member_id"),
+    ForeignKeyConstraint(
+        ["build_id", "cluster_id"],
+        ["clusters.build_id", "clusters.cluster_id"],
+        name="cluster_members_cluster_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(["entity_id"], ["entities.entity_id"], name="cluster_members_entity_fkey"),
+    ForeignKeyConstraint(
+        ["insight_id"],
+        ["insights.insight_id"],
+        name="cluster_members_insight_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint(
+        "(entity_id IS NULL) <> (insight_id IS NULL)", name="cluster_members_one_member_check"
+    ),
+    Index("cluster_members_cluster_idx", "build_id", "cluster_id"),
+    Index("cluster_members_entity_idx", "entity_id"),
+    Index("cluster_members_insight_idx", "insight_id"),
+    Index(
+        "cluster_members_entity_key",
+        "build_id",
+        "cluster_id",
+        "entity_id",
+        unique=True,
+        postgresql_where=text("entity_id IS NOT NULL"),
+    ),
+    Index(
+        "cluster_members_insight_key",
+        "build_id",
+        "cluster_id",
+        "insight_id",
+        unique=True,
+        postgresql_where=text("insight_id IS NOT NULL"),
+    ),
+)
+
+cluster_id_history = Table(
+    "cluster_id_history",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("old_natural_id", Text, nullable=False),
+    Column("new_natural_id", Text, nullable=True),
+    Column("change", Text, nullable=False),
+    PrimaryKeyConstraint("build_id", "old_natural_id", name="cluster_id_history_pkey"),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["cluster_builds.build_id"],
+        name="cluster_id_history_build_fkey",
+        ondelete="CASCADE",
+    ),
+    # No foreign key on ``old_natural_id``: an old id is a retired id, not in ``cluster_ids``.
+    ForeignKeyConstraint(
+        ["new_natural_id"],
+        ["cluster_ids.natural_id"],
+        name="cluster_id_history_new_natural_id_fkey",
+    ),
+    CheckConstraint(
+        "(change = 'successor') = (new_natural_id IS NOT NULL) AND change IN ('successor', 'gone')",
+        name="cluster_id_history_change_check",
+    ),
+    Index("cluster_id_history_new_idx", "new_natural_id"),
+)
+
+# One row per clustering run's changes (today's clustering_history.jsonl and its backfill).
+cluster_events = Table(
+    "cluster_events",
+    corpus_metadata,
+    _surrogate("event_id"),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("changes", JSONB, nullable=False),
+    Column("source", Text, nullable=True),
+    Index("cluster_events_kind_at_idx", "kind", "at"),
+)
+
+# The storyline registry's history seeds (corpus_0031; today's
+# enrichments/storyline_registry.seed.json): written by the seed command, taken by the next
+# storyline run, which records the build it published. A seed is pending while neither
+# ``taken_at`` nor ``withdrawn_at`` is set; ``taken_at`` keeps it taken after its build is pruned
+# (``publish_groupings`` deletes retired builds but the newest, so the foreign key sets null).
+cluster_registry_seeds = Table(
+    "cluster_registry_seeds",
+    corpus_metadata,
+    Column("seed_id", Text, nullable=False),
+    Column("registry", JSONB, nullable=False),
+    Column("written_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("taken_build_id", BigInteger, nullable=True),
+    Column("taken_at", DateTime(timezone=True), nullable=True),
+    Column("withdrawn_at", DateTime(timezone=True), nullable=True),
+    PrimaryKeyConstraint("seed_id", name="cluster_registry_seeds_pkey"),
+    ForeignKeyConstraint(
+        ["taken_build_id"],
+        ["cluster_builds.build_id"],
+        name="cluster_registry_seeds_build_fkey",
+        ondelete="SET NULL",
+    ),
+    CheckConstraint(
+        "taken_at IS NULL OR withdrawn_at IS NULL", name="cluster_registry_seeds_state_check"
+    ),
+    CheckConstraint(
+        "taken_build_id IS NULL OR taken_at IS NOT NULL",
+        name="cluster_registry_seeds_taken_check",
+    ),
+    Index("cluster_registry_seeds_build_idx", "taken_build_id"),
+)
+
+# Canonical insights (corpus_0032, CRFC-007 §3.4): the same statement across episodes, published
+# in the groupings transaction under the cluster build's id. A canonical's UUIDv7 is unique in
+# ``canonical_insight_ids`` and per build in ``canonical_insights``: two builds are kept.
+canonical_insight_ids = Table(
+    "canonical_insight_ids",
+    corpus_metadata,
+    _surrogate("canonical_insight_id"),
+    Column("natural_id", UUID(as_uuid=False), nullable=False),
+    UniqueConstraint("natural_id", name="canonical_insight_ids_natural_id_key"),
+)
+
+canonical_insights = Table(
+    "canonical_insights",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("canonical_insight_id", BigInteger, nullable=False),
+    Column("representative_insight_id", BigInteger, nullable=False),
+    Column("insight_type", Text, nullable=True),
+    Column("member_count", Integer, nullable=False),
+    Column("item_count", Integer, nullable=False),
+    Column("speaker_count", Integer, nullable=False),
+    Column("publisher_count", Integer, nullable=False),
+    Column("first_published_at", DateTime(timezone=True), nullable=True),
+    Column("last_published_at", DateTime(timezone=True), nullable=True),
+    PrimaryKeyConstraint("build_id", "canonical_insight_id", name="canonical_insights_pkey"),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["cluster_builds.build_id"],
+        name="canonical_insights_build_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["canonical_insight_id"],
+        ["canonical_insight_ids.canonical_insight_id"],
+        name="canonical_insights_id_fkey",
+    ),
+    ForeignKeyConstraint(
+        ["representative_insight_id"],
+        ["insights.insight_id"],
+        name="canonical_insights_representative_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("member_count >= 2", name="canonical_insights_members_check"),
+    Index("canonical_insights_recent_idx", "build_id", text("last_published_at DESC")),
+    Index("canonical_insights_id_idx", "canonical_insight_id"),
+    Index("canonical_insights_representative_idx", "representative_insight_id"),
+)
+
+canonical_insight_members = Table(
+    "canonical_insight_members",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("insight_id", BigInteger, nullable=False),
+    Column("canonical_insight_id", BigInteger, nullable=False),
+    Column("similarity", REAL, nullable=True),
+    PrimaryKeyConstraint("build_id", "insight_id", name="canonical_insight_members_pkey"),
+    ForeignKeyConstraint(
+        ["build_id", "canonical_insight_id"],
+        ["canonical_insights.build_id", "canonical_insights.canonical_insight_id"],
+        name="canonical_insight_members_canonical_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["insight_id"],
+        ["insights.insight_id"],
+        name="canonical_insight_members_insight_fkey",
+        ondelete="CASCADE",
+    ),
+    Index("canonical_insight_members_canonical_idx", "build_id", "canonical_insight_id"),
+    Index("canonical_insight_members_insight_idx", "insight_id", "build_id"),
+)
+
+canonical_insight_id_history = Table(
+    "canonical_insight_id_history",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("old_id", UUID(as_uuid=False), nullable=False),
+    Column("new_id", UUID(as_uuid=False), nullable=False),
+    Column("kind", Text, nullable=False),
+    PrimaryKeyConstraint("build_id", "old_id", "new_id", name="canonical_insight_id_history_pkey"),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["cluster_builds.build_id"],
+        name="canonical_insight_id_history_build_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("kind IN ('merge', 'split')", name="canonical_insight_id_history_kind_check"),
+    Index("canonical_insight_id_history_old_idx", "old_id"),
+)
+
+# The weight between two groups of one kind (CRFC-004 §1), written by the clustering build.
+cluster_links = Table(
+    "cluster_links",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("a", BigInteger, nullable=False),
+    Column("b", BigInteger, nullable=False),
+    Column("weight", Integer, nullable=False),
+    PrimaryKeyConstraint("build_id", "kind", "a", "b", name="cluster_links_pkey"),
+    ForeignKeyConstraint(
+        ["build_id", "a"],
+        ["clusters.build_id", "clusters.cluster_id"],
+        name="cluster_links_a_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["build_id", "b"],
+        ["clusters.build_id", "clusters.cluster_id"],
+        name="cluster_links_b_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("a < b", name="cluster_links_order_check"),
+    Index("cluster_links_a_idx", "build_id", "a"),
+    Index("cluster_links_b_idx", "build_id", "b"),
+)
+
+# One build per enricher run; one published build per enricher.
+enrichment_builds = Table(
+    "enrichment_builds",
+    corpus_metadata,
+    _surrogate("build_id"),
+    Column("enricher_id", Text, nullable=False),
+    Column("enricher_version", Text, nullable=True),
+    Column("computed_at", DateTime(timezone=True), nullable=True),
+    Column("built_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("state", Text, nullable=False),
+    Column("published_at", DateTime(timezone=True), nullable=True),
+    CheckConstraint(f"state IN ({_BUILD_STATES})", name="enrichment_builds_state_check"),
+    Index(
+        "enrichment_builds_one_published_idx",
+        "enricher_id",
+        unique=True,
+        postgresql_where=text("state = 'published'"),
+    ),
+)
+
+# An enricher's output read whole: per item, per entity, or for the corpus (both null).
+enrichment_outputs = Table(
+    "enrichment_outputs",
+    corpus_metadata,
+    _surrogate("output_id"),
+    Column("build_id", BigInteger, nullable=False),
+    Column("enricher_id", Text, nullable=False),
+    Column("scope", Text, nullable=False),
+    Column("item_id", BigInteger, nullable=True),
+    Column("entity_id", BigInteger, nullable=True),
+    Column("output", JSONB, nullable=False),
+    # A per-entity output's index in its envelope list; NULL for a corpus or episode row and for
+    # a row written before corpus_0024.
+    Column("position", Integer, nullable=True),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["enrichment_builds.build_id"],
+        name="enrichment_outputs_build_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["item_id"],
+        ["content_items.item_id"],
+        name="enrichment_outputs_item_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["entity_id"], ["entities.entity_id"], name="enrichment_outputs_entity_fkey"
+    ),
+    CheckConstraint(
+        "(scope = 'corpus' AND item_id IS NULL AND entity_id IS NULL) "
+        "OR (scope = 'entity' AND item_id IS NULL AND entity_id IS NOT NULL) "
+        "OR (scope = 'episode' AND entity_id IS NULL AND item_id IS NOT NULL)",
+        name="enrichment_outputs_scope_check",
+    ),
+    UniqueConstraint(
+        "build_id",
+        "scope",
+        "item_id",
+        "entity_id",
+        name="enrichment_outputs_key",
+        postgresql_nulls_not_distinct=True,
+    ),
+    Index("enrichment_outputs_lookup_idx", "enricher_id", "scope", "item_id"),
+    Index("enrichment_outputs_item_idx", "item_id"),
+    Index("enrichment_outputs_entity_idx", "entity_id"),
+)
+
+# A score between two entities (topic similarity, guest co-appearance, topic co-occurrence).
+entity_pairs = Table(
+    "entity_pairs",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("enricher_id", Text, nullable=False),
+    Column("a", BigInteger, nullable=False),
+    Column("b", BigInteger, nullable=False),
+    # Double precision: a lift is kept here exactly, and only here (corpus_0024).
+    Column("score", DOUBLE_PRECISION, nullable=False),
+    Column("detail", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    # The pair's index in the envelope's ``pairs`` (corpus_0024).
+    Column("position", Integer, nullable=False),
+    PrimaryKeyConstraint("build_id", "a", "b", name="entity_pairs_pkey"),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["enrichment_builds.build_id"],
+        name="entity_pairs_build_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(["a"], ["entities.entity_id"], name="entity_pairs_a_fkey"),
+    ForeignKeyConstraint(["b"], ["entities.entity_id"], name="entity_pairs_b_fkey"),
+    CheckConstraint("a <> b", name="entity_pairs_distinct_check"),
+    Index("entity_pairs_a_idx", "a", "enricher_id"),
+    Index("entity_pairs_b_idx", "b", "enricher_id"),
+)
+
+# One build of the projections after each batch; its published build is the graph's
+# ``graph_build_id``, which graph caches and ETags key on (CRFC-005 §5).
+projection_builds = Table(
+    "projection_builds",
+    corpus_metadata,
+    _surrogate("build_id"),
+    Column("inputs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("stats", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("built_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("state", Text, nullable=False),
+    Column("published_at", DateTime(timezone=True), nullable=True),
+    CheckConstraint(f"state IN ({_BUILD_STATES})", name="projection_builds_state_check"),
+    Index(
+        "projection_builds_one_published_idx",
+        text("(true)"),
+        unique=True,
+        postgresql_where=text("state = 'published'"),
+    ),
+)
+# A canonical entity's shown items and visible insights, and whether it is an umbrella topic (on 0.9
+# of the shown KG items, ``intents.umbrella``'s rule; set by the build, corpus_0027).
+entity_item_counts = Table(
+    "entity_item_counts",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("entity_id", BigInteger, nullable=False),
+    Column("items", Integer, nullable=False),
+    Column("insights", Integer, nullable=False),
+    _flag("umbrella"),
+    PrimaryKeyConstraint("build_id", "entity_id", name="entity_item_counts_pkey"),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["projection_builds.build_id"],
+        name="entity_item_counts_build_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["entity_id"], ["entities.entity_id"], name="entity_item_counts_entity_fkey"
+    ),
+    Index("entity_item_counts_entity_idx", "entity_id"),
+)
+# The same per ISO week (the Monday, UTC), which replaces temporal_velocity's file.
+entity_weeks = Table(
+    "entity_weeks",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("entity_id", BigInteger, nullable=False),
+    Column("week", Date, nullable=False),
+    Column("items", Integer, nullable=False),
+    Column("insights", Integer, nullable=False),
+    PrimaryKeyConstraint("build_id", "entity_id", "week", name="entity_weeks_pkey"),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["projection_builds.build_id"],
+        name="entity_weeks_build_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(["entity_id"], ["entities.entity_id"], name="entity_weeks_entity_fkey"),
+    CheckConstraint("extract(isodow from week) = 1", name="entity_weeks_monday_check"),
+    Index("entity_weeks_kind_week_idx", "build_id", "kind", "week"),
+    Index("entity_weeks_entity_idx", "entity_id"),
+)
+# A group's reach: the distinct shown items of its members' canonical entities (AP-34). Its own
+# table, so a published cluster build is never written after publishing.
+cluster_reach = Table(
+    "cluster_reach",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("cluster_build_id", BigInteger, nullable=False),
+    Column("cluster_id", BigInteger, nullable=False),
+    Column("reach", Integer, nullable=False),
+    PrimaryKeyConstraint("build_id", "cluster_id", name="cluster_reach_pkey"),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["projection_builds.build_id"],
+        name="cluster_reach_build_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["cluster_build_id", "cluster_id"],
+        ["clusters.build_id", "clusters.cluster_id"],
+        name="cluster_reach_cluster_fkey",
+        ondelete="CASCADE",
+    ),
+    Index("cluster_reach_cluster_idx", "cluster_build_id", "cluster_id"),
+)
+
+
+def _projection_build_fk(table: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["build_id"],
+        ["projection_builds.build_id"],
+        name=f"{table}_build_fkey",
+        ondelete="CASCADE",
+    )
+
+
+# persons/top (CRFC-005 §5, corpus_0016): per canonical person, the distinct current insights on
+# shown items that a quote the person spoke supports, the items they are on, and the rank
+# (insights descending, then the person's natural id).
+person_rankings = Table(
+    "person_rankings",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("entity_id", BigInteger, nullable=False),
+    Column("items", Integer, nullable=False),
+    Column("insights", Integer, nullable=False),
+    Column("rank", Integer, nullable=False),
+    # The three topics by summed ABOUT confidence of the quoted insights, in rank order
+    # (corpus_0018); NULL until a projection build writes the row.
+    Column("top_topic_ids", ARRAY(BigInteger), nullable=True),
+    PrimaryKeyConstraint("build_id", "entity_id", name="person_rankings_pkey"),
+    _projection_build_fk("person_rankings"),
+    ForeignKeyConstraint(
+        ["entity_id"], ["entities.entity_id"], name="person_rankings_entity_id_fkey"
+    ),
+    UniqueConstraint("build_id", "rank", name="person_rankings_rank_key"),
+    Index("person_rankings_entity_idx", "entity_id"),
+)
+# A topic's perspectives (CRFC-005 §5, corpus_0016): per canonical topic and speaker, the counts
+# and the rank; the takes themselves are read per request for the speakers shown.
+topic_speakers = Table(
+    "topic_speakers",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("topic_id", BigInteger, nullable=False),
+    Column("person_id", BigInteger, nullable=False),
+    Column("items", Integer, nullable=False),
+    Column("insights", Integer, nullable=False),
+    Column("rank", Integer, nullable=False),
+    PrimaryKeyConstraint("build_id", "topic_id", "person_id", name="topic_speakers_pkey"),
+    _projection_build_fk("topic_speakers"),
+    ForeignKeyConstraint(["topic_id"], ["entities.entity_id"], name="topic_speakers_topic_id_fkey"),
+    ForeignKeyConstraint(
+        ["person_id"], ["entities.entity_id"], name="topic_speakers_person_id_fkey"
+    ),
+    UniqueConstraint("build_id", "topic_id", "rank", name="topic_speakers_rank_key"),
+    Index("topic_speakers_topic_idx", "topic_id"),
+    Index("topic_speakers_person_idx", "person_id"),
 )
