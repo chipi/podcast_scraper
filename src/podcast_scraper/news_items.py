@@ -284,13 +284,22 @@ def doc_from_row(row: Mapping[str, Any]) -> Dict[str, Any]:
     return doc
 
 
+def rows_metadata_relative_path(item_id: str) -> str:
+    """Served from rows, a news item's ``metadata_relative_path``: no file backs it, but the
+    graph's expand (GraphCanvas) loads the item's KG from it with ``.kg.json`` for
+    ``.metadata.json``, and ``rows_artifacts`` serves that KG from rows."""
+    return f"sources/news_article/{item_id.rsplit(':', 1)[-1]}.metadata.json"
+
+
 def served_items_from_rows(
     rows: Iterable[Mapping[str, Any]], registry: Optional[Registry] = None
 ) -> List[Dict[str, Any]]:
-    """:func:`served_items` from the served news rows; no metadata file, so
-    ``metadata_relative_path`` is empty (no client reads it, 2026-11-30)."""
+    """:func:`served_items` from the served news rows, each with
+    :func:`rows_metadata_relative_path`."""
     reg = registry if registry is not None else load_registry()
-    return _newest_first(((doc_from_row(r), "") for r in rows), reg)
+    return _newest_first(
+        ((doc_from_row(r), rows_metadata_relative_path(str(r["natural_id"]))) for r in rows), reg
+    )
 
 
 #: KG node types a news item's card lists (its own Source and ContentItem are the item itself).

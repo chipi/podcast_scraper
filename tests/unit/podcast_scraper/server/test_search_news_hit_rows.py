@@ -1,8 +1,8 @@
 """Plan row 22, item 1, point 2: what a news hit carries when served from rows, with the corpus
-dir gone. A news item has no ``metadata_relative_path`` in rows, and a news hit never goes through
-the podcast hits' metadata.json walks: it carries ``doc_type``, ``item_id`` and ``source_id``, and
-the item itself (title, url, publisher, source, ...) as ``news_item``, built from the rows, whose
-``metadata_relative_path`` is empty."""
+dir gone. A news hit never goes through the podcast hits' metadata.json walks: it carries
+``doc_type``, ``item_id`` and ``source_id``, and the item itself (title, url, publisher, source,
+...) as ``news_item``, built from the rows, whose ``metadata_relative_path`` is
+``news_items.rows_metadata_relative_path``, a path no file backs."""
 
 from __future__ import annotations
 
@@ -84,6 +84,8 @@ def test_a_news_hit_carries_its_item_from_rows_and_no_metadata_path(
     }
     assert hit.news_item is not None and hit.news_item.title == first["title"]
     assert hit.source_tier == "news" and hit.text == ""
-    # Rows hold no metadata path for a news item.
-    assert hit.news_item.metadata_relative_path == ""
+    # Rows hold no metadata path for a news item: the one the graph's expand reads its KG from.
+    from podcast_scraper.news_items import rows_metadata_relative_path
+
+    assert hit.news_item.metadata_relative_path == rows_metadata_relative_path(first["item_id"])
     assert "source_metadata_relative_path" not in hit.metadata

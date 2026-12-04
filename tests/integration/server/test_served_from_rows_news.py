@@ -2,8 +2,9 @@
 each theme and storyline are the files' (database, 2026-11-30: news_access and news_items under
 rows, one builder for both).
 
-Named, not hidden: a news item has no metadata file under rows, so ``metadata_relative_path`` is
-empty and the item's ``kg_relative_path`` is None (no client reads either for news, 2026-11-30).
+Named, not hidden: a news item has no metadata file under rows, so its ``metadata_relative_path``
+is ``news_items.rows_metadata_relative_path``, a path no file backs, and its ``kg_relative_path``
+is None. The graph's expand reads the first (with ``.kg.json``), and that KG is served from rows.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.news_items import rows_metadata_relative_path
 from podcast_scraper.server import catalog_cache, news_access
 from podcast_scraper.server.app import create_app
 from tests.integration.conftest import APP_VALIDATION_CORPUS
@@ -105,7 +107,10 @@ def test_the_news_served_from_rows_is_the_files_with_the_corpus_dir_absent(
     assert {i["item_id"]: i["publisher"] for i in rows["items"] if i["publisher"]} == publishers
     assert any(p["id"] == "org:other-wire" for p in publishers.values())
 
-    assert all(i["metadata_relative_path"] == "" for i in rows["items"])
+    assert all(
+        i["metadata_relative_path"] == rows_metadata_relative_path(i["item_id"])
+        for i in rows["items"]
+    )
     assert all(i["metadata_relative_path"] for i in files["items"])
     by_id = {i["item_id"]: _no_paths(i) for i in rows["items"]}
     assert by_id == {i["item_id"]: _no_paths(i) for i in files["items"]}
@@ -165,4 +170,49 @@ def test_a_withheld_item_on_a_theme_member_is_not_listed_from_rows(
     assert res.status_code == 200, res.text
     listed = [i["item_id"] for i in res.json()["news_items"]]
     assert sorted(listed) == sorted(named & served) and listed
+    assert not missing.exists()
+
+
+def test_a_served_items_kg_is_read_from_rows_where_its_path_says_and_a_withheld_ones_is_not(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The graph's expand (GraphCanvas) loads a news item's KG from its ``metadata_relative_path``
+    with ``.kg.json`` for ``.metadata.json``, through ``/api/artifacts`` (UXS-019). Served from
+    rows that path is the item's, and the KG is built from its rows: the nodes of its file."""
+    import json
+
+    from tests._corpus_rows import corpus_rows_settled
+
+    withheld = "item:news_article:2043d8230c86beddfb95"
+    monkeypatch.setenv(
+        "PODCAST_PUBLISHERS_FILE", str(APP_VALIDATION_CORPUS.parent / "publishers.fixture.yaml")
+    )
+    files = {
+        i["item_id"]: i["metadata_relative_path"]
+        for i in news_access.served_items(APP_VALIDATION_CORPUS)
+    }
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    missing = tmp_path / "no-corpus-here"
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    client = TestClient(create_app(missing, static_dir=False))
+    p = {"path": str(missing)}
+    with corpus_rows_settled():
+        items = client.get("/api/corpus/news/items", params={**p, "limit": 500}).json()["items"]
+        got = {}
+        for item in items:
+            meta = item["metadata_relative_path"]
+            assert meta.endswith(".metadata.json"), item
+            kg = client.get(f"/api/artifacts/{meta[: -len('.metadata.json')]}.kg.json", params=p)
+            assert kg.status_code == 200, (item["item_id"], kg.text)
+            got[item["item_id"]] = kg.json()
+        hidden = client.get(
+            f"/api/artifacts/sources/news_article/{withheld.rsplit(':', 1)[-1]}.kg.json", params=p
+        )
+    assert sorted(got) == sorted(files) and got
+    assert hidden.status_code == 404
+    for item_id, doc in got.items():
+        path = APP_VALIDATION_CORPUS / files[item_id].replace(".metadata.json", ".kg.json")
+        want = json.loads(path.read_text(encoding="utf-8"))
+        assert item_id in {n["id"] for n in doc["nodes"]}
+        assert {n["id"] for n in doc["nodes"]} == {n["id"] for n in want["nodes"]}, item_id
     assert not missing.exists()

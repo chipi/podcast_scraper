@@ -119,6 +119,22 @@ def _kg_nodes_from_rows(root: Path, item_ids: List[str]) -> Dict[str, List[Dict[
     return {item_id: kg_nodes(arts.get(row_id) or {}) for row_id, item_id in wanted.items()}
 
 
+def served_kg_row_id(root: Path, relpath: str) -> Optional[int]:
+    """Served from rows: the row id of the served (shown) news item whose KG is at ``relpath``,
+    its ``metadata_relative_path`` with ``.kg.json``; None for any other path, a withheld item's
+    included."""
+    served = _served_rows(root)
+    for item in served["items"]:
+        meta = str(item.get("metadata_relative_path") or "")
+        if (
+            meta.endswith(".metadata.json")
+            and meta[: -len(".metadata.json")] + ".kg.json" == relpath
+        ):
+            row_id: Optional[int] = served["ids"].get(item["item_id"])
+            return row_id
+    return None
+
+
 def served_item_kg(root: Path, item: Dict[str, Any]) -> Dict[str, Any]:
     """A served item's KG as :func:`item_kg` gives it; served from rows, its nodes from its KG
     rows and no file path."""

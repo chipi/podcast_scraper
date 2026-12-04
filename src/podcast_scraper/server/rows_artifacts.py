@@ -5,7 +5,9 @@ The rows keep no file. A catalog episode's ``kg_relative_path``, ``gi_relative_p
 (``corpus_scope.episode_artifact_kinds``: the KG always, GI and bridge with the insight stage, as
 the files' listing finds them). A read rebuilds the KG (``db.artifacts_from_rows.kg_from_rows``)
 or the GI (``gi_from_rows``, the shown insights, as every serving read) from rows, and gives the
-bridge as its ``item_sidecars`` row holds the file. The listing is the catalog's, nothing built:
+bridge as its ``item_sidecars`` row holds the file. A served news item's KG is read the same way
+at its ``news_items.rows_metadata_relative_path`` with ``.kg.json``, where the graph's expand asks
+for it; a withheld item's is not. The listing is the catalog's, nothing built:
 ``size_bytes`` is 0 (no file has a size), ``mtime_utc`` the item row's last write.
 """
 
@@ -51,7 +53,13 @@ def artifact(root: Path, relpath: str) -> Optional[Dict[str, Any]]:
 
     found = _artifacts(root).get(relpath)
     if found is None:
-        return None
+        from podcast_scraper.server.news_access import served_kg_row_id
+
+        news_id = served_kg_row_id(root, relpath)
+        if news_id is None:
+            return None
+        with read_connection(corpus_ro_engine()) as conn:
+            return artifacts_from_rows.kg_from_rows(conn, news_id)
     kind, item_id, _row = found
     with read_connection(corpus_ro_engine()) as conn:
         if kind == "kg":
