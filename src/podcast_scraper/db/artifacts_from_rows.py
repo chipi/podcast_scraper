@@ -8,6 +8,8 @@ KG 3.0 from rows, in the order ``kg/v3.py`` writes it:
 
 - the item's ``ContentItem`` node and its source's ``Source`` node, from ``content_items`` and
   ``sources``, joined by a ``HAS_ITEM`` edge;
+- a news item's ``PUBLISHED_BY`` edge from that ``Source`` to its publisher's org node, named by
+  the item's ``type_attrs.publisher_id``;
 - each entity node from ``item_nodes`` (its place in the file, its type from the entity, its own
   properties in this item through :func:`kg_node_properties`);
 - a ``MENTIONS`` edge to the item and a ``CONTRIBUTES_TO`` edge to the source from
@@ -295,6 +297,10 @@ def _kg(
     edges: List[Dict[str, Any]] = [
         {"type": "HAS_ITEM", "from": source_node, "to": item_node, "properties": {}}
     ]
+    # ``kg/v3_file`` writes it with no properties, and only with the publisher's node in the file.
+    publisher = (item.item_type_attrs or {}).get("publisher_id")
+    if publisher and any(written_id == publisher for written_id, _, _ in node_rows):
+        edges.append({"type": "PUBLISHED_BY", "from": source_node, "to": publisher})
     for written_id, role, props_list in links:
         kind, target = (
             ("MENTIONS", item_node) if role == "mentions" else ("CONTRIBUTES_TO", source_node)

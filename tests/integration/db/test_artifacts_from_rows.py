@@ -472,8 +472,9 @@ def _entity_nodes(kg: Dict[str, Any]) -> List[Dict[str, Any]]:
 def test_a_news_byline_and_publisher_rebuilt_from_rows_are_the_files(trimmed: bool) -> None:
     """A news article of prod's shape (``news_byline``): the byline Person and the publisher
     Organization hold a name and no label or role; the rebuild serves them so, with the byline's
-    ``PARTICIPATES_IN`` edge. Compared by entity node: a news file's Source node and
-    ``PUBLISHED_BY`` edge are ``news/graph.py``'s, which this rebuild does not serve."""
+    ``PARTICIPATES_IN`` edge. Compared by entity node: a news file's Source node is
+    ``news/graph.py``'s, and its ``PUBLISHED_BY`` edge comes from the item's
+    ``type_attrs.publisher_id``, which this import does not write."""
     kg = json.loads((PROD_SHAPE / "news_byline.kg.json").read_text(encoding="utf-8"))
     if trimmed:
         kg = _legacy_topic_ids(kg)
@@ -559,3 +560,31 @@ def test_every_news_items_source_node_from_rows_is_its_file() -> None:
     assert len(files) == 7
     with read_connection(corpus_ro_engine()) as conn:
         assert news_nodes_differ(conn, files) == {}
+
+
+def test_every_news_items_published_by_edge_from_rows_is_its_file() -> None:
+    """A news item with a publisher has the file's ``PUBLISHED_BY`` edge from its Source to the
+    publisher's org node, read from the item's ``type_attrs.publisher_id``; one without has none
+    (rehearsal loop 3: the org node was served with no edge to it)."""
+    from sqlalchemy import select
+
+    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.schema import content_items
+    from tests._news_kg import news_kg_files
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    files = news_kg_files(APP_VALIDATION_CORPUS)
+    published_by = lambda kg: [e for e in kg["edges"] if e["type"] == "PUBLISHED_BY"]  # noqa: E731
+    want = {natural_id: published_by(kg) for natural_id, kg in files.items()}
+    assert sum(1 for edges in want.values() if edges) == 4
+    with read_connection(corpus_ro_engine()) as conn:
+        ids = dict(
+            conn.execute(
+                select(content_items.c.natural_id, content_items.c.item_id).where(
+                    content_items.c.natural_id.in_(sorted(files))
+                )
+            ).all()
+        )
+        built = kg_artifacts_from_rows(conn, list(ids.values()))
+    assert {n: published_by(built[ids[n]]) for n in files} == want
