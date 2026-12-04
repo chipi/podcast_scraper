@@ -3,37 +3,37 @@
   "apply_counts": {
     "duplicate_key": 0,
     "no_vector_kind": 0,
-    "not_in_index": 21926,
-    "not_in_index: kg_entity": 1331,
+    "not_in_index": 21933,
+    "not_in_index: kg_entity": 1338,
     "not_in_index: kg_topic": 20595,
-    "seeded": 700145,
+    "seeded": 700024,
     "seeded: episode_description": 3610,
     "seeded: episode_title": 3610,
     "seeded: insight": 157860,
-    "seeded: kg_entity": 49693,
+    "seeded: kg_entity": 49685,
     "seeded: kg_topic": 15252,
     "seeded: quote": 312629,
     "seeded: summary": 29002,
     "seeded: summary_short": 3609,
-    "seeded: transcript": 124880,
+    "seeded: transcript": 124767,
     "stored_already": 0,
-    "text_differs": 106,
+    "text_differs": 219,
     "text_differs: kg_entity": 70,
-    "text_differs: transcript": 36
+    "text_differs: transcript": 149
   },
-  "apply_message": "seeded 700145 vector(s) of 3610 item(s) from /work/closelistening/snapshots/gate-0055/extract/corpus/search/lance_index",
-  "clone": "postgresql+psycopg://podcast:***@127.0.0.1:33224/podcast_test_gate0055",
+  "apply_message": "seeded 700024 vector(s) of 3610 item(s) from /work/closelistening/snapshots/gate-0055/extract/corpus/search/lance_index",
+  "clone": "postgresql+psycopg://podcast:***@127.0.0.1:33300/podcast_test_cer_g55",
   "code": {
     "dirty": false,
-    "sha": "a9bc8d3b497cb31b79ab1e9f4a0098e9c2738c22"
+    "sha": "f3eaf57ffdeaa53440eb89f04a8c6b0d333a3d70"
   },
-  "code_digest": "64f97485f2f727ab3c0cbbecf36238ef3add28d8f5affba9b54c154a49e916dd",
+  "code_digest": "509dcea3548742deb906e233ee22f8aded93a4296588fca91d09ffd8fd22779d",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-03T15:29:52Z",
+  "measured_at": "2026-12-04T10:44:50Z",
   "migration": "0055_seed_embeddings_from_lance",
   "plan": [
     {
@@ -350,11 +350,11 @@
     },
     {
       "counts": {
-        "embeddings": 314
+        "embeddings": 266
       },
       "inputs_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "meta": "01a1f60c-1b1f-7366-a794-20e0b0bcdc8a",
-      "written_sha256": "ece50adf6e10d95b2fb2de5a8cb2bfa0bfc224c4b103d2fd63a4b60541313bfc"
+      "written_sha256": "f9b44538cce1df13c6e9a87745b4f545f61964524e687caa2a11feacce366515"
     },
     {
       "counts": {
@@ -11414,11 +11414,11 @@
     },
     {
       "counts": {
-        "embeddings": 138
+        "embeddings": 124
       },
       "inputs_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "meta": "7c624127-5f6f-42b8-974e-ca4e131a19a1",
-      "written_sha256": "309e719232c896ed4712168b00f4677830817aa913020c403f51627e445868ea"
+      "written_sha256": "1baeaef7fba72f9689bd6d90287f5658dae9dfeaa9a673cf1f82ad02945532d3"
     },
     {
       "counts": {
@@ -16766,11 +16766,11 @@
     },
     {
       "counts": {
-        "embeddings": 152
+        "embeddings": 120
       },
       "inputs_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "meta": "b32bf218-8e9e-11f1-8ca6-57bed8bce14a",
-      "written_sha256": "9a6c3baec816346db6c2e799c1e79323bcc176cb7d479b1152dfa41fada98957"
+      "written_sha256": "60fb11fb7f47943bf622d4c30bc5c7af5f68fd2af90fa0de6fad754a59b1cd66"
     },
     {
       "counts": {
@@ -23126,11 +23126,11 @@
     },
     {
       "counts": {
-        "embeddings": 156
+        "embeddings": 155
       },
       "inputs_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "meta": "gid://art19-episode-locator/V0/derVLUiQeWd1Ls1dd1qjap-yshiC4uozi_XA0Unh2R0",
-      "written_sha256": "f74f4e4019ce55adc7ac1469e305eb18bec38a3c64ef887008b690fba17f89ef"
+      "written_sha256": "8a874f73b9d1d91279a6bc0efcfdad0c12011a4e92f678bcf29d62e5fddbd599"
     },
     {
       "counts": {
@@ -23142,11 +23142,11 @@
     },
     {
       "counts": {
-        "embeddings": 203
+        "embeddings": 202
       },
       "inputs_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "meta": "gid://art19-episode-locator/V0/f0n80eCPODeyjzHgPacqSMVXC5sF9Ih-QyyG8E1NSv0",
-      "written_sha256": "4a118986945b66307ce1039c5b7a93ea1958ca73f8aa2b70433cb3a79a64713d"
+      "written_sha256": "639e34365f8ae2b95d09b99138692536709c3b664804ae0900f144bec2bb0f58"
     },
     {
       "counts": {
@@ -23294,11 +23294,11 @@
     },
     {
       "counts": {
-        "embeddings": 182
+        "embeddings": 181
       },
       "inputs_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "meta": "gid://art19-episode-locator/V0/uc3A577e2chD1Nv14yqNPx-lknDkc2KrajZ9zJVYIN4",
-      "written_sha256": "982861342a2c16e825b07154b5f52b69194dbcc2450aa1a7a2c1cfcfbb7617c4"
+      "written_sha256": "63596952b27805714f98fe240a3f309c17826297c246a3e411e0a809f412f62d"
     },
     {
       "counts": {
@@ -23374,11 +23374,11 @@
     },
     {
       "counts": {
-        "embeddings": 177
+        "embeddings": 176
       },
       "inputs_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "meta": "https://iono.fm/e/1680382",
-      "written_sha256": "c3fe7d76a5a9a2954d41f871019ee0c81cfcb9e232813928c53e8d41fdd34916"
+      "written_sha256": "64a6e2f5156212027b856937b006d22575e6690bcc2bb72b3c7e2315e454926a"
     },
     {
       "counts": {
@@ -24614,11 +24614,11 @@
     },
     {
       "counts": {
-        "embeddings": 145
+        "embeddings": 134
       },
       "inputs_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "meta": "https://iono.fm/e/1740350",
-      "written_sha256": "d2a49e7d5a14fcf387b170736259ab56220753f9819123c1876737d83257ca55"
+      "written_sha256": "2f466ead8ebcb3672e32cfd0d7bd3df11258dc396a4ed7c0897fc1654dc2d2d9"
     },
     {
       "counts": {
@@ -24662,11 +24662,11 @@
     },
     {
       "counts": {
-        "embeddings": 144
+        "embeddings": 132
       },
       "inputs_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "meta": "https://iono.fm/e/1741937",
-      "written_sha256": "9c6405e38cdcf5054ed26ae29394d30466938a801302bea5e1d200d7eaff5522"
+      "written_sha256": "0e3fc461c09373c69b27931fdd1ca09dbead7d9f46488afe65d3740dced560f6"
     },
     {
       "counts": {
@@ -28917,21 +28917,21 @@
       "written_sha256": "c4494ecf6ee8c55845ab4d295c0a8411269f70971c251ab8e5e77737a9c95bb6"
     }
   ],
-  "plan_sha256": "5fc2196f886dcb029fdaf82c58b60b7885c45f20f68dfb6f17c706663a69ecac",
-  "rows_changed": 700145,
+  "plan_sha256": "f8fbf88ddd2a29b7bd74a8465fcf897700ed61e4b436ff6ae46b1927a952ee92",
+  "rows_changed": 700024,
   "rows_changed_by_table": {
-    "embeddings": 700145
+    "embeddings": 700024
   },
   "scoreboard_after": {},
   "scoreboard_before": {},
   "snapshot": "snapshot-prod-20261129",
   "verdicts_sha256": null,
   "verify": {
-    "message": "700145 seeded rows present, each a document the build makes, with its text's hash, model sentence-transformers/all-MiniLM-L6-v2 and 384 dims",
+    "message": "700024 seeded rows present, each a document the build makes, with its text's hash, model sentence-transformers/all-MiniLM-L6-v2 and 384 dims",
     "ok": true
   },
   "why": [
-    "700145 row(s) of embeddings written",
+    "700024 row(s) of embeddings written",
     "no row scoreboard registered: gated on the plan only"
   ]
 }
