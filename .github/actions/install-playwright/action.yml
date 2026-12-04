@@ -8,7 +8,8 @@ description: |
   (51.8 kB/s)` (nightly-tier3-validation) while the browser itself came from the CDN in ~10 s.
   The same mirror stalled the ffmpeg installs that day (see install-ffmpeg).
 
-  How: the browser directory (~/.cache/ms-playwright) and the .deb files that install-deps
+  How: the browser directory (PLAYWRIGHT_BROWSERS_PATH, else ~/.cache/ms-playwright) and the .deb
+  files that install-deps
   downloads are cached under the runner image (`ImageOS`, `ImageVersion`), the browser, and the
   installed Playwright version, so the browser build and the libraries always match. On a hit
   nothing is fetched: the cached packages are installed, and `install-deps` (which goes to the
@@ -51,6 +52,9 @@ runs:
         deps=$([ "$WITH_DEPS" = "true" ] && echo deps || echo nodeps)
         base="playwright-v1-${ImageOS:-unknown}-${ImageVersion:-unknown}-${BROWSER}-${deps}-${version}"
         echo "debs=${RUNNER_TEMP}/apt-playwright-${BROWSER}" >> "$GITHUB_OUTPUT"
+        # Where Playwright installs the browser: PLAYWRIGHT_BROWSERS_PATH when the runner sets it.
+        # Caching ~/.cache/ms-playwright there saved an empty entry (Player run 46396602855).
+        echo "browsers=${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" >> "$GITHUB_OUTPUT"
         echo "base=${base}" >> "$GITHUB_OUTPUT"
         echo "key=${base}-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
         echo "kept=$([ -n "${CI_CACHE:-}" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -61,7 +65,7 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: |
-          ~/.cache/ms-playwright
+          ${{ steps.key.outputs.browsers }}
           ${{ steps.key.outputs.debs }}
         key: ${{ steps.key.outputs.key }}
         restore-keys: ${{ steps.key.outputs.base }}-
@@ -155,6 +159,6 @@ runs:
       uses: actions/cache/save@v6
       with:
         path: |
-          ~/.cache/ms-playwright
+          ${{ steps.key.outputs.browsers }}
           ${{ steps.key.outputs.debs }}
         key: ${{ steps.key.outputs.key }}

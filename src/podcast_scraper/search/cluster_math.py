@@ -116,7 +116,6 @@ def cluster_labels_by_threshold(
     n = int(vectors.shape[0])
     if n <= 1:
         return np.zeros((n,), dtype=np.int64)
-    cut = 1.0 - threshold
     parent = list(range(n))
 
     def find(x: int) -> int:
@@ -127,14 +126,14 @@ def cluster_labels_by_threshold(
 
     step = max(1, int(block_rows))
     for start in range(0, n, step):
-        # One block alive at a time, its distances computed in place: the previous block's, the
-        # ``1 - x`` of the product and its clipped copy held together were 3 x 1.3 GB at 157,860
-        # insights in 2,048-row blocks (rehearsal 7e, 2026-12-03: peak 9,119 MB).
-        dist = vectors[start : start + step] @ vectors.T
-        np.subtract(1.0, dist, out=dist)
-        np.clip(dist, 0.0, 2.0, out=dist)
-        rows, cols = np.nonzero(dist <= cut + _SEED_SLACK)
-        del dist
+        # The seed test on the similarity itself: clip(1 - s, 0, 2) <= (1 - threshold) + slack
+        # is s >= threshold - slack for a threshold in (-1, 1), without two block-sized
+        # temporaries (on prod's 172,456 insight embeddings the distance mask took 616 s against
+        # the product's 92 s). One block alive at a time: three held together were 3 x 1.3 GB
+        # at 157,860 insights in 2,048-row blocks (rehearsal 7e, 2026-12-03: peak 9,119 MB).
+        sim = vectors[start : start + step] @ vectors.T
+        rows, cols = np.nonzero(sim >= threshold - _SEED_SLACK)
+        del sim
         for i, j in zip((rows + start).tolist(), cols.tolist()):
             if j > i:
                 ri, rj = find(i), find(j)

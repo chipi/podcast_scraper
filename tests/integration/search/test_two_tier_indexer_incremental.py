@@ -190,3 +190,24 @@ def test_an_episode_withheld_on_a_build_that_changes_nothing_else_loses_its_rows
     assert backend.count_episode_rows("segment", "ep2") == 0
     assert backend.count_episode_rows("insight", "ep2") == 0
     assert backend.count_episode_rows("segment", "ep1") == 1
+
+
+def test_open_existing_is_none_without_an_index_and_sized_as_built_with_one(tmp_path, monkeypatch):
+    counter = _EmbedCounter()
+    corpus = _install_corpus(monkeypatch, tmp_path, {"ep1": "a"}, counter)
+    lance = corpus / "search" / "lance_index"
+    assert _writer(lance, None).open_existing() is None
+    tti.build_two_tier_index(corpus, lance, drop_existing=True)
+    assert _writer(lance, None).open_existing().embed_dim == _EMBED_DIM
+    assert _writer(lance, 16).open_existing().embed_dim == 16
+
+
+def _writer(lance, embed_dim):
+    return tti._TierWriter(
+        lance,
+        embed_dim=embed_dim,
+        clear_requested=False,
+        batch=10,
+        reindexed_episode_ids=set(),
+        emitted_ids={},
+    )
