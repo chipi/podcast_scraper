@@ -160,18 +160,86 @@ def test_every_items_gi_from_rows_names_its_episode_and_show_as_its_file_does(
 ) -> None:
     """Read as the 3.1 names (``gi_read_view``), the artifact's ``episode_id`` and each Insight's
     ``episode_id`` and ``show_id`` are the file's: the relational routes link an insight to its
-    episode and show through them (rehearsal loop 2, 2026-12-03: empty over rows)."""
+    episode and show through them (rehearsal loop 2, 2026-12-03: empty over rows).
+
+    The insight rows are Common's import (import-intelligence), which public's harness does not
+    run: each file Insight is written here as a grounded row with one quote on the item's current
+    document, read back in the same transaction and rolled back."""
+    from sqlalchemy import create_engine, insert, select
+
     from podcast_scraper.db.artifacts_from_rows import gi_artifacts_from_rows
-    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.graph import not_superseded
+    from podcast_scraper.db.schema import documents, evidence, insight_support, insights
+    from podcast_scraper.db.settings import normalize_url
     from podcast_scraper.grounded_insights_view import gi_read_view
     from tests._corpus_rows import corpus_rows_settled
+    from tests._database import worker_database_url
 
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         rows = [r for r in catalog_cache.cached_catalog(tmp_path / "none") if r.gi_relative_path]
-    with read_connection(corpus_ro_engine()) as conn:
-        built = gi_artifacts_from_rows(conn, [r.item_id for r in rows if r.item_id is not None])
+    files = {
+        r.item_id: json.loads((APP_VALIDATION_CORPUS / r.gi_relative_path).read_text("utf-8"))
+        for r in rows
+    }
+    url = worker_database_url()
+    assert url, "set PODCAST_TEST_DATABASE_URL (make test-db-up)"
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as conn:
+            tx = conn.begin()
+            # Where Common is installed its import has written them already; only the rest.
+            written = set(conn.execute(select(insights.c.natural_id)).scalars())
+            for item_id, file_gi in files.items():
+                doc = conn.execute(
+                    select(documents.c.document_id)
+                    .where(documents.c.item_id == item_id, not_superseded(documents))
+                    .order_by(documents.c.document_id)
+                    .limit(1)
+                ).scalar_one()
+                file_ids = [n["id"] for n in file_gi["nodes"] if n["type"] == "Insight"]
+                for rank, natural_id in enumerate(file_ids):
+                    if natural_id in written:
+                        continue
+                    insight_id = conn.execute(
+                        insert(insights)
+                        .values(
+                            natural_id=natural_id,
+                            item_id=item_id,
+                            document_id=doc,
+                            insight_type="claim",
+                            rank=rank,
+                            routing_tag="surface",
+                            grounded=True,
+                            text_origin="authored",
+                            text=natural_id,
+                        )
+                        .returning(insights.c.insight_id)
+                    ).scalar_one()
+                    evidence_id = conn.execute(
+                        insert(evidence)
+                        .values(
+                            natural_id=f"quote:{natural_id}",
+                            item_id=item_id,
+                            document_id=doc,
+                            start_seq=0,
+                            start_offset=0,
+                            end_seq=0,
+                            end_offset=5,
+                            text=natural_id,
+                        )
+                        .returning(evidence.c.evidence_id)
+                    ).scalar_one()
+                    conn.execute(
+                        insert(insight_support).values(
+                            insight_id=insight_id, evidence_id=evidence_id, ord=0
+                        )
+                    )
+            built = gi_artifacts_from_rows(conn, [i for i in files if i is not None])
+            tx.rollback()
+    finally:
+        engine.dispose()
     assert rows and len(built) == len(rows)
 
     def named(gi: Dict[str, Any]) -> Tuple[Any, Dict[str, Tuple[Any, Any]]]:
@@ -186,8 +254,7 @@ def test_every_items_gi_from_rows_names_its_episode_and_show_as_its_file_does(
     compared = 0
     for r in rows:
         assert r.item_id is not None
-        file_gi = json.loads((APP_VALIDATION_CORPUS / r.gi_relative_path).read_text("utf-8"))
-        file_episode, file_insights = named(gi_read_view(file_gi))
+        file_episode, file_insights = named(gi_read_view(files[r.item_id]))
         rows_episode, rows_insights = named(gi_read_view(built[r.item_id]))
         assert file_episode
         compared += len(rows_insights)
