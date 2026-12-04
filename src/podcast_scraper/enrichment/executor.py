@@ -858,7 +858,13 @@ class EnrichmentExecutor:
             and not cost_opts.force
             and all_bundles is not None
         ):
-            incremental = self._incremental_delta_for(enricher, all_bundles)
+            # A worker thread: the fingerprints walk every episode (rows: each item's GI and KG),
+            # and on the loop thread they held back every co-running enricher's return past its
+            # hard timeout (row 42 on r7c14, 2026-12-04: four corpus enrichers done in 90 s timed
+            # out at 312 s behind person_web's and org_web's walks).
+            incremental = await asyncio.to_thread(
+                self._incremental_delta_for, enricher, all_bundles
+            )
         if (
             incremental is None
             and bundle is None
@@ -868,7 +874,9 @@ class EnrichmentExecutor:
             and all_bundles is not None
             and corpus_served_from_rows()
         ):
-            incremental = self._rows_entity_full_pass(manifest.id, all_bundles)
+            incremental = await asyncio.to_thread(
+                self._rows_entity_full_pass, manifest.id, all_bundles
+            )
 
         # Bind before the loop so a cancel-before-first-attempt still yields a real
         # (near-zero) duration rather than the fragile ``locals()`` guard below
@@ -1083,7 +1091,7 @@ class EnrichmentExecutor:
                 fps = (
                     incremental[0].fingerprints
                     if incremental is not None
-                    else fingerprint_bundles(all_bundles or [])
+                    else await asyncio.to_thread(fingerprint_bundles, all_bundles or [])
                 )
                 self._write_incremental_cursor(eid, manifest.version, fps)
 
