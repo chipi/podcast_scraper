@@ -954,12 +954,17 @@ stack-test-seed:
 		exit 1; \
 	fi
 	@echo "stack-test-seed: variant=$(STACK_TEST_OPERATOR_VARIANT) pipeline_install_extras=$(STACK_TEST_SEED_EXTRAS)"
+	@# ``.viewer/`` is made here so the chown gives it to podcast. The stack-test api runs as root
+	@# (``user: "0:0"``) and would otherwise create it root:root 755 at the first job; the job
+	@# containers run as podcast and then cannot write ``.viewer/enrichment_status.json``. Until
+	@# the job registry moved to corpus.jobs, the api's ``jobs.jsonl.lock`` made the directory at
+	@# startup, before this ran.
 	@PODCAST_DOCKER_PROJECT_DIR=$(CURDIR) \
 		$(STACK_TEST_COMPOSE) run --rm -T --no-deps \
 			-v "$(CURDIR)/config/ci/stack-test-seed:/seed:ro" \
 			-e STACK_TEST_SEED_EXTRAS=$(STACK_TEST_SEED_EXTRAS) \
 			--entrypoint /bin/sh \
-			api -c 'set -e; mkdir -p /app/output; cp -f /seed/feeds.spec.yaml /app/output/feeds.spec.yaml; cp -f /seed/viewer_operator.yaml /app/output/viewer_operator.yaml; printf "\npipeline_install_extras: %s\n" "$$STACK_TEST_SEED_EXTRAS" >> /app/output/viewer_operator.yaml; chown -R podcast:podcast /app/output 2>/dev/null || true; ls -la /app/output/'
+			api -c 'set -e; mkdir -p /app/output/.viewer; cp -f /seed/feeds.spec.yaml /app/output/feeds.spec.yaml; cp -f /seed/viewer_operator.yaml /app/output/viewer_operator.yaml; printf "\npipeline_install_extras: %s\n" "$$STACK_TEST_SEED_EXTRAS" >> /app/output/viewer_operator.yaml; chown -R podcast:podcast /app/output 2>/dev/null || true; ls -la /app/output/'
 	@echo "stack-test-seed: OK"
 
 stack-test-up:
