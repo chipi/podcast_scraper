@@ -415,7 +415,26 @@ Verdict: GO WITH CONDITIONS
 
 - **Condition 2:** the landing test green only after 0055's owner re-gates on the final head.
 
-**Outcome (2026-12-03, the L3 review fixes, feat/corpus-database-release at a9bc8d3b4):**
+**Outcome (2026-12-04, the E06 ceremony, feat/corpus-database-release at 72c66508f):**
+`scripts/measure/build_outcome.py --migration 0063_podcasting_tags` on the gate report measured at
+72c66508f (clean tree, 11:03:04Z; code digest 509dcea354874... (`509dcea3548742deb906e233ee22f8aded93a4296588fca91d09ffd8fd22779d`);
+f3eaf57ff, the frozen code of rehearsal loop 3, plus 0055's outcome commit; run with Common 68f7d10;
+report sha256 2dc62154bbe8c4d4a2c874f0e47b9582571a1397d7d771a1230948f86005e7b4, run by the database
+session on podcast_test_cer_g63, a TEMPLATE clone of podcast_test_rehearsal_cer after 0055 applied
+with outcome 8935ceaa, rolled back). The gate base is new: the cut-over's own sequence on
+snapshot-prod-20261129 at this code, 0054 and 0056 included (see 0055's record, 2026-12-04). Against
+the a9bc8d3b4 report code.sha, code_digest, measured_at and the plan differ: plan_sha256
+62719fecf044 → 9ea9dfb091643c664ca14e0e2cdc3d23e3626af4921ec3bc75aa383782d289fa. Per entry,
+database 2026-12-04: 3,552 entries on both sides, the same metas; 3,507 differ in inputs_sha256
+alone (counts and written_sha256 equal), 45 in nothing. Rehearsal loop 1 met the same inputs-only
+difference on its older base (the items' type_attrs.speakers from the import); the database session
+accepts the new plan on that cause, since prod's import computes these inputs. rows changed 3,552 (45
+sources, 3,507 items), `gating_moves` {}, `applied_before` [0055_seed_embeddings_from_lance],
+computed_class full, verify ok: `upgrade/outcomes/0063_podcasting_tags.json`, outcome
+d0b2628a8ed47e1883fbf7880e2e76130e15a5c18b8cb3748ac3b8285c7e62cd. It replaces outcome b1da203c
+(a9bc8d3b4) below, made stale by the loop's commits and the new base.
+
+**Outcome, superseded (2026-12-03, the L3 review fixes, feat/corpus-database-release at a9bc8d3b4):**
 `scripts/measure/build_outcome.py --migration 0063_podcasting_tags` on the gate report measured at
 a9bc8d3b4 (clean tree, 15:30:04Z; code digest 64f97485f2f727ab; the 18 review commits
 dcbee94b3..a9bc8d3b4 in the import closure; run with Common d144f47, the release head; report sha256
