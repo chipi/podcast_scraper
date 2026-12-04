@@ -32,18 +32,62 @@ services:
       retries: 12
       start_period: 10s
 
-  # One-shot schema upgrade before the api serves. DEV / STACK-TEST ONLY: the api never migrates at
-  # start, and prod runs `db upgrade` as its own dedicated step with the migrating role.
+  # Prod's roles (postgres/stack-roles.sql, a copy of infra's roles.sql): migrator owns the schemas
+  # and migrates, the api reads its plane as player_rw and the corpus as corpus_ro, and the api's
+  # job rows and the pipeline's corpus writes go through pipeline_rw. As the superuser, once before
+  # `db upgrade` (roles and schemas) and once after it (db-grants: the grants on what it created).
+  # The passwords are for local/stack-test use; a deployment sets the PG_*_PASSWORD in its own env.
+  db-roles: &db-roles
+    image: postgres:18
+    restart: "no"
+    environment:
+      PGHOST: postgres
+      PGUSER: podcast
+      PGDATABASE: podcast
+      PGPASSWORD: ${POSTGRES_PASSWORD:-podcast}
+      PG_MIGRATOR_PASSWORD: ${PG_MIGRATOR_PASSWORD:-migrator}
+      PG_PLAYER_RW_PASSWORD: ${PG_PLAYER_RW_PASSWORD:-player_rw}
+      PG_OPERATOR_RW_PASSWORD: ${PG_OPERATOR_RW_PASSWORD:-operator_rw}
+      PG_PIPELINE_RW_PASSWORD: ${PG_PIPELINE_RW_PASSWORD:-pipeline_rw}
+      PG_CORPUS_RO_PASSWORD: ${PG_CORPUS_RO_PASSWORD:-corpus_ro}
+      PG_MONITOR_PASSWORD: ${PG_MONITOR_PASSWORD:-monitor}
+    volumes:
+      - ./postgres/stack-roles.sql:/roles.sql:ro
+    # $$ keeps the passwords out of compose interpolation of the command; psql reads them from the
+    # container environment.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        psql -v ON_ERROR_STOP=1 -q -f /roles.sql
+        -v pw_migrator="$$PG_MIGRATOR_PASSWORD"
+        -v pw_player_rw="$$PG_PLAYER_RW_PASSWORD"
+        -v pw_operator_rw="$$PG_OPERATOR_RW_PASSWORD"
+        -v pw_pipeline_rw="$$PG_PIPELINE_RW_PASSWORD"
+        -v pw_corpus_ro="$$PG_CORPUS_RO_PASSWORD"
+        -v pw_monitor="$$PG_MONITOR_PASSWORD"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # One-shot schema upgrade before the api serves, as migrator. DEV / STACK-TEST ONLY: the api never
+  # migrates at start, and prod runs `db upgrade` as its own dedicated step with the migrating role.
   db-migrate:
     image: podcast-scraper-stack-api:latest
     pull_policy: never
     command: ["python", "-m", "podcast_scraper.cli", "db", "upgrade", "--plane", "player"]
     restart: "no"
     environment:
-      PODCAST_DATABASE_URL: postgresql://podcast:${POSTGRES_PASSWORD:-podcast}@postgres:5432/podcast
+      PODCAST_DATABASE_URL: postgresql://migrator:${PG_MIGRATOR_PASSWORD:-migrator}@postgres:5432/podcast
     depends_on:
-      postgres:
-        condition: service_healthy
+      db-roles:
+        condition: service_completed_successfully
+
+  db-grants:
+    <<: *db-roles
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
 
   workbench:
     build:
@@ -114,7 +158,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      db-migrate:
+      db-grants:
         condition: service_completed_successfully
     environment:
       # Unbuffered stdout/stderr so tracebacks + progress surface in captured logs rather
@@ -122,9 +166,13 @@ services:
       # because Python buffered its output). Also on api for parity across services.
       PYTHONUNBUFFERED: "1"
       # Provider keys: empty defaults (set in repo-root ``.env`` for Compose substitution only).
-      # App state database (ADR-169); the plane this api serves is `player` (the default).
-      PODCAST_DATABASE_URL: postgresql://podcast:${POSTGRES_PASSWORD:-podcast}@postgres:5432/podcast
+      # App state database (ADR-169); the plane this api serves is `player` (the default), as
+      # player_rw. The corpus is read as corpus_ro; the job registry (corpus.jobs) and the search
+      # query log are written as pipeline_rw, as prod's api will (db-roles above).
+      PODCAST_DATABASE_URL: postgresql://player_rw:${PG_PLAYER_RW_PASSWORD:-player_rw}@postgres:5432/podcast
       PODCAST_DB_PLANE: player
+      PODCAST_DATABASE_CORPUS_RO_URL: postgresql://corpus_ro:${PG_CORPUS_RO_PASSWORD:-corpus_ro}@postgres:5432/podcast
+      PODCAST_DATABASE_PIPELINE_RW_URL: postgresql://pipeline_rw:${PG_PIPELINE_RW_PASSWORD:-pipeline_rw}@postgres:5432/podcast
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -208,6 +256,11 @@ services:
       # Unbuffered so a crash surfaces its traceback in the captured job log instead of an
       # empty log — the cloud_balanced Step-0 run exited 1 with zero diagnostics otherwise.
       PYTHONUNBUFFERED: "1"
+      # The run writes each episode's corpus rows as pipeline_rw (db.corpus_writer) and reads the
+      # corpus as corpus_ro (db-roles). The api spawns this service with ``docker compose run``, so
+      # these interpolate from the api's environment, the defaults when it sets none.
+      PODCAST_DATABASE_PIPELINE_RW_URL: postgresql://pipeline_rw:${PG_PIPELINE_RW_PASSWORD:-pipeline_rw}@postgres:5432/podcast
+      PODCAST_DATABASE_CORPUS_RO_URL: postgresql://corpus_ro:${PG_CORPUS_RO_PASSWORD:-corpus_ro}@postgres:5432/podcast
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -288,6 +341,11 @@ services:
       # Unbuffered so a crash surfaces its traceback in the captured job log instead of an
       # empty log — the cloud_balanced Step-0 run exited 1 with zero diagnostics otherwise.
       PYTHONUNBUFFERED: "1"
+      # The run writes each episode's corpus rows as pipeline_rw (db.corpus_writer) and reads the
+      # corpus as corpus_ro (db-roles). The api spawns this service with ``docker compose run``, so
+      # these interpolate from the api's environment, the defaults when it sets none.
+      PODCAST_DATABASE_PIPELINE_RW_URL: postgresql://pipeline_rw:${PG_PIPELINE_RW_PASSWORD:-pipeline_rw}@postgres:5432/podcast
+      PODCAST_DATABASE_CORPUS_RO_URL: postgresql://corpus_ro:${PG_CORPUS_RO_PASSWORD:-corpus_ro}@postgres:5432/podcast
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
