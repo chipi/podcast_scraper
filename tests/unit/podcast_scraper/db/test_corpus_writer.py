@@ -44,7 +44,7 @@ from podcast_scraper.db.schema import (
     segments,
     sources,
 )
-from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, normalize_url
+from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, ENV_SERVED_FROM_ROWS, normalize_url
 from tests.unit.podcast_scraper.db.test_db_corpus import _item, _source, conn, url  # noqa: F401
 
 BASE = "0001 - An episode_abc"
@@ -398,7 +398,9 @@ def test_a_still_refused_episode_is_kept_and_a_later_run_syncs_it(
     kept = [
         json.loads(line) for line in (run / corpus_writer.DEFERRED_FILE).read_text().splitlines()
     ]
-    assert kept == [{"metadata": str(meta), "transcript": None, "change_kind": RETRANSCRIBED}]
+    assert kept == [
+        {"metadata": str(meta), "transcript": None, "change_kind": RETRANSCRIBED, "written": []}
+    ]
     assert corpus_writer.retry_deferred(str(tmp_path)) == 1
     corpus_held()
     assert corpus_writer.retry_deferred(str(tmp_path)) == 0
@@ -1094,7 +1096,7 @@ def test_a_failed_artifact_hook_is_counted_and_raised_only_when_strict(
     meta = _corpus_episode(tmp_path)
     assert sync_episode(meta, None) == "no_files"
     assert corpus_writer.OUTCOMES["hook_failed"] == 1
-    assert corpus_writer._DEFERRED[str(meta)] == (None, corpus_writer.RETRANSCRIBED)
+    assert corpus_writer._DEFERRED[str(meta)] == (None, corpus_writer.RETRANSCRIBED, ())
     monkeypatch.setattr(stage_hooks, "artifact_rows", lambda *_: ["written"])
     assert sync_episode(meta, None) == "no_files"
     assert str(meta) not in corpus_writer._DEFERRED
@@ -1230,7 +1232,7 @@ def test_the_metadata_hook_joins_a_relative_path_keeps_an_absolute_one_and_syncs
     monkeypatch.setattr(
         corpus_writer,
         "sync_episode",
-        lambda meta, transcript, change_kind: calls.append((meta, transcript)),
+        lambda meta, transcript, change_kind, written: calls.append((meta, transcript)),
     )
     hook = metadata_generation._sync_corpus_rows
     hook("/out/metadata/e.metadata.json", "/out", "transcripts/e.txt")
@@ -1265,7 +1267,7 @@ def test_the_metadata_hook_records_the_change_its_runs_stage_makes(
     monkeypatch.setattr(
         corpus_writer,
         "sync_episode",
-        lambda meta, transcript, change_kind: kinds.append(change_kind),
+        lambda meta, transcript, change_kind, written: kinds.append(change_kind),
     )
     metadata_generation._sync_corpus_rows("/out/metadata/e.metadata.json", "/out", None, stage)
     assert kinds == [kind]
@@ -1690,3 +1692,258 @@ def test_the_nightly_writes_a_news_items_kg_rows_as_the_importer_does(
     assert any(rows["item_nodes"] for rows in imported.values() if isinstance(rows, dict))
     assert nightly == imported
     assert nodes_differ == {}
+
+
+# -- Under rows, an existing item's rows are not replaced from a file its run did not write ------
+#
+# Lock rehearsal C1 (2026-12-06): 0066 rewrote the bridge, KG and GI rows of the items it re-keyed
+# and left their files as they were. A re-sync of such an item from those files (a relabel_only
+# reprocess with GI and KG off, a deferred retry) would put the old ids back.
+
+#: The lock rehearsal's exception item 02e24b58 after 0066: its bridge row names the exception id
+#: its own identity; its file on disk still holds the join 0066 undid in the rows.
+_BRIDGE_FILE = {
+    "identities": [{"id": "topic:control-legacy", "aliases": ["topic:legacy-of-control"]}],
+    "fuzzy_merges": [{"gi_id": "topic:control-legacy", "kg_id": "topic:legacy-of-control"}],
+}
+_BRIDGE_ROW = {"identities": [{"id": "topic:legacy-of-control", "aliases": []}], "fuzzy_merges": []}
+
+
+def _bridge_path(meta: Path) -> Path:
+    return meta.with_name(meta.name.replace(".metadata.json", ".bridge.json"))
+
+
+def _migrated_bridge(db: Connection, tmp_path: Path, episode_id: str = "item:b2") -> Path:
+    """An episode synced from its files, then its bridge row rewritten as a rows migration does."""
+    meta = _metadata(tmp_path, episode_id)
+    _bridge_path(meta).write_text(json.dumps(_BRIDGE_FILE), encoding="utf-8")
+    sync_episode(meta, None)
+    db.execute(
+        text(
+            "UPDATE corpus.item_sidecars SET body = CAST(:b AS jsonb) WHERE kind = 'bridge' AND "
+            "item_id = (SELECT item_id FROM corpus.content_items WHERE natural_id = :n)"
+        ),
+        {"b": json.dumps(_BRIDGE_ROW), "n": episode_id},
+    )
+    db.commit()
+    return meta
+
+
+@pytest.fixture
+def rows_served(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+
+
+def test_under_rows_a_resync_that_wrote_no_bridge_keeps_the_stored_bridge_row_and_says_so(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    meta = _migrated_bridge(conn, tmp_path)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with caplog.at_level("INFO", logger=corpus_writer.logger.name):
+        sync_episode(meta, None)
+    assert _bridge_of(conn, "item:b2") == _BRIDGE_ROW
+    kept = [r.getMessage() for r in caplog.records if "rows kept" in r.getMessage()]
+    assert kept == ["corpus write: item:b2: rows kept, no file of this run's for bridge"]
+
+
+def test_under_rows_a_resync_that_wrote_the_bridge_replaces_the_stored_row(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    meta = _migrated_bridge(conn, tmp_path)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    sync_episode(meta, None, written=[_bridge_path(meta)])
+    assert _bridge_of(conn, "item:b2") == _BRIDGE_FILE
+
+
+def test_under_rows_a_new_items_bridge_is_written_whatever_its_run_wrote(
+    pipeline_db: None, rows_served: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta = _metadata(tmp_path, "item:b3")
+    _bridge_path(meta).write_text(json.dumps(_BRIDGE_FILE), encoding="utf-8")
+    sync_episode(meta, None)
+    assert _bridge_of(conn, "item:b3") == _BRIDGE_FILE
+
+
+def test_outside_rows_a_resync_still_replaces_the_stored_bridge_row_from_its_file(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta = _migrated_bridge(conn, tmp_path)
+    sync_episode(meta, None)
+    assert _bridge_of(conn, "item:b2") == _BRIDGE_FILE
+
+
+def _kg_with_topic(meta: Path, topic: str) -> Path:
+    kg = {
+        "schema_version": "3.0",
+        "item_id": "item:k2",
+        "content_type": "podcast_episode",
+        "nodes": [
+            {"id": "episode:k2", "type": "ContentItem", "properties": {"title": "E"}},
+            {
+                "id": f"topic:{topic}",
+                "type": "Topic",
+                "properties": {"label": topic, "slug": topic},
+            },
+        ],
+        "edges": [{"type": "MENTIONS", "from": f"topic:{topic}", "to": "episode:k2"}],
+    }
+    path = meta.with_name(meta.name.replace(".metadata.json", ".kg.json"))
+    path.write_text(json.dumps(kg), encoding="utf-8")
+    return path
+
+
+def _node_ids(db: Connection, natural_id: str) -> list:
+    return list(
+        db.execute(
+            text(
+                "SELECT e.natural_id FROM corpus.item_nodes n JOIN corpus.entities e USING "
+                "(entity_id) JOIN corpus.content_items i USING (item_id) WHERE i.natural_id = :n "
+                "AND e.type = 'topic'"
+            ),
+            {"n": natural_id},
+        ).scalars()
+    )
+
+
+def test_under_rows_an_existing_items_kg_rows_are_replaced_only_by_a_kg_file_its_run_wrote(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    """The stored rows stand for a migrated item's (0066 re-keyed them); the file beside it, which
+    differs from them, is not the run's own until the run reports it written."""
+    meta = _metadata(tmp_path, "item:k2")
+    _kg_with_topic(meta, "alpha")
+    sync_episode(meta, None)
+    assert _node_ids(conn, "item:k2") == ["topic:alpha"]
+    conn.rollback()
+    kg = _kg_with_topic(meta, "beta")
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    sync_episode(meta, None)
+    assert _node_ids(conn, "item:k2") == ["topic:alpha"]
+    conn.rollback()
+    sync_episode(meta, None, written=[kg])
+    assert _node_ids(conn, "item:k2") == ["topic:beta"]
+
+
+def test_under_rows_an_existing_items_gi_file_goes_to_the_hooks_only_when_its_run_wrote_it(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    from podcast_scraper import stage_hooks
+
+    meta = _metadata(tmp_path, "item:g2")
+    sync_episode(meta, _write(tmp_path, BASE + ".txt", "Hello.\n"))
+    gi = meta.with_name(meta.name.replace(".metadata.json", ".gi.json"))
+    gi.write_text("{}", encoding="utf-8")
+    conn.execute(
+        text(
+            "INSERT INTO corpus.insights (natural_id, item_id, document_id, insight_type, rank, "
+            "routing_tag, text_origin, text) SELECT 'insight:1', d.item_id, d.document_id, "
+            "'claim', 1, 'surface', 'authored', 'x' FROM corpus.documents d "
+            "JOIN corpus.content_items i "
+            "USING (item_id) WHERE i.natural_id = 'item:g2' LIMIT 1"
+        )
+    )
+    conn.commit()
+    seen: list = []
+
+    def hooks(meta: Path, gi_path: Path | None, kg_path: Path | None) -> list[str]:
+        seen.append(gi_path)
+        return ["unchanged"]
+
+    monkeypatch.setattr(stage_hooks, "artifact_rows", hooks)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    sync_episode(meta, None)
+    sync_episode(meta, None, written=[gi])
+    assert seen == [None, gi]
+
+
+def test_under_rows_a_stored_key_the_metadata_does_not_state_survives_and_a_stated_one_changes(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    """0063 wrote ``podcast_ns`` into the rows of episodes whose metadata files have none."""
+    meta = _metadata(tmp_path, "item:p2")
+    sync_episode(meta, None)
+    conn.execute(
+        text(
+            "UPDATE corpus.content_items SET type_attrs = type_attrs || "
+            '\'{"podcast_ns": {"season": 1}}\'::jsonb, source_attrs = jsonb_set(source_attrs, '
+            "'{type_attrs,feed_podcast_ns}', '{\"guid\": \"g\"}'::jsonb) "
+            "WHERE natural_id = 'item:p2'"
+        )
+    )
+    conn.commit()
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    sync_episode(meta, None)
+    row = _row(conn, "content_items", "item:p2")
+    assert row["type_attrs"]["podcast_ns"] == {"season": 1}
+    assert row["source_attrs"]["type_attrs"]["feed_podcast_ns"] == {"guid": "g"}
+    conn.rollback()
+    _metadata(tmp_path, "item:p2", _doc("item:p2", podcast_ns={"season": 2}))
+    sync_episode(meta, None)
+    assert _row(conn, "content_items", "item:p2")["type_attrs"]["podcast_ns"] == {"season": 2}
+
+
+def test_outside_rows_the_metadata_replaces_the_stored_type_attrs(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta = _metadata(tmp_path, "item:p3")
+    sync_episode(meta, None)
+    conn.execute(
+        text(
+            "UPDATE corpus.content_items SET type_attrs = type_attrs || "
+            "'{\"podcast_ns\": {\"season\": 1}}'::jsonb WHERE natural_id = 'item:p3'"
+        )
+    )
+    conn.commit()
+    sync_episode(meta, None)
+    assert "podcast_ns" not in _row(conn, "content_items", "item:p3")["type_attrs"]
+
+
+def test_under_rows_a_deferred_entry_kept_before_written_was_recorded_replaces_no_stored_row(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    meta = _migrated_bridge(conn, tmp_path)
+    run = tmp_path / "run_1"
+    run.mkdir()
+    (run / corpus_writer.DEFERRED_FILE).write_text(
+        json.dumps({"metadata": str(meta), "transcript": None, "change_kind": RETRANSCRIBED})
+        + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    corpus_writer.retry_deferred(str(tmp_path))
+    assert _bridge_of(conn, "item:b2") == _BRIDGE_ROW
+
+
+def test_under_rows_a_deferred_item_with_no_row_yet_is_written_from_its_files(
+    pipeline_db: None, rows_served: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta = _metadata(tmp_path, "item:b4")
+    _bridge_path(meta).write_text(json.dumps(_BRIDGE_FILE), encoding="utf-8")
+    run = tmp_path / "run_1"
+    run.mkdir()
+    (run / corpus_writer.DEFERRED_FILE).write_text(
+        json.dumps({"metadata": str(meta), "transcript": None, "change_kind": RETRANSCRIBED})
+        + "\n",
+        encoding="utf-8",
+    )
+    corpus_writer.retry_deferred(str(tmp_path))
+    assert _bridge_of(conn, "item:b4") == _BRIDGE_FILE

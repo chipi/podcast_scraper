@@ -20,7 +20,18 @@ import xml.etree.ElementTree as ET  # nosec B405 (type checks only; parsing is d
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Literal, Optional, Tuple, TYPE_CHECKING, Union
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    List,
+    Literal,
+    Optional,
+    Sequence,
+    Tuple,
+    TYPE_CHECKING,
+    Union,
+)
 from urllib.parse import urlparse
 
 import yaml
@@ -4460,21 +4471,37 @@ def _mark_episode_unusable(output_dir: str, transcript_relpath: Optional[str], r
         logger.warning("    marked episode UNUSABLE (%s): %s", reason, meta_path)
 
 
+def files_written(
+    *, gi_path: Optional[str], kg_path: Optional[str], bridge_path: Optional[str]
+) -> list[Path]:
+    """The artifact files this run wrote for the episode, as their writers reported them: GI's
+    when it built ``gi_meta``, KG's when it wrote its payload (not when it kept the old file), the
+    bridge the GI/KG passes returned. A step the run's profile turned off reports none."""
+    return [Path(p) for p in (gi_path, kg_path, bridge_path) if p]
+
+
 def _sync_corpus_rows(
     metadata_path: str,
     output_dir: str,
     transcript_relpath: Optional[str],
     pipeline_stage: Optional[str] = None,
+    *,
+    written: Sequence[Path] = (),
 ) -> str:
     """w-public: the episode's source and item rows and its transcript documents, once the
     metadata they key on is written; an episode with no transcript still gets its rows. A stored
     path is relative to ``output_dir`` or absolute (``/app/output/...``). A later transcript
-    version records the change the run's ``pipeline_stage`` makes (``change_kind_for``)."""
+    version records the change the run's ``pipeline_stage`` makes (``change_kind_for``).
+    ``written`` (:func:`files_written`) is what the sync may replace an existing item's rows from
+    under rows (``corpus_writer.sync_episode``)."""
     from ..db.corpus_writer import change_kind_for, sync_episode
 
     transcript = Path(output_dir) / transcript_relpath if transcript_relpath else None
     return sync_episode(
-        Path(metadata_path), transcript, change_kind=change_kind_for(pipeline_stage)
+        Path(metadata_path),
+        transcript,
+        change_kind=change_kind_for(pipeline_stage),
+        written=written,
     )
 
 
@@ -4851,6 +4878,7 @@ def generate_episode_metadata(  # noqa: C901
         bridge_gi_payload, gi_artifact_path, gi_cost, gi_elapsed, gi_meta, gi_path = _out
 
     kg_meta: Optional[KnowledgeGraphMetadata] = None
+    kg_written: Optional[str] = None  # the KG file this run wrote, for the corpus sync
     kg_elapsed: Optional[float] = None  # captured for the processing manifest (RFC-109)
     kg_cost: Optional[float] = None  # per-episode KG cost for the processing manifest (RFC-109)
     # `not _blocked` — RFC-124 §5.3. KG is NOT inside the GI block, which an earlier comment
@@ -4997,6 +5025,7 @@ def generate_episode_metadata(  # noqa: C901
                     kg_payload = _kg_kept
                 else:
                     kg_write_artifact(Path(kg_path), kg_payload, validate=True)
+                    kg_written = kg_path
                 bridge_kg_payload = kg_payload
                 kg_elapsed = time.time() - kg_start
                 logger.debug("[%s] Generated KG artifact: %s", episode.idx, kg_path)
@@ -5063,8 +5092,11 @@ def generate_episode_metadata(  # noqa: C901
         nlp=nlp,
         pipeline_metrics=pipeline_metrics,
     )
+    bridge_written: Optional[str] = None
     if _out is not None:
-        bridge_gi_payload, bridge_kg_payload = _out
+        # Common before the passes reported their bridge returned the two payloads alone.
+        bridge_gi_payload, bridge_kg_payload = _out[0], _out[1]
+        bridge_written = _out[2] if len(_out) > 2 else None
 
     # Build complete metadata document (includes grounded_insights when GIL ran)
     metadata_doc = EpisodeMetadataDocument(
@@ -5083,7 +5115,17 @@ def generate_episode_metadata(  # noqa: C901
         logger.debug("[%s] Generated metadata file: %s", episode.idx, metadata_path)
         if _not_served:
             _mark_episode_unusable(output_dir, transcript_file_path, _not_served)
-        _sync_corpus_rows(metadata_path, output_dir, transcript_file_path, cfg.pipeline_stage)
+        _sync_corpus_rows(
+            metadata_path,
+            output_dir,
+            transcript_file_path,
+            cfg.pipeline_stage,
+            written=files_written(
+                gi_path=locals().get("gi_path") if gi_meta is not None else None,
+                kg_path=kg_written,
+                bridge_path=bridge_written,
+            ),
+        )
 
         # RFC-109 / ADR-132: append the summary/GI/KG stage blocks to the per-episode manifest that
         # the transcript-side stages (ASR/diarization/naming) started. Best-effort — never fatal.

@@ -67,7 +67,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Iterable, Mapping, Optional, Sequence, Tuple
 
 import yaml
 from sqlalchemy import and_, delete, exists, func, insert, or_, select, Text, update
@@ -112,8 +112,10 @@ from podcast_scraper.db.schema import (
     content_items,
     documents,
     evidence,
+    insights,
     item_entities,
     item_nodes,
+    item_sidecars,
     person_roles,
     podcast_ad_maps,
     podcast_word_timings,
@@ -121,7 +123,7 @@ from podcast_scraper.db.schema import (
     segments,
     sources,
 )
-from podcast_scraper.db.settings import pipeline_is_configured
+from podcast_scraper.db.settings import corpus_served_from_rows, pipeline_is_configured
 from podcast_scraper.document_cut import cut_body, DocumentCutError, paragraph_cuts
 from podcast_scraper.languages import episode_language
 from podcast_scraper.publishers import load_registry, Registry
@@ -179,9 +181,10 @@ UNPLACED: collections.Counter[str] = collections.Counter()
 #: The run directory's record of episodes whose sync is to be tried again, one JSON object a line.
 DEFERRED_FILE = "corpus_sync_deferred.jsonl"
 #: This process's episodes whose sync is to be tried again (a lease refused or lost, or the write
-#: ``failed``): metadata path to (transcript, change_kind). ``refused`` is final: the same files
-#: would be refused again.
-_DEFERRED: dict[str, tuple[Optional[str], str]] = {}
+#: ``failed``): metadata path to (transcript, change_kind, the files its run wrote). ``refused`` is
+#: final: the same files would be refused again.
+Deferred = Tuple[Optional[str], str, Tuple[str, ...]]
+_DEFERRED: dict[str, Deferred] = {}
 
 
 class SyncFailed(RuntimeError):
@@ -356,10 +359,13 @@ def upsert_item(
     metadata_relpath: str = "",
     has_bridge: Optional[bool] = None,
     registry: Optional[Registry] = None,
+    keep_stored_keys: bool = False,
 ) -> int:
     """Insert or update the item row of ``doc`` under ``source_id``; returns its ``item_id``.
     ``metadata_relpath`` and ``has_bridge`` go to :func:`item_row`; a news item's
-    ``source_attrs`` need ``registry``."""
+    ``source_attrs`` need ``registry``. With ``keep_stored_keys`` (an existing item under rows,
+    :func:`sync_rows`) the stored ``type_attrs`` and ``source_attrs`` keep each key the new row
+    does not state (:func:`_over`): a rows migration's key (0063's ``podcast_ns``) is in no file."""
     wanted = {
         **item_row(doc, metadata_relpath=metadata_relpath, has_bridge=has_bridge),
         "source_id": source_id,
@@ -397,6 +403,9 @@ def upsert_item(
         return item_id
     if stored["source_id"] != source_id:
         raise RowRefused(f"item {wanted['natural_id']}: it is stored under another source")
+    if keep_stored_keys:
+        for column in ("type_attrs", "source_attrs"):
+            wanted[column] = _over(stored[column], wanted[column])
     changes = {column: value for column, value in wanted.items() if stored[column] != value}
     if changes:
         conn.execute(
@@ -466,6 +475,17 @@ def mark_has_transcript(conn: Connection, item_id: int) -> bool:
         .values(has_transcript=has, updated_at=func.now())
     )
     return has
+
+
+def _over(stored: Any, new: Any) -> Any:
+    """``new``'s keys over ``stored``'s: a key ``new`` states wins, one it does not is kept, and a
+    ``type_attrs`` both hold merges the same way."""
+    if not isinstance(stored, Mapping) or not isinstance(new, Mapping):
+        return new
+    out = {**stored, **new}
+    if isinstance(stored.get("type_attrs"), Mapping) and isinstance(new.get("type_attrs"), Mapping):
+        out["type_attrs"] = {**stored["type_attrs"], **new["type_attrs"]}
+    return out
 
 
 def write_flags(
@@ -826,7 +846,11 @@ ROWS_KEPT = ("written", "superseded", "replaced", "unchanged", "no_files")
 
 
 def sync_episode(
-    metadata_path: Path, transcript_path: Optional[Path], *, change_kind: str = RETRANSCRIBED
+    metadata_path: Path,
+    transcript_path: Optional[Path],
+    *,
+    change_kind: str = RETRANSCRIBED,
+    written: Iterable[Path] = (),
 ) -> str:
     """Sync one item's rows and documents (:func:`sync_rows`), then, when its rows are kept
     (:data:`ROWS_KEPT`), run every ``artifact_rows`` stage hook on its metadata, GI and KG files
@@ -834,23 +858,69 @@ def sync_episode(
     their counts. A hook that fails is counted in ``OUTCOMES["hook_failed"]`` and deferred like a
     failed row write (retried at the run's end and the next run, its rows then ``unchanged``); a
     hook that cannot succeed returns ``"refused"`` instead. It never stops the others or the
-    pipeline, unless ``PODCAST_CORPUS_WRITE_STRICT`` is set (:class:`SyncFailed`)."""
-    outcome = sync_rows(metadata_path, transcript_path, change_kind=change_kind)
+    pipeline, unless ``PODCAST_CORPUS_WRITE_STRICT`` is set (:class:`SyncFailed`).
+
+    ``written`` is every artifact file this run wrote for the item, as its writers reported them.
+    Under rows (:func:`corpus_served_from_rows`), a file of an existing item's that is not in it
+    does not replace its rows (:func:`sync_rows`); a GI file not in it is not given to the hooks."""
+    done = frozenset(Path(p) for p in written)
+    kept: set[str] = set()
+    outcome = sync_rows(
+        metadata_path, transcript_path, change_kind=change_kind, written=done, kept=kept
+    )
     if outcome in ROWS_KEPT:
         from podcast_scraper import stage_hooks
 
-        hooked = stage_hooks.artifact_rows(metadata_path, *artifact_paths(metadata_path))
+        gi_path, kg_path = artifact_paths(metadata_path)
+        hooked = stage_hooks.artifact_rows(metadata_path, None if GI in kept else gi_path, kg_path)
         failed = hooked.count("failed")
         if failed:
             OUTCOMES["hook_failed"] += failed
-            _defer(metadata_path, transcript_path, change_kind)
+            _defer(metadata_path, transcript_path, change_kind, done)
             if _strict():
                 raise SyncFailed(f"{failed} artifact_rows hooks failed for {metadata_path.name}")
     return outcome
 
 
+#: The artifacts whose rows an existing item keeps under rows when this run wrote no new file
+#: for them (:func:`sync_rows`): the files beside it predate every rows migration since the
+#: cut-over (0066 re-keyed the rows of all three; lock rehearsal C1, 2026-12-06).
+GI, KG, BRIDGE = "gi", "kg", "bridge"
+
+
+def _kept_kinds(
+    conn: Connection,
+    item_id: int,
+    metadata_path: Path,
+    written: frozenset[Path],
+) -> set[str]:
+    """Which of :data:`GI`, :data:`KG`, :data:`BRIDGE` an existing item keeps: those with rows and
+    no file of this run's. A kind with no rows is written from its file as before."""
+    gi_path, kg_path = artifact_paths(metadata_path)
+    bridge_path = Path(bridge_json_path_adjacent_to_metadata(str(metadata_path)))
+    has = {
+        GI: exists().where(insights.c.item_id == item_id),
+        KG: exists().where(item_nodes.c.item_id == item_id),
+        BRIDGE: exists().where(
+            and_(item_sidecars.c.item_id == item_id, item_sidecars.c.kind == "bridge")
+        ),
+    }
+    files = {GI: gi_path, KG: kg_path, BRIDGE: bridge_path}
+    return {
+        kind
+        for kind, path in files.items()
+        if (path is None or Path(path) not in written)
+        and conn.execute(select(has[kind])).scalar_one()
+    }
+
+
 def sync_rows(
-    metadata_path: Path, transcript_path: Optional[Path], *, change_kind: str = RETRANSCRIBED
+    metadata_path: Path,
+    transcript_path: Optional[Path],
+    *,
+    change_kind: str = RETRANSCRIBED,
+    written: Iterable[Path] = (),
+    kept: Optional[set[str]] = None,
 ) -> str:
     """Sync one item's source and item rows and its documents (a podcast episode's transcripts
     and flags, a news item's article); returns and counts the outcome.
@@ -867,9 +937,18 @@ def sync_rows(
     ``transcript_path`` is its body file, and it has no flags yet (the importer writes none
     either). Never raises unless the strict setting is on. An item the pipeline marked not served
     is synced too, with ``served`` 0: which items are served is the read side's.
+
+    Under rows (:func:`corpus_served_from_rows`), for an item already stored: its KG and bridge
+    rows are not replaced from a file that is not in ``written`` (this run's files), its
+    ``type_attrs`` and ``source_attrs`` keep the keys the metadata does not state
+    (:func:`upsert_item`), and each kind kept (:data:`GI` too, which :func:`sync_episode` then
+    withholds from the hooks) goes in ``kept`` and is logged once for the item. Outside rows
+    nothing of this applies.
     """
     if not pipeline_is_configured():
         return _count("not_configured")
+    done = frozenset(Path(p) for p in written)
+    keeping: set[str] = set() if kept is None else kept
     engine = None
     holder = ""
     try:
@@ -906,6 +985,7 @@ def sync_rows(
                 # withdraw row.
                 _DEFERRED.pop(str(metadata_path), None)
                 return _count("withdrawn")
+            stored = corpus_served_from_rows() and item_id_for(conn, natural_id) is not None
             source_id = ensure_source(conn, doc, registry=registry)
             item_id = upsert_item(
                 conn,
@@ -914,7 +994,10 @@ def sync_rows(
                 metadata_relpath=relpath or "",
                 has_bridge=has_bridge,
                 registry=registry,
+                keep_stored_keys=stored,
             )
+            if stored:
+                keeping.update(_kept_kinds(conn, item_id, metadata_path, done))
             # The gate's fingerprints held for this feed (db.audio_fingerprints): after the item,
             # so a fingerprint links to it; one an earlier sync wrote for this episode links now.
             feed = None if news else raw_feed_id(doc)
@@ -953,13 +1036,21 @@ def sync_rows(
                     )
             # Every item's KG, a news item's as an episode's (plan row 24, item 11: row 22 wrote
             # it for episodes only). Before the flags, which read the rows it writes.
-            carded |= write_kg(conn, metadata_path, item_id, item)
+            if KG not in keeping:
+                carded |= write_kg(conn, metadata_path, item_id, item)
             if not news and root is not None and relpath is not None:
                 carded |= write_flags(conn, root, relpath, item_id, item)
-            carded |= write_bridge(conn, item_id, metadata_path)
+            if BRIDGE not in keeping:
+                carded |= write_bridge(conn, item_id, metadata_path)
             bump_revision(conn, item_id, source_id, carded or any(d.written for d in synced))
         audio_fingerprints.forget_held(feed, fingerprints)
         _DEFERRED.pop(str(metadata_path), None)
+        if keeping:
+            logger.info(
+                "corpus write: %s: rows kept, no file of this run's for %s",
+                natural_id,
+                ", ".join(sorted(keeping)),
+            )
         if relpath is None:
             UNPLACED["metadata_relative_path"] += 1
             logger.warning(
@@ -975,23 +1066,30 @@ def sync_rows(
             )
         return _count(_outcome(synced) if files else "no_files")
     except (leases.LeaseRefused, leases.LeaseLost) as exc:
-        _defer(metadata_path, transcript_path, change_kind)
+        _defer(metadata_path, transcript_path, change_kind, done)
         outcome = "lease_refused" if isinstance(exc, leases.LeaseRefused) else "lease_lost"
         return _fail(outcome, metadata_path, exc)
     except (DocumentRefused, KeyNotDerivable, RowRefused) as exc:
         return _fail("refused", metadata_path, exc)
     except Exception as exc:  # noqa: BLE001 - a corpus write never stops the pipeline (yet)
-        _defer(metadata_path, transcript_path, change_kind)
+        _defer(metadata_path, transcript_path, change_kind, done)
         return _fail("failed", metadata_path, exc)
     finally:
         if engine is not None and holder:
             _release(engine, holder)
 
 
-def _defer(metadata_path: Path, transcript_path: Optional[Path], change_kind: str) -> None:
+def _defer(
+    metadata_path: Path,
+    transcript_path: Optional[Path],
+    change_kind: str,
+    written: frozenset[Path] = frozenset(),
+) -> None:
+    """Keep the item to try again, with the files its run wrote: a retry is that run's sync."""
     _DEFERRED[str(metadata_path)] = (
         None if transcript_path is None else str(transcript_path),
         change_kind,
+        tuple(sorted(str(p) for p in written)),
     )
 
 
@@ -1024,12 +1122,14 @@ def _fail(outcome: str, metadata_path: Path, exc: BaseException) -> str:
     return outcome
 
 
-def _retry(entries: dict[str, tuple[Optional[str], str]]) -> dict[str, tuple[Optional[str], str]]:
+def _retry(entries: dict[str, Deferred]) -> dict[str, Deferred]:
     """Sync each entry once more, never raising; returns the ones to try again still (what
     :func:`sync_episode` put back in ``_DEFERRED``: a lease refused or lost, or ``failed``). Each
-    outcome, a strict failure included, is the sync's own and is counted and logged there."""
-    left: dict[str, tuple[Optional[str], str]] = {}
-    for metadata, (transcript, change_kind) in entries.items():
+    outcome, a strict failure included, is the sync's own and is counted and logged there. An
+    entry's files are the ones its run wrote; one kept before they were recorded has none, so
+    under rows it replaces no stored row from a file."""
+    left: dict[str, Deferred] = {}
+    for metadata, (transcript, change_kind, written) in entries.items():
         _DEFERRED.pop(metadata, None)
         if not Path(metadata).is_file():
             continue
@@ -1038,21 +1138,25 @@ def _retry(entries: dict[str, tuple[Optional[str], str]]) -> dict[str, tuple[Opt
                 Path(metadata),
                 None if transcript is None else Path(transcript),
                 change_kind=change_kind,
+                written=[Path(p) for p in written],
             )
         except SyncFailed:
             pass
         if _DEFERRED.pop(metadata, None) is not None:
-            left[metadata] = (transcript, change_kind)
+            left[metadata] = (transcript, change_kind, written)
     return left
 
 
-def _write_deferred(path: Path, entries: dict[str, tuple[Optional[str], str]]) -> None:
+def _write_deferred(path: Path, entries: dict[str, Deferred]) -> None:
     if not entries:
         path.unlink(missing_ok=True)
         return
     lines = [
-        json.dumps({"metadata": m, "transcript": t, "change_kind": c}, sort_keys=True)
-        for m, (t, c) in sorted(entries.items())
+        json.dumps(
+            {"metadata": m, "transcript": t, "change_kind": c, "written": list(w)},
+            sort_keys=True,
+        )
+        for m, (t, c, w) in sorted(entries.items())
     ]
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -1080,12 +1184,16 @@ def retry_deferred(output_root: str) -> int:
         return 0
     left_total = 0
     for path in sorted(corpus_rglob(Path(output_root), DEFERRED_FILE, include_sources=True)):
-        entries: dict[str, tuple[Optional[str], str]] = {}
+        entries: dict[str, Deferred] = {}
         try:
             for line in path.read_text(encoding="utf-8").splitlines():
                 if line.strip():
                     rec = json.loads(line)
-                    entries[rec["metadata"]] = (rec.get("transcript"), rec["change_kind"])
+                    entries[rec["metadata"]] = (
+                        rec.get("transcript"),
+                        rec["change_kind"],
+                        tuple(rec.get("written") or ()),
+                    )
         except (OSError, ValueError, KeyError) as exc:
             logger.warning("corpus write: unreadable %s: %s", path, exc)
             continue
