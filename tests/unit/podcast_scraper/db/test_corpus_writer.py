@@ -1947,3 +1947,144 @@ def test_under_rows_a_deferred_item_with_no_row_yet_is_written_from_its_files(
     )
     corpus_writer.retry_deferred(str(tmp_path))
     assert _bridge_of(conn, "item:b4") == _BRIDGE_FILE
+
+
+def _item_with_evidence(db: Connection, tmp_path: Path) -> tuple[Path, Path]:  # noqa: F811
+    """An episode with a transcript document, one insight and one evidence span on it, and a GI
+    file beside it that this test's runs did not write."""
+    meta = _metadata(tmp_path, "item:g3")
+    sync_episode(meta, _write(tmp_path, BASE + ".txt", "Hello.\n"))
+    gi = meta.with_name(meta.name.replace(".metadata.json", ".gi.json"))
+    gi.write_text("{}", encoding="utf-8")
+    on_doc = (
+        "FROM corpus.documents d JOIN corpus.content_items i USING (item_id) "
+        "WHERE i.natural_id = 'item:g3' LIMIT 1"
+    )
+    db.execute(
+        text(
+            "INSERT INTO corpus.insights (natural_id, item_id, document_id, insight_type, rank, "
+            "routing_tag, text_origin, text) SELECT 'insight:g3', d.item_id, d.document_id, "
+            f"'claim', 1, 'surface', 'authored', 'x' {on_doc}"
+        )
+    )
+    db.execute(
+        text(
+            "INSERT INTO corpus.evidence (natural_id, item_id, document_id, start_seq, "
+            "start_offset, end_seq, end_offset, text) SELECT 'quote:g3', d.item_id, "
+            f"d.document_id, 0, 0, 0, 5, 'Hello' {on_doc}"
+        )
+    )
+    db.commit()
+    return meta, gi
+
+
+def _evidence_state(db: Connection) -> dict:
+    return {
+        table: [
+            tuple(r)
+            for r in db.execute(text(f"SELECT * FROM corpus.{table} ORDER BY 1")).all()  # nosec
+        ]
+        for table in ("documents", "segments", "insights", "evidence")
+    }
+
+
+def test_under_rows_replacing_a_transcript_while_gi_rows_are_kept_refuses_the_item(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A relabel or repunctuate reprocess changes the body: replacing the document clears the
+    evidence cut from it, and only a GI file of this run's could write it back."""
+    meta, _gi = _item_with_evidence(conn, tmp_path)
+    before = _evidence_state(conn)
+    conn.rollback()
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    corpus_writer.OUTCOMES.clear()
+    changed = _write(tmp_path, BASE + ".txt", "Hello, renamed.\n")
+    with caplog.at_level("WARNING", logger=corpus_writer.logger.name):
+        assert sync_episode(meta, changed) == "refused"
+    assert corpus_writer.OUTCOMES["refused"] == 1
+    assert any("insights would lose their evidence" in r.getMessage() for r in caplog.records)
+    assert _evidence_state(conn) == before
+    conn.rollback()
+    monkeypatch.setenv(corpus_writer.ENV_STRICT, "1")
+    with pytest.raises(corpus_writer.SyncFailed, match="insights would lose their evidence"):
+        sync_episode(meta, changed)
+
+
+def test_under_rows_replacing_a_transcript_with_a_gi_file_of_this_runs_replaces_it(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    from podcast_scraper import stage_hooks
+
+    meta, gi = _item_with_evidence(conn, tmp_path)
+    seen: list = []
+
+    def hooks(meta: Path, gi_path: Path | None, kg_path: Path | None) -> list[str]:
+        seen.append(gi_path)
+        return ["written"]
+
+    monkeypatch.setattr(stage_hooks, "artifact_rows", hooks)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    changed = _write(tmp_path, BASE + ".txt", "Hello, renamed.\n")
+    assert sync_episode(meta, changed, written=[gi]) == "replaced"
+    assert seen == [gi]
+
+
+def test_under_rows_a_deferred_entry_whose_run_wrote_gi_gives_the_hooks_its_file(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    from podcast_scraper import stage_hooks
+
+    meta, gi = _item_with_evidence(conn, tmp_path)
+    seen: list = []
+
+    def hooks(meta: Path, gi_path: Path | None, kg_path: Path | None) -> list[str]:
+        seen.append(gi_path)
+        return ["written"]
+
+    monkeypatch.setattr(stage_hooks, "artifact_rows", hooks)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    run = tmp_path / "run_1"
+    run.mkdir()
+    (run / corpus_writer.DEFERRED_FILE).write_text(
+        json.dumps(
+            {
+                "metadata": str(meta),
+                "transcript": None,
+                "change_kind": RETRANSCRIBED,
+                "written": [str(gi)],
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    assert corpus_writer.retry_deferred(str(tmp_path)) == 0
+    assert seen == [gi]
+
+
+def test_under_rows_a_news_items_mineable_false_clears_when_its_metadata_stops_stating_it(
+    pipeline_db: None,
+    news_registry: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a rows migration's keys (ROWS_MIGRATION_KEYS) outlive the metadata; ``mineable`` is
+    stored only while false, so its absence is the metadata saying the item is mineable."""
+    meta, body = _news_item(tmp_path, mineable=False)
+    sync_episode(meta, body)
+    assert _row(conn, "content_items", "item:news_article:0001")["type_attrs"]["mineable"] is False
+    conn.rollback()
+    meta, body = _news_item(tmp_path)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    sync_episode(meta, body)
+    assert "mineable" not in _row(conn, "content_items", "item:news_article:0001")["type_attrs"]

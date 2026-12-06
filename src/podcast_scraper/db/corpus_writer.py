@@ -359,13 +359,13 @@ def upsert_item(
     metadata_relpath: str = "",
     has_bridge: Optional[bool] = None,
     registry: Optional[Registry] = None,
-    keep_stored_keys: bool = False,
+    keep_migration_keys: bool = False,
 ) -> int:
     """Insert or update the item row of ``doc`` under ``source_id``; returns its ``item_id``.
     ``metadata_relpath`` and ``has_bridge`` go to :func:`item_row`; a news item's
-    ``source_attrs`` need ``registry``. With ``keep_stored_keys`` (an existing item under rows,
-    :func:`sync_rows`) the stored ``type_attrs`` and ``source_attrs`` keep each key the new row
-    does not state (:func:`_over`): a rows migration's key (0063's ``podcast_ns``) is in no file."""
+    ``source_attrs`` need ``registry``. With ``keep_migration_keys`` (an existing item under rows,
+    :func:`sync_rows`) a :data:`ROWS_MIGRATION_KEYS` key the stored row holds and the metadata
+    does not state is kept: a rows migration wrote it, and no file has it."""
     wanted = {
         **item_row(doc, metadata_relpath=metadata_relpath, has_bridge=has_bridge),
         "source_id": source_id,
@@ -403,9 +403,8 @@ def upsert_item(
         return item_id
     if stored["source_id"] != source_id:
         raise RowRefused(f"item {wanted['natural_id']}: it is stored under another source")
-    if keep_stored_keys:
-        for column in ("type_attrs", "source_attrs"):
-            wanted[column] = _over(stored[column], wanted[column])
+    if keep_migration_keys:
+        _keep_migration_keys(dict(stored), wanted)
     changes = {column: value for column, value in wanted.items() if stored[column] != value}
     if changes:
         conn.execute(
@@ -477,15 +476,34 @@ def mark_has_transcript(conn: Connection, item_id: int) -> bool:
     return has
 
 
-def _over(stored: Any, new: Any) -> Any:
-    """``new``'s keys over ``stored``'s: a key ``new`` states wins, one it does not is kept, and a
-    ``type_attrs`` both hold merges the same way."""
-    if not isinstance(stored, Mapping) or not isinstance(new, Mapping):
-        return new
-    out = {**stored, **new}
-    if isinstance(stored.get("type_attrs"), Mapping) and isinstance(new.get("type_attrs"), Mapping):
-        out["type_attrs"] = {**stored["type_attrs"], **new["type_attrs"]}
-    return out
+#: The ``content_items`` JSON keys a rows migration writes that no metadata file states, each
+#: with its migration: under rows an existing item keeps them when its metadata does not state
+#: them (:func:`upsert_item`). Every other key is the metadata's, as in files mode, so a key the
+#: metadata stops stating (a news item's ``mineable: False``) is cleared.
+ROWS_MIGRATION_KEYS: Mapping[tuple[str, ...], str] = {
+    ("type_attrs", "podcast_ns"): "0063_podcasting_tags",
+    ("source_attrs", "type_attrs", "feed_podcast_ns"): "0063_podcasting_tags",
+}
+
+
+def _keep_migration_keys(stored: Mapping[str, Any], wanted: dict[str, Any]) -> None:
+    """Each :data:`ROWS_MIGRATION_KEYS` key ``stored`` holds and ``wanted`` does not, put back
+    into ``wanted``."""
+    for path in ROWS_MIGRATION_KEYS:
+        have: Any = stored
+        for key in path:
+            have = have.get(key) if isinstance(have, Mapping) else None
+        if have is None:
+            continue
+        into: Any = wanted
+        for key in path[:-1]:
+            nxt = into.get(key) if isinstance(into, dict) else None
+            if not isinstance(nxt, Mapping):
+                break
+            into[key] = dict(nxt)
+            into = into[key]
+        else:
+            into.setdefault(path[-1], have)
 
 
 def write_flags(
@@ -914,6 +932,22 @@ def _kept_kinds(
     }
 
 
+def _replaced_in_place(
+    conn: Connection, item_id: int, files: Sequence[TranscriptFile], kind: str = TRANSCRIPT
+) -> list[str]:
+    """The variants :func:`sync_documents` would replace in place for this item: a served
+    document whose body differs from its file's, of a type that keeps no versions."""
+    if keeps_versions(conn, item_id):
+        return []
+    out = []
+    for file in files:
+        newest = served_document(conn, item_id, kind, file.variant)
+        digest = hashlib.sha256(read_body(file.path).encode("utf-8")).hexdigest()
+        if newest is not None and newest[2] != digest:
+            out.append(file.variant)
+    return out
+
+
 def sync_rows(
     metadata_path: Path,
     transcript_path: Optional[Path],
@@ -994,10 +1028,20 @@ def sync_rows(
                 metadata_relpath=relpath or "",
                 has_bridge=has_bridge,
                 registry=registry,
-                keep_stored_keys=stored,
+                keep_migration_keys=stored,
             )
             if stored:
                 keeping.update(_kept_kinds(conn, item_id, metadata_path, done))
+                replaced = _replaced_in_place(conn, item_id, files) if GI in keeping else []
+                if replaced:
+                    # Replacing the document clears the evidence cut from it (_clear_cut_rows),
+                    # which only the GI writer puts back; a GI file this run did not write
+                    # would put the pre-migration ids back instead.
+                    raise RowRefused(
+                        f"item {natural_id}: its {', '.join(replaced)} transcript would be "
+                        "replaced while its GI rows are kept (no GI file of this run's): its "
+                        "insights would lose their evidence"
+                    )
             # The gate's fingerprints held for this feed (db.audio_fingerprints): after the item,
             # so a fingerprint links to it; one an earlier sync wrote for this episode links now.
             feed = None if news else raw_feed_id(doc)
