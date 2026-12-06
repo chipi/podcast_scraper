@@ -4472,12 +4472,19 @@ def _mark_episode_unusable(output_dir: str, transcript_relpath: Optional[str], r
 
 
 def files_written(
-    *, gi_path: Optional[str], kg_path: Optional[str], bridge_path: Optional[str]
+    *,
+    gi_path: Optional[str],
+    kg_path: Optional[str],
+    bridge_path: Optional[str],
+    bridge_from_old_kg: bool = False,
 ) -> list[Path]:
     """The artifact files this run wrote for the episode, as their writers reported them: GI's
     when it built ``gi_meta``, KG's when it wrote its payload (not when it kept the old file), the
-    bridge the GI/KG passes returned. A step the run's profile turned off reports none."""
-    return [Path(p) for p in (gi_path, kg_path, bridge_path) if p]
+    bridge the GI/KG passes returned unless it was built from a KG file this run kept rather than
+    wrote (``bridge_from_old_kg``: data this run did not produce). A step the run's profile turned
+    off reports none."""
+    bridge = None if bridge_from_old_kg else bridge_path
+    return [Path(p) for p in (gi_path, kg_path, bridge) if p]
 
 
 def _sync_corpus_rows(
@@ -4879,6 +4886,7 @@ def generate_episode_metadata(  # noqa: C901
 
     kg_meta: Optional[KnowledgeGraphMetadata] = None
     kg_written: Optional[str] = None  # the KG file this run wrote, for the corpus sync
+    kg_kept_old = False  # extraction failed and the previous KG file was kept
     kg_elapsed: Optional[float] = None  # captured for the processing manifest (RFC-109)
     kg_cost: Optional[float] = None  # per-episode KG cost for the processing manifest (RFC-109)
     # `not _blocked` — RFC-124 §5.3. KG is NOT inside the GI block, which an earlier comment
@@ -5023,6 +5031,7 @@ def generate_episode_metadata(  # noqa: C901
                     if pipeline_metrics is not None:
                         pipeline_metrics.kg_failures += 1
                     kg_payload = _kg_kept
+                    kg_kept_old = True
                 else:
                     kg_write_artifact(Path(kg_path), kg_payload, validate=True)
                     kg_written = kg_path
@@ -5124,6 +5133,7 @@ def generate_episode_metadata(  # noqa: C901
                 gi_path=locals().get("gi_path") if gi_meta is not None else None,
                 kg_path=kg_written,
                 bridge_path=bridge_written,
+                bridge_from_old_kg=kg_kept_old,
             ),
         )
 
