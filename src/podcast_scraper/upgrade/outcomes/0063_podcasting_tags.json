@@ -2,9 +2,9 @@
  "applied_before": [
   "0055_seed_embeddings_from_lance"
  ],
- "code_digest": "509dcea3548742deb906e233ee22f8aded93a4296588fca91d09ffd8fd22779d",
+ "code_digest": "d4fd3288e62da6f651c8ac8f2afd403e113b067f709f1ddb0feaf271d242020a",
  "code_dirty": false,
- "code_sha": "72c66508f35ee8602697037331a81355d4dffd91",
+ "code_sha": "0ebd863f7570b57c890a9ea9d006552f9e0ef1be",
  "computed_class": "full",
  "conditions": [
   "- **Condition 2:** the landing test green only after 0055's owner re-gates on the final head."

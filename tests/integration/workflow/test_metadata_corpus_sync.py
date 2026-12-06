@@ -23,9 +23,9 @@ _spec.loader.exec_module(parent_conftest)
 TRANSCRIPT = "transcripts/0001 - Episode_Title.txt"
 
 
-def _generate(output_dir: Path) -> object:
+def _generate(output_dir: Path, **overrides: object) -> object:
     cfg = parent_conftest.create_test_config(
-        output_dir=str(output_dir), generate_metadata=True, metadata_format="json"
+        output_dir=str(output_dir), generate_metadata=True, metadata_format="json", **overrides
     )
     return metadata_generation.generate_episode_metadata(
         feed=parent_conftest.create_test_feed(),
@@ -43,14 +43,16 @@ def _generate(output_dir: Path) -> object:
 def test_the_metadata_stage_syncs_the_written_metadata_and_its_transcript(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    calls: list[tuple[Path, Path, str]] = []
+    calls: list[tuple[Path, Path, str, list]] = []
     monkeypatch.setattr(
         corpus_writer,
         "sync_episode",
-        lambda meta, transcript, change_kind: calls.append((meta, transcript, change_kind)),
+        lambda meta, transcript, change_kind, written: calls.append(
+            (meta, transcript, change_kind, list(written))
+        ),
     )
     metadata_path = _generate(tmp_path)
-    assert calls == [(Path(str(metadata_path)), tmp_path / TRANSCRIPT, "retranscribed")]
+    assert calls == [(Path(str(metadata_path)), tmp_path / TRANSCRIPT, "retranscribed", [])]
     assert calls[0][0].is_file()
 
 
@@ -59,8 +61,31 @@ def test_the_metadata_stage_syncs_the_written_metadata_and_its_transcript(
 def test_a_strict_sync_failure_fails_the_episodes_metadata(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def fail(meta: Path, transcript: Path, change_kind: str) -> str:
+    def fail(meta: Path, transcript: Path, change_kind: str, written: object) -> str:
         raise corpus_writer.SyncFailed("corpus write refused")
 
     monkeypatch.setattr(corpus_writer, "sync_episode", fail)
     assert _generate(tmp_path) is None
+
+
+@pytest.mark.integration
+@pytest.mark.critical_path
+def test_a_relabel_only_run_with_gi_and_kg_off_reports_no_artifact_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GI, KG and bridge files an earlier run left beside the metadata are not this run's: under
+    rows the sync then keeps the item's rows (corpus_writer.sync_rows)."""
+    seen: list[list[Path]] = []
+    monkeypatch.setattr(
+        corpus_writer,
+        "sync_episode",
+        lambda meta, transcript, change_kind, written=(): seen.append(list(written)),
+    )
+    metadata_path = Path(str(_generate(tmp_path)))
+    for suffix in (".gi.json", ".kg.json", ".bridge.json"):
+        metadata_path.with_name(metadata_path.name.replace(".metadata.json", suffix)).write_text(
+            "{}", encoding="utf-8"
+        )
+    seen.clear()
+    _generate(tmp_path, pipeline_stage="relabel_only", generate_gi=False, generate_kg=False)
+    assert seen == [[]]
