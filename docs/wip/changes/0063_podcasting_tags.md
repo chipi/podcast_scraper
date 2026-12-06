@@ -415,7 +415,9 @@ Verdict: GO WITH CONDITIONS
 
 - **Condition 2:** the landing test green only after 0055's owner re-gates on the final head.
 
-**Outcome (2026-12-04, the E06 ceremony, feat/corpus-database-release at 72c66508f):**
+**Outcome (2026-12-06, the final train, release/train-t at 0ebd863f7):** `scripts/measure/build_outcome.py --migration 0063_podcasting_tags` on the gate report measured at 0ebd863f7 (clean tree, 19:58:48Z; code digest d4fd3288e62da6f6 (`d4fd3288e62da6f651c8ac8f2afd403e113b067f709f1ddb0feaf271d242020a`), the same as e22a63958's: 0ebd863f7 adds only 0055's outcome, which is in no closure; public main 8f59e8351 + #2739 + #2738; run with Common train C fdbf934; report sha256 7973b33b8c485b9af0336d845f58d3c528b28958e3e234b2b8fc9c19139ee80a, run by the database session on podcast_test_fin_g63, a TEMPLATE clone of podcast_test_rehearsal_final after 0055's apply through its outcome hook (outcome 59e19253, 700,024 embeddings), rolled back), with the frozen feed copy feedsnap-20261130-m0063. Against the 12-04 report 4 of 32 keys differ: clone, code.sha, code_digest, measured_at. The plan is unchanged.
+
+**Outcome, superseded (2026-12-04, the E06 ceremony, feat/corpus-database-release at 72c66508f):**
 `scripts/measure/build_outcome.py --migration 0063_podcasting_tags` on the gate report measured at
 72c66508f (clean tree, 11:03:04Z; code digest 509dcea354874... (`509dcea3548742deb906e233ee22f8aded93a4296588fca91d09ffd8fd22779d`);
 f3eaf57ff, the frozen code of rehearsal loop 3, plus 0055's outcome commit; run with Common 68f7d10;
