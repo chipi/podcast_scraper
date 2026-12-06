@@ -22,18 +22,18 @@
     "text_differs: transcript": 149
   },
   "apply_message": "seeded 700024 vector(s) of 3610 item(s) from /work/closelistening/snapshots/gate-0055/extract/corpus/search/lance_index",
-  "clone": "postgresql+psycopg://podcast:***@127.0.0.1:33300/podcast_test_cer_g55",
+  "clone": "postgresql+psycopg://podcast:***@127.0.0.1:33300/podcast_test_fin_g55",
   "code": {
     "dirty": false,
-    "sha": "f3eaf57ffdeaa53440eb89f04a8c6b0d333a3d70"
+    "sha": "e22a63958ffceffed1ea7faab1c9cc589942a92e"
   },
-  "code_digest": "509dcea3548742deb906e233ee22f8aded93a4296588fca91d09ffd8fd22779d",
+  "code_digest": "d4fd3288e62da6f651c8ac8f2afd403e113b067f709f1ddb0feaf271d242020a",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-04T10:44:50Z",
+  "measured_at": "2026-12-06T19:41:27Z",
   "migration": "0055_seed_embeddings_from_lance",
   "plan": [
     {
