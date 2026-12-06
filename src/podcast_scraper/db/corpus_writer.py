@@ -488,19 +488,20 @@ ROWS_MIGRATION_KEYS: Mapping[tuple[str, ...], str] = {
 
 def _keep_migration_keys(stored: Mapping[str, Any], wanted: dict[str, Any]) -> None:
     """Each :data:`ROWS_MIGRATION_KEYS` key ``stored`` holds and ``wanted`` does not, put back
-    into ``wanted``."""
+    into ``wanted``, creating a mapping on its path that ``wanted`` lacks. A level ``wanted``
+    holds as something else than a mapping is the metadata's, and the key is not put back."""
     for path in ROWS_MIGRATION_KEYS:
         have: Any = stored
         for key in path:
             have = have.get(key) if isinstance(have, Mapping) else None
         if have is None:
             continue
-        into: Any = wanted
+        into: dict[str, Any] = wanted
         for key in path[:-1]:
-            nxt = into.get(key) if isinstance(into, dict) else None
-            if not isinstance(nxt, Mapping):
+            nxt = into.get(key)
+            if nxt is not None and not isinstance(nxt, Mapping):
                 break
-            into[key] = dict(nxt)
+            into[key] = dict(nxt or {})
             into = into[key]
         else:
             into.setdefault(path[-1], have)

@@ -2088,3 +2088,22 @@ def test_under_rows_a_news_items_mineable_false_clears_when_its_metadata_stops_s
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     sync_episode(meta, body)
     assert "mineable" not in _row(conn, "content_items", "item:news_article:0001")["type_attrs"]
+
+
+def test_a_migration_key_survives_a_new_row_that_lacks_its_parent_mapping() -> None:
+    """The metadata yields source_attrs with no type_attrs: the stored 0063 key is put back with
+    the mapping it sits in, not dropped."""
+    stored = {"source_attrs": {"type_attrs": {"feed_podcast_ns": {"guid": "g"}}}, "type_attrs": {}}
+    wanted: dict = {"source_attrs": {"title": "t"}, "type_attrs": {}}
+    corpus_writer._keep_migration_keys(stored, wanted)
+    assert wanted["source_attrs"] == {
+        "title": "t",
+        "type_attrs": {"feed_podcast_ns": {"guid": "g"}},
+    }
+
+
+def test_a_migration_key_is_not_put_under_a_level_the_metadata_states_as_no_mapping() -> None:
+    stored = {"source_attrs": {"type_attrs": {"feed_podcast_ns": {"guid": "g"}}}}
+    wanted: dict = {"source_attrs": {"type_attrs": "stated"}}
+    corpus_writer._keep_migration_keys(stored, wanted)
+    assert wanted == {"source_attrs": {"type_attrs": "stated"}}
