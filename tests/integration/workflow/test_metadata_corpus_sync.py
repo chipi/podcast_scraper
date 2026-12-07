@@ -58,6 +58,25 @@ def test_the_metadata_stage_syncs_the_written_metadata_and_its_transcript(
 
 @pytest.mark.integration
 @pytest.mark.critical_path
+def test_the_context_digest_is_on_disk_when_the_sync_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sync stores the ``context`` sidecar only when the file beside the metadata exists
+    (``podcast_modules.import_item_sidecars``): a digest written after it never reaches the rows
+    (database, 2026-12-07: rh6's nightly episode aa8b54e2 had the file and no row)."""
+    seen: list[bool] = []
+
+    def sync(meta: Path, transcript: Path, change_kind: str, written: object) -> str:
+        seen.append(meta.with_name(meta.name.replace(".metadata.json", ".context.json")).is_file())
+        return "written"
+
+    monkeypatch.setattr(corpus_writer, "sync_episode", sync)
+    _generate(tmp_path)
+    assert seen == [True]
+
+
+@pytest.mark.integration
+@pytest.mark.critical_path
 def test_a_strict_sync_failure_fails_the_episodes_metadata(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
