@@ -676,3 +676,36 @@ class TestOneDocumentBuildPerItemARun:
             digest(derivations)
             == "5456343f964faf1f208e8ee224d3cb5cb3782362b280203a101828e054533587"
         )
+
+    def test_a_re_run_item_is_stamped_with_the_fingerprint_its_decision_read(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The stamp is ``item_input_fingerprint`` of the documents the staleness decision read,
+        taken from the run's scan. The GI here changes after the first build, as a concurrent
+        rewrite would: a stamp read afresh would record the new input as consumed although the
+        run derived from the old one, and the next run would skip the item."""
+        from podcast_scraper.enrichment import rows_inputs
+        from podcast_scraper.enrichment.staleness import item_input_fingerprint_of
+
+        bundle = dataclasses.replace(_make_episode(tmp_path, "0001 - ep"), item_id=1)
+        builds: list[int] = []
+
+        def gi_doc(item_id, conn=None):
+            builds.append(item_id)
+            return {"nodes": [{"type": "Insight", "id": f"v{len(builds)}"}]}
+
+        monkeypatch.setattr(rows_inputs, "gi_doc", gi_doc)
+        monkeypatch.setattr(rows_inputs, "kg_doc", lambda item_id, conn=None: {})
+        monkeypatch.setattr(
+            rows_inputs, "published", lambda enricher_id: rows_inputs.Published(None)
+        )
+        enricher = _CountingEnricher()
+        _run(_executor(tmp_path, enricher), [bundle])
+        assert enricher.calls == [bundle.stem], "no previous output: the item re-runs"
+
+        stamped = json.loads(
+            episode_enrichment_path(bundle, "counter.json").read_text(encoding="utf-8")
+        )["input_fingerprint"]
+        decided = item_input_fingerprint_of({"nodes": [{"type": "Insight", "id": "v1"}]}, {})
+        assert stamped == decided
+        assert stamped != item_input_fingerprint_of(gi_doc(1), {})
