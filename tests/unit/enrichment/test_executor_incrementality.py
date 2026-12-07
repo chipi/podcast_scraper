@@ -512,3 +512,33 @@ class TestNoStalenessScanOnTheLoop:
         assert first.calls == second.calls == [], "every item is current"
         assert sorted(fingerprinted) == [1, 2, 3]
         assert sorted(read) == ["first", "second"]
+
+    def test_a_cancelled_run_stops_its_scan_thread(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A cancelled task (Ctrl-C) never sets the run's cancel event, so the scan thread went on
+        to the last item, about 76 s over rows, before ``asyncio.run`` could return."""
+        from podcast_scraper.enrichment.staleness import StalenessDecision
+
+        bundles = [_make_episode(tmp_path, f"{i:04d} - ep") for i in range(40)]
+        decided: list[str] = []
+
+        def staleness_for(self, enricher, bundle, opts, scan=None):
+            time.sleep(0.05)
+            decided.append(bundle.stem)
+            return StalenessDecision(False, "inputs_unchanged")
+
+        monkeypatch.setattr(EnrichmentExecutor, "_staleness_for", staleness_for)
+        executor = _executor(tmp_path, _TwoStepEnricher("counter"))
+
+        async def cancel_part_way() -> None:
+            task = asyncio.ensure_future(
+                executor.run(episode_bundles=bundles, options=ExecutorOptions())
+            )
+            await asyncio.sleep(0.3)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+
+        asyncio.run(cancel_part_way())
+        assert len(decided) < 15, f"the scan went on to item {len(decided)} of 40"

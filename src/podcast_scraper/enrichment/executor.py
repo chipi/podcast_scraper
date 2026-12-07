@@ -419,6 +419,10 @@ class EnrichmentExecutor:
 
         except asyncio.CancelledError:
             run_status = STATUS_CANCELLED
+            # A cancelled task (Ctrl-C) reaches here without the event: set it, so a staleness
+            # scan or sync body still running on a worker thread stops at its next check instead
+            # of holding asyncio.run's exit until it finishes.
+            cancel_event.set()
             raise
         except Exception as exc:  # pragma: no cover — defensive safety net
             logger.exception("enrichment executor crashed; marking run failed (%s)", exc)
