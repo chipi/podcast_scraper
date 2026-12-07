@@ -15,18 +15,18 @@
     "sources_with_channel_tags": 45
   },
   "apply_message": "45 show(s) and 3355 episode(s) given their tags, from /work/closelistening/snapshots/gate-0063/feedsnap-20261130-m0063",
-  "clone": "postgresql+psycopg://podcast:***@127.0.0.1:33300/podcast_test_fin_g63",
+  "clone": "postgresql+psycopg://podcast:***@127.0.0.1:33300/podcast_test_rm_g63",
   "code": {
     "dirty": false,
-    "sha": "0ebd863f7570b57c890a9ea9d006552f9e0ef1be"
+    "sha": "c17649960aa67e0499115a75e091aef67ef346aa"
   },
-  "code_digest": "d4fd3288e62da6f651c8ac8f2afd403e113b067f709f1ddb0feaf271d242020a",
+  "code_digest": "f058c99f9eb26e87cdfa224ef8566ffbbcb3705f40f791cc8355369f38e92723",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-06T19:58:48Z",
+  "measured_at": "2026-12-07T16:45:05Z",
   "migration": "0063_podcasting_tags",
   "plan": [
     {
