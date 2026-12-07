@@ -819,6 +819,27 @@ This is a standing rule, not a suggestion: **the last thing you do before ending
 is run the cleanup tool** — unless the human is actively using a server you started (e.g. a
 dev server they asked to keep up), in which case say so and leave it.
 
+### Snapshot dirs: an owner, a reason, a delete date
+
+`/work/closelistening/snapshots/` on the X3 is shared by every Close Listening session: corpus
+copies, rehearsals, gate bases, the rehearsal Postgres. On 2026-12-07 it held about 776 GB and the
+root disk was 96% full, mostly rehearsals superseded days earlier that nobody removed. Operator
+rule, 2026-12-07:
+
+- **Every dir gets an `OWNER.txt`** when it is created, written by the script that creates it:
+  the session, the purpose, the PR or condition it serves, and when it can be deleted. A dir
+  without one is listed as unowned in the next check-in.
+- **When its PR or condition closes, the owner lists it for deletion** in its next report and
+  deletes it on the operator's go, in batches. Check first that no container mounts it (`docker
+  inspect` mounts on the dev engine) and no process has it open; `rm -rf` with a literal path.
+- **At most one live rehearsal, one source snapshot, and one dir per open gate.** A new rehearsal
+  that passes makes the previous one a delete candidate.
+- **A free-space floor: 150 GB.** A run that writes more than 20 GB checks `df` first and refuses
+  below it. `upgrade run` copies the whole corpus once per run (`--snapshot-dir`, a 23 GB copy
+  each); a rehearsal removes its `.corpus-upgrade-backup-*` copies once its verify passes.
+- **`du` of the snapshots dir goes into every coordination check-in.** The root is btrfs with
+  snapper: a delete may not free space until the root snapshots expire.
+
 ### Update venv after dependency changes
 
 After ANY edit to `[project.dependencies]` or `[project.optional-dependencies]`
