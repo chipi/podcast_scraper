@@ -129,40 +129,69 @@ def canonical(doc: Any) -> bytes:
 
 
 @dataclass(frozen=True)
-class Previous:
-    """What the published build of an enricher holds for one episode: the build, the inputs map
-    beside it (``None`` when the stored one names another build), the episode's envelope, and the
-    item's natural id, which keys the map."""
+class Published:
+    """What the published build of an episode enricher holds, read once for a whole staleness
+    scan: the build and its enricher version, the inputs map beside it (``None`` when the stored
+    one names another build), and the natural id of each item the build has an output for, which
+    keys the map. Read per item, the 354 KB map of a 3,611-item corpus cost 10 ms an item on the
+    loop thread (rh6 run 9ce83fef, 2026-12-07)."""
 
     build_id: Optional[int]
-    inputs: Optional[dict[str, Any]]
-    envelope: Optional[dict[str, Any]]
-    natural_id: Optional[str] = None
+    enricher_version: Optional[str] = None
+    inputs: Optional[dict[str, Any]] = None
+    with_output: Optional[dict[int, str]] = None
+
+    def envelope(self, item_id: int) -> Optional[dict[str, Any]]:
+        """The item's previous envelope as the staleness gate reads it (its version and status;
+        the output itself is not read), or None when the build has no output for it."""
+        if self.with_output is None or item_id not in self.with_output:
+            return None
+        return {"enricher_version": self.enricher_version, "status": "ok"}
+
+    def recorded(self, item_id: int) -> Any:
+        """The fingerprint entry the map records for the item, or None."""
+        natural_id = (self.with_output or {}).get(item_id)
+        return ((self.inputs or {}).get("fingerprints") or {}).get(natural_id)
 
 
-def previous(enricher_id: str, item_id: int) -> Previous:
-    """The published build of ``enricher_id``, its inputs map and the item's envelope, read in one
-    transaction, so the map and the build are the ones published together."""
-    from podcast_scraper.db.enrichment_envelopes import episode_envelope
+def published(enricher_id: str) -> Published:
+    """The published build of ``enricher_id``, its inputs map and the items it has an episode
+    output for, read in one transaction, so the map and the build are the ones published
+    together."""
     from podcast_scraper.db.enrichment_rows import inputs_key
-    from podcast_scraper.db.schema import content_items, corpus_meta, enrichment_builds
+    from podcast_scraper.db.schema import (
+        content_items,
+        corpus_meta,
+        enrichment_builds,
+        enrichment_outputs,
+    )
 
-    b = enrichment_builds.c
+    b, o, c = enrichment_builds.c, enrichment_outputs.c, content_items.c
     with _connection() as conn:
-        build_id = conn.execute(
-            select(b.build_id).where(b.enricher_id == enricher_id, b.state == "published")
-        ).scalar_one_or_none()
-        if build_id is None:
-            return Previous(None, None, None)
+        build = conn.execute(
+            select(b.build_id, b.enricher_version).where(
+                b.enricher_id == enricher_id, b.state == "published"
+            )
+        ).first()
+        if build is None:
+            return Published(None)
         stored = conn.execute(
             select(corpus_meta.c.value).where(corpus_meta.c.key == inputs_key(enricher_id))
         ).scalar_one_or_none()
-        envelope = episode_envelope(conn, item_id, enricher_id)
-        natural_id = conn.execute(
-            select(content_items.c.natural_id).where(content_items.c.item_id == item_id)
-        ).scalar_one_or_none()
-    inputs = stored if isinstance(stored, dict) and stored.get("build_id") == build_id else None
-    return Previous(int(build_id), inputs, envelope, natural_id)
+        rows = conn.execute(
+            select(c.item_id, c.natural_id)
+            .join(enrichment_outputs, o.item_id == c.item_id)
+            .where(o.build_id == build.build_id, o.scope == "episode")
+        ).all()
+    inputs = (
+        stored if isinstance(stored, dict) and stored.get("build_id") == build.build_id else None
+    )
+    return Published(
+        int(build.build_id),
+        build.enricher_version,
+        inputs,
+        {int(item_id): natural_id for item_id, natural_id in rows},
+    )
 
 
 def corpus_previous(enricher_id: str) -> Optional[dict[str, Any]]:
