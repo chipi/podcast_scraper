@@ -998,6 +998,11 @@ relayed by database, then confirmed by the operator in this session ("Yes, recor
 this record is open ("Allow now", given to database and confirmed by the operator in the Player
 session: "I approve registration of 063"). 0055's re-gate on the Podcasting 2.0 head covers it.
 
+Operator accepted: 2026-12-07 the MISSED line of section 5 (the code changes from rows 2 and 4,
+and the refusal without the hook, written to the tree before this section was filled, by a
+script the change-gate hook did not see). Given in chat to database's question (cut-over
+condition R55-11), with the R1 acceptance read and the final re-gate since.
+
 ## 10. Before apply / deploy
 
 _TODO_: the run names the index copy's path and the snapshot id it was measured against
