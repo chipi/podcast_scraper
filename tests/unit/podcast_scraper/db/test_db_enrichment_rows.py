@@ -1217,7 +1217,7 @@ def test_the_published_read_is_the_published_builds_map_and_episode_items_only(
         " VALUES (:b, 'episode_note', 'corpus', NULL, '{}'::jsonb)",
         b=build,
     )
-    items = dict(
+    items: dict[str, int] = dict(
         conn.execute(
             text(
                 "SELECT natural_id, item_id FROM corpus.content_items WHERE natural_id LIKE 'ep-%'"
