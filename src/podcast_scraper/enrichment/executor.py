@@ -34,6 +34,7 @@ See ``docs/rfc/RFC-088-enrichment-layer-architecture.md``
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import json
 import logging
 import threading
@@ -46,6 +47,8 @@ from typing import Any
 from podcast_scraper.corpus_delta import (
     build_delta,
     CorpusDelta,
+    derivation_fingerprint_of,
+    episode_derivation_fingerprint,
     fingerprint_bundles,
     FINGERPRINT_SCHEMA_VERSION,
 )
@@ -109,6 +112,7 @@ from podcast_scraper.enrichment.staleness import (
     bundle_input_fingerprint,
     EnrichmentRunStats,
     envelope_is_current,
+    item_input_fingerprint_of,
     load_envelope,
     StalenessDecision,
 )
@@ -210,24 +214,47 @@ class StaleCount:
 
 
 class _StalenessScan:
-    """The reads one run's staleness decisions share: each episode's input fingerprint, taken once
-    for every episode enricher (over rows it rebuilds the item's GI and KG, 21 ms an item on the
-    rehearsal database), and each enricher's published build with its inputs map, read once rather
-    than per item. Decisions run on worker threads, so both are taken under one lock: an item's
-    fingerprint is computed once however many scans ask for it."""
+    """The reads one run shares: each episode's two fingerprints, and each enricher's published
+    build with its inputs map, read once rather than per item.
+
+    Over rows a fingerprint rebuilds the item's GI and KG (43 ms an item on the rehearsal
+    database). The staleness input fingerprint, the stamp on a re-run item's output, and each
+    incremental enricher's delta or cursor all took them again: on rh6 (job 10, 2026-12-07)
+    person_web's and org_web's delta walks, about 409 s each, ran beside the corpus four, three of
+    which hit their 300 s cap. So the documents are built once per item, and both fingerprints
+    taken from them: the stored definitions are unchanged. Threads share it, under one lock."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._fingerprints: dict[int, str | None] = {}
+        self._fingerprints: dict[int, tuple[str, str]] = {}
         self._published: dict[str, Any] = {}
 
+    def _both(self, item_id: int) -> tuple[str, str]:
+        from podcast_scraper.enrichment import rows_inputs
+
+        with self._lock:
+            if item_id not in self._fingerprints:
+                gi, kg = rows_inputs.gi_doc(item_id), rows_inputs.kg_doc(item_id)
+                self._fingerprints[item_id] = (
+                    item_input_fingerprint_of(gi, kg),
+                    derivation_fingerprint_of(gi, kg),
+                )
+            return self._fingerprints[item_id]
+
     def fingerprint(self, bundle: EpisodeArtifactBundle) -> str | None:
+        """:func:`bundle_input_fingerprint`, the staleness input fingerprint."""
         if bundle.item_id is None:
             return bundle_input_fingerprint(bundle)
-        with self._lock:
-            if bundle.item_id not in self._fingerprints:
-                self._fingerprints[bundle.item_id] = bundle_input_fingerprint(bundle)
-            return self._fingerprints[bundle.item_id]
+        return self._both(bundle.item_id)[0]
+
+    def derivation(self, bundle: EpisodeArtifactBundle) -> str:
+        """:func:`episode_derivation_fingerprint`, what a delta and its cursor compare."""
+        if bundle.item_id is None:
+            return episode_derivation_fingerprint(bundle)
+        return self._both(bundle.item_id)[1]
+
+    def derivations(self, bundles: list[EpisodeArtifactBundle]) -> dict[str, str]:
+        return fingerprint_bundles(bundles, fingerprint=self.derivation)
 
     def published(self, enricher_id: str) -> Any:
         from podcast_scraper.enrichment import rows_inputs
@@ -236,6 +263,18 @@ class _StalenessScan:
             if enricher_id not in self._published:
                 self._published[enricher_id] = rows_inputs.published(enricher_id)
             return self._published[enricher_id]
+
+
+#: The run's shared reads, set by :meth:`EnrichmentExecutor.run` and its dry run. A context variable
+#: so the worker threads a run starts (``asyncio.to_thread`` copies the context) see it too.
+_RUN_SCAN: contextvars.ContextVar[_StalenessScan | None] = contextvars.ContextVar(
+    "enrichment_run_scan", default=None
+)
+
+
+def _run_scan() -> _StalenessScan:
+    """The run's shared reads; outside a run, fresh ones, so a direct call reads afresh."""
+    return _RUN_SCAN.get() or _StalenessScan()
 
 
 class EnrichmentExecutor:
@@ -291,6 +330,25 @@ class EnrichmentExecutor:
         (or ``None`` when ``options.corpus_only=True`` / there are no
         episodes).
         """
+        token = _RUN_SCAN.set(_StalenessScan())
+        try:
+            return await self._run(
+                run_id=run_id,
+                parent_run_id=parent_run_id,
+                episode_bundles=episode_bundles,
+                options=options,
+            )
+        finally:
+            _RUN_SCAN.reset(token)
+
+    async def _run(
+        self,
+        *,
+        run_id: str | None,
+        parent_run_id: str | None,
+        episode_bundles: list[EpisodeArtifactBundle] | None,
+        options: ExecutorOptions | None,
+    ) -> EnrichmentRunResult:
         opts = options or ExecutorOptions()
         run_id = run_id or str(uuid.uuid4())
         from podcast_scraper.db.enrichment_rows import take_unreadable
@@ -554,12 +612,24 @@ class EnrichmentExecutor:
         stale; with no usable cursor a run does a full pass, so every bundle is stale). Any other
         corpus or entity enricher is redone whole by every run: ``stale`` is ``None``.
         """
+        token = _RUN_SCAN.set(_StalenessScan())
+        try:
+            return self._staleness(episode_bundles=episode_bundles, options=options)
+        finally:
+            _RUN_SCAN.reset(token)
+
+    def _staleness(
+        self,
+        *,
+        episode_bundles: list[EpisodeArtifactBundle] | None,
+        options: ExecutorOptions | None,
+    ) -> list[StaleCount]:
         opts = options or ExecutorOptions()
         health = HealthRegistry(self._corpus_root)
         health.load()
         active, _unavailable = self._resolve_active(opts, health)
         bundles = episode_bundles or []
-        scan = _StalenessScan()
+        scan = _run_scan()
         out: list[StaleCount] = []
         for enricher in active:
             manifest = enricher.manifest
@@ -658,7 +728,7 @@ class EnrichmentExecutor:
         semaphores: dict[EnricherTier, asyncio.Semaphore] = {
             tier: asyncio.Semaphore(policy_for(tier).concurrency) for tier in EnricherTier
         }
-        scan = _StalenessScan()
+        scan = _run_scan()
 
         async def _run_one_enricher(enricher: Enricher) -> None:
             # Run-wide cost cap check (REPLAN-O7).
@@ -1133,7 +1203,7 @@ class EnrichmentExecutor:
                 fps = (
                     incremental[0].fingerprints
                     if incremental is not None
-                    else await asyncio.to_thread(fingerprint_bundles, all_bundles or [])
+                    else await asyncio.to_thread(_run_scan().derivations, all_bundles or [])
                 )
                 self._write_incremental_cursor(eid, manifest.version, fps)
 
@@ -1227,7 +1297,7 @@ class EnrichmentExecutor:
             # Nothing declared on disk to compare against — always run rather than guess.
             return StalenessDecision(True, "no_declared_output")
 
-        scan = scan or _StalenessScan()
+        scan = scan or _run_scan()
         # GI and KG are the enrichment inputs; the metadata sidecar is not (it changes on every
         # re-run for unrelated reasons, which would make every episode permanently stale).
         fingerprint = scan.fingerprint(bundle)
@@ -1357,7 +1427,7 @@ class EnrichmentExecutor:
         cursor = self._load_incremental_cursor(manifest.id, manifest.version)
         if cursor is None:
             return None
-        fresh = fingerprint_bundles(all_bundles)
+        fresh = _run_scan().derivations(all_bundles)
         delta = build_delta(fresh, cursor, all_bundles)
         if corpus_served_from_rows():
             from podcast_scraper.enrichment import rows_inputs
@@ -1386,7 +1456,7 @@ class EnrichmentExecutor:
         persons). Not ``forced``: that is the enricher's ``refresh``, which re-fetches all."""
         from podcast_scraper.enrichment import rows_inputs
 
-        delta = build_delta(fingerprint_bundles(all_bundles), {}, all_bundles)
+        delta = build_delta(_run_scan().derivations(all_bundles), {}, all_bundles)
         prior = rows_inputs.corpus_previous(enricher_id)
         logger.info(
             "enrichment rows: %s full pass over %d episodes from its published build (%s)",
@@ -1551,7 +1621,7 @@ class EnrichmentExecutor:
             # "this episode's GI/KG are unchanged" from "this enricher is at the same version".
             # Only the first of those justifies skipping; conflating them is what would make a
             # post-repair re-run silently do nothing.
-            fingerprint = bundle_input_fingerprint(bundle)
+            fingerprint = _run_scan().fingerprint(bundle)
             if fingerprint:
                 payload["input_fingerprint"] = fingerprint
         else:
