@@ -27,7 +27,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from podcast_scraper.enrichment.protocol import EpisodeArtifactBundle
 
@@ -107,16 +107,14 @@ def episode_derivation_fingerprint(bundle: EpisodeArtifactBundle, conn: Any = No
     """Content hash of one episode's derivation inputs (gi + kg), mtime-immune. A bundle from
     rows (plan row 24, item 7) hashes the canonical JSON of the documents the rows build, read on
     ``conn`` when given (the seed's transaction)."""
-    h = hashlib.sha256()
-    h.update(f"v{FINGERPRINT_SCHEMA_VERSION}".encode("utf-8"))
     if bundle.item_id is not None:
         from podcast_scraper.enrichment import rows_inputs
 
-        docs = (rows_inputs.gi_doc(bundle.item_id, conn), rows_inputs.kg_doc(bundle.item_id, conn))
-        for doc in docs:
-            h.update(b"\x1e")
-            h.update(rows_inputs.canonical(doc) if doc else _ABSENT)
-        return h.hexdigest()
+        return derivation_fingerprint_of(
+            rows_inputs.gi_doc(bundle.item_id, conn), rows_inputs.kg_doc(bundle.item_id, conn)
+        )
+    h = hashlib.sha256()
+    h.update(f"v{FINGERPRINT_SCHEMA_VERSION}".encode("utf-8"))
     for path in (bundle.gi_path, bundle.kg_path):
         h.update(b"\x1e")
         if path is None:
@@ -179,8 +177,27 @@ def write_fingerprint_manifest(corpus_root: Path, fingerprints: Dict[str, str]) 
         logger.warning("corpus_delta: could not write %s: %s", p, exc)
 
 
-def fingerprint_bundles(bundles: List[EpisodeArtifactBundle], conn: Any = None) -> Dict[str, str]:
-    """Fingerprint every bundle → ``{episode_id: fingerprint}`` (last duplicate wins)."""
+def derivation_fingerprint_of(gi: Any, kg: Any) -> str:
+    """:func:`episode_derivation_fingerprint` of a rows bundle whose documents are already
+    built."""
+    from podcast_scraper.enrichment import rows_inputs
+
+    h = hashlib.sha256()
+    h.update(f"v{FINGERPRINT_SCHEMA_VERSION}".encode("utf-8"))
+    for doc in (gi, kg):
+        h.update(b"\x1e")
+        h.update(rows_inputs.canonical(doc) if doc else _ABSENT)
+    return h.hexdigest()
+
+
+def fingerprint_bundles(
+    bundles: List[EpisodeArtifactBundle],
+    conn: Any = None,
+    fingerprint: Optional[Callable[[EpisodeArtifactBundle], str]] = None,
+) -> Dict[str, str]:
+    """Fingerprint every bundle → ``{episode_id: fingerprint}`` (last duplicate wins), with
+    ``fingerprint`` in place of :func:`episode_derivation_fingerprint` when given (the run's
+    shared fingerprints)."""
     fresh: Dict[str, str] = {}
     for b in bundles:
         if b.episode_id in fresh:
@@ -189,7 +206,9 @@ def fingerprint_bundles(bundles: List[EpisodeArtifactBundle], conn: Any = None) 
                 b.episode_id,
                 b.stem,
             )
-        fresh[b.episode_id] = episode_derivation_fingerprint(b, conn)
+        fresh[b.episode_id] = (
+            fingerprint(b) if fingerprint is not None else episode_derivation_fingerprint(b, conn)
+        )
     return fresh
 
 

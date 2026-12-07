@@ -102,10 +102,18 @@ def item_input_fingerprint(item_id: int, conn: Any = None) -> str:
     in the caller's transaction."""
     from podcast_scraper.enrichment import rows_inputs
 
-    docs = (("gi", rows_inputs.gi_doc(item_id, conn)), ("kg", rows_inputs.kg_doc(item_id, conn)))
+    return item_input_fingerprint_of(
+        rows_inputs.gi_doc(item_id, conn), rows_inputs.kg_doc(item_id, conn)
+    )
+
+
+def item_input_fingerprint_of(gi: Any, kg: Any) -> str:
+    """:func:`item_input_fingerprint` of documents already built."""
+    from podcast_scraper.enrichment import rows_inputs
+
     hasher = hashlib.sha256()
     hasher.update(FINGERPRINT_VERSION.encode("utf-8"))
-    for name, doc in docs:
+    for name, doc in (("gi", gi), ("kg", kg)):
         hasher.update(name.encode("utf-8"))
         hasher.update(rows_inputs.canonical(doc))
     return hasher.hexdigest()

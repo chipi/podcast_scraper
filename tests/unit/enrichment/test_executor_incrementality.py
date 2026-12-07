@@ -473,20 +473,24 @@ class TestNoStalenessScanOnTheLoop:
     ) -> None:
         """Per item, the map read 10 ms and the GI/KG fingerprint 21 ms, and each episode enricher
         took both again for every item."""
-        import podcast_scraper.enrichment.executor as executor_module
         from podcast_scraper.enrichment import rows_inputs
+        from podcast_scraper.enrichment.staleness import item_input_fingerprint_of
 
         bundles = [
             dataclasses.replace(_make_episode(tmp_path, f"{i:04d} - ep"), item_id=i)
             for i in range(1, 4)
         ]
-        recorded = {"input_fingerprint": "fp", "enricher_version": "1.0.0", "schema_version": "1.0"}
+        recorded = {
+            "input_fingerprint": item_input_fingerprint_of({}, {}),
+            "enricher_version": "1.0.0",
+            "schema_version": "1.0",
+        }
         fingerprinted: list[int] = []
         read: list[str] = []
 
-        def fingerprint(bundle):
-            fingerprinted.append(bundle.item_id)
-            return "fp"
+        def gi_doc(item_id, conn=None):
+            fingerprinted.append(item_id)
+            return {}
 
         def published(enricher_id):
             read.append(enricher_id)
@@ -497,7 +501,8 @@ class TestNoStalenessScanOnTheLoop:
                 {b.item_id: f"n{b.item_id}" for b in bundles},
             )
 
-        monkeypatch.setattr(executor_module, "bundle_input_fingerprint", fingerprint)
+        monkeypatch.setattr(rows_inputs, "gi_doc", gi_doc)
+        monkeypatch.setattr(rows_inputs, "kg_doc", lambda item_id, conn=None: {})
         monkeypatch.setattr(rows_inputs, "published", published)
         first, second = _TwoStepEnricher("first"), _TwoStepEnricher("second")
         registry = EnricherRegistry()
@@ -542,3 +547,165 @@ class TestNoStalenessScanOnTheLoop:
 
         asyncio.run(cancel_part_way())
         assert len(decided) < 15, f"the scan went on to item {len(decided)} of 40"
+
+
+class _NamedCorpusIncrementalEnricher(_CorpusIncrementalEnricher):
+    def __init__(self, enricher_id: str) -> None:
+        super().__init__()
+        self._manifest = dataclasses.replace(
+            self._manifest, id=enricher_id, writes=f"{enricher_id}.json"
+        )
+
+
+class TestOneDocumentBuildPerItemARun:
+    """Over rows an item's fingerprints rebuild its GI and KG: the staleness scan's input
+    fingerprint, the stamp on a re-run item's output, and every incremental enricher's delta or
+    cursor took them again. On rh6 (job 10, 2026-12-07) person_web's and org_web's delta walks, two
+    full rebuilds about 409 s each, ran beside the corpus four, three of which hit their 300 s cap.
+    A run builds each item's documents once and takes both fingerprints from them."""
+
+    def _counted_docs(self, monkeypatch: pytest.MonkeyPatch, bundles) -> dict[str, list[int]]:
+        from podcast_scraper.enrichment import rows_inputs
+
+        built: dict[str, list[int]] = {"gi": [], "kg": []}
+
+        def gi_doc(item_id, conn=None):
+            built["gi"].append(item_id)
+            return {"nodes": [{"type": "Insight", "id": f"i{item_id}"}]}
+
+        def kg_doc(item_id, conn=None):
+            built["kg"].append(item_id)
+            return {"nodes": [{"type": "Topic", "id": f"t{item_id}"}]}
+
+        monkeypatch.setattr(rows_inputs, "gi_doc", gi_doc)
+        monkeypatch.setattr(rows_inputs, "kg_doc", kg_doc)
+        monkeypatch.setattr(
+            rows_inputs, "published", lambda enricher_id: rows_inputs.Published(None)
+        )
+        return built
+
+    def test_a_run_builds_each_items_documents_once(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        bundles = [
+            dataclasses.replace(_make_episode(tmp_path, f"{i:04d} - ep"), item_id=i)
+            for i in range(1, 4)
+        ]
+        built = self._counted_docs(monkeypatch, bundles)
+        episode = _CountingEnricher()
+        first, second = (_NamedCorpusIncrementalEnricher(n) for n in ("inc_a", "inc_b"))
+        registry = EnricherRegistry()
+        for enricher in (episode, first, second):
+            registry.register(enricher)
+        executor = EnrichmentExecutor(
+            corpus_root=tmp_path,
+            registry=registry,
+            enricher_set=EnricherSet(enabled_enrichers=["counter", "inc_a", "inc_b"]),
+        )
+        _run(executor, bundles)
+        assert len(episode.calls) == 3 and first.full_calls == second.full_calls == 1
+        _run(executor, bundles)
+        assert len(first.incremental_deltas) == len(second.incremental_deltas) == 1
+        assert sorted(built["gi"]) == sorted(built["kg"]) == [1, 1, 2, 2, 3, 3], f"{built}"
+
+    def test_a_dry_run_builds_each_items_documents_once(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        bundles = [
+            dataclasses.replace(_make_episode(tmp_path, f"{i:04d} - ep"), item_id=i)
+            for i in range(1, 4)
+        ]
+        built = self._counted_docs(monkeypatch, bundles)
+        episode = _CountingEnricher()
+        first, second = (_NamedCorpusIncrementalEnricher(n) for n in ("inc_a", "inc_b"))
+        registry = EnricherRegistry()
+        for enricher in (episode, first, second):
+            registry.register(enricher)
+        executor = EnrichmentExecutor(
+            corpus_root=tmp_path,
+            registry=registry,
+            enricher_set=EnricherSet(enabled_enrichers=["counter", "inc_a", "inc_b"]),
+        )
+        _run(executor, bundles)
+        built["gi"].clear()
+        built["kg"].clear()
+        executor.staleness(episode_bundles=bundles)
+        assert sorted(built["gi"]) == sorted(built["kg"]) == [1, 2, 3], f"{built}"
+
+    def test_the_shared_fingerprints_are_the_stored_definitions(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """No delta cursor or inputs map is invalidated: over the app-validation corpus's 55 GI
+        and KG documents, the run's shared fingerprints digest to what main (df6d1b23e)'s
+        ``item_input_fingerprint`` and ``episode_derivation_fingerprint`` gave for them."""
+        import hashlib
+
+        from podcast_scraper.enrichment import rows_inputs
+        from podcast_scraper.enrichment.executor import _StalenessScan
+
+        root = Path(__file__).parents[2] / "fixtures" / "app-validation-corpus" / "v3"
+        docs = {}
+        for i, gi_path in enumerate(sorted(root.rglob("*.gi.json")), start=1):
+            kg_path = gi_path.with_name(gi_path.name[: -len(".gi.json")] + ".kg.json")
+            kg = json.loads(kg_path.read_text(encoding="utf-8")) if kg_path.is_file() else {}
+            gi = json.loads(gi_path.read_text(encoding="utf-8"))
+            docs[i] = (gi_path.relative_to(root).as_posix(), gi, kg)
+        monkeypatch.setattr(rows_inputs, "gi_doc", lambda item_id, conn=None: docs[item_id][1])
+        monkeypatch.setattr(rows_inputs, "kg_doc", lambda item_id, conn=None: docs[item_id][2])
+        scan = _StalenessScan()
+        inputs, derivations = {}, {}
+        for i, (name, _gi, _kg) in docs.items():
+            bundle = EpisodeArtifactBundle(
+                metadata_path=Path(name),
+                gi_path=None,
+                kg_path=None,
+                bridge_path=None,
+                episode_id=name,
+                stem=name,
+                item_id=i,
+            )
+            inputs[name] = scan.fingerprint(bundle)
+            derivations[name] = scan.derivation(bundle)
+
+        def digest(values: dict) -> str:
+            return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+
+        assert len(docs) == 55
+        assert digest(inputs) == "135f3f19638e5e2c79b21e1000e5dec72394e92e50fd173e3381617d27133398"
+        assert (
+            digest(derivations)
+            == "5456343f964faf1f208e8ee224d3cb5cb3782362b280203a101828e054533587"
+        )
+
+    def test_a_re_run_item_is_stamped_with_the_fingerprint_its_decision_read(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The stamp is ``item_input_fingerprint`` of the documents the staleness decision read,
+        taken from the run's scan. The GI here changes after the first build, as a concurrent
+        rewrite would: a stamp read afresh would record the new input as consumed although the
+        run derived from the old one, and the next run would skip the item."""
+        from podcast_scraper.enrichment import rows_inputs
+        from podcast_scraper.enrichment.staleness import item_input_fingerprint_of
+
+        bundle = dataclasses.replace(_make_episode(tmp_path, "0001 - ep"), item_id=1)
+        builds: list[int] = []
+
+        def gi_doc(item_id, conn=None):
+            builds.append(item_id)
+            return {"nodes": [{"type": "Insight", "id": f"v{len(builds)}"}]}
+
+        monkeypatch.setattr(rows_inputs, "gi_doc", gi_doc)
+        monkeypatch.setattr(rows_inputs, "kg_doc", lambda item_id, conn=None: {})
+        monkeypatch.setattr(
+            rows_inputs, "published", lambda enricher_id: rows_inputs.Published(None)
+        )
+        enricher = _CountingEnricher()
+        _run(_executor(tmp_path, enricher), [bundle])
+        assert enricher.calls == [bundle.stem], "no previous output: the item re-runs"
+
+        stamped = json.loads(
+            episode_enrichment_path(bundle, "counter.json").read_text(encoding="utf-8")
+        )["input_fingerprint"]
+        decided = item_input_fingerprint_of({"nodes": [{"type": "Insight", "id": "v1"}]}, {})
+        assert stamped == decided
+        assert stamped != item_input_fingerprint_of(gi_doc(1), {})
