@@ -1,9 +1,9 @@
 -- The stack's roles, schemas and grants: a copy of the infra repository's infra/postgres/roles.sql
 -- on its feat/corpus-database-release branch at 5904e28 (the E06 roles), with infra #148's
--- plan_cache_mode lines, so the stack runs as prod will: the api as player_rw with corpus_ro and pipeline_rw, `db upgrade` as migrator. One
--- difference, marked "stack:": the database is named podcast. docker-compose.stack.yml runs it
--- twice, before `db upgrade` (db-roles) and after it (db-grants), as prod runs roles.sql and then
--- each plane's db-grants step.
+-- plan_cache_mode lines, so the stack runs as prod will: the api as player_rw with corpus_ro and
+-- pipeline_rw, `db upgrade` as migrator. One difference, marked "stack:": the database is named
+-- podcast. docker-compose.stack.yml runs it twice, before `db upgrade` (db-roles) and after it
+-- (db-grants), as prod runs roles.sql and then each plane's db-grants step.
 -- Roles and schemas of the prod app database (Common CADR-001 decision 2; plan E03).
 -- Run by the `roles` one-shot on every deploy, as the superuser, with the passwords as psql
 -- variables. Idempotent: creates what is missing, resets every password, re-applies every grant.
