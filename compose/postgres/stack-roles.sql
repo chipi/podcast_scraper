@@ -1,6 +1,6 @@
 -- The stack's roles, schemas and grants: a copy of the infra repository's infra/postgres/roles.sql
--- on its feat/corpus-database-release branch at 5904e28 (the E06 roles), so the stack runs as prod
--- will: the api as player_rw with corpus_ro and pipeline_rw, `db upgrade` as migrator. One
+-- on its feat/corpus-database-release branch at 5904e28 (the E06 roles), with infra #148's
+-- plan_cache_mode lines, so the stack runs as prod will: the api as player_rw with corpus_ro and pipeline_rw, `db upgrade` as migrator. One
 -- difference, marked "stack:": the database is named podcast. docker-compose.stack.yml runs it
 -- twice, before `db upgrade` (db-roles) and after it (db-grants), as prod runs roles.sql and then
 -- each plane's db-grants step.
@@ -50,6 +50,19 @@ ALTER ROLE player_rw   SET idle_in_transaction_session_timeout = '60s';
 ALTER ROLE operator_rw SET idle_in_transaction_session_timeout = '60s';
 ALTER ROLE corpus_ro   SET idle_in_transaction_session_timeout = '60s';
 ALTER ROLE pipeline_rw SET idle_in_transaction_session_timeout = '60s';
+
+-- Custom plans only, for the app roles (database, 2026-12-07, a cut-over blocker found on rh6
+-- release 91c3df1). psycopg prepares a statement server-side at its 6th execution on a connection,
+-- and Postgres moves a prepared statement to its generic plan 5 executions later. For public's
+-- parameterized UNION in intents.clusters_of_kind the generic plan took 7.5 s against 0.2 s custom,
+-- past corpus_ro's 5 s, so every long-lived pooled connection (the board-summarizer, a warmer)
+-- timed out on it for good after its 10th call. force_custom_plan re-plans each execution: 16 calls
+-- on one connection, 0 over 2 s. Its cost is planning every statement, not measured on prod's load.
+-- migrator and monitor keep the server default.
+ALTER ROLE corpus_ro   SET plan_cache_mode = force_custom_plan;
+ALTER ROLE player_rw   SET plan_cache_mode = force_custom_plan;
+ALTER ROLE operator_rw SET plan_cache_mode = force_custom_plan;
+ALTER ROLE pipeline_rw SET plan_cache_mode = force_custom_plan;
 
 -- Connections per role (CRFC-005 §7), so a pool misconfigured in one process cannot take the
 -- others' slots. They sum to 56 of max_connections 60: 3 are the superuser's reserved slots and
