@@ -15,8 +15,10 @@ machinery instead of the work.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -402,3 +404,141 @@ class TestNoCorpusWalkOnTheLoop:
 
 async def _noop() -> None:
     return None
+
+
+class _TwoStepEnricher(_CountingEnricher):
+    """An episode enricher whose run awaits twice, as a sync body behind ``to_thread`` and its
+    write do: each step needs the loop back before the next."""
+
+    def __init__(self, enricher_id: str) -> None:
+        super().__init__()
+        self._manifest = EnricherManifest(
+            id=enricher_id,
+            version="1.0.0",
+            scope=EnricherScope.EPISODE,
+            tier=EnricherTier.DETERMINISTIC,
+            reads=[],
+            writes=f"{enricher_id}.json",
+            description="awaits two short steps",
+        )
+
+    async def enrich(self, *, bundle, corpus_root, all_bundles, config, ctx) -> EnricherResult:
+        await asyncio.to_thread(time.sleep, 0.01)
+        await asyncio.to_thread(time.sleep, 0.01)
+        return await super().enrich(
+            bundle=bundle, corpus_root=corpus_root, all_bundles=all_bundles, config=config, ctx=ctx
+        )
+
+
+class TestNoStalenessScanOnTheLoop:
+    """rh6 run 9ce83fef (2026-12-07, over rows): each episode enricher's staleness decision reads
+    the item's previous output, the build's inputs map and the item's GI and KG from the database,
+    about 32 ms an item on the rehearsal database, and the run took it on the loop thread for all
+    3,611 bundles. insight_density's one stale item timed out at its 5 s cap after 40.8 s, held
+    behind insight_sentiment's scan; insight_sentiment's then after 88.9 s behind
+    insight_density's. A decision runs on a worker thread, so a co-running enricher's run returns
+    within its cap."""
+
+    def test_a_slow_scan_does_not_time_out_a_co_running_enrichers_run(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from podcast_scraper.enrichment.staleness import StalenessDecision
+
+        bundles = [_make_episode(tmp_path, f"{i:04d} - ep") for i in range(40)]
+        quick, scanner = _TwoStepEnricher("quick"), _TwoStepEnricher("scanner")
+
+        def staleness_for(self, enricher, bundle, opts, scan=None):
+            if enricher.manifest.id == "quick":
+                return StalenessDecision(bundle is bundles[0], "first only")
+            time.sleep(0.05)  # 40 items: 2 s, against quick's 1 s cap
+            return StalenessDecision(False, "inputs_unchanged")
+
+        monkeypatch.setattr(EnrichmentExecutor, "_staleness_for", staleness_for)
+        registry = EnricherRegistry()
+        registry.register(quick)
+        registry.register(scanner)
+        executor = EnrichmentExecutor(
+            corpus_root=tmp_path,
+            registry=registry,
+            enricher_set=EnricherSet(
+                enabled_enrichers=["quick", "scanner"],
+                per_enricher_config={"quick": {"expected_duration_s": 1}},
+            ),
+        )
+        summary = _run(executor, bundles)
+        assert quick.calls == [bundles[0].stem], summary
+
+    def test_a_run_over_rows_reads_each_fingerprint_and_each_published_build_once(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Per item, the map read 10 ms and the GI/KG fingerprint 21 ms, and each episode enricher
+        took both again for every item."""
+        import podcast_scraper.enrichment.executor as executor_module
+        from podcast_scraper.enrichment import rows_inputs
+
+        bundles = [
+            dataclasses.replace(_make_episode(tmp_path, f"{i:04d} - ep"), item_id=i)
+            for i in range(1, 4)
+        ]
+        recorded = {"input_fingerprint": "fp", "enricher_version": "1.0.0", "schema_version": "1.0"}
+        fingerprinted: list[int] = []
+        read: list[str] = []
+
+        def fingerprint(bundle):
+            fingerprinted.append(bundle.item_id)
+            return "fp"
+
+        def published(enricher_id):
+            read.append(enricher_id)
+            return rows_inputs.Published(
+                7,
+                "1.0.0",
+                {"build_id": 7, "fingerprints": {f"n{b.item_id}": recorded for b in bundles}},
+                {b.item_id: f"n{b.item_id}" for b in bundles},
+            )
+
+        monkeypatch.setattr(executor_module, "bundle_input_fingerprint", fingerprint)
+        monkeypatch.setattr(rows_inputs, "published", published)
+        first, second = _TwoStepEnricher("first"), _TwoStepEnricher("second")
+        registry = EnricherRegistry()
+        registry.register(first)
+        registry.register(second)
+        executor = EnrichmentExecutor(
+            corpus_root=tmp_path,
+            registry=registry,
+            enricher_set=EnricherSet(enabled_enrichers=["first", "second"]),
+        )
+        _run(executor, bundles)
+        assert first.calls == second.calls == [], "every item is current"
+        assert sorted(fingerprinted) == [1, 2, 3]
+        assert sorted(read) == ["first", "second"]
+
+    def test_a_cancelled_run_stops_its_scan_thread(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A cancelled task (Ctrl-C) never sets the run's cancel event, so the scan thread went on
+        to the last item, about 76 s over rows, before ``asyncio.run`` could return."""
+        from podcast_scraper.enrichment.staleness import StalenessDecision
+
+        bundles = [_make_episode(tmp_path, f"{i:04d} - ep") for i in range(40)]
+        decided: list[str] = []
+
+        def staleness_for(self, enricher, bundle, opts, scan=None):
+            time.sleep(0.05)
+            decided.append(bundle.stem)
+            return StalenessDecision(False, "inputs_unchanged")
+
+        monkeypatch.setattr(EnrichmentExecutor, "_staleness_for", staleness_for)
+        executor = _executor(tmp_path, _TwoStepEnricher("counter"))
+
+        async def cancel_part_way() -> None:
+            task = asyncio.ensure_future(
+                executor.run(episode_bundles=bundles, options=ExecutorOptions())
+            )
+            await asyncio.sleep(0.3)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+
+        asyncio.run(cancel_part_way())
+        assert len(decided) < 15, f"the scan went on to item {len(decided)} of 40"

@@ -36,6 +36,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import threading
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -206,6 +207,35 @@ class StaleCount:
     items: int
     reasons: dict[str, int] = field(default_factory=dict)
     stale_items: list[str] = field(default_factory=list)
+
+
+class _StalenessScan:
+    """The reads one run's staleness decisions share: each episode's input fingerprint, taken once
+    for every episode enricher (over rows it rebuilds the item's GI and KG, 21 ms an item on the
+    rehearsal database), and each enricher's published build with its inputs map, read once rather
+    than per item. Decisions run on worker threads, so both are taken under one lock: an item's
+    fingerprint is computed once however many scans ask for it."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._fingerprints: dict[int, str | None] = {}
+        self._published: dict[str, Any] = {}
+
+    def fingerprint(self, bundle: EpisodeArtifactBundle) -> str | None:
+        if bundle.item_id is None:
+            return bundle_input_fingerprint(bundle)
+        with self._lock:
+            if bundle.item_id not in self._fingerprints:
+                self._fingerprints[bundle.item_id] = bundle_input_fingerprint(bundle)
+            return self._fingerprints[bundle.item_id]
+
+    def published(self, enricher_id: str) -> Any:
+        from podcast_scraper.enrichment import rows_inputs
+
+        with self._lock:
+            if enricher_id not in self._published:
+                self._published[enricher_id] = rows_inputs.published(enricher_id)
+            return self._published[enricher_id]
 
 
 class EnrichmentExecutor:
@@ -389,6 +419,10 @@ class EnrichmentExecutor:
 
         except asyncio.CancelledError:
             run_status = STATUS_CANCELLED
+            # A cancelled task (Ctrl-C) reaches here without the event: set it, so a staleness
+            # scan or sync body still running on a worker thread stops at its next check instead
+            # of holding asyncio.run's exit until it finishes.
+            cancel_event.set()
             raise
         except Exception as exc:  # pragma: no cover — defensive safety net
             logger.exception("enrichment executor crashed; marking run failed (%s)", exc)
@@ -525,6 +559,7 @@ class EnrichmentExecutor:
         health.load()
         active, _unavailable = self._resolve_active(opts, health)
         bundles = episode_bundles or []
+        scan = _StalenessScan()
         out: list[StaleCount] = []
         for enricher in active:
             manifest = enricher.manifest
@@ -532,8 +567,9 @@ class EnrichmentExecutor:
                 if opts.corpus_only or not bundles:
                     continue
                 count = StaleCount(manifest.id, manifest.scope.value, 0, len(bundles))
-                for bundle in bundles:
-                    decision = self._staleness_for(enricher, bundle, opts)
+                for bundle, decision in zip(
+                    bundles, self._decide_all(enricher, bundles, opts, scan)
+                ):
                     if decision.should_run:
                         count.stale = (count.stale or 0) + 1
                         count.reasons[decision.reason] = count.reasons.get(decision.reason, 0) + 1
@@ -622,6 +658,7 @@ class EnrichmentExecutor:
         semaphores: dict[EnricherTier, asyncio.Semaphore] = {
             tier: asyncio.Semaphore(policy_for(tier).concurrency) for tier in EnricherTier
         }
+        scan = _StalenessScan()
 
         async def _run_one_enricher(enricher: Enricher) -> None:
             # Run-wide cost cap check (REPLAN-O7).
@@ -649,15 +686,20 @@ class EnrichmentExecutor:
                 # Episode-scope: run once per bundle. Corpus-scope: run once.
                 if enricher.manifest.scope is EnricherScope.EPISODE:
                     assert bundles is not None
-                    for bundle in bundles:
+                    # Incrementality (#1649). Episode-scope work on an UNCHANGED episode
+                    # cannot produce different output at the same enricher version, so it
+                    # is pure waste — a 16-episode ingest was triggering a full-corpus
+                    # pass. Corpus-scope enrichers are deliberately NOT gated here: they
+                    # aggregate across everything and are correct to redo wholesale.
+                    # The decisions on a worker thread: on the loop, a co-running enricher's
+                    # run could not return until a scan of every episode was done, and timed
+                    # out behind it (rh6 run 9ce83fef, 2026-12-07).
+                    decisions = await asyncio.to_thread(
+                        self._decide_all, enricher, bundles, cost_opts, scan, cancel_event
+                    )
+                    for bundle, decision in zip(bundles, decisions):
                         if cancel_event.is_set():
                             return
-                        # Incrementality (#1649). Episode-scope work on an UNCHANGED episode
-                        # cannot produce different output at the same enricher version, so it
-                        # is pure waste — a 16-episode ingest was triggering a full-corpus
-                        # pass. Corpus-scope enrichers are deliberately NOT gated here: they
-                        # aggregate across everything and are correct to redo wholesale.
-                        decision = self._staleness_for(enricher, bundle, cost_opts)
                         if run_stats is not None:
                             run_stats.record(decision)
                         if not decision.should_run:
@@ -1146,17 +1188,36 @@ class EnrichmentExecutor:
 
     # ------------------------------------------------------------------ helpers
 
+    def _decide_all(
+        self,
+        enricher: Enricher,
+        bundles: list[EpisodeArtifactBundle],
+        opts: ExecutorOptions,
+        scan: _StalenessScan,
+        cancel_event: asyncio.Event | None = None,
+    ) -> list[StalenessDecision]:
+        """:meth:`_staleness_for` of each bundle, in order, sharing ``scan``; fewer when
+        ``cancel_event`` is set part way."""
+        decisions: list[StalenessDecision] = []
+        for bundle in bundles:
+            if cancel_event is not None and cancel_event.is_set():
+                break
+            decisions.append(self._staleness_for(enricher, bundle, opts, scan))
+        return decisions
+
     def _staleness_for(
         self,
         enricher: Enricher,
         bundle: EpisodeArtifactBundle,
         opts: ExecutorOptions,
+        scan: _StalenessScan | None = None,
     ) -> StalenessDecision:
         """Should this enricher run for this episode? (#1649)
 
         ``--force`` short-circuits with its own reason so the run stats can distinguish "we
         re-ran everything on purpose" from "the staleness key thought everything had changed",
-        which look identical in a plain episode count.
+        which look identical in a plain episode count. ``scan`` holds the reads a whole scan
+        shares; without one the decision reads afresh.
         """
         if opts.force:
             return StalenessDecision(True, "forced")
@@ -1166,9 +1227,10 @@ class EnrichmentExecutor:
             # Nothing declared on disk to compare against — always run rather than guess.
             return StalenessDecision(True, "no_declared_output")
 
+        scan = scan or _StalenessScan()
         # GI and KG are the enrichment inputs; the metadata sidecar is not (it changes on every
         # re-run for unrelated reasons, which would make every episode permanently stale).
-        fingerprint = bundle_input_fingerprint(bundle)
+        fingerprint = scan.fingerprint(bundle)
         if bundle.item_id is None:
             return envelope_is_current(
                 load_envelope(episode_enrichment_path(bundle, writes)),
@@ -1176,7 +1238,7 @@ class EnrichmentExecutor:
                 enricher_version=enricher.manifest.version,
                 schema_version=opts.enricher_schema_version,
             )
-        return self._staleness_over_rows(enricher, bundle, fingerprint, opts)
+        return self._staleness_over_rows(enricher, bundle, fingerprint, opts, scan)
 
     def _staleness_over_rows(
         self,
@@ -1184,24 +1246,24 @@ class EnrichmentExecutor:
         bundle: EpisodeArtifactBundle,
         fingerprint: str | None,
         opts: ExecutorOptions,
+        scan: _StalenessScan,
     ) -> StalenessDecision:
         """The previous output is the published build's (plan row 24, item 7), and its input
         fingerprint is the one recorded beside that build for the item, never one recorded for
         another build. A skipped episode keeps its output: the publish takes it from that build.
         """
-        from podcast_scraper.enrichment import rows_inputs
-
         assert bundle.item_id is not None
-        prev = rows_inputs.previous(enricher.manifest.id, bundle.item_id)
-        if prev.build_id is None or prev.envelope is None:
+        published = scan.published(enricher.manifest.id)
+        envelope = published.envelope(bundle.item_id)
+        if published.build_id is None or envelope is None:
             return StalenessDecision(True, "no_previous_output", fingerprint)
-        if prev.inputs is None:
+        if published.inputs is None:
             return StalenessDecision(True, "inputs_not_for_published_build", fingerprint)
-        recorded = (prev.inputs.get("fingerprints") or {}).get(prev.natural_id)
+        recorded = published.recorded(bundle.item_id)
         if not isinstance(recorded, dict):
             return StalenessDecision(True, "no_recorded_fingerprint", fingerprint)
         return envelope_is_current(
-            {**prev.envelope, **recorded},
+            {**envelope, **recorded},
             fingerprint=fingerprint,
             enricher_version=enricher.manifest.version,
             schema_version=opts.enricher_schema_version,

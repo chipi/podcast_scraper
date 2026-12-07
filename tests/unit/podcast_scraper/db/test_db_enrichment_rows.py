@@ -1179,3 +1179,73 @@ def test_a_reseed_after_the_kg_rows_change_keeps_the_old_map_unless_it_replaces_
         assert seeded == enrichment_rows.InputsSeeded({}, {})
         assert stored["fingerprints"]["ep-1"]["input_fingerprint"] == before
         assert _decide(executor, note, bundle) == (True, "inputs_changed")
+
+
+def test_the_published_read_is_the_published_builds_map_and_episode_items_only(
+    over_rows: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``rows_inputs.published``, the one read a staleness scan makes per enricher: the published
+    build's version, its inputs map and the items it has an episode output for. A retired build's
+    outputs, a corpus-scope output and an item with no output are not in it."""
+    from podcast_scraper.enrichment import rows_inputs
+
+    _corpus(tmp_path)
+    for stem, episode_id in (("0002 - Two", "ep-2"), ("0003 - Three", "ep-3")):
+        _write_episode(
+            tmp_path,
+            _RUN,
+            stem,
+            _episode(episode_id=episode_id, guid=f"guid-{episode_id[-1]}"),
+            "Hi.\n",
+        )
+    _imported(url, tmp_path)
+    both = _run((_OUT, _note(7, "fp-7")), (_OUT_2, _note_2(8, "fp-8")))
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note", run=both) == "published"
+    build = _published_build(conn, "episode_note")
+    # A retired build with an output for ep-3, and a corpus-scope output beside the episode ones.
+    _write(
+        url,
+        "WITH b AS (INSERT INTO corpus.enrichment_builds (enricher_id, enricher_version, state)"
+        " VALUES ('episode_note', '0.9.0', 'retired') RETURNING build_id)"
+        " INSERT INTO corpus.enrichment_outputs (build_id, enricher_id, scope, item_id, output)"
+        " SELECT b.build_id, 'episode_note', 'episode', c.item_id, '{}'::jsonb"
+        " FROM b, corpus.content_items c WHERE c.natural_id = 'ep-3'",
+    )
+    _write(
+        url,
+        "INSERT INTO corpus.enrichment_outputs (build_id, enricher_id, scope, item_id, output)"
+        " VALUES (:b, 'episode_note', 'corpus', NULL, '{}'::jsonb)",
+        b=build,
+    )
+    items: dict[str, int] = dict(
+        conn.execute(
+            text(
+                "SELECT natural_id, item_id FROM corpus.content_items WHERE natural_id LIKE 'ep-%'"
+            )
+        ).all()
+    )
+
+    found = rows_inputs.published("episode_note")
+    assert (found.build_id, found.enricher_version) == (build, "1.0.0")
+    assert found.inputs == {
+        "build_id": build,
+        "fingerprints": {
+            "ep-1": {**_ENTRY, "input_fingerprint": "fp-7"},
+            "ep-2": {**_ENTRY, "input_fingerprint": "fp-8"},
+        },
+    }
+    assert found.with_output == {items["ep-1"]: "ep-1", items["ep-2"]: "ep-2"}
+    assert found.envelope(items["ep-3"]) is None
+    assert found.recorded(items["ep-2"]) == {**_ENTRY, "input_fingerprint": "fp-8"}
+
+    # A map that names another build is no map for the published one.
+    _write(
+        url,
+        "UPDATE corpus.corpus_meta SET value = jsonb_set(value, '{build_id}', '0') WHERE key = :k",
+        k=_INPUTS,
+    )
+    assert rows_inputs.published("episode_note").inputs is None
+    _write(
+        url, "UPDATE corpus.enrichment_builds SET state = 'retired' WHERE build_id = :b", b=build
+    )
+    assert rows_inputs.published("episode_note") == rows_inputs.Published(None)
