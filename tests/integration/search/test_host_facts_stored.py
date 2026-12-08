@@ -9,6 +9,7 @@ did before."""
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any, Iterator, List
 
@@ -54,19 +55,24 @@ def _stored(engine: Engine) -> Any:
 
 
 def _read_counted(root: Path) -> tuple[scoped_graph.HostFacts, List[str]]:
-    """A cold read of the host facts and every statement it executed."""
+    """A cold read of the host facts and every statement it executed on this thread. The inputs
+    are built current first, so no stale-ok rebuild of them runs on another thread meanwhile (a
+    store moved the revision: the gates run caught the topic spellings' rebuild)."""
     from tests._corpus_rows import corpus_rows_settled
 
     statements: List[str] = []
+    reader = threading.get_ident()
 
     def count(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
-        statements.append(statement)
+        if threading.get_ident() == reader:
+            statements.append(statement)
 
     perf_cache.clear(scoped_graph._FACTS_NS)
-    with corpus_rows_settled():
+    with corpus_rows_settled(), perf_cache.fresh():
         catalog_cache.catalog_token()
         scoped_graph._scope_inputs(root)
         catalog_cache.cached_catalog(root)
+    with corpus_rows_settled():
         event.listen(Engine, "before_cursor_execute", count)
         try:
             facts = scoped_graph.host_facts(root)
@@ -81,7 +87,9 @@ def _whole_corpus_reads(statements: List[str]) -> List[str]:
     return [s for s in statements if "insight_support" in s or "item_nodes" in s]
 
 
-def test_with_no_row_a_read_builds_the_facts_over_rows_as_before(rows: Path, writer: Engine) -> None:  # noqa: F811
+def test_with_no_row_a_read_builds_the_facts_over_rows_as_before(
+    rows: Path, writer: Engine  # noqa: F811
+) -> None:
     facts, statements = _read_counted(rows)
 
     assert _whole_corpus_reads(statements)
@@ -126,7 +134,9 @@ def test_a_read_with_the_row_stored_issues_no_whole_corpus_statement(
     assert facts == built
 
 
-def test_an_older_row_is_used_and_nothing_is_built(rows: Path, writer: Engine) -> None:  # noqa: F811
+def test_an_older_row_is_used_and_nothing_is_built(
+    rows: Path, writer: Engine  # noqa: F811
+) -> None:
     """The row a read finds is used whatever corpus it was built from: here one naming a person
     no build would, with the corpus revision moved since."""
     from tests._corpus_rows import corpus_rows_settled
@@ -154,7 +164,9 @@ def test_an_older_row_is_used_and_nothing_is_built(rows: Path, writer: Engine) -
     assert dict(facts.roles) == {"person:only-in-the-row": "host"}
 
 
-def test_a_store_of_unchanged_facts_moves_no_revision(rows: Path, writer: Engine) -> None:  # noqa: F811
+def test_a_store_of_unchanged_facts_moves_no_revision(
+    rows: Path, writer: Engine  # noqa: F811
+) -> None:
     from podcast_scraper.db.schema import corpus_revision
     from tests._corpus_rows import corpus_rows_settled
 

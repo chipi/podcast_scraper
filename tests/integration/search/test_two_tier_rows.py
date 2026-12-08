@@ -979,9 +979,7 @@ def test_a_full_build_stores_the_host_facts_and_a_limited_one_leaves_them(
     def stored() -> Any:
         with engine.connect() as c:
             return c.execute(
-                select(corpus_meta.c.value).where(
-                    corpus_meta.c.key == scoped_graph.HOST_FACTS_KEY
-                )
+                select(corpus_meta.c.value).where(corpus_meta.c.key == scoped_graph.HOST_FACTS_KEY)
             ).scalar_one_or_none()
 
     _build(engine, root, lance, _Embed(), limit_episodes=1)
