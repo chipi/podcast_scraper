@@ -524,7 +524,12 @@ rebase onto b462dc848.
 
 ## 9. Operator review
 
-_TODO_
+**Accepted for the cut-over (operator, 2026-12-08, R63-3),** on the verdict GO WITH CONDITIONS
+above, with condition 2 met (the landing test green on outcome 21676252, the b1 re-measure at
+public #2750) and with its not-covered item named: `upgrade feed-snapshot` has not made a copy
+that the migration then ran on real feeds; only the scenario tests run that shape. On prod it
+runs once, on prod's own snapshot; if the copy or the apply stops, the cut-over stops at that step
+and asks (runbook step 7).
 
 ## 10. Before apply
 
