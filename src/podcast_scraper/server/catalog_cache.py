@@ -32,7 +32,7 @@ from __future__ import annotations
 import threading
 import time
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 from sqlalchemy import func, select
 
@@ -54,15 +54,21 @@ def _read_token() -> float:
     """The catalog's cache token: it changes whenever an item row is written or a row migration
     runs."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return token_of(conn)
+
+
+def token_of(conn: Any) -> float:
+    """:func:`_read_token` on ``conn``: a writer stamps what it built with the token it read."""
     from podcast_scraper.db.schema import content_items, corpus_revision
 
     revision = select(corpus_revision.c.revision).where(corpus_revision.c.id == 1)
-    with read_connection(corpus_ro_engine()) as conn:
-        count, newest, rev = conn.execute(
-            select(
-                func.count(), func.max(content_items.c.updated_at), revision.scalar_subquery()
-            ).select_from(content_items)
-        ).one()
+    count, newest, rev = conn.execute(
+        select(
+            func.count(), func.max(content_items.c.updated_at), revision.scalar_subquery()
+        ).select_from(content_items)
+    ).one()
     return float(hash((count, newest, rev)) & _TOKEN_BITS)
 
 

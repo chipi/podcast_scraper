@@ -1,0 +1,169 @@
+"""Host facts stored at publish time are what a read uses (database, 2026-12-08, fix (a)).
+
+On podcast_test_rehearsal_final the background rebuild of the host facts ran
+``shown_quote_speakers`` over the whole corpus for 1.1-3.3 s under corpus_ro's 5 s cap. The full
+rows index build stores the facts in ``corpus_meta`` (:func:`scoped_graph.store_host_facts`),
+stamped with the published identity build and the catalog token they were built from. A read with
+that row uses it, however old, and builds nothing over rows; with no row a read builds them as it
+did before."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Iterator, List
+
+import pytest
+from sqlalchemy import create_engine, delete, event, func, insert, select
+from sqlalchemy.engine import Engine
+
+from podcast_scraper import perf_cache
+from podcast_scraper.db.schema import corpus_meta, identity_builds
+from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.search import scoped_graph
+from podcast_scraper.server import catalog_cache
+from podcast_scraper.upgrade.rows import bump_corpus_revision
+from tests._database import worker_database_url
+from tests.integration.search.test_scoped_graph_rows import rows  # noqa: F401
+
+pytestmark = [pytest.mark.integration]
+
+
+@pytest.fixture
+def writer(rows: Path) -> Iterator[Engine]:  # noqa: F811
+    url = worker_database_url()
+    if url is None:
+        pytest.skip("set PODCAST_TEST_DATABASE_URL (make test-db-up)")
+    engine = create_engine(normalize_url(url))
+    _forget(engine)
+    yield engine
+    _forget(engine)
+    engine.dispose()
+
+
+def _forget(engine: Engine) -> None:
+    with engine.begin() as conn:
+        conn.execute(delete(corpus_meta).where(corpus_meta.c.key == scoped_graph.HOST_FACTS_KEY))
+    perf_cache.clear(scoped_graph._FACTS_NS)
+
+
+def _stored(engine: Engine) -> Any:
+    with engine.connect() as conn:
+        return conn.execute(
+            select(corpus_meta.c.value).where(corpus_meta.c.key == scoped_graph.HOST_FACTS_KEY)
+        ).scalar_one_or_none()
+
+
+def _read_counted(root: Path) -> tuple[scoped_graph.HostFacts, List[str]]:
+    """A cold read of the host facts and every statement it executed."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    statements: List[str] = []
+
+    def count(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        statements.append(statement)
+
+    perf_cache.clear(scoped_graph._FACTS_NS)
+    with corpus_rows_settled():
+        catalog_cache.catalog_token()
+        scoped_graph._scope_inputs(root)
+        catalog_cache.cached_catalog(root)
+        event.listen(Engine, "before_cursor_execute", count)
+        try:
+            facts = scoped_graph.host_facts(root)
+        finally:
+            event.remove(Engine, "before_cursor_execute", count)
+    return facts, statements
+
+
+def _whole_corpus_reads(statements: List[str]) -> List[str]:
+    """The statements of ``shown_quote_speakers`` (evidence through insight_support) and of the
+    KG read (``item_nodes``)."""
+    return [s for s in statements if "insight_support" in s or "item_nodes" in s]
+
+
+def test_with_no_row_a_read_builds_the_facts_over_rows_as_before(rows: Path, writer: Engine) -> None:  # noqa: F811
+    facts, statements = _read_counted(rows)
+
+    assert _whole_corpus_reads(statements)
+    assert facts.roles
+
+
+def test_the_stored_row_is_the_built_facts_stamped_with_the_build_and_token_they_read(
+    rows: Path, writer: Engine  # noqa: F811
+) -> None:
+    from tests._corpus_rows import corpus_rows_settled
+
+    built, _ = _read_counted(rows)
+    with corpus_rows_settled():
+        token = catalog_cache._read_token()
+        assert scoped_graph.store_host_facts(writer, rows)
+    with writer.connect() as conn:
+        published = conn.execute(
+            select(func.max(identity_builds.c.build_id)).where(
+                identity_builds.c.state == "published"
+            )
+        ).scalar_one_or_none()
+
+    value = _stored(writer)
+    assert value["identity_build"] == published
+    assert value["catalog_token"] == token
+    assert scoped_graph.host_facts_of_value(value) == built
+
+
+def test_a_read_with_the_row_stored_issues_no_whole_corpus_statement(
+    rows: Path, writer: Engine  # noqa: F811
+) -> None:
+    from tests._corpus_rows import corpus_rows_settled
+
+    built, _ = _read_counted(rows)
+    with corpus_rows_settled():
+        scoped_graph.store_host_facts(writer, rows)
+
+    facts, statements = _read_counted(rows)
+
+    assert _whole_corpus_reads(statements) == []
+    assert [s for s in statements if "corpus_meta" in s] != []
+    assert facts == built
+
+
+def test_an_older_row_is_used_and_nothing_is_built(rows: Path, writer: Engine) -> None:  # noqa: F811
+    """The row a read finds is used whatever corpus it was built from: here one naming a person
+    no build would, with the corpus revision moved since."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    older = {
+        "identity_build": None,
+        "catalog_token": 0.0,
+        "facts": {
+            "roles": {"person:only-in-the-row": "host"},
+            "demoted": [],
+            "merges": {},
+            "names": {},
+            "notes": {},
+        },
+    }
+    with corpus_rows_settled():
+        with writer.begin() as conn:
+            conn.execute(insert(corpus_meta).values(key=scoped_graph.HOST_FACTS_KEY, value=older))
+            bump_corpus_revision(conn)
+
+    facts, statements = _read_counted(rows)
+
+    assert _whole_corpus_reads(statements) == []
+    assert facts == scoped_graph.host_facts_of_value(older)
+    assert dict(facts.roles) == {"person:only-in-the-row": "host"}
+
+
+def test_a_store_of_unchanged_facts_moves_no_revision(rows: Path, writer: Engine) -> None:  # noqa: F811
+    from podcast_scraper.db.schema import corpus_revision
+    from tests._corpus_rows import corpus_rows_settled
+
+    def revision() -> int:
+        with writer.connect() as conn:
+            return int(conn.execute(select(corpus_revision.c.revision)).scalar_one())
+
+    with corpus_rows_settled():
+        assert scoped_graph.store_host_facts(writer, rows)
+        after_first = revision()
+        assert not scoped_graph.store_host_facts(writer, rows)
+    assert revision() == after_first

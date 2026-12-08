@@ -40,6 +40,9 @@ HOST_FACTS_CHUNK = 500
 _HOST_NODE_TYPES = frozenset({"person", "episode", "podcast"})
 _HOST_EDGE_TYPES = frozenset({"MENTIONS", "HAS_EPISODE"})
 _FACTS_NS = "graph_host_facts"
+#: The ``corpus_meta`` key of the host facts the rows index build and the identity publish store
+#: (:func:`store_host_facts`): over rows the whole-corpus read runs there, not on a request.
+HOST_FACTS_KEY = "host_facts"
 _INPUTS_NS = "graph_scope_inputs"
 
 
@@ -151,27 +154,127 @@ def _shown_speakers(engine: Any) -> Dict[str, str]:
         return intents.shown_quote_speakers(conn)
 
 
-def _build_host_facts(root: Path) -> HostFacts:
+def _host_facts_over(
+    conn: Any, engine: Any, ids: Sequence[int], identity_map: Dict[str, str]
+) -> HostFacts:
+    """The facts of the items ``ids``: who speaks read on ``engine``, their KG on ``conn``."""
     from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
-    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.kg.corpus import kg_read_view
-    from podcast_scraper.server.catalog_cache import cached_catalog
     from podcast_scraper.utils.memory import release_freed_memory
 
-    identity_map, _people, _spellings = _scope_inputs(root)
-    ids = [r.item_id for r in cached_catalog(root) if r.item_id is not None]
-    speakers = _shown_speakers(corpus_ro_engine()) if read_hooks.has_graph_layers() else {}
-    with read_connection(corpus_ro_engine()) as conn:
+    speakers = _shown_speakers(engine) if read_hooks.has_graph_layers() else {}
 
-        def kg() -> Iterator[Dict[str, Any]]:
-            for start in range(0, len(ids), HOST_FACTS_CHUNK):
-                chunk = ids[start : start + HOST_FACTS_CHUNK]
-                built = kg_artifacts_from_rows(conn, chunk)
-                yield from (kg_read_view(built[i]) for i in chunk if i in built)
+    def kg() -> Iterator[Dict[str, Any]]:
+        for start in range(0, len(ids), HOST_FACTS_CHUNK):
+            chunk = list(ids[start : start + HOST_FACTS_CHUNK])
+            built = kg_artifacts_from_rows(conn, chunk)
+            yield from (kg_read_view(built[i]) for i in chunk if i in built)
 
-        facts = host_facts_of(kg(), speakers, identity_map)
+    facts = host_facts_of(kg(), speakers, identity_map)
     release_freed_memory()
     return facts
+
+
+def host_facts_value(facts: HostFacts) -> Dict[str, Any]:
+    """``facts`` as the JSON :data:`HOST_FACTS_KEY` stores under ``facts``."""
+    return {
+        "roles": dict(sorted(facts.roles.items())),
+        "demoted": sorted(facts.demoted),
+        "merges": dict(sorted(facts.merges.items())),
+        "names": dict(sorted(facts.names.items())),
+        "notes": dict(sorted(facts.notes.items())),
+    }
+
+
+def host_facts_of_value(value: Mapping[str, Any]) -> HostFacts:
+    """The :class:`HostFacts` a :data:`HOST_FACTS_KEY` row holds."""
+    facts = value["facts"]
+    return HostFacts(
+        roles=dict(facts["roles"]),
+        demoted=frozenset(facts["demoted"]),
+        merges=dict(facts["merges"]),
+        names=dict(facts["names"]),
+        notes=dict(facts["notes"]),
+    )
+
+
+def _stored_host_facts() -> Optional[HostFacts]:
+    from sqlalchemy import select
+
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.schema import corpus_meta
+
+    with read_connection(corpus_ro_engine()) as conn:
+        value = conn.execute(
+            select(corpus_meta.c.value).where(corpus_meta.c.key == HOST_FACTS_KEY)
+        ).scalar_one_or_none()
+    return None if value is None else host_facts_of_value(value)
+
+
+def store_host_facts(engine: Any, root: Path) -> bool:
+    """Build the host facts over every served item on ``engine`` (the ``pipeline_rw`` engine of
+    the rows index build or the identity publish, which has no statement timeout) and store them
+    as ``corpus_meta`` :data:`HOST_FACTS_KEY`, stamped with the published identity build and the
+    catalog token they were built from. ``True`` when the facts changed, which bumps
+    ``corpus_revision`` so a cached read takes the new row; the stamps alone move nothing."""
+    from sqlalchemy import func, select
+    from sqlalchemy.dialects.postgresql import insert
+
+    from podcast_scraper import perf_cache
+    from podcast_scraper.db.schema import corpus_meta, identity_builds
+    from podcast_scraper.server.catalog_cache import token_of
+    from podcast_scraper.server.catalog_rows import catalog_from_rows
+    from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+    with perf_cache.fresh():
+        identity_map = read_hooks.entity_id_map(root)
+    with engine.connect() as conn:
+        token = token_of(conn)
+        build = conn.execute(
+            select(func.max(identity_builds.c.build_id)).where(
+                identity_builds.c.state == "published"
+            )
+        ).scalar_one_or_none()
+        ids = [r.item_id for r in catalog_from_rows(conn) if r.item_id is not None]
+        facts = host_facts_value(_host_facts_over(conn, engine, ids, identity_map))
+        conn.rollback()
+    value = {"identity_build": build, "catalog_token": token, "facts": facts}
+    statement = insert(corpus_meta).values(key=HOST_FACTS_KEY, value=value)
+    upsert = statement.on_conflict_do_update(
+        index_elements=[corpus_meta.c.key],
+        set_={"value": statement.excluded.value, "updated_at": func.now()},
+    )
+    with engine.begin() as conn:
+        before = conn.execute(
+            select(corpus_meta.c.value).where(corpus_meta.c.key == HOST_FACTS_KEY).with_for_update()
+        ).scalar_one_or_none()
+        conn.execute(upsert)
+        changed = before is None or before.get("facts") != facts
+        if changed:
+            bump_corpus_revision(conn)
+    logger.info(
+        "host facts stored: %d items, %d roles, identity build %s, changed %s",
+        len(ids),
+        len(facts["roles"]),
+        build,
+        changed,
+    )
+    return changed
+
+
+def _build_host_facts(root: Path) -> HostFacts:
+    """The stored facts when :data:`HOST_FACTS_KEY` holds a row, however old; else built over rows
+    on ``corpus_ro``, as before the row existed."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.server.catalog_cache import cached_catalog
+
+    stored = _stored_host_facts()
+    if stored is not None:
+        return stored
+    identity_map, _people, _spellings = _scope_inputs(root)
+    ids = [r.item_id for r in cached_catalog(root) if r.item_id is not None]
+    with read_connection(corpus_ro_engine()) as conn:
+        return _host_facts_over(conn, corpus_ro_engine(), ids, identity_map)
 
 
 def host_facts(root: Path) -> HostFacts:
