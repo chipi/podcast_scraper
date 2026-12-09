@@ -1,7 +1,7 @@
 ---
 id: 0063_podcasting_tags
 class: full
-status: open
+status: landed
 issue: 2044
 touches:
   - src/podcast_scraper/upgrade/migrations/m0063_podcasting_tags.py
@@ -549,9 +549,12 @@ The plan entry per written row holds the sha256 of every row it read and of the 
    their show has a channel block (`source_attrs` gains the show's block), none otherwise.
 2. **Rows that changed on prod since 11-29** in a column 0063 reads (any `type_attrs` /
    `source_attrs` key, the ids, `served`): the same item, a different `inputs` sha256. Expected
-   causes: Common's file migrations 0056-0062, which run before the import at the cut-over, where
-   they change what the import writes to the row (the gate's copy was imported after 0054 and
-   before them); ingest of the days between.
+   causes: Common's file migration 0056, which ran before the import at the cut-over, where it
+   changes what the import writes to the row (the gate's copy was imported after 0054 and before
+   it); ingest of the days between. Corrected 2026-12-09: this said 0056-0062. 0057-0062 (and
+   0064) were not applied on prod: unregistered and out of the cut-over, the operator 2026-12-02,
+   "we will NOT redo the chain gates for 0057-0062 and 0064 under any situation" (the cut-over
+   runbook's go list, corpus-cutover.md:101-104).
 3. **Items gone from prod since 11-29**: in the gate's plan only.
 
 Every entry of the diff is one of these three, by item, or the run stops (D15). Not a kind:
@@ -568,6 +571,24 @@ Run steps (as section 6): `upgrade run --database --feed-snapshot <the copy>` as
 prod host as the 81 files of `feedsnap-20261130-m0063` (its manifest's sha256 d8a88ab8eed5; each
 feed file's in the manifest).
 
+The apply, from prod's logs (the database session, 2026-12-09):
+
+Applied on prod: 2026-12-08 18:28:53Z to 18:29:29Z, release 706b770, migration run 6 ok.
+Operator go: 2026-12-08 18:28:39Z
+Outcome sha256: 21676252a0b5f26266d9068dddbabda35d1e05c45bb27734db30c027ea9bee92
+Accept sha256: 0df483e53758d79075f730181e4c8d9d28b5d1993d672bf89cfb2d73aa1ad303
+Module sha256: 8172f176aee535c0dc96ccb31b38693f107891eb44aad33c5cb964d6a7678db9
+
+The module hash is `m0063_podcasting_tags.py` in the tree, unchanged since c62e1e4fd, the public
+ref of the release's Common (1cf46a9).
+
 ## 11. After apply
 
-_TODO_
+The cut-over's after-measures, which cover every migration it applied (the database session,
+2026-12-09). Nothing else was measured per migration.
+
+- check-corpus after step 8 (2026-12-08 23:58:15Z): FAIL only on `json_entity_ids` 2 (the blogger
+  bridges); `check_corpus_accepted` ACCEPTED_EXIT=0 (the operator's 2026-12-04 accept). Every other
+  check PASS, including `index_is_the_served_items` and `cluster_member_count`.
+- The step-9 stale count: 0 of 3,779 for all four gated enrichers (2026-12-09 06:33-06:36Z).
+- CIL parity: not measured yet (running off-box on the X3, 2026-12-09).

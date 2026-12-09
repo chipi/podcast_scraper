@@ -369,9 +369,10 @@ def _outcome_problems(
         # the hook (``upgrade/outcome_hook.py``) refuses a stale outcome at any later apply, so
         # main stops comparing it with today's code: otherwise every edit anywhere in the
         # migration's import closure (667 modules for 0031) turned main red.
-        return problems + [
-            f"{mid}: landed: {p}" for s in APPLIED_STEPS if (p := _section_problem(rec, s))
-        ]
+        landed = [f"{mid}: landed: {p}" for s in APPLIED_STEPS if (p := _section_problem(rec, s))]
+        if landed:
+            return problems + landed
+        return problems + [f"{mid}: landed: {p}" for p in _applied_problems(mid, rec, sha)]
     now = current_digest(mid)
     if now is None:
         problems.append(f"{mid}: not a registered migration: its code digest cannot be checked")
@@ -381,6 +382,61 @@ def _outcome_problems(
             f"{str(out.get('code_digest'))[:12]}, the tree's is {now[:12]} (re-measure, rebuild)"
         )
     return problems
+
+
+_APPLIED_ON = re.compile(r"^Applied on prod:\s*\d{4}-\d{2}-\d{2}", re.MULTILINE)
+_OPERATOR_GO = re.compile(r"^Operator go:\s*\d{4}-\d{2}-\d{2}", re.MULTILINE)
+_OUTCOME_SHA = re.compile(r"^Outcome sha256:\s*([0-9a-f]{64})\s*$", re.MULTILINE)
+_MODULE_SHA = re.compile(r"^Module sha256:\s*([0-9a-f]{64})\s*$", re.MULTILINE)
+
+
+def _applied_problems(mid: str, rec: Record, outcome_sha: str) -> List[str]:
+    """Step 10 of a landed record states the apply on prod (decision 2026-12-09): its date, the
+    operator's go, the outcome it was compared against (the shipped one) and the sha256 of the
+    migration's own module then. The import closure may change after the apply; the migration's
+    own file may not, as a changed migration is a new change. ``Accept sha256:`` is stated when
+    the run used one; it is not checked here."""
+    body = rec.sections.get("10", "")
+    problems = []
+    if not _APPLIED_ON.search(body):
+        problems.append("step 10: no 'Applied on prod: YYYY-MM-DD ...' line")
+    if not _OPERATOR_GO.search(body):
+        problems.append("step 10: no 'Operator go: YYYY-MM-DD ...' line")
+    stated = _OUTCOME_SHA.search(body)
+    if stated is None:
+        problems.append("step 10: no 'Outcome sha256: <64 hex>' line")
+    elif stated.group(1) != outcome_sha:
+        problems.append(
+            f"step 10 names outcome sha256 {stated.group(1)[:12]}, the shipped outcome's is "
+            f"{outcome_sha[:12]}"
+        )
+    module = _MODULE_SHA.search(body)
+    now = own_module_sha256(mid)
+    if module is None:
+        problems.append("step 10: no 'Module sha256: <64 hex>' line")
+    elif now is None:
+        problems.append("not a registered migration: its own module cannot be checked")
+    elif module.group(1) != now:
+        problems.append(
+            f"its own module changed since it was applied on prod (step 10 names "
+            f"{module.group(1)[:12]}, the tree's is {now[:12]}): a changed migration is a new "
+            "change, measured again"
+        )
+    return problems
+
+
+def own_module_sha256(mid: str) -> Optional[str]:
+    """sha256 of the registered migration's own module file in this tree, or ``None`` when no
+    registered migration has that id."""
+    import inspect
+
+    from ..upgrade.registry import get_migrations
+
+    mig = next((m for m in get_migrations() if m.id == mid), None)
+    if mig is None:
+        return None
+    source = inspect.getsourcefile(type(mig))
+    return hashlib.sha256(Path(source).read_bytes()).hexdigest() if source else None
 
 
 def current_digest(mid: str) -> Optional[str]:

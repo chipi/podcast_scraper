@@ -1,7 +1,7 @@
 ---
 id: 0055_seed_embeddings_from_lance
 class: full
-status: open
+status: landed
 issue: none
 touches:
   - src/podcast_scraper/upgrade/migrations/m0055_seed_embeddings_from_lance.py
@@ -1009,8 +1009,8 @@ condition R55-11), with the R1 acceptance read and the final re-gate since.
 
 ## 10. Before apply / deploy
 
-_TODO_: the run names the index copy's path and the snapshot id it was measured against
-(database's review, 2026-11-29); the cut-over runbook checks that Common's entry point registers
+The conditions set before the run: the run names the index copy's path and the snapshot id it was
+measured against (database's review, 2026-11-29); the cut-over runbook checks that Common's entry point registers
 `index_rows_from_rows` before the rows build (and #2698 makes the build refuse otherwise); and
 `SELECT tableowner FROM pg_tables WHERE schemaname='corpus' AND tablename='embeddings'` returns
 `migrator`, so the run's `ANALYZE` is allowed (database, 2026-11-29); and prod's embedding model,
@@ -1020,6 +1020,36 @@ seed copies (step 8, condition 3), or every seeded row is one the build never re
 Prod order with 0063 (R3, row 6; 2026-12-01): 0055 is applied before 0063. The rows runner
 applies `pending[0]` by id, and 0063's outcome names `applied_before`
 `["0055_seed_embeddings_from_lance"]`.
+
+The apply, from prod's logs (the database session, 2026-12-09). Pass 1, seeded from gate-0055's
+index copy, stopped at the hook: 71 items differ, all in `counts` and `written_sha256`. The accept
+gives each a cause: 55 from `scripts/cutover/build_accept_0055.py` (new runs, the 0054 and 0056
+receipts, the 12-01/12-02 ledger respells) and 16 by hand. For 15 of the 16, one KG entity key
+(two for iono 1734531) is not in the index, because the index holds its 11-29 canonical. The 16th,
+2412ef76, seeds one more and has no key missing, and its hand cause says so.
+
+Applied on prod: 2026-12-08 16:47:17Z to 17:37:29Z, release 706b770, migration run 3 ok, 698,566
+receipts.
+Operator go: 2026-12-08 16:46:57Z
+Outcome sha256: 5d53d01579f3bc8d224da8e957598896e676380a3a4a9e07050299f227fd3848
+Accept sha256: 0d932a2b62df3ff1e52bd4fc3e49a0a64c13a6afad061d87f6da10d2a0248249
+Module sha256: 3e2a3cac0c61d9052aa0e8760eb757a629c3f1a00cae8ed87219eca74f1ab093
+
+The module hash is `m0055_seed_embeddings_from_lance.py` in the tree, unchanged since c62e1e4fd,
+the public ref of the release's Common (1cf46a9).
+
+## 11. After apply
+
+The cut-over's after-measures, which cover every migration it applied (the database session,
+2026-12-09). Nothing else was measured per migration.
+
+- check-corpus after step 8 (2026-12-08 23:58:15Z): FAIL only on `json_entity_ids` 2 (the blogger
+  bridges); `check_corpus_accepted` ACCEPTED_EXIT=0 (the operator's 2026-12-04 accept). Every other
+  check PASS, including `index_is_the_served_items` and `cluster_member_count`.
+- The step-9 stale count: 0 of 3,779 for all four gated enrichers (2026-12-09 06:33-06:36Z).
+- This migration's embeddings in the index: `index-two-tier` `stale_vectors_deleted` 7,385, equal
+  to the rehearsal's.
+- CIL parity: not measured yet (running off-box on the X3, 2026-12-09).
 
 ## Not covered
 
