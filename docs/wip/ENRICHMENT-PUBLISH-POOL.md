@@ -48,10 +48,16 @@ limit of 10, so the pool cannot simply grow to the 10 publishes.
    nothing, instead of in the pool, where it times out.
 2. **`put_meta` off the loop.** Run it in the same `to_thread` call as the publish, under the same
    semaphore slot, so the loop thread never checks out a `pipeline_rw` connection.
-3. **The lease does not expire while a publish waits.** In `_publish`, take the publish
-   transaction's connection first, then `leases.acquire` on its own short transaction, then begin.
-   Alternatively, wrap the wait in `leases.kept_alive`. The first keeps one connection per
-   publish. Decide which when writing the code.
+3. **The lease does not expire while a publish waits.**
+   - In `_publish`, check out one connection first. On that same connection, take the leases in
+     their own short transaction and commit, then begin the publish transaction, then release.
+     `leases.acquire` and `leases.release` take an engine today and check out their own
+     connection, so they need a form that takes the connection.
+   - The acquire must not take a second checkout. If it did, each publish would hold two
+     connections. With the semaphore sized `pool_size + max_overflow`, two publishes holding one
+     each and waiting for a second would starve the pool, the same timeout this plan removes.
+   - Alternatively, wrap the wait in `leases.kept_alive`. Its beats use their own `NullPool`
+     engine, outside the pool. Decide which when writing the code.
 4. **Tests, red first.**
    - The nightly files-vs-rows test with the pipeline pool at 1 + 1 and
      `PODCAST_DB_POOL_TIMEOUT_S=0.01` must pass; on today's code it fails.
@@ -59,8 +65,12 @@ limit of 10, so the pool cannot simply grow to the 10 publishes.
      size.
    - A test that `put_meta` is never called on the loop thread.
    - A lease test where the wait exceeds a short TTL and the publish still lands.
-5. **Then drop the stopgap's pool size** back to the CRFC-005 §7 budget (1 + 1 per job), keeping
-   the longer wait only if a measurement still needs it.
+   - A publish never holds two `pipeline_rw` checkouts: the most connections any one thread holds
+     from that pool at once, counted by checkout and checkin events over the nightly test, is
+     asserted to be 1.
+5. **Then return the nightly's pool to 1 + 1** (the CRFC-005 §7 budget), and drop the longer wait,
+   only once a prod nightly under the new code has been measured: its peak pipeline checkouts and
+   each enricher's publish duration. Until that measurement exists, the stopgap stays.
 
 ## Not covered
 
