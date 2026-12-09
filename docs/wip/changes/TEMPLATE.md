@@ -85,6 +85,10 @@ _TODO_
 ## 10. Before apply / deploy
 
 Prod's own per-episode plan diffed against the clone's; the run steps, with every derived surface.
+Once applied (`status: landed`), the apply in these lines, which the landing check reads (method
+v1.2): `Applied on prod: YYYY-MM-DD …`, `Operator go: YYYY-MM-DD …`, `Outcome sha256: <the shipped
+outcome's>`, `Accept sha256: <…>` when the run used one, and `Module sha256: <the migration's own
+file>`.
 
 _TODO_
 

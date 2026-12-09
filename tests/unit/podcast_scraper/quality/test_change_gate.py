@@ -50,11 +50,30 @@ GATE = {
 }
 
 
+MODULE_SHA = "ab" * 32
+
+
 @pytest.fixture(autouse=True)
 def _tree_digest(monkeypatch):
-    """The fixture migration ``0099_x`` is not registered: its tree digest is the fixture's."""
+    """The fixture migration ``0099_x`` is not registered: its tree digest and its own module's
+    sha256 are the fixture's."""
     real = cg.current_digest
     monkeypatch.setattr(cg, "current_digest", lambda mid: "dg" if mid == "0099_x" else real(mid))
+    own = cg.own_module_sha256
+    monkeypatch.setattr(
+        cg, "own_module_sha256", lambda mid: MODULE_SHA if mid == "0099_x" else own(mid)
+    )
+
+
+def _applied(outcome_sha: str, module_sha: str = MODULE_SHA) -> str:
+    """Step 10 of a record applied on prod (decision 2026-12-09)."""
+    return (
+        "Applied on prod: 2026-12-08 16:47:17Z to 17:37:29Z, release 706b770, run 3 ok.\n"
+        "Operator go: 2026-12-08 16:46:57Z\n"
+        f"Outcome sha256: {outcome_sha}\n"
+        f"Accept sha256: {'cd' * 32}\n"
+        f"Module sha256: {module_sha}\n"
+    )
 
 
 def _gate(root: Path, rid: str, computed: str, outcome: bool = True, verdict: str = "GO") -> str:
@@ -372,7 +391,70 @@ def test_a_landed_outcome_is_not_compared_with_todays_code(tmp_path: Path, monke
     edit inside the migration's import closure does not refuse it on main."""
     root = _repo(tmp_path)
     sha = _gate(root, "0099_x", "full")
-    sections = {**DONE, "8": DONE["8"].format(sha=sha), "10": "applied", "11": "receipt PASS"}
+    sections = {**DONE, "8": DONE["8"].format(sha=sha), "10": _applied(sha), "11": "receipt PASS"}
+    _record(root, "0099_x", "full", sections, status="landed")
+    monkeypatch.setattr(cg, "current_digest", lambda mid: "changed")
+    assert cg.check_landing(root, ["0099_x"]) == []
+
+
+def test_a_landed_migration_whose_own_module_changed_is_refused(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """The closure may change after the apply; the migration's own file may not: a changed
+    migration is a new change, measured again."""
+    root = _repo(tmp_path)
+    sha = _gate(root, "0099_x", "full")
+    sections = {**DONE, "8": DONE["8"].format(sha=sha), "10": _applied(sha), "11": "receipt PASS"}
+    _record(root, "0099_x", "full", sections, status="landed")
+    monkeypatch.setattr(cg, "current_digest", lambda mid: "changed")
+    monkeypatch.setattr(cg, "own_module_sha256", lambda mid: "ef" * 32)
+    [problem] = cg.check_landing(root, ["0099_x"])
+    assert "own module changed since it was applied" in problem
+
+
+def test_a_landed_record_naming_another_outcome_is_refused(tmp_path: Path, monkeypatch) -> None:
+    root = _repo(tmp_path)
+    sha = _gate(root, "0099_x", "full")
+    sections = {
+        **DONE,
+        "8": DONE["8"].format(sha=sha),
+        "10": _applied("0" * 64),
+        "11": "receipt PASS",
+    }
+    _record(root, "0099_x", "full", sections, status="landed")
+    monkeypatch.setattr(cg, "current_digest", lambda mid: "changed")
+    [problem] = cg.check_landing(root, ["0099_x"])
+    assert f"step 10 names outcome sha256 {'0' * 12}" in problem
+
+
+@pytest.mark.parametrize(
+    "line, why",
+    [
+        ("Applied on prod:", "'Applied on prod: YYYY-MM-DD"),
+        ("Operator go:", "'Operator go: YYYY-MM-DD"),
+        ("Outcome sha256:", "'Outcome sha256:"),
+        ("Module sha256:", "'Module sha256:"),
+    ],
+)
+def test_a_landed_record_needs_each_apply_line(
+    tmp_path: Path, monkeypatch, line: str, why: str
+) -> None:
+    """``Accept sha256:`` is the one optional line: only a run that stopped at the hook has one."""
+    root = _repo(tmp_path)
+    sha = _gate(root, "0099_x", "full")
+    step10 = "\n".join(x for x in _applied(sha).splitlines() if not x.startswith(line))
+    sections = {**DONE, "8": DONE["8"].format(sha=sha), "10": step10, "11": "receipt PASS"}
+    _record(root, "0099_x", "full", sections, status="landed")
+    monkeypatch.setattr(cg, "current_digest", lambda mid: "changed")
+    [problem] = cg.check_landing(root, ["0099_x"])
+    assert why in problem and "stale" not in problem
+
+
+def test_a_landed_record_without_the_accept_line_lands(tmp_path: Path, monkeypatch) -> None:
+    root = _repo(tmp_path)
+    sha = _gate(root, "0099_x", "full")
+    step10 = "\n".join(x for x in _applied(sha).splitlines() if not x.startswith("Accept"))
+    sections = {**DONE, "8": DONE["8"].format(sha=sha), "10": step10, "11": "receipt PASS"}
     _record(root, "0099_x", "full", sections, status="landed")
     monkeypatch.setattr(cg, "current_digest", lambda mid: "changed")
     assert cg.check_landing(root, ["0099_x"]) == []
@@ -382,7 +464,7 @@ def test_a_landed_record_without_the_apply_evidence_is_refused(tmp_path: Path, m
     """``status: landed`` alone does not release the stale check: steps 10 and 11 must hold it."""
     root = _repo(tmp_path)
     sha = _gate(root, "0099_x", "full")
-    sections = {**DONE, "8": DONE["8"].format(sha=sha), "10": "applied", "11": "_TODO_"}
+    sections = {**DONE, "8": DONE["8"].format(sha=sha), "10": _applied(sha), "11": "_TODO_"}
     _record(root, "0099_x", "full", sections, status="landed")
     monkeypatch.setattr(cg, "current_digest", lambda mid: "changed")
     [problem] = cg.check_landing(root, ["0099_x"])
