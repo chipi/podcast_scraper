@@ -61,14 +61,34 @@ _REQUEST_ROOT: ContextVar[Optional[dict[str, Path]]] = ContextVar(
 )
 
 
+#: What tests write into a fixture corpus at run time (the .gitignore rules for it): the search
+#: index build's output, the e2e api's app state, the jobs queue. No import reads them, and another
+#: xdist worker writes them into the same checkout: counted, the app-validation index build on one
+#: worker re-imported the corpus under another's scoped-graph test, between its scope read and its
+#: catalog read, so every item had a new id and a subject's node was missing (2026-12-09).
+_RUNTIME_OUTPUTS = (
+    "search/lance_index/",
+    "search/metadata.json",
+    "search/interest_index.json",
+    "search/episode_fingerprints.json",
+    ".app/",
+    ".viewer/jobs.jsonl",
+    ".viewer/jobs.jsonl.lock",
+)
+
+
 def _stamp(root: Path) -> int:
-    """Every file under ``root``, by path, size and mtime: the importer reads more than metadata
-    (transcripts, GI and KG, artwork), and a delete or a same-mtime edit moves no newest mtime."""
+    """Every file under ``root`` but :data:`_RUNTIME_OUTPUTS`, by path, size and mtime: the
+    importer reads more than metadata (transcripts, GI and KG, artwork, ``search/``'s themes), and
+    a delete or a same-mtime edit moves no newest mtime."""
     files = []
     for path in sorted(root.rglob("*")):
         if path.is_file():
+            rel = path.relative_to(root).as_posix()
+            if rel.startswith(_RUNTIME_OUTPUTS):
+                continue
             stat = path.stat()
-            files.append((str(path.relative_to(root)), stat.st_size, stat.st_mtime_ns))
+            files.append((rel, stat.st_size, stat.st_mtime_ns))
     return hash(tuple(files))
 
 
