@@ -624,6 +624,7 @@ def _run_text(
             summary_provider=summary_provider,
             transcription_complete_event=done,
         )
+        orch._flush_corpus_deferred(effective_output_dir, pipeline_metrics)
         result = orch._finalize_pipeline(
             cfg=cfg,
             saved=len(jobs),
@@ -637,7 +638,6 @@ def _run_text(
             summary_provider=summary_provider,
             transcription_provider=None,
         )
-        orch._corpus_deferred("flush_deferred", effective_output_dir)
         stage_hooks.run_completed(cfg, effective_output_dir)
         if not rewrite:
             now_written = written_items(source_dir, ctype)
