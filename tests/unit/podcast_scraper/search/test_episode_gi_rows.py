@@ -641,19 +641,33 @@ def test_a_search_judges_its_insight_hits_without_building_their_episodes_gi(
     conn.rollback()
 
 
+@pytest.mark.parametrize("dedupe", [False, True])
 def test_the_page_builds_its_insight_hits_gi_in_one_connection(
-    conn: Connection, monkeypatch: pytest.MonkeyPatch, tmp_path: Path  # noqa: F811
+    conn: Connection, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, dedupe: bool  # noqa: F811
 ) -> None:
     """The page's insight hits read their episode's GI for their supporting quotes: built for the
-    page's episodes together, not one connection per episode."""
+    page's episodes together, not one connection per episode. With the KG surface dedupe
+    (``/api/search``'s default) the whole list is enriched before the page is cut, and the GI of
+    every insight hit's episode was built for it (database's review of #2764): only the page's
+    is."""
     opened: list[int] = []
-    gi = _many(conn, 3, opened)
-    hits = [_hit(f"item:{k}", f"insight:s{k}") for k in range(1, 4)]
+    gi = _many(conn, 6, opened)
+    built = _gi_builds(monkeypatch)
+    hits = [_hit(f"item:{k}", f"insight:s{k}") for k in range(1, 7)]
+    # A summary hit on the page reads no GI, whatever its episode.
+    hits.insert(1, _hit("item:6", "summary:6", "summary"))
     page, _stats = corpus_search._enrich_lift_and_slice(
-        hits, tmp_path, gi, {}, top_k=3, dedupe_kg_surfaces=False
+        hits, tmp_path, gi, {}, top_k=4, dedupe_kg_surfaces=dedupe
     )
-    assert len(opened) == 1, f"{len(opened)} connections for the page's 3 episodes"
-    assert [len(row["supporting_quotes"]) for row in page] == [1, 1, 1]
+    assert [row["metadata"]["source_id"] for row in page] == [
+        "insight:s1",
+        "summary:6",
+        "insight:s2",
+        "insight:s3",
+    ]
+    assert built == [3], f"GI built for {built} items for a page of 3 insight episodes"
+    assert len(opened) == 1, f"{len(opened)} connections for the page's 3 insight episodes"
+    assert [len(row.get("supporting_quotes") or []) for row in page] == [1, 0, 1, 1]
     conn.rollback()
 
 

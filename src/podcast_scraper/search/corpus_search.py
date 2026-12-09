@@ -30,9 +30,11 @@ from podcast_scraper.search.cli_handlers import (
     _hit_passes_cli_filters,
     _metadata_relpath_by_scope_from_corpus,
     _parse_since,
+    _quotes_for_insight,
     merged_episode_gi_paths,
 )
 from podcast_scraper.search.episode_gi import (
+    episode_gi,
     gi_view,
     is_rows,
     rows_episode_gi,
@@ -526,28 +528,30 @@ def _enrich_lift_and_slice(
     docs: Dict[str, Any] = {}
     canonicals_seen: Set[str] = set()
 
-    def finish(hits: List[SearchResult]) -> List[Dict[str, Any]]:
-        if isinstance(gi_cache, RowsEpisodeGi):
-            # An insight hit's supporting quotes read its episode's GI: the batch's together.
-            gi_cache.prefetch(
-                list(
-                    dict.fromkeys(
-                        e
-                        for h in hits
-                        if h.metadata.get("doc_type") == "insight"
-                        and isinstance(e := h.metadata.get("episode_id"), str)
-                    )
-                )
+    rows_gi = gi_cache if isinstance(gi_cache, RowsEpisodeGi) else None
+
+    def insight_episodes(metas: Iterable[Mapping[str, Any]]) -> List[str]:
+        return list(
+            dict.fromkeys(
+                e
+                for m in metas
+                if m.get("doc_type") == "insight" and isinstance(e := m.get("episode_id"), str)
             )
+        )
+
+    def finish(hits: List[SearchResult], quotes: bool = True) -> List[Dict[str, Any]]:
+        if quotes and rows_gi is not None:
+            # An insight hit's supporting quotes read its episode's GI: the batch's together.
+            rows_gi.prefetch(insight_episodes(h.metadata for h in hits))
         enriched = [
             _enrich_hit(
                 h,
-                gi_cache,
+                gi_cache if quotes else {},
                 metadata_relpath_by_scope=rel_by_scope,
                 corpus_root=None if from_rows else output_dir,
                 title_cache=title_cache,
                 people=people,
-                docs=docs,
+                docs=docs if quotes else None,
             )
             for h in hits
         ]
@@ -569,8 +573,19 @@ def _enrich_lift_and_slice(
 
     if dedupe_kg_surfaces:
         # The surface dedupe folds every later duplicate into its winner's counts, so it needs
-        # the whole candidate list.
-        whole = finish(filtered)[:top_k]
+        # the whole candidate list. Served from rows, its insight hits' supporting quotes are
+        # read for the page only: nothing before the cut reads them, and building every insight
+        # hit's episode GI for them was the cost #2764 removed from judging the hits.
+        whole = finish(filtered, quotes=rows_gi is None)[:top_k]
+        if rows_gi is not None:
+            rows_gi.prefetch(insight_episodes(r["metadata"] for r in whole))
+            for row in whole:
+                meta = row["metadata"]
+                if meta.get("doc_type") != "insight" or not isinstance(meta.get("source_id"), str):
+                    continue
+                art = episode_gi(gi_cache, meta.get("episode_id"))
+                if isinstance(art, dict):
+                    row["supporting_quotes"] = _quotes_for_insight(art, meta["source_id"], people)
         return whole, _lift_stats_for_page(whole)
     # Every other step works row by row and only drops rows, so enriching the candidates in rank
     # order until the page is full gives the same page as enriching all of them: episode-related
