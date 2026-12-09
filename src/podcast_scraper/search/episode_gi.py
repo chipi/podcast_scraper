@@ -143,18 +143,24 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
         """Of these insight ids, the ones :func:`shown_insight_ids` finds in this map's episodes,
         read for those insights alone (:func:`~podcast_scraper.db.intents.shown_insights_among`):
         no episode's GI is built to find them."""
+        return {insight_id for _episode, insight_id in self.shown_pairs(insight_ids)}
+
+    def shown_pairs(self, insight_ids: Sequence[str]) -> Set[Tuple[str, str]]:
+        """``(episode id, insight id)`` of these insights that :meth:`shown_among` finds: each
+        with the episode it belongs to, so a search can judge a hit by its own episode."""
         from podcast_scraper.db import intents
 
         keys = list(dict.fromkeys(str(i) for i in insight_ids))
-        items = set(self._item_ids.values())
-        shown: Set[str] = set()
+        episode_of = {item: episode for episode, item in self._item_ids.items()}
+        shown: Set[Tuple[str, str]] = set()
         with self._connect() as conn:
             for start in range(0, len(keys), intents.MAX_KEYS):
                 for row in intents.shown_insights_among(
                     conn, keys[start : start + intents.MAX_KEYS]
                 ):
-                    if row["attributed"] and row["item_id"] in items:
-                        shown.add(str(row["natural_id"]))
+                    episode = episode_of.get(row["item_id"])
+                    if row["attributed"] and episode is not None:
+                        shown.add((episode, str(row["natural_id"])))
         return shown
 
     def topic_canonicals(self, topic_key: str) -> List[str]:

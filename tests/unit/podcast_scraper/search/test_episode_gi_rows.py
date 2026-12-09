@@ -27,6 +27,7 @@ from podcast_scraper.search.episode_gi import (
     file_gi_paths,
     gi_view,
     RowsEpisodeGi,
+    shown_insight_ids,
     speaker_ids,
     topic_key,
 )
@@ -302,13 +303,16 @@ def test_prefetch_builds_the_candidates_gi_in_one_connection(
 def test_the_search_filters_prefetch_the_candidates_gi(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """``_filter_and_enrich`` asks a rows GI map for its candidates' episodes once, before the
-    visibility rule and the filters read them."""
+    """Under a topic filter, which reads an insight hit's GI, ``_filter_and_enrich`` asks a rows
+    GI map for those hits' episodes once, before the filter reads them."""
     asked = []
 
     class Spy(RowsEpisodeGi):
         def prefetch(self, episode_ids: Any) -> None:
             asked.append(list(episode_ids))
+
+        def __getitem__(self, episode_id: str) -> Dict[str, Any]:
+            raise KeyError(episode_id)
 
     spy = Spy({"item:1": 1, "item:2": 2}, {}, lambda: None)  # type: ignore[arg-type,return-value]
     monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d: spy)
@@ -324,7 +328,7 @@ def test_the_search_filters_prefetch_the_candidates_gi(
         feed=None,
         since=None,
         speaker=None,
-        topic=None,
+        topic="design",
         episode_id=None,
         grounded_only=False,
         top_k=10,
@@ -409,16 +413,17 @@ def test_a_prefetch_past_the_cap_keeps_the_kept_episodes_it_was_asked_for(
 
 @pytest.mark.parametrize(
     "speaker, asked",
-    [(None, [["item:2", "item:1"]]), ("ann", [["item:2", "item:4", "item:1"]])],
+    [(None, []), ("ann", [["item:2", "item:4", "item:1"]])],
 )
 def test_the_search_prefetches_only_the_episodes_whose_gi_a_hit_reads(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, speaker: Any, asked: Any
 ) -> None:
-    """Plan row 38: an insight hit reads its episode's GI (supporting quotes, the speaker and
-    topic filters); a quote hit only under a speaker filter; a KG hit never, and a transcript
-    hit only when it lifts, which the lift prefetches itself. The
-    prefetch built every candidate's episode, 93-140 whole GI builds and 1.0-1.6 s of a new
-    query on a dry0066 clone."""
+    """Plan row 38: the filters read an insight hit's GI under a speaker or topic filter and a
+    quote hit's under a speaker filter; a KG hit never, and a transcript hit only when it lifts,
+    which the lift prefetches itself. The prefetch built every candidate's episode, 93-140 whole
+    GI builds and 1.0-1.6 s of a new query on a dry0066 clone. With no filter nothing is built
+    to judge the hits: their visibility is read for their insights alone, and the page's
+    supporting quotes build their own episodes (batch 1, 2026-12-09)."""
     got = []
 
     class Spy(RowsEpisodeGi):
@@ -564,4 +569,107 @@ def test_consensus_pairs_served_from_rows_never_build_the_visible_set(
     ]
     assert corpus_signals._shown_pairs(pairs, tmp_path) == pairs[:1]
     assert corpus_search.shown_insight_ids_among(tmp_path, _ASKED) == {"insight:a", "insight:g"}
+    conn.rollback()
+
+
+def _many(conn: Connection, n: int, opened: list[int]) -> RowsEpisodeGi:  # noqa: F811
+    """``n`` items, each with a shown insight ``insight:s<k>`` and a hidden ``insight:h<k>``."""
+    source = _source(conn)
+    named = _typed(conn, "person:ada", "person", "Ada")
+    item_ids = {}
+    for k in range(1, n + 1):
+        item = _item(conn, source, str(k), served=1, has_gi=True)
+        doc = _document(conn, item)
+        shown = _insight(conn, item, doc, f"s{k}", 1)
+        hidden = _insight(conn, item, doc, f"h{k}", 2, visible=False)
+        _quote(conn, item, doc, f"q-s{k}", shown, 1, speaker_id=named)
+        _quote(conn, item, doc, f"q-h{k}", hidden, 1, speaker_id=named)
+        item_ids[f"item:{k}"] = item
+
+    @contextmanager
+    def connect() -> Iterator[Connection]:
+        opened.append(1)
+        yield conn
+
+    return RowsEpisodeGi(item_ids, {}, connect)
+
+
+def _gi_builds(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """How many items each GI build from rows was asked for."""
+    from podcast_scraper.db import artifacts_from_rows
+
+    sizes: list[int] = []
+    real = artifacts_from_rows.gi_artifacts_from_rows
+
+    def counted(conn: Connection, keys: Any) -> Any:  # noqa: F811
+        sizes.append(len(keys))
+        return real(conn, keys)
+
+    monkeypatch.setattr(artifacts_from_rows, "gi_artifacts_from_rows", counted)
+    return sizes
+
+
+def test_a_search_judges_its_insight_hits_without_building_their_episodes_gi(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch, tmp_path: Path  # noqa: F811
+) -> None:
+    """Batch 1, 2026-12-09: More like this timed out on prod after the cut-over. Its search
+    (``run_corpus_search``, as ``/api/search``'s) judged every hit, and to judge an insight hit's
+    visibility it built the GI of every episode behind one: 343 episodes and 2.3-2.7 s on the X3
+    for one related query, past the api's 5 s statement timeout on prod. The visibility of the hit
+    insights is read for them alone; a page's GI is built for the page."""
+    gi = _many(conn, 6, [])
+    built = _gi_builds(monkeypatch)
+    judged: dict[str, list[str]] = {}
+
+    def page(filtered: list[SearchResult], *_a: Any, **_k: Any) -> Any:
+        judged["kept"] = [str(h.metadata["source_id"]) for h in filtered]
+        return [], {}
+
+    hits = [_hit(f"item:{k}", f"insight:{p}{k}") for k in range(1, 7) for p in ("s", "h")]
+    monkeypatch.setattr(corpus_search, "hybrid_candidates", lambda *_a, **_k: list(hits))
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d: gi)
+    monkeypatch.setattr(corpus_search, "cached_metadata_relpath_by_scope", lambda _d: {})
+    monkeypatch.setattr(corpus_search, "_speaker_id_map", lambda _d: {})
+    monkeypatch.setattr(
+        corpus_search, "_visible_insights", lambda _d: corpus_search._VisibleInsights(gi)
+    )
+    monkeypatch.setattr(corpus_search, "_enrich_lift_and_slice", page)
+    outcome = corpus_search.run_corpus_search(tmp_path, "design", top_k=2)
+    assert outcome.error is None
+    assert built == [], f"judging the hits built GI for {built} items"
+    assert judged["kept"] == [f"insight:s{k}" for k in range(1, 7)]
+    conn.rollback()
+
+
+def test_the_page_builds_its_insight_hits_gi_in_one_connection(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch, tmp_path: Path  # noqa: F811
+) -> None:
+    """The page's insight hits read their episode's GI for their supporting quotes: built for the
+    page's episodes together, not one connection per episode."""
+    opened: list[int] = []
+    gi = _many(conn, 3, opened)
+    hits = [_hit(f"item:{k}", f"insight:s{k}") for k in range(1, 4)]
+    page, _stats = corpus_search._enrich_lift_and_slice(
+        hits, tmp_path, gi, {}, top_k=3, dedupe_kg_surfaces=False
+    )
+    assert len(opened) == 1, f"{len(opened)} connections for the page's 3 episodes"
+    assert [len(row["supporting_quotes"]) for row in page] == [1, 1, 1]
+    conn.rollback()
+
+
+def test_the_hit_answers_agree_with_the_episode_view(conn: Connection) -> None:  # noqa: F811
+    """The visibility a search reads for its hit insights alone is the episode view's: each
+    episode's GI read view (``gi_view``) and its shown insights (``shown_insight_ids``), for every
+    pair asked, an insight asked under another item's episode and one outside the map included."""
+    gi = _shown_and_not(conn)
+    episodes = ("item:1", "item:2")
+    pairs = [(e, iid) for e in episodes for iid in _ASKED]
+    view = {(e, i) for e in episodes for i in shown_insight_ids(gi_view(gi[e]) or {}, True)}
+    assert view == {("item:1", "insight:a"), ("item:2", "insight:g")}
+    answered = corpus_search._VisibleInsights(gi)
+    answered.answer(pairs)
+    assert {p for p in pairs if p in answered} == view
+    assert answered._by_episode == {}, "an answered pair built its episode's GI"
+    per_episode = corpus_search._VisibleInsights(gi)
+    assert {p for p in pairs if p in per_episode} == view
     conn.rollback()
