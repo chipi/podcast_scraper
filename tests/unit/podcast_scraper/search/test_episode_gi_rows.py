@@ -665,7 +665,9 @@ def test_the_page_builds_its_insight_hits_gi_in_one_connection(
         "insight:s2",
         "insight:s3",
     ]
-    assert built == [3], f"GI built for {built} items for a page of 3 insight episodes"
+    # In chunks of the intents' by-key cap: CI runs this set with the cap at 2 as well.
+    chunks = [min(intents.MAX_KEYS, 3 - start) for start in range(0, 3, intents.MAX_KEYS)]
+    assert built == chunks, f"GI built for {built} items for a page of 3 insight episodes"
     assert len(opened) == 1, f"{len(opened)} connections for the page's 3 insight episodes"
     assert [len(row.get("supporting_quotes") or []) for row in page] == [1, 0, 1, 1]
     conn.rollback()
