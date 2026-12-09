@@ -5152,18 +5152,26 @@ def generate_episode_metadata(  # noqa: C901
                 exc_info=True,
             )
 
-        _sync_corpus_rows(
-            metadata_path,
-            output_dir,
-            transcript_file_path,
-            cfg.pipeline_stage,
-            written=files_written(
-                gi_path=locals().get("gi_path") if gi_meta is not None else None,
-                kg_path=kg_written,
-                bridge_path=bridge_written,
-                bridge_from_old_kg=kg_kept_old,
-            ),
-        )
+        from ..db.corpus_writer import is_deferred, SyncFailed
+
+        # CUT-L1: under PODCAST_CORPUS_WRITE_STRICT a refused sync raises; the steps below still
+        # run, as the metadata is written, and the episode's outcome is decided after them.
+        sync_failed: Optional[SyncFailed] = None
+        try:
+            _sync_corpus_rows(
+                metadata_path,
+                output_dir,
+                transcript_file_path,
+                cfg.pipeline_stage,
+                written=files_written(
+                    gi_path=locals().get("gi_path") if gi_meta is not None else None,
+                    kg_path=kg_written,
+                    bridge_path=bridge_written,
+                    bridge_from_old_kg=kg_kept_old,
+                ),
+            )
+        except SyncFailed as exc:
+            sync_failed = exc
 
         # RFC-109 / ADR-132: append the summary/GI/KG stage blocks to the per-episode manifest that
         # the transcript-side stages (ASR/diarization/naming) started. Best-effort — never fatal.
@@ -5252,6 +5260,23 @@ def generate_episode_metadata(  # noqa: C901
                     # Non-fatal: log and continue
                     logger.debug("Failed to emit episode_finished JSONL event: %s", exc)
 
+        if sync_failed is not None:
+            if not is_deferred(Path(metadata_path)):
+                if pipeline_metrics is not None:
+                    pipeline_metrics.update_episode_status(
+                        episode_id=episode_id,
+                        status="failed",
+                        error_type="SyncFailed",
+                        error_message=str(sync_failed),
+                    )
+                raise sync_failed
+            # Kept for the end-of-run retry: ok when it lands there, failed when it is kept for a
+            # later run (orchestration._flush_corpus_deferred).
+            if pipeline_metrics is not None:
+                pipeline_metrics.corpus_sync_deferred[str(metadata_path)] = episode_id
+            logger.warning(
+                "[%s] corpus sync deferred to the run's end: %s", episode.idx, sync_failed
+            )
         return metadata_path
 
     except Exception as exc:

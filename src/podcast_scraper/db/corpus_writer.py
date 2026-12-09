@@ -1222,6 +1222,36 @@ def flush_deferred(run_dir: str, *, retry: bool = True) -> int:
     return len(left)
 
 
+def is_deferred(metadata_path: Path) -> bool:
+    """Whether the item is kept for the end-of-run retry (:func:`flush_deferred`)."""
+    return str(metadata_path) in _DEFERRED
+
+
+def _read_deferred(path: Path) -> Optional[dict[str, Deferred]]:
+    """A :data:`DEFERRED_FILE`'s entries, empty when there is none; ``None`` when unreadable."""
+    entries: dict[str, Deferred] = {}
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rec = json.loads(line)
+                entries[rec["metadata"]] = (
+                    rec.get("transcript"),
+                    rec["change_kind"],
+                    tuple(rec.get("written") or ()),
+                )
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, KeyError) as exc:
+        logger.warning("corpus write: unreadable %s: %s", path, exc)
+        return None
+    return entries
+
+
+def deferred_in(run_dir: str) -> set[str]:
+    """The metadata paths ``run_dir``'s :data:`DEFERRED_FILE` keeps for a later run."""
+    return set(_read_deferred(Path(run_dir) / DEFERRED_FILE) or {})
+
+
 def retry_deferred(output_root: str) -> int:
     """At the start of a run: retry every :data:`DEFERRED_FILE` under ``output_root`` and rewrite
     each with what is still to try again (removed when empty); returns how many are left."""
@@ -1229,18 +1259,8 @@ def retry_deferred(output_root: str) -> int:
         return 0
     left_total = 0
     for path in sorted(corpus_rglob(Path(output_root), DEFERRED_FILE, include_sources=True)):
-        entries: dict[str, Deferred] = {}
-        try:
-            for line in path.read_text(encoding="utf-8").splitlines():
-                if line.strip():
-                    rec = json.loads(line)
-                    entries[rec["metadata"]] = (
-                        rec.get("transcript"),
-                        rec["change_kind"],
-                        tuple(rec.get("written") or ()),
-                    )
-        except (OSError, ValueError, KeyError) as exc:
-            logger.warning("corpus write: unreadable %s: %s", path, exc)
+        entries = _read_deferred(path)
+        if entries is None:
             continue
         left = _retry(entries)
         _write_deferred(path, left)

@@ -3154,6 +3154,32 @@ def _corpus_deferred(step: str, directory: Optional[str], **kwargs: Any) -> None
         logger.warning("corpus write %s failed", step, exc_info=True)
 
 
+def _flush_corpus_deferred(directory: Optional[str], pipeline_metrics: Any) -> None:
+    """The end-of-run retry (``flush_deferred``), before the run is counted: an episode whose
+    strict sync was deferred (``corpus_sync_deferred``) stays ok when the retry lands it and is
+    failed when it is kept for a later run (CUT-L1)."""
+    _corpus_deferred("flush_deferred", directory)
+    deferred = getattr(pipeline_metrics, "corpus_sync_deferred", None)
+    if not directory or not deferred:
+        return
+    try:
+        from ..db import corpus_writer
+
+        left = corpus_writer.deferred_in(directory)
+    except Exception:  # noqa: BLE001 - counting never stops the pipeline
+        logger.warning("corpus write: could not read what the retry left", exc_info=True)
+        return
+    for metadata, episode_id in sorted(deferred.items()):
+        if metadata in left:
+            pipeline_metrics.update_episode_status(
+                episode_id=episode_id,
+                status="failed",
+                error_type="CorpusSyncDeferred",
+                error_message="the corpus sync is kept for a later run",
+            )
+    deferred.clear()
+
+
 def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
     """Execute the main podcast scraping pipeline.
 
@@ -3420,6 +3446,9 @@ def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
                 # Step 9.5: Unload models to free memory
                 _cleanup_providers(transcription_resources, summary_provider)
 
+            # Before the run is counted: a deferred sync's episode is failed only if kept.
+            _flush_corpus_deferred(effective_output_dir, pipeline_metrics)
+
             # Step 10-15: Finalize pipeline (metrics, JSONL run_finished, index, …)
             result = _finalize_pipeline(
                 cfg=cfg,
@@ -3443,8 +3472,6 @@ def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
             # Kept for the next run, not retried: the process may be stopping.
             _corpus_deferred("flush_deferred", effective_output_dir, retry=False)
             raise
-
-        _corpus_deferred("flush_deferred", effective_output_dir)
 
         # Step 16: after per-episode finalize, so every artifact is on disk.
         stage_hooks.run_completed(cfg, effective_output_dir)
