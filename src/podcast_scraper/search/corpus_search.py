@@ -30,9 +30,11 @@ from podcast_scraper.search.cli_handlers import (
     _hit_passes_cli_filters,
     _metadata_relpath_by_scope_from_corpus,
     _parse_since,
+    _quotes_for_insight,
     merged_episode_gi_paths,
 )
 from podcast_scraper.search.episode_gi import (
+    episode_gi,
     gi_view,
     is_rows,
     rows_episode_gi,
@@ -526,16 +528,30 @@ def _enrich_lift_and_slice(
     docs: Dict[str, Any] = {}
     canonicals_seen: Set[str] = set()
 
-    def finish(hits: List[SearchResult]) -> List[Dict[str, Any]]:
+    rows_gi = gi_cache if isinstance(gi_cache, RowsEpisodeGi) else None
+
+    def insight_episodes(metas: Iterable[Mapping[str, Any]]) -> List[str]:
+        return list(
+            dict.fromkeys(
+                e
+                for m in metas
+                if m.get("doc_type") == "insight" and isinstance(e := m.get("episode_id"), str)
+            )
+        )
+
+    def finish(hits: List[SearchResult], quotes: bool = True) -> List[Dict[str, Any]]:
+        if quotes and rows_gi is not None:
+            # An insight hit's supporting quotes read its episode's GI: the batch's together.
+            rows_gi.prefetch(insight_episodes(h.metadata for h in hits))
         enriched = [
             _enrich_hit(
                 h,
-                gi_cache,
+                gi_cache if quotes else {},
                 metadata_relpath_by_scope=rel_by_scope,
                 corpus_root=None if from_rows else output_dir,
                 title_cache=title_cache,
                 people=people,
-                docs=docs,
+                docs=docs if quotes else None,
             )
             for h in hits
         ]
@@ -557,8 +573,19 @@ def _enrich_lift_and_slice(
 
     if dedupe_kg_surfaces:
         # The surface dedupe folds every later duplicate into its winner's counts, so it needs
-        # the whole candidate list.
-        whole = finish(filtered)[:top_k]
+        # the whole candidate list. Served from rows, its insight hits' supporting quotes are
+        # read for the page only: nothing before the cut reads them, and building every insight
+        # hit's episode GI for them was the cost #2764 removed from judging the hits.
+        whole = finish(filtered, quotes=rows_gi is None)[:top_k]
+        if rows_gi is not None:
+            rows_gi.prefetch(insight_episodes(r["metadata"] for r in whole))
+            for row in whole:
+                meta = row["metadata"]
+                if meta.get("doc_type") != "insight" or not isinstance(meta.get("source_id"), str):
+                    continue
+                art = episode_gi(gi_cache, meta.get("episode_id"))
+                if isinstance(art, dict):
+                    row["supporting_quotes"] = _quotes_for_insight(art, meta["source_id"], people)
         return whole, _lift_stats_for_page(whole)
     # Every other step works row by row and only drops rows, so enriching the candidates in rank
     # order until the page is full gives the same page as enriching all of them: episode-related
@@ -753,12 +780,36 @@ class _VisibleInsights:
     asks about a few episodes, and building the set for the whole corpus first cost a cold search
     every GI file (3,153 on the 2026-11 prod copy; most of the cold digest's time). Iterating
     reads every episode, for callers that need the whole set.
+
+    Served from rows, :meth:`answer` judges given pairs from their insights alone, so a search
+    over hundreds of episodes builds none of their GI to judge its hits (batch 1, 2026-12-09).
     """
 
     def __init__(self, paths: Mapping[str, Any]) -> None:
         self._paths = paths
         self._rows = is_rows(paths)
         self._by_episode: Dict[str, frozenset] = {}
+        self._answered: Dict[Tuple[str, str], bool] = {}
+
+    def answer(self, pairs: Iterable[Tuple[Any, Any]]) -> None:
+        """Served from rows, judge these ``(episode_id, insight_id)`` pairs in one read of their
+        insights (:meth:`RowsEpisodeGi.shown_pairs`), for later membership tests; an episode
+        already read keeps its own answer. Served from files it does nothing."""
+        if not isinstance(self._paths, RowsEpisodeGi):
+            return
+        asked = [
+            (e, i)
+            for e, i in dict.fromkeys(pairs)
+            if isinstance(e, str)
+            and isinstance(i, str)
+            and e not in self._by_episode
+            and (e, i) not in self._answered
+        ]
+        if not asked:
+            return
+        shown = self._paths.shown_pairs([i for _e, i in asked])
+        for pair in asked:
+            self._answered[pair] = pair in shown
 
     def _episode(self, episode_id: str) -> frozenset:
         got = self._by_episode.get(episode_id)
@@ -781,7 +832,13 @@ class _VisibleInsights:
         if not isinstance(key, tuple) or len(key) != 2:
             return False
         episode_id, insight_id = key
-        return isinstance(episode_id, str) and insight_id in self._episode(episode_id)
+        if not isinstance(episode_id, str):
+            return False
+        if episode_id not in self._by_episode:
+            answered = self._answered.get((episode_id, insight_id))
+            if answered is not None:
+                return answered
+        return insight_id in self._episode(episode_id)
 
     def __iter__(self) -> Iterator[Tuple[str, str]]:
         for episode_id in self._paths:
@@ -1074,17 +1131,29 @@ def _filter_and_enrich(
     """
     since_dt = _parse_since(since) if isinstance(since, str) and since.strip() else None
     gi_cache = cached_episode_gi_paths(output_dir)
+    visible = _visible_insights(output_dir)
     if isinstance(gi_cache, RowsEpisodeGi):
-        # Only the episodes a hit reads GI for (plan row 38): an insight's (its supporting quotes,
-        # the speaker and topic filters), a quote's under a speaker filter. A KG hit never reads
-        # it; a transcript hit only when it lifts, and the lift prefetches those itself.
-        reads_gi = {"insight", "quote"} if speaker else {"insight"}
+        # Only the episodes a filter reads GI for (plan row 38): an insight's under a speaker or
+        # topic filter, a quote's under a speaker filter. The page's supporting quotes build their
+        # own (:func:`_enrich_lift_and_slice`); a KG hit never reads it; a transcript hit only when
+        # it lifts, and the lift prefetches those itself.
+        reads_gi = {"insight", "quote"} if speaker else {"insight"} if topic else set()
         candidates = (
             h.metadata.get("episode_id") for h in hits if h.metadata.get("doc_type") in reads_gi
         )
-        gi_cache.prefetch(list(dict.fromkeys(e for e in candidates if isinstance(e, str))))
+        filtered_by = list(dict.fromkeys(e for e in candidates if isinstance(e, str)))
+        if filtered_by:
+            gi_cache.prefetch(filtered_by)
+        if isinstance(visible, _VisibleInsights):
+            # Every hit is judged; built per episode, judging the insight hits built the GI of
+            # every episode behind one (343 for one related query, past the api's 5 s statement
+            # timeout on prod, batch 1 2026-12-09). Their insights alone answer it.
+            visible.answer(
+                (h.metadata.get("episode_id"), h.metadata.get("source_id"))
+                for h in hits
+                if h.metadata.get("doc_type") == "insight"
+            )
     rel_by_scope = {} if _from_rows() else cached_metadata_relpath_by_scope(output_dir)
-    visible = _visible_insights(output_dir)
     id_map = _speaker_id_map(output_dir)
     filtered: List[SearchResult] = []
     for h in hits:
