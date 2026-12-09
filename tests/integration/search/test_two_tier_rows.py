@@ -990,6 +990,43 @@ def test_a_full_build_stores_the_host_facts_and_a_limited_one_leaves_them(
     assert set(value["facts"]) == {"roles", "demoted", "merges", "names", "notes"}
 
 
+def test_a_host_facts_failure_keeps_the_stored_row_and_the_build_still_writes_the_news_index(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The nightly's full build is the only one: a failed store of the host facts (database
+    review of #2760) costs it neither the news index nor the row an earlier build stored."""
+    from podcast_scraper.search import scoped_graph
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+
+    def stored() -> Any:
+        with engine.connect() as c:
+            return c.execute(
+                select(corpus_meta.c.value).where(corpus_meta.c.key == scoped_graph.HOST_FACTS_KEY)
+            ).scalar_one_or_none()
+
+    _build(engine, root, lance, _Embed())
+    before = stored()
+    assert before is not None
+
+    def fail(engine: Any, root: Path) -> bool:
+        raise RuntimeError("canceling statement due to statement timeout")
+
+    news: list[int] = []
+    build_news = two_tier_rows._build_news_rows
+
+    def counted_news(*a: Any, **kw: Any) -> Any:
+        news.append(1)
+        return build_news(*a, **kw)
+
+    monkeypatch.setattr(scoped_graph, "store_host_facts", fail)
+    monkeypatch.setattr(two_tier_rows, "_build_news_rows", counted_news)
+    _build(engine, root, lance, _Embed())
+    assert news == [1]
+    assert stored() == before
+
+
 def test_a_topic_0066_re_ids_moves_its_index_rows_and_interest_key_with_no_new_embedding(
     engine: Engine, tmp_path: Path
 ) -> None:

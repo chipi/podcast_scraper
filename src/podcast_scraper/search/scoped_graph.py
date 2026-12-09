@@ -40,8 +40,9 @@ HOST_FACTS_CHUNK = 500
 _HOST_NODE_TYPES = frozenset({"person", "episode", "podcast"})
 _HOST_EDGE_TYPES = frozenset({"MENTIONS", "HAS_EPISODE"})
 _FACTS_NS = "graph_host_facts"
-#: The ``corpus_meta`` key of the host facts the rows index build and the identity publish store
-#: (:func:`store_host_facts`): over rows the whole-corpus read runs there, not on a request.
+#: The ``corpus_meta`` key of the host facts the full rows index build stores
+#: (:func:`store_host_facts`): over rows the whole-corpus read runs there, not on a request. A
+#: read takes the row however old, so the facts can lag up to one nightly build.
 HOST_FACTS_KEY = "host_facts"
 _INPUTS_NS = "graph_scope_inputs"
 
@@ -213,7 +214,7 @@ def _stored_host_facts() -> Optional[HostFacts]:
 
 def store_host_facts(engine: Any, root: Path) -> bool:
     """Build the host facts over every served item on ``engine`` (the ``pipeline_rw`` engine of
-    the rows index build or the identity publish, which has no statement timeout) and store them
+    the full rows index build, which has no statement timeout) and store them
     as ``corpus_meta`` :data:`HOST_FACTS_KEY`, stamped with the published identity build and the
     catalog token they were built from. ``True`` when the facts changed, which bumps
     ``corpus_revision`` so a cached read takes the new row; the stamps alone move nothing."""

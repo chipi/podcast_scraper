@@ -644,9 +644,15 @@ def build_two_tier_index_from_rows(
         store_interest_index(engine, build_interest_index(index_metadata))
         # The host facts a scoped graph reads, built here so no request runs their whole-corpus
         # statement under corpus_ro's 5 s cap (database, 2026-12-08); same reason to skip a limit.
+        # A failure keeps the stored row and must not cost the nightly its news index.
         from podcast_scraper.search.scoped_graph import store_host_facts
 
-        store_host_facts(engine, Path(corpus_dir))
+        try:
+            store_host_facts(engine, Path(corpus_dir))
+        except Exception:
+            logger.warning(
+                "two-tier index (rows): host facts not stored; the stored row stays", exc_info=True
+            )
     from podcast_scraper.search.news_index import news_index_rows_from_rows
 
     with engine.connect() as conn:
