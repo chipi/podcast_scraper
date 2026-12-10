@@ -11,8 +11,8 @@
   "apply_message": "Buzzsprout-20227990: 6 summary points recovered from its stored text",
   "clone": "postgresql+psycopg://podcast:***@127.0.0.1:32784/m0067_gate2",
   "code": {
-    "dirty": true,
-    "sha": "43a08665cd9dc980a4cea6ffd47403b3bc105b82"
+    "dirty": false,
+    "sha": "0cd2b215b685623b5e78226078be5fcebab6c334"
   },
   "code_digest": "a6e690d3c98d54f1af056e4246fb8f060479ea6fd0921c825b30f04246f11173",
   "computed_class": "full",
@@ -20,7 +20,7 @@
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-10T19:52:42Z",
+  "measured_at": "2026-12-10T19:52:54Z",
   "migration": "0067_summary_from_stored_text",
   "plan": [
     {

@@ -183,11 +183,67 @@ this read, from a measurement this read prompted. The reviewer did not see it.
 
 ## 6. Build
 
-_TODO_
+c4a94e79f: `m0067_summary_from_stored_text.py`, a frozen list of one entry, and its six scenario
+tests (`tests/integration/upgrade/test_m0067_summary_from_stored_text.py`, written first and red
+on the missing module): recovered, dry run, undo then re-apply, `text_differs`, `item_missing`,
+already recovered. The stored text is the fixture `tests/fixtures/upgrade/m0067_stored_summary.txt`,
+byte-exact (sha256 `234d2d59…77e3`, the frozen one). `pytest` on the file: 6 passed. Two mutants
+each fail them: keeping the cut-off seventh string (`POINTS = range(2, 9)`): 2 failed; dropping
+the sha check: 1 failed. Registered in 43a08665c, landing with this step and step 8.
 
 ## 7. Measure
 
-_TODO_
+2026-12-10. **Where:** the walk clone (`podcast_b3_workbench`, read only as `b3walk`) dumped and
+restored into `m0067_gate2` on this worktree's own test-db container. Its `corpus` schema was
+brought from `corpus_0033_reimport_storage` to batch-3's head `corpus_0034_audience`, as prod's
+will be when batch 3 deploys, before 0067 runs. A first copy at `corpus_0033` applied 0067, but
+its undo failed: `column r.audience does not exist`. The code's `content_items` has the column;
+that copy's table did not. So the measurement is on the schema the code expects. Scripts:
+scratchpad `m0067_copy2.sh`, `m0067_step7.py`, `m0067_undo.py`.
+
+**Gate** (`scripts/measure/corpus_change_gate.py --database-url …/m0067_gate2`, at 0cd2b215b,
+`dirty: false`, a rolled-back transaction): `computed_class: full`, `rows_changed_by_table:
+{"content_items": 1}`, `gating_moves: {}`, verify ok ("content_items 4734: 6 bullets, no title,
+text or short summary"), `plan_sha256 dc690c29…b4cf`. The gate took no scoreboard: "no row
+scoreboard registered: gated on the plan only". Report: `0067_summary_from_stored_text.gate.json`.
+
+**Apply, second apply, undo, re-apply** (`m0067_step7.py`, as written by the framework's
+`run_migration` / `undo_migration`), against section 4:
+
+| Number | Predicted | Before | After apply | After undo | After re-apply |
+| --- | --- | --- | --- | --- | --- |
+| served podcast episodes | 3,624 unchanged | 3,624 | 3,624 | 3,624 | 3,624 |
+| all four summary keys | 3,622 unchanged | 3,622 | 3,622 | 3,622 | 3,622 |
+| no summary keys | 1 unchanged | 1 | 1 | 1 | 1 |
+| bullets only | 0 to 1 | 0 | 1 | 0 | 1 |
+| bullets, text, short, no title | 1 to 0 | 1 | 0 | 1 | 0 |
+| first bullet starts `{` or `[` | 1 to 0 | 1 | 0 | 1 | 0 |
+| `summary_text` starts `{` | 1 to 0 | 1 | 0 | 1 | 0 |
+| other items' `type_attrs` (md5 of all) | byte-identical | `35d2737b…` | same | same | same |
+| receipts written by the run | 1 | - | 1 | restored 1, kept 0 | 1 |
+| item 4734's search documents | summary rows 2 to 6 | 64 (`summary_short`, `bullet:0`) | 68 (`bullet:0` to `bullet:5`) | 64, equal | 68, equal |
+
+- After undo, every number and item 4734's row (sha16 `3069b477…`) equal the before-state; after
+  re-apply, every number and the row (`4de63e72…`) equal the first apply's. The undo on the clean
+  tree's run gave the frozen sha back for the first bullet (`m0067_undo.py`: True).
+- **Second apply: the prediction was wrong.** I predicted "writes 0 rows and reports already
+  recovered". The runner refuses it before the migration runs: "0067_summary_from_stored_text is
+  applied already". It writes 0 rows, but by refusal, not through the already-recovered path. That
+  path (a row holding six bullets and no text keys) is reached only by the unit test, where the row
+  was never broken.
+- **Scoreboard: not measured.** Section 4's "S1 … A1 equal" was not measured: the gate registers
+  no row scoreboard. What stands in for it is the md5 of every other item's `type_attrs`, unchanged.
+- **Search index, settled:** the rows build's documents for item 4734 (`episode_docs_from_rows`)
+  change from 64 to 68, and its fingerprint (`_episode_fingerprint`) from `ecd7648e…` to
+  `a3e58a24…`. So an incremental rows build re-embeds this one episode and skips the rest, whose
+  `type_attrs` did not change. Not done: a real LanceDB build. Section 4's "aux 440,002, insights
+  161,053, segments 124,916 unchanged" is inferred from the unchanged `type_attrs`, not counted
+  after a build.
+- **Migrator role:** not exercised. The copy's runs used the test server's `podcast` superuser
+  through `migrator_engine`, as the unit tests do.
+
+**Builder's GO / NO-GO: GO.** Every predicted number matched. Two rows are recorded as wrong or
+unmeasured: the second-apply mechanism, and the scoreboard. Neither changes a row of the corpus.
 
 ## 8. Verdict
 
@@ -215,7 +271,11 @@ _TODO_
   snapshot); the frozen sha refuses a different text rather than guess.
 - The on-disk metadata JSON of the episode (the pre-cut-over file corpus): not changed. After the
   cut-over the corpus is rows.
-- Whether the index's rows-mode fingerprint sees a `type_attrs` change: to measure at step 7
-  before relying on the targeted rebuild.
+- The index: measured at step 7 that the rows-mode fingerprint changes for item 4734. Not done: a
+  real LanceDB build, before or after.
+- Undo across a later schema change: a receipt taken before a column is added, undone by code
+  that expects it, was not tried. The first copy showed the reverse direction failing (code
+  expecting a column the table lacks).
+- The `migrator` role's grants: not exercised (superuser on the copy).
 - The truncated title and seventh bullet: dropped, not recovered; recovering them needs an LLM
   call, which only the operator may raise.
