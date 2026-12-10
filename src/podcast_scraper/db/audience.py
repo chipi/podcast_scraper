@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from sqlalchemy import and_, select, update
 from sqlalchemy.engine import Connection
@@ -17,6 +17,42 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db.schema import content_items, sources
 
 logger = logging.getLogger(__name__)
+
+
+#: This process's run: each spec entry's stated audience, by the key its source row is found by
+#: (:func:`_key`). A source the run inserts takes it (database's review, 2026-12-10).
+_declared: Dict[Tuple[str, str], str] = {}
+
+
+def _key(entry: Any) -> Tuple[str, str]:
+    """A podcast's ``("raw_feed_id", sha256 of its URL)``, any other type's ``("natural_id",
+    its source: id)``: the column :func:`_where` matches."""
+    from podcast_scraper import content_types
+    from podcast_scraper.workflow.metadata_generation import generate_feed_id
+
+    ctype = content_types.content_type(getattr(entry, "content_type", None))
+    if ctype.name == content_types.PODCAST_EPISODE:
+        return ("raw_feed_id", generate_feed_id(entry.url))
+    return ("natural_id", content_types.source_id(ctype, entry.url))
+
+
+def declare(entries: Iterable[Any]) -> None:
+    """Record the run's entries that state an audience, replacing the last run's."""
+    _declared.clear()
+    for entry in entries:
+        stated = getattr(entry, "audience", None)
+        if stated is not None:
+            _declared[_key(entry)] = stated
+
+
+def declared_for(row: Mapping[str, Any]) -> Optional[str]:
+    """The audience the run's spec states for a new source row (its ``raw_feed_id`` or
+    ``natural_id``), or None: the column's ``review``."""
+    for column in ("raw_feed_id", "natural_id"):
+        value = row.get(column)
+        if value is not None and (column, value) in _declared:
+            return _declared[(column, value)]
+    return None
 
 
 def of_source(source_id: int) -> Any:
@@ -49,13 +85,8 @@ class SyncReport:
 def _where(entry: Any) -> Any:
     """The entry's source row: a podcast by ``raw_feed_id`` (the sha256 of its URL, as the
     pipeline writes it), any other type by its ``source:`` id minted from the entry's URL."""
-    from podcast_scraper import content_types
-    from podcast_scraper.workflow.metadata_generation import generate_feed_id
-
-    ctype = content_types.content_type(getattr(entry, "content_type", None))
-    if ctype.name == content_types.PODCAST_EPISODE:
-        return sources.c.raw_feed_id == generate_feed_id(entry.url)
-    return sources.c.natural_id == content_types.source_id(ctype, entry.url)
+    column, value = _key(entry)
+    return sources.c[column] == value
 
 
 def sync(conn: Connection, entries: Iterable[Any], *, dry_run: bool = False) -> SyncReport:
@@ -99,12 +130,15 @@ def sync(conn: Connection, entries: Iterable[Any], *, dry_run: bool = False) -> 
 
 def sync_at_run_start(entries: Iterable[Any]) -> Optional[SyncReport]:
     """The pipeline's sync before it ingests (RFC-138 §2): the spec it runs from onto the rows.
+    It also declares the entries, so a source this run inserts takes its entry's audience.
     None without a pipeline database (files mode). A failure is logged and the run goes on: the
     audience route syncs on publish and fails its request instead, so this is the backstop that
     catches a hand-edited spec."""
     from podcast_scraper.db.engines import pipeline_rw_engine
     from podcast_scraper.db.settings import pipeline_is_configured
 
+    entries = list(entries)
+    declare(entries)
     if not pipeline_is_configured():
         return None
     try:

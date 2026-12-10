@@ -180,3 +180,15 @@ def test_a_failed_run_start_sync_is_logged_and_the_run_goes_on(monkeypatch, capl
     monkeypatch.setattr(engines, "pipeline_rw_engine", broken)
     assert audience.sync_at_run_start([_entry(_SHOW, "review")]) is None
     assert "audience sync: failed" in caplog.text
+
+
+def test_the_run_start_declares_the_entries_for_the_runs_new_sources(monkeypatch) -> None:
+    from podcast_scraper.db import settings
+
+    monkeypatch.setattr(settings, "pipeline_is_configured", lambda: False)
+    try:
+        audience.sync_at_run_start([_entry(_SHOW, "public"), _entry(_NEWS)])
+        assert audience.declared_for({"raw_feed_id": generate_feed_id(_SHOW)}) == "public"
+        assert audience.declared_for({"raw_feed_id": generate_feed_id(_NEWS)}) is None
+    finally:
+        audience.declare([])

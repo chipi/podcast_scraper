@@ -10,10 +10,14 @@ import pytest
 from sqlalchemy import create_engine, select, text, update
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.db.corpus_writer import ensure_source, upsert_item
+from podcast_scraper import content_types
+from podcast_scraper.db import audience
+from podcast_scraper.db.corpus_writer import _registry, ensure_source, upsert_item
 from podcast_scraper.db.importers.corpus_items import _source_id, _upsert_item
 from podcast_scraper.db.schema import content_items, sources
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.rss.feeds_spec import RssFeedEntry
+from podcast_scraper.workflow.metadata_generation import generate_feed_id
 from tests._database import worker_database_url
 
 
@@ -122,3 +126,68 @@ def test_the_importers_re_import_ignores_the_audience(conn: Connection) -> None:
         {"i": item_id},
     )
     assert _upsert_item(conn, dict(row)) == item_id
+
+
+_FEED = "https://declared.example/feed.xml"
+
+
+@pytest.fixture
+def declared() -> Iterator[None]:
+    yield
+    audience.declare([])
+
+
+def _feed_doc(url: str, episode_id: str) -> dict[str, Any]:
+    return _doc(generate_feed_id(url), episode_id)
+
+
+def _source_audience(conn: Connection, source_id: int) -> str:
+    return conn.execute(
+        select(sources.c.audience).where(sources.c.source_id == source_id)
+    ).scalar_one()
+
+
+@pytest.mark.parametrize("stated", ["public", "review"])
+def test_a_first_run_writes_the_source_and_items_as_its_entry_says(
+    conn: Connection, declared: None, stated: str
+) -> None:
+    """database's review, 2026-12-10: an entry the operator published before its first run (or an
+    existing show re-added) must not land in review and wait a day for the next sync."""
+    audience.declare([RssFeedEntry(url=_FEED, audience=stated)])
+    doc = _feed_doc(_FEED, "e1")
+    source_id = ensure_source(conn, doc)
+    item_id = upsert_item(conn, doc, source_id, metadata_relpath="m/e1.json")
+    assert (_source_audience(conn, source_id), _item_audience(conn, item_id)) == (stated, stated)
+
+
+def test_a_first_run_of_an_entry_without_an_audience_writes_review(
+    conn: Connection, declared: None
+) -> None:
+    audience.declare([RssFeedEntry(url=_FEED)])
+    source_id = ensure_source(conn, _feed_doc(_FEED, "e1"))
+    assert _source_audience(conn, source_id) == "review"
+
+
+def test_a_declaration_never_changes_a_stored_source(conn: Connection, declared: None) -> None:
+    """The run start's sync moves stored rows; the insert only names a new one."""
+    source_id = ensure_source(conn, _feed_doc(_FEED, "e1"))
+    audience.declare([RssFeedEntry(url=_FEED, audience="public")])
+    assert ensure_source(conn, _feed_doc(_FEED, "e2")) == source_id
+    assert _source_audience(conn, source_id) == "review"
+
+
+def test_a_first_news_run_writes_its_source_as_its_entry_says(
+    conn: Connection, declared: None
+) -> None:
+    url = "https://declared-news.example/rss"
+    ctype = content_types.content_type("news_article")
+    audience.declare([RssFeedEntry(url=url, audience="public", content_type="news_article")])
+    doc = {
+        "content_type": "news_article",
+        "item_id": "news-1",
+        "source_id": content_types.source_id(ctype, url),
+        "title": "A story",
+        "url": "https://declared-news.example/a-story",
+    }
+    source_id = ensure_source(conn, doc, registry=_registry())
+    assert _source_audience(conn, source_id) == "public"

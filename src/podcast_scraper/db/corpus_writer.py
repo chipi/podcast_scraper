@@ -298,6 +298,9 @@ def ensure_source(
             )
         if wanted["title"] is None:
             raise RowRefused(f"source {wanted['natural_id']}: the metadata names no source title")
+        stated = audience.declared_for(wanted)
+        if stated is not None:
+            wanted["audience"] = stated
         source_id: int = conn.execute(
             insert(sources).values(**wanted).returning(sources.c.source_id)
         ).scalar_one()

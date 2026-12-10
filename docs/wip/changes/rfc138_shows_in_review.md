@@ -119,13 +119,19 @@ without `audience`, or a source with no entry, keeps what is stored. It runs:
 - **From the audience route** (RFC-138 §5, next): publish and unpublish sync the one feed and fail
   the request on error.
 
-A source first ingested by a run is inserted `review` (the default) after that run's sync, so a
-new show stays in review until the next run or a publish, which is the fail-closed intent. An
-entry whose source has no row yet is reported `not_ingested` and writes nothing.
+An entry whose source has no row yet is reported `not_ingested` and the sync writes nothing for
+it. The run start also declares the entries (`audience.declare`), and a source the run inserts
+takes its entry's audience (`ensure_source`, through `audience.declared_for`); an entry without
+one gives `review`, the column's default. Without that, a feed the operator published before its
+first run, or an existing show re-added, would land in review and wait for the next run's sync
+(database's review, 2026-12-10). The declaration names new rows only; a stored source moves by
+the sync. The file importer (`importers/corpus_items.py`) reads no spec: a source it inserts is
+`review` until the next sync.
 
 Tests: `tests/unit/podcast_scraper/db/test_db_audience.py` (columns, check, existing rows `public`,
 downgrade), `test_audience_writers.py` (a new item takes its source's audience in the writer and
-the importer; a re-upsert keeps it), `test_audience_sync.py` (shows and news, unstated, no entry,
+the importer; a re-upsert keeps it; a first run writes the source and its items as the entry
+says, for a show and for news, checked to fail with the declaration ignored), `test_audience_sync.py` (shows and news, unstated, no entry,
 not ingested, disagreeing item, dry run, idempotent, the run-start wrapper).
 
 `tests/unit/podcast_scraper/db/test_db_migrate.py` guarded the corpus migrations' SQL against the
