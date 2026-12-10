@@ -97,7 +97,7 @@ def test_a_podcast_document_is_not_a_news_item(tmp_path: Path) -> None:
     assert served_item({"title": "An episode"}, _registry(tmp_path)) is None
 
 
-def test_publisher_order_item_then_source_then_domain(tmp_path: Path) -> None:
+def test_publisher_order_item_then_domain_then_source(tmp_path: Path) -> None:
     reg = _registry(tmp_path)
     own = served_item(_doc(publisher_id="org:other-wire"), reg)
     assert own is not None and own["publisher"]["id"] == "org:other-wire"
@@ -113,6 +113,67 @@ def test_publisher_order_item_then_source_then_domain(tmp_path: Path) -> None:
         _doc(source_id="source:hn00000000000000000", url="https://nowhere.test/x"), reg
     )
     assert unknown is not None and unknown["publisher"] is None
+
+
+HN_SOURCE = "source:hn00000000000000000"
+
+
+def _with_aggregator(tmp_path: Path) -> Registry:
+    """:func:`_registry` plus a link aggregator that is a registered source's publisher, as prod's
+    Hacker News entry will be (item 17)."""
+    _registry(tmp_path)
+    path = tmp_path / "publishers.yaml"
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    doc["publishers"].append(
+        {
+            "id": "org:link-aggregator",
+            "name": "Link Aggregator",
+            "domains": ["links.test"],
+            "sources": [HN_SOURCE],
+        }
+    )
+    path.write_text(yaml.safe_dump(doc), encoding="utf-8")
+    return load_registry(path)
+
+
+def test_an_aggregated_story_keeps_a_known_sites_publisher_and_an_unknown_one_gets_the_source(
+    tmp_path: Path,
+) -> None:
+    """Item 17, the operator's choice: the article's domain before the source's publisher, so an
+    aggregator's link to a registered site names that site, and only an unknown site shows the
+    aggregator. The item's own ``publisher_id`` still comes first."""
+    reg = _with_aggregator(tmp_path)
+    known = served_item(_doc(source_id=HN_SOURCE, url="https://m.otherwire.test/x"), reg)
+    assert known is not None and known["publisher"]["id"] == "org:other-wire"
+    unknown = served_item(_doc(source_id=HN_SOURCE, url="https://nowhere.test/x"), reg)
+    assert unknown is not None and unknown["publisher"]["id"] == "org:link-aggregator"
+    own = served_item(
+        _doc(source_id=HN_SOURCE, url="https://otherwire.test/x", publisher_id="org:daily-example"),
+        reg,
+    )
+    assert own is not None and own["publisher"]["id"] == "org:daily-example"
+
+
+def test_the_written_publisher_is_the_domains_before_the_sources(tmp_path: Path) -> None:
+    from podcast_scraper.news.document import publisher
+
+    reg = _with_aggregator(tmp_path)
+    known = publisher(reg, HN_SOURCE, "https://otherwire.test/x")
+    assert known is not None and known.id == "org:other-wire"
+    unknown = publisher(reg, HN_SOURCE, "https://nowhere.test/x")
+    assert unknown is not None and unknown.id == "org:link-aggregator"
+    assert publisher(reg, None, "https://nowhere.test/x") is None
+
+
+def test_a_sources_title_is_its_registered_publisher_whatever_its_items_link_to(
+    tmp_path: Path,
+) -> None:
+    """Item 18 is unaffected by the reorder: a source is named by ``for_source`` alone."""
+    from podcast_scraper.db.corpus_rows import _source_title
+
+    reg = _with_aggregator(tmp_path)
+    for url in ("https://otherwire.test/x", "https://nowhere.test/x"):
+        assert _source_title(_doc(source_id=HN_SOURCE, url=url), reg) == "Link Aggregator"
 
 
 def _corpus(tmp_path: Path) -> Path:

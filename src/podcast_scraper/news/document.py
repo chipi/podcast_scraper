@@ -123,11 +123,13 @@ def restore_item(doc: Dict[str, Any], body: str) -> SourceItem:
 
 
 def publisher(registry: Registry, source_id: Optional[str], url: str) -> Optional[Publisher]:
-    """The source's publisher, else the publisher whose domain the URL's host matches."""
-    pub = registry.for_source(source_id) if source_id else None
-    if pub is None:
-        host = urlsplit(url).hostname or ""
-        pub = registry.for_domain(host) if host else None
+    """The publisher whose domain the URL's host matches, else the source's publisher: a link
+    aggregator's story to a registered site is that site's, and only an unknown site's is the
+    aggregator's (item 17)."""
+    host = urlsplit(url).hostname or ""
+    pub = registry.for_domain(host) if host else None
+    if pub is None and source_id:
+        pub = registry.for_source(source_id)
     return pub
 
 

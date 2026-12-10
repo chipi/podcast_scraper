@@ -136,16 +136,17 @@ def _str(value: Any) -> Optional[str]:
 
 
 def _publisher(doc: Mapping[str, Any], registry: Registry) -> Optional[Dict[str, str]]:
-    """The item's own ``publisher_id``, else its source's publisher, else the publisher whose
-    domain the URL's host matches; none of them, no publisher."""
+    """The item's own ``publisher_id``, else the publisher whose domain the URL's host matches,
+    else its source's publisher (item 17: an aggregator's link to a registered site names that
+    site); none of them, no publisher."""
     host = urlsplit(str(doc.get(F_URL) or "")).hostname or ""
     pid = _str(doc.get(F_PUBLISHER_ID))
     pub = registry.by_id(pid) if pid else None
+    if pub is None and host:
+        pub = registry.for_domain(host)
     if pub is None:
         sid = _str(doc.get(F_SOURCE_ID))
         pub = registry.for_source(sid) if sid else None
-    if pub is None and host:
-        pub = registry.for_domain(host)
     return pub.served(host) if pub else None
 
 
