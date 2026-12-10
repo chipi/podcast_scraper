@@ -75,7 +75,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
 from podcast_scraper.content_types import PODCAST_EPISODE
-from podcast_scraper.db import audio_fingerprints, leases
+from podcast_scraper.db import audience, audio_fingerprints, leases
 from podcast_scraper.db.corpus_flags import item_flags
 from podcast_scraper.db.corpus_keys import (
     external_item_id,
@@ -415,7 +415,9 @@ def upsert_item(
     )
     if stored is None:
         item_id: int = conn.execute(
-            insert(content_items).values(**wanted).returning(content_items.c.item_id)
+            insert(content_items)
+            .values(**wanted, audience=audience.of_source(source_id))
+            .returning(content_items.c.item_id)
         ).scalar_one()
         return item_id
     if stored["source_id"] != source_id:

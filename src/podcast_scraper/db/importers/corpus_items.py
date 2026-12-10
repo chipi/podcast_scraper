@@ -81,6 +81,7 @@ from podcast_scraper.db.importers.podcast_modules import (
     read_translation,
     read_time_maps,
 )
+from podcast_scraper.db import audience
 from podcast_scraper.db.schema import content_items, sources
 from podcast_scraper.languages import episode_language
 from podcast_scraper.publishers import load_registry, Registry
@@ -315,7 +316,9 @@ def _upsert_item(conn: Connection, row: dict[str, Any]) -> int:
     if clash is not None:
         raise DocumentRefused(f"its slug or (source, external id) is {clash}'s")
     item_id = conn.execute(
-        insert(content_items).values(**row).returning(content_items.c.item_id)
+        insert(content_items)
+        .values(**row, audience=audience.of_source(row["source_id"]))
+        .returning(content_items.c.item_id)
     ).scalar_one()
     return item_id
 

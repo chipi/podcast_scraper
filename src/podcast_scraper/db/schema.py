@@ -248,6 +248,17 @@ def _created_at() -> Column[datetime]:
     return Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+#: Who sees a source's items (RFC-138 §2): everyone, or ``admin`` accounts only.
+AUDIENCES = ("public", "review")
+AUDIENCE_CHECK = "audience IN ('public', 'review')"
+
+
+def _audience() -> Column[str]:
+    """corpus_0034: ``review`` by default, so a row written before the spec's sync reaches it is
+    hidden, never shown (fail-closed)."""
+    return Column("audience", Text, nullable=False, server_default=text("'review'"))
+
+
 def _surrogate(name: str) -> Column[int]:
     return Column(name, BigInteger, Identity(), primary_key=True)
 
@@ -502,6 +513,8 @@ sources = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     # corpus_0010: the feed fields the catalog row reads that no column holds.
     Column("type_attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    _audience(),
+    CheckConstraint(AUDIENCE_CHECK, name="sources_audience_check"),
     UniqueConstraint("natural_id", name="sources_natural_id_key"),
     UniqueConstraint("raw_feed_id", name="sources_raw_feed_id_key"),
     Index("sources_artwork_idx", "artwork_asset_id"),
@@ -551,6 +564,9 @@ content_items = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     # corpus_0008: the source columns this item states; the source row is merged from them.
     Column("source_attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    # corpus_0034: the source's audience, denormalised so the visibility rule needs no join.
+    _audience(),
+    CheckConstraint(AUDIENCE_CHECK, name="content_items_audience_check"),
     # corpus_0027: the episode's artwork, moved from the dropped item_cards; the assets importer
     # (row 14) links it.
     Column(

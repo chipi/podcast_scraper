@@ -2037,7 +2037,7 @@ def test_the_decided_names_map_is_written_with_the_partial_index_predicate(
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0033_reimport_storage"]
+    assert scripts.get_heads() == ["corpus_0034_audience"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2072,8 +2072,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0031_registry_seeds",
         "corpus_0032_canonical_insights",
         "corpus_0033_reimport_storage",
+        "corpus_0034_audience",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0033_reimport_storage"
+    assert migrate.head_revision("corpus") == "corpus_0034_audience"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2718,9 +2719,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0031_registry_seeds",
             "corpus_0032_canonical_insights",
             "corpus_0033_reimport_storage",
+            "corpus_0034_audience",
         ]
         rows = migrate.history_rows(url, "corpus", limit=40)
         assert [r["revision"] for r in rows] == [
+            "corpus_0034_audience",
             "corpus_0033_reimport_storage",
             "corpus_0032_canonical_insights",
             "corpus_0031_registry_seeds",
@@ -2816,7 +2819,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 33]
+        assert sorted(len(r) for r in results) == [0, 34]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()

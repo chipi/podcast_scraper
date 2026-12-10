@@ -4783,6 +4783,11 @@ def _main(  # noqa: C901 - main function handles multiple command paths
             return 1
 
     feed_targets = resolve_cli_feed_targets(args)
+    if getattr(args, "feeds_spec", None):
+        # Who sees each feed's items, from the spec onto the rows before any is ingested (RFC-138).
+        from .db.audience import sync_at_run_start
+
+        sync_at_run_start(feed_targets)
 
     from .monitor.memray_util import maybe_reexec_memray_cli
 

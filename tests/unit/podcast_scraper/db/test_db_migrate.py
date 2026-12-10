@@ -200,7 +200,11 @@ def test_sql_for_a_fresh_plane_creates_the_plane_tables_and_nothing_in_public() 
     assert "corpus.sources" in others and "corpus.content_items" in others
     assert out.index("shared.alembic_version") < out.index("corpus.alembic_version")
     assert out.index("corpus.alembic_version") < out.index("player.alembic_version")
-    assert "public" not in out
+    # Nothing in the `public` schema: no object qualified by it and no search path set to it. The
+    # word alone is data since corpus_0034 (`audience` is 'public' or 'review', RFC-138).
+    assert not re.search(r'(?<![\w\'])"?public"?\.', out)
+    assert not re.search(r"search_path\s*(=|TO)\s*[^;]*\bpublic\b", out, re.IGNORECASE)
+    assert not re.search(r'\bSCHEMA\s+"?public"?\b', out, re.IGNORECASE)
 
 
 def test_sql_against_a_plane_at_head_emits_no_ddl(url: str) -> None:

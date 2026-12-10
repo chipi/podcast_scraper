@@ -1,0 +1,124 @@
+"""A new item takes its source's audience when it is inserted, not the column's default (RFC-138 §2;
+database's review, 2026-12-10): the nightly's next episode of a public show is public, of a show
+in review, in review. Updates never write ``audience``, so a re-upsert never flips it."""
+
+from __future__ import annotations
+
+from typing import Any, Iterator
+
+import pytest
+from sqlalchemy import create_engine, select, text, update
+from sqlalchemy.engine import Connection
+
+from podcast_scraper.db.corpus_writer import ensure_source, upsert_item
+from podcast_scraper.db.importers.corpus_items import _source_id, _upsert_item
+from podcast_scraper.db.schema import content_items, sources
+from podcast_scraper.db.settings import normalize_url
+from tests._database import worker_database_url
+
+
+@pytest.fixture
+def conn() -> Iterator[Connection]:
+    url = worker_database_url()
+    assert url, "set PODCAST_TEST_DATABASE_URL (make test-db-up)"
+    engine = create_engine(normalize_url(url))
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        yield connection
+        transaction.rollback()
+    engine.dispose()
+
+
+def _doc(feed_id: str, episode_id: str) -> dict[str, Any]:
+    return {
+        "feed": {"feed_id": feed_id, "title": "Show"},
+        "episode": {"episode_id": episode_id, "title": episode_id, "published_date": "2024-01-02"},
+    }
+
+
+def _set_source(conn: Connection, source_id: int, audience: str) -> None:
+    conn.execute(update(sources).where(sources.c.source_id == source_id).values(audience=audience))
+
+
+def _item_audience(conn: Connection, item_id: int) -> str:
+    return conn.execute(
+        select(content_items.c.audience).where(content_items.c.item_id == item_id)
+    ).scalar_one()
+
+
+@pytest.mark.parametrize("audience", ["public", "review"])
+def test_the_writers_new_item_takes_its_sources_audience(conn: Connection, audience: str) -> None:
+    first = _doc("aud-feed", "e1")
+    source_id = ensure_source(conn, first)
+    _set_source(conn, source_id, audience)
+    item_id = upsert_item(conn, _doc("aud-feed", "e2"), source_id, metadata_relpath="m/e2.json")
+    assert _item_audience(conn, item_id) == audience
+
+
+def test_a_new_source_is_in_review_until_the_sync_reaches_it(conn: Connection) -> None:
+    source_id = ensure_source(conn, _doc("aud-new", "e1"))
+    assert (
+        conn.execute(
+            select(sources.c.audience).where(sources.c.source_id == source_id)
+        ).scalar_one()
+        == "review"
+    )
+
+
+def test_a_writers_re_upsert_keeps_the_items_audience(conn: Connection) -> None:
+    doc = _doc("aud-keep", "e1")
+    source_id = ensure_source(conn, doc)
+    _set_source(conn, source_id, "public")
+    item_id = upsert_item(conn, doc, source_id, metadata_relpath="m/e1.json")
+    conn.execute(
+        update(content_items).where(content_items.c.item_id == item_id).values(audience="review")
+    )
+    again = upsert_item(
+        conn,
+        {**doc, "episode": {**doc["episode"], "title": "renamed"}},
+        source_id,
+        metadata_relpath="m/e1.json",
+    )
+    assert again == item_id and _item_audience(conn, item_id) == "review"
+
+
+@pytest.mark.parametrize("audience", ["public", "review"])
+def test_the_importers_new_item_takes_its_sources_audience(conn: Connection, audience: str) -> None:
+    source_id, _ = _source_id(
+        conn, {"natural_id": "podcast:aud-import", "content_type": "podcast_episode", "title": "S"}
+    )
+    _set_source(conn, source_id, audience)
+    item_id = _upsert_item(
+        conn,
+        {
+            "natural_id": "aud-import-1",
+            "slug": "aud-import-1",
+            "source_id": source_id,
+            "external_item_id": "aud-import-1",
+            "content_type": "podcast_episode",
+            "title": "T",
+        },
+    )
+    assert _item_audience(conn, item_id) == audience
+
+
+def test_the_importers_re_import_ignores_the_audience(conn: Connection) -> None:
+    """The refuse-on-differ compares the row's own columns; audience is not one of them."""
+    source_id, _ = _source_id(
+        conn,
+        {"natural_id": "podcast:aud-reimport", "content_type": "podcast_episode", "title": "S"},
+    )
+    row = {
+        "natural_id": "aud-reimport-1",
+        "slug": "aud-reimport-1",
+        "source_id": source_id,
+        "external_item_id": "aud-reimport-1",
+        "content_type": "podcast_episode",
+        "title": "T",
+    }
+    item_id = _upsert_item(conn, row)
+    conn.execute(
+        text("UPDATE corpus.content_items SET audience = 'public' WHERE item_id = :i"),
+        {"i": item_id},
+    )
+    assert _upsert_item(conn, dict(row)) == item_id
