@@ -46,13 +46,21 @@ pytestmark = [pytest.mark.integration, pytest.mark.app]
 #: The operator's files: what a corpus dir served from rows still holds.
 OPERATOR_FILES = {"viewer_operator.yaml": "profile: cloud_balanced\n"}
 #: What the run writes about itself there (its event log, summary, health and status, which the
-#: enrichment routes read): no envelope and no pending file.
+#: enrichment routes read): no envelope and no pending file. With Common's enrichers installed,
+#: also news_connection's history, an operator-plane run log that stays a file (Common
+#: docs/wip/enrichers_off_corpus_dir.md, row 24 item 10): no surface reads it back.
 RUN_STATE = [
     ".viewer/enrichment_health.json",
     ".viewer/enrichment_status.json",
     "enrichments/run.jsonl",
     "enrichments/run_summary.json",
 ]
+NEWS_CONNECTION_HISTORY = "enrichments/news_connection_history.jsonl"
+
+
+def _run_state(enricher_ids: list[str]) -> list[str]:
+    """The run-state files a run of *enricher_ids* leaves in the corpus dir."""
+    return [*RUN_STATE, *([NEWS_CONNECTION_HISTORY] if "news_connection" in enricher_ids else [])]
 
 
 class _ProbeEnricher:
@@ -181,7 +189,7 @@ def test_the_nightly_over_rows_publishes_the_outputs_the_files_run_writes(
         assert _run(served, force=False)[0] == {}
         got = _built(ids)
 
-    assert _files(served) == sorted([*OPERATOR_FILES, *RUN_STATE])
+    assert _files(served) == sorted([*OPERATOR_FILES, *_run_state(ids)])
     assert sorted(got) == sorted(want)
     assert sorted(k for k in want if want[k] != got[k]) == []
     # Not vacuous: both scopes published, and the probe read topics and a duration.
