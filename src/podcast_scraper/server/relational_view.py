@@ -625,7 +625,14 @@ def build_person_card(
 
     With ``news``, the card carries the articles that name them (:class:`AppPersonCardWithNews`),
     and a person only articles name has one with no episodes: one person whatever the source (the
-    operator, 2026-12-10). Without it, the card is the episodes' alone, as it always was."""
+    operator, 2026-12-10). Without it, the card is the episodes' alone, as it always was.
+
+    Articles are looked up by ``person_id`` alone, unlike a topic's written-and-canonical pair:
+    an article's KG and an episode's mint a person's id the same way
+    (``graph_id_utils.person_node_id``, ``news/graph.py``), and the read side keeps no person
+    canonical map (``kg_index.canonical_of`` holds orgs and topics), so a name is one id in both.
+    A spelling variant that only news writes is not joined to the podcast person: the identity
+    ledger reads podcast items only."""
     cluster_map: ClusterMap = theme_map_by_topic(root)
     storyline_map: ClusterMap = storyline_map_by_topic(root)
 
