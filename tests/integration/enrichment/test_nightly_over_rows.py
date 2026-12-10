@@ -400,3 +400,113 @@ def test_after_the_seed_an_entity_enrichers_first_nightly_over_rows_is_a_delta(
     assert (count.stale, count.items, count.reasons) == (0, len(bundles), {})
     assert enricher.runs == ["delta"]
     assert after == before and len(before) > 1
+
+
+class _Note:
+    """Corpus scope, one small output: a phase of these has a publish per enricher."""
+
+    def __init__(self, enricher_id: str) -> None:
+        self.manifest = EnricherManifest(
+            id=enricher_id,
+            version="1.0.0",
+            scope=EnricherScope.CORPUS,
+            tier=EnricherTier.DETERMINISTIC,
+            reads=["kg"],
+            writes=f"{enricher_id}.json",
+            description="test",
+        )
+
+    async def enrich(self, **_kw: Any) -> EnricherResult:
+        return EnricherResult(status="ok", data={"note": self.manifest.id})
+
+
+def test_a_phase_of_more_publishes_than_pipeline_connections_lands_with_no_wait_for_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """docs/wip/ENRICHMENT-PUBLISH-POOL.md: on the nightly's 1 + 1 ``pipeline_rw`` pool, with a
+    10 ms wait so any wait for a connection fails, a phase of six enrichers publishes all six.
+    The publishes queue in the executor, which sizes their semaphore to the whole pool, so the
+    run checks out no ``pipeline_rw`` connection outside a publish while one runs, and a publish
+    never holds two."""
+    import threading
+
+    from sqlalchemy import event
+
+    from podcast_scraper.db import engines, enrichment_rows
+    from podcast_scraper.db.settings import (
+        ENV_PIPELINE_MAX_OVERFLOW,
+        ENV_PIPELINE_POOL_SIZE,
+        ENV_POOL_TIMEOUT_S,
+    )
+    from tests._corpus_rows import corpus_rows_settled
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    served = _served(tmp_path)
+    _over_rows(monkeypatch)
+    for name, value in (
+        (ENV_PIPELINE_POOL_SIZE, "1"),
+        (ENV_PIPELINE_MAX_OVERFLOW, "1"),
+        (ENV_POOL_TIMEOUT_S, "0.01"),
+    ):
+        monkeypatch.setenv(name, value)
+    if engines._pipeline is not None:
+        engines._pipeline[1].dispose()
+    monkeypatch.setattr(engines, "_pipeline", None)
+
+    publishing = threading.local()
+    lock = threading.Lock()
+    running = [0]
+    outside_while_running = [0]
+    held: Dict[int, int] = {}
+    most_by_one_thread = [0]
+    publish = enrichment_rows.publish_after_run
+
+    def counted_publish(*a: Any, **kw: Any) -> Any:
+        publishing.inside = True
+        with lock:
+            running[0] += 1
+        try:
+            return publish(*a, **kw)
+        finally:
+            publishing.inside = False
+            with lock:
+                running[0] -= 1
+
+    def checkout(*_a: Any) -> None:
+        me = threading.get_ident()
+        with lock:
+            held[me] = held.get(me, 0) + 1
+            most_by_one_thread[0] = max(most_by_one_thread[0], held[me])
+            if running[0] and not getattr(publishing, "inside", False):
+                outside_while_running[0] += 1
+
+    def checkin(*_a: Any) -> None:
+        me = threading.get_ident()
+        with lock:
+            holder = me if held.get(me) else next(t for t, n in held.items() if n)
+            held[holder] -= 1
+
+    monkeypatch.setattr(enrichment_rows, "publish_after_run", counted_publish)
+    pool = engines.pipeline_rw_engine().pool
+    event.listen(pool, "checkout", checkout)
+    event.listen(pool, "checkin", checkin)
+
+    ids = [f"note_{i}" for i in range(6)]
+    registry = EnricherRegistry()
+    for eid in ids:
+        registry.register(_Note(eid))
+    executor = EnrichmentExecutor(
+        corpus_root=served, registry=registry, enricher_set=EnricherSet(enabled_enrichers=ids)
+    )
+    with corpus_rows_settled():
+        result = asyncio.run(
+            executor.run(
+                episode_bundles=discover_episode_bundles(served), options=ExecutorOptions()
+            )
+        )
+        got = _built(ids)
+
+    assert result.status == "ok", result.run_summary
+    assert sorted(got) == sorted(ids), dict(enrichment_rows.OUTCOMES)
+    assert outside_while_running[0] == 0
+    assert most_by_one_thread[0] == 1

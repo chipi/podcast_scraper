@@ -155,11 +155,22 @@ def acquire(
     Raises :class:`LeaseRefused` (and takes none) when any is held in a conflicting mode.
     """
     with engine.begin() as conn:
-        for request in requests:
-            _take(conn, request, holder, ttl, job_id)
-        return int(
-            conn.execute(select(func.count()).where(job_leases.c.holder == holder)).scalar_one()
-        )
+        return acquire_on(conn, requests, holder, ttl=ttl, job_id=job_id)
+
+
+def acquire_on(
+    conn: Connection,
+    requests: Sequence[LeaseRequest],
+    holder: str,
+    *,
+    ttl: timedelta = timedelta(minutes=10),
+    job_id: Optional[int] = None,
+) -> int:
+    """:func:`acquire` in the caller's transaction on ``conn``, which commits it: for a caller
+    that must not check out a second connection to take its leases."""
+    for request in requests:
+        _take(conn, request, holder, ttl, job_id)
+    return int(conn.execute(select(func.count()).where(job_leases.c.holder == holder)).scalar_one())
 
 
 def heartbeat(
@@ -239,4 +250,9 @@ def kept_alive(
 def release(engine: Engine, holder: str) -> int:
     """Drop every lease ``holder`` holds; returns how many."""
     with engine.begin() as conn:
-        return int(conn.execute(delete(job_leases).where(job_leases.c.holder == holder)).rowcount)
+        return release_on(conn, holder)
+
+
+def release_on(conn: Connection, holder: str) -> int:
+    """:func:`release` in the caller's transaction on ``conn``."""
+    return int(conn.execute(delete(job_leases).where(job_leases.c.holder == holder)).rowcount)

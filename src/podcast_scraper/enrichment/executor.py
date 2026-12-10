@@ -277,6 +277,19 @@ def _run_scan() -> _StalenessScan:
     return _RUN_SCAN.get() or _StalenessScan()
 
 
+#: ``pipeline_rw`` checkouts a phase makes outside its publishes while they run.
+OTHER_PIPELINE_CHECKOUTS = 0
+
+
+def publish_concurrency() -> int:
+    """How many of a run's publishes run at once: the ``pipeline_rw`` connections less
+    :data:`OTHER_PIPELINE_CHECKOUTS`, at least one. Each publish holds one connection
+    (``db.enrichment_rows._publish``), so none waits for the pool."""
+    from podcast_scraper.db.engines import pipeline_pool_connections
+
+    return max(1, pipeline_pool_connections() - OTHER_PIPELINE_CHECKOUTS)
+
+
 class EnrichmentExecutor:
     """Runs an ``EnricherSet`` over a corpus — async, resilient, observed.
 
@@ -311,6 +324,8 @@ class EnrichmentExecutor:
         self._payloads: dict[str, dict[str, dict[str, Any]]] = {}
         # Over rows, the groupings an enricher's result handed over (``EnricherResult.groupings``).
         self._groupings: dict[str, Any] = {}
+        # The publishes' semaphore, made on the loop that runs them (:meth:`_publish_slot`).
+        self._publish_slots: tuple[asyncio.AbstractEventLoop, asyncio.Semaphore] | None = None
 
     # ------------------------------------------------------------------ run
 
@@ -863,9 +878,7 @@ class EnrichmentExecutor:
                 envelopes=payloads,
                 groupings=groupings,
             )
-            outcome = await asyncio.to_thread(
-                publish_after_run, self._corpus_root, enricher_id, run=run
-            )
+            kwargs: dict[str, Any] = {"run": run}
         else:
             if (
                 wrote is None
@@ -873,11 +886,13 @@ class EnrichmentExecutor:
                 and enricher_id not in pending(self._corpus_root)
             ):
                 return
-            outcome = await asyncio.to_thread(
-                publish_after_run, self._corpus_root, enricher_id, touched=wrote or set()
-            )
+            kwargs = {"touched": wrote or set()}
         cursor = self._cursors.pop(enricher_id, None)
-        if cursor is not None and outcome == "published":
+
+        def publish() -> None:
+            outcome = publish_after_run(self._corpus_root, enricher_id, **kwargs)
+            if cursor is None or outcome != "published":
+                return
             from podcast_scraper.enrichment import rows_inputs
 
             try:
@@ -886,6 +901,18 @@ class EnrichmentExecutor:
                 logger.warning(
                     "enrichment: could not write delta cursor of %s: %s", enricher_id, exc
                 )
+
+        # Queued here, where a wait costs nothing, rather than in the pipeline pool, where it
+        # times out; the cursor on the same thread, so the loop never checks out a connection.
+        async with self._publish_slot():
+            await asyncio.to_thread(publish)
+
+    def _publish_slot(self) -> asyncio.Semaphore:
+        """The run's publish semaphore (:func:`publish_concurrency`), one per event loop."""
+        loop = asyncio.get_running_loop()
+        if self._publish_slots is None or self._publish_slots[0] is not loop:
+            self._publish_slots = (loop, asyncio.Semaphore(publish_concurrency()))
+        return self._publish_slots[1]
 
     # ------------------------------------------------------------------ single enricher
 
