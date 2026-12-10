@@ -17,7 +17,9 @@ alone: ``scripts/measure/corpus_change_gate.py`` measures both on a clone and th
 refuses a record that says ``light`` when the measurement says ``full``.
 
 A RECORD is ``<records_dir>/<id>.md``: a front matter block (``id``, ``class``, ``status``,
-``issue``, ``touches``) and one ``## N. <step>`` section per method step. A section still holding
+``issue``, ``touches``) and one ``## N. <step>`` section per method step. ``status`` is ``open``,
+``landed`` (applied on prod) or ``withdrawn`` (will never run); only an open record guards the
+paths it touches. A section still holding
 the template's ``_TODO_`` is not done. A step that was skipped is written ``MISSED:`` with what was
 skipped, and counts only once the record carries ``Operator accepted:`` with a date — the operator
 decides what a miss costs, not the builder. Stdlib only: the Claude hook runs on the system Python.
@@ -103,8 +105,22 @@ class Record:
         return str(self.meta.get("class") or "")
 
     @property
+    def status(self) -> str:
+        return str(self.meta.get("status") or "open")
+
+    @property
     def is_open(self) -> bool:
-        return str(self.meta.get("status") or "open") != "landed"
+        """Open records guard their ``touches``. Landed and withdrawn ones do not: a withdrawn
+        change will never run (0057-0062 and 0064, operator 2026-12-02), so its files are free."""
+        return self.status not in ("landed", "withdrawn")
+
+    @property
+    def is_landed(self) -> bool:
+        return self.status == "landed"
+
+    @property
+    def is_withdrawn(self) -> bool:
+        return self.status == "withdrawn"
 
     def touches(self, rel_path: str) -> bool:
         """True when the repo-relative path matches one of the record's ``touches`` patterns."""
@@ -309,6 +325,9 @@ def check_landing(repo_root: Path, registered_ids: Iterable[str]) -> List[str]:
         if rec is None:
             problems.append(f"{mid}: no change record {config['records_dir']}/{mid}.md")
             continue
+        if rec.is_withdrawn:
+            problems.append(f"{mid}: the record is withdrawn; a withdrawn change never lands")
+            continue
         gate = rec.path.with_suffix(".gate.json")
         if not gate.is_file():
             problems.append(
@@ -364,7 +383,7 @@ def _outcome_problems(
             problems.append(f"{mid}: the outcome's {key} is not the gate report's")
     if out.get("code_dirty") or rep.get("code", {}).get("dirty"):
         problems.append(f"{mid}: the outcome was measured on uncommitted code")
-    if not rec.is_open:
+    if rec.is_landed:
         # Landed means applied on prod (steps 10 and 11 hold the apply's evidence). From then on
         # the hook (``upgrade/outcome_hook.py``) refuses a stale outcome at any later apply, so
         # main stops comparing it with today's code: otherwise every edit anywhere in the

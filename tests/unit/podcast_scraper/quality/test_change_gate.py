@@ -164,6 +164,37 @@ def test_a_landed_record_no_longer_opens_the_path(tmp_path: Path) -> None:
     assert "no open change record" in cg.check_edit(root, [MIG])[0]
 
 
+def _measured_with_another_ready(root: Path, status: str) -> None:
+    _record(root, "0099_x", "full", {s: DONE[s] for s in cg.PRE_BUILD_STEPS}, status=status)
+    gate = root / "docs/wip/changes/0099_x.gate.json"
+    gate.write_text(json.dumps({"computed_class": "full", "measured_at": "2026-10-18T08:00:00"}))
+    _record(root, "hook_y", "full", {s: DONE[s] for s in cg.PRE_BUILD_STEPS})
+
+
+def test_a_withdrawn_measured_record_no_longer_guards_its_paths(tmp_path: Path) -> None:
+    """Withdrawn: the change will never run (0057-0062 and 0064, operator 2026-12-02), so another
+    ready record may write its files; while it was open, it refused them."""
+    root = _repo(tmp_path)
+    _measured_with_another_ready(root, "open")
+    assert cg.check_edit(root, [MIG])
+    _measured_with_another_ready(root, "withdrawn")
+    assert cg.check_edit(root, [MIG]) == []
+
+
+def test_a_withdrawn_record_alone_does_not_open_the_path(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _record(root, "0099_x", "full", DONE, status="withdrawn")
+    assert "no open change record" in cg.check_edit(root, [MIG])[0]
+
+
+def test_a_withdrawn_migration_never_lands(tmp_path: Path) -> None:
+    """Withdrawn is not landed: a registered migration whose record is withdrawn is refused."""
+    root = _repo(tmp_path)
+    _record(root, "0099_x", "full", DONE, status="withdrawn")
+    _gate(root, "0099_x", "full")
+    assert "withdrawn" in cg.check_landing(root, ["0099_x"])[0]
+
+
 @pytest.mark.parametrize(
     "prediction, why",
     [
