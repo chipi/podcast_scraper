@@ -5511,10 +5511,14 @@ TRANSCRIPT_LACKS_SPEAKERS = "rejected_no_speaker_turns"
 #: ends and no capitals degrades everything that needs sentences, and our own transcription of the
 #: audio does better. Same fall-through.
 TRANSCRIPT_UNPUNCTUATED = "rejected_unpunctuated"
+#: ...and when it is a container we cannot turn into text (.html, .json; #1975). Without its own
+#: source the caller read the refusal as a failed download and never transcribed the episode.
+TRANSCRIPT_UNUSABLE_FORMAT = "rejected_unusable_format"
 #: Every refusal, and the reason recorded for it in the show events.
 _REFUSED_TRANSCRIPT_REASONS = {
     TRANSCRIPT_LACKS_SPEAKERS: "no_speaker_turns",
     TRANSCRIPT_UNPUNCTUATED: "unpunctuated",
+    TRANSCRIPT_UNUSABLE_FORMAT: "unusable_format",
 }
 
 
@@ -5836,7 +5840,7 @@ def process_transcript_download(
             ext,
             len(data),
         )
-        return False, None, None, bytes_downloaded
+        return False, None, TRANSCRIPT_UNUSABLE_FORMAT, bytes_downloaded
 
     if _refuse_unpunctuated(episode, data.decode("utf-8", errors="replace"), ext or "plain text"):
         return False, None, TRANSCRIPT_UNPUNCTUATED, bytes_downloaded
