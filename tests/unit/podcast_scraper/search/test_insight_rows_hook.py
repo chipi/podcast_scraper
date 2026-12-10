@@ -46,7 +46,7 @@ def _hooks(*hooks: Any) -> Iterator[None]:
 
 def _corpus(db: Connection, root: Path, *, insight: bool) -> None:
     _write(root, "0001 - One", _full_doc(), body=_transcript())
-    import_corpus(db, root, registry=_REGISTRY)
+    import_corpus(db, root, registry=_REGISTRY, unlisted="review")
     if insight:
         item_id = int(db.execute(select(content_items.c.item_id)).scalar_one())
         _add_insight(db, item_id, "insight:a", 0.5)

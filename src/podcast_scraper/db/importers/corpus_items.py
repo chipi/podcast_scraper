@@ -90,6 +90,12 @@ from podcast_scraper.search.corpus_scope import discover_metadata_files
 _SUFFIX = ".metadata.json"
 
 
+class UnlistedSource(ValueError):
+    """A source the import would insert has no audience: no declared spec entry states one and
+    the caller named none for an unlisted source. A default here once put every show of a
+    restore with no spec in review, which empties every public read (RFC-138 §2)."""
+
+
 @dataclass
 class ImportReport:
     """What one :func:`import_corpus` wrote and refused."""
@@ -324,16 +330,23 @@ def _upsert_item(conn: Connection, row: dict[str, Any]) -> int:
 
 
 def _source_id(
-    conn: Connection, row: dict[str, Any], *, unlisted: str = "review"
+    conn: Connection, row: dict[str, Any], *, unlisted: Optional[str]
 ) -> tuple[int, bool]:
     """The source's id, inserting it when missing with its declared spec entry's audience
-    (``audience.declare``), else ``unlisted`` (RFC-138 §2). A stored source keeps its own."""
+    (``audience.declare``), else ``unlisted`` (RFC-138 §2); with neither, :class:`UnlistedSource`.
+    A stored source keeps its own."""
     found = conn.execute(
         select(sources.c.source_id).where(sources.c.natural_id == row["natural_id"])
     ).scalar_one_or_none()
     if found is not None:
         return found, False
     named = audience.declared_for(row) or unlisted
+    if named is None:
+        raise UnlistedSource(
+            f"source {row['natural_id']} is new and no feeds spec entry names its audience: "
+            "pass the stamped spec (--feeds-spec) or the audience of a source no entry names "
+            "(--unlisted public|review)"
+        )
     source_id: int = conn.execute(
         insert(sources).values(**row, audience=named).returning(sources.c.source_id)
     ).scalar_one()
@@ -346,13 +359,14 @@ def import_corpus(
     *,
     registry: Optional[Registry] = None,
     derived: bool = True,
-    unlisted: str = "review",
+    unlisted: Optional[str] = None,
 ) -> ImportReport:
     """Write the corpus at ``corpus_root`` as sources, items and documents, in the caller's
     transaction; returns what was written and refused. ``derived`` False leaves the enricher
     outputs and the groupings to :func:`import_derived`, run after the identity and GI imports;
     with ``derived`` the ``corpus_rows_imported`` stage hooks write those (Common's) first. A
-    source it inserts is in its declared spec entry's audience, else ``unlisted``."""
+    source it inserts is in its declared spec entry's audience, else ``unlisted``; with neither,
+    :class:`UnlistedSource` is raised and the caller's transaction writes nothing."""
     root = Path(corpus_root)
     report = ImportReport()
     members, report.refused = _members(root)

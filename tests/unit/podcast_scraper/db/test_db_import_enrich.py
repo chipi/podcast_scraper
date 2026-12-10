@@ -169,7 +169,7 @@ def test_the_clustering_files_become_one_published_build_of_groups(
 ) -> None:
     _corpus(tmp_path)
     _groupings(tmp_path)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.groups, report.group_members) == (3, 4)
     assert _rows(
         conn, "SELECT state, registry_state->>'seeded_from' FROM corpus.cluster_builds"
@@ -231,7 +231,7 @@ def test_the_cluster_intents_read_the_files_clusters_with_their_members_lists(
     _corpus(tmp_path)
     _second_episode(tmp_path)
     _groupings(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (
         publish_groupings(conn, read_groupings(tmp_path)).build_id is not None
     )  # a retired build stays beside
@@ -306,7 +306,7 @@ def test_the_cluster_intents_read_only_the_published_build(
 ) -> None:
     _corpus(tmp_path)
     _groupings(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     conn.execute(text("UPDATE corpus.cluster_builds SET state = 'retired'"))
     assert intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN) == []
     assert intents.clusters_of_topics(conn, "storyline", ["topic:ai"], viewer=Viewer.ADMIN) == []
@@ -328,7 +328,7 @@ def test_derived_off_leaves_the_groupings_to_import_derived_which_sees_later_ent
 
     _corpus(tmp_path)
     _groupings(tmp_path)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY, derived=False)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, derived=False, unlisted="review")
     assert (report.groups, report.group_members, report.enrichment_outputs) == (0, 0, 0)
     assert _rows(conn, "SELECT count(*) FROM corpus.cluster_builds") == [(0,)]
     # As the identity or GI import would: the entity the topic clusters' file names.
@@ -357,8 +357,8 @@ def test_a_second_import_writes_no_group_or_output_twice(
         "enrichments/grounding_rate.json",
         _envelope("grounding_rate", {"corpus_rate": 0.9}),
     )
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
-    again = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
+    again = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (again.groups, again.group_members, again.enrichment_outputs) == (0, 0, 0)
     assert _rows(conn, "SELECT count(*) FROM corpus.clusters") == [(3,)]
     assert _rows(conn, "SELECT count(*) FROM corpus.enrichment_outputs") == [(1,)]
@@ -377,7 +377,7 @@ def test_the_clustering_history_lines_become_events_with_their_kind(
     path = tmp_path / "enrichments" / "clustering_history.jsonl"
     path.parent.mkdir(parents=True)
     path.write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf-8")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     events = _rows(
         conn,
         "SELECT kind, changes->>'kept', changes->>'active', source FROM corpus.cluster_events"
@@ -398,7 +398,7 @@ def test_an_insight_cluster_member_is_its_insight_row_and_one_with_no_row_is_ref
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     _corpus(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     item_id = conn.execute(select(content_items.c.item_id)).scalar_one()
     document_id = conn.execute(select(documents.c.document_id)).scalar_one()
     conn.execute(
@@ -435,7 +435,7 @@ def test_an_insight_cluster_member_is_its_insight_row_and_one_with_no_row_is_ref
             ]
         },
     )
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.groups, report.group_members) == (1, 1)
     got = _rows(
         conn,
@@ -466,7 +466,7 @@ def test_an_insight_cluster_with_no_member_row_is_not_written_and_is_refused_by_
     corpus has no row for, and were written with member_count 0. Such a cluster is no group: it is
     refused with its id and its missing members. A partial one keeps the members it has."""
     _corpus(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     item_id = conn.execute(select(content_items.c.item_id)).scalar_one()
     document_id = conn.execute(select(documents.c.document_id)).scalar_one()
     for n, natural_id in enumerate(("insight:a", "insight:b")):
@@ -498,7 +498,7 @@ def test_an_insight_cluster_with_no_member_row_is_not_written_and_is_refused_by_
             ]
         },
     )
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.groups, report.group_members) == (2, 2)
     counted = _rows(
         conn,
@@ -615,7 +615,7 @@ def test_enricher_outputs_are_written_per_corpus_entity_pair_and_item(
         f"feeds/rss_example/{_RUN}/metadata/enrichments/0001 - One.insight_density.json",
         _envelope("insight_density", {"episode_id": _EP, "total_insights": 3}),
     )
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     outputs = _rows(
         conn,
         "SELECT o.enricher_id, o.scope, i.natural_id, e.natural_id, o.output::text"
@@ -730,7 +730,7 @@ def test_an_episode_output_of_an_older_run_is_not_read(
         f"feeds/rss_example/{old}/metadata/enrichments/0001 - One.insight_density.json",
         _envelope("insight_density", {"episode_id": _EP, "total_insights": 1}),
     )
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.enrichment_outputs == 0
     assert _rows(conn, "SELECT count(*) FROM corpus.enrichment_builds") == [(0,)]
     conn.rollback()
@@ -743,7 +743,7 @@ def test_a_clustering_run_publishes_a_new_build_and_keeps_the_one_before(
     _groupings(tmp_path)
     history = tmp_path / "enrichments" / "clustering_history.jsonl"
     history.write_text(json.dumps({"ts": 1791979247.5, "kind": "theme", "changes": {}}) + "\n")
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     tc_ai = _rows(conn, "SELECT cluster_id FROM corpus.cluster_ids WHERE natural_id = 'tc:ai'")
     for _ in range(3):
         written = publish_groupings(conn, read_groupings(tmp_path))
@@ -770,7 +770,7 @@ def test_an_enricher_run_publishes_only_its_own_build(
     rate = tmp_path / "enrichments" / "grounding_rate.json"
     _json(tmp_path, "enrichments/grounding_rate.json", _envelope("grounding_rate", {"r": 1}))
     _json(tmp_path, "enrichments/topic_consensus.json", _envelope("topic_consensus", {"c": 1}))
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     rate.write_text(json.dumps(_envelope("grounding_rate", {"r": 2})), encoding="utf-8")
     publish_enrichments(conn, read_enrichments(tmp_path, []), "grounding_rate")
     assert publish_enrichments(conn, read_enrichments(tmp_path, []), "absent_enricher").builds == 0
@@ -803,7 +803,7 @@ def test_a_publish_bumps_the_corpus_revision_and_one_that_publishes_nothing_does
     _corpus(tmp_path)
     _groupings(tmp_path)
     _json(tmp_path, "enrichments/grounding_rate.json", _envelope("grounding_rate", {"r": 1}))
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     before = _revision(conn)
     assert publish_groupings(conn, read_groupings(tmp_path)).build_id is not None
     assert _revision(conn) == before + 1
@@ -834,7 +834,7 @@ def test_a_groups_member_items_keep_only_the_topics_its_member_rows_keep(
     keys with no entity on the 11-29 rehearsal, check-corpus cluster_detail_ids)."""
     _corpus(tmp_path)
     _groupings(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert set(_member_items(conn, "tc:ai")) == {"topic:ai", "topic:ml"}
     conn.rollback()
 
@@ -847,7 +847,7 @@ def test_a_groups_member_count_is_the_members_written_not_the_files_count(
     the members a reader can list: 4,371 groups of drill 0059 said otherwise."""
     _corpus(tmp_path)
     _groupings(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     counts = _rows(
         conn,
         "SELECT i.natural_id, c.member_count,"
@@ -880,7 +880,7 @@ def test_groups_are_read_in_their_files_order_not_by_id(
             ],
         },
     )
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     # Memberless themes are not served (plan row 30 M4); the stored read keeps the file's order.
     got = [
         c["natural_id"]
@@ -909,7 +909,7 @@ def test_a_clusters_members_are_served_in_the_files_order_not_by_id(
         for cluster in holder["clusters"]:
             cluster["members"] = list(reversed(cluster["members"]))
         path.write_text(json.dumps(doc), encoding="utf-8")
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     (theme,) = intents.clusters_of_kind(conn, "theme", viewer=Viewer.ADMIN)
     (storyline,) = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
     assert [m["topic_id"] for m in theme["members"]] == ["topic:ml", "topic:ai"]
@@ -935,7 +935,7 @@ def test_a_groupings_files_envelope_is_kept_in_its_builds_stats(
     file, a bare document, keeps none."""
     _corpus(tmp_path)
     _groupings(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     meta = intents.cluster_build_meta(conn, "storyline")
     assert meta is not None
     assert meta["stats"]["envelope"] == {
@@ -972,7 +972,7 @@ def test_the_groupings_publish_from_payloads_as_from_the_files(
     reads no file. The files' reader is import-corpus's adapter, and gives the same build."""
     corpus, files = tmp_path / "corpus", tmp_path / "files"
     _corpus(corpus)
-    import_corpus(conn, corpus, registry=_REGISTRY)
+    import_corpus(conn, corpus, registry=_REGISTRY, unlisted="review")
     _groupings(files)
     line = {"ts": 1791979247.5, "kind": "theme", "changes": {}}
     written = publish_groupings(
@@ -996,7 +996,7 @@ def test_an_enricher_publishes_from_its_envelopes_keyed_as_the_files(
     """A corpus envelope is keyed ``enrichments/<file>``; an episode's sits in its metadata
     directory's ``enrichments/``. A failed envelope is refused and listed, as from a file."""
     _corpus(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     episode = f"feeds/rss_example/{_RUN}/metadata/enrichments/0001 - One.grounding_rate.json"
     outputs = EnricherOutputs(
         envelopes={

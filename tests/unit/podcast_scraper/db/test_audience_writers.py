@@ -14,7 +14,7 @@ from sqlalchemy.engine import Connection
 from podcast_scraper import content_types
 from podcast_scraper.db import audience
 from podcast_scraper.db.corpus_writer import _registry, ensure_source, upsert_item
-from podcast_scraper.db.importers.corpus_items import _source_id, _upsert_item
+from podcast_scraper.db.importers.corpus_items import _source_id, _upsert_item, UnlistedSource
 from podcast_scraper.db.schema import content_items, sources
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.db.viewer import Viewer
@@ -93,7 +93,9 @@ def test_a_writers_re_upsert_keeps_the_items_audience(conn: Connection) -> None:
 @pytest.mark.parametrize("audience", ["public", "review"])
 def test_the_importers_new_item_takes_its_sources_audience(conn: Connection, audience: str) -> None:
     source_id, _ = _source_id(
-        conn, {"natural_id": "podcast:aud-import", "content_type": "podcast_episode", "title": "S"}
+        conn,
+        {"natural_id": "podcast:aud-import", "content_type": "podcast_episode", "title": "S"},
+        unlisted="review",
     )
     _set_source(conn, source_id, audience)
     item_id = _upsert_item(
@@ -115,6 +117,7 @@ def test_the_importers_re_import_ignores_the_audience(conn: Connection) -> None:
     source_id, _ = _source_id(
         conn,
         {"natural_id": "podcast:aud-reimport", "content_type": "podcast_episode", "title": "S"},
+        unlisted="review",
     )
     row = {
         "natural_id": "aud-reimport-1",
@@ -202,17 +205,28 @@ def test_a_first_news_run_writes_its_source_as_its_entry_says(
 _IMPORTED = {"natural_id": "podcast:aud-imported", "content_type": "podcast_episode", "title": "S"}
 
 
-def test_the_importers_new_source_is_review_unless_named(conn: Connection, declared: None) -> None:
-    source_id, _ = _source_id(conn, dict(_IMPORTED))
+def test_the_importer_refuses_a_new_source_no_entry_names_without_unlisted(
+    conn: Connection, declared: None
+) -> None:
+    with pytest.raises(UnlistedSource, match=r"--feeds-spec.*--unlisted public\|review"):
+        _source_id(conn, dict(_IMPORTED), unlisted=None)
+    named = sources.c.natural_id == _IMPORTED["natural_id"]
+    assert conn.execute(select(sources.c.source_id).where(named)).first() is None
+
+
+def test_the_importers_unlisted_review_puts_a_new_source_no_entry_names_in_review(
+    conn: Connection, declared: None
+) -> None:
+    source_id, _ = _source_id(conn, dict(_IMPORTED), unlisted="review")
     assert _source_audience(conn, source_id) == "review"
 
 
-def test_the_importers_new_source_takes_its_declared_entrys_audience(
+def test_the_importers_new_source_takes_its_declared_entrys_audience_with_no_unlisted(
     conn: Connection, declared: None
 ) -> None:
     audience.declare([RssFeedEntry(url=_FEED, audience="public")])
     source_id, _ = _source_id(
-        conn, {**_IMPORTED, "raw_feed_id": generate_feed_id(_FEED)}, unlisted="review"
+        conn, {**_IMPORTED, "raw_feed_id": generate_feed_id(_FEED)}, unlisted=None
     )
     assert _source_audience(conn, source_id) == "public"
 

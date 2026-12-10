@@ -1343,7 +1343,10 @@ def test_after_an_import_a_synced_item_keeps_the_columns_its_imported_items_stat
     _metadata(run, "item:old", old)
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        assert import_corpus(db, tmp_path, registry=Registry(publishers=())).refused == []
+        assert (
+            import_corpus(db, tmp_path, registry=Registry(publishers=()), unlisted="review").refused
+            == []
+        )
     engine.dispose()
     new = _doc("item:new", published_date="2026-11-01T00:00:00+00:00")
     assert sync_episode(_metadata(run, "item:new", new), None) == "no_files"
@@ -1418,7 +1421,10 @@ def test_a_reimport_after_a_sync_is_accepted(
     assert sync_episode(meta, None) == "no_files"
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        assert import_corpus(db, tmp_path, registry=Registry(publishers=())).refused == []
+        assert (
+            import_corpus(db, tmp_path, registry=Registry(publishers=()), unlisted="review").refused
+            == []
+        )
     engine.dispose()
 
 
@@ -1715,7 +1721,7 @@ def test_the_nightly_writes_a_news_items_kg_rows_as_the_importer_does(
     conn.rollback()
     _empty_corpus(url)
     with conn.begin():
-        import_corpus(conn, tmp_path, derived=False)
+        import_corpus(conn, tmp_path, derived=False, unlisted="review")
         imported = _kg_rows_of(conn, sorted(files))
         conn.rollback()
     assert any(rows["item_nodes"] for rows in imported.values() if isinstance(rows, dict))

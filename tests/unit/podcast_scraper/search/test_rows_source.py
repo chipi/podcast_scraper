@@ -139,7 +139,7 @@ def _both(
     source's, in the order of the metadata files; returns the episode count too. The importer must
     refuse no podcast episode. ``parity`` asserts each episode's (doc_id, text) are equal; a
     test of a case where the rows' rule differs from the file build passes it False."""
-    report = import_corpus(conn, root, registry=_REGISTRY)
+    report = import_corpus(conn, root, registry=_REGISTRY, unlisted="review")
     assert [r for r in report.refused if r[0].startswith("feeds/")] == []
     from_files: list[Any] = []
     from_rows: list[Any] = []
@@ -516,7 +516,7 @@ def _insight_hook(rows: list[Any]) -> Any:
 
 
 def _imported_item(conn: Connection, root: Path) -> int:  # noqa: F811
-    import_corpus(conn, root, registry=_REGISTRY)
+    import_corpus(conn, root, registry=_REGISTRY, unlisted="review")
     return int(conn.execute(select(content_items.c.item_id)).scalar_one())
 
 

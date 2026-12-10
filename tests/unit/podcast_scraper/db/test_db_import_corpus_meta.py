@@ -89,7 +89,7 @@ def test_the_corpus_import_writes_them_and_counts_them(
     run = root / "feeds" / "rss_example" / "run_20261101-000000" / "metadata"
     run.mkdir(parents=True)
     (run / "0001 - One.metadata.json").write_text(json.dumps(_episode()), "utf-8")
-    report = import_corpus(conn, root, registry=Registry(publishers=()))
+    report = import_corpus(conn, root, registry=Registry(publishers=()), unlisted="review")
     assert (report.meta_keys, report.refused) == (2, [])
     conn.rollback()
 
@@ -123,9 +123,9 @@ def test_a_corpus_import_moves_the_revision_when_it_imported_items(
     run = tmp_path / "feeds" / "rss_example" / "run_20261101-000000" / "metadata"
     run.mkdir(parents=True)
     (run / "0001 - One.metadata.json").write_text(json.dumps(_episode()), "utf-8")
-    import_corpus(conn, tmp_path, registry=Registry(publishers=()))
+    import_corpus(conn, tmp_path, registry=Registry(publishers=()), unlisted="review")
     before = revision()
-    again = import_corpus(conn, tmp_path, registry=Registry(publishers=()))
+    again = import_corpus(conn, tmp_path, registry=Registry(publishers=()), unlisted="review")
     assert again.items == 1 and revision() > before
     conn.rollback()
 

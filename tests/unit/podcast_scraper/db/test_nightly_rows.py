@@ -82,7 +82,7 @@ def test_a_nightly_sync_writes_the_episodes_module_rows_as_the_import_does(
     engine = create_engine(normalize_url(url))
     try:
         with engine.begin() as db:
-            report = import_corpus(db, corpus, derived=False)
+            report = import_corpus(db, corpus, derived=False, unlisted="review")
         assert report.items == 3 and not report.refused
         imported = _snapshot(engine)
         _empty_corpus(url)

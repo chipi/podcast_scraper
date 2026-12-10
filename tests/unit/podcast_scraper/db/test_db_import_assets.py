@@ -61,7 +61,7 @@ def _corpus(tmp_path: Path, conn: Connection) -> Path:
     _file(root, "enrichments/person_images/ann.image.json", b'{"ext": "png", "artist": "A"}')
     _file(root, "enrichments/org_logos/acme.svg", b"<svg/>")
     _file(root, "enrichments/org_logos/acme.meta.json", b'{"ext": "svg", "license": "PD"}')
-    report = import_corpus(conn, root, registry=Registry(publishers=()))
+    report = import_corpus(conn, root, registry=Registry(publishers=()), unlisted="review")
     assert report.refused == []
     conn.execute(insert(entities).values([entity_row("person:ann", "Ann")]))
     conn.execute(insert(entities).values([entity_row("org:acme", "Acme")]))

@@ -101,7 +101,8 @@ files: the target imports the fixture into a throwaway database
 set) and runs `index-two-tier` with `PODCAST_DATABASE_PIPELINE_RW_URL` pointing at
 it. The viewer e2e (`web/workbench/e2e/prepare-corpus.mjs`) imports, then builds.
 Indexing your own file corpus by hand: `cli db upgrade --plane player`, `cli db
-import-corpus --root <corpus>`, then `index-two-tier` with that variable set.
+import-corpus --root <corpus> --unlisted public` (or `--feeds-spec` with a spec naming each
+show's audience), then `index-two-tier` with that variable set.
 
 | # | Artifact | Built by (`cli …`) | Unlocks |
 | --- | --- | --- | --- |

@@ -92,7 +92,7 @@ def _corpus(engine: Engine, root: Path, episodes: int = 2) -> None:
             body=_transcript(),
         )
     with engine.begin() as c:
-        report = import_corpus(c, root, registry=_REGISTRY)
+        report = import_corpus(c, root, registry=_REGISTRY, unlisted="review")
     assert [r for r in report.refused if r[0].startswith("feeds/")] == []
 
 
@@ -717,7 +717,7 @@ def test_a_reindexed_item_in_another_language_keeps_its_untranslated_rows(
         body=_SPANISH,
     )
     with engine.begin() as c:
-        import_corpus(c, root, registry=_REGISTRY)
+        import_corpus(c, root, registry=_REGISTRY, unlisted="review")
     embed = _Embed()
     _build(engine, root, lance, embed)
     nonen = _ids(lance, "segment_nonen", "ep-1")
@@ -926,7 +926,7 @@ def test_the_build_stores_the_interest_index_the_file_build_writes_by_canonical_
             kg=_kg(f"ep-{n}", [trails, node]),
         )
     with engine.begin() as c:
-        import_corpus(c, root, registry=_REGISTRY)
+        import_corpus(c, root, registry=_REGISTRY, unlisted="review")
         c.execute(
             update(entities)
             .where(entities.c.natural_id == "person:ann-b")
@@ -1047,7 +1047,7 @@ def test_a_topic_0066_re_ids_moves_its_index_rows_and_interest_key_with_no_new_e
             kg=_kg(f"ep-{n}", [old]),
         )
     with engine.begin() as c:
-        import_corpus(c, root, registry=_REGISTRY)
+        import_corpus(c, root, registry=_REGISTRY, unlisted="review")
     _build(engine, root, lance, _Embed())
     old_keys = {k for k in _vectors(engine) if k[1].endswith("#topic:trails-old")}
     assert old_keys == {

@@ -71,7 +71,7 @@ def test_a_publish_over_every_served_metadata_file_keeps_an_untouched_episode(
 ) -> None:
     _corpus(tmp_path)
     _episode_output(tmp_path, 1)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     relpaths = enrichment_rows.served_metadata_relpaths(conn)
     assert relpaths == [_META]
     # This run's episodes (none here) would drop the episode's output; every served one keeps it.
@@ -88,7 +88,7 @@ def test_publish_after_run_publishes_on_the_pipeline_engine_under_its_leases(
     _episode_output(tmp_path, 3)
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        import_corpus(db, tmp_path, registry=_REGISTRY)
+        import_corpus(db, tmp_path, registry=_REGISTRY, unlisted="review")
     other = enrichment_rows.enricher_resource("episode_note")
     leases.acquire(engine, [leases.LeaseRequest(other, leases.EXCLUSIVE)], "another:t")
     assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "lease_refused"
@@ -256,7 +256,7 @@ def test_a_left_out_episode_is_checked_again_by_a_retry_that_wrote_nothing(
     _episode_output(tmp_path, 4)
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        import_corpus(db, tmp_path, registry=_REGISTRY)
+        import_corpus(db, tmp_path, registry=_REGISTRY, unlisted="review")
         db.execute(text("UPDATE corpus.content_items SET served = 0, unusable = true"))
     with caplog.at_level("WARNING", logger=enrichment_rows.__name__):
         got = enrichment_rows.publish_after_run(tmp_path, "episode_note", touched={_META})
@@ -328,7 +328,7 @@ def test_an_enricher_with_no_readable_output_publishes_nothing_and_is_no_longer_
     _corpus(tmp_path)
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        import_corpus(db, tmp_path, registry=_REGISTRY)
+        import_corpus(db, tmp_path, registry=_REGISTRY, unlisted="review")
     engine.dispose()
     # Pending from a refused publish, with nothing left out: nothing to publish clears it, so
     # later runs stop reading every served envelope for nothing (database's review of #2632).
@@ -384,7 +384,7 @@ def _published_build(conn: Connection, enricher_id: str) -> Any:  # noqa: F811
 def _imported(url: str, root: Path) -> None:  # noqa: F811
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        import_corpus(db, root, registry=_REGISTRY)
+        import_corpus(db, root, registry=_REGISTRY, unlisted="review")
     engine.dispose()
 
 

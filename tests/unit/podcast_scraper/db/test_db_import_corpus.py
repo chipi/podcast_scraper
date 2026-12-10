@@ -43,7 +43,7 @@ def test_a_corpus_becomes_one_source_its_items_and_their_documents(
         _episode(episode_id="ep-2", guid="guid-2", title="Two"),
         "Second.\n",
     )
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.sources, report.items, report.documents, report.refused) == (1, 2, 2, [])
     assert report.segments == 3
     assert (_count(conn, sources), _count(conn, content_items), _count(conn, documents)) == (
@@ -66,7 +66,7 @@ def test_the_report_counts_the_segments_that_absorbed_entries_and_the_entries(
         json.dumps([{"text": "Alpha."}, {"text": "drifted"}, {"text": "lost"}, {"text": "Gamma."}]),
         encoding="utf-8",
     )
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.segments, report.absorbed, report.absorbed_entries) == (2, 1, 2)
     conn.rollback()
 
@@ -77,7 +77,7 @@ def test_an_episode_gets_its_flags_on_its_row(
     doc = _episode()
     doc["content"]["transcript_file_path"] = "transcripts/0001 - One.txt"
     _write(tmp_path, "run_20261101-000000", "0001 - One", doc, "Hello.\n")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.flagged == 1
     item = conn.execute(select(content_items)).mappings().one()
     assert (item["title"], item["has_transcript"], item["served"], item["text_kept"]) == (
@@ -94,7 +94,7 @@ def test_the_newest_run_of_an_episode_is_the_one_imported(
 ) -> None:
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(title="Old"), "Old body.\n")
     _write(tmp_path, "run_20261102-000000", "0001 - One", _episode(title="New"), "New body.\n")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.items, report.documents) == (1, 1)
     assert conn.execute(select(content_items.c.title)).scalar_one() == "New"
     body = conn.execute(text("SELECT string_agg(text, '' ORDER BY seq) FROM corpus.segments"))
@@ -107,7 +107,7 @@ def test_an_unusable_episode_is_written_not_served(
 ) -> None:
     doc = _episode(unusable=True, unusable_reason="no English after translation")
     _write(tmp_path, "run_20261101-000000", "0001 - One", doc)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.items, report.refused) == (1, [])
     assert conn.execute(select(content_items.c.served)).scalar_one() == 0
     conn.rollback()
@@ -127,7 +127,7 @@ def test_a_refused_item_writes_nothing_and_the_rest_is_written(
     )
     transcripts = tmp_path / "feeds" / "rss_example" / "run_20261101-000000" / "transcripts"
     (transcripts / f"{bad}.cleaned.adfree.txt").write_text("stacked\n", encoding="utf-8")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.items == 1
     assert [reason for _, reason in report.refused] == [f"{bad}: a stacked .cleaned.adfree.txt"]
     assert _count(conn, content_items) == 1 and _count(conn, documents) == 1
@@ -136,8 +136,8 @@ def test_a_refused_item_writes_nothing_and_the_rest_is_written(
 
 def test_a_second_import_writes_nothing_new(conn: Connection, tmp_path: Path) -> None:  # noqa: F811
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
-    again = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
+    again = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (again.sources, again.items, again.refused) == (0, 1, [])
     assert (_count(conn, sources), _count(conn, content_items), _count(conn, documents)) == (
         1,
@@ -192,11 +192,11 @@ def test_an_episodes_kg_gives_its_entities_edges_and_roles(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     natural_id = "flightcast:01"  # the root item_id; the ContentItem node is episode:<it>
     conn.rollback()
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", _kg(natural_id))
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.entities, report.entity_edges, report.person_roles) == (3, 3, 1)
     edges = conn.execute(
         text(
@@ -222,7 +222,7 @@ def test_each_edges_properties_are_kept_in_file_order_and_an_edge_no_row_holds_i
     counted by type, not dropped unseen (0 in that snapshot). ``HAS_ITEM`` is rebuilt from the
     item and its source, so it is not counted."""
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     conn.rollback()
     kg = _kg("flightcast:01")
     kg["edges"] += [
@@ -236,7 +236,7 @@ def test_each_edges_properties_are_kept_in_file_order_and_an_edge_no_row_holds_i
         {"type": "RELATED_TO", "from": "topic:ml", "to": "topic:ai", "properties": {}},
     ]
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert dict(report.kg_edges_unstored) == {"RELATED_TO": 2}
     props = conn.execute(
         text(
@@ -260,10 +260,10 @@ def test_an_edge_with_no_stored_properties_is_served_with_none_not_its_nodes_rol
     from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
 
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     conn.rollback()
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", _kg("flightcast:01"))
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     conn.execute(text("UPDATE corpus.item_entities SET edge_props = '[]'::jsonb"))
     item_id = conn.execute(select(content_items.c.item_id)).scalar_one()
     kg = kg_artifacts_from_rows(conn, [item_id])[item_id]
@@ -303,7 +303,7 @@ def test_a_bylines_properties_beyond_its_role_are_counted_as_not_stored(
         },
     ]
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert dict(report.kg_edges_unstored) == {"PARTICIPATES_IN properties": 1}
     assert _kg_rows(conn)["roles"] == [
         ("person:ann", "host"),
@@ -356,7 +356,7 @@ def test_a_byline_author_is_a_person_role_from_its_participates_in_edge(
         },
     ]
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.person_roles == 2
     assert _kg_rows(conn)["roles"] == [("person:ann", "host"), ("person:bo", "author")]
     item_id = conn.execute(text("SELECT item_id FROM corpus.content_items")).scalar_one()
@@ -398,7 +398,7 @@ def test_an_items_kg_nodes_keep_their_order_and_a_new_file_replaces_the_items_ro
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
     kg = _kg("flightcast:01")
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert _kg_rows(conn) == {
         "nodes": [("person:ann", 2, None), ("topic:ai", 3, "AI"), ("topic:ml", 4, "ML")],
         "edges": [
@@ -418,7 +418,7 @@ def test_an_items_kg_nodes_keep_their_order_and_a_new_file_replaces_the_items_ro
     kg["nodes"] = [kg["nodes"][0], kg["nodes"][1], kg["nodes"][4], kg["nodes"][3]]
     kg["edges"] = [e for e in kg["edges"] if e["from"] != "person:ann"]
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert _kg_rows(conn) == {
         "nodes": [("topic:ml", 2, "ML"), ("topic:ai", 3, "AI")],
         "edges": [("topic:ai", "mentions"), ("topic:ml", "about")],
@@ -470,7 +470,7 @@ def test_a_kg_in_no_shape_the_writer_writes_refuses_its_item(
     kg = _kg("flightcast:01")
     change(kg, "episode:flightcast:01")
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.items == 0
     assert [r for _, r in report.refused] == [reason]
     assert _kg_rows(conn) == {"nodes": [], "edges": [], "roles": []}
@@ -486,7 +486,7 @@ def test_a_kg_with_a_node_id_twice_refuses_its_item(
     kg = _kg("flightcast:01")
     kg["nodes"].append({"id": "topic:ai", "type": "Topic", "properties": {"label": "AI again"}})
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.items == 0
     assert [reason for _, reason in report.refused] == ["KG node topic:ai is in the file twice"]
     assert _kg_rows(conn) == {"nodes": [], "edges": [], "roles": []}
@@ -500,7 +500,7 @@ def test_a_kg_node_with_no_label_refuses_its_item(
     kg = _kg("episode:x")
     kg["nodes"][3]["properties"] = {}  # topic:ai
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.items == 0 and len(report.refused) == 1
     assert "no label" in report.refused[0][1]
     assert _count(conn, content_items) == 0
@@ -520,7 +520,7 @@ def test_an_episodes_transcripts_are_found_by_its_transcript_path_not_its_metada
     transcripts = tmp_path / "feeds" / "rss_example" / run / "transcripts"
     transcripts.mkdir()
     (transcripts / f"{full}.txt").write_text("Hello.\nWorld.\n", encoding="utf-8")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.items, report.documents, report.refused) == (1, 1, [])
     conn.rollback()
 
@@ -541,7 +541,7 @@ def test_an_episode_reusing_an_earlier_runs_transcript_is_found_in_that_run(
     _write(tmp_path, "run_20261102-000000", "0001 - One", doc)
     earlier = tmp_path / "feeds" / "rss_example" / "run_20261101-000000" / "transcripts"
     (earlier / "0001 - One.txt").write_text("Hello.\n", encoding="utf-8")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.items, report.documents, report.refused) == (2, 2, [])
     conn.rollback()
 
@@ -552,7 +552,7 @@ def test_a_transcript_path_leading_out_of_the_feed_refuses_the_episode(
     doc = _episode()
     doc["content"]["transcript_file_path"] = "../../../elsewhere/0001 - One.txt"
     _write(tmp_path, "run_20261101-000000", "0001 - One", doc)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.items == 0
     assert [reason for _, reason in report.refused] == [
         "its transcript path '../../../elsewhere/0001 - One.txt' leads out of its feed"
@@ -570,7 +570,7 @@ def test_an_absolute_container_transcript_path_is_read_under_this_corpus_root(
         "transcript_file_path"
     ] = f"/app/output/feeds/rss_example/{run}/transcripts/0001 - One.txt"
     _write(tmp_path, run, "0001 - One", doc, "Hello.\n")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.items, report.documents, report.refused) == (1, 1, [])
     conn.rollback()
 
@@ -581,7 +581,7 @@ def test_an_absolute_transcript_path_of_another_feed_refuses_the_episode(
     doc = _episode()
     doc["content"]["transcript_file_path"] = "/app/output/feeds/rss_other/run_1/transcripts/x.txt"
     _write(tmp_path, "run_20261101-000000", "0001 - One", doc, "Hello.\n")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.items == 0 and len(report.refused) == 1
     assert "leads out of its feed" in report.refused[0][1]
     conn.rollback()
@@ -595,7 +595,7 @@ def test_an_items_has_transcript_follows_its_documents_not_its_metadata(
     doc = _episode()
     doc["content"]["transcript_file_path"] = "transcripts/0001 - One.txt"
     _write(tmp_path, "run_20261101-000000", "0001 - One", doc)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.items, report.documents, report.flagged) == (1, 0, 1)
     assert conn.execute(select(content_items.c.has_transcript)).scalar_one() is False
 
@@ -607,7 +607,7 @@ def test_an_unusable_episode_with_a_transcript_has_one(
     # documents, as the pipeline's writer sets it (snapshot parity: 2 such items differed).
     doc = _episode(unusable=True, unusable_reason="no English after translation")
     _write(tmp_path, "run_20261101-000000", "0001 - One", doc, "Hello.\n")
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert conn.execute(select(content_items.c.has_transcript)).scalar_one() is True
     assert conn.execute(select(content_items.c.has_gi, content_items.c.has_kg)).one() == (
         False,
@@ -629,7 +629,7 @@ def test_an_unusable_episodes_gi_and_kg_flags_summarise_its_rows(
     run = "run_20261101-000000"
     _write(tmp_path, run, "0001 - One", doc, "Hello.\n")
     _write_kg(tmp_path, run, "0001 - One", _kg("flightcast:01"))
-    import_corpus(conn, tmp_path, registry=_REGISTRY, derived=False)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, derived=False, unlisted="review")
     flags = select(content_items.c.served, content_items.c.has_gi, content_items.c.has_kg)
     assert conn.execute(flags).one() == (0, False, True)
     # As the GI import would: one insight on the item's document.
@@ -687,7 +687,7 @@ def test_a_feeds_fingerprint_file_gives_its_rows_under_the_feeds_source(
             _DIGEST_B: {"identity": "https://cdn.example/two.mp3"},
         },
     )
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.fingerprints, report.refused) == (2, [])
     assert _fingerprint_rows(conn) == [
         (
@@ -712,7 +712,7 @@ def test_a_fingerprint_file_of_a_feed_with_no_item_is_refused(
 ) -> None:
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
     _write_fingerprints(tmp_path, {_DIGEST_A: {"identity": "guid-1"}}, feed="rss_other")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.fingerprints == 0
     assert report.refused == [
         (
@@ -732,7 +732,7 @@ def test_a_fingerprint_file_of_a_feed_directory_with_two_sources_is_refused(
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
     _write(tmp_path, "run_20261101-000000", "0002 - Two", other, "Second.\n")
     _write_fingerprints(tmp_path, {_DIGEST_A: {"identity": "guid-1"}})
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.sources == 2
     assert (report.fingerprints, report.refused) == (
         0,
@@ -753,7 +753,7 @@ def test_a_fingerprint_entry_with_no_identity_or_a_bad_digest_is_refused_alone(
             "nothex": {"identity": "g"},
         },
     )
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.fingerprints == 1
     assert sorted(report.refused) == [
         (f"{_FINGERPRINTS}#{_DIGEST_B}", "the entry names no identity"),
@@ -768,7 +768,7 @@ def test_a_second_import_writes_no_fingerprint_twice(
 ) -> None:
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
     _write_fingerprints(tmp_path, {_DIGEST_A: {"identity": "guid-1"}})
-    assert import_corpus(conn, tmp_path, registry=_REGISTRY).fingerprints == 1
-    assert import_corpus(conn, tmp_path, registry=_REGISTRY).fingerprints == 0
+    assert import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review").fingerprints == 1
+    assert import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review").fingerprints == 0
     assert len(_fingerprint_rows(conn)) == 1
     conn.rollback()

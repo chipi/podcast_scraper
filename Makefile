@@ -46,7 +46,7 @@ INDEX_FIXTURE_CORPUS = \
 	trap 'rm -rf "$$DBDIR"' EXIT; \
 	PODCAST_DEV_DB_DIR="$$DBDIR" PODCAST_DEV_DB_FIXTURES=0 $(DEV_DB_RUN) sh -c \
 		'export PODCAST_DATABASE_PIPELINE_RW_URL="$$PODCAST_DATABASE_URL"; \
-		"$$0" -m podcast_scraper.cli db import-corpus --root "$$1" && \
+		"$$0" -m podcast_scraper.cli db import-corpus --root "$$1" --unlisted public && \
 		"$$0" -m podcast_scraper.cli index-two-tier --output-dir "$$1"' "$(PYTHON)" "$(1)"
 
 # Fixture version: resolved from tests/fixtures/FIXTURES_VERSION (single source of truth).
@@ -1160,7 +1160,7 @@ index-two-tier-docker:
 	echo "--> dropping the copy's stale index and its old sidecars"; \
 	docker exec $$CT sh -c 'rm -rf /w/corpus/search/lance_index /w/corpus/search/episode_fingerprints.json /w/corpus/search/metadata.json'; \
 	echo "--> building index in $(INDEX_DOCKER_IMAGE) (detached; polling)"; \
-	docker exec -d $$CT sh -c 'export PYTHONPATH=/repo/src; { python -u -m podcast_scraper.cli db upgrade --plane player && python -u -m podcast_scraper.cli db import-corpus --root /w/corpus && python -u -m podcast_scraper.cli index-two-tier --output-dir /w/corpus --allow-download; } > /w/idx.log 2>&1; echo "rc=$$?" >> /w/idx.log; echo BUILD_DONE >> /w/idx.log'; \
+	docker exec -d $$CT sh -c 'export PYTHONPATH=/repo/src; { python -u -m podcast_scraper.cli db upgrade --plane player && python -u -m podcast_scraper.cli db import-corpus --root /w/corpus --unlisted public && python -u -m podcast_scraper.cli index-two-tier --output-dir /w/corpus --allow-download; } > /w/idx.log 2>&1; echo "rc=$$?" >> /w/idx.log; echo BUILD_DONE >> /w/idx.log'; \
 	i=0; \
 	while [ $$i -lt 120 ]; do \
 		docker cp $$CT:/w/idx.log $$LOG 2>/dev/null || true; \

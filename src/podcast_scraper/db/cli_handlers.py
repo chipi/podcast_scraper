@@ -141,8 +141,9 @@ def parse_db_argv(argv: Sequence[str]) -> argparse.Namespace:
     corpus.add_argument(
         "--unlisted",
         choices=("review", "public"),
-        default="review",
-        help="The audience of a new source no spec entry states one for (RFC-138; default review).",
+        default=None,
+        help="The audience of a new source no spec entry states one for (RFC-138). With none, "
+        "such a source refuses the import: a restore with no spec once put every show in review.",
     )
     assets = sub.add_parser(
         "import-assets", help="Copy the corpus binaries to the assets root and register them"
@@ -315,7 +316,7 @@ def _declare_import_audiences(args: argparse.Namespace, root: Path, log: logging
         spec = root / FEEDS_SPEC_DEFAULT_BASENAME
     if spec is None:
         audience.declare([])
-        log.info("import-corpus: no feeds spec; a new source is %s", args.unlisted)
+        log.info("import-corpus: no feeds spec; a new source is %s", args.unlisted or "refused")
         return True
     try:
         audience.declare(load_feeds_spec_file(str(spec)).feeds)
@@ -328,7 +329,7 @@ def _declare_import_audiences(args: argparse.Namespace, root: Path, log: logging
 def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     from dataclasses import fields
 
-    from podcast_scraper.db.importers.corpus_items import import_corpus
+    from podcast_scraper.db.importers.corpus_items import import_corpus, UnlistedSource
     from podcast_scraper.publishers import load_registry
     from podcast_scraper.search.two_tier_indexer import import_search_chunks
 
@@ -358,13 +359,18 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
             # on their own connection, and the import checks the lease only before its commit.
             with leases.kept_alive(engine, holder, held), engine.connect() as conn:
                 tx = conn.begin()
-                report = import_corpus(
-                    conn,
-                    root.resolve(),
-                    registry=load_registry(),
-                    derived=not args.no_derived,
-                    unlisted=args.unlisted,
-                )
+                try:
+                    report = import_corpus(
+                        conn,
+                        root.resolve(),
+                        registry=load_registry(),
+                        derived=not args.no_derived,
+                        unlisted=args.unlisted,
+                    )
+                except UnlistedSource as exc:
+                    tx.rollback()
+                    log.error("import-corpus refused, nothing written: %s", exc)
+                    return 1
                 # The search rows hydration reads, chunked as the pipeline's build chunks them.
                 chunks = import_search_chunks(conn, root.resolve())
                 leases.heartbeat(conn, holder, held)

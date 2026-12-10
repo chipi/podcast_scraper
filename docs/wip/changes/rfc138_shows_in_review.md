@@ -76,9 +76,10 @@ Every writer of the two tables, on `batch-3/public` at b3a768d2:
   the item updates (lines 428, 473, 489, 549) write the columns of `source_row` / `item_row`,
   neither of which carries `audience`. A re-upsert of an existing feed or item leaves its stored
   value: an existing feed is never flipped back to `review`.
-- **A new podcast source** is inserted by `ensure_source` and the importer
-  (`importers/corpus_items.py:330`) with no `audience`: the column default makes it `review`
-  until the sync reads its spec entry, which is the intended fail-closed (RFC-138 §2).
+- **A new podcast source** is inserted by `ensure_source` with its declared spec entry's
+  audience, else the column default `review` until the sync reads its entry, which is the
+  intended fail-closed (RFC-138 §2). The importer has no default: see "The importer names every
+  new show's audience" below.
 - **A new item of an existing source must take its source's audience, not the default.** Without
   that, the nightly's next episode of a public show is inserted `review` and hidden until the next
   sync. So the item inserts (`corpus_writer.upsert_item`, `importers/corpus_items.py:318`) write
@@ -240,6 +241,35 @@ creator reads as the public: these are leaks to signed-in users, not only to the
 
 Fixtures are public: every test import and both Workbench e2e paths (`prepare-corpus.mjs`,
 `run-local-stack.sh`) pass `--unlisted public` / `unlisted="public"`.
+
+### The importer names every new show's audience (database's decision, 2026-12-10)
+
+The importer's `unlisted` defaulted to `review`. Common's storyline seed test imported its
+fixtures without it, every show landed in review, and the public theme-cluster build saw no
+episodes. A restore of prod with no spec would do the same to the whole corpus. Now
+`import_corpus` and `db import-corpus` take no default: a new source no declared spec entry
+names raises `UnlistedSource` (`importers/corpus_items.py`), the CLI logs both ways out
+(`--feeds-spec`, `--unlisted public|review`) and exits 1, and the transaction writes nothing.
+
+- The CLI still reads `<root>/feeds.spec.yaml` when `--feeds-spec` is not given, so a corpus
+  root holding its stamped spec imports with no flag. Only a show the spec does not name needs
+  `--unlisted`.
+- The callers that relied on the default name it: 129 test calls in 19 public test files keep
+  today's `unlisted="review"`; the two Makefile fixture index builds (`INDEX_FIXTURE_CORPUS`,
+  `index-two-tier-docker`) pass `--unlisted public`; Common and Player already named it at
+  every call.
+- Runbooks: `docs/guides/CORPUS_INTEGRITY_REPAIR_RUNBOOK.md` passes `--feeds-spec
+  <corpus>/feeds.spec.yaml`, Common's `docs/recipes/corpus-cutover.md` step 5 passes
+  `--feeds-spec /app/output/feeds.spec.yaml`; the fixture and dev docs (`FIXTURES_SPEC.md`,
+  `VERIFICATION.md`, `app-validation-corpus/README.md`, `web/workbench/TESTING.md`,
+  `SEMANTIC_SEARCH_GUIDE.md`) pass `--unlisted public`.
+
+### The MCP tools read as the public
+
+Common's MCP server (`mcp.closelistening.app`) takes OAuth from any user and has no admin
+concept, so every MCP tool reads as `Viewer.PUBLIC`: an operator using MCP does not see shows in
+review. Database accepted this on 2026-12-10. The search operator's consensus pairs read as the
+public for the same reach: public's `SearchOperator` type is `(hits, root)` and carries no viewer.
 
 ### The Workbench feed specs, live
 

@@ -260,7 +260,7 @@ def corpus_database(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 def _import_corpus(root: Path, cwd: Path) -> None:
-    r = _run_cli(["db", "import-corpus", "--root", str(root)], cwd)
+    r = _run_cli(["db", "import-corpus", "--root", str(root), "--unlisted", "review"], cwd)
     assert r.returncode == 0, f"db import-corpus: {r.returncode} {r.stderr!r}"
     assert "refused: 0" in r.stdout, r.stdout
 

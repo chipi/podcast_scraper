@@ -83,7 +83,7 @@ def test_the_raw_transcript_keeps_its_words_and_the_adfree_one_its_ad_map(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     _write(tmp_path)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.refused == []
     assert (report.word_timings, report.ad_maps) == (1, 1)
     timing = conn.execute(select(podcast_word_timings)).mappings().one()
@@ -99,18 +99,18 @@ def test_a_second_import_writes_neither_again(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     _write(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
-    again = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
+    again = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (again.word_timings, again.ad_maps, again.refused) == (0, 0, [])
     conn.rollback()
 
 
 def test_a_changed_ad_map_refuses_the_item(conn: Connection, tmp_path: Path) -> None:  # noqa: F811
     t = _write(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     changed: dict[str, Any] = {**AD_MAP, "chars_removed": 5}
     (t / f"{BASE}.adfree.admap.json").write_text(json.dumps(changed), encoding="utf-8")
-    again = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    again = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert len(again.refused) == 1 and "podcast_ad_maps" in again.refused[0][1]
     conn.rollback()
 
@@ -120,7 +120,7 @@ def test_an_ad_map_that_is_not_json_refuses_the_item(
 ) -> None:
     t = _write(tmp_path)
     (t / f"{BASE}.adfree.admap.json").write_text("{not json", encoding="utf-8")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.items == 0 and "not JSON" in report.refused[0][1]
     conn.rollback()
 
@@ -129,7 +129,7 @@ def test_an_episode_with_no_adfree_base_has_no_ad_map(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     _write(tmp_path, adfree=False)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.word_timings, report.ad_maps) == (1, 0)
     conn.rollback()
 
@@ -155,7 +155,7 @@ def test_an_episodes_sidecars_are_one_row_per_kind_each_its_file_whole(
     (meta / f"{BASE}.context.json").write_text(json.dumps(CONTEXT), encoding="utf-8")
     relpath = f"feeds/rss_example/run_20261101-000000/metadata/{BASE}.metadata.json"
     (tmp_path / "audio_time_maps.json").write_text(json.dumps({relpath: ANCHORS}), "utf-8")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.refused == [] and report.sidecars == 4
     assert _sidecars(conn) == {
         "asr": ASR,
@@ -163,7 +163,7 @@ def test_an_episodes_sidecars_are_one_row_per_kind_each_its_file_whole(
         "context": CONTEXT,
         "audio_time_map": ANCHORS,
     }
-    again = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    again = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (again.sidecars, again.refused) == (0, [])
     conn.rollback()
 
@@ -179,7 +179,7 @@ def test_the_rows_time_maps_are_the_files_once_imported(
     relpath = f"feeds/rss_example/run_20261101-000000/metadata/{BASE}.metadata.json"
     maps = {relpath: {"anchors": [[600.0, 30.5], [0.0, 0.0]]}}
     (tmp_path / MAPS_FILE).write_text(json.dumps(maps), "utf-8")
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     item_id = conn.execute(select(content_items.c.item_id)).scalar_one()
     from_rows = maps_from_rows(conn, [(relpath, item_id), ("not/served.metadata.json", -1)])
     assert from_rows == _load_maps(tmp_path / MAPS_FILE) == {relpath: ((0.0, 0.0), (600.0, 30.5))}
@@ -197,7 +197,7 @@ def test_the_rows_time_maps_read_a_catalog_larger_than_one_intent_call(
     _write(tmp_path)
     relpath = f"feeds/rss_example/run_20261101-000000/metadata/{BASE}.metadata.json"
     (tmp_path / MAPS_FILE).write_text(json.dumps({relpath: {"anchors": [[0.0, 1.0]]}}), "utf-8")
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     item_id = conn.execute(select(content_items.c.item_id)).scalar_one()
     monkeypatch.setattr(intents, "MAX_KEYS", 2)
     served = [("a.metadata.json", -3), (relpath, item_id), ("b.metadata.json", -2)]
@@ -208,9 +208,9 @@ def test_the_rows_time_maps_read_a_catalog_larger_than_one_intent_call(
 def test_a_changed_sidecar_refuses_the_item(conn: Connection, tmp_path: Path) -> None:  # noqa: F811
     t = _write(tmp_path)
     (t / f"{BASE}.turns.json").write_text(json.dumps(TURNS), encoding="utf-8")
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     (t / f"{BASE}.turns.json").write_text(json.dumps(TURNS + TURNS), encoding="utf-8")
-    again = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    again = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert len(again.refused) == 1 and "turns sidecar" in again.refused[0][1]
     conn.rollback()
 
@@ -233,7 +233,7 @@ def test_a_sidecar_that_cannot_be_stored_is_skipped_and_the_episode_imported(
     t = _write(tmp_path)
     (t / f"{BASE}.turns.json").write_text(text, encoding="utf-8")
     (t / f"{BASE}.asr.json").write_text(json.dumps(ASR), encoding="utf-8")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.items, report.refused, report.sidecars) == (1, [], 1)
     assert [reason.split(":")[0] for _, reason in report.skipped] == ["turns sidecar"]
     assert _sidecars(conn) == {"asr": ASR}
@@ -249,7 +249,7 @@ def test_an_episodes_bridge_is_its_bridge_sidecar_the_files_json_whole(
 ) -> None:
     t = _write(tmp_path)
     (t.parent / "metadata" / f"{BASE}.bridge.json").write_text(json.dumps(BRIDGE), "utf-8")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.items, report.refused, report.sidecars) == (1, [], 1)
     assert _sidecars(conn) == {"bridge": BRIDGE}
     conn.rollback()
@@ -259,7 +259,7 @@ def test_an_episode_with_no_bridge_has_no_bridge_sidecar(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     _write(tmp_path)
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.items, report.refused, report.sidecars) == (1, [], 0)
     assert "bridge" not in _sidecars(conn)
     conn.rollback()
@@ -270,7 +270,7 @@ def test_a_bridge_that_is_not_json_is_skipped_and_the_episode_imported(
 ) -> None:
     t = _write(tmp_path)
     (t.parent / "metadata" / f"{BASE}.bridge.json").write_text("{not json", "utf-8")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (report.items, report.refused, report.sidecars) == (1, [], 0)
     assert [reason.split(":")[0] for _, reason in report.skipped] == ["bridge sidecar"]
     conn.rollback()
@@ -288,7 +288,7 @@ def test_a_news_items_bridge_under_sources_is_its_bridge_sidecar_and_its_has_bri
     registry = Registry(
         publishers=(Publisher(id="org:example", name="Example", domains=("example.com",)),)
     )
-    report = import_corpus(conn, tmp_path, registry=registry)
+    report = import_corpus(conn, tmp_path, registry=registry, unlisted="review")
     assert (report.items, report.refused, report.sidecars) == (1, [], 1)
     assert _sidecars(conn) == {"bridge": BRIDGE}
     attrs = conn.execute(select(content_items.c.type_attrs)).scalar_one()
@@ -301,7 +301,7 @@ def test_an_ad_map_jsonb_cannot_hold_refuses_the_item_and_leaves_no_rows(
 ) -> None:
     t = _write(tmp_path)
     (t / f"{BASE}.adfree.admap.json").write_text('{"chars_removed": NaN}', encoding="utf-8")
-    report = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.items == 0 and len(report.refused) == 1
     for table in (documents, item_sidecars, podcast_word_timings, podcast_ad_maps):
         assert conn.execute(select(table)).first() is None
@@ -323,8 +323,8 @@ def test_a_float_postgres_returns_as_an_integer_is_not_a_change(
         json.dumps({**AD_MAP, "big": 1e23}), encoding="utf-8"
     )
     (t / f"{BASE}.turns.json").write_text(json.dumps([{"end": 1e23}]), encoding="utf-8")
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
-    again = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
+    again = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert again.refused == []
     conn.rollback()
 
@@ -338,10 +338,10 @@ def test_a_file_of_json_null_is_stored_and_a_second_import_is_no_change(
     t = _write(tmp_path)
     (t / f"{BASE}.turns.json").write_text("null", encoding="utf-8")
     (t / f"{BASE}.adfree.admap.json").write_text("null", encoding="utf-8")
-    first = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    first = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (first.items, first.refused, first.skipped) == (1, [], [])
     assert _sidecars(conn) == {"turns": None}
-    again = import_corpus(conn, tmp_path, registry=_REGISTRY)
+    again = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert (again.items, again.refused, again.sidecars, again.ad_maps) == (1, [], 0, 0)
     conn.rollback()
 
@@ -351,7 +351,7 @@ def test_deleting_an_item_deletes_its_timings_ad_maps_and_sidecars(
 ) -> None:
     t = _write(tmp_path)
     (t / f"{BASE}.turns.json").write_text(json.dumps(TURNS), encoding="utf-8")
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     conn.execute(content_items.delete())
     for table in (item_sidecars, podcast_word_timings, podcast_ad_maps):
         assert conn.execute(select(table)).first() is None
