@@ -132,6 +132,22 @@ class KgEntityIndex:
     canonical_of: dict[str, str] = field(default_factory=dict)
     # Written id to the entity's shown label (empty from files).
     shown_of: dict[str, str] = field(default_factory=dict)
+    # Written id to canonical id for people (the identity build's ``entity_id_map``): the index
+    # holds a joined person's episodes under the canonical only.
+    person_canonical_of: dict[str, str] = field(default_factory=dict)
+    # Canonical id to every id of its group, itself first: the ids an article may name it by.
+    ids_of: dict[str, tuple[str, ...]] = field(default_factory=dict)
+
+    def canonical(self, entity_id: str) -> str:
+        """``entity_id``'s canonical id, whatever kind it is (itself when not joined)."""
+        return self.person_canonical_of.get(entity_id) or self.canonical_of.get(
+            entity_id, entity_id
+        )
+
+    def group(self, entity_id: str) -> list[str]:
+        """Every id of ``entity_id``'s canonical group, the canonical first."""
+        cid = self.canonical(entity_id)
+        return list(self.ids_of.get(cid, (cid,)))
 
     def canonicalize(self, items: list[_E]) -> list[_E]:
         """``items`` under their canonical ids and shown labels, as the index holds them."""
@@ -324,7 +340,18 @@ def build_kg_index(root: Path) -> KgEntityIndex:
         org_ref_by_norm=org_ref_by_norm,
         canonical_of=others,
         shown_of=shown_of,
+        person_canonical_of=canonical,
+        ids_of=_groups({**others, **canonical}),
     )
+
+
+def _groups(canonical_of: dict[str, str]) -> dict[str, tuple[str, ...]]:
+    """Each canonical id with its written ids, the canonical first; only joined ones."""
+    groups: dict[str, list[str]] = defaultdict(list)
+    for written, cid in canonical_of.items():
+        if written != cid:
+            groups[cid].append(written)
+    return {cid: (cid, *sorted(ids)) for cid, ids in groups.items()}
 
 
 def get_kg_index(root: Path) -> KgEntityIndex:

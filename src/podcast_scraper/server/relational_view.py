@@ -627,12 +627,13 @@ def build_person_card(
     and a person only articles name has one with no episodes: one person whatever the source (the
     operator, 2026-12-10). Without it, the card is the episodes' alone, as it always was.
 
-    Articles are looked up by ``person_id`` alone, unlike a topic's written-and-canonical pair:
-    an article's KG and an episode's mint a person's id the same way
-    (``graph_id_utils.person_node_id``, ``news/graph.py``), and the read side keeps no person
-    canonical map (``kg_index.canonical_of`` holds orgs and topics), so a name is one id in both.
-    A spelling variant that only news writes is not joined to the podcast person: the identity
-    ledger reads podcast items only."""
+    A person joined by the identity build is one card under the canonical id: the index holds the
+    episodes under it (``kg_index.person_canonical_of``), a written id answers the canonical's
+    card, and the articles are those naming any id of the group (prod: ``person:zohran-mamdani``
+    in news, joined to the podcast's "Zoran Mamdani")."""
+    index = get_kg_index(root)
+    group = index.group(person_id)
+    person_id = group[0]
     cluster_map: ClusterMap = theme_map_by_topic(root)
     storyline_map: ClusterMap = storyline_map_by_topic(root)
 
@@ -669,7 +670,7 @@ def build_person_card(
             topics_by_id[t.id] = t
             topic_counts[t.id] += 1
 
-    articles, article_label = _entity_articles(root, person_id, [person_id]) if news else ([], "")
+    articles, article_label = _entity_articles(root, person_id, group) if news else ([], "")
     if not appears_in and not articles:
         return None
     label = label or article_label
@@ -1031,7 +1032,7 @@ def build_topic_card(
     """Project the topic's corpus footprint + cluster siblings to a card, or ``None`` if absent.
 
     ``news`` as :func:`build_person_card` takes it: the card carries the articles that name the
-    topic (as written or as its canonical), and a topic only articles name has one."""
+    topic by any id of its canonical group, and a topic only articles name has one."""
     cluster_map: ClusterMap = theme_map_by_topic(root)
     storyline_map: ClusterMap = storyline_map_by_topic(root)
 
@@ -1040,8 +1041,8 @@ def build_topic_card(
     people_by_id: dict[str, AppEntity] = {}
     person_counts: Counter[str] = Counter()
 
-    asked = topic_id
-    topic_id = _canonical_entity_id(root, topic_id)
+    group = get_kg_index(root).group(topic_id)
+    topic_id = group[0]
     for row, persons, topics in _topic_episodes(root, topic_id, rows):
         match = next((t for t in topics if t.id == topic_id), None)
         if match is None:
@@ -1053,9 +1054,7 @@ def build_topic_card(
             people_by_id[p.id] = p
             person_counts[p.id] += 1
 
-    articles, article_label = (
-        _entity_articles(root, topic_id, [asked, topic_id]) if news else ([], "")
-    )
+    articles, article_label = _entity_articles(root, topic_id, group) if news else ([], "")
     if not about and not articles:
         return None
     label = label or article_label

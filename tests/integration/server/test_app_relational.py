@@ -279,6 +279,30 @@ def test_a_person_named_only_in_news_has_its_card_with_news(
     assert card.article_count == 2 == len(card.articles)
 
 
+def test_a_person_joined_under_another_id_is_one_card_with_every_ids_articles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One person, one page (the operator, 2026-12-10): the identity build joins an id an article
+    writes to a canonical (prod: ``person:zohran-mamdani`` in news, joined to the podcast's "Zoran
+    Mamdani"). The canonical's card carries the articles naming either id, and the written id's
+    card is the canonical's, episodes and articles, not a second page with the articles alone."""
+    from podcast_scraper import perf_cache
+    from podcast_scraper.server import kg_index
+    from podcast_scraper.server.relational_view import build_person_card
+
+    fixture = _news_fixture(tmp_path, monkeypatch)
+    canonical = "person:skanda-amarnath-joined"
+    monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {_NEWS_PERSON: canonical})
+    perf_cache.clear()
+
+    by_canonical = build_person_card(fixture, canonical, news=True)
+    by_written = build_person_card(fixture, _NEWS_PERSON, news=True)
+    assert by_canonical is not None and by_written is not None
+    assert by_canonical.episodes != [] and by_canonical.article_count == 2
+    assert by_written.model_dump() == by_canonical.model_dump()
+    assert by_written.id == canonical
+
+
 def _search(client: TestClient, kind: str, q: str) -> list[dict]:
     resp = client.get("/api/app/interests/search", params={"kind": kind, "q": q})
     assert resp.status_code == 200, resp.text
