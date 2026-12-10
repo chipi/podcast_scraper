@@ -6,8 +6,8 @@ no episode files.
   (its ``asr`` sidecar's provenance); the timeline is ``intents.item_segments``.
 - Public 2: the served podcast items with a stream and no stored reference (the backfill's
   selection), and the reader of one item's reference (``write_audioref``'s counterpart).
-- Public 3: an item's time map written as its ``audio_time_map`` sidecar, which moves the token
-  the app's maps cache keys on, so the map is served without the maps file."""
+Public 3 (time maps written as rows) was dropped with the time-map half (batch 2); batch 3
+item 22 removed its writer."""
 
 from __future__ import annotations
 
@@ -19,16 +19,15 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import engines, intents, settings
-from podcast_scraper.db.importers import corpus_assets, podcast_modules
+from podcast_scraper.db.importers import corpus_assets
 from podcast_scraper.db.settings import normalize_url
 from tests._corpus_rows import corpus_rows_settled
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_enrichment_rows import _imported
-from tests.unit.podcast_scraper.db.test_db_import_enrich import _corpus, _second_episode
+from tests.unit.podcast_scraper.db.test_db_import_enrich import _corpus
 
 _REFERENCE = {"version": 1, "fingerprint": "abc", "duration_s": 61.5}
-_MAP = {"anchors": [[0.0, 0.0], [30.0, 12.5]], "built_at": "2026-12-10T08:00:00Z"}
 
 
 @pytest.fixture
@@ -141,77 +140,6 @@ def test_drift_check_reads_an_items_stream_ids_and_transcribed_duration_from_row
     engine.dispose()
     assert intents.audio_sync_inputs(conn, [item_id]) == [{**base, "asr_duration_s": 3725.25}]
     assert intents.audio_sync_inputs(conn, []) == []
-
-
-def test_a_written_time_map_is_served_by_the_app_without_the_maps_file(
-    served: Path, url: str, conn: Connection  # noqa: F811
-) -> None:
-    """The app caches the maps on the catalog token; the write moves it, so the map is served at
-    once, and a write of the same map moves nothing."""
-    from podcast_scraper.server import app_audio_drift
-
-    assert app_audio_drift.time_maps(served) == {}
-    # After the catalog read: the test harness imports the corpus again on it, with new item ids,
-    # which moves the token. Read once more, settled, so the cache holds the map-less answer
-    # under the token the write must move.
-    conn.rollback()
-    item_id = _item(conn)
-    with corpus_rows_settled():
-        assert app_audio_drift.time_maps(served) == {}
-    revision = "SELECT revision FROM corpus.corpus_revision WHERE id = 1"
-    before = conn.execute(text(revision)).scalar_one()
-
-    engine = _writing(url)
-    with engine.begin() as db:
-        assert podcast_modules.write_time_maps(db, {item_id: _MAP}) == 1
-    # Settled: the harness would take the moved token for a changed corpus and import it again.
-    with corpus_rows_settled():
-        served_maps = app_audio_drift.time_maps(served)
-    assert list(served_maps.values()) == [((0.0, 0.0), (30.0, 12.5))]
-    conn.rollback()
-    assert conn.execute(text(revision)).scalar_one() == before + 1
-
-    with engine.begin() as db:
-        assert podcast_modules.write_time_maps(db, {item_id: _MAP}) == 0
-    engine.dispose()
-    conn.rollback()
-    assert conn.execute(text(revision)).scalar_one() == before + 1
-
-
-def test_replacing_the_set_of_maps_deletes_the_map_of_an_episode_left_out(
-    served: Path, url: str, conn: Connection  # noqa: F811
-) -> None:
-    """``build-maps`` over the drift file rewrites the whole set: an episode whose ads stopped
-    drifting must lose its map, or its clips stay shifted. A merge keeps it."""
-    _second_episode(served)
-    _imported(url, served)
-    ids: dict[str, int] = dict(
-        conn.execute(
-            text(
-                "SELECT natural_id, item_id FROM corpus.content_items "
-                "WHERE natural_id IN ('ep-1', 'ep-2')"
-            )
-        ).all()
-    )
-    a, b = ids["ep-1"], ids["ep-2"]
-    other = {"anchors": [[0.0, 0.0], [10.0, 5.0]]}
-    stored = "SELECT item_id FROM corpus.item_sidecars WHERE kind = 'audio_time_map' ORDER BY 1"
-    revision = "SELECT revision FROM corpus.corpus_revision WHERE id = 1"
-    engine = _writing(url)
-    with engine.begin() as db:
-        assert podcast_modules.write_time_maps(db, {a: _MAP, b: other}) == 2
-    with engine.begin() as db:
-        assert podcast_modules.write_time_maps(db, {a: _MAP}) == 0
-    conn.rollback()
-    assert conn.execute(text(stored)).scalars().all() == [a, b]
-    before = conn.execute(text(revision)).scalar_one()
-
-    with engine.begin() as db:
-        assert podcast_modules.write_time_maps(db, {a: _MAP}, replace=True) == 1
-    engine.dispose()
-    conn.rollback()
-    assert conn.execute(text(stored)).scalars().all() == [a]
-    assert conn.execute(text(revision)).scalar_one() == before + 1
 
 
 def test_an_items_ad_spans_by_id_are_the_episodes_ad_spans(
