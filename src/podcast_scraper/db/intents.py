@@ -1567,7 +1567,8 @@ def items_without_audioref(conn: Connection) -> list[dict[str, Any]]:
     """The audio reference backfill's selection (docs/wip/AUDIO-SYNC-ON-ROWS.md): the served
     podcast items with a stream (``media_url``) and no ``item``/``audioref`` asset row, by item
     id. Each with ``natural_id`` (the run's lookup key), ``external_item_id``, ``has_guid`` (that
-    id is the feed's GUID, not the ``episode_id`` it falls back to), ``media_url`` and
+    id is the feed's GUID: ``generate_episode_id`` makes the GUID the episode id, so both ids are
+    the GUID, and only an item with none carries its ``sha256:`` fallback), ``media_url`` and
     ``has_segments`` (any segment row). A pass that stores a reference is not selected again.
     One statement."""
     c = content_items
@@ -1587,7 +1588,7 @@ def items_without_audioref(conn: Connection) -> list[dict[str, Any]]:
             c.c.item_id,
             c.c.natural_id,
             c.c.external_item_id,
-            (c.c.external_item_id != c.c.natural_id).label("has_guid"),
+            c.c.external_item_id.notlike("sha256:%").label("has_guid"),
             media.label("media_url"),
             has_segments.label("has_segments"),
         )

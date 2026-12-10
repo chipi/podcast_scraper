@@ -22,10 +22,12 @@ from podcast_scraper.db import engines, intents, settings
 from podcast_scraper.db.importers import corpus_assets
 from podcast_scraper.db.settings import normalize_url
 from tests._corpus_rows import corpus_rows_settled
+from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_enrichment_rows import _imported
-from tests.unit.podcast_scraper.db.test_db_import_enrich import _corpus
+from tests.unit.podcast_scraper.db.test_db_import_corpus import _kg, _write, _write_kg
+from tests.unit.podcast_scraper.db.test_db_import_enrich import _corpus, _RUN
 
 _REFERENCE = {"version": 1, "fingerprint": "abc", "duration_s": 61.5}
 
@@ -48,6 +50,50 @@ def served(
     _imported(url, root)
     yield root
     engines.reset_engines()
+
+
+#: ``generate_episode_id``'s fallback for an item with no GUID: ``sha256:`` and 64 hex digits.
+_NO_GUID_ID = "sha256:" + "0" * 63 + "7"
+
+
+@pytest.fixture
+def served_as_written(
+    pipeline_db: None,  # noqa: F811
+    url: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> Iterator[Path]:
+    """Two served episodes whose ids are what the pipeline writes (``generate_episode_id``): one
+    whose episode id IS its feed GUID, one with no GUID and the ``sha256:`` fallback. The unit
+    corpus's ``ep-1`` beside ``guid-1`` is a pair the pipeline never writes (prod 2026-12-10: the
+    backfill's selection called all 459 items GUID-less on it)."""
+    monkeypatch.setenv(settings.ENV_CORPUS_RO_URL, url)
+    monkeypatch.setenv(settings.ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(tmp_path / "assets"))
+    engines.reset_engines()
+    root = tmp_path / "corpus"
+    _write(root, _RUN, "0001 - GUID", _episode(episode_id="guid-7", guid="guid-7"), "Hello.\n")
+    _write_kg(root, _RUN, "0001 - GUID", _kg("flightcast:07"))
+    _write(
+        root,
+        _RUN,
+        "0002 - No GUID",
+        _episode(episode_id=_NO_GUID_ID, guid=None, title="Two"),
+        "Hi.\n",
+    )
+    _write_kg(root, _RUN, "0002 - No GUID", _kg("flightcast:08"))
+    _imported(url, root)
+    yield root
+    engines.reset_engines()
+
+
+def test_the_backfill_knows_a_guid_from_the_ids_the_pipeline_writes(
+    served_as_written: Path, conn: Connection  # noqa: F811
+) -> None:
+    rows = {r["natural_id"]: r for r in intents.items_without_audioref(conn)}
+    assert rows["guid-7"]["external_item_id"] == "guid-7"
+    assert rows["guid-7"]["has_guid"] is True
+    assert rows[_NO_GUID_ID]["has_guid"] is False
 
 
 def _item(conn: Connection) -> int:  # noqa: F811
