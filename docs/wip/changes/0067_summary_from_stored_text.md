@@ -84,7 +84,7 @@ sha256 equals the frozen `234d2d591dae2c96e5a2fad6994958bf169b23078b35c0c06bbdbf
 It is a frozen list of one entry (D13), not a parser rule. The deciding evidence is stored with it:
 
 - the text's quoted strings, in order: 0 `title` (a key), 1 the title, 2 to 7 the six bullets, 8
-  `Ultimately, both the fake `;
+  `"Ultimately, both the fake "`;
 - string 8 is dropped because it ends mid-sentence, with no sentence end, right before `]` and `}`;
 - strings 2 to 7 each end with a full stop.
 
