@@ -46,7 +46,7 @@ def test_rss_copyright_is_kept_verbatim_and_is_not_a_licence() -> None:
     assert d.raw.endswith("in a news reader.")
     assert rec.status == "declared"
     label = L.summary_label(rec)
-    assert label is not None and label.startswith("© 2020-2021 THE NEW YORK TIMES")
+    assert label == "Copyright: © 2020-2021 THE NEW YORK TIMES COMPANY — terms in the feed"
 
 
 def test_a_namespace_is_matched_by_uri_not_by_prefix() -> None:
@@ -86,8 +86,8 @@ def test_a_name_in_podcast_license_is_kept_and_noted_not_guessed() -> None:
     rec = L.channel_licence(_channel("<podcast:license>Tim Romero</podcast:license>", P), BASE)
     (d,) = rec.declarations
     assert d.raw == "Tim Romero" and d.known is None and d.url is None
-    assert d.notes == ["custom licence without a url (the Podcasting 2.0 spec requires one)"]
-    assert L.summary_label(rec) == "Tim Romero"
+    assert d.notes == ["a name, not a licence (no url, not a known licence identifier)"]
+    assert L.summary_label(rec) == L.NO_LICENCE_LABEL
 
 
 def test_podcast_license_speaks_for_audio_video_only() -> None:
@@ -119,7 +119,7 @@ def test_creative_commons_module_url() -> None:
 def test_nothing_declared_is_no_explicit_licence_found() -> None:
     rec = L.channel_licence(_channel("<description>A show about tea.</description>"), BASE)
     assert rec.status == "no_explicit_licence_found" and rec.declarations == []
-    assert L.summary_label(rec) == "No explicit licence found"
+    assert L.summary_label(rec) == "No licence declared"
     assert L.summary_label(None) is None  # not checked: no line at all
 
 

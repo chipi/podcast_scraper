@@ -157,6 +157,7 @@ _NOTICE = re.compile(
     r"under (?:a|the) [\w .-]{0,40}licen[cs]e",
     re.I,
 )
+_NAME_NOT_LICENCE = "a name, not a licence (no url, not a known licence identifier)"
 _TAG = re.compile(r"<[^>]+>")
 _SENTENCE = re.compile(r"[^.!?\n]*[.!?\n]?")
 _HREF = re.compile(r"""href\s*=\s*["']([^"']+)["']""", re.I)
@@ -244,7 +245,9 @@ def _declarations(el: ET.Element, level: Level, base_url: str) -> List[LicenceDe
             known = recognise(text, url)
             notes = []
             if not known and not url:
-                notes.append("custom licence without a url (the Podcasting 2.0 spec requires one)")
+                # Disrupting Japan, Made In Africa, Africa Tech Summit: the holder's name, which the
+                # line never shows as a licence (``summary_label``).
+                notes.append(_NAME_NOT_LICENCE)
             out.append(
                 LicenceDeclaration(
                     level=level,
@@ -336,16 +339,16 @@ def episode_licence(
     source_feed_url: Optional[str] = None,
     retrieved_at: Optional[str] = None,
 ) -> LicenceRecord:
-    """An item's own declarations (``<podcast:license>``, ``<creativeCommons:license>``, notices
-    and licence links in its show notes). The channel's are not copied in: an episode that
+    """An item's own declarations (``<podcast:license>``, ``<creativeCommons:license>``), and the
+    licence links in its show notes for a reader to open. Show notes never declare the episode's
+    licence: what matched there were music and photo credits (234 items in 8 feeds on 2026-12-10,
+    none of them the episode's own licence). The channel's are not copied in: an episode that
     declares nothing records "no explicit licence found" at the episode level, and the channel
     record still applies. An episode licence different from the channel's is noted, not
     resolved -- Podcasting 2.0 lets an item override its channel."""
     declarations = _declarations(item, "episode", base_url)
-    notices, links = _notices_and_links(_description_parts(item), base_url, "episode")
-    record = _record(
-        declarations + notices, links, source_feed_url or base_url, retrieved_at or _now()
-    )
+    _notices, links = _notices_and_links(_description_parts(item), base_url, "episode")
+    record = _record(declarations, links, source_feed_url or base_url, retrieved_at or _now())
     if channel is not None:
         mine = {d.known.id for d in record.declarations if d.known}
         theirs = {d.known.id for d in channel.declarations if d.known}
@@ -382,26 +385,98 @@ def channel_licence_from_bytes(
 
 # --- the one line a reader sees ------------------------------------------------------------------
 
-NO_LICENCE_LABEL = "No explicit licence found"
+NO_LICENCE_LABEL = "No licence declared"
+_COPYRIGHT_PREFIX = "Copyright: "
+_TERMS_IN_FEED = " — terms in the feed"
+# A platform's identifier, not words a publisher wrote (2026-12-10: 7 of 80 shows): a UUID, or a
+# number of five digits or more ("467016", the Atlantic's trailing "313699"). A year has four.
+_IDENTIFIER = re.compile(
+    r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|(?<![\w.-])\d{5,}(?![\w.-])",
+    re.I,
+)
+# One code standing alone: digits among letters and no space ("ncbethebest1tv2024"), the rule the
+# Player's show page applied on its own until this one replaced it.
+_CODE = re.compile(r"^(?=.*\d)(?=.*[a-z])[\w.:-]{12,}$", re.I)
+_SAYS_COPYRIGHT = re.compile(r"\bcopyright\b", re.I)
+# Where a notice's first clause ends: after a period or semicolon, or before a second "©".
+_CLAUSE_END = re.compile(r"(?<=[.;])\s|\s(?=©)")
+
+
+def _says_nothing(d: LicenceDeclaration) -> bool:
+    return not d.raw.strip() and not d.url and d.known is None
+
+
+def effective_record(
+    record: Optional[LicenceRecord | dict[str, Any] | str],
+) -> Optional[LicenceRecord]:
+    """The record as a reader should take it, read time only (no stored row changes): an empty
+    ``<copyright>`` is no declaration (5 shows), and a notice taken from an episode's show notes
+    before episode records stopped reading them is not the episode's licence. Its status follows
+    what is left. None when there is no record."""
+    if record is None:
+        return None
+    if isinstance(record, str):
+        record = LicenceRecord.model_validate_json(record)
+    elif isinstance(record, dict):
+        record = LicenceRecord.model_validate(record)
+    if record.status == "not_checked":
+        return record
+    kept = [
+        d
+        for d in record.declarations
+        if not _says_nothing(d) and not (d.level == "episode" and d.mechanism == "notice")
+    ]
+    if len(kept) == len(record.declarations):
+        return record
+    return record.model_copy(
+        update={
+            "declarations": kept,
+            "status": "declared" if kept else "no_explicit_licence_found",
+            "conflicts": _conflicts(kept),
+        }
+    )
+
+
+def _without_identifiers(text: str) -> str:
+    text = _collapse(_IDENTIFIER.sub(" ", text))
+    return "" if _CODE.match(text) else text
+
+
+def _line(d: LicenceDeclaration, text: str, limit: int) -> str:
+    prefix = (
+        _COPYRIGHT_PREFIX
+        if d.mechanism == "rss_copyright" and not _SAYS_COPYRIGHT.search(text)
+        else ""
+    )
+    if len(prefix) + len(text) <= limit:
+        return prefix + text
+    # Terms longer than the line (iHeartMedia's ban on AI training, the NYT's personal-use terms):
+    # the holder, and where the terms are, rather than a sentence cut before its point.
+    first = _CLAUSE_END.split(text, maxsplit=1)[0].rstrip(";").strip()
+    if first != text and len(prefix) + len(first) + len(_TERMS_IN_FEED) <= limit:
+        return prefix + first + _TERMS_IN_FEED
+    return (prefix + text)[: limit - 1].rstrip() + "…"
 
 
 def summary_label(
-    record: Optional[LicenceRecord | dict[str, Any]], limit: int = 90
+    record: Optional[LicenceRecord | dict[str, Any] | str], limit: int = 90
 ) -> Optional[str]:
-    """A short line for the show page: a recognised licence's name, else the publisher's own
-    notice shortened, else "No explicit licence found". None when the feed was not checked."""
-    if record is None:
-        return None
-    if isinstance(record, dict):
-        record = LicenceRecord.model_validate(record)
-    if record.status == "not_checked":
+    """The one line a reader sees: a recognised licence's name; else the publisher's copyright
+    notice, called that ("Copyright: (C) BBC 2026"), without a platform's identifiers, its terms
+    named rather than cut; else "No licence declared". A name in ``<podcast:license>`` with no url
+    (a holder, not a licence) never leads it. None when the feed was not checked."""
+    rec = effective_record(record)
+    if rec is None or rec.status == "not_checked":
         return None
     order = {"podcast_license": 0, "creative_commons_license": 1, "rss_copyright": 2, "notice": 3}
-    decls = sorted(record.declarations, key=lambda d: order[d.mechanism])
+    decls = sorted(rec.declarations, key=lambda d: order[d.mechanism])
     known = next((d.known for d in decls if d.known), None)
     if known is not None:
         return known.name
     for d in decls:
-        if d.raw:
-            return d.raw if len(d.raw) <= limit else d.raw[: limit - 1].rstrip() + "…"
+        if d.mechanism == "podcast_license" and not d.url:
+            continue
+        text = _without_identifiers(d.raw)
+        if text:
+            return _line(d, text, limit)
     return NO_LICENCE_LABEL
