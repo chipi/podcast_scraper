@@ -1,6 +1,6 @@
 # English on every UI surface (#2776, batch 3 item 12)
 
-- **Status**: design note for review (database, public, ingestion); the operator's decisions in §8
+- **Status**: design note, reviewed by ingestion; the operator's decisions in §8 (2026-12-10); the readers of the served titles (§4a) before the import change
 - **Owner**: Player session; the translation stage with ingestion
 - **Date**: 2026-12-10
 - **Related**: #2169 (multilingual epic), ADR-157, `docs/architecture/MULTILINGUAL_ARC.md` (D-36,
@@ -40,8 +40,9 @@ title, show name and description for all five; search for "Obdachlosigkeit" hit 
   - episode description (plain text already; ingestion found no markup in item 10's): one
     pseudo-turn, split with the stage's sentence splitter, packed with the transcript's per-unit
     sentence cap, the units' English joined in order (a unit-level alignment taken whole);
-  - show name, show description and category (category only when it is not one of Apple's
-    category names, which are English), **once per feed** (below).
+  - show name and show description, **once per feed** (below); a category that is not one of
+    Apple's category names (which are English) is mapped to one, and translated only when it maps
+    to none (§8 item 3).
 - **Episode texts** go into the episode's `<stem>.translation.json`: `title_en` as today and
   `description_en`, each with its source text's sha256 (`*_source_sha256`), so a changed source is
   retranslated and an unchanged one is not.
@@ -83,6 +84,35 @@ title, show name and description for all five; search for "Obdachlosigkeit" hit 
   original is indexed as a second row of the same kind (`matched_field` `title_original`), so
   "Obdachlosigkeit" still finds SWR's episode and "Sesiones de Sendero" still finds the show.
 
+## 4a. The readers of the served titles (database's review; audited on `origin/main` 2026-12-10)
+
+Every reader that uses a stored title, description or show name to match, compare, key or hash,
+with what it must read. Display-only readers (catalog, cards, OG, digests, Player's and Common's
+labels) take the English value as intended and are not listed.
+
+| Reader | What it does | Reads |
+| --- | --- | --- |
+| Item identity: `db/corpus_keys.py` (`item_natural_id`, `external_item_id`, `item_slug`, `_feed_slug`), `search/corpus_scope.py:296` dedup | keys on episode id, guid, feed id; "Title and run suffix never affect it" | unaffected (no title) |
+| `workflow/metadata_generation.py:429-475` `generate_episode_id` | hashes the RSS title for a guid-less episode | the RSS item; it must never be given the English title |
+| Filename matching (`utils/filesystem.py:37`, `run_index.py`, `scraping.py:517`) | stems built from the RSS title | metadata files; unaffected |
+| Importer `_upsert_item` (`db/importers/corpus_items.py:299-302`) | refuses a re-import whose row differs | English made inside `item_row` from the translation file (§4): the same every run, so no refusal |
+| Writer `upsert_item` (`db/corpus_writer.py:419`) | rewrites a changed column on each sync | the same: English from `item_row`, so a sync keeps it |
+| `merge_source` / `source_row_for` | the source's title is the newest served item's `source_attrs.title` | one English name per feed (`show.translation.json`, §3), written into each item's `source_attrs` and the `sources` row alike, so it cannot flip |
+| **Common identity ledger** (`identity/db/ledger_inputs.py:98-110`, `publisher_text.py:130-133`) | tests whether a person's name is written in the show and episode text | **must read the originals** (`title_original`, `description_original`, the feed's), falling back to the stored value; the source text is its evidence |
+| `kg/speaker_coherence.py:434-446` (`names_the_show`) | the show name against a speaker | metadata files today (no rows caller found); if ever given rows, the original |
+| `gi/relational_edges.py:182` (`podcast:<slug of the show title>`) | a show node key from the title | metadata files; unaffected while it reads them |
+| **Workbench** `PodcastNodeView.vue:60-83` | falls back to matching `display_title` against the GI show node's title slug | **the original name** for the fallback (the `source_id` match first is unaffected) |
+| Search index (`search/rows_source.py:268-314`, `two_tier_indexer.py:263` fingerprints) | embeds title and description rows | English, plus the original as a second row (§4); a changed text is re-embedded once |
+| Enrichment fingerprints (`db/artifacts_from_rows.py:269, 285, 363`, `enrichment/staleness.py:98-120`) | hash the rows-built GI and KG, titles included | English; a translated item's enrichers rerun once |
+| Catalog token (`server/catalog_cache.py:62`) | count, newest `updated_at`, `corpus_revision` | a rewrite through the writer bumps `updated_at`; nothing else needed |
+| Player `app_news_rail.py:327`, `app_favorites_view.py:136` | word and substring match for a listener's search in their lists | English (the listener types English); the original is found through search (§4) |
+| Studio `PersonConnections.vue:160-222`, `quality/naming_coverage.py:174` | group by show title string | English; two shows with one English name would merge in these views (noted, not changed) |
+
+Show texts sit in three places (`sources`, each item's `content_items.source_attrs`, and for news
+`sources.type_attrs.feed_title`); the catalog reads `source_attrs` (`catalog_rows.py:107-110`), so
+all of them take the English value together. Prod holds no translated item today (§7), so none of
+the one-time re-embeds or reruns happens until the first non-English feed.
+
 ## 5. Show names: amending D-42
 
 D-42 (operator, 2026-09-30) kept show names untranslated because "a show's NAME is its identity ...
@@ -104,57 +134,64 @@ gets a line pointing to it.
 ## 6. Player and Studio
 
 - English flows through the same field names; no surface changes to show English.
-- **The original**: the episode page shows "Original title: ..." under the title and the show page
-  "Original name: ..." under the name, only when they differ; Studio shows both columns. Whether
-  Player shows the original at all is §8 Q2 (D-36 kept a "translated from" label out of v1).
+- **The original**: Studio shows both columns; Player shows English only (§8 item 2).
 - **Display check** (item 10's, folded in): Player and Studio pages for item 10's episodes (es, pt,
   de; fr when done): the language marker, the translated transcript, quotes with their translation
   marker, and the titles and descriptions. Baseline before the change, the same pages after, on a
   local stack over a copy of item 10's corpus and database.
 
-## 7. The existing corpus
+## 7. The existing corpus: nothing to migrate
 
-- **Titles: a deterministic migration, no model.** The English title is already on rows inside each
-  translated item's sidecar (`item_sidecars.body->>'title_en'`). A rows migration writes it to
-  `content_items.title` and the source to `type_attrs.title_original`, with the clean-up of §3. Dry
-  run with counts, receipts per row, undo from receipts, a change record, then search rows for
-  those items rebuilt in place. The import change lands first, or a re-import puts the source back.
-  - `title_en` is kept whatever the body's outcome (`english_withdrawn`, a `status` other than
-    `translated`): the title is translated independently of the body units (ingestion's review).
-- **Descriptions, show names, show descriptions, categories, and titles with no `title_en`: model
-  calls on the DGX.** No stored translation exists. The operator raised this exception himself
-  (2026-12-10); it runs only with its own plan and his go on prod: the stage's new path in a
-  `translate-metadata` mode over every non-English item and show (one call per text, show texts
-  once per feed), writing the sidecar keys and the feed-level file, then the import path of §4.
-  The plan carries the counts, the measured time per call (not measured yet: item 10 timed
-  transcript units only), a dry run, and undo (the sidecar keys and the rows' receipts).
-- **Counts first**, read-only through database, three groups apart: non-English served items with a
-  translation sidecar and a non-empty `title_en` (the rows migration); with a sidecar and no
-  `title_en` (best-effort failures, the DGX run); with no translation sidecar at all (the DGX run);
-  and the shows with a non-English `sources.language`.
+Prod's counts (database, 2026-12-10, `corpus_ro`, read only): `item_sidecars` of kind
+`translation`: 0 rows, so no `title_en`; `sources.language`: 80 `en` (every podcast) and 20 null
+(every news source); no non-English podcast source. So no title migration and no DGX backfill: the
+issue (#2776) takes effect through the stage and the import, from the first non-English feed on (the 20-50
+new feeds). If a translated episode reaches prod before the import change, the rows migration this
+note first planned (from `item_sidecars.body->>'title_en'`) is the fallback; not built until then.
 
-## 8. Decisions for the operator
+## 7a. News
 
-1. Show names translated (D-42 amended as §5)?
-2. Player shows the original title and show name under the English one, or only in Studio?
-3. A non-English category translated, or mapped to the nearest Apple category?
-4. The trailing full stop: strip it as §3 says?
+Prod holds 4 non-English news articles (`content_items.language` `fr` 3, `it` 1) whose title and
+summary are served in the source language, and news sources carry no `language`. English on every
+surface covers them too; how is the operator's decision (§8 item 5).
+
+## 8. The operator's decisions (2026-12-10, through database)
+
+1. **Show names are translated**: the amendment supersedes D-42 (§5).
+2. **The original title and description show in Studio only**; Player is English only, and search
+   still finds the original (§4).
+3. **A non-English category is mapped to an Apple category**, falling back to the translated text
+   when it maps to none.
+4. **The title's final full stop matches the source** (§3).
+5. **Open: non-English news** (§7a). (a) The news ingest translates an article's title and summary
+   through the same path at ingest (one call per text, on the DGX), the original kept beside, as
+   for episodes; or (b) a non-English article is not shown until (a) exists. Either way the news
+   source gets its `language` from its articles. Proposed: (b) now, (a) with the new feeds.
+
+## 8a. Files mode
+
+The served catalog and the search index are also built from the metadata files (files mode; the
+rows-versus-files parity test, `tests/unit/podcast_scraper/search/test_rows_source.py`, holds the
+two equal). Files mode reads the same translation file beside the transcript, through the same
+`with_english`, at the catalog builders (`server/corpus_catalog.py`, `_episode_title` callers) and
+the files indexer (`search/indexer.py`, `_episode_text_rows`), so a surface is English whichever
+way it is served.
 
 ## 9. Order
 
 1. This note reviewed; §8 answered.
-2. Public: the import change (§4), tests first, with item 10's fixtures (`app-validation-corpus`
-   p10-p14 are Spanish and carry `title_en`).
+2. Public: the import change (§4) and files mode (§8a), after the readers list (§4a), tests first,
+   with the committed corpus's Spanish and Italian shows (p10-p14 carry `title_en`).
 3. Public: the API `*_original` fields and the search rows.
 4. Public (with ingestion): the stage's new texts, the description units, the feed-level `show.translation.json`, and metadata translation independent of the transcript.
-5. The title migration (§7), prod on the operator's go.
-6. The metadata translation run (§7), its own plan, prod on the operator's go.
-7. Player and Studio: the original under the English one (per Q2); the display check after.
+5. News (§7a), per §8 item 5.
+6. Item 10's display check (§6) on the new code.
+7. Studio: the original beside the English (§8 item 2).
 
 ## Not covered
 
 - The naming stage was not read; that nothing reads `title_en` rests on a grep for the key.
-- How many translated items prod holds; the time per call for a description or show text (item
+- The time per call for a description or show text (item
   10 timed transcript units only: 1.9 to 7.4 s each at 4 in flight).
 - Where `AppPodcastItem` (the shows list) is built; Studio readers of `description` / `category`
   under other names.
