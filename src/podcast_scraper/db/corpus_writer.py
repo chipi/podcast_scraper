@@ -95,6 +95,7 @@ from podcast_scraper.db.corpus_rows import (
     source_attrs,
     source_row,
     unreadable_times,
+    unregistered_source_title,
 )
 from podcast_scraper.db.importers.corpus_documents import (
     ARTICLE,
@@ -285,6 +286,16 @@ def ensure_source(
         .first()
     )
     if stored is None:
+        if wanted["title"] is None and is_news(doc):
+            # Never refuse an item over its source's title: a source the registry does not name
+            # starts with its URL's host, kept until a registered name replaces it.
+            wanted["title"] = unregistered_source_title(doc)
+            logger.warning(
+                "source %s: no registered publisher names it; titled %r from its URL. Register "
+                "this source (publishers.yaml sources:)",
+                wanted["natural_id"],
+                wanted["title"],
+            )
         if wanted["title"] is None:
             raise RowRefused(f"source {wanted['natural_id']}: the metadata names no source title")
         source_id: int = conn.execute(

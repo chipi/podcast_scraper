@@ -300,6 +300,44 @@ def test_a_text_run_retries_and_keeps_its_deferred_syncs_like_a_podcast_run(
     assert calls == [("retry_deferred", {}), ("flush_deferred", {})]
 
 
+def test_a_text_items_sync_still_refused_at_the_runs_end_fails_and_is_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CUT-L1 through a text run (#2759's LOW note c): a strict sync refused for the whole run is
+    kept in the run's ``DEFERRED_FILE`` for a later run, and its item ends failed, not ok."""
+    from podcast_scraper.db import corpus_writer
+    from podcast_scraper.workflow import orchestration
+
+    monkeypatch.setenv(corpus_writer.ENV_STRICT, "1")
+    monkeypatch.setattr(corpus_writer, "_DEFERRED", {})
+    monkeypatch.setattr(corpus_writer, "pipeline_is_configured", lambda: True)
+
+    def refused(meta: Path, transcript: Optional[Path], **kw: Any) -> str:
+        corpus_writer._defer(meta, transcript, kw.get("change_kind") or "new")
+        raise corpus_writer.SyncFailed("corpus write lease_refused")
+
+    monkeypatch.setattr(corpus_writer, "sync_episode", refused)
+    seen: List[Any] = []
+    flush = orchestration._flush_corpus_deferred
+
+    def flushed(directory: Optional[str], pipeline_metrics: Any) -> None:
+        flush(directory, pipeline_metrics)
+        seen.append((directory, pipeline_metrics))
+
+    monkeypatch.setattr(orchestration, "_flush_corpus_deferred", flushed)
+    corpus = tmp_path / "corpus"
+    entry = RssFeedEntry(url="https://example.com/fixture-source", content_type="test_text_item")
+    with use_extensions([_ext(_transport([]))]):
+        ct.run_source(_cfg(corpus, entry), entry)
+
+    ((run_dir, metrics),) = seen
+    kept = corpus_writer.deferred_in(run_dir)
+    assert len(kept) == 2
+    assert {(s.status, s.error_type) for s in metrics.episode_statuses} == {
+        ("failed", "CorpusSyncDeferred")
+    }
+
+
 DATED = [
     ct.SourceItem(
         item_id=f"n{n}", text=f"Item {n}'s body.", cursor=str(n), metadata={"title": f"Item {n}"}

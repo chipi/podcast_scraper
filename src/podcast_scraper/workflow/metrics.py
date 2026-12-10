@@ -501,9 +501,10 @@ class Metrics:
 
     # Per-episode status tracking (Issue #379)
     episode_statuses: List[EpisodeStatus] = field(default_factory=list)
-    #: Metadata path -> episode id of each episode whose strict corpus sync was deferred to the
-    #: end-of-run retry: ok if it lands, failed if it is kept for a later run (CUT-L1).
-    corpus_sync_deferred: Dict[str, str] = field(default_factory=dict)
+    #: Metadata path -> (episode id, RSS guid) of each episode whose strict corpus sync was deferred
+    #: to the end-of-run retry: ok and completed in the work list if it lands, failed if it is kept
+    #: for a later run (CUT-L1).
+    corpus_sync_deferred: Dict[str, Tuple[str, Optional[str]]] = field(default_factory=dict)
     _episode_statuses_lock: threading.Lock = field(
         default_factory=threading.Lock, init=False, repr=False
     )  # Thread-safe access to episode_statuses

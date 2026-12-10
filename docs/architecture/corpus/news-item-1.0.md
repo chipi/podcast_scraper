@@ -44,6 +44,7 @@ Shared by every type, so top level (RFC-134 §5: title, times, publisher, rights
 | Field | Value | Why |
 | --- | --- | --- |
 | `language` | BCP 47 tag of the body (`en`) | every type has one; the search tables split by it |
+| `source_url` | the source's own URL, its feeds.spec entry's (`source_id` is minted from it) | a source the publisher registry does not name is titled from its host when its row is created, never from an article's site (added 2026-12-10) |
 | `publisher_id` | the registry's organisation id (`podcast_scraper.publishers`), or absent | RFC-134 puts the publisher at the top level; name and domain come from the registry, never copied |
 | `summary` | the summary the platform wrote, absent until enrichment | `serveable: summary` shows "the summary the platform wrote" (ontology-v3); every type can have one |
 | `fetched_at` | ISO-8601, when the body was fetched | E05's fetch time; any fetched type has it |
