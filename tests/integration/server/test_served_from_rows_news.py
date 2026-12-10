@@ -53,6 +53,7 @@ def _served(
         got: Dict[str, Any] = {
             "items": listed,
             "summary": client.get("/api/corpus/news/summary", params=p).json(),
+            "publishers": client.get("/api/corpus/news/publishers", params=p).json(),
             "detail": {
                 i["item_id"]: client.get(
                     "/api/corpus/news/item", params={**p, "item_id": i["item_id"]}
@@ -117,6 +118,8 @@ def test_the_news_served_from_rows_is_the_files_with_the_corpus_dir_absent(
     published = [i["published_at"] for i in rows["items"]]
     assert published == sorted(published, reverse=True)
     assert rows["summary"] == {**files["summary"], "path": rows["summary"]["path"]}
+    assert rows["publishers"] == {**files["publishers"], "path": rows["publishers"]["path"]}
+    assert files["publishers"]["publishers"]
     assert rows["has_news"] is files["has_news"] is True
 
     for item_id, f in files["detail"].items():

@@ -4,11 +4,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import LibraryNewsList from './LibraryNewsList.vue'
-import { fetchNewsItems } from '../../api/newsApi'
+import { fetchNewsItems, fetchNewsPublishers } from '../../api/newsApi'
 import type { NewsItem } from '../../api/searchApi'
 import { useShellStore } from '../../stores/shell'
 
-vi.mock('../../api/newsApi', () => ({ fetchNewsItems: vi.fn() }))
+vi.mock('../../api/newsApi', () => ({ fetchNewsItems: vi.fn(), fetchNewsPublishers: vi.fn() }))
 
 const DE = { id: 'org:daily-example', name: 'Daily Example', domain: 'dailyexample.test' }
 const OW = { id: 'org:other-wire', name: 'Other Wire', domain: 'otherwire.test' }
@@ -28,21 +28,27 @@ function news(n: number, publisher = DE): NewsItem {
 
 type Opts = { publisherId?: string; limit?: number; offset?: number }
 
-/** A fake items route over `corpus`, newest first, paged and filtered as the server does. */
+/** Fake items and publishers routes over `corpus`, newest first, paged and filtered as the server does. */
 function serve(corpus: NewsItem[]): void {
   vi.mocked(fetchNewsItems).mockImplementation(async (_root: string, opts: Opts = {}) => {
     const rows = opts.publisherId ? corpus.filter((i) => i.publisher?.id === opts.publisherId) : corpus
     const offset = opts.offset ?? 0
     return { path: '/c', items: rows.slice(offset, offset + (opts.limit ?? 50)), total: rows.length }
   })
+  vi.mocked(fetchNewsPublishers).mockImplementation(async () => {
+    const byId = new Map<string, { id: string; name: string; domain: string; items: number }>()
+    for (const i of corpus) {
+      if (!i.publisher) continue
+      const row = byId.get(i.publisher.id) ?? { ...i.publisher, items: 0 }
+      row.items += 1
+      byId.set(row.id, row)
+    }
+    return { path: '/c', publishers: [...byId.values()], unattributed: 0 }
+  })
 }
 
-/** The list's own requests (page size 50), not the publisher sweep. */
 function pageCalls(): Opts[] {
-  return vi
-    .mocked(fetchNewsItems)
-    .mock.calls.map(([, opts]) => opts ?? {})
-    .filter((o) => o.limit === 50)
+  return vi.mocked(fetchNewsItems).mock.calls.map(([, opts]) => opts ?? {})
 }
 
 describe('LibraryNewsList (UXS-019 Library News mode)', () => {
@@ -50,6 +56,7 @@ describe('LibraryNewsList (UXS-019 Library News mode)', () => {
     setActivePinia(createPinia())
     useShellStore().corpusPath = '/c'
     vi.mocked(fetchNewsItems).mockReset()
+    vi.mocked(fetchNewsPublishers).mockReset()
   })
 
   it('lists items, offers their publishers, and heads a publisher page', async () => {
@@ -77,19 +84,13 @@ describe('LibraryNewsList (UXS-019 Library News mode)', () => {
     expect(options).toEqual(['All publishers', 'Daily Example', 'Late Bulletin'])
   })
 
-  it('sweeps a list longer than one sweep page', async () => {
+  it('reads the publishers from the publishers route, not by paging the items', async () => {
     const corpus = [...Array.from({ length: 500 }, (_, i) => news(i)), news(500, LB)]
     serve(corpus)
     const w = mount(LibraryNewsList)
     await flushPromises()
-    const sweeps = vi
-      .mocked(fetchNewsItems)
-      .mock.calls.map(([, opts]) => opts ?? {})
-      .filter((o) => o.limit === 500)
-    expect(sweeps).toEqual([
-      { limit: 500, offset: 0 },
-      { limit: 500, offset: 500 },
-    ])
+    expect(fetchNewsPublishers).toHaveBeenCalledWith('/c')
+    expect(pageCalls()).toEqual([{ publisherId: undefined, limit: 50, offset: 0 }])
     expect(w.findAll('[data-testid="library-news-publisher"] option').map((o) => o.text())).toContain(
       'Late Bulletin',
     )
@@ -114,11 +115,9 @@ describe('LibraryNewsList (UXS-019 Library News mode)', () => {
     expect(pageCalls()[0]).toEqual({ publisherId: 'org:other-wire', limit: 50, offset: 0 })
   })
 
-  it('keeps the publishers the pages gave when the sweep fails', async () => {
-    vi.mocked(fetchNewsItems).mockImplementation(async (_root: string, opts: Opts = {}) => {
-      if (opts.limit === 500) throw new Error('sweep down')
-      return { path: '/c', items: [news(1, OW)], total: 1 }
-    })
+  it('keeps the publishers the pages gave when the publishers route fails', async () => {
+    vi.mocked(fetchNewsItems).mockResolvedValue({ path: '/c', items: [news(1, OW)], total: 1 })
+    vi.mocked(fetchNewsPublishers).mockRejectedValue(new Error('sweep down'))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const w = mount(LibraryNewsList)
     await flushPromises()

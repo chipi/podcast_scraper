@@ -5471,6 +5471,22 @@ class NewsSummaryResponse(BaseModel):
     paywalled: int = 0
 
 
+class NewsPublisherCount(NewsPublisher):
+    """A publisher with the shown items it publishes (the Library's News, Publishers view)."""
+
+    items: int = 0
+    latest_published_at: Optional[str] = None
+
+
+class NewsPublishersResponse(BaseModel):
+    """Response for GET /api/corpus/news/publishers: every publisher a shown item names, most items
+    first; ``unattributed`` counts the shown items that name none."""
+
+    path: str
+    publishers: List[NewsPublisherCount] = Field(default_factory=list)
+    unattributed: int = 0
+
+
 class NewsKgNode(BaseModel):
     """A topic, person, organisation or object the item's KG names; ``role`` is ``author`` for a
     byline person."""

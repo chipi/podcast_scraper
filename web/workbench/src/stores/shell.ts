@@ -153,8 +153,11 @@ export const useShellStore = defineStore('shell', () => {
    */
   const contentTypes = ref<string[]>(['podcast_episode'])
   const hasNews = computed(() => contentTypes.value.includes('news_article'))
-  /** The Library's mode (UXS-019): its episode list, or News; the Digest's news band sets News. */
+  /** The Library's source, its top row (UXS-019): Podcasts (Shows, Episodes) or News (Publishers,
+   *  Articles). The Digest's news band, an article and a news search row set News. */
   const libraryMode = ref<'podcasts' | 'news'>('podcasts')
+  /** The News source's view: the publishers grid, or the article list (newest first). */
+  const libraryNewsView = ref<'publishers' | 'articles'>('articles')
   /** The Library's News mode publisher filter (UXS-019's publisher page); '' = all. Set it with
    *  ``libraryMode = 'news'`` to open a publisher's page from elsewhere. */
   const libraryNewsPublisherId = ref('')
@@ -169,6 +172,7 @@ export const useShellStore = defineStore('shell', () => {
   /** Open the Library in News mode, on one publisher's page when ``publisherId`` is given. */
   function openLibraryNews(publisherId = ''): void {
     libraryMode.value = 'news'
+    libraryNewsView.value = 'articles'
     libraryNewsPublisherId.value = publisherId
     requestMainTab('library')
   }
@@ -414,6 +418,7 @@ export const useShellStore = defineStore('shell', () => {
     contentTypes,
     hasNews,
     libraryMode,
+    libraryNewsView,
     libraryNewsPublisherId,
     pendingMainTab,
     requestMainTab,

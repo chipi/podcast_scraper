@@ -127,6 +127,23 @@ def test_summary_counts_the_shown_items(client: TestClient) -> None:
     assert body["teasers"] == 1 and body["paywalled"] == 1
 
 
+def test_publishers_count_the_shown_items_most_first(client: TestClient) -> None:
+    body = client.get("/api/corpus/news/publishers").json()
+    items = client.get("/api/corpus/news/items").json()["items"]
+    # The summary's two publishers: Daily Example publishes three of the four shown, Other Wire one.
+    assert [(p["id"], p["items"]) for p in body["publishers"]] == [
+        ("org:daily-example", 3),
+        ("org:other-wire", 1),
+    ]
+    assert body["unattributed"] == 0
+    daily = body["publishers"][0]
+    assert daily["name"] == "Daily Example" and daily["domain"] == "dailyexample.test"
+    assert daily["latest_published_at"] == max(
+        i["published_at"] for i in items if i["publisher"]["id"] == "org:daily-example"
+    )
+    assert "WITHHELD-ITEM-TITLE" not in json.dumps(body)
+
+
 def _name_news(path: Path, cluster_id: str, item_ids: list, topic_id: str | None = None) -> None:
     """Set the news of *cluster_id*'s member *topic_id* (its first member when ``None``)."""
     doc = json.loads(path.read_text(encoding="utf-8"))

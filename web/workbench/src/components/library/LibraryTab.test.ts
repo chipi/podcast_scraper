@@ -18,9 +18,16 @@ vi.mock('./LibraryView.vue', () => ({
 vi.mock('./ShowsBrowse.vue', () => ({
   default: { name: 'ShowsBrowse', template: '<div data-testid="shows-browse-stub" />' },
 }))
+vi.mock('./LibraryNewsList.vue', () => ({
+  default: { name: 'LibraryNewsList', template: '<div data-testid="news-list-stub" />' },
+}))
+vi.mock('./NewsPublishersView.vue', () => ({
+  default: { name: 'NewsPublishersView', template: '<div data-testid="news-publishers-stub" />' },
+}))
 
 // Imported after the mocks so LibraryTab picks up the mocked children.
 import LibraryTab from './LibraryTab.vue'
+import { useShellStore } from '../../stores/shell'
 
 const STORAGE_KEY = 'workbench.library.mode'
 
@@ -84,5 +91,57 @@ describe('LibraryTab — mode toggle + persistence', () => {
     w.findComponent({ name: 'LibraryView' }).vm.$emit('switch-main-tab', 'graph')
     await w.vm.$nextTick()
     expect(w.emitted('switch-main-tab')?.[0]).toEqual(['graph'])
+  })
+})
+
+describe('LibraryTab — source first, then view (UXS-019)', () => {
+  function withNews() {
+    const shell = useShellStore()
+    shell.contentTypes = ['podcast_episode', 'news_article']
+    return shell
+  }
+
+  it('shows no source row without news', () => {
+    const w = mountTab()
+    expect(w.find('[data-testid="library-mode-news"]').exists()).toBe(false)
+    expect(w.find('[data-testid="library-mode-shows"]').exists()).toBe(true)
+  })
+
+  it('News swaps the view row for Publishers and Articles, Articles first', async () => {
+    withNews()
+    const w = mountTab()
+    expect(w.find('[data-testid="library-mode-podcasts"]').attributes('aria-selected')).toBe('true')
+    await w.get('[data-testid="library-mode-news"]').trigger('click')
+    expect(w.find('[data-testid="library-mode-shows"]').exists()).toBe(false)
+    expect(w.get('[data-testid="library-view-articles"]').attributes('aria-pressed')).toBe('true')
+    expect(w.html()).toContain('news-list-stub')
+    await w.get('[data-testid="library-view-publishers"]').trigger('click')
+    expect(w.html()).toContain('news-publishers-stub')
+    await w.get('[data-testid="library-mode-podcasts"]').trigger('click')
+    expect(w.html()).toContain('library-view-stub')
+  })
+
+  it('a news link opens Articles even when the saved Podcasts view is Shows', async () => {
+    // Walk finding 5 (2026-12-10): Digest's "See all in Library" landed on Shows.
+    localStorage.setItem(STORAGE_KEY, 'shows')
+    const shell = withNews()
+    const w = mountTab()
+    expect(w.html()).toContain('shows-browse-stub')
+    shell.libraryNewsView = 'publishers'
+    shell.openLibraryNews('org:other-wire')
+    await w.vm.$nextTick()
+    expect(w.html()).toContain('news-list-stub')
+    expect(w.html()).not.toContain('shows-browse-stub')
+    expect(shell.libraryNewsPublisherId).toBe('org:other-wire')
+  })
+
+  it('falls back to Podcasts when the corpus loses its news', async () => {
+    const shell = withNews()
+    shell.libraryMode = 'news'
+    const w = mountTab()
+    shell.contentTypes = ['podcast_episode']
+    await w.vm.$nextTick()
+    expect(shell.libraryMode).toBe('podcasts')
+    expect(w.html()).toContain('library-view-stub')
   })
 })

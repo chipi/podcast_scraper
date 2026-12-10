@@ -24,42 +24,57 @@ issue.
 
 | # | Where | What | Kind | Proposed fix |
 | --- | --- | --- | --- | --- |
-| 1 | Library | News is nested under Episodes: a top row "Shows / Episodes", then a second row "Podcasts / News" that only Episodes shows. The operator (2026-12-10): confusing. | UX | Source first, then view (operator's choice, 2026-12-10): see "Library navigation" below |
-| 5 | Library, deep links | Digest's "See all in Library" lands on Shows, not News, when the Library's saved view is Shows. Walk: Library, then Shows, then Digest, then "See all in Library" gave `library-mode-shows` `aria-pressed="true"` and no `library-news-list`. The cause: `shell.libraryMode = 'news'` is read only inside `LibraryView` (Episodes); `LibraryTab` keeps `libraryViewMode.mode = 'shows'`. `shell.openLibraryNews` (the article rail and the news search rows) has the same gap. | bug | Goes away with finding 1's restructure: a news link sets the top source to News |
+| 1 | Library | News is nested under Episodes: a top row "Shows / Episodes", then a second row "Podcasts / News" that only Episodes shows. The operator (2026-12-10): confusing. | UX | Built 2026-12-10: source first, then view (operator's choice); see "Library navigation" below |
+| 5 | Library, deep links | Digest's "See all in Library" lands on Shows, not News, when the Library's saved view is Shows. Walk: Library, then Shows, then Digest, then "See all in Library" gave `library-mode-shows` `aria-pressed="true"` and no `library-news-list`. The cause: `shell.libraryMode = 'news'` is read only inside `LibraryView` (Episodes); `LibraryTab` keeps `libraryViewMode.mode = 'shows'`. `shell.openLibraryNews` (the article rail and the news search rows) has the same gap. | bug | Fixed with finding 1: re-walked, "See all in Library" from Shows lands on News, Articles |
 | 2 | Digest | With the "all" window the date range reads "Jan 1, 1970, 1:00 AM → …". The API sends `window_start_utc: 1970-01-01T00:00:00Z` for `window=all`, and the view prints it. | display | Show "All time" when the window is `all` |
 | 3 | Library, one episode | "In Moscow's Shadows 274" (`Buzzsprout-20227990`) shows a JSON fragment as its summary line, and has no summary title. It is the only one of 3,623 served episodes with a summary: its first `summary_bullets` entry starts with `{`. | data | A row fix from the stored summary, or re-run its summary (an LLM call, so the operator's call) |
 | 4 | Deploy config | Without `PODCAST_PUBLISHERS_FILE`, the API uses the repo's example registry, and every news item shows no publisher. The Dashboard then reads "News: 1179 items from 0 publishers". | config check | Confirm each deploy sets `PODCAST_PUBLISHERS_FILE` to the real registry |
 
 ## Library navigation (finding 1): source first, then view
 
-The operator's choice, 2026-12-10. It replaces today's two rows: `LibraryTab.vue`'s Shows/Episodes
-row, and the Podcasts/News row that `LibraryView.vue` draws inside Episodes.
+The operator's choice, 2026-12-10, built on `batch-3/public`. It replaces the two old rows:
+`LibraryTab.vue`'s Shows/Episodes, and the Podcasts/News row `LibraryView.vue` drew inside Episodes.
 
 ```text
 [Podcasts] [News]                  <- source; News only when the corpus holds news
   Shows | Episodes                 <- when Podcasts
-  Publishers | Articles            <- when News
+  Publishers | Articles            <- when News; Articles is the default
 ```
 
-| Piece | Today | After |
+| Piece | Before | Now |
 | --- | --- | --- |
-| Source row | none; News is a second-row tab inside Episodes | `LibraryTab.vue` top row; hidden when `shell.hasNews` is false |
-| Podcasts views | Shows (`ShowsBrowse`), Episodes (`LibraryView`) | unchanged components |
-| News, Articles | `LibraryNewsList` inside `LibraryView` | `LibraryNewsList` directly under `LibraryTab`; its publisher filter stays |
-| News, Publishers | none | a grid like Shows: publisher name, domain, item count; a card opens Articles filtered to it |
-| State | `libraryViewMode.mode` (`shows`/`episodes`, synced per user), `shell.libraryMode` (`podcasts`/`news`) | one source (`podcasts`/`news`) plus a view per source; the synced pref keeps the last view |
-| Deep links | `shell.libraryMode = 'news'`, missed when the saved view is Shows (finding 5) | `openLibraryNews(publisherId)` sets source News and view Articles (or Publishers when no id) |
+| Source row | none; News was a second-row tab inside Episodes | `LibraryTab.vue` top row (`shell.libraryMode`), hidden without news; back to Podcasts when news goes |
+| Podcasts views | Shows (`ShowsBrowse`), Episodes (`LibraryView`) | unchanged; `libraryViewMode.mode` still synced per user |
+| News, Articles | `LibraryNewsList` inside `LibraryView` | `LibraryNewsList` under `LibraryTab`; its publisher dropdown reads the new route instead of paging every item |
+| News, Publishers | none | `NewsPublishersView.vue`: a card per publisher (name, domain, article count, latest); a card opens Articles on it; a line counts the articles with no publisher |
+| Deep links | `shell.libraryMode = 'news'`, missed when the saved view was Shows (finding 5) | `openLibraryNews(id)` and Digest's "See all" also set `shell.libraryNewsView = 'articles'`; `LibraryTab` renders from the source, so Shows no longer hides News |
+| API | none | `GET /api/corpus/news/publishers`: every publisher a shown item names, most items first, plus `unattributed` |
 
-Open points:
+Test ids kept, so Studio's code and specs are unchanged: `library-mode-podcasts`, `library-mode-news`
+(source), `library-mode-shows`, `library-mode-episodes` (Podcasts views). New: `library-view-publishers`,
+`library-view-articles`, `news-publisher-card-<id>`.
 
-- **Publishers data.** No route lists publishers. `LibraryNewsList` builds its dropdown by sweeping
-  `/api/corpus/news/items` page by page. The grid needs either a small route (registry publishers
-  with item counts from rows) or the same client sweep. The route is the cleaner one; it is new API.
-- **Tests.** e2e specs use `library-mode-*` test ids for both rows (`library-mode-shows`,
-  `library-mode-news`). The ids get renamed (`library-source-*`, `library-view-*`) and the specs are
-  updated with them.
-- **Not decided:** whether Publishers or Articles is News's default view. Proposed: Articles,
-  newest first, as today.
+On the rehearsal clone: 16 publishers over 1,043 articles, and 136 articles with no publisher. Those
+136 are aggregator links to sites the registry does not hold (github.com 18, arxiv.org 3, about 110
+one-off blogs): item 18's design, not a fault.
+
+### Studio
+
+Studio's viewer imports this Library (`@viewer`), and three Studio files use its names:
+`PersonConnections.vue` calls `shell.openLibraryNews`, `PersonGi.test.ts` asserts
+`shell.libraryMode === 'news'`, and `e2e/show-rail-gi.spec.ts` clicks `library-mode-shows`. All three
+are kept, so Studio needs only a `PUBLIC_REF` bump once this reaches public main. Checked: Studio
+`origin/main` 955f95e with `PLATFORM_ROOT` at this tree, `vitest run`: 94 of 95 files pass. The one
+failure, `graphCanvas.test.ts` (9 tests, `localStorage.clear()` undefined), also fails against
+public main and against Studio's own pin `42c6c2b7c`. Studio's CI passed on 955f95e. It is this
+machine's Node 26 `localStorage` global, not the change. Not run: Studio's Playwright specs.
+
+### Wishlist
+
+- **Publisher logos** (operator, 2026-12-10). The rows already carry `icon_url` for a publisher with
+  a registered logo, but it is player-api's route (`/api/app/organizations/{id}/logo`), which the
+  corpus API behind Workbench does not serve: on the clone the three logos returned 404. The grid
+  shows no logo until the corpus API (or Studio's) serves that route.
 
 ## Walked with no problem found
 

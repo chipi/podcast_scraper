@@ -65,3 +65,25 @@ export async function fetchNewsSummary(corpusPath: string): Promise<NewsSummary>
   const qs = new URLSearchParams({ path: corpusPath })
   return getJson<NewsSummary>(`/api/corpus/news/summary?${qs.toString()}`)
 }
+
+/** A publisher with the shown items it publishes (``GET /api/corpus/news/publishers``). */
+export interface NewsPublisherCount {
+  id: string
+  name: string
+  domain: string
+  icon_url?: string | null
+  items: number
+  latest_published_at?: string | null
+}
+
+export interface NewsPublishers {
+  path: string
+  publishers: NewsPublisherCount[]
+  unattributed: number
+}
+
+/** Every publisher a shown item names, most items first. */
+export async function fetchNewsPublishers(corpusPath: string): Promise<NewsPublishers> {
+  const qs = new URLSearchParams({ path: corpusPath })
+  return getJson<NewsPublishers>(`/api/corpus/news/publishers?${qs.toString()}`)
+}

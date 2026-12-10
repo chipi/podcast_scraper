@@ -5,7 +5,7 @@
  * it to one publisher; with one chosen, its name and domain head the list (the publisher page).
  */
 import { computed, ref, watch } from 'vue'
-import { fetchNewsItems } from '../../api/newsApi'
+import { fetchNewsItems, fetchNewsPublishers } from '../../api/newsApi'
 import type { NewsItem } from '../../api/searchApi'
 import { useShellStore } from '../../stores/shell'
 import { useSubjectStore } from '../../stores/subject'
@@ -13,8 +13,6 @@ import { StaleGeneration } from '../../utils/staleGeneration'
 import NewsResultRow from '../search/NewsResultRow.vue'
 
 const PAGE = 50
-/** The items route's largest page: the publisher sweep reads the whole list in few requests. */
-const SWEEP = 500
 
 type Publisher = { id: string; name: string; domain: string }
 
@@ -36,28 +34,25 @@ const sweepGate = new StaleGeneration()
 
 const chosen = computed(() => publishers.value.find((p) => p.id === publisherId.value) ?? null)
 
-function addPublishers(from: NewsItem[]): void {
+function addPublishers(from: ReadonlyArray<{ publisher?: Publisher | null }>): void {
   const seen = new Map(publishers.value.map((p) => [p.id, p]))
   for (const it of from) if (it.publisher) seen.set(it.publisher.id, it.publisher)
   publishers.value = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /**
- * Every publisher in the corpus, from the whole unfiltered list. The pages shown hold only the
+ * Every publisher in the corpus (``GET /api/corpus/news/publishers``). The pages shown hold only the
  * newest items, so a select built from them alone missed the publishers further back (7 of 17 on
- * the 2026-11-20 test corpus). A failed sweep leaves the publishers the pages gave.
+ * the 2026-11-20 test corpus). A failed read leaves the publishers the pages gave.
  */
 async function loadPublishers(): Promise<void> {
   const root = shell.corpusPath.trim()
   if (!root) return
   const seq = sweepGate.bump()
   try {
-    for (let offset = 0; ; offset += SWEEP) {
-      const page = await fetchNewsItems(root, { limit: SWEEP, offset })
-      if (sweepGate.isStale(seq)) return
-      addPublishers(page.items)
-      if (!page.items.length || offset + page.items.length >= page.total) return
-    }
+    const body = await fetchNewsPublishers(root)
+    if (sweepGate.isStale(seq)) return
+    addPublishers(body.publishers.map(({ id, name, domain }) => ({ publisher: { id, name, domain } })))
   } catch (e) {
     if (sweepGate.isCurrent(seq)) console.warn('news publisher list incomplete:', e)
   }

@@ -7,7 +7,7 @@ whose ``serveable`` is ``none`` never appears and no response carries the articl
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
+from typing import Dict, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -18,6 +18,8 @@ from podcast_scraper.server.schemas import (
     NewsItemDetailResponse,
     NewsItemsResponse,
     NewsKgNode,
+    NewsPublisherCount,
+    NewsPublishersResponse,
     NewsSummaryResponse,
 )
 from podcast_scraper.utils.utc import utc_day
@@ -93,4 +95,30 @@ def corpus_news_summary(
         publishers=len({(i.get("publisher") or {}).get("id") for i in items} - {None}),
         teasers=sum(1 for i in items if i.get("text_status") in ("teaser", "video")),
         paywalled=sum(1 for i in items if i.get("paywalled") is True),
+    )
+
+
+@router.get("/corpus/news/publishers", response_model=NewsPublishersResponse)
+def corpus_news_publishers(
+    request: Request,
+    path: Optional[str] = Query(default=None, description="Corpus root."),
+) -> NewsPublishersResponse:
+    """Every publisher a shown news item names, with its item count, most items first."""
+    root = _root(request, path)
+    by_id: Dict[str, NewsPublisherCount] = {}
+    unattributed = 0
+    for item in cached_served_items(root):
+        publisher = item.get("publisher")
+        if not publisher or not publisher.get("id"):
+            unattributed += 1
+            continue
+        row = by_id.setdefault(publisher["id"], NewsPublisherCount(**publisher))
+        row.items += 1
+        published = item.get("published_at")
+        if published and (row.latest_published_at is None or published > row.latest_published_at):
+            row.latest_published_at = published
+    return NewsPublishersResponse(
+        path=str(root),
+        publishers=sorted(by_id.values(), key=lambda p: (-p.items, p.name.casefold())),
+        unattributed=unattributed,
     )
