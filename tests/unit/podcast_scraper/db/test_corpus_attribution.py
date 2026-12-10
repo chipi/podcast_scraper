@@ -11,7 +11,7 @@ from sqlalchemy import create_engine, insert, literal, select, Table, Text, upda
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.corpus_attribution import derive_attribution
-from podcast_scraper.db.graph import raw_speaker_label
+from podcast_scraper.db.graph import first_speaker, first_speakers, raw_speaker_label
 from podcast_scraper.db.schema import (
     content_items,
     documents,
@@ -230,3 +230,57 @@ def test_an_item_scope_rewrites_only_that_item(conn: Connection) -> None:
 def test_the_sql_raw_label_test_is_is_raw_speaker_label(conn: Connection, label: str) -> None:
     got = conn.execute(select(raw_speaker_label(literal(label, Text)))).scalar_one()
     assert got is is_raw_speaker_label(label)
+
+
+def test_the_whole_corpus_form_is_the_per_insight_rule(conn: Connection) -> None:
+    """``first_speakers`` (check-corpus's one-pass read, batch 3 item 22) gives every insight the
+    person ``first_speaker`` gives it: each case above in one corpus, a superseded first quote and
+    a merged canonical among them."""
+    c = Corpus(conn)
+    doc = c.item("1")
+    cases: list[list[Optional[str]]] = [
+        ["person:a"],
+        ["person:a", "person:b", "person:b"],
+        [None, "person:a", "person:b"],
+        ["org:x", "person:a"],
+        ["person:speaker-07", "person:b"],
+        ["person:speaker-07"],
+        ["person:speaker-07", "person:host"],
+        ["person:a2", "person:b"],
+        ["person:b", "person:a"],
+        [None],
+        [],
+    ]
+    made = [c.insight(doc, s) for s in cases]
+    newer = _one(
+        conn,
+        documents,
+        item_id=doc[0],
+        kind="transcript",
+        variant="adfree",
+        version=2,
+        supersedes_id=doc[1],
+    )
+    # Every quote moves to the served document but case 2's first, left on the superseded one.
+    conn.execute(
+        update(evidence)
+        .where(evidence.c.item_id == doc[0], evidence.c.natural_id != "quote:2.0")
+        .values(document_id=newer)
+    )
+    conn.execute(
+        update(entities)
+        .where(entities.c.entity_id == c.people["person:a2"])
+        .values(canonical_id=c.entity("person:a"))
+    )
+    per_insight = {
+        r.insight_id: r.person_id
+        for r in conn.execute(
+            select(insights.c.insight_id, first_speaker(insights).label("person_id"))
+        )
+    }
+    f = first_speakers()
+    at_once = {r.insight_id: r.person_id for r in conn.execute(select(f))}
+    a, b, host = (c.people[n] for n in ("person:a", "person:b", "person:host"))
+    expected = [a, b, a, a, b, None, host, a, b, None, None]
+    assert per_insight == dict(zip(made, expected))
+    assert at_once == {i: p for i, p in zip(made, expected) if p is not None}

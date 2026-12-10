@@ -624,18 +624,22 @@ def _registry_ids() -> list[str]:
 
 def _attribution_offenders(conn: Connection) -> list[str]:
     """The shown insights whose stored attribution is not :func:`graph.first_speaker` (see
-    ``attribution_is_first_speaker``): the rule's own expression, so the check cannot drift from
-    it."""
+    ``attribution_is_first_speaker``): the rule's own quotes and order, read for every insight in
+    one pass (:func:`graph.first_speakers`), so the check cannot drift from it."""
     from sqlalchemy import and_, select
 
-    from podcast_scraper.db.graph import first_speaker, insight_shown
+    from podcast_scraper.db.graph import first_speakers, insight_shown
     from podcast_scraper.db.schema import insight_attribution, insights
 
-    i, a = insights.alias("i"), insight_attribution.alias("a")
+    i, a, f = insights.alias("i"), insight_attribution.alias("a"), first_speakers()
     found = conn.execute(
         select(i.c.natural_id)
-        .select_from(i.outerjoin(a, a.c.insight_id == i.c.insight_id))
-        .where(and_(insight_shown(i), a.c.person_id.is_distinct_from(first_speaker(i))))
+        .select_from(
+            i.outerjoin(a, a.c.insight_id == i.c.insight_id).outerjoin(
+                f, f.c.insight_id == i.c.insight_id
+            )
+        )
+        .where(and_(insight_shown(i), a.c.person_id.is_distinct_from(f.c.person_id)))
     ).scalars()
     return [str(n) for n in found]
 

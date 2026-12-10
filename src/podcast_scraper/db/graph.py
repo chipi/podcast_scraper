@@ -74,7 +74,7 @@ from sqlalchemy import (
     true,
     union_all,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, distinct_on
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.sql import ColumnElement, Select
 
@@ -280,27 +280,54 @@ def first_speaker(i: Any) -> Any:
     for a named quote has a person here. ``derive_attribution`` stores it; every speaker filter
     (``intents._spoken_by``, ``_spoken_by_any``) reads it, and ``topic_speakers`` and
     ``person_rankings`` read it and leave out a ``placeholder`` person besides, as they did."""
+    s, named, k, froms = _named_quotes(lambda s: s.c.insight_id == i.c.insight_id)
+    return (
+        named.add_columns(k.c.entity_id)
+        .order_by(s.c.ord, s.c.evidence_id)
+        .limit(1)
+        .correlate_except(*froms)
+        .scalar_subquery()
+    )
+
+
+def first_speakers() -> Any:
+    """:func:`first_speaker` for every insight at once, as a subquery of ``(insight_id,
+    person_id)``, one row per insight with a named quote: the same quotes in the same order, one
+    pass over them instead of a lookup per insight. A whole-corpus read takes this form: the
+    correlated one read 4.3 M buffers a call on prod for ``check-corpus``'s attribution check
+    (4.3 s against corpus_ro's 5 s timeout, batch 3 item 22)."""
+    s, named, k, _froms = _named_quotes()
+    return (
+        named.add_columns(s.c.insight_id, k.c.entity_id.label("person_id"))
+        .ext(distinct_on(s.c.insight_id))
+        .order_by(s.c.insight_id, s.c.ord, s.c.evidence_id)
+        .subquery("first_speakers")
+    )
+
+
+def _named_quotes(
+    first: Optional[Callable[[Any], ColumnElement[bool]]] = None,
+) -> tuple[Any, Select[Any], Any, tuple[Any, ...]]:
+    """The attribution rule's candidates, shared by :func:`first_speaker` and
+    :func:`first_speakers` so the two cannot differ: each current supporting quote whose speaker's
+    canonical person has a shown label that is not raw. ``first`` (given the ``insight_support``
+    alias) leads the WHERE, so :func:`first_speaker` compiles as it did before the split. Returns
+    the ``insight_support`` alias, the column-less select, the canonical ``entities`` alias, and
+    every alias the select reads."""
     s, ev = insight_support.alias("fs"), evidence.alias("fe")
     sp, k = entities.alias("fsp"), entities.alias("fsk")
     shown = _shown_label_of(k)
-    return (
-        select(k.c.entity_id)
+    leading = [] if first is None else [first(s)]
+    named = (
+        select()
         .select_from(
             s.join(ev, ev.c.evidence_id == s.c.evidence_id)
             .join(sp, and_(sp.c.entity_id == ev.c.speaker_id, sp.c.type == "person"))
             .join(k, k.c.entity_id == sp.c.canonical_id)
         )
-        .where(
-            s.c.insight_id == i.c.insight_id,
-            not_superseded(ev),
-            shown.is_not(None),
-            ~raw_speaker_label(shown),
-        )
-        .order_by(s.c.ord, s.c.evidence_id)
-        .limit(1)
-        .correlate_except(s, ev, sp, k)
-        .scalar_subquery()
+        .where(*leading, not_superseded(ev), shown.is_not(None), ~raw_speaker_label(shown))
     )
+    return s, named, k, (s, ev, sp, k)
 
 
 def _quoted(i: Any) -> ColumnElement[bool]:
