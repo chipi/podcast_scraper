@@ -37,6 +37,8 @@ import asyncio
 import contextvars
 import json
 import logging
+import os
+import sys
 import threading
 import time
 import uuid
@@ -53,6 +55,10 @@ from podcast_scraper.corpus_delta import (
     FINGERPRINT_SCHEMA_VERSION,
 )
 from podcast_scraper.db.settings import corpus_served_from_rows
+from podcast_scraper.enrichment.child import (  # noqa: F401 - the prefix is part of this API
+    CHILD_APPLICATION_PREFIX,
+    run_in_child,
+)
 from podcast_scraper.enrichment.config_schema import EnrichmentConfigurationError
 from podcast_scraper.enrichment.envelope import build_envelope, utc_iso_now
 from podcast_scraper.enrichment.events import (
@@ -83,6 +89,7 @@ from podcast_scraper.enrichment.paths import (
 from podcast_scraper.enrichment.protocol import (
     aggregate_inputs,
     Enricher,
+    EnricherManifest,
     EnricherResult,
     EnricherScope,
     EnricherSet,
@@ -128,6 +135,26 @@ logger = logging.getLogger(__name__)
 # Default timeouts per scope (per chunk-1 plan body).
 DEFAULT_EPISODE_TIMEOUT_S = 60
 DEFAULT_CORPUS_TIMEOUT_S = 600
+
+#: The interpreter a child runs on (:mod:`podcast_scraper.enrichment.child`).
+CHILD_PYTHON = sys.executable
+#: How many corpus enrichers run as child processes at once; 0 runs them in-process.
+ENV_CHILD_PROCESSES = "PODCAST_ENRICH_CHILD_PROCESSES"
+#: Three children: the three largest measured on a rehearsal clone peak at 1,055 MB together
+#: against pipeline-llm's 6 GB limit and its 4,492 MiB nightly peak, and add 3 corpus_ro
+#: connections of 24 (docs/wip/ENRICHMENT-CORPUS-CHILD-PROCESSES.md).
+DEFAULT_CHILD_PROCESSES = 3
+
+
+def child_processes_from_env() -> int:
+    """:data:`ENV_CHILD_PROCESSES`, else :data:`DEFAULT_CHILD_PROCESSES`."""
+    raw = (os.environ.get(ENV_CHILD_PROCESSES) or "").strip()
+    if not raw:
+        return DEFAULT_CHILD_PROCESSES
+    value = int(raw)
+    if value < 0:
+        raise ValueError(f"{ENV_CHILD_PROCESSES} must be 0 or more, not {value}")
+    return value
 
 
 def _dependencies(enrichers: list[Enricher]) -> dict[str, list[str]]:
@@ -308,8 +335,14 @@ class EnrichmentExecutor:
         corpus_root: Path,
         registry: EnricherRegistry,
         enricher_set: EnricherSet,
+        child_processes: int = 0,
     ) -> None:
+        """``child_processes``: how many corpus enrichers of the deterministic tier run at once,
+        each in a child process (:mod:`podcast_scraper.enrichment.child`); 0 runs them
+        in-process. The CLI passes :func:`child_processes_from_env`."""
         self._corpus_root = corpus_root
+        self._child_processes = child_processes
+        self._child_slots: tuple[asyncio.AbstractEventLoop, asyncio.Semaphore] | None = None
         self._registry = registry
         self._enricher_set = enricher_set
         # Enrichers that wrote an envelope in this run, each with the metadata files (relative to
@@ -910,6 +943,22 @@ class EnrichmentExecutor:
         async with self._publish_slot():
             await asyncio.to_thread(publish)
 
+    def _runs_in_child(self, manifest: EnricherManifest) -> bool:
+        """A corpus-scope run of the deterministic tier, with children enabled. The web, ML and
+        LLM tiers wait on I/O or hold a model the parent loaded; they stay in-process."""
+        return (
+            self._child_processes > 0
+            and manifest.scope is EnricherScope.CORPUS
+            and manifest.tier is EnricherTier.DETERMINISTIC
+        )
+
+    def _child_slot(self) -> asyncio.Semaphore:
+        """The run's child-process semaphore (``child_processes``), one per event loop."""
+        loop = asyncio.get_running_loop()
+        if self._child_slots is None or self._child_slots[0] is not loop:
+            self._child_slots = (loop, asyncio.Semaphore(self._child_processes))
+        return self._child_slots[1]
+
     def _publish_slot(self) -> asyncio.Semaphore:
         """The run's publish semaphore (:func:`publish_concurrency`), one per event loop."""
         loop = asyncio.get_running_loop()
@@ -1050,22 +1099,32 @@ class EnrichmentExecutor:
             try:
                 if incremental is not None:
                     _delta, _prior = incremental
-                    coro = enricher.enrich_incremental(  # type: ignore[attr-defined]
-                        delta=_delta,
-                        prior_output=_prior,
-                        corpus_root=self._corpus_root,
-                        config=config,
-                        ctx=ctx,
-                    )
+                    method = "enrich_incremental"
+                    kwargs: dict[str, Any] = {
+                        "delta": _delta,
+                        "prior_output": _prior,
+                        "corpus_root": self._corpus_root,
+                        "config": config,
+                    }
                 else:
-                    coro = enricher.enrich(
-                        bundle=bundle,
-                        corpus_root=self._corpus_root,
-                        all_bundles=all_bundles,
-                        config=config,
-                        ctx=ctx,
-                    )
-                result = await asyncio.wait_for(coro, timeout=timeout_s)
+                    method = "enrich"
+                    kwargs = {
+                        "bundle": bundle,
+                        "corpus_root": self._corpus_root,
+                        "all_bundles": all_bundles,
+                        "config": config,
+                    }
+                if self._runs_in_child(manifest):
+                    # The slot is taken before the cap starts: a wait for it is not the run's.
+                    async with self._child_slot():
+                        t_start = time.monotonic()
+                        result = await asyncio.wait_for(
+                            run_in_child(CHILD_PYTHON, enricher, method, kwargs, ctx),
+                            timeout=timeout_s,
+                        )
+                else:
+                    coro = getattr(enricher, method)(**kwargs, ctx=ctx)
+                    result = await asyncio.wait_for(coro, timeout=timeout_s)
             except asyncio.TimeoutError:
                 # Hard timeout — non-retryable.
                 duration_ms = int((time.monotonic() - t_start) * 1000)

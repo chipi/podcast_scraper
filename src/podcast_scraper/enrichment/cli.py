@@ -42,6 +42,7 @@ from typing import Any
 from podcast_scraper.enrichment.config_schema import EnrichmentConfigurationError
 from podcast_scraper.enrichment.enrichers import register_deterministic_enrichers
 from podcast_scraper.enrichment.executor import (
+    child_processes_from_env,
     EnrichmentExecutor,
     EnrichmentRunResult,
     ExecutorOptions,
@@ -403,6 +404,7 @@ async def run_cli(args: argparse.Namespace) -> int:
         corpus_root=corpus_root,
         registry=registry,
         enricher_set=enricher_set,
+        child_processes=child_processes_from_env(),
     )
 
     options = ExecutorOptions(

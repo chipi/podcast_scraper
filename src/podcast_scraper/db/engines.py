@@ -58,8 +58,14 @@ _lock = threading.Lock()
 _engines: _Engines | None = None
 _corpus: tuple[CorpusSettings, Engine] | None = None
 _pipeline: tuple[PipelineSettings, Engine] | None = None
+#: Why this process may not open a ``pipeline_rw`` engine (:func:`refuse_pipeline_engine`).
+_pipeline_refused: str | None = None
 
 ENV_APPLICATION_NAME = "PODCAST_DB_APPLICATION_NAME"
+#: ``client_connection_check_interval`` for the app's connections, in ms; unset leaves the
+#: server's (off). A process that can be killed mid-statement sets it, so the server ends the
+#: statement once the client is gone instead of running it to the end.
+ENV_CLIENT_CHECK_INTERVAL_MS = "PODCAST_DB_CLIENT_CHECK_INTERVAL_MS"
 
 
 def application_name_args() -> dict[str, str]:
@@ -85,6 +91,9 @@ def app_connect_args(
     ]
     if read_only:
         options.append("-c default_transaction_read_only=on")
+    check_ms = (os.environ.get(ENV_CLIENT_CHECK_INTERVAL_MS) or "").strip()
+    if check_ms:
+        options.append(f"-c client_connection_check_interval={int(check_ms)}")
     return {
         "connect_timeout": "5",
         "options": " ".join(options),
@@ -290,6 +299,8 @@ def init_pipeline_engine(settings: PipelineSettings | None = None, *, check: boo
     with _lock:
         if _pipeline is not None:
             return
+        if _pipeline_refused:
+            raise DatabaseNotConfigured(_pipeline_refused)
         cfg = settings or PipelineSettings.from_env()
         engine = _create(cfg, cfg.url, read_only=False, execution_options={})
         if check:
@@ -309,6 +320,14 @@ def pipeline_rw_engine() -> Engine:
         init_pipeline_engine()
     assert _pipeline is not None
     return _pipeline[1]
+
+
+def refuse_pipeline_engine(reason: str) -> None:
+    """From now on this process cannot open a ``pipeline_rw`` engine: asking for one raises
+    ``DatabaseNotConfigured`` with ``reason``. :func:`reset_engines` does not lift it."""
+    global _pipeline_refused
+    with _lock:
+        _pipeline_refused = reason
 
 
 def pipeline_pool_connections() -> int:
