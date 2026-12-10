@@ -1674,6 +1674,7 @@ def _check_transcript_cache(
         provider_name=provider_name,
         model=model,
         preprocessing=preprocessing_fingerprint(cfg),
+        speakers=_speaker_stage_fingerprint(cfg),
     )
     if cached_entry:
         cached_transcript, cached_segments = cached_entry
@@ -2242,6 +2243,18 @@ def _preprocess_audio_if_needed(
     return media_for_transcription
 
 
+def _speaker_stage_fingerprint(cfg: config.Config) -> str:
+    """What the speaker stage after ASR will do to this run's transcript, for the cache key (#2775).
+
+    A cache hit returns before that stage, so a stored result must have been through the same
+    one: ``dz=off`` when nothing diarizes (diarization off, or no stage loaded, as for Public
+    alone), else the diarization provider.
+    """
+    if cfg.diarize and stage_hooks.provides_speakers_after_asr():
+        return f"dz={cfg.diarization_provider}"
+    return "dz=off"
+
+
 def _transcript_cache_identity(
     transcription_provider: Any, cfg: config.Config, *, produced: bool
 ) -> Tuple[Optional[str], Optional[str]]:
@@ -2369,6 +2382,7 @@ def _save_transcript_to_cache_if_needed(
     segments: Optional[List[Dict[str, Any]]] = None,
     *,
     media_for_transcription: Optional[str],
+    diarization_error: Optional[str] = None,
 ) -> None:
     """Save transcript to cache if caching is enabled AND the cache key would be honest (#35).
 
@@ -2383,8 +2397,18 @@ def _save_transcript_to_cache_if_needed(
             required — no default — because a default is exactly how this bug got here: the
             helper was handed ``temp_media`` and had no way to know whether that was what the
             provider saw. A new call site must state it.
+        diarization_error: Set when the speaker stage failed (#2775). The result then has no
+            speakers, and a key naming the diarizer would replay it to every later run.
     """
     if not (cfg.transcript_cache_enabled and temp_media and os.path.exists(temp_media)):
+        return
+    if diarization_error:
+        logger.warning(
+            "[%s] Not caching transcript: diarization failed (%s), so it carries no speakers. "
+            "The transcript is still used for this run.",
+            job.idx,
+            diarization_error,
+        )
         return
     if _preprocessing_fingerprint_would_lie(cfg, temp_media, media_for_transcription):
         # The transcript is fine and this run uses it. It just must not be REPLAYED under a key
@@ -2413,6 +2437,7 @@ def _save_transcript_to_cache_if_needed(
             cache_dir=cache_dir,
             segments=segments,
             preprocessing=preprocessing_fingerprint(cfg),
+            speakers=_speaker_stage_fingerprint(cfg),
         )
         logger.debug("[%s] Saved transcript to cache (hash=%s)", job.idx, audio_hash)
     except Exception as exc:
@@ -4722,6 +4747,7 @@ def transcribe_media_to_text(
             # What the provider ACTUALLY received, which is not always what preprocessing was
             # asked to produce (#35).
             media_for_transcription=media_for_transcription,
+            diarization_error=dz_error,
         )
 
         # Record transcription time if metrics available
