@@ -11,6 +11,7 @@
   "paywalled": false,
   "serveable": "summary",
   "mineable": true,
+  "source_url": "https://linkboard.test/api/front",
   "fetched_at": "2026-11-17T09:00:00Z",
   "body_sha256": "5a9ed856034fd4f17f88fb64adbd6955468061e50df363fca4ae49806a864a3d",
   "news_article": {

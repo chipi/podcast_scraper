@@ -26,6 +26,7 @@ from ..news_items import (
     F_PUBLISHER_ID,
     F_SERVEABLE,
     F_SOURCE_ID,
+    F_SOURCE_URL,
     F_SUMMARY,
     F_TEXT_STATUS,
     F_TITLE,
@@ -154,6 +155,8 @@ def shape(
         F_SERVEABLE: f.get("serveable") or DEFAULT_SERVEABLE,
         "mineable": f.get("mineable", True),
     }
+    if item.source_url:
+        out[F_SOURCE_URL] = item.source_url
     if pub is not None:
         out[F_PUBLISHER_ID] = pub.id
     summary = _summary_text(doc)

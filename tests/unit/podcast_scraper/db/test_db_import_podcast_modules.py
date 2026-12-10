@@ -20,11 +20,13 @@ from podcast_scraper.db.schema import (
     podcast_ad_maps,
     podcast_word_timings,
 )
-from podcast_scraper.publishers import Registry
+from podcast_scraper.publishers import Publisher, Registry
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode, _news
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 
-_REGISTRY = Registry(publishers=())
+_REGISTRY = Registry(
+    publishers=(Publisher(id="org:example", name="Example", sources=("source:0001",)),)
+)
 BASE = "0001 - One"
 BODY = "Hello there. General Kenobi.\n"
 SEGMENTS = [

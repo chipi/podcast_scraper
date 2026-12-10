@@ -20,6 +20,7 @@
   "published_at": "2026-11-17T09:00:00Z",
   "serveable": "summary",
   "source_id": "source:8c47148ce1eea59a43d1",
+  "source_url": "https://linkboard.test/api/front",
   "title": "UNUSABLE-ITEM-TITLE",
   "unusable": true,
   "unusable_reason": "translation_off",

@@ -445,6 +445,7 @@ def _jobs_for_items(
                     item_id=minted,
                     body_path=rel,
                     source_id=source_id,
+                    source_url=feed_url,
                     transport=transport,
                     times=_item_times(item),
                     fields={

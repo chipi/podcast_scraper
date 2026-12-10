@@ -199,6 +199,7 @@ def _metadata(item: Dict[str, Any], body: str) -> Dict[str, Any]:
         "paywalled": item["paywalled"],
         "serveable": item["serveable"],
         "mineable": True,
+        "source_url": src["url"],
         "fetched_at": INGESTED_AT,
         "body_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(),
         "news_article": {

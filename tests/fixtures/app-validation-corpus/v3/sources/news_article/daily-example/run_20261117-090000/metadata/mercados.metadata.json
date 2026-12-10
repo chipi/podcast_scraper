@@ -11,6 +11,7 @@
   "paywalled": false,
   "serveable": "summary",
   "mineable": true,
+  "source_url": "https://www.dailyexample.test/feed.xml",
   "fetched_at": "2026-11-17T09:00:00Z",
   "body_sha256": "8bb15c51c72135512438b7b686601c19857f861f471138c85d272d0e1d35df35",
   "news_article": {

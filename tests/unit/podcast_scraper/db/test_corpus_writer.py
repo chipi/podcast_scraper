@@ -822,7 +822,10 @@ def news_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     from podcast_scraper.publishers import Publisher, Registry
 
     publisher = Publisher(
-        id="org:example-times", name="The Example Times", domains=("example.com",)
+        id="org:example-times",
+        name="The Example Times",
+        domains=("example.com",),
+        sources=("source:0001",),
     )
     monkeypatch.setattr(corpus_writer, "_REGISTRY", Registry(publishers=(publisher,)))
 
@@ -858,6 +861,32 @@ def test_a_news_item_writes_its_source_item_and_article(
         "Second paragraph.\n",
     ]
     assert item["has_transcript"] is False
+
+
+def test_an_unregistered_news_source_is_written_titled_from_its_url_and_never_renamed_by_a_link(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An item is never refused over its source's title. A source the registry does not name
+    starts with its own URL's host and a WARNING to register it; its items name no title, so a
+    merge keeps the stored one whatever site the newest item links to (source 98, 2026-12-10)."""
+    from podcast_scraper.publishers import Registry
+
+    monkeypatch.setattr(corpus_writer, "_REGISTRY", Registry(publishers=()))
+    feed = "https://hn.algolia.com/api/v1/search_by_date?tags=front_page"
+    meta, body = _news_item(tmp_path, url="https://zhoujingyu.com/a/1", source_url=feed)
+    with caplog.at_level("WARNING"):
+        assert sync_episode(meta, body) == "written"
+    item = _row(conn, "content_items", "item:news_article:0001")
+    title = select(sources.c.title).where(sources.c.source_id == item["source_id"])
+    assert conn.execute(title).scalar_one() == "hn.algolia.com"
+    assert item["source_attrs"]["title"] is None
+    assert "Register this source" in caplog.text
+    assert corpus_writer.merge_source(conn, item["source_id"]) is False
+    assert conn.execute(title).scalar_one() == "hn.algolia.com"
 
 
 def _bridge_of(db: Connection, natural_id: str) -> object:
