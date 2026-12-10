@@ -1,0 +1,256 @@
+# Licence and terms text: findings (batch 3 item 8)
+
+Status: analysis for the operator. No code, no prod writes until the operator has read it.
+Author: ingestion, 2026-12-10. Prod data: read-only queries run by the prod session as `corpus_ro`
+inside `BEGIN READ ONLY`, 2026-12-10. Feeds: one fetch of each feed's XML on 2026-12-10, from the
+feed list in prod's `feeds.spec.yaml` (80 podcast feeds; the 21 news feeds have no licence record).
+Code: public `batch-3/public` (a125528d8), Player `batch-3/player` (f3efa1ac).
+
+## The answer in one paragraph
+
+No show we carry declares a licence for its audio, its transcript or anything else. 0 of 80 feeds
+carry a recognisable licence (a Creative Commons URL or identifier). 3 use `<podcast:license>`, and
+all 3 put a name in it, not a licence. No feed has a licence element on any item. What the Player
+shows as the "licence" line is the RSS `<copyright>` element, verbatim. Publishers fill that
+element with anything: a copyright notice (19 shows), a company or person name with no notice
+(30), a year or "All rights reserved" with no holder (12), a hosting platform's internal ID
+(7), nothing at all (5), or a paragraph of terms that we cut at 90 characters (3). Our pipeline
+stores exactly what the feed says: prod's stored channel records equal today's feeds for all 79
+feeds fetched. So the data is not being lost or mangled between feed and database. The weak line
+comes from two places: the feeds themselves, and our presenting a free-text copyright field as a
+licence.
+
+## 1. What the feeds say (80 podcast feeds)
+
+| What the channel declares | Shows |
+| --- | --- |
+| A copyright notice with a holder ("© 2021 Vox Media, Inc. All Rights Reserved") | 19 |
+| A holder's name only, no copyright word ("Goalhanger", "Financial Times") | 30 |
+| A year and/or "All rights reserved", no holder ("© 2024", "2023", "All rights reserved") | 12 |
+| A platform identifier, alone or after a notice ("467016", a UUID, "All rights reserved e203f610-…") | 7 |
+| An empty `<copyright></copyright>` | 5 |
+| Terms text longer than 90 characters (The Daily, Hard Fork, Odd Lots) | 3 |
+| A name in `<podcast:license>` (and the same name in `<copyright>`) | 3 |
+| Nothing (Sinica) | 1 |
+
+- **Item level:** across 29,891 items in the 79 fetched feeds, no item carries `<copyright>`,
+  `<podcast:license>`, `<creativeCommons:license>`, `media:license`, `media:copyright` or
+  `dc:rights`.
+- **Channel descriptions:** no channel description contains a licence or terms sentence or link.
+- **Show notes:** 234 items in 8 feeds contain a sentence our parser takes as a licence notice. All
+  of them are credits for third-party music or photos ("Music: Apache Force by Little Glass Men
+  available under an Attribution Creative Commons License", "Serena Williams: Hanson K Joseph /
+  CC BY-SA"). None is the episode's own licence. Prod stores one of them (Philosophy For Our Times,
+  2017-08-02), because prod holds mostly recent episodes and these credits sit in older ones.
+- **What matters most in the list:** Odd Lots' `<copyright>` forbids text and data mining and AI
+  training ("Any use of this intellectual property for text and data mining or computational
+  analysis including as training material for artificial intelligence systems is strictly
+  prohibited without express written consent from iHeartMedia"). The Player label cuts it at 90
+  characters, after "Any use of this intellectual property for tex…". Planet Money's says
+  "For Personal Use Only". The Daily and Hard Fork's say RSS is for personal, non-commercial use,
+  subject to the NYT Terms of Service.
+- **Not fetched:** Round Table China (`aezfm.meldingcloud.com`) cut the connection twice (IncompleteRead).
+  Its row uses prod's stored value.
+
+## 2. What our code reads
+
+- **Feed:** `rss/parser.py:1072` and `workflow/stages/scraping.py:113` call
+  `channel_licence_from_bytes`. `rss/licence.py:228-275` (`_declarations`) reads, by namespace URI:
+  - the channel `<copyright>` (`:238`; channel only, kept verbatim with whitespace collapsed);
+  - `<podcast:license>` (text plus `url`; a value with no url and no known licence gets the note
+    "custom licence without a url");
+  - `<creativeCommons:license>`.
+- **Notices:** `_notices_and_links` (`:185-215`) splits the channel or item description, show
+  notes and itunes:summary into sentences (`_SENTENCE`, `:161`, splits at every `.`, `!` or `?`).
+  It keeps those matching `_NOTICE` (`:155`: "all rights reserved", "creative commons", "cc-by",
+  "licensed under", "under a … licence"), cut at 400 characters (`:211`). It also collects links
+  that look like licence or terms pages.
+- **Episode:** `workflow/metadata_generation.py:3708-3715` calls `episode_licence` for each item.
+  It records only the item's own declarations; the channel's are not copied in (`licence.py:340`).
+- **Status:** `declared` if there is any declaration, else `no_explicit_licence_found` (`:304`). An
+  empty `<copyright>` is a declaration (`raw=""`), so its record says `declared`.
+- **Not read:** item `<copyright>`, `media:license`, `media:copyright`, `dc:rights`. No feed of ours
+  has them (section 1), so this costs nothing today.
+
+## 3. What we store (prod, read-only)
+
+- **Channel:** `corpus.sources.licence` (text JSON) is written from the stored metadata by
+  `db/corpus_rows.py:220`. For 79 of 80 podcast sources the status is `declared`; Sinica's is
+  `no_explicit_licence_found`. For every feed fetched (78 plus BizNews), the stored `<copyright>`
+  raw equals today's, with 0 differences. Conflicts and documents_for_review are empty everywhere.
+- **Episode:** the item's `type_attrs['licence']` (`db/corpus_rows.py:397`). Every podcast episode
+  has a record, and all are `no_explicit_licence_found` with two exceptions:
+  - one `declared` notice (Philosophy For Our Times, the music credit above);
+  - one In Our Time episode (`urn:bbc:podcast:p0p1980m`), whose record is a JSON **string** holding
+    the channel record. It is double-encoded, a write-path bug; `->>'status'` returns null on it.
+- **News sources (20):** no licence record (`licence` null).
+
+## 4. What we show
+
+- **API:**
+  - Player `GET /podcasts` gives each show's `licence_summary`: `summary_label` of the newest
+    episode's channel record (`app_episodes.py:215`; `corpus_catalog.py:897`).
+  - `GET /episodes/{slug}` gives `licence_summary` and `licence_scope`
+    (`app_episodes.py:524-531`). It uses the episode's own record if declared, else the channel
+    record stored with that episode.
+  - The two `/licence` routes return the full records and history.
+- **The label** (`rss/licence.py:388-407`):
+  - a known licence's name;
+  - otherwise the first declaration's raw text, cut at 89 characters plus "…" (`:406`);
+  - otherwise "No explicit licence found".
+- **Show page** (`PodcastView.vue:432`): the label as a link to the licence page. It is hidden when
+  `isIdentifierOnly(label)`, which is true only for a bare UUID or a single token of 12 or more
+  characters containing a digit (`utils/licenceText.ts`). "467016", "087667", "767045",
+  "All rights reserved <uuid>" and the Atlantic's trailing "313699" all pass the filter and are shown.
+- **Episode sheet** (`EpisodeDescriptionSheet.vue:171-178`): the same label, with **no** identifier
+  filter, so bare UUIDs show there too. `licence_scope` is returned but no screen reads it
+  (it appears only in `types.ts`), so the sheet never says the line is the show's, not the episode's.
+- **Licence page** (`PodcastLicenceView.vue`, `LicenceDeclarationCard.vue:43`): each declaration
+  as a card, its raw text verbatim. For the 5 empty `<copyright>` shows the record is `declared`, so
+  the page renders a declaration card with no text, while the label says "No explicit licence
+  found". This is from the code; I haven't rendered it.
+- **Studio:** shows no licence anywhere. A grep of the Studio repo for licen[cs]e and copyright
+  finds only two e2e comments.
+
+## 5. Per show
+
+Verdict: **right** means it is shown as the feed declares it, and that is a real copyright notice
+or the absence of one. **wrong** means what is shown is not a licence or copyright statement (a
+name, an ID). **missing** means the feed gives no holder or terms, so there is nothing to show.
+**garbled** means the meaning is lost in the presentation (cut, or an empty card). "Feed says"
+and "We store" agree for every fetched feed; the column is kept so the reader can check.
+
+| # | Show | Feed says (today) | We store (prod) | Show page | Episode sheet | Verdict | Cause |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Curious Cases | copyright: '(C) BBC 2026' | declared: '(C) BBC 2026' | (C) BBC 2026 | (C) BBC 2026 | right (copyright notice) | C1 |
+| 2 | The Curiosity Shop with Brené Brown and Adam | copyright: '© 2024' | declared: '© 2024' | © 2024 | © 2024 | missing (year / 'all rights reserved' only) | C2 |
+| 3 | Philosophy For Our Times | copyright: '2026 Institute of Art and Ideas' | declared: '2026 Institute of Art and Ideas' | 2026 Institute of Art and Ideas | 2026 Institute of Art and Ideas | wrong (holder name only) | C1 |
+| 4 | The Pragmatic Engineer | copyright: 'Gergely Orosz' | declared: 'Gergely Orosz' | Gergely Orosz | Gergely Orosz | wrong (holder name only) | C1 |
+| 5 | No Priors: Artificial Intelligence \| Technolo | copyright: '© Copyright 2023 Conviction. All Rights Reserved.' | declared: '© Copyright 2023 Conviction. All Rights Reserved.' | © Copyright 2023 Conviction. All Rights Reserved. | © Copyright 2023 Conviction. All Rights Reserved. | right (copyright notice) | C1 |
+| 6 | The China-Global South Podcast | copyright: '2023' | declared: '2023' | 2023 | 2023 | missing (year / 'all rights reserved' only) | C2 |
+| 7 | The Rest Is History | copyright: 'Goalhanger' | declared: 'Goalhanger' | Goalhanger | Goalhanger | wrong (holder name only) | C1 |
+| 8 | The Naked Pravda | copyright: 'Medusa Project, SIA' | declared: 'Medusa Project, SIA' | Medusa Project, SIA | Medusa Project, SIA | wrong (holder name only) | C1 |
+| 9 | Explaining Brazil | copyright: '© 2026 The Brazilian Report' | declared: '© 2026 The Brazilian Report' | © 2026 The Brazilian Report | © 2026 The Brazilian Report | right (copyright notice) | C1 |
+| 10 | NN/G UX Podcast | copyright: '467016' | declared: '467016' | 467016 | 467016 | wrong (identifier) | C3 |
+| 11 | Odd Lots | copyright: '2026 iHeartMedia, Inc. © Any use of this intellectual property for text and data mining or computational analysis including as training material for artificial intelligence systems is strictly prohibited without express written consent from iHeartMedia' | declared: '2026 iHeartMedia, Inc. © Any use of this intellectual property for text and data mining or computational analysis including as training material for artificial intelligence systems is strictly prohibited without express written consent from iHeartMedia' | 2026 iHeartMedia, Inc. © Any use of this intellectual property for text and data mining o… | 2026 iHeartMedia, Inc. © Any use of this intellectual property for text and data mining o… | garbled (terms text) | C6 |
+| 12 | Unexplainable | copyright: '© 2021 Vox Media, Inc. All Rights Reserved' | declared: '© 2021 Vox Media, Inc. All Rights Reserved' | © 2021 Vox Media, Inc. All Rights Reserved | © 2021 Vox Media, Inc. All Rights Reserved | right (copyright notice) | C1 |
+| 13 | The Journal. | copyright: 'Copyright © Dow Jones & Company, Inc. All rights reserved.' | declared: 'Copyright © Dow Jones & Company, Inc. All rights reserved.' | Copyright © Dow Jones & Company, Inc. All rights reserved. | Copyright © Dow Jones & Company, Inc. All rights reserved. | right (copyright notice) | C1 |
+| 14 | ChinaTalk | copyright: 'Jordan Schneider' | declared: 'Jordan Schneider' | Jordan Schneider | Jordan Schneider | wrong (holder name only) | C1 |
+| 15 | ZOE Science & Nutrition | copyright: '3bb79d20-ed7d-11f1-94ab-6786dd6e08e5' | declared: '3bb79d20-ed7d-11f1-94ab-6786dd6e08e5' | (hidden: identifier) | 3bb79d20-ed7d-11f1-94ab-6786dd6e08e5 | wrong (identifier) | C3 |
+| 16 | The Peter Attia Drive | copyright: 'Copyright © Peter Attia, MD' | declared: 'Copyright © Peter Attia, MD' | Copyright © Peter Attia, MD | Copyright © Peter Attia, MD | right (copyright notice) | C1 |
+| 17 | In Moscow's Shadows | copyright: "© 2026 In Moscow's Shadows" | declared: "© 2026 In Moscow's Shadows" | © 2026 In Moscow's Shadows | © 2026 In Moscow's Shadows | right (copyright notice) | C1 |
+| 18 | Colombia Calling - The English Voice in Colom | copyright: 'EscapeArtist' | declared: 'EscapeArtist' | EscapeArtist | EscapeArtist | wrong (holder name only) | C1 |
+| 19 | Interpreting India | copyright: '2024 Carnegie India' | declared: '2024 Carnegie India' | 2024 Carnegie India | 2024 Carnegie India | wrong (holder name only) | C1 |
+| 20 | Capitalisn't | copyright: '087667' | declared: '087667' | 087667 | 087667 | wrong (identifier) | C3 |
+| 21 | Talk Eastern Europe | copyright: 'Talk Eastern Europe' | declared: 'Talk Eastern Europe' | Talk Eastern Europe | Talk Eastern Europe | wrong (holder name only) | C1 |
+| 22 | Korea Deconstructed | copyright: 'Korea Deconstructed 2021' | declared: 'Korea Deconstructed 2021' | Korea Deconstructed 2021 | Korea Deconstructed 2021 | wrong (holder name only) | C1 |
+| 23 | The Business of Africa | copyright: 'Moneyweb Radio' | declared: 'Moneyweb Radio' | Moneyweb Radio | Moneyweb Radio | wrong (holder name only) | C1 |
+| 24 | Made In Africa Podcasts | copyright: 'ncbethebest1tv2024'; podcast:license: 'ncbethebest1tv2024' (no url) | declared: 'ncbethebest1tv2024' | (hidden: identifier) | ncbethebest1tv2024 | wrong (name in <podcast:license>) | C5 |
+| 25 | AI and Design | copyright: '2026 Dan Saffer and Nik Martelaro' | declared: '2026 Dan Saffer and Nik Martelaro' | 2026 Dan Saffer and Nik Martelaro | 2026 Dan Saffer and Nik Martelaro | wrong (holder name only) | C1 |
+| 26 | Complex Systems with Patrick McKenzie (patio1 | copyright: '© Kalzumeus Software, LLC' | declared: '© Kalzumeus Software, LLC' | © Kalzumeus Software, LLC | © Kalzumeus Software, LLC | right (copyright notice) | C1 |
+| 27 | The a16z Show | copyright: 'All rights reserved' | declared: 'All rights reserved' | All rights reserved | All rights reserved | missing (year / 'all rights reserved' only) | C2 |
+| 28 | Unbelievable? | copyright: 'Premier' | declared: 'Premier' | Premier | Premier | wrong (holder name only) | C1 |
+| 29 | Empire: World History | copyright: '' | declared: '' | No explicit licence found | No explicit licence found | garbled (empty <copyright>) | C4 |
+| 30 | Sinica Podcast | no <copyright> | no_explicit_licence_found | No explicit licence found | No explicit licence found | right (nothing declared) | - |
+| 31 | Conversations with Tyler | copyright: '' | declared: '' | No explicit licence found | No explicit licence found | garbled (empty <copyright>) | C4 |
+| 32 | The Gray Area with Sean Illing | copyright: '© 2019 Vox Media, Inc. All Rights Reserved' | declared: '© 2019 Vox Media, Inc. All Rights Reserved' | © 2019 Vox Media, Inc. All Rights Reserved | © 2019 Vox Media, Inc. All Rights Reserved | right (copyright notice) | C1 |
+| 33 | The Long Run with Luke Timmerman | copyright: 'All rights reserved' | declared: 'All rights reserved' | All rights reserved | All rights reserved | missing (year / 'all rights reserved' only) | C2 |
+| 34 | People I (Mostly) Admire | copyright: '2024 All Rights Reserved' | declared: '2024 All Rights Reserved' | 2024 All Rights Reserved | 2024 All Rights Reserved | missing (year / 'all rights reserved' only) | C2 |
+| 35 | Hard Fork | copyright: '© 2022 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for personal use in a news reader or as part of a non-commercial blog, subject to your agreement to our Terms of Service.' | declared: '© 2022 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for personal use in a news reader or as part of a non-commercial blog, subject to your agreement to our Terms of Service.' | © 2022 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for… | © 2022 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for… | garbled (terms text) | C6 |
+| 36 | Why This Universe? | copyright: '© 2026 Why This Universe?' | declared: '© 2026 Why This Universe?' | © 2026 Why This Universe? | © 2026 Why This Universe? | right (copyright notice) | C1 |
+| 37 | Azeem Azhar's Exponential View | copyright: 'Copyright 2024 EPIIPLUS1 Ltd' | declared: 'Copyright 2024 EPIIPLUS1 Ltd' | Copyright 2024 EPIIPLUS1 Ltd | Copyright 2024 EPIIPLUS1 Ltd | right (copyright notice) | C1 |
+| 38 | Eco-Business Podcast | copyright: 'All rights reserved' | declared: 'All rights reserved' | All rights reserved | All rights reserved | missing (year / 'all rights reserved' only) | C2 |
+| 39 | The Every Podcast | copyright: 'Every Inc.' | declared: 'Every Inc.' | Every Inc. | Every Inc. | wrong (holder name only) | C1 |
+| 40 | Freakonomics Radio | copyright: '2024 Dubner Productions and Stitcher' | declared: '2024 Dubner Productions and Stitcher' | 2024 Dubner Productions and Stitcher | 2024 Dubner Productions and Stitcher | wrong (holder name only) | C1 |
+| 41 | The Living Philosophy | copyright: 'The Living Philosophy' | declared: 'The Living Philosophy' | The Living Philosophy | The Living Philosophy | wrong (holder name only) | C1 |
+| 42 | EconTalk | copyright: 'Copyright 2006-2026' | declared: 'Copyright 2006-2026' | Copyright 2006-2026 | Copyright 2006-2026 | missing (year / 'all rights reserved' only) | C2 |
+| 43 | Huberman Lab | copyright: 'Copyright © 2021-2026 Scicomm Media LLC' | declared: 'Copyright © 2021-2026 Scicomm Media LLC' | Copyright © 2021-2026 Scicomm Media LLC | Copyright © 2021-2026 Scicomm Media LLC | right (copyright notice) | C1 |
+| 44 | The Flip | copyright: 'The Flip Media' | declared: 'The Flip Media' | The Flip Media | The Flip Media | wrong (holder name only) | C1 |
+| 45 | Disrupting Japan | copyright: 'Tim Romero'; podcast:license: 'Tim Romero' (no url) | declared: 'Tim Romero' | Tim Romero | Tim Romero | wrong (name in <podcast:license>) | C5 |
+| 46 | Latin America in Focus | copyright: 'All rights reserved' | declared: 'All rights reserved' | All rights reserved | All rights reserved | missing (year / 'all rights reserved' only) | C2 |
+| 47 | Past Present Future | copyright: '767045' | declared: '767045' | 767045 | 767045 | wrong (identifier) | C3 |
+| 48 | The Trivium China Podcast | copyright: '© 2026 The Trivium China Podcast' | declared: '© 2026 The Trivium China Podcast' | © 2026 The Trivium China Podcast | © 2026 The Trivium China Podcast | right (copyright notice) | C1 |
+| 49 | FUTURES Podcast | copyright: 'Luke Robert Mason, 2021' | declared: 'Luke Robert Mason, 2021' | Luke Robert Mason, 2021 | Luke Robert Mason, 2021 | wrong (holder name only) | C1 |
+| 50 | How to Touch Grass | copyright: 'Copyright © 2023 by The Atlantic Monthly Group. All Rights Reserved. 313699' | declared: 'Copyright © 2023 by The Atlantic Monthly Group. All Rights Reserved. 313699' | Copyright © 2023 by The Atlantic Monthly Group. All Rights Reserved. 313699 | Copyright © 2023 by The Atlantic Monthly Group. All Rights Reserved. 313699 | wrong (identifier) | C3 |
+| 51 | Machine Learning Street Talk (MLST) | copyright: 'Machine Learning Street Talk (MLST)' | declared: 'Machine Learning Street Talk (MLST)' | Machine Learning Street Talk (MLST) | Machine Learning Street Talk (MLST) | wrong (holder name only) | C1 |
+| 52 | NVIDIA AI Podcast | copyright: 'All rights reserved e203f610-4315-11f0-9656-27588e6ca9e9' | declared: 'All rights reserved e203f610-4315-11f0-9656-27588e6ca9e9' | All rights reserved e203f610-4315-11f0-9656-27588e6ca9e9 | All rights reserved e203f610-4315-11f0-9656-27588e6ca9e9 | wrong (identifier) | C3 |
+| 53 | The Daily | copyright: '© 2020-2021 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for personal use in a news reader or as part of a non-commercial blog, subject to your agreement to our Terms of Service.' | declared: '© 2020-2021 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for personal use in a news reader or as part of a non-commercial blog, subject to your agreement to our Terms of Service.' | © 2020-2021 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feed… | © 2020-2021 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feed… | garbled (terms text) | C6 |
+| 54 | Explain It to Me | copyright: '© 2019 Vox Media, Inc. All Rights Reserved' | declared: '© 2019 Vox Media, Inc. All Rights Reserved' | © 2019 Vox Media, Inc. All Rights Reserved | © 2019 Vox Media, Inc. All Rights Reserved | right (copyright notice) | C1 |
+| 55 | AI 4 UX with John Whalen, PhD | copyright: 'Copyright 2024 All rights reserved.' | declared: 'Copyright 2024 All rights reserved.' | Copyright 2024 All rights reserved. | Copyright 2024 All rights reserved. | missing (year / 'all rights reserved' only) | C2 |
+| 56 | Unhedged | copyright: 'Financial Times' | declared: 'Financial Times' | Financial Times | Financial Times | wrong (holder name only) | C1 |
+| 57 | Analyse Podcast | copyright: 'Bernard Leong' | declared: 'Bernard Leong' | Bernard Leong | Bernard Leong | wrong (holder name only) | C1 |
+| 58 | Ottoman History Podcast | copyright: 'All Rights Reserved' | declared: 'All Rights Reserved' | All Rights Reserved | All Rights Reserved | missing (year / 'all rights reserved' only) | C2 |
+| 59 | Biz Talk | copyright: 'Copyright @ China Plus' | declared: 'Copyright @ China Plus' | Copyright @ China Plus | Copyright @ China Plus | right (copyright notice) | C1 |
+| 60 | Invest Like the Best with Patrick O'Shaughnes | copyright: '' | declared: '' | No explicit licence found | No explicit licence found | garbled (empty <copyright>) | C4 |
+| 61 | Ground Truths | copyright: 'Eric Topol' | declared: 'Eric Topol' | Eric Topol | Eric Topol | wrong (holder name only) | C1 |
+| 62 | Google DeepMind: The Podcast | copyright: 'Google DeepMind Technologies Limited 2022' | declared: 'Google DeepMind Technologies Limited 2022' | Google DeepMind Technologies Limited 2022 | Google DeepMind Technologies Limited 2022 | wrong (holder name only) | C1 |
+| 63 | The Open Africa Podcast | copyright: 'Open Africa Podcast' | declared: 'Open Africa Podcast' | Open Africa Podcast | Open Africa Podcast | wrong (holder name only) | C1 |
+| 64 | Round Table China | (not fetched) | declared: 'Copyright @ China Plus' | Copyright @ China Plus | Copyright @ China Plus | right (copyright notice) | C1 |
+| 65 | Macro Musings with David Beckworth | copyright: '' | declared: '' | No explicit licence found | No explicit licence found | garbled (empty <copyright>) | C4 |
+| 66 | In Our Time | copyright: '(C) BBC 2026' | declared: '(C) BBC 2026' | (C) BBC 2026 | (C) BBC 2026 | right (copyright notice) | C1 |
+| 67 | Ideas of India | copyright: '' | declared: '' | No explicit licence found | No explicit licence found | garbled (empty <copyright>) | C4 |
+| 68 | The Knowledge Project | copyright: 'Farnam Street Media Inc.' | declared: 'Farnam Street Media Inc.' | Farnam Street Media Inc. | Farnam Street Media Inc. | wrong (holder name only) | C1 |
+| 69 | The Rest Is Politics: Leading | copyright: 'Goalhanger Podcasts' | declared: 'Goalhanger Podcasts' | Goalhanger Podcasts | Goalhanger Podcasts | wrong (holder name only) | C1 |
+| 70 | The Rest Is Science | copyright: 'Goalhanger' | declared: 'Goalhanger' | Goalhanger | Goalhanger | wrong (holder name only) | C1 |
+| 71 | Turkey Book Talk | copyright: 'Copyright 2015 . All rights reserved.' | declared: 'Copyright 2015 . All rights reserved.' | Copyright 2015 . All rights reserved. | Copyright 2015 . All rights reserved. | missing (year / 'all rights reserved' only) | C2 |
+| 72 | StarTalk with Neil deGrasse Tyson | copyright: '2026 Neil deGrasse Tyson' | declared: '2026 Neil deGrasse Tyson' | 2026 Neil deGrasse Tyson | 2026 Neil deGrasse Tyson | wrong (holder name only) | C1 |
+| 73 | BRAVE Southeast Asia: Singapore, Indonesia, V | copyright: '2023 All Rights Reserved' | declared: '2023 All Rights Reserved' | 2023 All Rights Reserved | 2023 All Rights Reserved | missing (year / 'all rights reserved' only) | C2 |
+| 74 | How I Write | copyright: 'ab8b0190-9b0d-11f1-82a1-a16b4966728c' | declared: 'ab8b0190-9b0d-11f1-82a1-a16b4966728c' | (hidden: identifier) | ab8b0190-9b0d-11f1-82a1-a16b4966728c | wrong (identifier) | C3 |
+| 75 | Dwarkesh Podcast | copyright: 'Dwarkesh Patel' | declared: 'Dwarkesh Patel' | Dwarkesh Patel | Dwarkesh Patel | wrong (holder name only) | C1 |
+| 76 | BizNews Radio | copyright: 'BizNews' | declared: 'BizNews' | BizNews | BizNews | wrong (holder name only) | C1 |
+| 77 | Planet Money | copyright: 'Copyright 2015-2026 NPR - For Personal Use Only' | declared: 'Copyright 2015-2026 NPR - For Personal Use Only' | Copyright 2015-2026 NPR - For Personal Use Only | Copyright 2015-2026 NPR - For Personal Use Only | right (copyright notice) | C1 |
+| 78 | Lenny's Podcast: Product \| Career \| Growth | copyright: 'Lenny Rachitsky' | declared: 'Lenny Rachitsky' | Lenny Rachitsky | Lenny Rachitsky | wrong (holder name only) | C1 |
+| 79 | Latent Space: The AI Engineer Podcast | copyright: '© 2026 Latent.Space' | declared: '© 2026 Latent.Space' | © 2026 Latent.Space | © 2026 Latent.Space | right (copyright notice) | C1 |
+| 80 | Africa Tech Summit Podcast | copyright: 'Africa Tech Summit'; podcast:license: 'Africa Tech Summit' (no url) | declared: 'Africa Tech Summit' | Africa Tech Summit | Africa Tech Summit | wrong (name in <podcast:license>) | C5 |
+
+## 6. Causes, ranked by shows affected
+
+| Cause | Where | Shows | What goes wrong |
+| --- | --- | --- | --- |
+| C1 | Presentation: the `<copyright>` free text is the "licence" line | 30 wrong (and 19 notices shown under the licence heading) | A holder's name ("Goalhanger", "Financial Times", "Lenny Rachitsky") reads as if it were a licence. |
+| C2 | The feed | 12 | "© 2024", "2023", "All rights reserved" with no holder: nothing to show beyond that. |
+| C3 | The feed (platform IDs), and a narrow display filter | 7 | "467016", "087667", "767045", bare UUIDs, "All rights reserved e203f610-…", "… 313699". The show page hides only the 2 bare UUIDs; the episode sheet hides none. |
+| C4 | Our parser: an empty `<copyright>` counts as a declaration | 5 | Status `declared` with an empty card on the licence page, while the label says "No explicit licence found". |
+| C5 | The feed misuses `<podcast:license>` | 3 | A name in the licence tag. We record it as a custom licence and note "without a url", and the label shows the name. |
+| C6 | The 90-character label cut | 3 | The terms (NYT personal use; iHeartMedia's ban on AI training and text mining) are cut mid-sentence before the substance. |
+| E1 | Our parser: show-note credits taken as the episode's licence | 1 episode on prod; 234 items in 8 feeds | Music and photo credits become a licence notice, split at dots (`https://creativecommons.`). |
+| E2 | Write path: double-encoded episode record | 1 episode on prod (In Our Time) | The record is a JSON string, not an object, so its status reads as null. |
+| E3 | Episode sheet ignores `licence_scope` and the identifier filter | every episode of all 80 shows | The sheet shows the show's line without saying it is the show's; IDs show unfiltered. |
+
+## 7. Proposed fixes (not started; for the operator to choose)
+
+The stored raw text is complete and correct (section 3), so every channel-level fix below can be
+made at read time (rung 1 of the corpus-fix ladder), with no data migration and no re-fetch.
+
+| Fix | Covers | How |
+| --- | --- | --- |
+| F1: call the line what it is | C1, C2 (61 shows) | When no licence is recognised, the line says "Copyright: <text as written>" (or "No licence declared"), not a bare text that reads as a licence; the licence page heads the card "Copyright notice". |
+| F2: one identifier rule, in Public, used by both surfaces | C3 (7) | Recognise UUIDs, platform numbers of 5 digits or more, and a trailing ID after a notice. The line shows the notice without the ID, or "No licence declared" when only an ID remains. Player's own filter goes. |
+| F3: an empty `<copyright>` is not a declaration | C4 (5) | Read time: an empty raw counts as no declaration. Optional at write time too. |
+| F4: a name in `<podcast:license>` is not a licence | C5 (3) | A value that is neither a known identifier nor a URL is noted as "a name, not a licence" and does not lead the line. |
+| F5: terms text is not cut before its point | C6 (3) | The line names the holder and says "terms in the feed"; the licence page shows the full text, which it already does. |
+| F6: show-note notices only for the episode itself | E1 | Drop credits ("Music:", "Photo", "image:", a "Title by Artist / CC …" credit). Split sentences so URLs and version numbers stay whole. Or stop deriving episode notices from show notes altogether. |
+| F7: the double-encoded record | E2 (1 episode) | Find the writer first. The row is fixable from its stored content (a deterministic rows migration), or at read time by decoding a string record. |
+| F8: the episode sheet says whose line it is | E3 | Use `licence_scope` ("This show's copyright: …") and the same filter as the show page, through F2. |
+
+## 8. What the feeds cannot tell us
+
+- **Any reuse licence for 79 of 80 shows:** none is declared. "No licence declared" is the true
+  answer, and the fixes above only make it read as such.
+- **The holder** for the 12 shows whose feed gives only a year or "All rights reserved". The
+  `itunes:author` or `itunes:owner` could be offered as the publisher, but that is our inference,
+  not the publisher's declaration. That is for the operator to decide.
+- **What "All rights reserved" covers** (audio, transcript, artwork): the feeds do not say.
+
+## Not covered
+
+- **Rendering:** I haven't rendered any page. The Player and Studio behaviour is read from code (a
+  code survey, with three of its claims re-checked by hand: the episode-line fallback, the unused
+  `licence_scope`, and the missing filter on the episode sheet).
+- **Round Table China:** its feed was not fetched (two IncompleteReads); its row uses prod's stored value.
+- **Old episodes:** prod's episode records were read as status counts per source and the newest
+  record per source. The episodes prod does not hold were not compared.
+- **The double-encoded write path (E2):** not traced.
+- **News sources (20):** not analysed. They carry no licence record by design; their terms are a
+  separate question.
+- **Studio:** shows no licence. Whether it should is not decided here.
