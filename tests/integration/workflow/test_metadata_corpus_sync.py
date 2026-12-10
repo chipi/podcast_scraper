@@ -12,8 +12,8 @@ import pytest
 
 from podcast_scraper.db import corpus_writer
 from podcast_scraper.workflow import metadata_generation
-from podcast_scraper.workflow.metrics import Metrics
 from podcast_scraper.workflow.helpers import get_episode_id_from_episode
+from podcast_scraper.workflow.metrics import Metrics
 from podcast_scraper.workflow.worklist_report import (
     reset_worklist_report,
     rss_guid,
