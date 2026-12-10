@@ -653,8 +653,11 @@ onBeforeUnmount(() => {
       <p
         v-if="digest"
         class="text-left text-[10px] leading-snug text-muted"
+        data-testid="digest-window-range"
       >
-        <time :datetime="digest.window_start_utc">{{
+        <!-- window=all has no start: the API sends the epoch for it. -->
+        <span v-if="digest.window === 'all'">All time</span>
+        <time v-else :datetime="digest.window_start_utc">{{
           formatDateTimeForDisplay(digest.window_start_utc)
         }}</time>
         →

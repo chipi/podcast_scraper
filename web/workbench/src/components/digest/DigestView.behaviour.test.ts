@@ -233,6 +233,20 @@ describe('DigestView — Recent', () => {
     const { w } = await mountDigest(digestOf({ rows_in_window: 3 }))
     expect(w.get('[data-testid="digest-recent-count"]').text()).toBe('(3)')
   })
+
+  it('the whole-corpus window reads "All time", not the epoch the API sends as its start', async () => {
+    const { w } = await mountDigest(digestOf({ window: 'all', window_start_utc: '1970-01-01T00:00:00Z' }))
+    const range = w.get('[data-testid="digest-window-range"]').text()
+    expect(range).toMatch(/^All time\s*→/)
+    expect(range).not.toContain('1970')
+  })
+
+  it('a since window still shows its start date', async () => {
+    const { w } = await mountDigest(digestOf({ window: 'since', window_start_utc: '2026-01-15T00:00:00Z' }))
+    const range = w.get('[data-testid="digest-window-range"]').text()
+    expect(range).not.toContain('All time')
+    expect(range).toContain('2026')
+  })
 })
 
 describe('DigestView — states', () => {
