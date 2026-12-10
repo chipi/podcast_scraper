@@ -5,6 +5,7 @@ status: open
 issue: none (the operator opens issues; batch 3 item 9, Workbench walk finding 3, 2026-12-10)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0067_summary_from_stored_text.py
+  - src/podcast_scraper/upgrade/registry.py
 ---
 
 # 0067: one episode's summary, recovered from its own stored text
