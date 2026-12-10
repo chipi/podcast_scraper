@@ -40,10 +40,25 @@ What it writes, and why none of it changes what a listener or reader is shown:
 - **The sync** (spec to `sources.audience` to `content_items.audience`) after the stamp changes no
   row; its dry run on prod must report 0, which is the check that stamp and columns agree.
 
-No content file (`gi.json`, `kg.json`, `bridge.json`, segments, turns, transcripts, metadata
-speakers) and no content key is written; no path under `content_code` in
-`config/corpus_change_gate.json` is touched. The gate measurement on a clone (README step 1)
-confirms or overrules this: it must show no content write and no scoreboard move.
+The rule that decides it (`docs/wip/changes/README.md`, "Full or light"): full is a change that
+"can alter what a listener or reader is shown about what was said and who said it", in files "a
+migration that writes any of" the content files, in code "the paths listed under `content_code`";
+light is "everything else, such as ... version stamps or index layout". Against
+`config/corpus_change_gate.json` on b3a768d2:
+
+- `content_files` (`*.gi.json`, `*.kg.json`, `*.bridge.json`, segments, turns, context, speaker
+  diagnostics, transcripts): none written.
+- `content_keys` (`content.speakers`, `content.transcript_file_path`, `episode.language` in
+  metadata): none written.
+- `content_code` is `src/podcast_scraper/upgrade/*.py` only: none touched; the migration is a
+  schema migration under `db/migrations_corpus/`.
+
+Why no gate measurement or full replay: `scripts/measure/corpus_change_gate.py` takes a registered
+upgrade migration (`--migration`, from `upgrade.registry`) and replays it over the file corpus; a
+schema migration is not one, so the gate cannot measure it, and its replay has nothing to replay.
+What stands in its place, on a clone of prod's database: the catalog's item count and token before
+and after the migration are the same, every row reads `public` after it, and the sync's dry run
+reports 0 rows to change. A difference in any of the three is a NO-GO.
 
 Listeners' view changes only when an operator first sets a feed to `review` (RFC-138 §7 step 4),
 after the visibility rule is on prod. That change is a per-feed operator action through the
@@ -65,12 +80,16 @@ Every writer of the two tables, on `batch-3/public` at b3a768d2:
   sync. So the item inserts (`corpus_writer.upsert_item`, `importers/corpus_items.py:318`) write
   `audience` = the source row's, read in the same transaction. Test first: a new episode of a
   public show is `public` on insert; of a review show, `review`.
-- **News sources are in no `feeds.spec.yaml`,** so the sync never reaches them; with the default
-  alone every new news source would stay `review` and its articles hidden. RFC-138 is about shows
-  and gives news no review state. So `ensure_source` writes `audience: public` for a news source
-  explicitly, and its items take it by the rule above. Test first: a new news source and its
-  article are `public`. Proposed here; the operator's call if news should get a review state
-  later.
+- **News sources are `feeds.spec.yaml` entries too** (`content_type: news_article`,
+  `config/examples/news.feeds.example.yaml`), and their rows map to one entry each: a news
+  source's `natural_id` is `source:{url_identity(url)}` of its entry's URL
+  (`content_types.source_id`, `content_types.py:297`; `news/recheck_job.py:92`), where a podcast's
+  is reached through `raw_feed_id`, the `sha256` of its URL. So the stamp makes every existing news
+  source `public` and the sync reaches news as it reaches shows; no special case is needed. (An
+  earlier draft of this record said news sources were in no spec and proposed writing them
+  `public`; that was wrong, withdrawn.) **Open for the operator** (asked through database,
+  2026-12-10): whether the editors write `review` or `public` for a new news feed. Either works
+  with this change; `review` hides its articles until it is published.
 
 ### The derived surfaces that must agree after the migration
 
@@ -97,6 +116,6 @@ Prod writes go through the database session's review and the operator's go.
 
 ## Not covered
 
-- The gate measurement on a clone: not run yet.
+- The clone checks (catalog count and token, every row `public`, the sync dry run 0): not run yet.
 - Whether any other spec exists on prod beyond `/app/output/feeds.spec.yaml`: not checked on prod
   yet (read-only check, before the dry run).
