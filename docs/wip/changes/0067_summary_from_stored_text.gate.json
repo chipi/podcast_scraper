@@ -1,0 +1,52 @@
+{
+  "applied_before": [
+    "0055_seed_embeddings_from_lance",
+    "0063_podcasting_tags",
+    "0066_topic_ids_one_per_label"
+  ],
+  "apply_counts": {
+    "already_recovered": 0,
+    "recovered": 1
+  },
+  "apply_message": "Buzzsprout-20227990: 6 summary points recovered from its stored text",
+  "clone": "postgresql+psycopg://podcast:***@127.0.0.1:32784/m0067_gate2",
+  "code": {
+    "dirty": true,
+    "sha": "43a08665cd9dc980a4cea6ffd47403b3bc105b82"
+  },
+  "code_digest": "a6e690d3c98d54f1af056e4246fb8f060479ea6fd0921c825b30f04246f11173",
+  "computed_class": "full",
+  "episode_deltas": {},
+  "gating_metrics": [],
+  "gating_moves": {},
+  "kind": "rows",
+  "measured_at": "2026-12-10T19:52:42Z",
+  "migration": "0067_summary_from_stored_text",
+  "plan": [
+    {
+      "counts": {
+        "content_items": 1
+      },
+      "inputs_sha256": "4a77fd5459314a7cb4069535319891ee080b7d6d6d10abbe4888c1126fb3cbcc",
+      "meta": "Buzzsprout-20227990",
+      "written_sha256": "e04ce48c643456e48b4d2090374042c556a00876fb81f0a609e2ad8476bc2bcb"
+    }
+  ],
+  "plan_sha256": "dc690c29eee69d582cf5010f845b82f31a8fb62a257f4e3468d4d6fc7022b4cf",
+  "rows_changed": 1,
+  "rows_changed_by_table": {
+    "content_items": 1
+  },
+  "scoreboard_after": {},
+  "scoreboard_before": {},
+  "snapshot": "walk-clone-podcast_b3_workbench-2026-12-10+corpus-schema-head",
+  "verdicts_sha256": null,
+  "verify": {
+    "message": "content_items 4734: 6 bullets, no title, text or short summary",
+    "ok": true
+  },
+  "why": [
+    "1 row(s) of content_items written",
+    "no row scoreboard registered: gated on the plan only"
+  ]
+}
