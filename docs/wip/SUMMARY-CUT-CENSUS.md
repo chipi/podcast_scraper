@@ -1,5 +1,8 @@
 # Summaries cut by the reply sanitiser: census (b), 2026-12-10
 
+**To fix from stored replies: 50 rows.** 24 podcast episodes (cut bullets), 16 news articles (cut
+summary string) and 10 news articles (raw JSON shown as the summary).
+
 Batch 3 item 9, finding 3, revised. Operator's decisions D1 and D2 (2026-12-10, via the database
 session): Langfuse's stored summarization replies count as stored evidence, and census (b)
 measures every one of them.
@@ -60,7 +63,30 @@ holds the whole ones (`https://iono.fm/e/1735760`, BizNews Radio).
 A news row keeps no bullets. It stores one string, bullet 0 + " " + bullet 1, under
 `type_attrs.summary` (`news/document.py` `_summary_text`). So only 26 of the 76 can differ: 16
 where a cut fell in the first two bullets, and 10 whose reply did not parse on the old path. The
-other 50 rows show nothing of the cut. The prod read for the 26 is pending.
+other 50 rows show nothing of the cut.
+
+Prod's read of the 26 (corpus_ro, read-only, operator's go, 2026-12-10T22:47Z): all are served 1
+and `serveable: summary`, so readers see them.
+
+- 16 rows hold the old path's cut string, their length exactly the old path's.
+- 10 rows hold the raw reply as their summary: the broken JSON, 161 to 1,466 characters, opening
+  `{"title": ...`. These are the replies that did not parse. With no bullets, `_summary_text`
+  falls back to the raw text. All 10 are about the fake Macron-Burnham call, and their stored
+  text shows the same cuts inside the JSON (`"title": "Fake ",`).
+
+| publisher | cut string | raw JSON shown |
+| --- | --- | --- |
+| BBC | 3 | 1 |
+| The Verge | 3 | 0 |
+| STAT | 2 | 0 |
+| TechCabal | 2 | 0 |
+| Meduza | 1 | 9 |
+| Ars Technica | 1 | 0 |
+| lapcatsoftware.com | 1 | 0 |
+| MIT Technology Review | 1 | 0 |
+| The Conversation | 1 | 0 |
+| The Diplomat | 1 | 0 |
+| **total** | **16** | **10** |
 
 ## Items with no stored reply
 
