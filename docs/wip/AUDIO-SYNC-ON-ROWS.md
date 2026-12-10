@@ -3,6 +3,11 @@
 Open work for batch 2 of the news release, high priority (database, 2026-12-10). Plan only, no
 issue. Traced from code at public 42c6c2b7c and Common main; nothing was run.
 
+**Scope since 2026-12-10 ~11:20Z (amendment 3):** only the references half is being done (Common
+1-2 and Public 2). The time-map half (`drift-check`, `build-maps`, Common 3) is not, by the
+operator's decision. The claim that the app serves time maps imported at cut-over was wrong; see
+amendment 3.
+
 ## Why
 
 Since the corpus is served from rows, the audio-sync chain produces nothing new. No episode gets an
@@ -17,8 +22,9 @@ The chain (RFC-129, #2359) has three parts:
    lines each reference up with the stream as served now and writes `audio_time_maps.json`.
 3. **Serving:** the app sends each episode's time map, and the player converts clip times with it.
    On rows the map is the item's `audio_time_map` sidecar (`server/app_audio_drift.time_maps`,
-   `maps_from_rows`). Those sidecars came from the cut-over import of `audio_time_maps.json`, and
-   an item sync takes its entry from that file (`db/corpus_writer.py`, `read_time_maps`).
+   `maps_from_rows`). The cut-over import and an item sync take an item's entry from
+   `audio_time_maps.json` (`db/corpus_writer.py`, `read_time_maps`) when the file exists. Prod has
+   no such file, and no time map was ever built there (amendment 3).
 
 All three commands find the episode's segments through public's
 `server/app_episode_search.episode_segments_relpath`. Since #2724 (2026-12-01), that helper
@@ -83,7 +89,7 @@ and ends land off by the drift.
 - The two WSJ episodes (27f45852-f415-11f1-90ff-971c6414396b, 0ba722d6-f34f-11f1-a712-cf1b18474718)
   cannot be backfilled: their archive uploads failed, so there is no exact original, and a
   re-download carries other ads, which the builder refuses by design.
-- Then `drift-check` and `build-maps` on rows, as the daily job.
+- ~~Then `drift-check` and `build-maps` on rows, as the daily job.~~ Not being done (amendment 3).
 
 ## Amendments (2026-12-10, after the merge; prod and the operator via database)
 
@@ -160,7 +166,33 @@ So it was listed, and not judged wrong. It was lost between listing and moving:
 - **Nothing failed loudly.**
   - The ingest pass logs `no_segments` at INFO.
   - `build-maps` tallies a skip.
-  - The app serves the maps imported at cut-over.
+
+## Amendment 3 (2026-12-10): the time-map half is dropped, and a claim here was wrong
+
+**The wrong claim.** This plan said the `audio_time_map` sidecars "came from the cut-over import
+of `audio_time_maps.json`" and that "the app serves the maps imported at cut-over". Ingestion
+read that from the import code (`read_time_maps`) and wrote it as fact without checking prod.
+
+**What prod shows** (database, read-only, 2026-12-10 08:50Z):
+
+- `drift-check` and `build-maps` are scheduled nowhere: not in `scheduled_jobs`, cron, timers, or
+  the nightly's logs.
+- No `audio_time_maps*.json` exists under the corpus.
+- So no prod episode ever had a time map. Database found 3,371 `<stem>.audioref.json` files on
+  prod, written by the ingest pass (`write_for_run`).
+- Whether `corpus.item_sidecars` holds any `audio_time_map` rows is not counted yet. That count
+  is on prod's next read-only go.
+
+**The decision.** The operator dropped the time-map half (2026-12-10 ~11:20Z): no scheduling, and
+no batch-3 item. Common 3 (`drift-check` and `build-maps` on rows) is kept on Common branch
+`feat/audio-sync-maps-rows`, unmerged. That branch also holds a fix found while measuring:
+`drift-check`'s ffprobe now sends the phone user agent `build-maps` decodes with.
+
+- buzzsprout refuses ffprobe's own agent with 403.
+- In the rehearsal snapshot, 118 of the 4,906 episodes with a stream are on buzzsprout.
+
+Batch 2 ships the references half only: the ingest pass on rows (amendment 2) and the backfill
+(amendment 1).
 
 ## Not covered
 
