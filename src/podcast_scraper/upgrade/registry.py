@@ -28,6 +28,7 @@ from .migrations.m0028_transcript_chunk_times import TranscriptChunkTimesMigrati
 from .migrations.m0051_kg_3_0 import KgThreeMigration
 from .migrations.m0055_seed_embeddings_from_lance import SeedEmbeddingsFromLanceMigration
 from .migrations.m0063_podcasting_tags import PodcastingTagsMigration
+from .migrations.m0067_summary_from_stored_text import SummaryFromStoredTextMigration
 
 # Source of truth, declared in intended apply order. 0001 migrates from FAISS when
 # present; 0002 builds natively only when 0001 left no index — together they
@@ -118,6 +119,10 @@ _MIGRATIONS: List[Migration] = [
     # --database --feed-snapshot DIR``; RFC-136 §7). At 2.8.13: 0056 to 0062 are Common's, and
     # 2.8.12 is left for Common's 0062; Common takes no id 0063.
     PodcastingTagsMigration(),
+    # 0067 recovers one episode's summary points from its stored raw summary text (a migration on
+    # rows; Workbench walk finding 3). At 2.8.17, one above Common's 0066; 0064 to 0066 are Common's,
+    # and 0065 is left unused.
+    SummaryFromStoredTextMigration(),
 ]
 
 
