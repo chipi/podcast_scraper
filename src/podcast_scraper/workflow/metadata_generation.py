@@ -67,6 +67,7 @@ from ..utils import filesystem, llm_call_fuse
 from ..utils.log_redaction import format_exception_for_log, redact_for_log
 from ..utils.utc import utc_iso, utc_now
 from .transcript_resolution import resolve_text_path, TranscriptPurpose
+from .worklist_report import mark_worklist_completed, rss_guid
 
 logger = logging.getLogger(__name__)
 
@@ -5225,18 +5226,11 @@ def generate_episode_metadata(  # noqa: C901
             # "done" point, so it is where a work-list entry becomes genuinely completed rather
             # than merely selected. Matched-but-not-completed is reported separately at the end of
             # the batch; conflating the two is how a run that repaired nothing looked like a run
-            # that repaired everything (2026-08-18).
-            try:
-                from .worklist_report import get_worklist_report
-
-                _guid = None
-                _item = getattr(episode, "item", None)
-                if _item is not None:
-                    _guid_el = _item.find("guid")
-                    _guid = getattr(_guid_el, "text", None) if _guid_el is not None else None
-                get_worklist_report().mark_completed(episode_id, _guid)
-            except Exception:  # noqa: BLE001 - reporting must never fail an episode
-                logger.debug("work-list completion not recorded", exc_info=True)
+            # that repaired everything (2026-08-18). An episode whose corpus sync failed is not
+            # done: one kept for the end-of-run retry is completed there if the retry lands it
+            # (orchestration._flush_corpus_deferred).
+            if sync_failed is None:
+                mark_worklist_completed(episode_id, rss_guid(episode))
 
             # Emit episode_finished event for JSONL metrics (if enabled)
             if cfg.jsonl_metrics_enabled and pipeline_metrics:
@@ -5273,7 +5267,10 @@ def generate_episode_metadata(  # noqa: C901
             # Kept for the end-of-run retry: ok when it lands there, failed when it is kept for a
             # later run (orchestration._flush_corpus_deferred).
             if pipeline_metrics is not None:
-                pipeline_metrics.corpus_sync_deferred[str(metadata_path)] = episode_id
+                pipeline_metrics.corpus_sync_deferred[str(metadata_path)] = (
+                    episode_id,
+                    rss_guid(episode),
+                )
             logger.warning(
                 "[%s] corpus sync deferred to the run's end: %s", episode.idx, sync_failed
             )

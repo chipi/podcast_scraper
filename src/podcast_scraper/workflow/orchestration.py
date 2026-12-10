@@ -3156,8 +3156,10 @@ def _corpus_deferred(step: str, directory: Optional[str], **kwargs: Any) -> None
 
 def _flush_corpus_deferred(directory: Optional[str], pipeline_metrics: Any) -> None:
     """The end-of-run retry (``flush_deferred``), before the run is counted: an episode whose
-    strict sync was deferred (``corpus_sync_deferred``) stays ok when the retry lands it and is
-    failed when it is kept for a later run (CUT-L1)."""
+    strict sync was deferred (``corpus_sync_deferred``) stays ok, and is completed in the work
+    list, when the retry lands it, and is failed when it is kept for a later run (CUT-L1)."""
+    from .worklist_report import mark_worklist_completed
+
     _corpus_deferred("flush_deferred", directory)
     deferred = getattr(pipeline_metrics, "corpus_sync_deferred", None)
     if not directory or not deferred:
@@ -3169,7 +3171,7 @@ def _flush_corpus_deferred(directory: Optional[str], pipeline_metrics: Any) -> N
     except Exception:  # noqa: BLE001 - counting never stops the pipeline
         logger.warning("corpus write: could not read what the retry left", exc_info=True)
         return
-    for metadata, episode_id in sorted(deferred.items()):
+    for metadata, (episode_id, guid) in sorted(deferred.items()):
         if metadata in left:
             pipeline_metrics.update_episode_status(
                 episode_id=episode_id,
@@ -3177,6 +3179,8 @@ def _flush_corpus_deferred(directory: Optional[str], pipeline_metrics: Any) -> N
                 error_type="CorpusSyncDeferred",
                 error_message="the corpus sync is kept for a later run",
             )
+        else:
+            mark_worklist_completed(episode_id, guid)
     deferred.clear()
 
 

@@ -288,6 +288,23 @@ def get_worklist_report() -> WorklistReport:
     return _report
 
 
+def rss_guid(episode: Any) -> Optional[str]:
+    """The ``<guid>`` of an episode's RSS item, or ``None`` when it has none."""
+    item = getattr(episode, "item", None)
+    guid = item.find("guid") if item is not None else None
+    text: Optional[str] = getattr(guid, "text", None) if guid is not None else None
+    return text
+
+
+def mark_worklist_completed(episode_id: Optional[str], guid: Optional[str]) -> None:
+    """:meth:`WorklistReport.mark_completed` on this process's report; never raises, as reporting
+    must never fail an episode."""
+    try:
+        _report.mark_completed(episode_id, guid)
+    except Exception:  # noqa: BLE001
+        logger.debug("work-list completion not recorded", exc_info=True)
+
+
 def reset_worklist_report() -> WorklistReport:
     """Start a fresh report. For tests, and for a genuinely new batch within one process."""
     global _report
