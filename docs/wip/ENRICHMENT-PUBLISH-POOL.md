@@ -66,7 +66,7 @@ limit of 10, so the pool cannot simply grow to the 10 publishes.
    - A test that `put_meta` is never called on the loop thread.
    - A lease test where the wait exceeds a short TTL and the publish still lands.
    - A publish never holds two `pipeline_rw` checkouts: the most connections any one thread holds
-     from that pool at once, counted by checkout and checkin events over the nightly test, is
+     from that pool at once, counted by checkout and check-in events over the nightly test, is
      asserted to be 1.
 5. **Then return the nightly's pool to 1 + 1** (the CRFC-005 §7 budget), and drop the longer wait,
    only once a prod nightly under the new code has been measured: its peak pipeline checkouts and

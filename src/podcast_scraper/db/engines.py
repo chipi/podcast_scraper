@@ -311,6 +311,20 @@ def pipeline_rw_engine() -> Engine:
     return _pipeline[1]
 
 
+def pipeline_pool_connections() -> int:
+    """How many connections the ``pipeline_rw`` pool gives at once (``pool_size +
+    max_overflow``): the open engine's, else the environment's, else the defaults'. Opens
+    nothing."""
+    if _pipeline is not None:
+        cfg = _pipeline[0]
+    else:
+        try:
+            cfg = PipelineSettings.from_env()
+        except DatabaseNotConfigured:
+            cfg = PipelineSettings(url="")
+    return cfg.pool_size + cfg.max_overflow
+
+
 def reset_engines() -> None:
     """Dispose the registry (process shutdown; tests that switch databases)."""
     global _engines, _corpus, _pipeline

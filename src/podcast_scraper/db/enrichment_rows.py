@@ -399,38 +399,45 @@ def _publish(
     ]
     if groupings:
         wanted.append(leases.LeaseRequest(GROUPINGS_RESOURCE, leases.EXCLUSIVE))
-    engine = pipeline_rw_engine()
     holder = f"enrichment:{uuid.uuid4().hex[:12]}:{enricher_id}"
-    taken = leases.acquire(engine, wanted, holder)
-    try:
-        with engine.begin() as conn:
-            leases.heartbeat(conn, holder, taken)
-            relpaths = served_metadata_relpaths(conn)
-            if run is None:
-                outputs = read_enrichments(corpus_root, relpaths)
-            else:
-                envelopes = {**_carried(conn, enricher_id, run), **run.envelopes}
-                outputs = EnricherOutputs(envelopes=envelopes)
-            written = publish_enrichments(conn, outputs, enricher_id)
-            if written.build_id is not None:
-                _write_inputs(conn, enricher_id, written.build_id, outputs)
-                registered, removed = _register_assets(conn, enricher_id, outputs)
-                logger.info(
-                    "enrichment rows: %s assets: %d registered, %d removed",
-                    enricher_id,
-                    registered,
-                    removed,
-                )
-            logger.info("enrichment rows: %s published %s", enricher_id, written)
-            # Over rows the groupings are only ever the run's: the dir is never read, and a run
-            # that hands none leaves the published cluster build (every theme) as it is.
-            if groupings and written.builds:
-                handed = read_groupings(corpus_root) if run is None else run.groupings
-                if handed is not None:
-                    groupings_written = publish_groupings(conn, handed, carry_over=run is not None)
-                    logger.info("groupings rows: published %s", groupings_written)
-    finally:
-        leases.release(engine, holder)
+    # One checkout for the leases, the publish and the release: a wait for a second connection
+    # would count against the leases' TTL, and a publish holding two could starve a pool its
+    # executor sized for one each (docs/wip/ENRICHMENT-PUBLISH-POOL.md).
+    with pipeline_rw_engine().connect() as conn:
+        with conn.begin():
+            taken = leases.acquire_on(conn, wanted, holder)
+        try:
+            with conn.begin():
+                leases.heartbeat(conn, holder, taken)
+                relpaths = served_metadata_relpaths(conn)
+                if run is None:
+                    outputs = read_enrichments(corpus_root, relpaths)
+                else:
+                    envelopes = {**_carried(conn, enricher_id, run), **run.envelopes}
+                    outputs = EnricherOutputs(envelopes=envelopes)
+                written = publish_enrichments(conn, outputs, enricher_id)
+                if written.build_id is not None:
+                    _write_inputs(conn, enricher_id, written.build_id, outputs)
+                    registered, removed = _register_assets(conn, enricher_id, outputs)
+                    logger.info(
+                        "enrichment rows: %s assets: %d registered, %d removed",
+                        enricher_id,
+                        registered,
+                        removed,
+                    )
+                logger.info("enrichment rows: %s published %s", enricher_id, written)
+                # Over rows the groupings are only ever the run's: the dir is never read, and a
+                # run that hands none leaves the published cluster build (every theme) as it is.
+                if groupings and written.builds:
+                    handed = read_groupings(corpus_root) if run is None else run.groupings
+                    if handed is not None:
+                        groupings_written = publish_groupings(
+                            conn, handed, carry_over=run is not None
+                        )
+                        logger.info("groupings rows: published %s", groupings_written)
+        finally:
+            with conn.begin():
+                leases.release_on(conn, holder)
     left_out = set(touched) if not written.builds else set(touched) - set(relpaths)
     return written.builds, left_out
 
