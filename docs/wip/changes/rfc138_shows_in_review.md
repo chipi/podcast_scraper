@@ -11,6 +11,9 @@ touches:
   - src/podcast_scraper/db/corpus_writer.py
   - src/podcast_scraper/db/corpus_rows.py
   - src/podcast_scraper/db/audience.py
+  - src/podcast_scraper/cli.py
+  - src/podcast_scraper/rss/audience_stamp.py
+  - src/podcast_scraper/server/routes/feeds.py
   - config/ci/stack-test-seed/**/feeds.spec.yaml
   - config/examples/*
   - tests/fixtures/upgrade/**/feeds.spec.yaml
@@ -33,8 +36,9 @@ What it writes, and why none of it changes what a listener or reader is shown:
 
 - **The stamp** writes `audience: public` on every entry of every `feeds.spec.yaml`. The field is
   new; nothing reads it except the sync below.
-- **The columns** `sources.audience` and `content_items.audience`, `NOT NULL DEFAULT 'review'`,
-  and in the same transaction every existing row set to `public`. Nothing reads them until the
+- **The columns** `sources.audience` and `content_items.audience`, `NOT NULL`, `CHECK` public or
+  review. `corpus_0034_audience` adds each with default `public`, so every existing row is
+  `public` as the column appears, then sets the default to `review`, in the same transaction. Nothing reads them until the
   visibility rule lands, and when it does, every existing row is `public`, which is what every
   listener sees today.
 - **The sync** (spec to `sources.audience` to `content_items.audience`) after the stamp changes no
@@ -102,6 +106,32 @@ Every writer of the two tables, on `batch-3/public` at b3a768d2:
   `audience: review` on a new entry in the same batch (RFC-138 §7 step 4); until they do, adding a
   feed from the UI fails. Player's stack test that adds a feed through the Feeds dialog
   (`stack-jobs-flow.spec.ts`, `MOCK_FEED_EXTRA`) covers it.
+
+### The sync: when it runs (92a22cdf)
+
+`db/audience.sync` moves each spec entry's audience onto its source row (a podcast by
+`raw_feed_id`, any other type by its `source:` id) and every item of that source; an entry
+without `audience`, or a source with no entry, keeps what is stored. It runs:
+
+- **At the pipeline's run start**, when the run reads a feeds spec and has a pipeline database
+  (`cli.py`, after `resolve_cli_feed_targets`; `audience.sync_at_run_start`). A failure is logged
+  and the run goes on: it is the backstop for a hand-edited spec, not the publish path.
+- **From the audience route** (RFC-138 §5, next): publish and unpublish sync the one feed and fail
+  the request on error.
+
+A source first ingested by a run is inserted `review` (the default) after that run's sync, so a
+new show stays in review until the next run or a publish, which is the fail-closed intent. An
+entry whose source has no row yet is reported `not_ingested` and writes nothing.
+
+Tests: `tests/unit/podcast_scraper/db/test_db_audience.py` (columns, check, existing rows `public`,
+downgrade), `test_audience_writers.py` (a new item takes its source's audience in the writer and
+the importer; a re-upsert keeps it), `test_audience_sync.py` (shows and news, unstated, no entry,
+not ingested, disagreeing item, dry run, idempotent, the run-start wrapper).
+
+`tests/unit/podcast_scraper/db/test_db_migrate.py` guarded the corpus migrations' SQL against the
+`public` schema by refusing the word `public` anywhere; `'public'` is now a data value. The guard
+now refuses a schema-qualified `public.` name, a `search_path` naming `public`, and `SCHEMA public`,
+each checked against sample statements.
 
 ### The derived surfaces that must agree after the migration
 
