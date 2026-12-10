@@ -42,10 +42,11 @@ def test_line_and_paragraph_breaks_are_kept_spaces_inside_a_line_collapse() -> N
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("Summary text. Continue Reading BelowWalsh", "Summary text."),
-        ("Content. Read more about this topic.", "Content."),
         ("One.. two . three", "One. two. three"),
+        # No words go any more: page furniture is dropped as whole bullets after parsing
+        # (test_summary_reply_keeps_its_words.py; operator, 2026-12-10).
+        ("The leaked transcript was read on air.", "The leaked transcript was read on air."),
     ],
 )
-def test_page_furniture_and_stray_periods_still_go(text: str, expected: str) -> None:
+def test_stray_periods_go_and_no_words_do(text: str, expected: str) -> None:
     assert sanitize_summary(text) == expected

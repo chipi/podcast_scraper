@@ -648,55 +648,39 @@ def clean_for_summarization(
     return text.strip()
 
 
-# Post-summary sanitization patterns - patterns that may appear in summaries
-# even after transcript cleaning (e.g., from chunk joins, model hallucinations)
-POST_SUMMARY_SANITIZATION_PATTERNS = [
-    # Page furniture that may leak into summaries
-    r"\bContinue Reading\b[^.]*\.?",
-    r"\bContinue Reading Below\b[^.]*\.?",
-    r"\bRead more\b[^.]*\.?",
-    r"\bRead more about\b[^.]*\.?",
-    r"\bMore from\b[^.]*\.?",
-    r"\bAdvertisement\b[^.]*\.?",
-    r"\bSponsored content\b[^.]*\.?",
-    r"\bSign up for\b[^.]*\.?",
-    r"\bSubscribe to\b[^.]*\.?",
-    r"\bNewsletter\b[^.]*\.?",
-    r"\bTranscript\b[^.]*\.?",
-    # Patterns that create weird token adjacency (e.g., "BelowWalsh", "BelowIt")
-    r"\bBelow[A-Z][a-z]+\b",  # "Below" + capitalized word (likely artifact)
-    r"\bBelow\s+[A-Z][a-z]+\b",  # "Below " + capitalized word
-]
+#: A bullet that is page furniture as a whole, and nothing else. Matched against one parsed bullet,
+#: never against the reply: run over the raw JSON, ``\bTranscript\b[^.]*`` deleted from every
+#: "transcript" to the next period inside the bullet strings, and prod stored "A fabricated" for
+#: "A fabricated transcript purporting to show ..." (item 886, 2026-12-07; operator 2026-12-10).
+_FURNITURE_BULLET = re.compile(
+    r"(?:continue reading(?: below)?|read more(?: about [^.]*)?|more from [^.]*|advertisement"
+    r"|sponsored content|sign up for [^.]*|subscribe to [^.]*|newsletter|transcript)[\s.:!…]*",
+    re.IGNORECASE,
+)
+
+
+def drop_furniture_bullets(bullets: List[str]) -> List[str]:
+    """The bullets that are not page furniture as a whole ("Continue Reading", "Subscribe to our
+    newsletter."). A bullet that only mentions such a word ("The leaked transcript ...") stays.
+
+    Examples:
+        >>> drop_furniture_bullets(["A point.", "Read more about this topic.", "Transcript:"])
+        ['A point.']
+    """
+    return [b for b in bullets if not _FURNITURE_BULLET.fullmatch(b.strip())]
 
 
 def sanitize_summary(text: str) -> str:
-    """Remove page furniture and artifacts from generated summaries.
-
-    This function removes patterns that may appear in summaries even after
-    transcript cleaning, such as:
-    - Page furniture ("Continue Reading", "Read more", etc.)
-    - Artifacts from chunk joins (e.g., "BelowWalsh", "BelowIt")
-    - Advertisement/sponsor text
-
-    Args:
-        text: Summary text to sanitize
-
-    Returns:
-        Sanitized summary text with patterns removed
+    """Tidy one summary bullet's whitespace and stray periods; it deletes no words.
 
     Examples:
-        >>> sanitize_summary("Summary text. Continue Reading BelowWalsh")
-        'Summary text.'
-        >>> sanitize_summary("Content. Read more about this topic.")
-        'Content.'
+        >>> sanitize_summary("One.. two . three")
+        'One. two. three'
     """
     if not text:
         return text
 
     cleaned = text
-    for pattern in POST_SUMMARY_SANITIZATION_PATTERNS:
-        cleaned = re.sub(pattern, "", cleaned, flags=re.IGNORECASE)
-
     # Line breaks are kept: a reply with one bullet per line parses into bullets only while
     # they are there. Spaces inside a line collapse; three or more breaks become a paragraph.
     cleaned = cleaned.replace("\r\n", "\n").replace("\r", "\n")

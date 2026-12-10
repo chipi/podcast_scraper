@@ -61,8 +61,9 @@ from ..exceptions import (
     RecoverableSummarizationError,
     TRANSIENT_SUMMARY_FAILURES,
 )
+from ..preprocessing.core import drop_furniture_bullets, sanitize_summary
 from ..providers.resilience import ResilienceFuseOpenError
-from ..schemas.summary_schema import parse_summary_output
+from ..schemas.summary_schema import parse_summary_output, ParseResult
 from ..utils import filesystem, llm_call_fuse
 from ..utils.log_redaction import format_exception_for_log, redact_for_log
 from ..utils.utc import utc_iso, utc_now
@@ -1930,6 +1931,26 @@ def _check_summary_faithfulness(
         return False, []
 
 
+def parse_summary_reply(text: Any, provider: Any) -> ParseResult:
+    """A provider's summary reply, parsed as it came, then cleaned bullet by bullet.
+
+    Nothing is deleted from the reply before parsing: a pattern run over the raw JSON cut prod's
+    bullets at the word "transcript" (item 886, 2026-12-07). After parsing, a bullet that is page
+    furniture as a whole is dropped and the rest get their whitespace tidied. A reply whose every
+    bullet is furniture fails, so the episode re-rolls (ADR-148) instead of storing it.
+    """
+    result = parse_summary_output(text, provider, episode_title=None)
+    if result.schema is None or not result.schema.bullets:
+        return result
+    kept = [
+        b for b in (sanitize_summary(b) for b in drop_furniture_bullets(result.schema.bullets)) if b
+    ]
+    if not kept:
+        return ParseResult(schema=None, success=False, error="every bullet is page furniture")
+    result.schema.bullets = kept
+    return result
+
+
 def _auto_repair_summary(summary_text: str, out_of_source_entities: List[str], nlp: Any) -> str:
     """Auto-repair summary by removing sentences containing out-of-source entities.
 
@@ -3048,17 +3069,6 @@ def _generate_episode_summary(  # noqa: C901
                     logger.error("%s", redact_for_log(error_msg))
                     raise RuntimeError(redact_for_log(error_msg))
 
-            # Sanitize summary to remove page furniture and artifacts (Issue #389)
-            # Only sanitize if we have a string
-            if short_summary and isinstance(short_summary, str):
-                from ..preprocessing.core import sanitize_summary
-
-                short_summary = sanitize_summary(short_summary)
-                logger.debug(
-                    "[%s] Applied post-summary sanitization to remove page furniture",
-                    episode_idx,
-                )
-
             # Safely get length - handle Mock objects in tests
             try:
                 summary_length = len(short_summary) if short_summary else 0
@@ -3109,7 +3119,7 @@ def _generate_episode_summary(  # noqa: C901
                         text_for_parsing = res["summary_text"]
                     elif "text" in res:
                         text_for_parsing = res["text"]
-                return parse_summary_output(text_for_parsing, summary_provider, episode_title=None)
+                return parse_summary_reply(text_for_parsing, summary_provider)
 
             # Parse using normalized schema - REQUIRED
             parse_result = _parse_summary(result, short_summary)
