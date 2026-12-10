@@ -151,6 +151,29 @@ On the clone `podcast_b3_workbench`:
 **Population:** reached 1 (item 4734). Not reached: every other row, including the one episode
 with no summary keys (a different case, not this defect).
 
+### Revision 1: the registration comment re-wrapped
+
+Dated: 2026-12-10T19:57
+
+`make ci-fast` failed at `lint` on revision 0: `registry.py:123:101: E501 line too long (101 >
+100 characters)`, the comment above `SummaryFromStoredTextMigration()`. I committed the
+registration without running the gates on it. Revision 1 re-wraps that comment and changes its
+"0064 to 0066 are Common's" to "0064 and 0066 are Common's", since 0065 is unused. No code line
+changes.
+
+Predicted against revision 0's measurement (step 7):
+
+- `plan_sha256`: **`dc690c29…b4cf`, unchanged**. `rows_changed_by_table`: **`{"content_items": 1}`**.
+  `gating_moves`: **`{}`**. Verify: ok, with the same message.
+- Every number in step 7's table: **unchanged**, item 4734's row sha16 `4de63e72…` after apply.
+- `code_digest`: unchanged, if it hashes the migration module only; if it covers `registry.py`, it
+  changes. I do not know which; the re-measure shows it.
+- `flake8` on `registry.py`: 1 error to **0**.
+- Added from the revision-1 acceptance read: `code_digest` covers `registry.py`
+  (`outcome_hook.py:215` takes each parent package's `__init__.py`, and `upgrade/__init__.py:26`
+  imports `.registry`). So it **changes** from `79bc71d4…45ee6`, and `code.sha` moves, with
+  `dirty: false`.
+
 ## 5. Acceptance
 
 2026-12-10, a fresh reviewer agent (sonnet, read-only, minutes 4), sections 1 to 4 and Not covered
@@ -181,6 +204,20 @@ Its spot checks for step 8:
 The correction to section 2's index row (above, under Search index) was made by the builder after
 this read, from a measurement this read prompted. The reviewer did not see it.
 
+### Revision 1 acceptance
+
+Dated: 2026-12-10T19:56
+
+A fresh reviewer agent (sonnet, read only, minutes 4), revision 1 of section 4 with steps 5 to 7
+and the gate report. Rows: none missing a number. One claim corrected, and the correction added to
+section 4: `code_digest` covers `registry.py`, so it changes. Its spot checks for step 8:
+
+1. The re-measured gate report differs from revision 0's only in `code.sha`, `code_digest` and
+   `measured_at`: a diff of the two.
+2. The `registry.py` diff touches comment lines only; `flake8 registry.py` 0 errors; the comment
+   reads "0064 and 0066".
+3. `get_migrations()` order unchanged, 0067 last.
+
 ## 6. Build
 
 c4a94e79f: `m0067_summary_from_stored_text.py`, a frozen list of one entry, and its six scenario
@@ -201,7 +238,7 @@ its undo failed: `column r.audience does not exist`. The code's `content_items` 
 that copy's table did not. So the measurement is on the schema the code expects. Scripts:
 scratchpad `m0067_copy2.sh`, `m0067_step7.py`, `m0067_undo.py`.
 
-**Gate** (`scripts/measure/corpus_change_gate.py --database-url …/m0067_gate2`, at 0cd2b215b,
+**Gate** (`scripts/measure/corpus_change_gate.py --database-url …/m0067_gate2`, at 7d95596bc,
 `dirty: false`, a rolled-back transaction): `computed_class: full`, `rows_changed_by_table:
 {"content_items": 1}`, `gating_moves: {}`, verify ok ("content_items 4734: 6 bullets, no title,
 text or short summary"), `plan_sha256 dc690c29…b4cf`. The gate took no scoreboard: "no row

@@ -120,8 +120,8 @@ _MIGRATIONS: List[Migration] = [
     # 2.8.12 is left for Common's 0062; Common takes no id 0063.
     PodcastingTagsMigration(),
     # 0067 recovers one episode's summary points from its stored raw summary text (a migration on
-    # rows; Workbench walk finding 3). At 2.8.17, one above Common's 0066; 0064 to 0066 are Common's,
-    # and 0065 is left unused.
+    # rows; Workbench walk finding 3). At 2.8.17, one above Common's 0066; 0064 and 0066 are
+    # Common's, and 0065 is left unused.
     SummaryFromStoredTextMigration(),
 ]
 

@@ -12,15 +12,15 @@
   "clone": "postgresql+psycopg://podcast:***@127.0.0.1:32784/m0067_gate2",
   "code": {
     "dirty": false,
-    "sha": "0cd2b215b685623b5e78226078be5fcebab6c334"
+    "sha": "7d95596bc6d65a1efeb34aebb9c0872f9bde9ddd"
   },
-  "code_digest": "a6e690d3c98d54f1af056e4246fb8f060479ea6fd0921c825b30f04246f11173",
+  "code_digest": "79bc71d46f3eecea86979818dc5798d6c960fc2556838141a7523ce6bf145ee6",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-10T19:52:54Z",
+  "measured_at": "2026-12-10T19:55:20Z",
   "migration": "0067_summary_from_stored_text",
   "plan": [
     {
