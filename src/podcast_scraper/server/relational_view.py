@@ -56,10 +56,12 @@ from podcast_scraper.server.schemas import (
     AppOrgCard,
     AppOrgWeb,
     AppPersonCard,
+    AppPersonCardWithNews,
     AppPersonShow,
     AppPersonWeb,
     AppTopic,
     AppTopicCard,
+    AppTopicCardWithNews,
     AppTopicPerspective,
     AppTopicPerspectivesResponse,
     NewsItem,
@@ -601,14 +603,29 @@ def _related_topics(
     return [_enrich_topic(topics_by_id[i], cluster_map, storyline_map) for i in ranked]
 
 
+def _entity_articles(root: Path, entity_id: str, ids: list[str]) -> tuple[list[NewsItem], str]:
+    """The articles that name any of ``ids`` (an entity's written and canonical ids), newest first,
+    and ``entity_id``'s label as the first of them writes it ("" when none does)."""
+    from podcast_scraper.server.news_access import articles_naming, node_label
+
+    found = articles_naming(root, ids)
+    label = node_label(root, entity_id, [i["item_id"] for i in found]) or ""
+    return [NewsItem(**i) for i in found], label
+
+
 def build_person_card(
     root: Path,
     person_id: str,
     *,
     rows: Sequence[CatalogEpisodeRow] | None = None,
     top_k: int = _DEFAULT_TOP_K,
+    news: bool = False,
 ) -> AppPersonCard | None:
-    """Project the person's corpus footprint to a card, or ``None`` if they appear nowhere."""
+    """Project the person's corpus footprint to a card, or ``None`` if they appear nowhere.
+
+    With ``news``, the card carries the articles that name them (:class:`AppPersonCardWithNews`),
+    and a person only articles name has one with no episodes: one person whatever the source (the
+    operator, 2026-12-10). Without it, the card is the episodes' alone, as it always was."""
     cluster_map: ClusterMap = theme_map_by_topic(root)
     storyline_map: ClusterMap = storyline_map_by_topic(root)
 
@@ -645,8 +662,10 @@ def build_person_card(
             topics_by_id[t.id] = t
             topic_counts[t.id] += 1
 
-    if not appears_in:
+    articles, article_label = _entity_articles(root, person_id, [person_id]) if news else ([], "")
+    if not appears_in and not articles:
         return None
+    label = label or article_label
 
     # Role aggregated across the SHARED episodes before any chip can claim it — see the note at the
     # collection site. `model_copy` rather than mutation: these entities come from the cached KG
@@ -662,7 +681,7 @@ def build_person_card(
     related_topics = _related_topics(
         root, topic_counts, topics_by_id, cluster_map, storyline_map, top_k
     )
-    return AppPersonCard(
+    card = AppPersonCard(
         id=person_id,
         label=label or person_id.split(":", 1)[-1],
         role=aggregate_role(roles),
@@ -672,6 +691,11 @@ def build_person_card(
         related_people=related_people,
         related_topics=related_topics,
         web=_person_web(root, person_id),
+    )
+    if not news:
+        return card
+    return AppPersonCardWithNews(
+        **card.model_dump(), articles=articles, article_count=len(articles)
     )
 
 
@@ -995,8 +1019,12 @@ def build_topic_card(
     *,
     rows: Sequence[CatalogEpisodeRow] | None = None,
     top_k: int = _DEFAULT_TOP_K,
+    news: bool = False,
 ) -> AppTopicCard | None:
-    """Project the topic's corpus footprint + cluster siblings to a card, or ``None`` if absent."""
+    """Project the topic's corpus footprint + cluster siblings to a card, or ``None`` if absent.
+
+    ``news`` as :func:`build_person_card` takes it: the card carries the articles that name the
+    topic (as written or as its canonical), and a topic only articles name has one."""
     cluster_map: ClusterMap = theme_map_by_topic(root)
     storyline_map: ClusterMap = storyline_map_by_topic(root)
 
@@ -1005,6 +1033,7 @@ def build_topic_card(
     people_by_id: dict[str, AppEntity] = {}
     person_counts: Counter[str] = Counter()
 
+    asked = topic_id
     topic_id = _canonical_entity_id(root, topic_id)
     for row, persons, topics in _topic_episodes(root, topic_id, rows):
         match = next((t for t in topics if t.id == topic_id), None)
@@ -1017,8 +1046,12 @@ def build_topic_card(
             people_by_id[p.id] = p
             person_counts[p.id] += 1
 
-    if not about:
+    articles, article_label = (
+        _entity_articles(root, topic_id, [asked, topic_id]) if news else ([], "")
+    )
+    if not about and not articles:
         return None
+    label = label or article_label
 
     related_people = with_photos(
         [people_by_id[i] for i, _ in person_counts.most_common(top_k)], hosted_photo_urls(root)
@@ -1039,7 +1072,7 @@ def build_topic_card(
         _enrich_topic(AppTopic(id=s["id"], label=s["label"]), cluster_map, storyline_map)
         for s in storyline_siblings_by_topic(root, topic_id)[:top_k]
     ]
-    return AppTopicCard(
+    card = AppTopicCard(
         id=topic_id,
         label=label or topic_id.split(":", 1)[-1],
         cluster_id=cid if isinstance(cid, str) else None,
@@ -1054,6 +1087,9 @@ def build_topic_card(
         episodes=_sorted_episode_cards(root, about),
         related_people=related_people,
     )
+    if not news:
+        return card
+    return AppTopicCardWithNews(**card.model_dump(), articles=articles, article_count=len(articles))
 
 
 def _cluster_member_topic_ids(

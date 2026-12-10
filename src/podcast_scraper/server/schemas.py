@@ -5504,8 +5504,36 @@ class AppClusterCardWithNews(AppClusterCard):
     article_count: int = Field(default=0, description="len(articles); episode_count is unchanged.")
 
 
+class AppPersonCardWithNews(AppPersonCard):
+    """A person card with the articles that name them (asked for with ``news=1``). One person
+    whatever the source (the operator, 2026-12-10): asked with news, a person only articles name has
+    this card with no episodes. Without the ask, the card is :class:`AppPersonCard`, byte for
+    byte."""
+
+    articles: list[NewsItem] = Field(
+        default_factory=list,
+        description="The served news items whose KG names this person, not as their byline "
+        "author, newest first; never a serveable-none item and never body text.",
+    )
+    article_count: int = Field(default=0, description="len(articles); episode_count is unchanged.")
+
+
+class AppTopicCardWithNews(AppTopicCard):
+    """A topic card with the articles about it (asked for with ``news=1``); see
+    :class:`AppPersonCardWithNews`."""
+
+    articles: list[NewsItem] = Field(
+        default_factory=list,
+        description="The served news items whose KG names this topic, newest first; never a "
+        "serveable-none item and never body text.",
+    )
+    article_count: int = Field(default=0, description="len(articles); episode_count is unchanged.")
+
+
 SearchHitModel.model_rebuild()
 AppClusterCardWithNews.model_rebuild()
+AppPersonCardWithNews.model_rebuild()
+AppTopicCardWithNews.model_rebuild()
 CorpusNodeEpisodesResponse.model_rebuild()
 
 
