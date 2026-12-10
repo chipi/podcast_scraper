@@ -25,6 +25,11 @@ rows on snapshot-prod-20261124).
 
 Rows are immutable (``@dataclass(frozen=True)``); callers get a shallow copy of the list, so one
 that sorts or filters in place cannot corrupt the shared entry.
+
+Who sees what (RFC-138 §3): the entry is built once over every served item, each row carrying its
+audience, and :func:`cached_catalog` gives a ``Viewer.PUBLIC`` caller the ``public`` rows only.
+One build and one token for both classes: a publish or an unpublish bumps the corpus revision,
+which is in the token, so the next read after it is rebuilt with the new audiences.
 """
 
 from __future__ import annotations
@@ -37,6 +42,7 @@ from typing import Any, Callable, Optional
 from sqlalchemy import func, select
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 
 _CATALOG_NS = "app_catalog_rows"
@@ -118,24 +124,26 @@ def _catalog_rows(root: Path) -> list[CatalogEpisodeRow]:
     from podcast_scraper.server.catalog_rows import catalog_from_rows
 
     with read_connection(corpus_ro_engine()) as conn:
-        return catalog_from_rows(conn)
+        return catalog_from_rows(conn, viewer=Viewer.ADMIN)
 
 
-def cached_catalog(root: Path) -> list[CatalogEpisodeRow]:
-    """The catalog of the served podcast items, cached by :func:`catalog_token`; a fresh list copy
-    per call."""
+def cached_catalog(root: Path, *, viewer: Viewer) -> list[CatalogEpisodeRow]:
+    """The catalog of the served podcast items ``viewer`` may see, cached by
+    :func:`catalog_token`; a fresh list copy per call. ``viewer`` has no default (RFC-138 §3)."""
     rows = perf_cache.get_or_compute(
         _CATALOG_NS, _key(root), catalog_token(), lambda: _catalog_rows(root), stale_ok=True
     )
-    return list(rows)
+    if viewer.sees_review:
+        return list(rows)
+    return [row for row in rows if row.audience == "public"]
 
 
-def cached_catalog_last_run(root: Path) -> list[CatalogEpisodeRow]:
+def cached_catalog_last_run(root: Path, *, viewer: Viewer) -> list[CatalogEpisodeRow]:
     """:func:`cached_catalog`: on rows the last run's catalog and the cumulative one are one."""
-    return cached_catalog(root)
+    return cached_catalog(root, viewer=viewer)
 
 
-def current_catalog(root: Path) -> list[CatalogEpisodeRow]:
+def current_catalog(root: Path, *, viewer: Viewer) -> list[CatalogEpisodeRow]:
     """:func:`cached_catalog` for the CURRENT rows, never the previous ones while it rebuilds.
 
     The stale answer spares the Player's cold reads after an ingest; the operator's routes need what
@@ -143,9 +151,9 @@ def current_catalog(root: Path) -> list[CatalogEpisodeRow]:
     reload (#2486). Waits for the rebuild instead (single-flight, so one build serves every waiter).
     """
     with perf_cache.fresh():
-        return cached_catalog(root)
+        return cached_catalog(root, viewer=viewer)
 
 
-def current_catalog_last_run(root: Path) -> list[CatalogEpisodeRow]:
+def current_catalog_last_run(root: Path, *, viewer: Viewer) -> list[CatalogEpisodeRow]:
     """:func:`current_catalog` (see :func:`cached_catalog_last_run`)."""
-    return current_catalog(root)
+    return current_catalog(root, viewer=viewer)

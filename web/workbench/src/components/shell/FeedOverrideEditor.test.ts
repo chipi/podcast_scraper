@@ -44,6 +44,15 @@ describe('FeedOverrideEditor', () => {
     expect(w.emitted('save')?.[0]?.[0]).toEqual({ url: 'https://a.example/rss', future_key: 'keep' })
   })
 
+  it('keeps the audience out of Other fields and saves it unchanged even when they are cleared', async () => {
+    const w = mountEditor({ url: 'https://a.example/rss', audience: 'review', future_key: 'keep' })
+    const extras = w.get('[data-testid="feed-override-extras"]').element as HTMLTextAreaElement
+    expect(extras.value).not.toContain('audience')
+    await w.get('[data-testid="feed-override-extras"]').setValue('')
+    await w.get('[data-testid="feed-override-save"]').trigger('click')
+    expect(w.emitted('save')?.[0]?.[0]).toEqual({ url: 'https://a.example/rss', audience: 'review' })
+  })
+
   it('emits a structured entry with only the set must-fields', async () => {
     const w = mountEditor('https://a.example/rss')
     await w.get('[data-testid="feed-override-max-episodes"]').setValue('3')

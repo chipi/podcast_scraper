@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Sequence
 
+from podcast_scraper.db.viewer import Viewer
+
 SubjectKind = Literal["person", "topic", "episode", "feed", "show"]
 
 
@@ -224,6 +226,7 @@ def compare_subjects(
     top_k: int = 10,
     max_tokens: int = 2000,
     insight_types: Optional[Sequence[str]] = None,
+    viewer: Viewer,
 ) -> CompareOutcome:
     """Build briefing packs for *subject_a* and *subject_b* over the corpus.
 
@@ -245,6 +248,7 @@ def compare_subjects(
             root,
             query,
             top_k=top_k,
+            viewer=viewer,
             **scope,
         )
         if outcome.get("error"):

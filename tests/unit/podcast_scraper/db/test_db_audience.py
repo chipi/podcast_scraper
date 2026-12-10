@@ -7,14 +7,16 @@ from typing import Iterator
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import migrate
+from podcast_scraper.db.schema import content_items, sources
 from podcast_scraper.db.settings import normalize_url
 from tests._database import worker_database_url
 
 _BEFORE = "corpus_0033_reimport_storage"
+_TABLES = {"sources": (sources, "source_id"), "content_items": (content_items, "item_id")}
 
 
 @pytest.fixture
@@ -34,30 +36,33 @@ def conn(url: str) -> Iterator[Connection]:
 
 
 def _source(conn: Connection, natural_id: str) -> int:
-    return conn.execute(
-        text(
-            "INSERT INTO corpus.sources (natural_id, content_type, title) "
-            "VALUES (:n, 'podcast_episode', 'A') RETURNING source_id"
-        ),
-        {"n": natural_id},
-    ).scalar_one()
+    return int(
+        conn.execute(
+            text(
+                "INSERT INTO corpus.sources (natural_id, content_type, title) "
+                "VALUES (:n, 'podcast_episode', 'A') RETURNING source_id"
+            ),
+            {"n": natural_id},
+        ).scalar_one()
+    )
 
 
 def _item(conn: Connection, source_id: int, natural_id: str) -> int:
-    return conn.execute(
-        text(
-            "INSERT INTO corpus.content_items "
-            "(natural_id, slug, source_id, external_item_id, content_type, title) "
-            "VALUES (:n, :n, :s, :n, 'podcast_episode', 'T') RETURNING item_id"
-        ),
-        {"n": natural_id, "s": source_id},
-    ).scalar_one()
+    return int(
+        conn.execute(
+            text(
+                "INSERT INTO corpus.content_items "
+                "(natural_id, slug, source_id, external_item_id, content_type, title) "
+                "VALUES (:n, :n, :s, :n, 'podcast_episode', 'T') RETURNING item_id"
+            ),
+            {"n": natural_id, "s": source_id},
+        ).scalar_one()
+    )
 
 
-def _audience(conn: Connection, table: str, key: str, value: int) -> str:
-    return conn.execute(
-        text(f"SELECT audience FROM corpus.{table} WHERE {key} = :v"), {"v": value}
-    ).scalar_one()
+def _audience(conn: Connection, table: str, value: int) -> str:
+    t, key = _TABLES[table]
+    return str(conn.execute(select(t.c.audience).where(t.c[key] == value)).scalar_one())
 
 
 def _columns(conn: Connection) -> set[tuple[str, str]]:
@@ -75,8 +80,8 @@ def _columns(conn: Connection) -> set[tuple[str, str]]:
 def test_a_new_source_and_item_are_in_review_by_default(conn: Connection) -> None:
     source = _source(conn, "podcast:new")
     item = _item(conn, source, "e1")
-    assert _audience(conn, "sources", "source_id", source) == "review"
-    assert _audience(conn, "content_items", "item_id", item) == "review"
+    assert _audience(conn, "sources", source) == "review"
+    assert _audience(conn, "content_items", item) == "review"
 
 
 @pytest.mark.parametrize("table", ["sources", "content_items"])
@@ -84,7 +89,7 @@ def test_an_audience_is_public_or_review(conn: Connection, table: str) -> None:
     source = _source(conn, "podcast:new")
     _item(conn, source, "e1")
     with pytest.raises(Exception, match=f"{table}_audience_check"):
-        conn.execute(text(f"UPDATE corpus.{table} SET audience = 'everyone'"))
+        conn.execute(update(_TABLES[table][0]).values(audience="everyone"))
 
 
 def test_the_rows_that_exist_when_it_lands_are_public_and_the_downgrade_drops_it(
@@ -103,10 +108,10 @@ def test_the_rows_that_exist_when_it_lands_are_public_and_the_downgrade_drops_it
                 command.upgrade(migrate._config("corpus", c), "head")
                 c.commit()
                 assert _columns(c) == {("sources", "audience"), ("content_items", "audience")}
-                assert _audience(c, "sources", "source_id", source) == "public"
-                assert _audience(c, "content_items", "item_id", item) == "public"
+                assert _audience(c, "sources", source) == "public"
+                assert _audience(c, "content_items", item) == "public"
                 later = _source(c, "podcast:later")
-                assert _audience(c, "sources", "source_id", later) == "review"
+                assert _audience(c, "sources", later) == "review"
             finally:
                 c.rollback()
                 c.execute(text("DELETE FROM corpus.content_items WHERE natural_id = 'old-1'"))

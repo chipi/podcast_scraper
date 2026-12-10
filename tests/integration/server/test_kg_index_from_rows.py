@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.identity.display import plain_display
 from podcast_scraper.server import app_umbrellas, catalog_cache, feed_signals, kg_index
 from tests.integration.conftest import APP_VALIDATION_CORPUS, APP_VALIDATION_ONE_EPISODE_THEMES
@@ -48,7 +49,7 @@ def test_the_kg_index_and_umbrella_topics_from_rows_equal_the_files(
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {})
     monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
-    assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     # A topic its items spell two ways (CADR-003 mints one id from both) shows its one entities
     # label from rows; the files hold no entities row, so their build is given the same labels.
     with corpus_rows_settled():
@@ -56,7 +57,7 @@ def test_the_kg_index_and_umbrella_topics_from_rows_equal_the_files(
     shown_from_rows = kg_index._shown_topic_org_labels
     monkeypatch.setattr(kg_index, "_shown_topic_org_labels", lambda: shown)
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    from_files = kg_index.build_kg_index(APP_VALIDATION_CORPUS)
+    from_files = kg_index.build_kg_index(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     topics_from_files = app_umbrellas.corpus_episode_topics(APP_VALIDATION_CORPUS)
 
     monkeypatch.setattr(kg_index, "_shown_topic_org_labels", shown_from_rows)
@@ -64,7 +65,7 @@ def test_the_kg_index_and_umbrella_topics_from_rows_equal_the_files(
     monkeypatch.setattr(kg_index, "load_json_artifact", _no_file)
     monkeypatch.setattr(feed_signals, "_read_kg_artifact", _no_file)
     with corpus_rows_settled():
-        from_rows = kg_index.build_kg_index(missing)
+        from_rows = kg_index.build_kg_index(missing, viewer=Viewer.ADMIN)
         topics_from_rows = app_umbrellas.corpus_episode_topics(missing)
 
     assert from_files.episodes and from_files.topic_to_eps and from_files.person_to_eps
@@ -92,11 +93,11 @@ def test_a_merged_topic_from_rows_is_found_by_each_of_its_spellings(
 
     monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {})
     monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
-    assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     monkeypatch.setattr(kg_index, "load_json_artifact", _no_file)
     with corpus_rows_settled():
-        index = kg_index.build_kg_index(tmp_path / "no-corpus-here")
+        index = kg_index.build_kg_index(tmp_path / "no-corpus-here", viewer=Viewer.ADMIN)
 
     found = {
         spelling: index.topic_ref_by_norm.get(kg_index.normalize_label(spelling))
@@ -132,7 +133,7 @@ def test_every_shows_feed_signals_from_rows_equal_the_files(
     ]
     monkeypatch.setattr(groupings, "load_theme_payload", lambda _root: themes)
     missing = tmp_path / "no-corpus-here"
-    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     feeds = sorted({r.feed_id for r in rows if r.has_kg and r.feed_id})
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     from_files = {

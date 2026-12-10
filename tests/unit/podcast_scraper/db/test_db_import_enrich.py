@@ -28,6 +28,7 @@ from podcast_scraper.db.importers.corpus_groupings import (
 )
 from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.schema import content_items, documents
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_import_corpus import _kg, _REGISTRY, _write, _write_kg
@@ -244,7 +245,7 @@ def test_the_cluster_intents_read_the_files_clusters_with_their_members_lists(
         ({"topic:ai": {"episode_ids": [_ITEM], "news_item_ids": ["news:2", "news:1"]}},)
     ]
     with _statements(conn) as seen:
-        storylines = intents.clusters_of_kind(conn, "storyline")
+        storylines = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
     assert len(seen) == 3  # the groups, their members, what their topics reach (plan row 30)
     [sl] = storylines
     assert {k: sl[k] for k in ("natural_id", "label", "member_count", "state", "aliases")} == {
@@ -268,20 +269,22 @@ def test_the_cluster_intents_read_the_files_clusters_with_their_members_lists(
         ("topic:ml", False, 2.0, [], []),
     ]
     assert all(isinstance(m["label"], str) and m["label"] for m in sl["members"])
-    [theme] = intents.clusters_of_kind(conn, "theme")
+    [theme] = intents.clusters_of_kind(conn, "theme", viewer=Viewer.ADMIN)
     assert (theme["natural_id"], theme["anchor"], theme["parent"]) == ("tc:ai", "topic:ai", None)
     assert theme["detail"] == {"news_members": []}
     assert [(m["topic_id"], m["episode_ids"]) for m in theme["members"]] == [
         ("topic:ai", [_ITEM]),
         ("topic:ml", [_ITEM]),
     ]
-    assert intents.clusters_of_kind(conn, "super_theme") == []
-    [stored_super] = intents._clusters(conn, "super_theme", None, shown=False)
+    assert intents.clusters_of_kind(conn, "super_theme", viewer=Viewer.ADMIN) == []
+    [stored_super] = intents._clusters(conn, "super_theme", None, shown=False, viewer=Viewer.ADMIN)
     assert stored_super["natural_id"] == "sth:tech"
     with _statements(conn) as seen:
-        by_topic = intents.clusters_of_topics(conn, "storyline", ["topic:ml", "topic:none"])
-        none = intents.clusters_of_topics(conn, "theme", ["topic:none"])
-        empty = intents.clusters_of_topics(conn, "theme", [])
+        by_topic = intents.clusters_of_topics(
+            conn, "storyline", ["topic:ml", "topic:none"], viewer=Viewer.ADMIN
+        )
+        none = intents.clusters_of_topics(conn, "theme", ["topic:none"], viewer=Viewer.ADMIN)
+        empty = intents.clusters_of_topics(conn, "theme", [], viewer=Viewer.ADMIN)
     assert len(seen) == 4  # three for the storyline found, one finding no theme, none for []
     assert [c["natural_id"] for c in by_topic] == ["thc:machines"]
     assert [m["topic_id"] for m in by_topic[0]["members"]] == ["topic:ai", "topic:ml"]
@@ -294,7 +297,7 @@ def test_the_cluster_intents_read_the_files_clusters_with_their_members_lists(
         ("tc:old-ai", "tc:ai", "successor"),
     ]
     with pytest.raises(ValueError):
-        intents.clusters_of_kind(conn, "insight")
+        intents.clusters_of_kind(conn, "insight", viewer=Viewer.ADMIN)
     conn.rollback()
 
 
@@ -305,8 +308,8 @@ def test_the_cluster_intents_read_only_the_published_build(
     _groupings(tmp_path)
     import_corpus(conn, tmp_path, registry=_REGISTRY)
     conn.execute(text("UPDATE corpus.cluster_builds SET state = 'retired'"))
-    assert intents.clusters_of_kind(conn, "storyline") == []
-    assert intents.clusters_of_topics(conn, "storyline", ["topic:ai"]) == []
+    assert intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN) == []
+    assert intents.clusters_of_topics(conn, "storyline", ["topic:ai"], viewer=Viewer.ADMIN) == []
     assert intents.cluster_id_history(conn) == []
     conn.rollback()
 
@@ -879,7 +882,10 @@ def test_groups_are_read_in_their_files_order_not_by_id(
     )
     import_corpus(conn, tmp_path, registry=_REGISTRY)
     # Memberless themes are not served (plan row 30 M4); the stored read keeps the file's order.
-    got = [c["natural_id"] for c in intents._clusters(conn, "theme", None, shown=False)]
+    got = [
+        c["natural_id"]
+        for c in intents._clusters(conn, "theme", None, shown=False, viewer=Viewer.ADMIN)
+    ]
     assert got == ["tc:zeta", "tc:alpha"]
     conn.rollback()
 
@@ -904,8 +910,8 @@ def test_a_clusters_members_are_served_in_the_files_order_not_by_id(
             cluster["members"] = list(reversed(cluster["members"]))
         path.write_text(json.dumps(doc), encoding="utf-8")
     import_corpus(conn, tmp_path, registry=_REGISTRY)
-    (theme,) = intents.clusters_of_kind(conn, "theme")
-    (storyline,) = intents.clusters_of_kind(conn, "storyline")
+    (theme,) = intents.clusters_of_kind(conn, "theme", viewer=Viewer.ADMIN)
+    (storyline,) = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
     assert [m["topic_id"] for m in theme["members"]] == ["topic:ml", "topic:ai"]
     assert [m["topic_id"] for m in storyline["members"]] == ["topic:ml", "topic:ai"]
     assert _rows(

@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.identity.display import plain_display
 from podcast_scraper.server import app_umbrellas, kg_index
 from podcast_scraper.server.schemas import AppEntity, AppTopic
@@ -29,7 +30,7 @@ def test_the_kg_index_lists_a_topic_and_an_org_once_under_their_canonical_ids(
     )
     monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {})
     monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
-    monkeypatch.setattr(kg_index, "cached_catalog", lambda _root: [])
+    monkeypatch.setattr(kg_index, "cached_catalog", lambda _root, **_k: [])
     both = [AppTopic(id="topic:ai", label="AI"), AppTopic(id="topic:ai-2", label="AI again")]
     only_alias = [AppTopic(id="topic:ai-2", label="AI again")]
     rows: list[Any] = [object(), object()]
@@ -43,7 +44,7 @@ def test_the_kg_index_lists_a_topic_and_an_org_once_under_their_canonical_ids(
             ]
         ),
     )
-    index = kg_index.build_kg_index(tmp_path)
+    index = kg_index.build_kg_index(tmp_path, viewer=Viewer.ADMIN)
     assert [t.id for t in index.episodes[0].topics] == ["topic:ai"]
     assert [t.id for t in index.episodes[1].topics] == ["topic:ai"]
     assert [o.id for o in index.episodes[0].orgs] == ["org:acme"]
@@ -105,7 +106,7 @@ def _index_of_two_episodes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> A
     )
     monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {})
     monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
-    monkeypatch.setattr(kg_index, "cached_catalog", lambda _root: [])
+    monkeypatch.setattr(kg_index, "cached_catalog", lambda _root, **_k: [])
     rows: list[Any] = [object(), object()]
     monkeypatch.setattr(
         kg_index,
@@ -122,7 +123,7 @@ def _index_of_two_episodes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> A
             ]
         ),
     )
-    return kg_index.build_kg_index(tmp_path)
+    return kg_index.build_kg_index(tmp_path, viewer=Viewer.ADMIN)
 
 
 def test_a_written_topic_or_org_id_finds_its_canonicals_episodes(
@@ -152,7 +153,7 @@ def test_the_rows_scan_of_a_topic_matches_a_written_id_and_its_canonical_alike(
     from podcast_scraper.server import relational_view
 
     index = _index_of_two_episodes(monkeypatch, tmp_path)
-    monkeypatch.setattr(relational_view, "get_kg_index", lambda _root: index)
+    monkeypatch.setattr(relational_view, "get_kg_index", lambda _root, **_k: index)
     row: Any = object()
     monkeypatch.setattr(
         relational_view,
@@ -178,11 +179,11 @@ def _rows_umbrella_fixture(monkeypatch: pytest.MonkeyPatch, conn: Any) -> set[in
     from tests.unit.podcast_scraper.db.test_db_corpus import _item, _source
     from tests.unit.podcast_scraper.db.test_db_intents import _typed
 
-    source = _source(conn)
+    source = _source(conn, audience="public")
     topic = _typed(conn, "topic:u", "topic", "U")
     alias = _typed(conn, "topic:u-alias", "topic", "U again", canonical_id=topic)
     for k in range(20):
-        item = _item(conn, source, str(k), served=1, has_kg=True)
+        item = _item(conn, source, str(k), served=1, has_kg=True, audience="public")
         if k < 18:
             conn.execute(
                 insert(item_nodes),

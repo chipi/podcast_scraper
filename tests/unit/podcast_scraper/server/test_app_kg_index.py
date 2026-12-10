@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.kg.v3_file import to_v3_file
 from podcast_scraper.server import kg_index
 
@@ -85,7 +86,7 @@ def _corpus(root: Path) -> None:
 def test_inverted_maps_and_label_refs(tmp_path: Path) -> None:
     _corpus(tmp_path)
     _stamp(tmp_path, 1_000_000.0)
-    idx = kg_index.get_kg_index(tmp_path)
+    idx = kg_index.get_kg_index(tmp_path, viewer=Viewer.ADMIN)
 
     # Jane is in both episodes; Bob in one; ai in both; ml in one.
     assert len(idx.person_episodes("person:jane")) == 2
@@ -105,20 +106,20 @@ def test_index_built_once_then_cached(tmp_path: Path, monkeypatch) -> None:
     calls = [0]
     real = kg_index.build_kg_index
 
-    def _counting(root: Path):
+    def _counting(root: Path, **kw):
         calls[0] += 1
-        return real(root)
+        return real(root, **kw)
 
     monkeypatch.setattr(kg_index, "build_kg_index", _counting)
     for _ in range(6):
-        kg_index.get_kg_index(tmp_path)
+        kg_index.get_kg_index(tmp_path, viewer=Viewer.ADMIN)
     assert calls[0] == 1, "the KG index was rebuilt on a cache hit (per-request KG parse is back)"
 
 
 def test_index_invalidates_on_ingest(tmp_path: Path) -> None:
     _corpus(tmp_path)
     _stamp(tmp_path, 1_000_000.0)
-    assert len(kg_index.get_kg_index(tmp_path).topic_episodes("topic:ml")) == 1
+    assert len(kg_index.get_kg_index(tmp_path, viewer=Viewer.ADMIN).topic_episodes("topic:ml")) == 1
 
     # A new episode about ml lands and the ingest stamp advances.
     _write_episode(
@@ -129,9 +130,9 @@ def test_index_invalidates_on_ingest(tmp_path: Path) -> None:
         topics=[("topic:ml", "Machine Learning")],
     )
     _stamp(tmp_path, 2_000_000.0)
-    assert len(kg_index.get_kg_index(tmp_path).topic_episodes("topic:ml")) == 1
+    assert len(kg_index.get_kg_index(tmp_path, viewer=Viewer.ADMIN).topic_episodes("topic:ml")) == 1
     assert perf_cache.wait_for_rebuilds()
-    idx = kg_index.get_kg_index(tmp_path)
+    idx = kg_index.get_kg_index(tmp_path, viewer=Viewer.ADMIN)
     assert len(idx.topic_episodes("topic:ml")) == 2, "a stale KG index hid the new episode"
     assert idx.person_ref_by_norm["carol"].id == "person:carol"
 
@@ -210,7 +211,7 @@ class TestSpellingVariantsCollapseInTheAppIndex:
     def test_without_a_ledger_the_two_spellings_stay_two(self, tmp_path: Path) -> None:
         # No ledger means no cross-episode joins, never the in-memory build.
         self._two_spellings(tmp_path)
-        index = kg_index.build_kg_index(tmp_path)
+        index = kg_index.build_kg_index(tmp_path, viewer=Viewer.ADMIN)
         assert len({pid for pid in index.person_to_eps if "jaffe" in pid}) == 2
 
     def test_two_different_people_are_still_two(self, tmp_path: Path) -> None:
@@ -230,6 +231,6 @@ class TestSpellingVariantsCollapseInTheAppIndex:
             show="show:a16z",
         )
         _stamp(tmp_path, 1000.0)
-        index = kg_index.build_kg_index(tmp_path)
+        index = kg_index.build_kg_index(tmp_path, viewer=Viewer.ADMIN)
         assert "person:albert-einstein" in index.person_to_eps
         assert "person:robert-jensen" in index.person_to_eps

@@ -417,7 +417,10 @@ async def run_cli(args: argparse.Namespace) -> int:
     # Discover episode bundles unless --corpus-only is set (corpus-scope
     # enrichers still need them as ``all_bundles``, but --corpus-only
     # callers may want to skip the walk if they've already scoped down).
-    episode_bundles = discover_episode_bundles(corpus_root)
+    from podcast_scraper.db.viewer import Viewer
+
+    # The run reads every served episode; a corpus enricher is handed only the public ones.
+    episode_bundles = discover_episode_bundles(corpus_root, viewer=Viewer.ADMIN)
     logger.info(
         "enrichment: discovered %d episode bundle(s) under %s",
         len(episode_bundles),

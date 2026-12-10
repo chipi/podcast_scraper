@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
@@ -201,7 +203,7 @@ def _named_only_in_news(root: Path, prefix: str) -> dict[str, int]:
     from podcast_scraper.server import news_access
     from podcast_scraper.server.kg_index import get_kg_index
 
-    index = get_kg_index(root)
+    index = get_kg_index(root, viewer=Viewer.ADMIN)
     in_episodes = set(index.person_to_eps) | set(index.topic_to_eps)
     out: dict[str, int] = {}
     for node_id, roles in news_access._node_index(root).items():

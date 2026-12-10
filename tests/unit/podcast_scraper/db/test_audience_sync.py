@@ -4,7 +4,7 @@ a source with no entry keeps what is stored; a dry run reports and writes nothin
 
 from __future__ import annotations
 
-from typing import Iterator
+from typing import Any, Iterator, Literal
 
 import pytest
 from sqlalchemy import create_engine, insert, select
@@ -101,7 +101,9 @@ def _state(conn: Connection, source_id: int) -> tuple[str, list[str]]:
     return source, list(items)
 
 
-def _entry(url: str, audience_: str | None = None, **kw: object) -> RssFeedEntry:
+def _entry(
+    url: str, audience_: Literal["public", "review"] | None = None, **kw: Any
+) -> RssFeedEntry:
     return RssFeedEntry(url=url, audience=audience_, **kw)
 
 

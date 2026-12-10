@@ -629,7 +629,10 @@ def _attribution_offenders(conn: Connection) -> list[str]:
     from sqlalchemy import and_, select
 
     from podcast_scraper.db.graph import first_speakers, insight_shown
+
+    # An operator check reads every served insight, a show in review included.
     from podcast_scraper.db.schema import insight_attribution, insights
+    from podcast_scraper.db.viewer import Viewer
 
     i, a, f = insights.alias("i"), insight_attribution.alias("a"), first_speakers()
     found = conn.execute(
@@ -639,7 +642,11 @@ def _attribution_offenders(conn: Connection) -> list[str]:
                 f, f.c.insight_id == i.c.insight_id
             )
         )
-        .where(and_(insight_shown(i), a.c.person_id.is_distinct_from(f.c.person_id)))
+        .where(
+            and_(
+                insight_shown(i, viewer=Viewer.ADMIN), a.c.person_id.is_distinct_from(f.c.person_id)
+            )
+        )
     ).scalars()
     return [str(n) for n in found]
 
@@ -650,7 +657,10 @@ def _canonical_member_offenders(conn: Connection) -> list[str]:
     from sqlalchemy import and_, not_, select
 
     from podcast_scraper.db.graph import insight_shown
+
+    # An operator check reads every served insight, a show in review included.
     from podcast_scraper.db.schema import canonical_insight_members, cluster_builds, insights
+    from podcast_scraper.db.viewer import Viewer
 
     i, m, b = insights.alias("i"), canonical_insight_members.alias("m"), cluster_builds.alias("b")
     found = conn.execute(
@@ -660,7 +670,7 @@ def _canonical_member_offenders(conn: Connection) -> list[str]:
                 i, i.c.insight_id == m.c.insight_id
             )
         )
-        .where(not_(insight_shown(i)))
+        .where(not_(insight_shown(i, viewer=Viewer.ADMIN)))
     ).scalars()
     return [str(n) for n in found]
 

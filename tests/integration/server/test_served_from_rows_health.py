@@ -14,6 +14,7 @@ from sqlalchemy import create_engine, delete, insert
 
 from podcast_scraper.db.schema import corpus_meta
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.app import create_app
 from tests._database import worker_database_url
@@ -62,7 +63,7 @@ def test_health_served_from_rows_reads_the_manifest_row_and_the_news_rows(
     )
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     files = _health(APP_VALIDATION_CORPUS)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with manifest_row(), corpus_rows_settled():
@@ -86,7 +87,7 @@ def test_health_with_no_path_and_no_corpus_dir_still_lists_the_news_rows(
     monkeypatch.setenv(
         "PODCAST_PUBLISHERS_FILE", str(APP_VALIDATION_CORPUS.parent / "publishers.fixture.yaml")
     )
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with manifest_row(), corpus_rows_settled():

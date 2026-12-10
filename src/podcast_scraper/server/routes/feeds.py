@@ -122,6 +122,27 @@ def get_feeds(
     )
 
 
+def _refuse_audience_changes(spec: Path, doc: FeedsSpecDocument) -> None:
+    """409 when the write changes a stated audience: publishing and unpublishing go through
+    ``PUT /api/feeds/audience``, which moves the rows and the caches with the file (RFC-138 §2).
+    A new entry, or one whose stored entry states none yet, may state its own."""
+    if not spec.is_file():
+        return
+    try:
+        stored = {e.url: e.audience for e in load_feeds_spec_file(str(spec)).feeds}
+    except (ValidationError, ValueError, OSError):
+        return
+    changed = sorted(
+        e.url for e in doc.feeds if stored.get(e.url) is not None and stored[e.url] != e.audience
+    )
+    if changed:
+        raise HTTPException(
+            status_code=409,
+            detail="A feed's audience changes through PUT /api/feeds/audience (it moves the rows "
+            "and the caches with the file); changed here: " + ", ".join(changed),
+        )
+
+
 @router.put("/feeds", response_model=FeedsListResponse)
 def put_feeds(
     request: Request,
@@ -146,6 +167,7 @@ def put_feeds(
     fp_ver = normpath_if_under_root(os.path.normpath(str(fp.resolve())), root_s)
     if not fp_ver:
         raise HTTPException(status_code=400, detail="Invalid feeds spec path.")
+    _refuse_audience_changes(Path(fp_ver), doc)
     text = dump_feeds_spec_yaml(doc)
     atomic_write_text(Path(fp_ver), text)
     return FeedsListResponse(

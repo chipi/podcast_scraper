@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.enrichment import cli
 from podcast_scraper.enrichment.executor import EnrichmentExecutor
 from podcast_scraper.enrichment.paths import discover_episode_bundles
@@ -92,7 +93,9 @@ def test_a_dry_run_after_a_run_finds_nothing_stale_and_then_exactly_the_touched_
     executor = _build_executor(tmp_path, enrichers=[note, corpus_x])
     before = [
         (c.enricher_id, c.stale, c.reasons)
-        for c in executor.staleness(episode_bundles=discover_episode_bundles(tmp_path))
+        for c in executor.staleness(
+            episode_bundles=discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
+        )
     ]
     assert before == [
         ("episode_note", 2, {"no_previous_output": 2}),
@@ -100,7 +103,7 @@ def test_a_dry_run_after_a_run_finds_nothing_stale_and_then_exactly_the_touched_
     ]
     asyncio.run(
         _build_executor(tmp_path, enrichers=[note, corpus_x]).run(
-            episode_bundles=discover_episode_bundles(tmp_path)
+            episode_bundles=discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
         )
     )
 
@@ -125,6 +128,8 @@ def test_a_dry_run_after_a_run_finds_nothing_stale_and_then_exactly_the_touched_
         "dry-run: corpus_x (corpus): not gated, a run redoes it whole",
         "dry-run: total stale=1",
     ]
-    [count, _corpus_count] = executor.staleness(episode_bundles=discover_episode_bundles(tmp_path))
+    [count, _corpus_count] = executor.staleness(
+        episode_bundles=discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
+    )
     assert count.stale_items == ["guid-1"]  # ep-1's bundle, by its episode id
     assert _state(tmp_path, url) == state

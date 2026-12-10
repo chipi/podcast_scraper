@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache, slugs
 
 pytestmark = [pytest.mark.unit]
@@ -51,9 +52,9 @@ def test_repeated_reads_read_the_rows_once(tmp_path: Path, monkeypatch) -> None:
     _write_episode(tmp_path, stem="0001", feed_id="f1", episode_id="e1")
     calls = _spy_read(monkeypatch)
 
-    first = catalog_cache.cached_catalog(tmp_path)
+    first = catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
     for _ in range(5):
-        catalog_cache.cached_catalog(tmp_path)
+        catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
 
     assert len(first) == 1
     assert calls[0] == 1, "the rows were read again on a cache hit"
@@ -71,7 +72,7 @@ def test_invalidates_when_the_rows_change(tmp_path: Path) -> None:
     from tests._database import worker_database_url
 
     _write_episode(tmp_path, stem="0001", feed_id="f1", episode_id="e1")
-    assert len(catalog_cache.cached_catalog(tmp_path)) == 1
+    assert len(catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)) == 1
     url = worker_database_url()
     assert url is not None
     writer = create_engine(url)
@@ -81,15 +82,17 @@ def test_invalidates_when_the_rows_change(tmp_path: Path) -> None:
     }
     try:
         with corpus_rows_settled():
-            assert len(catalog_cache.cached_catalog(tmp_path)) == 1
+            assert len(catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)) == 1
             with writer.begin() as conn:
                 source_id = ensure_source(conn, doc)
                 upsert_item(conn, doc, source_id, metadata_relpath="metadata/0002.metadata.json")
             # A request past the token's hold reads the moved token.
             catalog_cache._held_token._held = None
-            assert len(catalog_cache.cached_catalog(tmp_path)) == 1, "no stale read"
+            assert (
+                len(catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)) == 1
+            ), "no stale read"
             assert perf_cache.wait_for_rebuilds()
-            after = catalog_cache.cached_catalog(tmp_path)
+            after = catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
             assert len(after) == 2, "a stale catalog hid the new episode"
     finally:
         writer.dispose()
@@ -99,9 +102,9 @@ def test_returned_list_is_a_copy_callers_cannot_corrupt_the_cache(tmp_path: Path
     _write_episode(tmp_path, stem="0001", feed_id="f1", episode_id="e1")
     _write_episode(tmp_path, stem="0002", feed_id="f1", episode_id="e2")
 
-    first = catalog_cache.cached_catalog(tmp_path)
+    first = catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
     first.clear()  # a caller mutating its copy (e.g. /discover sorts in place)
-    second = catalog_cache.cached_catalog(tmp_path)
+    second = catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
     assert len(second) == 2, "mutating a returned list corrupted the shared cache entry"
 
 
@@ -109,27 +112,33 @@ def test_the_last_run_catalog_is_the_catalog_on_rows(tmp_path: Path, monkeypatch
     _write_episode(tmp_path, stem="0001", feed_id="f1", episode_id="e1")
     calls = _spy_read(monkeypatch)
 
-    assert catalog_cache.cached_catalog_last_run(tmp_path) == catalog_cache.cached_catalog(tmp_path)
+    assert catalog_cache.cached_catalog_last_run(
+        tmp_path, viewer=Viewer.ADMIN
+    ) == catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
     assert calls[0] == 1, "the last-run catalog read the rows a second time"
 
 
 def test_resolve_slug_is_correct_and_survives_invalidation(tmp_path: Path) -> None:
     _write_episode(tmp_path, stem="0001", feed_id="f1", episode_id="e1")
 
-    rows = catalog_cache.cached_catalog(tmp_path)
+    rows = catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
     slug = slugs.slug_for_row(rows[0])
-    resolved = slugs.resolve_slug(tmp_path, slug)
+    resolved = slugs.resolve_slug(tmp_path, slug, viewer=Viewer.ADMIN)
     assert resolved is not None and resolved.episode_id == "e1"
-    assert slugs.resolve_slug(tmp_path, "does-not-exist") is None
+    assert slugs.resolve_slug(tmp_path, "does-not-exist", viewer=Viewer.ADMIN) is None
 
     # After an ingest, a newly-added episode's slug resolves through the refreshed index.
     _write_episode(tmp_path, stem="0002", feed_id="f1", episode_id="e2")
-    catalog_cache.cached_catalog(tmp_path)
-    slugs.resolve_slug(tmp_path, slug)
+    catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
+    slugs.resolve_slug(tmp_path, slug, viewer=Viewer.ADMIN)
     assert perf_cache.wait_for_rebuilds()
-    new_row = next(r for r in catalog_cache.cached_catalog(tmp_path) if r.episode_id == "e2")
+    new_row = next(
+        r
+        for r in catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
+        if r.episode_id == "e2"
+    )
     new_slug = slugs.slug_for_row(new_row)
-    assert slugs.resolve_slug(tmp_path, new_slug) is not None
+    assert slugs.resolve_slug(tmp_path, new_slug, viewer=Viewer.ADMIN) is not None
 
 
 def test_after_the_harness_re_imports_a_slug_resolves_to_the_new_rows(tmp_path: Path) -> None:
@@ -142,12 +151,12 @@ def test_after_the_harness_re_imports_a_slug_resolves_to_the_new_rows(tmp_path: 
     from podcast_scraper.db.schema import content_items
 
     _write_episode(tmp_path, stem="0001", feed_id="f1", episode_id="e1")
-    slug = slugs.slug_for_row(catalog_cache.cached_catalog(tmp_path)[0])
-    before = slugs.resolve_slug(tmp_path, slug)
+    slug = slugs.slug_for_row(catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)[0])
+    before = slugs.resolve_slug(tmp_path, slug, viewer=Viewer.ADMIN)
     assert before is not None and before.item_id is not None
 
     _write_episode(tmp_path, stem="0002", feed_id="f1", episode_id="e2")
-    after = slugs.resolve_slug(tmp_path, slug)
+    after = slugs.resolve_slug(tmp_path, slug, viewer=Viewer.ADMIN)
 
     with read_connection(corpus_ro_engine()) as conn:
         live = set(conn.execute(select(content_items.c.item_id)).scalars())
@@ -223,7 +232,7 @@ def test_a_settled_block_reads_the_token_once_and_serves_the_cached_catalog(
     from tests._corpus_rows import corpus_rows_settled
 
     _write_episode(tmp_path, stem="0001", feed_id="f1", episode_id="e1")
-    assert len(catalog_cache.cached_catalog(tmp_path)) == 1
+    assert len(catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)) == 1
     reads = [0]
     real = catalog_cache._read_token
 
@@ -234,7 +243,7 @@ def test_a_settled_block_reads_the_token_once_and_serves_the_cached_catalog(
     monkeypatch.setattr(catalog_cache, "_read_token", _counting)
     with corpus_rows_settled():
         for _ in range(3):
-            assert len(catalog_cache.cached_catalog(tmp_path)) == 1
+            assert len(catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)) == 1
     assert reads[0] == 1, "a settled block read the token more than once"
 
 
@@ -268,7 +277,7 @@ def test_two_threads_reading_two_corpora_import_one_at_a_time(tmp_path: Path, mo
     def _read(root: Path) -> None:
         start.wait()
         try:
-            catalog_cache.cached_catalog(root)
+            catalog_cache.cached_catalog(root, viewer=Viewer.ADMIN)
         except BaseException as exc:  # noqa: BLE001 - reported below
             failed.append(exc)
 

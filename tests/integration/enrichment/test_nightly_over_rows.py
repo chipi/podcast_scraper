@@ -24,6 +24,7 @@ import pytest
 from sqlalchemy import select, update
 
 from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.enrichment.enrichers import _loaders as L, register_deterministic_enrichers
 from podcast_scraper.enrichment.executor import EnrichmentExecutor, ExecutorOptions
 from podcast_scraper.enrichment.paths import discover_episode_bundles
@@ -93,7 +94,7 @@ def _run(root: Path, *, force: bool) -> tuple[Dict[str, Any], list[str]]:
     executor = EnrichmentExecutor(
         corpus_root=root, registry=registry, enricher_set=EnricherSet(enabled_enrichers=ids)
     )
-    bundles = discover_episode_bundles(root)
+    bundles = discover_episode_bundles(root, viewer=Viewer.ADMIN)
     result = asyncio.run(
         executor.run(episode_bundles=bundles, options=ExecutorOptions(force=force))
     )
@@ -169,10 +170,10 @@ def test_the_nightly_over_rows_publishes_the_outputs_the_files_run_writes(
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     files = tmp_path / "files"
     shutil.copytree(APP_VALIDATION_CORPUS, files)
-    episodes = len(discover_episode_bundles(files))
+    episodes = len(discover_episode_bundles(files, viewer=Viewer.ADMIN))
     by_path, ids = _run(files, force=True)
     want = _keyed(by_path, ids)
-    catalog_cache.cached_catalog(files)
+    catalog_cache.cached_catalog(files, viewer=Viewer.ADMIN)
 
     served = _served(tmp_path)
     _over_rows(monkeypatch)
@@ -218,7 +219,7 @@ def test_after_the_seed_the_first_nightly_over_rows_re_runs_only_a_changed_episo
 
     monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     served = _served(tmp_path)
     _over_rows(monkeypatch)
     b, c = enrichment_builds.c, content_items.c
@@ -275,7 +276,10 @@ def _run_one(root: Path, enricher: Any) -> None:
         enricher_set=EnricherSet(enabled_enrichers=[enricher.manifest.id]),
     )
     result = asyncio.run(
-        executor.run(episode_bundles=discover_episode_bundles(root), options=ExecutorOptions())
+        executor.run(
+            episode_bundles=discover_episode_bundles(root, viewer=Viewer.ADMIN),
+            options=ExecutorOptions(),
+        )
     )
     assert result.status == "ok", result.run_summary
 
@@ -350,7 +354,7 @@ def test_an_entity_enrichers_full_pass_over_rows_keeps_its_published_rows(
 
     monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     served = _served(tmp_path)
     _over_rows(monkeypatch)
     with corpus_rows_settled():
@@ -376,13 +380,13 @@ def test_after_the_seed_an_entity_enrichers_first_nightly_over_rows_is_a_delta(
 
     monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     served = _served(tmp_path)
     _over_rows(monkeypatch)
     with corpus_rows_settled():
         with rw_engine().begin() as conn:
             seeded = seed_enrichment_inputs(conn)
-        bundles = discover_episode_bundles(served)
+        bundles = discover_episode_bundles(served, viewer=Viewer.ADMIN)
         assert seeded.cursors.get("person_web") == len(bundles) > 0
         before = _published_persons()
         enricher = _EntityLike(_person_web_version())
@@ -440,7 +444,7 @@ def test_a_phase_of_more_publishes_than_pipeline_connections_lands_with_no_wait_
     )
     from tests._corpus_rows import corpus_rows_settled
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     served = _served(tmp_path)
     _over_rows(monkeypatch)
     for name, value in (
@@ -501,7 +505,8 @@ def test_a_phase_of_more_publishes_than_pipeline_connections_lands_with_no_wait_
     with corpus_rows_settled():
         result = asyncio.run(
             executor.run(
-                episode_bundles=discover_episode_bundles(served), options=ExecutorOptions()
+                episode_bundles=discover_episode_bundles(served, viewer=Viewer.ADMIN),
+                options=ExecutorOptions(),
             )
         )
         got = _built(ids)

@@ -34,9 +34,9 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.cluster_seeds import _PENDING
 from podcast_scraper.db.graph import (
-    _insight_ok,
     _served,
     _shown_label_of,
+    insight_shown,
     quote_current,
     raw_speaker_label,
 )
@@ -50,6 +50,7 @@ from podcast_scraper.db.schema import (
     insight_support,
     insights,
 )
+from podcast_scraper.db.viewer import Viewer
 
 #: The largest ``limit`` the explore reads take: the ``/explore`` route's range.
 EXPLORE_MAX_LIMIT = 500
@@ -74,8 +75,8 @@ def _filter_key(value: Optional[str]) -> Optional[str]:
     return key or None
 
 
-def _gi_item(c: Any, content_types: Collection[str]) -> Any:
-    return and_(_served(c), c.c.has_gi, c.c.content_type.in_(sorted(content_types)))
+def _gi_item(c: Any, content_types: Collection[str], *, viewer: Viewer) -> Any:
+    return and_(_served(c, viewer), c.c.has_gi, c.c.content_type.in_(sorted(content_types)))
 
 
 def _gi_path_parts(c: Any) -> Any:
@@ -94,7 +95,9 @@ def _raw_label_person_id(natural_id: Any) -> Any:
     )
 
 
-def _spoken_by(i: Any, key: Optional[str], speaker_ids: Optional[Sequence[str]]) -> Optional[Any]:
+def _spoken_by(
+    i: Any, key: Optional[str], speaker_ids: Optional[Sequence[str]], *, viewer: Viewer
+) -> Optional[Any]:
     """Whether a shown quote of insight ``i`` names a matching speaker, as explore reads one: its
     canonical's written id unless that id is a raw voice's, its shown name unless blank or a raw
     label. ``key`` is a substring of either; ``speaker_ids`` are exact ids. None when neither."""
@@ -130,7 +133,7 @@ def _spoken_by(i: Any, key: Optional[str], speaker_ids: Optional[Sequence[str]])
     spoken = (
         select(sup.c.insight_id)
         .join(ev, ev.c.evidence_id == sup.c.evidence_id)
-        .where(ev.c.speaker_id.in_(speakers), quote_current(ev))
+        .where(ev.c.speaker_id.in_(speakers), quote_current(ev, viewer=viewer))
         .cte("spoken")
         .prefix_with("MATERIALIZED")
     )
@@ -167,9 +170,10 @@ def explore_insight_keys(
     min_confidence: Optional[float] = None,
     order: str = "confidence",
     limit: int = 50,
+    viewer: Viewer,
 ) -> list[dict[str, Any]]:
     """``{"item_id", "insight"}`` (the insight's natural id) of the shown insights
-    (``graph._insight_ok``) of the served items with GI (:data:`GI_CONTENT_TYPES`) that explore
+    (``graph.insight_shown``) of the served items with GI (:data:`GI_CONTENT_TYPES`) that explore
     finds, best first, at most ``limit`` (1..:data:`EXPLORE_MAX_LIMIT`).
 
     - ``topic_substring``: in an ABOUT topic's written label or in the insight's text.
@@ -195,15 +199,15 @@ def explore_insight_keys(
             c.c.published_at,
             func.dense_rank().over(order_by=_gi_path_parts(c)).label("scan_pos"),
         )
-        .where(_gi_item(c, GI_CONTENT_TYPES))
+        .where(_gi_item(c, GI_CONTENT_TYPES, viewer=viewer))
         .cte("gi_items")
     )
     confidence = case((i.c.grounded.is_(True), i.c.grounding_confidence))
-    where = [_insight_ok(i)]
+    where = [insight_shown(i, viewer=viewer)]
     topic_key = _filter_key(topic_substring)
     if topic_key is not None:
         where.append(_on_topic(i, topic_key))
-    speakers = _spoken_by(i, _filter_key(speaker_substring), speaker_ids)
+    speakers = _spoken_by(i, _filter_key(speaker_substring), speaker_ids, viewer=viewer)
     if speakers is not None:
         where.append(speakers)
     if min_confidence is not None and min_confidence > 0:
@@ -220,13 +224,13 @@ def explore_insight_keys(
 
 
 def topic_insight_leaderboard(
-    conn: Connection, content_types: Collection[str], limit: int = 20
+    conn: Connection, content_types: Collection[str], limit: int = 20, *, viewer: Viewer
 ) -> dict[str, Any]:
     """Explore's UC4 leaderboard over the served items with GI of ``content_types``: ``topics``,
     the first ``limit`` (1..:data:`EXPLORE_MAX_LIMIT`) labels as ``{"label", "insight_count",
     "item_count"}``, by insight count descending, then ``lower(label)``, then label; and
     ``topic_count`` (every label, before the limit), ``insight_count`` (the shown insights,
-    ``graph._insight_ok``, each once) and ``item_count`` (the items, with a shown insight or not).
+    ``graph.insight_shown``, each once) and ``item_count`` (the items, with a shown insight or not).
 
     A label is an ABOUT topic's written label, not blank; an insight ABOUT no topic counts under
     :data:`UNTAGGED`. An insight counts once per label. One statement, none for no types."""
@@ -235,10 +239,10 @@ def topic_insight_leaderboard(
         return {"topics": [], "topic_count": 0, "insight_count": 0, "item_count": 0}
     c, i = content_items.alias("c"), insights.alias("i")
     m, w = insight_mentions.alias("m"), entities.alias("w")
-    items = select(c.c.item_id).where(_gi_item(c, content_types)).cte("gi_items")
+    items = select(c.c.item_id).where(_gi_item(c, content_types, viewer=viewer)).cte("gi_items")
     shown = (
         select(i.c.insight_id, i.c.item_id)
-        .where(i.c.item_id.in_(select(items.c.item_id)), _insight_ok(i))
+        .where(i.c.item_id.in_(select(items.c.item_id)), insight_shown(i, viewer=viewer))
         .cte("shown")
     )
     topic = and_(m.c.kind == "ABOUT", w.c.type == "topic", w.c.label != "")
@@ -316,13 +320,13 @@ def topic_insight_leaderboard(
     }
 
 
-def served_gi_count(conn: Connection, content_types: Collection[str]) -> int:
+def served_gi_count(conn: Connection, content_types: Collection[str], *, viewer: Viewer) -> int:
     """How many served items of ``content_types`` have GI: explore's ``episodes_searched`` and the
     UC4 question gate (``> 0``). One statement, none for no types."""
     if not content_types:
         return 0
     c = content_items.alias("c")
-    statement = select(func.count()).select_from(c).where(_gi_item(c, content_types))
+    statement = select(func.count()).select_from(c).where(_gi_item(c, content_types, viewer=viewer))
     return int(conn.execute(statement).scalar_one())
 
 

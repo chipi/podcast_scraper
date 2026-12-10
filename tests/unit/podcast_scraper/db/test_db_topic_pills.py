@@ -20,6 +20,7 @@ from podcast_scraper.db.schema import (
     item_entities,
     item_nodes,
 )
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _item,
     _source,
@@ -219,7 +220,7 @@ def test_the_library_filter_is_the_served_items_whose_pills_have_a_cluster(
     a retired build's; ``hidden`` is not served."""
     world = _world(conn)
     with _statements(conn) as seen:
-        got = intents.items_with_cluster_topic(conn)
+        got = intents.items_with_cluster_topic(conn, viewer=Viewer.ADMIN)
     assert len(seen) == 1
     assert got == {world["one"]}
     pills = intents.item_topic_pills(conn, [world["one"], world["other"]], cap=1)

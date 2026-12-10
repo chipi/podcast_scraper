@@ -25,6 +25,7 @@ from podcast_scraper.db.schema import (
     search_chunks,
     segments,
 )
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _build,
     _document,
@@ -81,7 +82,7 @@ def test_an_empty_key_list_runs_nothing_and_too_many_keys_are_refused(
     with pytest.raises(ValueError, match="more than 500"):
         intents.items_by_slugs(conn, [f"s{i}" for i in range(501)])
     with pytest.raises(ValueError, match="between 1 and 200"):
-        intents.newest_items(conn, limit=201)
+        intents.newest_items(conn, limit=201, viewer=Viewer.ADMIN)
 
 
 def test_articles_carry_their_source_title_and_url_in_one_statement(
@@ -129,7 +130,9 @@ def test_newest_items_pages_dated_then_undated_without_repeats(
     after = None
     while True:
         with _statements(conn) as seen:
-            page = intents.newest_items(conn, source_ids=[source], after=after, limit=2)
+            page = intents.newest_items(
+                conn, source_ids=[source], after=after, limit=2, viewer=Viewer.ADMIN
+            )
         assert len(seen) == 1
         order += [r["item_id"] for r in page]
         if len(page) < 2:
@@ -143,7 +146,7 @@ def test_newest_items_of_a_content_type(conn: Connection) -> None:  # noqa: F811
     source = _source(conn)
     podcast = _item(conn, source, "p", served=1, published_at=T0)
     _item(conn, source, "n", served=1, published_at=T0, content_type="news_article")
-    found = intents.newest_items(conn, content_type="podcast_episode")
+    found = intents.newest_items(conn, content_type="podcast_episode", viewer=Viewer.ADMIN)
     assert [r["item_id"] for r in found] == [podcast]
     conn.rollback()
 
@@ -163,13 +166,13 @@ def test_catalog_items_are_the_served_items_of_the_types_asked_in_one_statement(
     _item(conn, source, "2", served=0)
     _item(conn, source, "3", served=1, content_type="news_article")
     with _statements(conn) as seen:
-        found = intents.catalog_items(conn, {"podcast_episode"})
+        found = intents.catalog_items(conn, {"podcast_episode"}, viewer=Viewer.ADMIN)
     assert len(seen) == 1
     assert [r["item_id"] for r in found] == [served]
     row = found[0]
     assert row["raw_feed_id"] == "feed-a" and row["source_attrs"] == {"title": "A show"}
     assert row["type_attrs"]["metadata_relative_path"].endswith("x.metadata.json")
-    assert intents.catalog_items(conn, set()) == []
+    assert intents.catalog_items(conn, set(), viewer=Viewer.ADMIN) == []
     conn.rollback()
 
 
@@ -181,18 +184,18 @@ def test_catalog_items_of_are_the_catalogs_rows_of_those_ids_in_one_statement(
     unserved = _item(conn, source, "2", served=0)
     news = _item(conn, source, "3", served=1, content_type="news_article")
     _item(conn, source, "4", served=1)
-    whole = intents.catalog_items(conn, {"podcast_episode", "news_article"})
+    whole = intents.catalog_items(conn, {"podcast_episode", "news_article"}, viewer=Viewer.ADMIN)
     asked = [news, unserved, 999_999, episode, news]
 
     with _statements(conn) as seen:
-        found = intents.catalog_items_of(conn, asked)
+        found = intents.catalog_items_of(conn, asked, viewer=Viewer.ADMIN)
     assert len(seen) == 1
     assert found == sorted(
         (r for r in whole if r["item_id"] in set(asked)), key=lambda r: r["item_id"]
     )
     assert [r["item_id"] for r in found] == [episode, news]
     with _statements(conn) as seen:
-        assert intents.catalog_items_of(conn, []) == []
+        assert intents.catalog_items_of(conn, [], viewer=Viewer.ADMIN) == []
     assert seen == []
     conn.rollback()
 
@@ -561,7 +564,7 @@ def test_kg_item_nodes_are_each_served_kg_items_nodes_as_its_file_holds_them(
         ],
     )
     with _statements(conn) as seen:
-        got = intents.kg_item_nodes(conn, ["podcast_episode"])
+        got = intents.kg_item_nodes(conn, ["podcast_episode"], viewer=Viewer.ADMIN)
     assert len(seen) == 1
     # What no row holds is stored as the file had it (the item's own spelling "A.I.", "Acme
     # Inc."); the slug, a person's name and role come from the written id, the entity and
@@ -582,8 +585,8 @@ def test_kg_item_nodes_are_each_served_kg_items_nodes_as_its_file_holds_them(
             {"id": "org:paper", "type": "Organization", "properties": {"name": "The Paper"}},
         ]
     }
-    assert set(intents.kg_item_nodes(conn, ["news_article"])) == {news}
-    assert intents.kg_item_nodes(conn, []) == {}
+    assert set(intents.kg_item_nodes(conn, ["news_article"], viewer=Viewer.ADMIN)) == {news}
+    assert intents.kg_item_nodes(conn, [], viewer=Viewer.ADMIN) == {}
     conn.rollback()
 
 
@@ -627,17 +630,28 @@ def test_entity_items_reach_every_member_of_the_canonical_once_newest_first(
     _carry(conn, undated, kg, "mentions", None)
     _carry(conn, hidden, kg, "mentions", T0)
     with _statements(conn) as seen:
-        first = intents.entity_items(conn, "topic:improvement-recursive-self", limit=2)
+        first = intents.entity_items(
+            conn, "topic:improvement-recursive-self", limit=2, viewer=Viewer.ADMIN
+        )
     assert len(seen) == 1
     assert [r["item_id"] for r in first] == [items[2], items[1]]
     rest = intents.entity_items(
-        conn, "topic:recursive-self-improvement", after=intents.cursor_of(first[-1]), limit=10
+        conn,
+        "topic:recursive-self-improvement",
+        after=intents.cursor_of(first[-1]),
+        limit=10,
+        viewer=Viewer.ADMIN,
     )
     assert [r["item_id"] for r in rest] == [items[0], undated]
-    assert intents.entity_items(conn, "topic:missing") == []
-    assert intents.entity_items(conn, "topic:other", content_types={"news_article"}) == []
+    assert intents.entity_items(conn, "topic:missing", viewer=Viewer.ADMIN) == []
+    assert (
+        intents.entity_items(
+            conn, "topic:other", content_types={"news_article"}, viewer=Viewer.ADMIN
+        )
+        == []
+    )
     with pytest.raises(ValueError, match="between 1 and 200"):
-        intents.entity_items(conn, "topic:other", limit=0)
+        intents.entity_items(conn, "topic:other", limit=0, viewer=Viewer.ADMIN)
     conn.rollback()
 
 
@@ -707,7 +721,7 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
     _quote(conn, item, newer, "h1", hidden, 1)
     _quote(conn, item, doc, "o1", old, 1)
     with _statements(conn) as seen:
-        got = intents.item_insights(conn, [item])
+        got = intents.item_insights(conn, [item], viewer=Viewer.ADMIN)
     assert len(seen) == 1
     assert [(r["insight_id"], r["natural_id"]) for r in got] == [
         (first, "insight:a"),
@@ -720,7 +734,7 @@ def test_item_insights_carry_their_quotes_and_speakers_by_rank_in_one_statement(
     assert got[0]["quotes"][0]["start_ms"] == 1000 and got[0]["salience"] == pytest.approx(0.9)
     assert [q["natural_id"] for q in got[1]["quotes"]] == ["quote:b1"]
     assert got[0]["position_hint"] == 0.3 and got[1]["position_hint"] is None
-    assert intents.item_insights(conn, []) == []
+    assert intents.item_insights(conn, [], viewer=Viewer.ADMIN) == []
     conn.rollback()
 
 
@@ -759,7 +773,7 @@ def test_quote_speakers_and_mentions_show_the_published_decided_display_name(
             for e, kind in ((topic, "ABOUT"), (alias, "MENTIONS_PERSON"))
         ],
     )
-    (got,) = intents.item_insights(conn, [item])
+    (got,) = intents.item_insights(conn, [item], viewer=Viewer.ADMIN)
     assert [q["speaker"] for q in got["quotes"]] == ["Tom Holland", "Chip", "Ann"]
     assert [(m["natural_id"], m["shown_label"]) for m in got["mentions"]] == [
         ("topic:rome", "Rome"),
@@ -793,7 +807,7 @@ def test_item_insights_carry_the_gi_views_remaining_fields(
     _quote(conn, item, newer, "q3", told, 3, translated_from="fr")
     _quote(conn, item, newer, "q4", plain, 1)
     with _statements(conn) as seen:
-        got = {r["insight_id"]: r for r in intents.item_insights(conn, [item])}
+        got = {r["insight_id"]: r for r in intents.item_insights(conn, [item], viewer=Viewer.ADMIN)}
     assert len(seen) == 1
     a, b = got[told], got[plain]
     assert a["confidence"] == pytest.approx(0.75) and a["speaker_voice_type"] == "person"
@@ -827,10 +841,13 @@ def test_person_items_reach_every_member_once_of_the_roles_asked(
         ],
     )
     with _statements(conn) as seen:
-        got = intents.person_items(conn, "person:ada-lovelace")
+        got = intents.person_items(conn, "person:ada-lovelace", viewer=Viewer.ADMIN)
     assert len(seen) == 1
     assert [r["item_id"] for r in got] == [new, old]
-    assert [r["item_id"] for r in intents.person_items(conn, "person:ada", roles={"host"})] == [old]
+    assert [
+        r["item_id"]
+        for r in intents.person_items(conn, "person:ada", roles={"host"}, viewer=Viewer.ADMIN)
+    ] == [old]
     conn.rollback()
 
 
@@ -855,7 +872,7 @@ def test_item_insights_apply_commons_read_time_attribution_rule(
     _quote(conn, item, doc, "x1", unsurfaceable, 1, speaker_id=named)
     unnamed = _insight(conn, item, doc, "unnamed", 4)
     _quote(conn, item, doc, "n1", unnamed, 1)
-    got = {r["natural_id"]: r for r in intents.item_insights(conn, [item])}
+    got = {r["natural_id"]: r for r in intents.item_insights(conn, [item], viewer=Viewer.ADMIN)}
     assert got["insight:raw"]["attributed"] is False
     assert got["insight:raw"]["quotes"][0]["speaker"] is None
     assert "written_label" not in got["insight:raw"]["quotes"][0]
@@ -889,22 +906,22 @@ def test_an_insight_is_shown_only_grounded_with_a_quote_and_a_quote_only_with_a_
     _quote(conn, item, newer, "u1", ungrounded, 2, speaker_id=ada)
     _quote(conn, item, newer, "n1", unknown, 1, speaker_id=ada)
     _quote(conn, item, doc, "old", stale_only, 1, speaker_id=ada)
-    got = intents.item_insights(conn, [item])
+    got = intents.item_insights(conn, [item], viewer=Viewer.ADMIN)
     assert [r["natural_id"] for r in got] == ["insight:shown"]
     assert [q["natural_id"] for q in got[0]["quotes"]] == ["quote:s1", "quote:both"]
     assert quoteless not in {r["insight_id"] for r in got}
-    brief = intents.person_brief(conn, "person:ada")
+    brief = intents.person_brief(conn, "person:ada", viewer=Viewer.ADMIN)
     assert [r["natural_id"] for r in brief["insights"]] == ["insight:shown"]
     assert [q["natural_id"] for q in brief["quotes"]] == ["quote:s1", "quote:both"]
     asked = ["quote:s1", "quote:both", "quote:u1", "quote:n1", "quote:old", "quote:missing"]
     with _statements(conn) as seen:
-        hits = intents.quotes_by_natural_ids(conn, asked)
+        hits = intents.quotes_by_natural_ids(conn, asked, viewer=Viewer.ADMIN)
     assert len(seen) == 1
     assert [(q["natural_id"], q["item_natural_id"], q["speaker"]) for q in hits] == [
         ("quote:both", "item:1", "Ada"),
         ("quote:s1", "item:1", "Ada"),
     ]
-    assert intents.quotes_by_natural_ids(conn, []) == []
+    assert intents.quotes_by_natural_ids(conn, [], viewer=Viewer.ADMIN) == []
     conn.rollback()
 
 
@@ -947,7 +964,9 @@ def test_the_enrichers_gi_from_rows_carries_every_current_insight_grounded_or_no
         ("Insight ungrounded", False, 1),
         ("Insight quoteless", True, 0),
     ]
-    assert _gi_insights(gi_from_rows(conn, item) or {}) == [("Insight grounded", True, 1)]
+    assert _gi_insights(gi_from_rows(conn, item, viewer=Viewer.ADMIN) or {}) == [
+        ("Insight grounded", True, 1)
+    ]
     conn.rollback()
 
 
@@ -1042,13 +1061,13 @@ def test_a_feeds_speaker_diagnostics_are_its_served_items_bodies_by_raw_feed_id(
         )
     )
     with _statements(conn) as seen:
-        rows = intents.feed_speaker_diagnostics(conn, "sha256:feed")
+        rows = intents.feed_speaker_diagnostics(conn, "sha256:feed", viewer=Viewer.ADMIN)
     assert len(seen) == 1
     assert rows == [
         {"natural_id": "item:1", "body": {"voices": ["1"]}},
         {"natural_id": "item:2", "body": {"voices": ["2"]}},
     ]
-    assert intents.feed_speaker_diagnostics(conn, "sha256:none") == []
+    assert intents.feed_speaker_diagnostics(conn, "sha256:none", viewer=Viewer.ADMIN) == []
     conn.rollback()
 
 
@@ -1081,7 +1100,7 @@ def test_a_feeds_speaker_diagnostics_stamp_moves_with_each_served_sidecar_and_re
 
     def stamp() -> str:
         with _statements(conn) as seen:
-            found = intents.feed_speaker_diagnostics_stamp(conn, "sha256:feed")
+            found = intents.feed_speaker_diagnostics_stamp(conn, "sha256:feed", viewer=Viewer.ADMIN)
         assert len(seen) == 1 and "body" not in seen[0]
         return found
 
@@ -1106,7 +1125,7 @@ def test_a_feeds_speaker_diagnostics_stamp_moves_with_each_served_sidecar_and_re
     assert added not in (first, rewritten)
     conn.execute(item_sidecars.delete().where(item_sidecars.c.item_id == three))
     assert stamp() == rewritten
-    assert intents.feed_speaker_diagnostics_stamp(conn, "sha256:none") == ""
+    assert intents.feed_speaker_diagnostics_stamp(conn, "sha256:none", viewer=Viewer.ADMIN) == ""
     conn.rollback()
 
 
@@ -1120,10 +1139,10 @@ def test_a_feeds_served_episode_ids_are_its_served_items_natural_ids(
     _item(conn, feed, "2"), _item(conn, feed, "1"), _item(conn, feed, "3", served=0)
     _item(conn, other, "5")
     with _statements(conn) as seen:
-        ids = intents.feed_served_episode_ids(conn, "sha256:feed")
+        ids = intents.feed_served_episode_ids(conn, "sha256:feed", viewer=Viewer.ADMIN)
     assert len(seen) == 1
     assert ids == ["item:1", "item:2"]
-    assert intents.feed_served_episode_ids(conn, "sha256:none") == []
+    assert intents.feed_served_episode_ids(conn, "sha256:none", viewer=Viewer.ADMIN) == []
     conn.rollback()
 
 
@@ -1406,7 +1425,7 @@ def test_a_transcript_chunk_lifts_to_the_shown_insight_whose_quote_overlaps_it_m
         conn.execute(insert(insight_support).values(insight_id=insight, evidence_id=quote, ord=0))
     with _statements(conn) as seen:
         lifts = intents.transcript_lifts(
-            conn, ["chunk:a", "chunk:b", "chunk:c", "chunk:d", "chunk:none"]
+            conn, ["chunk:a", "chunk:b", "chunk:c", "chunk:d", "chunk:none"], viewer=Viewer.ADMIN
         )
     assert len(seen) == 1
     assert lifts["chunk:a"] == {
@@ -1429,7 +1448,7 @@ def test_a_transcript_chunk_lifts_to_the_shown_insight_whose_quote_overlaps_it_m
         "chunk:d": "insight:b",
     }
     assert "speaker" not in lifts["chunk:b"] and "topic" not in lifts["chunk:b"]
-    assert intents.transcript_lifts(conn, []) == {}
+    assert intents.transcript_lifts(conn, [], viewer=Viewer.ADMIN) == {}
     conn.rollback()
 
 
@@ -1441,7 +1460,7 @@ def test_the_index_source_state_is_the_newest_served_podcast_write_and_the_run_s
     in one statement."""
     from podcast_scraper.db.schema import corpus_meta
 
-    empty = intents.index_source_state(conn)
+    empty = intents.index_source_state(conn, viewer=Viewer.ADMIN)
     assert (empty["newest"], empty["has_items"], empty["batch_ok"]) == (None, False, None)
     source = _source(conn)
     _item(conn, source, "1", served=1, updated_at=T0)
@@ -1457,7 +1476,7 @@ def test_the_index_source_state_is_the_newest_served_podcast_write_and_the_run_s
     )
     conn.execute(insert(corpus_meta).values(key="corpus_run_summary", value={"overall_ok": False}))
     with _statements(conn) as seen:
-        state = intents.index_source_state(conn)
+        state = intents.index_source_state(conn, viewer=Viewer.ADMIN)
     assert len(seen) == 1
     assert (state["newest"], state["has_items"], state["batch_ok"]) == (T0, True, False)
     conn.rollback()

@@ -19,6 +19,7 @@ from sqlalchemy.engine import Engine
 
 from podcast_scraper import perf_cache, read_hooks
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import relational_queries as rq, scoped_graph
 from podcast_scraper.search.corpus_graph import CorpusGraph
 from podcast_scraper.server import catalog_cache
@@ -39,10 +40,10 @@ def _served_gi(corpus_dir: Path, *, validate: bool) -> Iterator[Tuple[str, Dict[
     with read_connection(corpus_ro_engine()) as conn:
         ids = sorted(
             i["item_id"]
-            for i in intents.catalog_items(conn, intents.GI_CONTENT_TYPES)
+            for i in intents.catalog_items(conn, intents.GI_CONTENT_TYPES, viewer=Viewer.ADMIN)
             if i["has_gi"]
         )
-        docs = gi_artifacts_from_rows(conn, ids)
+        docs = gi_artifacts_from_rows(conn, ids, viewer=Viewer.ADMIN)
     for item_id in ids:
         if item_id in docs:
             yield "gi", docs[item_id]
@@ -58,7 +59,7 @@ def rows(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
             "_owner",
             lambda name: _served_gi if name == "graph_artifacts" else owner(name),
         )
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     for namespace in (scoped_graph._FACTS_NS, scoped_graph._INPUTS_NS):
         perf_cache.clear(namespace)
     yield APP_VALIDATION_CORPUS
@@ -108,7 +109,11 @@ def test_the_cap_keeps_the_newest_items_and_says_more_exist(rows: Path) -> None:
     def scope(topic: str, limit: int) -> Tuple[List[int], bool]:
         with read_connection(corpus_ro_engine()) as conn:
             return intents.scope_items(
-                conn, entity_ids=[topic], content_types=intents.GI_CONTENT_TYPES, limit=limit
+                conn,
+                entity_ids=[topic],
+                content_types=intents.GI_CONTENT_TYPES,
+                limit=limit,
+                viewer=Viewer.ADMIN,
             )
 
     scopes = {t: scope(t, 10_000)[0] for t in _subjects(_whole(rows), "topic")}

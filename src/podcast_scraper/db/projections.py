@@ -12,6 +12,11 @@ and insights that ``graph.insight_shown`` serves: visible, not routed ``drop``, 
 current supporting quote, current and on a shown item. Entities count under
 their canonical id, every member's rows included (§3.3).
 
+The counts, weeks, reach, rankings, relations and speakers are over public items: the build reads
+as ``Viewer.PUBLIC``, so a show in review adds to no count and reaches no group (RFC-138 §4: an
+aggregate is one answer for everyone). A review show's own page may therefore show public-only
+counts (accepted by the database reviewer, 2026-12-10).
+
 - :data:`~podcast_scraper.db.schema.entity_item_counts`: per canonical entity, its distinct
   items and insights.
 - :data:`~podcast_scraper.db.schema.entity_weeks`: the same per UTC ISO week (its Monday), for
@@ -92,7 +97,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db import leases
-from podcast_scraper.db.graph import _insight_ok, _served, _shown, first_speaker
+from podcast_scraper.db.graph import _served, _shown, first_speaker, insight_shown
 from podcast_scraper.db.schema import (
     cluster_builds,
     cluster_members,
@@ -113,6 +118,7 @@ from podcast_scraper.db.schema import (
     topic_relations,
     topic_speakers,
 )
+from podcast_scraper.db.viewer import Viewer
 
 logger = logging.getLogger(__name__)
 
@@ -167,7 +173,7 @@ def _week(at: Any) -> Any:
     return cast(func.date_trunc("week", func.timezone("UTC", at)), Date)
 
 
-def _reached() -> Any:
+def _reached(*, viewer: Viewer) -> Any:
     """``(canonical entity, item, insight, week)``: one row per shown item an entity is on and
     per visible current insight that mentions it, under the entity's canonical id."""
     e = entities.alias("e")
@@ -183,7 +189,7 @@ def _reached() -> Any:
             _week(ie.c.published_at).label("week"),
         )
         .select_from(ie.join(e, e.c.entity_id == ie.c.entity_id))
-        .where(_shown(ie.c.item_id))
+        .where(_shown(ie.c.item_id, viewer))
     )
     in_insights = (
         select(
@@ -197,12 +203,14 @@ def _reached() -> Any:
             .join(i, i.c.insight_id == m.c.insight_id)
             .join(c, c.c.item_id == i.c.item_id)
         )
-        .where(_insight_ok(i))
+        .where(insight_shown(i, viewer=viewer))
     )
     return union_all(on_items, in_insights).subquery("r")
 
 
-def umbrella_rule(conn: Connection, content_types: Collection[str] = PODCAST_ONLY) -> set[int]:
+def umbrella_rule(
+    conn: Connection, content_types: Collection[str] = PODCAST_ONLY, *, viewer: Viewer
+) -> set[int]:
     """The canonical entity ids of the topics that are umbrellas (D4.2): on at least
     :data:`UMBRELLA_SHARE` of the shown items of ``content_types`` (the catalog's, podcast
     episodes) that have a KG, and none below :data:`UMBRELLA_MIN_ITEMS` such items. A topic counts
@@ -215,7 +223,7 @@ def umbrella_rule(conn: Connection, content_types: Collection[str] = PODCAST_ONL
     if not types:
         return set()
     with_kg = and_(
-        _served(content_items),
+        _served(content_items, viewer),
         content_items.c.has_kg.is_(True),
         content_items.c.content_type.in_(types),
     )
@@ -241,8 +249,8 @@ def umbrella_rule(conn: Connection, content_types: Collection[str] = PODCAST_ONL
     return {int(entity_id) for (entity_id,) in conn.execute(statement).all()}
 
 
-def _write_counts(conn: Connection, build_id: int) -> int:
-    r = _reached()
+def _write_counts(conn: Connection, build_id: int, *, viewer: Viewer) -> int:
+    r = _reached(viewer=viewer)
     statement = insert(entity_item_counts).from_select(
         ["build_id", "entity_id", "items", "insights"],
         select(
@@ -253,7 +261,7 @@ def _write_counts(conn: Connection, build_id: int) -> int:
         ).group_by(r.c.entity_id),
     )
     written = _written(conn, statement)
-    umbrellas = umbrella_rule(conn)
+    umbrellas = umbrella_rule(conn, viewer=viewer)
     if umbrellas:
         # A topic on nine tenths of the KG items has edges to them, so it has its counts row; one
         # that somehow has none gets one with no items, so the build still says it is an umbrella.
@@ -272,8 +280,8 @@ def _write_counts(conn: Connection, build_id: int) -> int:
     return written
 
 
-def _write_weeks(conn: Connection, build_id: int) -> int:
-    r = _reached()
+def _write_weeks(conn: Connection, build_id: int, *, viewer: Viewer) -> int:
+    r = _reached(viewer=viewer)
     k = entities.alias("k")
     statement = insert(entity_weeks).from_select(
         ["build_id", "kind", "entity_id", "week", "items", "insights"],
@@ -292,7 +300,7 @@ def _write_weeks(conn: Connection, build_id: int) -> int:
     return _written(conn, statement)
 
 
-def _cluster_items(cluster_build_id: int) -> Any:
+def _cluster_items(cluster_build_id: int, *, viewer: Viewer) -> Any:
     """``(cluster, item)``: each shown item a group of this cluster build reaches."""
     g = clusters.alias("g")
     cm = cluster_members.alias("cm")
@@ -310,7 +318,7 @@ def _cluster_items(cluster_build_id: int) -> Any:
             .join(em, em.c.canonical_id == e.c.canonical_id)
             .join(ie, ie.c.entity_id == em.c.entity_id)
         )
-        .where(g.c.build_id == cluster_build_id, _shown(ie.c.item_id))
+        .where(g.c.build_id == cluster_build_id, _shown(ie.c.item_id, viewer))
     )
     of_insights = (
         select(g.c.cluster_id.label("cluster_id"), i.c.item_id.label("item_id"))
@@ -319,7 +327,7 @@ def _cluster_items(cluster_build_id: int) -> Any:
                 i, i.c.insight_id == cm.c.insight_id
             )
         )
-        .where(g.c.build_id == cluster_build_id, _insight_ok(i))
+        .where(g.c.build_id == cluster_build_id, insight_shown(i, viewer=viewer))
     )
     super_themes = (
         select(g.c.cluster_id.label("cluster_id"), ie.c.item_id.label("item_id"))
@@ -335,15 +343,21 @@ def _cluster_items(cluster_build_id: int) -> Any:
             .join(em, em.c.canonical_id == e.c.canonical_id)
             .join(ie, ie.c.entity_id == em.c.entity_id)
         )
-        .where(g.c.build_id == cluster_build_id, g.c.kind == "super_theme", _shown(ie.c.item_id))
+        .where(
+            g.c.build_id == cluster_build_id,
+            g.c.kind == "super_theme",
+            _shown(ie.c.item_id, viewer),
+        )
     )
     return union_all(topics, of_insights, super_themes).subquery("ci")
 
 
-def _write_reach(conn: Connection, build_id: int, cluster_build_id: Optional[int]) -> int:
+def _write_reach(
+    conn: Connection, build_id: int, cluster_build_id: Optional[int], *, viewer: Viewer
+) -> int:
     if cluster_build_id is None:
         return 0
-    ci = _cluster_items(cluster_build_id)
+    ci = _cluster_items(cluster_build_id, viewer=viewer)
     reached = (
         select(ci.c.cluster_id, func.count(distinct(ci.c.item_id)).label("reach"))
         .group_by(ci.c.cluster_id)
@@ -365,7 +379,7 @@ def _write_reach(conn: Connection, build_id: int, cluster_build_id: Optional[int
     return _written(conn, statement)
 
 
-def _write_person_rankings(conn: Connection, build_id: int) -> int:
+def _write_person_rankings(conn: Connection, build_id: int, *, viewer: Viewer) -> int:
     """persons/top on rows: per canonical person, the insights their quotes support (each once),
     the items those insights are in, the rank by insight count then natural id, and
     ``top_topic_ids``. That is the person's three topics by the number of their quoted insights
@@ -383,7 +397,7 @@ def _write_person_rankings(conn: Connection, build_id: int) -> int:
             i.c.item_id.label("item_id"),
         )
         .select_from(i.join(k, k.c.entity_id == first_speaker(i)))
-        .where(~k.c.placeholder, _insight_ok(i))
+        .where(~k.c.placeholder, insight_shown(i, viewer=viewer))
         .cte("quoted")
     )
     insight_count = func.count(quoted.c.insight_id)
@@ -445,7 +459,7 @@ def _write_person_rankings(conn: Connection, build_id: int) -> int:
     return _written(conn, statement)
 
 
-def _write_topic_relations(conn: Connection, build_id: int) -> int:
+def _write_topic_relations(conn: Connection, build_id: int, *, viewer: Viewer) -> int:
     e = entities.alias("te")
     m = insight_mentions.alias("tm")
     i = insights.alias("ti")
@@ -455,7 +469,7 @@ def _write_topic_relations(conn: Connection, build_id: int) -> int:
         .select_from(
             m.join(e, e.c.entity_id == m.c.entity_id).join(i, i.c.insight_id == m.c.insight_id)
         )
-        .where(m.c.kind == "ABOUT", e.c.type == "topic", _insight_ok(i))
+        .where(m.c.kind == "ABOUT", e.c.type == "topic", insight_shown(i, viewer=viewer))
         .cte("about")
     )
     x, y = about.alias("x"), about.alias("y")
@@ -491,7 +505,7 @@ def _write_topic_relations(conn: Connection, build_id: int) -> int:
     return _written(conn, statement)
 
 
-def _write_topic_speakers(conn: Connection, build_id: int) -> int:
+def _write_topic_speakers(conn: Connection, build_id: int, *, viewer: Viewer) -> int:
     e = entities.alias("ae")
     m = insight_mentions.alias("am")
     i = insights.alias("ai")
@@ -506,7 +520,7 @@ def _write_topic_speakers(conn: Connection, build_id: int) -> int:
         .select_from(
             m.join(e, e.c.entity_id == m.c.entity_id).join(i, i.c.insight_id == m.c.insight_id)
         )
-        .where(m.c.kind == "ABOUT", e.c.type == "topic", _insight_ok(i))
+        .where(m.c.kind == "ABOUT", e.c.type == "topic", insight_shown(i, viewer=viewer))
         .subquery("about")
     )
     k = entities.alias("sk")
@@ -592,12 +606,12 @@ def build_in(conn: Connection, *, now: Optional[datetime] = None) -> Build:
         ).scalar_one()
     )
     stats = {
-        "entity_item_counts": _write_counts(conn, build_id),
-        "entity_weeks": _write_weeks(conn, build_id),
-        "cluster_reach": _write_reach(conn, build_id, clusters_of),
-        "person_rankings": _write_person_rankings(conn, build_id),
-        "topic_relations": _write_topic_relations(conn, build_id),
-        "topic_speakers": _write_topic_speakers(conn, build_id),
+        "entity_item_counts": _write_counts(conn, build_id, viewer=Viewer.PUBLIC),
+        "entity_weeks": _write_weeks(conn, build_id, viewer=Viewer.PUBLIC),
+        "cluster_reach": _write_reach(conn, build_id, clusters_of, viewer=Viewer.PUBLIC),
+        "person_rankings": _write_person_rankings(conn, build_id, viewer=Viewer.PUBLIC),
+        "topic_relations": _write_topic_relations(conn, build_id, viewer=Viewer.PUBLIC),
+        "topic_speakers": _write_topic_speakers(conn, build_id, viewer=Viewer.PUBLIC),
     }
     stats["builds_deleted"] = len(_publish(conn, build_id, at))
     conn.execute(

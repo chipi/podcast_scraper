@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_search
 
 N = 50
@@ -39,18 +40,18 @@ def lifted_everywhere(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
             "metadata": {"doc_type": "transcript", "episode_id": f"ep-{h}"},
         }
 
-    def lifts(ids: list[str]) -> dict:
+    def lifts(ids: list[str], **_k: Any) -> dict:
         asked.append(ids)
         return {i: {"insight": {"id": f"ins-{i}"}} for i in ids}
 
     monkeypatch.setattr(corpus_search, "_enrich_hit", enrich)
     monkeypatch.setattr(corpus_search, "_from_rows", lambda: False)
     monkeypatch.setattr(corpus_search, "_lift_rows", lifts)
-    monkeypatch.setattr(corpus_search, "_hydrate_transcript_hits", lambda rows: rows)
-    monkeypatch.setattr(corpus_search, "_hydrate_quote_hits", lambda rows: rows)
+    monkeypatch.setattr(corpus_search, "_hydrate_transcript_hits", lambda rows, **_k: rows)
+    monkeypatch.setattr(corpus_search, "_hydrate_quote_hits", lambda rows, **_k: rows)
     monkeypatch.setattr(corpus_search, "_attach_topic_cluster_metadata", lambda rows, root: None)
     monkeypatch.setattr(corpus_search, "_attach_storyline_metadata", lambda rows, root: rows)
-    monkeypatch.setattr(corpus_search, "dedupe_kg_surface_rows", lambda rows: rows)
+    monkeypatch.setattr(corpus_search, "dedupe_kg_surface_rows", lambda rows, **_k: rows)
     monkeypatch.setattr("podcast_scraper.identity.display.person_display", lambda root: None)
     return asked
 
@@ -60,7 +61,14 @@ def test_the_lift_builds_gi_for_the_served_pages_hits_only(
 ) -> None:
     visible = _Recorder()
     page, stats = corpus_search._enrich_lift_and_slice(
-        HITS, Path("/c"), {}, {}, top_k=5, dedupe_kg_surfaces=True, visible=visible
+        HITS,
+        Path("/c"),
+        {},
+        {},
+        top_k=5,
+        dedupe_kg_surfaces=True,
+        visible=visible,
+        viewer=Viewer.ADMIN,
     )
     assert [r["doc_id"] for r in page] == [f"chunk-{h}" for h in range(5)]
     assert sorted(visible.prefetched) == sorted(f"ep-{h}" for h in range(5))
@@ -74,7 +82,14 @@ def test_without_the_dedupe_the_page_is_lifted_as_before(
 ) -> None:
     visible = _Recorder()
     page, _stats = corpus_search._enrich_lift_and_slice(
-        HITS, Path("/c"), {}, {}, top_k=5, dedupe_kg_surfaces=False, visible=visible
+        HITS,
+        Path("/c"),
+        {},
+        {},
+        top_k=5,
+        dedupe_kg_surfaces=False,
+        visible=visible,
+        viewer=Viewer.ADMIN,
     )
     assert [r["doc_id"] for r in page] == [f"chunk-{h}" for h in range(5)]
     assert all("lifted" in r for r in page)

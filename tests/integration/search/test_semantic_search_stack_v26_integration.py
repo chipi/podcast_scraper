@@ -14,6 +14,7 @@ from typing import Any, List
 import pytest
 
 from podcast_scraper import config as config_mod
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_search
 from podcast_scraper.search.corpus_search import dedupe_kg_surface_rows, run_corpus_search
 from podcast_scraper.search.gil_chunk_offset_verify import (
@@ -60,12 +61,12 @@ def test_dedupe_kg_surface_rows_merges_same_surface_text() -> None:
 
 
 def test_run_corpus_search_empty_query(tmp_path: Path) -> None:
-    out = run_corpus_search(tmp_path, "   ")
+    out = run_corpus_search(tmp_path, "   ", viewer=Viewer.ADMIN)
     assert out.error == "empty_query"
 
 
 def test_run_corpus_search_no_index(tmp_path: Path) -> None:
-    out = run_corpus_search(tmp_path, "hello world")
+    out = run_corpus_search(tmp_path, "hello world", viewer=Viewer.ADMIN)
     assert out.error == "no_index"
 
 
@@ -105,6 +106,7 @@ def test_run_corpus_search_success_multi_doc_types_and_dedupe(
         doc_types=["insight", "kg_topic"],
         top_k=5,
         dedupe_kg_surfaces=True,
+        viewer=Viewer.ADMIN,
     )
     assert out.error is None
     assert out.lift_stats is not None

@@ -167,11 +167,15 @@ def _themes_from_rows(root: Path) -> dict | None:
     file's envelope only when it had one (it has none today). Cached on the corpus mtime."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.intents import cluster_build_meta, clusters_of_kind
+    from podcast_scraper.db.viewer import Viewer
 
     def _read() -> dict | None:
         with read_connection(corpus_ro_engine()) as conn:
             meta = cluster_build_meta(conn, "theme")
-            found = clusters_of_kind(conn, "theme") if meta is not None else []
+            # Themes and storylines are one answer for everyone (RFC-138 §4): the public view.
+            found = (
+                clusters_of_kind(conn, "theme", viewer=Viewer.PUBLIC) if meta is not None else []
+            )
         if meta is None:
             return None
         stats = dict(meta.get("stats") or {})
@@ -194,10 +198,12 @@ def groupings_from_rows(root: Path, kind: str) -> dict:
     the corpus mtime as :func:`cached_json_artifact` caches the file."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.intents import clusters_of_kind
+    from podcast_scraper.db.viewer import Viewer
 
     def _read() -> dict:
         with read_connection(corpus_ro_engine()) as conn:
-            found = clusters_of_kind(conn, kind)
+            # One answer for everyone (RFC-138 §4): the public view.
+            found = clusters_of_kind(conn, kind, viewer=Viewer.PUBLIC)
         return {
             "clusters": [
                 {

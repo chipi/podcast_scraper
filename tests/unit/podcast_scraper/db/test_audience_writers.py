@@ -5,7 +5,7 @@ in review, in review. Updates never write ``audience``, so a re-upsert never fli
 from __future__ import annotations
 
 import json
-from typing import Any, Iterator
+from typing import Any, Iterator, Literal
 
 import pytest
 from sqlalchemy import create_engine, select, text, update
@@ -17,6 +17,7 @@ from podcast_scraper.db.corpus_writer import _registry, ensure_source, upsert_it
 from podcast_scraper.db.importers.corpus_items import _source_id, _upsert_item
 from podcast_scraper.db.schema import content_items, sources
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.rss.feeds_spec import RssFeedEntry
 from podcast_scraper.workflow.metadata_generation import generate_feed_id
 from tests._database import worker_database_url
@@ -46,9 +47,11 @@ def _set_source(conn: Connection, source_id: int, audience: str) -> None:
 
 
 def _item_audience(conn: Connection, item_id: int) -> str:
-    return conn.execute(
-        select(content_items.c.audience).where(content_items.c.item_id == item_id)
-    ).scalar_one()
+    return str(
+        conn.execute(
+            select(content_items.c.audience).where(content_items.c.item_id == item_id)
+        ).scalar_one()
+    )
 
 
 @pytest.mark.parametrize("audience", ["public", "review"])
@@ -143,14 +146,16 @@ def _feed_doc(url: str, episode_id: str) -> dict[str, Any]:
 
 
 def _source_audience(conn: Connection, source_id: int) -> str:
-    return conn.execute(
-        select(sources.c.audience).where(sources.c.source_id == source_id)
-    ).scalar_one()
+    return str(
+        conn.execute(
+            select(sources.c.audience).where(sources.c.source_id == source_id)
+        ).scalar_one()
+    )
 
 
 @pytest.mark.parametrize("stated", ["public", "review"])
 def test_a_first_run_writes_the_source_and_items_as_its_entry_says(
-    conn: Connection, declared: None, stated: str
+    conn: Connection, declared: None, stated: Literal["public", "review"]
 ) -> None:
     """database's review, 2026-12-10: an entry the operator published before its first run (or an
     existing show re-added) must not land in review and wait a day for the next sync."""
@@ -231,7 +236,11 @@ def test_each_bundle_from_rows_carries_its_items_audience(conn: Connection) -> N
         _set_source(conn, source_id, stated)
         item_id = upsert_item(conn, doc, source_id, metadata_relpath=f"{feed}/e1.metadata.json")
         stems[item_id] = stated
-    got = {b.item_id: b.audience for b in bundles_from_rows(Path("."), conn) if b.item_id in stems}
+    got = {
+        b.item_id: b.audience
+        for b in bundles_from_rows(Path("."), conn, viewer=Viewer.ADMIN)
+        if b.item_id in stems
+    }
     assert got == stems
 
 

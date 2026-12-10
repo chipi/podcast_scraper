@@ -13,6 +13,9 @@ then reads only the episodes an entity is in — O(matches) not O(corpus) — wi
 The one full KG pass is paid by the first card request after an ingest (the same parse cost one card
 paid before), then amortized to zero until the next ingest. Entities are shared read-only, the same
 convention as :func:`catalog_cache.cached_catalog`.
+
+One index per viewer class (RFC-138 §3): the admin's holds the shows in review, the public one does
+not; both are keyed on the corpus token, which a publish moves (it bumps the corpus revision).
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ from typing import Any, Iterator, NamedTuple, Sequence, TypeVar
 from podcast_scraper import perf_cache
 from podcast_scraper.db import intents
 from podcast_scraper.db.settings import corpus_served_from_rows
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.identity.display import person_display
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_access import load_json_artifact
@@ -55,7 +59,9 @@ def iter_kg_entities(
     Served from rows, each episode's nodes are its ``item_nodes`` rows (one read for the corpus,
     :func:`served_kg_nodes`), given to the same :func:`entities_from_kg` the file path uses, so
     the filters, labels and roles are the file path's; no file is read."""
-    by_item = served_kg_nodes() if corpus_served_from_rows() else None
+    # ``rows`` decide who sees what: the caller's catalog for its viewer. The nodes are read for
+    # every served item and looked up by these rows' ids.
+    by_item = served_kg_nodes(viewer=Viewer.ADMIN) if corpus_served_from_rows() else None
     for row in rows:
         if not row.has_kg:
             continue
@@ -71,14 +77,14 @@ def iter_kg_entities(
         yield row, persons, orgs, topics
 
 
-def served_kg_nodes() -> dict[int, list[dict[str, Any]]]:
-    """Every served KG item's entity nodes, of the catalog's content types, item id to nodes in
-    file order (``intents.kg_item_nodes``), over the ``corpus_ro`` engine."""
+def served_kg_nodes(*, viewer: Viewer) -> dict[int, list[dict[str, Any]]]:
+    """Every KG item ``viewer`` may see: its entity nodes, of the catalog's content types, item id
+    to nodes in file order (``intents.kg_item_nodes``), over the ``corpus_ro`` engine."""
     from podcast_scraper.content_types import PODCAST_ONLY
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
     with read_connection(corpus_ro_engine()) as conn:
-        return intents.kg_item_nodes(conn, PODCAST_ONLY)
+        return intents.kg_item_nodes(conn, PODCAST_ONLY, viewer=viewer)
 
 
 def served_entity_id_map(types: tuple[str, ...]) -> dict[str, str]:
@@ -259,7 +265,7 @@ def _pooled(pool: dict[tuple[type, str], Any], items: list[_E]) -> list[_E]:
     return [pool.setdefault((type(m), repr(m)), m) for m in items]
 
 
-def build_kg_index(root: Path) -> KgEntityIndex:
+def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
     """One full pass over the corpus KGs → the inverted index (called once per ingest via cache).
 
     A joined person carries their group's one spelling from the ledger, not the
@@ -278,7 +284,7 @@ def build_kg_index(root: Path) -> KgEntityIndex:
     org_ref_by_norm: dict[str, AppEntityRef] = {}
     pool: dict[tuple[type, str], Any] = {}
 
-    for row, persons, orgs, topics in iter_kg_entities(root, cached_catalog(root)):
+    for row, persons, orgs, topics in iter_kg_entities(root, cached_catalog(root, viewer=viewer)):
         i = len(episodes)
         if canonical or len(people):
             # Rewrite to the canonical id BEFORE the node lands in the projection, and dedupe
@@ -354,13 +360,14 @@ def _groups(canonical_of: dict[str, str]) -> dict[str, tuple[str, ...]]:
     return {cid: (cid, *sorted(ids)) for cid, ids in groups.items()}
 
 
-def get_kg_index(root: Path) -> KgEntityIndex:
-    """The KG entity index, cached by corpus mtime (built once per ingest); shared read-only."""
+def get_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
+    """The KG entity index of what ``viewer`` may see, cached by corpus mtime (built once per
+    ingest or publish) and viewer class; shared read-only."""
     index: KgEntityIndex = perf_cache.get_or_compute(
         _INDEX_NS,
-        str(Path(root).resolve()),
+        f"{Path(root).resolve()}|{viewer.value}",
         perf_cache.corpus_mtime(root),
-        lambda: build_kg_index(root),
+        lambda: build_kg_index(root, viewer=viewer),
         stale_ok=True,
     )
     return index

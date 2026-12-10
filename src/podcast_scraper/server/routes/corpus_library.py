@@ -9,10 +9,11 @@ import re
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from podcast_scraper import perf_cache, read_hooks
 from podcast_scraper.db.settings import corpus_served_from_rows
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.kg.pipeline import _podcast_node_id
 from podcast_scraper.search.corpus_similar import episode_scope_key, run_similar_episodes
 from podcast_scraper.server.catalog_cache import current_catalog, current_catalog_last_run
@@ -61,6 +62,7 @@ from podcast_scraper.server.schemas import (
     CorpusSimilarEpisodesResponse,
     NewsItem,
 )
+from podcast_scraper.server.viewer_access import operator_viewer
 from podcast_scraper.utils.path_validation import safe_relpath_under_corpus_root
 
 router = APIRouter(tags=["corpus"])
@@ -252,6 +254,7 @@ def _resolve_corpus_root(path: str | None, fallback: Path | None) -> Path:
 def corpus_resolve_episode_artifacts(
     request: Request,
     body: CorpusResolveEpisodesRequest,
+    viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusResolveEpisodesResponse:
     """Map logical episode ids to corpus-relative GI/KG/bridge paths (catalog scan).
 
@@ -260,7 +263,7 @@ def corpus_resolve_episode_artifacts(
     """
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(body.path, anchor)
-    rows = current_catalog_last_run(root)
+    rows = current_catalog_last_run(root, viewer=viewer)
     by_eid = index_rows_by_episode_id(rows)
     resolved: list[CorpusResolvedEpisodeArtifact] = []
     missing: list[str] = []
@@ -292,7 +295,7 @@ def corpus_resolve_episode_artifacts(
 
 
 def _kg_node_episodes(
-    root: Path, node_id: str, max_episodes: int | None
+    root: Path, node_id: str, max_episodes: int | None, *, viewer: Viewer
 ) -> tuple[str, list[dict[str, Any]], bool, int | None]:
     """The episodes whose KG carries *node_id*, from the KG index, when no stage reads bridges.
 
@@ -305,7 +308,7 @@ def _kg_node_episodes(
     canon = re.sub(r"^[gk]:", "", node_id.strip())
     # The current index, not the previous one while it rebuilds (#2486, as current_catalog).
     with perf_cache.fresh():
-        index = get_kg_index(root)
+        index = get_kg_index(root, viewer=viewer)
     if canon.startswith("topic:"):
         found = index.topic_episodes(canon)
     elif canon.startswith("person:"):
@@ -328,7 +331,7 @@ def _kg_node_episodes(
 
 
 def _row_node_episodes(
-    root: Path, node_id: str, max_episodes: int | None
+    root: Path, node_id: str, max_episodes: int | None, *, viewer: Viewer
 ) -> tuple[str, list[dict[str, Any]], bool, int | None]:
     """The shown episodes that name *node_id*, newest first, from the corpus rows
     (``intents.entity_episodes``); ``total`` is the count before the cap. The relpaths are the
@@ -340,9 +343,9 @@ def _row_node_episodes(
 
     canon = re.sub(r"^(?:g:|k:|kg:)+", "", node_id.strip())
     with read_connection(corpus_ro_engine()) as conn:
-        found = intents.entity_episodes(conn, canon, limit=max_episodes or None)
+        found = intents.entity_episodes(conn, canon, limit=max_episodes or None, viewer=viewer)
     total = found[0]["total"] if found else 0
-    by_item = {r.item_id: r for r in current_catalog(root) if r.item_id is not None}
+    by_item = {r.item_id: r for r in current_catalog(root, viewer=viewer) if r.item_id is not None}
     rows = []
     for e in found:
         row = by_item.get(e["item_id"])
@@ -361,20 +364,25 @@ def _row_node_episodes(
 
 
 def node_episodes(
-    root: Path, anchor: Path | str | None, node_id: str, max_episodes: int | None
+    root: Path,
+    anchor: Path | str | None,
+    node_id: str,
+    max_episodes: int | None,
+    *,
+    viewer: Viewer,
 ) -> tuple[str, list[dict[str, Any]], bool, int | None]:
     """The episodes that name *node_id*: served from rows, the rows' (``intents.entity_episodes``);
     else the bridge stage's answer when one is installed, else the KG index's. The one source for
     node-episodes and for anything that links to a node's rail."""
     if corpus_served_from_rows():
-        return _row_node_episodes(root, node_id, max_episodes)
+        return _row_node_episodes(root, node_id, max_episodes, viewer=viewer)
     root_s = str(root.resolve())
     anchor_path = str(Path(anchor).resolve()) if anchor is not None else root_s
     if read_hooks.bridge_node_episodes_installed():
         return read_hooks.bridge_node_episodes(
             root_s, anchor_path, node_id, max_episodes=max_episodes
         )
-    return _kg_node_episodes(root, node_id, max_episodes)
+    return _kg_node_episodes(root, node_id, max_episodes, viewer=viewer)
 
 
 def _text_or_none(value: Any) -> str | None:
@@ -386,6 +394,7 @@ def _text_or_none(value: Any) -> str | None:
 def corpus_node_episodes(
     request: Request,
     body: CorpusNodeEpisodesRequest,
+    viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusNodeEpisodesResponse:
     """List episodes whose bridge.json references a canonical CIL id (node-episodes API).
 
@@ -396,15 +405,23 @@ def corpus_node_episodes(
     root = _resolve_corpus_root(body.path, anchor)
     root_s = str(root.resolve())
     canon, rows, truncated, total_matched = node_episodes(
-        root, anchor, body.node_id, body.max_episodes
+        root, anchor, body.node_id, body.max_episodes, viewer=viewer
     )
     # The display fields come from the catalog, joined here on the KG path, so the rails never
     # read or join artifact files in the browser.
     if corpus_served_from_rows():
-        by_item = {row.item_id: row for row in current_catalog(root) if row.item_id is not None}
+        by_item = {
+            row.item_id: row
+            for row in current_catalog(root, viewer=viewer)
+            if row.item_id is not None
+        }
         shown = [by_item.get(r["item_id"]) for r in rows]
     else:
-        by_kg = {row.kg_relative_path: row for row in current_catalog(root) if row.kg_relative_path}
+        by_kg = {
+            row.kg_relative_path: row
+            for row in current_catalog(root, viewer=viewer)
+            if row.kg_relative_path
+        }
         shown = [by_kg.get(str(r["kg_relative_path"])) for r in rows]
     items = []
     for r, row in zip(rows, shown):
@@ -433,7 +450,11 @@ def corpus_node_episodes(
         # node, the items whose KG names it.
         bare = re.sub(r"^(?:g:|k:|kg:)+", "", body.node_id.strip())
         cluster = next((p for p in ("tc:", "thc:") if bare.startswith(p)), None)
-        found = news_items_in_cluster(root, bare) if cluster else news_items_naming(root, canon)
+        found = (
+            news_items_in_cluster(root, bare, viewer=viewer)
+            if cluster
+            else news_items_naming(root, canon, viewer=viewer)
+        )
         news = [NewsItem(**i) for i in found]
     return CorpusNodeEpisodesResponse(
         path=root_s,
@@ -452,6 +473,7 @@ def corpus_feeds(
         default=None,
         description="Corpus root (contains metadata/). Omit to use server default output_dir.",
     ),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusFeedsResponse:
     """List feeds and per-feed episode counts for the corpus library API.
 
@@ -472,7 +494,7 @@ def corpus_feeds(
     # Cumulative catalog scan (~150 ms of Python) only changes on INGEST — served from the shared
     # corpus-mtime cache so it doesn't contend (GIL) with a concurrent search, and so every catalog
     # route (episodes / feeds / stats / coverage) shares ONE warm scan rather than caching its own.
-    rows = current_catalog(root)
+    rows = current_catalog(root, viewer=viewer)
     feeds_raw = aggregate_feeds(rows)
     feeds = [
         CorpusFeedItem(
@@ -565,6 +587,7 @@ def corpus_episodes(
         "topic-cluster membership), like the detail endpoint. Off by default to keep the "
         "list light; the show rail opts in for digest-parity topic pills.",
     ),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusEpisodesResponse:
     """Paginated episode list with optional feed, title, topic, and date filters.
 
@@ -577,7 +600,7 @@ def corpus_episodes(
     """
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
-    rows = current_catalog(root)
+    rows = current_catalog(root, viewer=viewer)
     titles_by_feed = feed_display_title_by_feed_id(rows)
     rss_by_feed = feed_rss_url_by_feed_id(rows)
     desc_by_feed = feed_description_by_feed_id(rows)
@@ -597,7 +620,9 @@ def corpus_episodes(
     )
     if topic_cluster_only and cluster_index is not None:
         filtered = [
-            r for r in filtered if row_matches_library_topic_cluster_filter(root, r, cluster_index)
+            r
+            for r in filtered
+            if row_matches_library_topic_cluster_filter(root, r, cluster_index, viewer=viewer)
         ]
     if sort == "oldest":
         # ``filtered`` is newest-first (catalog sort_key); reverse before paginating so the
@@ -663,6 +688,7 @@ def corpus_episode_detail(
         ...,
         description="Metadata file path relative to corpus root (as listed in episodes).",
     ),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusEpisodeDetailResponse:
     """Return full episode metadata and summary fields for one catalog row.
 
@@ -672,7 +698,7 @@ def corpus_episode_detail(
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
     target, rel_posix = _episode_metadata_target(root, metadata_relpath)
-    rows = current_catalog_last_run(root)
+    rows = current_catalog_last_run(root, viewer=viewer)
     r = next((row for row in rows if row.metadata_relative_path == rel_posix), None)
     if r is None:
         raise HTTPException(status_code=404, detail="Metadata not in catalog scan.")
@@ -681,7 +707,7 @@ def corpus_episode_detail(
     cluster_index = load_topic_cluster_index(root)
     detail_pills = build_cil_digest_topics_for_row(root, r, cluster_index)
     if corpus_served_from_rows():
-        bridge_partition = _row_bridge_partition(r.item_id)
+        bridge_partition = _row_bridge_partition(r.item_id, viewer=viewer)
     else:
         bridge_partition = (
             _load_bridge_partition_summary(root, r.bridge_relative_path) if r.has_bridge else None
@@ -773,7 +799,7 @@ def _read_transcript_relative_path(
     return raw
 
 
-def _row_bridge_partition(item_id: int | None) -> BridgePartitionSummary | None:
+def _row_bridge_partition(item_id: int | None, *, viewer: Viewer) -> BridgePartitionSummary | None:
     """The identity partition of an item from the rows (``intents.item_identity_partition``),
     summed over the entity types; no bridge.json is read."""
     if item_id is None:
@@ -782,7 +808,7 @@ def _row_bridge_partition(item_id: int | None) -> BridgePartitionSummary | None:
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
     with read_connection(corpus_ro_engine()) as conn:
-        by_type = intents.item_identity_partition(conn, [item_id])[item_id].values()
+        by_type = intents.item_identity_partition(conn, [item_id], viewer=viewer)[item_id].values()
     sums = {k: sum(t[k] for t in by_type) for k in ("gi_only", "kg_only", "both")}
     return BridgePartitionSummary(**sums, total=sum(sums.values()))
 
@@ -850,6 +876,7 @@ def corpus_episodes_similar(
         description="Source metadata path relative to corpus root (episodes list).",
     ),
     top_k: int = Query(default=8, ge=1, le=25, description="Max peer episodes after dedupe."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusSimilarEpisodesResponse:
     """Semantic peers via the LanceDB index; 200 with ``error`` when index missing.
 
@@ -859,7 +886,7 @@ def corpus_episodes_similar(
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
     _target, rel_posix = _episode_metadata_target(root, metadata_relpath)
-    catalog_rows = current_catalog_last_run(root)
+    catalog_rows = current_catalog_last_run(root, viewer=viewer)
     if corpus_served_from_rows():
         r = next((row for row in catalog_rows if row.metadata_relative_path == rel_posix), None)
     else:
@@ -876,6 +903,7 @@ def corpus_episodes_similar(
         source_feed_id=r.feed_id,
         source_episode_id=r.episode_id,
         top_k=top_k,
+        viewer=viewer,
     )
     if outcome.error:
         return CorpusSimilarEpisodesResponse(

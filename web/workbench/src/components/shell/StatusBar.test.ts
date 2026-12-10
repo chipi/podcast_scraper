@@ -12,9 +12,12 @@ vi.mock('../../lib/analytics', () => ({ track: vi.fn() }))
 // modules so dialog interactions exercise render + store wiring offline.
 const getFeeds = vi.fn()
 const putFeeds = vi.fn()
-vi.mock('../../api/feedsApi', () => ({
+const putFeedAudience = vi.fn()
+vi.mock('../../api/feedsApi', async (importOriginal) => ({
+  feedEntryAudience: (await importOriginal<typeof import('../../api/feedsApi')>()).feedEntryAudience,
   getFeeds: (...a: unknown[]) => getFeeds(...a),
   putFeeds: (...a: unknown[]) => putFeeds(...a),
+  putFeedAudience: (...a: unknown[]) => putFeedAudience(...a),
 }))
 
 const getOperatorConfig = vi.fn()
@@ -409,7 +412,43 @@ describe('StatusBar', () => {
     await w.get('[data-testid="sources-dialog-feeds-add-btn"]').trigger('click')
     await w.vm.$nextTick()
     expect(putFeeds).toHaveBeenCalledTimes(1)
-    expect(putFeeds.mock.calls[0][1]).toContain('https://b.example/feed.xml')
+    // A new show starts in review (RFC-138 §2): the server refuses an entry with no audience.
+    expect(putFeeds.mock.calls[0][1]).toContainEqual({
+      url: 'https://b.example/feed.xml',
+      audience: 'review',
+    })
+  })
+
+  it('shows each feed\'s audience and publishes through the audience route', async () => {
+    const inReview = { url: 'https://a.example/feed.xml', audience: 'review' }
+    getFeeds
+      .mockResolvedValueOnce({ path: '/corpus', file_relpath: 'feeds.spec.yaml', feeds: [inReview] })
+      .mockResolvedValueOnce({
+        path: '/corpus',
+        file_relpath: 'feeds.spec.yaml',
+        feeds: [{ ...inReview, audience: 'public' }],
+      })
+    putFeedAudience.mockResolvedValue({ url: inReview.url, before: 'review', after: 'public' })
+    const w = mountBar()
+    const shell = useShellStore()
+    shell.healthStatus = 'ok'
+    shell.corpusPath = '/corpus'
+    shell.feedsApiAvailable = true
+    await w.vm.$nextTick()
+    await w.get(SOURCES_TRIGGER).trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="sources-dialog-feeds-row-audience-0"]').text()).toContain('In review')
+    expect(w.find('[data-testid="sources-dialog-feeds-row-0"]').text()).not.toContain('Overrides set')
+    const toggle = w.get('[data-testid="sources-dialog-feeds-row-audience-toggle-0"]')
+    expect(toggle.text()).toBe('Publish')
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(putFeedAudience).toHaveBeenCalledWith('/corpus', inReview.url, 'public')
+    expect(putFeeds).not.toHaveBeenCalled()
+    expect(w.get('[data-testid="sources-dialog-feeds-row-audience-0"]').text()).toBe('Public')
+    expect(w.get('[data-testid="sources-dialog-feeds-row-audience-toggle-0"]').text()).toBe(
+      'Unpublish',
+    )
   })
 
   it('rejects a duplicate feed URL without calling putFeeds', async () => {

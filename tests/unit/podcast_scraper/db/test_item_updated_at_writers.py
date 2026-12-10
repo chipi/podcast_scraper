@@ -17,6 +17,7 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db import corpus_writer
 from podcast_scraper.db.corpus_writer import sync_documents, transcript_files
 from podcast_scraper.db.schema import content_items
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import _item, _source, conn, url  # noqa: F401
 
 PAST = datetime(2020, 1, 1, tzinfo=timezone.utc)
@@ -107,6 +108,10 @@ def test_the_served_catalog_reads_the_items_updated_at(conn: Connection) -> None
     source = _source(conn)
     item = _item(conn, source, "c", type_attrs={"metadata_relative_path": "m/c.metadata.json"})
     _age(conn)
-    [row] = [r for r in intents.catalog_items(conn, ["podcast_episode"]) if r["item_id"] == item]
+    [row] = [
+        r
+        for r in intents.catalog_items(conn, ["podcast_episode"], viewer=Viewer.ADMIN)
+        if r["item_id"] == item
+    ]
     assert row["updated_at"] == PAST
     conn.rollback()

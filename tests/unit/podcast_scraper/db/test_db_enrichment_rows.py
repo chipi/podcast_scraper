@@ -20,6 +20,7 @@ from podcast_scraper.db import corpus_writer, enrichment_rows, leases, projectio
 from podcast_scraper.db.importers.corpus_enrichments import publish_enrichments, read_enrichments
 from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.enrichment.executor import EnrichmentExecutor
 from podcast_scraper.enrichment.protocol import (
     EnricherResult,
@@ -458,7 +459,7 @@ def test_a_published_build_and_its_map_mark_a_re_run_episode_current(
     _imported(url, tmp_path)
     note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
     executor = _build_executor(tmp_path, enrichers=[note])
-    [bundle] = discover_episode_bundles(tmp_path)
+    [bundle] = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert bundle.item_id is not None
     assert _decide(executor, note, bundle) == (True, "no_previous_output")
 
@@ -542,7 +543,7 @@ def test_the_seed_records_the_inputs_of_each_published_build_from_the_rows(
     _imported(url, tmp_path)
     note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
     executor = _build_executor(tmp_path, enrichers=[note])
-    [bundle] = discover_episode_bundles(tmp_path)
+    [bundle] = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert _decide(executor, note, bundle) == (True, "inputs_not_for_published_build")
 
     engine = create_engine(normalize_url(url))
@@ -578,7 +579,7 @@ def test_over_rows_the_derivation_manifest_and_the_fingerprints_are_rows(
 
     _corpus(tmp_path)
     _imported(url, tmp_path)
-    [bundle] = discover_episode_bundles(tmp_path)
+    [bundle] = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     fresh = corpus_delta.fingerprint_bundles([bundle])
     # The rows' KG is hashed, not two absent files.
     absent = corpus_delta.episode_derivation_fingerprint(
@@ -804,7 +805,7 @@ def test_the_seed_gives_an_item_with_neither_gi_nor_kg_its_fingerprint_and_it_st
     engine.dispose()
     note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
     executor = _build_executor(tmp_path, enrichers=[note])
-    [bundle] = discover_episode_bundles(tmp_path)
+    [bundle] = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert _decide(executor, note, bundle) == (False, "inputs_unchanged")
 
 
@@ -1151,7 +1152,7 @@ def test_a_reseed_after_the_kg_rows_change_keeps_the_old_map_unless_it_replaces_
     _imported(url, tmp_path)
     note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
     executor = _build_executor(tmp_path, enrichers=[note])
-    [bundle] = discover_episode_bundles(tmp_path)
+    [bundle] = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert bundle.item_id is not None
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:

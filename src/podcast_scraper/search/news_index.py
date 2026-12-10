@@ -171,9 +171,13 @@ def news_index_rows_from_rows(
     from podcast_scraper.db import intents
     from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
     from podcast_scraper.db.importers.corpus_documents import ARTICLE
+    from podcast_scraper.db.viewer import Viewer
     from podcast_scraper.news_items import doc_from_row
 
-    served = [(int(r["item_id"]), doc_from_row(r)) for r in intents.served_news_items(conn)]
+    served = [
+        (int(r["item_id"]), doc_from_row(r))
+        for r in intents.served_news_items(conn, viewer=Viewer.ADMIN)
+    ]
     indexed = [(row_id, doc) for row_id, doc in served if indexable(doc)]
     whole = [row_id for row_id, doc in indexed if _whole_text(doc)]
     paras: Dict[int, List[str]] = {}

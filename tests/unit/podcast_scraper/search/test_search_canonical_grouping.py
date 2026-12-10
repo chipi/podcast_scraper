@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.corpus_search import _group_by_canonical
 
 C1 = "019ad2c4-7f1e-7c3a-9b2e-5d4f6a8b0c11"
@@ -44,7 +45,7 @@ def test_the_best_ranked_member_of_a_canonical_stays_with_its_counts() -> None:
         _insight("insight:solo"),
         _insight("insight:c"),
     ]
-    out = _group_by_canonical(rows, set(), fetch)
+    out = _group_by_canonical(rows, set(), fetch, viewer=Viewer.ADMIN)
     assert asked == [["insight:b", "insight:a", "insight:solo", "insight:c"]]
     assert [r["metadata"].get("source_id") for r in out] == [
         "insight:b",
@@ -66,7 +67,7 @@ def test_the_best_ranked_member_of_a_canonical_stays_with_its_counts() -> None:
 
 def test_a_canonical_seen_earlier_on_the_page_drops_its_later_members() -> None:
     seen = {C1}
-    out = _group_by_canonical([_insight("insight:a")], seen, lambda ids: FOUND)
+    out = _group_by_canonical([_insight("insight:a")], seen, lambda ids: FOUND, viewer=Viewer.ADMIN)
     assert out == []
 
 
@@ -75,4 +76,4 @@ def test_a_page_with_no_insight_asks_nothing() -> None:
         raise AssertionError("asked with no insight on the page")
 
     rows = [_transcript()]
-    assert _group_by_canonical(rows, set(), refuse) == rows
+    assert _group_by_canonical(rows, set(), refuse, viewer=Viewer.ADMIN) == rows

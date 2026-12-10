@@ -17,9 +17,12 @@ const FEED_A = 'https://a.example/rss'
 const FEED_B = 'https://b.example/rss'
 const FEED_C = 'https://c.example/rss'
 
+/** Every write states an audience (RFC-138 §2): the seeded shows are public. */
+const pub = (url: string) => ({ url, audience: 'public' })
+
 async function seedFeeds(page: Page, corpusPath: string, feeds: string[]): Promise<void> {
   const resp = await page.request.put(`/api/feeds?path=${encodeURIComponent(corpusPath)}`, {
-    data: { feeds },
+    data: { feeds: feeds.map(pub) },
   })
   if (!resp.ok()) throw new Error(`seedFeeds: PUT /api/feeds returned ${resp.status()}`)
 }
@@ -56,7 +59,7 @@ test.describe('Configuration › Feeds list: edit and delete rows', () => {
     await page.getByTestId('sources-dialog-feeds-row-edit-input-1').fill('https://never.example/rss')
     await page.getByTestId('sources-dialog-feeds-row-cancel-1').click()
     await expect(page.getByTestId('sources-dialog-feeds-row-1')).toContainText(FEED_B)
-    expect(await readFeeds(page, corpusPath)).toEqual([FEED_A, FEED_B])
+    expect(await readFeeds(page, corpusPath)).toEqual([pub(FEED_A), pub(FEED_B)])
 
     // A URL another row already uses is refused, and nothing is written.
     await page.getByTestId('sources-dialog-feeds-row-edit-1').click()
@@ -65,13 +68,15 @@ test.describe('Configuration › Feeds list: edit and delete rows', () => {
     await expect(page.getByTestId('status-bar-sources-dialog')).toContainText(
       'Another feed already uses this URL.',
     )
-    expect(await readFeeds(page, corpusPath)).toEqual([FEED_A, FEED_B])
+    expect(await readFeeds(page, corpusPath)).toEqual([pub(FEED_A), pub(FEED_B)])
 
     // A real edit: row 1 only, order kept, on the server.
     await page.getByTestId('sources-dialog-feeds-row-edit-input-1').fill(FEED_C)
     await page.getByTestId('sources-dialog-feeds-row-save-1').click()
     await expect(page.getByTestId('sources-dialog-feeds-row-1')).toContainText(FEED_C)
-    await expect.poll(() => readFeeds(page, corpusPath), { timeout: 15_000 }).toEqual([FEED_A, FEED_C])
+    await expect
+      .poll(() => readFeeds(page, corpusPath), { timeout: 15_000 })
+      .toEqual([pub(FEED_A), pub(FEED_C)])
   })
 
   test('Delete removes exactly that row and the server keeps the rest in order', async ({
@@ -83,6 +88,29 @@ test.describe('Configuration › Feeds list: edit and delete rows', () => {
     await page.getByTestId('sources-dialog-feeds-row-delete-1').click()
     await expect(page.getByTestId('sources-dialog-feeds-row-1')).toContainText(FEED_C)
     await expect(page.getByTestId('sources-dialog-feeds-row-2')).toHaveCount(0)
-    await expect.poll(() => readFeeds(page, corpusPath), { timeout: 15_000 }).toEqual([FEED_A, FEED_C])
+    await expect
+      .poll(() => readFeeds(page, corpusPath), { timeout: 15_000 })
+      .toEqual([pub(FEED_A), pub(FEED_C)])
+  })
+
+  test('A new feed starts in review; Publish makes it public on the server (RFC-138)', async ({
+    page,
+  }, testInfo) => {
+    requireSerialCorpusAccess(testInfo)
+    const corpusPath = await openFeedsList(page, [FEED_A])
+
+    await page.getByTestId('sources-dialog-feeds-add-url').fill(FEED_B)
+    await page.getByTestId('sources-dialog-feeds-add-btn').click()
+    await expect(page.getByTestId('sources-dialog-feeds-row-audience-1')).toContainText('In review')
+    await expect
+      .poll(() => readFeeds(page, corpusPath), { timeout: 15_000 })
+      .toEqual([pub(FEED_A), { url: FEED_B, audience: 'review' }])
+
+    await page.getByTestId('sources-dialog-feeds-row-audience-toggle-1').click()
+    await expect(page.getByTestId('sources-dialog-feeds-row-audience-1')).toHaveText('Public')
+    await expect(page.getByTestId('sources-dialog-feeds-row-audience-toggle-1')).toHaveText('Unpublish')
+    await expect
+      .poll(() => readFeeds(page, corpusPath), { timeout: 15_000 })
+      .toEqual([pub(FEED_A), pub(FEED_B)])
   })
 })

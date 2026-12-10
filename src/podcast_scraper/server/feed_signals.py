@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from podcast_scraper import read_hooks
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.enrichment.enrichers._loaders import (
     is_unresolved_speaker_placeholder,
     node_label,
@@ -525,7 +526,8 @@ def compute_feed_signals(
     max_episodes: int = 500,
 ) -> CorpusFeedSignalsResponse:
     """Aggregate a show's Topic/Person KG entities + projected enrichment (see module doc)."""
-    rows = filter_rows(cached_catalog(root), feed_id=feed_id)
+    # A show's signals are one answer for everyone (RFC-138 §4): the public view.
+    rows = filter_rows(cached_catalog(root, viewer=Viewer.PUBLIC), feed_id=feed_id)
 
     topic_eps: dict[str, tuple[str, set[str]]] = {}
     person_eps: dict[str, tuple[str, set[str]]] = {}
@@ -533,11 +535,12 @@ def compute_feed_signals(
     show_episode_ids: set[str] = set()
     scanned = 0
     # Served from rows, an episode's nodes are its item_nodes rows, as app_umbrellas and the KG
-    # index read them: the show's signals read only the KG's Topic and Person nodes.
+    # index read them (the public view, as above): the show's signals read only the KG's Topic
+    # and Person nodes.
     from podcast_scraper.db.settings import corpus_served_from_rows
     from podcast_scraper.server.kg_index import served_kg_nodes
 
-    by_item = served_kg_nodes() if corpus_served_from_rows() else None
+    by_item = served_kg_nodes(viewer=Viewer.PUBLIC) if corpus_served_from_rows() else None
     for r in rows[:max_episodes]:
         art: dict[str, Any] | None
         if by_item is not None:

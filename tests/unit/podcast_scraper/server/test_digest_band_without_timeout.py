@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 from podcast_scraper.server.routes import corpus_digest as route
 
@@ -59,6 +60,7 @@ def test_a_slow_search_still_gives_the_band(monkeypatch: pytest.MonkeyPatch) -> 
         feed_titles_by_feed_id={},
         feed_rss_urls_by_feed_id={},
         feed_descriptions_by_feed_id={},
+        viewer=Viewer.ADMIN,
     )
     assert band is not None, "the band was dropped for a slow search"
     assert [h.metadata_relative_path for h in band.hits] == [row.metadata_relative_path]

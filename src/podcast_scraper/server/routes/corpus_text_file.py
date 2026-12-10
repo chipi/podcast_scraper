@@ -12,13 +12,15 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 
 from podcast_scraper.db.settings import corpus_served_from_rows
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.news_items import is_news_item_file
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.rows_transcript_files import rows_text_file
+from podcast_scraper.server.viewer_access import operator_viewer
 from podcast_scraper.utils.path_validation import (
     normpath_if_under_root,
     resolves_under_root,
@@ -159,6 +161,7 @@ def corpus_text_file(
         ...,
         description="File path relative to corpus root (POSIX). Must end with a text suffix.",
     ),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> Response:
     """Return a small text-oriented file for browser viewing (transcript, captions, notes)."""
     anchor = getattr(request.app.state, "output_dir", None)
@@ -176,7 +179,7 @@ def corpus_text_file(
     if not norm:
         raise HTTPException(status_code=400, detail="relpath is required.")
     if corpus_served_from_rows():
-        served = rows_text_file(root, norm)
+        served = rows_text_file(root, norm, viewer=viewer)
         if served is None:
             raise HTTPException(status_code=404, detail="File not found.")
         content, media_type = served

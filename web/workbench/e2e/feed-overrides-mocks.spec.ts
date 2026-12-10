@@ -25,11 +25,14 @@ import {
 
 const FEED_A = 'https://a.example/rss'
 const FEED_B = 'https://b.example/rss'
+/** Every write states an audience (RFC-138 §2); the editor carries it through unchanged. */
+const A = { url: FEED_A, audience: 'public' }
+const B = { url: FEED_B, audience: 'public' }
 
 /** Write the starting feed list through the real API (safe: disposable corpus copy). */
 async function seedFeeds(page: Page, corpusPath: string): Promise<void> {
   const resp = await page.request.put(`/api/feeds?path=${encodeURIComponent(corpusPath)}`, {
-    data: { feeds: [FEED_A, FEED_B] },
+    data: { feeds: [A, B] },
   })
   if (!resp.ok()) throw new Error(`seedFeeds: PUT /api/feeds returned ${resp.status()}`)
 }
@@ -78,7 +81,7 @@ test.describe('Per-feed override editor (#694)', () => {
      * sibling must survive the rewrite untouched. */
     await expect
       .poll(async () => readFeeds(page, corpusPath), { timeout: 15_000 })
-      .toEqual([{ url: FEED_A, max_episodes: 2 }, FEED_B])
+      .toEqual([{ ...A, max_episodes: 2 }, B])
   })
 
   /** Seed [A, B], open Configuration and drill into feed 0. Returns the corpus path. */
@@ -97,7 +100,7 @@ test.describe('Per-feed override editor (#694)', () => {
     return corpusPath
   }
 
-  test('max-episodes hint, Advanced and Other fields round-trip; clearing them reverts to a bare URL', async ({
+  test('max-episodes hint, Advanced and Other fields round-trip; clearing them reverts to the URL and audience', async ({
     page,
   }, testInfo) => {
     requireSerialCorpusAccess(testInfo)
@@ -120,7 +123,7 @@ test.describe('Per-feed override editor (#694)', () => {
     await expect(editor).toBeHidden()
     await expect
       .poll(async () => readFeeds(page, corpusPath), { timeout: 15_000 })
-      .toEqual([{ url: FEED_A, max_episodes: 3, delay_ms: 500, show_centric: true }, FEED_B])
+      .toEqual([{ ...A, max_episodes: 3, delay_ms: 500, show_centric: true }, B])
 
     // Re-open: the editor reads the saved entry back into its fields.
     await page.getByTestId('sources-dialog-feeds-row-configure-0').click()
@@ -129,7 +132,7 @@ test.describe('Per-feed override editor (#694)', () => {
     await expect(page.getByTestId('feed-override-adv-delay_ms')).toHaveValue('500')
     await expect(page.getByTestId('feed-override-extras')).toHaveValue(/"show_centric": true/)
 
-    // Empty = inherit: clear everything and the entry collapses back to the bare URL string.
+    // Empty = inherit: clear everything and the entry collapses back to its URL and audience.
     await page.getByTestId('feed-override-max-episodes').fill('')
     await page.getByTestId('feed-override-adv-delay_ms').fill('')
     await page.getByTestId('feed-override-extras').fill('')
@@ -137,7 +140,7 @@ test.describe('Per-feed override editor (#694)', () => {
     await expect(editor).toBeHidden()
     await expect
       .poll(async () => readFeeds(page, corpusPath), { timeout: 15_000 })
-      .toEqual([FEED_A, FEED_B])
+      .toEqual([A, B])
   })
 
   test('invalid input is refused in the editor and nothing is written', async ({
@@ -166,7 +169,7 @@ test.describe('Per-feed override editor (#694)', () => {
     )
     await expect(page.getByTestId('feed-override-editor')).toBeVisible()
     expect(puts).toBe(0)
-    expect(await readFeeds(page, corpusPath)).toEqual([FEED_A, FEED_B])
+    expect(await readFeeds(page, corpusPath)).toEqual([A, B])
   })
 
   test('a save the server rejects is shown, the editor stays open, nothing is written', async ({
@@ -186,6 +189,6 @@ test.describe('Per-feed override editor (#694)', () => {
 
     await expect(page.getByTestId('status-bar-sources-dialog')).toContainText('not_a_feed_key')
     await expect(page.getByTestId('feed-override-editor')).toBeVisible()
-    expect(await readFeeds(page, corpusPath)).toEqual([FEED_A, FEED_B])
+    expect(await readFeeds(page, corpusPath)).toEqual([A, B])
   })
 })

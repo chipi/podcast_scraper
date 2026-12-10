@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytest.importorskip("fastapi")
 
 pytestmark = [pytest.mark.integration]
@@ -23,7 +25,7 @@ def _row(relpath_end: str):
         pytest.skip(f"fixture corpus missing: {_FIXTURE}")
     rows = [
         r
-        for r in cached_catalog(_FIXTURE.resolve())
+        for r in cached_catalog(_FIXTURE.resolve(), viewer=Viewer.ADMIN)
         if r.metadata_relative_path.endswith(relpath_end)
     ]
     assert len(rows) == 1, relpath_end

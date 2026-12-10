@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytestmark = pytest.mark.integration
 
 pytest.importorskip("lancedb")
@@ -71,18 +73,18 @@ def test_a_show_scope_finds_the_show_on_a_crowded_corpus(tmp_path, monkeypatch):
     from podcast_scraper.search.capability import structured_corpus_search
 
     _corpus(tmp_path, monkeypatch)
-    assert _episodes(structured_corpus_search(tmp_path, "risk", feed="quiet", top_k=1)) == [
-        "ep-quiet"
-    ]
+    assert _episodes(
+        structured_corpus_search(tmp_path, "risk", feed="quiet", top_k=1, viewer=Viewer.ADMIN)
+    ) == ["ep-quiet"]
 
 
 def test_a_date_window_finds_recent_episodes_on_a_crowded_corpus(tmp_path, monkeypatch):
     from podcast_scraper.search.capability import structured_corpus_search
 
     _corpus(tmp_path, monkeypatch)
-    assert _episodes(structured_corpus_search(tmp_path, "risk", since="2026-01-01", top_k=1)) == [
-        "ep-quiet"
-    ]
+    assert _episodes(
+        structured_corpus_search(tmp_path, "risk", since="2026-01-01", top_k=1, viewer=Viewer.ADMIN)
+    ) == ["ep-quiet"]
 
 
 def test_a_set_of_episodes_finds_them_on_a_crowded_corpus(tmp_path, monkeypatch):
@@ -91,7 +93,7 @@ def test_a_set_of_episodes_finds_them_on_a_crowded_corpus(tmp_path, monkeypatch)
 
     _corpus(tmp_path, monkeypatch)
     out = structured_corpus_search(
-        tmp_path, "risk", episode_ids=["ep-quiet", "ep-unknown"], top_k=1
+        tmp_path, "risk", episode_ids=["ep-quiet", "ep-unknown"], top_k=1, viewer=Viewer.ADMIN
     )
     assert _episodes(out) == ["ep-quiet"]
 
@@ -101,9 +103,11 @@ def test_the_scopes_never_let_anything_else_through(tmp_path, monkeypatch):
 
     _corpus(tmp_path, monkeypatch)
     for kwargs in ({"feed": "quiet"}, {"since": "2026-01-01"}, {"episode_ids": ["ep-quiet"]}):
-        assert set(_episodes(structured_corpus_search(tmp_path, "risk", top_k=20, **kwargs))) == {
-            "ep-quiet"
-        }, kwargs
+        assert set(
+            _episodes(
+                structured_corpus_search(tmp_path, "risk", top_k=20, viewer=Viewer.ADMIN, **kwargs)
+            )
+        ) == {"ep-quiet"}, kwargs
 
 
 def test_the_filter_syntax_quotes_values_and_rejects_unknown_keys(tmp_path):

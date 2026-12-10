@@ -22,6 +22,7 @@ from podcast_scraper.db.importers.corpus_groupings import (
     publish_groupings,
 )
 from podcast_scraper.db.schema import insight_attribution
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _document,
     _item,
@@ -295,7 +296,7 @@ def test_canonical_of_counts_the_other_served_episodes_in_one_statement_per_chun
     )
     asked = ["insight:a", "insight:d", "insight:b", "insight:ungrounded"]
     with _statements(conn) as seen:
-        got = intents.canonical_of(conn, asked)
+        got = intents.canonical_of(conn, asked, viewer=Viewer.ADMIN)
     assert len(seen) == 1
     assert got == {
         "insight:a": {"canonical_id": C1, "other_episode_count": 2, "show_count": 2},
@@ -308,13 +309,18 @@ def test_canonical_of_counts_the_other_served_episodes_in_one_statement_per_chun
             " WHERE natural_id = 'item:3'"
         )
     )
-    assert intents.canonical_of(conn, ["insight:a"])["insight:a"]["other_episode_count"] == 1
+    assert (
+        intents.canonical_of(conn, ["insight:a"], viewer=Viewer.ADMIN)["insight:a"][
+            "other_episode_count"
+        ]
+        == 1
+    )
     with _statements(conn) as seen:
         asked = ["insight:a"] * 3 + [f"insight:none-{n}" for n in range(600)]
-        assert intents.canonical_of(conn, asked) != {}
+        assert intents.canonical_of(conn, asked, viewer=Viewer.ADMIN) != {}
     assert len(seen) == 2
     with _statements(conn) as seen:
-        assert intents.canonical_of(conn, []) == {}
+        assert intents.canonical_of(conn, [], viewer=Viewer.ADMIN) == {}
     assert seen == []
     conn.rollback()
 
@@ -328,7 +334,7 @@ def test_canonical_members_are_the_shown_members_newest_first_with_their_episode
     )
     conn.execute(text("UPDATE corpus.insights SET visible = false WHERE natural_id = 'insight:c'"))
     with _statements(conn) as seen:
-        got = intents.canonical_members(conn, C1.upper())
+        got = intents.canonical_members(conn, C1.upper(), viewer=Viewer.ADMIN)
     assert len(seen) == 2
     assert got is not None
     assert (got["canonical_id"], got["representative"], got["member_count"]) == (
@@ -343,9 +349,9 @@ def test_canonical_members_are_the_shown_members_newest_first_with_their_episode
     assert got["members"][0]["similarity"] == pytest.approx(0.9)
     assert ids["b"] == got["members"][0]["insight_id"]
     with _statements(conn) as seen:
-        assert intents.canonical_members(conn, C2) is None
+        assert intents.canonical_members(conn, C2, viewer=Viewer.ADMIN) is None
     assert len(seen) == 1
-    assert intents.canonical_members(conn, "not-a-uuid") is None
+    assert intents.canonical_members(conn, "not-a-uuid", viewer=Viewer.ADMIN) is None
     conn.rollback()
 
 

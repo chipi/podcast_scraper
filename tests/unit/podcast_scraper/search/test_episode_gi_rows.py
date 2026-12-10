@@ -16,6 +16,7 @@ import pytest
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_search
 from podcast_scraper.search.cli_handlers import (
     _enrich_hit,
@@ -68,7 +69,7 @@ def _corpus(conn: Connection) -> tuple[str, RowsEpisodeGi]:  # noqa: F811
         yield conn
 
     labels = intents.topic_group_labels(conn)
-    return str(episode), RowsEpisodeGi({str(episode): item}, labels, connect)
+    return str(episode), RowsEpisodeGi({str(episode): item}, labels, connect, viewer=Viewer.ADMIN)
 
 
 def _hit(episode: str, source_id: str, doc_type: str = "insight") -> SearchResult:
@@ -210,21 +211,23 @@ def test_a_speaker_scope_finds_the_group_only_served_from_rows() -> None:
 
 
 def test_the_prefilter_keeps_a_kg_topic_by_its_slug(_no_scopes: None) -> None:
-    scope = corpus_search._tier_scope(Path("/nowhere"), speaker=None, topic="Open Source Models")
+    scope = corpus_search._tier_scope(
+        Path("/nowhere"), speaker=None, topic="Open Source Models", viewer=Viewer.ADMIN
+    )
     assert scope is not None
     assert scope["aux"] == {"doc_type": "kg_topic", "source_id__contains": "open-source-models"}
 
 
 @pytest.fixture
 def _no_scopes(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(corpus_search, "_cached_insight_scopes", lambda _root: [])
+    monkeypatch.setattr(corpus_search, "_cached_insight_scopes", lambda _root, **_k: [])
 
 
 class _BuiltGi(RowsEpisodeGi):
     """A rows GI map over artifacts already built (the rows' shape, through the read view)."""
 
     def __init__(self, built: Dict[str, Dict[str, Any]]) -> None:
-        super().__init__({e: n for n, e in enumerate(built)}, {})
+        super().__init__({e: n for n, e in enumerate(built)}, {}, viewer=Viewer.ADMIN)
         self._built = built
 
     def __getitem__(self, episode_id: str) -> Dict[str, Any]:
@@ -253,7 +256,7 @@ def test_served_from_rows_the_speaker_groups_are_the_rows_identity(
     }
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     monkeypatch.setattr(
-        corpus_search, "cached_episode_gi_paths", lambda _root: _BuiltGi({"e": art})
+        corpus_search, "cached_episode_gi_paths", lambda _root, **_k: _BuiltGi({"e": art})
     )
     monkeypatch.setattr(read_hooks, "entity_id_map", lambda _root: {})
     asked: list[tuple[str, ...]] = []
@@ -264,7 +267,7 @@ def test_served_from_rows_the_speaker_groups_are_the_rows_identity(
 
     monkeypatch.setattr(kg_index, "served_entity_id_map", served)
     monkeypatch.setattr(catalog_cache, "catalog_token", lambda: 7.0)
-    scopes = corpus_search._cached_insight_scopes(Path("/nowhere"))
+    scopes = corpus_search._cached_insight_scopes(Path("/nowhere"), viewer=Viewer.ADMIN)
     assert [(s.insight_id, "person:countess" in s.speakers) for s in scopes] == [
         ("insight:i", True)
     ]
@@ -292,7 +295,7 @@ def test_prefetch_builds_the_candidates_gi_in_one_connection(
         opened.append(1)
         yield conn
 
-    gi = RowsEpisodeGi(item_ids, {}, connect)
+    gi = RowsEpisodeGi(item_ids, {}, connect, viewer=Viewer.ADMIN)
     gi.prefetch(["item:1", "item:2", "item:3", "item:9"])
     assert len(opened) == 1
     assert all(gi[e].get("nodes") for e in item_ids)
@@ -314,11 +317,16 @@ def test_the_search_filters_prefetch_the_candidates_gi(
         def __getitem__(self, episode_id: str) -> Dict[str, Any]:
             raise KeyError(episode_id)
 
-    spy = Spy({"item:1": 1, "item:2": 2}, {}, lambda: None)  # type: ignore[arg-type,return-value]
-    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d: spy)
+    spy = Spy(
+        {"item:1": 1, "item:2": 2},
+        {},
+        lambda: None,  # type: ignore[arg-type,return-value]
+        viewer=Viewer.ADMIN,
+    )
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d, **_k: spy)
     monkeypatch.setattr(corpus_search, "cached_metadata_relpath_by_scope", lambda _d: {})
     monkeypatch.setattr(corpus_search, "_speaker_id_map", lambda _d: {})
-    monkeypatch.setattr(corpus_search, "_visible_insights", lambda _d: set())
+    monkeypatch.setattr(corpus_search, "_visible_insights", lambda _d, **_k: set())
     monkeypatch.setattr(corpus_search, "_enrich_lift_and_slice", lambda filtered, *a, **k: ([], {}))
     hits = [_hit("item:2", "i1"), _hit("item:1", "i2"), _hit("item:2", "i3", "quote")]
     corpus_search._filter_and_enrich(
@@ -334,6 +342,7 @@ def test_the_search_filters_prefetch_the_candidates_gi(
         top_k=10,
         dedupe_kg_surfaces=False,
         collect_cap=10,
+        viewer=Viewer.ADMIN,
     )
     assert asked == [["item:2", "item:1"]]
 
@@ -366,12 +375,17 @@ def test_served_from_rows_the_insight_scopes_read_rows_with_the_corpus_dir_empty
     monkeypatch.setattr(corpus_search, "merged_episode_gi_paths", refuse)
     perf_cache.clear()
     try:
-        scopes = {s.insight_id: s for s in corpus_search._cached_insight_scopes(tmp_path)}
+        scopes = {
+            s.insight_id: s
+            for s in corpus_search._cached_insight_scopes(tmp_path, viewer=Viewer.ADMIN)
+        }
         assert (scopes["insight:a"].visible, scopes["insight:b"].visible) == (True, False)
         assert "person:countess" in scopes["insight:a"].speakers
-        visible = corpus_search._visible_insights(tmp_path)
+        visible = corpus_search._visible_insights(tmp_path, viewer=Viewer.ADMIN)
         assert (episode, "insight:a") in visible and (episode, "insight:b") not in visible
-        scope = corpus_search._tier_scope(tmp_path, speaker=None, topic="model tuning")
+        scope = corpus_search._tier_scope(
+            tmp_path, speaker=None, topic="model tuning", viewer=Viewer.ADMIN
+        )
         assert scope is not None
         assert scope["insight"] == {"episode_id__in": [episode], "source_id__in": ["insight:a"]}
         assert list(tmp_path.iterdir()) == []
@@ -403,7 +417,7 @@ def test_a_prefetch_past_the_cap_keeps_the_kept_episodes_it_was_asked_for(
         opened.append(1)
         yield conn
 
-    gi = RowsEpisodeGi(item_ids, {}, connect)
+    gi = RowsEpisodeGi(item_ids, {}, connect, viewer=Viewer.ADMIN)
     gi.prefetch(["item:1", "item:2"])
     gi.prefetch(["item:1", "item:3"])
     assert len(opened) == 2
@@ -434,11 +448,11 @@ def test_the_search_prefetches_only_the_episodes_whose_gi_a_hit_reads(
             raise KeyError(episode_id)
 
     ids = {f"item:{n}": n for n in range(1, 6)}
-    spy = Spy(ids, {}, lambda: None)  # type: ignore[arg-type,return-value]
-    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d: spy)
+    spy = Spy(ids, {}, lambda: None, viewer=Viewer.ADMIN)  # type: ignore[arg-type,return-value]
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d, **_k: spy)
     monkeypatch.setattr(corpus_search, "cached_metadata_relpath_by_scope", lambda _d: {})
     monkeypatch.setattr(corpus_search, "_speaker_id_map", lambda _d: {})
-    monkeypatch.setattr(corpus_search, "_visible_insights", lambda _d: set())
+    monkeypatch.setattr(corpus_search, "_visible_insights", lambda _d, **_k: set())
     monkeypatch.setattr(corpus_search, "_enrich_lift_and_slice", lambda filtered, *a, **k: ([], {}))
     hits = [
         _hit("item:3", "t1", "transcript"),
@@ -460,6 +474,7 @@ def test_the_search_prefetches_only_the_episodes_whose_gi_a_hit_reads(
         top_k=10,
         dedupe_kg_surfaces=False,
         collect_cap=10,
+        viewer=Viewer.ADMIN,
     )
     assert got == asked
 
@@ -484,13 +499,17 @@ def test_the_transcript_lift_builds_the_lifted_episodes_gi_in_one_connection(
         opened.append(1)
         yield conn
 
-    visible = corpus_search._VisibleInsights(RowsEpisodeGi(item_ids, {}, connect))
+    visible = corpus_search._VisibleInsights(
+        RowsEpisodeGi(item_ids, {}, connect, viewer=Viewer.ADMIN)
+    )
     rows = [
         {"doc_id": f"transcript:t{n}", "metadata": {"doc_type": "transcript", "episode_id": e}}
         for n, e in enumerate(item_ids)
     ]
     lifts = {f"transcript:t{n}": {"insight": {"id": f"i{n + 1}"}} for n in range(3)}
-    corpus_search._lift_transcript_hits(rows, visible, fetch=lambda _ids: lifts)
+    corpus_search._lift_transcript_hits(
+        rows, visible, fetch=lambda _ids: lifts, viewer=Viewer.ADMIN
+    )
     assert len(opened) == 1, f"{len(opened)} connections for 3 lifted episodes"
 
 
@@ -524,7 +543,7 @@ def _shown_and_not(conn: Connection) -> RowsEpisodeGi:  # noqa: F811
     def connect() -> Iterator[Connection]:
         yield conn
 
-    return RowsEpisodeGi({"item:1": one, "item:2": two}, {}, connect)
+    return RowsEpisodeGi({"item:1": one, "item:2": two}, {}, connect, viewer=Viewer.ADMIN)
 
 
 _ASKED = [
@@ -560,15 +579,18 @@ def test_consensus_pairs_served_from_rows_never_build_the_visible_set(
     def refuse(_self: Any) -> Any:
         raise AssertionError("served from rows, the whole visible-insight set was built")
 
-    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d: gi)
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d, **_k: gi)
     monkeypatch.setattr(corpus_search._VisibleInsights, "__iter__", refuse)
     pairs = [
         {"insight_a_id": "insight:a", "insight_b_id": "insight:g"},
         {"insight_a_id": "insight:a", "insight_b_id": "insight:raw"},
         {"insight_a_id": "insight:ungrounded", "insight_b_id": "insight:g"},
     ]
-    assert corpus_signals._shown_pairs(pairs, tmp_path) == pairs[:1]
-    assert corpus_search.shown_insight_ids_among(tmp_path, _ASKED) == {"insight:a", "insight:g"}
+    assert corpus_signals._shown_pairs(pairs, tmp_path, viewer=Viewer.ADMIN) == pairs[:1]
+    assert corpus_search.shown_insight_ids_among(tmp_path, _ASKED, viewer=Viewer.ADMIN) == {
+        "insight:a",
+        "insight:g",
+    }
     conn.rollback()
 
 
@@ -591,7 +613,7 @@ def _many(conn: Connection, n: int, opened: list[int]) -> RowsEpisodeGi:  # noqa
         opened.append(1)
         yield conn
 
-    return RowsEpisodeGi(item_ids, {}, connect)
+    return RowsEpisodeGi(item_ids, {}, connect, viewer=Viewer.ADMIN)
 
 
 def _gi_builds(monkeypatch: pytest.MonkeyPatch) -> list[int]:
@@ -601,9 +623,9 @@ def _gi_builds(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     sizes: list[int] = []
     real = artifacts_from_rows.gi_artifacts_from_rows
 
-    def counted(conn: Connection, keys: Any) -> Any:  # noqa: F811
+    def counted(conn: Connection, keys: Any, **kw: Any) -> Any:  # noqa: F811
         sizes.append(len(keys))
-        return real(conn, keys)
+        return real(conn, keys, **kw)
 
     monkeypatch.setattr(artifacts_from_rows, "gi_artifacts_from_rows", counted)
     return sizes
@@ -627,14 +649,14 @@ def test_a_search_judges_its_insight_hits_without_building_their_episodes_gi(
 
     hits = [_hit(f"item:{k}", f"insight:{p}{k}") for k in range(1, 7) for p in ("s", "h")]
     monkeypatch.setattr(corpus_search, "hybrid_candidates", lambda *_a, **_k: list(hits))
-    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d: gi)
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d, **_k: gi)
     monkeypatch.setattr(corpus_search, "cached_metadata_relpath_by_scope", lambda _d: {})
     monkeypatch.setattr(corpus_search, "_speaker_id_map", lambda _d: {})
     monkeypatch.setattr(
-        corpus_search, "_visible_insights", lambda _d: corpus_search._VisibleInsights(gi)
+        corpus_search, "_visible_insights", lambda _d, **_k: corpus_search._VisibleInsights(gi)
     )
     monkeypatch.setattr(corpus_search, "_enrich_lift_and_slice", page)
-    outcome = corpus_search.run_corpus_search(tmp_path, "design", top_k=2)
+    outcome = corpus_search.run_corpus_search(tmp_path, "design", top_k=2, viewer=Viewer.ADMIN)
     assert outcome.error is None
     assert built == [], f"judging the hits built GI for {built} items"
     assert judged["kept"] == [f"insight:s{k}" for k in range(1, 7)]
@@ -657,7 +679,7 @@ def test_the_page_builds_its_insight_hits_gi_in_one_connection(
     # A summary hit on the page reads no GI, whatever its episode.
     hits.insert(1, _hit("item:6", "summary:6", "summary"))
     page, _stats = corpus_search._enrich_lift_and_slice(
-        hits, tmp_path, gi, {}, top_k=4, dedupe_kg_surfaces=dedupe
+        hits, tmp_path, gi, {}, top_k=4, dedupe_kg_surfaces=dedupe, viewer=Viewer.ADMIN
     )
     assert [row["metadata"]["source_id"] for row in page] == [
         "insight:s1",

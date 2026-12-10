@@ -17,6 +17,7 @@ from typing import Any, Dict, List
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.compare import (
     _filter_rows_by_insight_type,
     _judge_summary,
@@ -225,6 +226,7 @@ class TestCompareSubjects:
             SubjectRef(kind="person", id="person:alice", label="Alice"),
             SubjectRef(kind="person", id="person:bob", label="Bob"),
             q="compute",
+            viewer=Viewer.ADMIN,
         )
         assert outcome.pack_a.grounded is True
         assert outcome.pack_b.grounded is True
@@ -249,6 +251,7 @@ class TestCompareSubjects:
             SubjectRef(kind="person", id="Alice"),
             SubjectRef(kind="person", id="Bob"),
             q="topic",
+            viewer=Viewer.ADMIN,
         )
         assert outcome.pack_a.grounded is True
         assert outcome.pack_b.grounded is False
@@ -266,6 +269,7 @@ class TestCompareSubjects:
             SubjectRef(kind="person", id="A"),
             SubjectRef(kind="person", id="B"),
             q="x",
+            viewer=Viewer.ADMIN,
         )
         assert outcome.pack_a.grounded is False
         assert outcome.pack_b.grounded is False
@@ -289,6 +293,7 @@ class TestCompareSubjects:
             SubjectRef(kind="topic", id="topic:policy"),
             q="",
             top_k=15,
+            viewer=Viewer.ADMIN,
         )
         assert calls[0]["speaker"] == "Alice"
         assert calls[0]["top_k"] == 15
@@ -310,6 +315,7 @@ class TestCompareSubjects:
             SubjectRef(kind="person", id="person:alice", label="Alice"),
             SubjectRef(kind="person", id="person:bob", label="Bob"),
             q="",
+            viewer=Viewer.ADMIN,
         )
         assert calls[0]["query"] == "Alice"
         assert calls[1]["query"] == "Bob"
@@ -326,6 +332,7 @@ class TestCompareSubjects:
             SubjectRef(kind="person", id="person:alice", label="Alice"),
             SubjectRef(kind="person", id="person:bob", label="Bob"),
             q="AI governance",
+            viewer=Viewer.ADMIN,
         )
         assert calls[0]["query"] == "AI governance"
         assert calls[1]["query"] == "AI governance"
@@ -344,6 +351,7 @@ class TestCompareSubjects:
             SubjectRef(kind="person", id="   ", label=None),
             SubjectRef(kind="person", id="person:bob", label="Bob"),
             q="",
+            viewer=Viewer.ADMIN,
         )
         assert outcome.pack_a.grounded is False
         assert outcome.pack_a.result_count == 0
@@ -366,6 +374,7 @@ class TestCompareSubjects:
             SubjectRef(kind="person", id="A"),
             SubjectRef(kind="person", id="B"),
             q="x",
+            viewer=Viewer.ADMIN,
         )
         assert outcome.pack_a.result_count == 3
         assert outcome.pack_b.result_count == 1
@@ -462,6 +471,7 @@ class TestCompareSubjectsInsightTypes:
             SubjectRef(kind="person", id="B"),
             q="x",
             insight_types=["claim"],
+            viewer=Viewer.ADMIN,
         )
         # Each side keeps only the ``claim`` insight — the top_insight_id
         # on each pack proves the filter was applied.
@@ -486,6 +496,7 @@ class TestCompareSubjectsInsightTypes:
             SubjectRef(kind="person", id="B"),
             q="x",
             insight_types=None,
+            viewer=Viewer.ADMIN,
         )
         assert outcome.pack_a.top_insight_id == "insight:a1"
         assert outcome.pack_b.top_insight_id == "insight:b1"
@@ -509,6 +520,7 @@ class TestCompareSubjectsInsightTypes:
             SubjectRef(kind="person", id="B"),
             q="x",
             insight_types=["claim"],
+            viewer=Viewer.ADMIN,
         )
         assert outcome.pack_a.grounded is True
         assert outcome.pack_b.grounded is False

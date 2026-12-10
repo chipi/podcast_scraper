@@ -60,6 +60,7 @@ def test_the_receipt_has_both_hashes_and_the_previous_file_is_kept(tmp_path: Pat
     receipt = stamp_file(path, "public", dry_run=False)
     assert receipt.sha256_before == hashlib.sha256(_SPEC.encode()).hexdigest()
     assert receipt.sha256_after == hashlib.sha256(path.read_bytes()).hexdigest()
+    assert receipt.undo_path is not None
     assert Path(receipt.undo_path).read_text(encoding="utf-8") == _SPEC
 
 

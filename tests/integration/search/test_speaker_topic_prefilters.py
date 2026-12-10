@@ -16,6 +16,8 @@ from typing import Sequence
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytestmark = pytest.mark.integration
 
 pytest.importorskip("lancedb")
@@ -65,7 +67,7 @@ def _corpus(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         p = gi_dir / f"{episode}.gi.json"
         p.write_text(json.dumps(_gi(episode, insights)), encoding="utf-8")
         paths[episode] = p
-    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _root: paths)
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _root, **_k: paths)
 
     b = LanceDBBackend(str(root / "search" / "lance_index"), embed_dim=DIM)
     b.upsert_insights(
@@ -174,11 +176,11 @@ def test_the_scope_index_is_built_once_per_corpus_generation(tmp_path, monkeypat
         lambda ep, art, id_map=None, **kw: calls.append(ep) or real(ep, art, id_map, **kw),
     )
     _corpus(tmp_path, monkeypatch)
-    first = corpus_search._cached_insight_scopes(tmp_path)
-    assert corpus_search._cached_insight_scopes(tmp_path) is first
+    first = corpus_search._cached_insight_scopes(tmp_path, viewer=Viewer.ADMIN)
+    assert corpus_search._cached_insight_scopes(tmp_path, viewer=Viewer.ADMIN) is first
     assert sorted(calls) == ["ep-crowd", "ep-quiet"]
     # A new generation is a new map: rebuilt.
-    paths = dict(corpus_search.cached_episode_gi_paths(tmp_path))
-    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _root: paths)
-    assert corpus_search._cached_insight_scopes(tmp_path) is not first
+    paths = dict(corpus_search.cached_episode_gi_paths(tmp_path, viewer=Viewer.ADMIN))
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _root, **_k: paths)
+    assert corpus_search._cached_insight_scopes(tmp_path, viewer=Viewer.ADMIN) is not first
     assert len(calls) == 4

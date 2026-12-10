@@ -4,6 +4,8 @@ import { configTabs } from '../../extensions'
 import {
   getFeeds,
   putFeeds,
+  putFeedAudience,
+  feedEntryAudience,
   type FeedApiEntry,
   type FeedContentTypeOption,
 } from '../../api/feedsApi'
@@ -601,8 +603,32 @@ function feedEntryHasExtraKeys(e: FeedApiEntry): boolean {
   if (typeof e === 'string' || !e || typeof e !== 'object') {
     return false
   }
-  const keys = Object.keys(e as Record<string, unknown>).filter((k) => k !== 'url' && k !== 'rss')
+  const keys = Object.keys(e as Record<string, unknown>).filter(
+    (k) => k !== 'url' && k !== 'rss' && k !== 'audience',
+  )
   return keys.length > 0
+}
+
+/** Publish (``public``) or unpublish (``review``) the feed at ``index`` (RFC-138 §5). */
+async function setFeedAudience(index: number, audience: 'public' | 'review'): Promise<void> {
+  const entry = feedsCrudList.value[index]
+  if (entry == null) {
+    return
+  }
+  const p = shell.corpusPath.trim()
+  sourcesBusy.value = true
+  sourcesError.value = null
+  try {
+    await putFeedAudience(p, feedEntryDisplayUrl(entry), audience)
+    const f = await getFeeds(p)
+    feedsCrudList.value = [...f.feeds]
+    feedsSpecRelPath.value = f.file_relpath
+    syncFeedsEditorFromCrud()
+  } catch (e) {
+    sourcesError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    sourcesBusy.value = false
+  }
 }
 
 function syncFeedsEditorFromCrud(): void {
@@ -706,7 +732,8 @@ async function addFeedFromInput(): Promise<void> {
     sourcesError.value = 'That URL is already in the list.'
     return
   }
-  feedsCrudList.value = [...feedsCrudList.value, u]
+  // A new show starts in review: admins see it until it is published (RFC-138 §2).
+  feedsCrudList.value = [...feedsCrudList.value, { url: u, audience: 'review' }]
   feedsNewUrl.value = ''
   await persistFeedsFromCrud()
 }
@@ -1121,6 +1148,19 @@ defineExpose({
                       {{ feedEntryDisplayUrl(entry) }}
                     </div>
                     <div
+                      class="mt-0.5 text-[9px]"
+                      :class="feedEntryAudience(entry) === 'public' ? 'text-muted' : 'text-warning'"
+                      :data-testid="`sources-dialog-feeds-row-audience-${idx}`"
+                    >
+                      {{
+                        feedEntryAudience(entry) === 'public'
+                          ? 'Public'
+                          : feedEntryAudience(entry) === 'review'
+                            ? 'In review — admins only'
+                            : 'Audience not stated'
+                      }}
+                    </div>
+                    <div
                       v-if="feedEntryHasExtraKeys(entry)"
                       class="mt-0.5 text-[9px] text-muted"
                     >
@@ -1166,6 +1206,20 @@ defineExpose({
                       @click="openFeedDetail(idx)"
                     >
                       Configure
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded border border-border px-1.5 py-0.5 text-[10px] hover:bg-overlay disabled:opacity-40"
+                      :disabled="sourcesBusy"
+                      :data-testid="`sources-dialog-feeds-row-audience-toggle-${idx}`"
+                      @click="
+                        void setFeedAudience(
+                          idx,
+                          feedEntryAudience(entry) === 'public' ? 'review' : 'public',
+                        )
+                      "
+                    >
+                      {{ feedEntryAudience(entry) === 'public' ? 'Unpublish' : 'Publish' }}
                     </button>
                     <button
                       type="button"

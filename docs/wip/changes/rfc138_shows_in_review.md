@@ -97,14 +97,25 @@ Every writer of the two tables, on `batch-3/public` at b3a768d2:
 - **The review surface lists news sources too**: Workbench's feed list (`StatusBar.vue`,
   `feedsCrudList`) shows every spec entry with no type filter, and its editor already labels a
   `news_article` entry "News" (`FeedOverrideEditor.vue:56`); the Audience field and Publish
-  action (RFC-138 §6) go on the same entry, so news needs no work beyond the show case. Studio
-  has a copy of the same editor (`apps/studio` `web/src/components/shell/FeedOverrideEditor.vue`,
-  from the ADR-158 split); RFC-138 §6's "Studio has no feed editor today" is out of date.
+  action (RFC-138 §6) go on the same entry, so news needs no work beyond the show case.
+- **Studio runs this same editor**, built from public: Studio's `web/src/main.ts` imports
+  `@viewer/main`, and its `web/vite.config.ts` aliases `@viewer` to public's
+  `web/workbench/src` (`viewerSrc = join(platformRoot(), 'web', 'workbench', 'src')`), the
+  public commit in Studio's `PUBLIC_REF`. So Studio's feeds dialog is the Workbench's
+  `StatusBar.vue`, and this change's editor work reaches Studio when batch 3 moves its
+  `PUBLIC_REF`; nothing in the Studio repo changes for the editor. RFC-138 §6's "Studio has no
+  feed editor today" is false for that reason. Studio's own e2e (`web/e2e`, on `batch-3/studio`)
+  covers it: a feed added through the dialog shows "In review", then publishes. Two earlier
+  drafts of this record were wrong: one said Studio holds a copy of the editor files (read from
+  an old local checkout, d4ff424), the next said Studio has no editor (Studio's tree holds no
+  feed file, but the editor is compiled in from public).
 - **Adding a feed in Workbench needs `audience` from this change on**: `PUT /api/feeds` requires
   it (`require_audience`), so an entry without `audience` is refused (400), and a bare URL
-  (which the editor writes for a URL-only feed) has none. Workbench and Studio must write
-  `audience: review` on a new entry in the same batch (RFC-138 §7 step 4); until they do, adding a
-  feed from the UI fails. Player's stack test that adds a feed through the Feeds dialog
+  (which the editor writes for a URL-only feed) has none. The Workbench writes
+  `audience: review` on a new entry, shows each feed's audience and publishes or unpublishes
+  through `PUT /api/feeds/audience` (`StatusBar.vue`, `feedsApi.putFeedAudience`); the feed
+  list write answers 409 when it would change a stated audience, and the Workbench shows that as
+  "use Publish or Unpublish". Player's stack test that adds a feed through the Feeds dialog
   (`stack-jobs-flow.spec.ts`, `MOCK_FEED_EXTRA`) covers it.
 
 ### The sync: when it runs (92a22cdf)
@@ -167,8 +178,8 @@ Prod writes go through the database session's review and the operator's go.
 **The operator, 2026-12-10 (through database): "Allow, for now".** A spec entry without
 `audience` is read, not refused: its source keeps the row's stored audience, or `review` when it
 has no row yet; never `public`. Every write requires it: `PUT /api/feeds` refuses an entry
-without one (400, `routes/feeds.py` through `feeds_spec.require_audience`), and the Workbench and
-Studio editors write it. A later batch makes it required on read too, once prod's spec is stamped.
+without one (400, `routes/feeds.py` through `feeds_spec.require_audience`), and the Workbench
+editor writes it (Studio runs the same editor, built from public). A later batch makes it required on read too, once prod's spec is stamped.
 
 Why, against a lockstep of stamp and deploy: today's `RssFeedEntry` is `extra="forbid"`, so it
 refuses `audience:`, and a new code that refused an entry without it would need the stamp and
@@ -205,8 +216,76 @@ committed specs are stamped in the change itself. On the operator's go, after th
 No hold window: before and after the stamp, the new code reads the spec. Undo: restore
 `feeds.spec.yaml.before-audience`. A code rollback after the stamp restores the file with it.
 
+### Read paths over an audience-blind build: where the public loses review
+
+The search index, the cluster build and the entity rows are built over every audience (an
+index build reads as the admin). Each reader that hands their content to a viewer filters at read:
+
+- **Search** (`search/corpus_search.py`): the catalog fill drops any hit whose episode is in review
+  for a public viewer, whatever its doc type: a summary, title, description or KG hit carries the
+  index's own text, so the catalog fill is where it is dropped. A transcript hit is dropped again
+  at hydration (`search_chunks` carries the item's audience). Both count as `in_review` in
+  `HYDRATION_DROPS`, not as the missing-row warning.
+- **`groups.summary`** (`db/graph.py`): a public viewer gets the groups with a member it reaches
+  (an entity some public item carries, or a shown insight) and their parents of any kind;
+  `child_count` and `links` count those only. A group made only of a show in review names that
+  show's topics in its label.
+- **`GET /graph/labels`**: for a public viewer, an id whose canonical no public item carries or
+  names a person of is left out.
+- **News** (`intents.served_news_items`): the rows carry `audience`. Without it every news item
+  read as review and the public saw no news; four health tests caught it.
+
+The graph routes are on the public operator surface (`_OPERATOR_PUBLIC_READ_ROUTES`), where a
+creator reads as the public: these are leaks to signed-in users, not only to the listener app.
+
+Fixtures are public: every test import and both Workbench e2e paths (`prepare-corpus.mjs`,
+`run-local-stack.sh`) pass `--unlisted public` / `unlisted="public"`.
+
+### The Workbench feed specs, live
+
+`DOCKER_CONTEXT=dev E2E_API_IMAGE=podcast-api:e2e-rfc138 E2E_UI_PORT=5291
+e2e/run-local-stack.sh e2e/feeds-list-crud.spec.ts e2e/feed-overrides-mocks.spec.ts
+e2e/status-bar-feeds-operator-mocks.spec.ts` printed `12 passed (20.8s)`, no retry, exit 0, with
+the publish test among them. Two things stood in the way first:
+
+- `run-local-stack.sh` gave the API container no `PODCAST_DATABASE_CORPUS_RO_URL`, so every corpus
+  read answered 500 (`DatabaseNotConfigured`) and search never warmed. It now passes that URL and
+  `PODCAST_DATABASE_PIPELINE_RW_URL` (Publish writes the rows as pipeline_rw; without it the route
+  answers 503). `playwright.config.ts`'s native API server gains the pipeline URL for the same
+  reason.
+- With `E2E_UI_PORT` unset, the run reused another checkout's Vite on 5174 and tested that app.
+  Its six `PUT /api/feeds` got 400 there; the traces show no write it accepted.
+
 ## Not covered
 
 - The clone checks (catalog count and token, every row `public`, the sync dry run 0): not run yet.
 - Whether any other spec exists on prod beyond `/app/output/feeds.spec.yaml`: not checked on prod
   yet (read-only check, before the dry run).
+- The unpublish window across processes (accepted by database, 2026-12-10): the catalog and the
+  caches keyed on its token read with `stale_ok`, so in another process (the player api) the
+  first read after a publish or unpublish returns the previous answer while the builder rebuilds,
+  after the 2 s token hold. A listener can see an unpublished show for those seconds, as after
+  an ingest. To close it: keep the corpus revision beside the token and skip `stale_ok` when the
+  revision moved.
+- The projections build's cost in Postgres: the build after a publish was measured once per
+  case on a clone of the full-size rehearsal database (`podcast_test_rehearsal_final` restored
+  into `podcast_b3_proj` on the dev engine, 4,905 items, corpus_0034 applied; dropped after),
+  with `db build-projections`: every show public 99.9 s wall, 91 MiB peak RSS, 74,641
+  `entity_item_counts` rows; one show (source 76, 181 served items) in review 72.0 s, 90 MiB,
+  72,218 rows. The RSS is the Python process's; the work runs in Postgres, whose memory was not
+  measured. One run each, the second after the first (a warm cache may explain the faster one).
+  Database accepted that cost for a manual admin publish (2026-12-10): a publish refreshes the
+  counts within about two minutes, through `projections.after_batch` after the response.
+- Search served from files (`_from_rows()` false) has no audience filter: files carry none.
+- `groups.summary`'s ancestor walk is tested two levels deep (storyline to super-theme); a deeper
+  chain is not.
+- `canonical_insights`' 409 names successor ids with no viewer check: an id, never text.
+- `served_entity_id_map` and `read_hooks.served_id_map` hold ids of entities only a show in review
+  carries; not reviewed for what they hand a public reader.
+- `run-local-stack.sh` still defaults the UI port to 5174, shared with other checkouts; a run
+  that does not set `E2E_UI_PORT` can test another checkout's app.
+- The fixture corpus's index has `insights=0`: the import writes no `corpus.insights` rows, with
+  origin's code as with this change (both built `episodes=55 segments=249 insights=0 aux=1297`).
+  A Studio CI run of 2026-12-09 built `insights=174 aux=1471`; why the two differ is not traced.
+- Callers outside public (Common's `storyline_history`, `app_momentum`, the MCP tools): not
+  threaded yet. Player's are in progress.

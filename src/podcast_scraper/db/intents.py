@@ -78,8 +78,6 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db.graph import (  # noqa: F401 - Common imports the two rules from here
     _display_name,
-    _insight_ok,
-    _quote_ok,
     _served,
     _shown,
     _shown_label_of,
@@ -150,6 +148,7 @@ from podcast_scraper.db.schema import (
     topic_relations,
     topic_speakers,
 )
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.graph_id_utils import is_raw_speaker_label
 
 #: The most keys one by-key call takes (AP-01: rails, favourites and world sets reach hundreds).
@@ -173,6 +172,7 @@ ITEM_COLUMNS = (
     "duration_s",
     "language",
     "served",
+    "audience",
     "has_transcript",
     "has_gi",
     "has_kg",
@@ -304,6 +304,7 @@ def _chunks_statement(keys: list[str]) -> Any:
             content_items.c.natural_id.label("item_natural_id"),
             content_items.c.served,
             content_items.c.withheld,
+            content_items.c.audience,
             content_items.c.content_type,
             content_items.c.title,
             content_items.c.published_at,
@@ -330,7 +331,7 @@ def _chunks_statement(keys: list[str]) -> Any:
 
 def chunks_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[dict[str, Any]]:
     """Transcript search hits by their index id (``chunk:<scope>:<n>``, CRFC-005 §6): each
-    chunk's item (``item_id``, ``item_natural_id``, ``served``, ``withheld``,
+    chunk's item (``item_id``, ``item_natural_id``, ``served``, ``withheld``, ``audience``,
     ``content_type``, ``title``, ``published_at``, ``source_title``), its range in its document,
     the range's ``text`` cut from ``segments``, ``start_ms`` and ``end_ms`` (the range's first
     and last segment, so a chunk that starts inside a segment gets that segment's start; null
@@ -346,7 +347,9 @@ def chunks_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[
     return rows
 
 
-def quotes_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[dict[str, Any]]:
+def quotes_by_natural_ids(
+    conn: Connection, natural_ids: Sequence[str], *, viewer: Viewer
+) -> list[dict[str, Any]]:
     """Quote search hits by their index id (``evidence.natural_id``, the GI quote node id): only
     the quotes :func:`~podcast_scraper.db.graph.quote_shown` shows (plan row 22), each with the
     quote's fields (:func:`_quote_fields`) and its item's ``item_natural_id``. A hidden or
@@ -365,7 +368,7 @@ def quotes_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[
             .outerjoin(spk, spk.c.entity_id == ev.c.speaker_id)
             .outerjoin(canon, canon.c.entity_id == spk.c.canonical_id)
         )
-        .where(ev.c.natural_id.in_(keys), quote_shown(ev))
+        .where(ev.c.natural_id.in_(keys), quote_shown(ev, viewer=viewer))
         .order_by(ev.c.natural_id.collate("C"))
     )
     return _rows(conn, statement)
@@ -383,7 +386,9 @@ def _earlier(a: tuple[Any, Any], b: tuple[Any, Any]) -> tuple[Any, Any]:
     return case((first, a[0]), else_=b[0]), case((first, a[1]), else_=b[1])
 
 
-def transcript_lifts(conn: Connection, natural_ids: Sequence[str]) -> dict[str, dict[str, Any]]:
+def transcript_lifts(
+    conn: Connection, natural_ids: Sequence[str], *, viewer: Viewer
+) -> dict[str, dict[str, Any]]:
     """Transcript search hits by their index id to the insight each lifts to (plan row 22 search
     M2), in ``transcript_chunk_lift``'s ``lifted`` shape: ``insight`` (``id``, ``text``,
     ``grounded``, ``insight_type``, ``position_hint``), ``quote`` (its times, 0 when untimed),
@@ -466,7 +471,11 @@ def transcript_lifts(conn: Connection, natural_ids: Sequence[str]) -> dict[str, 
             .outerjoin(k, k.c.entity_id == sp.c.canonical_id)
             .outerjoin(topic, true())
         )
-        .where(sc.c.natural_id.in_(keys), quote_shown(ev), insight_shown(i))
+        .where(
+            sc.c.natural_id.in_(keys),
+            quote_shown(ev, viewer=viewer),
+            insight_shown(i, viewer=viewer),
+        )
         .order_by(
             sc.c.natural_id.collate("C"),
             overlap.desc(),
@@ -521,6 +530,7 @@ def newest_items(
     content_type: Optional[str] = None,
     after: Optional[Cursor] = None,
     limit: int = 50,
+    viewer: Viewer,
 ) -> list[dict[str, Any]]:
     """Served items newest first (dated before undated, then item id descending), of these
     sources or of this content type when given, after ``after`` (AP-03, AP-04)."""
@@ -529,16 +539,16 @@ def newest_items(
         conditions.append(content_items.c.source_id.in_(_keys(source_ids, "source ids")))
     if content_type is not None:
         conditions.append(content_items.c.content_type == content_type)
-    return _page(conn, conditions, after, limit)
+    return _page(conn, conditions, after, limit, viewer=viewer)
 
 
 def _page(
-    conn: Connection, conditions: list[Any], after: Optional[Cursor], limit: int
+    conn: Connection, conditions: list[Any], after: Optional[Cursor], limit: int, *, viewer: Viewer
 ) -> list[dict[str, Any]]:
     """One page of served items meeting ``conditions``, newest first, after ``after``."""
     if not 1 <= limit <= MAX_PAGE:
         raise ValueError(f"limit {limit} is not between 1 and {MAX_PAGE}")
-    where = [_served(content_items), *conditions]
+    where = [_served(content_items, viewer), *conditions]
     cursor = _after(after)
     if cursor is not None:
         where.append(cursor)
@@ -551,12 +561,12 @@ def _page(
     return _rows(conn, statement)
 
 
-def index_source_state(conn: Connection) -> dict[str, Any]:
+def index_source_state(conn: Connection, *, viewer: Viewer) -> dict[str, Any]:
     """What the search index's staleness weighs, from rows (plan row 22 search M5): ``newest``,
     the newest ``updated_at`` of a served podcast item (every writer sets it when it changes the
     item; null with none), ``has_items``, whether one is served, and ``batch_ok``, the stored run
     summary's ``overall_ok`` (null when absent or not a boolean). One statement."""
-    podcast = and_(content_items.c.content_type.in_(PODCAST_ONLY), _served(content_items))
+    podcast = and_(content_items.c.content_type.in_(PODCAST_ONLY), _served(content_items, viewer))
     flag = corpus_meta.c.value["overall_ok"]
     statement = select(
         select(func.max(content_items.c.updated_at))
@@ -572,7 +582,9 @@ def index_source_state(conn: Connection) -> dict[str, Any]:
     return _rows(conn, statement)[0]
 
 
-def catalog_items(conn: Connection, content_types: Collection[str]) -> list[dict[str, Any]]:
+def catalog_items(
+    conn: Connection, content_types: Collection[str], *, viewer: Viewer
+) -> list[dict[str, Any]]:
     """Every served item of these content types with what a catalog row reads (AP-02): the item
     columns, its ``type_attrs`` and ``source_attrs`` (the source columns this item states, which
     the file catalog reads per episode), its source's ``raw_feed_id``, and the ``assets.path``
@@ -583,12 +595,14 @@ def catalog_items(conn: Connection, content_types: Collection[str]) -> list[dict
     if not types:
         return []
     statement = _catalog_rows().where(
-        and_(_served(content_items), content_items.c.content_type.in_(types))
+        and_(_served(content_items, viewer), content_items.c.content_type.in_(types))
     )
     return _rows(conn, statement)
 
 
-def catalog_items_of(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, Any]]:
+def catalog_items_of(
+    conn: Connection, item_ids: Sequence[int], *, viewer: Viewer
+) -> list[dict[str, Any]]:
     """These items' :func:`catalog_items` rows, by ``item_id``: the served ones of any content
     type, in item id order; an unserved or unknown id is left out. A few items' cards without the
     whole catalog (Common's CIL cards). One statement, none for no ids."""
@@ -596,7 +610,7 @@ def catalog_items_of(conn: Connection, item_ids: Sequence[int]) -> list[dict[str
     if not keys:
         return []
     statement = _catalog_rows().where(
-        and_(_served(content_items), content_items.c.item_id.in_(keys))
+        and_(_served(content_items, viewer), content_items.c.item_id.in_(keys))
     )
     return _rows(conn, statement.order_by(content_items.c.item_id))
 
@@ -661,7 +675,7 @@ KG_NODE_TYPES = {"person": "Person", "org": "Organization", "topic": "Topic", "o
 
 
 def kg_item_nodes(
-    conn: Connection, content_types: Collection[str]
+    conn: Connection, content_types: Collection[str], *, viewer: Viewer
 ) -> dict[int, list[dict[str, Any]]]:
     """Every served item of these content types with a KG (the catalog's types,
     :func:`catalog_items`), item id to its entity nodes as its KG file holds them:
@@ -691,7 +705,7 @@ def kg_item_nodes(
             )
         )
         .where(
-            _served(content_items),
+            _served(content_items, viewer),
             content_items.c.has_kg.is_(True),
             content_items.c.content_type.in_(types),
         )
@@ -766,10 +780,15 @@ def shown_labels_by_type(conn: Connection, types: Collection[str]) -> dict[str, 
     return {natural_id: label for natural_id, label in conn.execute(statement).all()}
 
 
-def shown_labels_of(conn: Connection, natural_ids: Collection[str]) -> dict[str, str]:
+def shown_labels_of(
+    conn: Connection, natural_ids: Collection[str], *, viewer: Viewer
+) -> dict[str, str]:
     """These written ids to :func:`shown_label`'s label of their canonical: for a caller that
     holds an entity only by id (the viewer's out-of-slice node), since an id is no spelling of
-    its label (CADR-003). Unknown ids are left out. One statement, none for no ids."""
+    its label (CADR-003). Unknown ids are left out. For a viewer who does not see review, so is
+    an id whose canonical no item the viewer sees carries (``item_entities``) or names a person
+    of (``person_roles``): an entity only a show in review has is that show's (RFC-138 §3). One
+    statement, none for no ids."""
     keys = _keys(sorted(set(natural_ids)), "natural ids")
     if not keys:
         return {}
@@ -779,6 +798,22 @@ def shown_labels_of(conn: Connection, natural_ids: Collection[str]) -> dict[str,
         .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
         .where(entities.c.natural_id.in_(keys))
     )
+    if not viewer.sees_review:
+        member, ie, pr = entities.alias("lm"), item_entities.alias("lie"), person_roles.alias("lpr")
+        statement = statement.where(
+            or_(
+                exists().where(
+                    member.c.canonical_id == canon.c.entity_id,
+                    ie.c.entity_id == member.c.entity_id,
+                    _shown(ie.c.item_id, viewer),
+                ),
+                exists().where(
+                    member.c.canonical_id == canon.c.entity_id,
+                    pr.c.person_id == member.c.entity_id,
+                    _shown(pr.c.item_id, viewer),
+                ),
+            )
+        )
     return {natural_id: label for natural_id, label in conn.execute(statement).all()}
 
 
@@ -872,6 +907,7 @@ def entity_items(
     content_types: Optional[Collection[str]] = None,
     after: Optional[Cursor] = None,
     limit: int = 50,
+    viewer: Viewer,
 ) -> list[dict[str, Any]]:
     """The served items that carry this entity, newest first (dated before undated, then item id
     descending), after ``after``. The written id resolves to every member of its canonical
@@ -881,7 +917,7 @@ def entity_items(
     if content_types is not None:
         conditions.append(item_entities.c.content_type.in_(sorted(content_types)))
     carried = select(item_entities.c.item_id).where(and_(*conditions))
-    return _page(conn, [content_items.c.item_id.in_(carried)], after, limit)
+    return _page(conn, [content_items.c.item_id.in_(carried)], after, limit, viewer=viewer)
 
 
 def _members(natural_id: str) -> Any:
@@ -930,7 +966,13 @@ def _quote_fields(ev: Any, canon: Any) -> list[tuple[str, Any]]:
     ]
 
 
-def _quotes_of(i: Any, fields: Optional[Collection[str]] = None, rule: Any = _quote_ok) -> Any:
+def _quotes_of(
+    i: Any,
+    fields: Optional[Collection[str]] = None,
+    rule: Any = quote_shown,
+    *,
+    viewer: Viewer,
+) -> Any:
     """The scalar subquery of an insight's supporting quotes as a JSON array in ``ord`` order, each
     with its speaker (the canonical's id and :func:`shown_label`'s label), correlated to ``i``;
     ``fields`` limits the quote fields (:func:`_quote_fields`) packed; ``rule`` is the quotes'
@@ -959,7 +1001,7 @@ def _quotes_of(i: Any, fields: Optional[Collection[str]] = None, rule: Any = _qu
             .outerjoin(spk, spk.c.entity_id == ev.c.speaker_id)
             .outerjoin(canon, canon.c.entity_id == spk.c.canonical_id)
         )
-        .where(sup.c.insight_id == i.c.insight_id, rule(ev))
+        .where(sup.c.insight_id == i.c.insight_id, rule(ev, viewer=viewer))
         .scalar_subquery()
     )
 
@@ -1002,13 +1044,13 @@ def _mentions_of(i: Any) -> Any:
     )
 
 
-def _insight_columns(i: Any, quote_rule: Any = _quote_ok) -> list[Any]:
+def _insight_columns(i: Any, quote_rule: Any = quote_shown, *, viewer: Viewer) -> list[Any]:
     return [
         *[i.c[name] for name in INSIGHT_COLUMNS if name != "position_hint"],
         # REAL is float4: read as itself it widens to 0.30000001192092896. Through its text (the
         # shortest form that round-trips, "0.3") to a double it is the number GI wrote.
         cast(cast(i.c.position_hint, Text), Float(53)).label("position_hint"),
-        _quotes_of(i, rule=quote_rule).label("quotes"),
+        _quotes_of(i, rule=quote_rule, viewer=viewer).label("quotes"),
         _mentions_of(i).label("mentions"),
     ]
 
@@ -1023,11 +1065,12 @@ def _with_attribution(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def item_insights(
-    conn: Connection, item_ids: Sequence[int], *, shown_only: bool = True
+    conn: Connection, item_ids: Sequence[int], *, viewer: Viewer, shown_only: bool = True
 ) -> list[dict[str, Any]]:
     """The insights of these items a surface may see, by item then ``rank`` (the stored display
-    order): current, visible and not routed ``drop`` (``graph._insight_ok``, D5.1: a ``drop``-tagged
-    insight is no row here, where it was one the surface was to filter, ADR-135). Each has
+    order): current, visible and not routed ``drop`` (``graph.insight_shown``, D5.1: a
+    ``drop``-tagged insight is no row here, where it was one the surface was to filter, ADR-135).
+    Each has
     ``attributed`` (Common's read-time rule, :func:`_attribute`), ``translated_from`` (its first
     translated quote's, as ``gi_view.insights_from_gi`` reads it) and ``quotes``: its supporting
     quotes in ``ord`` order, each with its text, times, segment range, character span, source
@@ -1047,17 +1090,19 @@ def item_insights(
         return []
     i = insights.alias("i")
     insight_rule, quote_rule = (
-        (_insight_ok, _quote_ok) if shown_only else (insight_current, quote_current)
+        (insight_shown, quote_shown) if shown_only else (insight_current, quote_current)
     )
     statement = (
-        select(*_insight_columns(i, quote_rule))
-        .where(i.c.item_id.in_(keys), insight_rule(i))
+        select(*_insight_columns(i, quote_rule, viewer=viewer))
+        .where(i.c.item_id.in_(keys), insight_rule(i, viewer=viewer))
         .order_by(i.c.item_id, i.c.rank, i.c.insight_id)
     )
     return mark_surfaced(_with_attribution(_rows(conn, statement)))
 
 
-def shown_insights_among(conn: Connection, natural_ids: Sequence[str]) -> list[dict[str, Any]]:
+def shown_insights_among(
+    conn: Connection, natural_ids: Sequence[str], *, viewer: Viewer
+) -> list[dict[str, Any]]:
     """Of these insights, by natural id, the :func:`item_insights` rows (shown, with
     ``attributed``), without reading the rest of their items: an enrichment row names insights,
     not episodes. ``attributed`` is judged on each row's own quotes, so it is ``item_insights``'
@@ -1067,8 +1112,8 @@ def shown_insights_among(conn: Connection, natural_ids: Sequence[str]) -> list[d
         return []
     i = insights.alias("i")
     statement = (
-        select(*_insight_columns(i, _quote_ok))
-        .where(i.c.natural_id.in_(keys), _insight_ok(i))
+        select(*_insight_columns(i, viewer=viewer))
+        .where(i.c.natural_id.in_(keys), insight_shown(i, viewer=viewer))
         .order_by(i.c.item_id, i.c.rank, i.c.insight_id)
     )
     return _with_attribution(_rows(conn, statement))
@@ -1095,7 +1140,9 @@ def _canonical_uuid(value: str) -> Optional[str]:
         return None
 
 
-def canonical_of(conn: Connection, natural_ids: Sequence[str]) -> dict[str, dict[str, Any]]:
+def canonical_of(
+    conn: Connection, natural_ids: Sequence[str], *, viewer: Viewer
+) -> dict[str, dict[str, Any]]:
     """The canonical insight of each of these insights in the published cluster build, by the
     insight's natural id (a search hit and an ``item_insights`` row both carry it):
     ``canonical_id`` (its UUID), ``other_episode_count`` (the served items other than
@@ -1107,7 +1154,7 @@ def canonical_of(conn: Connection, natural_ids: Sequence[str]) -> dict[str, dict
     m, o = canonical_insight_members.alias("m"), canonical_insight_members.alias("o")
     asking, other, ci = insights.alias("a"), insights.alias("oi"), content_items.alias("ci")
     k = canonical_insight_ids.alias("k")
-    elsewhere = and_(other.c.item_id != asking.c.item_id, _served(ci))
+    elsewhere = and_(other.c.item_id != asking.c.item_id, _served(ci, viewer))
     statement = (
         select(
             asking.c.natural_id,
@@ -1147,7 +1194,9 @@ def canonical_of(conn: Connection, natural_ids: Sequence[str]) -> dict[str, dict
     return found
 
 
-def canonical_members(conn: Connection, canonical_id: str) -> Optional[dict[str, Any]]:
+def canonical_members(
+    conn: Connection, canonical_id: str, *, viewer: Viewer
+) -> Optional[dict[str, Any]]:
     """The canonical insight ``canonical_id`` of the published cluster build, or None when it has
     none: ``canonical_id``, ``insight_type``, ``representative`` (its insight's natural id), the
     counts stored at publish, ``first_published_at`` and ``last_published_at``, and ``members``:
@@ -1190,7 +1239,7 @@ def canonical_members(conn: Connection, canonical_id: str) -> Optional[dict[str,
     m, i, ci = canonical_insight_members.alias("m"), insights.alias("i"), content_items.alias("ci")
     statement = (
         select(
-            *_insight_columns(i),
+            *_insight_columns(i, viewer=viewer),
             m.c.similarity,
             ci.c.natural_id.label("item_natural_id"),
             ci.c.slug.label("item_slug"),
@@ -1206,8 +1255,8 @@ def canonical_members(conn: Connection, canonical_id: str) -> Optional[dict[str,
         .where(
             m.c.build_id == published,
             m.c.canonical_insight_id == head["canonical_insight_id"],
-            _served(ci),
-            _insight_ok(i),
+            _served(ci, viewer),
+            insight_shown(i, viewer=viewer),
         )
         .order_by(ci.c.published_at.desc().nulls_last(), i.c.insight_id)
     )
@@ -1318,6 +1367,7 @@ def person_items(
     roles: Optional[Collection[str]] = None,
     after: Optional[Cursor] = None,
     limit: int = 50,
+    viewer: Viewer,
 ) -> list[dict[str, Any]]:
     """The served items this person takes part in (``person_roles``: host, guest), newest first,
     after ``after``, of ``roles`` when given. As :func:`entity_items`, the written id resolves to
@@ -1326,7 +1376,7 @@ def person_items(
     if roles is not None:
         conditions.append(person_roles.c.role.in_(sorted(roles)))
     taking_part = select(person_roles.c.item_id).where(and_(*conditions))
-    return _page(conn, [content_items.c.item_id.in_(taking_part)], after, limit)
+    return _page(conn, [content_items.c.item_id.in_(taking_part)], after, limit, viewer=viewer)
 
 
 def top_persons(conn: Connection, limit: int = 20) -> dict[str, Any]:
@@ -1563,7 +1613,7 @@ def audio_sync_inputs(conn: Connection, item_ids: Sequence[int]) -> list[dict[st
     ]
 
 
-def items_without_audioref(conn: Connection) -> list[dict[str, Any]]:
+def items_without_audioref(conn: Connection, *, viewer: Viewer) -> list[dict[str, Any]]:
     """The audio reference backfill's selection (docs/wip/AUDIO-SYNC-ON-ROWS.md): the served
     podcast items with a stream (``media_url``) and no ``item``/``audioref`` asset row, by item
     id. Each with ``natural_id`` (the run's lookup key), ``external_item_id``, ``has_guid`` (that
@@ -1593,7 +1643,7 @@ def items_without_audioref(conn: Connection) -> list[dict[str, Any]]:
             has_segments.label("has_segments"),
         )
         .where(
-            _served(c),
+            _served(c, viewer),
             c.c.content_type.in_(sorted(PODCAST_ONLY)),
             func.coalesce(media, "") != "",
             ~reference,
@@ -1625,7 +1675,7 @@ def item_sidecars_of(
     )
 
 
-def _feed_speaker_diagnostics(raw_feed_id: str, *columns: Any) -> Any:
+def _feed_speaker_diagnostics(raw_feed_id: str, *columns: Any, viewer: Viewer) -> Any:
     """``columns`` over the served items of the source with this ``raw_feed_id`` joined to their
     ``speaker_diagnostics`` sidecars."""
     c = content_items
@@ -1640,32 +1690,38 @@ def _feed_speaker_diagnostics(raw_feed_id: str, *columns: Any) -> Any:
                 item_sidecars.c.kind == "speaker_diagnostics",
             ),
         )
-        .where(sources.c.raw_feed_id == raw_feed_id, _served(c))
+        .where(sources.c.raw_feed_id == raw_feed_id, _served(c, viewer))
     )
 
 
-def feed_speaker_diagnostics(conn: Connection, raw_feed_id: str) -> list[dict[str, Any]]:
+def feed_speaker_diagnostics(
+    conn: Connection, raw_feed_id: str, *, viewer: Viewer
+) -> list[dict[str, Any]]:
     """Each served item of the source with this ``raw_feed_id`` that has a
     ``speaker_diagnostics`` sidecar: its ``natural_id`` (the episode id) and the sidecar ``body``,
     by natural id. What Common's diarization reads from a feed's sibling episodes on rows. One
     statement."""
     c = content_items
-    statement = _feed_speaker_diagnostics(raw_feed_id, c.c.natural_id, item_sidecars.c.body)
+    statement = _feed_speaker_diagnostics(
+        raw_feed_id, c.c.natural_id, item_sidecars.c.body, viewer=viewer
+    )
     return _rows(conn, statement.order_by(c.c.natural_id))
 
 
-def feed_speaker_diagnostics_stamp(conn: Connection, raw_feed_id: str) -> str:
+def feed_speaker_diagnostics_stamp(conn: Connection, raw_feed_id: str, *, viewer: Viewer) -> str:
     """A stamp of what :func:`feed_speaker_diagnostics` returns, reading no body: the md5 of each
     row's item and sidecar ``updated_at``, so it moves when one is rewritten (whatever its
     ``updated_at``: a sync that began first and committed last), added or removed. ``""`` for a
     feed with none. The key Common's feed cache reads per episode. One statement."""
     entry = func.concat(item_sidecars.c.item_id, ":", item_sidecars.c.updated_at)
     stamp = func.md5(func.string_agg(entry, aggregate_order_by(literal(","), entry)))
-    found = conn.execute(_feed_speaker_diagnostics(raw_feed_id, stamp)).scalar_one_or_none()
+    found = conn.execute(
+        _feed_speaker_diagnostics(raw_feed_id, stamp, viewer=viewer)
+    ).scalar_one_or_none()
     return str(found or "")
 
 
-def feed_served_episode_ids(conn: Connection, raw_feed_id: str) -> list[str]:
+def feed_served_episode_ids(conn: Connection, raw_feed_id: str, *, viewer: Viewer) -> list[str]:
     """The natural ids (episode ids) of the served items of the source with this
     ``raw_feed_id``, sorted: what a reprocess on rows checks the records on disk against. One
     statement."""
@@ -1673,7 +1729,7 @@ def feed_served_episode_ids(conn: Connection, raw_feed_id: str) -> list[str]:
     statement = (
         select(c.c.natural_id)
         .join(sources, sources.c.source_id == c.c.source_id)
-        .where(sources.c.raw_feed_id == raw_feed_id, _served(c))
+        .where(sources.c.raw_feed_id == raw_feed_id, _served(c, viewer))
         .order_by(c.c.natural_id)
     )
     return [str(natural_id) for natural_id in conn.execute(statement).scalars()]
@@ -1947,7 +2003,9 @@ def _published_build() -> Any:
     )
 
 
-def _clusters(conn: Connection, kind: str, chosen: Any, shown: bool = True) -> list[dict[str, Any]]:
+def _clusters(
+    conn: Connection, kind: str, chosen: Any, shown: bool = True, *, viewer: Viewer
+) -> list[dict[str, Any]]:
     """The published build's clusters of ``kind`` whose cluster id is in ``chosen`` (``None``:
     all), each with its members; ``shown`` applies the L3 read-time rules (plan row 30) that
     :func:`clusters_of_kind` documents. Two statements, three for shown themes and storylines."""
@@ -2048,7 +2106,7 @@ def _clusters(conn: Connection, kind: str, chosen: Any, shown: bool = True) -> l
         cluster["canonicals"].append(m.pop("canonical"))
         cluster["members"].append(m)
     if shown:
-        found = _shown_clusters(conn, kind, found)
+        found = _shown_clusters(conn, kind, found, viewer=viewer)
     for row in found:
         for key in ("member_items", "canonicals", "anchor_canonical", "anchor_label"):
             row.pop(key, None)
@@ -2066,6 +2124,8 @@ def _reach(
     canonicals: Collection[int],
     news_topics: Collection[str],
     news: Collection[str],
+    *,
+    viewer: Viewer,
 ) -> tuple[dict[int, list[tuple[str, str, Any]]], dict[str, int], set[str]]:
     """In one statement: the served items whose ``item_entities`` rows (any role) name a topic of
     each canonical's alias group, as ``(natural id, content type, published_at)``; the canonical
@@ -2092,7 +2152,7 @@ def _reach(
                 e.c.canonical_id == any_(literal(sorted(canonicals), ARRAY(BigInteger))),
                 e.c.canonical_id.in_(select(canon.c.canonical_id).where(news_topic)),
             ),
-            _served(content_items),
+            _served(content_items, viewer),
         )
         .distinct()
     )
@@ -2111,7 +2171,7 @@ def _reach(
         literal(None, Text),
     ).where(
         content_items.c.natural_id == any_(literal(sorted(news), ARRAY(Text))),
-        _served(content_items),
+        _served(content_items, viewer),
     )
     by_canonical: dict[int, list[tuple[str, str, Any]]] = {}
     topic_canonical: dict[str, int] = {}
@@ -2133,7 +2193,7 @@ def _news_scored(row: dict[str, Any]) -> list[str]:
 
 
 def _shown_clusters(
-    conn: Connection, kind: str, found: list[dict[str, Any]]
+    conn: Connection, kind: str, found: list[dict[str, Any]], *, viewer: Viewer
 ) -> list[dict[str, Any]]:
     """The L3 read-time rules over themes and storylines (plan row 30, operator 2026-12-02): M1,
     M4, M5's member count, P1, P2, P3's parent and P4, as :func:`clusters_of_kind` states them."""
@@ -2141,7 +2201,9 @@ def _shown_clusters(
     scored = {k for row in found for k in _news_scored(row)} if kind == "storyline" else set()
     canonicals = {c for row in found for c in row["canonicals"]}
     canonicals |= {row["anchor_canonical"] for row in found if row["anchor_canonical"]}
-    reach, topic_canonical, served_news = _reach(conn, canonicals, news_topics, scored)
+    reach, topic_canonical, served_news = _reach(
+        conn, canonicals, news_topics, scored, viewer=viewer
+    )
 
     def items(of: Collection[int], content_types: Collection[str]) -> set[str]:
         return {n for c in of for n, t, _ in reach.get(c, ()) if t in content_types}
@@ -2188,7 +2250,7 @@ def _desc(at: Any) -> float:
     return -at.timestamp() if at is not None else 0.0
 
 
-def clusters_of_kind(conn: Connection, kind: str) -> list[dict[str, Any]]:
+def clusters_of_kind(conn: Connection, kind: str, *, viewer: Viewer) -> list[dict[str, Any]]:
     """Every cluster of ``kind`` (``theme``, ``storyline``) a listener may see in the published
     cluster build, by natural id: ``natural_id`` (``tc:``, ``thc:``), ``label`` (the file's
     ``canonical_label``), ``member_count``, ``state``, ``aliases``, ``created_at``,
@@ -2214,11 +2276,11 @@ def clusters_of_kind(conn: Connection, kind: str) -> list[dict[str, Any]]:
       its member canonical topics, newest first; its voices and counts come from them.
 
     Three statements (two for super themes and none for them shown)."""
-    return _clusters(conn, kind, None)
+    return _clusters(conn, kind, None, viewer=viewer)
 
 
 def clusters_of_topics(
-    conn: Connection, kind: str, topic_ids: Sequence[str]
+    conn: Connection, kind: str, topic_ids: Sequence[str], *, viewer: Viewer
 ) -> list[dict[str, Any]]:
     """The clusters of ``kind`` in the published build with any of these topics (written ids) as
     a member, shaped as :func:`clusters_of_kind`'s with all their members. Two statements, none
@@ -2231,7 +2293,7 @@ def clusters_of_topics(
         .join(entities, entities.c.entity_id == cluster_members.c.entity_id)
         .where(cluster_members.c.build_id == _published_build(), entities.c.natural_id.in_(keys))
     )
-    return _clusters(conn, kind, chosen)
+    return _clusters(conn, kind, chosen, viewer=viewer)
 
 
 def cluster_id_history(conn: Connection) -> list[dict[str, Any]]:
@@ -2273,7 +2335,7 @@ def umbrella(conn: Connection, content_types: Collection[str] = PODCAST_ONLY) ->
                 )
             ).all()
             return {int(entity_id) for (entity_id,) in rows}
-    return umbrella_rule(conn, content_types)
+    return umbrella_rule(conn, content_types, viewer=Viewer.PUBLIC)
 
 
 def umbrella_natural_ids(
@@ -2331,7 +2393,9 @@ def related_topics(
     return _rows(conn, statement)
 
 
-def person_group_members(conn: Connection, canonical_ids: Sequence[str]) -> list[dict[str, Any]]:
+def person_group_members(
+    conn: Connection, canonical_ids: Sequence[str], *, viewer: Viewer
+) -> list[dict[str, Any]]:
     """Each written member of the groups of these people (written ids; each resolves to its
     canonical), by canonical then member natural id: ``canonical`` (natural id), ``member``
     (natural id; the canonical is its own member), ``shown_label`` (the group's, the same for every
@@ -2343,7 +2407,9 @@ def person_group_members(conn: Connection, canonical_ids: Sequence[str]) -> list
     seed, canon, member = entities.alias("seed"), entities.alias("canon"), entities.alias("member")
     counted = (
         select(func.count(distinct(item_entities.c.item_id)))
-        .where(item_entities.c.entity_id == member.c.entity_id, _shown(item_entities.c.item_id))
+        .where(
+            item_entities.c.entity_id == member.c.entity_id, _shown(item_entities.c.item_id, viewer)
+        )
         .scalar_subquery()
     )
     statement = (
@@ -2366,14 +2432,18 @@ def person_group_members(conn: Connection, canonical_ids: Sequence[str]) -> list
 
 
 def canonical_item_counts(
-    conn: Connection, entity_type: str, content_types: Optional[Sequence[str]] = None
+    conn: Connection,
+    entity_type: str,
+    content_types: Optional[Sequence[str]] = None,
+    *,
+    viewer: Viewer,
 ) -> dict[str, int]:
     """Per canonical entity of ``entity_type`` (natural id): the distinct served items whose
     ``item_entities`` rows (any role) name it or a member of its group, only of these
     ``content_types`` when given. A canonical no served item names is absent. What the MCP entity
     resolver ranks two canonicals sharing a name by (plan row 49). One statement."""
     member, canon = entities.alias("member"), entities.alias("canon")
-    conditions = [canon.c.type == entity_type, _shown(item_entities.c.item_id)]
+    conditions = [canon.c.type == entity_type, _shown(item_entities.c.item_id, viewer)]
     if content_types is not None:
         conditions.append(item_entities.c.content_type.in_(sorted(set(content_types))))
     statement = (
@@ -2462,9 +2532,11 @@ def topic_insights(
     insight_types: Optional[Collection[str]] = None,
     limit: Optional[int] = None,
     speaker: Optional[str] = None,
+    *,
+    viewer: Viewer,
 ) -> list[dict[str, Any]]:
     """The insights ABOUT these topics (written ids; each resolves to every member of its
-    canonical) that a surface may see (``graph._insight_ok``, D5.1), of ``insight_types`` when
+    canonical) that a surface may see (``graph.insight_shown``, D5.1), of ``insight_types`` when
     given, by topic then newest item first (``published_at`` descending, undated last), then
     ``rank``. One row per (canonical topic, insight): ``topic_id`` (the canonical's natural id),
     the item's ``item_natural_id`` and ``published_at``, the insight's :data:`INSIGHT_COLUMNS`
@@ -2493,7 +2565,7 @@ def topic_insights(
         return []
     i = insights.alias("i")
     about = _about_set(keys)
-    where = [_insight_ok(i)]
+    where = [insight_shown(i, viewer=viewer)]
     if speaker is not None:
         where.append(_spoken_by(i, speaker))
     if insight_types is not None:
@@ -2507,7 +2579,7 @@ def topic_insights(
             content_items.c.natural_id.label("item_natural_id"),
             content_items.c.published_at,
             i.c.insight_type.label("type"),
-            *_insight_columns(i),
+            *_insight_columns(i, viewer=viewer),
         )
         .select_from(
             about.join(i, i.c.insight_id == about.c.insight_id).join(
@@ -2532,6 +2604,8 @@ def topic_perspective_takes(
     conn: Connection,
     topic_ids: Sequence[str],
     insight_types: Optional[Collection[str]] = None,
+    *,
+    viewer: Viewer,
 ) -> list[dict[str, Any]]:
     """The insights :func:`topic_insights` returns for these topics, each ONCE and in no order,
     with only what grouping them by speaker needs (Common's topic perspectives, database's review
@@ -2550,7 +2624,7 @@ def topic_perspective_takes(
         return []
     i = insights.alias("i")
     about = _about_asked(keys)
-    where = [_insight_ok(i)]
+    where = [insight_shown(i, viewer=viewer)]
     if insight_types is not None:
         wanted = sorted(set(insight_types))
         if not wanted:
@@ -2566,9 +2640,9 @@ def topic_perspective_takes(
             i.c.salience,
             i.c.routing_tag,
             cast(cast(i.c.position_hint, Text), Float(53)).label("position_hint"),
-            _quotes_of(i, fields=("speaker_natural_id", "speaker", "translated_from")).label(
-                "quotes"
-            ),
+            _quotes_of(
+                i, fields=("speaker_natural_id", "speaker", "translated_from"), viewer=viewer
+            ).label("quotes"),
             about.c.about,
         )
         .select_from(
@@ -2581,7 +2655,9 @@ def topic_perspective_takes(
     return _with_attribution(_rows(conn, statement))
 
 
-def insights_by_natural_id(conn: Connection, natural_ids: Sequence[str]) -> list[dict[str, Any]]:
+def insights_by_natural_id(
+    conn: Connection, natural_ids: Sequence[str], *, viewer: Viewer
+) -> list[dict[str, Any]]:
     """The rows :func:`item_insights` returns for these insights (natural ids), by item then
     ``rank``, without ``mentions``: the insights a page of :func:`topic_perspective_takes` shows
     (Common's topic perspectives, database's review R1), read alone rather than with every other
@@ -2594,20 +2670,22 @@ def insights_by_natural_id(conn: Connection, natural_ids: Sequence[str]) -> list
         return []
     i = insights.alias("i")
     statement = (
-        select(*[c for c in _insight_columns(i) if c.name != "mentions"])
-        .where(i.c.natural_id.in_(keys), _insight_ok(i))
+        select(*[c for c in _insight_columns(i, viewer=viewer) if c.name != "mentions"])
+        .where(i.c.natural_id.in_(keys), insight_shown(i, viewer=viewer))
         .order_by(i.c.item_id, i.c.rank, i.c.insight_id)
     )
     rows = _with_attribution(_rows(conn, statement))
     loose = sorted({r["item_id"] for r in rows if not r["attributed"]})
     peers: list[dict[str, Any]] = []
     if loose:
-        speakers = _quotes_of(i, fields=("speaker_natural_id", "speaker", "translated_from"))
+        speakers = _quotes_of(
+            i, fields=("speaker_natural_id", "speaker", "translated_from"), viewer=viewer
+        )
         peers = _with_attribution(
             _rows(
                 conn,
                 select(i.c.item_id, i.c.routing_tag, speakers.label("quotes")).where(
-                    i.c.item_id.in_(loose), _insight_ok(i)
+                    i.c.item_id.in_(loose), insight_shown(i, viewer=viewer)
                 ),
             )
         )
@@ -2649,12 +2727,14 @@ def topic_perspective_leaders(conn: Connection, limit: int = 12) -> list[dict[st
     return _rows(conn, statement)
 
 
-def person_topics(conn: Connection, person_id: str, limit: int = 20) -> list[dict[str, Any]]:
+def person_topics(
+    conn: Connection, person_id: str, limit: int = 20, *, viewer: Viewer
+) -> list[dict[str, Any]]:
     """The topics a person engages, most-engaged first, then by natural id (``relational_queries.
     topics_of``: person STATES insight ABOUT topic): ``natural_id`` (canonical), :func:`shown_label`
     ``label`` and ``insights``, the distinct insights the person (every member of the written id's
     canonical) is attributed (``insight_attribution``) that are ABOUT the topic
-    (``insight_mentions``), visible by ``graph._insight_ok``. ABOUT is the stored edge (see
+    (``insight_mentions``), visible by ``graph.insight_shown``. ABOUT is the stored edge (see
     :func:`topic_insights`). One statement."""
     if not 1 <= limit <= MAX_PAGE:
         raise ValueError(f"limit {limit} is not between 1 and {MAX_PAGE}")
@@ -2676,7 +2756,7 @@ def person_topics(conn: Connection, person_id: str, limit: int = 20) -> list[dic
         .where(
             a.c.person_id.in_(_members(person_id)),
             member.c.type == "topic",
-            _insight_ok(i),
+            insight_shown(i, viewer=viewer),
         )
         .group_by(canon.c.entity_id, canon.c.natural_id)
         .order_by(engaged.desc(), canon.c.natural_id)
@@ -2686,11 +2766,15 @@ def person_topics(conn: Connection, person_id: str, limit: int = 20) -> list[dic
 
 
 def topic_arc(
-    conn: Connection, topic_id: str, insight_types: Optional[Collection[str]] = None
+    conn: Connection,
+    topic_id: str,
+    insight_types: Optional[Collection[str]] = None,
+    *,
+    viewer: Viewer,
 ) -> list[dict[str, Any]]:
     """The weekly shape of a topic's conversation (``topic_conversation_arc``), oldest week first:
     per ISO week of the item's UTC ``published_at`` (``"IYYY-Www"``), ``volume`` (the insights
-    ABOUT the topic's canonical, :func:`topic_insights`' set, visible by ``graph._insight_ok``, of
+    ABOUT the topic's canonical, :func:`topic_insights`' set, visible by ``graph.insight_shown``, of
     ``insight_types`` when given, on a dated item), their ``negative``, ``neutral`` and
     ``positive`` counts and ``avg_compound`` (rounded to 4).
 
@@ -2701,7 +2785,7 @@ def topic_arc(
     keys = _keys([topic_id], "topic ids")
     i = insights.alias("i")
     about = _about_set(keys)
-    where = [_insight_ok(i), content_items.c.published_at.is_not(None)]
+    where = [insight_shown(i, viewer=viewer), content_items.c.published_at.is_not(None)]
     if insight_types is not None:
         wanted = sorted(set(insight_types))
         if not wanted:
@@ -2773,18 +2857,18 @@ def topic_arc(
     return out
 
 
-def person_brief(conn: Connection, person_id: str) -> dict[str, Any]:
+def person_brief(conn: Connection, person_id: str, *, viewer: Viewer) -> dict[str, Any]:
     """What a person said (``person_brief`` of Common's CIL), as three keys.
 
     - ``canonical``: the canonical's natural id of the written ``person_id``, ``None`` for an
       unknown one (which has no insights or quotes).
-    - ``insights``: the insights ``graph._insight_ok`` shows that the person spoke
+    - ``insights``: the insights ``graph.insight_shown`` shows that the person spoke
       (:func:`_spoken_by`, the rule :func:`topic_insights` takes ``speaker`` by), oldest item
       first (undated last), then ``rank``: :data:`INSIGHT_COLUMNS` with ``quotes``, ``mentions``
       and ``attributed`` as :func:`item_insights` has them, the item's ``item_natural_id`` and
       ``published_at``, and ``topics``, the insight's ABOUT topics as ``{natural_id, label}`` of
       the canonical (:func:`shown_label`'s label), once each.
-    - ``quotes``: the current quotes (``graph._quote_ok``) whose speaker's canonical is the
+    - ``quotes``: the current quotes (``graph.quote_shown``) whose speaker's canonical is the
       person's, with :func:`_quote_fields`' fields (``speaker`` is :func:`shown_label`'s) and the
       item's ``item_natural_id`` and ``published_at``, oldest item first, then in the transcript's
       order.
@@ -2852,14 +2936,14 @@ def person_brief(conn: Connection, person_id: str) -> dict[str, Any]:
     statement = (
         select(
             canonical.c.natural_id.label("canonical"),
-            *_insight_columns(i),
+            *_insight_columns(i, viewer=viewer),
             content_items.c.natural_id.label("item_natural_id"),
             content_items.c.published_at,
             topics.label("topics"),
         )
         .select_from(
             seed.join(canonical, canonical.c.entity_id == seed.c.canonical_id).outerjoin(
-                spoken, and_(_insight_ok(i), _spoken_by(i, person_id))
+                spoken, and_(insight_shown(i, viewer=viewer), _spoken_by(i, person_id))
             )
         )
         .where(seed.c.natural_id == person_id)
@@ -2883,7 +2967,7 @@ def person_brief(conn: Connection, person_id: str) -> dict[str, Any]:
             .join(canon, canon.c.entity_id == spk.c.canonical_id)
             .join(content_items, content_items.c.item_id == ev.c.item_id)
         )
-        .where(spk.c.canonical_id == _canonical_of(person_id), _quote_ok(ev))
+        .where(spk.c.canonical_id == _canonical_of(person_id), quote_shown(ev, viewer=viewer))
         .order_by(
             content_items.c.published_at.asc().nulls_last(),
             ev.c.item_id,
@@ -2904,6 +2988,8 @@ def entity_episodes(
     natural_id: str,
     content_types: Collection[str] = PODCAST_ONLY,
     limit: Optional[int] = None,
+    *,
+    viewer: Viewer,
 ) -> list[dict[str, Any]]:
     """The shown items (served, not withheld) of ``content_types`` that name this entity, newest
     first (undated last, then item id descending): ``item_id``, ``natural_id``, ``published_at``
@@ -2929,7 +3015,7 @@ def entity_episodes(
         )
         .where(
             content_items.c.item_id.in_(named),
-            _served(content_items),
+            _served(content_items, viewer),
             content_items.c.content_type.in_(types),
         )
         .order_by(content_items.c.published_at.desc().nulls_last(), content_items.c.item_id.desc())
@@ -2940,7 +3026,7 @@ def entity_episodes(
 
 
 def item_identity_partition(
-    conn: Connection, item_ids: Sequence[int]
+    conn: Connection, item_ids: Sequence[int], *, viewer: Viewer
 ) -> dict[int, dict[str, dict[str, int]]]:
     """Which layer holds each canonical entity of an item: per item and per type (``topic``,
     ``person``, ``org``, ``object``) the counts ``kg_only``, ``gi_only`` and ``both`` of its
@@ -2948,8 +3034,8 @@ def item_identity_partition(
     2026-11-30): a host or guest with no GI mention or quote is KG-only, since a role
     (``person_roles``) is not GI evidence. The KG holds the entities of its nodes (``item_nodes``);
     the GI holds the
-    entities its current insights (``graph._insight_ok``) mention (``insight_mentions``, any kind)
-    and the speakers of their current supporting quotes (``graph._quote_ok``). Every requested
+    entities its current insights (``graph.insight_shown``) mention (``insight_mentions``, any kind)
+    and the speakers of their current supporting quotes (``graph.quote_shown``). Every requested
     item is a key, with zeros when it holds nothing. One statement, none for no ids."""
     keys = _keys(item_ids, "item ids")
     if not keys:
@@ -2984,7 +3070,7 @@ def item_identity_partition(
             .join(mw, mw.c.entity_id == m.c.entity_id)
             .join(mc, mc.c.entity_id == mw.c.canonical_id)
         )
-        .where(i.c.item_id.in_(keys), _insight_ok(i), mc.c.type.in_(kinds))
+        .where(i.c.item_id.in_(keys), insight_shown(i, viewer=viewer), mc.c.type.in_(kinds))
     )
     spoke = (
         select(i.c.item_id, sc.c.entity_id, sc.c.type)
@@ -2994,7 +3080,12 @@ def item_identity_partition(
             .join(sw, sw.c.entity_id == ev.c.speaker_id)
             .join(sc, sc.c.entity_id == sw.c.canonical_id)
         )
-        .where(i.c.item_id.in_(keys), _insight_ok(i), _quote_ok(ev), sc.c.type.in_(kinds))
+        .where(
+            i.c.item_id.in_(keys),
+            insight_shown(i, viewer=viewer),
+            quote_shown(ev, viewer=viewer),
+            sc.c.type.in_(kinds),
+        )
     )
     gi = union(mentioned, spoke).subquery("gi")
     item = func.coalesce(kg.c.item_id, gi.c.item_id)
@@ -3071,6 +3162,7 @@ def trending(
     *,
     now: Optional[datetime] = None,
     content_types: Collection[str] = PODCAST_ONLY,
+    viewer: Viewer,
 ) -> list[dict[str, Any]]:
     """The topics the corpus is talking about now, ranked by trend score, each with ``velocity``,
     ``total``, ``trend_score`` and ``rising`` (D4.1: one owner; every surface renders these).
@@ -3112,7 +3204,7 @@ def trending(
     slot = {key: n for n, key in enumerate(months)}
 
     with_kg = and_(
-        _served(content_items),
+        _served(content_items, viewer),
         content_items.c.has_kg.is_(True),
         content_items.c.content_type.in_(types),
         content_items.c.published_at.is_not(None),
@@ -3193,10 +3285,10 @@ def trending(
     return ranked
 
 
-def served_news_items(conn: Connection) -> list[dict[str, Any]]:
+def served_news_items(conn: Connection, *, viewer: Viewer) -> list[dict[str, Any]]:
     """Every served news item (``content_type`` news_article, ``served`` > 0): ``item_id``,
     ``natural_id`` (the file's ``item_id``), ``title``, ``published_at``, ``language``,
-    ``editorial_type``, ``type_attrs`` (``corpus_rows._news_type_attrs``) and
+    ``editorial_type``, ``type_attrs`` (``corpus_rows._news_type_attrs``), ``audience`` and
     ``source_natural_id`` (the file's ``source_id``), by natural id. What
     ``news_items.served_item`` reads, so a served news item is built from rows by the file path's
     own builder. One statement."""
@@ -3209,10 +3301,11 @@ def served_news_items(conn: Connection) -> list[dict[str, Any]]:
             content_items.c.language,
             content_items.c.editorial_type,
             content_items.c.type_attrs,
+            content_items.c.audience,
             sources.c.natural_id.label("source_natural_id"),
         )
         .join(sources, sources.c.source_id == content_items.c.source_id)
-        .where(and_(content_items.c.content_type == "news_article", _served(content_items)))
+        .where(and_(content_items.c.content_type == "news_article", _served(content_items, viewer)))
         .order_by(content_items.c.natural_id)
     )
     return _rows(conn, statement)
@@ -3513,7 +3606,7 @@ def item_topic_pills(
     return out
 
 
-def items_with_cluster_topic(conn: Connection) -> set[int]:
+def items_with_cluster_topic(conn: Connection, *, viewer: Viewer) -> set[int]:
     """The served items with a topic in a cluster, by :func:`item_topic_pills`'s rule (the
     library's "clustered episodes only"): an EXISTS over the same theme join, so the filter and the
     pills agree on every item, whatever the cap. One statement."""
@@ -3527,7 +3620,7 @@ def items_with_cluster_topic(conn: Connection) -> set[int]:
         .where(
             item_entities.c.role.in_(TOPIC_PILL_ROLES),
             written.c.type == "topic",
-            _served(content_items),
+            _served(content_items, viewer),
             select(themes.c.canonical_id)
             .where(themes.c.canonical_id == written.c.canonical_id)
             .exists(),
@@ -3747,12 +3840,16 @@ def _check_scope(scope: str, key: str, matched: int) -> None:
 
 
 def insight_scope_matches(
-    conn: Connection, *, speaker_key: Optional[str] = None, topic_key: Optional[str] = None
+    conn: Connection,
+    *,
+    speaker_key: Optional[str] = None,
+    topic_key: Optional[str] = None,
+    viewer: Viewer,
 ) -> set[tuple[str, str]]:
     """``(item natural id, insight natural id)`` of every insight search shows in a speaker or
     topic scope (both given: both hold), over the items search serves GI for
     (:data:`GI_CONTENT_TYPES`, served): the insights of :func:`item_insights`
-    (``graph._insight_ok``) that are ``attributed`` (:func:`_attribute`, on the same quote
+    (``graph.insight_shown``) that are ``attributed`` (:func:`_attribute`, on the same quote
     speakers) and
 
     - for ``speaker_key`` (lowercased by the caller, a substring): have a supporting quote whose
@@ -3784,7 +3881,7 @@ def insight_scope_matches(
         if not matched:
             return set()
         where.append(_about_topic_matching(i, topic_key))
-    quotes_of = _quotes_of(i, ("speaker_natural_id", "speaker"))
+    quotes_of = _quotes_of(i, ("speaker_natural_id", "speaker"), viewer=viewer)
     if speaker_key is None:
         # An insight with a stored attribution has a named quote (graph.first_speaker, which
         # ``db check-corpus`` holds for every shown insight), so it is attributed unless routed
@@ -3804,9 +3901,9 @@ def insight_scope_matches(
         )
         .select_from(i.join(c, c.c.item_id == i.c.item_id))
         .where(
-            _insight_ok(i),
+            insight_shown(i, viewer=viewer),
             c.c.has_gi,
-            _served(c),
+            _served(c, viewer),
             c.c.content_type.in_(GI_CONTENT_TYPES),
             i.c.routing_tag.is_distinct_from("connect"),
             *where,
@@ -3830,7 +3927,7 @@ def insight_scope_matches(
     return out
 
 
-def shown_quote_speakers(conn: Connection) -> dict[str, str]:
+def shown_quote_speakers(conn: Connection, *, viewer: Viewer) -> dict[str, str]:
     """Each speaker a shown quote of a shown insight names, over the items with GI that search
     serves (:data:`GI_CONTENT_TYPES`, served): the canonical's id and :func:`shown_label`, or ""
     with none. These are the Person nodes ``gi_artifacts_from_rows`` gives a ``SPOKEN_BY`` edge
@@ -3850,10 +3947,10 @@ def shown_quote_speakers(conn: Connection) -> dict[str, str]:
             .join(canon, canon.c.entity_id == spk.c.canonical_id)
         )
         .where(
-            _insight_ok(i),
-            _quote_ok(ev),
+            insight_shown(i, viewer=viewer),
+            quote_shown(ev, viewer=viewer),
             c.c.has_gi,
-            _served(c),
+            _served(c, viewer),
             c.c.content_type.in_(GI_CONTENT_TYPES),
         )
     )
@@ -3900,6 +3997,7 @@ def scope_items(
     content_types: Collection[str],
     limit: int,
     gi_types: Collection[str] = (),
+    viewer: Viewer,
 ) -> tuple[list[int], bool]:
     """The served items of ``content_types``, and those of ``gi_types`` with GI, that a graph of
     these subjects reads, at most ``limit``, and whether more exist. The seeds: the items naming
@@ -3955,7 +4053,7 @@ def scope_items(
         select(c.c.item_id)
         .where(
             c.c.item_id.in_(naming),
-            _served(c),
+            _served(c, viewer),
             or_(
                 c.c.content_type.in_(sorted(content_types)),
                 and_(c.c.has_gi, c.c.content_type.in_(sorted(gi_types))),

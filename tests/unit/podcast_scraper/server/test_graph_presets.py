@@ -8,9 +8,14 @@ from typing import Any, Iterator
 import pytest
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import graph_presets
 
 pytestmark = [pytest.mark.unit]
+
+
+def _serve(name: str, params: dict[str, Any]) -> Any:
+    return graph_presets.serve(None, name, params, viewer=Viewer.ADMIN)  # type: ignore[arg-type]
 
 
 @pytest.fixture(autouse=True)
@@ -35,32 +40,32 @@ class _Db:
 
 def test_a_preset_is_read_once_per_revision_and_build(monkeypatch: pytest.MonkeyPatch) -> None:
     db = _Db(monkeypatch)
-    first = graph_presets.serve(None, "slice.recent", {"window": "7d"})  # type: ignore[arg-type]
-    again = graph_presets.serve(None, "slice.recent", {"window": "7d"})  # type: ignore[arg-type]
+    first = _serve("slice.recent", {"window": "7d"})
+    again = _serve("slice.recent", {"window": "7d"})
     assert db.reads == 1 and again.body is first.body and again.etag == first.etag
     assert first.etag.startswith('"1:')
-    graph_presets.serve(None, "slice.recent", {"window": "30d"})  # type: ignore[arg-type]
+    _serve("slice.recent", {"window": "30d"})
     assert db.reads == 2
     db.build = 11  # a projections publish does not move the revision (rule 7)
-    rebuilt = graph_presets.serve(None, "slice.recent", {"window": "7d"})  # type: ignore[arg-type]
+    rebuilt = _serve("slice.recent", {"window": "7d"})
     assert db.reads == 3 and rebuilt.etag != first.etag
     db.revision = 2
-    bumped = graph_presets.serve(None, "slice.recent", {"window": "7d"})  # type: ignore[arg-type]
+    bumped = _serve("slice.recent", {"window": "7d"})
     assert db.reads == 4 and bumped.etag.startswith('"2:')
 
 
 def test_a_request_with_held_items_is_read_every_time(monkeypatch: pytest.MonkeyPatch) -> None:
     db = _Db(monkeypatch)
     params = {"natural_ids": ["episode:1"], "exclude_items": ["episode:2"]}
-    graph_presets.serve(None, "slice.items", params)  # type: ignore[arg-type]
-    graph_presets.serve(None, "slice.items", params)  # type: ignore[arg-type]
+    _serve("slice.items", params)
+    _serve("slice.items", params)
     assert db.reads == 2
 
 
 def test_an_unknown_preset_is_refused_before_any_read(monkeypatch: pytest.MonkeyPatch) -> None:
     db = _Db(monkeypatch)
     with pytest.raises(graph_presets.UnknownPreset):
-        graph_presets.serve(None, "slice.everything", {})  # type: ignore[arg-type]
+        _serve("slice.everything", {})
     assert db.reads == 0
 
 
@@ -68,7 +73,7 @@ def test_the_cache_is_cleared_past_its_bound(monkeypatch: pytest.MonkeyPatch) ->
     db = _Db(monkeypatch)
     monkeypatch.setattr(graph_presets, "MAX_ENTRIES", 2)
     for window in ("7d", "30d", "90d"):
-        graph_presets.serve(None, "slice.recent", {"window": window})  # type: ignore[arg-type]
+        _serve("slice.recent", {"window": window})
     assert perf_cache.stats()[graph_presets.NAMESPACE]["entries"] == 1
-    graph_presets.serve(None, "slice.recent", {"window": "90d"})  # type: ignore[arg-type]
+    _serve("slice.recent", {"window": "90d"})
     assert db.reads == 3

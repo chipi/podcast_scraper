@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import relational_view
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 from podcast_scraper.server.kg_index import get_kg_index
@@ -67,7 +68,7 @@ def test_same_slugs_in_the_same_order_as_the_person_card() -> None:
     if not FIXTURE.is_dir():
         pytest.fail(f"fixture corpus missing: {FIXTURE}")
     root = Path(os.path.abspath(FIXTURE))
-    people = sorted(get_kg_index(root).person_to_eps)
+    people = sorted(get_kg_index(root, viewer=Viewer.ADMIN).person_to_eps)
     assert people, "the fixture has no people, so the comparison proves nothing"
     several = 0
     for pid in people:

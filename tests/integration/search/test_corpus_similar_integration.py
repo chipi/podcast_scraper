@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.corpus_search import CorpusSearchOutcome
 from podcast_scraper.search.corpus_similar import (
     build_similarity_query,
@@ -70,6 +71,7 @@ def test_run_similar_episodes_insufficient_text() -> None:
         episode_title="short",
         source_feed_id="f",
         source_episode_id="e",
+        viewer=Viewer.ADMIN,
     )
     assert out.error == "insufficient_text"
 
@@ -107,6 +109,7 @@ def test_run_similar_episodes_delegates_to_corpus_search(
         source_feed_id="fx",
         source_episode_id="self",
         top_k=3,
+        viewer=Viewer.ADMIN,
     )
     assert out.error is None
     assert out.query_used

@@ -15,6 +15,7 @@ from podcast_scraper.db.importers.corpus_groupings import (
     STORYLINES,
     THEMES,
 )
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _item,
     _item_entity,
@@ -101,7 +102,7 @@ def _publish(conn: Connection, *themes: dict[str, Any], **storyline: Any) -> Non
 
 
 def _theme_ids(conn: Connection) -> list[str]:  # noqa: F811
-    return [c["natural_id"] for c in intents.clusters_of_kind(conn, "theme")]
+    return [c["natural_id"] for c in intents.clusters_of_kind(conn, "theme", viewer=Viewer.ADMIN)]
 
 
 KEEP = _theme("tc:keep", "ai and ml", "topic:ai", "topic:ai", "topic:ml")
@@ -113,7 +114,7 @@ def test_m5_a_filler_member_topic_is_dropped(conn: Connection) -> None:  # noqa:
         conn,
         _theme("tc:filler", "ai talk", "topic:ai", "topic:ai", "topic:ml", "topic:um"),
     )
-    [theme] = intents.clusters_of_kind(conn, "theme")
+    [theme] = intents.clusters_of_kind(conn, "theme", viewer=Viewer.ADMIN)
     assert [m["topic_id"] for m in theme["members"]] == ["topic:ai", "topic:ml"]
     assert theme["member_count"] == 2
     conn.rollback()
@@ -126,7 +127,10 @@ def test_m4_a_theme_that_collapses_to_one_canonical_topic_is_hidden(
     collapse = _theme("tc:collapse", "ai", "topic:ai", "topic:ai", "topic:a-i")
     _publish(conn, KEEP, collapse)
     assert _theme_ids(conn) == ["tc:keep"]
-    assert [c["natural_id"] for c in intents.clusters_of_topics(conn, "theme", ["topic:a-i"])] == []
+    assert [
+        c["natural_id"]
+        for c in intents.clusters_of_topics(conn, "theme", ["topic:a-i"], viewer=Viewer.ADMIN)
+    ] == []
     conn.rollback()
 
 
@@ -134,9 +138,9 @@ def test_m1_a_raw_topic_id_label_is_the_anchors_shown_label(conn: Connection) ->
     _corpus(conn)
     raw = _theme("tc:raw", "topic:ai", "topic:ai", "topic:ai", "topic:ml")
     _publish(conn, raw, canonical_label="topic:ml")
-    [theme] = intents.clusters_of_kind(conn, "theme")
+    [theme] = intents.clusters_of_kind(conn, "theme", viewer=Viewer.ADMIN)
     assert theme["label"] == "AI"
-    [storyline] = intents.clusters_of_kind(conn, "storyline")
+    [storyline] = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
     assert storyline["label"] == "AI"  # a storyline's anchor is its anchor member, topic:ai
     conn.rollback()
 
@@ -173,9 +177,9 @@ def test_p1_a_theme_reaching_at_most_one_served_episode_and_no_served_news_is_hi
 def test_p3_super_themes_are_not_served(conn: Connection) -> None:  # noqa: F811
     _corpus(conn)
     _publish(conn, KEEP)
-    assert intents.clusters_of_kind(conn, "super_theme") == []
-    assert intents.clusters_of_topics(conn, "super_theme", ["topic:ai"]) == []
-    [storyline] = intents.clusters_of_kind(conn, "storyline")
+    assert intents.clusters_of_kind(conn, "super_theme", viewer=Viewer.ADMIN) == []
+    assert intents.clusters_of_topics(conn, "super_theme", ["topic:ai"], viewer=Viewer.ADMIN) == []
+    [storyline] = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
     assert storyline["parent"] is None
     conn.rollback()
 
@@ -185,7 +189,7 @@ def test_m2_a_super_themes_member_count_is_its_child_storylines(
 ) -> None:
     _corpus(conn)
     _publish(conn, KEEP)
-    [super_theme] = intents._clusters(conn, "super_theme", None, shown=False)
+    [super_theme] = intents._clusters(conn, "super_theme", None, shown=False, viewer=Viewer.ADMIN)
     assert (super_theme["natural_id"], super_theme["member_count"]) == ("sth:tech", 1)
     conn.rollback()
 
@@ -193,7 +197,7 @@ def test_m2_a_super_themes_member_count_is_its_child_storylines(
 def test_p2_a_storylines_news_is_its_scored_set_served_only(conn: Connection) -> None:  # noqa: F811
     _corpus(conn)
     _publish(conn, KEEP)
-    [storyline] = intents.clusters_of_kind(conn, "storyline")
+    [storyline] = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
     assert storyline["news_item_ids"] == ["item:n1"]
     conn.rollback()
 
@@ -211,6 +215,6 @@ def test_p4_a_storylines_episodes_cover_its_anchor_or_two_member_topics(
     _item_entity(conn, ids["6"], ids["m-l"])
     _item_entity(conn, ids["4"], ids["ai"])  # not served
     _publish(conn, KEEP)
-    [storyline] = intents.clusters_of_kind(conn, "storyline")
+    [storyline] = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
     assert storyline["episode_ids"] == ["item:3", "item:2", "item:1"]
     conn.rollback()

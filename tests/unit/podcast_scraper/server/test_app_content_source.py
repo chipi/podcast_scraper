@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.content_source import (
     _card_bullets,
     _card_lede,
@@ -251,7 +252,7 @@ def _corpus(root: Path) -> None:
 
 def test_lists_all_episodes_newest_first(tmp_path: Path) -> None:
     _corpus(tmp_path)
-    res = LocalCorpusSource(tmp_path).list_episodes()
+    res = LocalCorpusSource(tmp_path).list_episodes(viewer=Viewer.ADMIN)
     assert isinstance(res, EpisodeListResult)
     assert res.total == 3
     # Newest-first: A Two (Mar) > B One (Feb) > A One (Jan).
@@ -260,7 +261,9 @@ def test_lists_all_episodes_newest_first(tmp_path: Path) -> None:
 
 def test_summary_card_fields_are_populated(tmp_path: Path) -> None:
     _corpus(tmp_path)
-    items = {i.title: i for i in LocalCorpusSource(tmp_path).list_episodes().items}
+    items = {
+        i.title: i for i in LocalCorpusSource(tmp_path).list_episodes(viewer=Viewer.ADMIN).items
+    }
     a_two = items["A Two"]
     assert a_two.slug  # deterministic, non-empty
     assert a_two.podcast_title == "Show A"
@@ -278,17 +281,17 @@ def test_summary_card_fields_are_populated(tmp_path: Path) -> None:
 def test_pagination_offset_limit(tmp_path: Path) -> None:
     _corpus(tmp_path)
     src = LocalCorpusSource(tmp_path)
-    first = src.list_episodes(offset=0, limit=2)
+    first = src.list_episodes(offset=0, limit=2, viewer=Viewer.ADMIN)
     assert [i.title for i in first.items] == ["A Two", "B One"]
     assert first.total == 3
-    second = src.list_episodes(offset=2, limit=2)
+    second = src.list_episodes(offset=2, limit=2, viewer=Viewer.ADMIN)
     assert [i.title for i in second.items] == ["A One"]
     assert second.total == 3
 
 
 def test_feed_id_scope(tmp_path: Path) -> None:
     _corpus(tmp_path)
-    res = LocalCorpusSource(tmp_path).list_episodes(feed_id="showa")
+    res = LocalCorpusSource(tmp_path).list_episodes(feed_id="showa", viewer=Viewer.ADMIN)
     assert res.total == 2
     assert {i.feed_id for i in res.items} == {"showa"}
 
@@ -296,16 +299,16 @@ def test_feed_id_scope(tmp_path: Path) -> None:
 def test_status_filter_pending_vs_ready(tmp_path: Path) -> None:
     _corpus(tmp_path)
     src = LocalCorpusSource(tmp_path)
-    pending = src.list_episodes(status="pending")
+    pending = src.list_episodes(status="pending", viewer=Viewer.ADMIN)
     assert [i.title for i in pending.items] == ["B One"]
     assert pending.total == 1
-    ready = src.list_episodes(status="ready")
+    ready = src.list_episodes(status="ready", viewer=Viewer.ADMIN)
     assert {i.title for i in ready.items} == {"A One", "A Two"}
     assert ready.total == 2
 
 
 def test_empty_corpus(tmp_path: Path) -> None:
-    res = LocalCorpusSource(tmp_path).list_episodes()
+    res = LocalCorpusSource(tmp_path).list_episodes(viewer=Viewer.ADMIN)
     assert res.total == 0 and res.items == []
 
 
@@ -407,10 +410,10 @@ def test_has_video_filters_before_the_page_so_the_total_counts_only_matches(
     _corpus(tmp_path)
     _make_video(tmp_path, "0003")
     src = LocalCorpusSource(tmp_path)
-    video = src.list_episodes(has_video=True, limit=1)
+    video = src.list_episodes(has_video=True, limit=1, viewer=Viewer.ADMIN)
     assert ([i.title for i in video.items], video.total) == (["B One"], 1)
     assert video.items[0].has_video is True
-    audio = src.list_episodes(has_video=False, limit=1)
+    audio = src.list_episodes(has_video=False, limit=1, viewer=Viewer.ADMIN)
     assert ([i.title for i in audio.items], audio.total) == (["A Two"], 2)
-    assert src.list_episodes(feed_id="showb", has_video=False).total == 0
-    assert src.list_episodes(status="pending", has_video=False).total == 0
+    assert src.list_episodes(feed_id="showb", has_video=False, viewer=Viewer.ADMIN).total == 0
+    assert src.list_episodes(status="pending", has_video=False, viewer=Viewer.ADMIN).total == 0

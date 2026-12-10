@@ -258,9 +258,10 @@ def compute_corpus_delta(
     """
     corpus_root = Path(corpus_root)
     if bundles is None:
+        from podcast_scraper.db.viewer import Viewer
         from podcast_scraper.enrichment.paths import discover_episode_bundles
 
-        bundles = discover_episode_bundles(corpus_root)
+        bundles = discover_episode_bundles(corpus_root, viewer=Viewer.ADMIN)
 
     fresh = fingerprint_bundles(bundles)
     stored = load_fingerprint_manifest(corpus_root)

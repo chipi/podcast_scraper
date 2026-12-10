@@ -8,6 +8,7 @@ from typing import Any, Dict, List
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_search
 
 pytestmark = pytest.mark.unit
@@ -26,7 +27,7 @@ def _lift(rows: List[Dict[str, Any]], visible: Any = None) -> List[List[str]]:
         asked.append(ids)
         return {i: LIFTED for i in ids if i != "chunk:none"}
 
-    corpus_search._lift_transcript_hits(rows, visible, fetch)
+    corpus_search._lift_transcript_hits(rows, visible, fetch, viewer=Viewer.ADMIN)
     return asked
 
 

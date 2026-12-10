@@ -31,6 +31,7 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
 from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db import intents
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.rss.podcast_ns import tag_names
 from podcast_scraper.server.corpus_catalog import (
     _gi_kg_relpaths_from_metadata,
@@ -127,14 +128,16 @@ def catalog_row(item: Mapping[str, Any]) -> Optional[CatalogEpisodeRow]:
         has_transcript=bool(item.get("has_transcript")),
         has_moments=bool(item.get("has_moments")),
         updated_at=utc_iso(item["updated_at"]) if item.get("updated_at") else None,
+        audience=str(item.get("audience") or "review"),
     )
 
 
 def catalog_from_rows(
-    conn: Connection, *, content_types: Collection[str] = PODCAST_ONLY
+    conn: Connection, *, viewer: Viewer, content_types: Collection[str] = PODCAST_ONLY
 ) -> list[CatalogEpisodeRow]:
-    """The catalog of the served items of ``content_types``, in the file catalog's order."""
-    rows = [catalog_row(item) for item in intents.catalog_items(conn, content_types)]
+    """The catalog of the items of ``content_types`` visible to ``viewer``, in the file catalog's
+    order; each row carries its audience."""
+    rows = [catalog_row(item) for item in intents.catalog_items(conn, content_types, viewer=viewer)]
     out = [row for row in rows if row is not None]
     out.sort(key=lambda r: r.sort_key())
     return out

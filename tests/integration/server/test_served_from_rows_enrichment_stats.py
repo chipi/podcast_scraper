@@ -17,6 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.enrichment_staleness import REASON_ARTIFACTS_NEWER
@@ -42,7 +43,7 @@ def test_enrichment_stats_served_from_rows_judge_each_corpus_enricher_by_its_bui
 
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     files = _stats(APP_VALIDATION_CORPUS)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
@@ -76,7 +77,7 @@ def test_the_storyline_file_from_rows_is_its_envelope_over_the_published_storyli
     from tests._corpus_rows import corpus_rows_settled
 
     on_disk = json.loads((APP_VALIDATION_CORPUS / STORYLINES_RELPATH).read_text(encoding="utf-8"))
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():

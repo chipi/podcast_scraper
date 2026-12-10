@@ -4,6 +4,7 @@ row, or whose item is not served or is withheld, is dropped."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
@@ -11,6 +12,7 @@ from sqlalchemy import insert, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.schema import content_items, search_chunks, segments
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_search
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _document,
@@ -42,6 +44,7 @@ def _chunk(natural_id: str, **fields: Any) -> Dict[str, Any]:
         "natural_id": natural_id,
         "served": 1,
         "withheld": False,
+        "audience": "public",
         "text": "row text",
         "start_ms": 1500,
         "end_ms": 4000,
@@ -61,7 +64,7 @@ def test_a_transcript_hit_takes_its_rows_and_other_hits_are_untouched() -> None:
 
     insight = _hit("insight:1", doc_type="insight")
     rows = [_hit("chunk:a:0"), insight, _hit("chunk:a:1"), _hit("chunk:a:0")]
-    out = corpus_search._hydrate_transcript_hits(rows, fetch)
+    out = corpus_search._hydrate_transcript_hits(rows, fetch, viewer=Viewer.PUBLIC)
     assert calls == [["chunk:a:0", "chunk:a:1"]]
     assert [r["doc_id"] for r in out] == ["chunk:a:0", "insight:1", "chunk:a:1", "chunk:a:0"]
     first = out[0]
@@ -99,15 +102,75 @@ def test_a_hit_with_no_row_an_unserved_or_a_withheld_item_is_dropped(
         _hit("chunk:stale:0"),
     ]
     with caplog.at_level("WARNING", logger=corpus_search.__name__):
-        kept = corpus_search._hydrate_transcript_hits(rows, fetch)
+        kept = corpus_search._hydrate_transcript_hits(rows, fetch, viewer=Viewer.PUBLIC)
     assert [r["doc_id"] for r in kept] == ["chunk:kept:0"]
     # Counted by reason; a hit with no row is logged, so a deploy whose search_chunks is not
     # filled shows in the logs (database's review of #2633).
     assert corpus_search.HYDRATION_DROPS == {"no_row": 1, "not_served": 1, "withheld": 1}
     assert "1 of 4 transcript hits have no search_chunks row" in caplog.text
     caplog.clear()
-    corpus_search._hydrate_transcript_hits([_hit("chunk:withheld:0")], fetch)
+    corpus_search._hydrate_transcript_hits([_hit("chunk:withheld:0")], fetch, viewer=Viewer.PUBLIC)
     assert "no search_chunks row" not in caplog.text
+
+
+def test_a_hit_of_a_show_in_review_is_shown_to_the_admin_only(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """RFC-138: the index holds every audience's chunks, so the hydration is where a public reader
+    loses a show in review; the drop has its own reason, not the missing-row warning."""
+
+    def fetch(ids: List[str]) -> List[Dict[str, Any]]:
+        return [_chunk("chunk:pub:0"), _chunk("chunk:rev:0", audience="review")]
+
+    corpus_search.HYDRATION_DROPS.clear()
+    with caplog.at_level("WARNING", logger=corpus_search.__name__):
+        public = corpus_search._hydrate_transcript_hits(
+            [_hit("chunk:pub:0"), _hit("chunk:rev:0")], fetch, viewer=Viewer.PUBLIC
+        )
+    assert [r["doc_id"] for r in public] == ["chunk:pub:0"]
+    assert corpus_search.HYDRATION_DROPS == {"in_review": 1}
+    assert "no search_chunks row" not in caplog.text
+    admin = corpus_search._hydrate_transcript_hits(
+        [_hit("chunk:pub:0"), _hit("chunk:rev:0")], fetch, viewer=Viewer.ADMIN
+    )
+    assert [r["doc_id"] for r in admin] == ["chunk:pub:0", "chunk:rev:0"]
+
+
+def test_any_hit_of_an_episode_in_review_is_dropped_for_the_public(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RFC-138: a summary, title or KG hit carries the index's own text, and the index is built
+    over every audience, so the catalog fill drops a hit whose episode is in review for a viewer
+    who does not see review; a hit with no episode (a storyline) is kept."""
+    from contextlib import nullcontext
+
+    from podcast_scraper.db import engines, intents
+
+    items = {
+        "episode:pub": {"natural_id": "episode:pub", "item_id": 1, "audience": "public"},
+        "episode:rev": {"natural_id": "episode:rev", "item_id": 2, "audience": "review"},
+    }
+    monkeypatch.setattr(engines, "corpus_ro_engine", lambda: None)
+    monkeypatch.setattr(engines, "read_connection", lambda _e: nullcontext(None))
+    monkeypatch.setattr(
+        intents, "items_by_natural_ids", lambda _c, ids: [items[i] for i in ids if i in items]
+    )
+    monkeypatch.setattr(corpus_search, "_catalog_by_item", lambda _d, *, viewer: {})
+
+    def page() -> List[Dict[str, Any]]:
+        return [
+            _hit("s1", doc_type="summary", episode_id="episode:pub"),
+            _hit("s2", doc_type="summary", episode_id="episode:rev"),
+            _hit("k1", doc_type="kg_topic", episode_id="episode:rev"),
+            _hit("st", doc_type="storyline"),
+        ]
+
+    corpus_search.HYDRATION_DROPS.clear()
+    public = corpus_search._fill_from_catalog(page(), Path("/c"), viewer=Viewer.PUBLIC)
+    assert [r["doc_id"] for r in public] == ["s1", "st"]
+    assert corpus_search.HYDRATION_DROPS == {"in_review": 2}
+    admin = corpus_search._fill_from_catalog(page(), Path("/c"), viewer=Viewer.ADMIN)
+    assert [r["doc_id"] for r in admin] == ["s1", "s2", "k1", "st"]
 
 
 def test_no_transcript_hit_reads_no_rows() -> None:
@@ -115,7 +178,7 @@ def test_no_transcript_hit_reads_no_rows() -> None:
         raise AssertionError("no transcript hit, no read")
 
     rows = [_hit("insight:1", doc_type="insight")]
-    assert corpus_search._hydrate_transcript_hits(rows, fetch) == rows
+    assert corpus_search._hydrate_transcript_hits(rows, fetch, viewer=Viewer.PUBLIC) == rows
 
 
 def test_the_rows_are_read_in_calls_of_at_most_500_ids(
@@ -210,7 +273,7 @@ def test_a_quote_hit_takes_its_row_and_one_the_rows_do_not_show_is_dropped() -> 
         _hit("q2", doc_type="quote", source_id="quote:hidden"),
         _hit("q3", doc_type="quote"),
     ]
-    out = corpus_search._hydrate_quote_hits(rows, fetch)
+    out = corpus_search._hydrate_quote_hits(rows, fetch, viewer=Viewer.ADMIN)
     assert calls == [["quote:a", "quote:hidden"]]
     assert [r["doc_id"] for r in out] == ["q1", "chunk:a:0"]
     assert out[0]["text"] == "row quote"
@@ -225,7 +288,7 @@ def test_no_quote_hit_reads_no_quote_rows() -> None:
         raise AssertionError("no quote hit, no read")
 
     rows = [_hit("chunk:a:0")]
-    assert corpus_search._hydrate_quote_hits(rows, fetch) == rows
+    assert corpus_search._hydrate_quote_hits(rows, fetch, viewer=Viewer.ADMIN) == rows
 
 
 @pytest.mark.parametrize(
@@ -247,7 +310,7 @@ def test_the_rows_are_read_in_calls_of_the_intents_own_cap(
 
     sizes: List[int] = []
 
-    def counted(_conn: Any, batch: List[str]) -> Any:
+    def counted(_conn: Any, batch: List[str], **_k: Any) -> Any:
         sizes.append(len(batch))
         return {} if intent == "transcript_lifts" else []
 
@@ -258,5 +321,6 @@ def test_the_rows_are_read_in_calls_of_the_intents_own_cap(
     )
     monkeypatch.setattr(intents, intent, counted)
     monkeypatch.setattr(intents, "MAX_KEYS", 2)
-    getattr(corpus_search, reader)([f"chunk:s__1:{n}" for n in range(5)])
+    ask = {} if reader == "_chunk_rows" else {"viewer": Viewer.ADMIN}
+    getattr(corpus_search, reader)([f"chunk:s__1:{n}" for n in range(5)], **ask)
     assert sizes == [2, 2, 1]

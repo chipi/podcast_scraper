@@ -22,11 +22,13 @@ from __future__ import annotations
 import inspect
 from typing import Any, Optional
 
-from fastapi import APIRouter, Body, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from podcast_scraper.db import graph
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import graph_presets
+from podcast_scraper.server.viewer_access import operator_viewer
 
 router = APIRouter(tags=["graph"])
 
@@ -88,7 +90,10 @@ def _kwargs(name: str, raw: dict[str, Any], where: str) -> dict[str, Any]:
 def _required(name: str) -> tuple[str, ...]:
     """The preset function's keywords with no default, read from its signature (past ``conn``)."""
     params = list(inspect.signature(graph_presets.FUNCS[name]).parameters.values())[1:]
-    return tuple(p.name for p in params if p.default is inspect.Parameter.empty)
+    # ``viewer`` is the route's, never a client's: ``serve`` hands it over.
+    return tuple(
+        p.name for p in params if p.default is inspect.Parameter.empty and p.name != "viewer"
+    )
 
 
 def _field_of(msg: str, sent: dict[str, Any]) -> Optional[str]:
@@ -99,12 +104,12 @@ def _field_of(msg: str, sent: dict[str, Any]) -> Optional[str]:
     return None
 
 
-def _serve(name: str, raw: dict[str, Any], where: str) -> Any:
+def _serve(name: str, raw: dict[str, Any], where: str, *, viewer: Viewer) -> Any:
     from podcast_scraper.db.engines import corpus_ro_engine
 
     try:
         params = _kwargs(name, raw, where)
-        return graph_presets.serve(corpus_ro_engine(), name, params)
+        return graph_presets.serve(corpus_ro_engine(), name, params, viewer=viewer)
     except _Bad as exc:
         return _unprocessable(exc.loc, str(exc))
     except graph.GraphTimeout:
@@ -133,7 +138,7 @@ def graph_catalogue(response: Response) -> dict[str, Any]:
 
 
 @router.get("/graph/presets/{name}")
-def graph_preset(name: str, request: Request) -> Any:
+def graph_preset(name: str, request: Request, viewer: Viewer = Depends(operator_viewer)) -> Any:
     """A preset over the query string; 304 when ``If-None-Match`` names this revision's answer."""
     raw: dict[str, Any] = {}
     for key, value in request.query_params.multi_items():
@@ -143,7 +148,7 @@ def graph_preset(name: str, request: Request) -> Any:
             return _unprocessable(["query", key], f"{key} is given more than once")
         else:
             raw[key] = value
-    served = _serve(name, raw, "query")
+    served = _serve(name, raw, "query", viewer=viewer)
     if isinstance(served, Response):
         return served
     headers = {"ETag": served.etag}
@@ -153,29 +158,37 @@ def graph_preset(name: str, request: Request) -> Any:
 
 
 @router.post("/graph/presets/{name}")
-def graph_preset_post(name: str, body: dict[str, Any] = Body(default_factory=dict)) -> Any:
+def graph_preset_post(
+    name: str,
+    body: dict[str, Any] = Body(default_factory=dict),
+    viewer: Viewer = Depends(operator_viewer),
+) -> Any:
     """A preset over a JSON body, for long id lists; it carries the ETag, with no 304."""
-    served = _serve(name, body, "body")
+    served = _serve(name, body, "body", viewer=viewer)
     if isinstance(served, Response):
         return served
     return JSONResponse(content=served.body, headers={"ETag": served.etag})
 
 
-def _shown_labels(ids: list[str]) -> dict[str, str]:
+def _shown_labels(ids: list[str], *, viewer: Viewer) -> dict[str, str]:
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
     labels: dict[str, str] = {}
     with read_connection(corpus_ro_engine()) as conn:
         for start in range(0, len(ids), intents.MAX_KEYS):
-            labels.update(intents.shown_labels_of(conn, ids[start : start + intents.MAX_KEYS]))
+            labels.update(
+                intents.shown_labels_of(conn, ids[start : start + intents.MAX_KEYS], viewer=viewer)
+            )
     return labels
 
 
 @router.get("/graph/labels")
 def graph_labels(
     ids: list[str] = Query(min_length=1, max_length=MAX_LABEL_IDS),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, dict[str, str]]:
     """``{labels: {written id: shown label}}`` (``intents.shown_labels_of``); an id the rows do
-    not know is left out, so the caller keeps its placeholder."""
-    return {"labels": _shown_labels(ids)}
+    not know, or one only a show in review carries for a viewer who does not see review, is left
+    out, so the caller keeps its placeholder."""
+    return {"labels": _shown_labels(ids, viewer=viewer)}

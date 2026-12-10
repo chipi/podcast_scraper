@@ -41,6 +41,8 @@ def client(conn: Connection, monkeypatch: pytest.MonkeyPatch) -> Any:  # noqa: F
     monkeypatch.setattr(engines, "corpus_ro_engine", lambda: None)
     monkeypatch.setattr(engines, "read_connection", hold)
     app = FastAPI()
+    # The tailnet operator serve, whose routes read as the admin (``viewer_access.operator_viewer``).
+    app.state.serve_posture = "full"
     app.include_router(canonical_insights.router, prefix="/api")
     return TestClient(app)
 

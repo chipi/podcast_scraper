@@ -11,6 +11,13 @@ export function formatFastApiDetail(detail: unknown, status: number): string {
     }
   }
   if (typeof detail === 'string') {
+    if (status === 409 && detail.includes('/api/feeds/audience')) {
+      const changed = detail.split('changed here:')[1]?.trim()
+      return (
+        "A show's audience is changed with its Publish or Unpublish button, not by editing the " +
+        `feed list.${changed ? ` Changed: ${changed}` : ''}`
+      )
+    }
     if (status === 409 && detail.toLowerCase().includes('forbidden')) {
       return `${detail} Use the Feeds tab for RSS URLs, or edit the operator file on disk to remove forbidden keys.`
     }

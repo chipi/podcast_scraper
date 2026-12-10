@@ -29,6 +29,7 @@ import re
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 
 _TRANSCRIPT_PATH = re.compile(r"^(feeds/[^/]+/[^/]+)/transcripts/([^/]+)$")
@@ -60,23 +61,25 @@ def _candidates(name: str) -> List[Tuple[str, Tuple[str, ...]]]:
     return found
 
 
-def _resolve(root: Path, run: str, name: str) -> Optional[Tuple[int, Tuple[str, ...]]]:
+def _resolve(
+    root: Path, run: str, name: str, *, viewer: Viewer
+) -> Optional[Tuple[int, Tuple[str, ...]]]:
     """``(item id, variants to try)`` for ``<run>/transcripts/<name>``: the first reading of
     :func:`_candidates` whose metadata path names a catalog item."""
     for stem, variants in _candidates(name):
-        item_id = _item_id(root, f"{run}/metadata/{stem}{_METADATA}")
+        item_id = _item_id(root, f"{run}/metadata/{stem}{_METADATA}", viewer=viewer)
         if item_id is not None:
             return item_id, variants
     return None
 
 
-def _item_id(root: Path, metadata_relpath: str) -> Optional[int]:
+def _item_id(root: Path, metadata_relpath: str, *, viewer: Viewer) -> Optional[int]:
     from podcast_scraper.server import catalog_cache
 
     row: Optional[CatalogEpisodeRow] = next(
         (
             r
-            for r in catalog_cache.cached_catalog(root)
+            for r in catalog_cache.cached_catalog(root, viewer=viewer)
             if r.metadata_relative_path == metadata_relpath
         ),
         None,
@@ -84,7 +87,7 @@ def _item_id(root: Path, metadata_relpath: str) -> Optional[int]:
     return row.item_id if row is not None else None
 
 
-def rows_text_file(root: Path, relpath: str) -> Optional[Tuple[str, str]]:
+def rows_text_file(root: Path, relpath: str, *, viewer: Viewer) -> Optional[Tuple[str, str]]:
     """``(content, media type)`` of the transcript text or segments ``relpath`` names, from rows;
     None when it names nothing the rows hold."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
@@ -105,7 +108,7 @@ def rows_text_file(root: Path, relpath: str) -> Optional[Tuple[str, str]]:
         base, segments = name[: -len(_TEXT)], False
     else:
         return None
-    resolved = _resolve(root, run, base)
+    resolved = _resolve(root, run, base, viewer=viewer)
     if resolved is None:
         return None
     item_id, variants = resolved

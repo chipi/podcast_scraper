@@ -7,9 +7,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.graph_id_utils import topic_node_id
 from podcast_scraper.search.corpus_search import run_corpus_search
 from podcast_scraper.server import catalog_cache
@@ -47,6 +48,7 @@ from podcast_scraper.server.schemas import (
     CorpusDigestTopicBand,
     CorpusDigestTopicHit,
 )
+from podcast_scraper.server.viewer_access import operator_viewer
 
 router = APIRouter(tags=["corpus"])
 
@@ -94,7 +96,9 @@ def _iso_z(dt: datetime) -> str:
     return s.replace("+00:00", "Z")
 
 
-def _linkable_topic_id(root: Path, anchor: Path | str | None, graph_topic_id: str) -> str:
+def _linkable_topic_id(
+    root: Path, anchor: Path | str | None, graph_topic_id: str, *, viewer: Viewer
+) -> str:
     """*graph_topic_id* when at least one episode names it, else "": the band's heading opens the
     topic's rail, which shows nothing for a topic no episode names (the id is made from the band's
     label, so it need not exist). Asks the rail's own source, so both builds agree with their rail.
@@ -103,7 +107,7 @@ def _linkable_topic_id(root: Path, anchor: Path | str | None, graph_topic_id: st
         return ""
     from podcast_scraper.server.routes.corpus_library import node_episodes
 
-    _canon, rows, _truncated, _total = node_episodes(root, anchor, graph_topic_id, 1)
+    _canon, rows, _truncated, _total = node_episodes(root, anchor, graph_topic_id, 1, viewer=viewer)
     return graph_topic_id if rows else ""
 
 
@@ -121,6 +125,7 @@ def _topic_band_for_query(
     feed_titles_by_feed_id: dict[str, str],
     feed_rss_urls_by_feed_id: dict[str, str],
     feed_descriptions_by_feed_id: dict[str, str],
+    viewer: Viewer,
 ) -> CorpusDigestTopicBand | None:
     """Run one semantic search; map hits to catalog rows inside the digest window.
 
@@ -133,6 +138,7 @@ def _topic_band_for_query(
         since=since,
         top_k=DIGEST_TOPIC_SEARCH_TOP_K,
         dedupe_kg_surfaces=False,
+        viewer=viewer,
     )
 
     if outcome.error:
@@ -189,7 +195,7 @@ def _topic_band_for_query(
     if not hits:
         return None
     # #1933: READ path — the one topic mint GI and KG write with (CADR-003).
-    graph_topic_id = _linkable_topic_id(root, anchor, topic_node_id(label))
+    graph_topic_id = _linkable_topic_id(root, anchor, topic_node_id(label), viewer=viewer)
     return CorpusDigestTopicBand(
         topic_id=topic_id,
         label=label,
@@ -230,6 +236,7 @@ def corpus_digest(
         default=None,
         description="Optional row cap; server clamps to safe maximum.",
     ),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusDigestResponse:
     """Return digest rows and optional semantic topic bands for the corpus window."""
     anchor = getattr(request.app.state, "output_dir", None)
@@ -263,7 +270,7 @@ def corpus_digest(
 
     # Catalog rows are a full metadata scan that only changes on INGEST: the shared
     # last-run cache (corpus-mtime token), the same rows build_catalog_rows returns.
-    catalog = catalog_cache.current_catalog_last_run(root)
+    catalog = catalog_cache.current_catalog_last_run(root, viewer=viewer)
     in_window = filter_rows_in_window(catalog, start, end)
     picked = diversify_digest_rows(
         in_window,
@@ -318,6 +325,7 @@ def corpus_digest(
                 eff_window,
                 since_s or "",
                 tuple((t["id"], t["query"]) for t in topics_cfg),
+                viewer.value,
             )
 
             def _compute_bands() -> list[CorpusDigestTopicBand]:
@@ -339,6 +347,7 @@ def corpus_digest(
                         feed_titles_by_feed_id=titles_by_feed,
                         feed_rss_urls_by_feed_id=rss_by_feed,
                         feed_descriptions_by_feed_id=desc_by_feed,
+                        viewer=viewer,
                     )
 
                 # #1205: warm the native search stack (query-embedding model + LanceDB) with ONE

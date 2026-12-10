@@ -7,9 +7,10 @@ from pathlib import Path
 from typing import Any
 
 import anyio
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.capability import structured_corpus_search
 from podcast_scraper.search.compare import (
     BriefingPack as CompareBriefingPack,
@@ -31,6 +32,7 @@ from podcast_scraper.server.schemas import (
     SearchConsensusPairModel,
     SearchHitModel,
 )
+from podcast_scraper.server.viewer_access import operator_viewer
 
 # Valid values for the ``operator`` query param — anything else is treated as
 # a no-op (endpoint returns the plain top-k page and ``operator=null``).
@@ -58,7 +60,13 @@ def _resolve_corpus_root(path: str | None, fallback: Path | None) -> Path | None
 
 
 def _news_hits(
-    root: Path, q: str, top_k: int, since: str | None, embedding_model: str | None
+    root: Path,
+    q: str,
+    top_k: int,
+    since: str | None,
+    embedding_model: str | None,
+    *,
+    viewer: Viewer,
 ) -> list[SearchHitModel]:
     """News hits for ``q`` (RFC-134 §9): one per item, built from the item's metadata now, so an
     item whose ``serveable`` became ``none`` is dropped and no chunk text is ever returned."""
@@ -75,7 +83,7 @@ def _news_hits(
     model_id = (embedding_model or "").strip() or str(meta.get("embedding_model") or "")
     if not model_id:
         return []
-    shown = {i["item_id"]: i for i in cached_served_items(root)}
+    shown = {i["item_id"]: i for i in cached_served_items(root, viewer=viewer)}
     out: list[SearchHitModel] = []
     try:
         found = search_news(lance_dir, q, model_id, top_k=top_k, since=since)
@@ -108,12 +116,16 @@ async def _news_only_response(
     since: str | None,
     embedding_model: str | None,
     want_news: bool,
+    *,
+    viewer: Viewer,
 ) -> CorpusSearchApiResponse:
     """A search that asked for no podcast type: news hits only (or none)."""
     if not want_news:
         return CorpusSearchApiResponse(query=q, results=[], query_type="semantic")
     async with _LANCE_GATE:
-        hits = await run_in_threadpool(_news_hits, root, q, top_k, since, embedding_model)
+        hits = await run_in_threadpool(
+            _news_hits, root, q, top_k, since, embedding_model, viewer=viewer
+        )
     return CorpusSearchApiResponse(query=q, results=hits, query_type="semantic")
 
 
@@ -191,6 +203,7 @@ async def search_corpus(
             "top-k response, ``operator=null``)."
         ),
     ),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusSearchApiResponse:
     """Semantic corpus search.
 
@@ -217,7 +230,9 @@ async def search_corpus(
     wanted = wanted or {"podcast_episode"}
     want_news = "news_article" in wanted and not episode_id and not grounded_only
     if "podcast_episode" not in wanted:
-        return await _news_only_response(root, q, top_k, since, embedding_model, want_news)
+        return await _news_only_response(
+            root, q, top_k, since, embedding_model, want_news, viewer=viewer
+        )
 
     # Run the native hybrid search off the event loop (keeps the loop free for
     # the page-load burst) but serialized via _LANCE_GATE (single-flight; #1205).
@@ -236,6 +251,7 @@ async def search_corpus(
             top_k=top_k,
             embedding_model=embedding_model,
             dedupe_kg_surfaces=dedupe_kg_surfaces,
+            viewer=viewer,
         )
 
     if outcome["error"]:
@@ -260,7 +276,9 @@ async def search_corpus(
     ]
     if want_news:
         async with _LANCE_GATE:
-            news_hits = await run_in_threadpool(_news_hits, root, q, top_k, since, embedding_model)
+            news_hits = await run_in_threadpool(
+                _news_hits, root, q, top_k, since, embedding_model, viewer=viewer
+            )
         hits = sorted([*hits, *news_hits], key=lambda h: -h.score)[: max(top_k, len(hits))]
     stats_raw = outcome["lift_stats"]
     lift_stats: CorpusSearchLiftStatsModel | None = None
@@ -347,6 +365,7 @@ def _pack_to_model(pack: Any) -> CompareBriefingPackModel:
 async def search_compare(
     request: Request,
     body: SearchCompareRequest,
+    viewer: Viewer = Depends(operator_viewer),
 ) -> SearchCompareResponse:
     """Search v3 §S8 — Compare 2 subjects.
 
@@ -392,6 +411,7 @@ async def search_compare(
             top_k=body.top_k,
             max_tokens=body.max_tokens,
             insight_types=body.insight_types,
+            viewer=viewer,
         )
     return SearchCompareResponse(
         pack_a=_pack_to_model(outcome.pack_a),

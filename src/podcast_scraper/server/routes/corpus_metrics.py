@@ -9,10 +9,11 @@ import re
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.corpus_scope import normalize_feed_id
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_digest import load_digest_topics
@@ -23,6 +24,7 @@ from podcast_scraper.server.schemas import (
     CorpusRunSummaryItem,
     CorpusStatsResponse,
 )
+from podcast_scraper.server.viewer_access import operator_viewer
 from podcast_scraper.utils.corpus_walk import prune_corpus_dirs
 from podcast_scraper.utils.path_validation import safe_fixed_file_under_root
 
@@ -152,6 +154,7 @@ def corpus_stats(
         default=None,
         description="Corpus root. Omit to use server default output_dir.",
     ),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusStatsResponse:
     """Publish-month histogram from catalog scan (one pass).
 
@@ -164,7 +167,7 @@ def corpus_stats(
     """
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
-    rows = cached_catalog(root)
+    rows = cached_catalog(root, viewer=viewer)
     hist: dict[str, int] = {}
     feed_ids: set[str] = set()
     for r in rows:

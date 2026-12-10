@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Mapping
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.extensions import share_card_contributions
 from podcast_scraper.identity.display import person_display
 from podcast_scraper.languages import translated_from_label
@@ -30,6 +31,10 @@ logger = logging.getLogger(__name__)
 
 # The shareable entity kinds — mirrors the player's share surfaces + router names.
 OG_KINDS = frozenset({"topic", "person", "organization", "episode", "show", "storyline", "theme"})
+
+# OG cards and share pages are anonymous (RFC-138 §4): every read is the public view, so a show in
+# review has no card and no share page.
+_VIEWER = Viewer.PUBLIC
 
 _MAX_QUOTE = 200  # trim a runaway insight so the card stays a card, not a paragraph
 _MAX_BLURB = 160
@@ -287,7 +292,9 @@ def _person(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None
     if role == "host" and host_show:
         # Host: name the show + its key topics (from our KG of that show) in the footer.
         byline = f"Host of {host_show.title}"
-        _h, show_topics = _show_signals(root, host_show.feed_id, cached_catalog(root))
+        _h, show_topics = _show_signals(
+            root, host_show.feed_id, cached_catalog(root, viewer=_VIEWER)
+        )
         tags = " · ".join(show_topics[:3]) or None
     elif role == "guest":
         # Guest: role + how many shows / which show + when, and the topics. No single episode title
@@ -350,7 +357,7 @@ def _feed_artwork(root: Path, feed_id: str) -> bytes | None:
     from podcast_scraper.server.catalog_cache import cached_catalog
     from podcast_scraper.server.corpus_catalog import aggregate_feeds
 
-    feeds = aggregate_feeds(cached_catalog(root))
+    feeds = aggregate_feeds(cached_catalog(root, viewer=_VIEWER))
     feed = next((f for f in feeds if f.get("feed_id") == feed_id), None)
     return _artwork_bytes(root, feed.get("image_local_relpath")) if feed else None
 
@@ -366,7 +373,7 @@ def _show_tiles(root: Path, card: object) -> tuple[bytes, ...]:
 
     by_feed: dict[str, Any] = {}
     for e in getattr(card, "episodes", None) or []:
-        row = resolve_slug(root, e.slug)
+        row = resolve_slug(root, e.slug, viewer=_VIEWER)
         if row is None:
             continue
         fid = row.feed_id or ""
@@ -484,7 +491,7 @@ def _episode(root: Path, ident: str, with_art: bool = True) -> OgCardModel | Non
     from podcast_scraper.server.corpus_access import load_json_artifact
     from podcast_scraper.server.slugs import resolve_slug
 
-    row = resolve_slug(root, ident)
+    row = resolve_slug(root, ident, viewer=_VIEWER)
     if row is None:
         return None
     # Lede: the episode SUMMARY — a reliable "what this is about" (the surfaced GI insight is often
@@ -556,7 +563,7 @@ def build_highlight_card(
     """
     from podcast_scraper.server.slugs import resolve_slug
 
-    row = resolve_slug(root, str(highlight.get("episode_slug") or ""))
+    row = resolve_slug(root, str(highlight.get("episode_slug") or ""), viewer=_VIEWER)
     if row is None:
         return None
     quote = _clip(str(highlight.get("quote_text") or "") or None, _MAX_HIGHLIGHT_QUOTE)
@@ -609,7 +616,7 @@ def _show(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     from podcast_scraper.server.catalog_cache import cached_catalog
     from podcast_scraper.server.corpus_catalog import aggregate_feeds
 
-    rows = cached_catalog(root)
+    rows = cached_catalog(root, viewer=_VIEWER)
     feed = next((f for f in aggregate_feeds(rows) if f.get("feed_id") == ident), None)
     if feed is None:
         return None

@@ -400,7 +400,7 @@ def test_a_vector_stored_after_the_build_started_is_not_swept(
     _build(engine, root, lance, embed)
     real = two_tier_rows._served_items
 
-    def _served_then_written(eng: Engine) -> Any:
+    def _served_then_written(eng: Engine, **kw: Any) -> Any:
         with eng.begin() as c:
             c.execute(
                 embeddings.insert().values(
@@ -412,7 +412,7 @@ def test_a_vector_stored_after_the_build_started_is_not_swept(
                     vector=[0.1] * _DIM,
                 )
             )
-        return real(eng)
+        return real(eng, **kw)
 
     monkeypatch.setattr(two_tier_rows, "_served_items", _served_then_written)
     _build(engine, root, lance, embed)

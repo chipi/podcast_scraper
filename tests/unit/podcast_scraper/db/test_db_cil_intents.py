@@ -11,7 +11,7 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
-from podcast_scraper.db.graph import _insight_ok, first_speaker
+from podcast_scraper.db.graph import first_speaker, insight_shown
 from podcast_scraper.db.schema import (
     content_items,
     enrichment_outputs,
@@ -20,6 +20,7 @@ from podcast_scraper.db.schema import (
     item_nodes,
     person_roles,
 )
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_graph import _one, Corpus, T0
 from tests.unit.podcast_scraper.db.test_db_intents import _enrichment_build, _statements
@@ -68,15 +69,27 @@ def test_topic_insights_keep_those_a_person_spoke_by_the_canonical_in_one_statem
     # A quote of a superseded document is no longer a supporting quote.
     c.quote(c.stale, "person:ann", c.n1, "old")
     with _statements(conn) as seen:
-        by_bob = intents.topic_insights(conn, ["topic:ai"], speaker="person:bob-2")
+        by_bob = intents.topic_insights(
+            conn, ["topic:ai"], speaker="person:bob-2", viewer=Viewer.ADMIN
+        )
     assert len(seen) == 1
     assert [r["natural_id"] for r in by_bob] == ["insight:n1", "insight:n3"]
     # Plan row 22 H1: an insight is its first quote's speaker's. n3's first quote is bob-2's, so
     # ann's later quote does not make it hers (it did when any quote counted).
-    assert intents.topic_insights(conn, ["topic:ai"], speaker="person:ann") == []
-    assert intents.topic_insights(conn, ["topic:ai"], speaker="person:nobody") == []
-    assert intents.topic_insights(conn, ["topic:ai"], ["question"], speaker="person:bob") == []
-    assert len(intents.topic_insights(conn, ["topic:ai"])) == 2
+    assert (
+        intents.topic_insights(conn, ["topic:ai"], speaker="person:ann", viewer=Viewer.ADMIN) == []
+    )
+    assert (
+        intents.topic_insights(conn, ["topic:ai"], speaker="person:nobody", viewer=Viewer.ADMIN)
+        == []
+    )
+    assert (
+        intents.topic_insights(
+            conn, ["topic:ai"], ["question"], speaker="person:bob", viewer=Viewer.ADMIN
+        )
+        == []
+    )
+    assert len(intents.topic_insights(conn, ["topic:ai"], viewer=Viewer.ADMIN)) == 2
     conn.rollback()
 
 
@@ -91,7 +104,7 @@ def test_topic_insights_order_topics_by_code_point_whatever_the_database_collati
     for n, topic in enumerate(topics):
         c.entity(topic)
         c.insight(f"p{n}", c.items["1"], 10 + n, about=[topic])
-    rows = intents.topic_insights(conn, topics)
+    rows = intents.topic_insights(conn, topics, viewer=Viewer.ADMIN)
     assert list(dict.fromkeys(r["topic_id"] for r in rows)) == sorted(topics)
     assert sorted(topics) == ["topic:a-b", "topic:a-c", "topic:ab"]
     conn.rollback()
@@ -114,7 +127,7 @@ def test_topic_perspective_takes_say_which_asked_topics_each_insight_is_about(
     c.insight("law", c.items["2"], 6, about=["topic:law"])
     asked = ["topic:law", "topic:ai", "topic:ai-2"]
     with _statements(conn) as seen:
-        rows = intents.topic_perspective_takes(conn, asked)
+        rows = intents.topic_perspective_takes(conn, asked, viewer=Viewer.ADMIN)
     assert len(seen) == 1
     ai = ["topic:ai", "topic:ai-2"]
     assert {r["natural_id"]: r["about"] for r in rows} == {
@@ -123,7 +136,7 @@ def test_topic_perspective_takes_say_which_asked_topics_each_insight_is_about(
         "insight:both": ai + ["topic:law"],
         "insight:law": ["topic:law"],
     }
-    alone = intents.topic_perspective_takes(conn, ["topic:law"])
+    alone = intents.topic_perspective_takes(conn, ["topic:law"], viewer=Viewer.ADMIN)
     assert sorted(r["natural_id"] for r in alone) == ["insight:both", "insight:law"]
     assert {r["natural_id"]: r["about"] for r in alone}["insight:both"] == ["topic:law"]
     columns = {
@@ -165,7 +178,7 @@ def test_topic_arc_is_the_weekly_volume_and_sentiment_mix_in_one_statement(
     _sentiment(c, old, [("o1", 0.9, "positive")], live)
     _sentiment(c, two, [("n3", -0.9, "negative")], retired)
     with _statements(conn) as seen:
-        arc = intents.topic_arc(conn, "topic:ai-2")
+        arc = intents.topic_arc(conn, "topic:ai-2", viewer=Viewer.ADMIN)
     assert len(seen) == 1
     week_one, week_old = _week(c._published[one]), _week(c._published[old])
     assert week_one == _week(c._published[two]) != week_old
@@ -187,10 +200,12 @@ def test_topic_arc_is_the_weekly_volume_and_sentiment_mix_in_one_statement(
             "avg_compound": round((-0.5 + 0.25 + 0.0) / 3, 4),
         },
     ]
-    assert [r["volume"] for r in intents.topic_arc(conn, "topic:ai", ["claim"])] == [1, 3]
-    assert intents.topic_arc(conn, "topic:ai", ["question"]) == []
-    assert intents.topic_arc(conn, "topic:ai", []) == []
-    assert intents.topic_arc(conn, "topic:missing") == []
+    assert [
+        r["volume"] for r in intents.topic_arc(conn, "topic:ai", ["claim"], viewer=Viewer.ADMIN)
+    ] == [1, 3]
+    assert intents.topic_arc(conn, "topic:ai", ["question"], viewer=Viewer.ADMIN) == []
+    assert intents.topic_arc(conn, "topic:ai", [], viewer=Viewer.ADMIN) == []
+    assert intents.topic_arc(conn, "topic:missing", viewer=Viewer.ADMIN) == []
     conn.rollback()
 
 
@@ -208,7 +223,7 @@ def test_person_brief_is_the_persons_insights_and_quotes_in_two_statements(
     c.tag(c.n1, "topic:other", "ABOUT")
     c.quote(c.stale, "person:bob", c.n1, "old")
     with _statements(conn) as seen:
-        brief = intents.person_brief(conn, "person:bob-2")
+        brief = intents.person_brief(conn, "person:bob-2", viewer=Viewer.ADMIN)
     assert len(seen) == 2
     assert brief["canonical"] == "person:bob"
     got = brief["insights"]
@@ -250,28 +265,32 @@ def test_person_brief_keeps_the_insights_first_speaker_gives_every_shown_insight
         before = set(
             conn.execute(
                 select(i.c.natural_id).where(
-                    _insight_ok(i), first_speaker(i) == intents._canonical_of(person)
+                    insight_shown(i, viewer=Viewer.ADMIN),
+                    first_speaker(i) == intents._canonical_of(person),
                 )
             ).scalars()
         )
-        brief = intents.person_brief(conn, person)
+        brief = intents.person_brief(conn, person, viewer=Viewer.ADMIN)
         assert {r["natural_id"] for r in brief["insights"]} == before, person
-    assert {r["natural_id"] for r in intents.person_brief(conn, "person:bob")["insights"]} == {
+    assert {
+        r["natural_id"]
+        for r in intents.person_brief(conn, "person:bob", viewer=Viewer.ADMIN)["insights"]
+    } == {
         "insight:n1",
         "insight:n3",
     }
-    assert intents.person_brief(conn, "person:ann")["insights"] == []
+    assert intents.person_brief(conn, "person:ann", viewer=Viewer.ADMIN)["insights"] == []
     conn.rollback()
 
 
 def test_person_brief_of_a_person_with_nothing_or_nobody(conn: Connection) -> None:  # noqa: F811
     Corpus(conn)
-    assert intents.person_brief(conn, "person:ann") == {
+    assert intents.person_brief(conn, "person:ann", viewer=Viewer.ADMIN) == {
         "canonical": "person:ann",
         "insights": [],
         "quotes": [],
     }
-    assert intents.person_brief(conn, "person:nobody") == {
+    assert intents.person_brief(conn, "person:nobody", viewer=Viewer.ADMIN) == {
         "canonical": None,
         "insights": [],
         "quotes": [],
@@ -301,7 +320,7 @@ def test_entity_episodes_are_the_shown_items_newest_first_with_the_total_in_one_
     )
     c.mention(withheld, "topic:ai")
     with _statements(conn) as seen:
-        rows = intents.entity_episodes(conn, "topic:ai-2")
+        rows = intents.entity_episodes(conn, "topic:ai-2", viewer=Viewer.ADMIN)
     assert len(seen) == 1
     # topic:ai-2 is topic:ai's alias; item 3 is not served; the withheld one is not shown.
     assert [(r["item_id"], r["natural_id"], r["total"]) for r in rows] == [
@@ -310,13 +329,18 @@ def test_entity_episodes_are_the_shown_items_newest_first_with_the_total_in_one_
         (undated, "episode:u", 3),
     ]
     assert rows[0]["published_at"] > rows[1]["published_at"] and rows[2]["published_at"] is None
-    page = intents.entity_episodes(conn, "topic:ai", limit=1)
+    page = intents.entity_episodes(conn, "topic:ai", limit=1, viewer=Viewer.ADMIN)
     assert [(r["item_id"], r["total"]) for r in page] == [(one, 3)]
     assert three not in [r["item_id"] for r in rows]
-    assert intents.entity_episodes(conn, "topic:ai", content_types={"news_article"}) == []
-    assert intents.entity_episodes(conn, "topic:missing") == []
+    assert (
+        intents.entity_episodes(
+            conn, "topic:ai", content_types={"news_article"}, viewer=Viewer.ADMIN
+        )
+        == []
+    )
+    assert intents.entity_episodes(conn, "topic:missing", viewer=Viewer.ADMIN) == []
     with pytest.raises(ValueError):
-        intents.entity_episodes(conn, "topic:ai", limit=0)
+        intents.entity_episodes(conn, "topic:ai", limit=0, viewer=Viewer.ADMIN)
     conn.rollback()
 
 
@@ -325,13 +349,13 @@ def test_entity_episodes_of_a_person_add_the_items_they_host_or_guest(
 ) -> None:
     c = Corpus(conn)
     one, two = c.items["1"][0], c.items["2"][0]
-    got = intents.entity_episodes(conn, "person:bob")
+    got = intents.entity_episodes(conn, "person:bob", viewer=Viewer.ADMIN)
     assert [r["item_id"] for r in got] == [one, two]
     # ann is mentioned in item 1 (item_entities) and also its guest: one row.
     conn.execute(
         insert(person_roles).values(item_id=one, person_id=c.e["person:ann"], role="guest")
     )
-    ann = intents.entity_episodes(conn, "person:ann")
+    ann = intents.entity_episodes(conn, "person:ann", viewer=Viewer.ADMIN)
     assert [(r["item_id"], r["total"]) for r in ann] == [(one, 1)]
     conn.rollback()
 
@@ -351,7 +375,7 @@ def test_item_identity_partition_counts_canonical_entities_by_source_in_one_stat
     # (GI only). n4, on the superseded document, is about topic:ai too and counts for nothing.
     c.tag(c.n4, "topic:other", "ABOUT")
     with _statements(conn) as seen:
-        got = intents.item_identity_partition(conn, [one, two, one])
+        got = intents.item_identity_partition(conn, [one, two, one], viewer=Viewer.ADMIN)
     assert len(seen) == 1
     zero = {"kg_only": 0, "gi_only": 0, "both": 0}
     # Item 2 has no KG; its n3 is about topic:ai-2.
@@ -365,7 +389,7 @@ def test_item_identity_partition_counts_canonical_entities_by_source_in_one_stat
         "org": {"kg_only": 1, "gi_only": 0, "both": 0},
         "object": zero,
     }
-    assert intents.item_identity_partition(conn, []) == {}
+    assert intents.item_identity_partition(conn, [], viewer=Viewer.ADMIN) == {}
     conn.rollback()
 
 
@@ -373,7 +397,7 @@ def test_a_quote_speaker_is_a_gi_identity(conn: Connection) -> None:  # noqa: F8
     c = Corpus(conn)
     one = c.items["1"][0]
     # q1 (bob speaks n1) and n2's mention of ann: two persons, neither in a KG.
-    got = intents.item_identity_partition(conn, [one])
+    got = intents.item_identity_partition(conn, [one], viewer=Viewer.ADMIN)
     assert got[one]["person"] == {"kg_only": 0, "gi_only": 2, "both": 0}
     conn.rollback()
 
@@ -386,6 +410,6 @@ def test_a_host_with_no_quote_or_mention_is_kg_only_a_role_is_not_gi_evidence(
     host = c.entity("person:host-h")
     _one(conn, item_nodes, item_id=two, entity_id=host, position=0)
     conn.execute(insert(person_roles).values(item_id=two, person_id=host, role="host"))
-    got = intents.item_identity_partition(conn, [two])
+    got = intents.item_identity_partition(conn, [two], viewer=Viewer.ADMIN)
     assert got[two]["person"] == {"kg_only": 1, "gi_only": 0, "both": 0}
     conn.rollback()

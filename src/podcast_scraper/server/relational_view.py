@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Literal, Mapping, Sequence
 
 from podcast_scraper import perf_cache, read_hooks
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.groupings import STORYLINES_REL, TOPIC_CLUSTERS_FILENAME
 from podcast_scraper.search.groupings_served import (
     storyline_anchors,
@@ -69,6 +70,10 @@ from podcast_scraper.server.schemas import (
 from podcast_scraper.server.slugs import slug_for_row
 
 _DEFAULT_TOP_K = 12
+
+# The relational cards are aggregates, one answer for everyone (RFC-138 §4): every read below is
+# the public view, so a show in review shapes none of them.
+_VIEWER = Viewer.PUBLIC
 
 # topic_id -> {cluster_id, cluster_label, cluster_size}; from the corpus's topic-cluster file.
 ClusterMap = dict[str, dict[str, object]]
@@ -215,7 +220,10 @@ def _person_episodes(
     ``rows`` override (tests): an uncached scan of that subset, preserving the pre-index behaviour.
     """
     if rows is None:
-        return [(e.row, e.persons, e.topics) for e in get_kg_index(root).person_episodes(person_id)]
+        return [
+            (e.row, e.persons, e.topics)
+            for e in get_kg_index(root, viewer=_VIEWER).person_episodes(person_id)
+        ]
     return [
         (row, persons, topics)
         for row, persons, _orgs, topics in iter_kg_entities(root, rows)
@@ -226,14 +234,14 @@ def _person_episodes(
 def _canonical_entity_id(root: Path, entity_id: str) -> str:
     """A topic's or org's canonical id (the id the KG index holds its episodes under), or the id
     itself from files or where it is its own canonical."""
-    return get_kg_index(root).canonical_of.get(entity_id, entity_id)
+    return get_kg_index(root, viewer=_VIEWER).canonical_of.get(entity_id, entity_id)
 
 
 def _topic_episodes(
     root: Path, topic_id: str, rows: Sequence[CatalogEpisodeRow] | None
 ) -> _MatchedEpisodes:
     """Episodes about ``topic_id``, in catalog order (index fast-path, or a ``rows`` scan)."""
-    index = get_kg_index(root)
+    index = get_kg_index(root, viewer=_VIEWER)
     if rows is None:
         return [(e.row, e.persons, e.topics) for e in index.topic_episodes(topic_id)]
     # The same canonical ids the index holds, so a written id and its canonical agree here too.
@@ -254,7 +262,7 @@ def _org_episodes(
     Unlike the person/topic helpers, this carries ORGS through too, because the org card's
     co-occurrence lists both the people and the other orgs mentioned alongside it.
     """
-    index = get_kg_index(root)
+    index = get_kg_index(root, viewer=_VIEWER)
     if rows is None:
         return [(e.row, e.persons, e.orgs, e.topics) for e in index.org_episodes(org_id)]
     wanted = index.canonical_of.get(org_id, org_id)
@@ -294,7 +302,7 @@ def resolve_entity(
     if not norm:
         return None
     if rows is None:
-        index = get_kg_index(root)
+        index = get_kg_index(root, viewer=_VIEWER)
         return (
             index.person_ref_by_norm.get(norm)
             or index.topic_ref_by_norm.get(norm)
@@ -468,7 +476,7 @@ def search_interests(
         return []
     scored: list[tuple[int, int, str, AppInterestHit]] = []
     if kind in ("topic", "person"):
-        index = get_kg_index(root)
+        index = get_kg_index(root, viewer=_VIEWER)
         refs = index.topic_ref_by_norm if kind == "topic" else index.person_ref_by_norm
         eps = index.topic_to_eps if kind == "topic" else index.person_to_eps
         # Two spellings of one canonical person share an id; keep whichever matches better.
@@ -608,7 +616,7 @@ def _entity_articles(root: Path, entity_id: str, ids: list[str]) -> tuple[list[N
     and ``entity_id``'s label as the first of them writes it ("" when none does)."""
     from podcast_scraper.server.news_access import articles_naming, node_label
 
-    found = articles_naming(root, ids)
+    found = articles_naming(root, ids, viewer=_VIEWER)
     label = node_label(root, entity_id, [i["item_id"] for i in found]) or ""
     return [NewsItem(**i) for i in found], label
 
@@ -631,7 +639,7 @@ def build_person_card(
     episodes under it (``kg_index.person_canonical_of``), a written id answers the canonical's
     card, and the articles are those naming any id of the group (prod: ``person:zohran-mamdani``
     in news, joined to the podcast's "Zoran Mamdani")."""
-    index = get_kg_index(root)
+    index = get_kg_index(root, viewer=_VIEWER)
     group = index.group(person_id)
     person_id = group[0]
     cluster_map: ClusterMap = theme_map_by_topic(root)
@@ -922,7 +930,7 @@ def _with_news(root: Path, card: AppClusterCard) -> AppClusterCardWithNews:
     a serveable-none item dropped; no body text), newest first."""
     from podcast_scraper.server.news_access import news_items_in_cluster
 
-    articles = [NewsItem(**i) for i in news_items_in_cluster(root, card.id)]
+    articles = [NewsItem(**i) for i in news_items_in_cluster(root, card.id, viewer=_VIEWER)]
     return AppClusterCardWithNews(
         **card.model_dump(), articles=articles, article_count=len(articles)
     )
@@ -1041,7 +1049,7 @@ def build_topic_card(
     people_by_id: dict[str, AppEntity] = {}
     person_counts: Counter[str] = Counter()
 
-    group = get_kg_index(root).group(topic_id)
+    group = get_kg_index(root, viewer=_VIEWER).group(topic_id)
     topic_id = group[0]
     for row, persons, topics in _topic_episodes(root, topic_id, rows):
         match = next((t for t in topics if t.id == topic_id), None)
@@ -1170,10 +1178,12 @@ def build_cluster_perspectives(
     if mine_slugs is not None:
         keep = {
             r.episode_id
-            for r in cached_catalog(root)
+            for r in cached_catalog(root, viewer=_VIEWER)
             if r.episode_id and slug_for_row(r) in mine_slugs
         }
-    slug_by_episode = {r.episode_id: slug_for_row(r) for r in cached_catalog(root) if r.episode_id}
+    slug_by_episode = {
+        r.episode_id: slug_for_row(r) for r in cached_catalog(root, viewer=_VIEWER) if r.episode_id
+    }
     page = read_hooks.topic_perspectives(
         root,
         members,
@@ -1344,10 +1354,12 @@ def build_topic_perspectives(
     """
     keep: set[str] | None = None
     if mine_slugs is not None:
-        rows = cached_catalog(root)
+        rows = cached_catalog(root, viewer=_VIEWER)
         keep = {r.episode_id for r in rows if r.episode_id and slug_for_row(r) in mine_slugs}
     # episode id -> slug, so each perspective insight can carry a jump-to-moment link (#2032).
-    slug_by_episode = {r.episode_id: slug_for_row(r) for r in cached_catalog(root) if r.episode_id}
+    slug_by_episode = {
+        r.episode_id: slug_for_row(r) for r in cached_catalog(root, viewer=_VIEWER) if r.episode_id
+    }
     page = read_hooks.topic_perspectives(
         root,
         [topic_id],
@@ -1373,7 +1385,7 @@ def build_topics_perspectives(
 ) -> dict[str, AppTopicPerspectivesResponse | None]:
     """Per topic id, :func:`build_topic_perspectives` of that topic, the topics read together
     (database's review R10: a follows list of many topics is one read, not one per topic)."""
-    rows = cached_catalog(root)
+    rows = cached_catalog(root, viewer=_VIEWER)
     keep: set[str] | None = None
     if mine_slugs is not None:
         keep = {r.episode_id for r in rows if r.episode_id and slug_for_row(r) in mine_slugs}

@@ -19,9 +19,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from podcast_scraper.db.settings import corpus_served_from_rows
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import relational_queries as rq
 from podcast_scraper.search.corpus_graph import get_corpus_graph
 from podcast_scraper.search.relational_capability import rerank_relational_insights
@@ -34,6 +35,7 @@ from podcast_scraper.server.schemas import (
     RelationalListResponse,
     RelationalShowSource,
 )
+from podcast_scraper.server.viewer_access import operator_viewer
 
 router = APIRouter(tags=["relational"])
 
@@ -71,12 +73,14 @@ def _maybe_rerank(
     graph,
     subject_id: str,
     nodes: list[rq.RelatedNode],
+    *,
+    viewer: Viewer,
 ) -> list[rq.RelatedNode]:
     """Best-effort hybrid re-rank (shared capability), no-op when no corpus root resolves."""
     root = _root_or_none(request, path)
     if root is None:
         return nodes
-    return rerank_relational_insights(root, graph, subject_id, nodes)
+    return rerank_relational_insights(root, graph, subject_id, nodes, viewer=viewer)
 
 
 def _node(n: rq.RelatedNode) -> RelatedNodeModel:
@@ -95,12 +99,15 @@ def positions(
     person: str = Query(min_length=1, description="Canonical person id, e.g. person:jane-doe."),
     path: str | None = Query(default=None, description="Corpus output dir; omit for default."),
     k: int = Query(default=20, ge=1, le=200),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> RelationalListResponse:
     """Insights a person *stated* (Person Landing, PRD-033 FR4.1)."""
     graph, truncated = _graph_or_none(request, path, entity_ids=[person])
     if graph is None:
         return RelationalListResponse(subject=person, error="no_corpus_path")
-    nodes = _maybe_rerank(request, path, graph, person, rq.positions_of(graph, person, k=k))
+    nodes = _maybe_rerank(
+        request, path, graph, person, rq.positions_of(graph, person, k=k), viewer=viewer
+    )
     return RelationalListResponse(
         subject=person, truncated=truncated, results=[_node(n) for n in nodes]
     )
@@ -112,12 +119,15 @@ def insights_about(
     entity: str = Query(min_length=1, description="Canonical person/org id the insights mention."),
     path: str | None = Query(default=None, description="Corpus output dir; omit for default."),
     k: int = Query(default=20, ge=1, le=200),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> RelationalListResponse:
     """Insights that *mention* a person/org (entity grounding)."""
     graph, truncated = _graph_or_none(request, path, entity_ids=[entity])
     if graph is None:
         return RelationalListResponse(subject=entity, error="no_corpus_path")
-    nodes = _maybe_rerank(request, path, graph, entity, rq.insights_about(graph, entity, k=k))
+    nodes = _maybe_rerank(
+        request, path, graph, entity, rq.insights_about(graph, entity, k=k), viewer=viewer
+    )
     return RelationalListResponse(
         subject=entity, truncated=truncated, results=[_node(n) for n in nodes]
     )
@@ -173,12 +183,15 @@ def related_insights(
     insight: str = Query(min_length=1, description="Canonical insight id (the seed)."),
     path: str | None = Query(default=None, description="Corpus output dir; omit for default."),
     k: int = Query(default=20, ge=1, le=200),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> RelationalListResponse:
     """Sibling insights sharing a topic or mentioned entity (Detail / Graph, FR4.3 / FR5)."""
     graph, truncated = _graph_or_none(request, path, insight_ids=[insight], second_hop="mentions")
     if graph is None:
         return RelationalListResponse(subject=insight, error="no_corpus_path")
-    nodes = _maybe_rerank(request, path, graph, insight, rq.related_insights(graph, insight, k=k))
+    nodes = _maybe_rerank(
+        request, path, graph, insight, rq.related_insights(graph, insight, k=k), viewer=viewer
+    )
     return RelationalListResponse(
         subject=insight, truncated=truncated, results=[_node(n) for n in nodes]
     )

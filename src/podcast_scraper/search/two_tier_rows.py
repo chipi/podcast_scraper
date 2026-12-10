@@ -56,6 +56,7 @@ from ..db.settings import (  # noqa: F401 - NoCorpusDatabase is this module's to
     NoCorpusDatabase,
     require_pipeline_for_index,
 )
+from ..db.viewer import Viewer
 from ..language_withdrawal import EPISODE_TIERS
 from ..languages import primary_language, TARGET_LANGUAGE
 from .backends.lancedb_backend import LanceDBBackend
@@ -247,13 +248,13 @@ def _stored_fingerprints(engine: Engine, scope: str, model_id: str) -> Dict[str,
     return {str(r[0]): str(r[1]) for r in found}
 
 
-def _served_items(engine: Engine) -> List[Tuple[int, str, str]]:
+def _served_items(engine: Engine, *, viewer: Viewer) -> List[Tuple[int, str, str]]:
     """``(item_id, natural_id, source natural id)`` of every served podcast item, by item id."""
     with engine.connect() as conn:
         found = conn.execute(
             select(content_items.c.item_id, content_items.c.natural_id, sources.c.natural_id)
             .join(sources, sources.c.source_id == content_items.c.source_id)
-            .where(and_(content_items.c.content_type == PODCAST, _served(content_items)))
+            .where(and_(content_items.c.content_type == PODCAST, _served(content_items, viewer)))
             .order_by(content_items.c.item_id)
         ).all()
     return [(int(r[0]), str(r[1]), str(r[2])) for r in found]
@@ -539,7 +540,8 @@ def build_two_tier_index_from_rows(
     present = _items_by_tier(writer, clear_requested)
     live: Set[Key] = set()
 
-    served = _served_items(engine)
+    # The index is audience-blind; hydration applies the visibility rule (RFC-138 §3).
+    served = _served_items(engine, viewer=Viewer.ADMIN)
     walked = served if limit_episodes is None else served[: max(0, limit_episodes)]
     chunk_outcomes: collections.Counter[str] = collections.Counter()
     for item_id, natural_id, source in walked:

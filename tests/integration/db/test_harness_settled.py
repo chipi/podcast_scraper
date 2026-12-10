@@ -16,6 +16,7 @@ from sqlalchemy import select
 
 from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 from podcast_scraper.db.schema import content_items
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache, slugs
 from tests._corpus_rows import corpus_rows_settled
 
@@ -40,7 +41,7 @@ def test_a_patch_made_inside_a_settled_block_leaves_the_harness_reading_the_new_
     tmp_path: Path,
 ) -> None:
     _write_episode(tmp_path / "first", "0001", "e0")
-    catalog_cache.cached_catalog(tmp_path / "first")
+    catalog_cache.cached_catalog(tmp_path / "first", viewer=Viewer.ADMIN)
     with pytest.MonkeyPatch.context() as patch:
         with corpus_rows_settled():
             patch.setattr(catalog_cache, "catalog_token", lambda: "token")
@@ -48,11 +49,11 @@ def test_a_patch_made_inside_a_settled_block_leaves_the_harness_reading_the_new_
 
     root = tmp_path / "second"
     _write_episode(root, "0001", "e1")
-    slug = slugs.slug_for_row(catalog_cache.cached_catalog(root)[0])
-    before = slugs.resolve_slug(root, slug)
+    slug = slugs.slug_for_row(catalog_cache.cached_catalog(root, viewer=Viewer.ADMIN)[0])
+    before = slugs.resolve_slug(root, slug, viewer=Viewer.ADMIN)
     assert before is not None and before.item_id is not None
     _write_episode(root, "0002", "e2")
-    after = slugs.resolve_slug(root, slug)
+    after = slugs.resolve_slug(root, slug, viewer=Viewer.ADMIN)
     with read_connection(corpus_ro_engine()) as conn:
         live = set(conn.execute(select(content_items.c.item_id)).scalars())
     assert after is not None and after.item_id in live

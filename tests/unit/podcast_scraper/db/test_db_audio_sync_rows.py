@@ -21,6 +21,7 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db import engines, intents, settings
 from podcast_scraper.db.importers import corpus_assets
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.db.viewer import Viewer
 from tests._corpus_rows import corpus_rows_settled
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
@@ -90,7 +91,7 @@ def served_as_written(
 def test_the_backfill_knows_a_guid_from_the_ids_the_pipeline_writes(
     served_as_written: Path, conn: Connection  # noqa: F811
 ) -> None:
-    rows = {r["natural_id"]: r for r in intents.items_without_audioref(conn)}
+    rows = {r["natural_id"]: r for r in intents.items_without_audioref(conn, viewer=Viewer.ADMIN)}
     assert rows["guid-7"]["external_item_id"] == "guid-7"
     assert rows["guid-7"]["has_guid"] is True
     assert rows[_NO_GUID_ID]["has_guid"] is False
@@ -124,15 +125,15 @@ def test_the_backfill_selects_the_served_episodes_with_a_stream_and_no_reference
         "media_url": "https://cdn.example/ep1.mp3",
         "has_segments": has_segments,
     }
-    assert intents.items_without_audioref(conn) == [want]
+    assert intents.items_without_audioref(conn, viewer=Viewer.ADMIN) == [want]
 
     engine = _writing(url)
     with engine.begin() as db:
         corpus_assets.write_audioref(db, item_id, _REFERENCE)
     engine.dispose()
     # The second pass selects nothing the first one built: the same selection, no other check.
-    assert intents.items_without_audioref(conn) == []
-    assert intents.items_without_audioref(conn) == []
+    assert intents.items_without_audioref(conn, viewer=Viewer.ADMIN) == []
+    assert intents.items_without_audioref(conn, viewer=Viewer.ADMIN) == []
 
 
 def test_an_items_stored_reference_reads_back_as_written(
@@ -196,7 +197,7 @@ def test_an_items_ad_spans_by_id_are_the_episodes_ad_spans(
 
     # The unit corpus's transcript is untimed: its segment is made a timed commercial. The first
     # catalog read imports the corpus again (new item ids), so the write comes after it.
-    cached_catalog(served)
+    cached_catalog(served, viewer=Viewer.ADMIN)
     conn.rollback()
     item_id = _item(conn)
     engine = _writing(url)
@@ -210,7 +211,7 @@ def test_an_items_ad_spans_by_id_are_the_episodes_ad_spans(
         )
     engine.dispose()
     with corpus_rows_settled():
-        (row,) = [r for r in cached_catalog(served) if r.item_id == item_id]
+        (row,) = [r for r in cached_catalog(served, viewer=Viewer.ADMIN) if r.item_id == item_id]
         spans = app_episode_search.episode_ad_spans(served, row)
     conn.rollback()
     assert spans == [(1000, 5000)]

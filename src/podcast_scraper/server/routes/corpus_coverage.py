@@ -5,8 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.catalog_cache import current_catalog
 from podcast_scraper.server.pathutil import resolved_corpus_root_str
 from podcast_scraper.server.routes.corpus_library import _resolve_corpus_root
@@ -15,6 +16,7 @@ from podcast_scraper.server.schemas import (
     CoverageByMonthItem,
     CoverageFeedItem,
 )
+from podcast_scraper.server.viewer_access import operator_viewer
 
 router = APIRouter(tags=["corpus"])
 
@@ -42,6 +44,7 @@ def corpus_coverage(
         default=None,
         description="Corpus root. Omit to use server default output_dir.",
     ),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusCoverageResponse:
     """Scan catalog once; check sibling ``*.gi.json`` / ``*.kg.json`` existence per episode.
 
@@ -56,7 +59,7 @@ def corpus_coverage(
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
     root_safe = resolved_corpus_root_str(root, anchor)
-    rows = current_catalog(root)
+    rows = current_catalog(root, viewer=viewer)
 
     total_episodes = len(rows)
     with_gi = sum(1 for r in rows if r.has_gi)

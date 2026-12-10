@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from podcast_scraper import perf_cache, read_hooks
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.identity.display import person_display, spell_enrichment_people
 from podcast_scraper.server.corpus_access import cached_json_artifact
 
@@ -116,7 +117,7 @@ def norm_entity_id(value: Any) -> str:
     return _ID_PREFIX_RE.sub("", str(value or ""))
 
 
-def filtered_entity_signals(root: Path, kind: str, id: str) -> dict[str, Any]:
+def filtered_entity_signals(root: Path, kind: str, id: str, *, viewer: Viewer) -> dict[str, Any]:
     """Corpus enrichment signals filtered to ONE person/topic (the entity-card projection).
 
     Every corpus-scope enricher list is pre-filtered to the rows that touch the focused entity, so a
@@ -145,7 +146,7 @@ def filtered_entity_signals(root: Path, kind: str, id: str) -> dict[str, Any]:
 
     if kind == "person":
         # grounding_rate deliberately absent — see _PERSON_ENRICHERS (#1927).
-        _person_rows(raw, out, id, read_hooks.served_id_map(root), people, root)
+        _person_rows(raw, out, id, read_hooks.served_id_map(root), people, root, viewer=viewer)
     else:
         _filtered("temporal_velocity", "topics", lambda r: _hit(r.get("topic_id")))
         _filtered(
@@ -157,7 +158,9 @@ def filtered_entity_signals(root: Path, kind: str, id: str) -> dict[str, Any]:
     return out
 
 
-def _shown_pairs(pairs: list[dict[str, Any]], root: Path) -> list[dict[str, Any]]:
+def _shown_pairs(
+    pairs: list[dict[str, Any]], root: Path, *, viewer: Viewer
+) -> list[dict[str, Any]]:
     """The consensus pairs whose two insights the episode view shows: the enricher pairs every
     insight, and a pair carries its insights' ids and text (the operator's 2026-12-01 rule)."""
     if not pairs:
@@ -165,7 +168,7 @@ def _shown_pairs(pairs: list[dict[str, Any]], root: Path) -> list[dict[str, Any]
     from podcast_scraper.search.corpus_search import shown_insight_ids_among
 
     shown = shown_insight_ids_among(
-        root, [p.get(k) for p in pairs for k in ("insight_a_id", "insight_b_id")]
+        root, [p.get(k) for p in pairs for k in ("insight_a_id", "insight_b_id")], viewer=viewer
     )
     return [p for p in pairs if p.get("insight_a_id") in shown and p.get("insight_b_id") in shown]
 
@@ -177,6 +180,8 @@ def _person_rows(
     id_map: dict[str, str],
     people: Any,
     root: Path,
+    *,
+    viewer: Viewer,
 ) -> None:
     """One person's co-appearance and consensus rows, every id of the person joined.
 
@@ -222,7 +227,7 @@ def _person_rows(
         out["guest_coappearance"] = spell_enrichment_people(
             "guest_coappearance", {"pairs": merged}, people
         )
-    consensus = _shown_pairs(_rows("topic_consensus", "consensus"), root)
+    consensus = _shown_pairs(_rows("topic_consensus", "consensus"), root, viewer=viewer)
     if consensus:
         out["topic_consensus"] = spell_enrichment_people(
             "topic_consensus", {"consensus": consensus}, people

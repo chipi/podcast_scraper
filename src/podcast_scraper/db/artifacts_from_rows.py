@@ -60,6 +60,7 @@ from podcast_scraper.db.schema import (
     person_roles,
     sources,
 )
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.news_items import NEWS_ARTICLE
 
 #: ``entities.type`` as a KG 3.0 node type.
@@ -445,19 +446,22 @@ def _gi_artifact(item: Any, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def gi_from_rows(
-    conn: Connection, item_id: int, *, shown_only: bool = True
+    conn: Connection, item_id: int, *, viewer: Viewer, shown_only: bool = True
 ) -> Optional[Dict[str, Any]]:
     """The item's GI 4.0 artifact from rows, or None when the item has no GI."""
-    return gi_artifacts_from_rows(conn, [item_id], shown_only=shown_only).get(item_id)
+    return gi_artifacts_from_rows(conn, [item_id], viewer=viewer, shown_only=shown_only).get(
+        item_id
+    )
 
 
 def gi_artifacts_from_rows(
-    conn: Connection, item_ids: Sequence[int], *, shown_only: bool = True
+    conn: Connection, item_ids: Sequence[int], *, viewer: Viewer, shown_only: bool = True
 ) -> Dict[int, Dict[str, Any]]:
     """Each item's GI 4.0 artifact from rows, by item id, for the items with GI (``has_gi``),
     whatever their ``served``, as a file is read whatever the catalog serves; an item with GI and
     no insight the rows serve has its item node alone. One statement for the items and one per
     :data:`~podcast_scraper.db.intents.MAX_KEYS` items with GI for their insights.
+    ``viewer`` is who reads (RFC-138 §3): an item in review reads only for the admin.
     ``shown_only`` is :func:`~podcast_scraper.db.intents.item_insights`' (plan row 31): the
     enrichers' input (``enrichment.rows_inputs.gi_doc``) passes False, every serving read keeps
     the shown insights."""
@@ -487,6 +491,6 @@ def gi_artifacts_from_rows(
     by_item: Dict[int, List[Dict[str, Any]]] = {}
     for start in range(0, len(with_gi), intents.MAX_KEYS):
         chunk = with_gi[start : start + intents.MAX_KEYS]
-        for row in intents.item_insights(conn, chunk, shown_only=shown_only):
+        for row in intents.item_insights(conn, chunk, viewer=viewer, shown_only=shown_only):
             by_item.setdefault(int(row["item_id"]), []).append(row)
     return {item_id: _gi_artifact(items[item_id], by_item.get(item_id, [])) for item_id in with_gi}

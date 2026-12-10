@@ -123,12 +123,20 @@ export interface SplitFeedEntry {
   extras: Record<string, unknown>
   /** The entry's ``news:`` block, when it has one (an object). */
   news?: Record<string, unknown>
+  /** Who sees the show (RFC-138), carried through unchanged: it changes only by Publish or
+   *  Unpublish (``PUT /api/feeds/audience``), never in the editor or its Other fields. */
+  audience?: 'public' | 'review'
 }
 
 export function splitFeedEntry(entry: FeedApiEntry): SplitFeedEntry {
   if (typeof entry === 'string') {
     return { urlKey: 'url', url: entry.trim(), must: {}, advanced: {}, extras: {} }
   }
+  const audience =
+    (entry as Record<string, unknown>)?.audience === 'public' ||
+    (entry as Record<string, unknown>)?.audience === 'review'
+      ? ((entry as Record<string, unknown>).audience as 'public' | 'review')
+      : undefined
   const o = (entry ?? {}) as Record<string, unknown>
   const urlKey: FeedUrlKey = o.url !== undefined ? 'url' : o.rss !== undefined ? 'rss' : 'url'
   const url = String(o.url ?? o.rss ?? '').trim()
@@ -145,7 +153,7 @@ export function splitFeedEntry(entry: FeedApiEntry): SplitFeedEntry {
   if (typeof o.episode_offset === 'number') must.episode_offset = o.episode_offset
   if (typeof o.episode_since === 'string') must.episode_since = o.episode_since
   if (typeof o.episode_until === 'string') must.episode_until = o.episode_until
-  const skip = new Set<string>(['url', 'rss', ...FEED_MUST_FIELD_KEYS])
+  const skip = new Set<string>(['url', 'rss', 'audience', ...FEED_MUST_FIELD_KEYS])
   const advancedKeys = new Set<string>(FEED_ADVANCED_FIELD_KEYS)
   const advanced: Record<string, unknown> = {}
   const extras: Record<string, unknown> = {}
@@ -157,7 +165,10 @@ export function splitFeedEntry(entry: FeedApiEntry): SplitFeedEntry {
     } else if (advancedKeys.has(k)) advanced[k] = o[k]
     else extras[k] = o[k]
   }
-  return news ? { urlKey, url, must, advanced, extras, news } : { urlKey, url, must, advanced, extras }
+  const split: SplitFeedEntry = { urlKey, url, must, advanced, extras }
+  if (news) split.news = news
+  if (audience) split.audience = audience
+  return split
 }
 
 export function buildFeedEntry(
@@ -166,9 +177,11 @@ export function buildFeedEntry(
   must: FeedMustFields,
   extras: Record<string, unknown> = {},
   news: Record<string, unknown> = {},
+  audience?: 'public' | 'review',
 ): FeedApiEntry {
   const obj: Record<string, unknown> = {}
   obj[urlKey] = url.trim()
+  if (audience) obj.audience = audience
   for (const [k, v] of Object.entries(extras)) {
     obj[k] = v
   }

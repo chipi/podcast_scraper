@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import app_episode_search, catalog_cache, content_source, corpus_catalog
 from tests.integration.conftest import APP_VALIDATION_CORPUS
 
@@ -28,7 +29,7 @@ def test_the_content_block_from_rows_is_the_files_with_the_corpus_absent(
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
-    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     files = {
         r.metadata_relative_path: {
@@ -44,7 +45,7 @@ def test_the_content_block_from_rows_is_the_files_with_the_corpus_absent(
     for module in (corpus_catalog, content_source, app_episode_search):
         monkeypatch.setattr(module, "_load_metadata_doc", _no_file)
     with corpus_rows_settled():
-        served = catalog_cache.cached_catalog(missing)
+        served = catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)
         assert len(served) == len(rows)
         for r in served:
             assert (

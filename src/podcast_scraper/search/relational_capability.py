@@ -11,11 +11,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, List
 
+from podcast_scraper.db.viewer import Viewer
+
 from . import relational_queries as rq
 from .corpus_search import run_corpus_search
 
 
-def hybrid_insight_scores(root: Path, label: str) -> Dict[str, float]:
+def hybrid_insight_scores(root: Path, label: str, *, viewer: Viewer) -> Dict[str, float]:
     """Hybrid insight scores keyed by GIL node id (``metadata.source_id``), best-effort.
 
     Runs one insight-scoped search for *label* and maps each hit's source node id to its
@@ -25,7 +27,7 @@ def hybrid_insight_scores(root: Path, label: str) -> Dict[str, float]:
     if not label.strip():
         return {}
     try:
-        outcome = run_corpus_search(root, label, doc_types=["insight"], top_k=50)
+        outcome = run_corpus_search(root, label, doc_types=["insight"], top_k=50, viewer=viewer)
     except Exception:  # noqa: BLE001 - re-rank is best-effort; degrade to structural order
         return {}
     if outcome.error:
@@ -43,6 +45,8 @@ def rerank_relational_insights(
     graph: rq.GraphLike,
     subject_id: str,
     nodes: List[rq.RelatedNode],
+    *,
+    viewer: Viewer,
 ) -> List[rq.RelatedNode]:
     """Best-effort hybrid re-rank of insight *nodes* by relevance to the subject label.
 
@@ -51,5 +55,5 @@ def rerank_relational_insights(
     """
     if len(nodes) <= 1:
         return nodes
-    scores = hybrid_insight_scores(root, rq.node_label(graph, subject_id))
+    scores = hybrid_insight_scores(root, rq.node_label(graph, subject_id), viewer=viewer)
     return rq.rerank_by_relevance(nodes, scores)

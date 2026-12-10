@@ -29,9 +29,10 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.identity.display import (
     person_display,
     PERSON_PAIR_ENRICHERS,
@@ -39,6 +40,7 @@ from podcast_scraper.identity.display import (
 )
 from podcast_scraper.server.corpus_signals import filtered_entity_signals
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
+from podcast_scraper.server.viewer_access import operator_viewer
 from podcast_scraper.utils.path_validation import (
     safe_fixed_file_under_root,
     safe_relpath_under_corpus_root,
@@ -316,7 +318,7 @@ def _spelled(root: Path, enricher_id: str, envelope: dict[str, Any]) -> dict[str
 
 
 def _episode_envelope_from_rows(
-    root: Path, metadata_relpath: str, enricher_id: str
+    root: Path, metadata_relpath: str, enricher_id: str, *, viewer: Viewer
 ) -> dict[str, Any]:
     """Served from rows: the item whose catalog row has this metadata path, and its envelope from
     its published build (``db.enrichment_envelopes.episode_envelope``); 404 as for a missing
@@ -331,7 +333,8 @@ def _episode_envelope_from_rows(
             status_code=400, detail="metadata_relpath must point at *.metadata.json"
         )
     item_id = next(
-        (r.item_id for r in cached_catalog(root) if r.metadata_relative_path == rel), None
+        (r.item_id for r in cached_catalog(root, viewer=viewer) if r.metadata_relative_path == rel),
+        None,
     )
     envelope = None
     if item_id is not None:
@@ -353,6 +356,7 @@ def get_episode_enrichment(
         ..., description="Episode metadata.json relpath (e.g. metadata/0001 - ep.metadata.json)."
     ),
     path: str | None = Query(default=None, description="Corpus output dir."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, Any]:
     """Read a single episode-scope enrichment envelope (404 if absent).
 
@@ -367,7 +371,7 @@ def get_episode_enrichment(
     from podcast_scraper.db.settings import corpus_served_from_rows
 
     if corpus_served_from_rows():
-        return _episode_envelope_from_rows(root, metadata_relpath, enricher_id)
+        return _episode_envelope_from_rows(root, metadata_relpath, enricher_id, viewer=viewer)
     # codeql[py/path-injection] — metadata_relpath is fed through
     # safe_relpath_under_corpus_root which rejects absolute paths,
     # empty paths, and ``..`` segments before any filesystem access.
@@ -398,6 +402,7 @@ def get_corpus_entity_signals(
     kind: str = Query(..., pattern="^(person|topic)$"),
     id: str = Query(..., min_length=1, description="Entity id — person:<...> or topic:<...>."),
     path: str | None = Query(default=None, description="Corpus output dir."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, Any]:
     """Corpus enrichers pre-filtered to ONE graph node's entity (``?path=``-scoped viewer plane).
 
@@ -409,7 +414,7 @@ def get_corpus_entity_signals(
     envelopes (they draw every edge), so this endpoint is only for the per-node card.
     """
     root = _resolve_corpus(request, path)
-    return {"signals": filtered_entity_signals(root, kind, id)}
+    return {"signals": filtered_entity_signals(root, kind, id, viewer=viewer)}
 
 
 _ = safe_fixed_file_under_root  # exported for future use

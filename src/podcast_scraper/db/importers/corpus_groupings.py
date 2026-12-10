@@ -63,6 +63,7 @@ from podcast_scraper.db.schema import (
     insight_attribution,
     insights,
 )
+from podcast_scraper.db.viewer import Viewer
 
 THEMES = "search/topic_clusters.json"
 STORYLINES = "enrichments/topic_theme_clusters.json"
@@ -510,7 +511,9 @@ def _served_insights(conn: Connection, insight_ids: Iterable[int]) -> set[int]:
         served.update(
             conn.execute(
                 select(insights.c.insight_id).where(
-                    insights.c.insight_id.in_(chunk), insight_shown(insights)
+                    insights.c.insight_id.in_(chunk),
+                    # Internal import: every served insight, as corpus_checks reads (RFC-138 §3.1).
+                    insight_shown(insights, viewer=Viewer.ADMIN),
                 )
             ).scalars()
         )

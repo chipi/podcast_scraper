@@ -49,6 +49,7 @@ from podcast_scraper.server.routes import (
     corpus_text_file,
     enrichment as enrichment_route,
     enrichment_config as enrichment_config_route,
+    feed_audience,
     feed_overrides,
     feeds,
     graph as graph_routes,
@@ -898,6 +899,11 @@ def create_app(
     # Carried on state so the admin access-policy endpoint can refuse to open THIS deployment
     # at runtime — the boot guard below cannot help once the process is already up (#2190).
     app.state.operator_public = operator_public
+    # Who an operator-plane read is for (RFC-138 §3, ``viewer_access.operator_viewer``): only the
+    # tailnet operator serve, gated by tailnet privacy alone, reads as the admin.
+    app.state.serve_posture = (
+        "app_only" if app_only else "operator_public" if operator_public else "full"
+    )
 
     _mount_api_routers(app, app_only=app_only, operator_public=operator_public)
 
@@ -944,6 +950,8 @@ def create_app(
         app.include_router(feeds.router, prefix="/api")
         # Operator overrides (#2283) live beside the feed list, on the plane that owns the corpus.
         app.include_router(feed_overrides.router, prefix="/api")
+        # Publish / unpublish a show (RFC-138 §5): the spec entry, its rows and the revision.
+        app.include_router(feed_audience.router, prefix="/api")
     if enable_operator_config_api:
         app.include_router(operator_config.router, prefix="/api")
     if enable_jobs_api:

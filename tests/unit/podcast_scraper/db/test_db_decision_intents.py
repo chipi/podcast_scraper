@@ -25,9 +25,12 @@ from podcast_scraper.db.schema import (
     entities,
     identity_clusters,
     insights,
+    item_entities,
     item_nodes,
     person_rankings,
+    person_roles,
 )
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _build,
     _document,
@@ -170,7 +173,7 @@ def test_one_person_has_one_label_on_every_intent(conn: Connection) -> None:  # 
         .where(entities.c.entity_id.in_([bob, bob_2]))
         .values(placeholder=False, filler=False)
     )
-    quoted = intents.item_insights(conn, [item])
+    quoted = intents.item_insights(conn, [item], viewer=Viewer.ADMIN)
     speakers = {q["speaker"] for r in quoted for q in r["quotes"] if q["speaker"]}
     assert speakers == {"Robert Bobson"}
     ranked = {p["natural_id"]: p["label"] for p in intents.top_persons(conn)["persons"]}
@@ -185,7 +188,7 @@ def test_one_person_has_one_label_on_every_intent(conn: Connection) -> None:  # 
         insert(cluster_members).values(build_id=cb, cluster_id=theme, entity_id=c.e["topic:ai-2"])
     )
     # A one-topic theme is not served (plan row 30 M4); the stored read labels its member.
-    [cluster] = intents._clusters(conn, "theme", None, shown=False)
+    [cluster] = intents._clusters(conn, "theme", None, shown=False, viewer=Viewer.ADMIN)
     # The member's written id is topic:ai-2 ("AI again"); its canonical topic:ai shows "Topic:Ai".
     assert [m["label"] for m in cluster["members"]] == ["Topic:Ai"]
     conn.rollback()
@@ -295,7 +298,7 @@ def test_item_insights_leave_out_what_routing_dropped(conn: Connection) -> None:
     dropped = _insight(conn, item, doc, "dropped", 3, routing_tag="drop")
     for n, insight in (("k", kept), ("l", linked), ("d", dropped)):
         _quote(conn, item, doc, n, insight, 1)
-    got = [r["insight_id"] for r in intents.item_insights(conn, [item])]
+    got = [r["insight_id"] for r in intents.item_insights(conn, [item], viewer=Viewer.ADMIN)]
     assert got == [kept, linked]
     conn.rollback()
 
@@ -317,7 +320,10 @@ def test_every_reader_names_the_first_quotes_speaker(conn: Connection) -> None: 
         == c.e["person:ann"]
     )
     by = {
-        who: [r["insight_id"] for r in intents.topic_insights(conn, ["topic:other"], speaker=who)]
+        who: [
+            r["insight_id"]
+            for r in intents.topic_insights(conn, ["topic:other"], speaker=who, viewer=Viewer.ADMIN)
+        ]
         for who in ("person:ann", "person:bob")
     }
     assert by == {"person:ann": [x], "person:bob": []}
@@ -379,7 +385,10 @@ def test_item_insights_say_which_insights_the_panel_surfaces_as_commons_fallback
         )
     ):
         _quote(conn, item, doc, f"s{n}", insight, 1)
-    got = {r["insight_id"]: r["surfaced"] for r in intents.item_insights(conn, [named, unnamed])}
+    got = {
+        r["insight_id"]: r["surfaced"]
+        for r in intents.item_insights(conn, [named, unnamed], viewer=Viewer.ADMIN)
+    }
     assert got == {
         kept: True,
         beside: False,
@@ -414,13 +423,13 @@ def test_insights_read_by_natural_id_are_item_insights_rows_judged_over_their_wh
         _quote(conn, item, doc, f"s{n}", insight, 1)
     whole = {
         r["natural_id"]: {k: v for k, v in r.items() if k != "mentions"}
-        for r in intents.item_insights(conn, [named, unnamed])
+        for r in intents.item_insights(conn, [named, unnamed], viewer=Viewer.ADMIN)
     }
     asked = sorted(n for n, r in whole.items() if r["insight_id"] in (beside, fallback))
-    got = intents.insights_by_natural_id(conn, asked)
+    got = intents.insights_by_natural_id(conn, asked, viewer=Viewer.ADMIN)
     assert got == [whole[n] for n in sorted(asked, key=lambda n: whole[n]["item_id"])]
     assert {r["insight_id"]: r["surfaced"] for r in got} == {beside: False, fallback: True}
-    assert intents.insights_by_natural_id(conn, []) == []
+    assert intents.insights_by_natural_id(conn, [], viewer=Viewer.ADMIN) == []
     conn.rollback()
 
 
@@ -432,7 +441,7 @@ def test_the_graph_and_the_projections_leave_out_drop_tagged_insights_too(
     conn.execute(
         update(insights).where(insights.c.insight_id == dropped).values(routing_tag="drop")
     )
-    got = graph.slice_items(conn, ["episode:1"])
+    got = graph.slice_items(conn, ["episode:1"], viewer=Viewer.ADMIN)
     assert "insight:dropped" not in {n["id"] for n in got["nodes"]}
     assert "insight:n1" in {n["id"] for n in got["nodes"]}
     built = projections.build_in(conn)
@@ -456,7 +465,7 @@ def _kg_items(
     topic = _typed(conn, "topic:u", "topic", "U")
     other = _typed(conn, "topic:u-alias", "topic", "U again", canonical_id=topic)
     for k in range(n):
-        item = _item(conn, source, str(k), served=1, has_kg=True)
+        item = _item(conn, source, str(k), served=1, has_kg=True, audience="public")
         if k < with_topic:
             rows = [{"item_id": item, "entity_id": topic, "position": 0}]
             if alias:
@@ -509,7 +518,7 @@ def test_umbrella_counts_only_shown_items_with_a_kg_of_the_catalogs_types(
     source = _source(conn)
     topic = _typed(conn, "topic:u", "topic", "U")
     for k in range(20):
-        item = _item(conn, source, str(k), served=1, has_kg=True)
+        item = _item(conn, source, str(k), served=1, has_kg=True, audience="public")
         conn.execute(insert(item_nodes).values(item_id=item, entity_id=topic, position=0))
     # Neither of these is in the denominator, though the topic is on them.
     outside: list[dict[str, Any]] = [
@@ -518,9 +527,13 @@ def test_umbrella_counts_only_shown_items_with_a_kg_of_the_catalogs_types(
         {"has_kg": False},
     ]
     for k, fields in enumerate(outside, start=100):
-        item = _item(conn, source, str(k), **{"served": 1, "has_kg": True, **fields})
+        item = _item(
+            conn, source, str(k), **{"served": 1, "has_kg": True, "audience": "public", **fields}
+        )
         conn.execute(insert(item_nodes).values(item_id=item, entity_id=topic, position=0))
-    news = _item(conn, source, "n", served=1, has_kg=True, content_type="news_article")
+    news = _item(
+        conn, source, "n", served=1, has_kg=True, audience="public", content_type="news_article"
+    )
     conn.execute(insert(item_nodes).values(item_id=news, entity_id=topic, position=0))
     assert intents.umbrella(conn) == {topic}
     conn.rollback()
@@ -676,14 +689,16 @@ def test_person_group_members_count_each_written_members_shown_items(
     c.mention(c.items["2"][0], "person:bob-2")
     c.mention(c.items["3"][0], "person:bob-2")  # not served
     with _statements(conn) as seen:
-        got = intents.person_group_members(conn, ["person:bob", "person:bob-2", "person:ann"])
+        got = intents.person_group_members(
+            conn, ["person:bob", "person:bob-2", "person:ann"], viewer=Viewer.ADMIN
+        )
     assert len(seen) == 1
     assert [(r["canonical"], r["member"], r["shown_label"], r["episode_count"]) for r in got] == [
         ("person:ann", "person:ann", "Person:Ann", 1),
         ("person:bob", "person:bob", "Bob B.", 1),
         ("person:bob", "person:bob-2", "Bob B.", 2),
     ]
-    assert intents.person_group_members(conn, []) == []
+    assert intents.person_group_members(conn, [], viewer=Viewer.ADMIN) == []
     conn.rollback()
 
 
@@ -706,13 +721,15 @@ def test_canonical_item_counts_count_each_canonicals_served_items_in_one_stateme
     c.mention(c.items["2"][0], "person:bob-2")
     c.mention(c.items["3"][0], "person:bob-2")  # not served
     with _statements(conn) as seen:
-        got = intents.canonical_item_counts(conn, "person")
+        got = intents.canonical_item_counts(conn, "person", viewer=Viewer.ADMIN)
     assert len(seen) == 1
     # person:ann is the fixture's, on one served item; its topics are another type.
     assert got == {"person:bob": 2, "person:ann": 1}
-    assert set(intents.canonical_item_counts(conn, "topic")).isdisjoint(got)
-    assert intents.canonical_item_counts(conn, "person", ["news_article"]) == {}
-    assert intents.canonical_item_counts(conn, "person", ["podcast"]) == got
+    assert set(intents.canonical_item_counts(conn, "topic", viewer=Viewer.ADMIN)).isdisjoint(got)
+    assert (
+        intents.canonical_item_counts(conn, "person", ["news_article"], viewer=Viewer.ADMIN) == {}
+    )
+    assert intents.canonical_item_counts(conn, "person", ["podcast"], viewer=Viewer.ADMIN) == got
     conn.rollback()
 
 
@@ -731,7 +748,7 @@ def test_topic_insights_are_those_about_the_canonical_topic_with_the_visibility_
         update(insights).where(insights.c.insight_id == dropped).values(routing_tag="drop")
     )
     with _statements(conn) as seen:
-        got = intents.topic_insights(conn, ["topic:ai-2"])
+        got = intents.topic_insights(conn, ["topic:ai-2"], viewer=Viewer.ADMIN)
     assert len(seen) == 1
     # topic:ai-2 is topic:ai's alias; n1 is on the newer item 1, n3 on item 2; n4 (a superseded
     # document), n5 (hidden) and the dropped one are not served.
@@ -745,16 +762,18 @@ def test_topic_insights_are_those_about_the_canonical_topic_with_the_visibility_
     assert {"rank", "position_hint", "grounded", "grounding_confidence", "quotes"} <= set(first)
     assert [q["speaker"] for q in second["quotes"]] == ["Person:Ann"]
     assert [
-        (r["natural_id"]) for r in intents.topic_insights(conn, ["topic:ai"], ["question"])
+        (r["natural_id"])
+        for r in intents.topic_insights(conn, ["topic:ai"], ["question"], viewer=Viewer.ADMIN)
     ] == ["insight:n3"]
-    assert intents.topic_insights(conn, []) == []
+    assert intents.topic_insights(conn, [], viewer=Viewer.ADMIN) == []
     # A limit keeps the newest: the umbrella-sized topic's caller asks for a page, not every row.
-    assert [r["natural_id"] for r in intents.topic_insights(conn, ["topic:ai"], limit=1)] == [
-        "insight:n1"
-    ]
-    assert len(intents.topic_insights(conn, ["topic:ai"], limit=5)) == 2
+    assert [
+        r["natural_id"]
+        for r in intents.topic_insights(conn, ["topic:ai"], limit=1, viewer=Viewer.ADMIN)
+    ] == ["insight:n1"]
+    assert len(intents.topic_insights(conn, ["topic:ai"], limit=5, viewer=Viewer.ADMIN)) == 2
     with pytest.raises(ValueError):
-        intents.topic_insights(conn, ["topic:ai"], limit=0)
+        intents.topic_insights(conn, ["topic:ai"], limit=0, viewer=Viewer.ADMIN)
     conn.rollback()
 
 
@@ -792,17 +811,18 @@ def test_person_topics_rank_the_topics_of_a_persons_attributed_insights(
     c.stated(gone, "person:bob")
     conn.execute(update(insights).where(insights.c.insight_id == gone).values(routing_tag="drop"))
     with _statements(conn) as seen:
-        got = intents.person_topics(conn, "person:bob")
+        got = intents.person_topics(conn, "person:bob", viewer=Viewer.ADMIN)
     assert len(seen) == 1
     # n1 and n3 are about topic:ai (n3 under its alias); the dropped insight does not count.
     assert [(r["natural_id"], r["label"], r["insights"]) for r in got] == [
         ("topic:ai", "Topic:Ai", 2),
         ("topic:other", "Topic:Other", 1),
     ]
-    assert [r["natural_id"] for r in intents.person_topics(conn, "person:bob", limit=1)] == [
-        "topic:ai"
-    ]
-    assert intents.person_topics(conn, "person:missing") == []
+    assert [
+        r["natural_id"]
+        for r in intents.person_topics(conn, "person:bob", limit=1, viewer=Viewer.ADMIN)
+    ] == ["topic:ai"]
+    assert intents.person_topics(conn, "person:missing", viewer=Viewer.ADMIN) == []
     conn.rollback()
 
 
@@ -820,7 +840,7 @@ def test_item_insights_carry_their_mentions_as_the_written_entities_in_the_same_
     )
     c.tag(shown, "org:acme", "MENTIONS_ORG")
     with _statements(conn) as seen:
-        got = {r["insight_id"]: r for r in intents.item_insights(conn, [item])}
+        got = {r["insight_id"]: r for r in intents.item_insights(conn, [item], viewer=Viewer.ADMIN)}
     assert len(seen) == 1
     assert got[shown]["mentions"] == [
         {
@@ -866,7 +886,7 @@ def test_item_insights_carry_their_mentions_as_the_written_entities_in_the_same_
             "shown_label": "Person:Ann",
         },
     ]
-    assert intents.topic_insights(conn, ["topic:ai"])[0]["mentions"]
+    assert intents.topic_insights(conn, ["topic:ai"], viewer=Viewer.ADMIN)[0]["mentions"]
     conn.rollback()
 
 
@@ -887,7 +907,7 @@ def test_attributed_is_judged_on_the_canonical_person_not_the_written_label(
     _quote(conn, item, doc, "j1", joined, 1, speaker_id=voice)
     lost = _insight(conn, item, doc, "lost", 2)
     _quote(conn, item, doc, "l1", lost, 1, speaker_id=named)
-    got = {r["insight_id"]: r for r in intents.item_insights(conn, [item])}
+    got = {r["insight_id"]: r for r in intents.item_insights(conn, [item], viewer=Viewer.ADMIN)}
     assert got[joined]["attributed"] is True
     assert [(q["speaker"], q["speaker_natural_id"]) for q in got[joined]["quotes"]] == [
         ("Ada Lovelace", "person:ada-lovelace")
@@ -906,7 +926,7 @@ def test_position_hint_is_the_number_gi_wrote_not_float4s_widening(
     doc = _document(conn, item)
     for n, rank, hint in (("a", 1, 0.3), ("b", 2, 0.125), ("c", 3, None)):
         _quote(conn, item, doc, n, _insight(conn, item, doc, n, rank, position_hint=hint), 1)
-    hints = [r["position_hint"] for r in intents.item_insights(conn, [item])]
+    hints = [r["position_hint"] for r in intents.item_insights(conn, [item], viewer=Viewer.ADMIN)]
     assert hints == [0.3, 0.125, None]
     assert all(h is None or type(h) is float for h in hints)
     conn.rollback()
@@ -926,7 +946,7 @@ def test_a_role_word_and_an_unresolved_id_with_a_real_name_stay_speakers(
     _quote(conn, item, doc, "s1", said, 1, speaker_id=host)
     nobody = _insight(conn, item, doc, "nobody", 2)
     _quote(conn, item, doc, "n1", nobody, 1, speaker_id=unresolved)
-    got = {r["insight_id"]: r for r in intents.item_insights(conn, [item])}
+    got = {r["insight_id"]: r for r in intents.item_insights(conn, [item], viewer=Viewer.ADMIN)}
     assert got[said]["attributed"] is True
     assert [q["speaker"] for q in got[said]["quotes"]] == ["Host"]
     assert got[nobody]["attributed"] is True
@@ -971,14 +991,44 @@ def test_shown_labels_of_names_each_written_id_by_its_canonicals_shown_label_in_
     )
     with _statements(conn) as seen:
         got = intents.shown_labels_of(
-            conn, ["topic:ai-2", "topic:integration-technology", "topic:nowhere"]
+            conn,
+            ["topic:ai-2", "topic:integration-technology", "topic:nowhere"],
+            viewer=Viewer.ADMIN,
         )
     assert got == {
         "topic:ai-2": "Artificial Intelligence",
         "topic:integration-technology": "technology integration",
     }
     assert len(seen) == 1
-    assert intents.shown_labels_of(conn, []) == {}
+    assert intents.shown_labels_of(conn, [], viewer=Viewer.ADMIN) == {}
+    conn.rollback()
+
+
+def test_shown_labels_of_names_for_the_public_only_what_an_item_it_sees_carries(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """RFC-138 §3: an entity only a show in review carries is that show's; the public is told no
+    label for it. An alias is reached through its canonical, a person through ``person_roles``."""
+    canon = _typed(conn, "topic:ai", "topic", "AI")
+    alias = _typed(conn, "topic:ai-2", "topic", "AI again", canonical_id=canon)
+    review_only = _typed(conn, "topic:secret", "topic", "Secret")
+    host = _typed(conn, "person:host", "person", "Host")
+    source = _source(conn)
+    public = _item(conn, source, "pub", served=1, audience="public")
+    review = _item(conn, source, "rev", served=1, audience="review")
+    for item, entity in ((public, alias), (review, review_only)):
+        conn.execute(
+            insert(item_entities).values(
+                item_id=item, entity_id=entity, role="mentions", content_type="podcast"
+            )
+        )
+    conn.execute(insert(person_roles).values(item_id=public, person_id=host, role="host"))
+    ids = ["topic:ai", "topic:secret", "person:host"]
+    assert intents.shown_labels_of(conn, ids, viewer=Viewer.PUBLIC) == {
+        "topic:ai": "AI",
+        "person:host": "Host",
+    }
+    assert set(intents.shown_labels_of(conn, ids, viewer=Viewer.ADMIN)) == set(ids)
     conn.rollback()
 
 
@@ -1017,7 +1067,7 @@ def test_the_umbrella_is_the_published_builds_column_not_a_recount(
     assert list(stored) == [topic]
     # The rows the rule counts are gone; the published build still says so.
     conn.execute(text("DELETE FROM corpus.item_nodes"))
-    assert projections.umbrella_rule(conn) == set()
+    assert projections.umbrella_rule(conn, viewer=Viewer.PUBLIC) == set()
     with _statements(conn) as seen:
         assert intents.umbrella(conn) == {topic}
     assert len(seen) == 2

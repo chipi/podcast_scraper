@@ -17,6 +17,7 @@ from pathlib import Path
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db.corpus_keys import item_slug
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
@@ -47,18 +48,27 @@ def _slug_index(corpus_root: Path) -> dict[str, CatalogEpisodeRow]:
         _SLUG_INDEX_NS,
         str(Path(corpus_root).resolve()),
         catalog_cache.catalog_token(),
-        lambda: {slug_for_row(row): row for row in cached_catalog(corpus_root)},
+        # Every served row, each with its audience: resolve_slug decides per viewer.
+        lambda: {
+            slug_for_row(row): row for row in cached_catalog(corpus_root, viewer=Viewer.ADMIN)
+        },
         stale_ok=True,
     )
     return index
 
 
-def resolve_slug(corpus_root: Path, slug: str) -> CatalogEpisodeRow | None:
-    """Return the (deduplicated) catalog row whose slug matches ``slug``, else ``None``.
+def resolve_slug(corpus_root: Path, slug: str, *, viewer: Viewer) -> CatalogEpisodeRow | None:
+    """Return the (deduplicated) catalog row whose slug matches ``slug`` and that ``viewer`` may
+    see, else ``None``.
 
-    O(1) via the corpus-mtime-cached :func:`_slug_index`.
+    A show in review answers a public viewer exactly as an unknown slug does (RFC-138 §3: slugs
+    are computable from a feed and a guid, so the two must not differ). O(1) via the
+    corpus-mtime-cached :func:`_slug_index`.
     """
     want = (slug or "").strip()
     if not want:
         return None
-    return _slug_index(corpus_root).get(want)
+    row = _slug_index(corpus_root).get(want)
+    if row is None or (row.audience != "public" and not viewer.sees_review):
+        return None
+    return row

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.corpus_access import (
     cached_json_artifact,
@@ -29,7 +30,7 @@ def test_the_theme_file_from_rows_is_the_file_with_the_corpus_absent(
     from tests._corpus_rows import corpus_rows_settled
 
     on_disk = json.loads((APP_VALIDATION_CORPUS / THEMES).read_text(encoding="utf-8"))
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():

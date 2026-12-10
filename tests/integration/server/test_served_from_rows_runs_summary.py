@@ -23,6 +23,7 @@ from podcast_scraper.db.corpus_keys import source_natural_id
 from podcast_scraper.db.ingestion_runs import import_runs
 from podcast_scraper.db.schema import ingestion_runs
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.app import create_app
 from tests._database import worker_database_url
@@ -77,7 +78,7 @@ def _corpus(root: Path) -> Path:
 @pytest.fixture
 def runs_written(tmp_path: Path) -> Iterator[Path]:
     root = _corpus(tmp_path / "corpus")
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     url = worker_database_url()
     assert url is not None
     engine = create_engine(url)
@@ -104,7 +105,7 @@ def test_a_run_colliding_with_another_runs_key_is_reported_not_dropped(tmp_path:
     (collider / "run.json").write_text(
         json.dumps(_run("6f1c0a2e", "2026-11-05T00:10:00Z", errors_total=1)), "utf-8"
     )
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     url = worker_database_url()
     assert url is not None
     engine = create_engine(url)

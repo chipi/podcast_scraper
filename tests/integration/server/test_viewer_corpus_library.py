@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
@@ -1123,7 +1125,11 @@ def test_node_episodes_carry_what_a_rail_shows(
     shutil.copytree(_V3, root)
     monkeypatch.setattr(read_hooks, "bridge_node_episodes_installed", lambda: False)
     topic = _shared_topic(root)
-    by_kg = {r.kg_relative_path: r for r in cached_catalog(root) if r.kg_relative_path}
+    by_kg = {
+        r.kg_relative_path: r
+        for r in cached_catalog(root, viewer=Viewer.ADMIN)
+        if r.kg_relative_path
+    }
 
     client = TestClient(create_app(root, static_dir=False))
     body = client.post(
@@ -1181,9 +1187,9 @@ def test_a_digest_band_links_its_topic_only_when_episodes_name_it(
     monkeypatch.setattr(read_hooks, "bridge_node_episodes_installed", lambda: False)
     topic = _shared_topic(root)
 
-    assert _linkable_topic_id(root, root, topic) == topic
-    assert _linkable_topic_id(root, root, "topic:no-episode-names-this") == ""
-    assert _linkable_topic_id(root, root, "") == ""
+    assert _linkable_topic_id(root, root, topic, viewer=Viewer.ADMIN) == topic
+    assert _linkable_topic_id(root, root, "topic:no-episode-names-this", viewer=Viewer.ADMIN) == ""
+    assert _linkable_topic_id(root, root, "", viewer=Viewer.ADMIN) == ""
 
     # A build with the bridge stage answers from it, and a topic it knows stays linked.
     monkeypatch.setattr(read_hooks, "bridge_node_episodes_installed", lambda: True)
@@ -1192,7 +1198,7 @@ def test_a_digest_band_links_its_topic_only_when_episodes_name_it(
         "bridge_node_episodes",
         lambda r, a, node_id, max_episodes=None: (node_id, [{"kg_relative_path": "x"}], False, 1),
     )
-    assert _linkable_topic_id(root, root, "topic:only-the-bridge-knows") == (
+    assert _linkable_topic_id(root, root, "topic:only-the-bridge-knows", viewer=Viewer.ADMIN) == (
         "topic:only-the-bridge-knows"
     )
 

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.kg_index import build_kg_index
@@ -23,8 +24,8 @@ _INDEX_HTML = (
 
 @pytest.fixture(scope="module")
 def ids() -> dict[str, str]:
-    idx = build_kg_index(_CORPUS)
-    row = cached_catalog(_CORPUS)[0]
+    idx = build_kg_index(_CORPUS, viewer=Viewer.ADMIN)
+    row = cached_catalog(_CORPUS, viewer=Viewer.ADMIN)[0]
     return {
         "topic": next(iter(idx.topic_to_eps)),
         "person": next(iter(idx.person_to_eps)),

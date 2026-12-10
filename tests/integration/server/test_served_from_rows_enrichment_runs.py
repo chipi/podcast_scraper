@@ -20,6 +20,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.app import create_app
 from tests.integration.conftest import APP_VALIDATION_CORPUS
@@ -49,7 +50,7 @@ def test_the_last_enrichment_run_served_from_rows_is_the_files(
 
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     files = _served(APP_VALIDATION_CORPUS)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():

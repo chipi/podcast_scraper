@@ -429,6 +429,10 @@ class CatalogEpisodeRow:
     #: writer of what the item serves moves (plan row 46); readers key per-item caches on it. None
     #: on a row built from files.
     updated_at: Optional[str] = None
+    #: The item's audience (RFC-138): ``review`` rows are shown to an admin only
+    #: (``catalog_cache.cached_catalog``'s ``viewer``). A row built from files is ``public``: files
+    #: have no audience.
+    audience: str = "public"
 
     @property
     def has_video(self) -> bool:

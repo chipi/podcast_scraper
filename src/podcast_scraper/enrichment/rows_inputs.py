@@ -24,6 +24,7 @@ from typing import Any, Iterator, Optional
 
 from sqlalchemy import and_, select
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.enrichment.protocol import EpisodeArtifactBundle
 
 
@@ -40,10 +41,12 @@ def _using(conn: Any) -> Iterator[Any]:
         yield used
 
 
-def bundles_from_rows(corpus_root: Path, conn: Any = None) -> list[EpisodeArtifactBundle]:
+def bundles_from_rows(
+    corpus_root: Path, conn: Any = None, *, viewer: Viewer
+) -> list[EpisodeArtifactBundle]:
     """One bundle per served item with a ``metadata_relative_path``, in path order, carrying the
     item's audience (a corpus-wide enricher reads the public ones, ``aggregate_inputs``); read on
-    ``conn`` when given."""
+    ``conn`` when given. ``viewer`` is whose served items: the enrichment run reads them all."""
     from podcast_scraper.db.intents import _served
     from podcast_scraper.db.schema import content_items
 
@@ -56,7 +59,7 @@ def bundles_from_rows(corpus_root: Path, conn: Any = None) -> list[EpisodeArtifa
                 relpath,
                 content_items.c.audience,
             )
-            .where(and_(_served(content_items), relpath.is_not(None)))
+            .where(and_(_served(content_items, viewer), relpath.is_not(None)))
             .order_by(relpath)
         ).all()
     out = []
@@ -94,7 +97,8 @@ def gi_doc(item_id: int, conn: Any = None) -> dict[str, Any]:
     from podcast_scraper.db.artifacts_from_rows import gi_from_rows
 
     with _using(conn) as conn:
-        return gi_from_rows(conn, item_id, shown_only=False) or {}
+        # The enrichers read every served item, as corpus_checks does (RFC-138 §3.1).
+        return gi_from_rows(conn, item_id, viewer=Viewer.ADMIN, shown_only=False) or {}
 
 
 def bridge_doc(item_id: int) -> dict[str, Any]:

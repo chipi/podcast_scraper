@@ -20,6 +20,7 @@ from sqlalchemy.engine import Engine
 from podcast_scraper import perf_cache
 from podcast_scraper.db.schema import corpus_meta, identity_builds
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import scoped_graph
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.upgrade.rows import bump_corpus_revision
@@ -71,7 +72,7 @@ def _read_counted(root: Path) -> tuple[scoped_graph.HostFacts, List[str]]:
     with corpus_rows_settled(), perf_cache.fresh():
         catalog_cache.catalog_token()
         scoped_graph._scope_inputs(root)
-        catalog_cache.cached_catalog(root)
+        catalog_cache.cached_catalog(root, viewer=Viewer.ADMIN)
     with corpus_rows_settled():
         event.listen(Engine, "before_cursor_execute", count)
         try:

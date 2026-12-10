@@ -9,8 +9,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.news_access import cached_served_items, served_item_kg
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.schemas import (
@@ -23,6 +24,7 @@ from podcast_scraper.server.schemas import (
     NewsSummaryResponse,
     NewsViaCount,
 )
+from podcast_scraper.server.viewer_access import operator_viewer
 from podcast_scraper.utils.utc import utc_day
 
 router = APIRouter(tags=["corpus"])
@@ -56,10 +58,11 @@ def corpus_news_items(
     ),
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> NewsItemsResponse:
     """The news items a surface may show, newest first."""
     root = _root(request, path)
-    items = cached_served_items(root)
+    items = cached_served_items(root, viewer=viewer)
     if since and since.strip():
         day = since.strip()[:10]
         items = [i for i in items if (utc_day(i.get("published_at")) or "") >= day]
@@ -76,10 +79,13 @@ def corpus_news_item(
     request: Request,
     item_id: str = Query(..., description="The item's id (item:news_article:...)."),
     path: Optional[str] = Query(default=None, description="Corpus root."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> NewsItemDetailResponse:
     """One news item, its KG file and the topics, people and organisations it names."""
     root = _root(request, path)
-    item = next((i for i in cached_served_items(root) if i["item_id"] == item_id), None)
+    item = next(
+        (i for i in cached_served_items(root, viewer=viewer) if i["item_id"] == item_id), None
+    )
     if item is None:
         raise HTTPException(status_code=404, detail="No shown news item has this id.")
     kg = served_item_kg(root, item)
@@ -95,10 +101,11 @@ def corpus_news_item(
 def corpus_news_summary(
     request: Request,
     path: Optional[str] = Query(default=None, description="Corpus root."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> NewsSummaryResponse:
     """Counts over every shown news item: items, publishers, teasers (and videos), paywalled."""
     root = _root(request, path)
-    items = cached_served_items(root)
+    items = cached_served_items(root, viewer=viewer)
     return NewsSummaryResponse(
         path=str(root),
         items=len(items),
@@ -113,13 +120,14 @@ def corpus_news_summary(
 def corpus_news_publishers(
     request: Request,
     path: Optional[str] = Query(default=None, description="Corpus root."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> NewsPublishersResponse:
     """Every publisher a shown news item names, with its item count, most items first."""
     root = _root(request, path)
     by_id: Dict[str, NewsPublisherCount] = {}
     via: Dict[str, NewsViaCount] = {}
     unattributed = 0
-    for item in cached_served_items(root):
+    for item in cached_served_items(root, viewer=viewer):
         if item.get("via"):
             via.setdefault(item["via"]["id"], NewsViaCount(**item["via"])).items += 1
         publisher = item.get("publisher")

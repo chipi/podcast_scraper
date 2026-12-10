@@ -283,6 +283,7 @@ def every_hit_has_a_row(monkeypatch: pytest.MonkeyPatch) -> None:
                 "natural_id": i,
                 "served": 1,
                 "withheld": False,
+                "audience": "public",
                 "text": "",
                 "start_ms": None,
                 "end_ms": None,

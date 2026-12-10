@@ -110,7 +110,7 @@ docker run --rm --name "$CONTAINER-prep" --memory "$API_MEMORY" \
   -e PODCAST_SEARCH_EXACT_VECTORS=1 \
   --entrypoint sh "$IMAGE" -c \
   'python -m podcast_scraper.cli db upgrade --plane player &&
-   python -m podcast_scraper.cli db import-corpus --root /corpus &&
+   python -m podcast_scraper.cli db import-corpus --root /corpus --unlisted public &&
    python -m podcast_scraper.cli index-two-tier --output-dir /corpus'
 
 # ── Env the suite actually needs ───────────────────────────────────────────────────────────────
@@ -134,6 +134,8 @@ docker run -d --name "$CONTAINER" --memory "$API_MEMORY" \
   -v "$VOLUME:/appdata" \
   --network "$NETWORK" \
   -e PODCAST_DATABASE_URL="$DB_URL" \
+  -e PODCAST_DATABASE_CORPUS_RO_URL="$DB_URL" \
+  -e PODCAST_DATABASE_PIPELINE_RW_URL="$DB_URL" \
   -e APP_OAUTH_PROVIDER=mock \
   -e APP_SESSION_SECRET=e2e-secret \
   -e APP_DATA_DIR=/appdata \

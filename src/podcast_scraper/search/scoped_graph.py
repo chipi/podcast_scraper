@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Dict, FrozenSet, Iterable, Iterator, Mapping, Optional, Sequence, Set, Tuple
 
 from podcast_scraper import read_hooks
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.graph_id_utils import strip_layer_prefixes
 from podcast_scraper.search.corpus_graph import _normalize_type, CorpusGraph
 
@@ -39,6 +40,9 @@ HOST_FACTS_CHUNK = 500
 
 _HOST_NODE_TYPES = frozenset({"person", "episode", "podcast"})
 _HOST_EDGE_TYPES = frozenset({"MENTIONS", "HAS_EPISODE"})
+# The scoped graph and the host facts are aggregates, one answer for everyone (RFC-138 §4): every
+# read is the public view.
+_VIEWER = Viewer.PUBLIC
 _FACTS_NS = "graph_host_facts"
 #: The ``corpus_meta`` key of the host facts the full rows index build stores
 #: (:func:`store_host_facts`): over rows the whole-corpus read runs there, not on a request. A
@@ -152,7 +156,7 @@ def _shown_speakers(engine: Any) -> Dict[str, str]:
 
     with engine.connect() as conn, conn.begin():
         conn.execute(select(func.set_config("enable_parallel_hash", "off", True)))
-        return intents.shown_quote_speakers(conn)
+        return intents.shown_quote_speakers(conn, viewer=_VIEWER)
 
 
 def _host_facts_over(
@@ -223,6 +227,7 @@ def store_host_facts(engine: Any, root: Path) -> bool:
 
     from podcast_scraper import perf_cache
     from podcast_scraper.db.schema import corpus_meta, identity_builds
+    from podcast_scraper.db.viewer import Viewer
     from podcast_scraper.server.catalog_cache import token_of
     from podcast_scraper.server.catalog_rows import catalog_from_rows
     from podcast_scraper.upgrade.rows import bump_corpus_revision
@@ -236,7 +241,9 @@ def store_host_facts(engine: Any, root: Path) -> bool:
                 identity_builds.c.state == "published"
             )
         ).scalar_one_or_none()
-        ids = [r.item_id for r in catalog_from_rows(conn) if r.item_id is not None]
+        # One answer for everyone, like the other aggregates (RFC-138 §4): public shows only.
+        catalog = catalog_from_rows(conn, viewer=Viewer.PUBLIC)
+        ids = [r.item_id for r in catalog if r.item_id is not None]
         facts = host_facts_value(_host_facts_over(conn, engine, ids, identity_map))
         conn.rollback()
     value = {"identity_build": build, "catalog_token": token, "facts": facts}
@@ -273,7 +280,7 @@ def _build_host_facts(root: Path) -> HostFacts:
     if stored is not None:
         return stored
     identity_map, _people, _spellings = _scope_inputs(root)
-    ids = [r.item_id for r in cached_catalog(root) if r.item_id is not None]
+    ids = [r.item_id for r in cached_catalog(root, viewer=_VIEWER) if r.item_id is not None]
     with read_connection(corpus_ro_engine()) as conn:
         return _host_facts_over(conn, corpus_ro_engine(), ids, identity_map)
 
@@ -407,11 +414,12 @@ def scoped_corpus_graph(
             content_types=PODCAST_ONLY,
             gi_types=intents.GI_CONTENT_TYPES if layers else (),
             limit=max_items,
+            viewer=_VIEWER,
         )
         in_scope = set(scope)
-        kg_ids = [r.item_id for r in cached_catalog(root) if r.item_id in in_scope]
+        kg_ids = [r.item_id for r in cached_catalog(root, viewer=_VIEWER) if r.item_id in in_scope]
         kg = kg_artifacts_from_rows(conn, kg_ids)
-        gi = gi_artifacts_from_rows(conn, sorted(in_scope)) if layers else {}
+        gi = gi_artifacts_from_rows(conn, sorted(in_scope), viewer=_VIEWER) if layers else {}
     graph = assemble(
         [kg_read_view(kg[i]) for i in kg_ids if i in kg],
         [gi_read_view(gi[i]) for i in sorted(gi)],

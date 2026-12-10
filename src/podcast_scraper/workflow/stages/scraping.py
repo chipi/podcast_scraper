@@ -825,10 +825,13 @@ def _feed_served_episode_ids(cfg: config.Config) -> List[str]:
     """This run's feed's served episode ids in rows."""
     from ...db import intents
     from ...db.engines import corpus_ro_engine, read_connection
+    from ...db.viewer import Viewer
     from ..metadata_generation import generate_feed_id
 
     with read_connection(corpus_ro_engine()) as conn:
-        return intents.feed_served_episode_ids(conn, generate_feed_id(str(cfg.rss_url)))
+        return intents.feed_served_episode_ids(
+            conn, generate_feed_id(str(cfg.rss_url)), viewer=Viewer.ADMIN
+        )
 
 
 #: How many missing episode ids a refusal names; the count is always given.

@@ -48,6 +48,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import leases
 from podcast_scraper.db.schema import content_items
+from podcast_scraper.db.viewer import Viewer
 
 logger = logging.getLogger(__name__)
 
@@ -638,7 +639,7 @@ def _seed_cursors(conn: Connection, seeded: InputsSeeded, *, replace: bool) -> N
         if stored is not None and not replace:
             continue
         if fingerprints is None:
-            public = aggregate_inputs(bundles_from_rows(Path("."), conn)) or []
+            public = aggregate_inputs(bundles_from_rows(Path("."), conn, viewer=Viewer.ADMIN)) or []
             fingerprints = fingerprint_bundles(public, conn)
         cursor = {
             "schema": EnrichmentExecutor._CURSOR_SCHEMA_VERSION,

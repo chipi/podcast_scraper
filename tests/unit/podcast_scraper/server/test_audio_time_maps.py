@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.app_audio_drift import MAPS_FILE, time_maps, to_stream
 
 pytestmark = pytest.mark.unit
@@ -21,7 +22,7 @@ def test_to_stream_applies_the_offset_in_force_at_each_time() -> None:
 
 
 def test_time_maps_reads_the_file_and_ignores_broken_entries(tmp_path: Path) -> None:
-    assert time_maps(tmp_path) == {}
+    assert time_maps(tmp_path, viewer=Viewer.ADMIN) == {}
     (tmp_path / MAPS_FILE).write_text(
         json.dumps(
             {
@@ -32,12 +33,14 @@ def test_time_maps_reads_the_file_and_ignores_broken_entries(tmp_path: Path) -> 
         ),
         encoding="utf-8",
     )
-    assert time_maps(tmp_path) == {"a.metadata.json": ((0.0, 12.5), (900.0, -3.0))}
+    assert time_maps(tmp_path, viewer=Viewer.ADMIN) == {
+        "a.metadata.json": ((0.0, 12.5), (900.0, -3.0))
+    }
 
 
 def test_an_unreadable_maps_file_means_no_maps(tmp_path: Path) -> None:
     (tmp_path / MAPS_FILE).write_text("{nope", encoding="utf-8")
-    assert time_maps(tmp_path) == {}
+    assert time_maps(tmp_path, viewer=Viewer.ADMIN) == {}
 
 
 def test_served_from_rows_the_maps_come_from_the_rows_with_no_file(
@@ -50,6 +53,6 @@ def test_served_from_rows_the_maps_come_from_the_rows_with_no_file(
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     monkeypatch.setattr(perf_cache, "corpus_mtime", lambda _root: 7.0)
     want = {"a.metadata.json": ((0.0, 12.5),)}
-    monkeypatch.setattr(app_audio_drift, "_maps_of_rows", lambda _root: want)
+    monkeypatch.setattr(app_audio_drift, "_maps_of_rows", lambda _root, **_k: want)
     assert not (tmp_path / MAPS_FILE).exists()
-    assert time_maps(tmp_path) == want
+    assert time_maps(tmp_path, viewer=Viewer.ADMIN) == want

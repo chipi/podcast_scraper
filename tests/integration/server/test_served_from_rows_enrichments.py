@@ -17,6 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.app import create_app
 from tests.integration.conftest import APP_VALIDATION_CORPUS
@@ -75,7 +76,7 @@ def test_the_envelopes_served_from_rows_are_the_files_with_the_corpus_dir_absent
 ) -> None:
     missing = tmp_path / "no-corpus-here"
     files = _served(monkeypatch, False, APP_VALIDATION_CORPUS)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     rows = _served(monkeypatch, True, missing)
     assert not missing.exists()
 

@@ -569,10 +569,16 @@ def _kg_artifacts(corpus_dir: Path, *, validate: bool) -> Iterator[Dict[str, Any
     if corpus_served_from_rows():
         from ..db.artifacts_from_rows import kg_artifacts_from_rows
         from ..db.engines import corpus_ro_engine, read_connection
+        from ..db.viewer import Viewer
         from ..kg.corpus import kg_read_view
         from ..server.catalog_cache import cached_catalog
 
-        item_ids = [r.item_id for r in cached_catalog(corpus_dir) if r.item_id is not None]
+        # The corpus graph is one cached answer for everyone (RFC-138 §4): the public view.
+        item_ids = [
+            r.item_id
+            for r in cached_catalog(corpus_dir, viewer=Viewer.PUBLIC)
+            if r.item_id is not None
+        ]
         with read_connection(corpus_ro_engine()) as conn:
             built = kg_artifacts_from_rows(conn, item_ids)
         yield from (kg_read_view(built[i]) for i in item_ids if i in built)

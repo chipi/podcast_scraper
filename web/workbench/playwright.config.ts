@@ -130,6 +130,12 @@ export default defineConfig({
           process.env.PODCAST_DATABASE_URL ||
           process.env.PODCAST_TEST_DATABASE_URL ||
           '',
+        // Publish and Unpublish (PUT /api/feeds/audience) write the rows as pipeline_rw.
+        PODCAST_DATABASE_PIPELINE_RW_URL:
+          process.env.PODCAST_DATABASE_PIPELINE_RW_URL ||
+          process.env.PODCAST_DATABASE_URL ||
+          process.env.PODCAST_TEST_DATABASE_URL ||
+          '',
         PODCAST_DEV_OBS_ENV: '0',
         // The fixture's invented news publishers (UXS-019; the shipped registry names real ones).
         PODCAST_PUBLISHERS_FILE: path.join(
