@@ -195,6 +195,90 @@ def test_grouping_perspectives_404_on_an_absence_not_a_fault(tmp_path: Path) -> 
     assert client.get("/api/app/storylines/tc:safety-practices/perspectives").status_code == 404
 
 
+def _named_only_in_news(root: Path, prefix: str) -> dict[str, int]:
+    """Entities of ``prefix`` a served news article names (not as its byline author) that appear
+    in no episode, each with the number of such articles."""
+    from podcast_scraper.server import news_access
+    from podcast_scraper.server.kg_index import get_kg_index
+
+    index = get_kg_index(root)
+    in_episodes = set(index.person_to_eps) | set(index.topic_to_eps)
+    out: dict[str, int] = {}
+    for node_id, roles in news_access._node_index(root).items():
+        named = sum(1 for role in roles.values() if role != "author")
+        canonical = index.canonical_of.get(node_id, node_id)
+        if node_id.startswith(prefix) and named and canonical not in in_episodes:
+            out[node_id] = named
+    return out
+
+
+#: The fixture's one person an article names (not as its byline author); episodes name him too.
+_NEWS_PERSON = "person:skanda-amarnath"
+
+
+def _news_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    fixture = Path("tests/fixtures/app-validation-corpus/v3").resolve()
+    monkeypatch.setenv("PODCAST_PUBLISHERS_FILE", str(fixture.parent / "publishers.fixture.yaml"))
+    _fixture_client(tmp_path)
+    return fixture
+
+
+def test_a_topic_named_only_in_news_has_its_card_with_news(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One entity whatever its source (the operator, 2026-12-10): asked with its news, a topic only
+    news names has a card carrying its articles, as one an episode names does (prod 1.2: a News
+    "Who & what" chip opened ``/api/app/topics/topic:agency-china-spy -> 404``). Without the ask,
+    the card is what it was: none."""
+    from podcast_scraper.server.relational_view import build_topic_card
+
+    fixture = _news_fixture(tmp_path, monkeypatch)
+    news_only = _named_only_in_news(fixture, "topic:")
+    assert news_only, "the fixture has no topic named only in news; nothing is tested"
+    topic_id, articles = sorted(news_only.items())[0]
+
+    assert build_topic_card(fixture, topic_id) is None
+    card = build_topic_card(fixture, topic_id, news=True)
+    assert card is not None, topic_id
+    assert card.id == topic_id and card.label
+    assert card.episodes == [] and card.episode_count == 0
+    assert card.article_count == articles == len(card.articles)
+    assert build_topic_card(fixture, "topic:nobody", news=True) is None
+
+
+def test_a_person_in_episodes_and_news_is_one_card(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same person from an episode and from an article is one entity: asked with its news, the
+    card keeps the episodes and adds the articles; without the ask it is the plain card."""
+    from podcast_scraper.server.relational_view import build_person_card
+
+    fixture = _news_fixture(tmp_path, monkeypatch)
+    plain = build_person_card(fixture, _NEWS_PERSON)
+    card = build_person_card(fixture, _NEWS_PERSON, news=True)
+    assert plain is not None and card is not None
+    assert not hasattr(plain, "articles")
+    assert [e.slug for e in card.episodes] == [e.slug for e in plain.episodes] != []
+    assert card.article_count == 2 == len(card.articles)
+
+
+def test_a_person_named_only_in_news_has_its_card_with_news(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fixture's news person, with no episode left (what Hilda Sirec is on prod): a card with his
+    articles, not None."""
+    from podcast_scraper.server import relational_view
+
+    fixture = _news_fixture(tmp_path, monkeypatch)
+    monkeypatch.setattr(relational_view, "_person_episodes", lambda *_a: [])
+    assert relational_view.build_person_card(fixture, _NEWS_PERSON) is None
+    card = relational_view.build_person_card(fixture, _NEWS_PERSON, news=True)
+    assert card is not None
+    assert card.label == "Skanda Amarnath"
+    assert card.episodes == [] and card.episode_count == 0
+    assert card.article_count == 2 == len(card.articles)
+
+
 def _search(client: TestClient, kind: str, q: str) -> list[dict]:
     resp = client.get("/api/app/interests/search", params={"kind": kind, "q": q})
     assert resp.status_code == 200, resp.text

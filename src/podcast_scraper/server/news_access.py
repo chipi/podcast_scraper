@@ -178,6 +178,37 @@ def news_items_naming(root: Path, node_id: str) -> List[Dict[str, Any]]:
     ]
 
 
+def articles_naming(root: Path, node_ids: List[str]) -> List[Dict[str, Any]]:
+    """The shown news items whose KG names any of ``node_ids`` other than as a byline author,
+    newest first, each once: what a person or topic card lists as its articles."""
+    wanted: Dict[str, Dict[str, Any]] = {}
+    for node_id in dict.fromkeys(node_ids):
+        for item in news_items_naming(root, node_id):
+            if item.get("node_role") != "author":
+                wanted.setdefault(item["item_id"], item)
+    return [wanted[i["item_id"]] for i in cached_served_items(root) if i["item_id"] in wanted]
+
+
+def node_label(root: Path, node_id: str, item_ids: List[str]) -> Optional[str]:
+    """``node_id``'s label as the first of ``item_ids`` naming it writes it; None if none does."""
+    if not item_ids:
+        return None
+    if _from_rows():
+        by_item = _kg_nodes_from_rows(root, item_ids)
+    else:
+        items = {i["item_id"]: i for i in cached_served_items(root)}
+        by_item = {
+            i: item_kg(root, items[i]["metadata_relative_path"])["kg_nodes"]
+            for i in item_ids
+            if i in items
+        }
+    for item_id in item_ids:
+        for node in by_item.get(item_id, []):
+            if node.get("id") == node_id and node.get("label"):
+                return str(node["label"])
+    return None
+
+
 #: Where the themes keep their members' ``news_item_ids`` (Common's piece A), under ``data``.
 _THEMES_FILE = "search/topic_clusters.json"
 
