@@ -156,7 +156,7 @@ class AssetsRootUnset(RuntimeError):
     """An asset that lives only under the assets root was written with none set."""
 
 
-class AudiorefMissing(LookupError):
+class AudiorefMissing(FileNotFoundError):
     """An item has an `item`/`audioref` row whose file is not under the assets root: the reference
     was registered and then lost, which a backfill must not take for an item without one."""
 

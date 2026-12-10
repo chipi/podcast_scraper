@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping, Optional, Protocol, Sequence
 
-from sqlalchemy import and_, bindparam, insert, select
+from sqlalchemy import and_, bindparam, delete, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DataError
@@ -149,17 +149,27 @@ def read_time_maps(corpus_root: Path) -> dict[str, Any]:
     return doc
 
 
-def write_time_maps(conn: Connection, maps: Mapping[int, Any]) -> int:
+def write_time_maps(conn: Connection, maps: Mapping[int, Any], *, replace: bool = False) -> int:
     """Write each item's time map (an entry as ``audio_time_maps.json`` holds it) as its
-    ``audio_time_map`` sidecar, in ``conn``'s transaction, and return how many changed. When any
-    did, the corpus revision moves once, which moves the catalog token the app's maps cache keys
-    on (``app_audio_drift.time_maps``): the map is served without the maps file."""
+    ``audio_time_map`` sidecar, in ``conn``'s transaction, and return how many changed. With
+    ``replace``, ``maps`` is the whole set, as ``build-maps`` rewrites the maps file: the map of
+    every item not in it is deleted too, and counted, so an episode whose ads stopped drifting is
+    no longer shifted. When anything changed, the corpus revision moves once, which moves the
+    catalog token the app's maps cache keys on (``app_audio_drift.time_maps``): the map is served
+    without the maps file."""
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
     changed = sum(
         _put_sidecar(conn, item_id, "audio_time_map", body, replace=True)
         for item_id, body in sorted(maps.items())
     )
+    if replace:
+        changed += conn.execute(
+            delete(item_sidecars).where(
+                item_sidecars.c.kind == "audio_time_map",
+                item_sidecars.c.item_id.not_in(sorted(maps)),
+            )
+        ).rowcount
     if changed:
         bump_corpus_revision(conn)
     return changed

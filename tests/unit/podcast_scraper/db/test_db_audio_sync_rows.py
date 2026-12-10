@@ -25,7 +25,7 @@ from tests._corpus_rows import corpus_rows_settled
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_enrichment_rows import _imported
-from tests.unit.podcast_scraper.db.test_db_import_enrich import _corpus
+from tests.unit.podcast_scraper.db.test_db_import_enrich import _corpus, _second_episode
 
 _REFERENCE = {"version": 1, "fingerprint": "abc", "duration_s": 61.5}
 _MAP = {"anchors": [[0.0, 0.0], [30.0, 12.5]], "built_at": "2026-12-10T08:00:00Z"}
@@ -176,3 +176,68 @@ def test_a_written_time_map_is_served_by_the_app_without_the_maps_file(
     engine.dispose()
     conn.rollback()
     assert conn.execute(text(revision)).scalar_one() == before + 1
+
+
+def test_replacing_the_set_of_maps_deletes_the_map_of_an_episode_left_out(
+    served: Path, url: str, conn: Connection  # noqa: F811
+) -> None:
+    """``build-maps`` over the drift file rewrites the whole set: an episode whose ads stopped
+    drifting must lose its map, or its clips stay shifted. A merge keeps it."""
+    _second_episode(served)
+    _imported(url, served)
+    ids: dict[str, int] = dict(
+        conn.execute(
+            text(
+                "SELECT natural_id, item_id FROM corpus.content_items "
+                "WHERE natural_id IN ('ep-1', 'ep-2')"
+            )
+        ).all()
+    )
+    a, b = ids["ep-1"], ids["ep-2"]
+    other = {"anchors": [[0.0, 0.0], [10.0, 5.0]]}
+    stored = "SELECT item_id FROM corpus.item_sidecars WHERE kind = 'audio_time_map' ORDER BY 1"
+    revision = "SELECT revision FROM corpus.corpus_revision WHERE id = 1"
+    engine = _writing(url)
+    with engine.begin() as db:
+        assert podcast_modules.write_time_maps(db, {a: _MAP, b: other}) == 2
+    with engine.begin() as db:
+        assert podcast_modules.write_time_maps(db, {a: _MAP}) == 0
+    conn.rollback()
+    assert conn.execute(text(stored)).scalars().all() == [a, b]
+    before = conn.execute(text(revision)).scalar_one()
+
+    with engine.begin() as db:
+        assert podcast_modules.write_time_maps(db, {a: _MAP}, replace=True) == 1
+    engine.dispose()
+    conn.rollback()
+    assert conn.execute(text(stored)).scalars().all() == [a]
+    assert conn.execute(text(revision)).scalar_one() == before + 1
+
+
+def test_an_items_ad_spans_by_id_are_the_episodes_ad_spans(
+    served: Path, url: str, conn: Connection  # noqa: F811
+) -> None:
+    from podcast_scraper.server import app_episode_search
+    from podcast_scraper.server.catalog_cache import cached_catalog
+
+    # The unit corpus's transcript is untimed: its segment is made a timed commercial. The first
+    # catalog read imports the corpus again (new item ids), so the write comes after it.
+    cached_catalog(served)
+    conn.rollback()
+    item_id = _item(conn)
+    engine = _writing(url)
+    with engine.begin() as db:
+        db.execute(
+            text(
+                "UPDATE corpus.segments SET voice_type = 'commercial', start_ms = 1000, "
+                "end_ms = 5000, source_segment_id = seq WHERE item_id = :i"
+            ),
+            {"i": item_id},
+        )
+    engine.dispose()
+    with corpus_rows_settled():
+        (row,) = [r for r in cached_catalog(served) if r.item_id == item_id]
+        spans = app_episode_search.episode_ad_spans(served, row)
+    conn.rollback()
+    assert spans == [(1000, 5000)]
+    assert app_episode_search.item_ad_spans(conn, item_id) == spans
