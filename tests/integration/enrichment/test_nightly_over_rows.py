@@ -56,6 +56,8 @@ RUN_STATE = [
     "enrichments/run_summary.json",
 ]
 NEWS_CONNECTION_HISTORY = "enrichments/news_connection_history.jsonl"
+#: The clock both runs are given (each enricher's config ``now``).
+_NOW = "2026-12-01T00:00:00+00:00"
 
 
 def _run_state(enricher_ids: list[str]) -> list[str]:
@@ -99,8 +101,13 @@ def _run(root: Path, *, force: bool) -> tuple[Dict[str, Any], list[str]]:
     register_deterministic_enrichers(registry)
     registry.register(_ProbeEnricher())
     ids = registry.all_ids()
+    # One clock for both runs: an enricher whose output depends on the time (a decay, a window,
+    # the instant it records) publishes the same output only at the same ``now`` (item 29).
+    clock = {eid: {"now": _NOW} for eid in ids}
     executor = EnrichmentExecutor(
-        corpus_root=root, registry=registry, enricher_set=EnricherSet(enabled_enrichers=ids)
+        corpus_root=root,
+        registry=registry,
+        enricher_set=EnricherSet(enabled_enrichers=ids, per_enricher_config=clock),
     )
     bundles = discover_episode_bundles(root, viewer=Viewer.ADMIN)
     result = asyncio.run(
@@ -181,7 +188,12 @@ def test_the_nightly_over_rows_publishes_the_outputs_the_files_run_writes(
     episodes = len(discover_episode_bundles(files, viewer=Viewer.ADMIN))
     by_path, ids = _run(files, force=True)
     want = _keyed(by_path, ids)
-    catalog_cache.cached_catalog(files, viewer=Viewer.ADMIN)
+    # The rows start from what the files run started from: a fresh copy of the same corpus, not
+    # the files run's output. Imported after that run, its storyline registry would be the rows
+    # run's prior, a second run on top of the first (item 29).
+    pristine = tmp_path / "pristine"
+    shutil.copytree(APP_VALIDATION_CORPUS, pristine)
+    catalog_cache.cached_catalog(pristine, viewer=Viewer.ADMIN)
 
     served = _served(tmp_path)
     _over_rows(monkeypatch)
