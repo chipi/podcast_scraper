@@ -149,6 +149,22 @@ def read_time_maps(corpus_root: Path) -> dict[str, Any]:
     return doc
 
 
+def write_time_maps(conn: Connection, maps: Mapping[int, Any]) -> int:
+    """Write each item's time map (an entry as ``audio_time_maps.json`` holds it) as its
+    ``audio_time_map`` sidecar, in ``conn``'s transaction, and return how many changed. When any
+    did, the corpus revision moves once, which moves the catalog token the app's maps cache keys
+    on (``app_audio_drift.time_maps``): the map is served without the maps file."""
+    from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+    changed = sum(
+        _put_sidecar(conn, item_id, "audio_time_map", body, replace=True)
+        for item_id, body in sorted(maps.items())
+    )
+    if changed:
+        bump_corpus_revision(conn)
+    return changed
+
+
 def _put_sidecar(
     conn: Connection, item_id: int, kind: str, body: Any, replace: bool = False
 ) -> bool:

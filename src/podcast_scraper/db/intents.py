@@ -1527,6 +1527,81 @@ def item_segments(
     return _rows(conn, statement)
 
 
+def _media_url(c: Any) -> Any:
+    return c.c.type_attrs["media_url"].astext
+
+
+def audio_sync_inputs(conn: Connection, item_ids: Sequence[int]) -> list[dict[str, Any]]:
+    """What audio sync's ``drift-check`` and ``build-maps`` read of these items (any served):
+    ``natural_id``, ``external_item_id``, the stream's ``media_url`` and ``asr_duration_s``, the
+    transcribed audio's length from the ``asr`` sidecar's provenance (its body, when it has no
+    ``provenance``, as the file is read), null without one. The timeline is
+    :func:`item_segments`. One statement, by item id; unknown ids are left out."""
+    keys = _keys(item_ids, "item ids")
+    if not keys:
+        return []
+    c, asr = content_items, item_sidecars.alias("asr")
+    duration = case(
+        (asr.c.body.has_key("provenance"), asr.c.body["provenance"]["source_audio_duration_s"]),
+        else_=asr.c.body["source_audio_duration_s"],
+    )
+    statement = (
+        select(
+            c.c.item_id,
+            c.c.natural_id,
+            c.c.external_item_id,
+            _media_url(c).label("media_url"),
+            duration.label("asr_duration_s"),
+        )
+        .select_from(c.outerjoin(asr, and_(asr.c.item_id == c.c.item_id, asr.c.kind == "asr")))
+        .where(c.c.item_id.in_(keys))
+        .order_by(c.c.item_id)
+    )
+    return [
+        {**r, "asr_duration_s": None if r["asr_duration_s"] is None else float(r["asr_duration_s"])}
+        for r in _rows(conn, statement)
+    ]
+
+
+def items_without_audioref(conn: Connection) -> list[dict[str, Any]]:
+    """The audio reference backfill's selection (docs/wip/AUDIO-SYNC-ON-ROWS.md): the served
+    podcast items with a stream (``media_url``) and no ``item``/``audioref`` asset row, by item
+    id. Each with ``natural_id`` (the run's lookup key), ``external_item_id``, ``has_guid`` (that
+    id is the feed's GUID, not the ``episode_id`` it falls back to), ``media_url`` and
+    ``has_segments`` (any segment row). A pass that stores a reference is not selected again.
+    One statement."""
+    c = content_items
+    media = _media_url(c)
+    reference = (
+        select(assets.c.asset_id)
+        .where(
+            assets.c.owner_kind == "item",
+            assets.c.owner_id == c.c.item_id,
+            assets.c.role == "audioref",
+        )
+        .exists()
+    )
+    has_segments = select(segments.c.item_id).where(segments.c.item_id == c.c.item_id).exists()
+    statement = (
+        select(
+            c.c.item_id,
+            c.c.natural_id,
+            c.c.external_item_id,
+            (c.c.external_item_id != c.c.natural_id).label("has_guid"),
+            media.label("media_url"),
+            has_segments.label("has_segments"),
+        )
+        .where(
+            _served(c),
+            c.c.content_type.in_(sorted(PODCAST_ONLY)),
+            func.coalesce(media, "") != "",
+            ~reference,
+        )
+        .order_by(c.c.item_id)
+    )
+    return _rows(conn, statement)
+
+
 def item_sidecars_of(
     conn: Connection, item_ids: Sequence[int], kinds: Collection[str]
 ) -> list[dict[str, Any]]:

@@ -578,3 +578,26 @@ def write_audioref(conn: Connection, item_id: int, body: Any) -> str:
     _place(json.dumps(body).encode("utf-8"), placed / path)
     _register(conn, "item", item_id, "audioref", path, {})
     return path
+
+
+def read_audioref(conn: Connection, item_id: int) -> Any:
+    """The item's stored audio reference (:func:`write_audioref`'s body), or ``None`` when it has
+    no ``item``/``audioref`` row. Raises :class:`AssetsRootUnset` with no ``PODCAST_ASSETS_ROOT``
+    and ``OSError`` when the row's file is missing: a registered reference that cannot be read is
+    a fault, not an episode without one."""
+    path = conn.execute(
+        select(assets.c.path).where(
+            assets.c.owner_kind == "item",
+            assets.c.owner_id == item_id,
+            assets.c.role == "audioref",
+        )
+    ).scalar_one_or_none()
+    if path is None:
+        return None
+    placed = assets_root()
+    if placed is None:
+        raise AssetsRootUnset("an audio reference is stored under PODCAST_ASSETS_ROOT; it is unset")
+    file = placed / str(path)
+    if not resolves_under_root(file, placed):
+        raise OSError(f"audio reference path {path!r} is outside the assets root")
+    return json.loads(file.read_text(encoding="utf-8"))
