@@ -102,6 +102,21 @@ def test_an_items_stored_reference_reads_back_as_written(
     assert corpus_assets.read_audioref(conn, item_id) == _REFERENCE
 
 
+def test_a_registered_reference_whose_file_is_gone_reads_as_missing_not_as_none(
+    served: Path, url: str, conn: Connection  # noqa: F811
+) -> None:
+    """``None`` would let the backfill take a lost reference for an item without one; the row is
+    still there, so the selection would not pick it up again either."""
+    item_id = _item(conn)
+    engine = _writing(url)
+    with engine.begin() as db:
+        path = corpus_assets.write_audioref(db, item_id, _REFERENCE)
+    engine.dispose()
+    (served.parent / "assets" / path).unlink()
+    with pytest.raises(corpus_assets.AudiorefMissing, match=f"item {item_id}'s audio reference"):
+        corpus_assets.read_audioref(conn, item_id)
+
+
 def test_drift_check_reads_an_items_stream_ids_and_transcribed_duration_from_rows(
     served: Path, url: str, conn: Connection  # noqa: F811
 ) -> None:

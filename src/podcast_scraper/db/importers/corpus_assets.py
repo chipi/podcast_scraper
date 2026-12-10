@@ -156,6 +156,11 @@ class AssetsRootUnset(RuntimeError):
     """An asset that lives only under the assets root was written with none set."""
 
 
+class AudiorefMissing(LookupError):
+    """An item has an `item`/`audioref` row whose file is not under the assets root: the reference
+    was registered and then lost, which a backfill must not take for an item without one."""
+
+
 def audioref_path(natural_id: str) -> str:
     """The assets-root path of the audio reference of the item ``natural_id``: its sha256, so any
     natural id (a URL, a guid with slashes) names one file, the same in every database."""
@@ -583,8 +588,8 @@ def write_audioref(conn: Connection, item_id: int, body: Any) -> str:
 def read_audioref(conn: Connection, item_id: int) -> Any:
     """The item's stored audio reference (:func:`write_audioref`'s body), or ``None`` when it has
     no ``item``/``audioref`` row. Raises :class:`AssetsRootUnset` with no ``PODCAST_ASSETS_ROOT``
-    and ``OSError`` when the row's file is missing: a registered reference that cannot be read is
-    a fault, not an episode without one."""
+    and :class:`AudiorefMissing` when the row's file is not there: a registered reference that
+    is lost is a fault, not an episode without one."""
     path = conn.execute(
         select(assets.c.path).where(
             assets.c.owner_kind == "item",
@@ -598,6 +603,8 @@ def read_audioref(conn: Connection, item_id: int) -> Any:
     if placed is None:
         raise AssetsRootUnset("an audio reference is stored under PODCAST_ASSETS_ROOT; it is unset")
     file = placed / str(path)
-    if not resolves_under_root(file, placed):
-        raise OSError(f"audio reference path {path!r} is outside the assets root")
+    if not file.is_file() or not resolves_under_root(file, placed):
+        raise AudiorefMissing(
+            f"item {item_id}'s audio reference {path!r} is registered but not on disk"
+        )
     return json.loads(file.read_text(encoding="utf-8"))
