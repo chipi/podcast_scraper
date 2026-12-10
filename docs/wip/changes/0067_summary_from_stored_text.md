@@ -353,6 +353,10 @@ Its open calls, answered:
 
 Verdict: GO, outcome 519efe99ad0fcd38e3b9748bbfdc227babaaa4ba8e206c6e84d31b7f111c0681
 
+ci-fast on the committed tree 62502a8ad (verdict, outcome and gate report in it), 2026-12-10
+22:11 to 22:27: `EXIT=0`; test-fast 13,472 passed, 86 skipped, 0 failed; every other stage
+passed. Log: scratchpad `m0067_cifast_62502a8ad.log`. The landing check on that tree: 0 problems.
+
 ## 9. Operator review
 
 _TODO_
