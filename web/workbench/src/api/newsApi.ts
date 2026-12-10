@@ -59,6 +59,8 @@ export interface NewsSummary {
   publishers: number
   teasers: number
   paywalled: number
+  /** Items that came via an aggregator; each is also counted under its publisher (item 6, D7). */
+  via?: number
 }
 
 export async function fetchNewsSummary(corpusPath: string): Promise<NewsSummary> {
@@ -76,10 +78,18 @@ export interface NewsPublisherCount {
   latest_published_at?: string | null
 }
 
+/** An aggregator with the shown items it surfaced, whatever their publisher (item 6). */
+export interface NewsViaCount {
+  id: string
+  name: string
+  items: number
+}
+
 export interface NewsPublishers {
   path: string
   publishers: NewsPublisherCount[]
   unattributed: number
+  via?: NewsViaCount[]
 }
 
 /** Every publisher a shown item names, most items first. */

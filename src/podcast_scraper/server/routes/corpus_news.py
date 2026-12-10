@@ -21,6 +21,7 @@ from podcast_scraper.server.schemas import (
     NewsPublisherCount,
     NewsPublishersResponse,
     NewsSummaryResponse,
+    NewsViaCount,
 )
 from podcast_scraper.utils.utc import utc_day
 
@@ -43,6 +44,13 @@ def corpus_news_items(
     publisher_id: Optional[str] = Query(
         default=None, description="Only this publisher's items (a registry org: id)."
     ),
+    via_id: Optional[str] = Query(
+        default=None,
+        description=(
+            "Only the items this aggregator surfaced, whatever their publisher (a registry org: "
+            "id; the item's via)."
+        ),
+    ),
     since: Optional[str] = Query(
         default=None, description="Only items published on or after this day (YYYY-MM-DD)."
     ),
@@ -57,6 +65,8 @@ def corpus_news_items(
         items = [i for i in items if (utc_day(i.get("published_at")) or "") >= day]
     if publisher_id:
         items = [i for i in items if (i.get("publisher") or {}).get("id") == publisher_id]
+    if via_id:
+        items = [i for i in items if (i.get("via") or {}).get("id") == via_id]
     page = items[offset : offset + limit]
     return NewsItemsResponse(path=str(root), items=[NewsItem(**i) for i in page], total=len(items))
 
@@ -95,6 +105,7 @@ def corpus_news_summary(
         publishers=len({(i.get("publisher") or {}).get("id") for i in items} - {None}),
         teasers=sum(1 for i in items if i.get("text_status") in ("teaser", "video")),
         paywalled=sum(1 for i in items if i.get("paywalled") is True),
+        via=sum(1 for i in items if i.get("via")),
     )
 
 
@@ -106,8 +117,11 @@ def corpus_news_publishers(
     """Every publisher a shown news item names, with its item count, most items first."""
     root = _root(request, path)
     by_id: Dict[str, NewsPublisherCount] = {}
+    via: Dict[str, NewsViaCount] = {}
     unattributed = 0
     for item in cached_served_items(root):
+        if item.get("via"):
+            via.setdefault(item["via"]["id"], NewsViaCount(**item["via"])).items += 1
         publisher = item.get("publisher")
         if not publisher or not publisher.get("id"):
             unattributed += 1
@@ -121,4 +135,5 @@ def corpus_news_publishers(
         path=str(root),
         publishers=sorted(by_id.values(), key=lambda p: (-p.items, p.name.casefold())),
         unattributed=unattributed,
+        via=sorted(via.values(), key=lambda v: (-v.items, v.name.casefold())),
     )

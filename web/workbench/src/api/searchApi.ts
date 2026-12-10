@@ -15,6 +15,8 @@ export interface NewsItem {
   url?: string | null
   source_id?: string | null
   publisher?: { id: string; name: string; domain: string } | null
+  /** The aggregator the item came via, when its source's publisher did not write it (item 6). */
+  via?: { id: string; name: string } | null
   /** The URL's host without www.: the origin to name when there is no publisher. */
   site?: string | null
   /** In a node's list only: the node's role in this item ("author" when it wrote it). */

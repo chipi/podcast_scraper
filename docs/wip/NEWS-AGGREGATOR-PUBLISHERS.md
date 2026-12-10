@@ -1,6 +1,8 @@
 # News from aggregators: two publishers per article (batch 3 item 6)
 
-Design note, 2026-12-10. No code until the operator decides the numbered decisions below.
+Design note, 2026-12-10. Decided by the operator the same day, as recommended: D1 a, D2 a, D3 b,
+D4 a, D5 a, D6 a, D7 a, D8 b for batch 3 (a later), D9 b. What was built is under
+[Decided and built](#decided-and-built) at the end.
 
 ## The problem
 
@@ -139,11 +141,72 @@ Not built. For sizing only:
   other domains. Prod's Hacker News entry (`org:hacker-news`) is prod data, applied on the
   operator's go after batch 2's deploy (#2773's Not covered).
 
+## Decided and built
+
+On `batch-3/public` (public's API and Workbench). The Player parts are player's, from the spec in
+[Player spec](#player-spec).
+
+- **D1 a: `via`.** `news_items.served_item` returns `via` (`{id, name}` or null). It is the item's
+  source's publisher when that publisher did not write the article, in either of two cases:
+  - item 17 named another publisher (a registered site's story via Hacker News);
+  - the URL's host is on none of the source publisher's domains (an unregistered site's story,
+    which item 17 names by the aggregator).
+
+  The second case resolves a conflict between D1 a and D2 a as written above. D1 says "when it
+  differs from `publisher`", and for an unregistered site the two are the same (Hacker News), so
+  D1's wording alone gave null, while D2 shows "`<site>` · via Hacker News" for that case. A
+  source publisher with no domains is `via` only in the first case, since a host says nothing
+  about it. A site's own feed, the aggregator's own pages (a host on its domains) and a source
+  with no registered publisher have no `via`. `publisher` is unchanged.
+- **API.** `NewsItem.via` (`NewsVia`). `GET /api/corpus/news/items?via_id=` lists every item an
+  aggregator surfaced, whatever its publisher (D5 a); `publisher_id` keeps item 17's rule.
+- **D7 a.** `GET /api/corpus/news/summary` adds `via`, the count of shown items that came via an
+  aggregator. `GET /api/corpus/news/publishers` adds `via`, the aggregators each with the items it
+  surfaced. Every item is still counted once under its publisher, so the publisher counts add up.
+- **D2 a in the Workbench.** `utils/newsOrigin.ts` names the origin for every news row: the search
+  result row, the Digest's news band and a node's news section. It reads "`<publisher>` · via
+  `<aggregator>`", or "`<site>` · via `<aggregator>`" for an unregistered site, whose name is then
+  plain text (it is not the aggregator's page). The Dashboard line adds "K via aggregators"; the
+  Publishers view adds a separate "Via aggregators" line.
+- **D8 b: the KG mismatch, documented.** The KG's `Source` node keeps its `PUBLISHED_BY` edge to
+  the source's publisher (`registry.for_source`). So for a Hacker News story about a registered
+  site, the card says "`<site>` · via Hacker News" while the graph says Hacker News published it.
+  A graph surface showing a news item's publisher shows the aggregator. `SURFACED_BY` (D8 a) is a
+  later batch's corpus change in Common, under the method.
+- **D9 b: measured first.** On the batch-3 walk clone (`podcast_b3_workbench`, 2026-12-10;
+  scratchpad `item6_d9_dupes.py`): 1,179 served news items, 1,178 distinct URLs (host without
+  `www.` plus path). One URL is served twice, both times from the same source; **0** URLs are
+  served from two sources. So no read-time dedupe is added. This is the clone's count, not prod's;
+  prod reported 2,590 items.
+
+## Player spec
+
+For player, built on the API above. Each line is one change on the Player's side.
+
+1. **The article row and card (D2 a).** The publisher line reads "`<publisher.name>` · via
+   `<via.name>`" when `via` is set. When `publisher.id == via.id` (an unregistered site), it reads
+   "`<site>` · via `<via.name>`", and the name is not a link to a publisher. The square stays the
+   publisher's: for an unregistered site, the aggregator's, as today.
+2. **Mute (D4 a).** The card's Mute keeps acting on `publisher.id`. When `via` is set it adds a
+   second action, "Mute everything via `<via.name>`". That one is stored as a source-keyed mute
+   (`via.id`) in Suggested less, and it removes every item whose `via.id` matches, whatever its
+   publisher. Unmute lists it apart from the publishers.
+3. **The News page menu (D5 a).** The menu keeps its publishers and adds a "Via" group, listing
+   the aggregators from `GET /api/corpus/news/publishers` → `via`. Choosing one filters with
+   `via_id`. Choosing a site's publisher keeps filtering on `publisher_id`, which already includes
+   the site's stories via any aggregator (item 17).
+4. **Unregistered sites (D3 b).** No change: they stay plain, with no Mute and no menu entry.
+5. **Follows (D6 a).** None; `via` is already the separate key a later aggregator follow needs.
+
 ## Not covered
 
 - Prod's live registry: which aggregators exist beyond Hacker News, and whether every news source
   is listed under `sources:` (#2773 left this open).
 - How many served news items come via an aggregator, and how many of those link to an unregistered
-  site. No count was run for this note.
-- Whether ingest merges one article arriving from two sources (D9).
+  site. Not counted: the walk clone's registry is not prod's.
+- Whether ingest merges one article arriving from two sources (D9): not read. Only the served
+  count above was measured.
 - Common's side (KG, D8) and Ingestion's side (registry marking) were not read in detail.
+- The Player: nothing built here; the spec above is for player.
+- The player API's own news routes (`app_news_rail.py`) are in player's repo, not this one, and
+  were not read: whether they pass `via` through is player's to check (spec item 1 needs it).

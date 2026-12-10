@@ -4,7 +4,7 @@
  * items first, from ``GET /api/corpus/news/publishers``. A card opens Articles on that publisher.
  */
 import { ref, watch } from 'vue'
-import { fetchNewsPublishers, type NewsPublisherCount } from '../../api/newsApi'
+import { fetchNewsPublishers, type NewsPublisherCount, type NewsViaCount } from '../../api/newsApi'
 import { useShellStore } from '../../stores/shell'
 import { formatRelativeShort } from '../../utils/relativeTime'
 import { StaleGeneration } from '../../utils/staleGeneration'
@@ -12,6 +12,8 @@ import { StaleGeneration } from '../../utils/staleGeneration'
 const shell = useShellStore()
 const publishers = ref<NewsPublisherCount[]>([])
 const unattributed = ref(0)
+/** Aggregators and the items each surfaced (item 6, D7 a): apart, so the counts above add up. */
+const via = ref<NewsViaCount[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
 const gate = new StaleGeneration()
@@ -21,6 +23,7 @@ async function load(): Promise<void> {
   if (!root) {
     publishers.value = []
     unattributed.value = 0
+    via.value = []
     return
   }
   const seq = gate.bump()
@@ -31,6 +34,7 @@ async function load(): Promise<void> {
     if (gate.isStale(seq)) return
     publishers.value = body.publishers
     unattributed.value = body.unattributed
+    via.value = body.via ?? []
   } catch (e) {
     if (gate.isStale(seq)) return
     error.value = e instanceof Error ? e.message : String(e)
@@ -96,6 +100,10 @@ function latest(p: NewsPublisherCount): string {
       <p v-if="unattributed" class="px-1 pt-3 text-[11px] text-muted" data-testid="news-publishers-unattributed">
         {{ unattributed }} {{ unattributed === 1 ? 'article names' : 'articles name' }} no publisher; they
         are under Articles, all publishers.
+      </p>
+      <p v-if="via.length" class="px-1 pt-3 text-[11px] text-muted" data-testid="news-publishers-via">
+        Via aggregators, also counted under their publishers above:
+        {{ via.map((v) => `${v.name} ${v.items} ${v.items === 1 ? 'article' : 'articles'}`).join(', ') }}.
       </p>
     </template>
   </div>

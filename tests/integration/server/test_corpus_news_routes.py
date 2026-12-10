@@ -345,3 +345,56 @@ def test_a_persons_items_say_where_the_person_is_the_author(client: TestClient) 
         json={"node_id": "k:topic:management-risk", "content_types": ["news_article"]},
     ).json()
     assert all(i["node_role"] is None for i in topic["news_items"])
+
+
+_AGGREGATED_SOURCE = "source:8c47148ce1eea59a43d1"
+_AGGREGATOR = {"id": "org:link-aggregator", "name": "Link Aggregator"}
+
+
+@pytest.fixture()
+def via_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    """The fixture corpus with its aggregated source registered as a link aggregator's, as prod's
+    Hacker News entry is (batch 3 item 6). Of that source's items, one is shown: Other Wire's
+    "Reliability at scale"."""
+    import yaml
+
+    root = tmp_path / "corpus"
+    shutil.copytree(_FIXTURE / "v3", root)
+    reg = yaml.safe_load((_FIXTURE / "publishers.fixture.yaml").read_text(encoding="utf-8"))
+    reg["publishers"].append(
+        {**_AGGREGATOR, "domains": ["links.test"], "sources": [_AGGREGATED_SOURCE]}
+    )
+    path = tmp_path / "publishers.yaml"
+    path.write_text(yaml.safe_dump(reg), encoding="utf-8")
+    monkeypatch.setenv("PODCAST_PUBLISHERS_FILE", str(path))
+    return TestClient(create_app(root, static_dir=False))
+
+
+def test_an_aggregated_item_carries_its_via_and_a_sites_own_does_not(
+    via_client: TestClient,
+) -> None:
+    items = {i["title"]: i for i in via_client.get("/api/corpus/news/items").json()["items"]}
+    reliability = items["Reliability at scale, a field report"]
+    assert reliability["publisher"]["id"] == "org:other-wire" and reliability["via"] == _AGGREGATOR
+    assert items[_RISK]["via"] is None
+
+
+def test_via_id_lists_everything_an_aggregator_surfaced(via_client: TestClient) -> None:
+    """D5 a: choosing the aggregator shows every article it surfaced, whatever its publisher."""
+    body = via_client.get("/api/corpus/news/items", params={"via_id": _AGGREGATOR["id"]}).json()
+    assert [i["title"] for i in body["items"]] == ["Reliability at scale, a field report"]
+    assert body["total"] == 1
+    by_publisher = via_client.get(
+        "/api/corpus/news/items", params={"publisher_id": _AGGREGATOR["id"]}
+    ).json()
+    assert by_publisher["total"] == 0, "publisher_id keeps item 17's rule"
+
+
+def test_counts_stay_under_the_publisher_with_a_via_line(via_client: TestClient) -> None:
+    """D7 a: an aggregated item is counted under its publisher, as before, and once more in a
+    separate via count; the publisher counts still add up to the items."""
+    summary = via_client.get("/api/corpus/news/summary").json()
+    assert summary["items"] == 4 and summary["publishers"] == 2 and summary["via"] == 1
+    body = via_client.get("/api/corpus/news/publishers").json()
+    assert sum(p["items"] for p in body["publishers"]) + body["unattributed"] == 4
+    assert body["via"] == [{**_AGGREGATOR, "items": 1}]

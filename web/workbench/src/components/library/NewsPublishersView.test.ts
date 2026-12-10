@@ -39,6 +39,20 @@ describe('NewsPublishersView (the Library, News, Publishers)', () => {
       '1 article',
     ])
     expect(w.get('[data-testid="news-publishers-unattributed"]').text()).toContain('2 articles')
+    expect(w.find('[data-testid="news-publishers-via"]').exists()).toBe(false)
+  })
+
+  it('lists the aggregators apart, their items also counted under the publishers (item 6, D7 a)', async () => {
+    vi.mocked(fetchNewsPublishers).mockResolvedValue({
+      path: '/c',
+      publishers: [{ ...OW, items: 2, latest_published_at: null }],
+      unattributed: 0,
+      via: [{ id: 'org:hacker-news', name: 'Hacker News', items: 1 }],
+    })
+    const w = mount(NewsPublishersView)
+    await flushPromises()
+    expect(w.get('[data-testid="news-publishers-via"]').text()).toContain('Hacker News 1 article')
+    expect(w.findAll('[data-testid="news-publisher-count"]').map((n) => n.text())).toEqual(['2 articles'])
   })
 
   it('a card opens Articles on that publisher', async () => {

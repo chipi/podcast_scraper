@@ -5410,6 +5410,13 @@ class NewsPublisher(BaseModel):
     )
 
 
+class NewsVia(BaseModel):
+    """The aggregator a news item came via: the publisher of its source (batch 3 item 6)."""
+
+    id: str
+    name: str
+
+
 class NewsItem(BaseModel):
     """A news item as a surface shows it (news-item-1.0.md; RFC-134 §10). Metadata only: no field
     carries the article body (ADR-179). ``summary`` is set only when ``serveable`` is ``summary``;
@@ -5421,6 +5428,15 @@ class NewsItem(BaseModel):
     url: Optional[str] = None
     source_id: Optional[str] = None
     publisher: Optional[NewsPublisher] = None
+    via: Optional[NewsVia] = Field(
+        default=None,
+        description=(
+            "The aggregator the item came via (batch 3 item 6): its source's publisher, when that "
+            "publisher did not write the article. A card reads '<publisher> · via <via.name>', or "
+            "'<site> · via <via.name>' when publisher is the aggregator itself (an unregistered "
+            "site). Null for a site's own feed."
+        ),
+    )
     site: Optional[str] = Field(
         default=None,
         description=(
@@ -5469,6 +5485,13 @@ class NewsSummaryResponse(BaseModel):
     publishers: int = 0
     teasers: int = 0
     paywalled: int = 0
+    via: int = Field(
+        default=0,
+        description=(
+            "Shown items that came via an aggregator (their via is set). Each is also counted "
+            "under its publisher, so this is a separate line, not part of the publisher total."
+        ),
+    )
 
 
 class NewsPublisherCount(NewsPublisher):
@@ -5478,13 +5501,21 @@ class NewsPublisherCount(NewsPublisher):
     latest_published_at: Optional[str] = None
 
 
+class NewsViaCount(NewsVia):
+    """An aggregator with the shown items it surfaced, whatever their publisher."""
+
+    items: int = 0
+
+
 class NewsPublishersResponse(BaseModel):
     """Response for GET /api/corpus/news/publishers: every publisher a shown item names, most items
-    first; ``unattributed`` counts the shown items that name none."""
+    first; ``unattributed`` counts the shown items that name none; ``via`` lists the aggregators
+    with the items each surfaced (those items are also counted under their publishers)."""
 
     path: str
     publishers: List[NewsPublisherCount] = Field(default_factory=list)
     unattributed: int = 0
+    via: List[NewsViaCount] = Field(default_factory=list)
 
 
 class NewsKgNode(BaseModel):
