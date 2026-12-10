@@ -54,7 +54,7 @@ one the 2026-12-10 Workbench walk served; scratchpad `moscow_summary.py`, `summa
 | served items whose first bullet starts with `{` or `[` | 1 (item 4734) |
 | served episodes whose `summary_text` starts with `{` | 1 (item 4734) |
 | item 4734: bullets / their content | 1 / the whole raw object |
-| item 4734: search rows from its summary | 2 (`summary_short` and `bullet:0`, both the raw object) |
+| item 4734: rows in the walk search index | 0 (the index was built 2026-11-29, before the item; see section 4, Search index) |
 
 MISSED: a baseline on a fresh prod snapshot. None is taken here; prod's own read-only plan at step
 10 is the prod baseline (the method's step 10). Counts only once the operator accepts it.
@@ -114,14 +114,24 @@ On the clone `podcast_b3_workbench`:
 
 **Search index (the targeted step in section 7):**
 
-- Item 4734's summary rows: **2 to 6**. The `summary_short` row goes; `bullet:0` to `bullet:5`
-  hold the six points.
-- Every other item's index rows: **unchanged**.
+- **Corrected 2026-12-10, at step 5, before any code.** Section 2's row "item 4734: search rows from
+  its summary: 2" was derived from `_episode_text_rows`, not measured. The walk index
+  (`b3walk-corpus/search/lance_index`, built 2026-11-29) predates the item's 2026-12-07 run and holds
+  **0** rows for it in `aux`, `insights` and `segments` (scratchpad `index_rows_count.py`, a match on
+  the stored title text). So the clone cannot show a before-state for this item in the index.
+- Predicted for a targeted index build of item 4734 alone, run once on the pre-change row and once
+  on the changed row: **2 summary rows before** (`summary_short` and `bullet:0`, both the raw
+  object) and **6 after** (`bullet:0` to `bullet:5`, no `summary_short`).
+- Every other item's index rows: `aux` **440,002**, `insights` **161,053**, `segments` **124,916**:
+  unchanged by the targeted build.
 
 **Must not move:**
 
+- Served podcast episodes: **3,624**, unchanged.
+- With no summary keys: **1**, unchanged (the one episode outside this defect).
 - The other 3,623 served episodes' `type_attrs`: byte-identical.
-- Scoreboard S1, S1n, S1c, S2, S3, S10a, S10b, S12, A1: equal.
+- Scoreboard S1, S1n, S1c, S2, S3, S10a, S10b, S12, A1: equal, over the clone's 3,624 served
+  episodes. No scoreboard row measures summaries, so this row is the gate's before/after only.
 - `upgrade verify` (all migrations on the clone): no new failure.
 - The card summary line for item 4734: empty before and after (no title).
 
@@ -142,7 +152,33 @@ with no summary keys (a different case, not this defect).
 
 ## 5. Acceptance
 
-_TODO_
+2026-12-10, a fresh reviewer agent (sonnet, read-only, minutes 4), sections 1 to 4 and Not covered
+at 34e300701. It ran `gh issue list` searches and found no issue on raw-JSON or keyless summaries
+for step 1. Its rows, all added to section 4:
+
+1. "No summary keys: 1, unchanged" (added under Must not move).
+2. "Served podcast episodes: 3,624, unchanged" (added).
+3. The scoreboard row's population: the clone's 3,624 served episodes; no row measures summaries,
+   so it is the gate's before/after only (added).
+4. An integer for the other episodes' index rows (added: `aux` 440,002, `insights` 161,053,
+   `segments` 124,916).
+
+Its spot checks for step 8:
+
+1. Each of the 6 `summary_bullets` equals its JSON string decoded and stripped: the gate report's
+   before/after `type_attrs` for item 4734, and the migration's test.
+2. Only `summary_text` and `summary_short` removed, every other key byte-identical: the gate
+   report's key-level diff for item 4734.
+3. `refused: text_differs` for a different sha and `refused: item_missing` for a missing item: the
+   migration's unit tests.
+4. A second apply writes 0 rows and reports already recovered; `upgrade undo` restores 1 and refuses
+   0: the gate's undo and re-apply rows.
+5. Item 4734's index rows 2 to 6, no `summary_short`, `bullet:0` to `bullet:5`, every other item's
+   rows equal: section 7's targeted build. The Not-covered line on the rows-mode fingerprint is
+   settled there first.
+
+The correction to section 2's index row (above, under Search index) was made by the builder after
+this read, from a measurement this read prompted. The reviewer did not see it.
 
 ## 6. Build
 
