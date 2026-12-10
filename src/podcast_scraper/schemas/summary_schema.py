@@ -134,7 +134,9 @@ def _structured_summary_json_parse_failed(unfenced: str) -> bool:
 def _looks_like_structured_summary_json_contract(text: str) -> bool:
     """Heuristic: model tried to return the normalized JSON summary object.
 
-    Matches prompts that ask for ``title`` + ``bullets`` / ``key_points`` / ``takeaways``.
+    Matches prompts that ask for ``title`` + ``bullets`` / ``key_points`` / ``takeaways``, and an
+    object that opens with its ``title`` key but lost the ``"bullets": [`` key before its strings
+    (In Moscow's Shadows 274, 2026-12-07: the heuristics stored the raw object as its one bullet).
     Scoped to the opening of the payload to avoid scanning huge truncated blobs.
     """
     s = text.strip()
@@ -146,6 +148,7 @@ def _looks_like_structured_summary_json_contract(text: str) -> bool:
         or '"key_points"' in head
         or '"takeaways"' in head
         or "'bullets'" in head
+        or re.match(r'\{\s*"title"\s*:', head) is not None
     )
 
 
