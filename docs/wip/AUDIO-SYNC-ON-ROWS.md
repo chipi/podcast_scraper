@@ -90,7 +90,8 @@ and ends land off by the drift.
 ### 1. The backfill selects by "no reference", not by run
 
 - **Selection.** Every served podcast item with a `media_url` and no `item`/`audioref`
-  corpus.assets row, read from the rows at the time of the run. One pass covers the 42 of 12-10,
+  corpus.assets row, read from the rows at the time of the run, through Public 2's
+  `items_without_audioref(conn)`. One pass covers the 42 of 12-10,
   the re-run's episodes, and every nightly until batch 2 deploys. A run id or a date is not a
   selector.
 - **Dry run and write.** Each waits for the operator's go in prod's chat. The dry run writes
@@ -119,11 +120,17 @@ item sync has just committed. I have not checked whether the item sync had commi
 
 **The design.**
 
-- Common 1 does not read the catalog. For each of the run's metadata files, it reads the
-  episode's GUID (`episode.guid`, which is `external_item_id` on the row).
-- It looks the item up directly, with one uncached `served_rows.read` by those GUIDs.
-- An item that is not found is counted `not_synced` and logged with the GUID, at WARNING (see
-  Common #155).
+- Common 1 does not read the catalog. For each of the run's metadata files, it derives the item's
+  natural id with `corpus_keys.item_natural_id(doc)`, the same derivation the item sync writes
+  (`content_items.natural_id`, unique across the corpus).
+- It looks the items up directly, with one uncached `served_rows.read` by those natural ids.
+- Not by GUID (Public's review, #2770): `external_item_id` is unique only per source
+  (`content_items_source_external_key`) and falls back to `episode_id` when there is no GUID
+  (`corpus_keys.external_item_id`). A GUID lookup can therefore hit another show's item or miss a
+  GUID-less one. The GUID is still what the archive is keyed by, so it stays the backfill's fetch
+  key and its "no GUID" skip reason.
+- An item that is not found is counted `not_synced` and logged with its natural id, at WARNING
+  (see Common #155).
 - The backfill (amendment 1) builds it later, because it still has no reference. So a sync that
   commits after `run_finalized` costs a later pass, not the reference.
 - **Test:** an item synced in the same run, read straight after its commit, with a catalog
