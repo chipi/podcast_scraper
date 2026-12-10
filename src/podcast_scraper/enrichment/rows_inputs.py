@@ -41,7 +41,8 @@ def _using(conn: Any) -> Iterator[Any]:
 
 
 def bundles_from_rows(corpus_root: Path, conn: Any = None) -> list[EpisodeArtifactBundle]:
-    """One bundle per served item with a ``metadata_relative_path``, in path order; read on
+    """One bundle per served item with a ``metadata_relative_path``, in path order, carrying the
+    item's audience (a corpus-wide enricher reads the public ones, ``aggregate_inputs``); read on
     ``conn`` when given."""
     from podcast_scraper.db.intents import _served
     from podcast_scraper.db.schema import content_items
@@ -49,12 +50,17 @@ def bundles_from_rows(corpus_root: Path, conn: Any = None) -> list[EpisodeArtifa
     relpath = content_items.c.type_attrs["metadata_relative_path"].astext
     with _using(conn) as conn:
         rows = conn.execute(
-            select(content_items.c.item_id, content_items.c.external_item_id, relpath)
+            select(
+                content_items.c.item_id,
+                content_items.c.external_item_id,
+                relpath,
+                content_items.c.audience,
+            )
             .where(and_(_served(content_items), relpath.is_not(None)))
             .order_by(relpath)
         ).all()
     out = []
-    for item_id, external_id, rel in rows:
+    for item_id, external_id, rel, audience in rows:
         meta = Path(corpus_root) / str(rel)
         stem = meta.name[: -len(".metadata.json")] if meta.name.endswith(".metadata.json") else ""
         out.append(
@@ -66,6 +72,7 @@ def bundles_from_rows(corpus_root: Path, conn: Any = None) -> list[EpisodeArtifa
                 episode_id=str(external_id or stem),
                 stem=stem or meta.stem,
                 item_id=int(item_id),
+                audience=str(audience),
             )
         )
     return out

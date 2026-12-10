@@ -143,7 +143,8 @@ def corpus_rows_patch() -> Iterator[None]:
                 return
             with writer[0].begin() as conn:
                 _empty_corpus_tables(conn)
-                import_corpus(conn, Path(key))
+                # The fixture corpora stand for published shows (RFC-138): public, not review.
+                import_corpus(conn, Path(key), unlisted="public")
                 import_search_chunks(conn, Path(key))
                 # The corpus's art, registered in place (no assets root): the catalog's artwork
                 # is the registered asset (plan row 14).

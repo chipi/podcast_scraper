@@ -537,3 +537,57 @@ def test_bogus_config_expected_duration_falls_back_to_manifest(tmp_path: Path) -
     result = asyncio.run(executor.run())
     m = result.per_enricher_metrics["slow_bogus"]
     assert m.runs_timeout == 1
+
+
+# ---------------------------------------------------------------------------
+# Shows in review (RFC-138 §4): every served episode is enriched, the aggregates are public-only
+# ---------------------------------------------------------------------------
+
+
+class _Recorder(_OkEnricher):
+    def __init__(self, manifest: EnricherManifest) -> None:
+        super().__init__(manifest)
+        self.bundles: list[str] = []
+        self.all_bundles: list[list[str]] = []
+
+    async def enrich(self, *, bundle, corpus_root, all_bundles, config, ctx) -> EnricherResult:
+        if bundle is not None:
+            self.bundles.append(bundle.stem)
+        if all_bundles is not None:
+            self.all_bundles.append(sorted(b.stem for b in all_bundles))
+        return await super().enrich(
+            bundle=bundle, corpus_root=corpus_root, all_bundles=all_bundles, config=config, ctx=ctx
+        )
+
+
+def _in_review(tmp_path: Path, stem: str) -> EpisodeArtifactBundle:
+    from dataclasses import replace
+
+    return replace(_bundle(tmp_path, stem=stem), audience="review")
+
+
+@pytest.mark.parametrize("scope", [EnricherScope.CORPUS, EnricherScope.ENTITY])
+def test_a_review_episode_is_enriched_but_feeds_no_aggregate(
+    tmp_path: Path, scope: EnricherScope
+) -> None:
+    episode = _Recorder(_manifest("ep", scope=EnricherScope.EPISODE, writes="ep.json"))
+    aggregate = _Recorder(_manifest("agg", scope=scope))
+    executor = _build_executor(tmp_path, enrichers=[episode, aggregate])
+    bundles = [_bundle(tmp_path, stem="0001 - public"), _in_review(tmp_path, "0002 - review")]
+    result = asyncio.run(executor.run(episode_bundles=bundles))
+    assert result.status == STATUS_OK
+    assert sorted(episode.bundles) == ["0001 - public", "0002 - review"]
+    assert aggregate.all_bundles == [["0001 - public"]]
+
+
+def test_a_bundle_read_from_files_is_public() -> None:
+    """Files mode has no audience column; every bundle it finds is public, as today."""
+    bundle = EpisodeArtifactBundle(
+        metadata_path=Path("m.metadata.json"),
+        gi_path=None,
+        kg_path=None,
+        bridge_path=None,
+        episode_id="guid",
+        stem="m",
+    )
+    assert bundle.audience == "public"

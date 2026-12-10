@@ -192,3 +192,33 @@ def test_the_run_start_declares_the_entries_for_the_runs_new_sources(monkeypatch
         assert audience.declared_for({"raw_feed_id": generate_feed_id(_NEWS)}) is None
     finally:
         audience.declare([])
+
+
+def _import_args(**kw: object):
+    import argparse
+
+    return argparse.Namespace(**{"feeds_spec": None, "unlisted": "review", **kw})
+
+
+def test_import_corpus_declares_the_roots_spec(tmp_path) -> None:
+    import logging
+
+    from podcast_scraper.db.cli_handlers import _declare_import_audiences
+
+    (tmp_path / "feeds.spec.yaml").write_text(f"feeds:\n  - url: {_SHOW}\n    audience: public\n")
+    try:
+        assert _declare_import_audiences(_import_args(), tmp_path, logging.getLogger("t"))
+        assert audience.declared_for({"raw_feed_id": generate_feed_id(_SHOW)}) == "public"
+    finally:
+        audience.declare([])
+
+
+def test_import_corpus_refuses_a_named_spec_it_cannot_read(tmp_path) -> None:
+    import logging
+
+    from podcast_scraper.db.cli_handlers import _declare_import_audiences
+
+    missing = tmp_path / "nope.yaml"
+    assert not _declare_import_audiences(
+        _import_args(feeds_spec=missing), tmp_path, logging.getLogger("t")
+    )

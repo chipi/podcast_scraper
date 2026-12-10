@@ -131,6 +131,19 @@ def parse_db_argv(argv: Sequence[str]) -> argparse.Namespace:
         action="store_true",
         help="Leave the enricher outputs and groupings to import-intelligence (the cut-over).",
     )
+    corpus.add_argument(
+        "--feeds-spec",
+        type=Path,
+        default=None,
+        help="The spec whose entries name each new source's audience (default: the root's "
+        "feeds.spec.yaml when there is one).",
+    )
+    corpus.add_argument(
+        "--unlisted",
+        choices=("review", "public"),
+        default="review",
+        help="The audience of a new source no spec entry states one for (RFC-138; default review).",
+    )
     assets = sub.add_parser(
         "import-assets", help="Copy the corpus binaries to the assets root and register them"
     )
@@ -291,6 +304,27 @@ def _corpus_writer_engine() -> Any:
     return create_engine(PipelineSettings.from_env().url, connect_args=unbounded_connect_args())
 
 
+def _declare_import_audiences(args: argparse.Namespace, root: Path, log: logging.Logger) -> bool:
+    """Declare the spec's entries (``--feeds-spec``, else the root's ``feeds.spec.yaml``), so a
+    source the import inserts takes its entry's audience; False when a named spec is unreadable."""
+    from podcast_scraper.db import audience
+    from podcast_scraper.rss.feeds_spec import FEEDS_SPEC_DEFAULT_BASENAME, load_feeds_spec_file
+
+    spec = getattr(args, "feeds_spec", None)
+    if spec is None and (root / FEEDS_SPEC_DEFAULT_BASENAME).is_file():
+        spec = root / FEEDS_SPEC_DEFAULT_BASENAME
+    if spec is None:
+        audience.declare([])
+        log.info("import-corpus: no feeds spec; a new source is %s", args.unlisted)
+        return True
+    try:
+        audience.declare(load_feeds_spec_file(str(spec)).feeds)
+    except (OSError, ValueError) as exc:
+        log.error("import-corpus: cannot read %s: %s", spec, exc)
+        return False
+    return True
+
+
 def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     from dataclasses import fields
 
@@ -301,6 +335,8 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     root: Path = args.root
     if not root.is_dir():
         log.error("not a directory: %s", root)
+        return 1
+    if not _declare_import_audiences(args, root, log):
         return 1
     from podcast_scraper.db import analyze, leases
 
@@ -323,7 +359,11 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
             with leases.kept_alive(engine, holder, held), engine.connect() as conn:
                 tx = conn.begin()
                 report = import_corpus(
-                    conn, root.resolve(), registry=load_registry(), derived=not args.no_derived
+                    conn,
+                    root.resolve(),
+                    registry=load_registry(),
+                    derived=not args.no_derived,
+                    unlisted=args.unlisted,
                 )
                 # The search rows hydration reads, chunked as the pipeline's build chunks them.
                 chunks = import_search_chunks(conn, root.resolve())

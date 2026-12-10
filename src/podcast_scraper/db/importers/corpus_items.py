@@ -50,6 +50,7 @@ from sqlalchemy import insert, or_, select, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
+from podcast_scraper.db import audience
 from podcast_scraper.db.corpus_flags import item_flags
 from podcast_scraper.db.corpus_keys import is_news, KeyNotDerivable, source_natural_id
 from podcast_scraper.db.corpus_rows import (
@@ -78,10 +79,9 @@ from podcast_scraper.db.importers.podcast_modules import (
     import_bridge_sidecar,
     import_item_sidecars,
     import_podcast_modules,
-    read_translation,
     read_time_maps,
+    read_translation,
 )
-from podcast_scraper.db import audience
 from podcast_scraper.db.schema import content_items, sources
 from podcast_scraper.languages import episode_language
 from podcast_scraper.publishers import load_registry, Registry
@@ -323,14 +323,19 @@ def _upsert_item(conn: Connection, row: dict[str, Any]) -> int:
     return item_id
 
 
-def _source_id(conn: Connection, row: dict[str, Any]) -> tuple[int, bool]:
+def _source_id(
+    conn: Connection, row: dict[str, Any], *, unlisted: str = "review"
+) -> tuple[int, bool]:
+    """The source's id, inserting it when missing with its declared spec entry's audience
+    (``audience.declare``), else ``unlisted`` (RFC-138 §2). A stored source keeps its own."""
     found = conn.execute(
         select(sources.c.source_id).where(sources.c.natural_id == row["natural_id"])
     ).scalar_one_or_none()
     if found is not None:
         return found, False
+    named = audience.declared_for(row) or unlisted
     source_id: int = conn.execute(
-        insert(sources).values(**row).returning(sources.c.source_id)
+        insert(sources).values(**row, audience=named).returning(sources.c.source_id)
     ).scalar_one()
     return source_id, True
 
@@ -341,11 +346,13 @@ def import_corpus(
     *,
     registry: Optional[Registry] = None,
     derived: bool = True,
+    unlisted: str = "review",
 ) -> ImportReport:
     """Write the corpus at ``corpus_root`` as sources, items and documents, in the caller's
     transaction; returns what was written and refused. ``derived`` False leaves the enricher
     outputs and the groupings to :func:`import_derived`, run after the identity and GI imports;
-    with ``derived`` the ``corpus_rows_imported`` stage hooks write those (Common's) first."""
+    with ``derived`` the ``corpus_rows_imported`` stage hooks write those (Common's) first. A
+    source it inserts is in its declared spec entry's audience, else ``unlisted``."""
     root = Path(corpus_root)
     report = ImportReport()
     members, report.refused = _members(root)
@@ -368,7 +375,7 @@ def import_corpus(
         except ValueError as exc:
             report.refused.extend((m.relpath, f"source {source_key}: {exc}") for m in group)
             continue
-        source_id, inserted = _source_id(conn, row)
+        source_id, inserted = _source_id(conn, row, unlisted=unlisted)
         report.sources += int(inserted)
         sources_by_relpath.update((m.relpath, source_id) for m in group)
         for member in group:

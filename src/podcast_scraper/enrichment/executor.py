@@ -81,6 +81,7 @@ from podcast_scraper.enrichment.paths import (
     episode_enrichment_path,
 )
 from podcast_scraper.enrichment.protocol import (
+    aggregate_inputs,
     Enricher,
     EnricherResult,
     EnricherScope,
@@ -487,7 +488,7 @@ class EnrichmentExecutor:
                     completed=completed,
                     schema_version=opts.enricher_schema_version,
                     cost_opts=opts,
-                    all_bundles=episode_bundles,
+                    all_bundles=aggregate_inputs(episode_bundles),
                 )
 
         except asyncio.CancelledError:
@@ -661,16 +662,18 @@ class EnrichmentExecutor:
                         count.stale_items.append(str(bundle.episode_id))
                 out.append(count)
                 continue
-            if manifest.supports_incremental and not opts.force and episode_bundles is not None:
-                incremental = self._incremental_delta_for(enricher, episode_bundles)
+            aggregate = aggregate_inputs(episode_bundles)
+            public = aggregate or []
+            if manifest.supports_incremental and not opts.force and aggregate is not None:
+                incremental = self._incremental_delta_for(enricher, aggregate)
                 if incremental is None:
                     out.append(
                         StaleCount(
                             manifest.id,
                             manifest.scope.value,
-                            len(bundles),
-                            len(bundles),
-                            {"full_pass": len(bundles)} if bundles else {},
+                            len(public),
+                            len(public),
+                            {"full_pass": len(public)} if public else {},
                         )
                     )
                     continue
@@ -688,7 +691,7 @@ class EnrichmentExecutor:
                     )
                 )
                 continue
-            out.append(StaleCount(manifest.id, manifest.scope.value, None, len(bundles)))
+            out.append(StaleCount(manifest.id, manifest.scope.value, None, len(public)))
         return out
 
     # ------------------------------------------------------------------ skip path

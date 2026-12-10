@@ -614,11 +614,13 @@ def seed_enrichment_inputs(
 
 def _seed_cursors(conn: Connection, seeded: InputsSeeded, *, replace: bool) -> None:
     """Write the delta cursor of each :data:`CURSOR_SEEDED` enricher with a published build and
-    no cursor (or any, with ``replace``): the fingerprints the executor computes over the served
-    episodes, at the build's enricher version, as if its run had consumed them."""
+    no cursor (or any, with ``replace``): the fingerprints the executor computes over the public
+    served episodes (``aggregate_inputs``, RFC-138 §4), at the build's enricher version, as if
+    its run had consumed them."""
     from podcast_scraper.corpus_delta import fingerprint_bundles, FINGERPRINT_SCHEMA_VERSION
     from podcast_scraper.db.schema import corpus_meta, enrichment_builds
     from podcast_scraper.enrichment.executor import EnrichmentExecutor
+    from podcast_scraper.enrichment.protocol import aggregate_inputs
     from podcast_scraper.enrichment.rows_inputs import bundles_from_rows
 
     b = enrichment_builds.c
@@ -636,7 +638,8 @@ def _seed_cursors(conn: Connection, seeded: InputsSeeded, *, replace: bool) -> N
         if stored is not None and not replace:
             continue
         if fingerprints is None:
-            fingerprints = fingerprint_bundles(bundles_from_rows(Path("."), conn), conn)
+            public = aggregate_inputs(bundles_from_rows(Path("."), conn)) or []
+            fingerprints = fingerprint_bundles(public, conn)
         cursor = {
             "schema": EnrichmentExecutor._CURSOR_SCHEMA_VERSION,
             "fp_schema": FINGERPRINT_SCHEMA_VERSION,

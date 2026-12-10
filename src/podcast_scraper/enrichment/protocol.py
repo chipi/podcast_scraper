@@ -104,6 +104,19 @@ class EpisodeArtifactBundle:
     # Set when the corpus is served from rows (enrichment.rows_inputs): the loaders read the
     # item's documents by it, and the three input paths are None.
     item_id: int | None = None
+    # The item's audience (RFC-138 §4): a ``review`` episode is enriched like any other but feeds
+    # no corpus-wide output. Files mode has no audience, so what it finds is ``public``.
+    audience: str = "public"
+
+
+def aggregate_inputs(
+    bundles: list[EpisodeArtifactBundle] | None,
+) -> list[EpisodeArtifactBundle] | None:
+    """What a corpus-wide output is built from: the ``public`` bundles (RFC-138 §4). A show in
+    review joins the themes, storylines and other aggregates when it is published."""
+    if bundles is None:
+        return None
+    return [b for b in bundles if b.audience == "public"]
 
 
 @dataclass(frozen=True)

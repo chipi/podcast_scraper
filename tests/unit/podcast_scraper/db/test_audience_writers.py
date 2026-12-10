@@ -4,6 +4,7 @@ in review, in review. Updates never write ``audience``, so a re-upsert never fli
 
 from __future__ import annotations
 
+import json
 from typing import Any, Iterator
 
 import pytest
@@ -191,3 +192,72 @@ def test_a_first_news_run_writes_its_source_as_its_entry_says(
     }
     source_id = ensure_source(conn, doc, registry=_registry())
     assert _source_audience(conn, source_id) == "public"
+
+
+_IMPORTED = {"natural_id": "podcast:aud-imported", "content_type": "podcast_episode", "title": "S"}
+
+
+def test_the_importers_new_source_is_review_unless_named(conn: Connection, declared: None) -> None:
+    source_id, _ = _source_id(conn, dict(_IMPORTED))
+    assert _source_audience(conn, source_id) == "review"
+
+
+def test_the_importers_new_source_takes_its_declared_entrys_audience(
+    conn: Connection, declared: None
+) -> None:
+    audience.declare([RssFeedEntry(url=_FEED, audience="public")])
+    source_id, _ = _source_id(
+        conn, {**_IMPORTED, "raw_feed_id": generate_feed_id(_FEED)}, unlisted="review"
+    )
+    assert _source_audience(conn, source_id) == "public"
+
+
+def test_the_importers_unlisted_audience_names_a_source_no_entry_states(
+    conn: Connection, declared: None
+) -> None:
+    source_id, _ = _source_id(conn, dict(_IMPORTED), unlisted="public")
+    assert _source_audience(conn, source_id) == "public"
+
+
+def test_each_bundle_from_rows_carries_its_items_audience(conn: Connection) -> None:
+    from pathlib import Path
+
+    from podcast_scraper.enrichment.rows_inputs import bundles_from_rows
+
+    stems = {}
+    for feed, stated in (("aud-bundle-pub", "public"), ("aud-bundle-rev", "review")):
+        doc = _doc(feed, f"{feed}-e1")
+        source_id = ensure_source(conn, doc)
+        _set_source(conn, source_id, stated)
+        item_id = upsert_item(conn, doc, source_id, metadata_relpath=f"{feed}/e1.metadata.json")
+        stems[item_id] = stated
+    got = {b.item_id: b.audience for b in bundles_from_rows(Path("."), conn) if b.item_id in stems}
+    assert got == stems
+
+
+def test_a_seeded_entity_cursor_covers_the_public_episodes_only(conn: Connection) -> None:
+    """The cursor the executor compares the entity enrichers' public inputs with (RFC-138 §4):
+    seeded over every served episode, a review one would read as removed on the next run."""
+    from podcast_scraper.db import enrichment_rows
+
+    episodes = {}
+    for feed, stated in (("aud-cursor-pub", "public"), ("aud-cursor-rev", "review")):
+        doc = _doc(feed, f"{feed}-e1")
+        source_id = ensure_source(conn, doc)
+        _set_source(conn, source_id, stated)
+        upsert_item(conn, doc, source_id, metadata_relpath=f"{feed}/e1.metadata.json")
+        episodes[f"{feed}-e1"] = stated
+    conn.execute(
+        text(
+            "INSERT INTO corpus.enrichment_builds (enricher_id, enricher_version, state)"
+            " VALUES ('person_web', '1.0.0', 'published')"
+        )
+    )
+    enrichment_rows._seed_cursors(
+        conn, enrichment_rows.InputsSeeded(written={}, overwritten={}), replace=True
+    )
+    cursor = conn.execute(
+        text("SELECT value FROM corpus.corpus_meta WHERE key = 'enrichment_cursor:person_web'")
+    ).scalar_one()
+    seeded = json.loads(cursor) if isinstance(cursor, str) else cursor
+    assert {e for e in seeded["fingerprints"] if e in episodes} == {"aud-cursor-pub-e1"}
