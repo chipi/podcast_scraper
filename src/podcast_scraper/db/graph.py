@@ -280,12 +280,12 @@ def first_speaker(i: Any) -> Any:
     for a named quote has a person here. ``derive_attribution`` stores it; every speaker filter
     (``intents._spoken_by``, ``_spoken_by_any``) reads it, and ``topic_speakers`` and
     ``person_rankings`` read it and leave out a ``placeholder`` person besides, as they did."""
-    s, named, k, froms = _named_quotes(lambda s: s.c.insight_id == i.c.insight_id)
+    s, named, k, tables = _named_quotes(lambda s: s.c.insight_id == i.c.insight_id)
     return (
         named.add_columns(k.c.entity_id)
         .order_by(s.c.ord, s.c.evidence_id)
         .limit(1)
-        .correlate_except(*froms)
+        .correlate_except(*tables)
         .scalar_subquery()
     )
 
@@ -296,7 +296,7 @@ def first_speakers() -> Any:
     pass over them instead of a lookup per insight. A whole-corpus read takes this form: the
     correlated one read 4.3 M buffers a call on prod for ``check-corpus``'s attribution check
     (4.3 s against corpus_ro's 5 s timeout, batch 3 item 22)."""
-    s, named, k, _froms = _named_quotes()
+    s, named, k, _tables = _named_quotes()
     return (
         named.add_columns(s.c.insight_id, k.c.entity_id.label("person_id"))
         .ext(distinct_on(s.c.insight_id))
