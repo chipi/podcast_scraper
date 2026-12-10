@@ -1,6 +1,6 @@
 # Every entity, every source (batch 3 item 3)
 
-- **Status**: plan for review (database, public, ingestion, Player); the operator's decisions in §6
+- **Status**: plan, reviewed by database (merged #2772); the operator's decisions in §6 (2026-12-10)
 - **Owner**: Player session; Common's parts with ingestion
 - **Date**: 2026-12-10
 - **Folds in**: #157 (identity matching across news, batch 3 item 1's identity part); designed
@@ -37,7 +37,7 @@ Read from source, not from prod data. "Deliberate" means a comment gives the rea
 | Pages | public `relational_view.py` person / topic / org cards; Player `routes/app_relational.py` | the page (404); related people and topics; OG cards | no; item 11 fixes person and topic |
 | Organisation page | Player web | no page exists (decision 2026-11-12, reversed 2026-12-10) | yes, reversed |
 | Enrichment | Common `person_web.py:940`, `org_web.py:206`; inputs `executor.py:469-490` `all_bundles=episode_bundles` | bio, photo, logo, description; worse, `person_web._drop_departed` drops a bio once the person survives only in news | no |
-| Other corpus enrichers | Common `topic_similarity`, `topic_consensus`, `guest_coappearance`; public `topic_cooccurrence_corpus` | similarity, consensus, co-appearance | no (co-appearance: see §6) |
+| Other corpus enrichers | Common `topic_similarity`, `topic_consensus`, `guest_coappearance`; public `topic_cooccurrence_corpus` | similarity, consensus, co-appearance | no (co-appearance: §6 item 5) |
 | Identity | Common `identity/db/ledger_inputs.py:147` `ledger_items(content_types=PODCAST_ONLY)`, `entity_clusters.py`, `guards.py` | spelling variants never joined; no news evidence for guards | no; contradicts RFC-134 §8 / ADR-180 |
 | Resolver | Common `stages/identity/resolver.py` | files path podcast-only, rows path counts news: two answers | no, an inconsistency |
 | Search and lookup | public `resolve_entity`, `search_interests`, Player `/entities/search` | a news-only entity cannot be found or followed | no |
@@ -74,7 +74,7 @@ title prefixes, frequent in news, are a W4 case.
 
 **Byline authors.** An article's author is a person with the role `author`. Item 11 counts an
 article on a person's page only when it names them other than as author; trends exclude persons
-from news for the same reason. Whether authors are entities with pages and bios is §6 Q2.
+from news for the same reason. Authors get no page or bio for now (§6 item 2).
 
 ## 5. Workstreams, order and size
 
@@ -83,24 +83,27 @@ Sizes are my estimates in working sessions (one session about half a day), not m
 | # | Repo | Work | Depends on | Size |
 | --- | --- | --- | --- | --- |
 | W1 | public | Entity index over `ENTITY_SOURCES` (per entity: episodes and articles); org card `news` (item 11's pattern); `resolve_entity`, `search_interests`, entities search see news-only entities; scoped graph KG over both; OG cards | item 11 merged | 3 |
-| W2 | Player | Organisation page (the person/topic page shell, the existing org card and logo route); organisation chips in the episode's and the article's Who & what (reverts item 15); follow organisations if §6 Q1 says so; search results | W1 | 3 |
+| W2 | Player | Organisation page (the person/topic page shell, the existing org card and logo route); organisation chips in the episode's and the article's Who & what (reverts item 15); follow organisations (§6 item 1); search results | W1 | 3 |
 | W3 | Common (with ingestion) | `person_web` / `org_web` read entities from both sources; `_drop_departed` keeps an entity present in either; `topic_similarity` / `topic_consensus` include news topics | W1's source set | 2 |
-| W4 | Common (with ingestion) | Identity: `ledger_items` and the guards' evidence read news items (ADR-180 decision 1); the resolver's files and rows paths agree; merge counting per §6 Q4; honorific and title prefixes ("Mayor …"); a candidate rule better than surname plus initial, and an eval set before any merge | — | 3 |
+| W4 | Common (with ingestion) | Identity: `ledger_items` and the guards' evidence read news items (ADR-180 decision 1); the resolver's files and rows paths agree; news as merge evidence (§6 item 4); honorific and title prefixes ("Mayor …"); a candidate rule better than surname plus initial, and an eval set before any merge | — | 3 |
 | W5 | all | RFC-138 alignment: review shows stay out of every reader W1-W4 widen (designed with RFC-138) | RFC-138 review | 1 |
 
 Order: W1, then W2 and W3 side by side, W4 last (it changes canonical ids, which every cache and
 page reads). Total about 12 sessions, plus review and CI on a shared runner.
 
-## 6. Decisions for the operator
+## 6. The operator's decisions (2026-12-10)
 
-1. Organisations followable like people and topics?
-2. Byline authors: entities with pages and bios (they are people), or left out as today?
-3. Persons from news in trends: today excluded because of bylines; with authors excluded by role
-   (as item 11 does), named people could count.
-4. Identity merge counting: count news items toward a merge's evidence, or keep podcast-only.
-5. Co-appearance (guests together): stays episodes-only (it is about who was in the room)?
-6. **Backfill web fetches** (§7): new Wikidata lookups for news-only people and organisations on
-   prod. Under the prod rule this is the operator's call, separately from the code.
+1. **Organisations are followable**, like people and topics: W2 builds the organisation page
+   with Follow, and the `reference_integrity` re-key (§7) covers organisation ids.
+2. **Byline authors are left out** for now: no page and no bio for a person named only as an
+   author.
+3. **People named in news count in trends**, authors still excluded by role (as item 11 does):
+   `temporal_velocity` counts them (W3).
+4. **News items count as evidence in identity merges**; merges stay reviewed, with a dry run and
+   undo (W4).
+5. **Co-appearance stays episodes-only.**
+6. **No special Wikidata run**: the daily runs catch the news-only people and organisations up
+   under the existing cap (§7, option a).
 
 ## 7. After rollout: what has to run on prod
 
@@ -108,7 +111,7 @@ page reads). Total about 12 sessions, plus review and CI on a shared runner.
   rebuild on their next token change.
 - **Enrichment (W3)**: the daily enrichment picks news-only entities up incrementally; `org_web`
   looks up at most 200 new organisations a run, so a backlog of N takes N/200 days. Each lookup is a
-  Wikidata web fetch, which is §6 Q6: (a) let the daily runs catch up, (b) one bounded run with the
+  Wikidata web fetch; the operator chose (a), §6 item 6: (a) let the daily runs catch up, (b) one bounded run with the
   operator's go, (c) no lookups for news-only entities. No model and no DGX either way.
 - **Identity (W4)**: a new identity build including news items, then the canonical ids it changes
   propagate to rows, projections and caches. That is a corpus change under RFC-135: dry run,
@@ -116,7 +119,7 @@ page reads). Total about 12 sessions, plus review and CI on a shared runner.
 - **A listener's follows and saves after a merge (W4)**: a follow, favourite, note or board item
   keyed by an entity that merges into another is re-keyed to the canonical by Player's
   `reference_integrity` pass (it re-keys "a topic or person spelling the corpus maps to its
-  canonical", silently, with receipts and `rekey_references.py --undo`; persons and topics today, organisations to add if §6 Q1 makes them followable); a listener who followed
+  canonical", silently, with receipts and `rekey_references.py --undo`; persons and topics today, organisations added (§6 item 1)); a listener who followed
   both ends with one follow. Caches keyed by entity id rebuild on the identity build's token. The
   W4 dry run lists the follows and saves each merge re-keys.
 - **Search index**: no change unless person and organisation rows are added for news (not proposed);
@@ -132,14 +135,14 @@ page reads). Total about 12 sessions, plus review and CI on a shared runner.
   | Organisations | 2,677 | 845 | 8,316 |
   | Topics | 9,201 | 951 | 29,586 |
 
-  - Persons named only as byline authors: 636 (§6 Q2).
+  - Persons named only as byline authors: 636 (§6 item 2).
   - News-only entities whose squashed label equals an episode entity's: persons 32, organisations
     9, topics 8 (e.g. Sergey / Sergei Lavrov, Jamieson / Jameson Greer): the clearest variants.
   - Same surname and first initial: 162 persons, mostly different people (Barry / Bradley
     Williams): a noisy upper bound, not a candidate rule.
   - So W3's backlog: about 2,700 organisations (about 14 days at 200 a run) and 2,500 persons.
 
-  W4 is sized against these; §6 goes to the operator from database as one question set.
+  W4 is sized against these; the operator answered §6 on 2026-12-10.
 
 ## Not covered
 
