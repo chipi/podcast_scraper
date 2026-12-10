@@ -163,11 +163,11 @@ surface covers them too: §8 item 5.
 3. **A non-English category is mapped to an Apple category**, falling back to the translated text
    when it maps to none.
 4. **The title's final full stop matches the source** (§3).
-5. **News**: the path to translate news is built too (the news ingest translates an article's title
-   and summary through the same path, one call per text, the original kept beside, as for
-   episodes), but no non-English news source is added for now (the operator, 2026-12-10). The news
-   source gets its `language` from its articles. Open: the 4 non-English articles already on prod
-   (§7a), shown as they are, hidden, or translated once the path exists.
+5. **News**: a path to translate news (the news ingest translating an article's title and summary
+   through the same path, the original kept beside) is wanted, but built and tested in a later
+   batch, after podcasts work; no non-English news source is added for now (the operator,
+   2026-12-10). Open until then: the 4 non-English articles already on prod (§7a), and news
+   sources' `language`.
 
 ## 8a. Files mode
 
@@ -185,7 +185,7 @@ way it is served.
    with the committed corpus's Spanish and Italian shows (p10-p14 carry `title_en`).
 3. Public: the API `*_original` fields and the search rows.
 4. Public (with ingestion): the stage's new texts, the description units, the feed-level `show.translation.json`, and metadata translation independent of the transcript.
-5. News: the translation path for a news title and summary (§8 item 5).
+5. News: a later batch, after podcasts work (§8 item 5).
 6. Item 10's display check (§6) on the new code.
 7. Studio: the original beside the English (§8 item 2).
 
