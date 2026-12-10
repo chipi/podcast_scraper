@@ -539,7 +539,9 @@ def _enrich_lift_and_slice(
             )
         )
 
-    def finish(hits: List[SearchResult], quotes: bool = True) -> List[Dict[str, Any]]:
+    def finish(
+        hits: List[SearchResult], quotes: bool = True, lift: bool = True
+    ) -> List[Dict[str, Any]]:
         if quotes and rows_gi is not None:
             # An insight hit's supporting quotes read its episode's GI: the batch's together.
             rows_gi.prefetch(insight_episodes(h.metadata for h in hits))
@@ -559,7 +561,8 @@ def _enrich_lift_and_slice(
             _fill_from_catalog(enriched, output_dir)
         # Before the lift, so a lifted hit is lifted from the text it serves.
         enriched = _hydrate_quote_hits(_hydrate_transcript_hits(enriched))
-        _lift_transcript_hits(enriched, visible)
+        if lift:
+            _lift_transcript_hits(enriched, visible)
         # Canonical insights are rows: served from files no insight has one.
         enriched = _group_by_canonical(
             enriched, canonicals_seen, None if from_rows else _no_canonicals
@@ -576,7 +579,13 @@ def _enrich_lift_and_slice(
         # the whole candidate list. Served from rows, its insight hits' supporting quotes are
         # read for the page only: nothing before the cut reads them, and building every insight
         # hit's episode GI for them was the cost #2764 removed from judging the hits.
-        whole = finish(filtered, quotes=rows_gi is None)[:top_k]
+        whole = finish(filtered, quotes=rows_gi is None, lift=False)[:top_k]
+        # The lift's visibility check builds each lifted hit's episode GI, and nothing before the
+        # cut reads ``lifted``: lift the page, not the 47-67 hits behind it (#2759's review).
+        _lift_transcript_hits(whole, visible)
+        _group_by_canonical(
+            [r for r in whole if "lifted" in r], set(), None if from_rows else _no_canonicals
+        )
         if rows_gi is not None:
             rows_gi.prefetch(insight_episodes(r["metadata"] for r in whole))
             for row in whole:
