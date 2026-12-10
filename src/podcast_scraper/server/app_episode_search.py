@@ -304,18 +304,24 @@ def _rows_timeline(row: CatalogEpisodeRow) -> _RowsTimeline:
     """The timeline a listener reads: the variant ``intents.served_variant`` names for
     ``READING`` (the English render of a translated item, else its ``raw`` body, else only the
     ad-free one), and the ad-free entries."""
-    from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-    from podcast_scraper.db.transcript_segments import raw_segments
 
     assert row.item_id is not None
     with read_connection(corpus_ro_engine()) as conn:
-        adfree = raw_segments(conn, row.item_id, "adfree")
-        variant = intents.served_variant(conn, row.item_id, intents.READING)
-        if variant is not None and variant != "adfree":
-            entries = raw_segments(conn, row.item_id, variant)
-            if entries is not None:
-                return _RowsTimeline(entries, False, adfree)
+        return _rows_timeline_on(conn, row.item_id)
+
+
+def _rows_timeline_on(conn: Any, item_id: int) -> _RowsTimeline:
+    """:func:`_rows_timeline` of the item ``item_id`` on ``conn``."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.transcript_segments import raw_segments
+
+    adfree = raw_segments(conn, item_id, "adfree")
+    variant = intents.served_variant(conn, item_id, intents.READING)
+    if variant is not None and variant != "adfree":
+        entries = raw_segments(conn, item_id, variant)
+        if entries is not None:
+            return _RowsTimeline(entries, False, adfree)
     return _RowsTimeline(adfree, True, adfree)
 
 
@@ -457,6 +463,15 @@ def ad_spans_from_segments(
     return _merge_spans(spans)
 
 
+def item_ad_spans(conn: Any, item_id: int) -> List[Tuple[int, int]]:
+    """:func:`episode_ad_spans` from rows for the item ``item_id`` on ``conn``, uncached: what
+    audio sync's reference build reads (``reference.build``) with no catalog row to hand."""
+    read = _rows_timeline_on(conn, item_id)
+    if read.entries is None or read.adfree_only:
+        return []
+    return ad_spans_from_segments(read.entries, read.adfree)
+
+
 def episode_ad_spans(root: Path, row: CatalogEpisodeRow) -> List[Tuple[int, int]]:
     """:func:`ad_spans_from_segments` for an episode's raw canonical segments, cached until the
     file changes. ``[]`` when the episode has no raw segments (an ad-free file alone has no ads to
@@ -464,12 +479,12 @@ def episode_ad_spans(root: Path, row: CatalogEpisodeRow) -> List[Tuple[int, int]
     from podcast_scraper import perf_cache
 
     if _from_rows(row):
+        from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
         def from_rows() -> List[Tuple[int, int]]:
-            read = _rows_timeline(row)
-            if read.entries is None or read.adfree_only:
-                return []
-            return ad_spans_from_segments(read.entries, read.adfree)
+            assert row.item_id is not None
+            with read_connection(corpus_ro_engine()) as conn:
+                return item_ad_spans(conn, row.item_id)
 
         rows_spans: List[Tuple[int, int]] = _rows_cached(
             root, "app_episode_ad_spans", row, from_rows
