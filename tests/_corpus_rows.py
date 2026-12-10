@@ -26,6 +26,7 @@ conftest with its own, can register and use them too.
 
 from __future__ import annotations
 
+import fnmatch
 import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -74,18 +75,32 @@ _RUNTIME_OUTPUTS = (
     ".app/",
     ".viewer/jobs.jsonl",
     ".viewer/jobs.jsonl.lock",
+    # The index build's writer lock (9b417d98b). Missing here, it re-imported the corpus under
+    # Player's re-anchor test on 2026-12-11, whose batch read then found none of the old ids.
+    "search/.index-write.lock",
+    "search/query_log.jsonl",
+    "upgrade_ledger.json.lock",
+)
+#: The same, by pattern: a listener's play log, and the two enrichment files the importer skips
+#: (``corpus_enrichments._corpus_files``). Any other ``enrichments/`` file is an import input.
+_RUNTIME_PATTERNS = (
+    "users/*/listen.jsonl",
+    "enrichments/*.delta_cursor.json",
+    "enrichments/*.vectors_cache.json",
 )
 
 
 def _stamp(root: Path) -> int:
-    """Every file under ``root`` but :data:`_RUNTIME_OUTPUTS`, by path, size and mtime: the
-    importer reads more than metadata (transcripts, GI and KG, artwork, ``search/``'s themes), and
-    a delete or a same-mtime edit moves no newest mtime."""
+    """Every file under ``root`` but :data:`_RUNTIME_OUTPUTS` and :data:`_RUNTIME_PATTERNS`, by
+    path, size and mtime: the importer reads more than metadata (transcripts, GI and KG, artwork,
+    ``search/``'s themes), and a delete or a same-mtime edit moves no newest mtime."""
     files = []
     for path in sorted(root.rglob("*")):
         if path.is_file():
             rel = path.relative_to(root).as_posix()
-            if rel.startswith(_RUNTIME_OUTPUTS):
+            if rel.startswith(_RUNTIME_OUTPUTS) or any(
+                fnmatch.fnmatchcase(rel, p) for p in _RUNTIME_PATTERNS
+            ):
                 continue
             stat = path.stat()
             files.append((rel, stat.st_size, stat.st_mtime_ns))

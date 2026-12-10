@@ -22,6 +22,8 @@ def _corpus(root: Path) -> Path:
     (root / "search" / "topic_clusters.json").write_text("{}", encoding="utf-8")
     (root / ".viewer").mkdir()
     (root / ".viewer" / "enrichment_health.json").write_text("{}", encoding="utf-8")
+    (root / "enrichments").mkdir()
+    (root / "enrichments" / "person_web_cache.json").write_text("{}", encoding="utf-8")
     return root
 
 
@@ -35,6 +37,14 @@ def _corpus(root: Path) -> Path:
         ".app/users/u.json",
         ".viewer/jobs.jsonl",
         ".viewer/jobs.jsonl.lock",
+        # The index build's writer lock (9b417d98b): on 2026-12-11 it moved the stamp under
+        # Player's re-anchor test, whose batch read then found none of the old item ids.
+        "search/.index-write.lock",
+        "search/query_log.jsonl",
+        "users/u1/listen.jsonl",
+        "upgrade_ledger.json.lock",
+        "enrichments/topic_theme_clusters.delta_cursor.json",
+        "enrichments/news_connection.vectors_cache.json",
     ],
 )
 def test_a_runtime_output_written_into_the_corpus_does_not_move_the_stamp(
@@ -53,6 +63,9 @@ def test_a_runtime_output_written_into_the_corpus_does_not_move_the_stamp(
         "feeds/f/e.metadata.json",
         "search/topic_clusters.json",
         ".viewer/enrichment_health.json",
+        # An enricher's output the importer reads (``corpus_enrichments``): only its delta cursor
+        # and vectors cache are skipped, not every file named like a cache.
+        "enrichments/person_web_cache.json",
     ],
 )
 def test_an_edit_to_what_the_import_reads_moves_the_stamp(tmp_path: Path, edited: str) -> None:
