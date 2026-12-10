@@ -1,7 +1,7 @@
 ---
 id: 0067_summary_from_stored_text
 class: full           # content_items is not a content table, so the gate may measure it light
-status: open
+status: withdrawn
 issue: none (the operator opens issues; batch 3 item 9, Workbench walk finding 3, 2026-12-10)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0067_summary_from_stored_text.py
@@ -14,6 +14,26 @@ Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. The
 decision, 2026-12-10 (relayed by the database session): the Moscow's Shadows summary row is fixed
 from its stored text through the method, as a deterministic migration on rows. Running it on prod
 is a separate go, after batch 3 deploys.
+
+## Withdrawn
+
+Withdrawn 2026-12-10. Decision: "0067 is withdrawn for prod as planned, and a new defect replaces
+it" (the database session, 2026-12-10, on the operator's plan relayed earlier that day: "If it is
+well-formed: 0067 isn't needed on prod ... mark the change `withdrawn` with this evidence"). Prod's
+row turned out not well-formed either, but in another way, and 0067 does not fix it.
+
+Evidence it never ran: 0067 was registered only on `batch-3/public` (749fb48e4), which has not
+deployed; the prod reads in section 2 show item 886 without 0067's write (8 bullets and a title
+are present, where 0067 writes 6 bullets and drops the title). Its only applies were on local
+copies of the walk clone (`m0067_gate`, `m0067_gate2`, both dropped 2026-12-10).
+
+Unregistered from `upgrade/registry.py`; the migration module, its test, its fixture and its
+shipped outcome are removed with it. This record and its gate report stay as the history. The
+cause fix it went with stays: a70d26377 (an object that opens with `"title"` but lost its bullets
+key fails instead of storing raw JSON).
+
+The defect on prod's row (cut lead bullets) is batch 3 item 9 finding 3, revised: a new record
+once its cause and size are known.
 
 ## 1. Intake
 
@@ -57,8 +77,25 @@ one the 2026-12-10 Workbench walk served; scratchpad `moscow_summary.py`, `summa
 | item 4734: bullets / their content | 1 / the whole raw object |
 | item 4734: rows in the walk search index | 0 (the index was built 2026-11-29, before the item; see section 4, Search index) |
 
-MISSED: a baseline on a fresh prod snapshot. None is taken here; prod's own read-only plan at step
-10 is the prod baseline (the method's step 10). Counts only once the operator accepts it.
+Prod baseline, 2026-12-10 (two read-only reads by the prod session as `corpus_ro`, each in
+`BEGIN READ ONLY ... ROLLBACK`, on the operator's go in that session; scratchpad
+`m0067_prod_read.sql`, `m0067_prod_read2.sql`). Prod's row is not the clone's row:
+
+| number | walk clone (item 4734) | prod (item 886) |
+| --- | --- | --- |
+| `ingested_at` / `updated_at` | 2026-12-07 16:03:57 / 2026-12-08 01:06:41 | 2026-12-07 02:33:03+00 / 2026-12-08 15:13:26+00 |
+| bullets | 1, the raw JSON object (sha256 `234d2d59…77e3`) | 8, no JSON (`looks_like_json` f on all 8) |
+| first bullet equals the frozen sha | t | f |
+| title | none | complete (121 characters) |
+| `summary_text`, `summary_short` | 1,562 characters each, starting `{` | 41 characters each, equal, starting `A` |
+| bullet lengths | not read (the one bullet is the raw object) | 12, 28, 3, 274, 219, 271, 232, 265 |
+
+Prod's bullets 0-2 are fragments with no closing punctuation ("A fabricated", "The rapid spread of
+the fake", "The"); bullets 3-7 are whole sentences. The two summaries differ in wording
+throughout, so they are two summarisations of the episode, not one row at two times. I have not
+established why the clone and prod hold different summaries, nor which was written first (the
+clone's timestamps were read without a zone). 0067 on prod would refuse with
+`text_differs`.
 
 ## 3. Diagnosis by loss
 
@@ -174,6 +211,30 @@ Predicted against revision 0's measurement (step 7):
   imports `.registry`). So it **changes** from `79bc71d4…45ee6`, and `code.sha` moves, with
   `dirty: false`.
 
+### Revision 2: withdrawn and unregistered
+
+Dated: 2026-12-10T21:47
+
+The change is withdrawn (section Withdrawn). The edit: `registry.py` loses the import and the
+registration of `SummaryFromStoredTextMigration` and its comment, and `RETIRED_NUMBERS` gains
+`"0067"` (the record and its gate report keep the id). Removed with it: the module, its test
+file, its fixture `tests/fixtures/upgrade/m0067_stored_summary.txt` and its outcome
+`upgrade/outcomes/0067_summary_from_stored_text.json`. a70d26377's parser fix stays.
+
+| number | before | after |
+| --- | --- | --- |
+| registered migrations of this package with id 0067 | 1 | 0 |
+| `get_migrations()` ids other than 0067, and their order | unchanged | unchanged |
+| `sorted(RETIRED_NUMBERS)` | `['0032']` | `['0032', '0067']` |
+| `validate([stub])`, a stub migration with id `0067_x` | passes | `RegistryError` ending "0067 is retired" |
+| tracked files (`git ls-files`) matching `*m0067*` or `0067_summary*` under `src/` and `tests/` | 4 | 0 |
+| lines under `src/` and `tests/` naming `SummaryFromStoredText` or `m0067` | 13 (the module 1, registry 2, the test 10) | 0 |
+| the record's `status` | `open` (reopened for this edit) | `withdrawn`, set after the edit |
+| `check_landing` over the registered ids, problems naming 0067 | 0 (registered, record open) | 0 (unregistered; a registered withdrawn id would be refused) |
+| rows written by anything in this revision | 0 | 0 |
+
+Not measured again: the gate report stays at 96dbe86dd; a withdrawn record is never landed.
+
 ## 5. Acceptance
 
 2026-12-10, a fresh reviewer agent (sonnet, read-only, minutes 4), sections 1 to 4 and Not covered
@@ -217,6 +278,20 @@ section 4: `code_digest` covers `registry.py`, so it changes. Its spot checks fo
 2. The `registry.py` diff touches comment lines only; `flake8 registry.py` 0 errors; the comment
    reads "0064 and 0066".
 3. `get_migrations()` order unchanged, 0067 last.
+
+### Revision 2 acceptance
+
+Dated: 2026-12-10T21:48
+
+A fresh reviewer agent (sonnet, read only, about 1.5 minutes over two reads). First read: REVISE,
+the table lacked the status, `RETIRED_NUMBERS` and `check_landing` rows, and the `validate` row
+was not checkable as written; all four were added. Second read: ACCEPT, with one caveat: the
+`check_landing` "before" was stated, not measured. Measured before the edit:
+`landing_check.py` gives "0 problem(s)". Its spot checks after the edit:
+
+1. `git ls-files src tests | grep -E 'm0067|0067_summary'` and `git grep 'SummaryFromStoredText\|m0067' -- src tests` print nothing.
+2. `get_migrations()`'s last ids and `sorted(RETIRED_NUMBERS)` is `['0032', '0067']`.
+3. The record reads `status: withdrawn`, and `check_landing` returns no problem.
 
 ## 6. Build
 
