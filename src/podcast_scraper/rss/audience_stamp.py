@@ -35,6 +35,9 @@ class StampRefused(ValueError):
 
 @dataclass
 class Receipt:
+    """One spec's stamp: the entries ``stamped`` and ``kept`` (they stated an audience already),
+    the file's sha256 before and after, and the undo file when the stamp was applied."""
+
     path: str
     audience: str
     stamped: List[str] = field(default_factory=list)
@@ -110,6 +113,9 @@ def _stamp_yaml_text(text: str, entries: List[Any], audience: str) -> str:
 
 
 def stamp_file(path: Path, audience: str, *, dry_run: bool) -> Receipt:
+    """Stamp ``audience`` on every entry of the spec at ``path`` that states none, and keep the
+    previous file as the undo; with ``dry_run``, only the receipt. Raises
+    :class:`StampRefused` and writes nothing when the edit cannot be checked."""
     if audience not in AUDIENCES:
         raise StampRefused(f"audience must be one of {AUDIENCES}, not {audience!r}")
     path = Path(path)
@@ -153,6 +159,7 @@ def stamp_file(path: Path, audience: str, *, dry_run: bool) -> Receipt:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    """The command line: one receipt per spec; exit 1 when any spec was refused."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--audience", required=True, choices=AUDIENCES)
     ap.add_argument("--apply", action="store_true", help="write; without it, a dry run")

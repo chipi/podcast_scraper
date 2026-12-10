@@ -63,6 +63,9 @@ def of_source(source_id: int) -> Any:
 
 @dataclass(frozen=True)
 class Change:
+    """One source whose audience the sync moved (or, in a dry run, would move): the spec entry's
+    ``url``, the source's ``natural_id`` and its audience ``before`` and ``after``."""
+
     url: str
     natural_id: str
     before: str
@@ -73,6 +76,8 @@ class Change:
 
 @dataclass
 class SyncReport:
+    """What one sync did: the sources it moved, and the entries it left as they were."""
+
     changed: List[Change] = field(default_factory=list)
     #: Entries with no ``audience`` (read for now, the operator's amendment to RFC-138 §8 Q8):
     #: their rows keep what is stored.
