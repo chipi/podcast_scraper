@@ -78,11 +78,18 @@ licence.
   `db/corpus_rows.py:220`. For 79 of 80 podcast sources the status is `declared`; Sinica's is
   `no_explicit_licence_found`. For every feed fetched (78 plus BizNews), the stored `<copyright>`
   raw equals today's, with 0 differences. Conflicts and documents_for_review are empty everywhere.
-- **Episode:** the item's `type_attrs['licence']` (`db/corpus_rows.py:397`). Every podcast episode
-  has a record, and all are `no_explicit_licence_found` with two exceptions:
+- **Episode:** the item's `type_attrs['licence']` (`db/corpus_rows.py:397`). All records are
+  `no_explicit_licence_found` with one exception, and one episode has none:
   - one `declared` notice (Philosophy For Our Times, the music credit above);
-  - one In Our Time episode (`urn:bbc:podcast:p0p1980m`), whose record is a JSON **string** holding
-    the channel record. It is double-encoded, a write-path bug; `->>'status'` returns null on it.
+  - one In Our Time episode (`urn:bbc:podcast:p0p1980m`) has **no** episode record. Corrected
+    2026-12-10: this note first called it a double-encoded record. My query read
+    `coalesce(type_attrs->'licence', source_attrs->'licence')`, and for this item the coalesce
+    returned the source's licence, which is the channel record as JSON text by design
+    (`corpus_rows.py:220`). There is no double-encoded record. On the 12-08 snapshot clone it is
+    1 of 3,624 served episodes without a record; the four other episodes of its run (2026-08-30)
+    got theirs from the licence backfill of 2026-10-12, which fills an episode only when its GUID
+    is in that day's RSS (`workflow/backfill.py:165-168`). It is not in today's feed; whether it
+    was on 10-12 is not known.
 - **News sources (20):** no licence record (`licence` null).
 
 ## 4. What we show
@@ -214,7 +221,7 @@ and "We store" agree for every fetched feed; the column is kept so the reader ca
 | C5 | The feed misuses `<podcast:license>` | 3 | A name in the licence tag. We record it as a custom licence and note "without a url", and the label shows the name. |
 | C6 | The 90-character label cut | 3 | The terms (NYT personal use; iHeartMedia's ban on AI training and text mining) are cut mid-sentence before the substance. |
 | E1 | Our parser: show-note credits taken as the episode's licence | 1 episode on prod; 234 items in 8 feeds | Music and photo credits become a licence notice, split at dots (`https://creativecommons.`). |
-| E2 | Write path: double-encoded episode record | 1 episode on prod (In Our Time) | The record is a JSON string, not an object, so its status reads as null. |
+| E2 | (withdrawn) No double-encoded record exists: my query's coalesce read the source's licence for an episode with no record of its own (section 3) | 1 episode (In Our Time) has no episode record | Its line falls back to the show's, with scope "show", which is right. |
 | E3 | Episode sheet ignores `licence_scope` and the identifier filter | every episode of all 80 shows | The sheet shows the show's line without saying it is the show's; IDs show unfiltered. |
 
 ## 7. Proposed fixes (not started; for the operator to choose)
@@ -230,7 +237,7 @@ made at read time (rung 1 of the corpus-fix ladder), with no data migration and 
 | F4: a name in `<podcast:license>` is not a licence | C5 (3) | A value that is neither a known identifier nor a URL is noted as "a name, not a licence" and does not lead the line. |
 | F5: terms text is not cut before its point | C6 (3) | The line names the holder and says "terms in the feed"; the licence page shows the full text, which it already does. |
 | F6: show-note notices only for the episode itself | E1 | Drop credits ("Music:", "Photo", "image:", a "Title by Artist / CC …" credit). Split sentences so URLs and version numbers stay whole. Or stop deriving episode notices from show notes altogether. |
-| F7: the double-encoded record | E2 (1 episode) | Find the writer first. The row is fixable from its stored content (a deterministic rows migration), or at read time by decoding a string record. |
+| F7: (dropped) | E2 | E2 was a misreading; there is nothing to fix. |
 | F8: the episode sheet says whose line it is | E3 | Use `licence_scope` ("This show's copyright: …") and the same filter as the show page, through F2. |
 
 ## 8. What the feeds cannot tell us
@@ -250,7 +257,9 @@ made at read time (rung 1 of the corpus-fix ladder), with no data migration and 
 - **Round Table China:** its feed was not fetched (two IncompleteReads); its row uses prod's stored value.
 - **Old episodes:** prod's episode records were read as status counts per source and the newest
   record per source. The episodes prod does not hold were not compared.
-- **The double-encoded write path (E2):** not traced.
+- **Why In Our Time's `p0p1980m` has no episode record:** not proven. The backfill missing it
+  because its GUID had left the feed is the reading the evidence fits (section 3), not a traced
+  cause.
 - **News sources (20):** not analysed. They carry no licence record by design; their terms are a
   separate question.
 - **Studio:** shows no licence. Whether it should is not decided here.
