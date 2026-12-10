@@ -35,7 +35,8 @@ def corpus(tmp_path: Path, monkeypatch) -> Path:
         "profile: cloud_balanced\nmax_episodes: 4\n", encoding="utf-8"
     )
     (tmp_path / "feeds.spec.yaml").write_text(
-        f"feeds:\n  - {PLAIN}\n  - url: {PINNED}\n    profile: {PIN_PROFILE}\n",
+        f"feeds:\n  - url: {PLAIN}\n    audience: public\n"
+        f"  - url: {PINNED}\n    audience: public\n    profile: {PIN_PROFILE}\n",
         encoding="utf-8",
     )
     return tmp_path

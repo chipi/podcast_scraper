@@ -145,7 +145,10 @@ def _run(tmp_path: Path, *extra: str) -> Path:
 
     corpus = tmp_path / "corpus"
     spec = tmp_path / "feeds.spec.yaml"
-    spec.write_text(f"feeds:\n  - url: {fixtures.FEED_URL}\n    content_type: {NEWS}\n", "utf-8")
+    spec.write_text(
+        f"feeds:\n  - url: {fixtures.FEED_URL}\n    content_type: {NEWS}\n    audience: public\n",
+        "utf-8",
+    )
 
     def podcast(cfg: Any) -> Tuple[int, str]:
         raise AssertionError("the podcast pipeline must not run for a news source")
@@ -300,8 +303,8 @@ def test_an_article_two_feeds_carry_or_one_feed_lists_twice_is_written_once(
     corpus = tmp_path / "corpus"
     spec = tmp_path / "two.feeds.spec.yaml"
     spec.write_text(
-        f"feeds:\n  - url: {fixtures.FEED_URL}\n    content_type: {NEWS}\n"
-        f"  - url: {other_feed}\n    content_type: {NEWS}\n",
+        f"feeds:\n  - url: {fixtures.FEED_URL}\n    content_type: {NEWS}\n    audience: public\n"
+        f"  - url: {other_feed}\n    content_type: {NEWS}\n    audience: public\n",
         "utf-8",
     )
     argv = ["--feeds-spec", str(spec), "--output-dir", str(corpus), "--no-transcript-cache"]
@@ -345,8 +348,8 @@ def test_an_article_a_second_transport_lists_gains_that_transports_id(
     corpus = tmp_path / "corpus"
     spec = tmp_path / "rss-then-hn.feeds.spec.yaml"
     spec.write_text(
-        f"feeds:\n  - url: {fixtures.FEED_URL}\n    content_type: {NEWS}\n"
-        f"  - url: {hn_url}\n    content_type: {NEWS}\n    transport: hn\n",
+        f"feeds:\n  - url: {fixtures.FEED_URL}\n    content_type: {NEWS}\n    audience: public\n"
+        f"  - url: {hn_url}\n    content_type: {NEWS}\n    audience: public\n    transport: hn\n",
         "utf-8",
     )
     argv = ["--feeds-spec", str(spec), "--output-dir", str(corpus), "--no-transcript-cache"]
@@ -612,7 +615,7 @@ def test_a_source_that_may_not_be_mined_gets_no_kg(
     def run(corpus: Path, mineable: bool) -> List[Path]:
         spec = tmp_path / f"spec-{mineable}.yaml"
         spec.write_text(
-            f"feeds:\n  - url: {fixtures.FEED_URL}\n    content_type: {NEWS}\n"
+            f"feeds:\n  - url: {fixtures.FEED_URL}\n    content_type: {NEWS}\n    audience: public\n"
             f"    news: {{mineable: {str(mineable).lower()}}}\n",
             "utf-8",
         )
@@ -662,7 +665,8 @@ def test_translation_is_off_by_default_and_the_switch_hands_the_item_its_languag
         spec = tmp_path / f"spec-{switch}.yaml"
         news = "" if switch is None else f"    news: {{translate: {str(switch).lower()}}}\n"
         spec.write_text(
-            f"feeds:\n  - url: {fixtures.FEED_URL}\n    content_type: {NEWS}\n{news}", "utf-8"
+            f"feeds:\n  - url: {fixtures.FEED_URL}\n    content_type: {NEWS}\n    audience: public\n{news}",
+            "utf-8",
         )
         argv = ["--feeds-spec", str(spec), "--output-dir", str(corpus), "--no-transcript-cache"]
         argv += ["--generate-kg", "--kg-extraction-source", "metadata_only"]

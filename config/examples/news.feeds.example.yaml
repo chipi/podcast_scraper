@@ -14,11 +14,13 @@ feeds:
 
   # An RSS feed: the default transport.
   - url: https://news.example.com/rss.xml
+    audience: public
     content_type: news_article
     news: {serveable: summary, mineable: true, max_items: 20}
 
   # A feed that mixes video and gallery pages and live blogs into its articles.
   - url: https://world.example.org/feed/
+    audience: public
     content_type: news_article
     news:
       serveable: summary
@@ -30,11 +32,13 @@ feeds:
 
   # A paywalled source: the page gives a teaser only, so only metadata is served.
   - url: https://paywalled.example.net/rss
+    audience: public
     content_type: news_article
     news: {serveable: metadata, mineable: true, max_items: 10, text_status: teaser}
 
   # A personal weblog: its publisher is its author.
   - url: https://blog.example.com/atom.xml
+    audience: public
     content_type: news_article
     news: {serveable: summary, mineable: true, max_items: 10, personal: true}
 

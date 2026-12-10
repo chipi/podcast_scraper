@@ -50,7 +50,8 @@ _URL = "https://example.com/fixture-source"
 def _run_cli(base: Path, corpus: Path) -> None:
     spec = base / "feeds.spec.yaml"
     spec.write_text(
-        f"feeds:\n  - url: {_URL}\n    content_type: test_text_item\n", encoding="utf-8"
+        f"feeds:\n  - url: {_URL}\n    content_type: test_text_item\n    audience: public\n",
+        encoding="utf-8",
     )
 
     def podcast_run(cfg: Any) -> Any:

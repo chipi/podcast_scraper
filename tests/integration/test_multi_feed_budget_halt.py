@@ -30,7 +30,9 @@ pytestmark = [pytest.mark.integration]
 def _feeds_file(tmp_path: Path, n: int) -> Path:
     """A feeds spec, the real shape the prod reprocess workflow passes as --feeds-spec."""
     p = tmp_path / "feeds.spec.yaml"
-    body = "feeds:\n" + "".join(f"  - url: https://example.com/feed{i}.xml\n" for i in range(n))
+    body = "feeds:\n" + "".join(
+        f"  - url: https://example.com/feed{i}.xml\n    audience: public\n" for i in range(n)
+    )
     p.write_text(body, encoding="utf-8")
     return p
 

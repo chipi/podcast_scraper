@@ -19,6 +19,7 @@ from podcast_scraper.rss.feeds_spec import (
     FEEDS_SPEC_DEFAULT_BASENAME,
     FeedsSpecDocument,
     load_feeds_spec_file,
+    require_audience,
 )
 from podcast_scraper.server.atomic_write import atomic_write_text
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
@@ -138,8 +139,8 @@ def put_feeds(
         raise HTTPException(status_code=400, detail="Too many feed entries (max 5000).")
     cleaned = _dedupe_feeds_put(list(body.feeds))
     try:
-        doc = FeedsSpecDocument.model_validate({"feeds": cleaned})
-    except ValidationError as exc:
+        doc = require_audience(FeedsSpecDocument.model_validate({"feeds": cleaned}))
+    except (ValidationError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     fp = _feeds_path(root_sd)
     fp_ver = normpath_if_under_root(os.path.normpath(str(fp.resolve())), root_s)

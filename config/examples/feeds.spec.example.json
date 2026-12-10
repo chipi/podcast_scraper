@@ -9,7 +9,8 @@
       "url": "https://example.com/podcast-feed-a.xml",
       "host_request_interval_ms": 200,
       "host_max_concurrent": 4,
-      "rss_conditional_get": true
+      "rss_conditional_get": true,
+      "audience": "public"
     },
     {
       "url": "https://example.com/podcast-feed-b.xml",
@@ -19,19 +20,26 @@
       "rss_backoff_factor": 2.0,
       "episode_retry_max": 1,
       "episode_retry_delay_sec": 10.0,
-      "timeout": 120
+      "timeout": 120,
+      "audience": "public"
     },
     {
       "url": "https://example.com/network-show.xml",
-      "known_hosts": ["Alexi Horowitz-Ghazi", "Katie Martin"]
+      "known_hosts": [
+        "Alexi Horowitz-Ghazi",
+        "Katie Martin"
+      ],
+      "audience": "public"
     },
     {
       "url": "https://example.com/news-desk.xml",
-      "show_centric": true
+      "show_centric": true,
+      "audience": "public"
     },
     {
       "url": "https://example.com/spanish-show.xml",
-      "use_publisher_transcripts": false
+      "use_publisher_transcripts": false,
+      "audience": "public"
     }
   ]
 }

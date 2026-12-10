@@ -87,9 +87,21 @@ Every writer of the two tables, on `batch-3/public` at b3a768d2:
   is reached through `raw_feed_id`, the `sha256` of its URL. So the stamp makes every existing news
   source `public` and the sync reaches news as it reaches shows; no special case is needed. (An
   earlier draft of this record said news sources were in no spec and proposed writing them
-  `public`; that was wrong, withdrawn.) **Open for the operator** (asked through database,
-  2026-12-10): whether the editors write `review` or `public` for a new news feed. Either works
-  with this change; `review` hides its articles until it is published.
+  `public`; that was wrong, withdrawn.) **The operator, 2026-12-10** (through database): news
+  sources land in review too, as shows do; a new news feed entry gets `review` and becomes public
+  only when the operator publishes it. Nothing in this change differs for news.
+- **The review surface lists news sources too**: Workbench's feed list (`StatusBar.vue`,
+  `feedsCrudList`) shows every spec entry with no type filter, and its editor already labels a
+  `news_article` entry "News" (`FeedOverrideEditor.vue:56`); the Audience field and Publish
+  action (RFC-138 §6) go on the same entry, so news needs no work beyond the show case. Studio
+  has a copy of the same editor (`apps/studio` `web/src/components/shell/FeedOverrideEditor.vue`,
+  from the ADR-158 split); RFC-138 §6's "Studio has no feed editor today" is out of date.
+- **Adding a feed in Workbench needs `audience` from this change on**: `PUT /api/feeds` requires
+  it (`require_audience`), so an entry without `audience` is refused (400), and a bare URL
+  (which the editor writes for a URL-only feed) has none. Workbench and Studio must write
+  `audience: review` on a new entry in the same batch (RFC-138 §7 step 4); until they do, adding a
+  feed from the UI fails. Player's stack test that adds a feed through the Feeds dialog
+  (`stack-jobs-flow.spec.ts`, `MOCK_FEED_EXTRA`) covers it.
 
 ### The derived surfaces that must agree after the migration
 
@@ -113,6 +125,49 @@ Dry run, receipts and undo (RFC-138 §7):
 3. Sync: dry run reports rows that would change; on prod after the stamp it must be 0.
 
 Prod writes go through the database session's review and the operator's go.
+
+### An absent audience on read: the operator's amendment to RFC-138 §8 Q8
+
+**The operator, 2026-12-10 (through database): "Allow, for now".** A spec entry without
+`audience` is read, not refused: its source keeps the row's stored audience, or `review` when it
+has no row yet; never `public`. Every write requires it: `PUT /api/feeds` refuses an entry
+without one (400, `routes/feeds.py` through `feeds_spec.require_audience`), and the Workbench and
+Studio editors write it. A later batch makes it required on read too, once prod's spec is stamped.
+
+Why, against a lockstep of stamp and deploy: today's `RssFeedEntry` is `extra="forbid"`, so it
+refuses `audience:`, and a new code that refused an entry without it would need the stamp and
+the deploy in one window with runs held. With the amendment, the deploy works on prod's unstamped
+spec, the stamp is a tidy-up after it, and a rollback before the stamp is code only. What Q8
+guarded against does not return: an existing feed keeps its stored `public`, and the committed
+specs (stack-test seed, fixtures, examples) are stamped in this change, so a fresh stack's sources
+are `public` and stack tests do not pass against empty listener views.
+
+Its two costs:
+
+1. A hand-edited new entry without `audience` lands as `review` silently instead of being
+   refused (fail-closed; the editors write it).
+2. After the stamp, a rollback needs the file restored too, since today's code refuses
+   `audience:`.
+
+Tests: `test_feeds_spec_audience.py` (a spec read without one is accepted; `require_audience`
+refuses a write without one); `test_viewer_feeds_operator_config.py` (`PUT /api/feeds` without
+one is a 400 and writes nothing, checked to fail without the route's guard; `GET /api/feeds` of
+an unstamped spec answers 200).
+
+### Prod's live spec: the stamp, after the deploy
+
+Prod's own spec is on the pipeline volume (`/app/output/feeds.spec.yaml`), not in git; the
+committed specs are stamped in the change itself. On the operator's go, after the deploy:
+
+1. Dry run against a copy of the live spec with the deployed tool
+   (`python -m podcast_scraper.rss.audience_stamp --audience public COPY`): the feed list and both
+   sha256, sent to database and the operator.
+2. Apply: `... --audience public --apply /app/output/feeds.spec.yaml`; the receipt (feeds stamped,
+   sha256 before and after) and the undo file `feeds.spec.yaml.before-audience` beside it.
+3. Check: `GET /api/feeds` answers 200 with every entry `audience: public`.
+
+No hold window: before and after the stamp, the new code reads the spec. Undo: restore
+`feeds.spec.yaml.before-audience`. A code rollback after the stamp restores the file with it.
 
 ## Not covered
 

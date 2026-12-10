@@ -75,8 +75,10 @@ class TestSingleFeedHonoursPerFeedProfile:
         corpus = self._corpus(
             tmp_path,
             "feeds:\n"
-            "  - https://old.example/f.xml\n"
+            "  - url: https://old.example/f.xml\n"
+            "    audience: public\n"
             "  - url: https://new.example/f.xml\n"
+            "    audience: public\n"
             "    profile: cloud_with_dgx_primary\n",
         )
         argv = build_pipeline_argv(
@@ -91,8 +93,10 @@ class TestSingleFeedHonoursPerFeedProfile:
         corpus = self._corpus(
             tmp_path,
             "feeds:\n"
-            "  - https://old.example/f.xml\n"
+            "  - url: https://old.example/f.xml\n"
+            "    audience: public\n"
             "  - url: https://new.example/f.xml\n"
+            "    audience: public\n"
             "    profile: cloud_with_dgx_primary\n",
         )
         argv = build_pipeline_argv(
@@ -121,8 +125,10 @@ class TestRequestLevelProfileOverride:
         )
         (tmp_path / "feeds.spec.yaml").write_text(
             "feeds:\n"
-            "  - https://plain.example/f.xml\n"
+            "  - url: https://plain.example/f.xml\n"
+            "    audience: public\n"
             "  - url: https://pinned.example/f.xml\n"
+            "    audience: public\n"
             "    profile: cloud_with_dgx_primary\n",
             encoding="utf-8",
         )

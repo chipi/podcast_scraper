@@ -125,7 +125,9 @@ def test_a_run_that_raises_exits_1(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 def test_the_subcommand_parses_the_pipelines_own_arguments(tmp_path: Path) -> None:
     spec = tmp_path / "feeds.spec.yaml"
-    spec.write_text("feeds:\n  - url: https://news.example/feed.xml\n", encoding="utf-8")
+    spec.write_text(
+        "feeds:\n  - url: https://news.example/feed.xml\n    audience: public\n", encoding="utf-8"
+    )
     args = cli.parse_args(
         ["news-recheck", "--feeds-spec", str(spec), "--output-dir", str(tmp_path)]
     )

@@ -88,9 +88,11 @@ def _run(corpus: Path, with_text_type: bool) -> None:
             raise AssertionError(f"unexpected HTTP request: {url}")
         return factory()
 
-    lines = ["feeds:"] + [f"  - url: {u}" for u in _FEEDS]
+    lines = ["feeds:"] + [f"  - url: {u}\n    audience: public" for u in _FEEDS]
     if with_text_type:
-        lines.append(f"  - url: {_TEXT_SOURCE}\n    content_type: test_text_item")
+        lines.append(
+            f"  - url: {_TEXT_SOURCE}\n    content_type: test_text_item\n    audience: public"
+        )
     spec = corpus.parent / f"{corpus.name}.feeds.spec.yaml"
     spec.write_text("\n".join(lines) + "\n", encoding="utf-8")
     argv = [

@@ -37,6 +37,7 @@
 feeds:
   # Feed A: polite defaults (#522); inherits global urllib3 retries unless overridden here.
   - url: https://example.com/podcast-feed-a.xml
+    audience: public
     host_request_interval_ms: 200
     host_max_concurrent: 4
     rss_conditional_get: true
@@ -44,6 +45,7 @@ feeds:
 
   # Feed B: explicit urllib3 + episode retry shape (placeholders; tighten for production).
   - url: https://example.com/podcast-feed-b.xml
+    audience: public
     http_retry_total: 8
     http_backoff_factor: 1.0
     rss_retry_total: 10
@@ -56,6 +58,7 @@ feeds:
   # Per-feed known_hosts names the recurring host so it is not left as SPEAKER_NN when a given
   # episode has no "I'm ..." intro. Overrides global known_hosts; omit to inherit the global list.
   - url: https://example.com/network-show.xml
+    audience: public
     known_hosts:
       - Alexi Horowitz-Ghazi
       - Katie Martin
@@ -63,9 +66,11 @@ feeds:
   # Feed D: a news desk where the show is the brand, not the host. show_centric marks an unnamed
   # host (rendered "Host") as the EXPECTED outcome, so it is not flagged as a detection failure.
   - url: https://example.com/news-desk.xml
+    audience: public
     show_centric: true
 
   # Feed E: a non-English show. Its language was measured on our ASR, not on publishers'
   # transcripts, so the feed's own transcript is ignored and the audio is transcribed (D6).
   - url: https://example.com/spanish-show.xml
+    audience: public
     use_publisher_transcripts: false

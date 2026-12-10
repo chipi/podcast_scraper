@@ -38,8 +38,10 @@ def corpus(tmp_path: Path, monkeypatch) -> Path:
     (tmp_path / "feeds.spec.yaml").write_text(
         textwrap.dedent(f"""
             feeds:
-              - {PLAIN}
+              - url: {PLAIN}
+                audience: public
               - url: {PINNED}
+                audience: public
                 profile: cloud_with_dgx_primary
             """).strip(),
         encoding="utf-8",

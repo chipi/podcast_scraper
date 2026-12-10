@@ -44,17 +44,44 @@ def test_feeds_roundtrip(corpus: Path) -> None:
         params={"path": str(corpus)},
         json={
             "feeds": [
-                "  https://a.example/feed  ",
-                "https://b.example/feed",
-                "https://a.example/feed",
+                {"url": "  https://a.example/feed  ", "audience": "public"},
+                {"url": "https://b.example/feed", "audience": "public"},
+                {"url": "https://a.example/feed", "audience": "public"},
             ]
         },
     )
     assert p.status_code == 200
-    assert p.json()["feeds"] == ["https://a.example/feed", "https://b.example/feed"]
+    assert p.json()["feeds"] == [
+        {"url": "https://a.example/feed", "audience": "public"},
+        {"url": "https://b.example/feed", "audience": "public"},
+    ]
 
     g2 = client.get("/api/feeds", params={"path": str(corpus)})
-    assert g2.json()["feeds"] == ["https://a.example/feed", "https://b.example/feed"]
+    assert g2.json()["feeds"] == [
+        {"url": "https://a.example/feed", "audience": "public"},
+        {"url": "https://b.example/feed", "audience": "public"},
+    ]
+
+
+def test_a_feeds_write_without_an_audience_is_refused_and_writes_nothing(corpus: Path) -> None:
+    """RFC-138 §2: the editors state each feed's audience; a bare URL or an entry without one is
+    a 400, and the spec on disk is left as it was."""
+    client = TestClient(create_app(corpus, static_dir=False, enable_feeds_api=True))
+    for feeds in (["https://a.example/feed"], [{"url": "https://a.example/feed"}]):
+        p = client.put("/api/feeds", params={"path": str(corpus)}, json={"feeds": feeds})
+        assert p.status_code == 400 and "audience" in p.text
+    assert not (corpus / "feeds.spec.yaml").exists()
+
+
+def test_a_spec_on_disk_without_an_audience_is_still_read(corpus: Path) -> None:
+    """Prod's spec before its stamp (the operator's amendment to RFC-138 §8 Q8, 2026-12-10)."""
+    (corpus / "feeds.spec.yaml").write_text(
+        "feeds:\n  - https://a.example/feed\n", encoding="utf-8"
+    )
+    g = TestClient(create_app(corpus, static_dir=False, enable_feeds_api=True)).get(
+        "/api/feeds", params={"path": str(corpus)}
+    )
+    assert g.status_code == 200 and g.json()["feeds"] == ["https://a.example/feed"]
 
 
 def test_operator_config_roundtrip(corpus: Path) -> None:
@@ -272,8 +299,13 @@ def test_feeds_put_accepts_object_entries_roundtrip(corpus: Path) -> None:
     client = TestClient(app)
     payload = {
         "feeds": [
-            {"url": "https://obj.example/a", "timeout": 30, "rss_conditional_get": True},
-            "https://plain.example/b",
+            {
+                "url": "https://obj.example/a",
+                "timeout": 30,
+                "rss_conditional_get": True,
+                "audience": "public",
+            },
+            {"url": "https://plain.example/b", "audience": "public"},
         ]
     }
     p = client.put("/api/feeds", params={"path": str(corpus)}, json=payload)

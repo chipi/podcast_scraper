@@ -23,7 +23,9 @@ _URL = "https://a.example/podcast.xml"
 def _corpus_with_feed(tmp_path: Path) -> Path:
     corpus = tmp_path / "corpus"
     corpus.mkdir()
-    (corpus / FEEDS_SPEC_DEFAULT_BASENAME).write_text(f"feeds:\n  - {_URL}\n", encoding="utf-8")
+    (corpus / FEEDS_SPEC_DEFAULT_BASENAME).write_text(
+        f"feeds:\n  - url: {_URL}\n    audience: public\n", encoding="utf-8"
+    )
     return corpus
 
 

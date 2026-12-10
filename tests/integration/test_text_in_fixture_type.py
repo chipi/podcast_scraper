@@ -150,7 +150,8 @@ def test_a_batch_of_a_text_source_moves_the_cache_token_and_resumes_from_its_cur
     corpus = tmp_path / "corpus"
     spec = tmp_path / "feeds.spec.yaml"
     spec.write_text(
-        "feeds:\n  - url: https://example.com/fixture-source\n    content_type: test_text_item\n",
+        "feeds:\n  - url: https://example.com/fixture-source\n    audience: public\n"
+        "    content_type: test_text_item\n",
         encoding="utf-8",
     )
     listed: List[Optional[str]] = []

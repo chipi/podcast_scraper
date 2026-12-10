@@ -1,4 +1,5 @@
 schema_version: 1
 feeds:
   - id: legacy-fixture-feed
+    audience: public
     url: https://example.invalid/rss
