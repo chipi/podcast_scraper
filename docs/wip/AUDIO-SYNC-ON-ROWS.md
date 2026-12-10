@@ -78,11 +78,56 @@ and ends land off by the drift.
 
 ### Then, on prod (each a write, on the operator's go)
 
-- Backfill the 42 episodes of 12-10 from the archive, once (Common 1-2) has shipped.
+- Backfill every episode without a reference (amendment 1 below), from the archive, once (Common
+  1-2) has shipped: the 42 of 12-10 among them.
 - The two WSJ episodes (27f45852-f415-11f1-90ff-971c6414396b, 0ba722d6-f34f-11f1-a712-cf1b18474718)
   cannot be backfilled: their archive uploads failed, so there is no exact original, and a
   re-download carries other ads, which the builder refuses by design.
 - Then `drift-check` and `build-maps` on rows, as the daily job.
+
+## Amendments (2026-12-10, after the merge; prod and the operator via database)
+
+### 1. The backfill selects by "no reference", not by run
+
+- **Selection.** Every served podcast item with a `media_url` and no `item`/`audioref`
+  corpus.assets row, read from the rows at the time of the run. One pass covers the 42 of 12-10,
+  the re-run's episodes, and every nightly until batch 2 deploys. A run id or a date is not a
+  selector.
+- **Dry run and write.** Each waits for the operator's go in prod's chat. The dry run writes
+  nothing and lists one line per selected episode, with `would_build` or the reason it is
+  skipped:
+  - no exact original in the archive (the two WSJ episodes above);
+  - not in the archive;
+  - no segments on the row;
+  - no GUID (`external_item_id`).
+- **The write.** The same list, with `built` in place of `would_build`, and the counts at the end.
+- **Idempotent.** A second pass selects nothing that the first one built. That is the same
+  "no `audioref` row" selection, not a separate check, and a test runs the pass twice.
+
+### 2. The ingest pass looks the run's episodes up by their own ids, not through the cached catalog
+
+**What prod logged.** The re-run of 12-10 logged `audio references (run_a2be18e3-…_072000):
+{'not_in_catalog': 2}` and `{'not_in_catalog': 1}` (items 6349-6351), not `no_segments`. So
+`write_for_run` found the run's metadata and audio, and then did not find the run's own items in
+`cached_catalog(root)`.
+
+**Read from code, not reproduced.** `cached_catalog` calls `perf_cache.get_or_compute(...,
+stale_ok=True)`. While a rebuild is queued, it returns the previous token's catalog. The token
+itself (`catalog_token`) is held for `TOKEN_HOLD_S` (2 s). Either can hide items that the run's
+item sync has just committed. I have not checked whether the item sync had committed by
+`run_finalized`; that is the other possible cause.
+
+**The design.**
+
+- Common 1 does not read the catalog. For each of the run's metadata files, it reads the
+  episode's GUID (`episode.guid`, which is `external_item_id` on the row).
+- It looks the item up directly, with one uncached `served_rows.read` by those GUIDs.
+- An item that is not found is counted `not_synced` and logged with the GUID, at WARNING (see
+  Common #155).
+- The backfill (amendment 1) builds it later, because it still has no reference. So a sync that
+  commits after `run_finalized` costs a later pass, not the reference.
+- **Test:** an item synced in the same run, read straight after its commit, with a catalog
+  already cached from before it. The pass finds it. On today's code that is `not_in_catalog`.
 
 ## How the no-files inventory missed it (for database's process)
 
@@ -118,3 +163,8 @@ So it was listed, and not judged wrong. It was lost between listing and moving:
 - Whether the metadata files `drift.py` and `maps.py` read (`root / metadata_relative_path`) still
   exist after the cut-over's cleanup. If not, they need rows too.
 - The maps cache token on rows (`perf_cache.corpus_mtime`): read, not tested.
+- Amendment 2's cause: the stale catalog is read from code, not reproduced. The order of the
+  item sync's commit and `run_finalized` on prod is not checked. The design does not depend on
+  which one it was.
+- How many served items have no `audioref` row today: not counted. The backfill's dry run is
+  that count.
