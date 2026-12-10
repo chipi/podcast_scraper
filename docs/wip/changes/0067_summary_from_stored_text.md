@@ -292,9 +292,66 @@ differ, as predicted: `code.sha`, `code_digest` (`79bc71d4…45ee6` to `1dfce3ee
 `0055…, 0063…, 0067…`. The apply, undo and re-apply numbers were not re-run: revision 1 changes
 no code line. **Builder's GO**, unchanged.
 
+Re-measured after the rebase onto ed2f610e0 (player's RFC-138 viewer threading), at 96dbe86dd,
+`dirty: false`, 2026-12-10T21:05:15Z. Against revision 1's report the same three keys differ:
+`code.sha`, `measured_at` and `code_digest` (`1dfce3ee…f62c` to `55a4c20a…3a7d`). ed2f610e0 changes
+no file under `upgrade/`; the digest covers the modules the migration imports, which it does
+change. `plan_sha256 dc690c29…b4cf`, the rows and verify are equal. The migration reads
+`content_items` by SQL, not through a served-item reader, so RFC-138's required `viewer` does not
+apply to it.
+
 ## 8. Verdict
 
-_TODO_
+Review budget: minutes 5, tokens 40000.
+
+**Read** (2026-12-10, a fresh agent: reviewer, Sonnet; not the builder, not either step-5 reader;
+inputs as file paths: the record and gate report at 96dbe86dd, the migration, its tests and
+fixture, the after-state excerpt `m0067_after_excerpt.json`, the step-7 census output
+`m0067_step7.out` and the ci-fast log on 96dbe86dd; it ran nothing that measures and queried no
+database). The harness measured 35 s and 50,388 tokens: over the token budget by 10,388, under the
+minutes. Its block, verbatim except that absolute paths are shortened to `scratchpad` and
+repo-relative paths, and the gate's placeholder word quoted without its underscores (the
+landing check reads it as an unfinished section):
+
+```text
+REVIEW 0067_summary_from_stored_text  2026-12-10  commit 96dbe86dd  reviewer sonnet-step8  minutes 5
+INPUTS READ: docs/guides/CORPUS_CHANGE_METHOD.md (255-335); docs/wip/changes/0067_summary_from_stored_text.md; docs/wip/changes/0067_summary_from_stored_text.gate.json (plus `git diff` of the uncommitted copy); src/podcast_scraper/upgrade/migrations/m0067_summary_from_stored_text.py; tests/integration/upgrade/test_m0067_summary_from_stored_text.py (test names and raises only); tests/fixtures/upgrade/m0067_stored_summary.txt; `git show 0552ef703` (registry.py diff); scratchpad m0067_after_excerpt.json, m0067_step7.out, and m0067_cifast_96dbe86dd.log (grep of the tail and the failure at lines 9366-9380, 9997-10003).
+
+PREDICTION vs GATE: 12 rows, 10 equal; differs:
+- second apply: predicted "writes 0 rows, reports already recovered" / measured "the runner refuses: applied already", 0 rows written / cause in record (section 7: refused by the runner before the migration runs; the already-recovered path is reached only by the unit test) / accepted. The result "writes 0" holds, the mechanism was wrong, and the record declares it as a miss.
+- scoreboard S1..A1 equal: predicted / not measured (gate has `scoreboard_before/after: {}`, "no row scoreboard registered") / cause in record (section 7 "Scoreboard: not measured"; the md5 of all other items' type_attrs `35d2737b…` unchanged stands in) / accepted. The method's "gated on the plan only" covers it, and section 4 itself says no scoreboard row measures summaries.
+The ten equal rows: rows changed `{"content_items": 1}`; receipts 1; served episodes 3,624; four-key episodes 3,622; no-keys 1; bullets-only 0 to 1; no-title 1 to 0; `{`/`[` first bullet 1 to 0; `summary_text` starts `{` 1 to 0; other items md5 unchanged; undo restores 1, refuses 0 (kept 0); verify ok; plan_sha `dc690c29…b4cf`; gating_moves `{}`. Revision 1: `code_digest` changed as predicted; the working-tree gate.json diff shows exactly code.sha, code_digest and measured_at changing, as the record says.
+
+REQUIRED ITEMS: segment per verdict 1/1 (the frozen list has one entry, with its sha256 and the string positions 2-7 kept and 8 dropped, in the module docstring and `POINTS`; `verdicts_sha256` is null, which fits a frozen list in code); refusals 2 listed (`text_differs`, `item_missing`, each with a test that uses `pytest.raises`); code clean 96dbe86dd (gate `dirty: false`; HEAD is 96dbe86dd; the gate.json and .md in the working tree are modified but uncommitted, and they hold the 96dbe86dd re-measure, so they must be committed with the verdict); undo recorded (restored 1, kept 0, every number and row sha16 `3069b477…` equal to before); second apply recorded (refused by the runner, mechanism miss declared); census vs gate rows_changed_by_table equal (step 7: receipts_by_table `{"content_items": 1}`, receipt_rows 1, against the gate's `{"content_items": 1}`); not-covered present (six items: prod, on-disk JSON, real LanceDB build, undo across a schema change, migrator grants, dropped title and bullet; the operator-accepted MISSED on the prod baseline is in section 2, and its acceptance is pending); ci-fast log attached (see OPEN CALLS).
+
+AFTER-STATE READ: 1 changed item read (4734, the only one), 1 right, 0 wrong. Six whole bullets, each a full sentence ending in a full stop, in stored order. They match the fixture's strings 2-7 with no JSON punctuation, and the cut-off seventh ("Ultimately, both the fake ") and the cut-off title are dropped and not completed. `summary_text` and `summary_short` are null and `summary_title` stays null. Nothing is invented: no joined paragraph or completed title. `keys_changed` is exactly the three expected keys, with 10 unchanged. The rolled-back dry run left the copy unchanged. Spot checks 8 of 8 pass. Section 5's five: (1) bullets equal the decoded strings, pass; (2) only text and short removed, pass; (3) the refusal unit tests exist, pass (names and `raises` only, I did not run them); (4) second apply writes 0 and undo restores 1, refuses 0, pass; (5) index rows 2 to 6 with no `summary_short` and `bullet:0..5`, pass for the rows build (documents 64 to 68, fingerprint changed). Revision 1's three: (1) three-key diff, pass; (2) registry.py diff is two comment lines only ("0064 and 0066 are Common's"), pass; (3) `get_migrations()` order is stated in the record as ending 0055, 0063, 0067, and I took that from the record without opening the file, pass on the record's word.
+
+OPEN CALLS:
+- ci-fast evidence: acceptable as interim evidence. The one failure is `test_every_registered_migration_under_the_regime_is_allowed_to_land`, and its extra items are this record's step 8 "not done (still TODO)" and a missing "Verdict:" line. 13,471 passed, 1 failed, and lint, format and the other tests are green. A green ci-fast on the final committed tree is still required.
+- Second-apply mechanism (runner refuses, not the already-recovered path): accept. Both paths write 0 rows, and the already-recovered path has its unit test.
+- Scoreboard not measured: accept. No scoreboard row measures summaries, and the md5 of all other items' type_attrs is the stand-in.
+- Real LanceDB build not done, and the index counts (aux 440,002 / insights 161,053 / segments 124,916) are inferred, not counted: accept for the clone, with the targeted index step to be verified at deploy (step 10/11).
+- Migrator role not exercised: accept, and check at step 10 on prod.
+- Undo across a later schema change not tried: accept. Prod's schema is brought to head before 0067 runs, as on the clone.
+- The `MISSED:` prod baseline in section 2 needs the operator's explicit acceptance in the record.
+- Dropping the title and the short summary instead of keeping the cut-off title: accept. It follows #1878 and shows nothing a listener could take for a whole headline. A listener sees points and no card line.
+- The uncommitted gate.json and .md at 96dbe86dd: commit them with the verdict, then re-run the landing check and ci-fast on that tree.
+
+DOUBTED NUMBER: none
+
+VERDICT: GO  Every prediction row equals the gate except the two misses the record itself declares with causes, and item 4734's after-state is six whole points with no raw JSON and nothing invented.
+```
+
+Its open calls, answered:
+
+1. ci-fast: re-run on the committed tree that holds this verdict and the shipped outcome (below).
+2. The prod baseline `MISSED:` (section 2): the operator's acceptance is not in this record. It
+   is asked for at step 9, not assumed here.
+3. The real LanceDB build, the `migrator` grants and the undo across a schema change are carried
+   to step 10 (prod plan) as checks, as Not covered says.
+4. The record and gate report at 96dbe86dd are committed with this verdict.
+
+Verdict: GO, outcome 519efe99ad0fcd38e3b9748bbfdc227babaaa4ba8e206c6e84d31b7f111c0681
 
 ## 9. Operator review
 

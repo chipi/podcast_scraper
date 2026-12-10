@@ -1,0 +1,30 @@
+{
+ "applied_before": [
+  "0055_seed_embeddings_from_lance",
+  "0063_podcasting_tags",
+  "0066_topic_ids_one_per_label"
+ ],
+ "code_digest": "55a4c20ac08f6ab710c4def5221330a12bb0ee49142c5a2d382d9eca8cb93a7d",
+ "code_dirty": false,
+ "code_sha": "96dbe86dd2f8e042447a2e4b41aae1aea5054c31",
+ "computed_class": "full",
+ "conditions": [],
+ "episode_deltas": {},
+ "migration": "0067_summary_from_stored_text",
+ "plan": [
+  {
+   "counts": {
+    "content_items": 1
+   },
+   "inputs_sha256": "4a77fd5459314a7cb4069535319891ee080b7d6d6d10abbe4888c1126fb3cbcc",
+   "meta": "Buzzsprout-20227990",
+   "written_sha256": "e04ce48c643456e48b4d2090374042c556a00876fb81f0a609e2ad8476bc2bcb"
+  }
+ ],
+ "plan_sha256": "dc690c29eee69d582cf5010f845b82f31a8fb62a257f4e3468d4d6fc7022b4cf",
+ "scoreboard_after": {},
+ "scoreboard_before": {},
+ "snapshot": "walk-clone-podcast_b3_workbench-2026-12-10+corpus-schema-head",
+ "verdict": "GO",
+ "verdicts_sha256": null
+}
