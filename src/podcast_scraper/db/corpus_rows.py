@@ -46,8 +46,10 @@ files, so their stages' writers set them; ``filed_at``, ``period_start``, ``peri
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Optional, Tuple
+from urllib.parse import urlsplit
 
 from podcast_scraper.content_types import item_content_type
 from podcast_scraper.db.corpus_keys import (
@@ -65,7 +67,6 @@ from podcast_scraper.languages import (
     UNUSABLE_FIELD,
 )
 from podcast_scraper.news_items import (
-    _publisher,
     _site,
     _text_kept,
     EDITORIAL_TYPES,
@@ -76,6 +77,8 @@ from podcast_scraper.news_items import (
     F_PAYWALLED,
     F_PUBLISHED_AT,
     F_PUBLISHER_ID,
+    F_SOURCE_ID,
+    F_SOURCE_URL,
     F_SUMMARY,
     F_TEXT_STATUS,
     F_TITLE,
@@ -100,6 +103,8 @@ from podcast_scraper.server.corpus_catalog import (
     _summary_body_text,
     _summary_fields,
 )
+
+logger = logging.getLogger(__name__)
 
 #: ``content_items.served`` (CRFC-005 §3.1). The schema also allows 2, "served and in the newest
 #: run"; it is written nowhere, because both of today's catalog shapes are the same rows (a census
@@ -147,18 +152,27 @@ def _instant(raw: Any) -> Optional[datetime]:
 
 def _source_title(doc: Mapping[str, Any], registry: Optional[Registry]) -> Optional[str]:
     """The source's display name. A podcast: its feed's title, or ``None`` when this episode's
-    metadata names none (another episode of the show does: :func:`source_row_for`). A news item
-    names none, so it is the label readers see today: the publisher's name
-    (``news_items._publisher``'s order), else the URL's host (``news_items._site``)."""
+    metadata names none (another episode of the show does: :func:`source_row_for`). A news
+    source: the name of the publisher the registry gives the source (``sources:``), else
+    ``None``. Never the item's own publisher or URL host: those name the article, and a source
+    whose items come from many sites (transport hn) would be named after its newest link."""
     if is_news(doc):
         if registry is None:
             raise ValueError("a news source's title needs the publisher registry")
-        publisher = _publisher(doc, registry)
-        title = (publisher or {}).get("name") or _site(doc)
-        if not title:
-            raise ValueError("the metadata names no source title")
-        return str(title)
+        sid = _str(doc.get(F_SOURCE_ID))
+        publisher = registry.for_source(sid) if sid else None
+        return publisher.name if publisher else None
     return _feed_display_title(dict(doc)) or None
+
+
+def unregistered_source_title(doc: Mapping[str, Any]) -> Optional[str]:
+    """The title a news source the registry does not name gets when its row is created: its own
+    URL's host (``source_url``, which ``news.document.shape`` writes), else, for an item written
+    before that field, the article's site. Never used to change a stored title, so the source is
+    not renamed after each link; the caller logs that the source wants registering."""
+    host = (urlsplit(str(doc.get(F_SOURCE_URL) or "")).hostname or "").lower()
+    host = host[4:] if host.startswith("www.") else host
+    return host or _site(doc)
 
 
 def _unusable_episode(doc: Mapping[str, Any]) -> bool:
@@ -326,6 +340,14 @@ def source_row_for(
         raise ValueError(f"items of different sources: {sorted(map(str, keys))}")
     first = rows[0]
     merged = merge_source_attrs(rows)
+    if merged["title"] is None and is_news(ordered[0]):
+        merged["title"] = unregistered_source_title(ordered[0])
+        logger.warning(
+            "source %s: no registered publisher names it; titled %r from its URL. Register "
+            "this source (publishers.yaml sources:)",
+            first["natural_id"],
+            merged["title"],
+        )
     if merged["title"] is None:
         raise ValueError("the metadata names no source title")
     return {"natural_id": first["natural_id"], "content_type": first["content_type"], **merged}

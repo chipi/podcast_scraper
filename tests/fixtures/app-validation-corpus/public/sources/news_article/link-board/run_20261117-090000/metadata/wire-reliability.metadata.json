@@ -24,6 +24,7 @@
   "publisher_id": "org:other-wire",
   "serveable": "summary",
   "source_id": "source:8c47148ce1eea59a43d1",
+  "source_url": "https://linkboard.test/api/front",
   "summary": "Operators describe how they keep systems reliable as they grow.",
   "title": "Reliability at scale, a field report",
   "url": "https://m.otherwire.test/reliability-at-scale"

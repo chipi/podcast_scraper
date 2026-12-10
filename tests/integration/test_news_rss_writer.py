@@ -49,6 +49,7 @@ CONTRACT_FIELDS = [
     "paywalled",
     "serveable",
     "mineable",
+    "source_url",
     "publisher_id",
     "fetched_at",
     "body_sha256",
@@ -221,6 +222,7 @@ def test_each_item_is_written_as_the_contract_has_it(
         assert doc["item_id"] == f"item:{NEWS}:{ct.url_identity(item['url'])}"
         assert doc["url"] == item["url"]
         assert doc["source_id"] == _source_id()
+        assert doc["source_url"] == fixtures.FEED_URL
         assert doc["title"] == item["title"]
         assert doc["published_at"] == item["published_at"]
         assert doc["language"] == item["lang"]

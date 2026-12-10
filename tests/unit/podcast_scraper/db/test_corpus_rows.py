@@ -234,12 +234,43 @@ def test_a_podcast_source_row() -> None:
     assert json.loads(row["licence"]) == {"status": "declared"}
 
 
-def test_a_news_source_is_named_by_its_publisher_else_its_host() -> None:
-    assert source_row(_news(), registry=_REGISTRY)["title"] == "The Example Times"
-    other = _news(url="https://www.elsewhere.org/a/2")
-    row = source_row(other, registry=_REGISTRY)
-    assert row["title"] == "elsewhere.org"
+_AGGREGATOR = Registry(
+    publishers=(
+        Publisher(id="org:example-times", name="The Example Times", domains=("example.com",)),
+        Publisher(id="org:link-board", name="Link Board", domains=(), sources=("source:0001",)),
+    )
+)
+
+
+def test_a_news_source_is_named_by_the_publisher_the_registry_gives_the_source() -> None:
+    """A source whose items link to many sites (transport hn) has one name, whatever its
+    newest item links to: an article's publisher or host names the article, not the source."""
+    times = _news(url="https://www.example.com/a/1", publisher_id="org:example-times")
+    elsewhere = _news(item_id="item:news_article:0002", url="https://zhoujingyu.com/a/2")
+    titles = {source_row(doc, registry=_AGGREGATOR)["title"] for doc in (times, elsewhere)}
+    assert titles == {"Link Board"}
+    row = source_row(times, registry=_AGGREGATOR)
     assert (row["raw_feed_id"], row["language"], row["licence"]) == (None, None, None)
+
+
+def test_a_news_source_the_registry_does_not_name_has_no_title_from_its_items() -> None:
+    assert source_row(_news(), registry=_REGISTRY)["title"] is None
+    assert source_row(_news(url="https://zhoujingyu.com/a/2"), registry=_REGISTRY)["title"] is None
+
+
+def test_an_unregistered_news_source_is_titled_from_its_own_url_and_asks_to_be_registered(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Never refused over a title: a source the registry does not name gets its own URL's host
+    (``source_url``), else, for an item written before that field, the article's site."""
+    feed = "https://hn.algolia.com/api/v1/search_by_date?tags=front_page"
+    with caplog.at_level("WARNING"):
+        row = source_row_for(
+            [_news(url="https://zhoujingyu.com/a/2", source_url=feed)], registry=_REGISTRY
+        )
+    assert row["title"] == "hn.algolia.com"
+    assert "Register this source" in caplog.text
+    assert source_row_for([_news()], registry=_REGISTRY)["title"] == "example.com"
 
 
 def test_a_news_source_needs_the_registry() -> None:

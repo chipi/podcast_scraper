@@ -260,6 +260,8 @@ class ItemContext:
     #: The item's source (``source:`` id from :func:`source_id`) and the transport that listed it.
     source_id: Optional[str] = None
     transport: Optional[str] = None
+    #: The source's own URL (its feeds.spec entry's), from which ``source_id`` is minted.
+    source_url: Optional[str] = None
     #: The item's times by ontology v3 name (``published_at``, ...), ISO 8601; absent when unknown.
     times: Mapping[str, str] = field(default_factory=dict)
     #: The item's own fields as its transport and its type's fetch gave them, and the body's hash

@@ -25,6 +25,7 @@
   "publisher_id": "org:daily-example",
   "serveable": "metadata",
   "source_id": "source:125361805bbcfcb84b90",
+  "source_url": "https://www.dailyexample.test/feed.xml",
   "title": "Soil report finds erosion slowing",
   "url": "https://www.dailyexample.test/2026/11/soil-report"
 }
