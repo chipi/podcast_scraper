@@ -731,14 +731,24 @@ def _collect_docs_for_episode(  # noqa: C901
         if isinstance(ts_raw, list):
             chunk_ts = [cast(Dict[str, Any], x) for x in ts_raw if isinstance(x, dict)]
     summary_block: Dict[str, Any] = summary if isinstance(summary, dict) else {}
+    # English as the rows serve it (#2776): the same function over the translation file.
+    from podcast_scraper.translation.english import episode_translation, with_english
+
+    source_title = ep.get("title")
+    source_description = ep.get("description")
+    title, english_attrs = with_english(
+        source_title if isinstance(source_title, str) else "",
+        {"description": source_description} if isinstance(source_description, str) else {},
+        episode_translation(metadata_path, doc),
+    )
     rows.extend(
         _episode_text_rows(
             scope_tag,
             episode_id,
             raw_feed_id,
             published,
-            title=ep.get("title"),
-            description=ep.get("description"),
+            title=title or source_title,
+            description=english_attrs.get("description", source_description),
             short_summary=summary_block.get("short_summary"),
             bullets=summary_block.get("bullets") or [],
         )

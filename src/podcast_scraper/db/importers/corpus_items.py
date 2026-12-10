@@ -78,6 +78,7 @@ from podcast_scraper.db.importers.podcast_modules import (
     import_bridge_sidecar,
     import_item_sidecars,
     import_podcast_modules,
+    read_translation,
     read_time_maps,
 )
 from podcast_scraper.db.schema import content_items, sources
@@ -376,6 +377,11 @@ def import_corpus(
                         metadata_relpath=member.relpath,
                         has_bridge=os.path.isfile(
                             bridge_json_path_adjacent_to_metadata(str(member.path))
+                        ),
+                        translation=(
+                            None
+                            if is_news(member.doc)
+                            else read_translation(*_transcripts_of(member))
                         ),
                     )
                 }

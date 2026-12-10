@@ -108,7 +108,7 @@ from podcast_scraper.db.importers.corpus_documents import (
     transcript_files,
     TranscriptFile,
 )
-from podcast_scraper.db.importers.podcast_modules import read_time_maps
+from podcast_scraper.db.importers.podcast_modules import read_time_maps, read_translation
 from podcast_scraper.db.schema import (
     content_items,
     documents,
@@ -371,14 +371,20 @@ def upsert_item(
     has_bridge: Optional[bool] = None,
     registry: Optional[Registry] = None,
     keep_migration_keys: bool = False,
+    translation: Optional[Mapping[str, Any]] = None,
 ) -> int:
     """Insert or update the item row of ``doc`` under ``source_id``; returns its ``item_id``.
-    ``metadata_relpath`` and ``has_bridge`` go to :func:`item_row`; a news item's
+    ``metadata_relpath``, ``has_bridge`` and ``translation`` go to :func:`item_row`; a news item's
     ``source_attrs`` need ``registry``. With ``keep_migration_keys`` (an existing item under rows,
     :func:`sync_rows`) a :data:`ROWS_MIGRATION_KEYS` key the stored row holds and the metadata
     does not state is kept: a rows migration wrote it, and no file has it."""
     wanted = {
-        **item_row(doc, metadata_relpath=metadata_relpath, has_bridge=has_bridge),
+        **item_row(
+            doc,
+            metadata_relpath=metadata_relpath,
+            has_bridge=has_bridge,
+            translation=translation,
+        ),
         "source_id": source_id,
         "source_attrs": source_attrs(doc, registry=registry),
     }
@@ -1001,6 +1007,11 @@ def sync_rows(
         doc = _load(metadata_path)
         news = is_news(doc)
         registry = _registry() if news else None
+        translation = (
+            None
+            if news or transcript_path is None
+            else read_translation(transcript_path.parent, _base(transcript_path))
+        )
         natural_id = item_natural_id(doc)
         source = source_natural_id(doc)
         relpath = corpus_relpath(metadata_path)
@@ -1041,6 +1052,7 @@ def sync_rows(
                 has_bridge=has_bridge,
                 registry=registry,
                 keep_migration_keys=stored,
+                translation=translation,
             )
             if stored:
                 keeping.update(_kept_kinds(conn, item_id, metadata_path, done))
@@ -1064,7 +1076,9 @@ def sync_rows(
             if not news and relpath is not None:
                 _register_artwork(conn, metadata_path, relpath, doc, source_id, item_id)
             carded = False
-            item = item_row(doc, metadata_relpath=relpath or "", has_bridge=has_bridge)
+            item = item_row(
+                doc, metadata_relpath=relpath or "", has_bridge=has_bridge, translation=translation
+            )
             root = _corpus_root(metadata_path, relpath) if relpath is not None else None
             if news:
                 synced = sync_documents(

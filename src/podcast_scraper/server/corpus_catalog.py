@@ -165,6 +165,20 @@ def _episode_description(doc: dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _english_of(metadata_path: str | Path, doc: dict[str, Any]) -> tuple[str, Optional[str]]:
+    """The episode's title and description as served: English from the translation file beside
+    its transcript, as the rows serve them (``translation.english``, #2776)."""
+    from podcast_scraper.translation.english import episode_translation, with_english
+
+    description = _episode_description(doc)
+    title, attrs = with_english(
+        _episode_title(doc),
+        {"description": description} if description else {},
+        episode_translation(metadata_path, doc),
+    )
+    return title, attrs.get("description")
+
+
 def _feed_category(doc: dict[str, Any]) -> Optional[str]:
     """The podcast category from the metadata feed block (BS.1), or None."""
     feed = doc.get("feed")
@@ -481,7 +495,7 @@ def build_catalog_rows(
         fid_norm, eid = _feed_and_episode_ids(doc)
         feed_id = fid_norm or ""
         feed_title = _feed_display_title(doc)
-        episode_title = _episode_title(doc)
+        episode_title, episode_desc = _english_of(meta_path, doc)
         ep = doc.get("episode")
         pub_raw = None
         if isinstance(ep, dict):
@@ -539,7 +553,7 @@ def build_catalog_rows(
                 episode_image_local_relpath=e_loc,
                 feed_rss_url=feed_url,
                 feed_description=feed_desc,
-                episode_description=_episode_description(doc),
+                episode_description=episode_desc,
                 feed_category=feed_cat,
                 feed_authors=feed_authors,
                 feed_language=feed_lang,
@@ -597,7 +611,7 @@ def build_catalog_rows_cumulative(
         fid_norm, eid = _feed_and_episode_ids(doc)
         feed_id = fid_norm or ""
         feed_title = _feed_display_title(doc)
-        episode_title = _episode_title(doc)
+        episode_title, episode_desc = _english_of(meta_path, doc)
         ep = doc.get("episode")
         pub_raw = None
         if isinstance(ep, dict):
@@ -655,7 +669,7 @@ def build_catalog_rows_cumulative(
                 episode_image_local_relpath=e_loc,
                 feed_rss_url=feed_url,
                 feed_description=feed_desc,
-                episode_description=_episode_description(doc),
+                episode_description=episode_desc,
                 feed_category=feed_cat,
                 feed_authors=feed_authors,
                 feed_language=feed_lang,
@@ -724,7 +738,7 @@ def catalog_row_for_metadata_path(
     fid_norm, eid = _feed_and_episode_ids(doc)
     feed_id = fid_norm or ""
     feed_title = _feed_display_title(doc)
-    episode_title = _episode_title(doc)
+    episode_title, episode_desc = _english_of(safe_meta, doc)
     ep = doc.get("episode")
     pub_raw = None
     if isinstance(ep, dict):
@@ -781,7 +795,7 @@ def catalog_row_for_metadata_path(
         episode_image_local_relpath=e_loc,
         feed_rss_url=feed_url,
         feed_description=feed_desc,
-        episode_description=_episode_description(doc),
+        episode_description=episode_desc,
         feed_category=feed_cat,
         feed_authors=feed_authors,
         feed_language=feed_lang,

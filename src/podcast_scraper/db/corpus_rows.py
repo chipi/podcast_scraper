@@ -88,6 +88,7 @@ from podcast_scraper.news_items import (
     SERVEABLE_NONE,
 )
 from podcast_scraper.publishers import Registry
+from podcast_scraper.translation.english import with_english
 from podcast_scraper.server.corpus_catalog import (
     _episode_title,
     _feed_authors,
@@ -439,13 +440,18 @@ def _news_type_attrs(doc: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def item_row(
-    doc: Mapping[str, Any], *, metadata_relpath: str = "", has_bridge: Optional[bool] = None
+    doc: Mapping[str, Any],
+    *,
+    metadata_relpath: str = "",
+    has_bridge: Optional[bool] = None,
+    translation: Optional[Mapping[str, Any]] = None,
 ) -> dict[str, Any]:
     """The ``content_items`` columns the item's metadata decides, keyed by column name.
     ``metadata_relpath`` is the metadata file's path from the served corpus root: an episode's
     ``type_attrs.metadata_relative_path``, and the slug of an episode with no ``episode_id``.
     ``has_bridge`` (whether the bridge file beside the metadata exists) is stored when given, for
-    an episode and a news item alike."""
+    an episode and a news item alike. ``translation``, an episode's ``.translation.json``, puts
+    its English title and description in place of the source's (:func:`with_english`)."""
     if is_news(doc):
         own = _block(doc, NEWS_ARTICLE)
         type_attrs = _news_type_attrs(doc)
@@ -462,7 +468,7 @@ def item_row(
         episode = _block(doc, "episode")
         type_attrs = _podcast_type_attrs(doc, metadata_relpath, has_bridge)
         editorial = None
-        title = _episode_title(podcast)
+        title, type_attrs = with_english(_episode_title(podcast), type_attrs, translation)
         published = _instant(episode.get("published_date"))
         ingested = _instant(_block(doc, "processing").get("processing_timestamp"))
         duration = _optional_non_negative_int(episode.get("duration_seconds"))

@@ -103,7 +103,7 @@ labels) take the English value as intended and are not listed.
 | `gi/relational_edges.py:182` (`podcast:<slug of the show title>`) | a show node key from the title | metadata files; unaffected while it reads them |
 | **Workbench** `PodcastNodeView.vue:60-83` | falls back to matching `display_title` against the GI show node's title slug | **the original name** for the fallback (the `source_id` match first is unaffected) |
 | Search index (`search/rows_source.py:268-314`, `two_tier_indexer.py:263` fingerprints) | embeds title and description rows | English, plus the original as a second row (§4); a changed text is re-embedded once |
-| Enrichment fingerprints (`db/artifacts_from_rows.py:269, 285, 363`, `enrichment/staleness.py:98-120`) | hash the rows-built GI and KG, titles included | English; a translated item's enrichers rerun once |
+| Enrichment fingerprints (`db/artifacts_from_rows.py:269, 285, 363`, `enrichment/staleness.py:98-120`) | hash the rows-built GI and KG, titles included | **the original** (`artifacts_from_rows._written_title`): the documents stay the files', so no fingerprint changes and no enricher reruns |
 | Catalog token (`server/catalog_cache.py:62`) | count, newest `updated_at`, `corpus_revision` | a rewrite through the writer bumps `updated_at`; nothing else needed |
 | Player `app_news_rail.py:327`, `app_favorites_view.py:136` | word and substring match for a listener's search in their lists | English (the listener types English); the original is found through search (§4) |
 | Studio `PersonConnections.vue:160-222`, `quality/naming_coverage.py:174` | group by show title string | English; two shows with one English name would merge in these views (noted, not changed) |
@@ -111,7 +111,7 @@ labels) take the English value as intended and are not listed.
 Show texts sit in three places (`sources`, each item's `content_items.source_attrs`, and for news
 `sources.type_attrs.feed_title`); the catalog reads `source_attrs` (`catalog_rows.py:107-110`), so
 all of them take the English value together. Prod holds no translated item today (§7), so none of
-the one-time re-embeds or reruns happens until the first non-English feed.
+the one-time re-embeds happen until the first non-English feed.
 
 ## 5. Show names: amending D-42
 

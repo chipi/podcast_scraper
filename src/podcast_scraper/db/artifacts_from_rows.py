@@ -120,6 +120,13 @@ def with_node_role(nodes: FromClause) -> Join:
     )
 
 
+def _written_title(item: Any) -> Any:
+    """The item's title as its KG and GI files write it: the source's, when the row serves an
+    English one in its place (``type_attrs.title_original``, #2776). The documents built here
+    are the files' (their fingerprints drive the enrichers), so they keep the evidence's text."""
+    return (getattr(item, "item_type_attrs", None) or {}).get("title_original") or item.title
+
+
 def _item_node_id(content_type: str, natural_id: str) -> str:
     return f"episode:{natural_id}" if content_type == "podcast_episode" else natural_id
 
@@ -266,7 +273,7 @@ def _kg(
     item_node = _item_node_id(str(item.content_type), str(item.natural_id))
     source_node = str(item.source_natural_id)
     item_props: Dict[str, Any] = {
-        "title": item.title,
+        "title": _written_title(item),
         "content_type": item.content_type,
         "source_id": source_node,
     }
@@ -360,7 +367,7 @@ _GI_QUOTE_PROPS = ("text", "start_ms", "end_ms", "char_start", "char_end")
 def _gi_item_node(item: Any) -> Dict[str, Any]:
     from podcast_scraper.graph_id_utils import episode_node_id
 
-    props: Dict[str, Any] = {"title": item.title, "content_type": item.content_type}
+    props: Dict[str, Any] = {"title": _written_title(item), "content_type": item.content_type}
     if item.published_at is not None:
         props["published_at"] = item.published_at.isoformat()
     if item.duration_s is not None:
@@ -467,6 +474,7 @@ def gi_artifacts_from_rows(
                 content_items.c.natural_id,
                 content_items.c.content_type,
                 content_items.c.title,
+                content_items.c.type_attrs.label("item_type_attrs"),
                 content_items.c.published_at,
                 content_items.c.duration_s,
                 sources.c.raw_feed_id,

@@ -134,6 +134,18 @@ TRANSCRIPT_SIDECARS = {
 TIME_MAPS_FILE = "audio_time_maps.json"
 
 
+def read_translation(transcripts: Path, base: str) -> Optional[dict[str, Any]]:
+    """The episode's ``.translation.json`` beside ``<transcripts>/<base>.txt``, for its English
+    title and description on the item row (#2776); None when absent or not a JSON object, as the
+    sidecar import skips it then."""
+    path = transcripts / f"{base}{TRANSCRIPT_SIDECARS['translation']}"
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
 def read_time_maps(corpus_root: Path) -> dict[str, Any]:
     """``audio_time_maps.json`` at the corpus root, by episode metadata path; ``{}`` when absent.
     A file that is not a JSON object refuses the whole import: its maps would be lost."""
