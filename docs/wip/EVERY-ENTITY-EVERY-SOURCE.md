@@ -62,6 +62,16 @@ news_article}` next to `PODCAST_ONLY`, and every entity reader in §3 that is no
 it explicitly. `PODCAST_ONLY` stays the default for episode surfaces (players, catalog, rails),
 which are about listening. Flipping the default would change hundreds of episode reads at once.
 
+**Canonical, not written, ids.** "Named only in news" means no served episode names any entity
+sharing its `canonical_id`; some news ids are already joined (`person:zohran-mamdani`, a news id,
+has the canonical of the podcast "Zoran Mamdani"; database, 2026-12-10). W1's index counts at the
+canonical level: an entity's episodes and articles are those of every entity in its canonical
+group.
+
+**The label is not the key.** `natural_id` is a slug of the written name, so "Mayor Zohran
+Mamdani" is `person:mayor-zohran-mamdani`, a separate entity with its own canonical. Honorific and
+title prefixes, frequent in news, are a W4 case.
+
 **Byline authors.** An article's author is a person with the role `author`. Item 11 counts an
 article on a person's page only when it names them other than as author; trends exclude persons
 from news for the same reason. Whether authors are entities with pages and bios is §6 Q2.
@@ -75,7 +85,7 @@ Sizes are my estimates in working sessions (one session about half a day), not m
 | W1 | public | Entity index over `ENTITY_SOURCES` (per entity: episodes and articles); org card `news` (item 11's pattern); `resolve_entity`, `search_interests`, entities search see news-only entities; scoped graph KG over both; OG cards | item 11 merged | 3 |
 | W2 | Player | Organisation page (the person/topic page shell, the existing org card and logo route); organisation chips in the episode's and the article's Who & what (reverts item 15); follow organisations if §6 Q1 says so; search results | W1 | 3 |
 | W3 | Common (with ingestion) | `person_web` / `org_web` read entities from both sources; `_drop_departed` keeps an entity present in either; `topic_similarity` / `topic_consensus` include news topics | W1's source set | 2 |
-| W4 | Common (with ingestion) | Identity: `ledger_items` and the guards' evidence read news items (ADR-180 decision 1); the resolver's files and rows paths agree; merge counting per §6 Q4 | — | 3 |
+| W4 | Common (with ingestion) | Identity: `ledger_items` and the guards' evidence read news items (ADR-180 decision 1); the resolver's files and rows paths agree; merge counting per §6 Q4; honorific and title prefixes ("Mayor …"); a candidate rule better than surname plus initial, and an eval set before any merge | — | 3 |
 | W5 | all | RFC-138 alignment: review shows stay out of every reader W1-W4 widen (designed with RFC-138) | RFC-138 review | 1 |
 
 Order: W1, then W2 and W3 side by side, W4 last (it changes canonical ids, which every cache and
@@ -103,15 +113,37 @@ page reads). Total about 12 sessions, plus review and CI on a shared runner.
 - **Identity (W4)**: a new identity build including news items, then the canonical ids it changes
   propagate to rows, projections and caches. That is a corpus change under RFC-135: dry run,
   outcome table, receipts, undo, an independent review and the operator's go.
+- **A listener's follows and saves after a merge (W4)**: a follow, favourite, note or board item
+  keyed by an entity that merges into another is re-keyed to the canonical by Player's
+  `reference_integrity` pass (it re-keys "a topic or person spelling the corpus maps to its
+  canonical", silently, with receipts and `rekey_references.py --undo`; persons and topics today, organisations to add if §6 Q1 makes them followable); a listener who followed
+  both ends with one follow. Caches keyed by entity id rebuild on the identity build's token. The
+  W4 dry run lists the follows and saves each merge re-keys.
 - **Search index**: no change unless person and organisation rows are added for news (not proposed);
   if they are, targeted in-place rows, not a rebuild.
-- **Counts to take first, read-only on prod** (database): news-only persons, organisations and
-  topics (named by a served article, in no served episode), and how many news names are spelling
-  variants of podcast names. They size W3's backlog and W4's effect.
+- **The counts** (database, 2026-12-10, read-only query
+  `/work/t/feedsnap-out/news_only_entities.sql` on the rehearsal database
+  `podcast_test_rehearsal_final`, a pre-cut-over copy, **not live prod**; prod's run needs the
+  operator's go). Canonical entities, bylines excluded:
+
+  | | News only | Both | Episodes only |
+  | --- | --- | --- | --- |
+  | Persons | 2,465 | 264 | 10,942 |
+  | Organisations | 2,677 | 845 | 8,316 |
+  | Topics | 9,201 | 951 | 29,586 |
+
+  - Persons named only as byline authors: 636 (§6 Q2).
+  - News-only entities whose squashed label equals an episode entity's: persons 32, organisations
+    9, topics 8 (e.g. Sergey / Sergei Lavrov, Jamieson / Jameson Greer): the clearest variants.
+  - Same surname and first initial: 162 persons, mostly different people (Barry / Bradley
+    Williams): a noisy upper bound, not a candidate rule.
+  - So W3's backlog: about 2,700 organisations (about 14 days at 200 a run) and 2,500 persons.
+
+  W4 is sized against these; §6 goes to the operator from database as one question set.
 
 ## Not covered
 
-- Prod data: every gap above is read from source on origin/main; whether news `item_entities` /
+- Prod data: every gap above is read from source on origin/main; the counts in §7 are from the rehearsal copy, not live prod; whether news `item_entities` /
   `item_nodes` rows are fully populated on prod is not verified.
 - Not read: public `corpus_search.py` / `retrieval.py` entity filters, `intents_explore.py`, the
   Workbench, Common's MCP tools other than `resolve` and `catalog`, Player's goal reel, learning
