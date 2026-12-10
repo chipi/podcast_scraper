@@ -282,6 +282,16 @@ scoreboard registered: gated on the plan only". Report: `0067_summary_from_store
 **Builder's GO / NO-GO: GO.** Every predicted number matched. Two rows are recorded as wrong or
 unmeasured: the second-apply mechanism, and the scoreboard. Neither changes a row of the corpus.
 
+### 7, revision 1: measurement
+
+The gate was re-run on `m0067_gate2` at f6875ee61, `dirty: false`, measured at
+2026-12-10T19:58:17Z. Diffed against revision 0's report (at 7d95596bc), exactly three keys
+differ, as predicted: `code.sha`, `code_digest` (`79bc71d4…45ee6` to `1dfce3ee…f62c`) and
+`measured_at`. `plan_sha256 dc690c29…b4cf`, `rows_changed_by_table {"content_items": 1}`,
+`gating_moves {}` and verify are equal. `flake8 registry.py`: 0 errors. `get_migrations()` ends
+`0055…, 0063…, 0067…`. The apply, undo and re-apply numbers were not re-run: revision 1 changes
+no code line. **Builder's GO**, unchanged.
+
 ## 8. Verdict
 
 _TODO_
