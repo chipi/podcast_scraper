@@ -3512,9 +3512,15 @@ Module-level ON PURPOSE: an allowlist nobody can inspect is how keys go missing.
 def _build_config(args: argparse.Namespace) -> config.Config:  # noqa: C901
     """Materialize a Config object from already-validated CLI arguments."""
     speaker_names_list = [s.strip() for s in (args.speaker_names or "").split(",") if s.strip()]
+    # One feed is one feed however it was named: by position, ``--rss`` or a one-line
+    # ``--rss-file``. Reading only the positional left the other two with no URL (2026-12-10).
+    rss = args.rss
+    if not rss:
+        named = collect_feed_urls(args)
+        rss = named[0] if len(named) == 1 else None
     payload: Dict[str, Any] = {
-        "rss_url": args.rss,
-        "output_dir": filesystem.derive_output_dir(args.rss, args.output_dir),
+        "rss_url": rss,
+        "output_dir": filesystem.derive_output_dir(rss, args.output_dir),
         "max_episodes": args.max_episodes,
         "episode_order": getattr(args, "episode_order", "newest"),
         "episode_offset": getattr(args, "episode_offset", 0),

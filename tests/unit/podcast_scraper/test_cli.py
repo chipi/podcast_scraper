@@ -575,6 +575,22 @@ class TestParseArgsMultiFeed440(unittest.TestCase):
             )
         self.assertIn("Multi-feed mode", str(ctx.exception))
 
+    def test_one_feed_by_flag_or_file_is_the_same_run_as_by_position(self):
+        """A single feed named by ``--rss`` or a one-line ``--rss-file`` reached the single-feed
+        config with no URL (it read only the positional), and the run stopped with "RSS URL is
+        required" (batch 3 item 10, 2026-12-10)."""
+        url = "https://a.example/feed.xml"
+        with tempfile.TemporaryDirectory() as out:
+            path = os.path.join(out, "feeds.txt")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(f"{url}\n")
+            by_position = cli._build_config(cli.parse_args([url, "--output-dir", out]))
+            for argv in (["--rss", url], ["--rss-file", path]):
+                with self.subTest(argv=argv[0]):
+                    cfg = cli._build_config(cli.parse_args([*argv, "--output-dir", out]))
+                    self.assertEqual(cfg.rss_url, url)
+                    self.assertEqual(cfg.output_dir, by_position.output_dir)
+
     def test_parse_args_rss_file_merges_with_positional(self):
         """``--rss-file`` lines merge with positional URL (GitHub #440)."""
         with tempfile.TemporaryDirectory() as corpus:
