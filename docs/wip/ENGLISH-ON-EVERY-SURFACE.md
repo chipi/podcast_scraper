@@ -182,8 +182,14 @@ way it is served.
 
 1. This note reviewed; §8 answered.
 2. Public: the import change (§4) and files mode (§8a), after the readers list (§4a), tests first,
-   with the committed corpus's Spanish and Italian shows (p10-p14 carry `title_en`).
-3. Public: the API `*_original` fields and the search rows.
+   with the committed corpus's Spanish and Italian shows (p10-p14 carry `title_en`). **Done:
+   74bbf69ca.**
+3. Public: the API `*_original` fields and the search rows. **Search rows done (2026-12-11)**:
+   `_episode_text_rows` adds the source title and description as rows of the same kind, doc id
+   ending `:original`, `matched_field` `title_original` / `description_original`, from rows and
+   files alike; an English episode gets none, so only a translated episode's index rows change.
+   Player shows the served English text for such a hit (`app_search._attach_consumer_slugs`);
+   Studio shows the hit's own text, the original (§8 item 2). The API fields are not built yet.
 4. Public (with ingestion): the stage's new texts, the description units, the feed-level `show.translation.json`, and metadata translation independent of the transcript.
 5. News: a later batch, after podcasts work (§8 item 5).
 6. Item 10's display check (§6) on the new code.

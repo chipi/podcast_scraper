@@ -582,21 +582,32 @@ def _episode_text_rows(
     description: Any,
     short_summary: Any,
     bullets: Any,
+    title_original: Any = None,
+    description_original: Any = None,
 ) -> List[Tuple[str, str, Dict[str, Any]]]:
     """The episode-level metadata rows: title, description, short summary, then one per summary
     bullet, each only when it has text. A bullet's id is its index in ``bullets`` as given, empty
     ones included. The one place these become rows: the file build and ``search.rows_source`` both
-    call it."""
+    call it. A translated episode's source title and description (#2776) follow its English ones
+    as rows of the same kind, so a search in the original language finds it."""
     rows: List[Tuple[str, str, Dict[str, Any]]] = []
-    for doc_type, matched_field, source_id, raw in (
-        ("episode_title", "title", episode_id, title),
-        ("episode_description", "description", episode_id, description),
-        ("summary_short", "summary", "short_summary", short_summary),
+    for doc_type, matched_field, source_id, raw, suffix in (
+        ("episode_title", "title", episode_id, title, ""),
+        ("episode_title", "title_original", episode_id, title_original, ":original"),
+        ("episode_description", "description", episode_id, description, ""),
+        (
+            "episode_description",
+            "description_original",
+            episode_id,
+            description_original,
+            ":original",
+        ),
+        ("summary_short", "summary", "short_summary", short_summary, ""),
     ):
         if isinstance(raw, str) and raw.strip():
             rows.append(
                 (
-                    f"{doc_type}:{scope_tag}",
+                    f"{doc_type}:{scope_tag}{suffix}",
                     raw.strip(),
                     {
                         "doc_type": doc_type,
@@ -751,6 +762,8 @@ def _collect_docs_for_episode(  # noqa: C901
             description=english_attrs.get("description", source_description),
             short_summary=summary_block.get("short_summary"),
             bullets=summary_block.get("bullets") or [],
+            title_original=english_attrs.get("title_original"),
+            description_original=english_attrs.get("description_original"),
         )
     )
 

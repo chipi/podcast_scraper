@@ -314,6 +314,8 @@ def _docs(
             description=attrs.get("description"),
             short_summary=attrs.get("summary_short"),
             bullets=attrs.get("summary_bullets"),
+            title_original=attrs.get("title_original"),
+            description_original=attrs.get("description_original"),
         )
     )
 
