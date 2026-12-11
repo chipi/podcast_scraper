@@ -205,6 +205,41 @@ canonical map. Receipts of `entities.canonical_id` are not needed on this eviden
 - only the member-to-canonical map was compared; the derived surfaces were not;
 - the copy is the 12-11 dump, not the fresh one at the lock.
 
+## 2c. The O2 table: themes and storylines at 0.5
+
+Measured read-only on `c0069_r1`, clock fixed at 2026-12-11. Before is Common a69acab7, after is
+a0b43311. The details, commands and per-cluster lists are in `../0069-measure/o2/O2_TABLE.md`
+(from `sl_run.py`, `th_run.py` and `compare.py`). The reader sees 3,842 episodes and 2,768
+articles.
+
+**Storylines** barely move:
+
+- 112 of 118 published storylines are unchanged;
+- 6 gain 9 members in all and lose none;
+- none appear and none go;
+- 3 proposals now hold article-only topics, but a candidate needs `bar_days=28`, so one run
+  cannot show whether article-led storylines publish.
+
+| | Before | After |
+| --- | --- | --- |
+| Storylines published | 118 | 118 |
+| Members (sum) | 440 | 449 |
+| Articles attached | 111 | 111 |
+| Registry candidates | 152 | 155 |
+
+**Themes** move a lot. In themes the weight works as include or exclude (`formed_with`), so an
+article's topic forms themes like an episode's.
+
+| | Before | After |
+| --- | --- | --- |
+| Themes | 3,420 | 4,397 |
+| Unchanged / changed / new / gone | | 3,113 / 289 / 995 / 18 |
+| Themes with an article-only member | 0 | 1,203 |
+| Themes made only of article topics | 0 | 631 |
+
+The lance index is the rehearsal snapshot's (2026-12-06), not the 12-11 dump's. The theme numbers
+are of that index.
+
 ## 3. The enrichers (RFC-139 step 3), on the same clone
 
 - **person_web.** It now looks up the reader's people that `wants_web_lookup` keeps, plus every
@@ -248,7 +283,7 @@ canonical map. Receipts of `entities.canonical_id` are not needed on this eviden
 
 ## 4. Still to do before the operator's go
 
-1. **The O2 table:** themes and storylines before and after at weight 0.5, on the same clone.
+1. **The O2 table: done on the rehearsal (§2c).** At the lock it is repeated with a current index.
 2. **The undo proof: done on the rehearsal (§2b).** At the lock it is repeated on the fresh dump.
 3. **The derived surfaces, in order after the identity publish:**
    - the projections build, recording the published identity build (Common 314b7897 guarantees
@@ -274,6 +309,6 @@ canonical map. Receipts of `entities.canonical_id` are not needed on this eviden
 - **New wrong joins** inside a publisher will appear as articles arrive. Nothing detects them
   except review.
 - **person_web's prod rate** is the 2026-09-15 number. The backlog's nights are an estimate.
-- **Not measured yet:** the O2 table.
+- **Themes' index** is the 12-06 rehearsal snapshot's; a current one at the lock.
 - **Not run:** the full build through `run_identity_build` with leases. The rehearsal calls
   `build_identity_on` on an open transaction, as the gate does.
