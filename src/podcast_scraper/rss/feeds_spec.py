@@ -11,7 +11,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, TypeVar
+from typing import Any, Dict, List, Literal, Mapping, Optional, TypeVar
 from urllib.parse import urlparse
 
 import yaml
@@ -293,17 +293,31 @@ class FeedsSpecDocument(BaseModel):
         return out
 
 
-def require_audience(doc: FeedsSpecDocument) -> FeedsSpecDocument:
-    """``doc`` if every entry states its audience, for a write (the API, the editors).
+def require_audience(
+    doc: FeedsSpecDocument, stored: Optional[Mapping[str, Optional[str]]] = None
+) -> FeedsSpecDocument:
+    """``doc`` if each entry states its audience or leaves an unstated one unchanged, for a write
+    (the API, the editors). ``stored`` is the spec on disk, url to audience.
+
+    The Workbench changes feeds whatever the spec's state (the operator, 2026-12-11): an entry
+    ``stored`` holds with no audience may stay without one. A new entry (a renamed URL is one: a
+    new source to the rows) must state it, and an entry stored with one may not drop it.
 
     A read does not ask it, for now (the operator's amendment to RFC-138 §8 Q8, 2026-12-10): an
     entry without one keeps its source row's audience, or ``review`` for a source with no row
     yet, never ``public``. A later batch requires it on read once prod's spec is stamped."""
-    missing = [e.url for e in doc.feeds if e.audience is None]
-    if missing:
+    held = stored or {}
+    new = [e.url for e in doc.feeds if e.audience is None and e.url not in held]
+    dropped = [e.url for e in doc.feeds if e.audience is None and held.get(e.url) is not None]
+    reasons = []
+    if new:
+        reasons.append("a new entry needs its audience stated: " + ", ".join(new))
+    if dropped:
+        reasons.append("an entry may not drop its stated audience: " + ", ".join(dropped))
+    if reasons:
         raise ValueError(
-            "every feeds[] entry needs `audience: public` or `audience: review`; missing on "
-            + ", ".join(missing)
+            "every feeds[] entry needs `audience: public` or `audience: review`; "
+            + "; ".join(reasons)
         )
     return doc
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Iterator
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, update
 
@@ -133,6 +134,66 @@ def test_the_feed_list_write_refuses_to_change_a_stated_audience(rows: Path) -> 
     )
     assert answer.status_code == 409 and "/api/feeds/audience" in answer.text
     assert "audience: review" in (rows / "feeds.spec.yaml").read_text(encoding="utf-8")
+
+
+_UNSTATED = "https://unstated.example/feed.xml"
+
+
+def _put_list(root: Path, feeds: list[object]) -> object:
+    client = TestClient(create_app(root, static_dir=False, enable_feeds_api=True))
+    return client.put("/api/feeds", params={"path": str(root)}, json={"feeds": feeds})
+
+
+def test_the_feed_list_write_works_on_a_spec_not_yet_stamped(rows: Path) -> None:
+    """Prod's spec before its stamp (walk finding 7): an add keeps the unstated entry unstated."""
+    spec = rows / "feeds.spec.yaml"
+    spec.write_text(
+        f"feeds:\n  - {_UNSTATED}\n  - url: {_FEED}\n    audience: review\n", encoding="utf-8"
+    )
+    added = {"url": "https://added.example/feed.xml", "audience": "review"}
+    answer = _put_list(rows, [_UNSTATED, {"url": _FEED, "audience": "review"}, added])
+    assert answer.status_code == 200, answer.text
+    entries = {
+        (e if isinstance(e, str) else e["url"]): (None if isinstance(e, str) else e.get("audience"))
+        for e in yaml.safe_load(spec.read_text(encoding="utf-8"))["feeds"]
+    }
+    assert entries == {_UNSTATED: None, _FEED: "review", added["url"]: "review"}
+
+
+def test_the_feed_list_write_refuses_to_drop_a_stated_audience(rows: Path) -> None:
+    before = (rows / "feeds.spec.yaml").read_text(encoding="utf-8")
+    answer = _put_list(rows, [_FEED])
+    assert answer.status_code == 400 and "stated audience" in answer.text
+    assert (rows / "feeds.spec.yaml").read_text(encoding="utf-8") == before
+
+
+def test_the_feed_list_write_cannot_publish_by_removing_and_adding_again(rows: Path) -> None:
+    """Publishing goes only through the audience route (the operator, 2026-12-11): a review show
+    removed in one write is refused when the next adds it back as public."""
+    assert _put_list(rows, []).status_code == 200
+    answer = _put_list(rows, [{"url": _FEED, "audience": "public"}])
+    assert answer.status_code == 409 and "/api/feeds/audience" in answer.text
+    assert _FEED not in (rows / "feeds.spec.yaml").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("stored", ["", "  - https://audience-route.example/feed.xml\n"])
+def test_the_feed_list_write_cannot_state_public_for_a_new_or_unstated_entry(
+    rows: Path, stored: str
+) -> None:
+    spec = rows / "feeds.spec.yaml"
+    spec.write_text("feeds:\n" + (stored or "  []\n"), encoding="utf-8")
+    before = spec.read_text(encoding="utf-8")
+    answer = _put_list(rows, [{"url": _FEED, "audience": "public"}])
+    assert answer.status_code == 409 and "/api/feeds/audience" in answer.text
+    assert spec.read_text(encoding="utf-8") == before
+
+
+def test_the_feed_list_write_keeps_a_public_entry_public(rows: Path) -> None:
+    spec = rows / "feeds.spec.yaml"
+    spec.write_text(f"feeds:\n  - url: {_FEED}\n    audience: public\n", encoding="utf-8")
+    extra = {"url": "https://added.example/feed.xml", "audience": "review"}
+    answer = _put_list(rows, [{"url": _FEED, "audience": "public"}, extra])
+    assert answer.status_code == 200, answer.text
 
 
 def test_the_audience_route_reads_the_source_row_it_moves(

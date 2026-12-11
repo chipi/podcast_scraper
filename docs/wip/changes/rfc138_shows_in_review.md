@@ -184,6 +184,23 @@ has no row yet; never `public`. Every write requires it: `PUT /api/feeds` refuse
 without one (400, `routes/feeds.py` through `feeds_spec.require_audience`), and the Workbench
 editor writes it (Studio runs the same editor, built from public). A later batch makes it required on read too, once prod's spec is stamped.
 
+**Amended by the operator, 2026-12-11 (through database), after the Workbench walk's finding 7.**
+On an unstamped spec every list write was refused, because the Workbench sends the whole list,
+unstated entries included. Now:
+
+- A list write may leave an entry unstated when the stored spec holds it unstated.
+- It is refused (400) when it adds an entry without an audience: a renamed URL is a new source to
+  the rows.
+- It is also refused (400) when it drops a stated audience.
+- It is refused (409) when it states `public` for any entry not stored as `public`: a new entry, a
+  removed one added back, or an unstated one. Publishing goes only through
+  `PUT /api/feeds/audience`; its Publish button also stamps the entry.
+- Code: `feeds_spec.require_audience(doc, stored)` and `routes/feeds.py`'s
+  `_refuse_audience_changes`.
+- Not covered: the Workbench's Edit of an unstated (string) entry writes the new URL as a string,
+  so a rename of an unstated feed is refused until the spec is stamped (`StatusBar.vue`
+  `saveFeedEdit`).
+
 Why, against a lockstep of stamp and deploy: today's `RssFeedEntry` is `extra="forbid"`, so it
 refuses `audience:`, and a new code that refused an entry without it would need the stamp and
 the deploy in one window with runs held. With the amendment, the deploy works on prod's unstamped

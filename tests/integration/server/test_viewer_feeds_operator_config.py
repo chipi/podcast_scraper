@@ -44,22 +44,22 @@ def test_feeds_roundtrip(corpus: Path) -> None:
         params={"path": str(corpus)},
         json={
             "feeds": [
-                {"url": "  https://a.example/feed  ", "audience": "public"},
-                {"url": "https://b.example/feed", "audience": "public"},
-                {"url": "https://a.example/feed", "audience": "public"},
+                {"url": "  https://a.example/feed  ", "audience": "review"},
+                {"url": "https://b.example/feed", "audience": "review"},
+                {"url": "https://a.example/feed", "audience": "review"},
             ]
         },
     )
     assert p.status_code == 200
     assert p.json()["feeds"] == [
-        {"url": "https://a.example/feed", "audience": "public"},
-        {"url": "https://b.example/feed", "audience": "public"},
+        {"url": "https://a.example/feed", "audience": "review"},
+        {"url": "https://b.example/feed", "audience": "review"},
     ]
 
     g2 = client.get("/api/feeds", params={"path": str(corpus)})
     assert g2.json()["feeds"] == [
-        {"url": "https://a.example/feed", "audience": "public"},
-        {"url": "https://b.example/feed", "audience": "public"},
+        {"url": "https://a.example/feed", "audience": "review"},
+        {"url": "https://b.example/feed", "audience": "review"},
     ]
 
 
@@ -303,9 +303,9 @@ def test_feeds_put_accepts_object_entries_roundtrip(corpus: Path) -> None:
                 "url": "https://obj.example/a",
                 "timeout": 30,
                 "rss_conditional_get": True,
-                "audience": "public",
+                "audience": "review",
             },
-            {"url": "https://plain.example/b", "audience": "public"},
+            {"url": "https://plain.example/b", "audience": "review"},
         ]
     }
     p = client.put("/api/feeds", params={"path": str(corpus)}, json=payload)

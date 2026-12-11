@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Union
+from typing import Any, Dict, List, Optional, Union
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import ValidationError
@@ -122,18 +122,28 @@ def get_feeds(
     )
 
 
-def _refuse_audience_changes(spec: Path, doc: FeedsSpecDocument) -> None:
-    """409 when the write changes a stated audience: publishing and unpublishing go through
-    ``PUT /api/feeds/audience``, which moves the rows and the caches with the file (RFC-138 §2).
-    A new entry, or one whose stored entry states none yet, may state its own."""
+def _stored_audiences(spec: Path) -> Dict[str, Optional[str]]:
+    """The spec on disk, url to stated audience; empty when there is none or it does not load,
+    so every entry of the write counts as new."""
     if not spec.is_file():
-        return
+        return {}
     try:
-        stored = {e.url: e.audience for e in load_feeds_spec_file(str(spec)).feeds}
+        return {e.url: e.audience for e in load_feeds_spec_file(str(spec)).feeds}
     except (ValidationError, ValueError, OSError):
-        return
+        return {}
+
+
+def _refuse_audience_changes(stored: Dict[str, Optional[str]], doc: FeedsSpecDocument) -> None:
+    """409 when the write changes a stated audience, or states ``public`` for an entry not stored
+    as public (a new one, a removed one added back, an unstated one): publishing and unpublishing
+    go only through ``PUT /api/feeds/audience``, which moves the rows and the caches with the file
+    (RFC-138 §2; the operator, 2026-12-11). A new entry, or an unstated one, may state ``review``.
+    """
     changed = sorted(
-        e.url for e in doc.feeds if stored.get(e.url) is not None and stored[e.url] != e.audience
+        e.url
+        for e in doc.feeds
+        if (stored.get(e.url) is not None and stored[e.url] != e.audience)
+        or (e.audience == "public" and stored.get(e.url) != "public")
     )
     if changed:
         raise HTTPException(
@@ -159,15 +169,16 @@ def put_feeds(
     if len(body.feeds) > 5000:
         raise HTTPException(status_code=400, detail="Too many feed entries (max 5000).")
     cleaned = _dedupe_feeds_put(list(body.feeds))
-    try:
-        doc = require_audience(FeedsSpecDocument.model_validate({"feeds": cleaned}))
-    except (ValidationError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
     fp = _feeds_path(root_sd)
     fp_ver = normpath_if_under_root(os.path.normpath(str(fp.resolve())), root_s)
     if not fp_ver:
         raise HTTPException(status_code=400, detail="Invalid feeds spec path.")
-    _refuse_audience_changes(Path(fp_ver), doc)
+    stored = _stored_audiences(Path(fp_ver))
+    try:
+        doc = require_audience(FeedsSpecDocument.model_validate({"feeds": cleaned}), stored)
+    except (ValidationError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _refuse_audience_changes(stored, doc)
     text = dump_feeds_spec_yaml(doc)
     atomic_write_text(Path(fp_ver), text)
     return FeedsListResponse(
