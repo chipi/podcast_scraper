@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import {
   liveCorpusRoot,
   requireSerialCorpusAccess,
+  seedPublicFeeds,
   SHELL_HEADING_RE,
   signInAsAdmin,
   statusBarCorpusPathInput,
@@ -43,11 +44,13 @@ async function commitCorpusPath(page: Page, corpusPath: string): Promise<void> {
   await statusBarCorpusPathInput(page).press('Enter')
 }
 
-async function seedFeeds(page: Page, corpusPath: string, feeds: unknown[]): Promise<void> {
-  const resp = await page.request.put(`/api/feeds?path=${encodeURIComponent(corpusPath)}`, {
-    data: { feeds },
-  })
-  if (!resp.ok()) throw new Error(`seedFeeds: PUT /api/feeds returned ${resp.status()}`)
+/** Seed public shows: written in review, then published through the audience route (RFC-138). */
+async function seedFeeds(page: Page, corpusPath: string, feeds: { url: string }[]): Promise<void> {
+  await seedPublicFeeds(
+    page,
+    corpusPath,
+    feeds.map((f) => f.url),
+  )
 }
 
 async function readFeeds(page: Page, corpusPath: string): Promise<unknown[]> {

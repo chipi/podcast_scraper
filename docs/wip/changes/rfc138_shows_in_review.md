@@ -197,9 +197,10 @@ unstated entries included. Now:
   `PUT /api/feeds/audience`; its Publish button also stamps the entry.
 - Code: `feeds_spec.require_audience(doc, stored)` and `routes/feeds.py`'s
   `_refuse_audience_changes`.
-- Not covered: the Workbench's Edit of an unstated (string) entry writes the new URL as a string,
-  so a rename of an unstated feed is refused until the spec is stamped (`StatusBar.vue`
-  `saveFeedEdit`).
+- The Workbench's Edit writes a renamed URL with `audience: review`, as Add does (a new show);
+  an Edit that keeps the URL sends the entry unchanged (`StatusBar.vue` `saveFeedEdit`). The
+  e2e specs seed public shows in review, then publish them through the audience route
+  (`e2e/helpers.ts` `seedPublicFeeds`).
 
 Why, against a lockstep of stamp and deploy: today's `RssFeedEntry` is `extra="forbid"`, so it
 refuses `audience:`, and a new code that refused an entry without it would need the stamp and

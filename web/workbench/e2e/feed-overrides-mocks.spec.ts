@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import {
   liveCorpusRoot,
   requireSerialCorpusAccess,
+  seedPublicFeeds,
   SHELL_HEADING_RE,
   signInAsAdmin,
   statusBarCorpusPathInput,
@@ -29,12 +30,10 @@ const FEED_B = 'https://b.example/rss'
 const A = { url: FEED_A, audience: 'public' }
 const B = { url: FEED_B, audience: 'public' }
 
-/** Write the starting feed list through the real API (safe: disposable corpus copy). */
+/** Write the starting feed list through the real API (safe: disposable corpus copy): public
+ * shows are written in review, then published through the audience route (RFC-138). */
 async function seedFeeds(page: Page, corpusPath: string): Promise<void> {
-  const resp = await page.request.put(`/api/feeds?path=${encodeURIComponent(corpusPath)}`, {
-    data: { feeds: [A, B] },
-  })
-  if (!resp.ok()) throw new Error(`seedFeeds: PUT /api/feeds returned ${resp.status()}`)
+  await seedPublicFeeds(page, corpusPath, [A.url, B.url])
 }
 
 /** Read the feed list back off the server. */

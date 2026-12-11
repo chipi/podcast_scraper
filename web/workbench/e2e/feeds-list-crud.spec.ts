@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import {
   liveCorpusRoot,
   requireSerialCorpusAccess,
+  seedPublicFeeds,
   SHELL_HEADING_RE,
   signInAsAdmin,
   statusBarCorpusPathInput,
@@ -21,10 +22,7 @@ const FEED_C = 'https://c.example/rss'
 const pub = (url: string) => ({ url, audience: 'public' })
 
 async function seedFeeds(page: Page, corpusPath: string, feeds: string[]): Promise<void> {
-  const resp = await page.request.put(`/api/feeds?path=${encodeURIComponent(corpusPath)}`, {
-    data: { feeds: feeds.map(pub) },
-  })
-  if (!resp.ok()) throw new Error(`seedFeeds: PUT /api/feeds returned ${resp.status()}`)
+  await seedPublicFeeds(page, corpusPath, feeds)
 }
 
 async function readFeeds(page: Page, corpusPath: string): Promise<unknown[]> {
@@ -70,13 +68,14 @@ test.describe('Configuration › Feeds list: edit and delete rows', () => {
     )
     expect(await readFeeds(page, corpusPath)).toEqual([pub(FEED_A), pub(FEED_B)])
 
-    // A real edit: row 1 only, order kept, on the server.
+    // A real edit: row 1 only, order kept, on the server. A renamed URL is a new show, so it
+    // starts in review (walk finding 7).
     await page.getByTestId('sources-dialog-feeds-row-edit-input-1').fill(FEED_C)
     await page.getByTestId('sources-dialog-feeds-row-save-1').click()
     await expect(page.getByTestId('sources-dialog-feeds-row-1')).toContainText(FEED_C)
     await expect
       .poll(() => readFeeds(page, corpusPath), { timeout: 15_000 })
-      .toEqual([pub(FEED_A), pub(FEED_C)])
+      .toEqual([pub(FEED_A), { url: FEED_C, audience: 'review' }])
   })
 
   test('Delete removes exactly that row and the server keeps the rest in order', async ({

@@ -697,10 +697,14 @@ async function saveFeedEdit(): Promise<void> {
   }
   sourcesError.value = null
   const cur = next[idx]!
-  if (typeof cur === 'string') {
-    next[idx] = u
+  if (u === feedEntryDisplayUrl(cur)) {
+    next[idx] = cur
+  } else if (typeof cur === 'string') {
+    // A renamed URL is a new show to the rows, so it starts in review, as an added one does
+    // (RFC-138 §2); publishing goes only through the audience route (walk finding 7).
+    next[idx] = { url: u, audience: 'review' }
   } else {
-    next[idx] = { ...(cur as Record<string, unknown>), url: u } as FeedApiEntry
+    next[idx] = { ...(cur as Record<string, unknown>), url: u, audience: 'review' } as FeedApiEntry
   }
   feedsCrudList.value = next
   await persistFeedsFromCrud()

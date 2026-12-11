@@ -419,6 +419,52 @@ describe('StatusBar', () => {
     })
   })
 
+  it.each([
+    ['an unstated entry', 'https://a.example/feed.xml'],
+    ['a public entry', { url: 'https://a.example/feed.xml', audience: 'public', timeout: 30 }],
+  ])('renaming %s writes the new URL in review, a new show (walk finding 7)', async (_, entry) => {
+    getFeeds.mockResolvedValue({ path: '/corpus', file_relpath: 'feeds.spec.yaml', feeds: [entry] })
+    putFeeds.mockResolvedValue({ path: '/corpus', file_relpath: 'feeds.spec.yaml', feeds: [] })
+    const w = mountBar()
+    const shell = useShellStore()
+    shell.healthStatus = 'ok'
+    shell.corpusPath = '/corpus'
+    shell.feedsApiAvailable = true
+    await w.vm.$nextTick()
+    await w.get(SOURCES_TRIGGER).trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="sources-dialog-feeds-row-edit-0"]').trigger('click')
+    await w
+      .get('[data-testid="sources-dialog-feeds-row-edit-input-0"]')
+      .setValue('https://renamed.example/feed.xml')
+    await w.get('[data-testid="sources-dialog-feeds-row-save-0"]').trigger('click')
+    await flushPromises()
+    const written = putFeeds.mock.calls[0][1][0]
+    expect(written).toMatchObject({ url: 'https://renamed.example/feed.xml', audience: 'review' })
+    if (typeof entry !== 'string') expect(written).toMatchObject({ timeout: 30 })
+  })
+
+  it('an edit that keeps the URL leaves an unstated entry unstated', async () => {
+    getFeeds.mockResolvedValue({
+      path: '/corpus',
+      file_relpath: 'feeds.spec.yaml',
+      feeds: ['https://a.example/feed.xml'],
+    })
+    putFeeds.mockResolvedValue({ path: '/corpus', file_relpath: 'feeds.spec.yaml', feeds: [] })
+    const w = mountBar()
+    const shell = useShellStore()
+    shell.healthStatus = 'ok'
+    shell.corpusPath = '/corpus'
+    shell.feedsApiAvailable = true
+    await w.vm.$nextTick()
+    await w.get(SOURCES_TRIGGER).trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="sources-dialog-feeds-row-edit-0"]').trigger('click')
+    await w.get('[data-testid="sources-dialog-feeds-row-save-0"]').trigger('click')
+    await flushPromises()
+    expect(putFeeds.mock.calls[0][1]).toEqual(['https://a.example/feed.xml'])
+  })
+
   it('shows each feed\'s audience and publishes through the audience route', async () => {
     const inReview = { url: 'https://a.example/feed.xml', audience: 'review' }
     getFeeds
