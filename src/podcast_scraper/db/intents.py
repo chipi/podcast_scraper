@@ -2098,11 +2098,12 @@ def _clusters(
         row["member_items"] = row["detail"].pop("member_items", None) or {}
         row["members"] = []
         row["canonicals"] = []
+    hidden = set() if viewer.sees_review else _not_public(conn, by_id.values())
     for m in rows:
         cluster = by_id[m.pop("cluster_id")]
         lists = cluster["member_items"].get(m["topic_id"]) or {}
-        m["episode_ids"] = list(lists.get("episode_ids") or [])
-        m["news_item_ids"] = list(lists.get("news_item_ids") or [])
+        m["episode_ids"] = [i for i in lists.get("episode_ids") or [] if i not in hidden]
+        m["news_item_ids"] = [i for i in lists.get("news_item_ids") or [] if i not in hidden]
         cluster["canonicals"].append(m.pop("canonical"))
         cluster["members"].append(m)
     if shown:
@@ -2111,6 +2112,26 @@ def _clusters(
         for key in ("member_items", "canonicals", "anchor_canonical", "anchor_label"):
             row.pop(key, None)
     return found
+
+
+def _not_public(conn: Connection, found: Collection[dict[str, Any]]) -> set[str]:
+    """Of the items the clusters' stored member lists name, those whose audience is not public
+    (RFC-138 §3). The lists are the enricher's file lists, kept as written; only the audience is
+    applied here, so an admin's read is the lists as stored."""
+    named = {
+        str(i)
+        for row in found
+        for lists in row["member_items"].values()
+        for key in ("episode_ids", "news_item_ids")
+        for i in lists.get(key) or []
+    }
+    if not named:
+        return set()
+    statement = select(content_items.c.natural_id).where(
+        content_items.c.natural_id == any_(literal(sorted(named), ARRAY(Text))),
+        content_items.c.audience != "public",
+    )
+    return {str(i) for i in conn.execute(statement).scalars()}
 
 
 def _news_topic_ids(row: dict[str, Any]) -> list[str]:

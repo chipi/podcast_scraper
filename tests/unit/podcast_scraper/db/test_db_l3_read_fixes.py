@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
+from sqlalchemy import update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
@@ -15,6 +16,7 @@ from podcast_scraper.db.importers.corpus_groupings import (
     STORYLINES,
     THEMES,
 )
+from podcast_scraper.db.schema import corpus_metadata
 from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _item,
@@ -217,4 +219,48 @@ def test_p4_a_storylines_episodes_cover_its_anchor_or_two_member_topics(
     _publish(conn, KEEP)
     [storyline] = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
     assert storyline["episode_ids"] == ["item:3", "item:2", "item:1"]
+    conn.rollback()
+
+
+def test_a_members_item_lists_name_no_item_of_a_show_in_review_to_the_public(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """RFC-138: a member's ``episode_ids`` and ``news_item_ids`` come from the stored file lists,
+    which no audience filter had read; the public read named a review show's items (Common's
+    storylines and themes routes, 2026-12-11). The admin read keeps them."""
+    _corpus(conn)
+    # The column's default is review; the corpus here stands for published shows.
+    items = corpus_metadata.tables["corpus.content_items"]
+    conn.execute(update(items).values(audience="public"))
+    review = _source(conn, "source:review")
+    review_news = _source(conn, "source:review-news", content_type="news_article")
+    _item(conn, review, "r1", served=1, audience="review", published_at=T0)
+    _item(
+        conn,
+        review_news,
+        "rn",
+        served=1,
+        audience="review",
+        content_type="news_article",
+        published_at=T0,
+    )
+    lists = {"episode_ids": ["item:1", "item:r1"], "news_item_ids": ["item:n1", "item:rn"]}
+    theme = {**KEEP, "members": [{"topic_id": "topic:ai", **lists}, {"topic_id": "topic:ml"}]}
+    storyline_members = [
+        {"topic_id": "topic:ai", "anchor": True, "lift_to_cluster": 3.0, **lists},
+        {"topic_id": "topic:ml", "anchor": False, "lift_to_cluster": 2.0},
+    ]
+    _publish(conn, theme, members=storyline_members)
+
+    def member_lists(kind: str, viewer: Viewer) -> dict[str, list[str]]:
+        [cluster] = intents.clusters_of_kind(conn, kind, viewer=viewer)
+        ai = next(m for m in cluster["members"] if m["topic_id"] == "topic:ai")
+        return {"episode_ids": ai["episode_ids"], "news_item_ids": ai["news_item_ids"]}
+
+    for kind in ("theme", "storyline"):
+        assert member_lists(kind, Viewer.PUBLIC) == {
+            "episode_ids": ["item:1"],
+            "news_item_ids": ["item:n1"],
+        }, kind
+        assert member_lists(kind, Viewer.ADMIN) == lists, kind
     conn.rollback()
