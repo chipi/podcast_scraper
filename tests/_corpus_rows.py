@@ -206,8 +206,9 @@ def corpus_rows_patch() -> Iterator[None]:
 
     def index_rows(corpus_dir: Any, lance_path: Any, **kwargs: Any) -> Any:
         # The index is built from rows: the corpus a test indexes is imported first, as a catalog
-        # read imports it, and built on the test database.
-        ensure(Path(corpus_dir))
+        # read imports it, and built on the test database. Not in a settled block (search_rows).
+        if not _SETTLED[0]:
+            ensure(Path(corpus_dir))
         return build_from_rows(corpus_dir, lance_path, engine=writer[0], **kwargs)
 
     # A test of the build's own database check restores the real one.

@@ -94,3 +94,34 @@ def test_a_search_inside_a_settled_block_imports_nothing(tmp_path: Path) -> None
             [], tmp_path, {}, {}, top_k=5, dedupe_kg_surfaces=False, viewer=Viewer.PUBLIC
         )
         assert _item_ids() == before
+
+
+def test_an_index_build_inside_a_settled_block_imports_nothing(tmp_path: Path) -> None:
+    """The index build's hook made the same import as the search's (above)."""
+    from sqlalchemy import create_engine, update
+
+    from podcast_scraper.db.schema import corpus_revision
+    from podcast_scraper.search import two_tier_rows
+    from tests._database import worker_database_url
+
+    _write_episode(tmp_path, "0001", "e0")
+    catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
+    before = _item_ids()
+    with corpus_rows_settled():
+        engine = create_engine(str(worker_database_url()))
+        try:
+            with engine.begin() as conn:
+                conn.execute(
+                    update(corpus_revision)
+                    .where(corpus_revision.c.id == 1)
+                    .values(revision=corpus_revision.c.revision + 1)
+                )
+        finally:
+            engine.dispose()
+        try:
+            two_tier_rows.build_index_from_corpus_rows(
+                tmp_path, tmp_path / "lance", embed=lambda texts: [[0.0] * 8 for _ in texts]
+            )
+        except Exception:  # noqa: BLE001 — the build itself is not under test; its import is
+            pass
+        assert _item_ids() == before
