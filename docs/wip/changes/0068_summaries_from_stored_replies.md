@@ -149,7 +149,16 @@ The snapshot is `m0068_snap`, restored on the X3's test container from prod's co
 
 ### Integers on `m0068_snap`
 
-Computed by `predict_0068.py` (scratchpad) from the census and the snapshot's rows:
+The scripts are in `docs/wip/0068-measure/`, with the two outputs that hold only ids and hashes
+(`predict_0068.json`, `search_docs.json`). Their inputs that hold reply or summary text
+(`lf_summaries*.jsonl`, `census_detail_*.json`, `snapshot_rows.json`) stay off the repo, for the
+same reason as the reply snapshot.
+
+Against section 2's prod read of 2026-12-10, the snapshot has 2 more podcast rows, 2 more cut
+news strings and 1 more raw news row. All 5 are items whose reply was first stored after
+that read, in the 2026-12-11 nightly (`new_since.py`).
+
+Computed by `predict_0068.py` from the census and the snapshot's rows:
 
 | number | before | after |
 | --- | --- | --- |
@@ -191,7 +200,9 @@ the commit, 5018b16bb, is 07:33:58Z)
 
 Revision 2, dated 2026-12-11T07:36: after the second read (REVISE, narrow), the frozen copy's
 two source hashes, the 54 rows' other keys' md5, where the post-nightly check's expected hashes
-come from, and the 478 note were added or rewritten in place below.
+come from, and the 478 note were added or rewritten in place below. After the third read
+(ACCEPT, with notes), still at 07:36: the full hashes, the parser pin, the 5 rows new since
+section 2, and the scripts' place in the repo.
 
 The first fresh reviewer said REVISE: guard cases unpredicted, before values missing for what must
 not move, the search check unnamed, the second apply and receipts unspecified. Added below, each
@@ -209,7 +220,8 @@ with status `refused` and re-raises (`rows.py:1123`). So a refused run writes 0 
 | a reply file not in the manifest, or a manifest entry with no file | `RowsRefused` naming it; 0 rows |
 | a snapshot item with no row in `content_items` | `RowsRefused` naming it; 0 rows |
 | a row already equal to the new output (fixture: 1 of 3) | not written, counted `already_new: 1`; the other 2 written |
-| the frozen copy, sha256 of each definition's source text (`ast.get_source_segment`; `frozen_hash.py`) | `POST_SUMMARY_SANITIZATION_PATTERNS` `35884129…d8d99921` and `sanitize_summary` `75b2e18b…9698adbb`, bbafb89c0's `preprocessing/core.py` lines 653-669 and 672-710; a unit test pins both full hashes |
+| the frozen copy, sha256 of each definition's source text (`ast.get_source_segment`; `frozen_hash.py`) | bbafb89c0's `preprocessing/core.py`: `POST_SUMMARY_SANITIZATION_PATTERNS` (lines 653-669) `35884129b0652e3c024919678366acb78e4801a2c0f3dd34533a401cd8d99921`, `sanitize_summary` (lines 672-710) `75b2e18baa627db9d0e6549c75071f641517c89f7bd78887659c6ad39698adbb`; a unit test pins both |
+| the old path's parse step, `schemas/summary_schema.py`, which the guard calls unfrozen | unchanged from bbafb89c0 to the build (`git diff --stat` empty); whole-file sha256 at bbafb89c0 `b9e1a5e9e3323f2d8366233eed2663d40282b81a54d677cd2c891ad19951cf6c`; a unit test fails if the file changes, so a later change to the parser is a deliberate re-check of the guard |
 
 On the snapshot: of the 54 items, 54 equal the old output on every key they hold (10 of them by
 the old sanitiser's whole output), 0 equal the new output, and 0 have equal old and new
@@ -274,7 +286,26 @@ Its own numbers: one migration, 0068, at 2.8.18, after 0063 in the registry.
 
 ## 5. Acceptance
 
-_TODO_
+Dated: 2026-12-11T07:37
+
+Three fresh reviewers (sonnet, read-only, no context from this session), each given sections 1-4
+and the runner's code:
+
+1. **REVISE.** No guard or refusal cases; no before values for `served`, `title`,
+   `search_chunks` or the other keys; the search check named no rows or pass rule; second apply
+   and receipts unstated; 478 against the no-reply count. Answered by revision 1.
+2. **REVISE, narrow.** No hash values for the frozen copy, which also left out
+   `sanitize_summary`; no before md5 for the 54 rows' other keys; 478 against 531 not reconciled;
+   expected hashes said to be in a manifest that holds none. Answered by revision 2.
+3. **ACCEPT**, with notes, each answered in section 4:
+   - print the full hashes;
+   - the old parse step is not pinned (now pinned by its file hash);
+   - the scripts lived only in the scratchpad (now in `docs/wip/0068-measure/`);
+   - section 2's 24 and 16 against 26 and 18 (5 items new in the 2026-12-11 nightly).
+
+Accepted. Two errors of mine surfaced while answering the reviews and are corrected in section 4:
+the no-reply count, first 3,083 by subtraction and in fact 3,098 by join; and revision 1's
+`Dated:` line, first written with a time I had not read.
 
 ## 6. Build
 
