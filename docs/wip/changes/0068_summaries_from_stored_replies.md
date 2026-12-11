@@ -310,11 +310,160 @@ the no-reply count, first 3,083 by subtraction and in fact 3,098 by join; and re
 
 ## 6. Build
 
-_TODO_
+de4872efb (built by a sonnet implementer from a written spec, reviewed by me before commit). Tests
+first: they failed at collection while the module did not exist, then passed. `20 passed` on the
+test Postgres (`tests/integration/upgrade/test_m0068_summaries_from_stored_replies.py`,
+`tests/unit/podcast_scraper/upgrade/test_m0068_frozen_old_path.py`). The cases:
+
+- a podcast row holding the old output of the committed prod reply
+  (`tests/fixtures/summary/vllm_reply_mentions_transcript.txt`): written, 8 bullets of lengths
+  256, 279, 270, 274, 219, 271, 232, 265, other keys unchanged, 1 receipt;
+- a news row showing a broken reply (synthetic: the only period in the JSON is a decimal point,
+  so the old pattern eats from "Transcript" to it), and a news row with a cut string: both
+  written;
+- refusals, each with 0 rows and 0 receipts:
+  - 2 of 3 rows equal to neither path, the message naming both;
+  - a reply file edited after the snapshot;
+  - a manifest item with no row;
+  - a `.txt` file the manifest does not list;
+  - no `--reply-snapshot`;
+  - a second apply;
+- already new: 1 of 3 not written, 2 written;
+- undo: rows byte-equal; apply after undo;
+- the snapshot maker: the latest reply wins, each omission reason, modes 700/600, manifest
+  hashes;
+- the pins: the frozen copy's two source hashes, `summary_schema.py`'s file hash, and the old
+  path giving prod's cut lengths 12, 28, 3, 274, 219, 271, 232, 265.
+
+What was built:
+
+- `upgrade/migrations/m0068_summaries_from_stored_replies.py`:
+  - the frozen copy of bbafb89c0's `POST_SUMMARY_SANITIZATION_PATTERNS` and `sanitize_summary`;
+  - the stored block built as `metadata_generation.py:3280-3290` builds it;
+  - the row keys taken from the product's own builders (`corpus_catalog._summary_fields` and
+    `_summary_body_text`, `corpus_rows._summary_short`, `news/document._summary_text`), not from
+    my prediction script's copy of their rules;
+  - `make_reply_snapshot`; the migration; `verify_rows`.
+- `upgrade/cli_handlers.py`: `upgrade reply-snapshot --replies FILE --out DIR`, and
+  `--reply-snapshot DIR` on `upgrade run --database`. `touches` gained this file before the
+  build (071935b2e), as 0063's did.
+- `upgrade/registry.py`: 0068 at 2.8.18, after 0063.
+- `scripts/measure/corpus_change_gate.py`: `--reply-snapshot`, passed to the migration like
+  `--feed-snapshot`. It is not content code.
+
+Choices the spec left open, each visible in the code:
+
+- A held key whose new value is None is removed from the row, as the builders leave it out. No
+  key of the 54 is such a key (`summary_title_changed` 0).
+- At apply, an item whose two paths agree on its held keys counts as `already_new`. The snapshot
+  maker leaves such items out, so this happens only with a hand-made snapshot.
+- A parse that fails outright (`schema` None) stores `raw_text` = the text the parser was given:
+  the old sanitiser's output, which is what the 10 raw news rows hold.
+
+Open from the implementer's report: the CLI path has no test. Step 7 ran it for real
+(`upgrade reply-snapshot`, below).
 
 ## 7. Measure
 
-_TODO_
+Dated: 2026-12-11T08:58
+
+**The copy.** `m0068_measure` on the X3's test container: a `CREATE DATABASE … TEMPLATE
+m0068_snap` copy of section 4's snapshot (prod's dump, sha256 `603528847e…8c5043`), checked
+equal before `m0068_snap` was dropped (6,876 items, `served`+`title` md5 `b9144b88…`). The
+CLI refused to read it at `corpus_0033_reimport_storage` (head is `corpus_0034_audience`), so it
+was brought to head with `db upgrade --plane player`. That created the empty `shared` and
+`player` schemas and added 0034's `audience` column. Prod takes the same step at batch 3's deploy,
+before 0068 runs. 0034 touches no `type_attrs`, `served` or `title`; the md5s below are those of
+section 4.
+
+**The reply snapshot.** `upgrade reply-snapshot --replies lf_summaries_all.jsonl --out
+~/.local/share/closelistening/0068-reply-snapshot` (as `corpus_ro`'s URL to `m0068_measure`;
+EXIT 0). It holds 54 items, equal to the prediction's 54 (26 podcast, 28 news), at modes 700/600.
+Omitted, each named in the manifest with its reason:
+
+| reason | items |
+| --- | --- |
+| paths equal | 3,714 |
+| no row | 16 |
+| already new | 1 (`https://iono.fm/e/1735760`) |
+| row equals neither path | 9 |
+
+**A miss against the prediction:** section 4 named one row equal to neither path; there are 9.
+The other 8 lie outside the census's 112. Two read key by key (`neither_one.py`):
+`01a15a63-…`, `https://iono.fm/e/1731812`. Both paths give no bullets on their reply and fall
+back to the whole reply as raw text (about 2,000 characters), while prod's row has a title and
+bullets. Prod's parse of these replies succeeded where the offline parse (`provider=None`) fails.
+These are batch 3 item 30's replies that do not parse even unsanitised. The maker leaves them
+out and names them, so 0068 never touches them. The other 6 were not read one by one.
+
+**The gate** (`scripts/measure/corpus_change_gate.py --database-url …/m0068_measure
+--reply-snapshot … --snapshot prod-corpus-20261211-603528847e`; rolled back; report
+`0068_summaries_from_stored_replies.gate.json`, measured_at 08:55:38Z, code de4872efb, dirty
+false):
+
+- class `full`, `rows_changed` 54, all in `content_items`;
+- verify: "54 row(s) hold the whole summary, other keys unchanged";
+- counts: `written` 54, `podcast_written` 26, `news_written` 28, `summary_bullets_changed` 26,
+  `summary_short_changed` 6, `summary_text_changed` 6, `summary_title_changed` 0,
+  `summary_changed` 28, `already_new` 0;
+- `plan_sha256` `1b28d43274282309f15f6a997b040e58bffbc2ff7011c051d6a58884efa809b7`;
+- `code_digest` `cd043f1eb2aaffce826172022b37cb1330e7abae645fc815892fa008c9d70d62`.
+  de4872efb was rebased onto `batch-3/public` as 56a7beb3e. The digest, recomputed on
+  56a7beb3e (`outcome_hook.code_digest` over the module and everything it imports;
+  `digest0068.py`), is the same, so the measured code is the code there.
+
+**Apply, second apply, undo, re-apply** (`measure_0068.sh` with `run0068.py`, through
+`rows.run_migration` / `undo_migration` with no outcome hook, as 0063's step 7 did; committed
+on `m0068_measure`; 08:57:16-08:57:20Z; EXIT 0). A first run of the script at 08:56 went
+through `upgrade run`, whose outcome hook refused every apply ("no shipped outcome", method D5):
+the outcome exists only after step 8. That run wrote nothing; it left one `undo` run with
+status `refused`. The script did not stop on the refusal and ended EXIT 0; it now stops on any
+step that fails.
+
+| number | predicted | before | after apply | after second apply | after undo | after re-apply |
+| --- | --- | --- | --- | --- | --- | --- |
+| other 6,822 `type_attrs` md5 | unchanged | `c994daae…` | the same | the same | the same | the same |
+| `served`+`title` md5 | unchanged | `b9144b88…` | the same | the same | the same | the same |
+| the 54 less summary keys md5 | unchanged | `e7c4d267…` | the same | the same | the same | the same |
+| the 54 `type_attrs` md5 | before at undo | `e77777cd…` | `44e88e3d…` | `44e88e3d…` | `e77777cd…` | `44e88e3d…` |
+| news rows of the 11 showing JSON | 11, then 1 | 11 | 1 | 1 | 11 | 1 |
+| `search_chunks` rows | 132,010 | 132,010 | 132,010 | 132,010 | 132,010 | 132,010 |
+| `embeddings` rows | 769,937 | 769,937 | 769,937 | 769,937 | 769,937 | 769,937 |
+| receipts for 0068 | 54, 54, **0**, 54 | 0 | 54 | 54 | **54** | **108** |
+| runs | | `undo:refused` | `+dry_run:ok, apply:ok` | `+apply:refused` | `+undo:ok` | `+apply:ok` |
+
+- **Second apply:** `RowsRefused: 0068_summaries_from_stored_replies is applied already`; nothing
+  written.
+- **Undo:** run 18 restored 54 rows; the 54 rows' md5 is byte-equal to before.
+- **Receipts, a miss:** section 4 predicted undo "consumes" the receipts (0 after undo, 54 after
+  re-apply). Measured, the runner keeps them: 54 after undo, 108 after the re-apply. The
+  implementer read `upgrade/rows.py` ~1306-1400 as reading them only; I have not read it. The rows are as predicted; the receipt
+  count is not.
+
+**Search.** The apply writes no embeddings, as predicted:
+
+- before and after the apply, the 36 changing docs hold the old `text_hash` (30 bullets,
+  6 shorts) and 0 the new; the 191 unchanged docs hold theirs; the 26 items have 26
+  fingerprint rows;
+- the text the nightly will embed, hashed from the applied rows (`new_hash_check.sql`), equals
+  the expected new hash for 36 of 36 docs.
+
+The nightly's re-embed itself is section 11's check, after the prod apply.
+
+**DERIVED SURFACES.**
+
+- Search docs (`embeddings`, `index_fingerprints`): stale until the first nightly after the
+  apply, by the database session's call (b); section 11 checks it.
+- News summaries: not indexed.
+- Catalog, digest and og cards: read `type_attrs` at read time
+  (`server/catalog_rows.py:93-95`, `corpus_digest.py:212-232`, `og/build.py:509-512`); nothing
+  to rebuild.
+- `item_cards.summary_bullets`: dropped in `corpus_0027`.
+- Enrichers reading the summary keys: none found by grep in `enrichment/`.
+- Not checked: `item_sidecars`' contents; any cache in front of the catalog and digest.
+
+**The copy now:** `m0068_measure` has 0068 applied (run 19). It is deleted after step 8, with the
+dump.
 
 ## 8. Verdict
 
