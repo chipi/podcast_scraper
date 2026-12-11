@@ -313,10 +313,14 @@ def _lift_transcript_hits(
         return
     lifts = (fetch or partial(_lift_rows, viewer=viewer))(list(dict.fromkeys(ids)))
     if isinstance(visible, _VisibleInsights):
-        # The visibility check reads each lifted hit's episode GI, which the search's prefetch
-        # leaves out for transcript hits (plan row 38).
-        visible.prefetch(
-            [row["metadata"].get("episode_id") for row in rows if str(row.get("doc_id")) in lifts]
+        # Judged from the lifted insights alone: building their episodes' GI cost a search one
+        # GI build per lifted episode (batch 3 item 22).
+        visible.answer(
+            [
+                (row["metadata"].get("episode_id"), lifts[str(row["doc_id"])]["insight"]["id"])
+                for row in rows
+                if str(row.get("doc_id")) in lifts
+            ]
         )
     for row in rows:
         lifted = lifts.get(str(row.get("doc_id")))
@@ -852,16 +856,6 @@ class _VisibleInsights:
             self._by_episode[episode_id] = got
         return got
 
-    def prefetch(self, episode_ids: Sequence[Any]) -> None:
-        """Served from rows, build the GI of these episodes not read yet in one connection."""
-        missing = [
-            e
-            for e in dict.fromkeys(episode_ids)
-            if isinstance(e, str) and e not in self._by_episode
-        ]
-        if missing and isinstance(self._paths, RowsEpisodeGi):
-            self._paths.prefetch(missing)
-
     def __contains__(self, key: object) -> bool:
         if not isinstance(key, tuple) or len(key) != 2:
             return False
@@ -1200,7 +1194,7 @@ def _filter_and_enrich(
         # Only the episodes a filter reads GI for (plan row 38): an insight's under a speaker or
         # topic filter, a quote's under a speaker filter. The page's supporting quotes build their
         # own (:func:`_enrich_lift_and_slice`); a KG hit never reads it; a transcript hit only when
-        # it lifts, and the lift prefetches those itself.
+        # it lifts, and the lift judges its insights alone.
         reads_gi = {"insight", "quote"} if speaker else {"insight"} if topic else set()
         candidates = (
             h.metadata.get("episode_id") for h in hits if h.metadata.get("doc_type") in reads_gi

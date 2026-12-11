@@ -695,6 +695,37 @@ def test_the_page_builds_its_insight_hits_gi_in_one_connection(
     conn.rollback()
 
 
+def test_the_transcript_lift_judges_its_insights_without_building_their_episodes_gi(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """Batch 3 item 22: the lift judged each lifted insight by building its episode's GI, the cost
+    the search's insight hits stopped paying in batch 1. The lifted insights are judged alone."""
+    opened: list[int] = []
+    gi = _many(conn, 3, opened)
+    built = _gi_builds(monkeypatch)
+    visible = corpus_search._VisibleInsights(gi)
+    rows: list[dict[str, Any]] = [
+        {"doc_id": f"transcript:t{k}", "metadata": {"doc_type": "transcript", "episode_id": e}}
+        for k, e in enumerate(gi._item_ids, start=1)
+    ]
+    lifts = {
+        "transcript:t1": {"insight": {"id": "insight:s1"}},
+        "transcript:t2": {"insight": {"id": "insight:h2"}},
+        "transcript:t3": {"insight": {"id": "insight:s3"}},
+    }
+    corpus_search._lift_transcript_hits(
+        rows, visible, fetch=lambda _ids: lifts, viewer=Viewer.ADMIN
+    )
+    assert [r.get("lifted", {}).get("insight", {}).get("id") for r in rows] == [
+        "insight:s1",
+        None,
+        "insight:s3",
+    ]
+    assert built == [], f"the lift built GI for {built} items"
+    assert len(opened) == 1, f"{len(opened)} connections for 3 lifted episodes"
+    conn.rollback()
+
+
 def test_the_hit_answers_agree_with_the_episode_view(conn: Connection) -> None:  # noqa: F811
     """The visibility a search reads for its hit insights alone is the episode view's: each
     episode's GI read view (``gi_view``) and its shown insights (``shown_insight_ids``), for every

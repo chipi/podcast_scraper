@@ -1,7 +1,8 @@
 """With the KG surface dedupe the whole candidate list is enriched (its winners' counts need every
 duplicate), but the transcript lift is judged for the served page only: its visibility check
-builds each lifted hit's episode GI, and lifting the whole list built it for 47-67 hits to serve
-10 (#2759's review, 2026-12-09; batch 3 item 22)."""
+built each lifted hit's episode GI, and lifting the whole list built it for 47-67 hits to serve
+10 (#2759's review, 2026-12-09). Since batch 3 item 22 it reads the lifted insights alone, still
+for the page only."""
 
 from __future__ import annotations
 
@@ -20,10 +21,10 @@ HITS: list[Any] = list(range(N))
 class _Recorder(corpus_search._VisibleInsights):
     def __init__(self) -> None:
         super().__init__({})
-        self.prefetched: list[Any] = []
+        self.judged: list[Any] = []
 
-    def prefetch(self, episode_ids: Any) -> None:
-        self.prefetched.extend(episode_ids)
+    def answer(self, pairs: Any) -> None:
+        self.judged.extend(episode for episode, _insight in pairs)
 
     def __contains__(self, pair: object) -> bool:
         return True
@@ -71,7 +72,7 @@ def test_the_lift_builds_gi_for_the_served_pages_hits_only(
         viewer=Viewer.ADMIN,
     )
     assert [r["doc_id"] for r in page] == [f"chunk-{h}" for h in range(5)]
-    assert sorted(visible.prefetched) == sorted(f"ep-{h}" for h in range(5))
+    assert sorted(visible.judged) == sorted(f"ep-{h}" for h in range(5))
     assert [len(ids) for ids in lifted_everywhere] == [5]
     assert all(r["lifted"]["insight"]["id"] == f"ins-{r['doc_id']}" for r in page)
     assert all("canonical_id" in r["lifted"]["insight"] for r in page)
@@ -93,4 +94,4 @@ def test_without_the_dedupe_the_page_is_lifted_as_before(
     )
     assert [r["doc_id"] for r in page] == [f"chunk-{h}" for h in range(5)]
     assert all("lifted" in r for r in page)
-    assert len(visible.prefetched) <= 5
+    assert len(visible.judged) <= 5
