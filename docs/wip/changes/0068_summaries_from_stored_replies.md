@@ -5,6 +5,7 @@ status: open
 issue: none (the operator opens issues; batch 3 item 9, finding 3 revised, 2026-12-10)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0068_summaries_from_stored_replies.py
+  - src/podcast_scraper/upgrade/cli_handlers.py
   - src/podcast_scraper/upgrade/registry.py
 ---
 
