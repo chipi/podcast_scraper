@@ -1,0 +1,74 @@
+{
+ "seconds": 106.8,
+ "unchanged": false,
+ "members": {
+  "before": 34152,
+  "after": 34152,
+  "new": 0
+ },
+ "canonicals": {
+  "before": 33214,
+  "after": 33208
+ },
+ "moved": 7,
+ "moved_by_kind": {
+  "person": 7
+ },
+ "canonicals_no_longer_canonical": 6,
+ "report": {
+  "clusters": 98639,
+  "merged": {
+   "organisation": 126,
+   "person": 484
+  },
+  "members": 99583,
+  "canonical_moved": 7,
+  "decisions": {
+   "merge/rule": 931,
+   "merge/human": 492,
+   "reject/human": 33,
+   "reject/rule": 11,
+   "merge/scorer": 15,
+   "confirm/rule": 610
+  },
+  "refusals": {}
+ },
+ "moved_ids": {
+  "person:alice-wang": [
+   "person:alice-wong",
+   "person:alice-huang"
+  ],
+  "person:dmitri-kozak": [
+   "person:dmitri-kozak",
+   "person:dimitri-kozak"
+  ],
+  "person:unresolved-erdogan-turkeybooktalk-podbean-com-0c63be09-6442-3539-ac8f-a197de02934c": [
+   "person:unresolved-erdogan-turkeybooktalk-podbean-com-0c63be09-6442-3539-ac8f-a197de02934c",
+   "person:recep-tayyip-erdogan"
+  ],
+  "person:unresolved-erdogan-turkeybooktalk-podbean-com-775677b0-5a19-38d0-a37d-7315c8996f5b": [
+   "person:unresolved-erdogan-turkeybooktalk-podbean-com-775677b0-5a19-38d0-a37d-7315c8996f5b",
+   "person:recep-tayyip-erdogan"
+  ],
+  "person:unresolved-erdogan-turkeybooktalk-podbean-com-fdf62d22-4992-3488-b865-4f52b3e469ca": [
+   "person:unresolved-erdogan-turkeybooktalk-podbean-com-fdf62d22-4992-3488-b865-4f52b3e469ca",
+   "person:recep-tayyip-erdogan"
+  ],
+  "person:unresolved-gandhi-c5da99a8-538b-11f1-bc74-43ef9dc8568a": [
+   "person:unresolved-gandhi-c5da99a8-538b-11f1-bc74-43ef9dc8568a",
+   "person:mahatma-gandhi"
+  ],
+  "person:valery-gerasimov": [
+   "person:valery-gerasimov",
+   "person:dmitriy-gerasimov"
+  ]
+ },
+ "lost": [
+  "person:dmitri-kozak",
+  "person:unresolved-erdogan-turkeybooktalk-podbean-com-0c63be09-6442-3539-ac8f-a197de02934c",
+  "person:unresolved-erdogan-turkeybooktalk-podbean-com-775677b0-5a19-38d0-a37d-7315c8996f5b",
+  "person:unresolved-erdogan-turkeybooktalk-podbean-com-fdf62d22-4992-3488-b865-4f52b3e469ca",
+  "person:unresolved-gandhi-c5da99a8-538b-11f1-bc74-43ef9dc8568a",
+  "person:valery-gerasimov"
+ ]
+}

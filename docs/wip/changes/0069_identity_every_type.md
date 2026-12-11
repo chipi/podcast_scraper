@@ -1,0 +1,261 @@
+---
+id: 0069_identity_every_type
+class: full
+status: open
+issue: none (the operator opens issues; public RFC-139, ADR-185 to ADR-188)
+touches:
+  - Common src/closelistening_common/stages/kg/entity_clusters.py
+  - Common src/closelistening_common/stages/identity/ledger.py
+  - Common src/closelistening_common/stages/identity/guards.py
+  - Common src/closelistening_common/identity/db/ledger_inputs.py
+  - Common src/closelistening_common/identity/db/corpus_identity.py
+  - Common src/closelistening_common/identity/merge_rule.py
+  - Common src/closelistening_common/stages/upgrade/lists/s5d_reviewed_fuzzy_joins.json
+---
+
+# 0069: one identity build over every source type
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Design:
+[RFC-139](../../rfc/RFC-139-every-entity-every-source.md), ADR-185 to ADR-188.
+
+## 1. Intake
+
+- **The change.** The nightly identity build reads every registered source type, not podcast
+  episodes only. Each type joins within its declared scope (a podcast's show, an article's
+  publisher). Every item counts the same toward the canonical pick, and a show in review joins
+  but counts zero.
+- **How it ships** (the operator, 2026-12-11): all of RFC-139 in batch 3, live, with no switch
+  and no later batch. The first nightly after the deploy applies it. It is not a registered
+  migration. The data migrations run before that nightly (database orders them).
+- **The code.** batch-3/common: cac331f0 (switches removed), 66e6db80 (an organisation pair can
+  be reviewed apart, and 25 apart entries), a0b43311 (RFC-139 step 3 and its review fixes).
+
+### Decisions
+
+- **The publisher stays news' join scope** (the operator, 2026-12-11). The choice was shown
+  with both rehearsals in §2: no publisher scope gives 7 moves, the publisher scope gives 77 with
+  about 20 wrong. The wrong ones become reviewed `apart` entries, and new ones that articles
+  bring are reviewed as they appear.
+- **database's three conditions** (2026-12-11):
+  - the measurement is on a fresh prod dump at the lock, with the batch-3 code and every
+    batch-3 data change applied first, in registry order;
+  - the operator's go for 0069 is the deploy go, given with the outcome table and the
+    reviewer's verdict;
+  - the undo is redeploying the previous release, proven on the clone to give back the
+    baseline canonical map, or else receipts of `entities.canonical_id`.
+
+## 2. Rehearsal (c0069_base, prod's 12-11 dump)
+
+**Setup.**
+
+- c0069_base is copied to `c0069_r1` in the local test database.
+- Each run is the nightly's build (`corpus_identity.build_identity_on`) in one transaction,
+  rolled back.
+- Each run reads the person and organisation member-to-canonical map before and after the build
+  inside that transaction (`../0069-measure/rehearse.py`).
+- The feeds spec is the 12-06 rehearsal copy, not prod's.
+
+| Code | Moved | Orgs | People | Served canonicals lost | Refused | Seconds | Output |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Today's (Common a69acab7) | 0 (inputs unchanged) | 0 | 0 | 0 | no | 55 | `rehearsal_todays_code.json` |
+| RFC-139, publisher scope | 77 | 18 | 59 | 76 | no | 152 | `rehearsal_publisher_scope.json` |
+| RFC-139, no news scope (not chosen) | 7 | 0 | 7 | 6 | no | 107 | `rehearsal_no_news_scope.json` |
+| RFC-139, publisher scope, 25 aparts (ships) | **58** | **15** | **43** | **58** | **no** | 142 | `rehearsal_with_aparts.json` |
+
+Today's code changing nothing means the moves are RFC-139's alone, with no drift since the
+last published build. The cause of the wrong joins is visible in the ledger
+(`../0069-measure/why.py`):
+
+- a cluster's scope is the union of its members';
+- inside one publisher the near-spelling and bare-surname rules meet thousands of names;
+- examples: "Trump" and "Melania Trump" share `org:the-verge`, and "ABC News", "NBC News" and
+  "BBC News" share `org:al-jazeera`.
+
+**Organisations.** A reviewed `apart` cut only people: an organisation apart the ledger joined
+refused the whole build (`apart_contradicts_ledger`). Common 66e6db80 extends it to
+organisations, test first.
+
+**Iteration.**
+
+- **Round 1:** 20 entries. The build refused two:
+  - Kobak still entered Kozak's cluster through another member;
+  - a reviewed group joined the two Gerasimovs through the podcast's unresolved Gerasimov.
+- **Round 2:** 3 more entries name those members, and the build is no longer refused.
+- **Round 3:** two new wrong joins appear (`eric-trump`, `king`) once the first cuts removed
+  their partners. 2 more entries.
+- **Round 4:** 58 moves, no new wrong join, no refusal.
+
+### The 25 apart entries, for the operator's check
+
+Each row: two ids the build would have joined; the entry keeps them apart. A wrong row
+is struck by deleting it from Common's reviewed list.
+
+| # | Kept apart | From | Why I read them as two |
+| --- | --- | --- | --- |
+| 1 | `org:abc-news` | `org:bbc-news` | two broadcasters, one letter apart |
+| 2 | `org:nbc-news` | `org:bbc-news` | two broadcasters, one letter apart |
+| 3 | `org:abc-news` | `org:nbc-news` | two broadcasters, one letter apart |
+| 4 | `org:marvell` | `org:marvel` | a chipmaker and a comics publisher |
+| 5 | `person:alice-wang` | `person:alice-huang` | different surnames |
+| 6 | `person:bino-paul` | `person:paul` | a bare given name joined to a full name |
+| 7 | `person:bryan-smith` | `person:brad-smith` | different first names (Brad Smith is Microsoft's president) |
+| 8 | `person:chen-jingguang` | `person:chen-jining` | different given names |
+| 9 | `person:chris-head` | `person:chris-oshea` | different surnames |
+| 10 | `person:dmitry-kobak` | `person:dimitri-kozak` | a data scientist and a Russian official |
+| 11 | `person:judge` | `person:federal-judge` | a title, not a person |
+| 12 | `person:king` | `person:stephen-king` | a bare surname many people share |
+| 13 | `person:lee` | `person:john-lee` | a bare surname many people share |
+| 14 | `person:robert-medhurst` | `person:robert-hurt` | different surnames |
+| 15 | `person:trump` | `person:melania-trump` | in the news a bare Trump is mostly Donald Trump, not Melania |
+| 16 | `person:valery-gerasimov` | `person:dmitriy-gerasimov` | Valery is the Russian general; Dmitriy is another person |
+| 17 | `person:vladimir-potanin` | `person:vladimir-putin` | a businessman and the president |
+| 18 | `person:zhang-youxia` | `person:zhang-yuxuan` | different given names |
+| 19 | `person:ibrahim` | `person:anwar-ibrahim` | a bare name many people share; unsure, so split (ADR-167's cautious split) |
+| 20 | `person:robert-reiner` | `person:robert-c-reiner` | unsure they are one person, so split (ADR-167's cautious split) |
+| 21 | `person:dmitry-kobak` | `person:dmitri-kozak` | as row 10: the other spelling of Kozak |
+| 22 | `person:valery-gerasimov` | `person:unresolved-gerasimov-buzzsprout-18725041` | a human read the episode's unresolved Gerasimov as Dmitriy (reviewed group) |
+| 23 | `person:dmitry-kobak` | `person:dmitry-kozak` | as row 10: the third spelling of Kozak |
+| 24 | `person:eric-trump` | `person:trump` | a son joined to a bare surname |
+| 25 | `person:king` | `person:dawn-fazackerley-king` | a bare surname joined to another full name |
+
+### The 58 moves the build makes with them
+
+| Member | Canonical before | Canonical after |
+| --- | --- | --- |
+| `org:australian-defense-force` | `org:australian-defense-force` | `org:australia-defense-forces` |
+| `org:azattyq-asia` | `org:azattyq-asia` | `org:azattyk-asia` |
+| `org:bbc-actionline` | `org:bbc-actionline` | `org:bbc-action-line` |
+| `org:dental-and-pharmaceutical-benefits-agency` | `org:dental-and-pharmaceutical-benefits-agency` | `org:the-dental-and-pharmaceutical-benefits-agency` |
+| `org:israel-defence-forces` | `org:israel-defence-forces` | `org:israel-defense-forces` |
+| `org:john-hopkins` | `org:john-hopkins` | `org:johns-hopkins` |
+| `org:politiico` | `org:politiico` | `org:politico` |
+| `org:severstroy` | `org:severstroy` | `org:severstroi` |
+| `org:silentcrow` | `org:silentcrow` | `org:silent-crow` |
+| `org:state-great-hural` | `org:state-great-hural` | `org:state-great-khural` |
+| `org:sueddeutsche-zeitung` | `org:sueddeutsche-zeitung` | `org:suddeutsche-zeitung` |
+| `org:the-associated-press` | `org:the-associated-press` | `org:associated-press` |
+| `org:the-commonwealth-fund` | `org:the-commonwealth-fund` | `org:commonwealth-fund` |
+| `org:the-financial-times` | `org:the-financial-times` | `org:financial-times` |
+| `org:world-health-organisation` | `org:world-health-organisation` | `org:world-health-organization` |
+| `person:andrei-chibis` | `person:andrei-chibis` | `person:andrey-chibis` |
+| `person:avigdor-liberman` | `person:avigdor-liberman` | `person:avigdor-lieberman` |
+| `person:balen-shah` | `person:balen-shah` | `person:balendra-shah` |
+| `person:burnham` | `person:burnham` | `person:andy-burnham` |
+| `person:dave-mccormick` | `person:dave-mccormick` | `person:david-mccormick` |
+| `person:dmitri-kozak` | `person:dmitri-kozak` | `person:dimitri-kozak` |
+| `person:dmitriev` | `person:dmitriev` | `person:kirill-dmitriev` |
+| `person:elaine-w-chen` | `person:elaine-w-chen` | `person:elaine-chen` |
+| `person:harvey-jones` | `person:harvey-jones` | `person:harvey-c-jones` |
+| `person:ho-hsing-chun` | `person:ho-hsing-chun` | `person:ho-hsin-chun` |
+| `person:jeremy-alaire` | `person:jeremy-alaire` | `person:jeremy-allaire` |
+| `person:judge-margaret-garnett` | `person:judge-margaret-garnett` | `person:margaret-garnett` |
+| `person:macron` | `person:macron` | `person:emmanuel-macron` |
+| `person:maj-gen-turki-al-malki` | `person:maj-gen-turki-al-malki` | `person:maj-gen-turki-al-maliki` |
+| `person:medvedev` | `person:medvedev` | `person:dmitry-medvedev` |
+| `person:michael-waltz` | `person:michael-waltz` | `person:mike-waltz` |
+| `person:mirziyoyev` | `person:mirziyoyev` | `person:shavkat-mirziyoyev` |
+| `person:nabiullina` | `person:nabiullina` | `person:elvira-nabiullina` |
+| `person:president-donald-trump` | `person:president-donald-trump` | `person:donald-trump` |
+| `person:president-isaac-herzog` | `person:president-isaac-herzog` | `person:isaac-herzog` |
+| `person:president-min-aung-hlaing` | `person:president-min-aung-hlaing` | `person:min-aung-hlaing` |
+| `person:president-prabowo-subianto` | `person:president-prabowo-subianto` | `person:prabowo-subianto` |
+| `person:president-ulle-madise` | `person:president-ulle-madise` | `person:ulle-madise` |
+| `person:putin` | `person:putin` | `person:vladimir-putin` |
+| `person:rep-jim-himes` | `person:rep-jim-himes` | `person:jim-himes` |
+| `person:senator-jeff-merkley` | `person:senator-jeff-merkley` | `person:jeff-merkley` |
+| `person:senator-john-kennedy` | `person:senator-john-kennedy` | `person:john-kennedy` |
+| `person:sergei-lavrov` | `person:sergei-lavrov` | `person:sergey-lavrov` |
+| `person:sergey-naryshkin` | `person:sergey-naryshkin` | `person:sergei-narishkin` |
+| `person:sergey-sobyanin` | `person:sergey-sobyanin` | `person:sergei-sobyanin` |
+| `person:sheikh-mujibur-rehman` | `person:sheikh-mujibur-rehman` | `person:sheikh-mujibur-rahman` |
+| `person:sihasak-phuangketkaew` | `person:sihasak-phuangketkaew` | `person:sihasak-phuangketkeow` |
+| `person:sihasak-phuanketkaew` | `person:sihasak-phuanketkaew` | `person:sihasak-phuangketkeow` |
+| `person:stalin` | `person:stalin` | `person:joseph-stalin` |
+| `person:unresolved-erdogan-turkeybooktalk-podbean-com-0c63...` | `person:unresolved-erdogan-turkeybooktalk-podbean-com-0c63...` | `person:recep-tayyip-erdogan` |
+| `person:unresolved-erdogan-turkeybooktalk-podbean-com-7756...` | `person:unresolved-erdogan-turkeybooktalk-podbean-com-7756...` | `person:recep-tayyip-erdogan` |
+| `person:unresolved-erdogan-turkeybooktalk-podbean-com-fdf6...` | `person:unresolved-erdogan-turkeybooktalk-podbean-com-fdf6...` | `person:recep-tayyip-erdogan` |
+| `person:unresolved-gandhi-c5da99a8-538b-11f1-bc74-43ef9dc8...` | `person:unresolved-gandhi-c5da99a8-538b-11f1-bc74-43ef9dc8...` | `person:mahatma-gandhi` |
+| `person:warsh` | `person:warsh` | `person:kevin-warsh` |
+| `person:witkoff` | `person:witkoff` | `person:steve-witkoff` |
+| `person:yahya-sarea` | `person:yahya-sarea` | `person:yahya-saree` |
+| `person:yury-trutnev` | `person:yury-trutnev` | `person:yuri-trutnev` |
+| `person:zelensky` | `person:zelensky` | `person:volodymyr-zelensky` |
+
+The 58 moves are spelling variants, titles dropped ("President Donald Trump"), and a bare
+surname joining its one full name in a publisher ("Putin" to Vladimir Putin, "Witkoff" to Steve
+Witkoff). I judged each by its names only; no item was read.
+
+## 3. The enrichers (RFC-139 step 3), on the same clone
+
+- **person_web.** It now looks up the reader's people that `wants_web_lookup` keeps, plus every
+  non-placeholder GI person.
+  - Before: 6,304 GI people of served episodes.
+  - After: 15,177 by the reader rule, and the old set is inside it by construction
+    (`web_people.json`).
+  - Rows already derived are carried forward.
+  - The new lookups spread over nights: `max_persons` is 200 per run (`person_web.py:90`, no
+    profile overrides it), behind a shared 1 req/s limiter (`_WEB_MIN_INTERVAL_S`). At prod's
+    measured 5.5 people a minute (2026-09-15, the comment at `person_web.py:1815`), a full run
+    is about 36 minutes against `expected_duration_s=3600`.
+  - About 8,900 new people at 200 a night is about 45 nightlies. Not measured on prod.
+- **temporal_velocity.** It counts each item once, where it counted once per Topic node before.
+  The top 20 trending topics on the clone are identical before (Common a69acab7) and after
+  (a0b43311): same order, scores and totals. Clock fixed at 2026-12-11, 3,842 public bundles,
+  4,310 topics on both sides. Only the top 40 were compared.
+
+| Topic | Rank before | Rank after | Score before | Score after | Total before | Total after |
+| --- | --- | --- | --- | --- | --- | --- |
+| recursive self-improvement | 1 | 1 | 89.788 | 89.788 | 55 | 55 |
+| human-ai collaboration | 2 | 2 | 57.9406 | 57.9406 | 35 | 35 |
+| ai governance | 3 | 3 | 52.5183 | 52.5183 | 34 | 34 |
+| enterprise ai adoption | 4 | 4 | 51.9651 | 51.9651 | 32 | 32 |
+| supply chain resilience | 5 | 5 | 45.4436 | 45.4436 | 31 | 31 |
+| cross-border payments | 6 | 6 | 44.3078 | 44.3078 | 23 | 23 |
+| financial inclusion | 7 | 7 | 42.6824 | 42.6824 | 23 | 23 |
+| national security concerns | 8 | 8 | 40.1765 | 40.1765 | 24 | 24 |
+| ai incident attribution | 9 | 9 | 37.5274 | 37.5274 | 24 | 24 |
+| unreleased models | 10 | 10 | 37.1014 | 37.1014 | 22 | 22 |
+| post-quantum cryptography | 11 | 11 | 37.0181 | 37.0181 | 25 | 25 |
+| ai security | 12 | 12 | 34.9068 | 34.9068 | 22 | 22 |
+| ai safety concerns | 13 | 13 | 34.7736 | 34.7736 | 23 | 23 |
+| reward hacking | 14 | 14 | 34.425 | 34.425 | 32 | 32 |
+| political accountability | 15 | 15 | 33.119 | 33.119 | 20 | 20 |
+| quantum computing threat | 16 | 16 | 32.9143 | 32.9143 | 20 | 20 |
+| national security risk | 17 | 17 | 32.7048 | 32.7048 | 21 | 21 |
+| us ai policy | 18 | 18 | 29.0687 | 29.0687 | 19 | 19 |
+| market volatility | 19 | 19 | 28.3717 | 28.3717 | 18 | 18 |
+| open source models | 20 | 20 | 28.1882 | 28.1882 | 22 | 22 |
+
+## 4. Still to do before the operator's go
+
+1. **The O2 table:** themes and storylines before and after at weight 0.5, on the same clone.
+2. **The undo proof:** on the clone, publish 0069's build, then rebuild with the previous
+   release's code. Its canonical map must equal the baseline's. If it does not, receipts of
+   `entities.canonical_id`.
+3. **The derived surfaces, in order after the identity publish:**
+   - the projections build, recording the published identity build (Common 314b7897 guarantees
+     the order, and its test is
+     `test_an_identity_publish_is_followed_by_a_projections_build_of_it`);
+   - the search-index rows of moved members (targeted rows, never a rebuild);
+   - `person_web` and `org_web`;
+   - themes and storylines.
+4. **The measurement at the lock:** a fresh prod dump (a prod action on the operator's go), the
+   batch-3 code at the lock, with 0068, 0070, 0071 and 0072 to 0076 applied first in registry
+   order. Prod's feeds spec.
+5. **An independent reviewer's verdict** on this record and the 25 entries.
+6. **The operator's check of the 25 entries** (§2), then the deploy go.
+
+## Not covered
+
+- **The moves are judged by name only.** No item was read for any of the 77; the operator's
+  check of the 25 entries is the review. RFC-139 §8 check 5's labelled sample with a stated
+  precision is not done.
+- **Not prod's state.** This is the 12-11 dump with the 12-06 feeds spec. None of batch 3's
+  data changes are applied, and two of them (0072 to 0076) rename and retype voices that
+  identity reads.
+- **New wrong joins** inside a publisher will appear as articles arrive. Nothing detects them
+  except review.
+- **person_web's prod rate** is the 2026-09-15 number. The backlog's nights are an estimate.
+- **Not measured yet:** the O2 table and the undo proof.
+- **Not run:** the full build through `run_identity_build` with leases. The rehearsal calls
+  `build_identity_on` on an open transaction, as the gate does.
