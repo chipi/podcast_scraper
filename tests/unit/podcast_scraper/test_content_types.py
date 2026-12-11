@@ -314,6 +314,17 @@ def test_each_type_declares_its_join_scope() -> None:
         assert "test_text_item" in ct.entity_types()
 
 
+def test_each_type_says_whether_its_item_is_shown() -> None:
+    """Over files, the entity reader asks the item's own type (news: not ``serveable: none``, not
+    unusable); a podcast episode is always shown; an unregistered type's item never."""
+    assert ct.is_shown({"episode": {"episode_id": "e1"}})
+    news = {"content_type": "news_article", "serveable": "summary", "item_id": "item:news:1"}
+    assert ct.is_shown(news)
+    assert not ct.is_shown({**news, "serveable": "none"})
+    assert not ct.is_shown({**news, "unusable": True})
+    assert not ct.is_shown({"content_type": "no_such_type"})
+
+
 def test_each_type_declares_its_grouping_weight() -> None:
     """RFC-139 O2: articles count below episodes in themes and storylines."""
     assert ct.content_type("podcast_episode").group_weight == 1.0

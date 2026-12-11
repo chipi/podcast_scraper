@@ -164,6 +164,10 @@ class ContentType:
     #: What one item of this type counts in forming and sustaining themes and storylines, one rule
     #: for every type (RFC-139 §4, O2; ADR-185 decision 6). An episode counts 1.
     group_weight: float = 1.0
+    #: ``(item's metadata document) -> whether a surface may show it``, over files (rows carry the
+    #: answer in ``served``). ``None`` hook: every item is shown. News leaves out an item marked
+    #: ``serveable: none`` or unusable, or whose text is not worth showing (``news_items``).
+    is_shown: Optional[Callable[[Dict[str, Any]], bool]] = None
 
     def __post_init__(self) -> None:
         if self.source_kind not in SOURCE_KINDS:
@@ -423,6 +427,15 @@ def join_scope(kg: Dict[str, Any]) -> Optional[str]:
     if ctype is None or ctype.join_scope is None:
         return None
     return ctype.join_scope(kg)
+
+
+def is_shown(metadata: Dict[str, Any]) -> bool:
+    """Whether a surface may show the item whose metadata document this is, by its own type's
+    rule; an unregistered type's item is not shown."""
+    ctype = registry()[0].get(item_content_type(metadata))
+    if ctype is None:
+        return False
+    return ctype.is_shown is None or ctype.is_shown(metadata)
 
 
 def content_type(name: Optional[str]) -> ContentType:

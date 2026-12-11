@@ -449,9 +449,9 @@ Decided by the operator later on 2026-12-11, after the reviews by public, databa
 
 ## Not covered
 
-- **Player's and database's documents are not annotated here.** Player adds its pointer notes (its
-  batch-3 W2 docs; the 404 behaviour is in Player e5e2a698, with no decision record) when the
-  redesign's code lands; database adds its copies' notes (RFC-134, ADR-180) when these docs land.
+- **Player's documents are not annotated here.** Player adds its pointer notes (its batch-3 W2
+  docs; the 404 behaviour is in Player e5e2a698, with no decision record) when the redesign's code
+  lands.
 - **Older Player builds** (the store apps run older bundles) get a 200 card where they got a 404;
   how they render it is not checked. Player RFC-132 (routes and redirects) was not read for an
   entity URL that used to 404 and now renders.

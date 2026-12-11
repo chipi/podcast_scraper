@@ -22,7 +22,7 @@ from ..content_types import (
     url_identity,
 )
 from ..languages import primary_language
-from ..news_items import NEWS_ARTICLE
+from ..news_items import is_shown as _news_is_shown, NEWS_ARTICLE
 from . import document, extract, fetch, graph, guardian, hn, rss
 
 #: Why a stage is skipped, as the processing manifest records it.
@@ -68,6 +68,7 @@ NEWS = ContentType(
     stage_skip_reason=_stage_skip_reason,
     also_listed=document.also_listed,
     join_scope=graph.publisher_scope,
+    is_shown=_news_is_shown,
     # The operator, 2026-12-11 (RFC-139 O2): articles count below episodes; a starting weight
     # until the measured table of how many themes and storylines change at each candidate.
     group_weight=0.5,
