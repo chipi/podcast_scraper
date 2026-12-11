@@ -84,7 +84,7 @@ Sizes are my estimates in working sessions (one session about half a day), not m
 | --- | --- | --- | --- | --- |
 | W1 | public | Entity index over `ENTITY_SOURCES` (per entity: episodes and articles); org card `news` (item 11's pattern); `resolve_entity`, `search_interests`, entities search see news-only entities; scoped graph KG over both; OG cards. **Built: batch-3/public f9d9a080d (2026-12-11), see "W1: what was built"** | item 11 merged | 3 |
 | W2 | Player | An entity page opened by a written id the identity build joined replaces its URL with the card's canonical id, so follow, favourite, share and "recently viewed" key on one id (public's review of W1, 2026-12-10); organisation page (the person/topic page shell, the existing org card and logo route); organisation chips in the episode's and the article's Who & what (reverts item 15); follow organisations (§6 item 1); search results. **Built: batch-3/player e5e2a698 (2026-12-11), see "W2: what was built"** | W1 | 3 |
-| W3 | Common (with ingestion) | `person_web` / `org_web` read entities from both sources; `_drop_departed` keeps an entity present in either; `topic_similarity` / `topic_consensus` include news topics | W1's source set | 2 |
+| W3 | Common (with ingestion) | `person_web` / `org_web` read entities from both sources; `_drop_departed` keeps an entity present in either; `topic_similarity` / `topic_consensus` include news topics. **Built: batch-3/common 3adf168c (2026-12-11), see "W3: what was built"; `topic_consensus` not (no article GI on rows)** | W1's source set | 2 |
 | W4 | Common (with ingestion) | Identity: `ledger_items` and the guards' evidence read news items (ADR-180 decision 1); the resolver's files and rows paths agree; news as merge evidence (§6 item 4); honorific and title prefixes ("Mayor …"); a candidate rule better than surname plus initial, and an eval set before any merge | — | 3 |
 | W5 | all | RFC-138 alignment: review shows stay out of every reader W1-W4 widen (designed with RFC-138) | RFC-138 review | 1 |
 
@@ -175,6 +175,46 @@ In Player (batch-3/player e5e2a698):
   its id's words.
 - The file-served corpus's org id map; Playwright, iOS and Android; organisations have no hue of
   their own.
+
+### W3: what was built (2026-12-11)
+
+In Common (batch-3/common 3adf168c):
+
+- News does not join the enrichers' bundles: `guest_coappearance` reads them and stays
+  episodes-only (§6 item 5). Each enricher reads the shown news itself through
+  `news_topics.shown_news_items`, the reader the themes and trends already used. It now also
+  carries each item's people (not its byline authors, the KG's `PARTICIPATES_IN` role `author`;
+  no unresolved speaker placeholder) and organisations (not its own publisher), as W1's index
+  leaves both out. Over rows it reads the public items only (`Viewer.PUBLIC`, W5).
+- `person_web` 0.3.0: a person only articles name is looked up under the same caps;
+  `_drop_departed` keeps a bio while either source names the person. A byline-only person gets
+  no bio (§6 item 2).
+- `org_web` 0.2.0: the same for organisations.
+- `topic_similarity` 1.3.0: a topic only articles name is embedded by its label and ranked; an
+  episode's label wins where both name it.
+- `temporal_velocity` 1.5.0: a person an article names counts in the person series (§6 item 3); a
+  byline never does.
+- The web enrichers carry their rows whatever the version, so the bumps cause no re-fetch.
+- Measured on a restore of prod's corpus of 2026-12-11 (2,769 shown articles of 3,032; over rows,
+  the reader alone, not the web fetches), three rounds: the reader 1.83 to 1.93 s with people and
+  organisations against 1.61 to 1.87 s for the topics-only reader before it; person_web's read
+  1.91 s (5,511 people), org_web's 1.80 s (6,850 organisations), against caps of 1,200 s and
+  3,600 s. 2,179 articles name a person (8,122 mentions), 2,719 an organisation (15,184).
+
+**Not covered (W3)**
+
+- `topic_consensus` takes no news: it reads GI (insights, quotes, speakers), and an article's GI
+  is never written to rows (Common `stages/gi/db_write.py`: "a news_article item's GI is not this
+  writer's"). Consensus over news needs article GI on rows first, a separate change. Prod runs it
+  with `enabled: false` (viewer_operator.yaml, 2026-12-11).
+- `topic_similarity` is `enabled: false` on prod too. When it is turned back on, expect the news
+  topics in its set: about 9,200 more on the rehearsal counts (§7) beside about 30,500, so its
+  O(topics²) cosine grows about 1.6 times and the first run embeds about 9,200 new labels. Not
+  measured.
+- `person_web` is held on prod; when the operator turns it back on, its backlog includes the
+  news-only people (about 2,465 on the rehearsal database), caught up by the daily runs (§6 item 6).
+- `identity_refusal` gets no news descriptions as context: a news-only person is judged without
+  one.
 
 ## 6. The operator's decisions (2026-12-10)
 
