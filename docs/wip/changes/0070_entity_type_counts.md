@@ -20,10 +20,13 @@ full"). This one inserts rows into a projection table and no content table, and 
 move no gating number.
 
 Number and version: id `0070_entity_type_counts`, `to_version` 2.8.20, the number database
-reserved (0071's record: "2.8.19 and 2.8.20 are reserved for 0069 and 0070"). It is registered
-after 0068, the last entry of the registry on batch-3/public when it was written. 0071 and 0072 are
-not registered there yet, and Public adds them after it, so the registry's order is 0068, 0070,
-0071, 0072 (RFC-139 §Rollout: "0068, 0070, 0071, 0072 to 0076").
+reserved (0071's record: "2.8.19 and 2.8.20 are reserved for 0069 and 0070").
+
+**Registry entry at the lock, after 0068** (database, 2026-12-12). The code ships to batch-3/public
+without its entry in `upgrade/registry.py`: 0068's measured record lists that file, and the gate
+refuses an edit to it until 0068's record is re-dated. The entry goes in at the lock, after 0068,
+so the registry's order is 0068, 0070, 0071, 0072 (RFC-139 §Rollout: "0068, 0070, 0071, 0072 to
+0076").
 
 ## 1. Intake
 
@@ -93,12 +96,16 @@ the corpus is at 698. Six entities differ between the live rows and build 9's co
 are now merged under 2323 and 80358 (`canonical_id`), where build 9 counts them as entities of
 their own (1 item each); 79989 and 82097 differ by 3 items. The cause of those two was not
 traced. Totals are equal (147,386
-items, 1,715,857 insights), the per-entity rows are not. So **0070 run on build 9 would fail its
-verify (6 entities whose type rows do not sum to their counts row) and roll back** (derived from
-`off.py`'s comparison; the run was not made on build 9, which the fresh build then retired): it takes the type
-rows from the live rows, and the build's rows are the older ones. That is the verify doing its job,
-and the run is not committed. Building the projections first (a deterministic step, no LLM)
-publishes a build at revision 698.
+items, 1,715,857 insights), the per-entity rows are not. The type rows come from the live rows
+and the build's counts are the older ones, so with the code as first written 0070 on build 9
+would have failed its verify (6 entities whose type rows do not sum to their counts row) and
+rolled back (derived from `off.py`'s comparison; the run was not made on build 9, which the fresh
+build then retired). **Since 2026-12-12 (database's decision) 0070 refuses a published build that
+is not current before it writes anything**: its `inputs` must equal `projections.inputs_now`, the
+inputs a build made now would record. On this snapshot build 9 would be refused (`corpus_revision
+692 -> 698`) with "build the projections first" (derived from its inputs; not run, build 9 is
+retired on c0070_dry and that copy is dropped). Building the projections first (`build-projections`, a
+deterministic step, no LLM) publishes a build at revision 698.
 
 **On a current build** (build 10, made with the new code on the copy, its type rows then removed to
 leave the state the code before 0035 makes):
@@ -143,12 +150,24 @@ Not started.
     nothing; a build the new code made gets nothing written; only the missing rows are inserted;
     no published build writes nothing; only the published build is written; a corrupted sum and a
     stray row fail verify; a counts row that disagrees fails the run and rolls it back.
+  - Added 2026-12-12, seen failing first (`DID NOT RAISE RowsRefused`), in the same file: a
+    published build behind the corpus is refused before anything is written, with "build the
+    projections first", and no receipt; a build made after the corpus moved is current again and
+    the run writes its rows.
 - `corpus_0035_entity_type_counts` creates the table (and drops it on downgrade). The repo's
   migrations hold no GRANT statements (the plane roles get table privileges outside the
   revisions), so it adds none.
 - `projections._reached(by_type=True)`, `projections.type_counts`, `_write_type_counts`, and the
   key `entity_type_counts` in the build's stats.
-- `upgrade/migrations/m0070_entity_type_counts.py`, registered after 0068, the last entry.
+- `projections.inputs_now`: the inputs dict `build_in` records, factored out so 0070 compares the
+  published build's `inputs` with the same definition.
+- `upgrade/migrations/m0070_entity_type_counts.py`; not registered yet (registry entry at the lock,
+  after 0068, above). It raises `RowsRefused` when the published build's `inputs` are not
+  `inputs_now`, naming each input that moved.
+- Tests (2026-12-12, on the dev engine's Postgres): the m0070 file, `test_db_projections.py`,
+  `test_db_entity_type_counts.py` and `test_db_corpus.py` -> `202 passed`;
+  `test_rows_plan_stable.py`, `test_registry_consistency.py` and `upgrade/test_rows.py` ->
+  `93 passed`.
 - The dry run on c0070_dry, build 10 as above (`scratchpad/c0070/dry_run.py`, 68.6 s through
   `run_migration(dry_run=True)` as the migrator engine): status ok, receipts 101,652 (all
   `entity_type_counts`), inserted 101,652, unchanged 0, entities 97,592, rows_podcast_episode
@@ -170,7 +189,12 @@ Not started.
 
 ## 10. Before apply / deploy
 
-Not started.
+- **Run order at the lock** (database, 2026-12-12): the projection build (`build-projections`),
+  then 0070. 0070 refuses a published build that is not current, so the build must come after
+  the last write to served content and to the identity and cluster builds before 0070 runs.
+- The registry entry after 0068 goes in at the lock (above).
+
+The rest: not started.
 
 ## 11. After apply / deploy
 

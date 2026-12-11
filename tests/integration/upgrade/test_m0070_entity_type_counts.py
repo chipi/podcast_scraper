@@ -239,6 +239,35 @@ def test_a_counts_row_the_build_does_not_agree_with_fails_the_run_and_rolls_it_b
     assert _rows(engine) == set()
 
 
+def test_a_build_behind_the_corpus_is_refused_before_anything_is_written(
+    engine: Engine, migrator: Engine
+) -> None:
+    """The published build was made before the corpus moved (database, 2026-12-12: on c0069_base
+    build 9 was at revision 692, the corpus at 698): the type rows would come from a newer corpus
+    than its totals, so the run refuses up front and says to build the projections first."""
+    _seed(engine)
+    with engine.begin() as c:
+        c.execute(corpus_revision.update().values(revision=corpus_revision.c.revision + 1))
+    with pytest.raises(RowsRefused, match="build the projections first"):
+        _run(migrator)
+    assert _rows(engine) == set()
+    assert _receipts(engine) == 0
+
+
+def test_a_build_made_after_the_corpus_moved_is_current_again(
+    engine: Engine, migrator: Engine
+) -> None:
+    """The refusal's remedy works: a fresh build from the moved corpus is current, and the run
+    writes its rows."""
+    _seed(engine)
+    with engine.begin() as c:
+        c.execute(corpus_revision.update().values(revision=corpus_revision.c.revision + 1))
+        fresh = projections.build_in(c).build_id
+        c.execute(delete(entity_type_counts).where(entity_type_counts.c.build_id == fresh))
+    outcome = _run(migrator)
+    assert outcome.result["counts"]["inserted"] == len(_rows(engine, fresh)) > 0
+
+
 def test_a_verify_on_a_healthy_build_reports_its_numbers(engine: Engine) -> None:
     _, want = _seed(engine, typed=True)
     with engine.connect() as c:

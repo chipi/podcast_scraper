@@ -631,6 +631,17 @@ def _published(conn: Connection, table: Any) -> Optional[int]:
     return found
 
 
+def inputs_now(conn: Connection) -> dict[str, Any]:
+    """The inputs a build made now would record: the published identity and cluster builds and
+    the corpus revision, which every write of served content bumps. A published build whose
+    ``inputs`` equal these is current."""
+    return {
+        "identity_build_id": _published(conn, identity_builds),
+        "cluster_build_id": _published(conn, cluster_builds),
+        "corpus_revision": conn.execute(select(corpus_revision.c.revision)).scalar(),
+    }
+
+
 def _publish(conn: Connection, build_id: int, now: datetime) -> list[int]:
     """Publish ``build_id``, retire the previous published build, delete every build but these
     two; the build ids deleted."""
@@ -667,12 +678,8 @@ def build_in(
     nothing is built and that build is returned, ``unchanged``."""
     at = now or datetime.now(timezone.utc)
     conn.execute(select(func.set_config("work_mem", WORK_MEM, True)))
-    clusters_of = _published(conn, cluster_builds)
-    inputs = {
-        "identity_build_id": _published(conn, identity_builds),
-        "cluster_build_id": clusters_of,
-        "corpus_revision": conn.execute(select(corpus_revision.c.revision)).scalar(),
-    }
+    inputs = inputs_now(conn)
+    clusters_of = inputs["cluster_build_id"]
     if unless_unchanged:
         published = conn.execute(
             select(projection_builds.c.build_id, projection_builds.c.inputs).where(

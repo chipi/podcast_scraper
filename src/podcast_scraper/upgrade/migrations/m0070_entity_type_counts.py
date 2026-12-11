@@ -5,9 +5,9 @@ the items it is on. The projection build writes it from now on; the build that i
 this lands was made without it. This migration gives that build its rows with the function the
 build uses (:func:`~podcast_scraper.db.projections.type_counts`), so the two cannot differ. It only
 inserts: a row already there (a build made by the new code) is left as it is, and undo deletes what
-was inserted. The rows come from the live corpus: a published build older than the corpus (its
-inputs' revision behind) can disagree with them, and then ``verify_rows`` fails and the run rolls
-back; build the projections first. Record: ``docs/wip/changes/0070_entity_type_counts.md``.
+was inserted. The rows come from the live corpus, so a published build that is not current (its
+``inputs`` are not :func:`~podcast_scraper.db.projections.inputs_now`) is refused before anything
+is written: build the projections first. Record: ``docs/wip/changes/0070_entity_type_counts.md``.
 """
 
 from __future__ import annotations
@@ -17,10 +17,10 @@ from typing import Dict, Set, Tuple
 from sqlalchemy import func, select
 from sqlalchemy.engine import Connection
 
-from ...db.projections import graph_build_id, type_counts
-from ...db.schema import entity_item_counts, entity_type_counts
+from ...db.projections import graph_build_id, inputs_now, type_counts
+from ...db.schema import entity_item_counts, entity_type_counts, projection_builds
 from ...db.viewer import Viewer
-from ..rows import RowContext, RowMigration, RowResult
+from ..rows import RowContext, RowMigration, RowResult, RowsRefused
 
 MIGRATION_ID = "0070_entity_type_counts"
 
@@ -40,6 +40,21 @@ class EntityTypeCountsMigration(RowMigration):
         if build_id is None:
             return RowResult(
                 message="no published projections build: nothing written", counts=counts
+            )
+        built_from = dict(
+            ctx.conn.execute(
+                select(projection_builds.c.inputs).where(projection_builds.c.build_id == build_id)
+            ).scalar_one()
+            or {}
+        )
+        now = inputs_now(ctx.conn)
+        if built_from != now:
+            moved = ", ".join(
+                f"{k} {built_from.get(k)} -> {now[k]}" for k in now if built_from.get(k) != now[k]
+            )
+            raise RowsRefused(
+                f"published projections build {build_id} is not current ({moved}): "
+                "build the projections first (build-projections), then run 0070"
             )
         present: Set[Tuple[int, str]] = {
             (int(entity_id), str(content_type))
