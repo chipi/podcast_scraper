@@ -105,6 +105,7 @@ def _run_multi_feed(cfg: config.Config, entries: List[config.RssFeedEntry]) -> S
     )
 
     summary_doc: Optional[Dict[str, Any]] = None
+    hooks_ok = True
     if scraping.reprocess_reads_rows(getattr(cfg, "pipeline_stage", None)):
 
         def feed_configs() -> Iterator[config.Config]:
@@ -233,7 +234,7 @@ def _run_multi_feed(cfg: config.Config, entries: List[config.RssFeedEntry]) -> S
                 if batch:
                     from . import cli_hooks
 
-                    cli_hooks.batch_completed(parent, template, logger)
+                    hooks_ok = cli_hooks.batch_completed(parent, template, logger)
         except RuntimeError as exc:
             return ServiceResult(
                 episodes_processed=0,
@@ -245,11 +246,15 @@ def _run_multi_feed(cfg: config.Config, entries: List[config.RssFeedEntry]) -> S
     finally:
         workflow.end_multi_feed_ml_batch()
 
+    if not hooks_ok:
+        logger.error("Multi-feed: the batch-end refresh failed (above)")
+        err_parts.append("batch-end refresh failed")
     if err_parts:
         summary_text = "\n".join(ok_parts + ["", "Failures:", *err_parts])
         joined = "; ".join(err_parts)
         soft_only = bool(
-            (not cfg.multi_feed_strict)
+            hooks_ok
+            and (not cfg.multi_feed_strict)
             and batch
             and all((fr.ok or fr.failure_kind == "soft") for fr in batch)
         )

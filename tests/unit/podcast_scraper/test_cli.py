@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 from argparse import Namespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 # Allow importing the package when tests run from within the package directory.
 PACKAGE_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -743,6 +743,50 @@ class TestMainMultiFeed440(unittest.TestCase):
         summary = [ln for ln in logctx.output if "Multi-feed run summary" in ln]
         self.assertEqual(len(summary), 1)
         self.assertIn("feeds=2 ok=2 failed=0 not_started=0 episodes_processed=2", summary[0])
+
+    @patch("podcast_scraper.workflow.worklist_report.log_worklist_outcome")
+    @patch("podcast_scraper.cli_hooks.batch_completed", return_value=False)
+    @patch.object(cli, "_validate_ffmpeg")
+    @patch.object(cli, "_validate_python_version")
+    def test_main_multi_feed_fails_after_its_summary_when_a_batch_end_refresh_fails(
+        self, _mock_py: object, _mock_ff: object, mock_hooks: MagicMock, mock_worklist: MagicMock
+    ) -> None:
+        """A batch-end refresh that failed (a projections build under strict, batch 3): the run
+        still logs its worklist outcome and its one summary line, which the "nightly not finished"
+        alert reads, then exits 1 with an ERROR line, which the job's error_reason takes."""
+
+        def fake_run(cfg: config.Config) -> tuple[int, str]:
+            return (1, "ok")
+
+        with self.assertLogs(level="INFO") as logctx:
+            with tempfile.TemporaryDirectory() as corpus:
+                code = cli.main(
+                    [
+                        "https://a.example/feed.xml",
+                        "--rss",
+                        "https://b.example/feed.xml",
+                        "--output-dir",
+                        corpus,
+                        "--max-episodes",
+                        "1",
+                    ],
+                    run_pipeline_fn=fake_run,
+                )
+        self.assertEqual(code, 1)
+        mock_hooks.assert_called_once()
+        mock_worklist.assert_called_once()
+        summary = [ln for ln in logctx.output if "Multi-feed run summary" in ln]
+        self.assertEqual(len(summary), 1)
+        self.assertIn("feeds=2 ok=2 failed=0 not_started=0 episodes_processed=2", summary[0])
+        messages = [r.getMessage() for r in logctx.records]
+        errors = [r.getMessage() for r in logctx.records if r.levelno >= logging.ERROR]
+        self.assertEqual(
+            errors[-1], "Multi-feed run finished with a failed batch-end refresh (above)"
+        )
+        self.assertLess(
+            next(i for i, m in enumerate(messages) if "Multi-feed run summary" in m),
+            messages.index(errors[-1]),
+        )
 
     @patch.object(cli, "_validate_ffmpeg")
     @patch.object(cli, "_validate_python_version")

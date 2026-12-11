@@ -37,8 +37,30 @@ def test_the_batch_refresh_runs_the_built_in_then_each_extension() -> None:
         ),
         use_extensions([ext]),
     ):
-        cli_hooks.batch_completed("/corpus", "cfg", None)
+        assert cli_hooks.batch_completed("/corpus", "cfg", None) is True
     assert calls == [("builtin", "/corpus"), ("ext", "/corpus")]
+
+
+def test_a_hook_that_returns_false_fails_the_batch_and_the_rest_still_run() -> None:
+    """A hook's False (it logged why) fails the batch; None and True do not; every hook runs."""
+    from podcast_scraper.extensions import Extension, use_extensions
+    from podcast_scraper.stage_hooks import PipelineHooks
+
+    calls: List[Any] = []
+
+    def failed(p: Any, c: Any, log: Any) -> bool:
+        calls.append("failed")
+        return False
+
+    ext = Extension(
+        name="x",
+        pipeline_hooks=PipelineHooks(
+            name="x", batch_completed=(failed, lambda p, c, log: calls.append("after"))
+        ),
+    )
+    with patch.object(builtin_cli_hooks, "BATCH_COMPLETED", ()), use_extensions([ext]):
+        assert cli_hooks.batch_completed("/corpus", "cfg", None) is False
+    assert calls == ["failed", "after"]
 
 
 def test_without_a_ledger_stage_the_refresh_has_nothing_to_do() -> None:

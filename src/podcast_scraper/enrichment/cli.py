@@ -458,8 +458,14 @@ async def run_cli(args: argparse.Namespace) -> int:
     # identity refresh builds them when it publishes; this one builds when only the groupings
     # changed, and finds its inputs unchanged otherwise.
     from podcast_scraper.db import projections
+    from podcast_scraper.db.corpus_writer import SyncFailed
 
-    projections.after_batch()
+    try:
+        projections.after_batch()
+    except SyncFailed as exc:
+        logger.error("enrichment: projections build failed: %s", exc)
+        print("enrichment: projections build FAILED; the published build stays")
+        return code or 4
     return code
 
 

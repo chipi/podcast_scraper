@@ -5027,10 +5027,11 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                     incident_log_path=_inc_default,
                     incident_log_start_offset=_inc_start,
                 )
+                hooks_ok = True
                 if batch_results:
                     from . import cli_hooks
 
-                    cli_hooks.batch_completed(corpus_parent, base_cfg, log)
+                    hooks_ok = cli_hooks.batch_completed(corpus_parent, base_cfg, log)
 
                 # DID THE REPAIR REPAIR WHAT IT WAS ASKED TO? A run given a work-list now says so
                 # against its own denominator instead of leaving it to a later audit. No-op when
@@ -5083,6 +5084,9 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                         "Multi-feed run finished with soft failures only; exit 0 "
                         "(multi_feed_strict=False)."
                     )
+                if not hooks_ok:
+                    log.error("Multi-feed run finished with a failed batch-end refresh (above)")
+                    return 1
                 return 0
         except RuntimeError as exc:
             log.error("%s", exc)

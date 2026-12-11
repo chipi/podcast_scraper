@@ -232,6 +232,7 @@ NerModel = Callable[[Any], Any]
 CreateSpeakerDetector = Callable[[Any], Any]
 #: ``(corpus_parent, cfg, log)``: once a multi-feed batch with results is finalized, from the CLI
 #: (the identity ledger refresh); run by :func:`podcast_scraper.cli_hooks.batch_completed`.
+#: Returning False fails the batch; any other value, None included, does not.
 BatchCompletedHook = Callable[[Any, Any, Any], Any]
 #: ``(root, *, after, log) -> bool``: refresh the identity ledger after a corpus run (``upgrade
 #: run``, an enrichment). One owner; run by :func:`podcast_scraper.cli_hooks.ledger_refresh`.

@@ -248,6 +248,36 @@ class TestServiceRunMultiFeed440(unittest.TestCase):
         self.assertEqual(len(result.multi_feed_summary.get("feeds") or []), 2)
         mock_apply_log.assert_called_once()
 
+    @patch("podcast_scraper.cli_hooks.batch_completed", return_value=False)
+    @patch("podcast_scraper.service.workflow.run_pipeline")
+    @patch("podcast_scraper.service.workflow.apply_log_level")
+    def test_run_multi_feed_fails_when_a_batch_end_refresh_fails(
+        self, mock_apply_log, mock_run_pipeline, mock_hooks
+    ):
+        """Every feed ok but a batch-end refresh failed (a projections build under strict): the
+        batch is failed with its summary kept, never success (batch 3, strict). Not soft either:
+        with multi_feed_strict off a refresh failure is still a failure."""
+        from podcast_scraper import config as cfg_mod
+
+        mock_run_pipeline.return_value = (1, "ok")
+        with tempfile.TemporaryDirectory() as corpus:
+            cfg = cfg_mod.Config(
+                rss_urls=["https://a.example/feed.xml", "https://b.example/feed.xml"],
+                output_dir=corpus,
+                max_episodes=1,
+                user_agent="test",
+                timeout=30,
+            )
+            with self.assertLogs("podcast_scraper.service", level="ERROR") as logctx:
+                result = service_module.run(cfg)
+
+        mock_hooks.assert_called_once()
+        self.assertFalse(result.success)
+        self.assertEqual(result.episodes_processed, 2)
+        self.assertEqual(result.error, "batch-end refresh failed")
+        self.assertIsNotNone(result.multi_feed_summary)
+        self.assertIn("Multi-feed: the batch-end refresh failed (above)", " ".join(logctx.output))
+
     @patch("podcast_scraper.service.workflow.run_pipeline")
     @patch("podcast_scraper.service.workflow.apply_log_level")
     def test_run_multi_feed_partial_failure_returns_error(self, mock_apply_log, mock_run_pipeline):

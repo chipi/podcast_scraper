@@ -265,6 +265,31 @@ def test_run_cli_builds_the_projections_once_after_the_identity_build(
     assert calls == ["identity after enrichment", "projections"]
 
 
+def test_run_cli_exits_4_when_its_projections_build_fails_under_strict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Strict through the job's own exit (batch 3): a failed projections build under
+    ``PODCAST_CORPUS_WRITE_STRICT`` raises ``SyncFailed`` from ``after_batch``; the run exits 4,
+    the identity refresh's failure code, with a printed line, not a traceback."""
+    from podcast_scraper import cli_hooks
+    from podcast_scraper.db import corpus_writer, projections
+
+    def broken() -> str:
+        raise corpus_writer.SyncFailed("projections build failed: the build broke")
+
+    monkeypatch.setattr(cli_hooks, "ledger_refresh", lambda *_a, **_k: True)
+    monkeypatch.setattr(projections, "after_batch", broken)
+    (tmp_path / "viewer_operator.yaml").write_text(
+        "enrichment:\n  enrichers:\n    topic_cooccurrence_corpus: {}\n",
+        encoding="utf-8",
+    )
+    args = build_arg_parser().parse_args(["--output-dir", str(tmp_path)])
+    assert asyncio.run(run_cli(args)) == 4
+    assert "enrichment: projections build FAILED; the published build stays" in (
+        capsys.readouterr().out
+    )
+
+
 # ---------------------------------------------------------------------------
 # Shape B — implicit-enabled-default semantics
 # ---------------------------------------------------------------------------
