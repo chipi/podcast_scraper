@@ -137,14 +137,19 @@ class TestTheShowTexts:
         assert doc["model"] == "google/translategemma-12b-it"
 
     def test_an_unchanged_show_is_not_sent_again_and_a_changed_text_alone_is(
-        self, tmp_path: Path, provider: _Provider
+        self, tmp_path: Path, provider: _Provider, caplog: pytest.LogCaptureFixture
     ) -> None:
         _show(_cfg(), tmp_path)
         provider.sent.clear()
         _show(_cfg(), tmp_path)
         assert provider.sent == []
+        caplog.set_level("INFO")
         _show(_cfg(), tmp_path, category="Senderismo")
         assert provider.sent == ["Senderismo"]
+        # The run's record of each text.
+        assert (
+            "{'title': 'reused', 'description': 'reused', 'category': 'translated'}" in caplog.text
+        )
         doc = load_show_translation(tmp_path)
         assert doc is not None
         assert doc["title_en"] == "Trail Sessions"
@@ -219,15 +224,21 @@ class TestTheEpisodeTexts:
         assert doc.description_source_sha256 == source_sha256(
             "Visita https://sendero.example/es para más."
         )
+        # The stage's metrics (the manifest block) record each text.
+        assert outcome.metadata_texts == {
+            "title": "translated",
+            "description": "translated",
+        }
 
     def test_an_unchanged_title_and_description_are_not_sent_again(
         self, tmp_path: Path, provider: _Provider
     ) -> None:
         self._episode(tmp_path)
         provider.sent.clear()
-        self._episode(tmp_path)
+        outcome = self._episode(tmp_path)
         assert "Construyendo senderos que duran" not in provider.sent
         assert "Visita https://sendero.example/es para más." not in provider.sent
+        assert outcome.metadata_texts == {"title": "reused", "description": "reused"}
 
     def test_a_description_that_loses_a_link_is_not_kept(
         self, tmp_path: Path, provider: _Provider, monkeypatch: pytest.MonkeyPatch
@@ -235,11 +246,12 @@ class TestTheEpisodeTexts:
         monkeypatch.setitem(
             ENGLISH, "Visita https://sendero.example/es para más.", "Visit the site for more."
         )
-        self._episode(tmp_path)
+        outcome = self._episode(tmp_path)
         doc = load_translation_json(REL, str(tmp_path))
         assert doc is not None
         assert doc.description_en is None
         assert doc.title_en == "Building Trails That Last"
+        assert outcome.metadata_texts["description"] == "lost_link"
 
     def test_the_gate_still_blocks_the_episode_and_says_why(
         self, tmp_path: Path, provider: _Provider

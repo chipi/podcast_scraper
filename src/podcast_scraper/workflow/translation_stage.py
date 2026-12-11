@@ -100,6 +100,10 @@ class TranslationOutcome:
     #: True only when the complete English artifact set is on disk. THE gate condition.
     english_ready: bool = False
     metrics: Dict[str, Any] = field(default_factory=dict)
+    #: What happened to the episode's title and description (``TEXT_*``, #2776); empty when none
+    #: was sent (an English episode, no translator). A field, so the block has one shape in every
+    #: language.
+    metadata_texts: Dict[str, str] = field(default_factory=dict)
 
     @property
     def ran(self) -> bool:
@@ -123,6 +127,7 @@ class TranslationOutcome:
             "source_language": self.source_language,
             "language_source": self.language_source,
             "reason": self.reason,
+            "metadata_texts": dict(self.metadata_texts),
         }
         out.update(self.metrics)
         return out
@@ -624,30 +629,42 @@ def _translate_text(
     return " ".join(p for p in parts if p) or None
 
 
+#: What happened to one metadata text (the stage's metrics, ``metadata_texts``; the show's log
+#: line). A closed vocabulary so a run summary can GROUP BY it.
+TEXT_TRANSLATED = "translated"
+#: Its source is unchanged since the last run, so its English was kept and nothing was sent.
+TEXT_REUSED = "reused"
+TEXT_FAILED = "failed"
+#: Translated, but a link, address or handle of the source did not survive: not kept.
+TEXT_LOST_LINK = "lost_link"
+TEXT_NO_SOURCE = "no_source"
+
+
 def _translate_description(
     cfg: Any, provider: Any, text: Optional[str], language: str, what: str
-) -> Optional[str]:
-    """A description in English, or None: failed, or a link, address or handle of the source did
-    not survive (the source is served then). Best effort, as the title."""
+) -> tuple[Optional[str], str]:
+    """A description in English and what happened (``TEXT_*``). No English when it failed, or a
+    link, address or handle of the source did not survive (the source is served then). Best
+    effort, as the title."""
     from ..translation.english import keeps_verbatim
 
     source = (text or "").strip()
     if not source:
-        return None
+        return None, TEXT_NO_SOURCE
     try:
         english = _translate_text(cfg, provider, source, language, what.replace(" ", "_"))
     except Exception:  # noqa: BLE001 - best effort: the source is served
         logger.warning("    translating %s failed; the source is served", what, exc_info=True)
-        return None
+        return None, TEXT_FAILED
     if english is None:
         logger.info("    %s did not translate; the source is served", what)
-        return None
+        return None, TEXT_FAILED
     if not keeps_verbatim(source, english):
         logger.info(
             "    %s lost a link, address or handle in translation; the source is served", what
         )
-        return None
-    return english
+        return None, TEXT_LOST_LINK
+    return english, TEXT_TRANSLATED
 
 
 def _translate_metadata(
@@ -660,34 +677,39 @@ def _translate_metadata(
     episode_title: Optional[str],
     episode_description: Optional[str],
     context_sentences: list[str],
-) -> None:
-    """The episode's English title and description onto *doc*, each with its source's sha256.
-    A text whose source is unchanged since *previous* keeps its English and is not sent again."""
+) -> Dict[str, str]:
+    """The episode's English title and description onto *doc*, each with its source's sha256,
+    and what happened to each (``TEXT_*``, the stage's ``metadata_texts`` metric). A text whose
+    source is unchanged since *previous* keeps its English and is not sent again."""
     from ..translation.english import english_title
     from ..translation.show_texts import source_sha256
 
+    texts: Dict[str, str] = {}
     title_sha = source_sha256(episode_title)
-    if previous is not None and previous.title_en and previous.title_source_sha256 == title_sha:
-        doc.title_en = previous.title_en
-    elif title_sha is not None:
+    if title_sha is None:
+        doc.title_en, texts["title"] = None, TEXT_NO_SOURCE
+    elif previous is not None and previous.title_en and previous.title_source_sha256 == title_sha:
+        doc.title_en, texts["title"] = previous.title_en, TEXT_REUSED
+    else:
         raw = _translate_title(cfg, provider, episode_title, language, context_sentences)
         doc.title_en = english_title(str(episode_title).strip(), raw)
-    else:
-        doc.title_en = None
+        texts["title"] = TEXT_TRANSLATED if doc.title_en else TEXT_FAILED
     doc.title_source_sha256 = title_sha
 
     description_sha = source_sha256(episode_description)
     if (
-        previous is not None
+        description_sha is not None
+        and previous is not None
         and previous.description_en
         and previous.description_source_sha256 == description_sha
     ):
-        doc.description_en = previous.description_en
+        doc.description_en, texts["description"] = previous.description_en, TEXT_REUSED
     else:
-        doc.description_en = _translate_description(
+        doc.description_en, texts["description"] = _translate_description(
             cfg, provider, episode_description, language, "the episode description"
         )
     doc.description_source_sha256 = description_sha
+    return texts
 
 
 def _translate_metadata_only(
@@ -725,7 +747,7 @@ def _translate_metadata_only(
     source_text, _segments = _load_source_transcript(
         effective_output_dir, transcript_relpath, language
     )
-    _translate_metadata(
+    outcome.metadata_texts = _translate_metadata(
         cfg,
         create_translation_provider(cfg),
         doc,
@@ -785,6 +807,7 @@ def run_show_translation(
         try:
             provider: Any = None
             fresh = False
+            texts: Dict[str, str] = {}
             doc: Dict[str, Any] = {"version": SHOW_TRANSLATION_VERSION, "source_language": language}
             for f in SHOW_FIELDS:
                 doc[f"{f}_source_sha256"] = shas[f]
@@ -792,24 +815,28 @@ def run_show_translation(
                     doc[f"{f}_en"] = previous.get(f"{f}_en")
                     if f == "category":
                         doc["category_how"] = previous.get("category_how")
+                    texts[f] = TEXT_REUSED
                     continue
                 doc[f"{f}_en"] = None
                 if f == "category":
                     doc["category_how"] = None
                 if shas[f] is None:
+                    texts[f] = TEXT_NO_SOURCE
                     continue
                 source = str(sources[f]).strip()
                 if f == "category" and apple_category(source):
                     doc["category_en"], doc["category_how"] = apple_category(source), CATEGORY_APPLE
+                    texts[f] = CATEGORY_APPLE
                     continue
                 if provider is None:
                     provider = create_translation_provider(cfg)
                 fresh = True
                 if f == "description":
-                    doc["description_en"] = _translate_description(
+                    doc["description_en"], texts[f] = _translate_description(
                         cfg, provider, source, language, "the show description"
                     )
-                elif f == "title":
+                    continue
+                if f == "title":
                     raw = _translate_title(
                         cfg,
                         provider,
@@ -819,6 +846,7 @@ def run_show_translation(
                         what="the show name",
                     )
                     doc["title_en"] = english_title(source, raw)
+                    texts[f] = TEXT_TRANSLATED if doc["title_en"] else TEXT_FAILED
                 else:
                     english = english_title(
                         source,
@@ -830,6 +858,7 @@ def run_show_translation(
                         doc["category_how"] = CATEGORY_APPLE
                     elif english:
                         doc["category_how"] = CATEGORY_TRANSLATED
+                    texts[f] = TEXT_TRANSLATED if english else TEXT_FAILED
             doc["model"] = (
                 getattr(cfg, "translate_model", None)
                 if fresh or not previous
@@ -837,8 +866,12 @@ def run_show_translation(
             )
             doc["written_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             write_json_atomic(show_translation_path(feed_dir), doc)
-            logger.info(
-                "    show texts in English: name %r, category %r",
+            # The show step's metrics: one line per run with each text's outcome (``TEXT_*``, or
+            # "apple" for a category kept as Apple's without a call).
+            logger.log(
+                logging.WARNING if TEXT_FAILED in texts.values() else logging.INFO,
+                "    show texts in English: %s; name %r, category %r",
+                texts,
                 doc.get("title_en"),
                 doc.get("category_en"),
             )
@@ -1081,7 +1114,7 @@ def _translate_episode(
                 break
         if len(_title_context) >= _TITLE_CONTEXT_SENTENCES:
             break
-    _translate_metadata(
+    metadata_texts = _translate_metadata(
         cfg,
         provider,
         doc,
@@ -1162,6 +1195,7 @@ def _translate_episode(
         fresh_unit_ids=set(fresh),
         max_concurrency=int(getattr(cfg, "translation_max_concurrency", 1) or 1),
     )
+    outcome.metadata_texts = metadata_texts
     outcome.status = STATUS_TRANSLATED if en_rel else STATUS_FAILED
     if en_rel:
         outcome.reason = None

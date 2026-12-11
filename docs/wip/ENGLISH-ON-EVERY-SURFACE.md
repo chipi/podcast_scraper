@@ -92,6 +92,17 @@ body, nothing to translate): no units then, `status` "skipped", `skip_reason` th
 An unchanged title or description is not sent again. The English title ends as the source does;
 a description that loses a link, address or handle is written as null.
 
+**Descriptions need Common.** A description (the episode's and the show's) is split into sentences
+by the transcript's splitter, Common's `speaker_turns` stage hook. Public alone has no splitter,
+so it translates no description (titles, names and categories still are); prod always runs public
+with Common.
+
+**What the stage records**: each text's outcome, one of `translated`, `reused` (source unchanged,
+nothing sent), `failed`, `lost_link` (a description whose link, address or handle did not survive)
+or `no_source`. An episode's are in the translation stage's manifest metrics as `metadata_texts`;
+the show's are one log line per run ("show texts in English: {...}", a WARNING when one failed),
+and a category kept as Apple's without a call reads `apple`.
+
 ## 4. Rows and the API
 
 - **The served columns hold English; the original moves beside it.** At import (`corpus_rows.py`),
