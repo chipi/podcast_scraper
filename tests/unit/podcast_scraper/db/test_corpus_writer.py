@@ -483,6 +483,33 @@ def test_a_sync_writes_the_source_and_item_rows_then_its_documents(
     assert held == 0
 
 
+def test_the_nightlys_new_episode_of_a_public_show_is_public_at_once(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """RFC-138 (database, 2026-12-11): once corpus_0034 has set an existing show public, the next
+    episode the nightly writes takes the show's audience, not the column's ``review``, and the
+    public sees it."""
+    from podcast_scraper.db import graph
+    from podcast_scraper.db.viewer import Viewer
+
+    first = _write(tmp_path, BASE + ".txt", "Hello.\n")
+    assert sync_episode(_metadata(tmp_path, "item:p1"), first) == "written"
+    source = _row(conn, "sources", _source_of(_doc("item:p1")))
+    conn.execute(
+        text("UPDATE corpus.sources SET audience = 'public' WHERE source_id = :s"),
+        {"s": source["source_id"]},
+    )
+    conn.commit()
+    (tmp_path / "p2").mkdir()
+    second = _write(tmp_path / "p2", BASE + ".txt", "Again.\n")
+    assert sync_episode(_metadata(tmp_path / "p2", "item:p2"), second) == "written"
+    item = _row(conn, "content_items", "item:p2")
+    c = corpus_metadata.tables["corpus.content_items"]
+    public = set(conn.execute(select(c.c.item_id).where(graph._served(c, Viewer.PUBLIC))).scalars())
+    assert (item["audience"], item["item_id"] in public) == ("public", True)
+    conn.rollback()
+
+
 def test_a_changed_item_overwrites_its_row(
     pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
