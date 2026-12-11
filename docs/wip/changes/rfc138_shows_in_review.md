@@ -324,8 +324,8 @@ the publish test among them. Two things stood in the way first:
   review-show tests: `test_viewer_reads_rows.py` (the MCP catalog and explore, the explore route,
   the perspectives cache) and `test_review_show_readers_rows.py` (the storylines and theme routes,
   the nine CIL routes, momentum's shows and entities, the shown news, the MCP search and relational
-  tools). `storyline_history` has none; the MCP relational test does not notice its own viewer
-  flipped, since public's scoped graph does the hiding.
+  tools, and the storyline history seed since Common 861bde0). The MCP relational test does not
+  notice its own viewer flipped, since public's scoped graph does the hiding.
 - They found two leaks, both fixed. `clusters_of_kind` filled a member's `episode_ids` and
   `news_item_ids` from the stored file lists with no audience filter, so the public storylines and
   theme routes named a review show's episode ids (ids, no text): a read that does not see review
