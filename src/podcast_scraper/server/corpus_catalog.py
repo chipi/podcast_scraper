@@ -1149,7 +1149,12 @@ def filter_rows(
         out = [r for r in out if r.feed_id == want]
     if title_q and title_q.strip():
         q = title_q.strip().lower()
-        out = [r for r in out if q in r.episode_title.lower()]
+        # The original title too: a translated episode is shown by its English one (#2776).
+        out = [
+            r
+            for r in out
+            if q in r.episode_title.lower() or q in (r.episode_title_original or "").lower()
+        ]
     if topic_q and topic_q.strip():
         tq = topic_q.strip().lower()
 
