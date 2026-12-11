@@ -235,8 +235,8 @@ body text.
 > or organisation is one entity whatever sources name it, and a source setting or chip is a
 > read-time filter ([ADR-188](../adr/ADR-188-settings-filter-what-is-shown.md)). This rail's
 > layout is kept. This rail is the Workbench's, an operator surface with no source settings, so its
-> type chip defaults to every source type; Player's entity rails default to the listener's Show
-> news setting, in Player's UX spec (the operator, 2026-12-11; RFC-139 §7 row 10a). A theme's
+> type chip defaults to every source type; Player's entity pages have no chip, and their articles
+> section follows Show news (the operator, 2026-12-11; RFC-139 §7 row 10a). A theme's
 > `news_members` (below) is superseded (RFC-139 §7 row 4a): once themes form from every type's
 > topics, the rail reads its members' articles.
 

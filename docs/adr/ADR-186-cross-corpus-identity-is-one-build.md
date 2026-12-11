@@ -24,7 +24,8 @@ frequency moves 8 podcast member ids to a different cluster, with the served can
 
 ## Decision
 
-1. **Cross-corpus identity is one build over the served items of every source type,** through one
+1. **Cross-corpus identity is one build over the served items of every source type,** leaving out
+   the items of shows in review (Player RFC-138 §4; ADR-188 decision 7), through one
    input reader. The candidate and evidence collectors take the registered source types, never
    `PODCAST_ONLY`.
 2. **Each source type declares its join scope:** the unit within which the same-scope rule joins

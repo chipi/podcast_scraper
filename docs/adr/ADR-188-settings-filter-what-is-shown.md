@@ -22,20 +22,34 @@ source type cannot decide whether the entity exists.
 2. **Nothing upstream of the read reads a listener's setting:** not identity, not enrichment, not
    grouping, not the search index.
 3. **A page whose every appearance is hidden still exists:** it shows the entity and a line such
-   as "3 articles, hidden by your Show news setting", with a control to show them; never not found
-   (RFC-139 O3, decided 2026-12-11).
-   The card always carries the entity's counts per source type, whatever the setting, so it can
-   say what is hidden; it is never empty for an entity with any appearance.
-4. **Source settings exist in Player only** (the operator, 2026-12-11). On Player's entity rails the
-   type chip defaults to the listener's Show news setting: every type when news is on, podcasts
-   when it is off. The operator's surfaces (the Workbench and other operator tools) have no source
-   settings and show every source type; the Workbench's entity-rail chip defaults to every type.
-   Item surfaces keep their Podcasts default (RFC-139 §7 row 10a).
+   as "3 articles, hidden by your Show news setting"; never not found (RFC-139 O3, decided
+   2026-12-11). The page offers no control to show them: the setting is the listener's, changed in
+   Settings (the operator, 2026-12-11). The card always carries the entity's counts per source
+   type, whatever the setting, so it can say what is hidden; it is never empty for an entity with
+   any appearance. Theme and storyline pages follow the same rule; Home's and Discover's theme and
+   storyline rails leave out one whose every appearance the setting hides (the operator,
+   2026-12-11).
+4. **Source settings exist in Player only** (the operator, 2026-12-11). On Player's entity pages the
+   articles section follows Show news, as it does today; Player has no type chip there, and adding
+   one is new Player UX for the operator to decide. The operator's surfaces (the Workbench and
+   other operator tools) have no source settings and show every source type; the Workbench's
+   entity-rail chip defaults to every type. Item surfaces keep their Podcasts default (RFC-139 §7
+   row 10a).
 5. **Lookup is existence; interest search is shown** (the operator, 2026-12-11). Lookup
-   (`resolve_entity`) resolves an entity whatever the settings. Interest search leaves out an
-   entity whose every appearance the settings hide; its page is reached by link or follow.
-6. **Audience** (Player RFC-138: a show in review is seen by the operator only) is a separate
-   read-time filter of the same shape.
+   (`resolve_entity`) resolves an entity whatever the settings; the server ignores a `news`
+   parameter on it, and Player stops sending one. Interest search leaves out an entity whose every
+   appearance the settings hide; its page is reached by link or follow.
+6. **A deployment without news is not a setting** (the operator, 2026-12-11). Where news is off for
+   the whole deployment (Player's server flag `PLAYER_FEATURE_NEWS` off, or a build made with
+   `VITE_NEWS=0`), the listener has no Show news switch and news is not part of what that
+   deployment serves: counts leave articles out, and an entity named only in articles answers as
+   an unknown id does. The "hidden by your setting" line appears only where the listener has the
+   switch.
+7. **Audience is not this filter** (the operator, 2026-12-11, keeping Player RFC-138). Items of a
+   show in review feed no identity input, no entity reader and no aggregate (themes, storylines,
+   trends, topic clusters, co-appearance), so they never move a public entity's canonical label or
+   its counts. For a listener, an entity that appears only in review shows is the same 404 as an
+   unknown id, with no line and no control, since a hidden line would reveal the show.
 
 ## Rationale
 
@@ -53,7 +67,8 @@ source type cannot decide whether the entity exists.
 - **Negative:** the W1 and W2 404 behaviour and UXS-019's entity-rail chip default change (Player
   and public work). The cards today return nothing for an entity with no episode when news is off
   (public `server/relational_view.py`), and their "byte for byte the old card without news"
-  promise (public `server/schemas.py`) ends: a Player API contract change with its own version.
+  promise (public `server/schemas.py`) ends: a Player API contract change with its own version,
+  shipped by public first and read in both shapes by Player while it moves (RFC-139 Rollout).
 
 ## References
 

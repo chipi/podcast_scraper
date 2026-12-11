@@ -174,7 +174,8 @@ ADR-185 pins this.
 
 ### 2. Cross-corpus identity
 
-- **One build over every served item of every source type,** through one input reader: Common's
+- **One build over every served item of every source type,** leaving out the items of shows in
+  review (Player RFC-138 §4; §6), through one input reader: Common's
   `ledger_items`, `candidates_from_items` and `evidence_from_items` take the set of registered
   source types, not `PODCAST_ONLY`. Bridges already include every type (`identity/db/
   corpus_identity.py:222-240`).
@@ -225,7 +226,8 @@ ADR-187 pins this.
 
 - **One reader** gives each entity its appearances across every source type. `person_web`,
   `org_web`, `topic_similarity`, `topic_consensus`, `temporal_velocity`, themes and storylines read
-  it; none reads a source type by name.
+  it; none reads a source type by name. It reads public shows only: items of a show in review are
+  left out, as Player RFC-138 §4 requires of every aggregate.
 - **Public's entity readers are readers too:** the KG index (`server/kg_index.py`), the cards
   (`server/relational_view.py`), the scoped graph (`search/scoped_graph.py`) and the OG cards
   (`og/build.py`). Today they read a hard-coded pair, `ENTITY_SOURCES` (public
@@ -266,7 +268,10 @@ ADR-187 pins this.
   appearances and counts; it never changes identity, enrichment, grouping or which entities exist.
 - **A page whose every appearance the listener's settings hide still exists** (§9, O3, decided
   2026-12-11): it shows the entity (name, bio, logo) and a line such as "3 articles, hidden by your
-  Show news setting", with a control to show them. Never not found. Today's cards cannot do this:
+  Show news setting"; the page offers no control to show them, since the setting is the listener's,
+  changed in Settings. Never not found. Theme and storyline pages follow the same rule, and Home's
+  and Discover's theme and storyline rails leave out one whose every appearance the setting hides.
+  Today's cards cannot do this:
   with `news` off they never read the articles and return None for an entity with no episode
   (public `relational_view.py:703-705`, `:1087-1089`, `:1343-1345`), which Player turns into a 404.
   The card therefore always carries the per-type counts (§1), whatever the setting, and the article
@@ -279,7 +284,14 @@ ADR-187 pins this.
   reached by link or follow.
 - **Source settings exist in Player only** (the operator, 2026-12-11). The operator's surfaces (the
   Workbench and other operator tools) have no source settings and show every source type.
-- **Audience** (Player RFC-138, shows in review) is a separate filter with the same shape.
+- **A deployment without news is not a setting.** Where news is off for the whole deployment
+  (Player's server flag `PLAYER_FEATURE_NEWS` off, or a `VITE_NEWS=0` build), the listener has no
+  Show news switch: counts leave articles out, and an entity named only in articles answers as an
+  unknown id does. The hidden line appears only where the listener has the switch.
+- **Audience is not this filter** (Player RFC-138, shows in review). Items of a show in review feed
+  no identity input, no entity reader and no aggregate, so they never move a public entity's label
+  or counts (§2, §4). For a listener, an entity that appears only in review shows is the same 404
+  as an unknown id, with no line: a hidden line would reveal the show.
 
 ADR-188 pins this.
 
@@ -306,7 +318,7 @@ corrected by the operator the same day (§9, after O5).
 | 8 | Co-appearance stays episodes-only | batch 3 item 3, the operator, 2026-12-10 | **Kept** (the operator's decision), written as a rule on roles (host, guest, participant) rather than on a source type (O4, decided 2026-12-11; §5): the same output today |
 | 9 | People named in articles count in trends; byline authors left out; organisations followable; no special Wikidata run | batch 3 item 3, the operator, 2026-12-10 | **Kept,** each as a consequence of §1 and §5 (trends read every appearance; authors by role) |
 | 10 | An entity named only in articles is not found for a listener with Show news off | batch 3 item 3 W1 and W2 (public f9d9a080d, Player e5e2a698) | **Superseded** by ADR-188: settings never decide existence. The page exists and says what the settings hide (O3, decided 2026-12-11; §6) |
-| 10a | The entity rail's type chip defaults to Podcasts ("RFC-134: podcast surfaces see news only when asked"); "In the news" sits below the podcast items | public UXS-019 (Frozen) | **Changed** (the operator, 2026-12-11): UXS-019's rail is the Workbench's, an operator surface with no source settings, so its entity-rail chip defaults to every source type. On Player's entity rails the chip defaults to the listener's Show news setting (every type when news is on, podcasts when it is off); that belongs in Player's UX spec. Item surfaces keep the Podcasts default (row 1) |
+| 10a | The entity rail's type chip defaults to Podcasts ("RFC-134: podcast surfaces see news only when asked"); "In the news" sits below the podcast items | public UXS-019 (Frozen) | **Changed** (the operator, 2026-12-11): UXS-019's rail is the Workbench's, an operator surface with no source settings, so its entity-rail chip defaults to every source type. Player's entity pages have no type chip: their articles section follows Show news, as it does today (Player `EntityCardBody.vue`); a chip there would be new Player UX for the operator. Item surfaces keep the Podcasts default (row 1) |
 | 11 | A publisher counts as a show; reviewed joins across the corpus; articles do not count toward frequency | the operator's three decisions, relayed by database on 2026-12-11, then all put on hold by the operator the same day | The first two **confirmed** by the operator on 2026-12-11 (O5) and pinned in ADR-186 and ADR-187. The third is replaced by O1's decision (every item counts the same, 2026-12-11) |
 
 Built code that follows a superseded row is reworked, not patched: Common 3adf168c (batch 3's W3,
@@ -337,7 +349,8 @@ all recommendations"; "O5 all 7 also as recommended"). None is open.
   lifecycle alike; articles start below episodes; the weight is chosen from a measured table of
   two or three candidates (§4). The other options were equal weight, or today's attach-only shape.
 - **O3: a page whose every appearance the listener's settings hide. Decided: the page exists,**
-  with a line saying what the settings hide and a control to show it (§6). The other options were
+  with a line saying what the settings hide, and no control on the page (decided later the same
+  day, below; §6). The other options were
   not found, or ignoring the setting.
 - **O4: co-appearance. Decided: a rule on roles** (host, guest, participant), which gives the
   episodes-only result the operator kept on 2026-12-10 and carries to later types with those
@@ -350,27 +363,38 @@ all recommendations"; "O5 all 7 also as recommended"). None is open.
      (row 4a).
   4. The storyline `#newsonly` summary: kept as a read-time view of one type's appearances (row 4c).
   5. The entity rail's type chip: changed to default to the listener's Show news setting (row 10a);
-     corrected below for the Workbench.
+     corrected below: the Workbench shows every type, and Player's pages have no chip.
   6. Row 11: the publisher as news' join scope (ADR-186) and reviewed joins across the corpus with
      the reviewed pairs as the labelled set (ADR-187) confirmed; "articles do not count toward
      frequency" replaced by O1.
   7. An item's own publisher is not one of the organisations it names (§5).
 
-Decided by the operator later on 2026-12-11, after the reviews by public and database:
+Decided by the operator later on 2026-12-11, after the reviews by public, database and Player:
 
 - **Lookup and interest search:** lookup always resolves an entity, whatever the settings;
   interest search leaves out an entity whose every appearance the settings hide (§6). The other
   option was interest search keeping it as a hit with its hidden count.
 - **The Workbench's entity-rail chip** defaults to every source type: the operator's surfaces have
   no source settings, which exist in Player only (§6, row 10a).
+- **Shows in review are excluded,** as Player RFC-138 says: no identity input, reader or aggregate
+  reads them, and a review-only entity is a 404 for a listener (§6). The other option was identity
+  reading them with display filtering, against RFC-138 §4.
+- **A deployment without news** (server flag off, or a `VITE_NEWS=0` build): an entity named only
+  in articles is not found (§6). The other option was a page with no appearances.
+- **No control on a hidden page:** the page says what the setting hides and nothing more; the
+  listener changes the setting in Settings (§6). The other options were a link to Settings, or a
+  button showing the page's articles once.
+- **Themes and storylines with every appearance hidden:** the page exists with the hidden line;
+  Home's and Discover's rails leave them out (§6). The other option was listing them on the rails.
 
 ## Rollout
 
 - **Docs first** (this RFC, ADR-185 to ADR-188, and the notes in the earlier documents).
 - **Then the code,** in batch 3 item 3:
   - Common: the one entity reader and the enrichers on it (replacing Common 3adf168c); the identity
-    inputs over every type with the scopes of §2; byline authors left out of the identity
-    candidates (§5), built before 0069's measurement so the measurement is of what ships.
+    inputs over every type with the scopes of §2, leaving out shows in review; byline authors left
+    out of the identity candidates (§5), built before 0069's measurement so the measurement is of
+    what ships.
   - Public: `ENTITY_SOURCES` and the KG index's per-type maps replaced by the registered source
     types, with one resolution order (§4); the cards carrying `counts` per type and never None
     (§1, §6), under a new Player API contract version that Player's release moves to; lookup
@@ -378,7 +402,14 @@ Decided by the operator later on 2026-12-11, after the reviews by public and dat
     `news_members` and a storyline's `news_scores` (`db/intents.py:2261-2263`, `:2403-2415`)
     moved with row 4a, so the cards do not silently lose a theme's articles; the storyline OG card
     passing `news=True` like the person, topic and organisation cards (`og/build.py:444`), since
-    an OG card has no listener.
+    an OG card has no listener; lookup ignoring a `news` parameter.
+  - The card contract, in this order: public ships the new version first (the `counts` map keyed
+    by source type, `episode_count` kept as an alias, a 200 card for an entity whose appearances
+    the setting hides, a 404 for a review-only entity and, in a deployment without news, for an
+    articles-only one), and Player then moves to it, reading both shapes while it does. Player adds
+    the hidden branch where an empty card becomes "not found" today (`EntityCardBody.vue`), the
+    same on theme and storyline pages, leaves such themes and storylines out of Home's and
+    Discover's rails, and stops sending `news` to lookup.
   - Both: the static check of §8.
 - **A corpus migration for counts per type** (§1), with its own change number from database: the
   source type in `entity_item_counts`' key (or a new table), the projection build writing it, and
@@ -408,9 +439,13 @@ Decided by the operator later on 2026-12-11, after the reviews by public and dat
 
 ## Not covered
 
-- **Player's and database's documents are not annotated here.** Player's batch-3 W2 docs and any
-  Player decision record on the 404 behaviour (row 10) need the same pointer note in Player's repo;
-  database's repo holds copies of RFC-134 and ADR-180 that are not updated.
+- **Player's and database's documents are not annotated here.** Player adds its pointer notes (its
+  batch-3 W2 docs; the 404 behaviour is in Player e5e2a698, with no decision record) when the
+  redesign's code lands; database adds its copies' notes (RFC-134, ADR-180) when these docs land.
+- **Older Player builds** (the store apps run older bundles) get a 200 card where they got a 404;
+  how they render it is not checked. Player RFC-132 (routes and redirects) was not read for an
+  entity URL that used to 404 and now renders.
+- **Player's RFC-138 line references** were reported by Player's review and not re-read here.
 - **The full count of cross-scope pairs** (§3) is not measured; only the pairs where one side
   appears in articles only.
 - **The measurement above used the rehearsal copy of the feeds spec,** not prod's: the publisher
@@ -429,6 +464,6 @@ Decided by the operator later on 2026-12-11, after the reviews by public and dat
 - **The publisher scope's precision is not measured.** A publisher names far more people than a
   show does; how many within-publisher joins are wrong is unknown until check 5's labelled sample.
 - **Reviews.** The advisor (claude-fable-5-1) reviewed this before the operator's decisions and
-  again after them, and public and database reviewed it on 2026-12-11; their findings are applied
-  here. Player's review is not in yet. Player's W2 commit text, database's doc copies and the
+  again after them, and public, database and Player reviewed it on 2026-12-11; their findings are
+  applied here. Player's W2 commit text, database's doc copies and the
   measurement's numbers themselves were not re-read by any reviewer.
