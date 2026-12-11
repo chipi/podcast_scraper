@@ -116,8 +116,10 @@ Every writer of the two tables, on `batch-3/public` at b3a768d2:
   `audience: review` on a new entry, shows each feed's audience and publishes or unpublishes
   through `PUT /api/feeds/audience` (`StatusBar.vue`, `feedsApi.putFeedAudience`); the feed
   list write answers 409 when it would change a stated audience, and the Workbench shows that as
-  "use Publish or Unpublish". Player's stack test that adds a feed through the Feeds dialog
-  (`stack-jobs-flow.spec.ts`, `MOCK_FEED_EXTRA`) covers it.
+  "use Publish or Unpublish". The stack test that adds a feed through the Feeds dialog
+  (`tests/stack-test/stack-jobs-flow.spec.ts`, `MOCK_FEED_EXTRA`) checks the added entry is
+  stored with `audience: review` (`assertFeedAddedInReview`); before 2026-12-11 it checked only
+  that the URL was stored.
 
 ### The sync: when it runs (92a22cdf)
 

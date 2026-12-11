@@ -146,6 +146,25 @@ async function assertFeedsPersistedOnCorpus(
   }
 }
 
+/** RFC-138: a feed added in the Workbench is written in review, never public by default. */
+async function assertFeedAddedInReview(
+  request: import('@playwright/test').APIRequestContext,
+  corpusPath: string,
+  fragment: string,
+): Promise<void> {
+  const res = await request.get('/api/feeds', { params: { path: corpusPath } })
+  expect(res.ok(), `GET /api/feeds ${res.status()}`).toBeTruthy()
+  const body = (await res.json()) as { feeds?: unknown[] }
+  const entry = (body.feeds ?? []).find(
+    (e) =>
+      e !== null &&
+      typeof e === 'object' &&
+      String((e as Record<string, unknown>).url ?? '').includes(fragment),
+  ) as Record<string, unknown> | undefined
+  expect(entry, `no structured feeds entry for "${fragment}"`).toBeTruthy()
+  expect(entry?.audience).toBe('review')
+}
+
 /** Packaged presets are discoverable (API image includes ``config/profiles``). */
 async function assertOperatorPresetsInclude(
   request: import('@playwright/test').APIRequestContext,
@@ -691,6 +710,7 @@ test.describe('stack test — feeds UI + job + data', () => {
       'p01_fast_with_transcript',
       'p01_episode_selection',
     ])
+    await assertFeedAddedInReview(request, CORPUS, 'p01_episode_selection')
 
     const operatorProfile = stackTestOperatorProfile()
     stackTestProgress(
