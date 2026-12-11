@@ -66,7 +66,19 @@ decisions, 2026-12-10, relayed by the database session:
   - Deleted: on the X3 and on prod after the prod apply and its verify, with the deletion
     recorded in section 11.
   - The full census pull (`lf_summaries.jsonl`, all 3,935 replies) sits in this session's
-    scratchpad. It is deleted once the snapshot directory exists.
+    scratchpad. It is deleted once the snapshot directory exists. Done 2026-12-11, with the
+    other scratch files holding reply or summary text (the census details and the snapshot's
+    exported rows).
+- **The measurement copy, kept until the lock** (database session, 2026-12-11):
+  - What and where: prod's corpus dump of 2026-12-11
+    (`/home/marko/.local/share/closelistening/0068-measure/corpus-20261211.dump`, sha256
+    `603528847e…8c5043`, directory 700, file 600) and its restore `m0068_measure` on the X3's
+    test container (127.0.0.1:32784). Prod's corpus schema only; no user data.
+  - Why kept: any later commit on `batch-3/public` that reaches 0068's import closure makes
+    the outcome stale (79d00ee22 did, section 8). Each re-measure undoes 0068 on the copy,
+    re-runs the gate and rebuilds the outcome.
+  - When deleted: after the last re-measure, at the locked sha. Both are then deleted, and the
+    deletion is reported to the database session.
 
 ## 2. Outcome and baseline
 
