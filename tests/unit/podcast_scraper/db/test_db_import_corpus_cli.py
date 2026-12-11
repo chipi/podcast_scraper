@@ -227,6 +227,92 @@ def test_a_new_source_no_spec_names_is_refused_without_unlisted_and_nothing_is_w
     assert _items(_database_url) == before
 
 
+#: Prod's spec shape (database, 2026-12-11: 79 plain URLs, 21 mappings with content_type,
+#: known_hosts, news, transport and url), with comments, as hand-edited.
+_PROD_SHAPED_SPEC = """\
+# the operator's feeds
+feeds:
+  - https://one.example/feed.xml
+  - https://two.example/rss  # a comment the stamp keeps
+  - url: https://three.example/podcast
+    transport: browser
+    known_hosts:
+      - Ada Host
+  - url: https://news.example/rss
+    content_type: news_article
+    news:
+      include_url_pattern: "/articles/"
+"""
+_PODCAST_URLS = (
+    "https://one.example/feed.xml",
+    "https://two.example/rss",
+    "https://three.example/podcast",
+)
+
+
+def test_a_restore_from_the_stamped_spec_imports_every_show_public_and_refuses_none(
+    tmp_path: Path, _database_url: str
+) -> None:
+    """RFC-138's restore path (database, 2026-12-11): prod's spec states no audience. Stamped
+    public, it parses to the same entries plus ``audience``, and ``import-corpus --feeds-spec``
+    with it on an empty database writes every show public, with no ``--unlisted``."""
+    import yaml
+
+    from podcast_scraper.rss.audience_stamp import stamp_file
+    from podcast_scraper.workflow.metadata_generation import generate_feed_id
+
+    spec = tmp_path / "feeds.spec.yaml"
+    spec.write_text(_PROD_SHAPED_SPEC, encoding="utf-8")
+    before = yaml.safe_load(_PROD_SHAPED_SPEC)
+    receipt = stamp_file(spec, "public", dry_run=False)
+    assert len(receipt.stamped) == 4 and receipt.kept == []
+    after = yaml.safe_load(spec.read_text(encoding="utf-8"))
+    as_mappings = [e if isinstance(e, dict) else {"url": e} for e in before["feeds"]]
+    assert after == {**before, "feeds": [{**e, "audience": "public"} for e in as_mappings]}
+    assert "# a comment the stamp keeps" in spec.read_text(encoding="utf-8")
+
+    meta = tmp_path / "corpus" / "metadata"
+    meta.mkdir(parents=True)
+    for n, url in enumerate(_PODCAST_URLS):
+        doc = {
+            "feed": {"feed_id": generate_feed_id(url), "title": f"Show {n}", "url": url},
+            "episode": {"episode_id": f"e{n}", "title": f"Episode {n}"},
+        }
+        (meta / f"e{n}.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
+    root = str(tmp_path / "corpus")
+    args = parse_db_argv(["import-corpus", "--root", root, "--feeds-spec", str(spec)])
+    assert run_db_cli(args, LOG) == 0
+    assert _audiences(_database_url) == ["public"] * len(_PODCAST_URLS)
+    assert _items(_database_url) == len(_PODCAST_URLS)
+
+
+def test_the_unstamped_prod_shaped_spec_is_refused_without_unlisted(
+    tmp_path: Path, _database_url: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The same restore from the spec as prod holds it today: every show is new and no entry
+    names its audience, so nothing is written (the stamp, or ``--unlisted public``, is needed)."""
+    from podcast_scraper.workflow.metadata_generation import generate_feed_id
+
+    spec = tmp_path / "feeds.spec.yaml"
+    spec.write_text(_PROD_SHAPED_SPEC, encoding="utf-8")
+    meta = tmp_path / "corpus" / "metadata"
+    meta.mkdir(parents=True)
+    url = _PODCAST_URLS[0]
+    doc = {
+        "feed": {"feed_id": generate_feed_id(url), "title": "Show", "url": url},
+        "episode": {"episode_id": "e0", "title": "Episode"},
+    }
+    (meta / "e0.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
+    before = _items(_database_url)
+    args = parse_db_argv(
+        ["import-corpus", "--root", str(tmp_path / "corpus"), "--feeds-spec", str(spec)]
+    )
+    with caplog.at_level(logging.ERROR):
+        assert run_db_cli(args, LOG) == 1
+    assert "no feeds spec entry names its audience" in caplog.text
+    assert _items(_database_url) == before
+
+
 def test_unlisted_review_puts_a_new_source_no_spec_names_in_review(
     tmp_path: Path, _database_url: str
 ) -> None:
