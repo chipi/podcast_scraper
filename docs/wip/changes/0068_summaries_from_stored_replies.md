@@ -491,6 +491,55 @@ Review budget: minutes 5, tokens 40000.
   3. `item:news_article:00d1f2e9bc809acf5907` stays raw JSON; whether and how to fix it is the
      operator's call, outside 0068.
 
+**The read** (2026-12-11, a fresh agent: reviewer, Sonnet; not the builder, not a step-5 reader,
+not resumed; launched with 5 minutes and 40,000 tokens; inputs as file paths: the record at
+7aaf9340b, the gate report, the method's §4a, the local-gate log; it ran nothing and queried no
+database). The harness measured 32 s and 48,564 tokens: over the token budget by 8,564, under the
+minutes. Its block, verbatim except that the worktree's absolute path prefix is cut from the
+file paths:
+
+```text
+REVIEW 0068_summaries_from_stored_replies  2026-12-11  commit 7aaf9340b  reviewer sonnet (fresh)  minutes 5
+INPUTS READ: docs/wip/changes/0068_summaries_from_stored_replies.md (sections 4-8 and Not covered in full; sections 1-3 only as lean-ctx-compressed excerpts); docs/wip/changes/0068_summaries_from_stored_replies.gate.json (all top-level keys, plan entries 1-2); docs/guides/CORPUS_CHANGE_METHOD.md lines 259-340; gates_0068.log (grep of PASS/FAIL/pytest lines and the one failure). docs/wip/0068-measure/ not opened; no section 7 row needed it.
+PREDICTION vs GATE: 14 rows, 12 equal; differs: (1) receipts after undo: predicted 0 (then 54 after re-apply) / measured 54 (then 108) / cause in record: "the runner keeps them", but the builder says he has not read rows.py, so the cause is an observation and not a diagnosis / NOT accepted as explained, accepted as non-blocking because the 54 rows are byte-equal after undo; (2) rows equal to neither path: predicted 1 / measured 9 (the snapshot maker omits them) / cause in record: the offline parse (provider=None) fails on 8 replies that prod's parse handled, 2 of the 8 read key by key, 6 not read / accepted, since the maker names them and 0068 never touches them. The 12 equal rows: 54 written, 26 podcast, 28 news, bullets 26, short 6, text 6, title 0, already_new 0, news raw 11 to 1, other-6,822 md5, served+title md5, and the 54 rows' rest-keys md5. Search docs (36 of 36 new-hash match, 191 unchanged) and search_chunks / embeddings counts were also recorded as met.
+REQUIRED ITEMS: segment per verdict n/a (a migration on rows, no frozen list or verdicts file; gate verdicts_sha256 null); refusals 0 on the snapshot, listed (guard cases in section 4 revision 1, 7 fixtures tested in section 6; omissions listed in section 7: 3,714 paths equal, 16 no row, 1 already new, 9 neither); code clean de4872efb (gate code.dirty false), and the record says it was rebased as 56a7beb3e with the code_digest recomputed as unchanged, but the commit under review is 7aaf9340b and the record does not state the digest at that sha; undo recorded (run 18, 54 rows byte-equal, md5 e77777cd... to e77777cd...); second apply recorded (RowsRefused "applied already", nothing written); census vs gate tables equal (content_items 54 against rows_changed_by_table {"content_items": 54}; the derived-surface list covers the search docs, catalog/digest/og, item_cards and enrichers, and names item_sidecars and caches as not checked); not-covered present (8 items, with the unread 6 "neither" rows, the unmeasured re-embed, the unchecked sidecars/caches, and the 3,098 no-reply items); ci-fast log replaced by the local gates-changed log, taken at 886876418 and not at 7aaf9340b: black, isort, flake8, mypy, bandit, docstrings, test-policy, markdownlint and docs PASS; pytest "1 failed, 3479 passed, 91 skipped"; the one failure is test_every_registered_migration_under_the_regime_is_allowed_to_land, which asserts ['0068_summar...H CONDITIONS'] == [], i.e. the landing check that wants a recorded GO (the record explains it as the step-8 gate, which this review resolves). Full unit suite not run locally, stated in Not covered.
+AFTER-STATE READ: 0 changed voices read (a row migration with no voices; the record holds no per-row before/after excerpt, only lengths and counts, and I did not open the snapshot data); 0 right, 0 wrong; spot checks 4 of 4 pass: step-5 reviewer 3's four notes (full hashes, old parse step pinned by file hash, scripts moved into docs/wip/0068-measure/, 24/16 vs 26/18 explained as 5 items new in the nightly) are each answered in section 4. Reviewers 1 and 2 (REVISE) are answered by revisions 1 and 2. I did not see a spot check that reads a served summary string.
+OPEN CALLS: (1) Condition 1, re-make the reply snapshot at prod time and read the outcome hook's plan diff: accept, and it has to bind, since the 9 "neither" rows may grow at prod apply and the guard refuses on a changed row. (2) Condition 2, section 11 search check 36 of 36 after the first nightly: accept; the measure shows the 36 new hashes equal what the nightly will embed. (3) Condition 3, item:news_article:00d1f2e9bc809acf5907 stays raw JSON, the operator's call: accept as outside 0068. (4) Miss 1, receipts kept at undo (54, then 108): accept for the landing, but the cause is unread; before the prod apply someone should read rows.py ~1306-1400 so that a later undo of a twice-applied migration is known to be right. (5) Miss 2, 9 neither rows against 1: accept; 6 of the 8 extras are unread, listed in Not covered.
+DOUBTED NUMBER: (a) The no-reply count: 478 in section 2 and 531 in section 4 are not reconciled, and the record says it does not know why the count rose; one re-measure by the builder: re-run noreply.sql on the measure copy, if the operator wants the figure fixed. (b) Section 4 says "a further 15 news replies match no row", section 7 lists "no row 16" in the maker's omissions; the difference is unexplained, and one re-read of the manifest's omission reasons settles it. Neither moves a gating row. (c) The digest at 7aaf9340b is not in the record, only at 56a7beb3e; if the shipped sha differs from 56a7beb3e on module code, the recorded digest is not the shipped one: one re-run of digest0068.py at 7aaf9340b settles it.
+VERDICT: GO WITH CONDITIONS  Every promised row matches the gate and the measure, undo and second apply are recorded, and the two misses do not move a row; the conditions are the builder's three, plus the recorded receipts cause (read rows.py) and the digest at the shipping sha 7aaf9340b.
+```
+
+Its added conditions and doubts, each answered by the builder after the read:
+
+- **The receipts cause, read** (open call 4): `undo_migration` (`upgrade/rows.py` 1286-1390 at
+  7aaf9340b) selects the receipts of the ledger's last run only (`migration_receipts.c.run_id ==
+  row.last_run_id`, line 1307), restores from them, sets the ledger `undone` (line 1348), and
+  deletes no receipt. So an undo after a re-apply restores from the second apply's 54 receipts,
+  not all 108: a twice-applied migration undoes correctly.
+- **The digest at 7aaf9340b** (doubt c): `digest0068.py` there gives
+  `cd043f1eb2aaffce826172022b37cb1330e7abae645fc815892fa008c9d70d62`, the gate report's.
+- **15 against 16** (doubt b): the manifest's 16 "no row" omissions are the 15 news replies and
+  one Langfuse trace named `None` (`norow_split.py`).
+- **478 against 531** (doubt a): left as recorded in section 4. 531 is re-measured by the
+  fixed `noreply.sql` (15 replies match no row, as stated), and 478's inputs are not kept.
+
+Verdict: GO WITH CONDITIONS
+
+- **Condition 1:** the reply snapshot re-made from Langfuse right before the prod apply, and the
+  outcome hook's plan diff read at that apply.
+- **Condition 2:** section 11's search check, 36 of 36, after the first nightly following the
+  apply; "applied, search pending" until then.
+- **Condition 3:** `item:news_article:00d1f2e9bc809acf5907` stays raw JSON, the operator's call.
+
+**Outcome (2026-12-11):** `scripts/measure/build_outcome.py --migration
+0068_summaries_from_stored_replies` on the gate report measured at de4872efb (clean tree,
+08:55:38Z; code digest `cd043f1eb2aaffce826172022b37cb1330e7abae645fc815892fa008c9d70d62`, the
+same at 56a7beb3e and 7aaf9340b), on `m0068_measure` with the reply snapshot of section 7, rolled
+back. `upgrade/outcomes/0068_summaries_from_stored_replies.json`, outcome
+ac398beb25c566cf8f2b2d61393c2766293f0ebc79709be9e399d28cfa37a484. The prod apply re-makes the
+reply snapshot (condition 1), so its plan will differ from this one by the items the nightlies
+add or rewrite; the outcome hook's plan diff names each difference for acceptance at step 10.
+
 ## 9. Operator review
 
 _TODO_
