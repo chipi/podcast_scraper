@@ -4,7 +4,8 @@
 # of section 4. The search docs' text_hash is read before the apply and after it (the apply writes
 # no embeddings; the nightly does).
 set -uo pipefail
-S=/home/marko/.cache/claude-tmp/claude-1000/-work-closelistening-public/d9a8676a-fe7f-442f-b42a-9da8e63998da/scratchpad
+# S: the directory holding the generated .sql and .json inputs (the measuring session's scratch).
+S=${S:?set S to the directory of the generated SQL and JSON inputs}
 W=/work/closelistening/wt-b3walk
 R=/home/marko/.local/share/closelistening/0068-reply-snapshot
 DB=postgresql://podcast:podcast@127.0.0.1:32784/m0068_measure
