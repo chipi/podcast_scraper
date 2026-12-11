@@ -1,19 +1,24 @@
-"""Which of the 54 items' replies were stored after the 2026-12-10 pull (in lf_summaries_since.jsonl)."""
+"""Which of the 54 items' replies were stored after the 2026-12-10 pull
+(in lf_summaries_since.jsonl)."""
 
 import json
 import sys
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 S = Path(sys.argv[1])
 pred = json.loads((S / "predict_0068.json").read_text())
 detail = json.loads((S / "census_detail_old.json").read_text())
 since = {
-    json.loads(l)["trace_id"] for l in (S / "lf_summaries_since.jsonl").read_text().splitlines()
+    json.loads(line)["trace_id"]
+    for line in (S / "lf_summaries_since.jsonl").read_text().splitlines()
 }
-first = {json.loads(l)["episode"] for l in (S / "lf_summaries.jsonl").read_text().splitlines()}
+first = {
+    json.loads(line)["episode"] for line in (S / "lf_summaries.jsonl").read_text().splitlines()
+}
 rows = json.loads((S / "snapshot_rows.json").read_text())
-c = Counter()
+c: Counter[Any] = Counter()
 for ep, ct in pred["in"]:
     new_reply = detail[ep]["trace_id"] in since
     kind = (

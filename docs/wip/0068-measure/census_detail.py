@@ -7,10 +7,11 @@ census_detail_<which>.json, keyed by natural id.
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 which, S = sys.argv[1], Path(sys.argv[2])
 changed = {c["episode"] for c in json.loads((S / "census_changed.json").read_text())}
-latest = {}
+latest: dict[Any, Any] = {}
 for line in (S / "lf_summaries_all.jsonl").read_text(encoding="utf-8").splitlines():
     g = json.loads(line)
     if g["episode"] in changed:

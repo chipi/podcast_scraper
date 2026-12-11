@@ -19,6 +19,7 @@ for node in tree.body:
         name = node.name
     if name in ("POST_SUMMARY_SANITIZATION_PATTERNS", "sanitize_summary"):
         seg = ast.get_source_segment(src, node)
+        assert seg is not None
         print(
             name,
             hashlib.sha256(seg.encode("utf-8")).hexdigest(),

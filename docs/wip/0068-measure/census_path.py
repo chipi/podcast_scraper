@@ -7,9 +7,10 @@ fixed tree (``new``: parse_summary_reply). census_join.py compares the two.
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 which, src, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
-latest = {}
+latest: dict[Any, Any] = {}
 for line in src.read_text(encoding="utf-8").splitlines():
     g = json.loads(line)
     if not g["episode"] or not isinstance(g["content"], str) or not g["content"].strip():

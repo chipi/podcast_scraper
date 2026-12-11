@@ -11,6 +11,7 @@ import json
 import sys
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 S = Path(sys.argv[1])
 old = json.loads((S / "census_detail_old.json").read_text())
@@ -39,7 +40,7 @@ def news_fields(d):
     return {"summary": text.strip() or None}
 
 
-tally = Counter()
+tally: Counter[Any] = Counter()
 odd = []
 for ep in sorted(old):
     row = rows.get(ep)

@@ -9,6 +9,7 @@ import json
 import sys
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 S = Path(sys.argv[1])
 old = json.loads((S / "census_detail_old.json").read_text())
@@ -37,7 +38,9 @@ def news(d):
     return {"summary": (" ".join(b[:2]) if b else (d["raw_text"] or "")).strip() or None}
 
 
-inn, out, keys, docs = [], [], Counter(), Counter()
+inn, out = [], []
+keys: Counter[Any] = Counter()
+docs: Counter[Any] = Counter()
 for ep in sorted(old):
     row = rows[ep]
     ta, ct = row["type_attrs"] or {}, row["content_type"]
