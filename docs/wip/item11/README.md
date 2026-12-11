@@ -35,7 +35,8 @@ poll it in their fetch and score loops (`org_web`, `person_web`, `topic_consensu
   pipeline-llm and is loaded by the jobs beside it.
 - The GI half of the reads comparison runs on the rehearsal copy only: public's fixture holds no
   insight rows (`tests/integration/enrichment/test_loaders_over_rows.py`).
-- Which five enrichers carry the 1200 s operator caps, and their prod durations: not read here.
-  Whether the caps can go back to their defaults is for the run after the deploy.
+- Prod raised three caps (from the database session, not read here): guest_coappearance 1200 s,
+  grounding_rate 1200 s, news_connection 300 s. Their prod durations are not read here; whether
+  they go back to their defaults is for the run after the deploy, on the operator's go.
 - The bundle walks of the four in-process enrichers still run to their end after a cap; stopping
   them needs a poll inside the walks, in Common.
