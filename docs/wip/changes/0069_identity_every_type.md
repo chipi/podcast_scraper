@@ -185,6 +185,26 @@ The 58 moves are spelling variants, titles dropped ("President Donald Trump"), a
 surname joining its one full name in a publisher ("Putin" to Vladimir Putin, "Witkoff" to Steve
 Witkoff). I judged each by its names only; no item was read.
 
+## 2b. Undo proof (rehearsal)
+
+The steps, on a throwaway copy of c0069_base (`c0069_undo`, `../0069-measure/undo.py`), each
+build committed:
+
+1. Read the baseline person and organisation map: 34,152 members, 33,214 canonicals.
+2. Build and publish with 0069's code (Common a0b43311): build 4, 58 canonicals moved, 33,156
+   canonicals.
+3. Build and publish with the previous release's code (Common a69acab7): build 5, 58 moved
+   back, 33,214 canonicals.
+4. Compare the step 3 map with the baseline (`undo_compare.py`): `differ: 0`.
+
+**The undo is redeploying the previous release.** Its first nightly gives back the baseline
+canonical map. Receipts of `entities.canonical_id` are not needed on this evidence.
+
+**Not covered:**
+
+- only the member-to-canonical map was compared; the derived surfaces were not;
+- the copy is the 12-11 dump, not the fresh one at the lock.
+
 ## 3. The enrichers (RFC-139 step 3), on the same clone
 
 - **person_web.** It now looks up the reader's people that `wants_web_lookup` keeps, plus every
@@ -229,9 +249,7 @@ Witkoff). I judged each by its names only; no item was read.
 ## 4. Still to do before the operator's go
 
 1. **The O2 table:** themes and storylines before and after at weight 0.5, on the same clone.
-2. **The undo proof:** on the clone, publish 0069's build, then rebuild with the previous
-   release's code. Its canonical map must equal the baseline's. If it does not, receipts of
-   `entities.canonical_id`.
+2. **The undo proof: done on the rehearsal (§2b).** At the lock it is repeated on the fresh dump.
 3. **The derived surfaces, in order after the identity publish:**
    - the projections build, recording the published identity build (Common 314b7897 guarantees
      the order, and its test is
@@ -256,6 +274,6 @@ Witkoff). I judged each by its names only; no item was read.
 - **New wrong joins** inside a publisher will appear as articles arrive. Nothing detects them
   except review.
 - **person_web's prod rate** is the 2026-09-15 number. The backlog's nights are an estimate.
-- **Not measured yet:** the O2 table and the undo proof.
+- **Not measured yet:** the O2 table.
 - **Not run:** the full build through `run_identity_build` with leases. The rehearsal calls
   `build_identity_on` on an open transaction, as the gate does.
