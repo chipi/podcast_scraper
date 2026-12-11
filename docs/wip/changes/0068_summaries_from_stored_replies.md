@@ -46,6 +46,27 @@ decisions, 2026-12-10, relayed by the database session:
 - **Precedent.** 0063's evidence was a snapshot directory with a sha256 manifest, passed at apply
   time (`upgrade feed-snapshot`, `--feed-snapshot`).
 
+### Decisions (database session, 2026-12-11; process calls are database's)
+
+- **Number:** 0068. 0065 is left unused and 0067 is retired. Database tells the Common sessions
+  that the next free number is 0069.
+- **Measurement snapshot:** prod's rows after the 2026-12-11 nightly, restored from prod's own
+  post-nightly backup, not a new dump against the live database. Prod makes it, on the
+  operator's go, and database relays its location and sha256. Steps 4 and on are written against
+  it, not before.
+- **Evidence:** the stored replies of the affected items live in a snapshot directory with a
+  sha256 manifest. It is made once from Langfuse `podcast-prod` with read-only GETs and passed as
+  `--reply-snapshot DIR`; it is never in the repo. Committing it is out: it would publish
+  bullets 2-7 of news summaries that readers are never shown.
+  - Where: on the X3, `~/.local/share/closelistening/0068-reply-snapshot/`, directory mode 700
+    and files 600, owner `marko`.
+  - Who reads it: the operator's account, and the sessions that build, measure and apply 0068.
+    It goes to prod only for the apply; the route is decided at step 10.
+  - Deleted: on the X3 and on prod after the prod apply and its verify, with the deletion
+    recorded in section 11.
+  - The full census pull (`lf_summaries.jsonl`, all 3,935 replies) sits in this session's
+    scratchpad. It is deleted once the snapshot directory exists.
+
 ## 2. Outcome and baseline
 
 The outcome: each of the 50 items shows the summary its model wrote, with no word cut and no raw
