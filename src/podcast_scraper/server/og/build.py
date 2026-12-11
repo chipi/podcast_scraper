@@ -17,7 +17,7 @@ import statistics
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Mapping
+from typing import Any, Mapping
 
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.extensions import share_card_contributions
@@ -50,6 +50,15 @@ class OgMeta:
 
 def _eps(n: int) -> str:
     return f"{n} episode" if n == 1 else f"{n} episodes"
+
+
+def _footprint(card: Any) -> str:
+    """The card's count line: its episodes, or its articles for an entity only news names (asked
+    with ``news=True``, a card for one has no episode)."""
+    if card.episode_count or not getattr(card, "article_count", 0):
+        return _eps(card.episode_count)
+    n = card.article_count
+    return f"{n} article" if n == 1 else f"{n} articles"
 
 
 def _clip(text: str | None, limit: int) -> str | None:
@@ -229,7 +238,7 @@ def _topic(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
         build_topic_perspectives,
     )
 
-    card = build_topic_card(root, ident)
+    card = build_topic_card(root, ident, news=True)
     if card is None:
         return None
     quote: str | None = None
@@ -246,7 +255,7 @@ def _topic(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
             quote = _clip(lead.insights[0].text, _MAX_QUOTE)
             translated_from = lead.insights[0].translated_from
             byline = f"— {lead.person_name}" if lead.person_name else None
-    stats = _eps(card.episode_count)
+    stats = _footprint(card)
     if voices:
         stats += f" · {voices} {'voice' if voices == 1 else 'voices'}"
     hot, spark, mult = _trend(root, "topic", card.id)
@@ -269,7 +278,7 @@ def _person(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None
     from podcast_scraper.server.catalog_cache import cached_catalog
     from podcast_scraper.server.relational_view import build_person_card
 
-    card = build_person_card(root, ident)
+    card = build_person_card(root, ident, news=True)
     if card is None:
         return None
     web = card.web
@@ -285,7 +294,7 @@ def _person(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None
         key=lambda e: e.publish_date or "",
         default=None,
     )
-    stats_parts = [_eps(card.episode_count)]
+    stats_parts = [_footprint(card)]
     byline: str | None = None
     tags: str | None = None
 
@@ -397,12 +406,12 @@ def _person_photo(root: Path, person_id: str) -> bytes | None:
 def _org(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     from podcast_scraper.server.relational_view import build_org_card
 
-    card = build_org_card(root, ident)
+    card = build_org_card(root, ident, news=True)
     if card is None:
         return None
     web = card.web
     blurb = (web.description or web.summary) if web else None
-    stats = _eps(card.episode_count)
+    stats = _footprint(card)
     if web and web.founded:
         stats += f" · founded {web.founded}"
     elif web and web.industry:

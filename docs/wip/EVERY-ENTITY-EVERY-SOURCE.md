@@ -82,7 +82,7 @@ Sizes are my estimates in working sessions (one session about half a day), not m
 
 | # | Repo | Work | Depends on | Size |
 | --- | --- | --- | --- | --- |
-| W1 | public | Entity index over `ENTITY_SOURCES` (per entity: episodes and articles); org card `news` (item 11's pattern); `resolve_entity`, `search_interests`, entities search see news-only entities; scoped graph KG over both; OG cards | item 11 merged | 3 |
+| W1 | public | Entity index over `ENTITY_SOURCES` (per entity: episodes and articles); org card `news` (item 11's pattern); `resolve_entity`, `search_interests`, entities search see news-only entities; scoped graph KG over both; OG cards. **Built (working tree, 2026-12-11), see "W1: what was built"** | item 11 merged | 3 |
 | W2 | Player | An entity page opened by a written id the identity build joined replaces its URL with the card's canonical id, so follow, favourite, share and "recently viewed" key on one id (public's review of W1, 2026-12-10); organisation page (the person/topic page shell, the existing org card and logo route); organisation chips in the episode's and the article's Who & what (reverts item 15); follow organisations (§6 item 1); search results | W1 | 3 |
 | W3 | Common (with ingestion) | `person_web` / `org_web` read entities from both sources; `_drop_departed` keeps an entity present in either; `topic_similarity` / `topic_consensus` include news topics | W1's source set | 2 |
 | W4 | Common (with ingestion) | Identity: `ledger_items` and the guards' evidence read news items (ADR-180 decision 1); the resolver's files and rows paths agree; news as merge evidence (§6 item 4); honorific and title prefixes ("Mayor …"); a candidate rule better than surname plus initial, and an eval set before any merge | — | 3 |
@@ -90,6 +90,60 @@ Sizes are my estimates in working sessions (one session about half a day), not m
 
 Order: W1, then W2 and W3 side by side, W4 last (it changes canonical ids, which every cache and
 page reads). Total about 12 sessions, plus review and CI on a shared runner.
+
+### W1: what was built (2026-12-11)
+
+Public, `src/podcast_scraper/`; tests `tests/integration/server/test_entity_every_source.py`.
+
+- `content_types.ENTITY_SOURCES` (`{podcast_episode, news_article}`) next to `PODCAST_ONLY`, which
+  stays the default.
+- `server/kg_index.py`: the index also reads the served articles of the viewer's class
+  (`news_access.items_with_nodes`, through `entities_from_kg`: the episodes' filters and labels), a
+  byline author and the article's own publisher left out, as Player's Who & what leaves out both
+  (`app_news_rail.article_nodes`); `news_access.articles_naming` does the same for the cards. Per
+  entity it keeps the articles apart from the episodes, under the canonical id: `person_to_arts`,
+  `topic_to_arts`, `org_to_arts` (`person_articles`, `topic_articles`, `org_articles`) and
+  `news_*_ref_by_norm`. `episodes`, `*_to_eps` and `*_ref_by_norm` are built as before.
+- `relational_view.py`: `build_org_card(news=)` returns `AppOrgCardWithNews` (articles under any id
+  of the canonical group, an org only articles name has a card with no episodes);
+  `resolve_entity(news=)` and `search_interests(news=)` also find an entity only articles name
+  (after the episodes' own match of its kind; a topic or person only).
+- `search/scoped_graph.py`: the scope and the KG read `ENTITY_SOURCES`; articles' KG follows the
+  episodes'.
+- `server/og/build.py`: topic, person and organisation cards are built with `news=True`; an entity
+  with no episode says "N articles".
+- The listener's Show news setting reaches public as the `news` keyword of the card builders, and now
+  of `resolve_entity` and `search_interests`; the routes that pass it are Player's (W2).
+- RFC-138 (W5 for W1): the index is one per viewer class and takes its articles from
+  `cached_served_items(viewer=...)`, so an article in review is in the admin's index and not the
+  public one. The relational readers read as `PUBLIC` (RFC-138 §4: aggregates, one answer for
+  everyone), so an entity only review articles name is a 404 for them.
+
+- `server/news_access.py`: the news caches' token now includes the publisher registry's path. The
+  index reads every corpus's articles, so a test (or a process) that read them under another
+  registry filled the cache, and `max` of the file times hid which registry file was in use
+  (`test_served_from_rows_news` failed after `test_app_og`).
+
+Changed on purpose: `resolve_entity`, `search_interests` and `build_org_card` with `news=True`; the
+OG cards (an entity only news names has one); the scoped graph (an entity's graph holds the
+articles naming it; under `max_items` an article can take the place of an older episode).
+
+**Not covered (W1)**
+
+- Related people, organisations and topics of a news-only entity: the cards list co-occurrence from
+  episodes only, so an entity only articles name has none (§3 lists it; W1 scope does not).
+- An organisation search kind (`InterestKind` has none; W2 with §6 item 1) and Player's routes
+  passing `news`.
+- A publisher an article it did not publish names has an organisation card with that article; one
+  only its own articles name has none. Not tested with a second publisher naming it (the fixture has
+  one publisher). The scoped graph still draws an article's publisher node, as its KG holds it.
+- The whole corpus graph (`CorpusGraph.build`) still reads podcast KG only; the parity test
+  (`test_scoped_graph_rows`) builds its oracle over both.
+- `topic_cooccurrence_corpus`, the search index, trends, storylines (deliberate, §3), identity (W4),
+  enrichment (W3), Player (W2).
+- Prod: not run on prod data; the cost of the index build over every served article on the
+  prod-shaped corpus is not measured.
+- A written id only news joins (W4) stays a separate entity; honorifics are W4.
 
 ## 6. The operator's decisions (2026-12-10)
 

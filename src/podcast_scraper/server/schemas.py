@@ -5565,6 +5565,18 @@ class AppPersonCardWithNews(AppPersonCard):
     article_count: int = Field(default=0, description="len(articles); episode_count is unchanged.")
 
 
+class AppOrgCardWithNews(AppOrgCard):
+    """An organisation card with the articles that name it (asked for with ``news=1``); see
+    :class:`AppPersonCardWithNews`."""
+
+    articles: list[NewsItem] = Field(
+        default_factory=list,
+        description="The served news items whose KG names this organisation (a publisher is named "
+        "by its own articles), newest first; never a serveable-none item and never body text.",
+    )
+    article_count: int = Field(default=0, description="len(articles); episode_count is unchanged.")
+
+
 class AppTopicCardWithNews(AppTopicCard):
     """A topic card with the articles about it (asked for with ``news=1``); see
     :class:`AppPersonCardWithNews`."""
@@ -5580,6 +5592,7 @@ class AppTopicCardWithNews(AppTopicCard):
 SearchHitModel.model_rebuild()
 AppClusterCardWithNews.model_rebuild()
 AppPersonCardWithNews.model_rebuild()
+AppOrgCardWithNews.model_rebuild()
 AppTopicCardWithNews.model_rebuild()
 CorpusNodeEpisodesResponse.model_rebuild()
 

@@ -384,11 +384,13 @@ def scoped_corpus_graph(
     insights, sources and items named, and those its ``second_hop`` reaches), at most
     ``max_items`` of them, and whether more were left out. Served from rows only.
 
-    Built as :meth:`CorpusGraph.build` builds the whole graph, over those items: each one's KG in
-    catalog order, then its GI (when a stage owns the GI layer) in item id order, as Common's hook
-    reads them, so a node is what the whole graph makes of the same items. ``reconcile_hosts``
-    applies :func:`host_facts`, the whole corpus's reconciliation, in place of the graph's own."""
-    from podcast_scraper.content_types import PODCAST_ONLY
+    Built as :meth:`CorpusGraph.build` builds the whole graph, over those items, the articles
+    among them (``ENTITY_SOURCES``; the whole graph reads podcast KG only): each episode's KG in
+    catalog order, then each article's, then the GI (when a stage owns the GI layer) in item id
+    order, as Common's hook reads them, so a node is what the whole graph makes of the same items.
+    ``reconcile_hosts`` applies :func:`host_facts`, the whole corpus's reconciliation, in place of
+    the graph's own."""
+    from podcast_scraper.content_types import ENTITY_SOURCES
     from podcast_scraper.db import intents
     from podcast_scraper.db.artifacts_from_rows import (
         gi_artifacts_from_rows,
@@ -411,13 +413,17 @@ def scoped_corpus_graph(
             source_ids=source_ids,
             item_natural_ids=item_natural_ids,
             second_hop=second_hop,
-            content_types=PODCAST_ONLY,
+            content_types=ENTITY_SOURCES,
             gi_types=intents.GI_CONTENT_TYPES if layers else (),
             limit=max_items,
             viewer=_VIEWER,
         )
         in_scope = set(scope)
+        # The episodes in catalog order, then the articles in scope order (newest first): an
+        # entity is one entity whatever source names it (batch 3 item 3).
         kg_ids = [r.item_id for r in cached_catalog(root, viewer=_VIEWER) if r.item_id in in_scope]
+        episodes = set(kg_ids)
+        kg_ids += [i for i in scope if i not in episodes]
         kg = kg_artifacts_from_rows(conn, kg_ids)
         gi = gi_artifacts_from_rows(conn, sorted(in_scope), viewer=_VIEWER) if layers else {}
     graph = assemble(

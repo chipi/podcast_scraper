@@ -20,7 +20,7 @@ from sqlalchemy.engine import Engine
 from podcast_scraper import perf_cache, read_hooks
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.search import relational_queries as rq, scoped_graph
+from podcast_scraper.search import corpus_graph, relational_queries as rq, scoped_graph
 from podcast_scraper.search.corpus_graph import CorpusGraph
 from podcast_scraper.server import catalog_cache
 from tests.integration.conftest import APP_VALIDATION_CORPUS
@@ -67,16 +67,44 @@ def rows(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
         perf_cache.clear(namespace)
 
 
+def _served_articles_kg() -> Iterator[Dict[str, Any]]:
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.kg.corpus import kg_read_view
+
+    with read_connection(corpus_ro_engine()) as conn:
+        ids = sorted(
+            i["item_id"]
+            for i in intents.catalog_items(conn, ("news_article",), viewer=Viewer.PUBLIC)
+        )
+        built = kg_artifacts_from_rows(conn, ids)
+    for item_id in ids:
+        if item_id in built:
+            yield kg_read_view(built[item_id])
+
+
 def _whole(root: Path) -> CorpusGraph:
+    """The whole graph the scoped one is compared with: the episodes' KG, then the articles' (an
+    entity is one entity whatever source names it, batch 3 item 3: the scoped graph reads both,
+    the corpus graph the episodes' alone)."""
     identity_map, people, spellings = scoped_graph._scope_inputs(root)
-    return CorpusGraph.build(
-        root,
-        derive_speaker_links=True,
-        reconcile_hosts=True,
-        identity_map=identity_map,
-        people=people,
-        topic_spellings=spellings,
-    )
+    episodes = corpus_graph._kg_artifacts
+
+    def both(corpus_dir: Path, *, validate: bool) -> Iterator[Dict[str, Any]]:
+        yield from episodes(corpus_dir, validate=validate)
+        yield from _served_articles_kg()
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(corpus_graph, "_kg_artifacts", both)
+        return CorpusGraph.build(
+            root,
+            derive_speaker_links=True,
+            reconcile_hosts=True,
+            identity_map=identity_map,
+            people=people,
+            topic_spellings=spellings,
+        )
 
 
 def _subjects(whole: CorpusGraph, kind: str) -> List[str]:

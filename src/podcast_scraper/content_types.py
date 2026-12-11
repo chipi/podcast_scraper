@@ -47,6 +47,11 @@ RSS_ENCLOSURE = "rss_enclosure"
 #: The default for every shared read: podcast episodes only.
 PODCAST_ONLY: FrozenSet[str] = frozenset({PODCAST_EPISODE})
 
+#: What an entity reader opts into (batch 3 item 3): a person, organisation or topic is one entity
+#: whatever source names it, so its episodes and its articles both count. ``PODCAST_ONLY`` stays the
+#: default for the episode surfaces (players, catalog, rails), which are about listening.
+ENTITY_SOURCES: FrozenSet[str] = frozenset({PODCAST_EPISODE, "news_article"})
+
 
 def item_content_type(doc: Any) -> str:
     """The type a metadata document declares; none declared means a podcast episode."""

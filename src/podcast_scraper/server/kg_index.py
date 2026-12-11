@@ -16,6 +16,11 @@ convention as :func:`catalog_cache.cached_catalog`.
 
 One index per viewer class (RFC-138 §3): the admin's holds the shows in review, the public one does
 not; both are keyed on the corpus token, which a publish moves (it bumps the corpus revision).
+
+An entity is one entity whatever source names it (batch 3 item 3): the index reads the sources of
+``ENTITY_SOURCES``, and keeps an entity's episodes (``*_to_eps``, ``episodes``) and its articles
+(``*_to_arts``, ``news_*_ref_by_norm``) apart, both under the canonical id. Every episode reader
+sees the episodes alone, as before; the articles are read by the readers that ask for them.
 """
 
 from __future__ import annotations
@@ -143,6 +148,17 @@ class KgEntityIndex:
     person_canonical_of: dict[str, str] = field(default_factory=dict)
     # Canonical id to every id of its group, itself first: the ids an article may name it by.
     ids_of: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    # The served articles (news item ids, in the order news_access serves them) that name each
+    # entity, by canonical id, never as a byline author. Apart from the episodes: ``episode_count``
+    # is the episodes' own.
+    person_to_arts: dict[str, list[str]] = field(default_factory=dict)
+    topic_to_arts: dict[str, list[str]] = field(default_factory=dict)
+    org_to_arts: dict[str, list[str]] = field(default_factory=dict)
+    # What an article's spelling resolves to, apart from the ``*_ref_by_norm`` the episodes make: a
+    # lookup that asks for news tries those first.
+    news_person_ref_by_norm: dict[str, AppEntityRef] = field(default_factory=dict)
+    news_topic_ref_by_norm: dict[str, AppEntityRef] = field(default_factory=dict)
+    news_org_ref_by_norm: dict[str, AppEntityRef] = field(default_factory=dict)
 
     def canonical(self, entity_id: str) -> str:
         """``entity_id``'s canonical id, whatever kind it is (itself when not joined)."""
@@ -158,6 +174,18 @@ class KgEntityIndex:
     def canonicalize(self, items: list[_E]) -> list[_E]:
         """``items`` under their canonical ids and shown labels, as the index holds them."""
         return _by_canonical(items, self.canonical_of, self.shown_of)
+
+    def person_articles(self, person_id: str) -> list[str]:
+        """Ids of the articles that name ``person_id`` (or any id of its group), not as author."""
+        return list(self.person_to_arts.get(self.canonical(person_id), ()))
+
+    def topic_articles(self, topic_id: str) -> list[str]:
+        """Ids of the articles about ``topic_id`` (or any id of its group)."""
+        return list(self.topic_to_arts.get(self.canonical_of.get(topic_id, topic_id), ()))
+
+    def org_articles(self, org_id: str) -> list[str]:
+        """Ids of the articles that name ``org_id`` (or any id of its group)."""
+        return list(self.org_to_arts.get(self.canonical_of.get(org_id, org_id), ()))
 
     def person_episodes(self, person_id: str) -> list[EpisodeEntities]:
         """Episodes ``person_id`` appears in, in catalog order (empty when unknown)."""
@@ -265,6 +293,75 @@ def _pooled(pool: dict[tuple[type, str], Any], items: list[_E]) -> list[_E]:
     return [pool.setdefault((type(m), repr(m)), m) for m in items]
 
 
+def _canonical_entities(
+    persons: list[AppEntity],
+    orgs: list[AppEntity],
+    topics: list[AppTopic],
+    *,
+    canonical: dict[str, str],
+    others: dict[str, str],
+    shown_of: dict[str, str],
+    people: Any,
+) -> tuple[list[AppEntity], list[AppEntity], list[AppTopic]]:
+    """One item's persons, orgs and topics under their canonical ids and shown labels, each once
+    however many of its ids the item names."""
+    if canonical or len(people):
+        # Rewrite to the canonical id BEFORE the node lands in the projection, and dedupe
+        # within the episode: two variant spellings in one episode would otherwise become the
+        # same id twice, listing the person on their own card as two co-appearances.
+        seen: set[str] = set()
+        rewritten = []
+        for p in persons:
+            cid = canonical.get(p.id, p.id)
+            if cid in seen:
+                continue
+            seen.add(cid)
+            shown = people.shown(cid, p.name) or p.name
+            if cid == p.id and shown == p.name:
+                rewritten.append(p)
+            else:
+                rewritten.append(p.model_copy(update={"id": cid, "name": shown}))
+        persons = rewritten
+    if others or shown_of:
+        topics = _by_canonical(topics, others, shown_of)
+        orgs = _by_canonical(orgs, others, shown_of)
+    return persons, orgs, topics
+
+
+def _article_entities(
+    root: Path, viewer: Viewer, people: Any
+) -> Iterator[tuple[str, list[AppEntity], list[AppEntity], list[AppTopic]]]:
+    """``(item id, persons, orgs, topics)`` of each news article ``viewer`` may see, read as an
+    episode's KG is (:func:`entities_from_kg`: the same filters, labels and spellings), a byline
+    author and the article's own publisher left out: who wrote or published an article is not who
+    it names (the operator, 2026-12-10; Player's Who & what leaves out both). Nothing when the news
+    article is not one of ``ENTITY_SOURCES``."""
+    from podcast_scraper.content_types import ENTITY_SOURCES
+    from podcast_scraper.news_items import NEWS_ARTICLE
+    from podcast_scraper.server import news_access
+
+    if NEWS_ARTICLE not in ENTITY_SOURCES:
+        return
+    for item, nodes in news_access.items_with_nodes(root, viewer=viewer):
+        publisher = news_access.publisher_id(item)
+        artifact = {
+            "nodes": [
+                {
+                    "id": n["id"],
+                    "type": n["type"],
+                    "properties": {
+                        "label": n["label"],
+                        **({"role": "author"} if n.get("role") == "author" else {}),
+                    },
+                }
+                for n in nodes
+                if n["id"] != publisher
+            ]
+        }
+        persons, orgs, topics = entities_from_kg(artifact, people=people)
+        yield item["item_id"], [p for p in persons if p.role != "author"], orgs, topics
+
+
 def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
     """One full pass over the corpus KGs → the inverted index (called once per ingest via cache).
 
@@ -286,27 +383,16 @@ def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
 
     for row, persons, orgs, topics in iter_kg_entities(root, cached_catalog(root, viewer=viewer)):
         i = len(episodes)
-        if canonical or len(people):
-            # Rewrite to the canonical id BEFORE the node lands in the projection, and dedupe
-            # within the episode: two variant spellings in one episode would otherwise become the
-            # same id twice, listing the person on their own card as two co-appearances.
-            seen: set[str] = set()
-            rewritten = []
-            for p in persons:
-                cid = canonical.get(p.id, p.id)
-                if cid in seen:
-                    continue
-                seen.add(cid)
-                shown = people.shown(cid, p.name) or p.name
-                if cid == p.id and shown == p.name:
-                    rewritten.append(p)
-                else:
-                    rewritten.append(p.model_copy(update={"id": cid, "name": shown}))
-            persons = rewritten
         written_topics = topics
-        if others or shown_of:
-            topics = _by_canonical(topics, others, shown_of)
-            orgs = _by_canonical(orgs, others, shown_of)
+        persons, orgs, topics = _canonical_entities(
+            persons,
+            orgs,
+            topics,
+            canonical=canonical,
+            others=others,
+            shown_of=shown_of,
+            people=people,
+        )
         persons, topics, orgs = _pooled(pool, persons), _pooled(pool, topics), _pooled(pool, orgs)
         episodes.append(EpisodeEntities(row=row, persons=persons, topics=topics, orgs=orgs))
         for p in persons:
@@ -336,6 +422,46 @@ def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
                 normalize_label(o.name), AppEntityRef(id=o.id, kind="organization", label=o.name)
             )
 
+    person_to_arts: dict[str, list[str]] = defaultdict(list)
+    topic_to_arts: dict[str, list[str]] = defaultdict(list)
+    org_to_arts: dict[str, list[str]] = defaultdict(list)
+    news_person_ref: dict[str, AppEntityRef] = {}
+    news_topic_ref: dict[str, AppEntityRef] = {}
+    news_org_ref: dict[str, AppEntityRef] = {}
+    for item_id, persons, orgs, topics in _article_entities(root, viewer, people):
+        written_topics = topics
+        persons, orgs, topics = _canonical_entities(
+            persons,
+            orgs,
+            topics,
+            canonical=canonical,
+            others=others,
+            shown_of=shown_of,
+            people=people,
+        )
+        persons, topics, orgs = _pooled(pool, persons), _pooled(pool, topics), _pooled(pool, orgs)
+        for p in persons:
+            person_to_arts[p.id].append(item_id)
+            news_person_ref.setdefault(
+                normalize_label(p.name), AppEntityRef(id=p.id, kind="person", label=p.name)
+            )
+        for t in topics:
+            topic_to_arts[t.id].append(item_id)
+            news_topic_ref.setdefault(
+                normalize_label(t.label), AppEntityRef(id=t.id, kind="topic", label=t.label)
+            )
+        shown_topic = {t.id: t for t in topics}
+        for w in written_topics:
+            t = shown_topic[others.get(w.id, w.id)]
+            news_topic_ref.setdefault(
+                normalize_label(w.label), AppEntityRef(id=t.id, kind="topic", label=t.label)
+            )
+        for o in orgs:
+            org_to_arts[o.id].append(item_id)
+            news_org_ref.setdefault(
+                normalize_label(o.name), AppEntityRef(id=o.id, kind="organization", label=o.name)
+            )
+
     return KgEntityIndex(
         episodes=episodes,
         person_to_eps=dict(person_to_eps),
@@ -348,6 +474,12 @@ def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
         shown_of=shown_of,
         person_canonical_of=canonical,
         ids_of=_groups({**others, **canonical}),
+        person_to_arts=dict(person_to_arts),
+        topic_to_arts=dict(topic_to_arts),
+        org_to_arts=dict(org_to_arts),
+        news_person_ref_by_norm=news_person_ref,
+        news_topic_ref_by_norm=news_topic_ref,
+        news_org_ref_by_norm=news_org_ref,
     )
 
 

@@ -55,6 +55,7 @@ from podcast_scraper.server.schemas import (
     AppEpisodeSummary,
     AppInterestHit,
     AppOrgCard,
+    AppOrgCardWithNews,
     AppOrgWeb,
     AppPersonCard,
     AppPersonCardWithNews,
@@ -285,11 +286,16 @@ def resolve_entity(
     query: str,
     *,
     rows: Sequence[CatalogEpisodeRow] | None = None,
+    news: bool = False,
 ) -> AppEntityRef | None:
     """Resolve an exact/near-exact person/topic/org/storyline match for ``query``, else ``None``.
 
     Precedence person > topic > org > storyline on a tie (all four have cards). Default path is an
     O(1) lookup in the cached KG index; a ``rows`` override scans that subset.
+
+    With ``news`` (the listener's Show news setting, as the cards take it), an entity only articles
+    name resolves too, after the episodes' own match of its kind; without it the answer is the
+    episodes' alone, as it always was. Not for a byline author: a person only wrote the article.
 
     Storylines are resolved here rather than matched in the client (operator 2026-09-17). They live
     in a different artifact from the KG — ``enrichments/topic_theme_clusters.json``, not the
@@ -305,8 +311,11 @@ def resolve_entity(
         index = get_kg_index(root, viewer=_VIEWER)
         return (
             index.person_ref_by_norm.get(norm)
+            or (news and index.news_person_ref_by_norm.get(norm))
             or index.topic_ref_by_norm.get(norm)
+            or (news and index.news_topic_ref_by_norm.get(norm))
             or index.org_ref_by_norm.get(norm)  # #2031 — orgs now have cards, so search finds them
+            or (news and index.news_org_ref_by_norm.get(norm))
             or _storyline_ref_by_norm(root).get(norm)
             or _theme_ref_by_norm(root).get(norm)
         )
@@ -459,7 +468,7 @@ def _match_rank(norm_label: str, norm_query: str) -> int | None:
 
 
 def search_interests(
-    root: Path, kind: InterestKind, query: str, limit: int = 20
+    root: Path, kind: InterestKind, query: str, limit: int = 20, *, news: bool = False
 ) -> list[AppInterestHit]:
     """Followables of ``kind`` whose label contains ``query`` — the Interests search box.
 
@@ -470,6 +479,9 @@ def search_interests(
 
     Ids are interest TOKENS, which is why a storyline returns its ``thc:`` id here while
     ``_storyline_ref_by_norm`` returns its anchor topic: this result is followed, that one opened.
+
+    With ``news``, a person or topic only articles name is a hit too, and an article counts toward
+    how much of the corpus an entity covers; without it the hits are the episodes' alone.
     """
     norm_query = normalize_label(query)
     if not norm_query:
@@ -479,13 +491,23 @@ def search_interests(
         index = get_kg_index(root, viewer=_VIEWER)
         refs = index.topic_ref_by_norm if kind == "topic" else index.person_ref_by_norm
         eps = index.topic_to_eps if kind == "topic" else index.person_to_eps
+        arts = index.topic_to_arts if kind == "topic" else index.person_to_arts
+        if news:
+            refs = {
+                **(
+                    index.news_topic_ref_by_norm
+                    if kind == "topic"
+                    else index.news_person_ref_by_norm
+                ),
+                **refs,
+            }
         # Two spellings of one canonical person share an id; keep whichever matches better.
         best: dict[str, tuple[int, int, str, AppInterestHit]] = {}
         for norm, ref in refs.items():
             rank = _match_rank(norm, norm_query)
             if rank is None:
                 continue
-            weight = -len(eps.get(ref.id, ()))
+            weight = -len(eps.get(ref.id, ())) - (len(arts.get(ref.id, ())) if news else 0)
             if ref.id not in best or (rank, weight, norm) < best[ref.id][:3]:
                 hit = AppInterestHit(id=ref.id, kind=kind, label=ref.label)
                 best[ref.id] = (rank, weight, norm, hit)
@@ -1274,11 +1296,16 @@ def build_org_card(
     *,
     rows: Sequence[CatalogEpisodeRow] | None = None,
     top_k: int = _DEFAULT_TOP_K,
+    news: bool = False,
 ) -> AppOrgCard | None:
     """Project an org's corpus footprint to a (bio-less) card, or ``None`` if it appears nowhere.
 
     Mirrors ``build_person_card`` but keyed on MENTIONS_ORG, and carries a co-occurring-orgs list
     the person card has no analog for. No web enrichment — orgs have no bio/photo (#2031).
+
+    ``news`` as :func:`build_person_card` takes it: the card carries the articles that name the
+    org under any id of its canonical group (:class:`AppOrgCardWithNews`), and an org only articles
+    name has one with no episodes.
     """
     cluster_map: ClusterMap = theme_map_by_topic(root)
     storyline_map: ClusterMap = storyline_map_by_topic(root)
@@ -1292,7 +1319,8 @@ def build_org_card(
     org_counts: Counter[str] = Counter()
     topic_counts: Counter[str] = Counter()
 
-    org_id = _canonical_entity_id(root, org_id)
+    group = get_kg_index(root, viewer=_VIEWER).group(org_id)
+    org_id = group[0]
     for row, persons, orgs, topics in _org_episodes(root, org_id, rows):
         match = next((o for o in orgs if o.id == org_id), None)
         if match is None:
@@ -1312,8 +1340,10 @@ def build_org_card(
             topics_by_id[t.id] = t
             topic_counts[t.id] += 1
 
-    if not appears_in:
+    articles, article_label = _entity_articles(root, org_id, group) if news else ([], "")
+    if not appears_in and not articles:
         return None
+    label = label or article_label
 
     related_people = with_photos(
         [people_by_id[i] for i, _ in person_counts.most_common(top_k)], hosted_photo_urls(root)
@@ -1322,7 +1352,7 @@ def build_org_card(
     related_topics = _related_topics(
         root, topic_counts, topics_by_id, cluster_map, storyline_map, top_k
     )
-    return AppOrgCard(
+    card = AppOrgCard(
         id=org_id,
         label=label or org_id.split(":", 1)[-1],
         episode_count=len(appears_in),
@@ -1332,6 +1362,9 @@ def build_org_card(
         related_topics=related_topics,
         web=_org_web(root, org_id),
     )
+    if not news:
+        return card
+    return AppOrgCardWithNews(**card.model_dump(), articles=articles, article_count=len(articles))
 
 
 def build_topic_perspectives(

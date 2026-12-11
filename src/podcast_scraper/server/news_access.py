@@ -15,7 +15,7 @@ Who sees what (RFC-138 §3): served from rows, the cache holds every served item
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db.viewer import Viewer
@@ -33,7 +33,10 @@ def _news_token(root: Path) -> float:
     publisher registry file. Stats one folder per run, not one file per item.
 
     The three are combined by hash, not ``max``: served from rows the corpus token is a hash of
-    the rows, not a time, and the largest value would hide a newer folder time."""
+    the rows, not a time, and the largest value would hide a newer folder time. The registry's path
+    is in the hash too: a registry file older than the folders is hidden by ``max``, and the items
+    a reader cached under another registry (the KG index reads them for every corpus) would be
+    served as these."""
     stamps: list[float] = []
     for meta in (root / "sources" / "news_article").glob("*/*/metadata"):
         try:
@@ -45,7 +48,7 @@ def _news_token(root: Path) -> float:
     except OSError:
         pass
     newest = max(stamps) if stamps else -1.0
-    return float(hash((perf_cache.corpus_mtime(root), newest)) & _TOKEN_BITS)
+    return float(hash((perf_cache.corpus_mtime(root), newest, str(registry_path()))) & _TOKEN_BITS)
 
 
 def _from_rows() -> bool:
@@ -55,12 +58,15 @@ def _from_rows() -> bool:
 
 
 def _rows_token(root: Path) -> float:
-    """Served from rows: the corpus token (a hash of the rows) and the publisher registry file."""
+    """Served from rows: the corpus token (a hash of the rows) and the publisher registry file, its
+    path and its time."""
     try:
         registry = registry_path().stat().st_mtime
     except OSError:
         registry = -1.0
-    return float(hash((perf_cache.corpus_mtime(root), registry)) & _TOKEN_BITS)
+    return float(
+        hash((perf_cache.corpus_mtime(root), registry, str(registry_path()))) & _TOKEN_BITS
+    )
 
 
 def _token(root: Path) -> float:
@@ -154,20 +160,34 @@ def served_item_kg(root: Path, item: Dict[str, Any]) -> Dict[str, Any]:
     return item_kg(root, item["metadata_relative_path"])
 
 
+def items_with_nodes(
+    root: Path, *, viewer: Viewer
+) -> List[Tuple[Dict[str, Any], List[Dict[str, Any]]]]:
+    """Each shown news item ``viewer`` may see with the topics, people, organisations and objects
+    its KG names (``id``, ``type``, ``label``, and ``role`` ``author`` for a byline author), in
+    :func:`cached_served_items` order."""
+    items = cached_served_items(root, viewer=viewer)
+    from_rows = _kg_nodes_from_rows(root, [i["item_id"] for i in items]) if _from_rows() else None
+    return [
+        (
+            item,
+            (
+                from_rows.get(item["item_id"], [])
+                if from_rows is not None
+                else item_kg(root, item["metadata_relative_path"])["kg_nodes"]
+            ),
+        )
+        for item in items
+    ]
+
+
 def _node_index(root: Path) -> Dict[str, Dict[str, Optional[str]]]:
     """KG node id -> {item_id: the node's role in it} for the shown news items naming it (topics,
     people, organisations, objects); the role is ``author`` for a byline author, else ``None``."""
     index: Dict[str, Dict[str, Optional[str]]] = {}
     # Every served item: the index is shared by both classes; each reader keeps what its viewer
     # may see (news_items_naming).
-    items = cached_served_items(root, viewer=Viewer.ADMIN)
-    from_rows = _kg_nodes_from_rows(root, [i["item_id"] for i in items]) if _from_rows() else None
-    for item in items:
-        nodes = (
-            from_rows.get(item["item_id"], [])
-            if from_rows is not None
-            else item_kg(root, item["metadata_relative_path"])["kg_nodes"]
-        )
+    for item, nodes in items_with_nodes(root, viewer=Viewer.ADMIN):
         for node in nodes:
             roles = index.setdefault(str(node["id"]), {})
             role = node.get("role")
@@ -190,13 +210,20 @@ def news_items_naming(root: Path, node_id: str, *, viewer: Viewer) -> List[Dict[
     ]
 
 
+def publisher_id(item: Dict[str, Any]) -> Optional[str]:
+    """The served item's publisher's registry id (an ``org:`` node of its KG), or None."""
+    pub = item.get("publisher") or {}
+    return pub.get("id") if isinstance(pub, dict) else None
+
+
 def articles_naming(root: Path, node_ids: List[str], *, viewer: Viewer) -> List[Dict[str, Any]]:
     """The news items ``viewer`` may see whose KG names any of ``node_ids`` other than as a
-    byline author, newest first, each once: what a person or topic card lists as its articles."""
+    byline author or as the item's own publisher, newest first, each once: what an entity card
+    lists as its articles."""
     wanted: Dict[str, Dict[str, Any]] = {}
     for node_id in dict.fromkeys(node_ids):
         for item in news_items_naming(root, node_id, viewer=viewer):
-            if item.get("node_role") != "author":
+            if item.get("node_role") != "author" and node_id != publisher_id(item):
                 wanted.setdefault(item["item_id"], item)
     return [
         wanted[i["item_id"]]
