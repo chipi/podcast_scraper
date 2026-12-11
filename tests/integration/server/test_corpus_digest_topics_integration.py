@@ -212,3 +212,50 @@ def test_digest_topic_bands_cached_and_invalidate_on_reindex(
     _os.utime(lance_idx, (future, future))
     client.get("/api/corpus/digest", params=params)
     assert band_calls["n"] == 3  # mtime changed → recompute
+
+
+def test_digest_topic_bands_are_computed_again_when_the_catalog_changes_without_a_reindex(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RFC-138 (Public's review): an unpublish bumps the corpus revision, not the index's mtime.
+    Stamped with the mtime alone, the public's bands kept the unpublished show's hits until the
+    next index build. Served from rows, the stamp is the catalog's token too."""
+    from podcast_scraper.server.routes import corpus_digest
+
+    meta = tmp_path / "metadata"
+    meta.mkdir()
+    (meta / "one.metadata.json").write_text(json.dumps(_row(_ago(60))), encoding="utf-8")
+    lance_idx = tmp_path / "search" / "lance_index"
+    lance_idx.mkdir(parents=True)
+    (lance_idx / "marker").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(
+        corpus_digest,
+        "load_digest_topics",
+        lambda: [{"id": "climate", "label": "Climate", "query": "climate science"}],
+    )
+    band_calls = {"n": 0}
+
+    def fake_run(output_dir: Path, query: str, **kwargs: Any) -> CorpusSearchOutcome:
+        del output_dir, kwargs
+        if query == "digest":
+            return CorpusSearchOutcome(results=[])
+        band_calls["n"] += 1
+        meta = {"doc_type": "summary", "episode_id": "ep1", "feed_id": "feed_a"}
+        return CorpusSearchOutcome(results=[{"score": 0.9, "text": "c", "metadata": meta}])
+
+    monkeypatch.setattr(corpus_digest, "run_corpus_search", fake_run)
+    # Rows mode for the bands' stamp only: the rest of this request reads the files above.
+    monkeypatch.setattr(corpus_digest, "corpus_served_from_rows", lambda: True)
+    token = {"v": 1.0}
+    monkeypatch.setattr(corpus_digest.catalog_cache, "catalog_token", lambda: token["v"])
+    corpus_digest.clear_digest_topics_cache()
+
+    client = TestClient(create_app(tmp_path, static_dir=False))
+    params = {"path": str(tmp_path), "window": "7d", "include_topics": "true"}
+    client.get("/api/corpus/digest", params=params)
+    client.get("/api/corpus/digest", params=params)
+    assert band_calls["n"] == 1  # same catalog, same index: a hit
+    token["v"] = 2.0  # an unpublish: the revision moves, the index does not
+    client.get("/api/corpus/digest", params=params)
+    assert band_calls["n"] == 2

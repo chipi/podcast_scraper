@@ -10,6 +10,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.graph_id_utils import topic_node_id
 from podcast_scraper.search.corpus_search import run_corpus_search
@@ -62,11 +63,23 @@ _MAX_HITS_PER_TOPIC = 8
 
 # Central perf_cache namespaces (see podcast_scraper.perf_cache):
 #  * digest_bands — the expensive topic-band searches (one hybrid LanceDB search
-#    per configured topic; only changes on REINDEX → lance-mtime token).
+#    per configured topic; changes on REINDEX, and served from rows on a catalog
+#    change too: :func:`_bands_token`).
 #  * the catalog rows come from the shared last-run catalog cache
 #    (``catalog_cache.cached_catalog_last_run``, corpus-mtime token): one copy for
 #    every route, not a second one here.
 _BANDS_NS = "digest_bands"
+_TOKEN_BITS = (1 << 52) - 1
+
+
+def _bands_token(lance_dir: Path) -> float:
+    """The bands' cache token: the index's mtime, and served from rows the catalog's token too.
+    An unpublish moves the corpus revision, not the index (RFC-138): on the mtime alone the
+    public's bands kept the unpublished show's hits until the next index build."""
+    lance = perf_cache.lance_mtime(lance_dir)
+    if not corpus_served_from_rows():
+        return lance
+    return float(hash((lance, catalog_cache.catalog_token())) & _TOKEN_BITS)
 
 
 def clear_digest_topics_cache() -> None:
@@ -364,7 +377,7 @@ def corpus_digest(
 
             topics = list(
                 perf_cache.get_or_compute(
-                    _BANDS_NS, cache_key, perf_cache.lance_mtime(lance_dir), _compute_bands
+                    _BANDS_NS, cache_key, _bands_token(lance_dir), _compute_bands
                 )
             )
 
