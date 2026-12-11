@@ -248,6 +248,13 @@ def main() -> int:
         help="with --database-url: the copy of the feeds a migration on rows reads its tags from "
         "(0063; made by `upgrade feed-snapshot`)",
     )
+    ap.add_argument(
+        "--reply-snapshot",
+        type=Path,
+        default=None,
+        help="with --database-url: the copy of the stored summary replies a migration on rows "
+        "rebuilds summaries from (0068; made by `upgrade reply-snapshot`)",
+    )
     ap.add_argument("--out", required=True, type=Path, help="gate report JSON")
     ap.add_argument("--snapshot", required=True, help="the snapshot id the clone was made from")
     args = ap.parse_args()
@@ -261,6 +268,8 @@ def main() -> int:
         options = {"search_index": str(args.search_index)} if args.search_index else {}
         if args.feed_snapshot:
             options["feed_snapshot"] = str(args.feed_snapshot)
+        if args.reply_snapshot:
+            options["reply_snapshot"] = str(args.reply_snapshot)
         return rows_gate(migration, args.database_url, args.snapshot, args.out, options)
     if args.clone is None or args.work is None:
         print("--clone and --work are required (or --database-url for rows)", file=sys.stderr)

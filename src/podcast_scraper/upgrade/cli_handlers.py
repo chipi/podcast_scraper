@@ -111,6 +111,24 @@ def parse_upgrade_argv(argv: Sequence[str]) -> argparse.Namespace:
         "migration on rows reads (0063 stores the shows' and episodes' Podcasting 2.0 tags).",
     )
 
+    run_p.add_argument(
+        "--reply-snapshot",
+        type=Path,
+        default=None,
+        help="With --database: the copy of the stored summary replies `upgrade reply-snapshot` "
+        "made, which a migration on rows reads (0068 rebuilds the summaries the sanitiser cut).",
+    )
+
+    reply_p = subparsers.add_parser(
+        "reply-snapshot",
+        help="Copy the stored reply of each item whose summary the old sanitiser cut, with a "
+        "sha256 manifest (0068's evidence)",
+    )
+    reply_p.add_argument(
+        "--replies", required=True, type=Path, help="The JSONL of Langfuse generations to read."
+    )
+    reply_p.add_argument("--out", required=True, type=Path, help="The directory to write to.")
+
     snap_p = subparsers.add_parser(
         "feed-snapshot",
         help="Copy every podcast source's feed once, with a sha256 manifest (0063's evidence)",
@@ -596,6 +614,8 @@ def _cmd_run_rows(args: argparse.Namespace, log: logging.Logger) -> int:
                 options["search_index"] = str(args.search_index)
             if getattr(args, "feed_snapshot", None) is not None:
                 options["feed_snapshot"] = str(args.feed_snapshot)
+            if getattr(args, "reply_snapshot", None) is not None:
+                options["reply_snapshot"] = str(args.reply_snapshot)
             return run_migration(engine, mig, dry_run=args.dry_run, regime=regime, options=options)
 
         outcome, code = _rows_call(call, log)
@@ -681,6 +701,22 @@ def _cmd_feed_snapshot(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def _cmd_reply_snapshot(args: argparse.Namespace) -> int:
+    from podcast_scraper.db.engines import corpus_ro_engine
+
+    from .migrations.m0068_summaries_from_stored_replies import make_reply_snapshot
+
+    engine = corpus_ro_engine()
+    try:
+        manifest = make_reply_snapshot(engine, args.replies, args.out)
+    finally:
+        engine.dispose()
+    print(f"{len(manifest['items'])} replies copied to {args.out}")
+    for natural_id, reason in sorted(manifest["omitted"].items()):
+        print(f"  left out: {natural_id}: {reason}", file=sys.stderr)
+    return 0
+
+
 def run_upgrade_cli(args: argparse.Namespace, log: logging.Logger) -> int:
     """Dispatch a parsed ``upgrade`` namespace to its subcommand handler."""
     from podcast_scraper.db.settings import DatabaseNotConfigured
@@ -695,6 +731,8 @@ def run_upgrade_cli(args: argparse.Namespace, log: logging.Logger) -> int:
             return _cmd_surfaces(args, log)
         if sub == "feed-snapshot":
             return _cmd_feed_snapshot(args)
+        if sub == "reply-snapshot":
+            return _cmd_reply_snapshot(args)
     except DatabaseNotConfigured as exc:
         log.error("%s", exc)
         return 1

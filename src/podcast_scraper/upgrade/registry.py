@@ -28,6 +28,7 @@ from .migrations.m0028_transcript_chunk_times import TranscriptChunkTimesMigrati
 from .migrations.m0051_kg_3_0 import KgThreeMigration
 from .migrations.m0055_seed_embeddings_from_lance import SeedEmbeddingsFromLanceMigration
 from .migrations.m0063_podcasting_tags import PodcastingTagsMigration
+from .migrations.m0068_summaries_from_stored_replies import SummariesFromStoredRepliesMigration
 
 # Source of truth, declared in intended apply order. 0001 migrates from FAISS when
 # present; 0002 builds natively only when 0001 left no index — together they
@@ -118,6 +119,11 @@ _MIGRATIONS: List[Migration] = [
     # --database --feed-snapshot DIR``; RFC-136 §7). At 2.8.13: 0056 to 0062 are Common's, and
     # 2.8.12 is left for Common's 0062; Common takes no id 0063.
     PodcastingTagsMigration(),
+    # 0068 rebuilds the summaries the old reply sanitiser cut, from each item's own stored reply
+    # (docs/wip/changes/0068_summaries_from_stored_replies.md). The evidence is ``upgrade
+    # reply-snapshot --replies FILE --out DIR``, then ``upgrade run --database
+    # --reply-snapshot DIR``.
+    SummariesFromStoredRepliesMigration(),
 ]
 
 
