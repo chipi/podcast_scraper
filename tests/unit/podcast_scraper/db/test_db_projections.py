@@ -28,6 +28,7 @@ from podcast_scraper.db.schema import (
     topic_speakers,
 )
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_graph import _one, conn, Corpus  # noqa: F401
@@ -87,6 +88,47 @@ def test_weeks_are_utc_iso_weeks_whatever_the_session_zone(conn: Connection) -> 
         ("topic:ai", "topic", date(2026, 11, 9)): (1, 0),
         ("person:ann", "person", date(2026, 11, 16)): (1, 1),
     }
+
+
+def test_an_entity_only_insights_mention_is_counted_with_no_items(
+    conn: Connection,  # noqa: F811
+) -> None:
+    c = Corpus(conn)
+    c.entity("topic:only")
+    c.insight("n9", c.items["1"], 3, about=["topic:only"])
+    built = projections.build_in(conn)
+    assert _by_natural(c, entity_item_counts, built.build_id)["topic:only"] == (0, 1)
+    weeks = conn.execute(
+        select(entity_weeks.c.kind, entity_weeks.c["items"], entity_weeks.c.insights).where(
+            entity_weeks.c.build_id == built.build_id,
+            entity_weeks.c.entity_id == c.e["topic:only"],
+        )
+    ).all()
+    assert [tuple(w) for w in weeks] == [("topic", 0, 1)]
+
+
+def _plan_nodes(plan: dict[str, Any]) -> list[str]:
+    return [plan["Node Type"]] + [n for p in plan.get("Plans", []) for n in _plan_nodes(p)]
+
+
+@pytest.mark.parametrize("writer", ["_write_counts", "_write_weeks"])
+def test_the_counts_count_items_and_insights_each_on_its_own(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch, writer: str  # noqa: F811
+) -> None:
+    """Both distinct counts over the union of items and insights sorted every reached row on all
+    its columns (batch 3 item 42): no Append, so no union, under the counting."""
+    Corpus(conn)
+    seen: list[Any] = []
+
+    def kept(_conn: Connection, statement: Any) -> int:
+        seen.append(statement)
+        return 0
+
+    monkeypatch.setattr(projections, "_written", kept)
+    getattr(projections, writer)(conn, 1, viewer=Viewer.PUBLIC)
+    compiled = seen[0].compile(dialect=conn.dialect, compile_kwargs={"literal_binds": True})
+    plan = conn.exec_driver_sql(f"EXPLAIN (FORMAT JSON) {compiled}").scalar_one()
+    assert "Append" not in _plan_nodes(plan[0]["Plan"])
 
 
 def test_reach_per_group_kind_and_zero_for_a_group_that_reaches_nothing(

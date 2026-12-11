@@ -83,7 +83,6 @@ from sqlalchemy import (
     func,
     insert,
     literal,
-    null,
     select,
     union_all,
     update,
@@ -173,39 +172,66 @@ def _week(at: Any) -> Any:
     return cast(func.date_trunc("week", func.timezone("UTC", at)), Date)
 
 
-def _reached(*, viewer: Viewer) -> Any:
-    """``(canonical entity, item, insight, week)``: one row per shown item an entity is on and
-    per visible current insight that mentions it, under the entity's canonical id."""
+def _reached(*, by_week: bool, viewer: Viewer) -> Any:
+    """``(canonical entity[, week], items, insights)``: the distinct shown items an entity is on
+    and the distinct visible current insights that mention it, under the entity's canonical id;
+    with ``by_week``, per week of the item's publication (a null week left out).
+
+    Each side is counted on its own and the two are joined after. Counting both distinct columns
+    over the union of the two sides sorted every reached row on all its columns: on prod's corpus
+    of 2026-12-11, entity_weeks' select (1,869,889 reached rows) took 3.6-3.9 s serially, 2.0-2.2 s
+    this way (batch 3 item 42)."""
     e = entities.alias("e")
     ie = item_entities.alias("ie")
     m = insight_mentions.alias("m")
     i = insights.alias("i")
     c = content_items.alias("c")
-    on_items = (
-        select(
-            e.c.canonical_id.label("entity_id"),
-            ie.c.item_id.label("item_id"),
-            cast(null(), BigInteger).label("insight_id"),
-            _week(ie.c.published_at).label("week"),
+
+    def counted(entity: Any, counted_id: Any, at: Any, name: str, source: Any, shown: Any) -> Any:
+        keys = [entity.label("entity_id")] + ([_week(at).label("week")] if by_week else [])
+        found = select(*keys, counted_id.label("counted")).select_from(source).where(shown)
+        if by_week:
+            found = found.where(_week(at).is_not(None))
+        f = found.subquery(name + "_found")
+        group = [f.c.entity_id] + ([f.c.week] if by_week else [])
+        return (
+            select(*group, func.count(distinct(f.c.counted)).label("n"))
+            .group_by(*group)
+            .subquery(name)
         )
-        .select_from(ie.join(e, e.c.entity_id == ie.c.entity_id))
-        .where(_shown(ie.c.item_id, viewer))
+
+    on_items = counted(
+        e.c.canonical_id,
+        ie.c.item_id,
+        ie.c.published_at,
+        "on_items",
+        ie.join(e, e.c.entity_id == ie.c.entity_id),
+        _shown(ie.c.item_id, viewer),
     )
-    in_insights = (
-        select(
-            e.c.canonical_id.label("entity_id"),
-            cast(null(), BigInteger).label("item_id"),
-            m.c.insight_id.label("insight_id"),
-            _week(c.c.published_at).label("week"),
-        )
-        .select_from(
-            m.join(e, e.c.entity_id == m.c.entity_id)
-            .join(i, i.c.insight_id == m.c.insight_id)
-            .join(c, c.c.item_id == i.c.item_id)
-        )
-        .where(insight_shown(i, viewer=viewer))
+    in_insights = counted(
+        e.c.canonical_id,
+        m.c.insight_id,
+        c.c.published_at,
+        "in_insights",
+        m.join(e, e.c.entity_id == m.c.entity_id)
+        .join(i, i.c.insight_id == m.c.insight_id)
+        .join(c, c.c.item_id == i.c.item_id),
+        insight_shown(i, viewer=viewer),
     )
-    return union_all(on_items, in_insights).subquery("r")
+    on = on_items.c.entity_id == in_insights.c.entity_id
+    keys = [func.coalesce(on_items.c.entity_id, in_insights.c.entity_id).label("entity_id")]
+    if by_week:
+        on = and_(on, on_items.c.week == in_insights.c.week)
+        keys.append(func.coalesce(on_items.c.week, in_insights.c.week).label("week"))
+    return (
+        select(
+            *keys,
+            func.coalesce(on_items.c.n, 0).label("items"),
+            func.coalesce(in_insights.c.n, 0).label("insights"),
+        )
+        .select_from(on_items.join(in_insights, on, full=True))
+        .subquery("r")
+    )
 
 
 def umbrella_rule(
@@ -250,15 +276,10 @@ def umbrella_rule(
 
 
 def _write_counts(conn: Connection, build_id: int, *, viewer: Viewer) -> int:
-    r = _reached(viewer=viewer)
+    r = _reached(by_week=False, viewer=viewer)
     statement = insert(entity_item_counts).from_select(
         ["build_id", "entity_id", "items", "insights"],
-        select(
-            literal(build_id, BigInteger),
-            r.c.entity_id,
-            func.count(distinct(r.c.item_id)),
-            func.count(distinct(r.c.insight_id)),
-        ).group_by(r.c.entity_id),
+        select(literal(build_id, BigInteger), r.c.entity_id, r.c["items"], r.c.insights),
     )
     written = _written(conn, statement)
     umbrellas = umbrella_rule(conn, viewer=viewer)
@@ -281,7 +302,7 @@ def _write_counts(conn: Connection, build_id: int, *, viewer: Viewer) -> int:
 
 
 def _write_weeks(conn: Connection, build_id: int, *, viewer: Viewer) -> int:
-    r = _reached(viewer=viewer)
+    r = _reached(by_week=True, viewer=viewer)
     k = entities.alias("k")
     statement = insert(entity_weeks).from_select(
         ["build_id", "kind", "entity_id", "week", "items", "insights"],
@@ -290,12 +311,9 @@ def _write_weeks(conn: Connection, build_id: int, *, viewer: Viewer) -> int:
             k.c.type,
             r.c.entity_id,
             r.c.week,
-            func.count(distinct(r.c.item_id)),
-            func.count(distinct(r.c.insight_id)),
-        )
-        .select_from(r.join(k, k.c.entity_id == r.c.entity_id))
-        .where(r.c.week.is_not(None))
-        .group_by(k.c.type, r.c.entity_id, r.c.week),
+            r.c["items"],
+            r.c.insights,
+        ).select_from(r.join(k, k.c.entity_id == r.c.entity_id)),
     )
     return _written(conn, statement)
 
