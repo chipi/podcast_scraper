@@ -473,23 +473,36 @@ def _write_topic_relations(conn: Connection, build_id: int, *, viewer: Viewer) -
         .cte("about")
     )
     x, y = about.alias("x"), about.alias("y")
-    other = entities.alias("tb")
-    weight = func.count(distinct(x.c.insight_id))
-    ranked = (
+    # The pairs are counted before the other topic's natural id is joined for the tiebreak:
+    # grouped with it, the join and a sort ran over every (insight, topic, topic) row, 15,065,694
+    # on prod's corpus of 2026-12-11, to make 340,036 pairs (batch 3 item 41; prod 66-67 s).
+    # ``about`` is distinct by (topic, insight), so a pair's row count is its distinct insights.
+    pairs = (
         select(
             x.c.topic_id.label("topic_a"),
             y.c.topic_id.label("topic_b"),
-            weight.label("weight"),
-            func.row_number()
-            .over(partition_by=x.c.topic_id, order_by=(weight.desc(), other.c.natural_id.asc()))
-            .label("n"),
+            func.count().label("weight"),
         )
         .select_from(
-            x.join(y, and_(y.c.insight_id == x.c.insight_id, y.c.topic_id != x.c.topic_id)).join(
-                other, other.c.entity_id == y.c.topic_id
-            )
+            x.join(y, and_(y.c.insight_id == x.c.insight_id, y.c.topic_id != x.c.topic_id))
         )
-        .group_by(x.c.topic_id, y.c.topic_id, other.c.natural_id)
+        .group_by(x.c.topic_id, y.c.topic_id)
+        .subquery("pairs")
+    )
+    other = entities.alias("tb")
+    ranked = (
+        select(
+            pairs.c.topic_a,
+            pairs.c.topic_b,
+            pairs.c.weight,
+            func.row_number()
+            .over(
+                partition_by=pairs.c.topic_a,
+                order_by=(pairs.c.weight.desc(), other.c.natural_id.asc()),
+            )
+            .label("n"),
+        )
+        .select_from(pairs.join(other, other.c.entity_id == pairs.c.topic_b))
         .subquery("ranked")
     )
     statement = insert(topic_relations).from_select(
