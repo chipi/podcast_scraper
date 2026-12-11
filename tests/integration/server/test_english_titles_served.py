@@ -70,3 +70,36 @@ def test_the_episode_detail_route_serves_the_source_title_beside_the_english() -
         "Construyendo Senderos Que Duran",
     )
     assert body["episode_description_original"] is None
+
+
+@pytest.mark.parametrize(
+    ("route", "params", "key"),
+    [
+        ("/api/corpus/episodes", {"limit": 200}, "items"),
+        ("/api/corpus/digest", {"window": "all", "include_topics": False, "max_rows": 200}, "rows"),
+    ],
+    ids=["list", "digest"],
+)
+def test_the_list_and_digest_rows_carry_the_source_title_beside_the_english(
+    route: str, params: dict, key: str
+) -> None:
+    """#2776 step 3's rest: every route that serves an episode's title carries its original."""
+    from fastapi.testclient import TestClient
+
+    from podcast_scraper.server.app import create_app
+    from podcast_scraper.server.catalog_cache import cached_catalog
+
+    _row("p10_e01.metadata.json")
+    root = _FIXTURE.resolve()
+    catalog = {
+        r.metadata_relative_path: r.episode_title_original
+        for r in cached_catalog(root, viewer=Viewer.ADMIN)
+    }
+    client = TestClient(create_app(root, static_dir=False))
+    res = client.get(route, params={"path": str(root), **params})
+    assert res.status_code == 200, res.text
+    rows = res.json()[key]
+    served = {r["metadata_relative_path"]: r["episode_title_original"] for r in rows}
+    assert served == {path: catalog[path] for path in served}
+    assert any(original for original in served.values()), "no translated episode served"
+    assert any(original is None for original in served.values()), "no English episode served"

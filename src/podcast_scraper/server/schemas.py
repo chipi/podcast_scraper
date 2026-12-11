@@ -4587,6 +4587,16 @@ class CorpusEpisodeListItem(BaseModel):
         default=None,
         description="From ``feed.description`` (this row or any episode in the feed).",
     )
+    feed_display_title_original: str | None = Field(
+        default=None,
+        description="The show's source name when feed_display_title is its English (#2776). "
+        "Null otherwise.",
+    )
+    feed_description_original: str | None = Field(
+        default=None,
+        description="The show's source description when feed_description is its English "
+        "(#2776). Null otherwise.",
+    )
     topics: list[str] = Field(
         default_factory=list,
         description="Summary-derived strings (capped); not used as list-row chips in the viewer.",
@@ -4605,6 +4615,11 @@ class CorpusEpisodeListItem(BaseModel):
     )
     episode_id: str | None = None
     episode_title: str
+    episode_title_original: str | None = Field(
+        default=None,
+        description="A translated episode's source title; episode_title is its English (#2776). "
+        "Null for an episode in English.",
+    )
     publish_date: str | None = Field(
         default=None,
         description="YYYY-MM-DD when parseable from metadata.",
@@ -4904,8 +4919,23 @@ class CorpusDigestRow(BaseModel):
         default=None,
         description="From ``feed.description`` (this row or any episode in the feed).",
     )
+    feed_display_title_original: str | None = Field(
+        default=None,
+        description="The show's source name when feed_display_title is its English (#2776). "
+        "Null otherwise.",
+    )
+    feed_description_original: str | None = Field(
+        default=None,
+        description="The show's source description when feed_description is its English "
+        "(#2776). Null otherwise.",
+    )
     episode_id: str | None = None
     episode_title: str
+    episode_title_original: str | None = Field(
+        default=None,
+        description="A translated episode's source title; episode_title is its English (#2776). "
+        "Null for an episode in English.",
+    )
     publish_date: str | None = None
     published_at: str | None = Field(
         default=None,

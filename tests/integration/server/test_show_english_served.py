@@ -153,3 +153,39 @@ def test_the_episode_detail_route_serves_the_shows_originals(tmp_path: Path) -> 
         _TITLE,
         _DESCRIPTION,
     )
+
+
+@pytest.mark.parametrize("show", [True, False], ids=["translated", "untranslated"])
+@pytest.mark.parametrize(
+    ("route", "params", "key"),
+    [
+        ("/api/corpus/episodes", {}, "items"),
+        ("/api/corpus/digest", {"window": "all", "include_topics": False}, "rows"),
+    ],
+    ids=["list", "digest"],
+)
+def test_the_list_and_digest_rows_carry_the_shows_originals(
+    tmp_path: Path, route: str, params: dict, key: str, show: bool
+) -> None:
+    """#2776 step 3's rest: a row that serves the show's English name and description carries
+    each original beside it, and none for a show served under its feed's own."""
+    from fastapi.testclient import TestClient
+
+    from podcast_scraper.server.app import create_app
+
+    _corpus(tmp_path, show=show)
+    res = TestClient(create_app(tmp_path, static_dir=False)).get(
+        route, params={"path": str(tmp_path), **params}
+    )
+    assert res.status_code == 200, res.text
+    [row] = res.json()[key]
+    got = (
+        row["feed_display_title"],
+        row["feed_display_title_original"],
+        row["feed_description"],
+        row["feed_description_original"],
+    )
+    if show:
+        assert got == ("Trail Sessions", _TITLE, _show()["description_en"], _DESCRIPTION)
+    else:
+        assert got == (_TITLE, None, _DESCRIPTION, None)

@@ -238,8 +238,10 @@ way it is served.
    (2026-12-11)**: `CatalogEpisodeRow.episode_title_original` / `episode_description_original`,
    from rows (`type_attrs`) and files (`_english_of`) alike, served on
    `GET /api/corpus/episodes/detail`. `podcast_title_original` and
-   `podcast_description_original` wait for the show-level file (step 4); the list and digest
-   routes and Studio's TS types do not carry the originals yet (step 7).
+   `podcast_description_original` wait for the show-level file (step 4). **List and digest
+   routes done (2026-12-11)**: `GET /api/corpus/episodes` items and `GET /api/corpus/digest`
+   rows carry `episode_title_original`, `feed_display_title_original` and
+   `feed_description_original`. Studio's TS types do not read them yet (step 7).
 4. Public (with ingestion): the stage's new texts, the description units, the feed-level `show.translation.json`, and metadata translation independent of the transcript. **Stage done (2026-12-11, §3a)**. **Import done (2026-12-11)**:
    `source_row` / `source_attrs` / `source_row_for` take the feed's show file
    (`english.with_show_english`, the rule `show_texts.english_of`), read once per feed by the full
