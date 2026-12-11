@@ -354,6 +354,11 @@ all recommendations"; "O5 all 7 also as recommended"). None is open.
 - **O2: themes and storylines. Decided: one rule with a per-type weight,** in formation and
   lifecycle alike; articles start below episodes; the weight is chosen from a measured table of
   two or three candidates (§4). The other options were equal weight, or today's attach-only shape.
+  **Settled 2026-12-11 (the operator):** articles start at 0.5 (`ContentType.group_weight`), and
+  the rule ships switched off on prod behind a formation mode (Common
+  `intelligence/entities/formation.py`, `podcast_episodes` by default), whose default reproduces
+  today's themes and storylines. The measured table shows what 0.5 changes, and the operator's go
+  switches it on.
 - **O3: a page whose every appearance the listener's settings hide. Decided: the page exists,**
   with a line saying what the settings hide, and no control on the page (decided later the same
   day, below; §6). The other options were
@@ -429,7 +434,12 @@ Decided by the operator later on 2026-12-11, after the reviews by public, databa
   snapshot clone with prod's feeds spec (the publisher check reads it), with the outcome table,
   receipts and undo, and the operator's go before prod. The measurement times the whole identity
   build's statements at about twice the items, not the ledger alone (prod's build had a 388 s
-  statement, batch 3 item 19).
+  statement, batch 3 item 19). The code ships before it, switched off (the operator, 2026-12-11,
+  after database asked whether the first nightly would publish new joins): Common
+  `stages/identity/ledger.py` `SOURCES_MODE` is `podcast_episodes`, so the nightly's identity
+  build reads and counts what it did before; 0069's change switches it to `every_type` and bumps
+  `RULE_VERSION`. 0069 is not registered as a migration in the batch 3 release: public's 0071
+  applies first (database, 2026-12-11).
 - **0069 is done only when every surface built from `entities.canonical_id` is consistent** for
   the affected entities, in this order after the identity publish: the projection build
   (`entity_item_counts`, `entity_weeks`, `cluster_reach`), checked to record the published identity
