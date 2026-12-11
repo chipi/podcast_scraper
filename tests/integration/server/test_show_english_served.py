@@ -115,6 +115,24 @@ def test_with_no_show_file_both_serve_the_source_and_no_original(
     conn.rollback()
 
 
+def test_the_shows_list_carries_the_original_name_so_a_listener_finds_it_by_either(
+    tmp_path: Path,
+) -> None:
+    from podcast_scraper.server.corpus_catalog import aggregate_feeds
+
+    _corpus(tmp_path)
+    [feed] = aggregate_feeds(build_catalog_rows(tmp_path))
+    assert (feed["display_title"], feed["title_original"]) == ("Trail Sessions", _TITLE)
+
+
+def test_an_untranslated_show_has_no_original_name(tmp_path: Path) -> None:
+    from podcast_scraper.server.corpus_catalog import aggregate_feeds
+
+    _corpus(tmp_path, show=False)
+    [feed] = aggregate_feeds(build_catalog_rows(tmp_path))
+    assert (feed["display_title"], feed["title_original"]) == (_TITLE, None)
+
+
 def test_the_episode_detail_route_serves_the_shows_originals(tmp_path: Path) -> None:
     from fastapi.testclient import TestClient
 

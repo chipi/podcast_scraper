@@ -248,9 +248,10 @@ way it is served.
    `feed_description_original` beside; the files catalog reads the same file
    (`_show_english_of`), so both catalogs agree (`test_show_english_served.py`); the detail route
    serves `podcast_title_original` / `podcast_description_original`. `with_english` refuses an
-   episode English whose `*_source_sha256` names another source. Not yet: the show's original
-   name in search (a show is found by its served name only), and Player's display of a
-   `translation_status` of `skipped`.
+   episode English whose `*_source_sha256` names another source. **The show's original name
+   findable (2026-12-11)**: `aggregate_feeds` carries `title_original`, and Player's shows list
+   (`/api/app/podcasts?q=`, its only name search for shows) matches it beside the English name.
+   Not yet: Player's display of a `translation_status` of `skipped`.
 5. News: a later batch, after podcasts work (§8 item 5).
 6. Item 10's display check (§6) on the new code.
 7. Studio: the original beside the English (§8 item 2).

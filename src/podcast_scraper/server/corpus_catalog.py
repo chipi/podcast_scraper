@@ -891,6 +891,7 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
             {
                 "feed_id": row.feed_id,
                 "display_title": None,
+                "title_original": None,
                 "episode_count": 0,
                 "image_url": None,
                 "image_local_relpath": None,
@@ -913,6 +914,9 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
             bucket["has_video"] = row.has_video
         if bucket["display_title"] is None and row.feed_title:
             bucket["display_title"] = row.feed_title
+        # #2776: a translated show is found by the name its feed gives too.
+        if bucket["title_original"] is None and row.feed_title_original:
+            bucket["title_original"] = row.feed_title_original
         if bucket["image_url"] is None and row.feed_image_url:
             bucket["image_url"] = row.feed_image_url
         if bucket["image_local_relpath"] is None and row.feed_image_local_relpath:
