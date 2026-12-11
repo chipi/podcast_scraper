@@ -27,6 +27,7 @@ import {
   type CorpusFeedSignalsResponse,
 } from '../../api/corpusLibraryApi'
 import LanguageBadge from '../shared/LanguageBadge.vue'
+import OriginalText from '../shared/OriginalText.vue'
 import PodcastCover from '../shared/PodcastCover.vue'
 import PodcastingTagsPanel from '../subject/PodcastingTagsPanel.vue'
 import { spansLanguages } from '../../utils/language'
@@ -546,6 +547,7 @@ watch(
                     fmtDate(e)
                   }}</span>
                 </div>
+                <OriginalText :title="e.episode_title_original" />
                 <p v-if="episodeSummary(e)" class="mt-0.5 text-[11px] leading-snug text-muted">
                   {{ episodeSummary(e) }}
                 </p>

@@ -110,6 +110,15 @@ describe('LibraryView — the episode list', () => {
     expect(w.find('[role="region"][aria-label^="Episodes"]').attributes('aria-label')).toContain('more available')
   })
 
+  it("a translated episode's row shows its source title and show name under the English (#2776 step 7)", async () => {
+    serve([ep(1, { episode_title_original: 'Episodio uno', feed_display_title_original: 'El Hilo' }), ep(2)])
+    const w = await mountLibrary()
+    const originals = w.findAll('[data-testid="original-text"]')
+    expect(originals).toHaveLength(1)
+    expect(originals[0].text()).toContain('Original title: Episodio uno')
+    expect(originals[0].text()).toContain('Original show name: El Hilo')
+  })
+
   it('selects the first row on load, and a click or Enter selects another', async () => {
     serve([ep(1), ep(2), ep(3)])
     const w = await mountLibrary()

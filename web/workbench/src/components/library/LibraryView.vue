@@ -15,6 +15,7 @@ import { fetchCorpusEpisodes, fetchCorpusFeeds, type CorpusEpisodeListItem, type
 import { corpusGraphBaselineLoaderKey } from '../../corpusGraphBaseline'
 import LibraryFilterBar from './LibraryFilterBar.vue'
 import HelpTip from '../shared/HelpTip.vue'
+import OriginalText from '../shared/OriginalText.vue'
 import PodcastCover from '../shared/PodcastCover.vue'
 import { useArtifactsStore } from '../../stores/artifacts'
 import { useCorpusLensStore } from '../../stores/corpusLens'
@@ -908,6 +909,7 @@ onBeforeUnmount(() => {
                       </span>
                     </div>
                   </div>
+                  <OriginalText :title="e.episode_title_original" :show="e.feed_display_title_original" />
                   <p
                     v-if="episodeWhySnippet(e)"
                     data-testid="library-row-why"

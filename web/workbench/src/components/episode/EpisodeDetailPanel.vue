@@ -15,6 +15,7 @@ import { copyTextToClipboard } from '../../utils/clipboard'
 import { episodeArtifactRelPaths } from '../../utils/episodeArtifactPaths'
 import DiagnosticRow from '../shared/DiagnosticRow.vue'
 import HelpTip from '../shared/HelpTip.vue'
+import OriginalText from '../shared/OriginalText.vue'
 import PodcastCover from '../shared/PodcastCover.vue'
 import TranscriptViewerDialog from '../shared/TranscriptViewerDialog.vue'
 import { useArtifactsStore } from '../../stores/artifacts'
@@ -721,6 +722,12 @@ watch(
                     </span>
                   </div>
                 </div>
+                <OriginalText
+                  :title="detail.episode_title_original"
+                  :show="detail.podcast_title_original"
+                  :description="detail.episode_description_original"
+                  :show-description="detail.podcast_description_original"
+                />
               </div>
               <div class="flex shrink-0 flex-col items-end gap-0.5 self-start pt-0.5">
                 <button

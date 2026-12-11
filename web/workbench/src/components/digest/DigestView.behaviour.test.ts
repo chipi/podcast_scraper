@@ -199,6 +199,16 @@ describe('DigestView — Recent', () => {
     expect(w.emitted('open-library-episode')?.at(-1)).toEqual([{ metadata_relative_path: row(3).metadata_relative_path }])
   })
 
+  it("a translated row shows its source title and show name under the English (#2776 step 7)", async () => {
+    const { w } = await mountDigest(
+      digestOf({ rows: [row(1, { episode_title_original: 'Episodio uno', feed_display_title_original: 'El Hilo' }), row(2)] }),
+    )
+    const originals = w.findAll('[data-testid="original-text"]')
+    expect(originals).toHaveLength(1)
+    expect(originals[0].text()).toContain('Original title: Episodio uno')
+    expect(originals[0].text()).toContain('Original show name: El Hilo')
+  })
+
   it('arrow keys move through the rows', async () => {
     const { w } = await mountDigest()
     await recentRows(w)[0].trigger('keydown', { key: 'ArrowDown' })

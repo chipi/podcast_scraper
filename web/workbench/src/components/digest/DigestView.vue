@@ -13,6 +13,7 @@ import {
 import { fetchCorpusFeeds, type CorpusFeedItem } from '../../api/corpusLibraryApi'
 import { episodeArtifactRelPaths } from '../../utils/episodeArtifactPaths'
 import HelpTip from '../shared/HelpTip.vue'
+import OriginalText from '../shared/OriginalText.vue'
 import PodcastCover from '../shared/PodcastCover.vue'
 import { useArtifactsStore } from '../../stores/artifacts'
 import { useCorpusLensStore } from '../../stores/corpusLens'
@@ -1025,6 +1026,7 @@ onBeforeUnmount(() => {
                       </span>
                     </div>
                   </div>
+                  <OriginalText :title="row.episode_title_original" :show="row.feed_display_title_original" />
                   <p
                     v-if="libraryEpisodeSummaryLine(row)"
                     class="mt-0.5 break-words text-[11px] leading-relaxed text-muted"

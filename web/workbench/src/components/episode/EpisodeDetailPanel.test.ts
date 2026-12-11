@@ -120,6 +120,29 @@ describe('EpisodeDetailPanel.vue', () => {
     expect(w.text()).toContain('Point two')
   })
 
+  it('a translated episode shows its source title, show name and descriptions under the English (#2776 step 7)', async () => {
+    const { w } = await mountWithEpisode(
+      detailOf({
+        episode_title: 'Ten years of the accord',
+        episode_title_original: 'Diez años del acuerdo',
+        podcast_title_original: 'El Hilo',
+        episode_description_original: 'Una década después.',
+        podcast_description_original: 'Historias de América Latina.',
+      }),
+    )
+    expect(w.find('.node-detail-primary-title').text()).toBe('Ten years of the accord')
+    const original = w.get('[data-testid="original-text"]').text()
+    expect(original).toContain('Original title: Diez años del acuerdo')
+    expect(original).toContain('Original show name: El Hilo')
+    expect(original).toContain('Original description: Una década después.')
+    expect(original).toContain('Original show description: Historias de América Latina.')
+  })
+
+  it('an English episode shows no original line', async () => {
+    const { w } = await mountWithEpisode(detailOf())
+    expect(w.find('[data-testid="original-text"]').exists()).toBe(false)
+  })
+
   it('shows the detail error state when fetchCorpusEpisodeDetail rejects', async () => {
     fetchCorpusEpisodeDetail.mockRejectedValue(new Error('boom detail'))
     const w = mount(EpisodeDetailPanel, { attachTo: document.body, global: { stubs: STUBS } })
