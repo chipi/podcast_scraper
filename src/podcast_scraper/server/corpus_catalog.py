@@ -165,9 +165,12 @@ def _episode_description(doc: dict[str, Any]) -> Optional[str]:
     return None
 
 
-def _english_of(metadata_path: str | Path, doc: dict[str, Any]) -> tuple[str, Optional[str]]:
+def _english_of(
+    metadata_path: str | Path, doc: dict[str, Any]
+) -> tuple[str, Optional[str], Optional[str], Optional[str]]:
     """The episode's title and description as served: English from the translation file beside
-    its transcript, as the rows serve them (``translation.english``, #2776)."""
+    its transcript, as the rows serve them (``translation.english``, #2776); then the source title
+    and description each replaced, or None."""
     from podcast_scraper.translation.english import episode_translation, with_english
 
     description = _episode_description(doc)
@@ -176,7 +179,12 @@ def _english_of(metadata_path: str | Path, doc: dict[str, Any]) -> tuple[str, Op
         {"description": description} if description else {},
         episode_translation(metadata_path, doc),
     )
-    return title, attrs.get("description")
+    return (
+        title,
+        attrs.get("description"),
+        attrs.get("title_original"),
+        attrs.get("description_original"),
+    )
 
 
 def _feed_category(doc: dict[str, Any]) -> Optional[str]:
@@ -394,6 +402,10 @@ class CatalogEpisodeRow:
     feed_rss_url: Optional[str] = None
     feed_description: Optional[str] = None
     episode_description: Optional[str] = None
+    #: A translated episode's source title and description, served as English (#2776); None
+    #: for an episode in English. Studio shows them beside the English; Player does not.
+    episode_title_original: Optional[str] = None
+    episode_description_original: Optional[str] = None
     feed_category: Optional[str] = None
     feed_authors: tuple[str, ...] = ()
     feed_language: Optional[str] = None
@@ -499,7 +511,7 @@ def build_catalog_rows(
         fid_norm, eid = _feed_and_episode_ids(doc)
         feed_id = fid_norm or ""
         feed_title = _feed_display_title(doc)
-        episode_title, episode_desc = _english_of(meta_path, doc)
+        episode_title, episode_desc, title_original, desc_original = _english_of(meta_path, doc)
         ep = doc.get("episode")
         pub_raw = None
         if isinstance(ep, dict):
@@ -558,6 +570,8 @@ def build_catalog_rows(
                 feed_rss_url=feed_url,
                 feed_description=feed_desc,
                 episode_description=episode_desc,
+                episode_title_original=title_original,
+                episode_description_original=desc_original,
                 feed_category=feed_cat,
                 feed_authors=feed_authors,
                 feed_language=feed_lang,
@@ -615,7 +629,7 @@ def build_catalog_rows_cumulative(
         fid_norm, eid = _feed_and_episode_ids(doc)
         feed_id = fid_norm or ""
         feed_title = _feed_display_title(doc)
-        episode_title, episode_desc = _english_of(meta_path, doc)
+        episode_title, episode_desc, title_original, desc_original = _english_of(meta_path, doc)
         ep = doc.get("episode")
         pub_raw = None
         if isinstance(ep, dict):
@@ -674,6 +688,8 @@ def build_catalog_rows_cumulative(
                 feed_rss_url=feed_url,
                 feed_description=feed_desc,
                 episode_description=episode_desc,
+                episode_title_original=title_original,
+                episode_description_original=desc_original,
                 feed_category=feed_cat,
                 feed_authors=feed_authors,
                 feed_language=feed_lang,
@@ -742,7 +758,7 @@ def catalog_row_for_metadata_path(
     fid_norm, eid = _feed_and_episode_ids(doc)
     feed_id = fid_norm or ""
     feed_title = _feed_display_title(doc)
-    episode_title, episode_desc = _english_of(safe_meta, doc)
+    episode_title, episode_desc, title_original, desc_original = _english_of(safe_meta, doc)
     ep = doc.get("episode")
     pub_raw = None
     if isinstance(ep, dict):
@@ -800,6 +816,8 @@ def catalog_row_for_metadata_path(
         feed_rss_url=feed_url,
         feed_description=feed_desc,
         episode_description=episode_desc,
+        episode_title_original=title_original,
+        episode_description_original=desc_original,
         feed_category=feed_cat,
         feed_authors=feed_authors,
         feed_language=feed_lang,

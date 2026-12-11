@@ -189,7 +189,12 @@ way it is served.
    ending `:original`, `matched_field` `title_original` / `description_original`, from rows and
    files alike; an English episode gets none, so only a translated episode's index rows change.
    Player shows the served English text for such a hit (`app_search._attach_consumer_slugs`);
-   Studio shows the hit's own text, the original (§8 item 2). The API fields are not built yet.
+   Studio shows the hit's own text, the original (§8 item 2). **Episode API fields done
+   (2026-12-11)**: `CatalogEpisodeRow.episode_title_original` / `episode_description_original`,
+   from rows (`type_attrs`) and files (`_english_of`) alike, served on
+   `GET /api/corpus/episodes/detail`. `podcast_title_original` and
+   `podcast_description_original` wait for the show-level file (step 4); the list and digest
+   routes and Studio's TS types do not carry the originals yet (step 7).
 4. Public (with ingestion): the stage's new texts, the description units, the feed-level `show.translation.json`, and metadata translation independent of the transcript.
 5. News: a later batch, after podcasts work (§8 item 5).
 6. Item 10's display check (§6) on the new code.

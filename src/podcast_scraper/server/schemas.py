@@ -4713,6 +4713,16 @@ class CorpusEpisodeDetailResponse(BaseModel):
     )
     episode_id: str | None = None
     episode_title: str
+    episode_title_original: str | None = Field(
+        default=None,
+        description="A translated episode's source title; episode_title is its English (#2776). "
+        "Null for an episode in English.",
+    )
+    episode_description_original: str | None = Field(
+        default=None,
+        description="A translated episode's source description, when its English was kept "
+        "(#2776). Null otherwise.",
+    )
     publish_date: str | None = None
     published_at: str | None = Field(
         default=None,

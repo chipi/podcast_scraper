@@ -108,6 +108,8 @@ def catalog_row(item: Mapping[str, Any]) -> Optional[CatalogEpisodeRow]:
         feed_rss_url=_text(feed, "feed_rss_url"),
         feed_description=_text(feed, "feed_description"),
         episode_description=_text(attrs, "description"),
+        episode_title_original=_text(attrs, "title_original"),
+        episode_description_original=_text(attrs, "description_original"),
         feed_category=_text(stated, "category"),
         feed_authors=_texts(feed, "feed_authors"),
         feed_language=_text(stated, "language"),
