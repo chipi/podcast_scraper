@@ -771,12 +771,41 @@ def test_each_row_kind_has_the_object_id_of_databases_verdicts() -> None:
     )
     for kind in ("summary_short", "episode_title", "episode_description"):
         assert embedding_key("x", {"doc_type": kind}, item) == (kind, item)
+    # A translated episode's source title and description, beside its English ones (#2776).
+    for kind, field in (
+        ("episode_title", "title_original"),
+        ("episode_description", "description_original"),
+    ):
+        meta = {"doc_type": kind, "matched_field": field}
+        assert embedding_key("x", meta, item) == (kind, "ep-1#original")
     assert embedding_key("x", {"doc_type": "kg_topic", "source_id": "topic:t"}, item) == (
         "kg_topic",
         "ep-1#topic:t",
     )
     with pytest.raises(ValueError, match="has no embeddings kind"):
         embedding_key("x", {"doc_type": "mystery"}, item)
+
+
+def test_a_translated_episode_stores_a_vector_for_its_english_and_its_original_title(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """#2776: the index holds the source title and description beside the English ones, each with
+    its own vector; one object id for both raised in ``lookup_vectors``."""
+    base = "0001 - Episode 1"
+    doc = _full_doc(episode_id="ep-1", guid="guid-1", title="Senderos que duran", language="es")
+    doc["episode"]["description"] = "La reseña del editor."
+    root = tmp_path / "corpus"
+    _write(root, base, doc, body=_transcript())
+    transcripts = next(root.glob("feeds/*/*/transcripts"))
+    (transcripts / f"{base}.es.txt").write_text(_SPANISH, encoding="utf-8")
+    english = {"title_en": "Trails that last.", "description_en": "The publisher's review."}
+    (transcripts / f"{base}.translation.json").write_text(json.dumps(english), encoding="utf-8")
+    with engine.begin() as c:
+        import_corpus(c, root, registry=_REGISTRY, unlisted="review")
+    _build(engine, root, tmp_path / "lance", _Embed())
+    stored = _vectors(engine)
+    for kind in ("episode_title", "episode_description"):
+        assert {(kind, "ep-1"), (kind, "ep-1#original")} <= stored, kind
 
 
 def _with_hooks(*hooks: Any) -> Any:

@@ -125,6 +125,9 @@ def embedding_key(doc_id: str, meta: dict, item_natural_id: str) -> Optional[Tup
     if doc_type == "summary":
         return "summary", f"{item_natural_id}#b{meta['source_id']}"
     if doc_type in _ITEM_KINDS:
+        if str(meta.get("matched_field") or "").endswith("_original"):
+            # A translated episode's source title or description, beside its English (#2776).
+            return str(doc_type), f"{item_natural_id}#original"
         return str(doc_type), item_natural_id
     if doc_type in _ENTITY_KINDS:
         return str(doc_type), f"{item_natural_id}#{meta['source_id']}"
