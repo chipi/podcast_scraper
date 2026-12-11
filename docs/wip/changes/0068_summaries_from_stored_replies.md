@@ -87,7 +87,7 @@ Prod baseline, from the two read-only reads by the prod session (corpus_ro, oper
 | of the 26 news rows, served 1 with `serveable: summary` | 26 |
 | podcast and news items with no stored reply (not reachable) | 2,567 and 478 |
 
-_TODO_ (a baseline on the measurement snapshot, once one is chosen: section 7)
+The baseline on the measurement snapshot of 2026-12-11 is in section 4.
 
 ## 3. Diagnosis by loss
 
@@ -178,9 +178,84 @@ Not reached, each listed:
   so the run does not refuse on it. An open call for the operator.
 - **56 news rows:** the old and new paths give the same stored string, because the cut was past
   bullet 1. Nothing to write.
-- **3,083 items with no stored reply:** 2,567 podcast (3,844 less 1,277) and 516 news (3,032
-  less 2,516). This assumes each Langfuse trace name is its item's natural id, which held for all
-  112 census items. The evidence is missing, and they stop here.
+- **3,098 items with no stored reply:** 2,567 podcast and 531 news, by a join on natural id
+  (`noreply.sql`). A further 15 news replies match no row on the snapshot. The evidence is
+  missing, and they stop here. Section 2's 478 is prod's 2026-12-10 read, against fewer replies
+  and fewer rows; it is a different day's number, not reconciled line by line.
+
+### Revision 1 (after step 5's first read)
+
+Dated: 2026-12-11T07:52
+
+The fresh reviewer said REVISE: guard cases unpredicted, before values missing for what must
+not move, the search check unnamed, the second apply and receipts unspecified. Added below, each
+measured on `m0068_snap` (`search_before.sql`, `noreply.sql`) or stated for a test fixture.
+
+**The guard and refusals.** The migration raises `RowsRefused` (`upgrade/rows.py:88`) from
+`apply_rows`, inside the transaction. The runner rolls back, records one `migration_runs` row
+with status `refused` and re-raises (`rows.py:1123`). So a refused run writes 0 rows and
+0 receipts.
+
+| case (each a test fixture; none occurs on the snapshot) | predicted |
+| --- | --- |
+| a row equal to neither old nor new output (fixture: 2 such rows among 3) | `RowsRefused`; message names both natural ids; 0 rows, 0 receipts, 1 run `refused` |
+| a reply file whose sha256 differs from `manifest.json` | `RowsRefused` naming the file; 0 rows |
+| a reply file not in the manifest, or a manifest entry with no file | `RowsRefused` naming it; 0 rows |
+| a snapshot item with no row in `content_items` | `RowsRefused` naming it; 0 rows |
+| a row already equal to the new output (fixture: 1 of 3) | not written, counted `already_new: 1`; the other 2 written |
+| the frozen old patterns, sha256 of their source text | equal to bbafb89c0's `POST_SUMMARY_SANITIZATION_PATTERNS`; a unit test pins it |
+
+On the snapshot: of the 54 items, 54 equal the old output on every key they hold (10 of them by
+the old sanitiser's whole output), 0 equal the new output, and 0 have equal old and new
+outputs, so 0 refusals and `already_new: 0`. `item:news_article:00d1f2e9bc809acf5907`, the one
+known row equal to neither, is not in the snapshot, so the guard does not see it (predicted 0).
+
+**What must not move, with before values.**
+
+| number | before | after apply |
+| --- | --- | --- |
+| `type_attrs` md5 of the other 6,822 items | `c994daaefe1f873f1e8be211c11c6a3e` | the same |
+| `served` and `title` md5 over all 6,876 items, `item_id` order | `b9144b88ba4c0ed8412ff5b1d75ccff1` | the same |
+| keys in the 54 rows' `type_attrs` other than the five summary keys | md5 measured at step 7 before the apply | the same |
+| `search_chunks` rows | 132,010 | 132,010 |
+| `embeddings` rows (one model, `all-MiniLM-L6-v2`) | 769,937 | 769,937 (the apply writes none) |
+
+**Receipts and runs.**
+
+| step | receipts for 0068 | rows equal to the snapshot's before |
+| --- | --- | --- |
+| apply | 54 | 0 of 54 |
+| a second apply | 54; `RowsRefused("0068_… is applied already")` (`rows.py:1030`), 1 run `refused`, 0 rows | n/a |
+| undo | 0 | 54 of 54, byte-equal `type_attrs` |
+| apply again after undo | 54 | 0 of 54; the same 54 rows equal the first apply's after |
+
+**The search docs.** One `summary` doc per bullet, keyed `summary` / `<natural id>#b<i>`, and
+one `summary_short` doc per item, keyed by natural id (`search/two_tier_rows.py:115-131`).
+`text_hash` is the sha256 of the doc's text (`db/embeddings.py:35`). Over the 26 podcast items
+there are 227 such docs. 36 change text: 30 bullets (23 items with one changed bullet, 2 with
+two, 1 with three; `bullets_per_item.py`) and 6 shorts (exactly the 6 items with a changed
+bullet 0 or 1). The other 191 keep their text.
+Measured before:
+
+| docs | rows in `embeddings` | `text_hash` = old text | `text_hash` = new text |
+| --- | --- | --- | --- |
+| 30 changing bullets | 30 | 30 | 0 |
+| 6 changing shorts | 6 | 6 | 0 |
+| 191 unchanged | 191 | 191 | 191 |
+
+The 26 items have 26 `index_fingerprints` rows (scope `item`).
+
+**The check after the first nightly** (section 11, read-only as `corpus_ro`; the expected hashes
+are in the reply snapshot's manifest):
+
+- the 36 changing docs: `text_hash` equals the new text's hash, 36 of 36;
+- the 191 unchanged docs: `text_hash` unchanged, 191 of 191;
+- the 26 items' fingerprint rows: `indexed_at` later than the apply;
+- `embeddings` rows for kinds `summary` and `summary_short` of any other item: unchanged by
+  0068. An item the nightly changed for its own reasons is named, not counted against it.
+
+36 of 36 passes, and the record moves from "applied, search pending" to applied. Anything less
+names each doc that failed, and (a), the targeted update, becomes the follow-up.
 
 What must not move: any row outside the 54; any key outside the four podcast keys and the news
 `summary`; `search_chunks` (transcripts only); any item's `served` or `title`.
