@@ -467,7 +467,29 @@ dump.
 
 ## 8. Verdict
 
-_TODO_
+Review budget: minutes 5, tokens 40000.
+
+**The builder's verdict** (2026-12-11T09:17, before the read): GO WITH CONDITIONS.
+
+- Every row number in section 4 is met on the gate and the measure runs. There are two misses,
+  each with its cause in section 7, and neither moves a row: receipts are kept at undo (54, then
+  108, against 0 and 54 predicted), and 9 rows equal neither path, against 1.
+- The local gate, in place of `make ci-fast` by the database session's call of 2026-12-11 (no
+  full local suite on the X3, which hosts the CI runners): `make gates-changed
+  SINCE=origin/batch-3/public` over the 9 unpushed files at 886876418. black, isort, flake8,
+  mypy, bandit, docstrings, test-policy, markdownlint and docs PASS; pytest `1 failed, 3479
+  passed, 91 skipped` in 8 min 53 s. The one failure is the landing check, which refuses 0068 until
+  this section holds a GO (`0068: step 8: not done`). Log: this session's scratchpad
+  `gates_0068.log`. An earlier `make ci-fast` was stopped by me in its security step, before any
+  test ran; it had passed format-check, lint, lint-markdown, doc structure, llms.txt and mypy.
+- Conditions:
+  1. The reply snapshot is re-made from Langfuse right before the prod apply (decision of
+     2026-12-11), and the prod apply runs only with the outcome hook's plan diff read: the
+     nightlies between now and then add items and may rewrite rows.
+  2. Section 11's search check passes after the first nightly following the apply; until then
+     the record says "applied, search pending".
+  3. `item:news_article:00d1f2e9bc809acf5907` stays raw JSON; whether and how to fix it is the
+     operator's call, outside 0068.
 
 ## 9. Operator review
 
@@ -487,4 +509,20 @@ _TODO_
 
 ## Not covered
 
-_TODO_
+- **`provider=None`.** The offline parse runs with `provider=None`; prod parsed with its vLLM
+  provider. For the 54 the old path reproduces prod's rows on every key, which shows the two
+  agree there. For the 8 replies that the offline parse cannot parse, they do not agree, and 0068
+  leaves those rows alone. Why prod's parse succeeded on them is batch 3 item 30, not read here.
+- **6 of the 8 extra "neither" rows** were not read one by one; 2 were (section 7).
+- **The search re-embed** is not measured: no index build ran on the copy. Section 11 reads it on
+  prod after the nightly.
+- **`item_sidecars`** contents and any cache in front of the catalog and digest were not checked
+  for summary text.
+- **The reply snapshot at prod time** will differ from the measured one: new items, and rows the
+  nightly rewrites. The guard refuses on any row equal to neither path; the counts at the prod
+  apply are compared by the outcome hook's plan diff, not predicted here.
+- **3,098 items with no stored reply** (2,567 podcast, 531 news) are not reachable from stored
+  evidence: whether their summaries are cut is unknown.
+- **`upgrade reply-snapshot`** ran once, on the measure copy; it has no automated test of its
+  command line.
+- **Full unit suite:** not run locally, by the database session's call; CI runs it at the lock.
