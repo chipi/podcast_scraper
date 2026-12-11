@@ -247,10 +247,14 @@ def test_a_scoped_graph_reads_the_articles_kg(rows_corpus: Path) -> None:
     from podcast_scraper.search import scoped_graph
 
     for entity_id in (PERSON, ORG, TOPIC):
-        graph, truncated = scoped_graph.scoped_corpus_graph(rows_corpus, entity_ids=[entity_id])
+        graph, truncated = scoped_graph.scoped_corpus_graph(
+            rows_corpus, viewer=Viewer.PUBLIC, entity_ids=[entity_id]
+        )
         assert not truncated
         assert graph.get_node(entity_id) is not None, entity_id
-    graph, _ = scoped_graph.scoped_corpus_graph(rows_corpus, entity_ids=[PERSON_BOTH])
+    graph, _ = scoped_graph.scoped_corpus_graph(
+        rows_corpus, viewer=Viewer.PUBLIC, entity_ids=[PERSON_BOTH]
+    )
     assert graph.get_node(PERSON_BOTH) is not None
 
 
@@ -294,7 +298,9 @@ def test_an_entity_only_a_review_article_names_is_not_found_by_the_public(
         _review(rows_corpus, news_item)
         for kind, entity_id in NEWS_ONLY:
             assert _card(kind, rows_corpus, entity_id, news=True) is None, entity_id
-            graph, _ = scoped_graph.scoped_corpus_graph(rows_corpus, entity_ids=[entity_id])
+            graph, _ = scoped_graph.scoped_corpus_graph(
+                rows_corpus, viewer=Viewer.PUBLIC, entity_ids=[entity_id]
+            )
             assert graph.get_node(entity_id) is None, entity_id
             admin_graph, _ = scoped_graph.scoped_corpus_graph(
                 rows_corpus, entity_ids=[entity_id], viewer=Viewer.ADMIN

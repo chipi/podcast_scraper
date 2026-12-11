@@ -378,7 +378,7 @@ def scoped_corpus_graph(
     max_items: int = DEFAULT_MAX_ITEMS,
     derive_speaker_links: bool = False,
     reconcile_hosts: bool = False,
-    viewer: Viewer = _VIEWER,
+    viewer: Viewer,
 ) -> Tuple[CorpusGraph, bool]:
     """The corpus graph over the served items a graph of these subjects reads
     (``intents.scope_items``: the items naming ``entity_ids``' canonical groups, the items of the

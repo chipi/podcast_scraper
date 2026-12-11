@@ -59,7 +59,14 @@ def _graph_or_none(request: Request, path: str | None, **subject: Any) -> tuple[
     # reconcile_hosts (#1056): names recurring network-feed hosts across a show so the
     # viewer's connectivity surfaces match the MCP's (one relational layer, two front-ends).
     if corpus_served_from_rows():
-        return scoped_corpus_graph(root, derive_speaker_links=True, reconcile_hosts=True, **subject)
+        # An aggregate, one answer for everyone (RFC-138 §4): the public view, as the MCP's.
+        return scoped_corpus_graph(
+            root,
+            derive_speaker_links=True,
+            reconcile_hosts=True,
+            viewer=Viewer.PUBLIC,
+            **subject,
+        )
     return get_corpus_graph(root, derive_speaker_links=True, reconcile_hosts=True), False
 
 

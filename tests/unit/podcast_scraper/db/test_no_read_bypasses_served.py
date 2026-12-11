@@ -18,7 +18,13 @@ import pytest
 pytestmark = pytest.mark.unit
 
 _SRC = Path(__file__).resolve().parents[4] / "src" / "podcast_scraper"
-_SQL = re.compile(r"\b(?:\w+\.)?served\s*(?:=|>|<|!=|<>)", re.I)
+# A comparison (``served = 1``, ``served IN (...)``) or a bare predicate (``WHERE i.served``,
+# ``AND NOT served``): Public's review found the scan saw only the first. The SQL keywords are
+# matched in upper case only, as the code writes them: prose says "and served" too.
+_SQL = re.compile(
+    r"(?i:\b(?:\w+\.)?served\s*(?:=|>|<|!=|<>))|\b(?:\w+\.)?served\s+IN\b"
+    r"|\b(?:WHERE|AND|OR|NOT|ON)\s+(?:NOT\s+)?(?:\w+\.)?served\b(?!\s*\()",
+)
 
 #: (path under src/podcast_scraper, enclosing function) -> why it is not a viewer's read.
 ALLOWED: dict[tuple[str, str], str] = {
@@ -98,7 +104,17 @@ def test_the_scan_sees_each_shape_of_read(tmp_path: Path) -> None:
         "def column(t):\n    return t.c.served == 1\n"
         "def raw():\n    return 'SELECT 1 FROM content_items i WHERE i.served = 1'\n"
         "def row(r):\n    return r['served']\n"
+        "def raw_in():\n    return 'SELECT 1 FROM content_items WHERE served IN (1)'\n"
+        "def raw_bare():\n    return 'SELECT 1 FROM content_items i WHERE i.served AND x'\n"
+        "def raw_not():\n    return 'SELECT 1 FROM content_items WHERE NOT served'\n"
         "def not_a_read(pub, host):\n    return pub.served(host)\n",
         encoding="utf-8",
     )
-    assert [scope for scope, _ in _reads(sample)] == ["column", "raw", "row"]
+    assert [scope for scope, _ in _reads(sample)] == [
+        "column",
+        "raw",
+        "row",
+        "raw_in",
+        "raw_bare",
+        "raw_not",
+    ]

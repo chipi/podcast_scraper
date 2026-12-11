@@ -1069,6 +1069,7 @@ def _review_only_topic(c: Corpus) -> None:
     )
 
 
+@pytest.mark.filterwarnings("error::sqlalchemy.exc.SAWarning")  # a cartesian EXISTS
 def test_slice_group_answers_the_public_for_a_review_only_group_as_for_no_group(
     conn: Connection,
 ) -> None:
@@ -1084,6 +1085,7 @@ def test_slice_group_answers_the_public_for_a_review_only_group_as_for_no_group(
     assert "topic:other" in _ids(graph.slice_group(conn, "tc:quiet", viewer=Viewer.ADMIN))
 
 
+@pytest.mark.filterwarnings("error::sqlalchemy.exc.SAWarning")  # a cartesian EXISTS
 def test_slice_group_admits_to_the_public_only_the_members_a_public_item_carries(
     conn: Connection,
 ) -> None:
@@ -1094,6 +1096,7 @@ def test_slice_group_admits_to_the_public_only_the_members_a_public_item_carries
     assert "topic:other" in _ids(graph.slice_group(conn, "thc:s", viewer=Viewer.ADMIN))
 
 
+@pytest.mark.filterwarnings("error::sqlalchemy.exc.SAWarning")  # a cartesian EXISTS
 def test_slice_neighbourhood_answers_the_public_for_a_review_only_seed_as_for_no_seed(
     conn: Connection,
 ) -> None:
@@ -1250,3 +1253,11 @@ def test_carried_by_keeps_the_entities_an_item_the_viewer_sees_carries(conn: Con
     assert graph.carried_by(conn, asked, viewer=Viewer.PUBLIC) == {"topic:ai"}
     assert graph.carried_by(conn, asked, viewer=Viewer.ADMIN) == {"topic:other", "topic:ai"}
     assert graph.carried_by(conn, [], viewer=Viewer.PUBLIC) == set()
+
+
+def test_carried_by_knows_a_person_who_only_speaks_in_a_quote(conn: Connection) -> None:
+    """A quote's speaker is carried by the quote's item (Public's review: it failed closed)."""
+    c = Corpus(conn)
+    c.entity("person:quoted")
+    c.quote(c.items["1"], "person:quoted", c.n2, "only")
+    assert graph.carried_by(conn, ["person:quoted"], viewer=Viewer.PUBLIC) == {"person:quoted"}

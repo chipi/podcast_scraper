@@ -197,27 +197,33 @@ def _shown(item_id: Any, viewer: Viewer) -> ColumnElement[bool]:
 def _carried(canonical_id: Any, viewer: Viewer) -> ColumnElement[bool]:
     """An item visible to ``viewer`` carries the entity ``canonical_id`` (or a member of it): it
     names it (``item_entities``, ``insight_mentions``), has it as host, guest, author or speaker
-    (``person_roles``, ``insight_attribution``), or its show is published by it. RFC-138 §3: an
-    entity only a show in review carries is the admin's alone, its label too."""
-    k = entities.alias()
-    ie, r, im, ia = (
-        item_entities.alias(),
-        person_roles.alias(),
-        insight_mentions.alias(),
-        insight_attribution.alias(),
+    (``person_roles``, ``insight_attribution``, a quote's ``evidence.speaker_id``), or its show is
+    published by it. RFC-138 §3: an entity only a show in review carries is the admin's alone, its
+    label too. Each branch has its own ``entities`` alias: one shared across them made a
+    cartesian product (SAWarning, Public's review)."""
+
+    def by(table: Any, column: str) -> ColumnElement[bool]:
+        k, t = entities.alias(), table.alias()
+        return exists(
+            select(literal(1))
+            .select_from(t.join(k, t.c[column] == k.c.entity_id))
+            .where(k.c.canonical_id == canonical_id, _shown(t.c.item_id, viewer))
+        )
+
+    k, so, c = entities.alias(), sources.alias(), content_items.alias()
+    published = so.join(k, so.c.publisher_id == k.c.entity_id).join(
+        c, c.c.source_id == so.c.source_id
     )
-    so, c = sources.alias(), content_items.alias()
-    member = k.c.canonical_id == canonical_id
     return or_(
-        exists().where(member, ie.c.entity_id == k.c.entity_id, _shown(ie.c.item_id, viewer)),
-        exists().where(member, r.c.person_id == k.c.entity_id, _shown(r.c.item_id, viewer)),
-        exists().where(member, im.c.entity_id == k.c.entity_id, _shown(im.c.item_id, viewer)),
-        exists().where(member, ia.c.person_id == k.c.entity_id, _shown(ia.c.item_id, viewer)),
-        exists().where(
-            member,
-            so.c.publisher_id == k.c.entity_id,
-            c.c.source_id == so.c.source_id,
-            _served(c, viewer),
+        by(item_entities, "entity_id"),
+        by(person_roles, "person_id"),
+        by(insight_mentions, "entity_id"),
+        by(insight_attribution, "person_id"),
+        by(evidence, "speaker_id"),
+        exists(
+            select(literal(1))
+            .select_from(published)
+            .where(k.c.canonical_id == canonical_id, _served(c, viewer))
         ),
     )
 
