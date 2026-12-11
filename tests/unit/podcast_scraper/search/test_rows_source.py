@@ -367,7 +367,9 @@ def test_a_translated_episode_chunks_its_english_render_and_its_source_layer(
     _write(tmp_path, base, _full_doc(language="es"), body=_transcript())
     transcripts = tmp_path / "feeds" / "rss_example" / _RUN / "transcripts"
     (transcripts / f"{base}.es.txt").write_text(_SPANISH, encoding="utf-8")
-    (transcripts / f"{base}.translation.json").write_text("{}", encoding="utf-8")
+    (transcripts / f"{base}.translation.json").write_text(
+        json.dumps({"status": "translated", "units": [{"unit_id": "t0000.u01"}]}), encoding="utf-8"
+    )
     _, _, _, rows = _both(conn, tmp_path)
     layers = {(m["language"], m.get("index_layer")) for m in _transcript_rows(rows)}
     assert layers == {("en", None), ("es", "source")}
@@ -385,7 +387,13 @@ def test_a_translated_episode_is_found_by_its_english_and_its_original_title_and
     _write(tmp_path, base, doc, body=_transcript())
     transcripts = tmp_path / "feeds" / "rss_example" / _RUN / "transcripts"
     (transcripts / f"{base}.es.txt").write_text(_SPANISH, encoding="utf-8")
-    english = {"title_en": "Trails that last.", "description_en": "The publisher's review."}
+    # A ledger whose swap happened: units, status translated.
+    english = {
+        "status": "translated",
+        "units": [{"unit_id": "t0000.u01"}],
+        "title_en": "Trails that last.",
+        "description_en": "The publisher's review.",
+    }
     (transcripts / f"{base}.translation.json").write_text(json.dumps(english), encoding="utf-8")
     _, _, _, rows = _both(conn, tmp_path)
     found = {

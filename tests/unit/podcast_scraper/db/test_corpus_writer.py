@@ -1156,7 +1156,11 @@ def test_a_translated_item_writes_its_source_raw_and_its_render_en(
 ) -> None:
     _write(tmp_path, BASE + ".txt", "Hello.\n")
     _write(tmp_path, BASE + ".es.txt", "Hola.\n")
-    _write(tmp_path, BASE + ".translation.json", "{}")
+    _write(
+        tmp_path,
+        BASE + ".translation.json",
+        json.dumps({"status": "translated", "units": [{"unit_id": "t0000.u01"}]}),
+    )
     for name, words in ((".segments.json", "Hello."), (".es.segments.json", "Hola.")):
         cue = [{"start": 0.0, "end": 1.0, "text": words, "char_start": 0, "char_end": 6}]
         _write(tmp_path, BASE + name, json.dumps(cue))
@@ -1186,6 +1190,34 @@ def test_a_podcasts_changed_transcript_is_counted_replaced_with_one_document_row
     assert sync_episode(meta, transcript) == "replaced"
     item = _row(conn, "content_items", "item:s1")["item_id"]
     assert _versions(conn, item) == [(2, "retranscribed", False)]
+
+
+def test_an_episode_whose_transcript_was_not_translated_syncs_its_body_raw(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """#2776: the stage writes a units-less, "skipped" ledger (only the title and description in
+    English) beside an untranslated Spanish body. The nightly writer syncs the body as ``raw``; it
+    was refused as an English render with no source while the ledger's existence meant a swap."""
+    doc = _doc("item:es1", language="es", title="Senderos")
+    doc["feed"]["language"] = "es"
+    meta = _metadata(tmp_path, "item:es1", doc)
+    transcript = _write(tmp_path, BASE + ".txt", "Hola.\n")
+    _write(
+        tmp_path,
+        BASE + ".translation.json",
+        json.dumps(
+            {
+                "status": "skipped",
+                "skip_reason": "not_a_diarized_screenplay",
+                "units": [],
+                "title_en": "Trails",
+            }
+        ),
+    )
+    assert sync_episode(meta, transcript) == "written"
+    item = _row(conn, "content_items", "item:es1")["item_id"]
+    assert _versions(conn, item, "raw") == [(1, "created", False)]
+    assert _versions(conn, item, "en") == []
 
 
 def test_every_content_type_the_writers_write_states_its_version_policy() -> None:

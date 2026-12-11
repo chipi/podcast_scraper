@@ -37,6 +37,16 @@ def _variants(directory: Path, language: str | None = None) -> dict[str, str]:
     return {f.variant: f.path.name for f in transcript_files(directory, BASE, language)}
 
 
+#: A translation ledger as the stage writes it once the swap happened: units, status translated.
+SWAPPED_LEDGER = json.dumps(
+    {"status": "translated", "units": [{"unit_id": "t0000.u01", "status": "ok"}]}
+)
+#: The ledger the stage writes when only the title and description were translated (#2776).
+METADATA_ONLY_LEDGER = json.dumps(
+    {"status": "skipped", "skip_reason": "not_a_diarized_screenplay", "units": [], "title_en": "E"}
+)
+
+
 def test_each_file_gets_its_variant_and_the_anon_copy_is_skipped(tmp_path: Path) -> None:
     for suffix in (".txt", ".cleaned.txt", ".adfree.txt", ".anon.txt"):
         _write(tmp_path, BASE + suffix, "a\n")
@@ -60,8 +70,29 @@ def test_only_the_bodies_with_a_segments_file_carry_it(tmp_path: Path) -> None:
 def test_a_translated_item_has_its_source_raw_and_its_english_render_en(tmp_path: Path) -> None:
     _write(tmp_path, BASE + ".txt", "Hello\n")
     _write(tmp_path, BASE + ".es.txt", "Hola\n")
-    _write(tmp_path, BASE + ".translation.json", "{}")
+    _write(tmp_path, BASE + ".translation.json", SWAPPED_LEDGER)
     assert _variants(tmp_path, "es") == {"en": BASE + ".txt", "raw": BASE + ".es.txt"}
+
+
+@pytest.mark.parametrize(
+    "ledger",
+    [
+        METADATA_ONLY_LEDGER,
+        # No units: no swap, whatever the status says (a swap needs every unit translated).
+        json.dumps({"status": "translated", "units": []}),
+        "{}",
+        "not json",
+    ],
+)
+def test_a_ledger_that_records_no_swap_leaves_the_body_raw(tmp_path: Path, ledger: str) -> None:
+    """#2776 (database's rule, 2026-12-11): the stage writes a ledger for an episode whose
+    transcript was not translated, holding only its English title and description. Its
+    ``<base>.txt`` is still the source: ``raw``, never the English render of an item with no
+    source. It was refused as that until the rule read the ledger rather than its existence."""
+    _write(tmp_path, BASE + ".txt", "Hola\n")
+    _write(tmp_path, BASE + ".adfree.txt", "Hola\n")
+    _write(tmp_path, BASE + ".translation.json", ledger)
+    assert _variants(tmp_path, "es") == {"raw": BASE + ".txt", "adfree": BASE + ".adfree.txt"}
 
 
 def test_an_untranslated_item_in_another_language_has_its_body_raw_and_no_en(
@@ -88,7 +119,7 @@ def test_what_cannot_be_named_one_way_is_refused(
     tmp_path: Path, names: list[str], language: str, refusal: str
 ) -> None:
     for suffix in names:
-        _write(tmp_path, BASE + suffix, "x\n")
+        _write(tmp_path, BASE + suffix, SWAPPED_LEDGER if suffix == ".translation.json" else "x\n")
     with pytest.raises(DocumentRefused, match=refusal):
         transcript_files(tmp_path, BASE, language)
 
@@ -260,7 +291,7 @@ def test_a_re_import_compares_the_document_nothing_supersedes_not_the_highest_ve
 def test_an_unfinished_translation_swap_is_refused(tmp_path: Path) -> None:
     _write(tmp_path, BASE + ".txt", "Hello\n")
     _write(tmp_path, BASE + ".es.txt", "Hola\n")
-    _write(tmp_path, BASE + ".translation.json", "{}")
+    _write(tmp_path, BASE + ".translation.json", SWAPPED_LEDGER)
     _segments(tmp_path, BASE + ".es.segments.json", [])
     with pytest.raises(DocumentRefused, match="unfinished translation swap"):
         transcript_files(tmp_path, BASE, "es")

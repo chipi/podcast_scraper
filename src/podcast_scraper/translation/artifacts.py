@@ -386,6 +386,24 @@ def load_translation_json(
     return TranslationDocument.from_dict(raw) if isinstance(raw, dict) else None
 
 
+def ledger_records_swap(ledger_path: "str | os.PathLike[str]") -> bool:
+    """Whether the ledger at ``ledger_path`` says the transcript was translated, so ``<base>.txt``
+    holds the English render (database, 2026-12-11): it has units and its status is not
+    ``skipped``. The one rule for every reader that used to take the file's existence as that.
+
+    Since #2776 the stage writes a ledger for an episode whose transcript was not translated,
+    holding only its English title and description: no units, status ``skipped``. A swap needs
+    every unit translated, so a ledger with none, or one that is not JSON, says no swap."""
+    try:
+        with open(ledger_path, "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(raw, dict):
+        return False
+    return bool(raw.get("units")) and raw.get("status") != STATUS_SKIPPED
+
+
 # --- the English render --------------------------------------------------------------------
 def render_target_text(
     turns: Sequence[Dict[str, Any]],

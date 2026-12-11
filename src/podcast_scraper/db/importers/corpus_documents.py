@@ -10,8 +10,8 @@ writes.
 What is refused, never guessed (the item is listed and nothing of it is written):
 
 - ``<base>.cleaned.adfree.txt``: a stacked variant (none on snapshot-prod-20261124);
-- ``<base>.<lang>.txt`` without ``<base>.translation.json``: a source text nothing says was
-  translated;
+- ``<base>.<lang>.txt`` without a ``<base>.translation.json`` that records the swap
+  (``ledger_records_swap``): a source text nothing says was translated;
 - an ``en`` document (a translated item's ``<base>.txt``) with no ``<base>.<lang>.txt`` beside
   it: the translation says the source moved there, and it is not there;
 - an ``en`` document with no ``.segments.json`` while its ``<base>.<lang>.txt`` has one: a swap
@@ -44,6 +44,7 @@ from podcast_scraper.db.schema import documents, segments
 from podcast_scraper.document_cut import cut_body, DocumentCutError, paragraph_cuts
 from podcast_scraper.kg.as_v3 import document_variant
 from podcast_scraper.languages import TARGET_LANGUAGE
+from podcast_scraper.translation.artifacts import ledger_records_swap
 
 TRANSCRIPT = "transcript"
 ARTICLE = "article"
@@ -97,12 +98,12 @@ def _segments_path(body: Path) -> Optional[Path]:
 def file_variant(path: Path, language: Optional[str] = None) -> str:
     """The variant of the transcript file at ``path``: ``document_variant``'s, except that a
     ``<base>.txt`` is the English render (``en``) only once ``<base>.translation.json`` says a
-    translation was made. An item that was never translated has one body, in its own language,
-    and it is ``raw`` (database, 2026-11-29)."""
+    translation was made (``ledger_records_swap``: units, not ``skipped``). An item that was never
+    translated has one body, in its own language, and it is ``raw`` (database, 2026-11-29), also
+    when its ledger holds only its English title and description (#2776)."""
     variant = document_variant(path.name, language)
-    if (
-        variant == "en"
-        and not path.with_name(f"{path.name[: -len('.txt')]}.translation.json").is_file()
+    if variant == "en" and not ledger_records_swap(
+        path.with_name(f"{path.name[: -len('.txt')]}.translation.json")
     ):
         return "raw"
     return variant
@@ -151,7 +152,7 @@ def transcript_files(
     """The item's transcript files, each with its variant; raises :class:`DocumentRefused`."""
     if (transcripts_dir / f"{base}.cleaned.adfree.txt").exists():
         raise DocumentRefused(f"{base}: a stacked .cleaned.adfree.txt")
-    translated = (transcripts_dir / f"{base}.translation.json").is_file()
+    translated = ledger_records_swap(transcripts_dir / f"{base}.translation.json")
     lang_files = _lang_files(transcripts_dir, base)
     if lang_files and not translated:
         raise DocumentRefused(f"{base}: {lang_files[0][1].name} with no {base}.translation.json")

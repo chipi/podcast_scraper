@@ -798,7 +798,13 @@ def test_a_translated_episode_stores_a_vector_for_its_english_and_its_original_t
     _write(root, base, doc, body=_transcript())
     transcripts = next(root.glob("feeds/*/*/transcripts"))
     (transcripts / f"{base}.es.txt").write_text(_SPANISH, encoding="utf-8")
-    english = {"title_en": "Trails that last.", "description_en": "The publisher's review."}
+    # A ledger whose swap happened: units, status translated.
+    english = {
+        "status": "translated",
+        "units": [{"unit_id": "t0000.u01"}],
+        "title_en": "Trails that last.",
+        "description_en": "The publisher's review.",
+    }
     (transcripts / f"{base}.translation.json").write_text(json.dumps(english), encoding="utf-8")
     with engine.begin() as c:
         import_corpus(c, root, registry=_REGISTRY, unlisted="review")
