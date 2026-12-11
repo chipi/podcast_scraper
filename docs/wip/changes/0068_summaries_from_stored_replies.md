@@ -180,14 +180,20 @@ Not reached, each listed:
   bullet 1. Nothing to write.
 - **3,098 items with no stored reply:** 2,567 podcast and 531 news, by a join on natural id
   (`noreply.sql`). A further 15 news replies match no row on the snapshot. The evidence is
-  missing, and they stop here. Section 2's 478 is prod's 2026-12-10 read, against fewer replies
-  and fewer rows; it is a different day's number, not reconciled line by line.
+  missing, and they stop here. Section 2's 478 was prod's 2026-12-10 read. Its rows and reply
+  list are not kept, so I cannot reconcile it with 531, and I do not know why the count rose. No
+  prediction here uses 478; 531 is checkable by re-running `noreply.sql` on `m0068_snap`.
 
 ### Revision 1 (after step 5's first read)
 
-Dated: 2026-12-11T07:52
+Dated: 2026-12-11T07:33 (corrected: first written as 07:52, a time I had not read off the clock;
+the commit, 5018b16bb, is 07:33:58Z)
 
-The fresh reviewer said REVISE: guard cases unpredicted, before values missing for what must
+Revision 2, dated 2026-12-11T07:36: after the second read (REVISE, narrow), the frozen copy's
+two source hashes, the 54 rows' other keys' md5, where the post-nightly check's expected hashes
+come from, and the 478 note were added or rewritten in place below.
+
+The first fresh reviewer said REVISE: guard cases unpredicted, before values missing for what must
 not move, the search check unnamed, the second apply and receipts unspecified. Added below, each
 measured on `m0068_snap` (`search_before.sql`, `noreply.sql`) or stated for a test fixture.
 
@@ -203,7 +209,7 @@ with status `refused` and re-raises (`rows.py:1123`). So a refused run writes 0 
 | a reply file not in the manifest, or a manifest entry with no file | `RowsRefused` naming it; 0 rows |
 | a snapshot item with no row in `content_items` | `RowsRefused` naming it; 0 rows |
 | a row already equal to the new output (fixture: 1 of 3) | not written, counted `already_new: 1`; the other 2 written |
-| the frozen old patterns, sha256 of their source text | equal to bbafb89c0's `POST_SUMMARY_SANITIZATION_PATTERNS`; a unit test pins it |
+| the frozen copy, sha256 of each definition's source text (`ast.get_source_segment`; `frozen_hash.py`) | `POST_SUMMARY_SANITIZATION_PATTERNS` `35884129…d8d99921` and `sanitize_summary` `75b2e18b…9698adbb`, bbafb89c0's `preprocessing/core.py` lines 653-669 and 672-710; a unit test pins both full hashes |
 
 On the snapshot: of the 54 items, 54 equal the old output on every key they hold (10 of them by
 the old sanitiser's whole output), 0 equal the new output, and 0 have equal old and new
@@ -216,7 +222,7 @@ known row equal to neither, is not in the snapshot, so the guard does not see it
 | --- | --- | --- |
 | `type_attrs` md5 of the other 6,822 items | `c994daaefe1f873f1e8be211c11c6a3e` | the same |
 | `served` and `title` md5 over all 6,876 items, `item_id` order | `b9144b88ba4c0ed8412ff5b1d75ccff1` | the same |
-| keys in the 54 rows' `type_attrs` other than the five summary keys | md5 measured at step 7 before the apply | the same |
+| the 54 rows' `type_attrs` less the five summary keys, md5 in `item_id` order (`rest_keys.sql`) | `e7c4d2673b4c35bfa576fc8e1738daae` | the same |
 | `search_chunks` rows | 132,010 | 132,010 |
 | `embeddings` rows (one model, `all-MiniLM-L6-v2`) | 769,937 | 769,937 (the apply writes none) |
 
@@ -245,8 +251,11 @@ Measured before:
 
 The 26 items have 26 `index_fingerprints` rows (scope `item`).
 
-**The check after the first nightly** (section 11, read-only as `corpus_ro`; the expected hashes
-are in the reply snapshot's manifest):
+**The check after the first nightly** (section 11, read-only as `corpus_ro`). The expected
+hashes come from the applied rows themselves: sha256 of each item's `summary_bullets[i]` and of
+its `summary_short`, computed in the check's SQL (`encode(sha256(convert_to(text, 'UTF8')),
+'hex')`), so it needs no file. On the snapshot they are also in `search_docs.json`
+(`predict_search.py`, scratchpad), which the step-7 measure compares against.
 
 - the 36 changing docs: `text_hash` equals the new text's hash, 36 of 36;
 - the 191 unchanged docs: `text_hash` unchanged, 191 of 191;
@@ -257,8 +266,9 @@ are in the reply snapshot's manifest):
 36 of 36 passes, and the record moves from "applied, search pending" to applied. Anything less
 names each doc that failed, and (a), the targeted update, becomes the follow-up.
 
-What must not move: any row outside the 54; any key outside the four podcast keys and the news
-`summary`; `search_chunks` (transcripts only); any item's `served` or `title`.
+What must not move: any row outside the 54; any key outside the five summary keys (podcast
+`summary_title`, `summary_bullets`, `summary_short`, `summary_text`; news `summary`);
+`search_chunks` (transcripts only); any item's `served` or `title`.
 
 Its own numbers: one migration, 0068, at 2.8.18, after 0063 in the registry.
 
