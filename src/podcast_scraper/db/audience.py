@@ -149,6 +149,12 @@ def sync_at_run_start(entries: Iterable[Any]) -> Optional[SyncReport]:
     try:
         with pipeline_rw_engine().begin() as conn:
             report = sync(conn, entries)
+            if report.changed:
+                from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+                # What is served changed, as the audience route bumps for it: the catalog token
+                # and the projections' inputs must see it (rule 7, last in the transaction).
+                bump_corpus_revision(conn)
     except Exception:  # noqa: BLE001 - the backstop must not stop ingestion
         logger.exception("audience sync: failed; the rows keep what is stored")
         return None

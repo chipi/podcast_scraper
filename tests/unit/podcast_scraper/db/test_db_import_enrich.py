@@ -333,7 +333,12 @@ def test_derived_off_leaves_the_groupings_to_import_derived_which_sees_later_ent
     assert _rows(conn, "SELECT count(*) FROM corpus.cluster_builds") == [(0,)]
     # As the identity or GI import would: the entity the topic clusters' file names.
     conn.execute(insert(entities).values(entity_row("topic:nowhere", "nowhere")))
+    revision = "SELECT revision FROM corpus.corpus_revision"
+    before = _rows(conn, revision)[0][0]
     derived = import_derived(conn, tmp_path)
+    # What is served changed (groupings, flags): one bump, so the catalog token and the
+    # projections' inputs see it (batch 3 item 43).
+    assert _rows(conn, revision) == [(before + 1,)]
     assert (derived.items, derived.documents) == (0, 0)
     assert (derived.groups, derived.group_members) == (3, 5)
     assert not [r for r in derived.refused if "topic:nowhere" in r[1]]

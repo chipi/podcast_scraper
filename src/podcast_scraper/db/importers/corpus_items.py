@@ -485,6 +485,10 @@ def import_derived(conn: Connection, corpus_root: Path) -> ImportReport:
         selected.append(member.relpath)
     _write_derived(conn, root, selected, report)
     _flags_from_rows(conn)
+    from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+    # What is served changed (groupings, outputs, flags): last in the transaction (rule 7).
+    bump_corpus_revision(conn)
     return report
 
 

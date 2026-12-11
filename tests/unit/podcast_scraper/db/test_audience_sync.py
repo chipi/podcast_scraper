@@ -184,6 +184,39 @@ def test_a_failed_run_start_sync_is_logged_and_the_run_goes_on(monkeypatch, capl
     assert "audience sync: failed" in caplog.text
 
 
+def test_a_run_start_sync_that_moves_an_audience_bumps_the_corpus_revision(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Who sees an item is what the projections and the catalog token count (batch 3 item 43):
+    a change of audience is a change of what is served, as the audience route already bumps for
+    it, and a projections build whose inputs look unchanged would be skipped. An unchanged sync
+    bumps nothing."""
+    from contextlib import contextmanager
+
+    from podcast_scraper.db import engines, settings
+    from podcast_scraper.db.schema import corpus_revision
+
+    class _InTest:
+        @contextmanager
+        def begin(self) -> Iterator[Connection]:
+            yield conn
+
+    def revision() -> int:
+        return int(conn.execute(select(corpus_revision.c.revision)).scalar_one())
+
+    _show(conn, _SHOW, "review")
+    monkeypatch.setattr(settings, "pipeline_is_configured", lambda: True)
+    monkeypatch.setattr(engines, "pipeline_rw_engine", lambda: _InTest())
+    try:
+        before = revision()
+        assert audience.sync_at_run_start([_entry(_SHOW, "public")]) is not None
+        assert revision() == before + 1
+        assert audience.sync_at_run_start([_entry(_SHOW, "public")]) is not None
+        assert revision() == before + 1
+    finally:
+        audience.declare([])
+
+
 def test_the_run_start_declares_the_entries_for_the_runs_new_sources(monkeypatch) -> None:
     from podcast_scraper.db import settings
 
