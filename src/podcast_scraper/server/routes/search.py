@@ -20,6 +20,7 @@ from podcast_scraper.search.compare import (
 from podcast_scraper.search.groupings import search_operators
 from podcast_scraper.search.query_log import append_query_event
 from podcast_scraper.server.audience_filter import (
+    audience_for,
     AUDIENCE_QUERY_DESCRIPTION,
     AudienceFilter,
     keeps,
@@ -113,7 +114,12 @@ def _news_hits(
                 news_item=NewsItem(**item),
                 # source_id is the hit's graph node (n-source-id): an item's node id is its
                 # natural id, which for a news item is the metadata's item_id.
-                metadata={"doc_type": "news_article", "item_id": item_id, "source_id": item_id},
+                metadata={
+                    "doc_type": "news_article",
+                    "item_id": item_id,
+                    "source_id": item_id,
+                    "audience": audience_for(viewer, item.get("audience")),
+                },
                 text="",
                 source_tier="news",
             )
