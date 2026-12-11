@@ -4230,6 +4230,7 @@ def _write_downstream_manifest_blocks(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=getattr(cfg, "run_id", None),
         )
 
     if gi_meta is not None:
@@ -4255,6 +4256,7 @@ def _write_downstream_manifest_blocks(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=getattr(cfg, "run_id", None),
         )
 
     if kg_meta is not None:
@@ -4277,6 +4279,7 @@ def _write_downstream_manifest_blocks(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=getattr(cfg, "run_id", None),
         )
 
 
@@ -4390,6 +4393,7 @@ def _record_analysis_skipped(
                 episode_id=episode_id,
                 feed_id=getattr(cfg, "rss_url", None),
                 run_id=_resolved_run_id(cfg),
+                run_key=getattr(cfg, "run_id", None),
             )
         except Exception:  # noqa: BLE001 — the manifest never fails the episode
             logger.debug("could not record %s as skipped", stage, exc_info=True)
@@ -4437,6 +4441,7 @@ def _record_type_skips(
                 episode_id=episode_id,
                 feed_id=getattr(cfg, "rss_url", None),
                 run_id=_resolved_run_id(cfg),
+                run_key=getattr(cfg, "run_id", None),
             )
         except Exception:  # noqa: BLE001 — the manifest never fails the item
             logger.debug("could not record %s as skipped", stage, exc_info=True)

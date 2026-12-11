@@ -35,6 +35,7 @@ def append_corpus_incident(
     feed_url: Optional[str] = None,
     episode_id: Optional[str] = None,
     episode_idx: Optional[int] = None,
+    run_key: Optional[str] = None,
 ) -> None:
     """Append one JSON line to ``corpus_incidents.jsonl`` (thread-safe per path).
 
@@ -49,6 +50,8 @@ def append_corpus_incident(
         feed_url: Optional RSS URL for the feed in scope.
         episode_id: Optional stable episode id when scope is ``episode``.
         episode_idx: Optional 0-based episode index in the feed.
+        run_key: The run's key (``ingestion_runs``), naming its row for the incident's table row
+            with ``feed_url``; none leaves the row's ``run_id`` NULL.
     """
     if not log_path or not str(log_path).strip():
         return
@@ -79,3 +82,6 @@ def append_corpus_incident(
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with open(path, "a", encoding="utf-8") as fh:
             fh.write(line)
+    from podcast_scraper.db.operations_rows import record_incident
+
+    record_incident(record, run_key=run_key)

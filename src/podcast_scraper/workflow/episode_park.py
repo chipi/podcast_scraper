@@ -129,6 +129,20 @@ def note_transcribed(incident_log_path: Optional[str], episode_id: Optional[str]
     note_passed(incident_log_path, episode_id, TRANSCRIPTION)
 
 
+def _record_parked(episode_id: str, entry: Dict[str, Any]) -> None:
+    """The parked item's ``parked_items`` row, beside the state file."""
+    from podcast_scraper.db.operations_rows import record_parked
+
+    failures = entry.get("failures") or []
+    record_parked(
+        episode_id,
+        feed_url=entry.get("feed_url"),
+        stage=str((failures[-1] if failures else {}).get("stage") or TRANSCRIPTION),
+        failures=failures,
+        parked_at=entry.get("parked_at"),
+    )
+
+
 def _alert_parked(episode_id: str, entry: Dict[str, Any], state_path: str) -> None:
     last = entry["failures"][-1]
     stage = str(last.get("stage") or TRANSCRIPTION)
@@ -228,6 +242,7 @@ def commit_batch(
     result["counted"] = True
     for eid in result["parked"]:
         _alert_parked(eid, episodes[eid], path)
+        _record_parked(eid, episodes[eid])
         from podcast_scraper.utils.corpus_incidents import append_corpus_incident
 
         stage = str(episodes[eid]["failures"][-1].get("stage") or TRANSCRIPTION)
@@ -273,6 +288,7 @@ def park(corpus_dir: str, episode_ids: Iterable[str], *, reason: str) -> List[st
             _save(path, doc)
     for eid in newly:
         logger.warning("%s parked by hand episode_id=%s: %s", LOG_MARKER, eid, reason)
+        _record_parked(eid, doc["episodes"][eid])
     return newly
 
 
@@ -296,6 +312,10 @@ def release(corpus_dir: str, episode_ids: Iterable[str], *, all_parked: bool = F
             _save(path, doc)
     for eid in wanted:
         logger.warning("%s released episode_id=%s", LOG_MARKER, eid)
+    if wanted:
+        from podcast_scraper.db.operations_rows import record_released
+
+        record_released(wanted)
     return wanted
 
 

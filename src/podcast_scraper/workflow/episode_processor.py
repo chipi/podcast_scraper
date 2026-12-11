@@ -1218,6 +1218,7 @@ def _write_processing_manifest(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=getattr(cfg, "run_id", None),
         )
 
     # --- Diarization: speaker count + speech seconds, from the diarizer's own result ---
@@ -1239,6 +1240,7 @@ def _write_processing_manifest(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=getattr(cfg, "run_id", None),
         )
     elif num_spk is not None or speech_s is not None:
         diar = pm.stage_block(
@@ -1271,6 +1273,7 @@ def _write_processing_manifest(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=getattr(cfg, "run_id", None),
         )
 
     # --- Naming: detected-vs-named + attribution health, from the roster's own diagnostics ---
@@ -1334,6 +1337,7 @@ def _write_processing_manifest(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=getattr(cfg, "run_id", None),
         )
 
 
@@ -2553,6 +2557,7 @@ def _append_transcription_incident(
         feed_url=cfg.rss_url,
         episode_id=episode_id,
         episode_idx=episode_idx,
+        run_key=cfg.run_id,
     )
     if category == "hard" and stage == "transcription":
         episode_park.note_failure(
@@ -2600,6 +2605,7 @@ def _skip_parked_episode(
         feed_url=cfg.rss_url,
         episode_id=episode_id,
         episode_idx=int(episode.idx),
+        run_key=cfg.run_id,
     )
     _mark_episode_skipped_existing(episode, cfg, pipeline_metrics, reason)
     return True
@@ -2627,6 +2633,7 @@ def _append_preprocessing_incident(
         feed_url=cfg.rss_url,
         episode_id=episode_id,
         episode_idx=episode_idx,
+        run_key=cfg.run_id,
     )
 
 
@@ -4198,6 +4205,7 @@ def _patch_manifest_asr_block(
         episode_id=episode_id,
         feed_id=getattr(cfg, "rss_url", None),
         run_id=run_id,
+        run_key=getattr(cfg, "run_id", None),
         quality_flags=["asr_punctuation_repaired"] if repaired else (),
         drop_flags=() if remaining else ("asr_partly_unpunctuated",),
     )
@@ -5109,7 +5117,8 @@ def _record_language_refusal(
     *,
     detected: Optional[str] = None,
 ) -> None:
-    """Record the refusal so the next run does not repeat it. Never raises (a failure path)."""
+    """Record the refusal so the next run does not repeat it, and its ``run_item_outcomes`` row.
+    Never raises (a failure path), except for the row under ``PODCAST_CORPUS_WRITE_STRICT``."""
     try:
         path = _language_refusal_path(episode, cfg)
         if path is None:
@@ -5130,6 +5139,22 @@ def _record_language_refusal(
             )
     except Exception:  # noqa: BLE001 - the refusal itself is already recorded and logged
         logger.warning("could not record the language refusal", exc_info=True)
+    try:
+        from podcast_scraper.workflow.helpers import get_episode_id_from_episode
+
+        episode_id, _ = get_episode_id_from_episode(episode, cfg.rss_url or "")
+    except Exception:  # noqa: BLE001 - no id, no row; the record file is written
+        return
+    # Outside the guard above: with PODCAST_CORPUS_WRITE_STRICT set a failed row is meant to raise.
+    from podcast_scraper.db.operations_rows import record_run_item_outcome
+
+    record_run_item_outcome(
+        cfg.run_id,
+        cfg.rss_url,
+        episode_id,
+        "language_refused",
+        {"detail": detail, "detected": detected},
+    )
 
 
 def _withdraw_served_runs(

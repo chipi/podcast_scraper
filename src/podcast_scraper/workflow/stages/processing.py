@@ -874,6 +874,8 @@ def _record_processing_incident(
             feed_url=getattr(cfg, "rss_url", None),
             episode_id=episode_id,
             episode_idx=int(getattr(episode, "idx", 0) or 0),
+            run_key=getattr(cfg, "run_id", None)
+            or os.path.basename(os.path.normpath(effective_output_dir)),
         )
     except Exception:  # pragma: no cover - observability must never fail the episode
         logger.debug("could not record processing incident", exc_info=True)

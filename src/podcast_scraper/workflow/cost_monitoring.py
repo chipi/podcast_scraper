@@ -287,6 +287,7 @@ def check_cost_soft_cap_at_stage(
                 exception_type="CostCapExceeded",
                 stage=stage,
                 feed_url=feed_url,
+                run_key=getattr(cfg, "run_id", None),
             )
         raise
 

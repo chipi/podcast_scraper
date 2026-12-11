@@ -302,6 +302,7 @@ def run_translation_stage(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=getattr(cfg, "run_id", None),
         )
     return outcome
 
@@ -1232,6 +1233,7 @@ def _record(
     episode_id: Optional[str],
     feed_id: Optional[str],
     run_id: Optional[str],
+    run_key: Optional[str] = None,
 ) -> None:
     from . import processing_manifest as pm
 
@@ -1252,6 +1254,7 @@ def _record(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=run_key,
         )
     except Exception:  # noqa: BLE001 - the manifest never fails the episode
         logger.debug("translation: manifest write failed", exc_info=True)

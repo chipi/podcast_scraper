@@ -400,6 +400,7 @@ def update_stage(
     run_id: Optional[str] = None,
     quality_flags: Sequence[str] = (),
     drop_flags: Sequence[str] = (),
+    run_key: Optional[str] = None,
 ) -> Optional[str]:
     """Read-modify-write the episode manifest: set ``stages[stage]``, merge flags, roll up cost.
 
@@ -409,6 +410,10 @@ def update_stage(
     Flags are MERGED add-only, which is right for a stage that re-measures its own episode from
     scratch and wrong for one that REPAIRS a finding: a flag that was true before the repair would
     stay on the episode for good. ``drop_flags`` removes those, after ``quality_flags`` is merged.
+
+    The stage's ``processing_stages`` row is written beside the file: ``run_key`` (the run's
+    ``ingestion_runs`` key) and ``feed_id`` (the feed's URL, as every caller passes it) name its
+    run; none leaves the row's ``run_id`` NULL.
     """
     if not rel_transcript_path or not stage:
         return None
@@ -446,6 +451,16 @@ def update_stage(
     except OSError as exc:
         logger.warning("processing_manifest: could not write %s: %s", path, exc)
         return None
+    from podcast_scraper.db.operations_rows import record_stage
+
+    record_stage(
+        data.get("episode_id"),
+        stage,
+        block,
+        run_key=run_key,
+        rss_url=data.get("feed_id"),
+        git_sha=data.get("git_sha"),
+    )
     _emit_stage_event(stage, dict(block), data, list(quality_flags or ()))
     return path
 

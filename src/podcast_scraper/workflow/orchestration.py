@@ -1846,6 +1846,15 @@ def _finalize_run_summary(
             summary=run_summary,
         )
         path = save_run_summary(run_summary, effective_output_dir)
+        from podcast_scraper.db.operations_rows import record_run_outcomes
+
+        from .run_index import _build_status_map
+
+        record_run_outcomes(
+            _run_key(cfg, effective_output_dir),
+            cfg.rss_url,
+            _build_status_map(getattr(pipeline_metrics, "episode_statuses", None)),
+        )
         return os.path.abspath(path)
     except Exception as e:
         logger.warning(
@@ -3129,7 +3138,11 @@ def _begin_run(
     # to feeds/<feed>/show_events/<run>.jsonl, folded into show.json at finalize.
     from .show_events import bind_show
 
-    bind_show(effective_output_dir)
+    bind_show(
+        effective_output_dir,
+        rss_url=cfg.rss_url,
+        run_key=_run_key(cfg, effective_output_dir),
+    )
 
     # GitHub #557: structured incident log (episode/feed scope); default beside run artifacts.
     if not (cfg.incident_log_path or "").strip():
