@@ -7,15 +7,16 @@ from __future__ import annotations
 from typing import Any, Optional
 
 import pytest
-from sqlalchemy import insert
+from sqlalchemy import insert, select
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.db import intents
+from podcast_scraper.db import graph, intents
 from podcast_scraper.db.schema import (
     cluster_builds,
     cluster_ids,
     cluster_members,
     clusters,
+    content_items,
     entities,
     item_entities,
     item_nodes,
@@ -200,9 +201,11 @@ def test_items_are_read_in_two_statements_and_one_with_no_topic_is_left_out(
 ) -> None:
     world = _world(conn)
     empty = _item(conn, _source(conn, "source:b"), "4", served=1)
+    graph.clusters_named_for_unseen(conn, viewer=Viewer.PUBLIC)
     with _statements(conn) as seen:
         got = intents.item_topic_pills(conn, [world["one"], world["other"], empty])
-    assert len(seen) == 2
+    # The two, and the token of the themes whose id names an unseen topic (kept per process).
+    assert len(seen) == 3
     assert set(got) == {world["one"], world["other"]}
     assert got[world["other"]] == [_pill("topic:single", "Single"), _pill("topic:two", "Two")]
     with _statements(conn) as seen:
@@ -219,10 +222,52 @@ def test_the_library_filter_is_the_served_items_whose_pills_have_a_cluster(
     """The same predicate as the pills, uncapped: ``other`` has only a one-topic theme's topic and
     a retired build's; ``hidden`` is not served."""
     world = _world(conn)
+    graph.clusters_named_for_unseen(conn, viewer=Viewer.PUBLIC)
     with _statements(conn) as seen:
         got = intents.items_with_cluster_topic(conn, viewer=Viewer.ADMIN)
-    assert len(seen) == 1
+    assert len(seen) == 2  # and the token, as the pills
     assert got == {world["one"]}
     pills = intents.item_topic_pills(conn, [world["one"], world["other"]], cap=1)
     assert got == {i for i, p in pills.items() if any(x["in_topic_cluster"] for x in p)}
+    conn.rollback()
+
+
+def test_a_pill_names_no_theme_whose_id_spells_a_review_show_s_topic(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Database's ruling (a): tc:first renamed tc:secret, the slug of a member only a review
+    item carries, names that topic by its id. The pills are one answer for everyone, the
+    public's: topic:clustered takes its next theme, topic:c2 (in tc:secret only) is unclustered,
+    and the library's filter agrees."""
+    world = _world(conn)
+    conn.execute(content_items.update().values(audience="public"))
+    source = _source(conn, "source:review")
+    review = _item(conn, source, "r", served=1, audience="review")
+    secret = _topic(conn, "topic:secret", "Secret")
+    _carry(conn, review, secret, "mentions", 1)
+    first = conn.execute(
+        select(cluster_ids.c.cluster_id).where(cluster_ids.c.natural_id == "tc:first")
+    ).scalar_one()
+    conn.execute(
+        cluster_ids.update().where(cluster_ids.c.cluster_id == first).values(natural_id="tc:secret")
+    )
+    build = conn.execute(
+        select(cluster_builds.c.build_id).where(cluster_builds.c.state == "published")
+    ).scalar_one()
+    conn.execute(
+        insert(cluster_members).values(
+            build_id=build, cluster_id=first, entity_id=secret, position=2
+        )
+    )
+    got = intents.item_topic_pills(conn, [world["one"]], cap=50)[world["one"]]
+    assert {p["topic_id"]: p["topic_cluster_compound_id"] for p in got} == {
+        "topic:clustered": "tc:second",
+        "topic:c2": None,
+        "topic:kg-one": None,
+        "topic:two": None,
+        "topic:single": None,
+        "topic:alpha": None,
+        "topic:beta": None,
+    }
+    assert world["one"] in intents.items_with_cluster_topic(conn, viewer=Viewer.PUBLIC)
     conn.rollback()

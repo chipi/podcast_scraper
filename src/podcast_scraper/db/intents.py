@@ -81,6 +81,7 @@ from podcast_scraper.db.graph import (  # noqa: F401 - Common imports the two ru
     _served,
     _shown,
     _shown_label_of,
+    clusters_named_for_unseen,
     first_speaker,
     insight_current,
     insight_shown,
@@ -2190,6 +2191,10 @@ def _clusters(
         .order_by(clusters.c.position, own.c.natural_id.collate("C"))
     )
     found = _rows(conn, statement)
+    if not viewer.sees_review:
+        # An id spelling a name only unseen items carry is that name (database's ruling (a)).
+        unnamed = clusters_named_for_unseen(conn, viewer=viewer)
+        found = [row for row in found if row["natural_id"] not in unnamed]
     if not found:
         return []
     by_id = {row.pop("cluster_id"): row for row in found}
@@ -2227,7 +2232,7 @@ def _clusters(
         row["members"] = []
         row["canonicals"] = []
     hidden = set() if viewer.sees_review else _not_public(conn, by_id.values())
-    if hidden:
+    if not viewer.sees_review:
         for row in by_id.values():
             row["detail"] = _detail_without(row["detail"], hidden)
     for m in rows:
@@ -2276,10 +2281,16 @@ def _detail_item_ids(detail: dict[str, Any]) -> list[str]:
     return ids + [str(k) for k in (detail.get("news_scores") or {})]
 
 
+#: The detail keys a viewer who does not see review is given (database's ruling: the detail is
+#: whatever the builder wrote, over every audience, so a new key is the admin's until listed here).
+_DETAIL_SHOWN = ("news_members", "news_scores", "news_count")
+
+
 def _detail_without(detail: dict[str, Any], hidden: set[str]) -> dict[str, Any]:
-    """``detail`` naming none of ``hidden`` (RFC-138 §3): a news member whose every article is
-    hidden is dropped, its topic being that article's."""
-    out = dict(detail)
+    """``detail`` for a viewer who does not see review: its :data:`_DETAIL_SHOWN` keys, naming
+    none of ``hidden`` (RFC-138 §3). A news member whose every article is hidden is dropped, its
+    topic being that article's; ``news_count`` is the news scored, recounted."""
+    out = {k: v for k, v in detail.items() if k in _DETAIL_SHOWN}
     if isinstance(detail.get("news_members"), list):
         kept = []
         for m in detail["news_members"]:
@@ -2292,6 +2303,8 @@ def _detail_without(detail: dict[str, Any], hidden: set[str]) -> dict[str, Any]:
         out["news_members"] = kept
     if isinstance(detail.get("news_scores"), dict):
         out["news_scores"] = {k: v for k, v in detail["news_scores"].items() if k not in hidden}
+        if "news_count" in out:
+            out["news_count"] = len(out["news_scores"])
     return out
 
 
@@ -3688,11 +3701,16 @@ def cluster_build_meta(conn: Connection, kind: str) -> Optional[dict[str, Any]]:
     }
 
 
-def cluster_history(conn: Connection, kind: str) -> list[dict[str, Any]]:
+def cluster_history(conn: Connection, kind: str, *, viewer: Viewer) -> list[dict[str, Any]]:
     """Every clustering run of ``kind`` (``storyline`` or ``theme``) from ``cluster_events``,
     oldest first, each the history line as written (``ts`` as epoch seconds, ``kind``, its counts
     and ``changes``): Common's ``clustering_history.read``. A backfill row (one per replayed month)
-    at or after the first recorded run is dropped. One statement."""
+    at or after the first recorded run is dropped. One statement.
+
+    A run's changes are by id and name over every storyline the build made, a show in review's
+    too (RFC-138 §3; database's audit, leak 3): for a viewer who does not see review a change
+    stays only when every id it names (``id``, ``into``) is one :func:`clusters_of_kind` serves
+    that viewer, so one it cannot judge (gone, absorbed, older) is dropped."""
     from podcast_scraper.db.importers.corpus_groupings import HISTORY
 
     backfill = HISTORY[0].rsplit("/", 1)[-1]
@@ -3704,7 +3722,22 @@ def cluster_history(conn: Connection, kind: str) -> list[dict[str, Any]]:
     runs = [r for r in rows if r.source != backfill]
     first = runs[0].at if runs else None
     kept = [r for r in rows if r.source != backfill or first is None or r.at < first]
-    return [{"ts": r.at.timestamp(), "kind": kind, **dict(r.changes or {})} for r in kept]
+    out = [{"ts": r.at.timestamp(), "kind": kind, **dict(r.changes or {})} for r in kept]
+    if viewer.sees_review or not out:
+        return out
+    served = {c["natural_id"] for c in clusters_of_kind(conn, kind, viewer=viewer)}
+
+    def seen(change: Any) -> bool:
+        ids = [change.get(k) for k in ("id", "into")] if isinstance(change, dict) else [None]
+        return all(i in served for i in ids if i is not None) and ids[0] is not None
+
+    for line in out:
+        if isinstance(line.get("changes"), dict):
+            line["changes"] = {
+                k: [c for c in v if seen(c)] if isinstance(v, list) else v
+                for k, v in line["changes"].items()
+            }
+    return out
 
 
 #: The ``item_entities`` roles that make a topic one of an item's topics: the KG's ``mentions``,
@@ -3805,10 +3838,15 @@ def item_topic_pills(
     if not found:
         return {}
     themes = _themes_of_canonical().subquery()
+    # One answer for everyone, the public's: no theme whose id spells an unseen name (ruling (a)).
+    unnamed = sorted(clusters_named_for_unseen(conn, viewer=Viewer.PUBLIC))
     cluster_of: dict[int, str] = {}
     for canonical_id, natural_id in conn.execute(
         select(themes.c.canonical_id, themes.c.natural_id)
-        .where(themes.c.canonical_id.in_({row["canonical_id"] for row in found}))
+        .where(
+            themes.c.canonical_id.in_({row["canonical_id"] for row in found}),
+            themes.c.natural_id.not_in(unnamed),
+        )
         .order_by(themes.c.canonical_id, themes.c.position, themes.c.natural_id.collate("C"))
     ).all():
         cluster_of.setdefault(int(canonical_id), str(natural_id))
@@ -3837,9 +3875,11 @@ def item_topic_pills(
 def items_with_cluster_topic(conn: Connection, *, viewer: Viewer) -> set[int]:
     """The served items with a topic in a cluster, by :func:`item_topic_pills`'s rule (the
     library's "clustered episodes only"): an EXISTS over the same theme join, so the filter and the
-    pills agree on every item, whatever the cap. One statement."""
+    pills agree on every item, whatever the cap; the pills' theme ids, the public's. One
+    statement, after :func:`clusters_named_for_unseen`'s."""
     written = entities.alias("written")
     themes = _themes_of_canonical().subquery()
+    unnamed = sorted(clusters_named_for_unseen(conn, viewer=Viewer.PUBLIC))
     statement = (
         select(item_entities.c.item_id)
         .distinct()
@@ -3850,7 +3890,10 @@ def items_with_cluster_topic(conn: Connection, *, viewer: Viewer) -> set[int]:
             written.c.type == "topic",
             _served(content_items, viewer),
             select(themes.c.canonical_id)
-            .where(themes.c.canonical_id == written.c.canonical_id)
+            .where(
+                themes.c.canonical_id == written.c.canonical_id,
+                themes.c.natural_id.not_in(unnamed),
+            )
             .exists(),
         )
     )

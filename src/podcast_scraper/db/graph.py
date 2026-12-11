@@ -52,6 +52,8 @@ are natural ids; an entity's is its canonical row's.
 
 from __future__ import annotations
 
+import re
+import threading
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -240,6 +242,94 @@ def carried_by(conn: Connection, natural_ids: Collection[str], *, viewer: Viewer
         e.c.natural_id.in_(wanted), _carried(e.c.canonical_id, viewer)
     )
     return {str(n) for n in conn.execute(statement).scalars()}
+
+
+_SLUG_RUN = re.compile(r"[^a-z0-9]+")
+_SLUG_SUFFIX = re.compile(r"-\d+$")
+
+
+def _slugs(label: str) -> set[str]:
+    """The slugs the cluster builders make of ``label``: a theme's (``slugify_label``), a
+    storyline's and a super-theme's (Common's plain run-of-non-alphanumerics)."""
+    from podcast_scraper.graph_id_utils import slugify_label
+
+    plain = _SLUG_RUN.sub("-", label.strip().lower()).strip("-")
+    return {s for s in (plain, slugify_label(label)) if s}
+
+
+_UNNAMED: dict[tuple[Any, ...], frozenset[str]] = {}
+_UNNAMED_LOCK = threading.Lock()
+
+
+def clusters_named_for_unseen(conn: Connection, *, viewer: Viewer) -> frozenset[str]:
+    """The published build's clusters whose id spells a name only items ``viewer`` does not see
+    carry: an id is ``<kind>:<slug of its label>`` (``-N`` on a clash), its label is its anchor's
+    or a member's name, and the build is made over every audience (RFC-138 §3; database's ruling
+    (a): such a cluster is not there for that viewer, as a review-only entity answers 404). A
+    name some carried member also has is public. Empty for a viewer who sees review.
+
+    Kept per process by a token of what it reads (the published build, the corpus revision, the
+    items' count and newest ``updated_at``, as the catalog's): one small statement a call, and
+    the reading (0.25 s on a full-size corpus, 2026-12-11) when the token moves."""
+    if viewer.sees_review:
+        return frozenset()
+    published = select(cluster_builds.c.build_id).where(cluster_builds.c.state == "published")
+    revision = select(corpus_revision.c.revision).where(corpus_revision.c.id == 1)
+    token = (
+        viewer,
+        *conn.execute(
+            select(
+                published.scalar_subquery(),
+                revision.scalar_subquery(),
+                func.count(),
+                func.max(content_items.c.updated_at),
+            ).select_from(content_items)
+        ).one(),
+    )
+    with _UNNAMED_LOCK:
+        if token in _UNNAMED:
+            return _UNNAMED[token]
+    found = _named_for_unseen(conn, viewer)
+    with _UNNAMED_LOCK:
+        _UNNAMED.clear()
+        _UNNAMED[token] = found
+    return found
+
+
+def _named_for_unseen(conn: Connection, viewer: Viewer) -> frozenset[str]:
+    """:func:`clusters_named_for_unseen`'s reading: the names, then :func:`carried_by` over the
+    ones an id spells."""
+    c, own = clusters.alias("nc"), cluster_ids.alias("no")
+    m, e, k = cluster_members.alias("nm"), entities.alias("ne"), entities.alias("nk")
+    build = (
+        select(cluster_builds.c.build_id)
+        .where(cluster_builds.c.state == "published")
+        .scalar_subquery()
+    )
+    groups = c.join(own, own.c.cluster_id == c.c.cluster_id)
+
+    def named(source: Any, entity: Any) -> Any:
+        return (
+            select(own.c.natural_id, e.c.label, k.c.label, k.c.natural_id)
+            .select_from(
+                source.join(e, e.c.entity_id == entity).join(k, k.c.entity_id == e.c.canonical_id)
+            )
+            .where(c.c.build_id == build)
+        )
+
+    with_members = groups.join(
+        m, and_(m.c.build_id == c.c.build_id, m.c.cluster_id == c.c.cluster_id)
+    )
+    spelled: dict[str, set[str]] = {}
+    for gid, label, canonical_label, canonical in conn.execute(
+        union_all(named(with_members, m.c.entity_id), named(groups, c.c.anchor_entity_id))
+    ):
+        slug = _SLUG_SUFFIX.sub("", str(gid).split(":", 1)[-1])
+        names = {str(n) for n in (label, canonical_label) if n}
+        if any(slug in _slugs(n) or str(gid).split(":", 1)[-1] in _slugs(n) for n in names):
+            spelled.setdefault(str(gid), set()).add(str(canonical))
+    seen = carried_by(conn, {n for ns in spelled.values() for n in ns}, viewer=viewer)
+    return frozenset(gid for gid, by in spelled.items() if not by & seen)
 
 
 def not_superseded(row: Any) -> ColumnElement[bool]:
@@ -1359,7 +1449,10 @@ def slice_group(
         or rows[0].group is None
         or (
             not viewer.sees_review
-            and group_id not in _groups_reaching(conn, build, viewer=viewer)[0]
+            and (
+                group_id not in _groups_reaching(conn, build, viewer=viewer)[0]
+                or group_id in clusters_named_for_unseen(conn, viewer=viewer)
+            )
         )
     ):
         s.unknown_seeds = [group_id]
@@ -1520,11 +1613,17 @@ def groups_summary(conn: Connection, kind: str, *, viewer: Viewer) -> dict[str, 
             weights.append({"a": a, "b": b, "weight": int(row.n)})
     if groups and not viewer.sees_review:
         kept, parent_of = _groups_reaching(conn, build, viewer=viewer)
-        child_count = Counter(p for g in kept if (p := parent_of.get(g)))
+        # An id spelling a name only unseen items carry is that name (database's ruling (a)).
+        kept -= clusters_named_for_unseen(conn, viewer=viewer)
+        child_count = Counter(p for g in kept if (p := parent_of.get(g)) in kept)
         groups = [g for g in groups if g["id"] in kept]
         for g in groups:
             g["child_count"] = child_count[g["id"]]
+            if g["parent_id"] not in kept:
+                g["parent_id"] = None
         weights = [w for w in weights if w["a"] in kept and w["b"] in kept]
+        if groups:
+            _unname_unseen(conn, build, {g["id"]: g for g in groups}, viewer)
     return {
         "format": FORMAT,
         "corpus_revision": revision,
@@ -1992,6 +2091,13 @@ def _groups(conn: Connection, s: _Slice) -> tuple[dict[Ref, list[str]], dict[str
                 "parent_id": row.parent,
             }
     if catalogue and not s.viewer.sees_review:
+        # A group whose id spells an unseen name is not there; a child of one keeps its place.
+        unnamed = clusters_named_for_unseen(conn, viewer=s.viewer)
+        catalogue = {gid: g for gid, g in catalogue.items() if gid not in unnamed}
+        for g in catalogue.values():
+            if g["parent_id"] in unnamed:
+                g["parent_id"] = None
+        of = {ref: ids - unnamed for ref, ids in of.items()}
         _unname_unseen(conn, build, catalogue, s.viewer)
     return {ref: sorted(ids) for ref, ids in of.items()}, catalogue
 

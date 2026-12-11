@@ -1286,3 +1286,34 @@ def test_a_group_s_label_names_the_public_no_topic_only_a_show_in_review_carries
     shown = {g["id"]: g["label"] for g in public["groups"]}
     assert "thc:s" in shown and shown["thc:s"] != other
     assert other not in repr(public)
+
+
+@pytest.mark.filterwarnings("error::sqlalchemy.exc.SAWarning")  # a cartesian EXISTS
+def test_a_group_whose_id_spells_a_review_only_topic_is_not_in_the_public_s_slices(
+    conn: Connection,
+) -> None:
+    """Database's ruling (a): thc:s renamed thc:topic-other, the slug of topic:other's name
+    (review-only), keeps its public member topic:ai-2, yet its id names topic:other. For the
+    public it is in no node's groups, not in the catalogue, and slice.group answers it as an
+    unknown id; its super-theme loses it as a child, not its own place. The admin keeps it."""
+    c = Corpus(conn)
+    _review_only_topic(c)
+    conn.execute(
+        cluster_ids.update()
+        .where(cluster_ids.c.natural_id == "thc:s")
+        .values(natural_id="thc:topic-other")
+    )
+    public = graph.slice_items(conn, ["episode:1"], viewer=Viewer.PUBLIC)
+    assert "topic-other" not in repr(public)
+    by_id = graph.slice_group(conn, "thc:topic-other", viewer=Viewer.PUBLIC)
+    none = graph.slice_group(conn, "thc:none", viewer=Viewer.PUBLIC)
+    assert by_id["unknown_seeds"] == ["thc:topic-other"]
+    assert by_id["nodes"] == none["nodes"] == []
+    assert graph.clusters_named_for_unseen(conn, viewer=Viewer.PUBLIC) == {"thc:topic-other"}
+    summary = graph.groups_summary(conn, "storyline", viewer=Viewer.PUBLIC)
+    assert "topic-other" not in repr(summary)
+    admin_summary = graph.groups_summary(conn, "storyline", viewer=Viewer.ADMIN)
+    assert "thc:topic-other" in {g["id"] for g in admin_summary["groups"]}
+    admin = graph.slice_items(conn, ["episode:1"], viewer=Viewer.ADMIN)
+    assert "thc:topic-other" in {g["id"] for g in admin["groups"]}
+    assert graph.clusters_named_for_unseen(conn, viewer=Viewer.ADMIN) == frozenset()

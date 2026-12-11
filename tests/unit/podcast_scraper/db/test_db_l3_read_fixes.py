@@ -379,3 +379,103 @@ def test_a_storyline_only_a_show_in_review_carries_is_not_the_public_s(
     assert _read(conn, "storyline", Viewer.PUBLIC) == []
     assert len(_read(conn, "storyline", Viewer.ADMIN)) == 1
     conn.rollback()
+
+
+def test_a_cluster_whose_id_spells_a_review_show_s_topic_is_not_the_public_s(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Database's ruling (a): a cluster's id is a slug of its label, one member's name, so a
+    theme that kept its public members still named topic:secret by its id. For the public, a
+    cluster whose id slug is an unseen member's or anchor's name is not there, by kind or by
+    topic; the admin keeps it. A same-named cluster with only public members stays."""
+    _review_show(conn)
+    theme = _theme(
+        "tc:secret-review-topic", "ai and ml", "topic:ai", "topic:ai", "topic:ml", "topic:secret"
+    )
+    _publish(
+        conn,
+        theme,
+        KEEP,
+        graph_compound_parent_id="thc:secret-review-topic-2",
+        members=_members("topic:ai", "topic:ml", "topic:secret"),
+    )
+    public = [c["natural_id"] for c in _read(conn, "theme", Viewer.PUBLIC)]
+    assert public == ["tc:keep"]
+    assert _read(conn, "storyline", Viewer.PUBLIC) == []
+    by_topic = intents.clusters_of_topics(conn, "theme", ["topic:ai"], viewer=Viewer.PUBLIC)
+    assert [c["natural_id"] for c in by_topic] == ["tc:keep"]
+    admin = {c["natural_id"] for c in _read(conn, "theme", Viewer.ADMIN)}
+    assert admin == {"tc:keep", "tc:secret-review-topic"}
+    assert [c["natural_id"] for c in _read(conn, "storyline", Viewer.ADMIN)] == [
+        "thc:secret-review-topic-2"
+    ]
+    conn.rollback()
+
+
+def test_a_cluster_s_detail_gives_the_public_only_the_keys_it_may_see(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Database's ruling: the detail is whatever the builder wrote beyond the importer's columns,
+    over every audience, so a viewer who does not see review gets an allow-list of it, the news
+    filtered and recounted; a key nobody listed (a new builder field) is the admin's alone."""
+    _review_show(conn)
+    theme = {**KEEP, "unlisted": ["topic:secret"]}
+    _publish(
+        conn,
+        theme,
+        news_scores={"item:n1": 1.0, "item:rn": 2.0},
+        news_count=2,
+        voices={"item:rn": "a review voice"},
+    )
+    [public] = _read(conn, "storyline", Viewer.PUBLIC)
+    assert public["detail"] == {"news_scores": {"item:n1": 1.0}, "news_count": 1}
+    [public_theme] = _read(conn, "theme", Viewer.PUBLIC)
+    assert "unlisted" not in public_theme["detail"]
+    [admin] = _read(conn, "storyline", Viewer.ADMIN)
+    assert admin["detail"]["voices"] == {"item:rn": "a review voice"}
+    assert admin["detail"]["news_count"] == 2
+    [admin_theme] = _read(conn, "theme", Viewer.ADMIN)
+    assert admin_theme["detail"]["unlisted"] == ["topic:secret"]
+    conn.rollback()
+
+
+def test_the_clustering_history_names_to_the_public_only_the_storylines_it_is_served(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Leak 3 (database's audit): /corpus/clustering/health served the last run's changes, by id
+    and name, over every storyline. For a viewer who does not see review a change stays only when
+    every id it names is a storyline that viewer is served; the admin reads every one."""
+    from sqlalchemy import insert
+
+    from podcast_scraper.db.schema import cluster_events
+
+    _review_show(conn)
+    _publish(conn, KEEP)
+    changes = {
+        "created": [
+            {"id": "thc:machines", "name": "machines"},
+            {"id": "thc:secret-review-topic", "name": "SECRET REVIEW TOPIC"},
+        ],
+        "absorbed": [
+            {"id": "thc:old", "name": "old", "into": "thc:machines", "into_name": "machines"}
+        ],
+        "gone": [{"id": "thc:gone", "name": "gone"}],
+    }
+    conn.execute(
+        insert(cluster_events).values(
+            kind="storyline",
+            at=T0,
+            source="clustering_history.jsonl",
+            changes={"storylines": 2, "changes": changes},
+        )
+    )
+    [public] = intents.cluster_history(conn, "storyline", viewer=Viewer.PUBLIC)
+    assert public["changes"] == {
+        "created": [{"id": "thc:machines", "name": "machines"}],
+        "absorbed": [],
+        "gone": [],
+    }
+    assert public["storylines"] == 2
+    [admin] = intents.cluster_history(conn, "storyline", viewer=Viewer.ADMIN)
+    assert admin["changes"] == changes
+    conn.rollback()
