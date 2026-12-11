@@ -508,6 +508,7 @@ def corpus_feeds(
             feed_id=str(f["feed_id"]),
             source_id=_podcast_node_id(str(f["feed_id"])),
             display_title=f["display_title"],
+            title_original=f.get("title_original"),
             episode_count=int(f["episode_count"]),
             language=f.get("language"),
             image_url=f.get("image_url"),

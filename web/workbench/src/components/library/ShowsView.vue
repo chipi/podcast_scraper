@@ -11,6 +11,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useShellStore } from '../../stores/shell'
 import { fetchCorpusFeeds, type CorpusFeedItem } from '../../api/corpusLibraryApi'
 import LanguageBadge from '../shared/LanguageBadge.vue'
+import OriginalText from '../shared/OriginalText.vue'
 import PodcastCover from '../shared/PodcastCover.vue'
 import { spansLanguages } from '../../utils/language'
 
@@ -111,6 +112,7 @@ defineExpose({ reload: load })
             >
               {{ showLabel(f) }}
             </p>
+            <OriginalText :show="f.title_original" />
             <p class="flex items-center gap-1.5 text-[11px] font-medium text-muted">
               <span>{{ f.episode_count }} {{ f.episode_count === 1 ? 'episode' : 'episodes' }}</span>
               <LanguageBadge v-if="showLanguage" :lang="f.language" />

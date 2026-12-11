@@ -156,6 +156,19 @@ describe('ShowRailPanel — header + episodes', () => {
     expect(w.find('a[href="http://x/rss.xml"]').exists()).toBe(true)
   })
 
+  it("shows a translated show's original name under the header, and none for an English one (#2776)", async () => {
+    stubApi(null, SIGNALS, [{ ...(FEED as object), title_original: 'Alfa Programa' }])
+    const w = mount(ShowRailPanel)
+    await flushPromises()
+    const header = w.find('[data-testid="show-rail-header-original"]')
+    expect(header.text()).toContain('Original show name: Alfa Programa')
+
+    stubApi()
+    const english = mount(ShowRailPanel)
+    await flushPromises()
+    expect(english.find('[data-testid="show-rail-header-original"] [data-testid="original-text"]').exists()).toBe(false)
+  })
+
   it('lists the show episodes with the KG badge, and no GI badge of its own', async () => {
     stubApi()
     const w = mount(ShowRailPanel)

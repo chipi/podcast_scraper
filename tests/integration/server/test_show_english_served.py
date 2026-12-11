@@ -189,3 +189,21 @@ def test_the_list_and_digest_rows_carry_the_shows_originals(
         assert got == ("Trail Sessions", _TITLE, _show()["description_en"], _DESCRIPTION)
     else:
         assert got == (_TITLE, None, _DESCRIPTION, None)
+
+
+@pytest.mark.parametrize("show", [True, False], ids=["translated", "untranslated"])
+def test_the_feeds_route_serves_the_shows_original_name(tmp_path: Path, show: bool) -> None:
+    """#2776 step 7's rest: Studio's shows lists and the Show rail header read /api/corpus/feeds,
+    whose response model dropped the ``title_original`` aggregate_feeds carries."""
+    from fastapi.testclient import TestClient
+
+    from podcast_scraper.server.app import create_app
+
+    _corpus(tmp_path, show=show)
+    body = (
+        TestClient(create_app(tmp_path, static_dir=False))
+        .get("/api/corpus/feeds", params={"path": str(tmp_path)})
+        .json()
+    )
+    [feed] = body["feeds"]
+    assert feed["title_original"] == (_TITLE if show else None)

@@ -290,6 +290,9 @@ watch(
               </svg>
             </button>
           </div>
+          <div data-testid="show-rail-header-original">
+            <OriginalText :show="feed?.title_original" />
+          </div>
           <p class="mt-0.5 text-xs text-muted">
             <LanguageBadge
               v-if="corpusSpansLanguages"

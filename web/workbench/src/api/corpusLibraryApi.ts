@@ -23,6 +23,8 @@ export type CorpusFeedItem = {
   /** KG's id for the show: ``podcast:`` + the slug of ``feed_id`` (GI 4.0 R3b); omitted by older servers. */
   source_id?: string | null
   display_title: string | null
+  /** The show's name as published when ``display_title`` is its English (#2776); omitted for an English show. */
+  title_original?: string | null
   episode_count: number
   image_url?: string | null
   /** Verified corpus-relative path when feed art was downloaded (Phase 4). */

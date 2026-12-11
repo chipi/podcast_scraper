@@ -4322,6 +4322,13 @@ class CorpusFeedItem(BaseModel):
         default=None,
         description="Feed title from metadata when present.",
     )
+    title_original: str | None = Field(
+        default=None,
+        description=(
+            "The show's name as published when ``display_title`` is its English translation "
+            "(#2776); null for an English show."
+        ),
+    )
     episode_count: int = Field(ge=0, description="Episodes under this feed id in the catalog scan.")
     language: str | None = Field(
         default=None,

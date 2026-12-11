@@ -274,9 +274,12 @@ way it is served.
    labelled "Original …" line under the English (`components/shared/OriginalText.vue`) in episode
    details (title, show name, description, show description), Library and Digest rows (title,
    show name) and the Show rail's episode rows (title); nothing for an English item. Search hits
-   already show the original (step 3). Not covered: the Show rail's header and the shows lists
-   (`CorpusFeedItem` reads no original yet), and the graph's episode nodes; checked by unit tests
-   only, not in a browser on a translated corpus.
+   already show the original (step 3). **The rest (2026-12-11)**: `/api/corpus/feeds` serves
+   `title_original` (its response model had dropped what `aggregate_feeds` carries), and the Show
+   rail's header and the Shows grid's cards draw the original show name under the English. The
+   graph's episode nodes keep the English label on the canvas; selecting one opens the episode
+   details (`GraphCanvas.vue` `subject.focusEpisode`), where the original title shows. Checked by
+   unit tests only, not in a browser on a translated corpus.
 
 ## Not covered
 
