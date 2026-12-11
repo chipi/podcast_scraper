@@ -1,6 +1,6 @@
 # Licence and terms text: findings (batch 3 item 8)
 
-Status: fixes F1-F6 and F8 built (public 08a2a6b00, Player 23de6c3c); acceptance on rehearsal in section 9, prod after the deploy.
+Status: fixes F1-F6 and F8 built (public 08a2a6b00, Player 23de6c3c); "Published by" (option c) built in public; acceptance on rehearsal in section 9, prod after the deploy.
 Author: ingestion, 2026-12-10. Prod data: read-only queries run by the prod session as `corpus_ro`
 inside `BEGIN READ ONLY`, 2026-12-10. Feeds: one fetch of each feed's XML on 2026-12-10, from the
 feed list in prod's `feeds.spec.yaml` (80 podcast feeds; the 21 news feeds have no licence record).
@@ -246,7 +246,17 @@ made at read time (rung 1 of the corpus-fix ladder), with no data migration and 
   answer, and the fixes above only make it read as such.
 - **The holder** for the 12 shows whose feed gives only a year or "All rights reserved". The
   `itunes:author` or `itunes:owner` could be offered as the publisher, but that is our inference,
-  not the publisher's declaration. That is for the operator to decide.
+  not the publisher's declaration.
+  - **Decided by the operator, 2026-12-11 (option c):** the line keeps the feed's text and adds
+    the feed's `itunes:author` labelled as publisher, never as the holder: "Copyright: All rights
+    reserved · Published by Andreessen Horowitz". Shows with a named holder do not change.
+  - **Code:** `licence.summary_label(record, publisher=...)` with `publisher_name(feed_authors)`.
+    "Names no holder" is one rule, `licence.names_no_holder`, shared with the table's "unclear"
+    verdict. The verdict stays "unclear", since the name is our reading, not the feed's.
+  - **A host, not a publisher, on 2 of 14:** EconTalk's `itunes:author` is "Russ Roberts" (owner:
+    Library of Economics and Liberty). Latin America in Focus's is "AS/COA Online, Carin Zissis,
+    Council of the Americas, Americas Society", which makes a 116-character line; the name is
+    not cut.
 - **What "All rights reserved" covers** (audio, transcript, artwork): the feeds do not say.
 
 ## 9. Acceptance on rehearsal (2026-12-11)
@@ -272,8 +282,10 @@ command run after the deploy.
     - Turkey Book Talk declares "Copyright 2015 . All rights reserved.".
     - Philosophy For Our Times: its current line names the holder, but 9 older episodes keep the
       record fetched with them, which reads "© All rights reserved".
-    - The feeds cannot say more (section 8). Whether to offer `itunes:author` as the holder is
-      still the operator's question.
+    - The feeds cannot say more (section 8).
+    - **All 14 gain "Published by"** (the operator's option c, re-run 2026-12-11; the "Publisher
+      shown" column): 13 on the show page and every episode sheet; Philosophy For Our Times on
+      the 9 older episode sheets only, since its current line names its holder.
   - **Nothing declared (11):**
     - 5 empty `<copyright>`;
     - 4 bare platform identifiers ("087667", "467016", "767045", How I Write's UUID);
@@ -296,88 +308,88 @@ command run after the deploy.
     scope heading of F8 (Player 23de6c3c, its unit tests); it was not rendered here.
   - **Old episodes outside rehearsal,** and any feed's change since 2026-12-10.
 
-| # | Show | Feed declares | Stored (`sources.licence`) | Feed = stored / source = episode rows | Shown: show page | Episode sheet, when not the show's line | Episodes on their own record | Verdict |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Africa Tech Summit Podcast | rss_copyright: 'Africa Tech Summit'; podcast_license: 'Africa Tech Summit' | rss_copyright: 'Africa Tech Summit'; podcast_license: 'Africa Tech Summit' | yes / yes | Copyright: Africa Tech Summit | same | 0 of 12 | right (copyright) |
-| 2 | AI 4 UX with John Whalen, PhD | rss_copyright: 'Copyright 2024 All rights reserved.' | rss_copyright: 'Copyright 2024 All rights reserved.' | yes / yes | Copyright 2024 All rights reserved. | same | 0 of 29 | unclear (no holder) |
-| 3 | AI and Design | rss_copyright: '2026 Dan Saffer and Nik Martelaro' | rss_copyright: '2026 Dan Saffer and Nik Martelaro' | yes / yes | Copyright: 2026 Dan Saffer and Nik Martelaro | same | 0 of 15 | right (copyright) |
-| 4 | Analyse Podcast | rss_copyright: 'Bernard Leong' | rss_copyright: 'Bernard Leong' | yes / yes | Copyright: Bernard Leong | same | 0 of 16 | right (copyright) |
-| 5 | Azeem Azhar's Exponential View | rss_copyright: 'Copyright 2024 EPIIPLUS1 Ltd' | rss_copyright: 'Copyright 2024 EPIIPLUS1 Ltd' | yes / yes | Copyright 2024 EPIIPLUS1 Ltd | same | 0 of 13 | right (copyright) |
-| 6 | BizNews Radio | rss_copyright: 'BizNews' | rss_copyright: 'BizNews' | yes / yes | Copyright: BizNews | same | 0 of 181 | right (copyright) |
-| 7 | Biz Talk | rss_copyright: 'Copyright @ China Plus' | rss_copyright: 'Copyright @ China Plus' | yes / yes | Copyright @ China Plus | same | 0 of 32 | right (copyright) |
-| 8 | BRAVE Southeast Asia: Singapore, Indonesia, Vietnam, Philippines, Thailand & Malaysia Startups, Founders & Venture Capital VC (English) | rss_copyright: '2023 All Rights Reserved' | rss_copyright: '2023 All Rights Reserved' | yes / yes | Copyright: 2023 All Rights Reserved | same | 0 of 33 | unclear (no holder) |
-| 9 | Capitalisn't | rss_copyright: '087667' | rss_copyright: '087667' | yes / yes | No licence declared | same | 0 of 47 | nothing declared |
-| 10 | ChinaTalk | rss_copyright: 'Jordan Schneider' | rss_copyright: 'Jordan Schneider' | yes / yes | Copyright: Jordan Schneider | same | 0 of 69 | right (copyright) |
-| 11 | Colombia Calling - The English Voice in Colombia | rss_copyright: 'EscapeArtist' | rss_copyright: 'EscapeArtist' | yes / yes | Copyright: EscapeArtist | same | 0 of 20 | right (copyright) |
-| 12 | Complex Systems with Patrick McKenzie (patio11) | rss_copyright: '© Kalzumeus Software, LLC' | rss_copyright: '© Kalzumeus Software, LLC' | yes / yes | Copyright: © Kalzumeus Software, LLC | same | 0 of 49 | right (copyright) |
-| 13 | Conversations with Tyler | rss_copyright: '' | rss_copyright: '' | yes / yes | No licence declared | same | 0 of 49 | nothing declared |
-| 14 | Curious Cases | rss_copyright: '(C) BBC 2026' | rss_copyright: '(C) BBC 2026' | yes / yes | Copyright: (C) BBC 2026 | same | 0 of 37 | right (copyright) |
-| 15 | Disrupting Japan | rss_copyright: 'Tim Romero'; podcast_license: 'Tim Romero' | rss_copyright: 'Tim Romero'; podcast_license: 'Tim Romero' | yes / yes | Copyright: Tim Romero | same | 0 of 13 | right (copyright) |
-| 16 | Dwarkesh Podcast | rss_copyright: 'Dwarkesh Patel' | rss_copyright: 'Dwarkesh Patel' | yes / yes | Copyright: Dwarkesh Patel | same | 0 of 50 | right (copyright) |
-| 17 | Eco-Business Podcast | rss_copyright: 'All rights reserved' | rss_copyright: 'All rights reserved' | yes / yes | Copyright: All rights reserved | same | 0 of 10 | unclear (no holder) |
-| 18 | EconTalk | rss_copyright: 'Copyright 2006-2026' | rss_copyright: 'Copyright 2006-2026' | yes / yes | Copyright 2006-2026 | same | 0 of 52 | unclear (no holder) |
-| 19 | Empire: World History | rss_copyright: '' | rss_copyright: '' | yes / yes | No licence declared | same | 0 of 67 | nothing declared |
-| 20 | Explaining Brazil | rss_copyright: '© 2026 The Brazilian Report' | rss_copyright: '© 2026 The Brazilian Report' | yes / yes | Copyright: © 2026 The Brazilian Report | same | 0 of 49 | right (copyright) |
-| 21 | Explain It to Me | rss_copyright: '© 2019 Vox Media, Inc. All Rights Reserved' | rss_copyright: '© 2019 Vox Media, Inc. All Rights Reserved' | yes / yes | Copyright: © 2019 Vox Media, Inc. All Rights Reserved | same | 0 of 16 | right (copyright) |
-| 22 | Freakonomics Radio | rss_copyright: '2024 Dubner Productions and Stitcher' | rss_copyright: '2024 Dubner Productions and Stitcher' | yes / yes | Copyright: 2024 Dubner Productions and Stitcher | same | 0 of 21 | right (copyright) |
-| 23 | FUTURES Podcast | rss_copyright: 'Luke Robert Mason, 2021' | rss_copyright: 'Luke Robert Mason, 2021' | yes / yes | Copyright: Luke Robert Mason, 2021 | same | 0 of 30 | right (copyright) |
-| 24 | Google DeepMind: The Podcast | rss_copyright: 'Google DeepMind Technologies Limited 2022' | rss_copyright: 'Google DeepMind Technologies Limited 2022' | yes / yes | Copyright: Google DeepMind Technologies Limited 2022 | same | 0 of 32 | right (copyright) |
-| 25 | Ground Truths | rss_copyright: 'Eric Topol' | rss_copyright: 'Eric Topol' | yes / yes | Copyright: Eric Topol | same | 0 of 46 | right (copyright) |
-| 26 | Hard Fork | rss_copyright: '© 2022 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for personal use in a news reader or as part of a non-commercial blog, subject to your agreement to our Terms of Service.' | rss_copyright: '© 2022 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for personal use in a news reader or as part of a non-commercial blog, subject to your agreement to our Terms of Service.' | yes / yes | Copyright: © 2022 THE NEW YORK TIMES COMPANY — terms in the feed | same | 0 of 82 | right (copyright) |
-| 27 | How I Write | rss_copyright: 'ab8b0190-9b0d-11f1-82a1-a16b4966728c' | rss_copyright: 'ab8b0190-9b0d-11f1-82a1-a16b4966728c' | yes / yes | No licence declared | same | 0 of 17 | nothing declared |
-| 28 | How to Touch Grass | rss_copyright: 'Copyright © 2023 by The Atlantic Monthly Group. All Rights Reserved. 313699' | rss_copyright: 'Copyright © 2023 by The Atlantic Monthly Group. All Rights Reserved. 313699' | yes / yes | Copyright © 2023 by The Atlantic Monthly Group. All Rights Reserved. | same | 0 of 10 | right (copyright) |
-| 29 | Huberman Lab | rss_copyright: 'Copyright © 2021-2026 Scicomm Media LLC' | rss_copyright: 'Copyright © 2021-2026 Scicomm Media LLC' | yes / yes | Copyright © 2021-2026 Scicomm Media LLC | 'Copyright © 2021-2026 Scicomm Media LLC' ×5; 'Copyright © 2021-2025 Scicomm Media LLC' ×17 | 0 of 22 | right (copyright) |
-| 30 | Ideas of India | rss_copyright: '' | rss_copyright: '' | yes / yes | No licence declared | same | 0 of 46 | nothing declared |
-| 31 | In Moscow's Shadows | rss_copyright: "© 2026 In Moscow's Shadows" | rss_copyright: "© 2026 In Moscow's Shadows" | yes / yes | Copyright: © 2026 In Moscow's Shadows | same | 0 of 49 | right (copyright) |
-| 32 | In Our Time | rss_copyright: '(C) BBC 2026' | rss_copyright: '(C) BBC 2026' | yes / yes | Copyright: (C) BBC 2026 | same | 0 of 60 | right (copyright) |
-| 33 | Interpreting India | rss_copyright: '2024 Carnegie India' | rss_copyright: '2024 Carnegie India' | yes / yes | Copyright: 2024 Carnegie India | same | 0 of 13 | right (copyright) |
-| 34 | Invest Like the Best with Patrick O'Shaughnessy | rss_copyright: '' | rss_copyright: '' | yes / yes | No licence declared | same | 0 of 76 | nothing declared |
-| 35 | Korea Deconstructed | rss_copyright: 'Korea Deconstructed 2021' | rss_copyright: 'Korea Deconstructed 2021' | yes / yes | Copyright: Korea Deconstructed 2021 | same | 0 of 14 | right (copyright) |
-| 36 | Latent Space: The AI Engineer Podcast | rss_copyright: '© 2026 Latent.Space' | rss_copyright: '© 2026 Latent.Space' | yes / yes | Copyright: © 2026 Latent.Space | 'Copyright: © 2026 Latent.Space' ×21; 'Copyright: Latent.Space' ×59 | 0 of 80 | right (copyright) |
-| 37 | Latin America in Focus | rss_copyright: 'All rights reserved' | rss_copyright: 'All rights reserved' | yes / yes | Copyright: All rights reserved | same | 0 of 45 | unclear (no holder) |
-| 38 | Lenny's Podcast: Product / Career / Growth | rss_copyright: 'Lenny Rachitsky' | rss_copyright: 'Lenny Rachitsky' | yes / yes | Copyright: Lenny Rachitsky | same | 0 of 67 | right (copyright) |
-| 39 | Machine Learning Street Talk (MLST) | rss_copyright: 'Machine Learning Street Talk (MLST)' | rss_copyright: 'Machine Learning Street Talk (MLST)' | yes / yes | Copyright: Machine Learning Street Talk (MLST) | same | 0 of 53 | right (copyright) |
-| 40 | Macro Musings with David Beckworth | rss_copyright: '' | rss_copyright: '' | yes / yes | No licence declared | same | 0 of 51 | nothing declared |
-| 41 | Made In Africa Podcasts | rss_copyright: 'ncbethebest1tv2024'; podcast_license: 'ncbethebest1tv2024' | rss_copyright: 'ncbethebest1tv2024'; podcast_license: 'ncbethebest1tv2024' | yes / yes | No licence declared | same | 0 of 15 | nothing declared |
-| 42 | NN/G UX Podcast | rss_copyright: '467016' | rss_copyright: '467016' | yes / yes | No licence declared | same | 0 of 12 | nothing declared |
-| 43 | No Priors: Artificial Intelligence / Technology / Startups | rss_copyright: '© Copyright 2023 Conviction. All Rights Reserved.' | rss_copyright: '© Copyright 2023 Conviction. All Rights Reserved.' | yes / yes | © Copyright 2023 Conviction. All Rights Reserved. | same | 0 of 80 | right (copyright) |
-| 44 | NVIDIA AI Podcast | rss_copyright: 'All rights reserved e203f610-4315-11f0-9656-27588e6ca9e9' | rss_copyright: 'All rights reserved e203f610-4315-11f0-9656-27588e6ca9e9' | yes / yes | Copyright: All rights reserved | same | 0 of 65 | unclear (no holder) |
-| 45 | Odd Lots | rss_copyright: '2026 iHeartMedia, Inc. © Any use of this intellectual property for text and data mining or computational analysis including as training material for artificial intelligence systems is strictly prohibited without express written consent from iHeartMedia' | rss_copyright: '2026 iHeartMedia, Inc. © Any use of this intellectual property for text and data mining or computational analysis including as training material for artificial intelligence systems is strictly prohibited without express written consent from iHeartMedia' | yes / yes | Copyright: 2026 iHeartMedia, Inc. — terms in the feed | same | 0 of 89 | right (copyright) |
-| 46 | Ottoman History Podcast | rss_copyright: 'All Rights Reserved' | rss_copyright: 'All Rights Reserved' | yes / yes | Copyright: All Rights Reserved | same | 0 of 15 | unclear (no holder) |
-| 47 | Past Present Future | rss_copyright: '767045' | rss_copyright: '767045' | yes / yes | No licence declared | same | 0 of 64 | nothing declared |
-| 48 | People I (Mostly) Admire | rss_copyright: '2024 All Rights Reserved' | rss_copyright: '2024 All Rights Reserved' | yes / yes | Copyright: 2024 All Rights Reserved | same | 0 of 16 | unclear (no holder) |
-| 49 | Philosophy For Our Times | rss_copyright: '2026 Institute of Art and Ideas' | rss_copyright: '2026 Institute of Art and Ideas' | yes / yes | Copyright: 2026 Institute of Art and Ideas | 'Copyright: 2026 Institute of Art and Ideas' ×36; 'Copyright: © All rights reserved' ×9 | 0 of 45 | unclear (no holder) |
-| 50 | Planet Money | rss_copyright: 'Copyright 2015-2026 NPR - For Personal Use Only' | rss_copyright: 'Copyright 2015-2026 NPR - For Personal Use Only' | yes / yes | Copyright 2015-2026 NPR - For Personal Use Only | same | 0 of 97 | right (copyright) |
-| 51 | Round Table China | - | rss_copyright: 'Copyright @ China Plus' | not fetched / yes | Copyright @ China Plus | same | 0 of 97 | right (copyright) |
-| 52 | Sinica Podcast | (none) | (none) | yes / yes | No licence declared | same | 0 of 49 | nothing declared |
-| 53 | StarTalk with Neil deGrasse Tyson | rss_copyright: '2026 Neil deGrasse Tyson' | rss_copyright: '2026 Neil deGrasse Tyson' | yes / yes | Copyright: 2026 Neil deGrasse Tyson | same | 0 of 24 | right (copyright) |
-| 54 | Talk Eastern Europe | rss_copyright: 'Talk Eastern Europe' | rss_copyright: 'Talk Eastern Europe' | yes / yes | Copyright: Talk Eastern Europe | same | 0 of 33 | right (copyright) |
-| 55 | The a16z Show | rss_copyright: 'All rights reserved' | rss_copyright: 'All rights reserved' | yes / yes | Copyright: All rights reserved | same | 0 of 163 | unclear (no holder) |
-| 56 | The Business of Africa | rss_copyright: 'Moneyweb Radio' | rss_copyright: 'Moneyweb Radio' | yes / yes | Copyright: Moneyweb Radio | same | 0 of 15 | right (copyright) |
-| 57 | The China-Global South Podcast | rss_copyright: '2023' | rss_copyright: '2023' | yes / yes | Copyright: 2023 | same | 0 of 22 | unclear (no holder) |
-| 58 | The Curiosity Shop with Brené Brown and Adam Grant | rss_copyright: '© 2024' | rss_copyright: '© 2024' | yes / yes | Copyright: © 2024 | same | 0 of 10 | unclear (no holder) |
-| 59 | The Daily | rss_copyright: '© 2020-2021 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for personal use in a news reader or as part of a non-commercial blog, subject to your agreement to our Terms of Service.' | rss_copyright: '© 2020-2021 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for personal use in a news reader or as part of a non-commercial blog, subject to your agreement to our Terms of Service.' | yes / yes | Copyright: © 2020-2021 THE NEW YORK TIMES COMPANY — terms in the feed | same | 0 of 159 | right (copyright) |
-| 60 | The Every Podcast | rss_copyright: 'Every Inc.' | rss_copyright: 'Every Inc.' | yes / yes | Copyright: Every Inc. | same | 0 of 15 | right (copyright) |
-| 61 | The Flip | rss_copyright: 'The Flip Media' | rss_copyright: 'The Flip Media' | yes / yes | Copyright: The Flip Media | same | 0 of 43 | right (copyright) |
-| 62 | The Gray Area with Sean Illing | rss_copyright: '© 2019 Vox Media, Inc. All Rights Reserved' | rss_copyright: '© 2019 Vox Media, Inc. All Rights Reserved' | yes / yes | Copyright: © 2019 Vox Media, Inc. All Rights Reserved | same | 0 of 24 | right (copyright) |
-| 63 | The Journal. | rss_copyright: 'Copyright © Dow Jones & Company, Inc. All rights reserved.' | rss_copyright: 'Copyright © Dow Jones & Company, Inc. All rights reserved.' | yes / yes | Copyright © Dow Jones & Company, Inc. All rights reserved. | same | 0 of 141 | right (copyright) |
-| 64 | The Knowledge Project | rss_copyright: 'Farnam Street Media Inc.' | rss_copyright: 'Farnam Street Media Inc.' | yes / yes | Copyright: Farnam Street Media Inc. | same | 0 of 16 | right (copyright) |
-| 65 | The Living Philosophy | rss_copyright: 'The Living Philosophy' | rss_copyright: 'The Living Philosophy' | yes / yes | Copyright: The Living Philosophy | same | 0 of 13 | right (copyright) |
-| 66 | The Long Run with Luke Timmerman | rss_copyright: 'All rights reserved' | rss_copyright: 'All rights reserved' | yes / yes | Copyright: All rights reserved | same | 0 of 46 | unclear (no holder) |
-| 67 | The Naked Pravda | rss_copyright: 'Medusa Project, SIA' | rss_copyright: 'Medusa Project, SIA' | yes / yes | Copyright: Medusa Project, SIA | same | 0 of 14 | right (copyright) |
-| 68 | The Open Africa Podcast | rss_copyright: 'Open Africa Podcast' | rss_copyright: 'Open Africa Podcast' | yes / yes | Copyright: Open Africa Podcast | same | 0 of 14 | right (copyright) |
-| 69 | The Peter Attia Drive | rss_copyright: 'Copyright © Peter Attia, MD' | rss_copyright: 'Copyright © Peter Attia, MD' | yes / yes | Copyright © Peter Attia, MD | same | 0 of 51 | right (copyright) |
-| 70 | The Pragmatic Engineer | rss_copyright: 'Gergely Orosz' | rss_copyright: 'Gergely Orosz' | yes / yes | Copyright: Gergely Orosz | same | 0 of 63 | right (copyright) |
-| 71 | The Rest Is History | rss_copyright: 'Goalhanger' | rss_copyright: 'Goalhanger' | yes / yes | Copyright: Goalhanger | same | 0 of 65 | right (copyright) |
-| 72 | The Rest Is Politics: Leading | rss_copyright: 'Goalhanger Podcasts' | rss_copyright: 'Goalhanger Podcasts' | yes / yes | Copyright: Goalhanger Podcasts | same | 0 of 53 | right (copyright) |
-| 73 | The Rest Is Science | rss_copyright: 'Goalhanger' | rss_copyright: 'Goalhanger' | yes / yes | Copyright: Goalhanger | same | 0 of 46 | right (copyright) |
-| 74 | The Trivium China Podcast | rss_copyright: '© 2026 The Trivium China Podcast' | rss_copyright: '© 2026 The Trivium China Podcast' | yes / yes | Copyright: © 2026 The Trivium China Podcast | same | 0 of 23 | right (copyright) |
-| 75 | Turkey Book Talk | rss_copyright: 'Copyright 2015 . All rights reserved.' | rss_copyright: 'Copyright 2015 . All rights reserved.' | yes / yes | Copyright 2015 . All rights reserved. | same | 0 of 16 | unclear (no holder) |
-| 76 | Unbelievable? | rss_copyright: 'Premier' | rss_copyright: 'Premier' | yes / yes | Copyright: Premier | same | 0 of 46 | right (copyright) |
-| 77 | Unexplainable | rss_copyright: '© 2021 Vox Media, Inc. All Rights Reserved' | rss_copyright: '© 2021 Vox Media, Inc. All Rights Reserved' | yes / yes | Copyright: © 2021 Vox Media, Inc. All Rights Reserved | same | 0 of 21 | right (copyright) |
-| 78 | Unhedged | rss_copyright: 'Financial Times' | rss_copyright: 'Financial Times' | yes / yes | Copyright: Financial Times | same | 0 of 95 | right (copyright) |
-| 79 | Why This Universe? | rss_copyright: '© 2026 Why This Universe?' | rss_copyright: '© 2026 Why This Universe?' | yes / yes | Copyright: © 2026 Why This Universe? | same | 0 of 31 | right (copyright) |
-| 80 | ZOE Science & Nutrition | rss_copyright: '3bb79d20-ed7d-11f1-94ab-6786dd6e08e5' | rss_copyright: 'Copyright 2024 ZOE' | NO / yes | Copyright 2024 ZOE | same | 0 of 45 | right (copyright) |
+| # | Show | Feed declares | Stored (`sources.licence`) | Feed = stored / source = episode rows | Shown: show page | Episode sheet, when not the show's line | Episodes on their own record | Publisher shown | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Africa Tech Summit Podcast | rss_copyright: 'Africa Tech Summit'; podcast_license: 'Africa Tech Summit' | rss_copyright: 'Africa Tech Summit'; podcast_license: 'Africa Tech Summit' | yes / yes | Copyright: Africa Tech Summit | same | 0 of 12 | - | right (copyright) |
+| 2 | AI 4 UX with John Whalen, PhD | rss_copyright: 'Copyright 2024 All rights reserved.' | rss_copyright: 'Copyright 2024 All rights reserved.' | yes / yes | Copyright 2024 All rights reserved. · Published by Brilliant Experience | same | 0 of 29 | Brilliant Experience (show page, 29 of 29 episode sheets) | unclear (no holder) |
+| 3 | AI and Design | rss_copyright: '2026 Dan Saffer and Nik Martelaro' | rss_copyright: '2026 Dan Saffer and Nik Martelaro' | yes / yes | Copyright: 2026 Dan Saffer and Nik Martelaro | same | 0 of 15 | - | right (copyright) |
+| 4 | Analyse Podcast | rss_copyright: 'Bernard Leong' | rss_copyright: 'Bernard Leong' | yes / yes | Copyright: Bernard Leong | same | 0 of 16 | - | right (copyright) |
+| 5 | Azeem Azhar's Exponential View | rss_copyright: 'Copyright 2024 EPIIPLUS1 Ltd' | rss_copyright: 'Copyright 2024 EPIIPLUS1 Ltd' | yes / yes | Copyright 2024 EPIIPLUS1 Ltd | same | 0 of 13 | - | right (copyright) |
+| 6 | BizNews Radio | rss_copyright: 'BizNews' | rss_copyright: 'BizNews' | yes / yes | Copyright: BizNews | same | 0 of 181 | - | right (copyright) |
+| 7 | Biz Talk | rss_copyright: 'Copyright @ China Plus' | rss_copyright: 'Copyright @ China Plus' | yes / yes | Copyright @ China Plus | same | 0 of 32 | - | right (copyright) |
+| 8 | BRAVE Southeast Asia: Singapore, Indonesia, Vietnam, Philippines, Thailand & Malaysia Startups, Founders & Venture Capital VC (English) | rss_copyright: '2023 All Rights Reserved' | rss_copyright: '2023 All Rights Reserved' | yes / yes | Copyright: 2023 All Rights Reserved · Published by Jeremy Au | same | 0 of 33 | Jeremy Au (show page, 33 of 33 episode sheets) | unclear (no holder) |
+| 9 | Capitalisn't | rss_copyright: '087667' | rss_copyright: '087667' | yes / yes | No licence declared | same | 0 of 47 | - | nothing declared |
+| 10 | ChinaTalk | rss_copyright: 'Jordan Schneider' | rss_copyright: 'Jordan Schneider' | yes / yes | Copyright: Jordan Schneider | same | 0 of 69 | - | right (copyright) |
+| 11 | Colombia Calling - The English Voice in Colombia | rss_copyright: 'EscapeArtist' | rss_copyright: 'EscapeArtist' | yes / yes | Copyright: EscapeArtist | same | 0 of 20 | - | right (copyright) |
+| 12 | Complex Systems with Patrick McKenzie (patio11) | rss_copyright: '© Kalzumeus Software, LLC' | rss_copyright: '© Kalzumeus Software, LLC' | yes / yes | Copyright: © Kalzumeus Software, LLC | same | 0 of 49 | - | right (copyright) |
+| 13 | Conversations with Tyler | rss_copyright: '' | rss_copyright: '' | yes / yes | No licence declared | same | 0 of 49 | - | nothing declared |
+| 14 | Curious Cases | rss_copyright: '(C) BBC 2026' | rss_copyright: '(C) BBC 2026' | yes / yes | Copyright: (C) BBC 2026 | same | 0 of 37 | - | right (copyright) |
+| 15 | Disrupting Japan | rss_copyright: 'Tim Romero'; podcast_license: 'Tim Romero' | rss_copyright: 'Tim Romero'; podcast_license: 'Tim Romero' | yes / yes | Copyright: Tim Romero | same | 0 of 13 | - | right (copyright) |
+| 16 | Dwarkesh Podcast | rss_copyright: 'Dwarkesh Patel' | rss_copyright: 'Dwarkesh Patel' | yes / yes | Copyright: Dwarkesh Patel | same | 0 of 50 | - | right (copyright) |
+| 17 | Eco-Business Podcast | rss_copyright: 'All rights reserved' | rss_copyright: 'All rights reserved' | yes / yes | Copyright: All rights reserved · Published by Eco-Business | same | 0 of 10 | Eco-Business (show page, 10 of 10 episode sheets) | unclear (no holder) |
+| 18 | EconTalk | rss_copyright: 'Copyright 2006-2026' | rss_copyright: 'Copyright 2006-2026' | yes / yes | Copyright 2006-2026 · Published by Russ Roberts | same | 0 of 52 | Russ Roberts (show page, 52 of 52 episode sheets) | unclear (no holder) |
+| 19 | Empire: World History | rss_copyright: '' | rss_copyright: '' | yes / yes | No licence declared | same | 0 of 67 | - | nothing declared |
+| 20 | Explaining Brazil | rss_copyright: '© 2026 The Brazilian Report' | rss_copyright: '© 2026 The Brazilian Report' | yes / yes | Copyright: © 2026 The Brazilian Report | same | 0 of 49 | - | right (copyright) |
+| 21 | Explain It to Me | rss_copyright: '© 2019 Vox Media, Inc. All Rights Reserved' | rss_copyright: '© 2019 Vox Media, Inc. All Rights Reserved' | yes / yes | Copyright: © 2019 Vox Media, Inc. All Rights Reserved | same | 0 of 16 | - | right (copyright) |
+| 22 | Freakonomics Radio | rss_copyright: '2024 Dubner Productions and Stitcher' | rss_copyright: '2024 Dubner Productions and Stitcher' | yes / yes | Copyright: 2024 Dubner Productions and Stitcher | same | 0 of 21 | - | right (copyright) |
+| 23 | FUTURES Podcast | rss_copyright: 'Luke Robert Mason, 2021' | rss_copyright: 'Luke Robert Mason, 2021' | yes / yes | Copyright: Luke Robert Mason, 2021 | same | 0 of 30 | - | right (copyright) |
+| 24 | Google DeepMind: The Podcast | rss_copyright: 'Google DeepMind Technologies Limited 2022' | rss_copyright: 'Google DeepMind Technologies Limited 2022' | yes / yes | Copyright: Google DeepMind Technologies Limited 2022 | same | 0 of 32 | - | right (copyright) |
+| 25 | Ground Truths | rss_copyright: 'Eric Topol' | rss_copyright: 'Eric Topol' | yes / yes | Copyright: Eric Topol | same | 0 of 46 | - | right (copyright) |
+| 26 | Hard Fork | rss_copyright: '© 2022 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for personal use in a news reader or as part of a non-commercial blog, subject to your agreement to our Terms of Service.' | rss_copyright: '© 2022 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for personal use in a news reader or as part of a non-commercial blog, subject to your agreement to our Terms of Service.' | yes / yes | Copyright: © 2022 THE NEW YORK TIMES COMPANY — terms in the feed | same | 0 of 82 | - | right (copyright) |
+| 27 | How I Write | rss_copyright: 'ab8b0190-9b0d-11f1-82a1-a16b4966728c' | rss_copyright: 'ab8b0190-9b0d-11f1-82a1-a16b4966728c' | yes / yes | No licence declared | same | 0 of 17 | - | nothing declared |
+| 28 | How to Touch Grass | rss_copyright: 'Copyright © 2023 by The Atlantic Monthly Group. All Rights Reserved. 313699' | rss_copyright: 'Copyright © 2023 by The Atlantic Monthly Group. All Rights Reserved. 313699' | yes / yes | Copyright © 2023 by The Atlantic Monthly Group. All Rights Reserved. | same | 0 of 10 | - | right (copyright) |
+| 29 | Huberman Lab | rss_copyright: 'Copyright © 2021-2026 Scicomm Media LLC' | rss_copyright: 'Copyright © 2021-2026 Scicomm Media LLC' | yes / yes | Copyright © 2021-2026 Scicomm Media LLC | 'Copyright © 2021-2026 Scicomm Media LLC' ×5; 'Copyright © 2021-2025 Scicomm Media LLC' ×17 | 0 of 22 | - | right (copyright) |
+| 30 | Ideas of India | rss_copyright: '' | rss_copyright: '' | yes / yes | No licence declared | same | 0 of 46 | - | nothing declared |
+| 31 | In Moscow's Shadows | rss_copyright: "© 2026 In Moscow's Shadows" | rss_copyright: "© 2026 In Moscow's Shadows" | yes / yes | Copyright: © 2026 In Moscow's Shadows | same | 0 of 49 | - | right (copyright) |
+| 32 | In Our Time | rss_copyright: '(C) BBC 2026' | rss_copyright: '(C) BBC 2026' | yes / yes | Copyright: (C) BBC 2026 | same | 0 of 60 | - | right (copyright) |
+| 33 | Interpreting India | rss_copyright: '2024 Carnegie India' | rss_copyright: '2024 Carnegie India' | yes / yes | Copyright: 2024 Carnegie India | same | 0 of 13 | - | right (copyright) |
+| 34 | Invest Like the Best with Patrick O'Shaughnessy | rss_copyright: '' | rss_copyright: '' | yes / yes | No licence declared | same | 0 of 76 | - | nothing declared |
+| 35 | Korea Deconstructed | rss_copyright: 'Korea Deconstructed 2021' | rss_copyright: 'Korea Deconstructed 2021' | yes / yes | Copyright: Korea Deconstructed 2021 | same | 0 of 14 | - | right (copyright) |
+| 36 | Latent Space: The AI Engineer Podcast | rss_copyright: '© 2026 Latent.Space' | rss_copyright: '© 2026 Latent.Space' | yes / yes | Copyright: © 2026 Latent.Space | 'Copyright: © 2026 Latent.Space' ×21; 'Copyright: Latent.Space' ×59 | 0 of 80 | - | right (copyright) |
+| 37 | Latin America in Focus | rss_copyright: 'All rights reserved' | rss_copyright: 'All rights reserved' | yes / yes | Copyright: All rights reserved · Published by AS/COA Online, Carin Zissis, Council of the Americas, Americas Society | same | 0 of 45 | AS/COA Online, Carin Zissis, Council of the Americas, Americas Society (show page, 45 of 45 episode sheets) | unclear (no holder) |
+| 38 | Lenny's Podcast: Product / Career / Growth | rss_copyright: 'Lenny Rachitsky' | rss_copyright: 'Lenny Rachitsky' | yes / yes | Copyright: Lenny Rachitsky | same | 0 of 67 | - | right (copyright) |
+| 39 | Machine Learning Street Talk (MLST) | rss_copyright: 'Machine Learning Street Talk (MLST)' | rss_copyright: 'Machine Learning Street Talk (MLST)' | yes / yes | Copyright: Machine Learning Street Talk (MLST) | same | 0 of 53 | - | right (copyright) |
+| 40 | Macro Musings with David Beckworth | rss_copyright: '' | rss_copyright: '' | yes / yes | No licence declared | same | 0 of 51 | - | nothing declared |
+| 41 | Made In Africa Podcasts | rss_copyright: 'ncbethebest1tv2024'; podcast_license: 'ncbethebest1tv2024' | rss_copyright: 'ncbethebest1tv2024'; podcast_license: 'ncbethebest1tv2024' | yes / yes | No licence declared | same | 0 of 15 | - | nothing declared |
+| 42 | NN/G UX Podcast | rss_copyright: '467016' | rss_copyright: '467016' | yes / yes | No licence declared | same | 0 of 12 | - | nothing declared |
+| 43 | No Priors: Artificial Intelligence / Technology / Startups | rss_copyright: '© Copyright 2023 Conviction. All Rights Reserved.' | rss_copyright: '© Copyright 2023 Conviction. All Rights Reserved.' | yes / yes | © Copyright 2023 Conviction. All Rights Reserved. | same | 0 of 80 | - | right (copyright) |
+| 44 | NVIDIA AI Podcast | rss_copyright: 'All rights reserved e203f610-4315-11f0-9656-27588e6ca9e9' | rss_copyright: 'All rights reserved e203f610-4315-11f0-9656-27588e6ca9e9' | yes / yes | Copyright: All rights reserved · Published by NVIDIA | same | 0 of 65 | NVIDIA (show page, 65 of 65 episode sheets) | unclear (no holder) |
+| 45 | Odd Lots | rss_copyright: '2026 iHeartMedia, Inc. © Any use of this intellectual property for text and data mining or computational analysis including as training material for artificial intelligence systems is strictly prohibited without express written consent from iHeartMedia' | rss_copyright: '2026 iHeartMedia, Inc. © Any use of this intellectual property for text and data mining or computational analysis including as training material for artificial intelligence systems is strictly prohibited without express written consent from iHeartMedia' | yes / yes | Copyright: 2026 iHeartMedia, Inc. — terms in the feed | same | 0 of 89 | - | right (copyright) |
+| 46 | Ottoman History Podcast | rss_copyright: 'All Rights Reserved' | rss_copyright: 'All Rights Reserved' | yes / yes | Copyright: All Rights Reserved · Published by Ottoman History Podcast | same | 0 of 15 | Ottoman History Podcast (show page, 15 of 15 episode sheets) | unclear (no holder) |
+| 47 | Past Present Future | rss_copyright: '767045' | rss_copyright: '767045' | yes / yes | No licence declared | same | 0 of 64 | - | nothing declared |
+| 48 | People I (Mostly) Admire | rss_copyright: '2024 All Rights Reserved' | rss_copyright: '2024 All Rights Reserved' | yes / yes | Copyright: 2024 All Rights Reserved · Published by Freakonomics Radio + Stitcher | same | 0 of 16 | Freakonomics Radio + Stitcher (show page, 16 of 16 episode sheets) | unclear (no holder) |
+| 49 | Philosophy For Our Times | rss_copyright: '2026 Institute of Art and Ideas' | rss_copyright: '2026 Institute of Art and Ideas' | yes / yes | Copyright: 2026 Institute of Art and Ideas | 'Copyright: 2026 Institute of Art and Ideas' ×36; 'Copyright: © All rights reserved · Published by Institute of Art and Ideas' ×9 | 0 of 45 | Institute of Art and Ideas (9 of 45 episode sheets) | unclear (no holder) |
+| 50 | Planet Money | rss_copyright: 'Copyright 2015-2026 NPR - For Personal Use Only' | rss_copyright: 'Copyright 2015-2026 NPR - For Personal Use Only' | yes / yes | Copyright 2015-2026 NPR - For Personal Use Only | same | 0 of 97 | - | right (copyright) |
+| 51 | Round Table China | - | rss_copyright: 'Copyright @ China Plus' | not fetched / yes | Copyright @ China Plus | same | 0 of 97 | - | right (copyright) |
+| 52 | Sinica Podcast | (none) | (none) | yes / yes | No licence declared | same | 0 of 49 | - | nothing declared |
+| 53 | StarTalk with Neil deGrasse Tyson | rss_copyright: '2026 Neil deGrasse Tyson' | rss_copyright: '2026 Neil deGrasse Tyson' | yes / yes | Copyright: 2026 Neil deGrasse Tyson | same | 0 of 24 | - | right (copyright) |
+| 54 | Talk Eastern Europe | rss_copyright: 'Talk Eastern Europe' | rss_copyright: 'Talk Eastern Europe' | yes / yes | Copyright: Talk Eastern Europe | same | 0 of 33 | - | right (copyright) |
+| 55 | The a16z Show | rss_copyright: 'All rights reserved' | rss_copyright: 'All rights reserved' | yes / yes | Copyright: All rights reserved · Published by Andreessen Horowitz | same | 0 of 163 | Andreessen Horowitz (show page, 163 of 163 episode sheets) | unclear (no holder) |
+| 56 | The Business of Africa | rss_copyright: 'Moneyweb Radio' | rss_copyright: 'Moneyweb Radio' | yes / yes | Copyright: Moneyweb Radio | same | 0 of 15 | - | right (copyright) |
+| 57 | The China-Global South Podcast | rss_copyright: '2023' | rss_copyright: '2023' | yes / yes | Copyright: 2023 · Published by The China-Global South Project | same | 0 of 22 | The China-Global South Project (show page, 22 of 22 episode sheets) | unclear (no holder) |
+| 58 | The Curiosity Shop with Brené Brown and Adam Grant | rss_copyright: '© 2024' | rss_copyright: '© 2024' | yes / yes | Copyright: © 2024 · Published by Vox Media Podcast Network | same | 0 of 10 | Vox Media Podcast Network (show page, 10 of 10 episode sheets) | unclear (no holder) |
+| 59 | The Daily | rss_copyright: '© 2020-2021 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for personal use in a news reader or as part of a non-commercial blog, subject to your agreement to our Terms of Service.' | rss_copyright: '© 2020-2021 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for personal use in a news reader or as part of a non-commercial blog, subject to your agreement to our Terms of Service.' | yes / yes | Copyright: © 2020-2021 THE NEW YORK TIMES COMPANY — terms in the feed | same | 0 of 159 | - | right (copyright) |
+| 60 | The Every Podcast | rss_copyright: 'Every Inc.' | rss_copyright: 'Every Inc.' | yes / yes | Copyright: Every Inc. | same | 0 of 15 | - | right (copyright) |
+| 61 | The Flip | rss_copyright: 'The Flip Media' | rss_copyright: 'The Flip Media' | yes / yes | Copyright: The Flip Media | same | 0 of 43 | - | right (copyright) |
+| 62 | The Gray Area with Sean Illing | rss_copyright: '© 2019 Vox Media, Inc. All Rights Reserved' | rss_copyright: '© 2019 Vox Media, Inc. All Rights Reserved' | yes / yes | Copyright: © 2019 Vox Media, Inc. All Rights Reserved | same | 0 of 24 | - | right (copyright) |
+| 63 | The Journal. | rss_copyright: 'Copyright © Dow Jones & Company, Inc. All rights reserved.' | rss_copyright: 'Copyright © Dow Jones & Company, Inc. All rights reserved.' | yes / yes | Copyright © Dow Jones & Company, Inc. All rights reserved. | same | 0 of 141 | - | right (copyright) |
+| 64 | The Knowledge Project | rss_copyright: 'Farnam Street Media Inc.' | rss_copyright: 'Farnam Street Media Inc.' | yes / yes | Copyright: Farnam Street Media Inc. | same | 0 of 16 | - | right (copyright) |
+| 65 | The Living Philosophy | rss_copyright: 'The Living Philosophy' | rss_copyright: 'The Living Philosophy' | yes / yes | Copyright: The Living Philosophy | same | 0 of 13 | - | right (copyright) |
+| 66 | The Long Run with Luke Timmerman | rss_copyright: 'All rights reserved' | rss_copyright: 'All rights reserved' | yes / yes | Copyright: All rights reserved · Published by Timmerman Report | same | 0 of 46 | Timmerman Report (show page, 46 of 46 episode sheets) | unclear (no holder) |
+| 67 | The Naked Pravda | rss_copyright: 'Medusa Project, SIA' | rss_copyright: 'Medusa Project, SIA' | yes / yes | Copyright: Medusa Project, SIA | same | 0 of 14 | - | right (copyright) |
+| 68 | The Open Africa Podcast | rss_copyright: 'Open Africa Podcast' | rss_copyright: 'Open Africa Podcast' | yes / yes | Copyright: Open Africa Podcast | same | 0 of 14 | - | right (copyright) |
+| 69 | The Peter Attia Drive | rss_copyright: 'Copyright © Peter Attia, MD' | rss_copyright: 'Copyright © Peter Attia, MD' | yes / yes | Copyright © Peter Attia, MD | same | 0 of 51 | - | right (copyright) |
+| 70 | The Pragmatic Engineer | rss_copyright: 'Gergely Orosz' | rss_copyright: 'Gergely Orosz' | yes / yes | Copyright: Gergely Orosz | same | 0 of 63 | - | right (copyright) |
+| 71 | The Rest Is History | rss_copyright: 'Goalhanger' | rss_copyright: 'Goalhanger' | yes / yes | Copyright: Goalhanger | same | 0 of 65 | - | right (copyright) |
+| 72 | The Rest Is Politics: Leading | rss_copyright: 'Goalhanger Podcasts' | rss_copyright: 'Goalhanger Podcasts' | yes / yes | Copyright: Goalhanger Podcasts | same | 0 of 53 | - | right (copyright) |
+| 73 | The Rest Is Science | rss_copyright: 'Goalhanger' | rss_copyright: 'Goalhanger' | yes / yes | Copyright: Goalhanger | same | 0 of 46 | - | right (copyright) |
+| 74 | The Trivium China Podcast | rss_copyright: '© 2026 The Trivium China Podcast' | rss_copyright: '© 2026 The Trivium China Podcast' | yes / yes | Copyright: © 2026 The Trivium China Podcast | same | 0 of 23 | - | right (copyright) |
+| 75 | Turkey Book Talk | rss_copyright: 'Copyright 2015 . All rights reserved.' | rss_copyright: 'Copyright 2015 . All rights reserved.' | yes / yes | Copyright 2015 . All rights reserved. · Published by William Armstrong | same | 0 of 16 | William Armstrong (show page, 16 of 16 episode sheets) | unclear (no holder) |
+| 76 | Unbelievable? | rss_copyright: 'Premier' | rss_copyright: 'Premier' | yes / yes | Copyright: Premier | same | 0 of 46 | - | right (copyright) |
+| 77 | Unexplainable | rss_copyright: '© 2021 Vox Media, Inc. All Rights Reserved' | rss_copyright: '© 2021 Vox Media, Inc. All Rights Reserved' | yes / yes | Copyright: © 2021 Vox Media, Inc. All Rights Reserved | same | 0 of 21 | - | right (copyright) |
+| 78 | Unhedged | rss_copyright: 'Financial Times' | rss_copyright: 'Financial Times' | yes / yes | Copyright: Financial Times | same | 0 of 95 | - | right (copyright) |
+| 79 | Why This Universe? | rss_copyright: '© 2026 Why This Universe?' | rss_copyright: '© 2026 Why This Universe?' | yes / yes | Copyright: © 2026 Why This Universe? | same | 0 of 31 | - | right (copyright) |
+| 80 | ZOE Science & Nutrition | rss_copyright: '3bb79d20-ed7d-11f1-94ab-6786dd6e08e5' | rss_copyright: 'Copyright 2024 ZOE' | NO / yes | Copyright 2024 ZOE | same | 0 of 45 | - | right (copyright) |
 
 ## Not covered
 

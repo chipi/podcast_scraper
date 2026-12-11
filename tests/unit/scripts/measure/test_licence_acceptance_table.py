@@ -98,6 +98,18 @@ def test_no_licence_declared_over_a_real_notice_is_wrong(table: Any) -> None:
     assert table.verdict("No licence declared", record) == "wrong (a declaration dropped)"
 
 
+def test_a_no_holder_line_with_its_publisher_stays_unclear(table: Any) -> None:
+    """The publisher is our reading of ``itunes:author``, not the feed naming its holder."""
+    record = _record(("rss_copyright", "All rights reserved", None))
+    line = summary_label(record, publisher="Andreessen Horowitz")
+    assert line == "Copyright: All rights reserved · Published by Andreessen Horowitz"
+    assert table.verdict(line, record) == "unclear (no holder)"
+
+
+def test_the_table_uses_the_shared_rule(table: Any) -> None:
+    assert not hasattr(table, "_NO_HOLDER")
+
+
 def test_the_worst_verdict_of_a_show_wins(table: Any) -> None:
     assert table._worst(["right (copyright)", "unclear (no holder)"]) == "unclear (no holder)"
     assert table._worst(["nothing declared", "wrong (cut)", "right (licence)"]) == "wrong (cut)"

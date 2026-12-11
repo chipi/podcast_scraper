@@ -400,6 +400,36 @@ _CODE = re.compile(r"^(?=.*\d)(?=.*[a-z])[\w.:-]{12,}$", re.I)
 _SAYS_COPYRIGHT = re.compile(r"\bcopyright\b", re.I)
 # Where a notice's first clause ends: after a period or semicolon, or before a second "©".
 _CLAUSE_END = re.compile(r"(?<=[.;])\s|\s(?=©)")
+# A notice naming no holder: a year, a "©", "All rights reserved" (14 shows on 2026-12-10). The one
+# rule for the line and the acceptance table's "unclear" verdict.
+NO_HOLDER = re.compile(
+    r"^(©|\(c\)|copyright)?\s*(©)?\s*(\d{4}([-–]\d{4})?)?\s*\.?\s*(all rights reserved\.?)?\s*$",
+    re.I,
+)
+PUBLISHED_BY = " · Published by "
+
+
+def names_no_holder(text: str) -> bool:
+    """True for a notice, or a line built from one, that names no holder."""
+    return NO_HOLDER.match(text.removeprefix(_COPYRIGHT_PREFIX)) is not None
+
+
+def split_publisher(line: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    """The line without the publisher ``summary_label`` added, and that publisher (or None)."""
+    if line is None:
+        return None, None
+    shown, sep, publisher = line.partition(PUBLISHED_BY)
+    return shown, (publisher if sep else None)
+
+
+def publisher_name(feed_authors: Optional[Iterable[str]]) -> Optional[str]:
+    """The feed's ``itunes:author`` from a source's stored ``feed_authors``: the first name that
+    is not an email, since an RSS ``<author>`` (an email by RSS 2.0) comes first there."""
+    for name in feed_authors or ():
+        name = name.strip() if isinstance(name, str) else ""
+        if name and "@" not in name:
+            return name
+    return None
 
 
 def _says_nothing(d: LicenceDeclaration) -> bool:
@@ -459,12 +489,20 @@ def _line(d: LicenceDeclaration, text: str, limit: int) -> str:
 
 
 def summary_label(
-    record: Optional[LicenceRecord | dict[str, Any] | str], limit: int = 90
+    record: Optional[LicenceRecord | dict[str, Any] | str],
+    limit: int = 90,
+    *,
+    publisher: Optional[str] = None,
 ) -> Optional[str]:
     """The one line a reader sees: a recognised licence's name; else the publisher's copyright
     notice, called that ("Copyright: (C) BBC 2026"), without a platform's identifiers, its terms
     named rather than cut; else "No licence declared". A name in ``<podcast:license>`` with no url
-    (a holder, not a licence) never leads it. None when the feed was not checked."""
+    (a holder, not a licence) never leads it. None when the feed was not checked.
+
+    A notice naming no holder gains ``publisher`` (the feed's ``itunes:author``, ``publisher_name``)
+    labelled as such, never as the holder ("Copyright: All rights reserved · Published by
+    Andreessen Horowitz"; the operator, 2026-12-11). ``limit`` bounds the notice, not the name, and
+    a cut notice gains nothing. The publisher is read time only: it never enters a record."""
     rec = effective_record(record)
     if rec is None or rec.status == "not_checked":
         return None
@@ -478,5 +516,7 @@ def summary_label(
             continue
         text = _without_identifiers(d.raw)
         if text:
-            return _line(d, text, limit)
+            line = _line(d, text, limit)
+            name = (publisher or "").strip()
+            return line + PUBLISHED_BY + name if name and names_no_holder(line) else line
     return NO_LICENCE_LABEL

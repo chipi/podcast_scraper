@@ -13,6 +13,9 @@ Read only: one READ ONLY transaction, SELECTs only.
   ``source_attrs`` licence, which is what the rows catalog serves (``catalog_rows.catalog_row``).
 - Shown: the show page's line is ``summary_label`` of that record, as ``GET /podcasts`` calls it;
   the episode sheet's is chosen per served episode as the Player's ``_episode_licence_line`` does.
+- Publisher shown: where a line naming no holder gains the feed's ``itunes:author``
+  (``publisher_name`` of ``sources.type_attrs.feed_authors``): the show page, and how many
+  episode sheets.
 - Verdict: the worse of the show page's and every episode sheet line's (``verdict``).
 """
 
@@ -31,10 +34,6 @@ from podcast_scraper.rss.parser import safe_fromstring
 
 _IDENT = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{5,}", re.I)
 _NOTICE = re.compile(r"©|\(c\)|copyright|all rights reserved", re.I)
-_NO_HOLDER = re.compile(
-    r"^(©|\(c\)|copyright)?\s*(©)?\s*(\d{4}([-–]\d{4})?)?\s*\.?\s*(all rights reserved\.?)?\s*$",
-    re.I,
-)
 _RANK = {"wrong": 0, "unclear": 1, "nothing declared": 2, "right": 3}
 
 Decls = tuple[tuple[str, str, Optional[str]], ...]
@@ -73,14 +72,14 @@ def verdict(line: Optional[str], record: Any) -> str:
         return "nothing declared" if empty else "wrong (a declaration dropped)"
     if _IDENT.search(line):
         return "wrong (identifier shown)"
-    if line.endswith("…"):
+    shown = lic.split_publisher(line)[0] or ""
+    if shown.endswith("…"):
         return "wrong (cut)"
     if eff is not None and any(d.known for d in eff.declarations):
         return "right (licence)"
-    body = line.removeprefix(lic._COPYRIGHT_PREFIX)
-    if _NO_HOLDER.match(body):
+    if lic.names_no_holder(shown):
         return "unclear (no holder)"
-    if line.startswith(lic._COPYRIGHT_PREFIX) or _NOTICE.search(line):
+    if shown.startswith(lic._COPYRIGHT_PREFIX) or _NOTICE.search(shown):
         return "right (copyright)"
     return "wrong (not called copyright)"
 
@@ -119,10 +118,10 @@ def main(argv: list[str]) -> int:
     with psycopg.connect(db_url) as conn:
         conn.read_only = True
         sources = conn.execute(
-            "SELECT source_id, title, licence FROM corpus.sources "
+            "SELECT source_id, title, licence, type_attrs->'feed_authors' FROM corpus.sources "
             "WHERE content_type = 'podcast_episode' ORDER BY title"
         ).fetchall()
-        for source_id, title, stored_text in sources:
+        for source_id, title, stored_text, authors in sources:
             stored = json.loads(stored_text) if stored_text else None
             episodes = conn.execute(
                 "SELECT source_attrs->>'licence', type_attrs->'licence' FROM corpus.content_items "
@@ -131,7 +130,8 @@ def main(argv: list[str]) -> int:
                 (source_id,),
             ).fetchall()
             newest = episodes[0][0] if episodes else None
-            show_line = lic.summary_label(newest)
+            publisher = lic.publisher_name(authors)
+            show_line = lic.summary_label(newest, publisher=publisher)
             verdicts = [verdict(show_line, newest)]
             sheet: dict[Optional[str], int] = {}
             own_scope = 0
@@ -139,10 +139,10 @@ def main(argv: list[str]) -> int:
                 own = lic.effective_record(own_record)
                 if own is not None and own.status == "declared":
                     own_scope += 1
-                    line, basis = lic.summary_label(own), own_record
+                    line, basis = lic.summary_label(own, publisher=publisher), own_record
                 else:
                     line, basis = (
-                        lic.summary_label(show_record) if show_record else None
+                        lic.summary_label(show_record, publisher=publisher) if show_record else None
                     ), show_record
                 if line not in sheet:
                     verdicts.append(verdict(line, basis))
@@ -158,18 +158,23 @@ def main(argv: list[str]) -> int:
                 feed_eq = "yes" if _decls(declared) == _decls(stored) else "NO"
             row_eq = "yes" if _decls(stored) == _decls(newest) else "NO"
             lines = "; ".join(f"{k!r} ×{n}" for k, n in sheet.items()) if len(sheet) > 1 else "same"
+            sheets_with = sum(n for k, n in sheet.items() if lic.split_publisher(k)[1])
+            where = (["show page"] if lic.split_publisher(show_line)[1] else []) + (
+                [f"{sheets_with} of {len(episodes)} episode sheets"] if sheets_with else []
+            )
+            gained = f"{publisher} ({', '.join(where)})" if where else "-"
             rows.append(
                 f"| {len(rows) + 1} | {title.replace('|', '/')} "
                 f"| {_show(_decls(declared)) if declared else '-'} | {_show(_decls(stored))} "
                 f"| {feed_eq} / {row_eq} | {show_line} | {lines} "
-                f"| {own_scope} of {len(episodes)} | {v} |"
+                f"| {own_scope} of {len(episodes)} | {gained} | {v} |"
             )
     print(
         "| # | Show | Feed declares | Stored (`sources.licence`) | Feed = stored / source = "
         "episode rows | Shown: show page | Episode sheet, when not the show's line | Episodes "
-        "on their own record | Verdict |"
+        "on their own record | Publisher shown | Verdict |"
     )
-    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     print("\n".join(rows))
     print()
     print(
