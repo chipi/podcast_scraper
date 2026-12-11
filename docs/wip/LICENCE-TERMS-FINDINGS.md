@@ -94,6 +94,9 @@ licence.
 
 ## 4. What we show
 
+As audited on 2026-12-10, before the fixes: the labels and line numbers below are that code's
+(a125528d8). Section 9 is what is shown after them.
+
 - **API:**
   - Player `GET /podcasts` gives each show's `licence_summary`: `summary_label` of the newest
     episode's channel record (`app_episodes.py:215`; `corpus_catalog.py:897`).
@@ -224,7 +227,7 @@ and "We store" agree for every fetched feed; the column is kept so the reader ca
 | E2 | (withdrawn) No double-encoded record exists: my query's coalesce read the source's licence for an episode with no record of its own (section 3) | 1 episode (In Our Time) has no episode record | Its line falls back to the show's, with scope "show", which is right. |
 | E3 | Episode sheet ignores `licence_scope` and the identifier filter | every episode of all 80 shows | The sheet shows the show's line without saying it is the show's; IDs show unfiltered. |
 
-## 7. Proposed fixes (not started; for the operator to choose)
+## 7. Proposed fixes (F1-F6 and F8 built, public 08a2a6b00 and Player 23de6c3c; F7 dropped)
 
 The stored raw text is complete and correct (section 3), so every channel-level fix below can be
 made at read time (rung 1 of the corpus-fix ladder), with no data migration and no re-fetch.

@@ -3062,8 +3062,11 @@ class AppPodcastItem(BaseModel):
         default=None,
         description=(
             "One line for the show page (#2325): a recognised licence's name, else the "
-            "publisher's own notice shortened, else 'No licence declared'. Null when the "
-            "feed was not checked. The full text is GET /api/app/podcasts/{feed_id}/licence."
+            "publisher's own notice shortened, else 'No licence declared'. A notice that names "
+            "no holder ends ' · Published by ' and the feed's itunes:author, labelled as the "
+            "publisher, never as the holder (batch 3 item 8), when the caller passes it. Null "
+            "when the feed was not checked. The full text is "
+            "GET /api/app/podcasts/{feed_id}/licence."
         ),
     )
 
