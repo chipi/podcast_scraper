@@ -1084,3 +1084,99 @@ def test_the_projections_umbrella_is_false_below_the_floor_and_for_a_topic_one_i
         {"b": built.build_id},
     ).scalar_one()
     conn.rollback()
+
+
+# --- item_clip_insights (batch 3 item 40) ------------------------------------------------------
+
+
+def _cut_to_clip_fields(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        **{k: row[k] for k in (*intents.CLIP_INSIGHT_COLUMNS, "attributed")},
+        "quotes": [{k: q[k] for k in intents.CLIP_QUOTE_FIELDS} for q in row["quotes"]],
+        "mentions": [
+            {k: m[k] for k in ("kind", "natural_id", "type", "label")}
+            for m in row["mentions"]
+            if m["kind"] == "ABOUT"
+        ],
+    }
+
+
+def test_item_clip_insights_are_item_insights_cut_to_what_clip_scoring_reads(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Player's reel scores clips from the shown insights' text, kind, tier and attribution, their
+    quotes' times and speakers and their ABOUT topics; it read every field of every insight with
+    every mention, three statements of 500 items that each hit prod's 5 s cap. The narrow read is
+    the same rows, in the same order, with the same values, cut to those fields."""
+    c = Corpus(conn)
+    shown = c.insight(
+        "m", c.items["1"], 9, about=["topic:other", "topic:ai-2"], people=["person:ann"]
+    )
+    c.tag(shown, "org:acme", "MENTIONS_ORG")
+    items = [c.items["1"][0], c.items["2"][0], c.items["3"][0]]
+    full = intents.item_insights(conn, items, viewer=Viewer.ADMIN)
+    with _statements(conn) as seen:
+        narrow = intents.item_clip_insights(conn, items, viewer=Viewer.ADMIN)
+    assert len(seen) == 1
+    assert narrow == [_cut_to_clip_fields(r) for r in full]
+    assert any(m["kind"] != "ABOUT" for r in full for m in r["mentions"])
+    about = [m["natural_id"] for r in narrow if r["insight_id"] == shown for m in r["mentions"]]
+    assert about == ["topic:ai-2", "topic:other"]
+    conn.rollback()
+
+
+def test_the_clip_artifact_is_the_gi_artifact_without_what_scoring_does_not_read(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """``gi_clip_artifacts_from_rows`` (Player's reel cold path): the same insights, quotes,
+    speakers and topics, each property it carries the full artifact's value, and of the mention
+    edges only ``ABOUT``."""
+    from podcast_scraper.db import artifacts_from_rows as afr
+    from podcast_scraper.db.schema import content_items
+
+    c = Corpus(conn)
+    shown = c.insight("m", c.items["1"], 9, about=["topic:other"], people=["person:ann"])
+    c.tag(shown, "org:acme", "MENTIONS_ORG")
+    items = [c.items["1"][0], c.items["2"][0]]
+    conn.execute(
+        update(content_items).where(content_items.c.item_id.in_(items)).values(has_gi=True)
+    )
+    full = afr.gi_artifacts_from_rows(conn, items, viewer=Viewer.ADMIN)
+    clip = afr.gi_clip_artifacts_from_rows(conn, items, viewer=Viewer.ADMIN)
+    read = {"SUPPORTED_BY", "SPOKEN_BY", "HAS_INSIGHT", "ABOUT"}
+    assert sorted(clip) == sorted(full) == sorted(items)
+    for item in items:
+        assert clip[item]["edges"] == [e for e in full[item]["edges"] if e["type"] in read]
+        nodes = {n["id"]: n for n in full[item]["nodes"]}
+        for node in clip[item]["nodes"]:
+            if node["type"] in ("Insight", "Quote", "Person"):
+                kept = nodes[node["id"]]["properties"]
+                assert {k: kept[k] for k in node["properties"]} == node["properties"]
+    assert any(e["type"] == "MENTIONS_ORG" for e in full[items[0]]["edges"])
+    conn.rollback()
+
+
+def test_item_clip_insights_read_quotes_and_topics_by_join_not_once_an_insight(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """The per-insight subqueries ran once for each of 23,147 insights, serially (2.1 s for 500
+    items on prod's corpus of 2026-12-11): the narrow read aggregates each in one grouped join, so
+    its plan has no SubPlan."""
+    c = Corpus(conn)
+    seen: list[Any] = []
+
+    def kept(_conn: Connection, statement: Any) -> list[dict[str, Any]]:
+        seen.append(statement)
+        return []
+
+    monkeypatch.setattr(intents, "_rows", kept)
+    intents.item_clip_insights(conn, [c.items["1"][0]], viewer=Viewer.ADMIN)
+    compiled = seen[0].compile(dialect=conn.dialect, compile_kwargs={"literal_binds": True})
+    plan = conn.exec_driver_sql(f"EXPLAIN (FORMAT JSON) {compiled}").scalar_one()
+
+    def parents(node: dict[str, Any]) -> list[str]:
+        own = [node.get("Parent Relationship", "")]
+        return own + [p for child in node.get("Plans", []) for p in parents(child)]
+
+    assert "SubPlan" not in parents(plan[0]["Plan"])
+    conn.rollback()

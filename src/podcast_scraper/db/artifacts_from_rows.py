@@ -45,7 +45,7 @@ and the insights the rows do not serve (not current, not visible, or routed ``dr
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.engine import Connection
@@ -467,6 +467,35 @@ def gi_artifacts_from_rows(
     the shown insights."""
     from podcast_scraper.db import intents
 
+    return _gi_artifacts(
+        conn,
+        item_ids,
+        lambda chunk: intents.item_insights(conn, chunk, viewer=viewer, shown_only=shown_only),
+    )
+
+
+def gi_clip_artifacts_from_rows(
+    conn: Connection, item_ids: Sequence[int], *, viewer: Viewer
+) -> Dict[int, Dict[str, Any]]:
+    """:func:`gi_artifacts_from_rows` with what clip scoring reads and no more, for a reel's cold
+    read of many episodes (Player's ``app_goal_reel._episode_inputs``): the shown insights from
+    :func:`~podcast_scraper.db.intents.item_clip_insights`, so each Insight node carries
+    ``CLIP_INSIGHT_COLUMNS`` and ``attributed``, each Quote node its text and times and its
+    speaker, and the only mention edges are ``ABOUT`` (batch 3 item 40)."""
+    from podcast_scraper.db import intents
+
+    return _gi_artifacts(
+        conn, item_ids, lambda chunk: intents.item_clip_insights(conn, chunk, viewer=viewer)
+    )
+
+
+def _gi_artifacts(
+    conn: Connection,
+    item_ids: Sequence[int],
+    read: Callable[[List[int]], List[Dict[str, Any]]],
+) -> Dict[int, Dict[str, Any]]:
+    from podcast_scraper.db import intents
+
     keys = sorted({int(i) for i in item_ids})
     if not keys:
         return {}
@@ -491,6 +520,6 @@ def gi_artifacts_from_rows(
     by_item: Dict[int, List[Dict[str, Any]]] = {}
     for start in range(0, len(with_gi), intents.MAX_KEYS):
         chunk = with_gi[start : start + intents.MAX_KEYS]
-        for row in intents.item_insights(conn, chunk, viewer=viewer, shown_only=shown_only):
+        for row in read(chunk):
             by_item.setdefault(int(row["item_id"]), []).append(row)
     return {item_id: _gi_artifact(items[item_id], by_item.get(item_id, [])) for item_id in with_gi}

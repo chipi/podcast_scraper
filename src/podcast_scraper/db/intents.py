@@ -1100,6 +1100,129 @@ def item_insights(
     return mark_surfaced(_with_attribution(_rows(conn, statement)))
 
 
+#: The insight columns clip scoring reads (Player's reel cold path, ``gi_view.insights_from_gi``
+#: and ``app_moments.score_candidates``; Player's list, batch 3 item 40).
+CLIP_INSIGHT_COLUMNS = (
+    "insight_id",
+    "natural_id",
+    "item_id",
+    "insight_type",
+    "salience",
+    "routing_tag",
+    "surfaceable",
+    "grounded",
+    "tier",
+    "speaker_voice_type",
+    "text",
+)
+#: The quote fields clip scoring reads: the clip's times, its text, its speaker.
+CLIP_QUOTE_FIELDS = ("natural_id", "text", "start_ms", "end_ms", "speaker_natural_id", "speaker")
+
+
+def _about_of(i: Any) -> Any:
+    """The scalar subquery of an insight's ``ABOUT`` mentions as :func:`_mentions_of` packs them,
+    without the group's ``canonical_id`` and ``shown_label``: ``{kind, natural_id, type, label}`` of
+    the written entity, by natural id."""
+    m, w = insight_mentions.alias("m"), entities.alias("w")
+    mention = func.jsonb_build_object(
+        "kind", m.c.kind, "natural_id", w.c.natural_id, "type", w.c.type, "label", w.c.label
+    )
+    return (
+        select(
+            func.coalesce(
+                func.jsonb_agg(aggregate_order_by(mention, w.c.natural_id.collate("C"))),
+                literal("[]").cast(JSONB),
+            )
+        )
+        .select_from(m.join(w, w.c.entity_id == m.c.entity_id))
+        .where(m.c.insight_id == i.c.insight_id, m.c.kind == "ABOUT")
+        .scalar_subquery()
+    )
+
+
+def item_clip_insights(
+    conn: Connection, item_ids: Sequence[int], *, viewer: Viewer
+) -> list[dict[str, Any]]:
+    """:func:`item_insights` with only what clip scoring reads: the shown insights of these items
+    in the same order, each with :data:`CLIP_INSIGHT_COLUMNS` and ``attributed``, its shown quotes
+    with :data:`CLIP_QUOTE_FIELDS` in ``ord`` order, and its ``ABOUT`` mentions as
+    :func:`_about_of` packs them. Each value is ``item_insights``' own. Player's reel read every
+    insight's full quotes and every mention with its group's label for 1,316 items cold, three
+    statements of 500 that each hit prod's 5 s cap for corpus_ro (batch 3 item 40)."""
+    keys = _keys(item_ids, "item ids")
+    if not keys:
+        return []
+    i = insights.alias("i")
+    found = (
+        select(*[i.c[name] for name in CLIP_INSIGHT_COLUMNS], i.c.rank)
+        .where(i.c.item_id.in_(keys), insight_shown(i, viewer=viewer))
+        .cte("found")
+    )
+    ids = select(found.c.insight_id)
+    ev, sup = evidence.alias("ev"), insight_support.alias("sup")
+    spk, canon = entities.alias("spk"), entities.alias("canon")
+    quote = func.jsonb_build_object(
+        *[
+            part
+            for name, expr in _quote_fields(ev, canon)
+            if name in CLIP_QUOTE_FIELDS
+            for part in (name, expr)
+        ],
+        "canonical_natural_id",
+        canon.c.natural_id,
+    )
+    by_quotes = (
+        select(
+            sup.c.insight_id,
+            func.jsonb_agg(aggregate_order_by(quote, sup.c.ord, ev.c.evidence_id)).label("quotes"),
+        )
+        .select_from(
+            sup.join(ev, ev.c.evidence_id == sup.c.evidence_id)
+            .outerjoin(spk, spk.c.entity_id == ev.c.speaker_id)
+            .outerjoin(canon, canon.c.entity_id == spk.c.canonical_id)
+        )
+        # quote_shown is quote_current and "supports a shown insight", which the quote's own
+        # support row of a found (shown) insight already is: its corpus-wide semi-join cost ~0.3 s.
+        .where(sup.c.insight_id.in_(ids), quote_current(ev, viewer=viewer))
+        .group_by(sup.c.insight_id)
+        .subquery("by_quotes")
+    )
+    m, w = insight_mentions.alias("m"), entities.alias("w")
+    mention = func.jsonb_build_object(
+        "kind", m.c.kind, "natural_id", w.c.natural_id, "type", w.c.type, "label", w.c.label
+    )
+    by_about = (
+        select(
+            m.c.insight_id,
+            func.jsonb_agg(aggregate_order_by(mention, w.c.natural_id.collate("C"))).label(
+                "mentions"
+            ),
+        )
+        .select_from(m.join(w, w.c.entity_id == m.c.entity_id))
+        .where(m.c.insight_id.in_(ids), m.c.kind == "ABOUT")
+        .group_by(m.c.insight_id)
+        .subquery("by_about")
+    )
+    empty = literal("[]").cast(JSONB)
+    statement = (
+        select(
+            *[found.c[name] for name in CLIP_INSIGHT_COLUMNS],
+            func.coalesce(by_quotes.c.quotes, empty).label("quotes"),
+            func.coalesce(by_about.c.mentions, empty).label("mentions"),
+        )
+        .select_from(
+            found.outerjoin(by_quotes, by_quotes.c.insight_id == found.c.insight_id).outerjoin(
+                by_about, by_about.c.insight_id == found.c.insight_id
+            )
+        )
+        .order_by(found.c.item_id, found.c.rank, found.c.insight_id)
+    )
+    rows = _rows(conn, statement)
+    for row in rows:
+        _attribute(row)
+    return rows
+
+
 def shown_insights_among(
     conn: Connection, natural_ids: Sequence[str], *, viewer: Viewer
 ) -> list[dict[str, Any]]:
