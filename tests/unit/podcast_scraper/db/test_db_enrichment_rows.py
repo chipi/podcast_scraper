@@ -788,6 +788,50 @@ def test_over_rows_the_groupings_come_only_from_the_runs_payload(
         assert after == before
 
 
+def test_a_groupings_publish_bumps_the_revision_once_as_its_last_write(
+    over_rows: None,
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rule 7, the bump last in the transaction (batch 3 item 43): prod, 2026-12-10, a revision
+    bump waited 34.3 s on a groupings publish whose enrichments part had bumped first and then
+    held the row through the cluster_members copy-forward (23.5 s)."""
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine
+
+    from podcast_scraper.db.importers.corpus_groupings import read_groupings
+    from tests.unit.podcast_scraper.db.test_db_import_enrich import _groupings
+
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    _imported(url, tmp_path)
+    envelope = json.loads((tmp_path / "enrichments/topic_theme_clusters.json").read_text())
+    run = enrichment_rows.RunOutputs(
+        writes="topic_theme_clusters.json",
+        envelopes={"enrichments/topic_theme_clusters.json": envelope},
+        groupings=read_groupings(tmp_path),
+    )
+    writes: list[str] = []
+
+    def seen(_c: Any, _cursor: Any, statement: str, *_rest: Any) -> None:
+        head = statement.lstrip().split(None, 1)[0].upper()
+        if head in ("INSERT", "UPDATE", "DELETE", "WITH") and "job_leases" not in statement:
+            writes.append(statement)
+
+    event.listen(Engine, "before_cursor_execute", seen)
+    try:
+        assert enrichment_rows.publish_after_run(tmp_path, "topic_theme_clusters", run=run) == (
+            "published"
+        )
+    finally:
+        event.remove(Engine, "before_cursor_execute", seen)
+    bumps = [n for n, s in enumerate(writes) if "corpus_revision" in s]
+    assert any("cluster_members" in s for s in writes)
+    assert bumps == [len(writes) - 1]
+
+
 def test_the_seed_gives_an_item_with_neither_gi_nor_kg_its_fingerprint_and_it_stays_current(
     over_rows: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

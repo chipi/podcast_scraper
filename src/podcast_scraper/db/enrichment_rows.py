@@ -416,7 +416,10 @@ def _publish(
                 else:
                     envelopes = {**_carried(conn, enricher_id, run), **run.envelopes}
                     outputs = EnricherOutputs(envelopes=envelopes)
-                written = publish_enrichments(conn, outputs, enricher_id)
+                # One bump, last (rule 7): the enrichments' own would hold the revision's row
+                # through the groupings' writes (prod 2026-12-10: a bump waited 34.3 s on it).
+                written = publish_enrichments(conn, outputs, enricher_id, bump=False)
+                published = written.build_id is not None
                 if written.build_id is not None:
                     _write_inputs(conn, enricher_id, written.build_id, outputs)
                     registered, removed = _register_assets(conn, enricher_id, outputs)
@@ -433,9 +436,14 @@ def _publish(
                     handed = read_groupings(corpus_root) if run is None else run.groupings
                     if handed is not None:
                         groupings_written = publish_groupings(
-                            conn, handed, carry_over=run is not None
+                            conn, handed, carry_over=run is not None, bump=False
                         )
                         logger.info("groupings rows: published %s", groupings_written)
+                        published = published or groupings_written.build_id is not None
+                if published:
+                    from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+                    bump_corpus_revision(conn)
         finally:
             with conn.begin():
                 leases.release_on(conn, holder)
