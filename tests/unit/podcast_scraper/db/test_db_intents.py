@@ -99,19 +99,46 @@ def test_articles_carry_their_source_title_and_url_in_one_statement(
         type_attrs={"url": "https://www.example.com/a/1", "byline": ["A. Writer"]},
     )
     with _statements(conn) as seen:
-        found = intents.articles_by_natural_ids(conn, ["item:a", "item:missing"])
+        found = intents.articles_by_natural_ids(
+            conn, ["item:a", "item:missing"], viewer=Viewer.PUBLIC
+        )
     assert len(seen) == 1
     assert found == [
         {
             "item_id": kept,
             "natural_id": "item:a",
-            "served": 0,
+            "shown": False,
+            "served": False,
             "title": "Episode a",
             "published_at": T0,
             "source_title": "The Example Times",
             "url": "https://www.example.com/a/1",
         }
     ]
+    conn.rollback()
+
+
+def test_a_kept_article_of_a_source_in_review_is_served_but_not_shown_to_the_public(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """RFC-138 §3 and §5: the public is not shown it, and it is not gone either (kept, hidden)."""
+    source = _source(
+        conn, "source:r", title="Review Times", content_type="news_article", audience="review"
+    )
+    _item(
+        conn,
+        source,
+        "r",
+        content_type="news_article",
+        served=1,
+        audience="review",
+        published_at=T0,
+        type_attrs={"url": "https://www.example.com/r/1"},
+    )
+    public = intents.articles_by_natural_ids(conn, ["item:r"], viewer=Viewer.PUBLIC)
+    admin = intents.articles_by_natural_ids(conn, ["item:r"], viewer=Viewer.ADMIN)
+    assert [(r["shown"], r["served"]) for r in public] == [(False, True)]
+    assert [(r["shown"], r["served"]) for r in admin] == [(True, True)]
     conn.rollback()
 
 

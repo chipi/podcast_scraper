@@ -237,10 +237,14 @@ def items_by_feed_episode(
     return _rows(conn, statement)
 
 
-def articles_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[dict[str, Any]]:
-    """Kept articles for a board (I4): each item's ``item_id``, ``natural_id``, ``served``,
-    ``title``, ``published_at``, its source's ``title`` as ``source_title`` and its ``url`` (the one
-    key of ``type_attrs``), any ``served``; unknown ids are left out."""
+def articles_by_natural_ids(
+    conn: Connection, natural_ids: Sequence[str], *, viewer: Viewer
+) -> list[dict[str, Any]]:
+    """Kept articles for a board (I4): each item's ``item_id``, ``natural_id``, ``title``,
+    ``published_at``, its source's ``title`` as ``source_title`` and its ``url`` (the one key of
+    ``type_attrs``), served or not; unknown ids are left out. ``shown`` is the visibility rule for
+    ``viewer``; ``served`` is it for the admin, so a board tells an article in review (kept,
+    hidden) from one gone (RFC-138 §5)."""
     keys = _keys(natural_ids, "natural ids")
     if not keys:
         return []
@@ -248,7 +252,8 @@ def articles_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> lis
         select(
             content_items.c.item_id,
             content_items.c.natural_id,
-            content_items.c.served,
+            _served(content_items, viewer).label("shown"),
+            _served(content_items, Viewer.ADMIN).label("served"),
             content_items.c.title,
             content_items.c.published_at,
             sources.c.title.label("source_title"),
