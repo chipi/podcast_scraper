@@ -1658,6 +1658,110 @@ def test_a_news_items_kg_stores_its_feeds_own_attributes_on_its_source(
     assert _row(conn, "sources", "source:0001")["title"] == "The Example Times"
 
 
+def _news_kg_with_publisher(meta: Path) -> None:
+    """The KG file ``kg/v3_file.py`` writes when the registry names the item's source: its
+    publisher's Organization node and the PUBLISHED_BY edge."""
+    _news_kg(meta, {"title": "Example feed", "source_kind": "news"})
+    path = meta.with_name("0001 - A headline.kg.json")
+    kg = json.loads(path.read_text(encoding="utf-8"))
+    kg["nodes"].append(
+        {
+            "id": "org:example-times",
+            "type": "Organization",
+            "properties": {"name": "The Example Times", "label": "The Example Times"},
+        }
+    )
+    kg["edges"].append({"type": "PUBLISHED_BY", "from": "source:0001", "to": "org:example-times"})
+    path.write_text(json.dumps(kg), encoding="utf-8")
+
+
+def _publisher_of(db: Connection, natural_id: str = "source:0001") -> object:
+    return db.execute(
+        text("SELECT publisher_id FROM corpus.sources WHERE natural_id = :n"), {"n": natural_id}
+    ).scalar_one()
+
+
+def _entity_id(db: Connection, natural_id: str) -> object:
+    return db.execute(
+        text("SELECT entity_id FROM corpus.entities WHERE natural_id = :n"), {"n": natural_id}
+    ).scalar_one_or_none()
+
+
+def test_the_first_item_of_a_registered_source_sets_its_publisher(
+    pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``sources.publisher_id`` (the rows graph's PUBLISHED_BY) is the registry's publisher's
+    entity, set by the item's own sync: the org's entity row is written by the KG import, so the
+    source is merged after it (batch 3, database 2026-12-11)."""
+    meta, body = _news_item(tmp_path)
+    _news_kg_with_publisher(meta)
+    assert sync_episode(meta, body) == "written"
+    org = _entity_id(conn, "org:example-times")
+    assert org is not None and _publisher_of(conn) == org
+
+
+def test_no_entity_row_for_the_publisher_leaves_it_null_and_creates_none(
+    pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, body = _news_item(tmp_path)
+    _news_kg(meta, {"title": "Example feed", "source_kind": "news"})
+    assert sync_episode(meta, body) == "written"
+    assert _publisher_of(conn) is None
+    assert _entity_id(conn, "org:example-times") is None
+
+
+def test_a_source_the_registry_drops_loses_its_publisher(
+    pipeline_db: None,  # noqa: F811
+    news_registry: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from podcast_scraper.publishers import Registry
+
+    meta, body = _news_item(tmp_path)
+    _news_kg_with_publisher(meta)
+    assert sync_episode(meta, body) == "written"
+    assert _publisher_of(conn) is not None
+    source_id = _row(conn, "sources", "source:0001")["source_id"]
+    monkeypatch.setattr(corpus_writer, "_REGISTRY", Registry(()))
+    corpus_writer.merge_source(conn, source_id, registry=corpus_writer._registry())
+    assert _publisher_of(conn) is None
+
+
+def test_merge_source_without_a_registry_keeps_the_publisher(
+    pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, body = _news_item(tmp_path)
+    _news_kg_with_publisher(meta)
+    assert sync_episode(meta, body) == "written"
+    org = _publisher_of(conn)
+    source_id = _row(conn, "sources", "source:0001")["source_id"]
+    corpus_writer.merge_source(conn, source_id)
+    assert _publisher_of(conn) == org
+
+
+def test_a_source_with_no_served_item_still_gets_its_publisher(
+    pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, body = _news_item(tmp_path)
+    _news_kg_with_publisher(meta)
+    assert sync_episode(meta, body) == "written"
+    conn.execute(text("UPDATE corpus.sources SET publisher_id = NULL"))
+    conn.execute(text("UPDATE corpus.content_items SET served = 0, unusable = true"))
+    source_id = _row(conn, "sources", "source:0001")["source_id"]
+    assert corpus_writer.merge_source(conn, source_id, registry=corpus_writer._registry())
+    assert _publisher_of(conn) == _entity_id(conn, "org:example-times")
+
+
+def test_a_podcast_the_registry_does_not_name_has_no_publisher(
+    pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, doc = _art_episode(tmp_path)
+    sync_episode(meta, None)
+    assert _publisher_of(conn, _source_of(doc)) is None
+
+
 def test_a_news_kg_whose_source_node_holds_an_unknown_key_is_refused(
     pipeline_db: None,  # noqa: F811
     news_registry: None,

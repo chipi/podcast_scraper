@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Iterator, Optional
 
 import pytest
-from sqlalchemy import create_engine, delete, event, insert, select, Table, text
+from sqlalchemy import create_engine, delete, event, insert, select, Table, text, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import graph, projections
@@ -1219,3 +1219,24 @@ def test_no_edge_statement_trips_the_cartesian_product_lint() -> None:
                     build("p0", viewer).compile(dialect=postgresql.dialect(), linting=lint)
                 got += [f"{name} {direction}: {w.message}" for w in caught]
     assert got == []
+
+
+def test_a_source_and_its_publisher_in_one_slice_are_joined_by_published_by(
+    conn: Connection,
+) -> None:
+    """``sources.publisher_id`` (corpus_writer.merge_source) is the slice's PUBLISHED_BY edge,
+    from the source to its org; a publisher stored as a merged member reaches its canonical."""
+    c = Corpus(conn)
+    c.tag(c.n1, "org:acme", "MENTIONS_ORG")
+    got = graph.slice_items(conn, ["episode:1"], viewer=Viewer.ADMIN)
+    assert ("PUBLISHED_BY", "podcast:s", "org:acme") in _edges(got)
+    member = c.entity("org:acme-2")
+    conn.execute(
+        update(entities).where(entities.c.entity_id == member).values(canonical_id=c.e["org:acme"])
+    )
+    conn.execute(update(sources).values(publisher_id=member))
+    got = graph.slice_items(conn, ["episode:1"], viewer=Viewer.ADMIN)
+    assert ("PUBLISHED_BY", "podcast:s", "org:acme") in _edges(got)
+    conn.execute(update(sources).values(publisher_id=None))
+    got = graph.slice_items(conn, ["episode:1"], viewer=Viewer.ADMIN)
+    assert not any(e[0] == "PUBLISHED_BY" for e in _edges(got))

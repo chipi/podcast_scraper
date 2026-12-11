@@ -36,7 +36,8 @@ What each column comes from (a column changes only with its source):
   reads them without a mapping. Image paths are stored as the metadata states them; the reader
   checks them on disk, as the catalog does.
 
-Left to others: ``publisher_id`` and ``artwork_asset_id`` (``content_items``'s, moved from the
+Left to others: ``publisher_id`` (the registry's publisher as its org entity,
+``corpus_writer.merge_source``) and ``artwork_asset_id`` (``content_items``'s, moved from the
 dropped item_cards, corpus_0027) are references the writer resolves to row
 ids; ``has_transcript``, ``has_gi``, ``has_kg`` and ``has_moments`` come from the item's other
 files, so their stages' writers set them; ``filed_at``, ``period_start``, ``period_end`` and

@@ -772,3 +772,37 @@ def test_a_second_import_writes_no_fingerprint_twice(
     assert import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review").fingerprints == 0
     assert len(_fingerprint_rows(conn)) == 1
     conn.rollback()
+
+
+def test_an_import_sets_each_sources_publisher_after_its_kg(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``sources.publisher_id`` as the pipeline's writer sets it (corpus_writer.merge_source): the
+    registry's publisher of the source, as its org entity the items' KG wrote. A restore no longer
+    brings NULL back (batch 3, database 2026-12-11)."""
+    from podcast_scraper.db.corpus_keys import source_natural_id
+    from podcast_scraper.publishers import Publisher
+
+    doc = _episode()
+    natural_id = "flightcast:01"
+    kg = _kg(natural_id)
+    kg["nodes"].append({"id": "org:acme", "type": "Organization", "properties": {"name": "Acme"}})
+    _write(tmp_path, "run_20261101-000000", "0001 - One", doc, "Hello.\n")
+    _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
+    acme = Publisher(id="org:acme", name="Acme", sources=(source_natural_id(doc),))
+    import_corpus(conn, tmp_path, registry=Registry(publishers=(acme,)), unlisted="review")
+    got = (
+        conn.execute(
+            text(
+                "SELECT e.natural_id FROM corpus.sources s "
+                "JOIN corpus.entities e ON e.entity_id = s.publisher_id"
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert got == ["org:acme"]
+    conn.rollback()
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
+    assert conn.execute(text("SELECT publisher_id FROM corpus.sources")).scalars().all() == [None]
+    conn.rollback()

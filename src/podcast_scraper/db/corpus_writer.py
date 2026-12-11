@@ -112,6 +112,7 @@ from podcast_scraper.db.importers.podcast_modules import read_time_maps, read_tr
 from podcast_scraper.db.schema import (
     content_items,
     documents,
+    entities,
     evidence,
     insights,
     item_entities,
@@ -321,27 +322,43 @@ def ensure_source(
     return source_id
 
 
-def merge_source(conn: Connection, source_id: int) -> bool:
+def publisher_entity_id(conn: Connection, registry: Registry, natural_id: str) -> Optional[int]:
+    """The ``entities`` row of the publisher ``registry`` names for the source ``natural_id``
+    (a registry id is the org's entity ``natural_id``), for ``sources.publisher_id``. That row,
+    not its canonical: the rows graph follows a merge at read time. None when the registry names
+    no publisher or no entity row holds it; an entity is the KG writer's to create, never this."""
+    publisher = registry.for_source(natural_id)
+    if publisher is None:
+        return None
+    return conn.execute(
+        select(entities.c.entity_id).where(entities.c.natural_id == publisher.id)
+    ).scalar_one_or_none()
+
+
+def merge_source(conn: Connection, source_id: int, registry: Optional[Registry] = None) -> bool:
     """Set the source's columns to :func:`~podcast_scraper.db.corpus_rows.merge_source_attrs`
     over its served items' ``source_attrs``, newest first (``newest_key``); returns whether a
-    column changed. A source with no served item keeps its columns, and every source keeps the
+    column changed. A source with no served item keeps those columns, and every source keeps the
     feed attributes its items' KG wrote (``corpus_rows.KG_SOURCE_ATTRS``), which no item's
-    ``source_attrs`` holds."""
+    ``source_attrs`` holds. With ``registry``, ``publisher_id`` is set too
+    (:func:`publisher_entity_id`), served items or not; without one it is left as it is."""
+    stored = conn.execute(select(sources).where(sources.c.source_id == source_id)).mappings().one()
     rows = conn.execute(
         select(
             content_items.c.published_at, content_items.c.natural_id, content_items.c.source_attrs
         ).where(and_(content_items.c.source_id == source_id, content_items.c.served > 0))
     ).all()
-    if not rows:
-        return False
-    ordered = sorted(rows, key=lambda row: newest_key(row[0], row[1]), reverse=True)
-    wanted = merge_source_attrs(row[2] for row in ordered)
-    stored = conn.execute(select(sources).where(sources.c.source_id == source_id)).mappings().one()
-    from_kg = set(KG_SOURCE_ATTRS.values())
-    wanted["type_attrs"] = {
-        **{k: v for k, v in (stored["type_attrs"] or {}).items() if k in from_kg},
-        **wanted["type_attrs"],
-    }
+    wanted: dict[str, Any] = {}
+    if rows:
+        ordered = sorted(rows, key=lambda row: newest_key(row[0], row[1]), reverse=True)
+        wanted = merge_source_attrs(row[2] for row in ordered)
+        from_kg = set(KG_SOURCE_ATTRS.values())
+        wanted["type_attrs"] = {
+            **{k: v for k, v in (stored["type_attrs"] or {}).items() if k in from_kg},
+            **wanted["type_attrs"],
+        }
+    if registry is not None:
+        wanted["publisher_id"] = publisher_entity_id(conn, registry, stored["natural_id"])
     changes = {
         column: value
         for column, value in wanted.items()
@@ -1086,7 +1103,6 @@ def sync_rows(
             fingerprints = audio_fingerprints.write_held(conn, feed, source_id)
             if not news:
                 audio_fingerprints.link_item(conn, source_id, external_item_id(doc), item_id)
-            merge_source(conn, source_id)
             if not news and relpath is not None:
                 _register_artwork(conn, metadata_path, relpath, doc, source_id, item_id)
             carded = False
@@ -1126,6 +1142,8 @@ def sync_rows(
                 carded |= write_flags(conn, root, relpath, item_id, item)
             if BRIDGE not in keeping:
                 carded |= write_bridge(conn, item_id, metadata_path)
+            # After the KG import, which writes the publisher's org entity publisher_id names.
+            merge_source(conn, source_id, registry=_registry())
             bump_revision(conn, item_id, source_id, carded or any(d.written for d in synced))
         audio_fingerprints.forget_held(feed, fingerprints)
         _DEFERRED.pop(str(metadata_path), None)

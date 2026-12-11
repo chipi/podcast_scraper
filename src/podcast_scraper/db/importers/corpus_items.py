@@ -61,7 +61,7 @@ from podcast_scraper.db.corpus_rows import (
     source_attrs,
     source_row_for,
 )
-from podcast_scraper.db.corpus_writer import mark_has_transcript
+from podcast_scraper.db.corpus_writer import mark_has_transcript, publisher_entity_id
 from podcast_scraper.db.importers.corpus_documents import (
     ARTICLE,
     DocumentRefused,
@@ -375,6 +375,7 @@ def import_corpus(
     time_maps = read_time_maps(root)
 
     sources_by_relpath: dict[str, int] = {}
+    source_keys: dict[str, int] = {}
     by_source: dict[str, list[_Member]] = collections.defaultdict(list)
     for member in members:
         try:
@@ -393,6 +394,7 @@ def import_corpus(
             report.refused.extend((m.relpath, f"source {source_key}: {exc}") for m in group)
             continue
         source_id, inserted = _source_id(conn, row, unlisted=unlisted)
+        source_keys[source_key] = source_id
         report.sources += int(inserted)
         sources_by_relpath.update((m.relpath, source_id) for m in group)
         for member in group:
@@ -446,6 +448,14 @@ def import_corpus(
                 report.kg_edges_unstored.update(written_kg.unstored)
             if kind:
                 report.by_kind[kind] += documents
+    # After the items' KG, which writes the publishers' org entities: as the pipeline's writer
+    # sets it (corpus_writer.merge_source), so a restore does not bring the NULLs back.
+    for source_key, source_id in sorted(source_keys.items()):
+        conn.execute(
+            update(sources)
+            .where(sources.c.source_id == source_id)
+            .values(publisher_id=publisher_entity_id(conn, registry, source_key))
+        )
     fingerprints = import_fingerprints(conn, root, sources_by_relpath)
     report.fingerprints = fingerprints.rows
     report.refused.extend(fingerprints.refused)
