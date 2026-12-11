@@ -50,7 +50,8 @@ n = 0
 page = 1
 while True:
     d = get(
-        f"/api/public/observations?type=GENERATION&name=summarization&limit=100&page={page}&fromStartTime={SINCE}"
+        "/api/public/observations?type=GENERATION&name=summarization&limit=100"
+        f"&page={page}&fromStartTime={SINCE}"
     )
     for o in d["data"]:
         out = o.get("output")
