@@ -1,0 +1,22 @@
+   kind   | label_is_voice | label_null |   vt    | role_now | old_role | new_role | sid_null | voices | segs  
+----------+----------------+------------+---------+----------+----------+----------+----------+--------+-------
+ naming   | f              | f          | <NULL>  | host     | host     | host     | f        |    121 | 25535
+ naming   | f              | f          | <NULL>  | guest    | <none>   | guest    | f        |     64 | 33920
+ naming   | f              | f          | <NULL>  | host     | <none>   | host     | f        |     46 | 17260
+ naming   | f              | f          | <NULL>  | host     | host     | host     | t        |     30 |  2109
+ naming   | f              | f          | <NULL>  | host     | <none>   | host     | t        |     10 |   825
+ naming   | f              | f          | <NULL>  | guest    | host     | guest    | f        |      8 |  6230
+ naming   | f              | f          | <NULL>  | guest    | guest    | guest    | f        |      3 |  1436
+ naming   | f              | f          | <NULL>  | host     | guest    | host     | f        |      3 |   514
+ naming   | f              | f          | <NULL>  | guest    | <none>   | guest    | t        |      1 |   722
+ rename   | f              | f          | <NULL>  | host     | host     | host     | f        |     17 |  2730
+ rename   | f              | f          | <NULL>  | guest    | guest    | guest    | f        |     14 |  6987
+ rename   | f              | f          | <NULL>  | host     | guest    | host     | f        |     13 |  2062
+ rename   | f              | f          | <NULL>  | guest    | host     | guest    | f        |      4 |  1828
+ rename   | f              | f          | <NULL>  | host     | guest    | host     | t        |      2 |   398
+ rename   | f              | f          | <NULL>  | guest    | guest    | guest    | t        |      1 |   209
+ rename   | f              | f          | <NULL>  | host     | host     | host     | t        |      1 |    68
+ unnaming | f              | t          | unknown | host     | host     | <none>   | t        |    149 | 28143
+ unnaming | f              | t          | unknown | guest    | guest    | <none>   | t        |     56 | 14122
+(18 rows)
+

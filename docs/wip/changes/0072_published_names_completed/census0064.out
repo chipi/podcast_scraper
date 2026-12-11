@@ -1,0 +1,11 @@
+?column? | count | count
+episodes with a pending/other/partly voice | 61 | 
+episodes with a pending voice (any kind) | 46 | 
+listed episodes | 517 | 
+pending by kind | naming | 2
+pending by kind | rename | 7
+pending by kind | unnaming | 43
+voices applied | 543 | 460
+voices other | 15 | 15
+voices pending | 52 | 46
+(9 rows)

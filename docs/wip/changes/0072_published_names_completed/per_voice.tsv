@@ -1,0 +1,52 @@
+08d037ad-6238-44db-b44e-3e0667902a9b	SPEAKER_02	Luigi Zingales		{"evidence": 36, "surface->connect": 17}
+0abbdc7e-4cb3-11f1-bb0f-9b67bad2c789	SPEAKER_00	Jacob Helberg		{}
+1294ea90-59b0-4b49-b54d-e93d748b53c5	SPEAKER_02	Kevin Roose		{"evidence": 7, "surface->connect": 3}
+1444846f-6c88-4173-8163-51bcc1004c10	SPEAKER_00	Julia Ioffe	Tyler Cowen	{"evidence": 5}
+1_2721875	SPEAKER_00	Zhao Yang		{"evidence": 22, "surface->connect": 11}
+1_2721875	SPEAKER_03	Zhao Yang		{"evidence": 47, "surface->connect": 27}
+26e8d56c-f6b1-4fef-a2e8-34e7f7a3d13f	SPEAKER_00	Hannah Fry		{"evidence": 129, "surface->connect": 60}
+2db7a0b3-2dba-4ae5-b9a3-f7ca66dd90ff	SPEAKER_04	Ellen Barry		{"evidence": 15, "surface->connect": 4}
+3657644a-8430-4141-a2a8-fea14b7ea956	SPEAKER_02	Luigi Zingales		{"evidence": 79, "surface->connect": 37}
+38c1d164-cc01-11f1-b260-1f602f3533d5	SPEAKER_02	Nick Brown		{"evidence": 7, "surface->connect": 4}
+3d7a255c-b75d-11f1-82d0-eb0132a6fe0b	SPEAKER_03	Prof Tim Spector		{"evidence": 13, "surface->connect": 6}
+3e537123-f463-4ed2-bbea-daf5665ea07f	SPEAKER_07	Kashmir Hill		{"evidence": 5}
+49f5f343-0c5f-42d9-a384-9b66ad0c8664	SPEAKER_00	Frederic Besse	Hannah Fry	{"evidence": 2}
+4f95e928-160b-11f0-aa3f-274526c9c1b6	SPEAKER_02	Brendan Foody		{"evidence": 8, "surface->connect": 5}
+5e9b28ec-515c-11f1-9c25-0f0b6a95800b	SPEAKER_01	David Runciman		{"evidence": 20, "surface->connect": 12}
+6c7b60ec-d660-4c3f-8ad5-d5dd5619e159	SPEAKER_02	Kevin Roose		{"evidence": 24, "surface->connect": 12}
+6e09d5ae-4028-499d-9606-734aadb982d4	SPEAKER_01	Zhengyao Jiang		{"evidence": 9, "surface->connect": 6}
+6e2afd94-9f0c-11f0-92e7-6bdf4b704a3b	SPEAKER_02	Nikesh Arora		{"evidence": 3, "surface->connect": 2}
+70520b9f-a961-4443-879f-b47b1baaea78	SPEAKER_05		Tim Scarfe	{"connect->surface": 2, "evidence": 5}
+7cada47a-7f40-497a-ae75-5ffcac63a634	SPEAKER_00	Luigi Zingales		{"evidence": 39, "surface->connect": 19}
+7ce140c9-7e6e-4311-93e3-0ada83baecc2	SPEAKER_02	A.J. Jacobs	Casey Newton	{"evidence": 42}
+7ce140c9-7e6e-4311-93e3-0ada83baecc2	SPEAKER_03		Kevin Roose	{"connect->surface": 13, "evidence": 25}
+7e247ae4-7653-11f1-84b9-0bfd49bd3d57	SPEAKER_01	Ryan Knutson		{}
+7e247ae4-7653-11f1-84b9-0bfd49bd3d57	SPEAKER_02	Ryan Knutson		{"evidence": 5, "surface->connect": 4}
+8476d0dc-a726-11f1-86e6-bbc25e1787ef	SPEAKER_02	Rene Haas		{"evidence": 2, "surface->connect": 2}
+893b7961-1ef9-48a1-9f99-060cfcf41a04	SPEAKER_02	Luigi Zingales		{"evidence": 67, "surface->connect": 37}
+8a618968-9cd8-11f1-8a84-df8443ed8ad3	SPEAKER_00	Anton Leicht		{"evidence": 14, "surface->connect": 9}
+8b2dad70-e056-4c97-8148-bd268403a413	SPEAKER_02	Maurice Glasman		{"evidence": 1, "surface->connect": 1}
+994123ec-c395-11f1-b01e-fff03490a570	SPEAKER_02	Misha Laskin		{"evidence": 1, "surface->connect": 1}
+a17b5dc0-ec22-11f0-b110-bf9afc804d86	SPEAKER_01	Sarah Guo		{"evidence": 65, "surface->connect": 39}
+a3c5c696-155e-11f1-81a8-0f5c1f6b262c	SPEAKER_02	Prof Tim Spector		{"evidence": 2, "surface->connect": 1}
+aebd96be-c44a-11f1-80a0-ef65a15b8484	SPEAKER_01	Travis Metz		{"evidence": 12, "surface->connect": 6}
+aebd96be-c44a-11f1-80a0-ef65a15b8484	SPEAKER_04	Bryan Clark		{"evidence": 4, "surface->connect": 2}
+b7fc46a8-85fc-11f1-93fb-87bf05fbd91c	SPEAKER_03	Jordan Schneider		{"evidence": 25, "surface->connect": 12}
+c89d8533-9397-49b1-9849-0bc560b5a443	SPEAKER_04	Nina Agrawal		{"evidence": 10, "surface->connect": 5}
+e43e3788-5d55-4e10-94a9-e5df4c166a68	SPEAKER_01	Dr. Jeff Beck		{"evidence": 10, "surface->connect": 6}
+e45c3256-1b1a-11f0-a6b5-fbc22f1b9874	SPEAKER_01	Sarah Guo	Josh Goldman	{"evidence": 22}
+e5b7caa6-7e5e-44a1-a1a6-ff97ff75bd4f	SPEAKER_01	Adia Sowho	Justin Norman	{"evidence": 17}
+e621b736-97e3-11f1-8a28-2368c4b59a1d	SPEAKER_01	Prof Rob Semple		{"evidence": 8, "surface->connect": 3}
+e74f9244-8901-47fb-a189-dcaeb92c0547	SPEAKER_02	Luigi Zingales		{"evidence": 52, "surface->connect": 24}
+e8457907-7885-4f02-bcb4-f2a213d743cf	SPEAKER_10	Zolan Kanno-Youngs		{"evidence": 49, "surface->connect": 25}
+e8c277d7-54d2-4aba-9ac6-e923037c4b61	SPEAKER_01	Sam Akyianu		{"evidence": 5, "surface->connect": 3}
+e8c277d7-54d2-4aba-9ac6-e923037c4b61	SPEAKER_02	Sam Akyianu		{"evidence": 4, "surface->connect": 2}
+substack:post:167052986	SPEAKER_01	Adam Kucharski	Eric Topol	{"evidence": 24}
+substack:post:174609513	SPEAKER_00	Dwarkesh Patel	Richard Sutton	{"evidence": 94}
+substack:post:212802973	SPEAKER_02	Anima Anandkumar		{"evidence": 2, "surface->connect": 1}
+tag:soundcloud,2010:tracks/2178767775	SPEAKER_02	Mags McCarthy		{"evidence": 1}
+tag:soundcloud,2010:tracks/2178767775	SPEAKER_03	Bruce Levine		{"evidence": 19, "surface->connect": 11}
+urn:bbc:podcast:m002qth3	SPEAKER_09	Misha Glenny		{"evidence": 33, "surface->connect": 13}
+urn:bbc:podcast:m002v19c	SPEAKER_03	Misha Glenny		{"evidence": 55, "surface->connect": 23}
+urn:bbc:podcast:m002wkhq	SPEAKER_04	Misha Glenny		{"evidence": 51, "surface->connect": 23}
+urn:bbc:podcast:m002xgz1	SPEAKER_06	Misha Glenny		{"evidence": 22, "surface->connect": 15}

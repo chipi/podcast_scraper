@@ -1,0 +1,10 @@
+k | v
+insights (population) | 171691
+S12 quotes whose body slice is not their text | 0
+S1c contradictions (must be 0) | 0
+S1 hidden, type unknown | 21935
+S1n named first quote, hidden as unknown/unidentified | 7
+S2 hidden, commercial | 124
+S2 hidden, unidentified | 15452
+S2 hidden, unknown | 21935
+(8 rows)

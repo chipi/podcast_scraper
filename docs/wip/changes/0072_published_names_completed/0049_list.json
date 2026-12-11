@@ -1,0 +1,5495 @@
+{
+ "migration": "0049_published_names_corrected",
+ "voices": [
+  [
+   "009f0b40-fe1a-11f0-8285-af2213931041",
+   "SPEAKER_03",
+   "Sean Illing",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [10] 'Hey, it's Jonkolin' (Jonquilyn Hill) introduces the Unexplainable episode; not Sean Illing.; segment 10"
+  ],
+  [
+   "01e704f8-69bd-11f1-b262-8fa334988761",
+   "SPEAKER_01",
+   null,
+   null,
+   "Paul Rouse",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_02 [27] \"Paul, welcome back\"; this voice answers with UCD sport history ([37],[57] Stanley Rouse no relation); a few host lines mixed in; segment 27"
+  ],
+  [
+   "01f3d2e3-dbb7-4c97-849f-858edbfce2c5",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Erik Torenberg",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [18] 'Benedict, welcome back to the a16z podcast' host question; description: Erik Torenberg speaks with Evans; segment 18"
+  ],
+  [
+   "0205bfc8-34e5-11f0-a0e7-d7ea75d154a8",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] \"I'm your host, Noah Kravitz\"; [5] guest replies \"Thank you, Noah\"; segment 0"
+  ],
+  [
+   "02259892-b745-4c3d-80ef-89308ad7b47a",
+   "SPEAKER_03",
+   "Jeff Wo",
+   "host",
+   "Jeff Guo",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [41] 'I'm Jeff Wo. Today on the show'; [299] 'I'm Jeff Guo. This is NPR.'; segment 41"
+  ],
+  [
+   "034e2bee-9d86-11f1-a722-3bfc2d40cf51",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Alastair Campbell",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [2] 'My guest today is...' [454] 'with me, Alistair Campbell'; segment 2"
+  ],
+  [
+   "038e11c4-1c07-4f5b-98c2-ab6508cd01e7",
+   "SPEAKER_02",
+   "John Zimmerman",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [256],[552] audience-style questions; Zimmerman is only talked about as 'our colleague' by SPEAKER_10 [504]; segment 256"
+  ],
+  [
+   "05f6964e-7aac-11f1-960f-277b579ae8c9",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_02 addresses this voice as Tom ([25],[72],[1018] 'Thank you, Tom'); this voice is addressed answering; segment 25"
+  ],
+  [
+   "05f6964e-7aac-11f1-960f-277b579ae8c9",
+   "SPEAKER_02",
+   null,
+   null,
+   "Dominic Sandbrook",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [54],[111],[426] addressed 'Dominic', SPEAKER_02 answers; [1037] \"It's Dominic here\"; segment 54"
+  ],
+  [
+   "07d257ae-8bba-11f1-a759-efd1f6bd2779",
+   "SPEAKER_00",
+   "Jordan Schneider",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [470] SPEAKER_00 says 'What's yours, Jordan?' and [471] SPEAKER_01 answers; voice addresses Jordan; segment 470"
+  ],
+  [
+   "08700832-a70d-11f1-b3c0-1b3f1cfad25a",
+   "SPEAKER_03",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): Voice is the reporter describing food labs ([1-20]); host Jessica Mendoza per description; reporter Amira McKee, not Ryan Knutson; segment 1"
+  ],
+  [
+   "08d037ad-6238-44db-b44e-3e0667902a9b",
+   "SPEAKER_02",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [266] SPEAKER_02 'thank you, Luigi'; [79] 'my mother, a Jew' guest Joan Williams; [72] 'my group, the Brahmin left'; segment 266"
+  ],
+  [
+   "0abbdc7e-4cb3-11f1-bb0f-9b67bad2c789",
+   "SPEAKER_00",
+   "Jacob Helberg",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [9] 'Jacob, thanks so much for being here.' voice addresses Jacob Helberg, so is not him; asks the questions; segment 9"
+  ],
+  [
+   "0ae36a71-2d28-45ff-bec9-dd02e1d20ca0",
+   "SPEAKER_02",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Guest Milanovic: [193] 'as Luigi said', [233] 'for Luigi, for you'; addresses Luigi.; segment 193"
+  ],
+  [
+   "0ca27533-0b5b-48e3-ac68-a89322634b7e",
+   "SPEAKER_00",
+   null,
+   null,
+   "Ara Karazan",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [342] 'Ara, thank you so much for joining us' follows SPEAKER_00 answering; [344] \"my name on Twitter, Ara Kharazian\".; segment 342"
+  ],
+  [
+   "0d00ea1a-126b-11f1-a835-47505a25778e",
+   "SPEAKER_05",
+   null,
+   "host",
+   "Rory Stewart",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [16] 'Welcome to the Restless Politics Leading with me, Rory Stewart' then SPEAKER_06 'And me, Alistair Campbell'; [25] 'Thank you, Gavin'; segment 16"
+  ],
+  [
+   "0d00ea1a-126b-11f1-a835-47505a25778e",
+   "SPEAKER_06",
+   null,
+   null,
+   "Alastair Campbell",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [17] 'And me, Alistair Campbell.' said by this voice; segment 17"
+  ],
+  [
+   "0d27da16-7bc1-11f1-b158-8bde5524a28e",
+   "SPEAKER_01",
+   null,
+   null,
+   "David Runciman",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [25] 'Hello, my name's David Runciman and this is Past, Present, Future'; [80] 'Professor David Runtsman' misspelling; segment 25"
+  ],
+  [
+   "0de90798-284e-449f-8940-f9968f01dcfe",
+   "SPEAKER_03",
+   null,
+   null,
+   "Anish Acharya",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [13] 'Olivia and I are here with the two founders of Happy Robot' after intro naming Anish and Olivia; Olivia is the other host; segment 13"
+  ],
+  [
+   "0df8ed52-9d06-11f1-a79f-c3b0e9b10a75",
+   "SPEAKER_00",
+   null,
+   null,
+   "Jordan Schneider",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_00 hosts/interviews: [0-4] intro 'Garrett, welcome back' on ChinaTalk (host Jordan Schneider); no self-name in lines, inferred from role; segment 0"
+  ],
+  [
+   "0df8ed52-9d06-11f1-a79f-c3b0e9b10a75",
+   "SPEAKER_01",
+   null,
+   null,
+   "Garrett Berntsen",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [4] 'Garrett, welcome back.' [5] SPEAKER_01 'Thanks for having me'; segment 4"
+  ],
+  [
+   "0eae9881-6ba5-4034-a61d-8a9277248ffe",
+   "SPEAKER_03",
+   "Holly D’Andrea",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [104] 'Hi, Holly.' then 'She is judge Holly Deandre'; SPEAKER_03 is guest Nehamas, not Holly; segment 104"
+  ],
+  [
+   "0f36a6e1-f828-41f0-8e1e-9c3319bf21e6",
+   "SPEAKER_01",
+   "Ronan Farrow",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [10] SPEAKER_01 'Casey, we have a big announcement'; [213] SPEAKER_01 introduces 'bring in Ronan Farrow'; Ronan is SPEAKER_03; segment 10"
+  ],
+  [
+   "0f5fa6cc-9139-43f1-98fc-34b28f9e12c2",
+   "SPEAKER_01",
+   "Professor João Jaroszynski Silva",
+   "guest",
+   "João Jaroszynski Silva",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [40] SPEAKER_03 introduces Professor Joao; [534] SPEAKER_01 answers 'pleasure to be with you'; segment 40"
+  ],
+  [
+   "0ff9a333-0f47-4095-8b1f-d90d36b5c093",
+   "SPEAKER_06",
+   "Luis Garicano",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [42]-[58] introduces 'Luis Garricano' in third person as guest ('Luis is a PhD from Chicago'); this is a host; segment 42"
+  ],
+  [
+   "1045f526-416a-4dcf-972f-82c0b8b0cd08",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] \"Hi, this is Karin Zissas\"; [363] \"I'm your host, Karin Zissis\"; description names Carin Zissis.; segment 0"
+  ],
+  [
+   "1062ebe0-6a34-43cc-bea2-cbfabe2c52f0",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Phelim Bradley",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [18] 'I'm the co-founder and CEO of Prolific'; episode guest Phelim Bradley; segment 18"
+  ],
+  [
+   "1062ebe0-6a34-43cc-bea2-cbfabe2c52f0",
+   "SPEAKER_01",
+   "Phelim Bradley",
+   "guest",
+   "Tim Scarfe",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [21]-[22] 'Let's talk about your core technology... I started a company called Merge'; host interviewing the Prolific CEO; segment 21"
+  ],
+  [
+   "10bbb635-49d9-4b08-8bd0-933b499e3cbe",
+   "SPEAKER_03",
+   null,
+   null,
+   "Robert Muggah",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [35] SPEAKER_00 addresses 'Robert'; [42] SPEAKER_03 answers 'good to be with you' and gives expert analysis; segment 35"
+  ],
+  [
+   "10bbb635-49d9-4b08-8bd0-933b499e3cbe",
+   "SPEAKER_04",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [9] 'Hi, this is Karin Zissas with ASC Way Online. And welcome back to Latin America in Focus'; segment 9"
+  ],
+  [
+   "11590044-a3ac-11f0-adf1-075366f93251",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Kravitz'; [7] guest replies 'Oh, thanks, Noah'; segment 0"
+  ],
+  [
+   "11e3fb1c-4782-11f0-bc41-af3d51d75a15",
+   "SPEAKER_02",
+   "Sarah Guo",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_02 is the guest explaining Claude 4/Anthropic ('as Dario has said', 'our prior best model'); Sarah Guo is a host; segment 6 (the voice's first segment; the review cites no single line)"
+  ],
+  [
+   "1294ea90-59b0-4b49-b54d-e93d748b53c5",
+   "SPEAKER_02",
+   "Kevin Roose",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [60-67] 'we invented the category of consumer robotics... launch of the Roomba in 2002' is guest Colin Angle; Kevin Roose is SPEAKER_00 [14]; segment 60"
+  ],
+  [
+   "13c47908-7ac4-4fdf-81ed-a7cd678b4305",
+   "SPEAKER_00",
+   null,
+   null,
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'welcome back to Conversations with Tyler', [484] 'at Tyler Cowen'; segment 0"
+  ],
+  [
+   "13c47908-7ac4-4fdf-81ed-a7cd678b4305",
+   "SPEAKER_01",
+   null,
+   null,
+   "Toby Wilkinson",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [4] 'Toby, welcome' then SPEAKER_01 [7] answers; [479] 'Toby Wilkinson, thank you'; segment 4"
+  ],
+  [
+   "13d2f84d-6429-44bb-ae39-0fbd54c537e4",
+   "SPEAKER_01",
+   "Kevin Roose",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [23] SPEAKER_01 addresses 'Kevin'; [271] 'Kevin Roose just tried to kill me'; other host speaks as Kevin; voice is Casey; segment 23"
+  ],
+  [
+   "1444846f-6c88-4173-8163-51bcc1004c10",
+   "SPEAKER_00",
+   "Julia Ioffe",
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'welcome back to Conversations with Tyler', [7] 'Julia, welcome' -> [8] 'Thanks for having me, Tyler'; segment 0"
+  ],
+  [
+   "145e5a55-510d-449e-bfce-3304561dc680",
+   "SPEAKER_01",
+   "Kevin Roose",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [16] 'I did watch it, Kevin'; [59] 'Kevin, high blood pressure runs in my family' - voice is Casey; [166] introduces Eliezer as guest; segment 16"
+  ],
+  [
+   "14d36a3c-611d-11f1-bbf8-6f76a6b3d8c3",
+   "SPEAKER_00",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0],[5] narrates Melissa Megison story; description: Jessica Mendoza hosts, guest Dan Frosch; Knutson only named in credits by SPEAKER_01; segment 0"
+  ],
+  [
+   "15a8f8ac-ac89-11f1-b063-b351c13b0d1d",
+   "SPEAKER_07",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [21] 'This is where I stayed most of my childhood', [25] 'they called me Double Delcy' = Delsia Bare, the farm owner, not the host; segment 21"
+  ],
+  [
+   "15c21496-5e7c-11f1-99e8-2be2f4812e1a",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [6],[188] SPEAKER_04 says 'Tom', [189] SPEAKER_03 answers; [24] this voice says \"And Dominic\"; segment 6"
+  ],
+  [
+   "167182bc-6760-4b44-a576-7691920c9bd5",
+   "SPEAKER_06",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'Hi, this is Karin Zissus of ASCOA Online'; [421] 'I'm your host, Karin Zissis'; segment 0"
+  ],
+  [
+   "19263b9a-7ad2-11f1-aaed-3fa07ea54e9e",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Dominic Sandbrook",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [80] SPEAKER_01 'sitting here recording this episode with you, Dominic' -> [81] SPEAKER_00 replies; [1073]->[1074] same; segment 80"
+  ],
+  [
+   "19263b9a-7ad2-11f1-aaed-3fa07ea54e9e",
+   "SPEAKER_01",
+   null,
+   null,
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [61] SPEAKER_00 'later this week, Tom' -> [62] SPEAKER_01 answers; [19],[110] same pattern; segment 61"
+  ],
+  [
+   "1_2721875",
+   "SPEAKER_00",
+   "Zhao Yang",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [55-61] \"996 ... Kyrgyz Republic. This is where I'm from... we are founders\"; a guest startup founder, no Zhao Yang tie; segment 55"
+  ],
+  [
+   "1_2721875",
+   "SPEAKER_03",
+   "Zhao Yang",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [250] \"Vika, you came to China in 2012\" asked to this guest voice (Scholar Network founder); no line names Zhao Yang; segment 250"
+  ],
+  [
+   "1_2722078",
+   "SPEAKER_03",
+   "Yan Liang",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [57] 'As Professor Young mentioned' (so not Yan); guests are Liang Yan and Warwick Power, so voice is Power; segment 57"
+  ],
+  [
+   "1_2766044",
+   "SPEAKER_00",
+   "Steve Hatherly",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Steve is SPEAKER_02 ([15] 'I'm Steve', [292] 'I'm Steve Hatherly'); SPEAKER_00 is another co-host (Yushan/Yangyang); segment 15"
+  ],
+  [
+   "1_2766044",
+   "SPEAKER_02",
+   "Steve",
+   "guest",
+   "Steve Hatherly",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [15] 'I'm Steve.' [292] 'I'm Steve Hatherly.' [1] 'This is Roundtable' opener; segment 15"
+  ],
+  [
+   "1_2766212",
+   "SPEAKER_03",
+   "Ronald Salkosky",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [112]-[123] narrates Ronald in third person: 'a retired teacher from Pittsburgh... he happened to watch'; not Ronald; segment 112"
+  ],
+  [
+   "1a1d81bb-72e3-4cea-80d8-cdd9c4f11ff6",
+   "SPEAKER_04",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [11] 'This is Karin's Assis of ASCOA Online'; [338] 'I'm your host, Karin Zissis'; description host Carin Zissis; segment 11"
+  ],
+  [
+   "1a33b978-4df4-11f1-8551-03ebb7cd5a09",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_01 addresses 'Tom' [542],[1296] and SPEAKER_00 answers next; SPEAKER_00 calls the other 'Dominic'; segment 542"
+  ],
+  [
+   "1a33b978-4df4-11f1-8551-03ebb7cd5a09",
+   "SPEAKER_01",
+   null,
+   null,
+   "Dominic Sandbrook",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_00 repeatedly says 'And Dominic,...' [26],[43],[66] and SPEAKER_01 answers each; [3] 'isn't it, Tom?'; segment 26"
+  ],
+  [
+   "1b160ab3-bc10-4d48-8ed2-73cc5c52d964",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Elena Burger",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [13] 'Welcome back to the a16z podcast... Joe Schmidt just wrote'; [221] 'Joe, Andy, thank you'; description: Elena Burger hosts; segment 13"
+  ],
+  [
+   "1b1fa0cb-44ba-479e-870b-441ffdc987e0",
+   "SPEAKER_03",
+   "Kevin Roose",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [209] 'Doctor Adam Rodman, welcome back... Oh, it is a pleasure to be here'; talks as the doctor ('my residents'); not Kevin; segment 209"
+  ],
+  [
+   "1bfa64e0-8b3a-11f1-9acb-57dcc09301d8",
+   "SPEAKER_00",
+   null,
+   null,
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] 'dominic and i will be at the south bank'; SPEAKER_02 addresses 'tom' [29],[695]; segment 1"
+  ],
+  [
+   "1cb8db20-b335-4deb-b1e7-a211f5a38381",
+   "SPEAKER_05",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [12] 'Hi, this is Karin Zissus of ASCOA Online. Welcome back to Latin America in Focus'; segment 12"
+  ],
+  [
+   "1ccc8160-5a24-49fd-b023-9077920fbcde",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'Hi, this is Karin Zissis of ASCOA Online'; segment 0"
+  ],
+  [
+   "1d74cb0e-7a18-11f1-b816-cfaf6eee8cc5",
+   "SPEAKER_01",
+   "Carl Jackson",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [14] SPEAKER_01 'So, Carl, tell us...'; [513] 'Carl, if a chip costs...' then answered by SPEAKER_00. Questioner, not Carl.; segment 14"
+  ],
+  [
+   "1e0d3f98-3caa-4590-a720-21cbdce577bc",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'this is Tyler', [17] 'welcome back to Conversations with Tyler', closing [680]; segment 0"
+  ],
+  [
+   "1e51656a-7e3c-11f0-85dd-df5bf444dc18",
+   "SPEAKER_01",
+   "Sarah Guo",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [4]-[17] answers questions as guest (\"the single biggest barrier... is talent\"); Sarah Guo is the host asking; voice is Andrew Ng; segment 4"
+  ],
+  [
+   "1ed0f175-f6a6-4491-a8fd-0d2b5ae203f9",
+   "SPEAKER_00",
+   "Lennox",
+   "guest",
+   "Lennix Lai",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [11] host 'We're so excited to have you, Lennox'; [14] 'My name is Lennox'; title Lennix Lai; segment 11"
+  ],
+  [
+   "1fc1ca76-5133-4a16-b955-31f59d80b72f",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Justin Norman",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [14] Dare: 'Always a pleasure, Justin.' then [15] this voice replies; [343] 'Justin, I have to say I was wrong'; segment 14"
+  ],
+  [
+   "1fcc7290-2b80-11f0-b76f-6388555b4b30",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'Welcome to the NVIDIA AI podcast. I'm your host, Noah Kravitz.'; segment 0"
+  ],
+  [
+   "1fcc7290-2b80-11f0-b76f-6388555b4b30",
+   "SPEAKER_01",
+   null,
+   null,
+   "Sarah Laszlo",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [2] host 'with us is Sarah Laszlo' then [3] voice answers; [6] 'my PhD is in psychology'; segment 2"
+  ],
+  [
+   "2050514a-2131-40e9-bc90-b48f0113d17c",
+   "SPEAKER_03",
+   "Brian Callaci",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [964] SPEAKER_03: 'Follow our guest Brian Calachi' (so not Brian); host-style questioning at [38]-[45]; segment 964"
+  ],
+  [
+   "20992888-a881-48ed-b5bb-903ec0a34ba0",
+   "SPEAKER_02",
+   "Leonardo You",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [12] SPEAKER_02 'My name is Leonardo' is a narrator clip; [13] SPEAKER_03 'Caridione.' [20] SPEAKER_02 asks him questions; SPEAKER_02 is a host, not Leonardo; segment 12"
+  ],
+  [
+   "209b9670-4f0a-4b57-a40d-18c303f91a4b",
+   "SPEAKER_00",
+   null,
+   null,
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] 'Today I'm speaking with Joe Studwell'; [504] 'I'm at Tyler Cowen'; segment 1"
+  ],
+  [
+   "20afc421-38d0-49c0-a398-790cd05cb029",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'welcome back to Conversations with Tyler'; guest addresses 'Tyler' at [233]; [1931] 'at Tyler Cowan' outro; segment 0"
+  ],
+  [
+   "213911b8-86b2-11f1-9005-4718b6069343",
+   "SPEAKER_03",
+   null,
+   null,
+   "Rory Stewart",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [180] \"I teach at the Yale Jackson School\"; [653] \"Excuse me, Rory\" in turn-taking; interviewer voice; segment 180"
+  ],
+  [
+   "2218cafa-ff4f-4ee6-aeb1-328581f4ceac",
+   "SPEAKER_03",
+   "Professor Liskopf",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [30] SPEAKER_02 addresses 'Professor Liskopf'; SPEAKER_03 asks [106]-[107] 'your early work... view stamp replication' as questioner, not Liskov; segment 30"
+  ],
+  [
+   "232137ee-f689-11f0-9dac-2ff078d65b6b",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Jason Goldberg",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [4] host: 'Jason, welcome to the' then [5] SPEAKER_01 answers; [91] SPEAKER_01 addressed 'Hey, Jason'; [247] 'speaking with Jason Retail Geek Goldberg'; segment 4"
+  ],
+  [
+   "2329358a-4af7-11f1-9cd6-53c2130a2578",
+   "SPEAKER_08",
+   null,
+   null,
+   "William MacAskill",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [40] 'Thanks so much for having me on the show'; [43-52] discusses philosophy/effective altruism; hosts introduce 'Will'; segment 40"
+  ],
+  [
+   "235130b4-da9d-40dd-b8be-3c5b865fbcf9",
+   "SPEAKER_02",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [13],[15] SPEAKER_02 says 'let me start with a question for you, Luigi' so is co-host, not Luigi; segment 13"
+  ],
+  [
+   "235130b4-da9d-40dd-b8be-3c5b865fbcf9",
+   "SPEAKER_03",
+   "Luisa Zingales",
+   "guest",
+   "Luigi Zingales",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [3] 'I'm Luisa Zingales' intro; SPEAKER_02 addresses 'Luigi' [13],[15] and he answers on economics; segment 3"
+  ],
+  [
+   "244dd792-6508-11f1-9de8-43219ea6ca13",
+   "SPEAKER_01",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [6]-[78] narrates reporting trip, [10] answers 'My family still lives out there'; reporter guest, not Jessica; segment 6"
+  ],
+  [
+   "25c4bcb8-68c7-11f1-9fe0-c7cd9e192007",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Dominic Sandbrook",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [7] says 'Tom'; SPEAKER_03 addresses 'Dominic' [45],[51] and this voice answers; [881] 'Dominic here from the Rest is History'; segment 7"
+  ],
+  [
+   "25c4bcb8-68c7-11f1-9fe0-c7cd9e192007",
+   "SPEAKER_03",
+   null,
+   null,
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_02 addresses 'Tom' [37],[497] and SPEAKER_03 answers [498] 'Yes. So he is the writer'; [45] 'Dominic, as you said'; segment 37"
+  ],
+  [
+   "25d702f6-ed6a-4565-8065-e729eb0f2650",
+   "SPEAKER_01",
+   "Kara Swisher",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [10] 'I'm Kevin Russe, a tech columnist'; [234] introduces Kara; Kara is SPEAKER_02; segment 10"
+  ],
+  [
+   "267391af-c63f-4343-a9be-55a5446379a0",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Robert Smith",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [93] SPEAKER_02 'Robert Smith here'; [5] 'Welcome back, everyone' host; segment 93"
+  ],
+  [
+   "26e8d56c-f6b1-4fef-a2e8-34e7f7a3d13f",
+   "SPEAKER_00",
+   "Hannah Fry",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Hannah Fry is SPEAKER_01 [3] 'with me, Professor Hannah Fry'; SPEAKER_00 is the interviewee (Gemini 3, AlphaFold), the guest Demis Hassabis; segment 3"
+  ],
+  [
+   "2738c71c-637a-11f1-8b1d-2f45b3b87cae",
+   "SPEAKER_02",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [15-23] reporting voice 'What I found through this reporting'; host is Ryan Knutson per description, Mendoza not present; Tom Fairless is reporter; segment 15"
+  ],
+  [
+   "277d8505-7c23-4f94-ac79-c48f1f9b89eb",
+   "SPEAKER_00",
+   "Alex Rampell",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [13] 'As a CRM company in a Red Ocean space, we have to be...' guest Keith Peiris answers; Alex is spoken about by others; segment 13"
+  ],
+  [
+   "27882352-4135-4387-bfc7-059a10fa9478",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Nidhi Singh",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [5] 'I am Nidhi Singh, an Associate Fellow at Carnegie India'.; segment 5"
+  ],
+  [
+   "27a75726-5a07-11f1-9583-47b45e125ac5",
+   "SPEAKER_01",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): Voice is the WSJ reporter on Florida ([3-29]); Jessica Mendoza not a stated host here, reporter is Campo-Flores; segment 3"
+  ],
+  [
+   "287fda66-6a87-11f1-9564-cfc7f550c131",
+   "SPEAKER_01",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [8] 'our colleague Harriet Tory covers the economy'; [24] explains economy; guest Harriet Torry, Mendoza hosts, not Knutson.; segment 8"
+  ],
+  [
+   "287fda66-6a87-11f1-9564-cfc7f550c131",
+   "SPEAKER_02",
+   "Harriet Torry",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [158] 'I appreciate your attention. I'm happy to take your questions' and [161-163] are Fed chair press-conference clips, not Harriet.; segment 158"
+  ],
+  [
+   "2927f516c452d41e2cfe6390111d",
+   "SPEAKER_02",
+   "Boris Goryachev",
+   "host",
+   "Kevin Rothrock",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [14] \"I'm your host, Kevin Rothrock, the managing editor of Meduza in English.\"; segment 14"
+  ],
+  [
+   "293ae091-1596-474c-bc94-7403bc58a375",
+   "SPEAKER_00",
+   "Anish Acharya",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [14] 'thank you so much guys for joining us' host/interviewer role (Joel De La Garza); no Anish Acharya present; segment 14"
+  ],
+  [
+   "293ae091-1596-474c-bc94-7403bc58a375",
+   "SPEAKER_01",
+   "Jen Kha",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): guest (Max/Nick) explaining Hugging Face refusals, 'we noticed a very fun one'; no Jen Kha in metadata; segment 2 (the voice's first segment; the review cites no single line)"
+  ],
+  [
+   "293ae091-1596-474c-bc94-7403bc58a375",
+   "SPEAKER_02",
+   "Ben Horowitz",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): guest describing 'what we're building' at the endpoint; Ben Horowitz not a participant in description; segment 3 (the voice's first segment; the review cites no single line)"
+  ],
+  [
+   "2a3e72ef-8340-49d6-9a41-6f3c6377f200",
+   "SPEAKER_03",
+   "Sam Altman",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [23] 'Sam Altman reportedly declared a Code Red' is talk about him; voice is a Hard Fork co-host; segment 23"
+  ],
+  [
+   "2a55b004-bb18-4a51-bab8-425f89a9db37",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [13] 'welcome back to Conversations with Tyler. Today I'm chatting with Paul'; [871] guest 'Tyler, it's been a pleasure'; segment 13"
+  ],
+  [
+   "2a55b004-bb18-4a51-bab8-425f89a9db37",
+   "SPEAKER_02",
+   null,
+   null,
+   "Paul Gillingham",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [18] 'Paul, welcome.' then [19] 'Thank you ... privilege to be here'; [870] 'Paul Gillingham, thank you'; guest talks 83%; segment 18"
+  ],
+  [
+   "2a588a0a-6b2b-11f1-8e07-2f6f16e67b0b",
+   "SPEAKER_01",
+   null,
+   null,
+   "David Runciman",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): seg 22 'Hello, my name's David Runciman'; seg 27 'Robert, I'm very conscious'; segment 22"
+  ],
+  [
+   "2a621e39-cd5a-4c60-b75b-ccb3eb491309",
+   "SPEAKER_01",
+   null,
+   null,
+   "Tyler Cowen",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [22] 'Tyler, welcome back' -> [23] 'Always happy to be here, Russ'; SPEAKER_01 answers [589],[777]; segment 22"
+  ],
+  [
+   "2a835f8a-d569-11f0-85a0-dbad4e9c0a77",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Kravitz.'; segment 0"
+  ],
+  [
+   "2a835f8a-d569-11f0-85a0-dbad4e9c0a77",
+   "SPEAKER_10",
+   "Carbon Robotics",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [103] host intros Paul Mikesell of Carbon Robotics; SPEAKER_10 [104] speaks next. Carbon Robotics is a company, not a person.; segment 103"
+  ],
+  [
+   "2a8c1aa1-e9ed-4e2d-9eb4-a23af7596ae5",
+   "SPEAKER_00",
+   null,
+   null,
+   "David Wolpe",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [8] SPEAKER_01 'David, welcome to EconTalk' then [9] SPEAKER_00 'Thank you. I'm very happy to be here'; segment 8"
+  ],
+  [
+   "2b5b5238-148e-11f0-ab0c-b7e7a7987c5b",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Kravitz.'; segment 0"
+  ],
+  [
+   "2b5b5238-148e-11f0-ab0c-b7e7a7987c5b",
+   "SPEAKER_01",
+   null,
+   null,
+   "Angel Bush",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [4] 'Angel, welcome...' -> SPEAKER_01 'Thank you so much for having me'; [158] 'Angel, for listeners' -> [159]; segment 4"
+  ],
+  [
+   "2b8bb37e-a2f4-11f1-8966-1b12e98d72f0",
+   "SPEAKER_01",
+   null,
+   null,
+   "Dan Neidle",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [25] 'Dan, thank you for joining us' then [36] SPEAKER_01 'thank you for having me'; tells his lawyer/Zahawi story; segment 25"
+  ],
+  [
+   "2db7a0b3-2dba-4ae5-b9a3-f7ca66dd90ff",
+   "SPEAKER_04",
+   "Ellen Barry",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Neuroscientist on thalamus/hippocampus [280],[305],[313]; Ellen Barry is SPEAKER_01 ([374] 'Ellen, thanks so much').; segment 280"
+  ],
+  [
+   "2e6f8cc9-7c3a-4f25-ab71-509d2b60eb65",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [4] welcomes to Conversations with Tyler, [599] 'I'm at Tyler Cowen'; guest says 'Tyler' to SPEAKER_00; segment 4"
+  ],
+  [
+   "2e6f8cc9-7c3a-4f25-ab71-509d2b60eb65",
+   "SPEAKER_01",
+   null,
+   null,
+   "Bob Spitz",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [7] 'Bob, welcome. My pleasure' then SPEAKER_01 answers [8]; [593] 'Bob Spitz, thank you'; segment 7"
+  ],
+  [
+   "2ede0e96-7f66-4650-a6a3-4f59acf99686",
+   "SPEAKER_08",
+   "Rachel Abrams",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_08 [5-102] talks about her husband on a boat (Coast Guard spouse); never addressed as Rachel; segment 5"
+  ],
+  [
+   "2efa81a0-a8c3-11f1-ba8f-67122bba892d",
+   "SPEAKER_02",
+   null,
+   null,
+   "Wesley Morgan",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [3] 'Wesley Morgan' invited, [5] 'Wesley, am I missing anything?' then [6] SPEAKER_02 'No, that's great.'; [17] first-person war stories.; segment 3"
+  ],
+  [
+   "2efa81a0-a8c3-11f1-ba8f-67122bba892d",
+   "SPEAKER_03",
+   "Jordan Schneider",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [9]-[11] 'With us today is Justin, Jordan, and Brian. Jordan is being an excellent father right now' so speaker is not Jordan.; segment 9"
+  ],
+  [
+   "31463458-a31f-11f1-8d42-e35b8663b112",
+   "SPEAKER_01",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [5] 'That's our colleague Xavier Martinez'; [11] 'I was on a call'; guest, Ryan Knutson hosts; not Mendoza.; segment 5"
+  ],
+  [
+   "31530e8e-0338-4528-837e-c1795abb80d5",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Tim Scarfe",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] \"Keith has been talking about...\"; [55] \"Keith and I are incredibly fond of you\" - hosts Tim and Keith, speaker is Tim; segment 0"
+  ],
+  [
+   "33e85a29-706c-4d8d-a020-d8e4da10e7b8",
+   "SPEAKER_09",
+   "Michael Barbaro",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [10] 'I did the coke and wrote a few good men'; [69] 'watched the West Wing' = interviewee (Sorkin), not Barbaro; Barbaro line is a mention of Michael Arden; segment 10"
+  ],
+  [
+   "3472e840-a93f-11f0-bef8-a381a58487a0",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] 'I'm your host, Noah Kravitz'; segment 1"
+  ],
+  [
+   "3472e840-a93f-11f0-bef8-a381a58487a0",
+   "SPEAKER_01",
+   null,
+   null,
+   "Avanab Roy",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [18] host asks 'Abhinav, you can start' -> [19] SPEAKER_01 answers; commercial side [20],[47]; segment 18"
+  ],
+  [
+   "3472e840-a93f-11f0-bef8-a381a58487a0",
+   "SPEAKER_02",
+   null,
+   null,
+   "Raja Shankar",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [55] 'Raja, on the R&D side' -> SPEAKER_02 clinical trials [71]; [213] 'Raja? So for me...'; segment 55"
+  ],
+  [
+   "3547008e-9823-11f1-a22c-678fb5d5df8f",
+   "SPEAKER_01",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [2]-[27] card collector guest, [16] 'Jessica, I was like...' addresses host; not Ryan; segment 2"
+  ],
+  [
+   "35aaffd6-73f6-11f1-a19a-db320f21cbf0",
+   "SPEAKER_02",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [3]-[25] speaks as a town official about Belchertown bill ('town manager called me'); host Imani Moiz is SPEAKER_01 [46]; segment 3"
+  ],
+  [
+   "360e9305-a300-4381-a4ee-640fd8833922",
+   "SPEAKER_03",
+   "Alex Rampell",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [33-37] 'we' at fal, H3 builder voice (fal guest); Rampell never named; segment 33"
+  ],
+  [
+   "3657644a-8430-4141-a2a8-fea14b7ea956",
+   "SPEAKER_02",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Guest Griswold: [32] Catholic social teaching quote; [338] 'Luigi, to your concern' addresses Luigi.; segment 32"
+  ],
+  [
+   "3719df18-523b-11f1-bbf2-bbb747f96c61",
+   "SPEAKER_01",
+   null,
+   null,
+   "Alastair Campbell",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [12] SPEAKER_01 'And with me, Alistair Campbell.'; segment 12"
+  ],
+  [
+   "3719df18-523b-11f1-bbf2-bbb747f96c61",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Rory Stewart",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [11] SPEAKER_02 'Welcome to The Rest Is Politics Leading with me, Rory Stewart.'; segment 11"
+  ],
+  [
+   "3817cc28-d4a6-41d0-a6be-4fa3d902f364",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0]-[1] 'welcome back to Conversations with Tyler. Today I am here with Dermot McCulloch'; [520] sign-off; segment 0"
+  ],
+  [
+   "382b7a08-2528-42bf-89a3-0977d83fffff",
+   "SPEAKER_00",
+   "Hey Josh",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [20] host 'Hey Josh, welcome' -> [21] voice 'Thank you so much for being here'; 'Hey Josh' is the greeting, not the person's name; segment 20"
+  ],
+  [
+   "382b7a08-2528-42bf-89a3-0977d83fffff",
+   "SPEAKER_02",
+   "Ali Ghodsi)",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [24] 'you are our fifth partner from A16Z'; interviewer Ollie Forsyth, not Ali Ghodsi (named only as a past guest/mishearing); segment 24"
+  ],
+  [
+   "38c1d164-cc01-11f1-b260-1f602f3533d5",
+   "SPEAKER_02",
+   "Nick Brown",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [66] this voice says 'But, Nick, I thought we got them' and [609] 'I agree with Nick'; addresses Nick, so it is not Nick Brown; segment 66"
+  ],
+  [
+   "3b024e26-4d32-11f0-94ad-8fcf0dee7dd6",
+   "SPEAKER_00",
+   "Elad Gil",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0]-[4] host welcome and thanks guests; description says Sarah Guo speaks with guests, no Elad mentioned; Elad not stated.; segment 0"
+  ],
+  [
+   "3b024e26-4d32-11f0-94ad-8fcf0dee7dd6",
+   "SPEAKER_01",
+   "Sarah Guo",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [6]-[18] answers 'AlphaEvolve is an AI coding agent', 'our team', 'AlphaTensor' - a guest, not host Sarah Guo.; segment 6"
+  ],
+  [
+   "3b3075d6-88eb-49e8-a362-b110a84429b5",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'welcome back to Conversations with Tyler'; [886] 'On Twitter, I'm at Tyler Cowen'; segment 0"
+  ],
+  [
+   "3c3a059d-f03a-4152-bffe-02086cbad7c4",
+   "SPEAKER_04",
+   "Andrea Tamforo",
+   "guest",
+   "Andreata Muforo",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [21] 'my name is Andrea Tamforo, partner at TLCOM'; description 'Andreata Muforo - Partner at TLcom'; segment 21"
+  ],
+  [
+   "3c3d7d70-b47b-4d06-bd80-afe433378530",
+   "SPEAKER_01",
+   null,
+   null,
+   "Susan Cain",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [9] answers 'Thank you so much, Russ' after 'Susan, welcome back'; [14] 'I am an introvert'; segment 9"
+  ],
+  [
+   "3c42dc4e-ca08-46cf-b2c6-b4c90112084e",
+   "SPEAKER_03",
+   "Tracy Alloway",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [3] SPEAKER_02 says 'I'm Tracey Alloway'; SPEAKER_03 [625-626] says 'And I'm Joe Weisenthal', [526] 'Tracy and I went to L.A.'; not Tracy.; segment 3"
+  ],
+  [
+   "3d7a255c-b75d-11f1-82d0-eb0132a6fe0b",
+   "SPEAKER_03",
+   "Prof Tim Spector",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_03 asks 'Tim, ...' [49,246,411,468] and SPEAKER_01 answers; SPEAKER_03 is host, not Tim; segment 49"
+  ],
+  [
+   "3da68c36-8ac2-11f1-b9f0-57c51db071f6",
+   "SPEAKER_04",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Description: 'Ryan Knutson hosts'; voice intros 'our colleague amrith ram kumar' [8] so host is not Jessica Mendoza; Mendoza only in credits (other voice); segment 8"
+  ],
+  [
+   "3e537123-f463-4ed2-bbea-daf5665ea07f",
+   "SPEAKER_07",
+   "Kashmir Hill",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [88] 'Nice to meet you, Kashmir.' addressed to Kashmir (SPEAKER_06 [86] 'I'm Kashmir'); this voice is Philip; segment 88"
+  ],
+  [
+   "3f83f1f8-e9e5-4bc7-b9d8-dc1015948aa4",
+   "SPEAKER_07",
+   null,
+   "host",
+   "Stephen J. Dubner",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [176] 'i'm stephen dubner this is freakonomics radio we will be right back'; [303] same; narrates intro; segment 176"
+  ],
+  [
+   "3fe4d984-b3ec-4929-a5a8-daf65891b390",
+   "SPEAKER_01",
+   "Carin Zissis",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [61] 'thank you to you, Susan, to the Council of Americas' - panelist (Brazil, [14]), not host Carin Zissis; segment 61"
+  ],
+  [
+   "400c21cc-5609-11f1-be62-d74dbf872b2d",
+   "SPEAKER_01",
+   null,
+   "guest",
+   "Helen Lewis",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): seg 64 host says 'Helen, there's lots to talk about'; SPEAKER_01 answers 'I started my journalism career at the Daily Mail'; segment 64"
+  ],
+  [
+   "4016f8a4-ad52-11f1-99a1-6fcf090d4f32",
+   "SPEAKER_00",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0]-[20] truck owner speaking in first person about Chachi truck; a guest, not host Ryan; segment 0"
+  ],
+  [
+   "40eb3297-165c-4005-8cd9-5205a50b2154",
+   "SPEAKER_03",
+   "Travis Kalanick",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [19] 'Travis, this is the I'm back podcast'; [21] 'return of Travis'; addresses Travis, so not him; segment 19"
+  ],
+  [
+   "428d1e9c-ca86-42c7-ad57-087643b29c53",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'welcome back to Conversations with Tyler', [650] 'On Twitter, I'm at Tyler Cowen'; segment 0"
+  ],
+  [
+   "43627a93-796f-4805-89ae-76c7bed4997d",
+   "SPEAKER_08",
+   null,
+   null,
+   "Amanda Aronczyk",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1025]-[1026] SPEAKER_08 'I'm Amanda Aronchik' in the credits; reports on Palantir; segment 1025"
+  ],
+  [
+   "4372b800-02bf-11f1-bc08-771d26d80346",
+   "SPEAKER_04",
+   null,
+   "host",
+   "Rory Stewart",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [3] \"Welcome to The Rest is Politics Leading with me, Rory Stewart\"; segment 3"
+  ],
+  [
+   "4372b800-02bf-11f1-bc08-771d26d80346",
+   "SPEAKER_08",
+   null,
+   null,
+   "Alastair Campbell",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [4] \"And me, Alistair Campbell\"; [5]-[11] introduces guest and welcomes her; segment 4"
+  ],
+  [
+   "4396fff6-48ef-4b3b-816d-7fba3cf5543d",
+   "SPEAKER_05",
+   "Casey Newton",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [197] 'Nathan Calvin, welcome to Hard Fork. Pleasure to be here.' SPEAKER_05 is the guest, not Casey; segment 197"
+  ],
+  [
+   "43e180ad-df2c-4cee-af1e-800d723fc328",
+   "SPEAKER_00",
+   "Anant Nageswaram",
+   "guest",
+   "Dr. V Anantha Nageswaran",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [6] 'Anant Nageswaram, welcome' [7] SPEAKER_00 'my pleasure, Shruti'; segment 6"
+  ],
+  [
+   "446d9d80-f922-11ef-826d-93763a168a12",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Prabutz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Prabutz.' voice is the NVIDIA AI Podcast host; segment 0"
+  ],
+  [
+   "44783315-1fb8-4239-9164-2324ccf30293",
+   "SPEAKER_03",
+   "Business Insider",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [24] SPEAKER_03 says 'I hear that train coming, Kevin' and SPEAKER_02 says 'Well, Casey' [25]; SPEAKER_03 is Casey; segment 24"
+  ],
+  [
+   "46b45ed6-748b-11f1-99ef-3bb80ac64520",
+   "SPEAKER_02",
+   null,
+   null,
+   "David Runciman",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [31] \"David Runciman, The History of Ideas Podcast\"; [35] \"I'm talking to ... Ivan Krastev\"; [40] \"I'm in Cambridge\"; segment 31"
+  ],
+  [
+   "47e1118c-b3bf-11f1-a6e8-db04f8f6f9c2",
+   "SPEAKER_04",
+   null,
+   null,
+   "Gerald C. Brown",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] SPEAKER_06 welcomes 'Jerry' then [7] SPEAKER_04 answers 'off the bat'; 61% of talk, expert on PLA 2027; Gerald is the guest; segment 0"
+  ],
+  [
+   "47e1118c-b3bf-11f1-a6e8-db04f8f6f9c2",
+   "SPEAKER_06",
+   "Jordan Schneider",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [140] this voice says 'But Jordan, I think you're missing that' and SPEAKER_03 answers, so it is not Jordan; [0]-[2] host-like intro by another host; segment 140"
+  ],
+  [
+   "4856e400-dd1b-11f0-802d-b3e1165719d0",
+   "SPEAKER_01",
+   "Elad Gil",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [1] 'Welcome to No Priors' host intro; [19] this voice says \"get into it with me, Elad\", so it is Sarah, not Elad; segment 1"
+  ],
+  [
+   "48cded08-045d-4319-a49e-c26928028e21",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Nidhi Singh",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [5] 'I am Nidhi Singh, Associate Fellow at ... Carnegie India'; opens the episode; segment 5"
+  ],
+  [
+   "499c1f54-9d66-11f1-9822-57ff45731c22",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] \"dominic and i will be performing live\"; [29] \"and dominic this was a speech\"; SPEAKER_04 addresses 'tom'; segment 0"
+  ],
+  [
+   "49ed7d0e-8542-11f1-a28b-2f96b6aae640",
+   "SPEAKER_06",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [24] 'I have a pretty good garden', [66] explains cyclospora; reporter/guest voice, Ryan is a different voice; segment 24"
+  ],
+  [
+   "49f5f343-0c5f-42d9-a384-9b66ad0c8664",
+   "SPEAKER_00",
+   "Frederic Besse",
+   "host",
+   "Hannah Fry",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'with me, your host, Professor Hannah Fry'; [14] introduces guest Frederick Bess; segment 0"
+  ],
+  [
+   "4acb33b6-b908-11f1-a37f-5ff3a8afdb9f",
+   "SPEAKER_01",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [40] 'for landlords kenny i would say'; [54] 'you said earlier the rent is too damn high and my response would be' - guest Kenny Burgos, not host Mendoza; segment 40"
+  ],
+  [
+   "4ba8732a-bb65-11f1-a265-93acb5668ff9",
+   "SPEAKER_01",
+   null,
+   null,
+   "David Runciman",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [13] 'Hallo, mein Name ist David Runciman und das ist Past-Present-Future'; Name 1 is no name; segment 13"
+  ],
+  [
+   "4bfcb3ab-78bc-430b-a5e9-b555a6077b8a",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Justin Norman",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [24-29,40-43,68] moderator asking questions; [237] other speaker says \"hey, Justin\" (weak); segment 24"
+  ],
+  [
+   "4bfd4240-1520-4434-9269-7fa7774f722e",
+   "SPEAKER_01",
+   "Kevin Roose",
+   "host",
+   "Sam Rodriguez",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [50] \"Sam Rodriguez, welcome\" -> 'Hello. Thank you.'; voice is guest describing Cosmos; Kevin is SPEAKER_03; segment 50"
+  ],
+  [
+   "4cf13b6b-7d03-4104-83aa-bf44d94fb610",
+   "SPEAKER_07",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'Hi, this is Karin Zissis with ASCOA Online.'; segment 0"
+  ],
+  [
+   "4d165eae-0124-4910-9273-e528410b8995",
+   "SPEAKER_01",
+   null,
+   null,
+   "Luke Burgis",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [7] \"Luke, welcome to EconTalk.\" [8] SPEAKER_01 \"Good to be with you. Thanks, Russ.\"; segment 7"
+  ],
+  [
+   "4dca2240-f1f8-47b7-a504-6aaae5753f74",
+   "SPEAKER_05",
+   "Alexei Horowitz Gazi",
+   "host",
+   "Alexi Horowitz-Ghazi",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [71] and [752] SPEAKER_05 'I'm Alexi Horowitz-Ghazi.'; segment 71"
+  ],
+  [
+   "4de668ae-d377-4825-bdab-f24182ec6574",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'welcome back to Conversations with Tyler'; [8] guest says 'Thank you, Tyler'; [943] 'I'm at Tyler Cowen'; segment 0"
+  ],
+  [
+   "4e150c62-3071-4955-a4a0-77e7b7c982f9",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Martin Casado",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [15-16] 'our guest today is George' asks overview; [489] 'pleasure to have you, George'; description: Martin interviews; segment 15"
+  ],
+  [
+   "4f95e928-160b-11f0-aa3f-274526c9c1b6",
+   "SPEAKER_02",
+   "Brendan Foody",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_02 asks questions [63],[130],[156] ('should kids learn computer science?'); SPEAKER_00 intros Brendan [0]; segment 63"
+  ],
+  [
+   "50756e04-2fd5-49b1-be6f-c5de511b10e5",
+   "SPEAKER_05",
+   "AI White House",
+   "guest",
+   "Ben Casselman",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [27] host: 'Ben,' then guest answers; [145] 'Okay, Ben' -> SPEAKER_05 answers; [307] 'Thank you, Ben.' 'Thanks so much for having me.'; segment 27"
+  ],
+  [
+   "52822e96-8520-11f1-b415-a3e8f4de5e58",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [904] SPEAKER_01 'Tom, we all know...' -> [905] SPEAKER_00 'Well, thank you, Dominic'; [47] SPEAKER_00 'Dominic'; segment 904"
+  ],
+  [
+   "52fe0cf1-8566-457b-aab0-b32791f4940f",
+   "SPEAKER_05",
+   "unknown_guest_1",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [15]-[17] 'Christian Sinclair. I'm the production manager at Fanographics Books'; 'unknown_guest_1' is a placeholder, not a name; segment 15"
+  ],
+  [
+   "5353db82-139a-11f1-a616-2f7836c8351a",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'welcome to the NVIDIA AI podcast. I'm your host, Noah Kravitz.'; segment 0"
+  ],
+  [
+   "54798937-d248-4035-8859-fb60b38d07f2",
+   "SPEAKER_04",
+   null,
+   "host",
+   "Karin Zesis",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [2] 'This is Karin ... ASCOA Online'; [209] 'I'm your host, Karin Zesis.'; segment 2"
+  ],
+  [
+   "547d0970-ddf6-4a79-86aa-0feb0624d321",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Tim Scarfe",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1]-[2] 'Meet Thomas Arley. I caught up with him in Zurich' - host narrating; [2379] 'Tim.'; segment 1"
+  ],
+  [
+   "548ff3fc-0c93-4ca1-9475-b62cd4bd4288",
+   "SPEAKER_01",
+   "Anish Acharya",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [10]-[11] voice says 'bring up Anish' and 'Hey, Anish'; it is the host (Jen), not Anish; segment 10"
+  ],
+  [
+   "54daff4c-a258-11f1-928f-bf239e1673fd",
+   "SPEAKER_03",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [8],[11]-[13] 'I'm not going to court because Meta has settled'; [18]-[25] reporter analysis; not Ryan; segment 8"
+  ],
+  [
+   "5584edce-821c-11f1-926f-d37edd98e613",
+   "SPEAKER_05",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [36] host asks 'What about you, John?'; SPEAKER_05 is a guest (WSJ reporter) answering about the World Cup; Mendoza only in credits list by SPEAKER_00; segment 36"
+  ],
+  [
+   "564a3939-9604-4eb8-9c1d-5684dc1dc95b",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Maxwell Ramstead",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [40] 'I'm your host for today, Maxwell Ramstead'; [50] guest 'great to talk to you again, Maxwell'; segment 40"
+  ],
+  [
+   "56992935-72b9-40fd-9ac6-4ac7ce5b002d",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Karin Zesis",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [13] 'Hi, this is Karin Zesis of ASCOA Online'; [340] 'I'm your host, Karin Zesis'; segment 13"
+  ],
+  [
+   "56992935-72b9-40fd-9ac6-4ac7ce5b002d",
+   "SPEAKER_03",
+   "Luisa Leme",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): SPEAKER_03 is guest Fernanda Magnotta ([17] 'We need to be very careful'); addresses 'Luisa' [60],[112],[296]; segment 17"
+  ],
+  [
+   "5706677c-b194-486a-b86c-075680765a63",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] welcome to Conversations with Tyler; [839] 'On Twitter, I'm at Tyler Cowen'; segment 0"
+  ],
+  [
+   "57f6aa84-3496-4c21-a642-087ddeb236f0",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] host intro; [49] guest 'Today, Tyler'; [499] 'On Twitter, I'm at Tyler Cowen'; segment 1"
+  ],
+  [
+   "5823a271-bc96-45bb-bd37-8ba6d0967cc5",
+   "SPEAKER_02",
+   null,
+   null,
+   "Matthew Yglesias",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [79] 'take my son, concessions at the stadium'; host [96] 'But, Matthew, you sound like a Chicago economy'.; segment 79"
+  ],
+  [
+   "5823a271-bc96-45bb-bd37-8ba6d0967cc5",
+   "SPEAKER_04",
+   "Matt Iglesias",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Voice is the economist host Luigi ([40] predistribution, [44]); [69] says 'Matt has written' (third person).; segment 40"
+  ],
+  [
+   "5844d586-8d61-4d0f-905e-abb46245a10f",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'welcome to Conversations with Tyler'; [5] 'Nate, welcome. Tyler, always a pleasure'; segment 0"
+  ],
+  [
+   "5857d6a8-51d8-11f0-9c07-fff9370cfeb2",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] \"I'm your host, Noah Kravitz\"; segment 0"
+  ],
+  [
+   "58764958cb530aed77ae0e6c9c64",
+   "SPEAKER_01",
+   "Boris Goryachev",
+   "host",
+   "Kevin Rothrock",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [17] \"I'm your host, Kevin Rothrock\"; [419] guest addresses \"Kevin\"; segment 17"
+  ],
+  [
+   "594a2cfc-716a-11f1-8a6b-7bdb7e3acc09",
+   "SPEAKER_02",
+   null,
+   null,
+   "Alastair Campbell",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [29] SPEAKER_02 'And me, Alistair Campbell.'; segment 29"
+  ],
+  [
+   "594a2cfc-716a-11f1-8a6b-7bdb7e3acc09",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Rory Stewart",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [28] SPEAKER_03 'Welcome to the Rest Is Politics Leading with me, Rory Stewart.'; segment 28"
+  ],
+  [
+   "59f69546-8f2e-11f1-b7e8-734c9a083d4b",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] 'dominic and i will be at the south bank'; SPEAKER_02 addresses 'tom' [436],[638]; voice may be merged with Dominic ([225]); segment 1"
+  ],
+  [
+   "5b3a78c0-b826-11f1-8f96-8ba30ba9f7aa",
+   "SPEAKER_01",
+   null,
+   null,
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [18] SPEAKER_02 'Tom, to Edmund Burke...' and [19] this voice answers 'wasn't it? Yeah'; segment 18"
+  ],
+  [
+   "5b3a78c0-b826-11f1-8f96-8ba30ba9f7aa",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Dominic Sandbrook",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [672],[829],[950] SPEAKER_01 (Tom) says 'Dominic' to the other host; this voice calls the other 'Tom' [18 in ep]; reads Burke intro; segment 672"
+  ],
+  [
+   "5b506c52-adf5-11f0-852e-63863d573d77",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Krabitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] 'I'm your host, Noah Krabitz.'; segment 1"
+  ],
+  [
+   "5c0bf304-adf5-11f1-a227-3f46219e3faa",
+   "SPEAKER_04",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [51] SPEAKER_04 'And Dominic, we get complaints...'; SPEAKER_05 [99] 'Tom, you will know this better' is the other host; segment 51"
+  ],
+  [
+   "5c0bf304-adf5-11f1-a227-3f46219e3faa",
+   "SPEAKER_05",
+   null,
+   null,
+   "Dominic Sandbrook",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [683] SPEAKER_04 'what's the answer, Dominic?' -> [684] SPEAKER_05 answers; [1282] 'thank you, Dominic'; segment 683"
+  ],
+  [
+   "5e9b28ec-515c-11f1-9c25-0f0b6a95800b",
+   "SPEAKER_01",
+   "David Runciman",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] SPEAKER_02 says 'my name's David Runciman'; SPEAKER_01 is an interviewed expert, not Runciman.; segment 0"
+  ],
+  [
+   "5ffae601-93f2-4c90-a576-f4090fb5784c",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [12] 'Thanks, Tyler.' guest speaks; SPEAKER_00 host welcomes [0], closes [881] 'I'm at Tyler Cowen'; segment 12"
+  ],
+  [
+   "60d3d80f-1312-47fc-befc-21fdc4b7e9ff",
+   "SPEAKER_00",
+   "Ben Horowitz",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [7-21] episode teaser/intro voice; Horowitz only mentioned as firm name; never stated as Ben; segment 7"
+  ],
+  [
+   "60d3d80f-1312-47fc-befc-21fdc4b7e9ff",
+   "SPEAKER_02",
+   "Erik Torenberg",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): Host interviewing Sinofsky 'we're at FAI' [22-35]; description names Theo Jaffee/Sofia as hosts; Erik never named; segment 22"
+  ],
+  [
+   "60db6ad8-7c7f-11f1-9175-7f0c55935d35",
+   "SPEAKER_03",
+   "Jordan Schneider",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [50] 'Jordan, I'm use our guest or sorry, Tony' addresses Jordan; [5] 'Brian, you want to...' so voice is not Jordan; segment 50"
+  ],
+  [
+   "61d7089c-0dbb-4b09-be32-55e175bc4734",
+   "SPEAKER_01",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [103] SPEAKER_01 'folks like Luigi and I'; [140] 'I challenge you, Luigi'; guest Zack Cooper; Luigi is SPEAKER_03/02; segment 103"
+  ],
+  [
+   "61f3a12e-bcd4-4285-9f36-1e6ddbb3cdf6",
+   "SPEAKER_01",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_01 addresses \"Luigi\" [129],[297],[552] and says \"where Luigi's getting this from\"; so not Luigi; Steve Kaplan guest; segment 129"
+  ],
+  [
+   "6211e32b-e1d9-4989-9f13-85c338359a23",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Nidhi Singh",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [5] 'I am Nidhi Singh, Associate Fellow ... Carnegie India'; segment 5"
+  ],
+  [
+   "62fdb4dc-bc40-11f1-99dc-e342882eb5e7",
+   "SPEAKER_04",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [10-13] 'I started noticing Driscoll's selling berries in singapore... I'm quite familiar with china' = reporter Jon Emont, not host; segment 10"
+  ],
+  [
+   "6309cd81-ec51-41b6-bec6-1179c26d81ca",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Professor Yi Ma",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): 85% of talk, first-person 'my opinion... ten years' on intelligence theory; guest Yi Ma, host welcomes 'Professor Ma' [26]; segment 26"
+  ],
+  [
+   "636b13d7-5c55-45ba-93e5-ebaf4ebfa080",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Shruti Rajagopalan",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] SPEAKER_00 'My name is Shruti Rajagopalan,' continues in SPEAKER_01 [1] 'and today my guest'; [1611] outro; segment 0"
+  ],
+  [
+   "63b8eeb5-7de7-439d-8e88-5a05ef30ef17",
+   "SPEAKER_03",
+   "Mackenzie Price",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [15] 'I'm Casey Newn from Platformer', [16] introduces Mackenzie Price; [33] 'let's bring in ... Mackenzie Price'; segment 15"
+  ],
+  [
+   "63b8eeb5-7de7-439d-8e88-5a05ef30ef17",
+   "SPEAKER_05",
+   "Kevin Roose",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [34] 'Mackenzie Price, welcome' answered by SPEAKER_05 'Thanks for having me'; Alpha School cofounder; segment 34"
+  ],
+  [
+   "64bd7aac-114a-4cda-9b6d-9209c1c5081b",
+   "SPEAKER_03",
+   "David Kipping",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): Voice mixes Neil lines ([3] 'welcome to star talk', [269] 'david is right...amateur astronomer', [353] 'let me ask you david') with Kipping; not cleanly Kipping; segment 3"
+  ],
+  [
+   "659a39f7-9763-4d45-bd48-825f1167e5ee",
+   "SPEAKER_04",
+   "Sarah Cliff",
+   "guest",
+   "Nate Cohn",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [18] \"Nate, welcome back.\" -> [19] SPEAKER_04 \"Michael, thank you\"; Sarah Cliff only mentioned [131]; segment 18"
+  ],
+  [
+   "667065e3-931f-41d4-8333-c1cc2b1d0d6e",
+   "SPEAKER_01",
+   "Fair Credit",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [31] 'I was a Japanese salaryman' = Patrick reading; 'Fair Credit' is the Act, not a person; segment 31"
+  ],
+  [
+   "66edb3ac-94b9-11f1-ada5-b7fb80176bc4",
+   "SPEAKER_02",
+   null,
+   null,
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] \"dominic and i will be at the south bank\"; SPEAKER_01 says 'tom' [252],[643],[646] and SPEAKER_02 answers; segment 1"
+  ],
+  [
+   "670ca1cd-b585-486b-b03a-b0caebbee694",
+   "SPEAKER_00",
+   "Casey Newton",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] SPEAKER_00 says 'Casey, how the hell are you?'; [267] 'Casey, what is that sound' answered 'Kevin, it is the last stop'; so this is Kevin, not Casey; segment 0"
+  ],
+  [
+   "670ca1cd-b585-486b-b03a-b0caebbee694",
+   "SPEAKER_01",
+   "Chris Painter",
+   "guest",
+   "Casey Newton",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [267] SPEAKER_00 addresses 'Casey' and SPEAKER_01 answers 'Kevin, it is the last stop'; [14] 'I'm Casey Newn from platformer'; Chris Painter is guest, not this ; segment 267"
+  ],
+  [
+   "670ca1cd-b585-486b-b03a-b0caebbee694",
+   "SPEAKER_04",
+   null,
+   null,
+   "Chris Painter",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [128] host: 'Chris Painter, welcome... Thanks for having me'; [141]-[161] explains METR time horizon methodology and alignment; segment 128"
+  ],
+  [
+   "67862ed5-7b82-4dec-8c89-8904f7e15923",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Charu Keshia",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] welcome to Interpreting India; [5] 'I am Charu Keshia, and in today's episode'; segment 0"
+  ],
+  [
+   "67fac3b8-966b-4d0f-8dd8-017b57b601df",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Justin Johnson",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): 63.6% of talk, [30] 'this is a model announcement', [458] host 'Justin, thanks for coming on' -> 'Yeah, thanks for having me'; segment 30"
+  ],
+  [
+   "67fac3b8-966b-4d0f-8dd8-017b57b601df",
+   "SPEAKER_03",
+   "Justin Johnson",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [90] 'I'm curious how this has evolved', [138] 'how would you steer Atlas' - interviewer questions, a host not Justin; segment 90"
+  ],
+  [
+   "694324461443762d1fc420a0",
+   "SPEAKER_01",
+   "Katie Martin",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): Business History episode, hosts Jacob Goldstein/Robert Smith; [5] plush Buffett \"a student got it for me\"; no Katie; segment 5"
+  ],
+  [
+   "694324461443762d1fc420a0",
+   "SPEAKER_02",
+   "Robert Armstrong",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [33] \"I'm Robert Smith. I'm Jacob Goldstein, and this is business history\"; Armstrong not in episode; segment 33"
+  ],
+  [
+   "6966a4ca023744df1110bc8b",
+   "SPEAKER_01",
+   "Robert Armstrong",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1-13] plays Powell's statement (a clip); Armstrong addressed [26],[90] by SPEAKER_00 and answered by SPEAKER_02; segment 1"
+  ],
+  [
+   "69d571f33ae78d6f11e453fd",
+   "SPEAKER_01",
+   "Katie Martin",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): Description names Rob Armstrong and Hakyung Kim as the show's two voices; Katie Martin only in a link; 'Martin' hit is William McChesney Martin; segment 22 (the voice's first segment; the review cites no single line)"
+  ],
+  [
+   "69e7c8e807ecece42a43e11e",
+   "SPEAKER_01",
+   null,
+   null,
+   "Robert Armstrong",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [10] host: 'joined by Robert Armstrong, our man in Lausanne'; SPEAKER_01 reports from the summit [22-28], [121] 'dumb old Rob Armstrong'; segment 10"
+  ],
+  [
+   "69f2173313ce2999f40914e1",
+   "SPEAKER_00",
+   "Katie Martin",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0]-[3] promo for show hosted by Gillian Tett and Robin Wigglesworth; no sign of Katie Martin; segment 0"
+  ],
+  [
+   "69f2173313ce2999f40914e1",
+   "SPEAKER_01",
+   "Robert Armstrong",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [4]-[6] promo for The Story of Money, hosts Tett and Wigglesworth; nothing ties voice to Robert Armstrong; segment 4"
+  ],
+  [
+   "6a0377c692e9663a6f1886ac",
+   "SPEAKER_01",
+   "Katie Martin",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): Description: Rob Armstrong and John Foley on show, no Katie; [12] \"Hi, John\" hosts; Lex joke about takeover; segment 12"
+  ],
+  [
+   "6a2b0111622531b86448b15c",
+   "SPEAKER_02",
+   null,
+   null,
+   "Andrew England",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [33-37] introduced as Andrew England, Middle East editor; [41-55] answers on Hormuz/mediation; [248] 'Andrew England, Middle East editor'; segment 33"
+  ],
+  [
+   "6a84b771a835875d375e46f7",
+   "SPEAKER_02",
+   "Robert Armstrong",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [21] 'Malcolm, thanks for coming on. Thanks for having me, Katie'; [28-40] guest-style oil answers 'I've been calling around trading houses'; not Armstrong (abs; segment 21"
+  ],
+  [
+   "6a8dd30b83ad88db015d0aa6",
+   "SPEAKER_00",
+   "Katie Martin",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [5] \"Rob Armstrong, that's me, and Katie Martin, my partner\"; [23] SPEAKER_01 is Katie; segment 5"
+  ],
+  [
+   "6a8dd30b83ad88db015d0aa6",
+   "SPEAKER_01",
+   "Robert Armstrong",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [23] \"I am first officer Katie Martin\" then [24] welcomes \"Rob Armstrong\"; segment 23"
+  ],
+  [
+   "6af9750d-2c4e-4da8-9591-d539c44b8443",
+   "SPEAKER_02",
+   "City Hall",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): 'City Hall' is a place, from 'City Hall reporter Sally Goldenberg'; voice is the reporter answering Michael ([182] 'Thank you for having me, Michael'); segment 182"
+  ],
+  [
+   "6affb4e0-b368-4e70-89b9-7d4a1b85ca56",
+   "SPEAKER_01",
+   null,
+   null,
+   "Jim Otvos",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_00 host addresses 'Jim' throughout ([136],[177]); SPEAKER_01 77.6% explains NMR work, [323] host 'Jim, what would you say'; segment 136"
+  ],
+  [
+   "6b7edbd6-7254-4be7-9eef-ae0a8f1997dc",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] \"This is Tyler\"; [12] \"welcome back to Conversations with Tyler\"; segment 0"
+  ],
+  [
+   "6ba9c97ed13d9806b79703fe54fa",
+   "SPEAKER_01",
+   "Boris Goryachev",
+   "host",
+   "Kevin Rothrock",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [15] 'I'm your host, Kevin Rothrock, and welcome back'; [13] 'Welcome to The Naked Pravda'; segment 15"
+  ],
+  [
+   "6bd6fe0e-c4fe-11f0-888a-af21e27bc591",
+   "SPEAKER_01",
+   "Elad Gil",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [6] 'Hi, listeners. Welcome back to No Priors... Tony Zhao and Cheng'; description names Sarah Guo as the interviewer, no Elad; voice is host, not Elad; segment 6"
+  ],
+  [
+   "6c37a28b-ffd7-4d4f-87ce-b2a8b110b907",
+   "SPEAKER_02",
+   "Joanna Stern",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [90] 'a Stern talking to from Joanna Stern'; [279] 'did not feel like reading Joanna Slop'; [108] 'introducing me to your friend, Joanna' - Joanna is SPEAKER_03; segment 90"
+  ],
+  [
+   "6c5c22f0-daf7-11f0-b6c3-77cdab16f60e",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): seg 0 'I'm your host, Noah Kravitz'; welcomes guest Shanea; segment 0"
+  ],
+  [
+   "6c7b60ec-d660-4c3f-8ad5-d5dd5619e159",
+   "SPEAKER_02",
+   "Kevin Roose",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Mostly addresses 'Kevin' ([46],[64],[250],[320]); [8] 'Japan with my boyfriend'; mixed, majority Casey.; segment 46"
+  ],
+  [
+   "6d760ec8-b9df-11f0-bd7a-07a13b376e10",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Kravitz'; [12] guest 'Thank you so much, Noah'; segment 0"
+  ],
+  [
+   "6dee9f9a-6b51-11f1-8a72-2f774c5aca6b",
+   "SPEAKER_03",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [20]-[30] describes the school's classes, [70] 'kids are getting able to make money'; guest, Jessica is SPEAKER_01; segment 20"
+  ],
+  [
+   "6e09d5ae-4028-499d-9606-734aadb982d4",
+   "SPEAKER_01",
+   "Zhengyao Jiang",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [9] SPEAKER_02 \"I'm Zheng Yao Jiang\"; this voice [10] \"You did actually say...\" interviews him; segment 9"
+  ],
+  [
+   "6e2afd94-9f0c-11f0-92e7-6bdf4b704a3b",
+   "SPEAKER_02",
+   "Nikesh Arora",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [32],[113],[234] this voice asks questions of the guest (a host); Nikesh is addressed/answers elsewhere (SPEAKER_00 [98]); voice is not Nikesh; segment 32"
+  ],
+  [
+   "6ea24954-06b5-4daa-a250-b4980120947f",
+   "SPEAKER_05",
+   null,
+   null,
+   "David Fickling",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [125]-[139] 'this mine I visited... opened in 1917', long answers; host introduced David Fickling at [116]-[119]; segment 125"
+  ],
+  [
+   "6f683bb0-bf70-4fb7-8c81-b47a013f78c2",
+   "SPEAKER_02",
+   "Dan Wang",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [2] 'I'm Tracy Alloway and I'm Joe Wisenthal' framing; Dan thanked at [868] then SPEAKER_03 answers, so Dan is SPEAKER_03 not this voice; segment 2"
+  ],
+  [
+   "6fcf4310-1644-4578-9b31-e632d54ec94c",
+   "SPEAKER_01",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [47] SPEAKER_01 'typical form of the workplace... dictatorship' guest Elizabeth Anderson; Luigi is another voice; segment 47"
+  ],
+  [
+   "70520b9f-a961-4443-879f-b47b1baaea78",
+   "SPEAKER_05",
+   null,
+   null,
+   "Tim Scarfe",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [34]-[61] interviewer questions to Beth and David ('So, Beth, you were an ex-open AI...'); [29] guest 'talk to you, Tim'; segment 34"
+  ],
+  [
+   "70824358-55e2-11f1-a9c2-abe6b164b5e5",
+   "SPEAKER_01",
+   null,
+   null,
+   "Dominic Sandbrook",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [31] 'as you know, Tom'; SPEAKER_02 [472] 'Dominic' -> [473] SPEAKER_01 'I would call it the Titanic mythos'; segment 31"
+  ],
+  [
+   "70824358-55e2-11f1-a9c2-abe6b164b5e5",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_01 repeatedly says 'Tom' ([31],[336],[909]); SPEAKER_02 says 'Dominic' ([472],[482],[1152]); segment 31"
+  ],
+  [
+   "710e3ed8-6304-4109-86a9-2bd5b7a3639e",
+   "SPEAKER_02",
+   "Kevin Roose",
+   "host",
+   "Casey Newton",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [11] 'Kevin, I swear to god' addressing the other host; [27] SPEAKER_03 'Casey, last week on the show' = Kevin; [24] intro is a joint line; segment 11"
+  ],
+  [
+   "7138f9e9-c846-403d-80ca-b7c7c364bc3f",
+   "SPEAKER_08",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [19] 'Hi, this is Karin Zesis of ASCOA Online'; [311] 'I'm your host, Karin Zissis'; segment 19"
+  ],
+  [
+   "715b6286-2ee2-11f1-9103-d36fcb5d0ecb",
+   "SPEAKER_01",
+   "Sarah Guo",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [6]-[7] 'I was a physics major... dark matter research' = guest Liam Fedus; cannot be Sarah Guo (no name side); segment 6"
+  ],
+  [
+   "71c5cc76-b7f6-4479-9835-26b8d7e16c67",
+   "SPEAKER_07",
+   null,
+   "host",
+   "Kenny Malone",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [514] 'I'm Kenny Malone. This is NPR.' (sign-off); segment 514"
+  ],
+  [
+   "71c64e78-715d-4d49-96b5-b6c4f5a89f00",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] \"Conversations with Tyler. Today I am talking with Seamus Murphy\"; [6] \"Seamus, welcome\"; segment 1"
+  ],
+  [
+   "71efebcc-f742-4834-ad9a-43e5d222e674",
+   "SPEAKER_00",
+   null,
+   null,
+   "Dan Kleinbaum",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [90] \"the same trade deficit that Benji mentioned\" (not Benji, not host); FX/GTXN-side talk; description names Dan as guest; segment 90"
+  ],
+  [
+   "71efebcc-f742-4834-ad9a-43e5d222e674",
+   "SPEAKER_01",
+   null,
+   null,
+   "Justin Norman",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [5-7] intro of guests, [27] \"Benji, so you sort of famously say...\"; [1000] Benji says \"Justin,\" to the host; segment 5"
+  ],
+  [
+   "72a3a37c-26d9-4944-a0ad-87741a081717",
+   "SPEAKER_03",
+   "Kate Conger",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_03 is a host: [24] 'Casey, happy 2026', [68] 'we wanted to bring in our colleague, Kate Conger', [188] 'Kate, thank you'; Kate is SPEAKER_04 ([120]); segment 24"
+  ],
+  [
+   "72a3a37c-26d9-4944-a0ad-87741a081717",
+   "SPEAKER_04",
+   "Casey Newton",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_04 is the guest Kate Conger ([71] 'Thank you, Casey'); [120] 'to Casey's point earlier' refers to Casey in 3rd person, so not Casey; segment 71"
+  ],
+  [
+   "7338d5f9-318f-455e-b48d-72ea79ec4807",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'This is Tyler.'; [12] 'welcome back to Conversations with Tyler... chatting with Arthur C. Brooks'; segment 0"
+  ],
+  [
+   "7434b425-1ef3-4c4a-ad10-0bcac505d89d",
+   "SPEAKER_00",
+   null,
+   null,
+   "Clem Delangue",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [27] host introduces Clement Delong, [28] this voice 'Of course. Thanks for having me'; guest answers; segment 27"
+  ],
+  [
+   "755807dd-c9e5-4234-a62c-87239ee7c7e7",
+   "SPEAKER_00",
+   "Alexander Carpi",
+   "guest",
+   "Alexandra Karppi",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [9] 'My name is Alexander Carpi... co-host Adam Reichertz'; [11] 'Hi, Alexandra'; co-host named in description; segment 9"
+  ],
+  [
+   "755e53ae-9245-11f1-87ca-b388ea80ff93",
+   "SPEAKER_02",
+   null,
+   null,
+   "Rory Stewart",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [20] \"And with me, Rory Stewart\"; [21] \"Johnny, tell us about your time in the military\"; segment 20"
+  ],
+  [
+   "781f4d11-3ef1-471d-9680-36696e7d10e5",
+   "SPEAKER_02",
+   "Aram Verdiyan",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [24] \"Welcome back to the A16Z podcast\"; [34] \"David George, Aram Viridian, thank you for joining me\" - host addressing Aram, not Aram; segment 24"
+  ],
+  [
+   "7a3568d9-8263-4e3a-8f8f-b4d00139959f",
+   "SPEAKER_01",
+   "Joe Weisenthal",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [3] SPEAKER_02 says 'I'm Joe Wiesenthal'; SPEAKER_01 is a separate voice (opening MC, [436] 'Follow our producers'), not Joe.; segment 3"
+  ],
+  [
+   "7ac1585e-b655-11f0-b43f-43adc6cc09b9",
+   "SPEAKER_01",
+   "Sarah Guo",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [2]-[14] clip voice: \"my legal workflows... we cold emailed the general counsel of OpenAI\" - Harvey guest, not Sarah; segment 2"
+  ],
+  [
+   "7aeca7d5-f515-4137-a358-1f8fe1985d99",
+   "SPEAKER_01",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [66] SPEAKER_01 'my co-author Ben Tarnoff and I' = Quinn Slobodian; Luigi addressed [41] by SPEAKER_02; segment 66"
+  ],
+  [
+   "7b7640de-7dd8-11f1-a175-9f893d9e1578",
+   "SPEAKER_02",
+   "Callum Borchers",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [103] 'my cofounder'; [127] 'Ryan Knudson is the podcast host'; voice is Michael Rueckert, guest; Callum is SPEAKER_01.; segment 103"
+  ],
+  [
+   "7be0148e-c8fa-497b-8043-7976870788c7",
+   "SPEAKER_01",
+   "Julie Bedard",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [14] SPEAKER_01 \"I'm Casey Noon from platformer\"; [15] says \"researcher Julie Bedard joins us\"; Julie is SPEAKER_02 [180]; segment 14"
+  ],
+  [
+   "7be0148e-c8fa-497b-8043-7976870788c7",
+   "SPEAKER_02",
+   "Casey Newton",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [180] \"Julie Bernard, welcome\" -> 02 answers \"Thanks for having me\"; she is the guest, not Casey (Casey is SPEAKER_01); segment 180"
+  ],
+  [
+   "7c125595-39ca-4fe2-9fb9-2081d4a7802e",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Tim Scarfe",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): Host role: [19] 'MLST is supported by...', [69] sponsor read, [82] 'you did your PhD at Cambridge' interviewing guest Ilia; name not stated in lines.; segment 19"
+  ],
+  [
+   "7cada47a-7f40-497a-ae75-5ffcac63a634",
+   "SPEAKER_00",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_00 is the book author (\"my point in writing Market Crafters\"); Luigi is SPEAKER_04 addressed [19]->[20], [519]->[520]; segment 19"
+  ],
+  [
+   "7cc1133c-61a7-4acb-8a73-6e4b7ba6228a",
+   "SPEAKER_00",
+   null,
+   null,
+   "Marc Rowan",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [18-23] Drexel/Wharton first-person career answers; intro says Rowan walked out of Drexel; segment 18"
+  ],
+  [
+   "7ce140c9-7e6e-4311-93e3-0ada83baecc2",
+   "SPEAKER_02",
+   "A.J. Jacobs",
+   "guest",
+   "Casey Newton",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [19] SPEAKER_03 'Well, Casey, this week...' answers; [30] 'Casey, what is yours? My boyfriend works at Anthropic' replies; SPEAKER_02 is Casey; segment 19"
+  ],
+  [
+   "7ce140c9-7e6e-4311-93e3-0ada83baecc2",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Kevin Roose",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [19] SPEAKER_03 'Well, Casey...' addresses SPEAKER_02; SPEAKER_02 [154] 'Well, Kevin, I was reading about you' addresses SPEAKER_03; segment 19"
+  ],
+  [
+   "7d61db08-8f2e-11f1-ada3-f3d3fca150a4",
+   "SPEAKER_01",
+   null,
+   null,
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] 'dominic and i will be performing'; [35] SPEAKER_00 'so tom philip sydney' then [36] SPEAKER_01 answers 'he's a tremendous man'; segment 1"
+  ],
+  [
+   "7e247ae4-7653-11f1-84b9-0bfd49bd3d57",
+   "SPEAKER_01",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [2] 'Let's talk about the wedding...' is the host; description: Jessica Mendoza hosts, so not Ryan Knutson.; segment 2"
+  ],
+  [
+   "7e247ae4-7653-11f1-84b9-0bfd49bd3d57",
+   "SPEAKER_02",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [5] 'That's our colleague, Javi Lieber'; [22-32] explains wedding security; guest Chavie Lieber, not Knutson.; segment 5"
+  ],
+  [
+   "7e7e610c-be99-11f0-91db-c7b7f0ab1e7e",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Kravitz.' [19] SPEAKER_01 'Noah, ...' replying; segment 0"
+  ],
+  [
+   "7fac56f8-34e5-11f0-b6ad-73975b0ff918",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): seg 0 'I'm your host, Noah Kravitz'; seg 129 closes show; segment 0"
+  ],
+  [
+   "8169d3d2-1eea-11f0-9729-03fd4a54bb97",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): seg 0 'I'm your host, Noah Kravitz'; seg 6 guest says 'Thanks for having me, Noah'; segment 0"
+  ],
+  [
+   "81d431a6-a7d2-11f1-9332-4708872a6ded",
+   "SPEAKER_05",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'i'm ryan dezember i am a reporter for the wall street journal'; guest, not Mendoza.; segment 0"
+  ],
+  [
+   "82c87af0-621b-4680-87eb-f7e8e5b5c949",
+   "SPEAKER_03",
+   "New Yorker",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_02 [5] introduces 'New Yorker reporter David Kirkpatrick', then [6] SPEAKER_03 answers; New Yorker is a publication, not a name; segment 5"
+  ],
+  [
+   "8340aef6-6444-11f1-8491-d729917cd248",
+   "SPEAKER_01",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): Description: Jessica Mendoza hosts; this voice answers [14-20] about Gates' reputation (guest Emily Glazer); no Knutson lines; segment 14"
+  ],
+  [
+   "83621eac-8cda-11f0-91e4-77232ccf96e5",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'I'm your host, Noah Kravitz'; segment 0"
+  ],
+  [
+   "83965796-a10f-412b-b9ae-0b906a01cf51",
+   "SPEAKER_01",
+   null,
+   null,
+   "Stephen Witt",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [7] \"Stephen, welcome to EconTalk.\" -> [8] SPEAKER_01 \"thank you so much for having me\"; discusses his book.; segment 7"
+  ],
+  [
+   "842d9b23-026f-4ebd-9c94-e19b3224f0a1",
+   "SPEAKER_02",
+   "Jeffrey Hinton",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_02 is the guest (71% talk) explaining AI models story with host; Hinton only mentioned by SPEAKER_01 [832]; segment 832"
+  ],
+  [
+   "8476d0dc-a726-11f1-86e6-bbc25e1787ef",
+   "SPEAKER_02",
+   "Rene Haas",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_02 asks questions to the guest ('Why did you decide to start making your own CPUs?'); not Rene Haas; segment 31 (the voice's first segment; the review cites no single line)"
+  ],
+  [
+   "84d69ca6-6d7f-11f0-9911-37e7043a4aa5",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Sarah Guo",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'Elad and I are here with Sriram Krishnan' host welcome; [119] addresses guest 'Searam'. Sarah Guo is the co-host.; segment 0"
+  ],
+  [
+   "84e80865-2556-470a-9f62-d1106c5aede6",
+   "SPEAKER_14",
+   null,
+   null,
+   "Jeff Guo",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [56] 'And I'm Jeff Kuo. Today on the show...'; segment 56"
+  ],
+  [
+   "853068cd-78ae-4941-84b3-ba1ca9ad7487",
+   "SPEAKER_00",
+   "Sid Sridhar",
+   "host",
+   "Justin Norman",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] \"This is Sid Sridhar. He helped sell...\" [3] \"I sat down with Sid\" = interviewer; [21] Sid says \"Thanks, Justin\" (some Sid clips merged in [2,5,11-13]); segment 0"
+  ],
+  [
+   "853068cd-78ae-4941-84b3-ba1ca9ad7487",
+   "SPEAKER_02",
+   null,
+   null,
+   "Sid Sridhar",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [17] SPEAKER_01 asks \"So Sid...\", [21] SPEAKER_02 answers \"Thanks, Justin.\"; 71.9% of talk, answers about Senwave; segment 17"
+  ],
+  [
+   "8537616d-690a-4b0b-86fb-6b06f6b96fe4",
+   "SPEAKER_02",
+   "Casey Newton",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [18] 'Well, Casey, we got a big first', [315] 'So, Casey, we just met Neo', [597] 'what Casey says': addresses Casey so is Kevin.; segment 18"
+  ],
+  [
+   "8537616d-690a-4b0b-86fb-6b06f6b96fe4",
+   "SPEAKER_03",
+   "Kevin Roose",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [30] 'But, Kevin, I think...', [143],[220] 'congratulations, Kevin': addresses Kevin so is Casey.; segment 30"
+  ],
+  [
+   "85ccf592-593d-11f1-ba04-0f14b1201b59",
+   "SPEAKER_01",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [15] 'Mike Dustar, welcome... Thank you very much, Jess' ; [22-45] CEO speaking of Novo 'our colleagues', 'hundred and three years ago'; Knutson not host here; segment 15"
+  ],
+  [
+   "85e8213b-eeb7-4fe7-b3c4-bc0eeeb7645a",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [37] \"this is Karin Zissis and in this episode of Latin American Focus\"; hosts the episode.; segment 37"
+  ],
+  [
+   "878af96c-2fd4-4793-9f7c-930a5486b1ec",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] welcome to Conversations with Tyler; [949] 'I'm at Tyler Cowen'; segment 0"
+  ],
+  [
+   "88c81715-9fc2-4eb9-93eb-679d819b8020",
+   "SPEAKER_01",
+   "Cass Sunstein",
+   "guest",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] 'Conversations with Tyler. Today I'm chatting with Brendan'; host welcome and closing [697-699]; segment 1"
+  ],
+  [
+   "893b7961-1ef9-48a1-9f99-060cfcf41a04",
+   "SPEAKER_02",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [6] SPEAKER_01 'I'm Luisa Zingales'; this voice is guest David Sirota ('I talked to a senator recently'); segment 6"
+  ],
+  [
+   "894ec95a-cb97-422b-98a9-531362c55275",
+   "SPEAKER_09",
+   null,
+   "host",
+   "Luisa Leni",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [15] 'Hi, this is Luisa Lemi with ASUA Online'; [266] 'I'm your host, Luisa Leni'; segment 15"
+  ],
+  [
+   "8a618968-9cd8-11f1-8a84-df8443ed8ad3",
+   "SPEAKER_00",
+   "Anton Leicht",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [2] SPEAKER_00 introduces 'the wonderful Anton Lecht'; [3] 'Thanks for having me' is the guest; [439] 'Anton's writing'; segment 2"
+  ],
+  [
+   "8b2dad70-e056-4c97-8148-bd268403a413",
+   "SPEAKER_02",
+   "Maurice Glasman",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [16] SPEAKER_02 says 'Maurice Glassman, welcome'; interviewer, guest answers; segment 16"
+  ],
+  [
+   "8b7fcdec-fc64-11f0-b7b7-37646c9e4077",
+   "SPEAKER_11",
+   null,
+   "host",
+   "Miles Bryan",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [15] SPEAKER_11 'I'm Vox reporter and producer Miles Bryan, sitting in for Sean today.'; segment 15"
+  ],
+  [
+   "8c46b140-6fcf-11f1-88b8-2338724e2fa6",
+   "SPEAKER_00",
+   "Caleb Woodbridge",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [153] 'putting that back to you, Caleb' and [1417] 'what Caleb is saying' - voice is Damien Walter, not Caleb; segment 153"
+  ],
+  [
+   "8e23d080-8eb8-11f0-9e95-ef4404aa7750",
+   "SPEAKER_00",
+   "Elad Gil",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [87] SPEAKER_00 speaks of 'Elad' in third person; [7] answers 'when I left government' = Kushner; not Elad; segment 87"
+  ],
+  [
+   "8e23d080-8eb8-11f0-9e95-ef4404aa7750",
+   "SPEAKER_02",
+   "Jared Kushner",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [166] SPEAKER_02 'I agree with Jared'; [101] 'four of us helping' start Brainco (Elad); asks Jared questions [52]; segment 166"
+  ],
+  [
+   "8ee39b5c-f9ee-4529-bf3c-7ae55ccd2ad7",
+   "SPEAKER_00",
+   "Juan Camilo Jiménez",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [121] 'in Bogota, we weren't that affected'; [130] talks about Juan Camilo in third person; sponsor read [20-29]. Juan Camilo is in Pereira.; segment 121"
+  ],
+  [
+   "8f3a8a48-3d5b-11f1-b4be-1bd92d1dce13",
+   "SPEAKER_03",
+   "Dr. Bill Harris",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [6],[19]-[20] asks \"What are these omega-3 fatty acids?\", \"Could you just help me to understand\" - host interviewer, not Dr Harris; segment 6"
+  ],
+  [
+   "8f5e1454-6790-4e6c-891c-f71788c109dc",
+   "SPEAKER_07",
+   null,
+   "host",
+   "Elizabeth Williamson",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): Addressed 'Elizabeth, welcome back' [56]; [57] 'Michael, it's great to join you'; tour story as guest; segment 56"
+  ],
+  [
+   "90512340-54e7-4fb9-bf07-dd691918e903",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'Hi, this is Karin Zesis of ASCOA Online.'; segment 0"
+  ],
+  [
+   "9156caa2-71a0-11f1-93c7-dbb6e582fc94",
+   "SPEAKER_01",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): Voice recounts the shooter's chats in detail as the reporter (Georgia Wells); description says Ryan Knutson hosts; Mendoza only in credits; segment 6 (the voice's first segment; the review cites no single line)"
+  ],
+  [
+   "919818f2-3653-4625-89f6-170609177d47",
+   "SPEAKER_00",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [54] 'In 2017-18, I wrote about fashion buyers' and [309] host refers to 'as Luigi said earlier'; this is guest Noam Scheiber, not Luigi; segment 54"
+  ],
+  [
+   "91cda231-b022-4796-b579-065f55f465e8",
+   "SPEAKER_03",
+   null,
+   null,
+   "Eloho Omame",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [36] 'For Justin and I' (co-host, not Justin); [345] 'And Eloho, there definitely is something' addressed; co-host per [18]; segment 36"
+  ],
+  [
+   "932f58f7-0569-44ee-8e5d-39f84f974bcf",
+   "SPEAKER_01",
+   "Shruti Rajagopalan",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'this is Dallas Floor... I'll be interviewing Shruti'; Shruti is SPEAKER_00; segment 0"
+  ],
+  [
+   "94709434-542c-11f1-b8a0-136b7219bfa7",
+   "SPEAKER_00",
+   null,
+   null,
+   "Dominic Sandbrook",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [27] 'Dominic, are you a fan of D'Annunzio?' -> [28] SPEAKER_00 'I absolutely despise D'Annunzio'; [751] -> [752]; segment 27"
+  ],
+  [
+   "94709434-542c-11f1-b8a0-136b7219bfa7",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [10] SPEAKER_00 'you can see, Tom, why...' then [11]+ SPEAKER_01 reads D'Annunzio and says 'So that was the poet...'; segment 10"
+  ],
+  [
+   "94d19a32-6e7a-11f1-a8a1-6f95b857ec33",
+   "SPEAKER_00",
+   null,
+   "guest",
+   "Ryan Knutson",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [23] 'Welcome to the journal... I'm Ryan Knutson'; segment 23"
+  ],
+  [
+   "94d19a32-6e7a-11f1-a8a1-6f95b857ec33",
+   "SPEAKER_01",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [4] 'He told me they're gonna raise prices' = reporter Rolfe Winkler who spoke with Tim Cook, not host Mendoza; segment 4"
+  ],
+  [
+   "95282045-774e-48ba-9b08-589b6b341991",
+   "SPEAKER_03",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [4] SPEAKER_02 'And I'm Luisa Zingales'; [322] 'Luigi, your question' from another voice; this voice is the guest on Japan (Takeo Hoshi); segment 4"
+  ],
+  [
+   "953cfb94-7bd9-11f1-bbf6-d779e2aea987",
+   "SPEAKER_01",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [4] host says 'our colleague Peter Grant'; SPEAKER_01 answers as reporter 'we've been very closely covering the conversion trend', not host Mendoza; segment 4"
+  ],
+  [
+   "990fa0a4-a0bf-11f1-ba7a-13b201f1766c",
+   "SPEAKER_01",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Description: 'Jessica Mendoza hosts'; voice lines [2]-[33] are Bessent sound-bite quotes ('economic onslaught against Iran'), not Knutson; segment 2"
+  ],
+  [
+   "994123ec-c395-11f1-b01e-fff03490a570",
+   "SPEAKER_02",
+   "Misha Laskin",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [68],[70] asks \"Can you talk about...\"; [684] \"Congratulations, Misha\" addressed to Laskin; SPEAKER_02 is an interviewer; segment 68"
+  ],
+  [
+   "9a23f11d-8868-438b-b78f-dfe229b22fd7",
+   "SPEAKER_07",
+   null,
+   null,
+   "Justin Wolfers",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [52] 'Justin Wolfers, economics professor' then SPEAKER_07 [59-65] answers as country guide; [287] 'So Justin...' next SPEAKER_07; segment 52"
+  ],
+  [
+   "9b9c3b24-59b7-11f1-ae58-17e305fb826f",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [486] 'Now, Tom, ...' -> [487] SPEAKER_01 'Well, Marina, I know we have both...'; SPEAKER_01 reads Cavell quotes; segment 486"
+  ],
+  [
+   "9bbd9c3a-9736-4bf0-b6cd-ba108d6ba63d",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0]-[1] host intro; [3] guest 'Tyler, thanks for having me'; [494] 'I'm at Tyler Cowen'; segment 0"
+  ],
+  [
+   "9c2efb11-a675-4546-90fd-8b94860a78d1",
+   "SPEAKER_00",
+   null,
+   null,
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] 'Today I'm chatting with Joanne Paul'; [489] show sign-off; segment 1"
+  ],
+  [
+   "9cce3e40-0998-11f0-b033-f337ffa422a0",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Krabitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): seg 0 'I'm your host, Noah Krabitz'; seg 3 guest answers 'Thanks, Noah'; segment 0"
+  ],
+  [
+   "9cce3e40-0998-11f0-b033-f337ffa422a0",
+   "SPEAKER_01",
+   null,
+   null,
+   "Caitlin Albertoli",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): host seg 3 'Caitlin, welcome'; SPEAKER_01 answers with her own background, 'we launched Buzz'; segment 3"
+  ],
+  [
+   "9d680dae-1e1e-11f1-a58e-cbc963e1c1a2",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'Welcome to the NVIDIA AI podcast. I'm your host, Noah Kravitz.'; segment 0"
+  ],
+  [
+   "9d680dae-1e1e-11f1-a58e-cbc963e1c1a2",
+   "SPEAKER_01",
+   "Chris Wright",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [10] answers host's 'Justin, I'll start with you' ('Sure, Noah'); [111] 'as Chris mentioned' - voice is Justin Boitano; segment 10"
+  ],
+  [
+   "9ec24e54-0a99-4a7b-aae2-87231e2b97f5",
+   "SPEAKER_01",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_01 is guest Klarman ([41-52] 'I was going to call it ... marketing department'); Luigi is a different voice; segment 41"
+  ],
+  [
+   "Buzzsprout-18526112",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Mark Galeotti",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'MG: So we're going into another rabbit hole'; [305] 'Mark Galeotti on Russia' solo 100%; segment 0"
+  ],
+  [
+   "Buzzsprout-18649120",
+   "SPEAKER_01",
+   "Anna Arutunyan",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'MG: ...interview with Anna Arutunian', [446] 01 says 'Anna, thanks very much' -> 01 is the host, not Anna; segment 0"
+  ],
+  [
+   "Buzzsprout-18949513",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Mark Galeotti",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [422] 'follow me on Twitter at Mark Galliotti'; 99.8% of talk, presents the show; segment 422"
+  ],
+  [
+   "Buzzsprout-19374986",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Mark Galeotti",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'MG:' prefix; [293] 'follow me on Twitter at Mark Galliotti'; segment 0"
+  ],
+  [
+   "Buzzsprout-19556762",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Andrew Polk",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] 'I'm your host, Trivium co-founder Andrew Polk'; segment 1"
+  ],
+  [
+   "Buzzsprout-19580642",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Andrew Polk",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [2] 'I'm your host, Trivium co-founder Andrew Polk'; segment 2"
+  ],
+  [
+   "Buzzsprout-19585003",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Andrew Polk",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] 'I'm your host, Trivium co-founder Andrew Polk'; [2] addresses Denny; segment 1"
+  ],
+  [
+   "Buzzsprout-19591569",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Andrew Polk",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] 'I'm your host, Trivium co-founder Andrew Polk'; segment 1"
+  ],
+  [
+   "Buzzsprout-19632117",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Andrew Polk",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] 'I'm your host, Trivium co-founder Andrew Polk'; segment 1"
+  ],
+  [
+   "Buzzsprout-19643469",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Andrew Polk",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] 'I'm your host, Trivium co-founder Andrew Polk'; segment 1"
+  ],
+  [
+   "Buzzsprout-19660164",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Andrew Polk",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] \"I'm your host, Trivium co-founder Andrew Polk\"; welcomes Tom; segment 1"
+  ],
+  [
+   "Buzzsprout-19677324",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Andrew Polk",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] \"I'm your host, Trivium co-founder Andrew Polk\"; [3] Joe says \"Hey, Andrew\" answering; segment 1"
+  ],
+  [
+   "Buzzsprout-19688530",
+   "SPEAKER_00",
+   "Shalma Wegsman",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [339] Shalma named as producer by SPEAKER_01; [340] SPEAKER_00 'My name is Dan Hooper'; segment 339"
+  ],
+  [
+   "Buzzsprout-19717419",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Andrew Polk",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] 'I'm your host, Trivium co-founder, Andrew Polk'; segment 1"
+  ],
+  [
+   "Buzzsprout-19794130",
+   "SPEAKER_00",
+   "Trivium",
+   "host",
+   "Andrew Polk",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] 'I'm your host... Andrew Polk'; Trivium is not a person; segment 1"
+  ],
+  [
+   "Buzzsprout-19850206",
+   "SPEAKER_01",
+   "Trivium",
+   "host",
+   "Andrew Polk",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [2] 'I'm your host, Trivium co-founder, Andrew Polk'; 'Trivium' is a firm, not a person; segment 2"
+  ],
+  [
+   "a023a336-5e6c-11f0-be41-e32c60e59032",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'Welcome to the NVIDIA AI podcast. I'm your host, Noah Kravitz.'; segment 0"
+  ],
+  [
+   "a02c151a-dde6-4804-9827-a3df80b8352c",
+   "SPEAKER_00",
+   "Casey Newton",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [143] 'Jill Lapour, welcome... Thanks so much for having me' is this voice - the guest Jill Lepore; ad reads [1],[133]; not Kevin or Casey; segment 143"
+  ],
+  [
+   "a02c151a-dde6-4804-9827-a3df80b8352c",
+   "SPEAKER_01",
+   "Jill Laporte",
+   "guest",
+   "Casey Newton",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [14] 'I'm Casey Newn'; [24] addressed as Casey by Kevin; [235] 'So I'm curious, Jill, ...' asks the guest; segment 14"
+  ],
+  [
+   "a0dac7d4-932b-11f0-b609-b3a5538e89a1",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] 'I'm your host, Noah Kravitz.'; segment 1"
+  ],
+  [
+   "a1395046-9732-4e33-9560-dca3bca48170",
+   "SPEAKER_02",
+   null,
+   null,
+   "Hannah Fry",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'with me, your host, Professor Hannah Fry' opens the show; segment 0"
+  ],
+  [
+   "a17b5dc0-ec22-11f0-b110-bf9afc804d86",
+   "SPEAKER_01",
+   "Sarah Guo",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [3-18] answers 'I was pleased with improvements of reasoning' (Jensen); [624] addresses 'Sarah, I think you're gonna be right'; segment 3"
+  ],
+  [
+   "a1b16f63-d848-4758-876e-f49aa359397d",
+   "SPEAKER_00",
+   null,
+   null,
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'Hi listeners, this is Tyler.'; [822] 'I'm at Tyler Cowen'; segment 0"
+  ],
+  [
+   "a21884d1-2160-472d-85de-d5247017be3f",
+   "SPEAKER_00",
+   null,
+   null,
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] 'chatting with Kim Bowes'; [7] guest 'Thanks, Tyler'; [680] 'I'm at Tyler Cowen'; segment 1"
+  ],
+  [
+   "a2226c4a-c4fe-48c0-b092-8333bcb869dc",
+   "SPEAKER_06",
+   null,
+   null,
+   "PJ Vogt",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [335] 'third cofounder... PJ Vogt from Search Engine... Thank you for having me'; [348] 'I learned the same thing about my listeners'; [351] 'search engine list; segment 335"
+  ],
+  [
+   "a28c35ee-8147-11f1-85cb-73911f30b9fe",
+   "SPEAKER_01",
+   null,
+   null,
+   "David Runciman",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [13] 'Hallo, mein Name ist David Runciman und das ist Past, Present, Future'; segment 13"
+  ],
+  [
+   "a3905afc-88e0-11f0-b324-cfd85df6f81b",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): seg 0 'I'm your host, Noah Kravitz'; seg 10 guest 'Thanks, Noah'; segment 0"
+  ],
+  [
+   "a3ad1a03-5d02-490e-a800-c210a1246a8b",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'Hi, listeners. This is Tyler'; [999] sign-off; segment 0"
+  ],
+  [
+   "a3c5c696-155e-11f1-81a8-0f5c1f6b262c",
+   "SPEAKER_02",
+   "Prof Tim Spector",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [4] asks 'what is high blood pressure', [49] 'So, Tim, I would love...' addresses Tim; voice is host Jonathan Wolf, not Tim Spector; segment 4"
+  ],
+  [
+   "a45b8877-0a03-4410-9846-886d2c2a41bb",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Tim Scarfe",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [30] guest 'Thank you, Tim' then [31] this voice 'So you're working for Sakana. Tell us about that.'; [898] 'Thank you so much, Tim'; segment 30"
+  ],
+  [
+   "a45fa0f0-9b45-11f1-8911-6fbe3ebdd87d",
+   "SPEAKER_00",
+   "Ryan Knutson",
+   "host",
+   "Sarah Nassauer",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [63] SPEAKER_01 'Sarah saw that' [64] SPEAKER_00 answers; [143] 'Sarah, do you think'; voice is Sarah, not host; segment 63"
+  ],
+  [
+   "a4c9e5e0-7b3d-401b-85dc-443b9916b5fa",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Karin Sessis",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [4] 'Hi, this is Karin Zissis of ASCOA Online'; [456] 'I'm your host, Karin Sessis'; segment 4"
+  ],
+  [
+   "a4d6233e-758d-11f1-829c-b32a74538676",
+   "SPEAKER_01",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [52-54],[88-89] speaks as Nadella ('I just don't see how the political economy tolerates that'); description says Ryan Knutson hosts, not Mendoza; segment 52"
+  ],
+  [
+   "a4d77a26-015a-4d08-84eb-1d0ac3568473",
+   "SPEAKER_02",
+   "Casey Newton",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [16],[27],[76] SPEAKER_02 addresses 'Casey' so it is Kevin Roose, not Casey Newton; no-name candidate; segment 16"
+  ],
+  [
+   "a4d77a26-015a-4d08-84eb-1d0ac3568473",
+   "SPEAKER_03",
+   "Casey Noon",
+   "guest",
+   "Casey Newton",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [13] 'I'm Casey Noon from platformer'; others address Casey, [520] 'Casey Newton'; segment 13"
+  ],
+  [
+   "a5ebbe66-fe66-4246-a7cc-2a8b369175af",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'welcome back to Conversations with Tyler'; [682] sign-off 'On Twitter, I'm at Tyler Cowen'; segment 0"
+  ],
+  [
+   "a62e261c-2603-11f0-b8f0-37da2ab35d1e",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Kravitz.'; segment 0"
+  ],
+  [
+   "a7b857a0-89f8-11f1-bb05-ef9c2771f603",
+   "SPEAKER_05",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [11-12] 'our colleague gavin bade covers trade'; voice is the guest explaining tariffs; description says Jessica Mendoza hosts, not Knutson.; segment 11"
+  ],
+  [
+   "a873ad04-9da1-11f1-9c4a-fb550ab4e81e",
+   "SPEAKER_01",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): Ryan credited at [167] by SPEAKER_00; this voice [100]-[137] bond-market expert/clip talk, not host; segment 167"
+  ],
+  [
+   "a886902a-dad4-4940-8b0b-63e6012ab69b",
+   "SPEAKER_02",
+   "Latin American Weekly",
+   "guest",
+   "Andrei Gómez-Suárez",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [646-650] 'lovely to be here again. Thanks so much for the invitation'; 60.8% of talk, guest interviewed.; segment 646"
+  ],
+  [
+   "a8d8d4d4-3143-11f0-8369-7f5fd70af999",
+   "SPEAKER_01",
+   "Elad Gil",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [2] \"Alad's known you for maybe fifteen more years\" (3rd person about Elad, so not Elad); [71] asks guest questions, so not Arvind; likely Sarah; segment 2"
+  ],
+  [
+   "a8d8d4d4-3143-11f0-8369-7f5fd70af999",
+   "SPEAKER_02",
+   "Sarah Guo",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [5]-[22] \"I've been working on search for almost thirty years... I started the company\" - Arvind Jain, guest, not Sarah Guo; segment 5"
+  ],
+  [
+   "aa08d4f9-86e1-4386-a59c-c0794a3c32f0",
+   "SPEAKER_00",
+   null,
+   null,
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [3] 'hello david thank you for doing this'; [727] 'I'm at tyler cowan' sign-off; segment 3"
+  ],
+  [
+   "abc04cee-82a2-11f0-a3ba-ebb09f65af74",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Kravitz'; [9] guest replies 'Thanks, Noah'; segment 0"
+  ],
+  [
+   "ac93b96c-9a7a-11f1-aa1f-3b8751aa3248",
+   "SPEAKER_01",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Voice explains kratom reporting as the guest reporter (Sumathi Reddy); description says Jessica Mendoza hosts, not Ryan Knutson; segment 4 (the voice's first segment; the review cites no single line)"
+  ],
+  [
+   "ac9eacd6-c1a0-11f0-a842-bba1459bb408",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): seg 0 'I'm your host, Noah Kravitz'; seg 8 guest 'Thank you, Noah'; segment 0"
+  ],
+  [
+   "ad2027f2-55ed-11f1-802a-77f4157383e1",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Rory Shirt",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [18] 'leading with me, Rory Shirt.' [719] 'And me, Rory Stewart.'; segment 18"
+  ],
+  [
+   "ad2027f2-55ed-11f1-802a-77f4157383e1",
+   "SPEAKER_05",
+   null,
+   "host",
+   "Alastair Campbell",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [19] 'And me, Alistair Campbell. And we are with Tina Brown.' [718] 'Leading with me, Alistair Campbell.'; segment 19"
+  ],
+  [
+   "ad233c40-835f-11f1-a2ab-d372d7d7845a",
+   "SPEAKER_06",
+   "David E. Sanger",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [47]-[53] 'every Trump book... our book' = author; [489] SPEAKER_01 calls Sanger 'our colleague', a third person talked about.; segment 47"
+  ],
+  [
+   "ad9a591b-bcaa-40e6-8a1c-353e1bbb0704",
+   "SPEAKER_01",
+   null,
+   null,
+   "Tatiana Teixeira",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [36] 'who is Tatiana first?' then [37] SPEAKER_01 'I'm a biologist and dancer'; [8] 'I came to Kenya in 2018, as a volunteer'; segment 36"
+  ],
+  [
+   "adaedf1e-e0eb-11f0-ac21-7fd42f4abca1",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Kravitz'; [5] 'Ian, welcome'; segment 0"
+  ],
+  [
+   "ae1d5842-4ebc-11f1-8423-635bf1ca3e91",
+   "SPEAKER_02",
+   "William Dalrymple",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): description names only Anita and Alex Von Tunzelmann; no Dalrymple anywhere; voice talks Edwina/Hutchinson as guest historian; segment 7 (the voice's first segment; the review cites no single line)"
+  ],
+  [
+   "aebd96be-c44a-11f1-80a0-ef65a15b8484",
+   "SPEAKER_01",
+   "Travis Metz",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [24-26] 'I'm a senior fellow at Hudson Institute ... retired submariner' = Brian Clark; [287] 'Travis, ...' addresses guest; segment 24"
+  ],
+  [
+   "aebd96be-c44a-11f1-80a0-ef65a15b8484",
+   "SPEAKER_04",
+   "Bryan Clark",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): SPEAKER_04 introduces [8-22] and asks [1309] 'Brian, do you have anything else?'; [23] 'I'm Brian Clark' answered by [24] SPEAKER_01 Hudson; SPEAKER_04 is host; segment 8"
+  ],
+  [
+   "aecdf77c-b5fc-11f1-99b2-a73bddcc148f",
+   "SPEAKER_03",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Description: Ryan Knutson hosts; SPEAKER_03 is the reporter answering 'how important is fuel to a farmer' at [117]; not Jessica Mendoza; segment 117"
+  ],
+  [
+   "b01e282b-8db6-44c3-bd98-49cdc73ed1c2",
+   "SPEAKER_01",
+   "Brian Murphy O'Neill",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [42]-[56] reads news headlines; host Richard McConnell, guest Brian is SPEAKER_02 [146]; segment 42"
+  ],
+  [
+   "b1fbfe40-271e-4c8c-be03-2070d007b5f8",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Amjad Masad",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_01 hosts and introduces Amjad Masad [5],[10]; SPEAKER_00 (75.6%) is the guest talking about Replit, being canceled, 'meme a dream'.; segment 5"
+  ],
+  [
+   "b2a575f4-0510-434a-a74f-20488b6a4927",
+   "SPEAKER_03",
+   null,
+   null,
+   "Erin Griffith",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [351] 'Erin, what are you tracking this week?' next [352] SPEAKER_03 answers.; segment 351"
+  ],
+  [
+   "b2a575f4-0510-434a-a74f-20488b6a4927",
+   "SPEAKER_08",
+   "Erin Griffith",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [59] answers 'Max, I'm glad you asked' about Billy's paper; [47] 'I started making calls' = Rob Copeland, not Erin (SPEAKER_03).; segment 59"
+  ],
+  [
+   "b43f7aad-5e19-4bb1-8056-be8fe3c3aebc",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'this is Tyler', [18-20] welcome, 'Welcome, Dan', closing; segment 0"
+  ],
+  [
+   "b48c8862-7dea-11f1-857b-d704fd5b6dfe",
+   "SPEAKER_04",
+   null,
+   null,
+   "David Runciman",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [28] 'Hello, my name's David Runciman, and this is Past, Present, Future'; [38] 'David, we're talking about an ism' (guest Klemperer); segment 28"
+  ],
+  [
+   "b4983645-b3ed-4e11-8644-d7acf6e3c033",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Tim Scarfe",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [36] 'Ed, it's amazing to have you on MLST. Welcome.'; [37] 'Pleasure to be here'; [24]-[27] host questions; segment 36"
+  ],
+  [
+   "b541bd1b-f230-4c25-9006-a4e330aa1b03",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [13] 'welcome back to Conversations with Tyler. Today I'm speaking with... Harvey Mansfield', [16] 'Harvey, welcome.'; segment 13"
+  ],
+  [
+   "b5913515-9316-4a70-9ebf-2f538837323d",
+   "SPEAKER_01",
+   "Erik Brynjolfsson",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [285],[357] this voice says 'Eric, I know we're almost out of time' - addresses the guest; [17] 'Well, Casey' so Kevin the host; segment 285"
+  ],
+  [
+   "b6d3c718-b8c6-11f1-90a0-5bce0e15bac0",
+   "SPEAKER_00",
+   null,
+   null,
+   "Antony Beevor",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): Answers at length as guest on Stalingrad [46-71]; description: Antony Beevor joins the hosts; segment 46"
+  ],
+  [
+   "b7302951-2561-4299-836f-476eb656a892",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Yoko Li",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [14] 'Today we have Zach Xia... Matt', [16] 'Thanks for coming on the pod'; host Yoko Li per description; segment 14"
+  ],
+  [
+   "b7fc46a8-85fc-11f1-93fb-87bf05fbd91c",
+   "SPEAKER_03",
+   "Jordan Schneider",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [492] SPEAKER_04 'we need that jordan' answered by SPEAKER_05, so Jordan is SPEAKER_05; SPEAKER_03 [89] 'what irene said' is another panelist; segment 492"
+  ],
+  [
+   "b88b2f14-e8d6-4ad2-bec3-ece06ce97868",
+   "SPEAKER_00",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [466] 'I don't think all hope is lost yet, Luigi'; [481] 'Bobby Monk... was my godfather' - guest Jesse Norman, not Luigi; segment 466"
+  ],
+  [
+   "ba25fd32-71ef-4514-bcce-f5ca4e9f9bfe",
+   "SPEAKER_01",
+   "Anglo Canadian",
+   "host",
+   "Richard McColl",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I am your host Richard McColl'; [140],[569] same; segment 0"
+  ],
+  [
+   "ba25fd32-71ef-4514-bcce-f5ca4e9f9bfe",
+   "SPEAKER_03",
+   "Latin American  Weekly",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [148-168] guest talking about her book with Juan David Velasco = Jenny Pearce; 'Latin American Weekly' is a sponsor mention; segment 148"
+  ],
+  [
+   "ba26b39a-6c10-460f-95ad-e1be82dda644",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] 'Conversations with Tyler. Today, I'm happy to be chatting with John'; [599] 'I'm at Tyler Cowen'; segment 1"
+  ],
+  [
+   "ba5df220-6c99-11f0-a347-4b19e9121d2f",
+   "SPEAKER_00",
+   "Tin",
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): seg 0 'I'm your host, Noah Kravitz'; seg 5 introduces Tin Sohn and addresses 'Tim, Brian'; segment 0"
+  ],
+  [
+   "bbcc7686-52b7-4bec-912f-46596f3e6723",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0]-[9] show intro, 'chatting with Blake Scholl'; [624] guest 'Thanks, Tyler'; [629] 'I'm at Tyler Cowen'; segment 0"
+  ],
+  [
+   "bbe7803e-76da-11f0-8270-43e491928af2",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] 'I'm your host, Noah Kravitz.'; segment 1"
+  ],
+  [
+   "bbe7803e-76da-11f0-8270-43e491928af2",
+   "SPEAKER_01",
+   null,
+   null,
+   "Paul Mikesell",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [13] 'Paul, welcome' -> guest answers 'Thank you for having me'; SPEAKER_01 narrates leaving Uber, founding the company; segment 13"
+  ],
+  [
+   "bc79d943-e6c0-492a-8df9-f7051b3734fc",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tim Scarfe",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [25]-[26] 'this is exactly how I run MLST. The whole show lives in Notion'; description 'joins Tim Scarfe'; segment 25"
+  ],
+  [
+   "bcd869cb-a80e-475f-a044-7191309af9da",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Chris Dixon",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [53] answers 'as Mark was saying' after host asks Chris 'you've been there since the start'; [247] Marc addresses 'Chris'; segment 53"
+  ],
+  [
+   "bd678cc4-456a-11f1-a054-a3c32e27c734",
+   "SPEAKER_01",
+   null,
+   "guest",
+   "Dominic Sandbrook",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [5] \"isn't it, Tom?\"; [13] \"you can see, Tom\"; [579] 'Dominic' then SPEAKER_01 \"I do.\"; segment 5"
+  ],
+  [
+   "bd678cc4-456a-11f1-a054-a3c32e27c734",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [5],[834] addressed 'Tom', SPEAKER_02 answers; [92] says 'Dominic' to the other; segment 5"
+  ],
+  [
+   "beefb1ca-5ebf-11f1-9c33-b7c3973d26a8",
+   "SPEAKER_02",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [7] 'Here's Drew. We met people...', [20] reporter describing findings; not Ryan; segment 7"
+  ],
+  [
+   "bf077a0c-bf95-4cec-82c6-c4bb9ad6e4f4",
+   "SPEAKER_00",
+   "Kevin Roose",
+   "host",
+   "Casey Newton",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [20] SPEAKER_01 'Well, Casey, it's time...' then [21] SPEAKER_00 answers; [56] SPEAKER_01 gives NYT disclosure (Kevin); SPEAKER_00 is Casey; segment 20"
+  ],
+  [
+   "bf077a0c-bf95-4cec-82c6-c4bb9ad6e4f4",
+   "SPEAKER_01",
+   "Casey Newton",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_01 addresses 'Well, Casey' [20],[125],[186],[467]; SPEAKER_01 is Kevin, so not Casey Newton; segment 20"
+  ],
+  [
+   "bf370d01-fee9-442e-8ad1-1592a75f7739",
+   "SPEAKER_00",
+   null,
+   null,
+   "Kevin Mitchell",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [7] Russ 'Kevin, welcome' -> 'Thanks very much'; [836] 'bundle of Kevin interests'; [892] 'Thanks very much, Russ'; segment 7"
+  ],
+  [
+   "c038df09-ad7f-42da-ba86-623ab6369b7c",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tim Scarfe",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [18] 'Alistair, it's great to meet you' - interviewer; description: Pullen sits down with Tim Scarfe; segment 18"
+  ],
+  [
+   "c0c0613a-a577-11f1-b63c-13d0474ccbbe",
+   "SPEAKER_02",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [135-140] 'we basically make sure the thread is a place...we just approve posts' is a Reddit moderator; Ryan Knutson hosts.; segment 135"
+  ],
+  [
+   "c1b9decd-71f5-4fe5-bf64-ed311b0b40b8",
+   "SPEAKER_06",
+   "Lisa Lair",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [38] \"we found Democrats well-positioned\" poll analyst (Nate); Lisa Lair only mentioned as colleague at [120]; segment 38"
+  ],
+  [
+   "c1b9decd-71f5-4fe5-bf64-ed311b0b40b8",
+   "SPEAKER_08",
+   "Shane Goldmacher",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [89] \"what Shane was talking about\" so not Shane; [120] Lisa Lair referred to as colleague by host; 08 is Maggie (Jonathan Swan colleague); segment 89"
+  ],
+  [
+   "c2fe4ed8-55dd-11f1-ac33-7f47935be06c",
+   "SPEAKER_01",
+   "William",
+   "guest",
+   "William Dalrymple",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [45] 'And I'm William de Rimpel' = William Dalrymple; 'William' is only a first-name fragment of him; segment 45"
+  ],
+  [
+   "c467545c-37d0-4862-8fce-65d81646cd39",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Aaron Levie",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): 79% of talk, answers hosts' questions: [36] 'what we saw when we read it was' about open-weights letter; hosts are SPEAKER_01/00; segment 36"
+  ],
+  [
+   "c58db146-797f-11f1-8098-5fc4274ef335",
+   "SPEAKER_02",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Description: Ryan Knutson hosts; SPEAKER_02 reports 'We discovered that none of it was real' [29], a WSJ reporter, not Jessica Mendoza; segment 29"
+  ],
+  [
+   "c5baab3a-194d-11f0-9277-a3410fb0923e",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'I'm your host, Noah Kravitz.'; [6] welcomes Prem; segment 0"
+  ],
+  [
+   "c757b823-63fc-414a-a0d6-4fb621840d7b",
+   "SPEAKER_02",
+   "Atai Winner",
+   "guest",
+   "Winner Attai",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [14] \"My name is Atai Winner. I'm the co-founder ... Winich Farms\"; description: guest Winner Attai, co-founder.; segment 14"
+  ],
+  [
+   "c89d8533-9397-49b1-9849-0bc560b5a443",
+   "SPEAKER_04",
+   "Nina Agrawal",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [48] 'I Whitney Johnson'; [247] host 'go back to Whitney'; speaker is the cancer patient, not reporter Nina (SPEAKER_03 answers Nina); segment 48"
+  ],
+  [
+   "c8fca7de-8f77-11f1-ae96-ab857574605f",
+   "SPEAKER_02",
+   "Funder AI",
+   "guest",
+   "Gavin Baker",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [12] SPEAKER_00 'Gavin, it's only been two months' then [13] SPEAKER_02 answers 'you and I are on a model release cadence'; segment 12"
+  ],
+  [
+   "cb089bf2-6810-11f1-8782-7b4522b2dcbf",
+   "SPEAKER_05",
+   null,
+   "host",
+   "Rory Stewart",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [44] 'Welcome to The Rest Is Politics Leading with me, Rory Stewart.' [45] 'And me, Alistair Campbell' follows; segment 44"
+  ],
+  [
+   "cb089bf2-6810-11f1-8782-7b4522b2dcbf",
+   "SPEAKER_07",
+   null,
+   null,
+   "James Cleverly",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): guest; [1105] 'Thank you very much, James.'; [66] 'if I'd got to the membership, I would have won' (leadership race); segment 1105"
+  ],
+  [
+   "cb352fae-95c5-11f1-b85c-7b422e7be724",
+   "SPEAKER_03",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): Description: 'Jessica Mendoza hosts', guest Eliot Brown; SPEAKER_03 45% narrates reporting ('Jared and his partners'), not Knutson; segment 13 (the voice's first segment; the review cites no single line)"
+  ],
+  [
+   "cbd19afe-4f0a-4c12-82b4-dd79afd8d5a5",
+   "SPEAKER_00",
+   "David",
+   "guest",
+   "David Tizzard",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] \"welcome back to Korea Deconstructed. My name is David\"; host, guest is Jihoon; segment 0"
+  ],
+  [
+   "cbd19afe-4f0a-4c12-82b4-dd79afd8d5a5",
+   "SPEAKER_01",
+   null,
+   null,
+   "Jihoon Suk",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0-8] host introduces guest Jihoon, \"Shall we start?\"; SPEAKER_01 answers, 85% of talk; segment 0"
+  ],
+  [
+   "cc0d7410-6f7c-4476-a360-5988d6145ce4",
+   "SPEAKER_02",
+   "Joanna Stern",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [22] SPEAKER_02 asks 'Kevin, how old are you?', SPEAKER_01 answers; [10] 'I'm Casey Noon' co-host; no Joanna Stern voice; segment 22"
+  ],
+  [
+   "cd8ad5e4-3fb7-4783-890e-6b38d0c2ada0",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Luisa Leni",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [11] 'Hi, this is Luisa Lamy with ASUA Online'; [1049] 'Luisa Leni' sign-off; segment 11"
+  ],
+  [
+   "ce256bc4-53d4-445d-8ed9-e0e3040b60dc",
+   "SPEAKER_06",
+   "Northcote Parkinson",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [126] 'archival tape of the now deceased professor Parkinson' - reporter talks about him; [116] relays interview; segment 126"
+  ],
+  [
+   "ceec8f42-d7d2-4f0b-bca7-8220f454eef2",
+   "SPEAKER_01",
+   "Rachel Abrams",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [48] 'I got to play Athena', [52] 'I got to learn Greek': a guest (Wilson/Miller), not Rachel Abrams; Natalie is host [3]; segment 48"
+  ],
+  [
+   "ceec8f42-d7d2-4f0b-bca7-8220f454eef2",
+   "SPEAKER_02",
+   "Michael Barbaro",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [6] 'then you say your line, Madeline' addressed; [57] mother English major reading Odyssey, guest (Madeline Miller), not Barbaro; segment 6"
+  ],
+  [
+   "cf679038-5568-486d-9d41-d083486d42ce",
+   "SPEAKER_00",
+   "Chris Orenay",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [20] SPEAKER_01 says 'my name is Chris Orenay'; SPEAKER_00 [22] follows with 'just to echo Chris' -> not Chris; segment 20"
+  ],
+  [
+   "cf679038-5568-486d-9d41-d083486d42ce",
+   "SPEAKER_01",
+   "Andrea Tosoto",
+   "guest",
+   "Chris Orenay",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [19] 'Happy to' after 'starting with you, Chris?'; [20] 'my name is Chris Orenay... Texas A&M'; segment 19"
+  ],
+  [
+   "cf89f0d0-6dd9-11f1-a86c-5b336e9c2073",
+   "SPEAKER_00",
+   "Jordan Schneider",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [431] SPEAKER_00 says 'you did very extensive podcasting jordan'; [5] SPEAKER_01 'great to be here jordan'; guest-like 55%; segment 431"
+  ],
+  [
+   "cfdceef6-642a-11f1-9b24-634dad16ced0",
+   "SPEAKER_00",
+   "Elad Gil",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [17]-[18] \"this work started ten years ago... Mark had Mark wanted to build an organization\" - guest (Priscilla Chan), not Elad; segment 17"
+  ],
+  [
+   "cfdceef6-642a-11f1-9b24-634dad16ced0",
+   "SPEAKER_01",
+   "Sarah Guo",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [38]-[44] \"we started off with CZI... we just kept on investing\" - Biohub guest speaking, not host Sarah Guo; segment 38"
+  ],
+  [
+   "cfff7e08-f66c-4d48-aef4-4d092d1f25c3",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Justin Norman",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [9] 'Today's guest is Kian Pellet' host intro; [890] guest says 'Thank you, Justin' closing; segment 9"
+  ],
+  [
+   "d0138942-a77e-11f1-9f5e-537d1277241d",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Dominic Sandbrook",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_01 addresses 'Dominic' ([511],[623]) so is Tom; SPEAKER_00 is the other host; weak direct evidence; segment 511"
+  ],
+  [
+   "d10e7d68-0371-11f1-bf2d-23ac23771815",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Alastair Campbell",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): seg 3 'with me, Alistair Campbell'; seg 104 'I was with Tony Blair'; segment 3"
+  ],
+  [
+   "d10e7d68-0371-11f1-bf2d-23ac23771815",
+   "SPEAKER_04",
+   null,
+   null,
+   "Rory Stewart",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): seg 4 'And with me, Rory Stewart'; segment 4"
+  ],
+  [
+   "d18b87a8-7137-11f0-901b-776882945f90",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): seg 1 'I'm your host, Noah Kravitz'; seg 9 'Hi, Noah'; segment 1"
+  ],
+  [
+   "d2f45ea6-f2e9-11f0-96b3-87666a591bbe",
+   "SPEAKER_05",
+   null,
+   "host",
+   "Rory Stewart",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [3] 'Welcome to The Rest is Politics, leading with me, Rory Stewart'; [255] addressed 'Rory'; segment 3"
+  ],
+  [
+   "d2f45ea6-f2e9-11f0-96b3-87666a591bbe",
+   "SPEAKER_09",
+   null,
+   null,
+   "Alastair Campbell",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [4] 'And with me, Alistair Campbell'; [14] 'Rory, where do you want to start?'; segment 4"
+  ],
+  [
+   "d401b41a-8475-11f1-b12e-673e6ac9d8cd",
+   "SPEAKER_01",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Description: Jessica Mendoza hosts; [3] 'That's our colleague Jean Eaglesham' is host narration, not Ryan Knutson; segment 3"
+  ],
+  [
+   "d5f2fe7e-1722-4e64-9837-a7246b0ea36b",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tejas Bhardwaj",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [6] \"I am Tejas Bhardwaj\" in own line; opens show.; segment 6"
+  ],
+  [
+   "d684c5db-fa5a-48b3-a483-62ec4e15fc6d",
+   "SPEAKER_00",
+   "Anthony Aguirre",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] \"first elected to Congress 20 years ago\", [8] \"Keith,\" = guest Brad Carson; Aguirre only quoted in [62] as someone else; segment 0"
+  ],
+  [
+   "d7b14295-1acd-499e-904d-24cfd88b3beb",
+   "SPEAKER_04",
+   null,
+   "host",
+   "Karin Zussis",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [364] 'I'm your host, Karin Zussis'; [0] opens show 'This is Karin... of ASCOA Online'; segment 364"
+  ],
+  [
+   "d7c3f6ee-747c-11f0-8b13-238bd4f86533",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] 'I'm your host, Noah Kravitz.'; [7] guest says 'Hi, Noah' -> [8] SPEAKER_00 replies; segment 1"
+  ],
+  [
+   "d8047fd2-af2f-42ee-8315-fb3cb279397e",
+   "SPEAKER_02",
+   "David Tizzard",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [602] SPEAKER_00 'No, David...' then SPEAKER_02 answers; SPEAKER_02 is guest Kylie ('lived in Jeju'); segment 602"
+  ],
+  [
+   "d867d354-76e2-11f1-84e8-ff42fe6fab7b",
+   "SPEAKER_04",
+   null,
+   null,
+   "Niko Ciminelli",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [3] host introduces Nico Ciminelli; [10] SPEAKER_04 first answer 'robot kid' views; [716] 'Niko, if you want to'.; segment 3"
+  ],
+  [
+   "d88a6f7a-81ea-45af-b068-3c89f14b85d9",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tim Scarfe",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [15] 'we're making this episode in partnership with Apollo Research. We have full editorial control'; description 'Tim Scarfe speaks with'; segment 15"
+  ],
+  [
+   "d8c3851a-67d7-11f1-8b1d-6bdf4f7d26a9",
+   "SPEAKER_01",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [23],[37] a journalist talking about FIFA/Infantino ('I personally watched him take...'); a WSJ guest reporter, not Jessica Mendoza; segment 23"
+  ],
+  [
+   "daaeaa76-4874-11f1-88ce-331a65b81038",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [38] SPEAKER_01 'Tom, the Mona Lisa, are you a fan?' -> [39] SPEAKER_00 answers; [558] 'Tom, you promised'; segment 38"
+  ],
+  [
+   "daaeaa76-4874-11f1-88ce-331a65b81038",
+   "SPEAKER_01",
+   null,
+   null,
+   "Dominic Sandbrook",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [3] 'isn't it, Tom?'; SPEAKER_00 addresses 'Dominic' [549],[813] and SPEAKER_01 answers; segment 3"
+  ],
+  [
+   "dab3e144-194a-11f0-a4a8-97551b790455",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Kravitz. My guests today are Max... Sergei'; [2] 'Gentlemen, thanks'; segment 0"
+  ],
+  [
+   "db282862-5786-4027-b669-bbe8668e2498",
+   "SPEAKER_06",
+   "Bethany McLean",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Bethany is SPEAKER_02 [3] 'I'm Bethany McClain'; SPEAKER_06 talks of Wikipedia 'no editor-in-chief', [62] revert rule: guest Jimmy Wales; segment 3"
+  ],
+  [
+   "db47550a-e56f-4e9b-a08c-c8f2e2c82e37",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'welcome back to Conversations with Tyler'; [893] 'I'm at Tyler Cowan'; segment 0"
+  ],
+  [
+   "db47550a-e56f-4e9b-a08c-c8f2e2c82e37",
+   "SPEAKER_01",
+   null,
+   null,
+   "Cass Sunstein",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [12] host 'Cass Sunstein, welcome.' [13] SPEAKER_01 'A pleasure and an honor'; segment 12"
+  ],
+  [
+   "dc36d7b4-a1cb-11f1-a66e-afd86ce968a2",
+   "SPEAKER_00",
+   "Sarah Guo",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [10] \"what we do... we've created a new data foundation\" - Eon co-founder speaking, not host Sarah; segment 10"
+  ],
+  [
+   "dca8389c-0f27-11f0-8da7-87d9daeaf3b1",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): seg 1 'I'm your host, Noah Kravitz'; introduces Jacob Lieberman; segment 1"
+  ],
+  [
+   "dcf74a02-7bbb-11f1-85f5-8b7d358fdecc",
+   "SPEAKER_04",
+   null,
+   null,
+   "David Runciman",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): seg 33 'Hello, my name's David Runciman'; segment 33"
+  ],
+  [
+   "dde54d50-fc48-4a15-9ba6-11dd2b3780bb",
+   "SPEAKER_03",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'Hi, this is Karin Zesis of ASCOA Online.'; segment 0"
+  ],
+  [
+   "df217bd7-0033-426c-8474-ceff49fcf6e9",
+   "SPEAKER_04",
+   "Natalie Kitroeff",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [17] 'Rachel, I love a challenge'; voice is the guest explaining bonds (Ben Casselman), not host Natalie Kitroeff; segment 17"
+  ],
+  [
+   "df73b893-d213-4168-a6fb-8c845e831df9",
+   "SPEAKER_02",
+   null,
+   null,
+   "Martin Casado",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [318] 'Martin, the hardest thing...' -> [319] SPEAKER_02 'Right? Right. It's totally true'; [16] asks 'Fei Fei, give an overview'; segment 318"
+  ],
+  [
+   "dfaf8115-09d0-43d9-a3c3-355d78c10ab9",
+   "SPEAKER_00",
+   "Nisun Kanali",
+   "guest",
+   "Nixon Kanali",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [307] \"My name is Nisun Kanali\" hosting, welcomes guest [5-12]; guest is Carrol Chang. Mishearing of Nixon.; segment 307"
+  ],
+  [
+   "dfd13b8a-cb83-4a2c-9bf3-495ae9041aae",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] \"Conversations with Tyler. Today I'm delighted to be chatting with Stephen Pinker\"; [480] \"at Tyler Cowen\"; segment 1"
+  ],
+  [
+   "dfd13b8a-cb83-4a2c-9bf3-495ae9041aae",
+   "SPEAKER_01",
+   null,
+   null,
+   "Steven Pinker",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [475] \"Steven Pinker, thank you very much\" then [476] \"Thanks so much, Tyler\"; guest answers; segment 475"
+  ],
+  [
+   "dff437a2-b1d9-11f1-bdd8-2f677c965607",
+   "SPEAKER_00",
+   null,
+   null,
+   "Prof Elaine Dennison",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [25]-[36] explains bone health as expert; 61.7% of talk; others address \"Elaine\" before this voice answers; segment 25"
+  ],
+  [
+   "dff437a2-b1d9-11f1-bdd8-2f677c965607",
+   "SPEAKER_01",
+   "Prof Elaine Dennison",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [6] 'Joining me today is Professor Elaine Denison'; [13] 'Elaine, is bone health...' addressed to guest; voice is the host; segment 6"
+  ],
+  [
+   "e08d17d8-0630-11f1-900f-af0896d80a14",
+   "SPEAKER_02",
+   "Daniel Schwartz",
+   "guest",
+   "Alex Behring",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [25] 'our Brazilian roots where my cofounders'; [267] 'Daniel was an analyst'; SPEAKER_03 (Daniel) addresses 'Alex' [249],[557]; Alex ran the railroad; segment 25"
+  ],
+  [
+   "e08d17d8-0630-11f1-900f-af0896d80a14",
+   "SPEAKER_03",
+   "Alex Behring",
+   "guest",
+   "Daniel Schwartz",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [557] 'Alex, I worked for you for six years before you let me go be CFO'; [391] 'I was the CEO then' of Burger King; speaks of 'Alex' in third person; segment 557"
+  ],
+  [
+   "e1ff02ca-df6a-4672-991f-d0443a7c834c",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Tim Scarfe",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [4] \"Tim, if we thought they could understand...\" then [5] SPEAKER_02 answers \"You think they ever could understand?\"; segment 4"
+  ],
+  [
+   "e2a6a8fd-e509-49a0-ab92-7e3332126c52",
+   "SPEAKER_05",
+   null,
+   null,
+   "Luisa Lemi",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [19] \"Hi, this is Luisa Lemme with ASCOA Online.\" [1262] \"Luisa Lemi.\"; segment 19"
+  ],
+  [
+   "e32aa079-bf95-4a16-819a-17a5a96eb186",
+   "SPEAKER_02",
+   null,
+   null,
+   "John Jumper",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [282] 'John Jumper.' then SPEAKER_02 answers; [822] 'Dr. John Jumper, it's been an honor to have you'; 72% guest talk; segment 282"
+  ],
+  [
+   "e43e3788-5d55-4e10-94a9-e5df4c166a68",
+   "SPEAKER_01",
+   "Dr. Jeff Beck",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [589],[705],[784] SPEAKER_01 addresses 'Jeff' and asks questions; [86] 'What do you think about...' - interviewer, not Beck; segment 589"
+  ],
+  [
+   "e45c3256-1b1a-11f0-a6b5-fbc22f1b9874",
+   "SPEAKER_01",
+   "Sarah Guo",
+   "host",
+   "Josh Goldman",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): hosts address 'Josh' (seg 3, 90); SPEAKER_01 answers 'We explore for minerals', 84% of talk; segment 3"
+  ],
+  [
+   "e5a5850d-53af-45dd-92a7-5fdb6f09e2d5",
+   "SPEAKER_01",
+   "Alexandra Karppi",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [14] 'Hello, Alexandra. Hi, Adam.' addresses Alexandra; [52]-[56] 'I was changing jobs' = Nina Panikova, not Alexandra; segment 14"
+  ],
+  [
+   "e5b7caa6-7e5e-44a1-a1a6-ff97ff75bd4f",
+   "SPEAKER_01",
+   "Adia Sowho",
+   "guest",
+   "Justin Norman",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_01 is the interviewer: [506] 'Adia, thanks so much' and SPEAKER_00 replies 'Appreciate it, Justin'; Adia is SPEAKER_00; segment 506"
+  ],
+  [
+   "e60b15c2-c171-4b4c-8b11-9586ca73086c",
+   "SPEAKER_01",
+   "Justin Cramon",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [4] 'I met up with reporter Justin Cramon' then 'Hey, Justin. Hey, Erica.' so SPEAKER_01 narrator is the host; [14] 'I'm Justin Cramon' conflicts, likely bounda; segment 4"
+  ],
+  [
+   "e621b736-97e3-11f1-8a28-2368c4b59a1d",
+   "SPEAKER_01",
+   "Prof Rob Semple",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [17] \"Rob, will I live if my body stops making insulin?\"; [155],[603] addresses Rob - host Jonathan Wolf; segment 17"
+  ],
+  [
+   "e71dbbd8-c5fe-490a-9dc9-afc223ac7f73",
+   "SPEAKER_00",
+   "Alexandra Karppi",
+   "host",
+   "Mikuláš Minář",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [32-39] \"I was a student of philosophy... 2017\", matches guest bio; 76.7% talk; host [20] introduces Minar; segment 32"
+  ],
+  [
+   "e743621b-19a7-49c7-907e-07dd965ebd30",
+   "SPEAKER_06",
+   null,
+   null,
+   "Jennifer Doudna",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [423] \"Jennifer, did you have a mic\" -> [424] SPEAKER_06 answers; [642]/[756] addressed Jennifer, 06 replies; segment 423"
+  ],
+  [
+   "e74f9244-8901-47fb-a189-dcaeb92c0547",
+   "SPEAKER_02",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [285] 'And Luigi has gotten me hooked' (talks about Luigi); voice is guest explaining his book, 48% of talk; segment 285"
+  ],
+  [
+   "e8457907-7885-4f02-bcb4-f2a213d743cf",
+   "SPEAKER_10",
+   "Zolan Kanno-Youngs",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [309] SPEAKER_10 'as Zolan and I discovered' so not Zolan; guest is Michael Grynbaum; no-name candidate; segment 309"
+  ],
+  [
+   "e8c277d7-54d2-4aba-9ac6-e923037c4b61",
+   "SPEAKER_01",
+   "Sam Akyianu",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [204] 'Sam, I want to come back to something' addresses Sam; asks questions as host; segment 204"
+  ],
+  [
+   "e8c277d7-54d2-4aba-9ac6-e923037c4b61",
+   "SPEAKER_02",
+   "Sam Akyianu",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [55] 'you've committed to making five initial investments'; [421] 'Sam talked about' - speaker is interviewer, not Sam; segment 55"
+  ],
+  [
+   "e96eedcf-cb5e-4408-8724-3c74b91440b3",
+   "SPEAKER_07",
+   "Fabricio Ricalde",
+   "guest",
+   "Marcelo Rochabrún",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [249] 'Marcelo, thank you for being with us' -> SPEAKER_07 answers; [1711] 'Thank you, Marcelo' -> [1712] SPEAKER_07 'No, thank you'; segment 249"
+  ],
+  [
+   "ea283f31-8b41-42a8-9147-b49f01293e32",
+   "SPEAKER_00",
+   "Joe Weisenthal",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [22] 'From Bloomberg News and The Big Take podcast, This is Our Town' narrator of the Big Take show; no Joe Weisenthal line; segment 22"
+  ],
+  [
+   "ea283f31-8b41-42a8-9147-b49f01293e32",
+   "SPEAKER_03",
+   "Tracy Alloway",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [18]-[26] a clip of a speaker on Christian cities, 'land grab in Appalachia'; not an Odd Lots host; segment 18"
+  ],
+  [
+   "ea2b2a28-6bfc-11f1-861d-dbb1c081b969",
+   "SPEAKER_00",
+   "Jordan Schneider",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [20]-[27] 'Taiwan should send a thank you note... we are not having an energy crisis'; a Taiwan interviewee, not the host; no Jordan lines; segment 20"
+  ],
+  [
+   "eb8d83da-a7ba-11f1-bfac-830647d063ae",
+   "SPEAKER_00",
+   null,
+   null,
+   "Alastair Campbell",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [22] SPEAKER_00 'And with me, Alistair Campbell.'; segment 22"
+  ],
+  [
+   "eb8d83da-a7ba-11f1-bfac-830647d063ae",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Rory Stewart",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [21] SPEAKER_02 'Welcome to The Rest is Politics Leading with me, Rory Stewart.'; segment 21"
+  ],
+  [
+   "ec98d058-8146-11f1-9d64-2b04110c33f4",
+   "SPEAKER_01",
+   null,
+   null,
+   "David Runciman",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [13] \"Hallo, mein Name ist David Runciman\"; segment 13"
+  ],
+  [
+   "ec98d058-8146-11f1-9d64-2b04110c33f4",
+   "SPEAKER_02",
+   null,
+   null,
+   "Nikhil Krishnan",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [18],[26] SPEAKER_01 addresses 'Nikhil', this voice answers with utilitarianism history (Bentham, Mill); segment 18"
+  ],
+  [
+   "eddbc536-869e-4dc4-8044-8a840de7df10",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'Hi, listeners. This is Tyler'; [10] 'welcome back to Conversations with Tyler'; segment 0"
+  ],
+  [
+   "ee31f9b4-2623-11f0-9aeb-0fb457794f55",
+   "SPEAKER_02",
+   "Sarah Guo",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [7-12] explains 'o three... we will continue to train models' (guest); [136] 'emails that Brandon sends me' so Eric Mitchell; segment 7"
+  ],
+  [
+   "ee5028a8-75be-11f1-bab0-67711adf1682",
+   "SPEAKER_00",
+   "Sarah Guo",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [240-244] tour guide: 'where you are standing... we're a new company' = Isaiah Taylor, the host of the site, not interviewer Sarah Guo; segment 240"
+  ],
+  [
+   "ee5ee8be-70b6-11f1-8032-03fcd3307a86",
+   "SPEAKER_04",
+   null,
+   null,
+   "David Runciman",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): seg 24 'Hello, my name's David Runciman'; segment 24"
+  ],
+  [
+   "ef2764ec-44e4-4b1a-a108-1d16a98d302c",
+   "SPEAKER_06",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [35] 'Luigi is not present in the interview'; voice is an interviewed economist (book Fixed points author); segment 35"
+  ],
+  [
+   "efa6ce06-d1d0-11f0-8355-9b16efe291ba",
+   "SPEAKER_01",
+   null,
+   null,
+   "Anna Wintour",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [27] 'my old school, North London Collegiate'; [35-47] 'my grandfather taught law at Harvard'; [104] 'Nuclear Wintour'; segment 27"
+  ],
+  [
+   "f0d4749a-9728-11f1-a724-e7821230328e",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Tom Holland",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] \"dominic and i will be forming live\"; [30] \"dominant he was the voice\"; [422] SPEAKER_02 'tom' then SPEAKER_01 answers; segment 0"
+  ],
+  [
+   "f129fab0-be17-4055-8641-6679abd6495f",
+   "SPEAKER_00",
+   "Luigi Zingales",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Guest Sal Khan: [7] iPads, [95] 'flattered you say very successful', [96] 'hedge fund analyst'; host [36] asks Luigi.; segment 7"
+  ],
+  [
+   "f1588388-60ec-11f1-8956-039bfac8fb3d",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Rory Stewart",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [35] SPEAKER_00 'And with me, Rory Stewart.'; segment 35"
+  ],
+  [
+   "f1588388-60ec-11f1-8956-039bfac8fb3d",
+   "SPEAKER_06",
+   null,
+   null,
+   "Odd Arne Westad",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [55] 'It's great to be with you, Alistair'; [36] host introduces Westad then this voice answers; guest voice; segment 55"
+  ],
+  [
+   "f1588388-60ec-11f1-8956-039bfac8fb3d",
+   "SPEAKER_07",
+   null,
+   "host",
+   "Alastair Campbell",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [34] 'Welcome ... with me, Alistair Campbell.'; segment 34"
+  ],
+  [
+   "f1e95e09-16ed-4875-b4e9-61b3559d40dd",
+   "SPEAKER_01",
+   "Kevin Roose",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_01 hosts Search Engine, [29] 'I was interviewing Casey Newton'; Kevin referred to in third person [106],[154]; segment 29"
+  ],
+  [
+   "f1ec115e-f817-40a4-9b34-772d69dfa092",
+   "SPEAKER_00",
+   "David Tizzard",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'I say in my first book'; guest Colin Marshall; [1217] SPEAKER_01 addresses 'David'; segment 0"
+  ],
+  [
+   "f20b68f9-b7ba-46bd-9ae0-68390af340f9",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] welcome to Conversations with Tyler; [991] 'I'm at Tyler Cowen'; segment 0"
+  ],
+  [
+   "f26da6ec-68d8-47b5-9f4f-4fc85aeef964",
+   "SPEAKER_02",
+   null,
+   null,
+   "Prof. Andrew Gordon Wilson",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [157] asked to introduce himself; [159] 'So I'm Andrew Wilson.'; segment 157"
+  ],
+  [
+   "f31b896b-86e1-4295-982a-a899b2d0160d",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Matt Bornstein",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [38] SPEAKER_03 'either of you, Matt' -> [39] this voice answers; [188] refers to 'Simon sort of said this' so not Simon; segment 38"
+  ],
+  [
+   "f31b896b-86e1-4295-982a-a899b2d0160d",
+   "SPEAKER_01",
+   "Matt Bornstein",
+   "guest",
+   "Simon Moe",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [4] 'VLLM is an inference engine'; [25] 'serving LLM'; speaks as vLLM founder; Matt (SPEAKER_00) refers to Simon in 3rd person; segment 4"
+  ],
+  [
+   "f31b896b-86e1-4295-982a-a899b2d0160d",
+   "SPEAKER_03",
+   "Simon Moe",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [19] 'Today we're here with Simon Moe'; [20] 'Simon, Matt, thank you' - this voice is the host (Elena Burger), not Simon; segment 19"
+  ],
+  [
+   "f41502b9-84de-42dd-9199-a32da69dcf3b",
+   "SPEAKER_01",
+   null,
+   null,
+   "David Epstein",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [11] host: \"David, welcome back to EconTalk.\" -> [12] SPEAKER_01 \"It's wonderful to be back.\"; segment 11"
+  ],
+  [
+   "f43fd2b0-5fa0-11f1-b3e6-6bf3be2fe7cc",
+   "SPEAKER_03",
+   "Lieutenant General John",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [20-22] 'Colonel Brennan ... sent me to work in the Amman Embassy' = Justin who served under Brennan, not Brennan; [40] 'General Brennan has' third person; segment 20"
+  ],
+  [
+   "f4dc9a52-31b9-11f0-99d3-7bcd4cdc2ed1",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Kravitz.'; segment 0"
+  ],
+  [
+   "f4eb5238-51d8-11f0-bd7d-ff58dc54fc96",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] 'I'm your host, Noah Kravitz'; [0] welcome to the NVIDIA AI podcast; segment 1"
+  ],
+  [
+   "f53a57cd-ab3d-4c85-b566-a346767413f5",
+   "SPEAKER_06",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'This is Karin Zissis of ASCOA Online.' episode narration; segment 0"
+  ],
+  [
+   "f53af782-a648-11f1-83e1-6b8e4294944c",
+   "SPEAKER_02",
+   "Ryan Knutson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): description: Jessica Mendoza hosts, Vera Bergengruen reports; [20] 'my conversations with people involved'; not Ryan; segment 20"
+  ],
+  [
+   "f6227b84-f460-11ef-abfa-bfb1e0ee066d",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Krabitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] \"I'm your host, Noah Krabitz\"; [2] \"Karen, welcome to the AI podcast\"; segment 0"
+  ],
+  [
+   "f6acce43-1114-4868-ae46-d2c66e6fb93b",
+   "SPEAKER_01",
+   "Scott Schambaugh",
+   "guest",
+   "Casey Newton",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [10] 'My boyfriend works at Anthropic'; [229] SPEAKER_01 introduces 'Scott Schambaugh himself'; [235] SPEAKER_00 hosts; guest is SPEAKER_02; segment 10"
+  ],
+  [
+   "f6acce43-1114-4868-ae46-d2c66e6fb93b",
+   "SPEAKER_02",
+   null,
+   null,
+   "Scott Schambaugh",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [235] 'Scott Schambaugh, welcome' -> [236] SPEAKER_02 'it tagged me in it'; [240] 'hit piece'; segment 235"
+  ],
+  [
+   "f6efdcb8-b89f-4bde-b606-5af3c12cda55",
+   "SPEAKER_00",
+   null,
+   null,
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'welcome back to Conversations with Tyler', [545] 'at Tyler Cowen'; segment 0"
+  ],
+  [
+   "f77b2b35-23a4-4d28-9ad4-602ad1dbb968",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Carin Zissis",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] \"Hi, this is Karin Zissas with ASCOA Online. Welcome back to Latin America in Focus.\"; segment 0"
+  ],
+  [
+   "f7c4d638-bc20-11f1-9517-731d31f20749",
+   "SPEAKER_02",
+   null,
+   null,
+   "David Perell",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0]-[14] cold open \"I asked him about his process\" - host David Perell introducing Andy Weir; segment 0"
+  ],
+  [
+   "f7ff667e-d517-457f-b745-b49f0150c4e6",
+   "SPEAKER_02",
+   null,
+   "guest",
+   "Tracy Alloway",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [2] 'I'm Joe Wisenthal and I'm Tracy Alloway'; [23] 'I would have been at the FT already'; [1067] 'I'm Tracy Alloway'; segment 2"
+  ],
+  [
+   "f944f928-5688-4b81-920b-d7adc4df9f5d",
+   "SPEAKER_00",
+   null,
+   null,
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [1] 'welcome back to Conversations with Tyler'; [617] guest 'Cheers, Tyler'; [621] 'I'm at Tyler Cowen'; segment 1"
+  ],
+  [
+   "fa8f4476-5554-11f1-b7ed-c32302a74841",
+   "SPEAKER_01",
+   "Jessica Mendoza",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [4] 'no one like him in congress that I've ever covered' = reporter Paletta; description: Ryan Knutson hosts; segment 4"
+  ],
+  [
+   "fb6fb666-995f-11f0-ad03-7bf574aa212a",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Kravitz'; [12] welcomes guest; guest addresses 'Noah'; segment 0"
+  ],
+  [
+   "fb846750-a55c-11f1-a799-df74af6e1adb",
+   "SPEAKER_03",
+   null,
+   null,
+   "Robert Saunders",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): seg 21 SPEAKER_04 addresses 'Robert, the anniversary...'; SPEAKER_03 gives the long historian account of Disraeli; segment 21"
+  ],
+  [
+   "fb846750-a55c-11f1-a799-df74af6e1adb",
+   "SPEAKER_04",
+   null,
+   null,
+   "David Runciman",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): seg 13 'Hello, my name's David Runciman'; segment 13"
+  ],
+  [
+   "fc07d92d-1c17-43d4-b106-f2dfc460e3b9",
+   "SPEAKER_01",
+   null,
+   null,
+   "Steven Sinofsky",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [15] 'Steven, welcome back' -> [16] SPEAKER_01 'Well, thanks so much'; speaks about Computex/Microsoft; segment 15"
+  ],
+  [
+   "fc07d92d-1c17-43d4-b106-f2dfc460e3b9",
+   "SPEAKER_02",
+   null,
+   "host",
+   "Theo Jaffee",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [8-11] 'first person I interviewed on a test stream'; description: Theo Jaffee speaks with Sinofsky; segment 8"
+  ],
+  [
+   "fc85cbd8-7d77-4ae3-bb49-7dcca32c8f4f",
+   "SPEAKER_01",
+   "Thomas Bouchard",
+   "guest",
+   "David Bessis",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [10-11] 'David, welcome back' then 'Hello, Russ. Delighted to be back'; [300] Bouchard spoken of in third person; segment 10"
+  ],
+  [
+   "fe0861d6-bea7-4a9c-b713-760d8e7cecfe",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Tyler Cowen",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] \"Hi listeners, this is Tyler\"; [16] \"welcome back to Conversations with Tyler\"; segment 0"
+  ],
+  [
+   "gid://art19-episode-locator/V0/LdQZFF3LsoGtbEbD0Xv1cYybZZ1QPRRT8L9iYpylbOE",
+   "SPEAKER_01",
+   null,
+   null,
+   "Dr. Ruby Wang",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [131-132] 'Dr. Ruby Wong, welcome' then 'Thank you for having me, Kai'; grandfather story; segment 131"
+  ],
+  [
+   "gid://art19-episode-locator/V0/gB8nXFfB14jh8cEW4sIbe0mgMLF3qqAAaYLcCeQ1WWs",
+   "SPEAKER_04",
+   null,
+   "host",
+   "Roger Hearing",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [26] 'Roger Hearing chairs this panel' -> [29] SPEAKER_04 opens 'welcome to this debate'; [221],[756] addressed Roger; segment 26"
+  ],
+  [
+   "gid://art19-episode-locator/V0/k7p0V-gGln4WDVC0P2KnBHysGCla6FlJbLDE3z5u3n0",
+   "SPEAKER_00",
+   null,
+   "guest",
+   "Evan Osnos",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [36-37] host welcomes Evan, \"Thank you very much, Kaiser\"; [433] addressed \"Evan\"; [933] \"Thanks for having me\"; segment 36"
+  ],
+  [
+   "https://iono.fm/e/1684927",
+   "SPEAKER_00",
+   "Duduzile Ramela",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [8-24] guest speaking (Prof Patrick Bond, \"somebody I happened to work for, Paul Volcker\"), not host Duduzile Ramela; segment 8"
+  ],
+  [
+   "https://iono.fm/e/1689762",
+   "SPEAKER_00",
+   null,
+   null,
+   "Duduzile Ramela",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0]-[9] opens show, 'thank you for joining us'; guest says 'good day didu' [10]; segment 0"
+  ],
+  [
+   "https://iono.fm/e/1716488",
+   "SPEAKER_02",
+   null,
+   null,
+   "David Shapiro",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [6]-[12] 'I'm 78, going on 79'; description: Shapiro, 78, tripled output with AI; [580] 'Thank you, David Shapiro'; segment 6"
+  ],
+  [
+   "https://iono.fm/e/1725823",
+   "SPEAKER_01",
+   null,
+   null,
+   "Jonathan Deal",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [15-16] 'Welcome, Jonathan' then 'Thank you, Chris' - voice is the guest Jonathan Deal; segment 15"
+  ],
+  [
+   "https://iono.fm/e/1726194",
+   "SPEAKER_01",
+   "Natalia Fritzen",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [77] SPEAKER_01 'to Natalia's point' so not Natalia; host addresses Natalia separately; segment 77"
+  ],
+  [
+   "https://iono.fm/e/1726966",
+   "SPEAKER_00",
+   "Christine",
+   "host",
+   "Chris Steyn",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [25] 'with me, Christine'; Jasmine replies 'Chris' ([27] etc.); [1172] 'Chris Stain'; description 'interview with Chris Steyn'; segment 25"
+  ],
+  [
+   "https://iono.fm/e/1731141",
+   "SPEAKER_02",
+   "Christine Thank",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [17] 'With me is ... Mr. Wendering' host intro; guest says 'Thank you, Kristen' - 'Christine Thank' is not a name; segment 17"
+  ],
+  [
+   "https://iono.fm/e/1732431",
+   "SPEAKER_02",
+   null,
+   null,
+   "Chris Steyn",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [11] 'with analyst Wayne Sussman and me, Christine'; guest repeatedly says 'Chris' then SPEAKER_02 answers (e.g. [62]->[63]); segment 11"
+  ],
+  [
+   "https://iono.fm/e/1735760",
+   "SPEAKER_08",
+   null,
+   null,
+   "Alec Hogg",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0],[89-93] hosts Daybreak, questions DA leaders; [124] SPEAKER_07 replies 'And, Alec, if we...'; segment 0"
+  ],
+  [
+   "https://iono.fm/e/1738557",
+   "SPEAKER_06",
+   null,
+   "host",
+   "Alec Hogg",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [41]-[44] interviews Athol, who replies [70] 'negotiations are tough, Alec'; stated host Alec Hogg; [0] opens show; segment 41"
+  ],
+  [
+   "substack:post:161394425",
+   "SPEAKER_01",
+   null,
+   null,
+   "Dave Anderson",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [6] SPEAKER_00 \"Dave, welcome to the podcast\"; [7] SPEAKER_01 \"Thanks.\"; [11] \"I started off as an SDM\"; segment 6"
+  ],
+  [
+   "substack:post:162379789",
+   "SPEAKER_01",
+   "Gergely Orosz",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): Guest 69% of talk: [29] product-side recollection 'you were stepping' into EM; [33] 'EM that reports into my director peer'; host Gergely is the other voice; segment 29"
+  ],
+  [
+   "substack:post:165051944",
+   "SPEAKER_00",
+   null,
+   null,
+   "Scott Guthrie",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [10] host 'Scott, welcome to the podcast' -> guest answers; [12] 'my first memory is Windows', long guest answers (71.8%); segment 10"
+  ],
+  [
+   "substack:post:167052986",
+   "SPEAKER_01",
+   "Adam Kucharski",
+   "guest",
+   "Eric Topol",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'hello it's eric topol from ground truce ... welcome adam kucharski'; segment 0"
+  ],
+  [
+   "substack:post:171561010",
+   "SPEAKER_00",
+   null,
+   null,
+   "Dwarkesh Patel",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0]-[2] 'Today, I have the pleasure of chatting with Jacob Kimmel... thanks for coming on the podcast' - the host Dwarkesh; segment 0"
+  ],
+  [
+   "substack:post:172931820",
+   "SPEAKER_00",
+   null,
+   null,
+   "Steve McConnell",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0],[14]-[24] 'I didn't start out to write a book... I convinced myself this book didn't exist'; host [10] 'Steve, welcome to the podcast'; segment 0"
+  ],
+  [
+   "substack:post:174609513",
+   "SPEAKER_00",
+   "Dwarkesh Patel",
+   "host",
+   "Richard Sutton",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] SPEAKER_01 intro 'chatting with Richard Sutton' is Dwarkesh; SPEAKER_00 speaks Sutton's views [12] 'I consider reinforcement learning to be basic AI'; [243]; segment 0"
+  ],
+  [
+   "substack:post:174857100",
+   "SPEAKER_00",
+   null,
+   null,
+   "Tom Frieden",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [2] 'Thank you, Eric' answering Eric's intro of Tom Frieden; [5] talks about 'the book' he worked on; segment 2"
+  ],
+  [
+   "substack:post:178320649",
+   "SPEAKER_00",
+   "Lenny Rachitsky",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [626] SPEAKER_00 \"let's say you, Lenny, post a message. I, Stuart, reply\" - voice is Stewart, not Lenny; segment 626"
+  ],
+  [
+   "substack:post:178618026",
+   "SPEAKER_01",
+   null,
+   null,
+   "Gergely Orosz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [6] 'I sat down with Netflix CTO Elizabeth Stone'; [29] interviewer questions; segment 6"
+  ],
+  [
+   "substack:post:178688356",
+   "SPEAKER_00",
+   null,
+   null,
+   "Dwarkesh Patel",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0-1] 'Today we are interviewing Satya Nadella, we being me and Dylan Patel'; [545] 'labelbox.com slash Dwarkesh'; segment 0"
+  ],
+  [
+   "substack:post:179191415",
+   "SPEAKER_02",
+   "Matthew Cobb",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'this is Matthew Cobb's seventh book' and [774] 'Matthew, this has been exhilarating' are the host talking about/to Cobb; segment 0"
+  ],
+  [
+   "substack:post:181207556",
+   "SPEAKER_00",
+   "Elena Verna",
+   "host",
+   "Lenny Rachitsky",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [4] 'Today, my guest is Elena Verna'; [40] 'Elena, thank you so much for being here' - the host, Lenny; segment 4"
+  ],
+  [
+   "substack:post:181207556",
+   "SPEAKER_01",
+   null,
+   null,
+   "Elena Verna",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [40]-[41] host 'Elena, thank you' -> 'Thank you for having me'; [300] 'My name is Elena. I do brand now'; segment 40"
+  ],
+  [
+   "substack:post:181303731",
+   "SPEAKER_00",
+   null,
+   null,
+   "Jonathan Kipnis",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [6] 'welcome, Jonathan' -> [7] SPEAKER_00 'Thanks for having me'; [909]-[910] answers 'No, I think we covered it all'; segment 6"
+  ],
+  [
+   "substack:post:181916584",
+   "SPEAKER_00",
+   "Lenny Rachitsky",
+   "host",
+   "Matt MacInnis",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [33] Lenny: 'Matt, thank you for being here' -> [34] 'Thank you for having me'; [1032] 'Thank you for having me, Lenny'; segment 33"
+  ],
+  [
+   "substack:post:182902716",
+   "SPEAKER_00",
+   "Lenny Rachitsky",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [31-32] SPEAKER_01 (Lenny) ends ad, SPEAKER_00 \"Jason, thank you for being here\"; [46] \"Lenny\" addressed by SPEAKER_00; voice is guest Jason; segment 31"
+  ],
+  [
+   "substack:post:191213865",
+   "SPEAKER_01",
+   null,
+   "guest",
+   "Jean Lee",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [7]-[21] 'I moved to San Francisco in 1999... studied computer science at USC'; [376] 'report to Jean'; [605] 'Jean, thank you' then 'Thank you for having me'; segment 7"
+  ],
+  [
+   "substack:post:192967759",
+   "SPEAKER_01",
+   "Brandon Anderson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): Voice is the interviewer ([14-18] 'welcome to the studio'); Brandon appears only as 'Brandon Sanderson' author talk [504]; segment 14"
+  ],
+  [
+   "substack:post:193082940",
+   "SPEAKER_02",
+   "Brandon Anderson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [11] 'This is Alasio, founder of Kernel Labs, and I'm joined by Squeaks'; Brandon Anderson never appears; segment 11"
+  ],
+  [
+   "substack:post:194810752",
+   "SPEAKER_00",
+   "Brandon Anderson",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [5] SPEAKER_02 says 'this is Brandon Anderson' (cohost); SPEAKER_00 is a Noetik guest ('our thesis'); segment 5"
+  ],
+  [
+   "substack:post:196292432",
+   "SPEAKER_00",
+   "RJ Honicky",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): 83.9% talk; speaks as the physicist ('theoretical physics calculations'), the guest, not host RJ; segment 0 (the voice's first segment; the review cites no single line)"
+  ],
+  [
+   "substack:post:198200418",
+   "SPEAKER_00",
+   "Noah Smith",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_00 is guest Yaroslav (79%): [4] 'cameras that fling treats to pets', [29] 'my wife and I landed in Kyiv'; Noah is another voice; segment 4"
+  ],
+  [
+   "substack:post:200249307",
+   "SPEAKER_01",
+   "RJ Honicky",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_01 is guest: 'working at GitHub thirteen years', CMO; RJ Honicky is a cohost; segment 1 (the voice's first segment; the review cites no single line)"
+  ],
+  [
+   "substack:post:207002724",
+   "SPEAKER_01",
+   "Dex Horthy",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [3] 'Dex Horthy is the founder of HumanLayer' - talks about Dex; Dex is SPEAKER_02 ([1226] 'This is a blast, dude'); segment 3"
+  ],
+  [
+   "substack:post:210737923",
+   "SPEAKER_01",
+   null,
+   null,
+   "Ryan Greenblatt",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] host 'Today I'm chatting with Ryan Greenblatt'; [453] 'why you think this might be troubling, Ryan?' then this voice answers at length; segment 0"
+  ],
+  [
+   "substack:post:212802973",
+   "SPEAKER_02",
+   "Anima Anandkumar",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [26] SPEAKER_00 (Anima) thanks 'Brandon and RJ'; SPEAKER_02 asks questions as a host, not Anima; [924] addresses Anima, 02 replies as host; segment 26"
+  ],
+  [
+   "substack:post:216723291",
+   "SPEAKER_01",
+   "RJ Hanaki",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): 77% talk, 'our company, our team' on GLMs: guest Eric Nguyen, not host RJ; segment 0 (the voice's first segment; the review cites no single line)"
+  ],
+  [
+   "substack:post:216845528",
+   "SPEAKER_01",
+   null,
+   null,
+   "John Platt",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [21-44] host introduces John Platt; SPEAKER_01 answers as guest, 72% of talk; segment 21"
+  ],
+  [
+   "substack:post:217889431",
+   "SPEAKER_00",
+   "Peter Mattis",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [2] 'This is Peter Mattis...' [34] 'Peter, welcome to the podcast' - the voice is the host introducing him; segment 2"
+  ],
+  [
+   "substack:post:217889431",
+   "SPEAKER_01",
+   null,
+   null,
+   "Peter Mattis",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [34] host 'Peter, welcome' -> [35] answers; [40]-[55] childhood, mom at IBM, college - guest bio; segment 34"
+  ],
+  [
+   "tag:blogger.com,1999:blog-1793063735579568706.post-1218317759547542319",
+   "SPEAKER_00",
+   "Chris Grayton",
+   "host",
+   "Chris Gratien",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'This is the Ottoman History Podcast. I'm Chris Grayton.'; host welcoming guest; segment 0"
+  ],
+  [
+   "tag:blogger.com,1999:blog-1793063735579568706.post-1564919621168009314",
+   "SPEAKER_00",
+   "Matthew Kazarian",
+   "guest",
+   "Matthew Ghazarian",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [2] 'I'm Matthew Kazarian' in host welcome; description 'hosted by Matthew Ghazarian'; segment 2"
+  ],
+  [
+   "tag:blogger.com,1999:blog-1793063735579568706.post-2177619757114602526",
+   "SPEAKER_09",
+   "Chris Grayton",
+   "host",
+   "Chris Gratien",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [6] 'I'm Chris Grayton' opens the show; description: hosted by Chris Gratien; segment 6"
+  ],
+  [
+   "tag:blogger.com,1999:blog-1793063735579568706.post-3682546301855428848",
+   "SPEAKER_01",
+   "Chris Grayton",
+   "host",
+   "Chris Gratien",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] \"And I'm Chris Grayton\"; description: hosted by Ayah Aboelela and Chris Gratien; segment 1"
+  ],
+  [
+   "tag:blogger.com,1999:blog-1793063735579568706.post-5144068578310259990",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Maryam Patton",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'I'm your host, Marian Patton'; description 'hosted by Maryam Patton'; segment 0"
+  ],
+  [
+   "tag:blogger.com,1999:blog-1793063735579568706.post-5162331489447881255",
+   "SPEAKER_00",
+   "Chris Grayton",
+   "host",
+   "Chris Gratien",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [1] 'And I'm Chris Grayton'; description 'hosted by Ayah Aboelela and Chris Gratien'; segment 1"
+  ],
+  [
+   "tag:blogger.com,1999:blog-1793063735579568706.post-5709948120623791258",
+   "SPEAKER_01",
+   "Sam Dolby",
+   "guest",
+   "Sam Dolbee",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] \"I'm Sam Dolby\" opens the show; description: hosted by Sam Dolbee; segment 0"
+  ],
+  [
+   "tag:blogger.com,1999:blog-1793063735579568706.post-6198210175452317594",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Önder Eren Akgül",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [9] 'hello i am önder erenak gül a postdoctoral fellow'; segment 9"
+  ],
+  [
+   "tag:blogger.com,1999:blog-1793063735579568706.post-7007448440240422793",
+   "SPEAKER_01",
+   null,
+   "host",
+   "Maryam Patton",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'I'm your host, Marian Patton'; [335] guest thanks 'Maryam' then SPEAKER_01 replies; segment 0"
+  ],
+  [
+   "tag:blogger.com,1999:blog-1793063735579568706.post-846418195252987722",
+   "SPEAKER_00",
+   "Sam Dolby",
+   "guest",
+   "Sam Dolbee",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'I'm Sam Dolby'; description 'hosted by Sam Dolbee'; segment 0"
+  ],
+  [
+   "tag:soundcloud,2010:tracks/2025039724",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] 'I'm your host, Noah Kravitz'; [4] guest 'Thanks, Noah'; segment 0"
+  ],
+  [
+   "tag:soundcloud,2010:tracks/2025039724",
+   "SPEAKER_02",
+   null,
+   null,
+   "Sean Blanksvit",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [63] 'my title was head of product management and advanced prototyping' (Microsoft Research); [147]->[148] host addresses Sean; segment 63"
+  ],
+  [
+   "tag:soundcloud,2010:tracks/2030812652",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Kravitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] \"I'm your host, Noah Kravitz\"; [7] guest replies \"Thank you, Noah\"; segment 0"
+  ],
+  [
+   "tag:soundcloud,2010:tracks/2031589584",
+   "SPEAKER_00",
+   null,
+   null,
+   "Robert Blum",
+   "guest",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [73-74] 'Robert Blum, welcome' then 'Thank you very much. Nice to be here.'; segment 73"
+  ],
+  [
+   "tag:soundcloud,2010:tracks/2037536680",
+   "SPEAKER_00",
+   null,
+   "host",
+   "Noah Krabitz",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] 'I'm your host, Noah Krabitz'; [6] guest 'Thanks, Noah'; segment 0"
+  ],
+  [
+   "tag:soundcloud,2010:tracks/2178767775",
+   "SPEAKER_02",
+   "Mags McCarthy",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_02 answers 'Yeah' when SPEAKER_03 says 'Bruce?' [552-553]; SPEAKER_03 speaks of Bruce in 3rd person [114] so 03 is Mags; 02 mostly song lines; segment 552"
+  ],
+  [
+   "tag:soundcloud,2010:tracks/2178767775",
+   "SPEAKER_03",
+   "Bruce Levine",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_03 refers to Bruce in 3rd person [114,388 'I came across Bruce'], 'my dad's a farmer' => Mags, not Bruce; segment 114"
+  ],
+  [
+   "turkeybooktalk.podbean.com/b4503e63-5ca5-3b91-aa73-f8128eaf7d8d",
+   "SPEAKER_00",
+   null,
+   "host",
+   "William Armstrong",
+   "host",
+   "0049 (published names corrected): blind review NAME1 (FINAL): [0] \"i'm william armstrong here in istanbul\"; segment 0"
+  ],
+  [
+   "turkeybooktalk.podbean.com/b4503e63-5ca5-3b91-aa73-f8128eaf7d8d",
+   "SPEAKER_01",
+   null,
+   null,
+   "Sinem Adar",
+   "guest",
+   "0049 (published names corrected): blind review NAME2 (FINAL): [29] SPEAKER_00 \"i started by asking sinem\"; [30-44] SPEAKER_01 answers as the guest; [344] \"that was sinem adar\"; segment 29"
+  ],
+  [
+   "urn:bbc:podcast:m0029ygv",
+   "SPEAKER_07",
+   "Dara Ó Briain",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [18] SPEAKER_07 says 'Dara, I noticed you didn't make it' to Dara (SPEAKER_08 'I'm Dara Obrey'); voice is the other host; segment 18"
+  ],
+  [
+   "urn:bbc:podcast:m002cfjz",
+   "SPEAKER_10",
+   "Misha Glenny",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [5]-[13] opens show, 'With me to discuss...', asks guests: host (Melvyn Bragg per description); Glenny never named; segment 5"
+  ],
+  [
+   "urn:bbc:podcast:m002klmj",
+   "SPEAKER_02",
+   "Dara Ó Briain",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NEITHER (NEITHER): [27] voice says 'Dara, I think our topic...' and [28] SPEAKER_06 answers; [16] SPEAKER_06 'I'm Dara Obrey'; voice is Hannah; segment 27"
+  ],
+  [
+   "urn:bbc:podcast:m002qth3",
+   "SPEAKER_09",
+   "Misha Glenny",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_09 gives scholarly view on Hal's trajectory [96-109] as guest; Glenny is referred to in third person [476],[577]. Name 1 no name.; segment 96"
+  ],
+  [
+   "urn:bbc:podcast:m002rgh3",
+   "SPEAKER_05",
+   "Fanny Braun",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [36-50] biographical expert; [600] \"Fanny Braun tells us\" - talks about her in third person; segment 36"
+  ],
+  [
+   "urn:bbc:podcast:m002tptk",
+   "SPEAKER_07",
+   "Misha Glenny",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [13-27] long expert narrative on Handel's life; Misha referred to in third person by [531]/[685] other speaker; segment 13"
+  ],
+  [
+   "urn:bbc:podcast:m002v19c",
+   "SPEAKER_03",
+   "Misha Glenny",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_03 explains Galois, symmetry of the Alhambra as expert mathematician guest [103-116]; 'Sarah's right' - not host Misha. Name 2 no name.; segment 103"
+  ],
+  [
+   "urn:bbc:podcast:m002vmk4",
+   "SPEAKER_02",
+   "Misha Glenny",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [133]-[146] explains Wiener's predictor as a guest ('the example that Erit introduced'); host Misha Glenny is a different voice; segment 133"
+  ],
+  [
+   "urn:bbc:podcast:m002wkhq",
+   "SPEAKER_04",
+   "Misha Glenny",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): SPEAKER_04 discusses Lilburn, Rainsborough as an expert guest [108-121]; host Misha is addressed elsewhere/ by other voices. Not Glenny; Name 2 no name.; segment 108"
+  ],
+  [
+   "urn:bbc:podcast:m002wt1v",
+   "SPEAKER_00",
+   "Misha Glenny",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [146-159] expert explaining Wales/Norman history; Misha mentioned in third person by SPEAKER_01 [584]; segment 146"
+  ],
+  [
+   "urn:bbc:podcast:m002xgz1",
+   "SPEAKER_06",
+   "Misha Glenny",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): [80-98] expert on Brazil/Machado; Misha mentioned in third person by SPEAKER_05 [353]; segment 80"
+  ],
+  [
+   "urn:bbc:podcast:p0mppwp5",
+   "SPEAKER_03",
+   "Misha Glenny",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [84] \"So, Misha, how does it change now?\" next [85] other speaker answers; voice is interviewer addressing Misha; segment 84"
+  ],
+  [
+   "urn:bbc:podcast:p0mskkbw",
+   "SPEAKER_04",
+   "Misha Glenny",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME1 (FINAL): SPEAKER_04 asks questions ([12] 'why do you think you're the right person'); [2] SPEAKER_03 says 'my name is Misha Glennie', so 04 is the interviewer; segment 12"
+  ],
+  [
+   "urn:bbc:podcast:p0p4mkxp",
+   "SPEAKER_03",
+   "Janet Soskice",
+   "guest",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [61] \"Janet Soskis, Professor...\" intro; [65] \"Janet Soskis, when did the idea...\" - voice addresses Janet (presenter); segment 61"
+  ],
+  [
+   "urn:bbc:podcast:p0p8cg68",
+   "SPEAKER_00",
+   "Misha Glenny",
+   "host",
+   null,
+   null,
+   "0049 (published names corrected): blind review NAME2 (FINAL): [0] ad notice, [9][10] clip lines; Misha is addressed at [15] by SPEAKER_02 and SPEAKER_04 answers, not SPEAKER_00; segment 0"
+  ]
+ ]
+}

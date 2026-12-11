@@ -1,0 +1,80 @@
+list /home/marko/.cache/claude-tmp/claude-1000/-work-closelistening-public/d9a8676a-fe7f-442f-b42a-9da8e63998da/scratchpad/i20/run4/0049_list.json sha256 3640a0b1d69a9a79c8f5f7ec198f67de92529fa7ad759b5b159608e03fe10dc2
+entries 610
+       0  S12 segment slice: quote not its slice AFTER (refuse)
+       0  S12 segment slice: quote not its slice BEFORE
+    3654  S12 segment slice: quotes checked after
+       0  S1n: insights in it after
+       0  S1n: insights in it before
+     571  adfree: unlisted-voice segments whose turn prefix carries a listed old label (kept)
+      49  cleaned (0023 rule): ambiguous, left
+     752  cleaned (0023 rule): lines renamed
+     696  cleaned (0023 rule): of which the label is kept by another voice
+       7  cleaned: aligned items (C) with a turn prefix rewritten
+     690  cleaned: ambiguous turn prefixes left (old label kept by another voice)
+       8  cleaned: items aligned by turn order (C)
+       3  cleaned: items with a turn prefix rewritten by label (B)
+      10  cleaned: items with a turn prefix rewritten, (C) or (B)
+      56  cleaned: turn prefixes rewritten
+      41  cleaned: turn prefixes rewritten (C, aligned)
+      52  diagnostics: voices changed
+      39  documents corrected (adfree)
+      10  documents corrected (cleaned)
+      39  documents corrected (raw)
+      46  episodes written
+      73  evidence: anchored in a rewritten segment
+    2924  evidence: char offsets move
+       0  evidence: no char_start (refuse)
+    1218  evidence: speaker_id changes
+      70  evidence: start_offset/end_offset move
+      72  evidence: start_seq in a rewritten segment
+       0  evidence: stored slice is not its text BEFORE (pre-existing)
+       2  evidence: text rewritten (a turn prefix inside the quote)
+      13  insight_attribution: added
+     111  insight_attribution: changed
+     495  insight_attribution: removed
+     619  insights of the voice (first quote)
+      15  insights: routing_tag connect -> surface
+     493  insights: routing_tag surface -> connect
+     508  insights: salience changes
+     508  insights: speaker_voice_type changes
+     508  insights: surfaceable changes
+       4  kg persons: added to the item (item_nodes)
+       8  kg persons: contributes_to added
+       4  kg persons: role None -> host
+       2  kg persons: role mentioned -> guest
+       3  kg persons: role mentioned -> host
+       5  kg persons: stale speaker removed
+       0  named voices whose segments get no speaker_id (GI rule)
+       9  named voices with an entity at person_id(name)
+     571  raw: unlisted-voice segments whose turn prefix carries a listed old label (kept)
+       4  roster: entry dropped (no named voice left)
+       9  roster: voice moves to the new name's entry
+      24  roster: voice removed from its entry
+    1457  search_chunks re-embedded by the next build (every chunk of a document whose text changes)
+     537  search_chunks: speakers change
+      38  search_chunks: start_offset/end_offset move (adfree)
+     378  search_chunks: text changes (adfree)
+    9740  segments changed (adfree)
+    9740  segments changed (raw)
+       0  segments: more than one turn prefix in a segment (refuse)
+    9740  segments: speaker_id changes (adfree)
+    9740  segments: speaker_id changes (raw)
+    9740  segments: speaker_label changes (adfree)
+    9740  segments: speaker_label changes (raw)
+    1577  segments: speaker_role changes (adfree)
+    1577  segments: speaker_role changes (raw)
+     431  segments: text changed (adfree)
+      97  segments: text changed (cleaned)
+     431  segments: text changed (raw)
+     431  segments: text rewritten (adfree)
+     431  segments: text rewritten (raw)
+    8164  segments: voice_type changes (adfree)
+    8164  segments: voice_type changes (raw)
+     543  voices unchanged: as listed
+      15  voices unchanged: the ledger's respelling
+      52  voices written
+     493  insight trade None/None -> unknown/False (leaving a wrong name)
+      15  insight trade unidentified/False -> None/None (named by the list)
+problems 2
+   ('quote text rewritten', 683, 135868, "'rinciples and taken\\nA'", "'rinciples and taken\\nS'")
+   ('quote text rewritten', 1576, 208972, "'Mags McCarthy: I walked through that doo'", "'SPEAKER_02: I walked through that door, '")

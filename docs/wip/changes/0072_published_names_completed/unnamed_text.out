@@ -1,0 +1,6 @@
+ variant | voice_id_prefix | old_name_prefix | bare_speaker_prefix | any_prefix | segs  
+---------+-----------------+-----------------+---------------------+------------+-------
+ adfree  |            4723 |               0 |                   0 |       4726 | 42222
+ raw     |            4725 |               0 |                   0 |       4728 | 42265
+(2 rows)
+

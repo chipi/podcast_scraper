@@ -1,0 +1,15 @@
+e45c3256 SPEAKER_01 -> 'Josh Goldman'
+   before: [('Elad Gil', None), ('Sarah Guo', None)]
+   after:  [('Elad Gil', None), ('Sarah Guo', None), ('Josh Goldman', None)]
+8a618968 entry dropped: 'Anton Leicht' voices ['SPEAKER_00']
+aebd96be entry dropped: 'Bryan Clark' voices ['SPEAKER_04']
+70520b9f SPEAKER_05 -> 'Tim Scarfe'
+   before: []
+   after:  [('Tim Scarfe', None)]
+1_272187 entry dropped: 'Zhao Yang' voices ['SPEAKER_00', 'SPEAKER_03']
+substack SPEAKER_01 -> 'Eric Topol'
+   before: [('Adam Kucharski', None)]
+   after:  [('Adam Kucharski', None), ('Eric Topol', None)]
+substack SPEAKER_00 -> 'Richard Sutton'
+   before: [('Dwarkesh Patel', None)]
+   after:  [('Dwarkesh Patel', None), ('Richard Sutton', None)]

@@ -1,0 +1,27 @@
+dev_v1/c022	e8457907-7885-4f02-bcb4-f2a213d743cf	SPEAKER_10	gold='Michael M. Grynbaum' (guest, medium)	before='Zolan Kanno-Youngs' [WRONG PERSON]	after=None [unnamed]
+dev_v1/c084	1_2721875	SPEAKER_03	gold='Victoria Koo' (guest, high)	before='Zhao Yang' [WRONG PERSON]	after=None [unnamed]
+dev_v1/c084	1_2721875	SPEAKER_00	gold='Ulan Abdurazakov' (guest, high)	before='Zhao Yang' [WRONG PERSON]	after=None [unnamed]
+dev_v1/c087	1444846f-6c88-4173-8163-51bcc1004c10	SPEAKER_00	gold='Tyler Cowen' (host, high)	before='Julia Ioffe' [WRONG PERSON]	after='Tyler Cowen' [correct]
+val_v1/v071	substack:post:167052986	SPEAKER_01	gold='Eric Topol' (host, high)	before='Adam Kucharski' [WRONG PERSON]	after='Eric Topol' [correct]
+val_v1/v102	tag:soundcloud,2010:tracks/2178767775	SPEAKER_03	gold='Mags McCarthy' (guest, high)	before='Bruce Levine' [WRONG PERSON]	after=None [unnamed]
+val_v1/v102	tag:soundcloud,2010:tracks/2178767775	SPEAKER_02	gold=None (clip, high)	before='Mags McCarthy' [named, gold not nameable]	after=None [unnamed]
+val_v1/v117	3e537123-f463-4ed2-bbea-daf5665ea07f	SPEAKER_07	gold='Garrett Langley' (guest, medium)	before='Kashmir Hill' [WRONG PERSON]	after=None [unnamed]
+val_v1/v134	1294ea90-59b0-4b49-b54d-e93d748b53c5	SPEAKER_02	gold='Colin Angle' (guest, high)	before='Kevin Roose' [WRONG PERSON]	after=None [unnamed]
+val_v1/v188	e74f9244-8901-47fb-a189-dcaeb92c0547	SPEAKER_02	gold='Arvind Narayanan' (guest, high)	before='Luigi Zingales' [WRONG PERSON]	after=None [unnamed]
+val_v1/v308	4f95e928-160b-11f0-aa3f-274526c9c1b6	SPEAKER_02	gold='Elad Gil' (host, medium)	before='Brendan Foody' [WRONG PERSON]	after=None [unnamed]
+val_v1/v385	e8c277d7-54d2-4aba-9ac6-e923037c4b61	SPEAKER_01	gold='Eloho Omame' (host, medium)	before='Sam Akyianu' [WRONG PERSON]	after=None [unnamed]
+val_v1/v385	e8c277d7-54d2-4aba-9ac6-e923037c4b61	SPEAKER_02	gold='Justin Norman' (host, medium)	before='Sam Akyianu' [WRONG PERSON]	after=None [unnamed]
+val_v1/v422	7ce140c9-7e6e-4311-93e3-0ada83baecc2	SPEAKER_02	gold=None (unknown, low)	before='A.J. Jacobs' [named, gold not nameable]	after='Casey Newton' [named, gold not nameable]
+val_v1/v422	7ce140c9-7e6e-4311-93e3-0ada83baecc2	SPEAKER_03	gold='Kevin Roose' (host, medium)	before=None [unnamed]	after='Kevin Roose' [correct]
+val_v1/v431	70520b9f-a961-4443-879f-b47b1baaea78	SPEAKER_05	gold='Tim Scarfe' (host, medium)	before=None [unnamed]	after='Tim Scarfe' [correct]
+val_v1/v469	0abbdc7e-4cb3-11f1-bb0f-9b67bad2c789	SPEAKER_00	gold=None (host, high)	before='Jacob Helberg' [named, gold not nameable]	after=None [unnamed]
+val_v1/v491	7e247ae4-7653-11f1-84b9-0bfd49bd3d57	SPEAKER_02	gold='Chavie Lieber' (guest, high)	before='Ryan Knutson' [WRONG PERSON]	after=None [unnamed]
+val_v1/v491	7e247ae4-7653-11f1-84b9-0bfd49bd3d57	SPEAKER_01	gold=None (clip, medium)	before='Ryan Knutson' [named, gold not nameable]	after=None [unnamed]
+val_v2/w135	c89d8533-9397-49b1-9849-0bc560b5a443	SPEAKER_04	gold='Whitney Johnson' (clip, medium)	before='Nina Agrawal' [WRONG PERSON]	after=None [unnamed]
+val_v3/x034	7cada47a-7f40-497a-ae75-5ffcac63a634	SPEAKER_00	gold='Chris Hughes' (guest, high)	before='Luigi Zingales' [WRONG PERSON]	after=None [unnamed]
+val_v3/x055	8a618968-9cd8-11f1-8a84-df8443ed8ad3	SPEAKER_00	gold='Jordan Schneider' (host, high)	before='Anton Leicht' [WRONG PERSON]	after=None [unnamed]
+   2  WRONG PERSON -> correct
+  14  WRONG PERSON -> unnamed
+   1  named, gold not nameable -> named, gold not nameable
+   3  named, gold not nameable -> unnamed
+   2  unnamed -> correct

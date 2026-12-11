@@ -1,0 +1,5 @@
+1_272187	Zhao Yang	role=host	edges=[('contributes_to', '[{"role": "host"}]'), ('mentions', '[{}]')]	node=True	insight_mentions=0	renamed_to=[]
+7e247ae4	Ryan Knutson	role=host	edges=[('contributes_to', '[{"role": "host"}]'), ('mentions', '[{}]')]	node=True	insight_mentions=0	renamed_to=[]
+8a618968	Anton Leicht	role=guest	edges=[('contributes_to', '[{"role": "guest"}]'), ('mentions', '[{}]')]	node=True	insight_mentions=0	renamed_to=[]
+aebd96be	Bryan Clark	role=host	edges=[('contributes_to', '[{"role": "host"}]'), ('mentions', '[{}]')]	node=True	insight_mentions=0	renamed_to=[]
+tag:soun	Mags McCarthy	role=guest	edges=[('mentions', '[{}]')]	node=True	insight_mentions=2	renamed_to=[]

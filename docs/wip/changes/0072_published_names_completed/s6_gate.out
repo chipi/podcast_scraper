@@ -1,0 +1,30 @@
+dev_v1/c022	e8457907-7885-4f02-bcb4-f2a213d743cf	SPEAKER_10	label='Michael M. Grynbaum'/guest	'Zolan Kanno-Youngs'/guest [wrong_name] -> None/guest [missing_name]	better
+dev_v1/c084	1_2721875	SPEAKER_03	label='Victoria Koo'/guest	'Zhao Yang'/host [wrong_name] -> None/host [missing_name]	better
+dev_v1/c084	1_2721875	SPEAKER_00	label='Ulan Abdurazakov'/guest	'Zhao Yang'/host [wrong_name] -> None/host [missing_name]	better
+dev_v1/c087	1444846f-6c88-4173-8163-51bcc1004c10	SPEAKER_00	label='Tyler Cowen'/host	'Julia Ioffe'/host [wrong_name] -> 'Tyler Cowen'/host [correct_name]	better
+val_v1/v071	substack:post:167052986	SPEAKER_01	label='Eric Topol'/host	'Adam Kucharski'/guest [wrong_name] -> 'Eric Topol'/host [correct_name]	better
+val_v1/v102	tag:soundcloud,2010:tracks/2178767775	SPEAKER_03	label='Mags McCarthy'/guest	'Bruce Levine'/guest [wrong_name] -> None/guest [missing_name]	better
+val_v1/v102	tag:soundcloud,2010:tracks/2178767775	SPEAKER_02	label=None/clip	'Mags McCarthy'/guest [non_participant] -> None/guest [correct_unnamed]	better
+val_v1/v117	3e537123-f463-4ed2-bbea-daf5665ea07f	SPEAKER_07	label='Garrett Langley'/guest	'Kashmir Hill'/guest [wrong_name] -> None/guest [missing_name]	better
+val_v1/v134	1294ea90-59b0-4b49-b54d-e93d748b53c5	SPEAKER_02	label='Colin Angle'/guest	'Kevin Roose'/host [wrong_name] -> None/host [missing_name]	better
+val_v1/v188	e74f9244-8901-47fb-a189-dcaeb92c0547	SPEAKER_02	label='Arvind Narayanan'/guest	'Luigi Zingales'/host [wrong_name] -> None/host [missing_name]	better
+val_v1/v308	4f95e928-160b-11f0-aa3f-274526c9c1b6	SPEAKER_02	label='Elad Gil'/host	'Brendan Foody'/guest [wrong_name] -> None/guest [missing_name]	better
+val_v1/v385	e8c277d7-54d2-4aba-9ac6-e923037c4b61	SPEAKER_01	label='Eloho Omame'/host	'Sam Akyianu'/guest [wrong_name] -> None/guest [missing_name]	better
+val_v1/v385	e8c277d7-54d2-4aba-9ac6-e923037c4b61	SPEAKER_02	label='Justin Norman'/host	'Sam Akyianu'/guest [wrong_name] -> None/guest [missing_name]	better
+val_v1/v422	SPEAKER_02	not scored	'A.J. Jacobs' -> 'Casey Newton'
+val_v1/v422	7ce140c9-7e6e-4311-93e3-0ada83baecc2	SPEAKER_03	label='Kevin Roose'/host	None/host [missing_name] -> 'Kevin Roose'/host [correct_name]	better
+val_v1/v431	70520b9f-a961-4443-879f-b47b1baaea78	SPEAKER_05	label='Tim Scarfe'/host	None/None [missing_name] -> 'Tim Scarfe'/host [correct_name]	better
+val_v1/v469	0abbdc7e-4cb3-11f1-bb0f-9b67bad2c789	SPEAKER_00	label=None/host	'Jacob Helberg'/guest [spurious_name] -> None/guest [correct_unnamed]	better
+val_v1/v491	7e247ae4-7653-11f1-84b9-0bfd49bd3d57	SPEAKER_02	label='Chavie Lieber'/guest	'Ryan Knutson'/host [wrong_name] -> None/host [missing_name]	better
+val_v1/v491	7e247ae4-7653-11f1-84b9-0bfd49bd3d57	SPEAKER_01	label=None/clip	'Ryan Knutson'/host [non_participant] -> None/host [correct_unnamed]	better
+val_v2/w135	c89d8533-9397-49b1-9849-0bc560b5a443	SPEAKER_04	label='Whitney Johnson'/clip	'Nina Agrawal'/guest [non_participant] -> None/guest [correct_unnamed]	better
+val_v3/x034	7cada47a-7f40-497a-ae75-5ffcac63a634	SPEAKER_00	label='Chris Hughes'/guest	'Luigi Zingales'/host [wrong_name] -> None/host [missing_name]	better
+val_v3/x055	8a618968-9cd8-11f1-8a84-df8443ed8ad3	SPEAKER_00	label='Jordan Schneider'/host	'Anton Leicht'/guest [wrong_name] -> None/guest [missing_name]	better
+  21  better
+   2  missing_name -> correct_name (better)
+   3  non_participant -> correct_unnamed (better)
+   1  not scored (role unknown or confidence low)
+   1  spurious_name -> correct_unnamed (better)
+   2  wrong_name -> correct_name (better)
+  13  wrong_name -> missing_name (better)
+S6 (labelled voices worse, the gate's SEVERITY): 0

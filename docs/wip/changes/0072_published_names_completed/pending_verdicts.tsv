@@ -1,0 +1,53 @@
+episode	voice	listed_name	verdict	evidence (first 200 chars)
+08d037ad-6238-44db-b44e-3e0667902a9b	SPEAKER_02	Luigi Zingales	WRONG_PERSON	[266] SPEAKER_02 'thank you, Luigi'; [79] 'my mother, a Jew' guest Joan Williams; [72] 'my group, the Brahmin left'
+0abbdc7e-4cb3-11f1-bb0f-9b67bad2c789	SPEAKER_00	Jacob Helberg	WRONG_PERSON	[9] 'Jacob, thanks so much for being here.' voice addresses Jacob Helberg, so is not him; asks the questions
+1294ea90-59b0-4b49-b54d-e93d748b53c5	SPEAKER_02	Kevin Roose	WRONG_PERSON	[60-67] 'we invented the category of consumer robotics... launch of the Roomba in 2002' is guest Colin Angle; Kevin Roose is SPEAKER_00 [14]
+1444846f-6c88-4173-8163-51bcc1004c10	SPEAKER_00	Tyler Cowen	CORRECT	[0] 'welcome back to Conversations with Tyler', [7] 'Julia, welcome' -> [8] 'Thanks for having me, Tyler'
+1_2721875	SPEAKER_00	Zhao Yang	WRONG_PERSON	"[55-61] ""996 ... Kyrgyz Republic. This is where I'm from... we are founders""; a guest startup founder, no Zhao Yang tie"
+1_2721875	SPEAKER_03	Zhao Yang	WRONG_PERSON	"[250] ""Vika, you came to China in 2012"" asked to this guest voice (Scholar Network founder); no line names Zhao Yang"
+26e8d56c-f6b1-4fef-a2e8-34e7f7a3d13f	SPEAKER_00	Hannah Fry	WRONG_PERSON	Hannah Fry is SPEAKER_01 [3] 'with me, Professor Hannah Fry'; SPEAKER_00 is the interviewee (Gemini 3, AlphaFold), the guest Demis Hassabis
+2db7a0b3-2dba-4ae5-b9a3-f7ca66dd90ff	SPEAKER_04	Ellen Barry	WRONG_PERSON	Neuroscientist on thalamus/hippocampus [280],[305],[313]; Ellen Barry is SPEAKER_01 ([374] 'Ellen, thanks so much').
+3657644a-8430-4141-a2a8-fea14b7ea956	SPEAKER_02	Luigi Zingales	WRONG_PERSON	Guest Griswold: [32] Catholic social teaching quote; [338] 'Luigi, to your concern' addresses Luigi.
+38c1d164-cc01-11f1-b260-1f602f3533d5	SPEAKER_02	Nick Brown	WRONG_PERSON	[66] this voice says 'But, Nick, I thought we got them' and [609] 'I agree with Nick'; addresses Nick, so it is not Nick Brown
+3d7a255c-b75d-11f1-82d0-eb0132a6fe0b	SPEAKER_03	Prof Tim Spector	WRONG_PERSON	SPEAKER_03 asks 'Tim, ...' [49,246,411,468] and SPEAKER_01 answers; SPEAKER_03 is host, not Tim
+3e537123-f463-4ed2-bbea-daf5665ea07f	SPEAKER_07	Kashmir Hill	WRONG_PERSON	[88] 'Nice to meet you, Kashmir.' addressed to Kashmir (SPEAKER_06 [86] 'I'm Kashmir'); this voice is Philip
+49f5f343-0c5f-42d9-a384-9b66ad0c8664	SPEAKER_00	Hannah Fry	CORRECT	[0] 'with me, your host, Professor Hannah Fry'; [14] introduces guest Frederick Bess
+4f95e928-160b-11f0-aa3f-274526c9c1b6	SPEAKER_02	Brendan Foody	WRONG_PERSON	SPEAKER_02 asks questions [63],[130],[156] ('should kids learn computer science?'); SPEAKER_00 intros Brendan [0]
+5e9b28ec-515c-11f1-9c25-0f0b6a95800b	SPEAKER_01	David Runciman	WRONG_PERSON	[0] SPEAKER_02 says 'my name's David Runciman'; SPEAKER_01 is an interviewed expert, not Runciman.
+6c7b60ec-d660-4c3f-8ad5-d5dd5619e159	SPEAKER_02	Kevin Roose	WRONG_PERSON	Mostly addresses 'Kevin' ([46],[64],[250],[320]); [8] 'Japan with my boyfriend'; mixed, majority Casey.
+6e09d5ae-4028-499d-9606-734aadb982d4	SPEAKER_01	Zhengyao Jiang	WRONG_PERSON	"[9] SPEAKER_02 ""I'm Zheng Yao Jiang""; this voice [10] ""You did actually say..."" interviews him"
+6e2afd94-9f0c-11f0-92e7-6bdf4b704a3b	SPEAKER_02	Nikesh Arora	WRONG_PERSON	[32],[113],[234] this voice asks questions of the guest (a host); Nikesh is addressed/answers elsewhere (SPEAKER_00 [98]); voice is not Nikesh
+70520b9f-a961-4443-879f-b47b1baaea78	SPEAKER_05	Tim Scarfe	CORRECT	[34]-[61] interviewer questions to Beth and David ('So, Beth, you were an ex-open AI...'); [29] guest 'talk to you, Tim'
+7cada47a-7f40-497a-ae75-5ffcac63a634	SPEAKER_00	Luigi Zingales	WRONG_PERSON	"SPEAKER_00 is the book author (""my point in writing Market Crafters""); Luigi is SPEAKER_04 addressed [19]->[20], [519]->[520]"
+7ce140c9-7e6e-4311-93e3-0ada83baecc2	SPEAKER_02	Casey Newton	CORRECT	[19] SPEAKER_03 'Well, Casey, this week...' answers; [30] 'Casey, what is yours? My boyfriend works at Anthropic' replies; SPEAKER_02 is Casey
+7ce140c9-7e6e-4311-93e3-0ada83baecc2	SPEAKER_03	Kevin Roose	CORRECT	[19] SPEAKER_03 'Well, Casey...' addresses SPEAKER_02; SPEAKER_02 [154] 'Well, Kevin, I was reading about you' addresses SPEAKER_03
+7e247ae4-7653-11f1-84b9-0bfd49bd3d57	SPEAKER_01	Ryan Knutson	WRONG_PERSON	[2] 'Let's talk about the wedding...' is the host; description: Jessica Mendoza hosts, so not Ryan Knutson.
+7e247ae4-7653-11f1-84b9-0bfd49bd3d57	SPEAKER_02	Ryan Knutson	WRONG_PERSON	[5] 'That's our colleague, Javi Lieber'; [22-32] explains wedding security; guest Chavie Lieber, not Knutson.
+8476d0dc-a726-11f1-86e6-bbc25e1787ef	SPEAKER_02	Rene Haas	WRONG_PERSON	SPEAKER_02 asks questions to the guest ('Why did you decide to start making your own CPUs?'); not Rene Haas
+893b7961-1ef9-48a1-9f99-060cfcf41a04	SPEAKER_02	Luigi Zingales	WRONG_PERSON	[6] SPEAKER_01 'I'm Luisa Zingales'; this voice is guest David Sirota ('I talked to a senator recently')
+8a618968-9cd8-11f1-8a84-df8443ed8ad3	SPEAKER_00	Anton Leicht	WRONG_PERSON	[2] SPEAKER_00 introduces 'the wonderful Anton Lecht'; [3] 'Thanks for having me' is the guest; [439] 'Anton's writing'
+8b2dad70-e056-4c97-8148-bd268403a413	SPEAKER_02	Maurice Glasman	WRONG_PERSON	[16] SPEAKER_02 says 'Maurice Glassman, welcome'; interviewer, guest answers
+994123ec-c395-11f1-b01e-fff03490a570	SPEAKER_02	Misha Laskin	WRONG_PERSON	"[68],[70] asks ""Can you talk about...""; [684] ""Congratulations, Misha"" addressed to Laskin; SPEAKER_02 is an interviewer"
+a17b5dc0-ec22-11f0-b110-bf9afc804d86	SPEAKER_01	Sarah Guo	WRONG_PERSON	[3-18] answers 'I was pleased with improvements of reasoning' (Jensen); [624] addresses 'Sarah, I think you're gonna be right'
+a3c5c696-155e-11f1-81a8-0f5c1f6b262c	SPEAKER_02	Prof Tim Spector	WRONG_PERSON	[4] asks 'what is high blood pressure', [49] 'So, Tim, I would love...' addresses Tim; voice is host Jonathan Wolf, not Tim Spector
+aebd96be-c44a-11f1-80a0-ef65a15b8484	SPEAKER_01	Travis Metz	WRONG_PERSON	[24-26] 'I'm a senior fellow at Hudson Institute ... retired submariner' = Brian Clark; [287] 'Travis, ...' addresses guest
+aebd96be-c44a-11f1-80a0-ef65a15b8484	SPEAKER_04	Bryan Clark	WRONG_PERSON	SPEAKER_04 introduces [8-22] and asks [1309] 'Brian, do you have anything else?'; [23] 'I'm Brian Clark' answered by [24] SPEAKER_01 Hudson; SPEAKER_04 is host
+b7fc46a8-85fc-11f1-93fb-87bf05fbd91c	SPEAKER_03	Jordan Schneider	WRONG_PERSON	[492] SPEAKER_04 'we need that jordan' answered by SPEAKER_05, so Jordan is SPEAKER_05; SPEAKER_03 [89] 'what irene said' is another panelist
+c89d8533-9397-49b1-9849-0bc560b5a443	SPEAKER_04	Nina Agrawal	WRONG_PERSON	[48] 'I Whitney Johnson'; [247] host 'go back to Whitney'; speaker is the cancer patient, not reporter Nina (SPEAKER_03 answers Nina)
+e43e3788-5d55-4e10-94a9-e5df4c166a68	SPEAKER_01	Dr. Jeff Beck	WRONG_PERSON	[589],[705],[784] SPEAKER_01 addresses 'Jeff' and asks questions; [86] 'What do you think about...' - interviewer, not Beck
+e45c3256-1b1a-11f0-a6b5-fbc22f1b9874	SPEAKER_01	Josh Goldman	CORRECT	hosts address 'Josh' (seg 3, 90); SPEAKER_01 answers 'We explore for minerals', 84% of talk
+e5b7caa6-7e5e-44a1-a1a6-ff97ff75bd4f	SPEAKER_01	Justin Norman	CORRECT	SPEAKER_01 is the interviewer: [506] 'Adia, thanks so much' and SPEAKER_00 replies 'Appreciate it, Justin'; Adia is SPEAKER_00
+e621b736-97e3-11f1-8a28-2368c4b59a1d	SPEAKER_01	Prof Rob Semple	WRONG_PERSON	"[17] ""Rob, will I live if my body stops making insulin?""; [155],[603] addresses Rob - host Jonathan Wolf"
+e74f9244-8901-47fb-a189-dcaeb92c0547	SPEAKER_02	Luigi Zingales	WRONG_PERSON	[285] 'And Luigi has gotten me hooked' (talks about Luigi); voice is guest explaining his book, 48% of talk
+e8457907-7885-4f02-bcb4-f2a213d743cf	SPEAKER_10	Zolan Kanno-Youngs	WRONG_PERSON	[309] SPEAKER_10 'as Zolan and I discovered' so not Zolan; guest is Michael Grynbaum; no-name candidate
+e8c277d7-54d2-4aba-9ac6-e923037c4b61	SPEAKER_01	Sam Akyianu	WRONG_PERSON	[204] 'Sam, I want to come back to something' addresses Sam; asks questions as host
+e8c277d7-54d2-4aba-9ac6-e923037c4b61	SPEAKER_02	Sam Akyianu	WRONG_PERSON	[55] 'you've committed to making five initial investments'; [421] 'Sam talked about' - speaker is interviewer, not Sam
+substack:post:167052986	SPEAKER_01	Eric Topol	CORRECT	[0] 'hello it's eric topol from ground truce ... welcome adam kucharski'
+substack:post:174609513	SPEAKER_00	Richard Sutton	CORRECT	[0] SPEAKER_01 intro 'chatting with Richard Sutton' is Dwarkesh; SPEAKER_00 speaks Sutton's views [12] 'I consider reinforcement learning to be basic AI'; [243]-[244] 'back to Richard' then SPEAKER_00
+substack:post:212802973	SPEAKER_02	Anima Anandkumar	WRONG_PERSON	[26] SPEAKER_00 (Anima) thanks 'Brandon and RJ'; SPEAKER_02 asks questions as a host, not Anima; [924] addresses Anima, 02 replies as host
+tag:soundcloud,2010:tracks/2178767775	SPEAKER_02	Mags McCarthy	WRONG_PERSON	SPEAKER_02 answers 'Yeah' when SPEAKER_03 says 'Bruce?' [552-553]; SPEAKER_03 speaks of Bruce in 3rd person [114] so 03 is Mags; 02 mostly song lines
+tag:soundcloud,2010:tracks/2178767775	SPEAKER_03	Bruce Levine	WRONG_PERSON	SPEAKER_03 refers to Bruce in 3rd person [114,388 'I came across Bruce'], 'my dad's a farmer' => Mags, not Bruce
+urn:bbc:podcast:m002qth3	SPEAKER_09	Misha Glenny	WRONG_PERSON	SPEAKER_09 gives scholarly view on Hal's trajectory [96-109] as guest; Glenny is referred to in third person [476],[577]. Name 1 no name.
+urn:bbc:podcast:m002v19c	SPEAKER_03	Misha Glenny	WRONG_PERSON	SPEAKER_03 explains Galois, symmetry of the Alhambra as expert mathematician guest [103-116]; 'Sarah's right' - not host Misha. Name 2 no name.
+urn:bbc:podcast:m002wkhq	SPEAKER_04	Misha Glenny	WRONG_PERSON	SPEAKER_04 discusses Lilburn, Rainsborough as an expert guest [108-121]; host Misha is addressed elsewhere/ by other voices. Not Glenny; Name 2 no name.
+urn:bbc:podcast:m002xgz1	SPEAKER_06	Misha Glenny	WRONG_PERSON	[80-98] expert on Brazil/Machado; Misha mentioned in third person by SPEAKER_05 [353]
