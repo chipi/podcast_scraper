@@ -1,0 +1,185 @@
+---
+id: 0070_entity_type_counts
+class: full
+status: open
+issue: none (the operator opens issues; batch 3, database's queue, 2026-12-11)
+touches:
+  - src/podcast_scraper/upgrade/migrations/m0070_entity_type_counts.py
+  - src/podcast_scraper/upgrade/registry.py
+  - src/podcast_scraper/db/projections.py
+  - src/podcast_scraper/db/schema.py
+  - src/podcast_scraper/db/migrations_corpus/versions/corpus_0035_entity_type_counts.py
+---
+
+# 0070: an entity's counts per source type
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4, full class.
+
+Why full: the rows gate counts any migration that writes a row as full (0063's record, "Why
+full"). This one inserts rows into a projection table and no content table, and is expected to
+move no gating number.
+
+Number and version: id `0070_entity_type_counts`, `to_version` 2.8.20, the number database
+reserved (0071's record: "2.8.19 and 2.8.20 are reserved for 0069 and 0070"). It is registered
+after 0068, the last entry of the registry on batch-3/public when it was written. 0071 and 0072 are
+not registered there yet, and Public adds them after it, so the registry's order is 0068, 0070,
+0071, 0072 (RFC-139 §Rollout: "0068, 0070, 0071, 0072 to 0076").
+
+## 1. Intake
+
+- **The requirement.** RFC-139 §1: counts are per source type, never one mixed count; a page says
+  "12 episodes · 30 articles". The table as built does not hold that shape: `entity_item_counts`
+  is keyed `(build_id, entity_id)` with one `items` count across types (`db/schema.py`, written
+  by `projections._write_counts`). RFC-139 §Rollout names this change: "A corpus migration for
+  counts per type ... the source type in `entity_item_counts`' key (or a new table), the projection
+  build writing it".
+- **The design, decided by database.** A new table `entity_type_counts`, `(build_id, entity_id,
+  content_type, items, insights)`, primary key `(build_id, entity_id, content_type)`, a cascading
+  foreign key to `projection_builds` and one to `entities`, an index on `entity_id`; created by
+  `corpus_0035_entity_type_counts`.
+  - **Why a new table, not the type in `entity_item_counts`' key.** `entity_item_counts.umbrella`
+    is a flag per entity (the topic is on nine tenths of the KG items, across types), so it has no
+    meaning on a row per type, and its readers (`db/graph.py`, `db/intents.py`) read one row per
+    entity. A key change would move both readers and the flag. A table beside it leaves
+    `entity_item_counts` and its readers as they are, and the cards that need the split read the
+    new table.
+  - **One definition.** `projections._reached` gains a `by_type` option, so the totals and the
+    per-type counts come from one rule. An item has one type and an insight one item, so per
+    `(build, entity)` the types sum to `entity_item_counts.items` and `.insights`. An umbrella
+    row with no items has no type rows.
+  - **The type** is `content_items.content_type` of the item an appearance is on, and of the
+    item an insight is on; not `item_entities.content_type`, which holds a family name
+    (`podcast`).
+- **The projection build** writes the table (`_write_type_counts`, viewer public) and counts it in
+  its stats under `entity_type_counts`.
+- **The migration** (`0070_entity_type_counts`, rows) gives the published build, made before the
+  table existed, its rows from the same function (`projections.type_counts`), through
+  `ctx.rows` (receipts). Insert only: a row already there is counted unchanged and never updated.
+  `verify_rows` checks the sums against `entity_item_counts` and that no type row names an entity
+  without a counts row.
+- **Not here.** The readers of `entity_item_counts` that RFC-139 moves to the per-type counts (the
+  card's `counts` map) are Public's own work and are not in this change; no reader reads the new
+  table yet.
+
+## 2. Outcome and baseline
+
+- **Outcome.** The published build has a type row for every `(entity, content_type)` the entity is
+  on, and for each entity the rows sum to its `entity_item_counts` row.
+- **Baseline.** c0070_dry, a template copy of c0069_base (prod's 2026-12-11 clone; c0069_base itself
+  untouched), with corpus_0035 applied, read in a READ ONLY transaction by
+  `scratchpad/c0070/baseline.py`:
+  - `entity_type_counts`: 0 rows; the table exists and is empty.
+  - Published build 9 (inputs: corpus revision 692; the copy's corpus is at revision 698).
+  - `entity_item_counts` of build 9: 97,593 rows, 97,572 with items, 21 with 0 items and some
+    insights, 0 with neither, 0 umbrellas; sums 147,386 items and 1,715,857 insights.
+  - Items by type and audience: news_article public 3,032 (2,769 served, 263 not), podcast_episode
+    public 3,844 (3,842 served, 2 not); no item in review.
+
+## 3. Diagnosis by loss
+
+Not started.
+
+## 4. Prediction
+
+Dated: 2026-12-12
+
+**Snapshot.** c0070_dry, above. The integers come from
+`scratchpad/c0070/baseline.py`, `off.py` and `fresh_build.py`, which read with the build's own
+function. Prod's counts are not predicted here: they come from section 7's gate on a fresh dump.
+
+**The build is stale on this snapshot.** The published build 9 was made at corpus revision 692 and
+the corpus is at 698. Six entities differ between the live rows and build 9's counts: 2323
+(org:workos), 79989, 80358 (org:madlanga-commission), 82097, 484379 and 484757. 484379 and 484757
+are now merged under 2323 and 80358 (`canonical_id`), where build 9 counts them as entities of
+their own (1 item each); 79989 and 82097 differ by 3 items. The cause of those two was not
+traced. Totals are equal (147,386
+items, 1,715,857 insights), the per-entity rows are not. So **0070 run on build 9 would fail its
+verify (6 entities whose type rows do not sum to their counts row) and roll back** (derived from
+`off.py`'s comparison; the run was not made on build 9, which the fresh build then retired): it takes the type
+rows from the live rows, and the build's rows are the older ones. That is the verify doing its job,
+and the run is not committed. Building the projections first (a deterministic step, no LLM)
+publishes a build at revision 698.
+
+**On a current build** (build 10, made with the new code on the copy, its type rows then removed to
+leave the state the code before 0035 makes):
+
+| count | predicted |
+| --- | --- |
+| `entity_item_counts` rows of the published build | 97,592 |
+| inserted | 101,652 |
+| unchanged | 0 |
+| entities | 97,592 |
+| rows_podcast_episode | 60,325 |
+| rows_news_article | 41,327 |
+| receipts | 101,652, all `entity_type_counts` |
+
+- Items over the type rows: podcast_episode 92,487, news_article 54,899, total 147,386 = the counts
+  rows' sum. Insights: podcast_episode 1,715,857, news_article 0 (no article carries an insight on
+  the snapshot), total 1,715,857 = the counts rows' sum.
+- 21 entities with 0 items and some insights have type rows (under podcast_episode); no entity has
+  a counts row with neither.
+- The build with the new code wrote 101,652 type rows, the same number, so the migration and the
+  build agree on this snapshot.
+- **What must not move.** `entity_item_counts` (every row and the umbrella flag), `entity_weeks`,
+  every content table; no gating scoreboard number (no scoreboard reads the table). The regime's
+  own rows move: one run, one ledger row, the revision bump.
+
+## 5. Acceptance
+
+Not started.
+
+## 6. Build
+
+- The scenario tests, written first and seen failing (import errors for the missing table and
+  module):
+  - `tests/unit/podcast_scraper/db/test_db_projections.py`: an entity on an episode and an article
+    has a row per type that sum to its counts row; an item in review or unserved counts under no
+    type; an insight counts under its item's type, with no item edge; every entity's types sum to
+    its counts row.
+  - `tests/unit/podcast_scraper/db/test_db_entity_type_counts.py`: the table's keys; the
+    downgrade drops it and the upgrade makes it again.
+  - `tests/integration/upgrade/test_m0070_entity_type_counts.py`: the migration inserts exactly
+    the build's rows and verify passes; undo removes them; a second apply is refused and writes
+    nothing; a build the new code made gets nothing written; only the missing rows are inserted;
+    no published build writes nothing; only the published build is written; a corrupted sum and a
+    stray row fail verify; a counts row that disagrees fails the run and rolls it back.
+- `corpus_0035_entity_type_counts` creates the table (and drops it on downgrade). The repo's
+  migrations hold no GRANT statements (the plane roles get table privileges outside the
+  revisions), so it adds none.
+- `projections._reached(by_type=True)`, `projections.type_counts`, `_write_type_counts`, and the
+  key `entity_type_counts` in the build's stats.
+- `upgrade/migrations/m0070_entity_type_counts.py`, registered after 0068, the last entry.
+- The dry run on c0070_dry, build 10 as above (`scratchpad/c0070/dry_run.py`, 68.6 s through
+  `run_migration(dry_run=True)` as the migrator engine): status ok, receipts 101,652 (all
+  `entity_type_counts`), inserted 101,652, unchanged 0, entities 97,592, rows_podcast_episode
+  60,325, rows_news_article 41,327, verify ok (97,571 entities with items, 101,652 type rows).
+  Every number equals section 4's. It is a rehearsal of the code on a current build, not the gate:
+  the clone gate, its `.gate.json` and the steps after 6 are not done.
+
+## 7. Measure
+
+Not started.
+
+## 8. Verdict
+
+Not started.
+
+## 9. Operator review
+
+Not started.
+
+## 10. Before apply / deploy
+
+Not started.
+
+## 11. After apply / deploy
+
+Not started.
+
+## 12. Retrospective
+
+Not started.
+
+## Not covered
+
+Not started.

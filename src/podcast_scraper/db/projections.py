@@ -106,6 +106,7 @@ from podcast_scraper.db.schema import (
     corpus_revision,
     entities,
     entity_item_counts,
+    entity_type_counts,
     entity_weeks,
     identity_builds,
     insight_mentions,
@@ -174,10 +175,12 @@ def _week(at: Any) -> Any:
     return cast(func.date_trunc("week", func.timezone("UTC", at)), Date)
 
 
-def _reached(*, by_week: bool, viewer: Viewer) -> Any:
-    """``(canonical entity[, week], items, insights)``: the distinct shown items an entity is on
-    and the distinct visible current insights that mention it, under the entity's canonical id;
-    with ``by_week``, per week of the item's publication (a null week left out).
+def _reached(*, by_week: bool, viewer: Viewer, by_type: bool = False) -> Any:
+    """``(canonical entity[, week][, content_type], items, insights)``: the distinct shown items an
+    entity is on and the distinct visible current insights that mention it, under the entity's
+    canonical id; with ``by_week``, per week of the item's publication (a null week left out); with
+    ``by_type``, per ``content_items.content_type`` of the item (an insight under its item's type),
+    so the per-type counts sum to the totals (RFC-139 §1).
 
     Each side is counted on its own and the two are joined after. Counting both distinct columns
     over the union of the two sides sorted every reached row on all its columns: on prod's corpus
@@ -188,43 +191,53 @@ def _reached(*, by_week: bool, viewer: Viewer) -> Any:
     m = insight_mentions.alias("m")
     i = insights.alias("i")
     c = content_items.alias("c")
+    ic = content_items.alias("ic")
 
-    def counted(entity: Any, counted_id: Any, at: Any, name: str, source: Any, shown: Any) -> Any:
-        keys = [entity.label("entity_id")] + ([_week(at).label("week")] if by_week else [])
+    def counted(
+        entity: Any, counted_id: Any, at: Any, kind: Any, name: str, source: Any, shown: Any
+    ) -> Any:
+        keys = [entity.label("entity_id")]
+        if by_week:
+            keys.append(_week(at).label("week"))
+        if by_type:
+            keys.append(kind.label("content_type"))
         found = select(*keys, counted_id.label("counted")).select_from(source).where(shown)
         if by_week:
             found = found.where(_week(at).is_not(None))
         f = found.subquery(name + "_found")
-        group = [f.c.entity_id] + ([f.c.week] if by_week else [])
+        group = [f.c[k.key] for k in keys]
         return (
             select(*group, func.count(distinct(f.c.counted)).label("n"))
             .group_by(*group)
             .subquery(name)
         )
 
+    item_side = ie.join(e, e.c.entity_id == ie.c.entity_id)
+    if by_type:
+        item_side = item_side.join(ic, ic.c.item_id == ie.c.item_id)
     on_items = counted(
         e.c.canonical_id,
         ie.c.item_id,
         ie.c.published_at,
+        ic.c.content_type,
         "on_items",
-        ie.join(e, e.c.entity_id == ie.c.entity_id),
+        item_side,
         _shown(ie.c.item_id, viewer),
     )
     in_insights = counted(
         e.c.canonical_id,
         m.c.insight_id,
         c.c.published_at,
+        c.c.content_type,
         "in_insights",
         m.join(e, e.c.entity_id == m.c.entity_id)
         .join(i, i.c.insight_id == m.c.insight_id)
         .join(c, c.c.item_id == i.c.item_id),
         insight_shown(i, viewer=viewer),
     )
-    on = on_items.c.entity_id == in_insights.c.entity_id
-    keys = [func.coalesce(on_items.c.entity_id, in_insights.c.entity_id).label("entity_id")]
-    if by_week:
-        on = and_(on, on_items.c.week == in_insights.c.week)
-        keys.append(func.coalesce(on_items.c.week, in_insights.c.week).label("week"))
+    dims = ["entity_id"] + (["week"] if by_week else []) + (["content_type"] if by_type else [])
+    on = and_(*(on_items.c[d] == in_insights.c[d] for d in dims))
+    keys = [func.coalesce(on_items.c[d], in_insights.c[d]).label(d) for d in dims]
     return (
         select(
             *keys,
@@ -301,6 +314,30 @@ def _write_counts(conn: Connection, build_id: int, *, viewer: Viewer) -> int:
             )
         )
     return written
+
+
+def type_counts(viewer: Viewer) -> Any:
+    """``(entity_id, content_type, items, insights)``: :func:`_reached`'s counts split by the item's
+    content type, so per entity the types sum to its ``entity_item_counts`` row (an umbrella with
+    no items has none). The build writes it and corpus change 0070 fills a published build with it:
+    one definition."""
+    r = _reached(by_week=False, by_type=True, viewer=viewer)
+    return select(r.c.entity_id, r.c.content_type, r.c["items"], r.c.insights)
+
+
+def _write_type_counts(conn: Connection, build_id: int, *, viewer: Viewer) -> int:
+    counted = type_counts(viewer).subquery("t")
+    statement = insert(entity_type_counts).from_select(
+        ["build_id", "entity_id", "content_type", "items", "insights"],
+        select(
+            literal(build_id, BigInteger),
+            counted.c.entity_id,
+            counted.c.content_type,
+            counted.c["items"],
+            counted.c.insights,
+        ),
+    )
+    return _written(conn, statement)
 
 
 def _write_weeks(conn: Connection, build_id: int, *, viewer: Viewer) -> int:
@@ -653,6 +690,7 @@ def build_in(
     )
     stats = {
         "entity_item_counts": _write_counts(conn, build_id, viewer=Viewer.PUBLIC),
+        "entity_type_counts": _write_type_counts(conn, build_id, viewer=Viewer.PUBLIC),
         "entity_weeks": _write_weeks(conn, build_id, viewer=Viewer.PUBLIC),
         "cluster_reach": _write_reach(conn, build_id, clusters_of, viewer=Viewer.PUBLIC),
         "person_rankings": _write_person_rankings(conn, build_id, viewer=Viewer.PUBLIC),

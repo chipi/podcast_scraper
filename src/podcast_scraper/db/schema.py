@@ -1945,6 +1945,30 @@ entity_item_counts = Table(
     ),
     Index("entity_item_counts_entity_idx", "entity_id"),
 )
+# The same counts split by the type of the item they are on (``content_items.content_type``; an
+# insight counts under its item's type): per build and entity, the sums over the types are the
+# entity_item_counts row's items and insights (RFC-139 §1, corpus_0035). An umbrella with no items
+# has no row here.
+entity_type_counts = Table(
+    "entity_type_counts",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("entity_id", BigInteger, nullable=False),
+    Column("content_type", Text, nullable=False),
+    Column("items", Integer, nullable=False),
+    Column("insights", Integer, nullable=False),
+    PrimaryKeyConstraint("build_id", "entity_id", "content_type", name="entity_type_counts_pkey"),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["projection_builds.build_id"],
+        name="entity_type_counts_build_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["entity_id"], ["entities.entity_id"], name="entity_type_counts_entity_fkey"
+    ),
+    Index("entity_type_counts_entity_idx", "entity_id"),
+)
 # The same per ISO week (the Monday, UTC), which replaces temporal_velocity's file.
 entity_weeks = Table(
     "entity_weeks",

@@ -453,6 +453,8 @@ VALUES = {
     ("enrichment_outputs", "position"),
     ("entity_item_counts", "insights"),
     ("entity_item_counts", "items"),
+    ("entity_type_counts", "insights"),
+    ("entity_type_counts", "items"),
     ("entity_pairs", "position"),
     ("entity_weeks", "insights"),
     ("entity_weeks", "items"),

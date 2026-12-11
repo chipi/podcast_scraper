@@ -18,12 +18,16 @@ from podcast_scraper.db.schema import (
     cluster_members,
     cluster_reach,
     clusters,
+    content_items,
+    documents,
     entities,
     entity_item_counts,
+    entity_type_counts,
     entity_weeks,
     insight_mentions,
     person_rankings,
     projection_builds,
+    sources,
     topic_relations,
     topic_speakers,
 )
@@ -569,3 +573,109 @@ def test_topic_speakers_rank_by_insights_then_the_speakers_natural_id(
         ("topic:other", "person:abe", 1, 1, 1),
         ("topic:other", "person:ann", 1, 1, 2),
     ]
+
+
+def article(c: Corpus, n: str, *, served: int = 1, audience: str = "public") -> tuple[int, int]:
+    """A news article (with its transcript document) on a news source of its own, to set beside
+    the corpus's podcast episodes."""
+    source = c.conn.execute(
+        select(sources.c.source_id).where(sources.c.natural_id == "news:s")
+    ).scalar_one_or_none()
+    if source is None:
+        source = _one(
+            c.conn,
+            sources,
+            natural_id="news:s",
+            content_type="news_article",
+            title="The Paper",
+            audience="public",
+        )
+    published = datetime(2026, 11, 18, 9, 0, tzinfo=timezone.utc)
+    item = _one(
+        c.conn,
+        content_items,
+        natural_id=f"article:{n}",
+        slug=f"slug-article-{n}",
+        source_id=source,
+        external_item_id=f"ext-article-{n}",
+        content_type="news_article",
+        title=f"Article {n}",
+        published_at=published,
+        served=served,
+        unusable=not served,
+        audience=audience,
+    )
+    document = _one(c.conn, documents, item_id=item, kind="transcript", variant="cleaned")
+    c._published[item] = published
+    return item, document
+
+
+def _types(c: Corpus, build_id: int) -> dict[str, dict[str, tuple[int, int]]]:
+    """``{entity: {content_type: (items, insights)}}`` of a build's ``entity_type_counts``."""
+    names = {v: k for k, v in c.e.items()}
+    out: dict[str, dict[str, tuple[int, int]]] = {}
+    for r in c.conn.execute(
+        select(entity_type_counts).where(entity_type_counts.c.build_id == build_id)
+    ).mappings():
+        out.setdefault(names[r["entity_id"]], {})[r["content_type"]] = (r["items"], r["insights"])
+    return out
+
+
+def test_an_entity_on_an_episode_and_an_article_has_a_row_per_type_that_sum_to_its_totals(
+    conn: Connection,  # noqa: F811
+) -> None:
+    c = Corpus(conn)
+    a_item, a_doc = article(c, "a")
+    c.mention(a_item, "topic:ai-2")
+    c.insight("a1", (a_item, a_doc), 0, about=["topic:ai"])
+    built = projections.build_in(conn)
+    types = _types(c, built.build_id)
+    # The corpus's own: topic:ai is on episodes 1 and 2 with insights n1 and n3; the article adds
+    # one item (written under the merged spelling) and one insight, under the canonical id.
+    assert types["topic:ai"] == {"podcast_episode": (2, 2), "news_article": (1, 1)}
+    assert types["person:ann"] == {"podcast_episode": (1, 1)}
+    totals = _by_natural(c, entity_item_counts, built.build_id)
+    assert totals["topic:ai"] == (3, 3)
+    for name, per_type in types.items():
+        assert tuple(sum(v[k] for v in per_type.values()) for k in (0, 1)) == totals[name]
+    assert built.stats["entity_type_counts"] == 3
+
+
+def test_an_item_in_review_or_unserved_counts_under_no_type(
+    conn: Connection,  # noqa: F811
+) -> None:
+    c = Corpus(conn)
+    review, review_doc = article(c, "r", audience="review")
+    unserved, unserved_doc = article(c, "u", served=0)
+    for item, doc, n in ((review, review_doc, "r1"), (unserved, unserved_doc, "u1")):
+        c.mention(item, "topic:other")
+        c.insight(n, (item, doc), 0, about=["topic:other"])
+    built = projections.build_in(conn)
+    assert "topic:other" not in _types(c, built.build_id)
+    assert "topic:other" not in _by_natural(c, entity_item_counts, built.build_id)
+
+
+def test_an_insight_counts_under_the_type_of_its_item_with_no_item_edge(
+    conn: Connection,  # noqa: F811
+) -> None:
+    c = Corpus(conn)
+    item, doc = article(c, "i")
+    c.entity("topic:only")
+    c.insight("i1", (item, doc), 0, about=["topic:only"])
+    built = projections.build_in(conn)
+    assert _types(c, built.build_id)["topic:only"] == {"news_article": (0, 1)}
+    assert _by_natural(c, entity_item_counts, built.build_id)["topic:only"] == (0, 1)
+
+
+def test_the_type_rows_of_every_entity_sum_to_its_counts_row(
+    conn: Connection,  # noqa: F811
+) -> None:
+    c = Corpus(conn)
+    item, doc = article(c, "s")
+    c.mention(item, "person:ann")
+    c.insight("s1", (item, doc), 0, people=["person:ann"])
+    built = projections.build_in(conn)
+    types = _types(c, built.build_id)
+    for name, totals in _by_natural(c, entity_item_counts, built.build_id).items():
+        got = tuple(sum(v[k] for v in types.get(name, {}).values()) for k in (0, 1))
+        assert got == totals, name
