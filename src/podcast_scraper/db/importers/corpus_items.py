@@ -86,6 +86,7 @@ from podcast_scraper.db.schema import content_items, sources
 from podcast_scraper.languages import episode_language
 from podcast_scraper.publishers import load_registry, Registry
 from podcast_scraper.search.corpus_scope import discover_metadata_files
+from podcast_scraper.translation.english import show_translation
 
 _SUFFIX = ".metadata.json"
 
@@ -384,8 +385,10 @@ def import_corpus(
     for source_key in sorted(by_source):
         group = by_source[source_key]
         served = [m.doc for m in group if served_for(m.doc) == SERVED]
+        # One feed, one show file (#2776): its English name, description and category.
+        show = None if is_news(group[0].doc) else show_translation(group[0].path)
         try:
-            row = source_row_for(served or [m.doc for m in group], registry=registry)
+            row = source_row_for(served or [m.doc for m in group], registry=registry, show=show)
         except ValueError as exc:
             report.refused.extend((m.relpath, f"source {source_key}: {exc}") for m in group)
             continue
@@ -412,7 +415,7 @@ def import_corpus(
                 item["source_id"] = source_id
                 # The source columns this item states: the pipeline's writer merges a source again
                 # from its items' source_attrs, so an imported item must carry its own.
-                item["source_attrs"] = source_attrs(member.doc, registry=registry)
+                item["source_attrs"] = source_attrs(member.doc, registry=registry, show=show)
                 item_id = _upsert_item(conn, item)
                 written, kind, modules = _write_documents(conn, item_id, member)
                 sidecars, skipped = _write_sidecars(

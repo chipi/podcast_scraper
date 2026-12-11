@@ -103,7 +103,7 @@ from podcast_scraper.server.corpus_catalog import (
     _summary_body_text,
     _summary_fields,
 )
-from podcast_scraper.translation.english import with_english
+from podcast_scraper.translation.english import with_english, with_show_english
 
 logger = logging.getLogger(__name__)
 
@@ -205,20 +205,32 @@ def served_for(doc: Mapping[str, Any]) -> int:
     return served_from(unusable=unusable, withheld=withheld, text_kept=text_kept)
 
 
-def source_row(doc: Mapping[str, Any], *, registry: Optional[Registry] = None) -> dict[str, Any]:
+def source_row(
+    doc: Mapping[str, Any],
+    *,
+    registry: Optional[Registry] = None,
+    show: Optional[Mapping[str, Any]] = None,
+) -> dict[str, Any]:
     """The ``sources`` columns as one item's metadata states them, keyed by column name. Items of
     one show can state them differently; :func:`source_row_for` decides between them. A news
-    item's source needs ``registry`` (``publishers.load_registry()``) for its title."""
+    item's source needs ``registry`` (``publishers.load_registry()``) for its title. ``show``, a
+    podcast's ``show.translation.json``, puts the English of its name, description and category
+    in place of the source's (:func:`with_show_english`, #2776)."""
     podcast = None if is_news(doc) else dict(doc)
+    title = _source_title(doc, registry)
+    category = _feed_category(podcast) if podcast else None
+    type_attrs = _source_type_attrs(podcast) if podcast else {}
+    if podcast is not None:
+        title, category, type_attrs = with_show_english(title, category, type_attrs, show)
     return {
         "natural_id": source_natural_id(doc),
         "raw_feed_id": raw_feed_id(doc),
         "content_type": item_content_type(dict(doc)),
-        "title": _source_title(doc, registry),
+        "title": title,
         "language": feed_language(podcast) if podcast else None,
-        "category": _feed_category(podcast) if podcast else None,
+        "category": category,
         "licence": _feed_licence(podcast) if podcast else None,
-        "type_attrs": _source_type_attrs(podcast) if podcast else {},
+        "type_attrs": type_attrs,
     }
 
 
@@ -303,10 +315,15 @@ def unreadable_times(doc: Mapping[str, Any]) -> tuple[str, ...]:
 SOURCE_ATTRS = ("raw_feed_id", "title", "language", "category", "licence")
 
 
-def source_attrs(doc: Mapping[str, Any], *, registry: Optional[Registry] = None) -> dict[str, Any]:
+def source_attrs(
+    doc: Mapping[str, Any],
+    *,
+    registry: Optional[Registry] = None,
+    show: Optional[Mapping[str, Any]] = None,
+) -> dict[str, Any]:
     """The item's ``content_items.source_attrs``: the :data:`SOURCE_ATTRS` and ``type_attrs`` of
     its :func:`source_row`."""
-    row = source_row(doc, registry=registry)
+    row = source_row(doc, registry=registry, show=show)
     return {**{column: row[column] for column in SOURCE_ATTRS}, "type_attrs": row["type_attrs"]}
 
 
@@ -328,12 +345,15 @@ def merge_source_attrs(newest_first: Iterable[Mapping[str, Any]]) -> dict[str, A
 
 
 def source_row_for(
-    docs: Iterable[Mapping[str, Any]], *, registry: Optional[Registry] = None
+    docs: Iterable[Mapping[str, Any]],
+    *,
+    registry: Optional[Registry] = None,
+    show: Optional[Mapping[str, Any]] = None,
 ) -> dict[str, Any]:
     """The ``sources`` columns of the show whose served items are ``docs``:
     :func:`merge_source_attrs` over them in :func:`newest_key` order (newest first)."""
     ordered = sorted(docs, key=_newest, reverse=True)
-    rows = [source_row(doc, registry=registry) for doc in ordered]
+    rows = [source_row(doc, registry=registry, show=show) for doc in ordered]
     if not rows:
         raise ValueError("a source needs at least one item")
     keys = {(row["natural_id"], row["raw_feed_id"]) for row in rows}

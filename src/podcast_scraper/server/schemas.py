@@ -4723,6 +4723,16 @@ class CorpusEpisodeDetailResponse(BaseModel):
         description="A translated episode's source description, when its English was kept "
         "(#2776). Null otherwise.",
     )
+    podcast_title_original: str | None = Field(
+        default=None,
+        description="The show's source name when its feed's show.translation.json gave its "
+        "English (#2776). Null otherwise.",
+    )
+    podcast_description_original: str | None = Field(
+        default=None,
+        description="The show's source description when feed_description is its English "
+        "(#2776). Null otherwise.",
+    )
     publish_date: str | None = None
     published_at: str | None = Field(
         default=None,

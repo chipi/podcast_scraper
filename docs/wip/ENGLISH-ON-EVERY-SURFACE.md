@@ -234,7 +234,17 @@ way it is served.
    `GET /api/corpus/episodes/detail`. `podcast_title_original` and
    `podcast_description_original` wait for the show-level file (step 4); the list and digest
    routes and Studio's TS types do not carry the originals yet (step 7).
-4. Public (with ingestion): the stage's new texts, the description units, the feed-level `show.translation.json`, and metadata translation independent of the transcript. **Stage done (2026-12-11, §3a)**; the rows import of the show file is Player's.
+4. Public (with ingestion): the stage's new texts, the description units, the feed-level `show.translation.json`, and metadata translation independent of the transcript. **Stage done (2026-12-11, §3a)**. **Import done (2026-12-11)**:
+   `source_row` / `source_attrs` / `source_row_for` take the feed's show file
+   (`english.with_show_english`, the rule `show_texts.english_of`), read once per feed by the full
+   import and per item by the nightly writer; `sources.title`, `category` and
+   `type_attrs.feed_description` are English with `title_original`, `category_original`,
+   `feed_description_original` beside; the files catalog reads the same file
+   (`_show_english_of`), so both catalogs agree (`test_show_english_served.py`); the detail route
+   serves `podcast_title_original` / `podcast_description_original`. `with_english` refuses an
+   episode English whose `*_source_sha256` names another source. Not yet: the show's original
+   name in search (a show is found by its served name only), and Player's display of a
+   `translation_status` of `skipped`.
 5. News: a later batch, after podcasts work (§8 item 5).
 6. Item 10's display check (§6) on the new code.
 7. Studio: the original beside the English (§8 item 2).

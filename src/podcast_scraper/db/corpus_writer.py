@@ -129,6 +129,7 @@ from podcast_scraper.document_cut import cut_body, DocumentCutError, paragraph_c
 from podcast_scraper.languages import episode_language
 from podcast_scraper.publishers import load_registry, Registry
 from podcast_scraper.server.corpus_catalog import _gi_kg_relpaths_from_metadata
+from podcast_scraper.translation.english import show_translation
 from podcast_scraper.utils.corpus_walk import corpus_rglob
 
 logger = logging.getLogger(__name__)
@@ -270,12 +271,17 @@ def _next_version(conn: Connection, item_id: int, variant: str, kind: str) -> in
 
 
 def ensure_source(
-    conn: Connection, doc: Mapping[str, Any], *, registry: Optional[Registry] = None
+    conn: Connection,
+    doc: Mapping[str, Any],
+    *,
+    registry: Optional[Registry] = None,
+    show: Optional[Mapping[str, Any]] = None,
 ) -> int:
     """The ``source_id`` of item ``doc``'s source, inserting the row from ``doc`` when it is
     missing; :func:`merge_source` decides its columns once the item's row is written. A news
-    item's source needs ``registry`` for its title."""
-    wanted = source_row(doc, registry=registry)
+    item's source needs ``registry`` for its title; ``show`` is a podcast's
+    ``show.translation.json`` (:func:`corpus_rows.source_row`)."""
+    wanted = source_row(doc, registry=registry, show=show)
     stored = (
         conn.execute(
             select(sources.c.source_id, sources.c.content_type, sources.c.raw_feed_id).where(
@@ -375,6 +381,7 @@ def upsert_item(
     registry: Optional[Registry] = None,
     keep_migration_keys: bool = False,
     translation: Optional[Mapping[str, Any]] = None,
+    show: Optional[Mapping[str, Any]] = None,
 ) -> int:
     """Insert or update the item row of ``doc`` under ``source_id``; returns its ``item_id``.
     ``metadata_relpath``, ``has_bridge`` and ``translation`` go to :func:`item_row`; a news item's
@@ -389,7 +396,7 @@ def upsert_item(
             translation=translation,
         ),
         "source_id": source_id,
-        "source_attrs": source_attrs(doc, registry=registry),
+        "source_attrs": source_attrs(doc, registry=registry, show=show),
     }
     clash = conn.execute(
         select(content_items.c.natural_id)
@@ -1017,6 +1024,7 @@ def sync_rows(
             if news or transcript_path is None
             else read_translation(transcript_path.parent, _base(transcript_path))
         )
+        show = None if news else show_translation(metadata_path)
         natural_id = item_natural_id(doc)
         source = source_natural_id(doc)
         relpath = corpus_relpath(metadata_path)
@@ -1048,7 +1056,7 @@ def sync_rows(
                 _DEFERRED.pop(str(metadata_path), None)
                 return _count("withdrawn")
             stored = corpus_served_from_rows() and item_id_for(conn, natural_id) is not None
-            source_id = ensure_source(conn, doc, registry=registry)
+            source_id = ensure_source(conn, doc, registry=registry, show=show)
             item_id = upsert_item(
                 conn,
                 doc,
@@ -1058,6 +1066,7 @@ def sync_rows(
                 registry=registry,
                 keep_migration_keys=stored,
                 translation=translation,
+                show=show,
             )
             if stored:
                 keeping.update(_kept_kinds(conn, item_id, metadata_path, done))

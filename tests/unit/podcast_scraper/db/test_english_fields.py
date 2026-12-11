@@ -78,3 +78,28 @@ def test_the_callers_type_attrs_are_not_changed() -> None:
     attrs: dict[str, Any] = {"description": "x"}
     with_english(_SOURCE, attrs, _TRANSLATION)
     assert attrs == {"description": "x"}
+
+
+def test_a_title_whose_source_hash_is_another_titles_is_not_served() -> None:
+    """The feed renamed the episode since the stage translated it (contract v1, §3a): never pair
+    the English of the old title with the new one."""
+    from podcast_scraper.translation.show_texts import source_sha256
+
+    stale = {**_TRANSLATION, "title_source_sha256": source_sha256("Un título anterior")}
+    title, attrs = with_english(*_row(), stale)
+    assert title == _SOURCE and "title_original" not in attrs
+    fresh = {**_TRANSLATION, "title_source_sha256": source_sha256(_SOURCE)}
+    assert with_english(*_row(), fresh)[0] == "Building Trails That Last"
+
+
+def test_a_description_whose_source_hash_is_another_texts_is_not_served() -> None:
+    from podcast_scraper.translation.show_texts import source_sha256
+
+    source = "Lucía Herrera conversa sobre drenaje."
+    english = {"description_en": "Lucía Herrera talks about drainage."}
+    stale = {**english, "description_source_sha256": source_sha256("Otro texto.")}
+    _, attrs = with_english(_SOURCE, {"description": source}, stale)
+    assert attrs["description"] == source and "description_original" not in attrs
+    fresh = {**english, "description_source_sha256": source_sha256(source)}
+    _, attrs = with_english(_SOURCE, {"description": source}, fresh)
+    assert attrs["description"] == english["description_en"]

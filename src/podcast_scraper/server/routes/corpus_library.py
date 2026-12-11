@@ -730,6 +730,8 @@ def corpus_episode_detail(
         episode_title=r.episode_title,
         episode_title_original=r.episode_title_original,
         episode_description_original=r.episode_description_original,
+        podcast_title_original=r.feed_title_original,
+        podcast_description_original=r.feed_description_original,
         publish_date=r.publish_date,
         published_at=r.published_at,
         summary_title=r.summary_title,
