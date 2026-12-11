@@ -532,6 +532,27 @@ def _lift_stats_for_page(enriched: List[Dict[str, Any]]) -> Dict[str, int]:
     }
 
 
+def _stamp_audience(
+    rows: List[Dict[str, Any]], output_dir: Path, viewer: Viewer
+) -> List[Dict[str, Any]]:
+    """Each hit with an episode says its audience to an admin (RFC-138 §6.1 (b)), from the
+    catalog the admin reads, served from rows or from files alike. Anyone else's hits say none."""
+    if not viewer.sees_review:
+        return rows
+    from podcast_scraper.server import catalog_cache
+
+    audience_of = {
+        r.episode_id: r.audience
+        for r in catalog_cache.cached_catalog(output_dir, viewer=viewer)
+        if r.episode_id
+    }
+    for r in rows:
+        meta = r.get("metadata")
+        if isinstance(meta, dict) and (value := audience_of.get(str(meta.get("episode_id") or ""))):
+            meta["audience"] = audience_for(viewer, value)
+    return rows
+
+
 def _enrich_lift_and_slice(
     filtered: List[SearchResult],
     output_dir: Path,
@@ -599,7 +620,7 @@ def _enrich_lift_and_slice(
         _attach_topic_cluster_metadata(enriched, output_dir)
         # AFTER the topic join and BEFORE the page slice: dropping an orphaned storyline must
         # not leave a hole in the returned page.
-        return _attach_storyline_metadata(enriched, output_dir)
+        return _stamp_audience(_attach_storyline_metadata(enriched, output_dir), output_dir, viewer)
 
     if dedupe_kg_surfaces:
         # The surface dedupe folds every later duplicate into its winner's counts, so it needs
@@ -1162,10 +1183,7 @@ def _fill_from_catalog(
         meta = r.get("metadata")
         if not isinstance(meta, dict):
             continue
-        episode = str(meta.get("episode_id") or "")
-        if viewer.sees_review and episode in item_of:
-            meta["audience"] = audience_for(viewer, "review" if episode in in_review else "public")
-        row = catalog.get(item_of.get(episode, -1))
+        row = catalog.get(item_of.get(str(meta.get("episode_id") or ""), -1))
         if row is None:
             continue
         if not meta.get("source_metadata_relative_path"):

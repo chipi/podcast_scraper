@@ -193,3 +193,15 @@ def test_search_for_anyone_else_ignores_the_parameter_and_says_no_audience(
     assert [h["doc_id"] for h in hits] == [h["doc_id"] for h in _search(corpus, "operator_public")]
     assert not {_episode_of(h) for h in hits} & corpus.review_episodes
     assert {(h.get("metadata") or {}).get("audience") for h in hits} <= {None}
+
+
+def test_an_admins_hits_say_their_audience_when_the_corpus_is_served_from_files(
+    app_validation_search_index: Path, corpus: Corpus, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Before the cut-over (and in Player's e2e run) the corpus is served from files: the hits are
+    not hydrated from rows, and they still say their audience to the admin."""
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS)
+    perf_cache.clear()
+    review = _search(corpus, audience="review")
+    assert review, "a search for a review episode's title found nothing in review"
+    assert {h["metadata"].get("audience") for h in review if _episode_of(h)} == {"review"}
