@@ -208,11 +208,12 @@ In Common (batch-3/common 3adf168c):
   writer's"). Consensus over news needs article GI on rows first, a separate change. Prod runs it
   with `enabled: false` (viewer_operator.yaml, 2026-12-11).
 - `topic_similarity` is `enabled: false` on prod too. When it is turned back on, expect the news
-  topics in its set: about 9,200 more on the rehearsal counts (§7) beside about 30,500, so its
-  O(topics²) cosine grows about 1.6 times and the first run embeds about 9,200 new labels. Not
-  measured.
+  topics in its set: 20,454 more on prod's 2026-12-11 snapshot (§7's query) beside 32,197, so
+  its O(topics²) cosine grows about 2.7 times and the first run embeds about 20,000 new labels.
+  Not measured.
 - `person_web` is held on prod; when the operator turns it back on, its backlog includes the
-  news-only people (about 2,465 on the rehearsal database), caught up by the daily runs (§6 item 6).
+  news-only people (5,031 on the 2026-12-11 snapshot), caught up by the daily runs (§6 item 6).
+  `org_web`'s is 5,532 organisations, about 28 days at 200 a run.
 - `identity_refusal` gets no news descriptions as context: a news-only person is judged without
   one.
 
@@ -268,6 +269,22 @@ In Common (batch-3/common 3adf168c):
   - So W3's backlog: about 2,700 organisations (about 14 days at 200 a run) and 2,500 persons.
 
   W4 is sized against these; the operator answered §6 on 2026-12-10.
+
+- **Corrected on prod's snapshot of 2026-12-11** (ingestion, 2026-12-11): the same query, run
+  unchanged (its statement timeout raised) on a restore of `corpus-20261211.dump` (sha256
+  603528847e…), read-only. News grew since the rehearsal copy; every count above is about doubled:
+
+  | | News only | Both | Episodes only |
+  | --- | --- | --- | --- |
+  | Persons | 5,031 | 476 | 11,197 |
+  | Organisations | 5,532 | 1,313 | 8,233 |
+  | Topics | 20,454 | 1,751 | 30,446 |
+
+  - Persons named only as byline authors: 1,174.
+  - Squashed-label twins: persons 57, organisations 16, topics 21.
+  - Same surname and first initial: 342 persons.
+  - So W3's backlog: 5,532 organisations (about 28 days at 200 a run) and 5,031 persons. W4's
+    record (0069) is sized against these.
 
 ## Not covered
 
