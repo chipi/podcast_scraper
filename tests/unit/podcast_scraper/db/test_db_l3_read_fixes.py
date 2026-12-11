@@ -266,13 +266,9 @@ def test_a_members_item_lists_name_no_item_of_a_show_in_review_to_the_public(
     conn.rollback()
 
 
-def test_a_theme_or_storyline_names_the_public_no_topic_or_article_only_a_show_in_review_carries(
-    conn: Connection,  # noqa: F811
-) -> None:
-    """RFC-138 (Public's review, reproduced): 8b202c9eb filtered the members' item lists only.
-    A public theme still listed a member topic only a review show carries, by its label, and its
-    ``detail`` named a review source's article; a storyline's ``news_scores`` too, and its members'
-    labels are the storyline's search text. The admin read keeps them all."""
+def _review_show(conn: Connection) -> None:  # noqa: F811
+    """The corpus with everything public, and a review show's episode r1, which alone names
+    topic:secret ("SECRET REVIEW TOPIC"), and a review news article rn, which names z."""
     ids = _corpus(conn)
     items = corpus_metadata.tables["corpus.content_items"]
     conn.execute(update(items).values(audience="public"))
@@ -288,39 +284,98 @@ def test_a_theme_or_storyline_names_the_public_no_topic_or_article_only_a_show_i
         content_type="news_article",
         published_at=T0,
     )
-    secret = _typed(conn, "topic:secret", "topic", "SECRET REVIEW TOPIC")
-    _item_entity(conn, r1, secret)
+    _item_entity(conn, r1, _typed(conn, "topic:secret", "topic", "SECRET REVIEW TOPIC"))
     _item_entity(conn, rn, ids["z"], content_type="news_article")
+
+
+def _members(*topics: str) -> list[dict[str, Any]]:
+    return [
+        {"topic_id": t, "anchor": n == 0, "lift_to_cluster": 3.0 - n} for n, t in enumerate(topics)
+    ]
+
+
+def _read(conn: Connection, kind: str, viewer: Viewer) -> list[dict[str, Any]]:  # noqa: F811
+    return intents.clusters_of_kind(conn, kind, viewer=viewer)
+
+
+def test_a_theme_or_storyline_lists_the_public_no_member_only_a_show_in_review_carries(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """RFC-138 (Public's review, reproduced): 8b202c9eb filtered the members' item lists only;
+    a public theme still listed a member topic only a review show carries, by its label, and the
+    members' labels are a storyline's search text. The admin read keeps it."""
+    _review_show(conn)
+    theme = _theme("tc:keep", "ai and ml", "topic:ai", "topic:ai", "topic:ml", "topic:secret")
+    # A storyline's earlier names can be a dropped member's label too.
+    _publish(
+        conn,
+        theme,
+        members=_members("topic:ai", "topic:ml", "topic:secret"),
+        aliases=["SECRET REVIEW TOPIC", "machines"],
+    )
+    for kind in ("theme", "storyline"):
+        [public] = _read(conn, kind, Viewer.PUBLIC)
+        [admin] = _read(conn, kind, Viewer.ADMIN)
+        assert [m["label"] for m in public["members"]] == ["AI", "ML"], kind
+        assert "SECRET REVIEW TOPIC" in [m["label"] for m in admin["members"]], kind
+    [public] = _read(conn, "storyline", Viewer.PUBLIC)
+    assert public["aliases"] == ["machines"]
+    conn.rollback()
+
+
+def test_a_theme_or_storyline_detail_names_the_public_no_article_of_a_source_in_review(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """A theme's news_members and a storyline's news_scores named a review source's article."""
+    _review_show(conn)
     theme = {
-        **_theme("tc:keep", "ai and ml", "topic:ai", "topic:ai", "topic:ml", "topic:secret"),
+        **KEEP,
         "news_members": [
             {"topic_id": "topic:z", "news_item_ids": ["item:n1", "item:rn"]},
             {"topic_id": "topic:only-review", "news_item_ids": ["item:rn"]},
         ],
     }
-    storyline_members = [
-        {"topic_id": "topic:ai", "anchor": True, "lift_to_cluster": 3.0},
-        {"topic_id": "topic:ml", "anchor": False, "lift_to_cluster": 2.0},
-        {"topic_id": "topic:secret", "anchor": False, "lift_to_cluster": 1.0},
+    _publish(conn, theme, news_scores={"item:n1": 1.0, "item:rn": 2.0})
+    [public] = _read(conn, "theme", Viewer.PUBLIC)
+    assert public["detail"]["news_members"] == [
+        {"topic_id": "topic:z", "news_item_ids": ["item:n1"]}
     ]
-    _publish(
-        conn,
-        theme,
-        members=storyline_members,
-        news_scores={"item:n1": 1.0, "item:rn": 2.0},
+    [public] = _read(conn, "storyline", Viewer.PUBLIC)
+    assert public["detail"]["news_scores"] == {"item:n1": 1.0}
+    [admin] = _read(conn, "theme", Viewer.ADMIN)
+    assert len(admin["detail"]["news_members"]) == 2
+    [admin] = _read(conn, "storyline", Viewer.ADMIN)
+    assert "item:rn" in admin["detail"]["news_scores"]
+    conn.rollback()
+
+
+def test_a_cluster_anchored_on_a_review_show_s_topic_does_not_name_it_to_the_public(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Public's review of 74b201fbc, reproduced: the members were filtered, the anchor not. A
+    theme anchored on topic:secret kept it as its anchor and its label; a storyline is read
+    through its anchor, so one anchored there is not the public's at all."""
+    _review_show(conn)
+    theme = _theme(
+        "tc:keep", "topic:secret", "topic:secret", "topic:ai", "topic:ml", "topic:secret"
     )
+    _publish(conn, theme, members=_members("topic:secret", "topic:ai", "topic:ml"))
+    [public] = _read(conn, "theme", Viewer.PUBLIC)
+    assert public["anchor"] is None and public["label"] == "AI"
+    assert "secret" not in repr(public).lower()
+    assert _read(conn, "storyline", Viewer.PUBLIC) == []
+    [admin] = _read(conn, "theme", Viewer.ADMIN)
+    assert admin["anchor"] == "topic:secret" and admin["label"] == "SECRET REVIEW TOPIC"
+    assert [s["anchor"] for s in _read(conn, "storyline", Viewer.ADMIN)] == ["topic:secret"]
+    conn.rollback()
 
-    def read(kind: str, viewer: Viewer) -> tuple[list[str], dict[str, Any]]:
-        [cluster] = intents.clusters_of_kind(conn, kind, viewer=viewer)
-        return [m["label"] for m in cluster["members"]], cluster["detail"]
 
-    labels, detail = read("theme", Viewer.PUBLIC)
-    assert labels == ["AI", "ML"]
-    assert detail["news_members"] == [{"topic_id": "topic:z", "news_item_ids": ["item:n1"]}]
-    labels, detail = read("storyline", Viewer.PUBLIC)
-    assert labels == ["AI", "ML"] and detail["news_scores"] == {"item:n1": 1.0}
-    labels, detail = read("theme", Viewer.ADMIN)
-    assert labels == ["AI", "ML", "SECRET REVIEW TOPIC"] and len(detail["news_members"]) == 2
-    labels, detail = read("storyline", Viewer.ADMIN)
-    assert "SECRET REVIEW TOPIC" in labels and "item:rn" in detail["news_scores"]
+def test_a_storyline_only_a_show_in_review_carries_is_not_the_public_s(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Public's reviewer reported one coming back with member_count 0 (not reproduced there)."""
+    _review_show(conn)
+    _publish(conn, KEEP, members=_members("topic:secret"))
+    assert _read(conn, "storyline", Viewer.PUBLIC) == []
+    assert len(_read(conn, "storyline", Viewer.ADMIN)) == 1
     conn.rollback()

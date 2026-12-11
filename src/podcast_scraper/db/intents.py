@@ -2380,6 +2380,39 @@ def _reach(
     return by_canonical, topic_canonical, served_news, unseen - set(by_canonical)
 
 
+def _without_unseen(
+    found: list[dict[str, Any]], kind: str, unseen: set[int]
+) -> list[dict[str, Any]]:
+    """The clusters without what only items the viewer does not see carry (RFC-138 §3: the build
+    is made over every audience, and a show in review's topics are its own, labels too):
+    - such a member is dropped; a cluster left with none, all of them such, is dropped;
+    - an anchor that is such: a storyline is dropped (it is read through its anchor), a theme
+      loses its anchor and takes its first member's label;
+    - a label or an alias that is such a topic's label goes the same way.
+    A member no served item reaches at all stays, as before."""
+    kept: list[dict[str, Any]] = []
+    for row in found:
+        dropped = [m["label"] for m, c in zip(row["members"], row["canonicals"]) if c in unseen]
+        pairs = [(m, c) for m, c in zip(row["members"], row["canonicals"]) if c not in unseen]
+        row["members"] = [m for m, _ in pairs]
+        row["canonicals"] = [c for _, c in pairs]
+        if dropped and not row["members"]:
+            continue
+        if row["anchor_canonical"] in unseen:
+            if kind == "storyline":
+                continue
+            dropped.append(row["anchor_label"])
+            row["anchor"] = row["anchor_canonical"] = row["anchor_label"] = None
+        names = {str(n).casefold() for n in dropped if n}
+        if names:
+            first = row["members"][0]["label"] if row["members"] else None
+            if str(row["label"]).casefold() in names and first:
+                row["label"] = first
+            row["aliases"] = [a for a in row["aliases"] or [] if str(a).casefold() not in names]
+        kept.append(row)
+    return kept
+
+
 def _news_scored(row: dict[str, Any]) -> list[str]:
     scores = row["detail"].get("news_scores") or {}
     return [k for k, _ in sorted(scores.items(), key=lambda kv: (-float(kv[1] or 0), kv[0]))]
@@ -2398,12 +2431,7 @@ def _shown_clusters(
         conn, canonicals, news_topics, scored, viewer=viewer
     )
     if unseen:
-        # The build is made over every audience: a member only a show in review carries is not
-        # this viewer's, nor its label (RFC-138 §3). A member no served item reaches stays.
-        for row in found:
-            pairs = [(m, c) for m, c in zip(row["members"], row["canonicals"]) if c not in unseen]
-            row["members"] = [m for m, _ in pairs]
-            row["canonicals"] = [c for _, c in pairs]
+        found = _without_unseen(found, kind, unseen)
 
     def items(of: Collection[int], content_types: Collection[str]) -> set[str]:
         return {n for c in of for n, t, _ in reach.get(c, ()) if t in content_types}
