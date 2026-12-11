@@ -85,7 +85,11 @@ organisations, test first.
   their partners. 2 more entries.
 - **Round 4:** 58 moves, no new wrong join, no refusal.
 
-### The 25 apart entries, for the operator's check
+### The 25 apart entries, checked by the operator
+
+The operator's check, 2026-12-11, pair by pair in the session: none is one person or
+organisation, so all 25 stay apart. Row 20 (Robert Reiner) is "not sure", so it stays apart by
+ADR-167's cautious split. Common da8ccfdf records it in each entry's basis.
 
 Each row: two ids the build would have joined; the entry keeps them apart. A wrong row
 is struck by deleting it from Common's reviewed list.
@@ -227,7 +231,8 @@ articles.
 | Articles attached | 111 | 111 |
 | Registry candidates | 152 | 155 |
 
-**Themes** move a lot. In themes the weight works as include or exclude (`formed_with`), so an
+**Themes** move a lot; the operator accepted this for the rollout, to be analysed on prod as it
+runs (2026-12-11). In themes the weight works as include or exclude (`formed_with`), so an
 article's topic forms themes like an episode's.
 
 | | Before | After |
@@ -296,12 +301,12 @@ are of that index.
    batch-3 code at the lock, with 0068, 0070, 0071 and 0072 to 0076 applied first in registry
    order. Prod's feeds spec.
 5. **An independent reviewer's verdict** on this record and the 25 entries.
-6. **The operator's check of the 25 entries** (§2), then the deploy go.
+6. **The operator's check of the 25 entries: done (§2).** Then the deploy go.
 
 ## Not covered
 
-- **The moves are judged by name only.** No item was read for any of the 77; the operator's
-  check of the 25 entries is the review. RFC-139 §8 check 5's labelled sample with a stated
+- **The moves are judged by name only.** No item was read for any of the 77; the operator
+  checked the 25 entries by name, too. RFC-139 §8 check 5's labelled sample with a stated
   precision is not done.
 - **Not prod's state.** This is the 12-11 dump with the 12-06 feeds spec. None of batch 3's
   data changes are applied, and two of them (0072 to 0076) rename and retype voices that
