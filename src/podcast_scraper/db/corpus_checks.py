@@ -270,7 +270,9 @@ CHECKS: tuple[Check, ...] = (
         "natural_id_refs",
         "embeddings.object_id and index_fingerprints.object_id name a row of the table their "
         "kind or scope keys to (a storyline's is 'storyline:' and its cluster's natural id, as "
-        "the groupings writer keys it), and nli_scores.insight_a / insight_b name an insight",
+        "the groupings writer keys it; a translated episode's source title or description is its "
+        "natural id and '#original', two_tier_rows.embedding_key), and nli_scores.insight_a / "
+        "insight_b name an insight",
         """
         SELECT 'embeddings ' || m.kind || ' ' || m.object_id AS id
         FROM corpus.embeddings m
@@ -282,7 +284,8 @@ CHECKS: tuple[Check, ...] = (
                 SELECT 1 FROM corpus.search_chunks x WHERE x.natural_id = m.object_id))
            OR (m.kind IN ('summary_short', 'episode_title', 'episode_description')
                AND NOT EXISTS (
-                SELECT 1 FROM corpus.content_items x WHERE x.natural_id = m.object_id))
+                SELECT 1 FROM corpus.content_items x
+                WHERE x.natural_id = regexp_replace(m.object_id, '#original$', '')))
            OR (m.kind = 'summary' AND NOT EXISTS (
                 SELECT 1 FROM corpus.content_items x
                 WHERE x.natural_id = substring(m.object_id FROM '^(.*)#[^#]*$')))

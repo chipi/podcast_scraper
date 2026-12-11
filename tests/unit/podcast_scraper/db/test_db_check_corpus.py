@@ -365,6 +365,8 @@ def _corpus(conn: Connection) -> SimpleNamespace:
         ("insight", "insight:1"),
         ("transcript", "chunk:ep-1:0"),
         ("episode_title", "ep-1"),
+        # A translated episode's source title, beside its English (#2776).
+        ("episode_title", "ep-1#original"),
         ("summary", "ep-1#b0"),
         ("kg_topic", "ep-1#topic:vibes"),
         ("storyline", "storyline:thc:vibes"),
@@ -470,7 +472,9 @@ def _entity_sql(natural_id: str, canonical: str) -> str:
 
 
 def _embedding(kind: str, object_id: str) -> list[str]:
-    return [_update("embeddings", f"object_id = '{object_id}'", f"kind = '{kind}'")]
+    # One row of the kind: the fixture's translated title ("#original") is left as it is.
+    where = f"kind = '{kind}' AND object_id NOT LIKE '%#original'"
+    return [_update("embeddings", f"object_id = '{object_id}'", where)]
 
 
 _ITEM_ENTITY = (
@@ -687,6 +691,7 @@ BROKEN: list[tuple[str, list[str]]] = [
     ("array_entity_ids", [_update("person_rankings", "top_topic_ids = ARRAY[:topic, 999999999]")]),
     ("natural_id_refs", _embedding("insight", "insight:ghost")),
     ("natural_id_refs", _embedding("episode_title", "ghost")),
+    ("natural_id_refs", _embedding("episode_title", "ghost#original")),
     ("natural_id_refs", _embedding("summary", "ghost#b0")),
     ("natural_id_refs", _embedding("kg_topic", "ep-1#topic:ghost")),
     ("natural_id_refs", _embedding("kg_topic", "ghost#topic:vibes")),
