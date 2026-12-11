@@ -39,16 +39,6 @@ const sinceModel = computed({
     search.filters.since = v
   },
 })
-
-// Like the Type chip, the audience changes which hits exist at all, so a shown result list would
-// be stale until Search is pressed again.
-async function chooseAudience(v: typeof search.filters.audience): Promise<void> {
-  if (v === search.filters.audience) return
-  search.filters.audience = v
-  if (search.query.trim() && shell.corpusPath?.trim()) {
-    await search.runSearch(shell.corpusPath)
-  }
-}
 </script>
 
 <template>
@@ -86,7 +76,7 @@ async function chooseAudience(v: typeof search.filters.audience): Promise<void> 
       <AudienceChip
         :model-value="search.filters.audience"
         testid="search-chip-audience"
-        @update:model-value="chooseAudience"
+        @update:model-value="(v) => (search.filters.audience = v)"
       />
     </div>
     <div

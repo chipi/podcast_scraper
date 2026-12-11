@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { useSearchStore } from '../../stores/search'
-import { useShellStore } from '../../stores/shell'
 import SearchFilterBar from './SearchFilterBar.vue'
 
 const BAR = '[data-testid="search-filter-bar"]'
@@ -144,29 +143,5 @@ describe('SearchFilterBar audience (RFC-138 §6.1 (d))', () => {
     const w = mountBar({ enabled: true })
     await w.get('[data-testid="search-chip-audience"] [data-testid="audience-option-public"]').trigger('click')
     expect(useSearchStore().filters.audience).toBe('public')
-  })
-
-  it('re-runs the current query when the audience changes, as the Type chip does', async () => {
-    useShellStore().corpusPath = '/c'
-    const search = useSearchStore()
-    search.query = 'risk'
-    const run = vi.spyOn(search, 'runSearch').mockResolvedValue()
-    const w = mountBar({ enabled: true })
-    await w.get('[data-testid="search-chip-audience"] [data-testid="audience-option-review"]').trigger('click')
-    await flushPromises()
-    expect(search.filters.audience).toBe('review')
-    expect(run).toHaveBeenCalledTimes(1)
-    expect(run).toHaveBeenCalledWith('/c')
-  })
-
-  it('runs nothing when there is no query to re-run', async () => {
-    useShellStore().corpusPath = '/c'
-    const search = useSearchStore()
-    const run = vi.spyOn(search, 'runSearch').mockResolvedValue()
-    const w = mountBar({ enabled: true })
-    await w.get('[data-testid="search-chip-audience"] [data-testid="audience-option-review"]').trigger('click')
-    await flushPromises()
-    expect(search.filters.audience).toBe('review')
-    expect(run).not.toHaveBeenCalled()
   })
 })
