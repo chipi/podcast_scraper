@@ -251,7 +251,11 @@ way it is served.
    episode English whose `*_source_sha256` names another source. **The show's original name
    findable (2026-12-11)**: `aggregate_feeds` carries `title_original`, and Player's shows list
    (`/api/app/podcasts?q=`, its only name search for shows) matches it beside the English name.
-   Not yet: Player's display of a `translation_status` of `skipped`.
+   **A `skipped` ledger in Player (2026-12-11)**: the segments route serves such a transcript as
+   its source language, not a machine translation, on files (the tagged source file decides the
+   swap) and rows (the importer's variant); detail reports `skipped`
+   (`test_app_translation_surface.py`). Player's web app reads no `translation_status` at all, so
+   nothing is displayed for any status; showing one is a product decision not taken here.
 5. News: a later batch, after podcasts work (§8 item 5).
 6. Item 10's display check (§6) on the new code.
 7. Studio: the original beside the English (§8 item 2).
