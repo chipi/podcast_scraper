@@ -104,10 +104,15 @@ def _served_envelope(root: Path, relpath: str) -> tuple[bool, dict | None]:
 
 def _storylines_from_rows(root: Path) -> dict | None:
     """Served from rows, the storyline file: its envelope as the import kept it (the build's
-    ``stats[file]["envelope"]``) over ``data``, the file's other scalars, its registry and registry
-    health, and the published build's storylines (:func:`groupings_from_rows`); None with no
-    build. A build imported before the envelope was kept has none: its status reads as unknown,
-    as a status-less file's does. Cached on the corpus mtime."""
+    ``stats[file]["envelope"]``) over ``data``, the file's other scalars and the published build's
+    storylines (:func:`groupings_from_rows`); None with no build. A build imported before the
+    envelope was kept has none: its status reads as unknown, as a status-less file's does. Cached
+    on the corpus mtime.
+
+    Not the registry nor its health: the clusterer's working state over every audience (a show in
+    review's storyline names, topics and episodes; RFC-138 §3), which the public MCP and creators
+    read here and nothing needs (the enricher reads its own file). The admin has both in
+    ``cluster_builds``."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.intents import cluster_build_meta
 
@@ -118,9 +123,8 @@ def _storylines_from_rows(root: Path) -> dict | None:
             return None
         stats = dict(meta.get("stats") or {})
         envelope = stats.pop("envelope", None) or {}
+        stats.pop("registry_health", None)
         data: dict = {**stats, "clusters": groupings_from_rows(root, "storyline")["clusters"]}
-        if meta.get("registry_state"):
-            data["registry"] = meta["registry_state"]
         return {**envelope, "data": data}
 
     cached: dict | None = perf_cache.get_or_compute(

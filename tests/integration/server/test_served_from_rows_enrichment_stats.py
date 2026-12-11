@@ -100,3 +100,62 @@ def test_the_storyline_file_from_rows_is_its_envelope_over_the_published_storyli
 
     assert shape(served["data"]) == shape(on_disk["data"])
     assert served["data"]["cluster_count"] == on_disk["data"]["cluster_count"]
+
+
+def test_the_storyline_file_from_rows_serves_no_registry_and_no_registry_health(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RFC-138 (database's audit, leak 1): the registry is the clusterer's working state over
+    every audience (a review-only storyline's name, topics and episodes), its health the run's
+    vanished ids; the document served the public MCP and creators both, and nothing reads either
+    from it (the enricher reads its own file). The admin keeps them in cluster_builds."""
+    from sqlalchemy import create_engine, select, update
+
+    from podcast_scraper import perf_cache
+    from podcast_scraper.db.importers.corpus_groupings import STORYLINES
+    from podcast_scraper.db.schema import cluster_builds
+    from podcast_scraper.server.corpus_access import load_json_artifact, STORYLINES_RELPATH
+    from tests._corpus_rows import corpus_rows_settled
+    from tests._database import worker_database_url
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    url = worker_database_url()
+    assert url
+    engine = create_engine(url)
+    published = cluster_builds.c.state == "published"
+    secret = {"entries": {"thc:secret-show-topic": {"name": "Secret show topic"}}}
+    try:
+        with engine.begin() as conn:
+            before = conn.execute(
+                select(
+                    cluster_builds.c.build_id,
+                    cluster_builds.c.registry_state,
+                    cluster_builds.c.stats,
+                ).where(published)
+            ).one()
+            stats = dict(before.stats)
+            stats[STORYLINES] = {
+                **stats[STORYLINES],
+                "registry_health": {"vanished": ["thc:secret-show-topic"]},
+            }
+            conn.execute(
+                update(cluster_builds)
+                .where(cluster_builds.c.build_id == before.build_id)
+                .values(registry_state=secret, stats=stats)
+            )
+        perf_cache.clear()
+        monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+        with corpus_rows_settled():
+            served = load_json_artifact(tmp_path / "no-corpus-here", STORYLINES_RELPATH)
+        assert served is not None and served["data"]["clusters"]
+        assert "registry" not in served["data"] and "registry_health" not in served["data"]
+        assert "secret" not in repr(served)
+    finally:
+        with engine.begin() as conn:
+            conn.execute(
+                update(cluster_builds)
+                .where(cluster_builds.c.build_id == before.build_id)
+                .values(registry_state=before.registry_state, stats=before.stats)
+            )
+        engine.dispose()
+        perf_cache.clear()
