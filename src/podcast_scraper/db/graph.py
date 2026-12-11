@@ -55,7 +55,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Iterable, Optional, Sequence, TypeVar
+from typing import Any, Callable, Collection, Iterable, Optional, Sequence, TypeVar
 
 from sqlalchemy import (
     and_,
@@ -220,6 +220,20 @@ def _carried(canonical_id: Any, viewer: Viewer) -> ColumnElement[bool]:
             _served(c, viewer),
         ),
     )
+
+
+def carried_by(conn: Connection, natural_ids: Collection[str], *, viewer: Viewer) -> set[str]:
+    """Of the entities ``natural_ids``, those an item ``viewer`` sees carries (:func:`_carried`):
+    what a reader that serves an entity by its id (its photo, its logo) may show. One
+    statement."""
+    wanted = sorted(set(natural_ids))
+    if not wanted:
+        return set()
+    e = entities.alias()
+    statement = select(e.c.natural_id).where(
+        e.c.natural_id.in_(wanted), _carried(e.c.canonical_id, viewer)
+    )
+    return {str(n) for n in conn.execute(statement).scalars()}
 
 
 def not_superseded(row: Any) -> ColumnElement[bool]:

@@ -1240,3 +1240,13 @@ def test_a_source_and_its_publisher_in_one_slice_are_joined_by_published_by(
     conn.execute(update(sources).values(publisher_id=None))
     got = graph.slice_items(conn, ["episode:1"], viewer=Viewer.ADMIN)
     assert not any(e[0] == "PUBLISHED_BY" for e in _edges(got))
+
+
+def test_carried_by_keeps_the_entities_an_item_the_viewer_sees_carries(conn: Connection) -> None:
+    """An entity's image or card for the public: only one a public item carries (RFC-138 §3)."""
+    c = Corpus(conn)
+    _review_only_topic(c)
+    asked = ["topic:other", "topic:ai", "topic:none"]
+    assert graph.carried_by(conn, asked, viewer=Viewer.PUBLIC) == {"topic:ai"}
+    assert graph.carried_by(conn, asked, viewer=Viewer.ADMIN) == {"topic:other", "topic:ai"}
+    assert graph.carried_by(conn, [], viewer=Viewer.PUBLIC) == set()
