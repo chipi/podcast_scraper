@@ -63,6 +63,7 @@ from podcast_scraper.server.routes import (
     operator_config,
     ops,
     query_activity,
+    ranking_config as ranking_config_route,
     relational,
     resilience as resilience_routes,
     scheduled_jobs as scheduled_jobs_route,
@@ -950,6 +951,8 @@ def create_app(
         app.include_router(feeds.router, prefix="/api")
         # Operator overrides (#2283) live beside the feed list, on the plane that owns the corpus.
         app.include_router(feed_overrides.router, prefix="/api")
+        # The discovery ranking config Studio edits and Player reads (batch 3), beside them.
+        app.include_router(ranking_config_route.router, prefix="/api")
         # Publish / unpublish a show (RFC-138 §5): the spec entry, its rows and the revision.
         app.include_router(feed_audience.router, prefix="/api")
     if enable_operator_config_api:
