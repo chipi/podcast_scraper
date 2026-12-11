@@ -194,6 +194,34 @@ def _shown(item_id: Any, viewer: Viewer) -> ColumnElement[bool]:
     return exists().where(c.c.item_id == item_id, _served(c, viewer))
 
 
+def _carried(canonical_id: Any, viewer: Viewer) -> ColumnElement[bool]:
+    """An item visible to ``viewer`` carries the entity ``canonical_id`` (or a member of it): it
+    names it (``item_entities``, ``insight_mentions``), has it as host, guest, author or speaker
+    (``person_roles``, ``insight_attribution``), or its show is published by it. RFC-138 §3: an
+    entity only a show in review carries is the admin's alone, its label too."""
+    k = entities.alias()
+    ie, r, im, ia = (
+        item_entities.alias(),
+        person_roles.alias(),
+        insight_mentions.alias(),
+        insight_attribution.alias(),
+    )
+    so, c = sources.alias(), content_items.alias()
+    member = k.c.canonical_id == canonical_id
+    return or_(
+        exists().where(member, ie.c.entity_id == k.c.entity_id, _shown(ie.c.item_id, viewer)),
+        exists().where(member, r.c.person_id == k.c.entity_id, _shown(r.c.item_id, viewer)),
+        exists().where(member, im.c.entity_id == k.c.entity_id, _shown(im.c.item_id, viewer)),
+        exists().where(member, ia.c.person_id == k.c.entity_id, _shown(ia.c.item_id, viewer)),
+        exists().where(
+            member,
+            so.c.publisher_id == k.c.entity_id,
+            c.c.source_id == so.c.source_id,
+            _served(c, viewer),
+        ),
+    )
+
+
 def not_superseded(row: Any) -> ColumnElement[bool]:
     """The row was cut from its item's served document: nothing supersedes it."""
     d = documents.alias()
@@ -1284,9 +1312,12 @@ def slice_group(
         .lateral("x")
     )
     tk = entities.alias("st")
-    members = (
-        select(func.array_agg(tk.c.entity_id)).where(tk.c.entity_id.in_(topics)).scalar_subquery()
-    )
+    member: ColumnElement[bool] = tk.c.entity_id.in_(topics)
+    if not viewer.sees_review:
+        # The build is made over every audience: a member only a show in review carries is not
+        # the public's (RFC-138 §3), its label names that show's subject.
+        member = and_(member, _carried(tk.c.entity_id, viewer))
+    members = select(func.array_agg(tk.c.entity_id)).where(member).scalar_subquery()
     r = _revision()
     rows = conn.execute(
         select(
@@ -1301,7 +1332,16 @@ def slice_group(
     s.revision = rows[0].revision if rows else None
     s.graph_build_id = rows[0].graph_build_id if rows else None
     _set_held(s, rows[0].held if rows else None)
-    if not rows or rows[0].group is None:
+    # A group groups.summary does not show this viewer is answered as one that does not exist,
+    # not as an empty one: anything else says it exists (RFC-138 §3).
+    if (
+        not rows
+        or rows[0].group is None
+        or (
+            not viewer.sees_review
+            and group_id not in _groups_reaching(conn, build, viewer=viewer)[0]
+        )
+    ):
         s.unknown_seeds = [group_id]
         return _finish(conn, s)
     # An item slice (CRFC-004 §5): the topics take at most half the budget while there are
@@ -1510,10 +1550,15 @@ def slice_neighbourhood(
     r = _revision()
     e = entities.alias("e")
     k = entities.alias("k")
+    seed_found: ColumnElement[bool] = e.c.natural_id == node_id
+    if not viewer.sees_review:
+        # A seed no item this viewer sees carries is answered as no seed: a guessed id would
+        # otherwise come back with its label (RFC-138 §3).
+        seed_found = and_(seed_found, _carried(e.c.canonical_id, viewer))
     x = (
         select(e.c.canonical_id, k.c.type)
         .select_from(e.join(k, k.c.entity_id == e.c.canonical_id))
-        .where(e.c.natural_id == node_id)
+        .where(seed_found)
         .lateral("x")
     )
     row = conn.execute(

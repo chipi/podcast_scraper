@@ -1051,6 +1051,63 @@ def test_groups_summary_shows_the_public_only_groups_it_reaches_and_their_parent
     assert ids("super_theme", Viewer.PUBLIC) == [("sth:x", 1)]
 
 
+def _review_only_topic(c: Corpus) -> None:
+    """The groups build, with topic:other on item 2 only and item 2 in review: tc:quiet is
+    review-only, and thc:s gains topic:other as a second member beside its public topic."""
+    made = _groups_build(c)
+    i2, _ = c.items["2"]
+    c.mention(i2, "topic:other")
+    published = cluster_builds.c.state == "published"
+    build = c.conn.execute(select(cluster_builds.c.build_id).where(published)).scalar_one()
+    c.conn.execute(
+        insert(cluster_members).values(
+            build_id=build, cluster_id=made["thc:s"], entity_id=c.e["topic:other"]
+        )
+    )
+    c.conn.execute(
+        content_items.update().where(content_items.c.item_id == i2).values(audience="review")
+    )
+
+
+def test_slice_group_answers_the_public_for_a_review_only_group_as_for_no_group(
+    conn: Connection,
+) -> None:
+    """RFC-138 §3 (Public's review, reproduced): groups.summary hid tc:quiet from the public
+    while slice.group served it, its topics' labels and all."""
+    c = Corpus(conn)
+    _review_only_topic(c)
+    quiet = graph.slice_group(conn, "tc:quiet", viewer=Viewer.PUBLIC)
+    none = graph.slice_group(conn, "tc:none", viewer=Viewer.PUBLIC)
+    assert quiet["unknown_seeds"] == ["tc:quiet"] and none["unknown_seeds"] == ["tc:none"]
+    assert quiet["nodes"] == none["nodes"] == [] and quiet["groups"] == none["groups"]
+    # The admin still reads it.
+    assert "topic:other" in _ids(graph.slice_group(conn, "tc:quiet", viewer=Viewer.ADMIN))
+
+
+def test_slice_group_admits_to_the_public_only_the_members_a_public_item_carries(
+    conn: Connection,
+) -> None:
+    c = Corpus(conn)
+    _review_only_topic(c)
+    public = graph.slice_group(conn, "thc:s", viewer=Viewer.PUBLIC)
+    assert "topic:ai" in _ids(public) and "topic:other" not in _ids(public)
+    assert "topic:other" in _ids(graph.slice_group(conn, "thc:s", viewer=Viewer.ADMIN))
+
+
+def test_slice_neighbourhood_answers_the_public_for_a_review_only_seed_as_for_no_seed(
+    conn: Connection,
+) -> None:
+    """An existence and label oracle otherwise: a guessed id came back with its label."""
+    c = Corpus(conn)
+    _review_only_topic(c)
+    other = graph.slice_neighbourhood(conn, "topic:other", "node.items", viewer=Viewer.PUBLIC)
+    none = graph.slice_neighbourhood(conn, "topic:none", "node.items", viewer=Viewer.PUBLIC)
+    assert other["unknown_seeds"] == ["topic:other"] and none["unknown_seeds"] == ["topic:none"]
+    assert other["nodes"] == none["nodes"] == []
+    admin = graph.slice_neighbourhood(conn, "topic:other", "node.items", viewer=Viewer.ADMIN)
+    assert admin["unknown_seeds"] == [] and "topic:other" in _ids(admin)
+
+
 def test_groups_summary_refuses_an_unknown_kind_and_is_empty_without_a_published_build(
     conn: Connection,
 ) -> None:
