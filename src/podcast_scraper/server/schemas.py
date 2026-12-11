@@ -3062,7 +3062,7 @@ class AppPodcastItem(BaseModel):
         default=None,
         description=(
             "One line for the show page (#2325): a recognised licence's name, else the "
-            "publisher's own notice shortened, else 'No explicit licence found'. Null when the "
+            "publisher's own notice shortened, else 'No licence declared'. Null when the "
             "feed was not checked. The full text is GET /api/app/podcasts/{feed_id}/licence."
         ),
     )
