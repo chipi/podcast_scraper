@@ -235,6 +235,36 @@ def test_run_cli_reads_stored_config_without_explicit_flag(tmp_path: Path) -> No
     assert asyncio.run(run_cli(args)) == 0
 
 
+def test_run_cli_builds_the_projections_once_after_the_identity_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Batch 3 item 43: a build before the run's identity build served the old identity until the
+    next night. The run builds the projections last, after the identity refresh, and only there:
+    the groupings' publish no longer builds them."""
+    from podcast_scraper import cli_hooks
+    from podcast_scraper.db import projections
+
+    calls: list[str] = []
+
+    def refreshed(root: object, *, after: str, log: object = None) -> bool:
+        calls.append(f"identity after {after}")
+        return True
+
+    def built() -> str:
+        calls.append("projections")
+        return "published"
+
+    monkeypatch.setattr(cli_hooks, "ledger_refresh", refreshed)
+    monkeypatch.setattr(projections, "after_batch", built)
+    (tmp_path / "viewer_operator.yaml").write_text(
+        "enrichment:\n  enrichers:\n    topic_cooccurrence_corpus: {}\n",
+        encoding="utf-8",
+    )
+    args = build_arg_parser().parse_args(["--output-dir", str(tmp_path)])
+    assert asyncio.run(run_cli(args)) == 0
+    assert calls == ["identity after enrichment", "projections"]
+
+
 # ---------------------------------------------------------------------------
 # Shape B — implicit-enabled-default semantics
 # ---------------------------------------------------------------------------

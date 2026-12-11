@@ -451,9 +451,10 @@ def publish_after_run(
     run: Optional[RunOutputs] = None,
 ) -> str:
     """Publish ``enricher_id``'s outputs under ``corpus_root`` as its new build (and, after the
-    groupings' enricher, the groupings and then the projections); returns and counts the
-    outcome. ``touched`` is the metadata files (relative to the root) of the episodes the run
-    wrote an envelope for; the ones an earlier publish left out (:func:`left_out`) are checked
+    groupings' enricher, the groupings); returns and counts the outcome. The projections are built
+    once, at the run's end (``enrichment.cli.run_cli``), after the identity build too.
+    ``touched`` is the metadata files (relative to the root) of the episodes the run wrote an
+    envelope for; the ones an earlier publish left out (:func:`left_out`) are checked
     with them.
 
     - ``published`` clears :func:`pending`.
@@ -517,10 +518,6 @@ def publish_after_run(
         outcome = "published" if builds else "nothing_to_publish"
         mark(landed=True)
     OUTCOMES[outcome] += 1
-    if builds and enricher_id == GROUPINGS_ENRICHER:
-        from podcast_scraper.db import projections
-
-        projections.after_batch()
     return outcome
 
 

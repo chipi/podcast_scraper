@@ -118,8 +118,9 @@ def test_publish_after_run_counts_its_outcome_and_raises_only_when_strict(
     assert enrichment_rows.publish_after_run(tmp_path, "x") == "published"
     assert after == []
     assert enrichment_rows.publish_after_run(tmp_path, "topic_theme_clusters") == "published"
-    # The groupings' enricher is followed by the projections, so reach counts its new build.
-    assert after == ["built"]
+    # The groupings' publish builds no projections: the run builds them once, at its end, after
+    # the identity build too (batch 3 item 43; enrichment.cli.run_cli).
+    assert after == []
 
     def refused(root: Path, enricher_id: str, touched: set[str]) -> None:
         raise leases.LeaseRefused("held")

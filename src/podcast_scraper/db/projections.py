@@ -147,10 +147,12 @@ TOP_TOPICS = 3
 
 @dataclass(frozen=True)
 class Build:
-    """A published projections build and what it wrote."""
+    """A published projections build and what it wrote; ``unchanged`` when no build was needed,
+    the published one already built from the same inputs, and nothing was written."""
 
     build_id: int
     stats: dict[str, int]
+    unchanged: bool = False
 
 
 def graph_build_id(conn: Connection) -> Optional[int]:
@@ -619,8 +621,13 @@ def _publish(conn: Connection, build_id: int, now: datetime) -> list[int]:
     return sorted(int(row[0]) for row in gone)
 
 
-def build_in(conn: Connection, *, now: Optional[datetime] = None) -> Build:
-    """Build and publish one projections build in the caller's transaction."""
+def build_in(
+    conn: Connection, *, now: Optional[datetime] = None, unless_unchanged: bool = False
+) -> Build:
+    """Build and publish one projections build in the caller's transaction. With
+    ``unless_unchanged``, when the published build was built from the same inputs (the published
+    identity and cluster builds and the corpus revision, which every write of served content bumps)
+    nothing is built and that build is returned, ``unchanged``."""
     at = now or datetime.now(timezone.utc)
     conn.execute(select(func.set_config("work_mem", WORK_MEM, True)))
     clusters_of = _published(conn, cluster_builds)
@@ -629,6 +636,14 @@ def build_in(conn: Connection, *, now: Optional[datetime] = None) -> Build:
         "cluster_build_id": clusters_of,
         "corpus_revision": conn.execute(select(corpus_revision.c.revision)).scalar(),
     }
+    if unless_unchanged:
+        published = conn.execute(
+            select(projection_builds.c.build_id, projection_builds.c.inputs).where(
+                projection_builds.c.state == "published"
+            )
+        ).first()
+        if published is not None and published.inputs == inputs:
+            return Build(build_id=int(published.build_id), stats={}, unchanged=True)
     build_id = int(
         conn.execute(
             insert(projection_builds)
@@ -653,7 +668,9 @@ def build_in(conn: Connection, *, now: Optional[datetime] = None) -> Build:
     return Build(build_id=build_id, stats=stats)
 
 
-def build(engine: Engine, *, now: Optional[datetime] = None) -> Build:
+def build(
+    engine: Engine, *, now: Optional[datetime] = None, unless_unchanged: bool = False
+) -> Build:
     """Take the leases, build and publish one projections build, release the leases. Raises
     :class:`~podcast_scraper.db.leases.LeaseRefused` when another build or a corpus-exclusive
     job holds them: a refused build is not deferred, the next batch builds again."""
@@ -669,7 +686,7 @@ def build(engine: Engine, *, now: Optional[datetime] = None) -> Build:
     try:
         with engine.begin() as conn:
             leases.heartbeat(conn, holder, taken)
-            return build_in(conn, now=now)
+            return build_in(conn, now=now, unless_unchanged=unless_unchanged)
     finally:
         leases.release(engine, holder)
 
@@ -678,8 +695,9 @@ def after_batch() -> str:
     """The job's call after a batch (``stage_hooks.corpus_indexed``, after every hook): build and
     publish on the pipeline's engine; returns and counts the outcome. ``not_configured`` without a
     pipeline database URL; ``lease_refused`` when another build holds the lease (the next batch
-    builds again); ``failed`` is logged. Never raises unless ``PODCAST_CORPUS_WRITE_STRICT`` is
-    set, as the row writer (``corpus_writer``)."""
+    builds again); ``unchanged`` when the published build has this build's inputs (another caller
+    built them; nothing is written); ``failed`` is logged. Never raises unless
+    ``PODCAST_CORPUS_WRITE_STRICT`` is set, as the row writer (``corpus_writer``)."""
     from podcast_scraper.db import corpus_writer
     from podcast_scraper.db.settings import pipeline_is_configured
 
@@ -689,9 +707,13 @@ def after_batch() -> str:
         from podcast_scraper.db.engines import pipeline_rw_engine
 
         try:
-            built = build(pipeline_rw_engine())
-            logger.info("projections: build %s published %s", built.build_id, built.stats)
-            outcome = "published"
+            built = build(pipeline_rw_engine(), unless_unchanged=True)
+            if built.unchanged:
+                logger.info("projections: inputs unchanged, build %s stays", built.build_id)
+                outcome = "unchanged"
+            else:
+                logger.info("projections: build %s published %s", built.build_id, built.stats)
+                outcome = "published"
         except leases.LeaseRefused:
             outcome = "lease_refused"
         except Exception as exc:  # noqa: BLE001 - a failed build keeps the published one

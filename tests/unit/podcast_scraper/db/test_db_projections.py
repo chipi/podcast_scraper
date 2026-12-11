@@ -205,6 +205,21 @@ def test_after_batch_builds_on_the_pipeline_engine_and_is_refused_while_another_
     assert conn.execute(text("SELECT count(*) FROM corpus.job_leases")).scalar_one() == 0
 
 
+def test_after_batch_builds_again_only_when_an_input_changed(
+    pipeline_db: None, url: str, conn: Connection  # noqa: F811
+) -> None:
+    assert projections.after_batch() == "published"
+    first = projections.graph_build_id(conn)
+    assert projections.after_batch() == "unchanged"
+    assert projections.graph_build_id(conn) == first
+    engine = create_engine(normalize_url(url))
+    with engine.begin() as bump:
+        bump.execute(text("UPDATE corpus.corpus_revision SET revision = revision + 1"))
+    engine.dispose()
+    assert projections.after_batch() == "published"
+    assert projections.graph_build_id(conn) != first
+
+
 def test_after_batch_counts_its_outcome_and_raises_only_when_strict(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -216,10 +231,10 @@ def test_after_batch_counts_its_outcome_and_raises_only_when_strict(
     monkeypatch.setattr(settings, "pipeline_is_configured", lambda: True)
     monkeypatch.setattr("podcast_scraper.db.engines.pipeline_rw_engine", lambda: object())
 
-    def refused(_engine: Any) -> None:
+    def refused(_engine: Any, **_options: Any) -> None:
         raise leases.LeaseRefused("held")
 
-    def broken(_engine: Any) -> None:
+    def broken(_engine: Any, **_options: Any) -> None:
         raise RuntimeError("database down")
 
     monkeypatch.setattr(projections, "build", refused)

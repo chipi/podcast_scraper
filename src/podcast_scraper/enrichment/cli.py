@@ -452,12 +452,24 @@ async def run_cli(args: argparse.Namespace) -> int:
         f"enrichment: run_id={result.run_id} status={result.status} "
         f"duration_ms={result.duration_ms}"
     )
+    code = _refresh_identity(result, args, corpus_root)
+    # One projections build per run, last: after the groupings this run published and the
+    # identity build, which a build before it would serve a day late (batch 3 item 43). The
+    # identity refresh builds them when it publishes; this one builds when only the groupings
+    # changed, and finds its inputs unchanged otherwise.
+    from podcast_scraper.db import projections
+
+    projections.after_batch()
+    return code
+
+
+def _refresh_identity(result: EnrichmentRunResult, args: argparse.Namespace, root: Path) -> int:
     if result.status not in ("ok", "skipped"):
         return 1
     if not getattr(args, "no_identity_ledger", False):
         from podcast_scraper import cli_hooks
 
-        if not cli_hooks.ledger_refresh(corpus_root, after="enrichment", log=logger):
+        if not cli_hooks.ledger_refresh(root, after="enrichment", log=logger):
             print("enrichment: identity ledger refresh FAILED; the previous ledger stays")
             return 4
     return 0
