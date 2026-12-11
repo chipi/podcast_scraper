@@ -11,7 +11,7 @@ import {
   watch,
 } from 'vue'
 import { storeToRefs } from 'pinia'
-import { fetchCorpusEpisodes, fetchCorpusFeeds, type CorpusEpisodeListItem, type CorpusFeedItem } from '../../api/corpusLibraryApi'
+import { fetchCorpusEpisodes, fetchCorpusFeeds, type AudienceFilter, type CorpusEpisodeListItem, type CorpusFeedItem } from '../../api/corpusLibraryApi'
 import { corpusGraphBaselineLoaderKey } from '../../corpusGraphBaseline'
 import LibraryFilterBar from './LibraryFilterBar.vue'
 import HelpTip from '../shared/HelpTip.vue'
@@ -167,6 +167,8 @@ const titleQ = ref('')
 const topicQ = ref('')
 /** Only episodes whose bridge topics include at least one corpus multi-member cluster topic. */
 const topicClusterOnly = ref(false)
+/** RFC-138 §6.1 (d): the operator narrows both lists to the shows in review or the published ones. */
+const audience = ref<AudienceFilter>('all')
 
 /** Visible line in the feed list: title when present, else id (no redundant long id in parens). */
 // Feed-row display helpers (`feedRowVisibleLabel`, `feedRowTitleAttr`,
@@ -213,6 +215,7 @@ function clearAllLibraryFilters(): void {
   titleQ.value = ''
   topicQ.value = ''
   topicClusterOnly.value = false
+  audience.value = 'all'
   corpusLens.setPreset('all')
   applySinceDateReloadEpisodesNow()
 }
@@ -293,7 +296,7 @@ async function loadFeeds(): Promise<boolean> {
   }
   feedsLoading.value = true
   try {
-    const body = await fetchCorpusFeeds(root)
+    const body = await fetchCorpusFeeds(root, { audience: audience.value })
     if (libraryFeedsGate.isStale(seq)) {
       return false
     }
@@ -365,6 +368,7 @@ async function loadEpisodes(append: boolean): Promise<void> {
       since: sinceYmd.value.trim() || undefined,
       until: libraryUntilYmd.value.trim() || undefined,
       hasKg: libraryHasKgFilter.value,
+      audience: audience.value,
       extraParams: libraryExtraParams.value,
       limit: LIBRARY_EPISODES_PAGE_SIZE,
       cursor,
@@ -616,6 +620,20 @@ watch(
   { flush: 'post' },
 )
 
+/** RFC-138 §6.1 (d): the audience narrows the feed list too, so both reload. */
+watch(
+  audience,
+  () => {
+    if (!shell.corpusPath.trim() || !shell.healthStatus) {
+      return
+    }
+    subject.clearSubject()
+    void loadFeeds()
+    void loadEpisodes(false)
+  },
+  { flush: 'post' },
+)
+
 watch(sinceYmd, () => {
   scheduleReloadEpisodesFromCorpusLens()
 })
@@ -718,6 +736,8 @@ onBeforeUnmount(() => {
           @update:feed-filter-id="(v) => (feedFilterId = v)"
           @update:since-ymd="(v) => (sinceYmd = v)"
           @update:topic-cluster-only="(v) => (topicClusterOnly = v)"
+          :audience="audience"
+          @update:audience="(v) => (audience = v)"
           @reset="clearAllLibraryFilters"
         />
         <div class="flex flex-wrap items-center gap-2 px-2 pb-2">

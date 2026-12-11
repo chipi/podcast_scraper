@@ -121,10 +121,10 @@ describe('SearchFilterBar', () => {
   it('when disabled, applies disabled classes and the tooltip title', () => {
     const w = mountBar({ enabled: false, disabledTitle: 'Run a search first' })
     expect(w.get(BAR).attributes('title')).toBe('Run a search first')
-    // All six chip wrappers gain the disabled classes: Since, Top-k, Doc types, Topic,
-    // Speaker, More.
+    // All seven chip wrappers gain the disabled classes: Since, Top-k, Doc types, Topic,
+    // Speaker, Audience (shown with auth off), More.
     const disabled = w.findAll('.pointer-events-none')
-    expect(disabled).toHaveLength(6)
+    expect(disabled).toHaveLength(7)
     expect(
       disabled.every((d) => d.classes().includes('opacity-50')),
     ).toBe(true)
@@ -133,5 +133,15 @@ describe('SearchFilterBar', () => {
   it('omits the title attribute when disabled but no disabledTitle given', () => {
     const w = mountBar({ enabled: false })
     expect(w.get(BAR).attributes('title')).toBeUndefined()
+  })
+})
+
+describe('SearchFilterBar audience (RFC-138 §6.1 (d))', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('narrows the search by audience, with auth off (the tailnet operator serve)', async () => {
+    const w = mountBar({ enabled: true })
+    await w.get('[data-testid="search-chip-audience"] [data-testid="audience-option-public"]').trigger('click')
+    expect(useSearchStore().filters.audience).toBe('public')
   })
 })

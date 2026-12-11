@@ -1,3 +1,4 @@
+import type { AudienceFilter } from './corpusLibraryApi'
 import { fetchWithTimeout } from './httpClient'
 
 /** Query-time join from ``search/topic_clusters.json`` (``kg_topic`` hits only). */
@@ -89,6 +90,8 @@ export interface SearchRequestOptions {
   embeddingModel?: string
   /** Default true: collapse duplicate kg_entity/kg_topic surfaces server-side. */
   dedupeKgSurfaces?: boolean
+  /** RFC-138 §6.1: narrow an admin's search to the shows in review or the published ones. */
+  audience?: AudienceFilter
   /** Content types to search (``content_types``); omitted, podcasts only. */
   contentTypes?: string[]
   /** More query parameters, sent as given (extension points: `searchRequestParams`). */
@@ -108,6 +111,7 @@ export async function searchCorpus(
   if (options.speaker?.trim()) params.set('speaker', options.speaker.trim())
   if (options.topic?.trim()) params.set('topic', options.topic.trim())
   if (options.episodeId?.trim()) params.set('episode_id', options.episodeId.trim())
+  if (options.audience && options.audience !== 'all') params.set('audience', options.audience)
   if (options.embeddingModel?.trim()) {
     params.set('embedding_model', options.embeddingModel.trim())
   }

@@ -207,4 +207,19 @@ describe('searchApi', () => {
       await expect(searchCorpus('q', { path: '/c' })).rejects.toThrow(/Unexpected token/)
     })
   })
+
+
+  describe('audience (RFC-138 §6.1 (d))', () => {
+    it('sends a narrowing audience', async () => {
+      mockFetchJson(true, emptyResponse)
+      await searchCorpus('q', { path: '/c', audience: 'review' })
+      expect(calledParams().get('audience')).toBe('review')
+    })
+
+    it('never sends "all", the server default', async () => {
+      mockFetchJson(true, emptyResponse)
+      await searchCorpus('q', { path: '/c', audience: 'all' })
+      expect(calledParams().get('audience')).toBeNull()
+    })
+  })
 })

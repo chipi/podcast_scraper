@@ -479,4 +479,20 @@ describe('corpusLibraryApi', () => {
       await expect(fetchNodeEpisodes('/c', 'topic:x')).rejects.toThrow('node failed')
     })
   })
+
+  describe('audience (RFC-138 §6.1 (d))', () => {
+    it('sends a narrowing audience on the feed list, never "all"', async () => {
+      mockFetchJson(true, { path: '/r', feeds: [] })
+      await fetchCorpusFeeds('/c', { audience: 'review' })
+      expectFetchCalledWithUrl('/api/corpus/feeds?path=%2Fc&audience=review')
+      await fetchCorpusFeeds('/c', { audience: 'all' })
+      expectFetchCalledWithUrl('/api/corpus/feeds?path=%2Fc')
+    })
+
+    it('sends a narrowing audience on the episode list', async () => {
+      mockFetchJson(true, { path: '/r', feed_id: null, items: [], next_cursor: null })
+      await fetchCorpusEpisodes('/c', { audience: 'public' })
+      expectFetchCalledWithUrl('/api/corpus/episodes?path=%2Fc&audience=public')
+    })
+  })
 })

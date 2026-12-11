@@ -15,6 +15,7 @@ import SearchTypeChip from './chips/SearchTypeChip.vue'
 import SearchMoreChip from './chips/SearchMoreChip.vue'
 import SearchTopicChip from './chips/SearchTopicChip.vue'
 import SearchSpeakerChip from './chips/SearchSpeakerChip.vue'
+import AudienceChip from '../shared/AudienceChip.vue'
 import SearchEpisodeChip from './chips/SearchEpisodeChip.vue'
 import { searchFilterChips } from '../../extensions'
 
@@ -70,6 +71,13 @@ const sinceModel = computed({
     </div>
     <div :class="enabled ? '' : 'pointer-events-none opacity-50'">
       <SearchSpeakerChip />
+    </div>
+    <div :class="enabled ? '' : 'pointer-events-none opacity-50'">
+      <AudienceChip
+        :model-value="search.filters.audience"
+        testid="search-chip-audience"
+        @update:model-value="(v) => (search.filters.audience = v)"
+      />
     </div>
     <div
       v-for="chip in searchFilterChips.list()"

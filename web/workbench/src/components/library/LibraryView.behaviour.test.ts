@@ -304,3 +304,18 @@ describe('LibraryView — search context and handoff', () => {
     })
   })
 })
+
+describe('LibraryView — audience (RFC-138 §6.1 (d))', () => {
+  it('In review narrows the feed list and the episode list, and reset widens them again', async () => {
+    serve([ep(1), ep(2)])
+    const w = await mountLibrary()
+    await w.get('[data-testid="library-chip-audience"] [data-testid="audience-option-review"]').trigger('click')
+    await flushPromises()
+    expect(vi.mocked(fetchCorpusFeeds).mock.calls.at(-1)![1]).toEqual({ audience: 'review' })
+    expect(lastEpisodesCall()[1]).toMatchObject({ audience: 'review' })
+    await w.get('[data-testid="library-chip-reset"]').trigger('click')
+    await flushPromises()
+    expect(vi.mocked(fetchCorpusFeeds).mock.calls.at(-1)![1]).toEqual({ audience: 'all' })
+    expect(lastEpisodesCall()[1]).toMatchObject({ audience: 'all' })
+  })
+})

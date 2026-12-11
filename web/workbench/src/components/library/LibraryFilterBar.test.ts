@@ -59,6 +59,7 @@ type BarProps = {
   corpusPath?: string | null
   feedsLoading?: boolean
   feedsError?: string | null
+  audience?: string
 }
 
 const baseProps: BarProps = {
@@ -172,5 +173,20 @@ describe('LibraryFilterBar', () => {
     const w = mountBar({ topicClusterOnly: false })
     await w.get('[data-testid="stub-clustered"]').trigger('click')
     expect(w.emitted('update:topicClusterOnly')).toEqual([[true]])
+  })
+})
+
+describe('LibraryFilterBar audience (RFC-138 §6.1 (d))', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('narrows both lists by audience, with auth off (the tailnet operator serve)', async () => {
+    const w = mountBar({ audience: 'all' })
+    await w.get('[data-testid="library-chip-audience"] [data-testid="audience-option-review"]').trigger('click')
+    expect(w.emitted('update:audience')).toEqual([['review']])
+  })
+
+  it('counts a narrowed audience as an active filter, so reset offers itself', () => {
+    expect(mountBar({ audience: 'review' }).find(RESET).exists()).toBe(true)
+    expect(mountBar({ audience: 'all' }).find(RESET).exists()).toBe(false)
   })
 })

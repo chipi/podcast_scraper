@@ -12,8 +12,14 @@ function raiseCorpusHttpError(res: Response, bodyText: string): never {
   throw new Error(bodyText || `HTTP ${res.status}`)
 }
 
+/** RFC-138 §6.1: an item's audience, and the filter that narrows an admin's list by it. */
+export type Audience = 'public' | 'review'
+export type AudienceFilter = 'all' | Audience
+
 export type CorpusFeedItem = {
   feed_id: string
+  /** RFC-138 §6.1: `review` while the show is in review; sent to an admin only. */
+  audience?: Audience | null
   /** KG's id for the show: ``podcast:`` + the slug of ``feed_id`` (GI 4.0 R3b); omitted by older servers. */
   source_id?: string | null
   display_title: string | null
@@ -47,6 +53,8 @@ export type CorpusFeedsResponse = {
 export type CorpusEpisodeListItem = {
   metadata_relative_path: string
   feed_id: string
+  /** RFC-138 §6.1: `review` while the show is in review; sent to an admin only. */
+  audience?: Audience | null
   /** KG's id for the row's show (GI 4.0 R3b); omitted by older servers. */
   source_id?: string | null
   /** Feed title from episode metadata when present (omitted on older APIs). */
@@ -147,8 +155,12 @@ export type CorpusEpisodeDetailResponse = {
   bridge_partition?: BridgePartitionSummary | null
 }
 
-export async function fetchCorpusFeeds(corpusPath: string): Promise<CorpusFeedsResponse> {
+export async function fetchCorpusFeeds(
+  corpusPath: string,
+  options: { audience?: AudienceFilter } = {},
+): Promise<CorpusFeedsResponse> {
   const q = new URLSearchParams({ path: corpusPath.trim() })
+  if (options.audience && options.audience !== 'all') q.set('audience', options.audience)
   const qs = q.toString()
   return dedupeInFlight(`GET|/api/corpus/feeds?${qs}`, async () => {
     const res = await fetchWithTimeout(`/api/corpus/feeds?${qs}`)
@@ -278,6 +290,8 @@ export async function fetchFeedSignals(
 export type FetchEpisodesOptions = {
   /** When set (including empty string for ungrouped episodes), filters by ``feed_id``. */
   feedId?: string
+  /** RFC-138 §6.1: narrow an admin's list to the shows in review or the published ones. */
+  audience?: AudienceFilter
   q?: string
   /** Case-insensitive match on summary title or any summary bullet. */
   topicQ?: string
@@ -306,6 +320,7 @@ export async function fetchCorpusEpisodes(
   if (options.feedId !== undefined) {
     q.set('feed_id', options.feedId)
   }
+  if (options.audience && options.audience !== 'all') q.set('audience', options.audience)
   if (options.q?.trim()) q.set('q', options.q.trim())
   if (options.topicQ?.trim()) q.set('topic_q', options.topicQ.trim())
   if (options.topicClusterOnly) q.set('topic_cluster_only', 'true')
