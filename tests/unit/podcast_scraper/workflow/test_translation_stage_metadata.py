@@ -42,18 +42,22 @@ UNTRANSLATABLE = "Un texto que el traductor no conoce."
 
 class _Provider:
     """English from ``ENGLISH`` per sentence (``[en] <text>`` for one it has no entry for);
-    ``UNTRANSLATABLE`` fails its unit."""
+    a sentence in ``failing`` (``UNTRANSLATABLE`` to start with) fails its unit."""
 
     MODEL_INPUT_TOKEN_LIMIT = 2048
 
     def __init__(self) -> None:
         self.sent: List[str] = []
+        self.failing = {UNTRANSLATABLE}
+        #: The protected terms each unit carried to the translator.
+        self.protected: List[str] = []
 
     def translate_unit(self, unit: Any, **_kw: Any) -> Dict[str, Any]:
         out = []
+        self.protected.extend(getattr(unit, "protected_terms", None) or [])
         for s in unit.sentences:
             self.sent.append(s.text)
-            if s.text == UNTRANSLATABLE:
+            if s.text in self.failing:
                 return {"alignment": "failed", "sentences": [], "metadata": {}}
             out.append({"sent_id": s.sent_id, "en_text": ENGLISH.get(s.text, f"[en] {s.text}")})
         return {"alignment": "sentence", "sentences": out, "metadata": {}}
@@ -177,6 +181,30 @@ class TestTheShowTexts:
         # description's opening sentences are its context, so they share its unit's fate.)
         assert (doc["category_en"], doc["category_how"]) == ("Society & Culture", "apple")
 
+    def test_a_text_that_failed_is_sent_again_on_the_next_run(
+        self, tmp_path: Path, provider: _Provider
+    ) -> None:
+        """Review M1: a failed text is unfinished, not an answer. Its source has not changed, but
+        the next run sends it again; the texts that did translate are reused."""
+        _show(_cfg(), tmp_path, description=UNTRANSLATABLE)
+        provider.failing.clear()
+        provider.sent.clear()
+        _show(_cfg(), tmp_path, description=UNTRANSLATABLE)
+        assert UNTRANSLATABLE in provider.sent
+        assert "Sociedad y cultura" not in provider.sent
+        doc = load_show_translation(tmp_path)
+        assert doc is not None
+        assert doc["description_en"] == f"[en] {UNTRANSLATABLE}"
+
+    def test_a_dry_run_sends_nothing_and_writes_nothing(
+        self, tmp_path: Path, provider: _Provider
+    ) -> None:
+        """Review M2: a dry run previews; it neither calls the translator nor writes the file."""
+        dry = _cfg().model_copy(update={"dry_run": True})
+        assert _show(dry, tmp_path) is None
+        assert provider.sent == []
+        assert load_show_translation(tmp_path) is None
+
     def test_an_english_show_or_no_translator_writes_nothing(
         self, tmp_path: Path, provider: _Provider
     ) -> None:
@@ -240,6 +268,17 @@ class TestTheEpisodeTexts:
         assert "Visita https://sendero.example/es para más." not in provider.sent
         assert outcome.metadata_texts == {"title": "reused", "description": "reused"}
 
+    def test_a_description_that_failed_is_sent_again_on_the_next_run(
+        self, tmp_path: Path, provider: _Provider
+    ) -> None:
+        """The episode's half of review M1: only English is reused, never a failure."""
+        self._episode(tmp_path, episode_description=UNTRANSLATABLE)
+        provider.failing.clear()
+        provider.sent.clear()
+        outcome = self._episode(tmp_path, episode_description=UNTRANSLATABLE)
+        assert UNTRANSLATABLE in provider.sent
+        assert outcome.metadata_texts == {"title": "reused", "description": "translated"}
+
     def test_a_description_that_loses_a_link_is_not_kept(
         self, tmp_path: Path, provider: _Provider, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -264,3 +303,71 @@ class TestTheEpisodeTexts:
         )
         assert reason is not None
         assert "the transcript was not translated (not_a_diarized_screenplay)" in reason
+
+
+class TestATranslatedTranscript:
+    """The full path: the transcript is a screenplay, so its units are translated too. Review M3:
+    these replace test_title_decision.py's reads of the stage's source text."""
+
+    BODY = "Bienvenidos a Sesiones de Sendero. Hablamos con guardabosques."
+
+    @pytest.fixture
+    def screenplay(self, provider: _Provider, monkeypatch: pytest.MonkeyPatch) -> _Provider:
+        monkeypatch.setattr(
+            stage_hooks, "screenplay", lambda segs: (self.BODY, [dict(s) for s in segs])
+        )
+        return provider
+
+    def _episode(self, root: Path, cfg: config.Config, **kw: Any) -> Any:
+        (root / "transcripts").mkdir(parents=True, exist_ok=True)
+        (root / REL).write_text(self.BODY, "utf-8")
+        (root / "transcripts" / "01 - ep.segments.json").write_text(
+            json.dumps([{"start": 0.0, "end": 1.0, "text": self.BODY}]), "utf-8"
+        )
+        texts = {
+            "episode_title": "Construyendo senderos que duran",
+            "episode_description": "Visita https://sendero.example/es para más.",
+            "feed_title": "Sesiones de Sendero",
+        }
+        texts.update(kw)
+        return run_translation_stage(
+            cfg, transcript_relpath=REL, effective_output_dir=str(root), **texts
+        )
+
+    def test_the_title_is_the_ledgers_and_never_one_of_its_units(
+        self, tmp_path: Path, screenplay: _Provider
+    ) -> None:
+        """A title in ``doc.units`` would count toward the completeness gate (a failed title
+        would withhold a complete transcript's English) and could be a claim's provenance."""
+        self._episode(tmp_path, _cfg())
+        doc = load_translation_json(REL, str(tmp_path))
+        assert doc is not None
+        assert doc.title_en == "Building Trails That Last"
+        assert doc.units and all(u.turn_id != "title" for u in doc.units)
+        assert doc.complete
+
+    def test_a_failed_title_leaves_the_transcript_complete(
+        self, tmp_path: Path, screenplay: _Provider
+    ) -> None:
+        """``complete`` (every unit translated) is the one condition the English is swapped in
+        on; a failed title must not touch it."""
+        screenplay.failing.add("Construyendo senderos que duran")
+        self._episode(tmp_path, _cfg())
+        doc = load_translation_json(REL, str(tmp_path))
+        assert doc is not None
+        assert doc.title_en is None
+        assert doc.complete and not doc.failed_units
+
+    def test_the_show_name_is_protected_in_the_transcript_and_never_translated_by_it(
+        self, tmp_path: Path, screenplay: _Provider
+    ) -> None:
+        """The feed title reaches the episode stage only to be kept verbatim in the transcript
+        (``translation_protect_names``); its English is ``run_show_translation``'s, once per
+        feed (D-42 as amended 2026-12-10)."""
+        cfg = _cfg().model_copy(update={"translation_protect_names": True})
+        self._episode(tmp_path, cfg)
+        doc = load_translation_json(REL, str(tmp_path))
+        assert doc is not None
+        assert "Sesiones de Sendero" in screenplay.protected
+        assert "Sesiones de Sendero" not in screenplay.sent
+        assert doc.title_en == "Building Trails That Last"

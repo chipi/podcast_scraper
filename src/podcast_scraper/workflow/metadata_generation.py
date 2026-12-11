@@ -4710,13 +4710,14 @@ def generate_episode_metadata(  # noqa: C901
             feed_id=feed_id,
             run_id=_resolved_run_id(cfg),
             # S2.4's title decision: the EPISODE title goes through the translator so the roster
-            # reads it in English (§5.4 C-6). The SHOW name deliberately does not — ADR-157
-            # measured the model renaming `Sesiones de Sendero` to `Trail Sessions`, and a show's
-            # name is its identity on every surface, in search, and in every listener's saved
-            # library.
+            # reads it in English (§5.4 C-6). The SHOW name is translated once per feed
+            # (`run_show_translation`, D-42 as amended 2026-12-10); here it only reaches the stage
+            # to be protected in the transcript.
             episode_title=getattr(episode, "title", None),
-            # The names the episode states about itself (`translation_protect_names`).
-            episode_description=getattr(episode, "description", None),
+            # The description this metadata stores, not the episode model's: the import serves
+            # its English only when the stage hashed that same string (#2776), and the model's
+            # keeps paragraphs this one does not.
+            episode_description=episode_description,
             feed_title=getattr(feed, "title", None),
         )
 

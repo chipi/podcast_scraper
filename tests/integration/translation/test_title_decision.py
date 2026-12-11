@@ -105,76 +105,15 @@ class TestTheTitleIsRecordedInTheLedger:
         """A ledger written before this field existed, and an English episode."""
         assert TranslationDocument.from_dict({"version": "1"}).title_en is None
 
-    def test_the_title_unit_is_NOT_in_the_units_list(self) -> None:
-        """It must not enter `doc.units`: the completeness gate counts units, so a failed title
-        would make an otherwise-complete episode read as `failed` and withhold its English set.
-        And `resolve_units_for_span` would be able to see a unit with char offsets 0-0, so a
-        claim could be provenanced to the title.
-        """
-        from pathlib import Path as _P
 
-        src = (
-            _P(__file__).resolve().parents[3] / "src/podcast_scraper/workflow/translation_stage.py"
-        ).read_text(encoding="utf-8")
-        # The title result is assigned to `doc.title_en` (`_translate_metadata`, #2776), never
-        # appended to `doc.units`.
-        assert "doc.title_en = english_title(" in src
-        assert (
-            'doc.units.append(\n                UnitRecord(\n                    unit_id="title"'
-            not in src
-        )
-
-
-# `TestTheNamingStageReadsIt` lived here and is gone (2026-10-02). It asserted that the naming
-# STAGE reads `title_en` from the ledger — and that stage was a reordering of the generic pipeline
-# made for this feature, reverted on the operator's instruction. D-42 itself is untouched: the
-# EPISODE title is still translated and still recorded as `title_en`, which the classes above and
-# below this comment are what prove. Whether any consumer reads it is now an open question, not an
-# assertion.
-
-
-class TestTheShowNameIsNotTranslated:
-    def test_the_FEED_title_reaches_the_stage_only_to_be_PROTECTED(self) -> None:
-        """The decision, asserted where it could regress.
-
-        Since #2324 the stage takes `feed_title`, and for the opposite reason to a translation:
-        with `translation_protect_names` on, the show's own title becomes a protected term the
-        translator must keep verbatim. So the guard is no longer "no channel exists" (which went
-        red on main the day it merged) but "the channel's only use is protection": every line of
-        the stage that mentions `feed_title` is a parameter, a pass-through, or
-        `candidate_terms(show_title=feed_title, ...)`."""
-        import inspect
-        import re
-
-        from podcast_scraper.workflow import translation_stage as ts
-
-        assert "episode_title" in inspect.signature(ts.run_translation_stage).parameters
-        assert not {"show_title", "show_name"} & set(
-            inspect.signature(ts.run_translation_stage).parameters
-        )
-        uses = [
-            line.strip()
-            for line in inspect.getsource(ts).splitlines()
-            if re.search(r"\bfeed_title\b", line)
-        ]
-        allowed = (
-            re.compile(r"^feed_title: Optional\[str\] = None,$"),
-            re.compile(r"^feed_title=feed_title,$"),
-            re.compile(r"^candidate_terms\(show_title=feed_title, language=language\),$"),
-        )
-        stray = [u for u in uses if not any(p.match(u) for p in allowed)]
-        assert uses and not stray, f"feed_title used for something other than protection: {stray}"
-
-    def test_the_show_name_is_translated_once_per_feed_not_by_the_episode(self) -> None:
-        """D-42 amended (the operator, 2026-12-10): the show NAME field is translated, once per
-        feed (`run_show_translation`), so concurrent episodes cannot give a show two names; the
-        transcript keeps the name as spoken (the test above)."""
-        import inspect
-
-        from podcast_scraper.workflow import translation_stage as ts
-
-        assert "title" in inspect.signature(ts.run_show_translation).parameters
-        assert "D-42" in (ts.run_show_translation.__doc__ or "")
+# The title is never one of the ledger's units, a failed title leaves the transcript complete,
+# and the show name only reaches the episode stage to be protected (its English is
+# `run_show_translation`'s, D-42 as amended 2026-12-10): behaviour tests in
+# tests/unit/podcast_scraper/workflow/test_translation_stage_metadata.py
+# (`TestATranslatedTranscript`). They replaced reads of the stage's source text here (#2776
+# review M3).
+# `TestTheNamingStageReadsIt` lived here and is gone (2026-10-02): the naming stage it tested was
+# reverted on the operator's instruction.
 
 
 class TestTheTitleTravelsWithContext:

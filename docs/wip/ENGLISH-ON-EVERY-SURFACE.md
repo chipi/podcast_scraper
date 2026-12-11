@@ -89,8 +89,14 @@ original). The originals come from the metadata `feed` block, not the file.
 `skip_reason`. It is written for every non-English episode with a transcript path and a
 translator, also when the transcript is not translated (not a diarized screenplay, no source
 body, nothing to translate): no units then, `status` "skipped", `skip_reason` the stage's reason.
-An unchanged title or description is not sent again. The English title ends as the source does;
-a description that loses a link, address or handle is written as null.
+Such a ledger records no swap: the importer reads `<stem>.txt` as `en` only when the ledger has
+units and is not "skipped" (`ledger_records_swap`). The stage hashes and translates the strings
+the metadata file stores (the description as `extract_episode_metadata` gives it, one line), never
+the episode model's paragraphed one. A title or description whose source is unchanged and whose
+English exists is not sent again; one that failed or lost a link (English null, hash set) is sent
+again on the next run, for the show's texts as for an episode's. The English title ends as the
+source does; a description that loses a link, address or handle is written as null. A dry run
+translates and writes no show texts.
 
 **Descriptions need Common.** A description (the episode's and the show's) is split into sentences
 by the transcript's splitter, Common's `speaker_turns` stage hook. Public alone has no splitter,

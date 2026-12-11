@@ -771,7 +771,10 @@ def run_show_translation(
 ) -> Optional[Dict[str, Any]]:
     """The show's English name, description and category into ``feeds/<feed>/show.translation.json``
     (``translation.show_texts``), once per feed per run, before the episodes. Returns the document,
-    or None for an English show, no translator, or a failure. Never raises into the run.
+    or None for an English show, no translator, a dry run, or a failure. Never raises into the run.
+
+    A text is reused only when its source is unchanged and its English exists: a text that failed
+    last time (English null, hash set) is sent again, as an episode's is.
 
     The show NAME is translated since the operator amended D-42 (2026-12-10): the app is English,
     and identity is the feed id, not the name (ENGLISH-ON-EVERY-SURFACE.md §5). The transcript
@@ -792,26 +795,38 @@ def run_show_translation(
     )
     from ..utils.atomic_io import write_json_atomic
 
-    _raw, language, _source = resolve_config_language(cfg, feed_language=feed_language)
-    if not language or language == "en" or not is_translation_configured(cfg):
+    if getattr(cfg, "dry_run", False):
         return None
-    sources = {"title": title, "description": description, "category": category}
-    shas = {f: source_sha256(sources[f]) for f in SHOW_FIELDS}
-    previous = load_show_translation(feed_dir) or {}
-    if previous.get("source_language") != language:
-        previous = {}
-    if previous and all(previous.get(f"{f}_source_sha256") == shas[f] for f in SHOW_FIELDS):
-        return previous
-
     with excluded_from_deadline():
         try:
+            _raw, language, _source = resolve_config_language(cfg, feed_language=feed_language)
+            if not language or language == "en" or not is_translation_configured(cfg):
+                return None
+            sources = {"title": title, "description": description, "category": category}
+            shas = {f: source_sha256(sources[f]) for f in SHOW_FIELDS}
+            previous = load_show_translation(feed_dir) or {}
+            if previous.get("source_language") != language:
+                previous = {}
+
+            def reusable(field: str) -> bool:
+                return (
+                    shas[field] is not None
+                    and previous.get(f"{field}_source_sha256") == shas[field]
+                    and bool(previous.get(f"{field}_en"))
+                )
+
+            if previous and all(
+                reusable(f) or (shas[f] is None and previous.get(f"{f}_source_sha256") is None)
+                for f in SHOW_FIELDS
+            ):
+                return previous
             provider: Any = None
             fresh = False
             texts: Dict[str, str] = {}
             doc: Dict[str, Any] = {"version": SHOW_TRANSLATION_VERSION, "source_language": language}
             for f in SHOW_FIELDS:
                 doc[f"{f}_source_sha256"] = shas[f]
-                if shas[f] is not None and previous.get(f"{f}_source_sha256") == shas[f]:
+                if reusable(f):
                     doc[f"{f}_en"] = previous.get(f"{f}_en")
                     if f == "category":
                         doc["category_how"] = previous.get("category_how")
