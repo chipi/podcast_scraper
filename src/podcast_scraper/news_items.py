@@ -135,6 +135,14 @@ def _str(value: Any) -> Optional[str]:
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
+def _prose(value: Any) -> Optional[str]:
+    """The stored summary, unless it is a model reply stored whole: one the old sanitiser cut
+    holds raw JSON (0068 condition 3, the operator's choice of 2026-12-11 to hide it). The row
+    keeps it; the reader sees the title and link only."""
+    text = _str(value)
+    return None if text is not None and text.startswith("{") else text
+
+
 def _publisher(doc: Mapping[str, Any], registry: Registry) -> Optional[Dict[str, str]]:
     """The item's own ``publisher_id``, else the publisher whose domain the URL's host matches,
     else its source's publisher (item 17: an aggregator's link to a registered site names that
@@ -211,7 +219,7 @@ def served_item(
         # its title at ingest); storyline attach asks more of it.
         "roundup": own.get("roundup") is True,
         "serveable": shows,
-        "summary": _str(doc.get(F_SUMMARY)) if shows == SERVEABLE_SUMMARY else None,
+        "summary": _prose(doc.get(F_SUMMARY)) if shows == SERVEABLE_SUMMARY else None,
         "metadata_relative_path": metadata_relative_path,
     }
 

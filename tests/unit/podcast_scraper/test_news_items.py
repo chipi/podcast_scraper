@@ -9,7 +9,12 @@ from typing import Any, Dict
 import pytest
 import yaml
 
-from podcast_scraper.news_items import iter_news_metadata, served_item, served_items
+from podcast_scraper.news_items import (
+    iter_news_metadata,
+    served_item,
+    served_items,
+    served_items_from_rows,
+)
 from podcast_scraper.publishers import load_registry, Registry
 
 pytestmark = pytest.mark.unit
@@ -71,6 +76,29 @@ def test_a_summary_item_shows_its_summary_and_its_source_publisher(tmp_path: Pat
     assert item["summary"] == "What the story says."
     assert item["byline"] == ["Ana Example", "Bo Example"]
     assert item["editorial_type"] == "analysis"
+
+
+def test_a_summary_stored_as_raw_json_is_served_as_title_and_link_only(tmp_path: Path) -> None:
+    """A reply the old sanitiser cut and stored whole (0068 condition 3): the row keeps it, the
+    reader is not shown it; ``serveable`` stays the rights fact."""
+    item = served_item(_doc(summary='\n {\n"title": "x", "bullets'), _registry(tmp_path))
+    assert item is not None
+    assert (item["serveable"], item["summary"]) == ("summary", None)
+
+
+def test_a_raw_json_summary_read_from_rows_is_not_served(tmp_path: Path) -> None:
+    row = {
+        "natural_id": "item:news_article:raw",
+        "title": "A story",
+        "source_natural_id": "source:example",
+        "type_attrs": {
+            "url": "https://dailyexample.test/story",
+            "serveable": "summary",
+            "summary": '{"title": "x"',
+        },
+    }
+    [item] = served_items_from_rows([row], _registry(tmp_path))
+    assert (item["serveable"], item["summary"]) == ("summary", None)
 
 
 @pytest.mark.parametrize("value", ["metadata", None, "bogus"])

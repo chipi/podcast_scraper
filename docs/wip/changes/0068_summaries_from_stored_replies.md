@@ -512,7 +512,9 @@ Review budget: minutes 5, tokens 40000.
   2. Section 11's search check passes after the first nightly following the apply; until then
      the record says "applied, search pending".
   3. `item:news_article:00d1f2e9bc809acf5907` stays raw JSON; whether and how to fix it is the
-     operator's call, outside 0068.
+     operator's call, outside 0068. Decided 2026-12-11: the row stays raw JSON, and readers see the
+     item as title and link only, by a read-time rule in `news_items.served_item` (a stored
+     summary starting with `{` is not served). See condition 3 below.
 
 **The read** (2026-12-11, a fresh agent: reviewer, Sonnet; not the builder, not a step-5 reader,
 not resumed; launched with 5 minutes and 40,000 tokens; inputs as file paths: the record at
@@ -569,6 +571,18 @@ Verdict: GO WITH CONDITIONS
 - **Condition 2:** section 11's search check, 36 of 36, after the first nightly following the
   apply; "applied, search pending" until then.
 - **Condition 3:** `item:news_article:00d1f2e9bc809acf5907` stays raw JSON, the operator's call.
+  The operator's choice (2026-12-11, through database): a one-row write from its stored reply if
+  simple, else hide it. Not simple:
+  - its reply is not kept (the snapshot omits it, "row equals neither path", and the census pull
+    was deleted);
+  - a write needs its own record;
+  - a reply today's parser fails gives `_failed_block`, which is longer raw JSON.
+
+  So it is hidden at read time: `news_items._prose` serves no summary when the stored one starts
+  with `{`. The row is unchanged, `serveable` stays `summary`, and the "news rows still showing
+  raw JSON" count in section 7 (a row count) is still 1. On m0068_measure 11 served news rows
+  match the rule today. 10 of them are among 0068's 54, so after 0068 the rule hides this one
+  item.
 
 **Outcome (2026-12-11, re-measured after the rebase onto `batch-3/public` 79d00ee22):**
 79d00ee22 (`db/projections.py`, batch 3 item 41) is in 0068's import closure, so the code digest
@@ -654,7 +668,8 @@ python -m podcast_scraper.cli upgrade run --database --reply-snapshot <dir> \
 It applies only if prod's plan still differs exactly as accepted.
 
 **5. Condition 3:** `item:news_article:00d1f2e9bc809acf5907` stays raw JSON (the operator's call);
-0068 does not touch it.
+0068 does not touch it. Readers see it as title and link only, by the read-time rule in
+`news_items.served_item`, shipped with the release, not with this apply.
 
 **Then write these lines here** (the landing check reads them, `quality/change_gate.py` 406-426):
 
