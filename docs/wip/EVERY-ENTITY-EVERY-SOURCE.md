@@ -6,6 +6,15 @@
 - **Folds in**: #157 (identity matching across news, batch 3 item 1's identity part); designed
   together with Player's RFC-138 (shows in review), batch 3
 
+> **Superseded as the design by [RFC-139](../rfc/RFC-139-every-entity-every-source.md) (2026-12-11).**
+> This plan treats news as a set of "news-only" entities added beside podcast ones, and W3 was
+> built that way (Common 3adf168c). The operator's model is the opposite: people, organisations,
+> topics, themes and storylines are source-agnostic, and podcasts and news are sources into them
+> ([ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md) to
+> [ADR-188](../adr/ADR-188-settings-filter-what-is-shown.md)). Read this note's workstreams, gaps
+> and counts as history; RFC-139 §7 says which of §6's decisions are kept, superseded or open, and
+> W3 is rebuilt on RFC-139 §4.
+
 ## 1. The rule
 
 The operator, 2026-12-10: news articles and podcast episodes are two sources of the same entities.

@@ -231,6 +231,12 @@ body text.
 
 ### The node rail: "In the news"
 
+> **2026-12-11:** read with [RFC-139](../rfc/RFC-139-every-entity-every-source.md): a topic, person
+> or organisation is one entity whatever sources name it, and a source setting or chip is a
+> read-time filter ([ADR-188](../adr/ADR-188-settings-filter-what-is-shown.md)). This rail's
+> layout is kept; the type chip's default on entity rails follows the listener's Show news setting
+> (the operator, 2026-12-11; RFC-139 §7 row 10a).
+
 On a topic, person or organisation rail (`NodeDetail`), below the podcast items section, a section
 **In the news** lists the news items whose KG names the node (`POST /api/corpus/node-episodes`
 with `content_types` including `news_article`, field `news_items`), newest first, five shown with
@@ -352,7 +358,7 @@ No graph change in News 1.0. Article and publisher nodes are later (see Scope).
 | `news` token values | `#9fb7d0` / `#3d5a7a` | Open | Pick against the shipped palette in both themes |
 | Token names `news`, `news-foreground` | | Frozen once built | Used by tests and later types' labels |
 | Summary clamp on the row | 3 lines | Open | Same clamp as the podcast item summary row |
-| Type chip default | Podcasts | Frozen | RFC-134: podcast surfaces see news only when asked |
+| Type chip default | Podcasts | Frozen | RFC-134: podcast surfaces see news only when asked. 2026-12-11: on entity rails, the listener's Show news setting (RFC-139 §7 row 10a) |
 
 ## Acceptance criteria (for issues / review)
 

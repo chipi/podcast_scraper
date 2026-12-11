@@ -16,9 +16,18 @@
   - [ADR-176](../adr/ADR-176-extension-seams-for-the-split.md) (the seams built for release 1)
   - ADR-177 to ADR-181, proposed below
 - **Related RFCs**:
+  - [RFC-139](RFC-139-every-entity-every-source.md) (every entity, every source): replaces this
+    RFC's per-source decisions on entities, identity, themes and storylines (2026-12-11)
 - **Related Documents**:
   - `docs/architecture/gi/gi.schema.json`, `docs/architecture/kg/kg.schema.json`
   - `docs/architecture/gi/ontology.md`, `docs/architecture/kg/ontology.md`
+
+> **Read with RFC-139 (2026-12-11).** People, organisations, topics, objects, themes and storylines
+> are source-agnostic: news is a source into them, like podcasts, not a type of entity
+> ([RFC-139](RFC-139-every-entity-every-source.md), [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md)
+> to [ADR-188](../adr/ADR-188-settings-filter-what-is-shown.md)). Where this RFC says otherwise
+> about entities (goal 3 for entity surfaces, §8's identity, §11's themes and storylines), RFC-139
+> §7 says what is kept, superseded or open. The text below is unchanged.
 
 ## Abstract
 
@@ -71,6 +80,12 @@ So there is no way yet to add a type without editing the podcast path.
    - podcast artifacts are identical with news sources configured;
    - every podcast surface (the catalog, episode routes, search, the Player, the MCP tools) sees news
      only when it asks for it.
+
+   > **2026-12-11:** kept for item surfaces (the catalog, a show's episodes, players); for entity
+   > surfaces (people, organisations, topics, themes, storylines) superseded by
+   > [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md) and
+   > [ADR-188](../adr/ADR-188-settings-filter-what-is-shown.md) ([RFC-139](RFC-139-every-entity-every-source.md)
+   > §7 row 1).
 4. **Public alone still works:** a public-only install ingests news with the plain defaults:
    summary and basic KG.
 5. **The data model practised before the database:** news writes ontology v3 in the file corpus.
@@ -305,6 +320,11 @@ The core release builds this section (R3a).
 
 ### 8. People, publishers and the one graph
 
+> **2026-12-11:** made concrete by [ADR-186](../adr/ADR-186-cross-corpus-identity-is-one-build.md)
+> and [ADR-187](../adr/ADR-187-joins-across-scopes-are-reviewed.md): one identity build over every
+> source type, the publisher as news' join scope (as the show is podcasts'), joins across scopes
+> reviewed ([RFC-139](RFC-139-every-entity-every-source.md) §2-§3, §7 rows 2-3).
+
 - **People mentioned in articles** join the same person graph as podcast people, through the
   existing joining and its guards. The guards' evidence builder reads the item id (§6), so news
   evidence counts, for example for the mention co-occurrence guard.
@@ -381,6 +401,14 @@ The core release builds this section (R3a).
   its own card.
 
 ### 11. Themes, storylines and the listener app
+
+> **2026-12-11:** the podcast-only formation of themes and storylines below (articles attach after;
+> news alone starts only a candidate) is superseded in part by
+> [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md): they form from the topics of every
+> source type. The first decision below already foresaw that once an article's weight is set.
+> The operator decided on 2026-12-11 (RFC-139 O2) that formation and lifecycle use one rule with
+> a per-type weight, articles below episodes; counts per type are kept
+> ([RFC-139](RFC-139-every-entity-every-source.md) §7 rows 4-5).
 
 **Amended 2026-11-18.** The operator widened the release: news joins themes and storylines end to
 end, with a continuous measurement of how news connects to the podcasts. The plan, with pieces A

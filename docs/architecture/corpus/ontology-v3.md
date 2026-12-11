@@ -8,6 +8,10 @@ decision T-7: ontology v3, with the artifact schemas at **KG 3.0** (here, public
 
 **What v3 is for:** items that are not podcast episodes (news first, [RFC-134](../../rfc/RFC-134-news-as-the-second-content-type.md)), and a corpus database designed once against one shape (E06).
 
+**Entities across source types:** a `Person`, `Organization`, `Topic` or `Object` is one entity
+whatever source types name it; see [RFC-139](../../rfc/RFC-139-every-entity-every-source.md) and
+[ADR-185](../../adr/ADR-185-an-entity-is-source-agnostic.md) (2026-12-11).
+
 ## What changes from v2
 
 | Area | v2 (KG 2.x, GI 3.x) | v3 (KG 3.0, GI 4.0) |

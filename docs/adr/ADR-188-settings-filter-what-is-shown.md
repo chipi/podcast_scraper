@@ -1,0 +1,51 @@
+# ADR-188: A listener's source settings filter what is shown, never what exists
+
+- **Status**: Accepted (the operator, 2026-12-11)
+- **Date**: 2026-12-11
+- **Authors**: Marko Dragoljevic
+- **Related RFCs**: [RFC-139](../rfc/RFC-139-every-entity-every-source.md) (the origin of this
+  decision); Player RFC-138 (shows in review)
+- **Related ADRs**: [ADR-185](ADR-185-an-entity-is-source-agnostic.md)
+
+## Context & Problem Statement
+
+A listener can turn news off (Show news). Batch 3's entity pages (item 3, W1 and W2) treat that
+setting as deciding whether an entity exists: an entity named only in articles is not found for a
+listener with Show news off. Under ADR-185 an entity has no source type, so a setting about a
+source type cannot decide whether the entity exists.
+
+## Decision
+
+1. **A source setting is a read-time filter on appearances.** With Show news off, articles and
+   their counts are not shown; the entity, its identity, its enrichment and its groupings are the
+   same for every listener.
+2. **Nothing upstream of the read reads a listener's setting:** not identity, not enrichment, not
+   grouping, not the search index.
+3. **A page whose every appearance is hidden still exists:** it shows the entity and a line such
+   as "3 articles, hidden by your Show news setting", with a control to show them; never not found
+   (RFC-139 O3, decided 2026-12-11).
+4. **On an entity rail, the type chip defaults to the listener's Show news setting:** every type
+   when news is on, podcasts when it is off. Item surfaces keep their Podcasts default (RFC-139 §7
+   row 10a, decided 2026-12-11).
+5. **Audience** (Player RFC-138: a show in review is seen by the operator only) is a separate
+   read-time filter of the same shape.
+
+## Rationale
+
+- An entity's existence follows from the corpus, not from one listener's view of it; otherwise
+  follows, links and shared pages break when a setting changes.
+
+## Alternatives Considered
+
+1. **The setting decides existence** (batch 3's W1 and W2 as built): rejected. It makes the source
+   type part of the entity, against ADR-185.
+
+## Consequences
+
+- **Positive:** one entity for every listener; a link or follow never depends on a setting.
+- **Negative:** the W1 and W2 404 behaviour and UXS-019's entity-rail chip default change (Player
+  and public work).
+
+## References
+
+- [RFC-139](../rfc/RFC-139-every-entity-every-source.md) §6, §7 row 10
