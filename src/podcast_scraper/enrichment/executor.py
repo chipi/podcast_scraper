@@ -269,6 +269,46 @@ class _StalenessScan:
                 )
             return self._fingerprints[item_id]
 
+    def prefetch(
+        self, bundles: list[EpisodeArtifactBundle], cancel_event: asyncio.Event | None = None
+    ) -> None:
+        """The fingerprints of ``bundles``' items not yet taken, their documents built
+        ``rows_inputs.WINDOW`` items at a time (the same documents as one at a time: 0 of 3,842
+        differ on the rehearsal copy, docs/wip/item11/measure_reads.out), outside the lock. A
+        batch that fails leaves the rest to :meth:`_both`, an item at a time."""
+        from sqlalchemy.exc import OperationalError
+
+        from podcast_scraper.enrichment import rows_inputs
+
+        with self._lock:
+            todo = sorted(
+                {
+                    int(b.item_id)
+                    for b in bundles
+                    if b.item_id is not None and int(b.item_id) not in self._fingerprints
+                }
+            )
+        for start in range(0, len(todo), rows_inputs.WINDOW):
+            if cancel_event is not None and cancel_event.is_set():
+                return
+            keys = todo[start : start + rows_inputs.WINDOW]
+            try:
+                docs = rows_inputs.full_docs(keys)
+            except OperationalError as exc:
+                logger.warning(
+                    "enrichment: a fingerprint batch of %d failed (%s); the rest an item at a time",
+                    len(keys),
+                    exc,
+                )
+                return
+            taken = {
+                i: (item_input_fingerprint_of(gi, kg), derivation_fingerprint_of(gi, kg))
+                for i, (gi, kg) in docs.items()
+            }
+            with self._lock:
+                for i, fps in taken.items():
+                    self._fingerprints.setdefault(i, fps)
+
     def fingerprint(self, bundle: EpisodeArtifactBundle) -> str | None:
         """:func:`bundle_input_fingerprint`, the staleness input fingerprint."""
         if bundle.item_id is None:
@@ -282,6 +322,7 @@ class _StalenessScan:
         return self._both(bundle.item_id)[1]
 
     def derivations(self, bundles: list[EpisodeArtifactBundle]) -> dict[str, str]:
+        self.prefetch(bundles)
         return fingerprint_bundles(bundles, fingerprint=self.derivation)
 
     def published(self, enricher_id: str) -> Any:
@@ -966,6 +1007,32 @@ class EnrichmentExecutor:
             self._publish_slots = (loop, asyncio.Semaphore(publish_concurrency()))
         return self._publish_slots[1]
 
+    @staticmethod
+    async def _capped(
+        awaitable: Any,
+        timeout_s: float,
+        run_cancel: asyncio.Event,
+        attempt_cancel: asyncio.Event,
+    ) -> Any:
+        """``awaitable`` under its cap. ``wait_for`` cancels only the awaiting coroutine, and a
+        body on a worker thread runs on, holding a core past its cap; so the attempt's event,
+        the one the body polls as ``ctx.cancel_event``, is set when the cap fires, when this is
+        cancelled, and when the run's event is set."""
+        link = asyncio.ensure_future(run_cancel.wait())
+
+        def _run_cancelled(f: asyncio.Future[Any]) -> None:
+            if not f.cancelled():
+                attempt_cancel.set()
+
+        link.add_done_callback(_run_cancelled)
+        try:
+            return await asyncio.wait_for(awaitable, timeout=timeout_s)
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            attempt_cancel.set()
+            raise
+        finally:
+            link.cancel()
+
     # ------------------------------------------------------------------ single enricher
 
     async def _execute_with_resilience(
@@ -1078,6 +1145,8 @@ class EnrichmentExecutor:
                 final_result = EnricherResult(status=STATUS_CANCELLED, error="cancel_requested")
                 break
 
+            # The attempt's own event: its cap sets it without cancelling the run (_capped).
+            attempt_cancel = asyncio.Event()
             ctx = RunContext(
                 run_id=run_id,
                 parent_run_id=parent_run_id,
@@ -1086,7 +1155,7 @@ class EnrichmentExecutor:
                 tier=manifest.tier.value,
                 attempt=attempt,
                 job_id=run_id,
-                cancel_event=cancel_event,
+                cancel_event=attempt_cancel,
             )
             stamp_sentry_correlation(ctx)
 
@@ -1118,13 +1187,15 @@ class EnrichmentExecutor:
                     # The slot is taken before the cap starts: a wait for it is not the run's.
                     async with self._child_slot():
                         t_start = time.monotonic()
-                        result = await asyncio.wait_for(
+                        result = await self._capped(
                             run_in_child(CHILD_PYTHON, enricher, method, kwargs, ctx),
-                            timeout=timeout_s,
+                            timeout_s,
+                            cancel_event,
+                            attempt_cancel,
                         )
                 else:
                     coro = getattr(enricher, method)(**kwargs, ctx=ctx)
-                    result = await asyncio.wait_for(coro, timeout=timeout_s)
+                    result = await self._capped(coro, timeout_s, cancel_event, attempt_cancel)
             except asyncio.TimeoutError:
                 # Hard timeout — non-retryable.
                 duration_ms = int((time.monotonic() - t_start) * 1000)
@@ -1358,6 +1429,8 @@ class EnrichmentExecutor:
         """:meth:`_staleness_for` of each bundle, in order, sharing ``scan``; fewer when
         ``cancel_event`` is set part way."""
         decisions: list[StalenessDecision] = []
+        if not opts.force and getattr(enricher.manifest, "writes", None):
+            scan.prefetch(bundles, cancel_event)
         for bundle in bundles:
             if cancel_event is not None and cancel_event.is_set():
                 break

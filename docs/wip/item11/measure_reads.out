@@ -1,0 +1,8 @@
+served items with a metadata path 3842
+per item: total 50.7 s
+  gi: sum 40.9 s, median 8.6 ms, p95 17.0 ms, max 133.4 ms
+  kg: sum 6.7 s, median 1.5 ms, p95 3.3 ms, max 19.3 ms
+batched (200 items a batch): total 33.9 s
+documents that differ between the two: 0 []
+  gi canonical JSON: sum 387.3 MB, median 95.8 KB, max 411.8 KB
+  kg canonical JSON: sum 40.0 MB, median 10.8 KB, max 15.3 KB

@@ -1,0 +1,14 @@
+engine: statement timeout 5000 ms, pool 2 + 2
+bundles 3842
+load_gi + load_kg per bundle: total 46.6 s
+  load_gi: sum 40.0 s, median 8.5 ms, p95 16.3 ms, max 114.3 ms
+  load_kg: sum 6.6 s, median 1.6 ms, p95 2.6 ms, max 12.5 ms
+batched, 50 a batch (77 batches): total 25.2 s
+  gi batch: sum 22.5 s, median 290.6 ms, p95 415.4 ms, max 508.2 ms
+  kg batch: sum 2.8 s, median 25.4 ms, p95 103.2 ms, max 115.2 ms
+batched, 100 a batch (39 batches): total 25.9 s
+  gi batch: sum 22.5 s, median 576.7 ms, p95 996.8 ms, max 1116.2 ms
+  kg batch: sum 3.5 s, median 100.4 ms, p95 144.5 ms, max 147.2 ms
+batched, 200 a batch (20 batches): total 24.4 s
+  gi batch: sum 21.9 s, median 1155.6 ms, p95 1438.4 ms, max 1438.4 ms
+  kg batch: sum 2.5 s, median 130.0 ms, p95 187.7 ms, max 187.7 ms

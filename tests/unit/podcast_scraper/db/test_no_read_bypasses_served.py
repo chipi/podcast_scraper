@@ -44,6 +44,8 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("search/corpus_search.py", "_hydrate_transcript_hits"): "hydration: drops a not-served chunk "
     "here and one in review per viewer from the same row's audience",
     ("upgrade/migrations/m0055_seed_embeddings_from_lance.py", "_served_item_docs"): "a migration",
+    ("upgrade/migrations/m0072_published_names_completed.py", "_pending"): "a migration: the "
+    "list's episode ids to the served items it rewrites",
 }
 
 

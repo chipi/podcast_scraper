@@ -474,6 +474,42 @@ def gi_artifacts_from_rows(
     )
 
 
+#: The quote fields the enrichers' GI is built from (batch 3 item 11): every one but the quote's
+#: text, segment range and character span, which no enricher reads
+#: (``tests/integration/enrichment/test_loaders_over_rows.py``'s ``READS``) and which are most of
+#: the document's bytes.
+ENRICHER_QUOTE_FIELDS = (
+    "natural_id",
+    "start_ms",
+    "end_ms",
+    "translated_from",
+    "speaker_natural_id",
+    "speaker",
+)
+
+
+def gi_enricher_artifacts_from_rows(
+    conn: Connection, item_ids: Sequence[int]
+) -> Dict[int, Dict[str, Any]]:
+    """The enrichers' GI (``enrichment.rows_inputs``): :func:`gi_artifacts_from_rows` for the
+    admin with every current insight, whose Quote nodes carry their times, speaker and
+    translation and not their text or character span (:data:`ENRICHER_QUOTE_FIELDS`). The input
+    fingerprints hash the whole document (``rows_inputs.gi_doc``), never this one."""
+    from podcast_scraper.db import intents
+
+    return _gi_artifacts(
+        conn,
+        item_ids,
+        lambda chunk: intents.item_insights(
+            conn,
+            chunk,
+            viewer=Viewer.ADMIN,
+            shown_only=False,
+            quote_fields=ENRICHER_QUOTE_FIELDS,
+        ),
+    )
+
+
 def gi_clip_artifacts_from_rows(
     conn: Connection, item_ids: Sequence[int], *, viewer: Viewer
 ) -> Dict[int, Dict[str, Any]]:

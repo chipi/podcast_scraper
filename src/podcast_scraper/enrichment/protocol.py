@@ -238,10 +238,10 @@ class RunContext:
     tier: str  # serialized ``EnricherTier``
     attempt: int  # 1-indexed; bumps on retry
     job_id: str  # jobs-API record id (== run_id for standalone enrichment)
-    # Cooperative cancel signal shared across parallel enrichers in
-    # the same run. Long-running enricher bodies check
-    # ``ctx.cancel_event.is_set()`` between batches and bail with
-    # status == "cancelled" + partial-output preservation.
+    # Cooperative cancel signal of this attempt: set when its hard cap fires and whenever the
+    # run's own event is set (Ctrl-C, the run cost cap); setting it does not cancel the run.
+    # Long-running enricher bodies check ``ctx.cancel_event.is_set()`` between batches and bail
+    # with status == "cancelled" + partial-output preservation.
     cancel_event: asyncio.Event
 
 

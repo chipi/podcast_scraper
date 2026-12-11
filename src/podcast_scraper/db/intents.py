@@ -1050,13 +1050,19 @@ def _mentions_of(i: Any) -> Any:
     )
 
 
-def _insight_columns(i: Any, quote_rule: Any = quote_shown, *, viewer: Viewer) -> list[Any]:
+def _insight_columns(
+    i: Any,
+    quote_rule: Any = quote_shown,
+    *,
+    viewer: Viewer,
+    quote_fields: Optional[Collection[str]] = None,
+) -> list[Any]:
     return [
         *[i.c[name] for name in INSIGHT_COLUMNS if name != "position_hint"],
         # REAL is float4: read as itself it widens to 0.30000001192092896. Through its text (the
         # shortest form that round-trips, "0.3") to a double it is the number GI wrote.
         cast(cast(i.c.position_hint, Text), Float(53)).label("position_hint"),
-        _quotes_of(i, rule=quote_rule, viewer=viewer).label("quotes"),
+        _quotes_of(i, quote_fields, rule=quote_rule, viewer=viewer).label("quotes"),
         _mentions_of(i).label("mentions"),
     ]
 
@@ -1071,7 +1077,12 @@ def _with_attribution(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def item_insights(
-    conn: Connection, item_ids: Sequence[int], *, viewer: Viewer, shown_only: bool = True
+    conn: Connection,
+    item_ids: Sequence[int],
+    *,
+    viewer: Viewer,
+    shown_only: bool = True,
+    quote_fields: Optional[Collection[str]] = None,
 ) -> list[dict[str, Any]]:
     """The insights of these items a surface may see, by item then ``rank`` (the stored display
     order): current, visible and not routed ``drop`` (``graph.insight_shown``, D5.1: a
@@ -1090,7 +1101,10 @@ def item_insights(
 
     ``shown_only=False`` is the enrichers' read (plan row 31): every current insight, grounded
     or not and with a quote or not, with its current quotes (``graph.insight_current``,
-    ``graph.quote_current``), as the GI file holds them; every serving read keeps the default."""
+    ``graph.quote_current``), as the GI file holds them; every serving read keeps the default.
+    ``quote_fields`` limits each quote's fields (:func:`_quotes_of`; ``natural_id``,
+    ``translated_from``, ``speaker_natural_id`` and ``speaker`` are read here, so a limit keeps
+    them)."""
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
@@ -1099,7 +1113,7 @@ def item_insights(
         (insight_shown, quote_shown) if shown_only else (insight_current, quote_current)
     )
     statement = (
-        select(*_insight_columns(i, quote_rule, viewer=viewer))
+        select(*_insight_columns(i, quote_rule, viewer=viewer, quote_fields=quote_fields))
         .where(i.c.item_id.in_(keys), insight_rule(i, viewer=viewer))
         .order_by(i.c.item_id, i.c.rank, i.c.insight_id)
     )

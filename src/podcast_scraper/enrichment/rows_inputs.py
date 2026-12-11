@@ -4,8 +4,11 @@ A bundle is a served item with a metadata path: it carries the item's id, and it
 bridge paths are ``None``; its ``metadata_path`` is where the files run would have read the
 metadata, under the corpus root given, and is used only as the place its episode outputs are
 written. The loaders read each document by the item's id: the KG and GI as ``artifacts_from_rows``
-builds them, the bridge as its ``item_sidecars`` row holds it, and of the metadata only what an
-enricher reads (``tests/integration/enrichment/test_loaders_over_rows.py`` lists it).
+builds them, fifty items at a time, the GI without the quote text no enricher reads
+(:func:`enricher_gi`, :func:`enricher_kg`); the bridge as its ``item_sidecars`` row holds it; and
+of the metadata only what an enricher reads (``tests/integration/enrichment/
+test_loaders_over_rows.py`` lists it). The input fingerprints hash the whole documents
+(:func:`gi_doc`, :func:`kg_doc`).
 
 What the files run read back from its own outputs comes from rows too: the published build and,
 beside it, the input fingerprints its episode envelopes were stamped with (``corpus_meta``
@@ -17,12 +20,16 @@ output; the delta cursors and the derivation manifest (``corpus_meta``).
 from __future__ import annotations
 
 import json
+import logging
+import threading
+import time
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Callable, Iterator, Optional
 
 from sqlalchemy import and_, select
+from sqlalchemy.exc import OperationalError
 
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.enrichment.protocol import EpisodeArtifactBundle
@@ -99,6 +106,122 @@ def gi_doc(item_id: int, conn: Any = None) -> dict[str, Any]:
     with _using(conn) as conn:
         # The enrichers read every served item, as corpus_checks does (RFC-138 §3.1).
         return gi_from_rows(conn, item_id, viewer=Viewer.ADMIN, shown_only=False) or {}
+
+
+def full_docs(item_ids: list[int]) -> dict[int, tuple[dict[str, Any], dict[str, Any]]]:
+    """Each item's :func:`gi_doc` and :func:`kg_doc`, built together: what the fingerprints
+    hash, for a scan's batch (``executor._StalenessScan.prefetch``)."""
+    from podcast_scraper.db.artifacts_from_rows import (
+        gi_artifacts_from_rows,
+        kg_artifacts_from_rows,
+    )
+
+    with _connection() as conn:
+        gis = gi_artifacts_from_rows(conn, item_ids, viewer=Viewer.ADMIN, shown_only=False)
+        kgs = kg_artifacts_from_rows(conn, item_ids)
+    return {int(i): (gis.get(i) or {}, kgs.get(i) or {}) for i in item_ids}
+
+
+#: Items an enricher's read builds at once (batch 3 item 11). One pass over the 3,842 items of the
+#: rehearsal copy: 46.6 s an item at a time, 25.2 s fifty at a time, its slowest GI batch 508 ms
+#: against corpus_ro's 5 s statement timeout (docs/wip/item11/measure_loaders.out).
+WINDOW = 50
+#: How long a built window serves: a walk reads its fifty in well under this; a window a stopped
+#: walk left behind is not read by a later run.
+WINDOW_MAX_AGE_S = 30.0
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class _Window:
+    built_at: float
+    docs: dict[int, dict[str, Any]] = field(default_factory=dict)
+
+
+@dataclass
+class _Order:
+    read_at: float
+    position: dict[int, int]
+    ids: list[int]
+
+
+_walker = threading.local()
+_order_lock = threading.Lock()
+_order: Optional[_Order] = None
+
+
+def enricher_gi(item_id: int) -> dict[str, Any]:
+    """The item's GI as the enrichers read it (``artifacts_from_rows.
+    gi_enricher_artifacts_from_rows``: no quote text or character span); ``{}`` when it has none.
+    Built with the items after it in the served order (:func:`_windowed`)."""
+    from podcast_scraper.db.artifacts_from_rows import gi_enricher_artifacts_from_rows
+
+    return _windowed("gi", item_id, gi_enricher_artifacts_from_rows)
+
+
+def enricher_kg(item_id: int) -> dict[str, Any]:
+    """The item's KG as :func:`kg_doc` builds it, with the items after it in the served order
+    (:func:`_windowed`); ``{}`` when it has none."""
+    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
+
+    return _windowed("kg", item_id, kg_artifacts_from_rows)
+
+
+def _windowed(
+    kind: str, item_id: int, build: Callable[[Any, list[int]], dict[int, dict[str, Any]]]
+) -> dict[str, Any]:
+    """``item_id``'s document from the calling thread's window of ``kind``, else built with the
+    next :data:`WINDOW` items in :func:`bundles_from_rows`' order, which every enricher walks.
+    A document is served once from a window: a second read of the item builds afresh. The window
+    is the thread's own, so walks on other threads at other places do not evict it. A batch the
+    statement timeout cancels is built an item at a time."""
+    now = time.monotonic()
+    window: Optional[_Window] = getattr(_walker, kind, None)
+    if window is not None and now - window.built_at < WINDOW_MAX_AGE_S and item_id in window.docs:
+        return window.docs.pop(item_id)
+    order = _served_order(item_id)
+    at = order.position.get(item_id)
+    keys = [item_id] if at is None else order.ids[at : at + WINDOW]
+    try:
+        with _connection() as conn:
+            docs = build(conn, keys)
+    except OperationalError as exc:
+        logger.warning(
+            "enrichment rows: a %s batch of %d failed (%s); building item %d alone",
+            kind,
+            len(keys),
+            type(exc.orig).__name__ if exc.orig is not None else type(exc).__name__,
+            item_id,
+        )
+        keys = [item_id]
+        with _connection() as conn:
+            docs = build(conn, keys)
+    # Every key built has its entry: an item without the document is ``{}``, not a miss.
+    built = {k: docs.get(k) or {} for k in keys}
+    doc = built.pop(item_id)
+    setattr(_walker, kind, _Window(now, built))
+    return doc
+
+
+def _served_order(item_id: int) -> _Order:
+    """The served item ids in :func:`bundles_from_rows`' order, read once per process and again
+    when older than :data:`WINDOW_MAX_AGE_S` or without ``item_id``."""
+    global _order
+    with _order_lock:
+        now = time.monotonic()
+        if (
+            _order is None
+            or now - _order.read_at >= WINDOW_MAX_AGE_S
+            or item_id not in _order.position
+        ):
+            ids = [
+                int(b.item_id)
+                for b in bundles_from_rows(Path("."), viewer=Viewer.ADMIN)
+                if b.item_id is not None
+            ]
+            _order = _Order(now, {i: n for n, i in enumerate(ids)}, ids)
+        return _order
 
 
 def bridge_doc(item_id: int) -> dict[str, Any]:

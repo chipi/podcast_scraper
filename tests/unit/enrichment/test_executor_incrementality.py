@@ -101,6 +101,13 @@ def _run(executor: EnrichmentExecutor, bundles, **opts):
     return asyncio.run(executor.run(episode_bundles=bundles, options=ExecutorOptions(**opts)))
 
 
+def _full_docs_of_the_stubs(item_ids):
+    """``rows_inputs.full_docs`` through a test's stubbed ``gi_doc``/``kg_doc``, read at call."""
+    from podcast_scraper.enrichment import rows_inputs
+
+    return {i: (rows_inputs.gi_doc(i), rows_inputs.kg_doc(i)) for i in item_ids}
+
+
 class TestIncrementality:
     def test_first_run_enriches_every_episode(self, tmp_path: Path) -> None:
         bundles = [_make_episode(tmp_path, f"000{i} - ep") for i in range(3)]
@@ -503,6 +510,7 @@ class TestNoStalenessScanOnTheLoop:
 
         monkeypatch.setattr(rows_inputs, "gi_doc", gi_doc)
         monkeypatch.setattr(rows_inputs, "kg_doc", lambda item_id, conn=None: {})
+        monkeypatch.setattr(rows_inputs, "full_docs", _full_docs_of_the_stubs)
         monkeypatch.setattr(rows_inputs, "published", published)
         first, second = _TwoStepEnricher("first"), _TwoStepEnricher("second")
         registry = EnricherRegistry()
@@ -579,10 +587,39 @@ class TestOneDocumentBuildPerItemARun:
 
         monkeypatch.setattr(rows_inputs, "gi_doc", gi_doc)
         monkeypatch.setattr(rows_inputs, "kg_doc", kg_doc)
+        monkeypatch.setattr(rows_inputs, "full_docs", _full_docs_of_the_stubs)
         monkeypatch.setattr(
             rows_inputs, "published", lambda enricher_id: rows_inputs.Published(None)
         )
         return built
+
+    def test_the_scan_builds_the_documents_in_batches_and_not_again(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Batch 3 item 11: the scan builds ``rows_inputs.WINDOW`` items' documents a statement
+        (the same documents, 0 of 3,842 differing on the rehearsal copy), then reads each item's
+        fingerprints from them."""
+        from podcast_scraper.enrichment import rows_inputs
+        from podcast_scraper.enrichment.executor import _StalenessScan
+
+        bundles = [
+            dataclasses.replace(_make_episode(tmp_path, f"{i:04d} - ep"), item_id=i)
+            for i in range(1, 121)
+        ]
+        built = self._counted_docs(monkeypatch, bundles)
+        batches: list[int] = []
+
+        def full_docs(item_ids):
+            batches.append(len(item_ids))
+            return _full_docs_of_the_stubs(item_ids)
+
+        monkeypatch.setattr(rows_inputs, "full_docs", full_docs)
+        scan = _StalenessScan()
+        scan.prefetch(bundles)
+        fingerprints = [scan.fingerprint(b) for b in bundles]
+        assert batches == [50, 50, 20]
+        assert sorted(built["gi"]) == sorted(built["kg"]) == list(range(1, 121))
+        assert fingerprints == [_StalenessScan().fingerprint(b) for b in bundles]
 
     def test_a_run_builds_each_items_documents_once(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -696,6 +733,7 @@ class TestOneDocumentBuildPerItemARun:
 
         monkeypatch.setattr(rows_inputs, "gi_doc", gi_doc)
         monkeypatch.setattr(rows_inputs, "kg_doc", lambda item_id, conn=None: {})
+        monkeypatch.setattr(rows_inputs, "full_docs", _full_docs_of_the_stubs)
         monkeypatch.setattr(
             rows_inputs, "published", lambda enricher_id: rows_inputs.Published(None)
         )

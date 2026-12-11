@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -210,6 +212,119 @@ def test_hard_timeout_marks_status_timeout(tmp_path: Path) -> None:
     assert result.status == STATUS_FAILED
 
 
+class _PollingEnricher:
+    """A sync body on a worker thread that polls ``ctx.cancel_event`` every ``tick_s``, as the
+    protocol asks of a long body; ``bound`` iterations is the test's own end if nothing stops it.
+    Records why it ended and when it started and ended (monotonic)."""
+
+    tick_s = 0.05
+    bound = 200
+
+    def __init__(self, eid: str, expected_duration_s: int | None) -> None:
+        self.manifest = manifest(eid, writes=f"{eid}.json", expected_duration_s=expected_duration_s)
+        self.ended = threading.Event()
+        self.why = ""
+        self.started_at = 0.0
+        self.ended_at = 0.0
+
+    def _body(self, ctx) -> EnricherResult:
+        self.started_at = time.monotonic()
+        try:
+            for _ in range(self.bound):
+                if ctx.cancel_event.is_set():
+                    self.why = "cancelled"
+                    return EnricherResult(status=STATUS_CANCELLED, error="cancel_requested")
+                time.sleep(self.tick_s)
+            self.why = "bound"
+            return EnricherResult(status=STATUS_OK, data={"k": 1})
+        finally:
+            self.ended_at = time.monotonic()
+            self.ended.set()
+
+    async def enrich(self, *, bundle, corpus_root, all_bundles, config, ctx):
+        return await asyncio.to_thread(self._body, ctx)
+
+
+def test_an_in_process_body_polling_the_cancel_event_stops_within_one_tick_of_its_cap(
+    tmp_path: Path,
+) -> None:
+    """The cap cancels the awaiting coroutine only; the thread stops when the event it polls is
+    set. Before the per-attempt event nothing set it, and the body ran to its own end."""
+    enr = _PollingEnricher("polls", expected_duration_s=1)
+    result = asyncio.run(_executor(tmp_path, _registry(enr), _set("polls")).run())
+    assert result.per_enricher_metrics["polls"].runs_timeout == 1
+    assert enr.ended.wait(5)
+    assert enr.why == "cancelled"
+    assert enr.ended_at - enr.started_at < 1 + 2 * _PollingEnricher.tick_s + 0.5
+
+
+def test_the_timeout_of_one_enricher_does_not_cancel_the_next(tmp_path: Path) -> None:
+    """The event the cap sets is the attempt's own: an enricher after it starts unset and runs."""
+    first = _PollingEnricher("capped", expected_duration_s=1)
+    second = ScriptedEnricher(
+        manifest=manifest("after", writes="after.json"),
+        script=Script(steps=[EnricherResult(status=STATUS_OK, data={"k": 2})]),
+    )
+    result = asyncio.run(
+        _executor(tmp_path, _registry(first, second), _set("capped", "after")).run()
+    )
+    assert first.ended.wait(5) and first.why == "cancelled"
+    assert result.per_enricher_metrics["capped"].runs_timeout == 1
+    assert result.per_enricher_metrics["after"].runs_ok == 1
+
+
+def test_a_run_cancelled_part_way_reaches_the_running_attempts_event(tmp_path: Path) -> None:
+    """The run's event (Ctrl-C, the run cost cap) is set on the attempt's event too, so a body
+    still polling stops at its next tick."""
+    enr = _PollingEnricher("long", expected_duration_s=30)
+
+    async def go() -> None:
+        task = asyncio.create_task(_executor(tmp_path, _registry(enr), _set("long")).run())
+        while not enr.started_at:
+            await asyncio.sleep(0.01)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(go())
+    assert enr.ended.wait(5)
+    assert enr.why == "cancelled"
+    assert enr.ended_at - enr.started_at < 2
+
+
+def test_the_run_cost_cap_set_by_another_enricher_reaches_a_running_attempt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The run's event set from elsewhere in the run (another enricher passing the run cost cap,
+    while this one is still awaited) is set on this attempt's event too."""
+    poller = _PollingEnricher("long", expected_duration_s=30)
+    spent = {"done": False}
+
+    class Spender:
+        manifest = manifest("spender", tier=EnricherTier.LLM, writes="spender.json")
+
+        async def enrich(self, *, bundle, corpus_root, all_bundles, config, ctx):
+            while not poller.started_at:
+                await asyncio.sleep(0.01)
+            spent["done"] = True
+            return EnricherResult(status=STATUS_OK, data={"k": 1})
+
+    from podcast_scraper.enrichment import resilience as res_mod
+
+    monkeypatch.setattr(
+        res_mod.CostCapState, "run_wide_cap_exceeded", lambda self, max_total: spent["done"]
+    )
+    asyncio.run(
+        _executor(tmp_path, _registry(poller, Spender()), _set("long", "spender")).run(
+            options=ExecutorOptions(max_total_cost_usd_per_run=0.50, fail_on_run_cost_cap=True)
+        )
+    )
+    assert spent["done"]
+    assert poller.ended.wait(5)
+    assert poller.why == "cancelled"
+    assert poller.ended_at - poller.started_at < 2
+
+
 # ---------------------------------------------------------------------------
 # Per-enricher cost cap quarantines only the offender
 # ---------------------------------------------------------------------------
@@ -284,7 +399,9 @@ def test_run_wide_cost_cap_skips_subsequent_enrichers(
 # ---------------------------------------------------------------------------
 
 
-def test_cancel_event_short_circuits_enricher(tmp_path: Path) -> None:
+def test_an_enricher_setting_its_own_cancel_event_does_not_cancel_the_run(tmp_path: Path) -> None:
+    """``ctx.cancel_event`` is the attempt's: the run's event reaches it, never the reverse, so
+    one enricher cannot cancel the nightly."""
     first = ScriptedEnricher(
         manifest=manifest("first", writes="first.json"),
         script=Script(steps=[EnricherResult(status=STATUS_OK, data={"k": 1})]),
@@ -294,19 +411,15 @@ def test_cancel_event_short_circuits_enricher(tmp_path: Path) -> None:
         manifest = manifest("second", writes="second.json")
 
         async def enrich(self, *, bundle, corpus_root, all_bundles, config, ctx):
-            if ctx.cancel_event.is_set():
-                return EnricherResult(status=STATUS_CANCELLED, error="cancel_requested")
             ctx.cancel_event.set()
             return EnricherResult(status=STATUS_OK, data={"k": 2})
 
     result = asyncio.run(
         _executor(tmp_path, _registry(first, CancelInjector()), _set("first", "second")).run()
     )
-    m = result.per_enricher_metrics["second"]
-    # Either the second ran-and-then-set-cancel (runs_ok=1), or in a
-    # later run cycle a cancel was observed; either way the run is
-    # accounted for.
-    assert m.runs_ok + m.runs_cancelled >= 1
+    assert result.per_enricher_metrics["first"].runs_ok == 1
+    assert result.per_enricher_metrics["second"].runs_ok == 1
+    assert result.status == STATUS_OK
     _ = STATUS_QUARANTINED  # silence unused-import; quarantine path is exercised elsewhere
 
 
