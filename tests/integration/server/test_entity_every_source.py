@@ -296,6 +296,10 @@ def test_an_entity_only_a_review_article_names_is_not_found_by_the_public(
             assert _card(kind, rows_corpus, entity_id, news=True) is None, entity_id
             graph, _ = scoped_graph.scoped_corpus_graph(rows_corpus, entity_ids=[entity_id])
             assert graph.get_node(entity_id) is None, entity_id
+            admin_graph, _ = scoped_graph.scoped_corpus_graph(
+                rows_corpus, entity_ids=[entity_id], viewer=Viewer.ADMIN
+            )
+            assert admin_graph.get_node(entity_id) is not None, entity_id
         for label in ("Ines Newsonly", "Globex Newsonly", "News Only Topic"):
             assert relational_view.resolve_entity(rows_corpus, label, news=True) is None
         assert relational_view.search_interests(rows_corpus, "person", "newsonly", news=True) == []

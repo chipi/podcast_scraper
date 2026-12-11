@@ -378,6 +378,7 @@ def scoped_corpus_graph(
     max_items: int = DEFAULT_MAX_ITEMS,
     derive_speaker_links: bool = False,
     reconcile_hosts: bool = False,
+    viewer: Viewer = _VIEWER,
 ) -> Tuple[CorpusGraph, bool]:
     """The corpus graph over the served items a graph of these subjects reads
     (``intents.scope_items``: the items naming ``entity_ids``' canonical groups, the items of the
@@ -389,7 +390,8 @@ def scoped_corpus_graph(
     catalog order, then each article's, then the GI (when a stage owns the GI layer) in item id
     order, as Common's hook reads them, so a node is what the whole graph makes of the same items.
     ``reconcile_hosts`` applies :func:`host_facts`, the whole corpus's reconciliation, in place of
-    the graph's own."""
+    the graph's own. ``viewer`` decides which items are in scope (RFC-138); the host facts are the
+    public corpus's whatever the viewer."""
     from podcast_scraper.content_types import ENTITY_SOURCES
     from podcast_scraper.db import intents
     from podcast_scraper.db.artifacts_from_rows import (
@@ -416,16 +418,16 @@ def scoped_corpus_graph(
             content_types=ENTITY_SOURCES,
             gi_types=intents.GI_CONTENT_TYPES if layers else (),
             limit=max_items,
-            viewer=_VIEWER,
+            viewer=viewer,
         )
         in_scope = set(scope)
         # The episodes in catalog order, then the articles in scope order (newest first): an
         # entity is one entity whatever source names it (batch 3 item 3).
-        kg_ids = [r.item_id for r in cached_catalog(root, viewer=_VIEWER) if r.item_id in in_scope]
+        kg_ids = [r.item_id for r in cached_catalog(root, viewer=viewer) if r.item_id in in_scope]
         episodes = set(kg_ids)
         kg_ids += [i for i in scope if i not in episodes]
         kg = kg_artifacts_from_rows(conn, kg_ids)
-        gi = gi_artifacts_from_rows(conn, sorted(in_scope), viewer=_VIEWER) if layers else {}
+        gi = gi_artifacts_from_rows(conn, sorted(in_scope), viewer=viewer) if layers else {}
     graph = assemble(
         [kg_read_view(kg[i]) for i in kg_ids if i in kg],
         [gi_read_view(gi[i]) for i in sorted(gi)],
