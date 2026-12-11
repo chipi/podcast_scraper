@@ -106,9 +106,86 @@ Samples read: item 886's reply and row (section 1); prod's 10 raw heads (`{"titl
 
 ## 4. Prediction
 
-Dated: _TODO_
+Dated: 2026-12-11T07:31
 
-_TODO_
+### Snapshot
+
+The snapshot is `m0068_snap`, restored on the X3's test container from prod's corpus-only dump:
+
+- **The dump:** 2026-12-11 07:12:47-07:20:24Z, `pg_dump -Fc -n corpus --no-owner --no-privileges`
+  run as `postgres`, read-only, on the operator's go. 2,256,100,715 bytes, sha256
+  `603528847e52c79e01660ae2293413728d7d5911d2e18b3e56461f42698c5043`. Revision
+  `corpus_0033_reimport_storage` both before and after.
+- **The restore:** `pg_restore` ran in 52 s with no error; the database holds 3,844 podcast
+  episodes and 3,032 news articles.
+- **The census on it:** prod's two reads of 2026-12-10, re-run here, give the same states.
+  Langfuse's replies stored up to 2026-12-11 cover 3,793 items, and the fix changes 112 of them.
+
+### How it works
+
+- **Evidence.** `--reply-snapshot DIR`: one file per item holding its stored reply, and
+  `manifest.json` with each file's natural id, Langfuse trace id and sha256. A file whose hash
+  differs from the manifest is refused. The directory is made right before the prod apply, from
+  Langfuse with read-only GETs (decision above).
+- **The guard.** The module keeps a frozen copy of the old patterns (bbafb89c0's
+  `POST_SUMMARY_SANITIZATION_PATTERNS` and `sanitize_summary`), used only to recognise what the
+  bug produced. Per item, the row must equal the old path's output on every key it holds:
+  - podcast: `summary_title`, `summary_bullets`, `summary_short`, `summary_text`;
+  - news: `summary`, or, when the old parse failed, the old sanitiser's output of the whole reply.
+
+  Any item whose row equals neither the old nor the new output refuses the whole run, and the
+  refusal lists every such item. A row already equal to the new output is counted as already
+  done and not written.
+- **The write.** The keys the row holds, from `parse_summary_reply` (335212d0b) on the same
+  reply. Podcast: `summary_bullets` = the bullets; `summary_short` = bullet 0 + " " + bullet 1;
+  `summary_text` = the same short, since all 54 replies parse `valid` on the new path
+  (`predict_0068_checks.py`). News:
+  `summary` = bullet 0 + " " + bullet 1. Every other key is kept.
+- **The derived surface.** Search, per the database session's call (b) of 2026-12-11: the
+  regular nightly reindex re-embeds the changed podcast summary docs by fingerprint. News
+  summaries are not indexed. A read-only check after the first nightly following the apply
+  (section 11) shows it; until it passes, the record says "applied, search pending". If it
+  fails, (a), a targeted search-row update, is the follow-up.
+
+### Integers on `m0068_snap`
+
+Computed by `predict_0068.py` (scratchpad) from the census and the snapshot's rows:
+
+| number | before | after |
+| --- | --- | --- |
+| items in the reply snapshot | n/a | 54 (26 podcast, 28 news) |
+| rows written (`content_items`) | 0 | 54 |
+| podcast rows: `summary_bullets` changed | 0 | 26 |
+| podcast rows: `summary_short` changed | 0 | 6 |
+| podcast rows: `summary_text` changed | 0 | 6 |
+| podcast rows: `summary_title` changed | 0 | 0 |
+| news rows: `summary` changed | 0 | 28 (18 cut strings, 10 raw JSON) |
+| news rows still showing raw JSON (of the 11) | 11 | 1 (`item:news_article:00d1f2e9bc809acf5907`) |
+| refusals in the run | n/a | 0 |
+| receipt rows | 0 | 54 |
+| every other row's `type_attrs`, md5 in `item_id` order (6,822 items; `other_md5.sql`) | `c994daaefe1f873f1e8be211c11c6a3e` | the same |
+| a second apply | n/a | refused by the runner ("applied already"); 0 rows |
+| undo | n/a | all 54 rows byte-equal to before; receipts consumed |
+| search docs the next nightly re-embeds | n/a | 36 (30 bullet docs and 6 `summary_short` docs, over 26 podcast items) |
+
+Not reached, each listed:
+
+- **`https://iono.fm/e/1735760`:** its row already holds the whole bullets (already new; not in
+  the snapshot).
+- **`item:news_article:00d1f2e9bc809acf5907`:** its row is a 161-character prefix of the old
+  sanitiser's output (830 characters). I have not found the code that cut it to 161, so the row
+  cannot be derived from its reply. It stays showing raw JSON, and it is left out of the snapshot,
+  so the run does not refuse on it. An open call for the operator.
+- **56 news rows:** the old and new paths give the same stored string, because the cut was past
+  bullet 1. Nothing to write.
+- **3,083 items with no stored reply:** 2,567 podcast (3,844 less 1,277) and 516 news (3,032
+  less 2,516). This assumes each Langfuse trace name is its item's natural id, which held for all
+  112 census items. The evidence is missing, and they stop here.
+
+What must not move: any row outside the 54; any key outside the four podcast keys and the news
+`summary`; `search_chunks` (transcripts only); any item's `served` or `title`.
+
+Its own numbers: one migration, 0068, at 2.8.18, after 0063 in the registry.
 
 ## 5. Acceptance
 
