@@ -24,8 +24,9 @@ frequency moves 8 podcast member ids to a different cluster, with the served can
 
 ## Decision
 
-1. **Cross-corpus identity is one build over the served items of every source type,** leaving out
-   the items of shows in review (Player RFC-138 §4; ADR-188 decision 7), through one
+1. **Cross-corpus identity is one build over the served items of every source type,** including
+   the items of shows in review, which join but do not count toward the canonical pick (ADR-188
+   decision 7), through one
    input reader. The candidate and evidence collectors take the registered source types, never
    `PODCAST_ONLY`.
 2. **Each source type declares its join scope:** the unit within which the same-scope rule joins
@@ -40,7 +41,7 @@ frequency moves 8 podcast member ids to a different cluster, with the served can
 4. **A served canonical id stays its cluster's canonical when another type joins it** (the ledger
    build's `keep_canonical`, Common `stages/identity/ledger.py`; identity-merge-rule §4). This holds the canonical ids, not which cluster a member joins.
 5. **Frequency** (the seeding order and the canonical pick) counts every item the same, whatever
-   its source type (RFC-139 O1, decided 2026-12-11). The member ids whose cluster changes are
+   its source type (RFC-139 O1, decided 2026-12-11); items of shows in review do not count. The member ids whose cluster changes are
    listed in the change's outcome table, and those that land on a different person become
    reviewed `apart` entries before the build ships.
 6. **Joins across scopes** are ADR-187's.

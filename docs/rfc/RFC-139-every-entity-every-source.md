@@ -174,8 +174,10 @@ ADR-185 pins this.
 
 ### 2. Cross-corpus identity
 
-- **One build over every served item of every source type,** leaving out the items of shows in
-  review (Player RFC-138 §4; §6), through one input reader: Common's
+- **One build over every served item of every source type,** shows in review included: their
+  items join, so the operator sees a review guest as the same person as in public shows, but do
+  not count toward frequency and the canonical pick, so they never move a public label (§6).
+  Through one input reader: Common's
   `ledger_items`, `candidates_from_items` and `evidence_from_items` take the set of registered
   source types, not `PODCAST_ONLY`. Bridges already include every type (`identity/db/
   corpus_identity.py:222-240`).
@@ -188,7 +190,7 @@ ADR-185 pins this.
   names share, of any type: two people an article itself tells apart (a co-byline, or two mentions
   the guard separates) are evidence the same way two voices in one episode are.
 - **Frequency and the canonical pick** follow one rule for every type: every item counts the same,
-  whatever its source type (§9, O1, decided 2026-12-11). The member ids whose cluster changes (8
+  whatever its source type (§9, O1, decided 2026-12-11); items of shows in review do not count (§6). The member ids whose cluster changes (8
   on the snapshot) are listed one by one in the identity change's outcome table, and the ones that
   land on a different person become reviewed `apart` entries before the build ships.
 - **A served canonical id stays the canonical** of its cluster when a new source type joins it
@@ -286,12 +288,16 @@ ADR-187 pins this.
   Workbench and other operator tools) have no source settings and show every source type.
 - **A deployment without news is not a setting.** Where news is off for the whole deployment
   (Player's server flag `PLAYER_FEATURE_NEWS` off, or a `VITE_NEWS=0` build), the listener has no
-  Show news switch: counts leave articles out, and an entity named only in articles answers as an
-  unknown id does. The hidden line appears only where the listener has the switch.
-- **Audience is not this filter** (Player RFC-138, shows in review). Items of a show in review feed
-  no identity input, no entity reader and no aggregate, so they never move a public entity's label
-  or counts (§2, §4). For a listener, an entity that appears only in review shows is the same 404
-  as an unknown id, with no line: a hidden line would reveal the show.
+  Show news switch: counts leave articles out, and an entity named only in articles is not found.
+  With the server flag off the server answers it as an unknown id; a `VITE_NEWS=0` build is not
+  visible to the server, so Player applies the same rule to a card whose appearances are all
+  articles. The hidden line appears only where the listener has the switch.
+- **Audience is not this filter** (Player RFC-138, shows in review). For a listener, an entity that
+  appears only in review shows is the same 404 as an unknown id, with no line: a hidden line would
+  reveal the show. A listener sees only entities some public item carries (the rule trending's
+  public carrier already applies, Common 73d1e1e). Review items join in identity but do not count
+  toward the canonical pick (§2); the enrichment and grouping reader reads public shows only (§4).
+  Publishing a show needs no identity rebuild: its joins exist, and the next build counts it.
 
 ADR-188 pins this.
 
@@ -376,9 +382,12 @@ Decided by the operator later on 2026-12-11, after the reviews by public, databa
   option was interest search keeping it as a hit with its hidden count.
 - **The Workbench's entity-rail chip** defaults to every source type: the operator's surfaces have
   no source settings, which exist in Player only (§6, row 10a).
-- **Shows in review are excluded,** as Player RFC-138 says: no identity input, reader or aggregate
-  reads them, and a review-only entity is a 404 for a listener (§6). The other option was identity
-  reading them with display filtering, against RFC-138 §4.
+- **Shows in review:** a review-only entity is a 404 for a listener, with no line, as Player
+  RFC-138 says (§6). Identity joins review items' people and organisations so the operator sees the
+  overlap RFC-138 §8's smoke is for, but they do not count toward the canonical pick, and a
+  listener sees only entities a public item carries; aggregates and enrichment read public shows
+  only (§2, §4, §6). The other option was no identity input from review items, which leaves the
+  admin with unjoined per-episode nodes until the next build after publish.
 - **A deployment without news** (server flag off, or a `VITE_NEWS=0` build): an entity named only
   in articles is not found (§6). The other option was a page with no appearances.
 - **No control on a hidden page:** the page says what the setting hides and nothing more; the
@@ -392,7 +401,8 @@ Decided by the operator later on 2026-12-11, after the reviews by public, databa
 - **Docs first** (this RFC, ADR-185 to ADR-188, and the notes in the earlier documents).
 - **Then the code,** in batch 3 item 3:
   - Common: the one entity reader and the enrichers on it (replacing Common 3adf168c); the identity
-    inputs over every type with the scopes of §2, leaving out shows in review; byline authors left
+    inputs over every type with the scopes of §2, review items joining but not counting toward the
+    canonical pick; the one reader over public shows only; byline authors left
     out of the identity candidates (§5), built before 0069's measurement so the measurement is of
     what ships.
   - Public: `ENTITY_SOURCES` and the KG index's per-type maps replaced by the registered source

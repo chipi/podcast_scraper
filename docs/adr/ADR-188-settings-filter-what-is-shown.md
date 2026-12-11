@@ -40,16 +40,22 @@ source type cannot decide whether the entity exists.
    parameter on it, and Player stops sending one. Interest search leaves out an entity whose every
    appearance the settings hide; its page is reached by link or follow.
 6. **A deployment without news is not a setting** (the operator, 2026-12-11). Where news is off for
-   the whole deployment (Player's server flag `PLAYER_FEATURE_NEWS` off, or a build made with
-   `VITE_NEWS=0`), the listener has no Show news switch and news is not part of what that
-   deployment serves: counts leave articles out, and an entity named only in articles answers as
-   an unknown id does. The "hidden by your setting" line appears only where the listener has the
-   switch.
-7. **Audience is not this filter** (the operator, 2026-12-11, keeping Player RFC-138). Items of a
-   show in review feed no identity input, no entity reader and no aggregate (themes, storylines,
-   trends, topic clusters, co-appearance), so they never move a public entity's canonical label or
-   its counts. For a listener, an entity that appears only in review shows is the same 404 as an
-   unknown id, with no line and no control, since a hidden line would reveal the show.
+   the whole deployment, the listener has no Show news switch and news is not part of what that
+   deployment serves: counts leave articles out, and an entity named only in articles is not
+   found. With Player's server flag `PLAYER_FEATURE_NEWS` off, the server answers such an entity
+   as an unknown id. A build made with `VITE_NEWS=0` is not visible to the server (it only never
+   asks for news), so Player applies the rule itself: a card whose appearances are all articles is
+   shown as not found, and the counts it shows leave articles out. The "hidden by your setting"
+   line appears only where the listener has the switch.
+7. **Audience is not this filter** (the operator, 2026-12-11, keeping Player RFC-138). For a
+   listener, an entity that appears only in review shows is the same 404 as an unknown id, with no
+   line and no control, since a hidden line would reveal the show. Identity joins the people and
+   organisations of review items, so the operator sees a review show's guest as the same person as
+   in public shows (RFC-138 §8's overlap); review items do not count toward the canonical pick, so
+   they never move a public entity's label, and a listener sees only entities some public item
+   carries. The aggregates (themes, storylines, trends, topic clusters, co-appearance) and the
+   enrichment reader read public shows only (RFC-138 §4). Publishing a show needs no identity
+   rebuild: its joins already exist, and the next identity build counts its items.
 
 ## Rationale
 
