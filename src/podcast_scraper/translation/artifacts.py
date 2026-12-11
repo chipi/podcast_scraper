@@ -53,6 +53,9 @@ UNIT_FAILED = "failed"
 STATUS_TRANSLATED = "translated"
 STATUS_PENDING = "pending"
 STATUS_FAILED = "failed"
+#: The transcript was not translated (not a diarized screenplay, no source body, nothing to
+#: translate) but the episode's title and description were (#2776); ``skip_reason`` says why.
+STATUS_SKIPPED = "skipped"
 
 
 def _optional_int(value: Any) -> Optional[int]:
@@ -199,6 +202,17 @@ class TranslationDocument:
     #: naming stage falls back to the source title in that case rather than passing nothing,
     #: because a missing title costs the roster its role context entirely.
     title_en: Optional[str] = None
+    #: The episode description in English (#2776): one pseudo-turn packed like the transcript,
+    #: the units' English joined in order, kept only when every link, address and handle of the
+    #: source survived. ``None``: not translated, or failed.
+    description_en: Optional[str] = None
+    #: The sha256 of the source each English text was made from (``show_texts.source_sha256``
+    #: over the metadata ``episode.title`` / ``episode.description``): an unchanged source is not
+    #: translated again, a changed one is.
+    title_source_sha256: Optional[str] = None
+    description_source_sha256: Optional[str] = None
+    #: Why the transcript was not translated when only the metadata was (``status`` "skipped").
+    skip_reason: Optional[str] = None
 
     @property
     def failed_units(self) -> List[UnitRecord]:
@@ -212,7 +226,7 @@ class TranslationDocument:
     @property
     def status(self) -> str:
         if not self.units:
-            return STATUS_PENDING
+            return STATUS_SKIPPED if self.skip_reason else STATUS_PENDING
         if self.english_withdrawn:
             # Every unit translated, but the set on disk is not consumable. Reporting
             # `translated` here is what let the API claim success for an episode with no
@@ -245,6 +259,10 @@ class TranslationDocument:
             "units_failed": len(self.failed_units),
             "english_withdrawn": self.english_withdrawn,
             "title_en": self.title_en,
+            "title_source_sha256": self.title_source_sha256,
+            "description_en": self.description_en,
+            "description_source_sha256": self.description_source_sha256,
+            "skip_reason": self.skip_reason,
             "units": [u.to_dict() for u in self.units],
         }
 
@@ -267,6 +285,10 @@ class TranslationDocument:
             units=[UnitRecord.from_dict(u) for u in (raw.get("units") or [])],
             english_withdrawn=bool(raw.get("english_withdrawn")),
             title_en=raw.get("title_en"),
+            description_en=raw.get("description_en"),
+            title_source_sha256=raw.get("title_source_sha256"),
+            description_source_sha256=raw.get("description_source_sha256"),
+            skip_reason=raw.get("skip_reason"),
         )
 
 

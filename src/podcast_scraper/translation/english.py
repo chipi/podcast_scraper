@@ -26,7 +26,7 @@ def _str(value: Any) -> Optional[str]:
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
-def _english_title(source: str, english: Optional[str]) -> Optional[str]:
+def english_title(source: str, english: Optional[str]) -> Optional[str]:
     """``english`` as the title, ending as the source does: the model adds a full stop the source
     never had (item 10: "Building Trails That Last.")."""
     english = (english or "").strip()
@@ -37,7 +37,7 @@ def _english_title(source: str, english: Optional[str]) -> Optional[str]:
     return english or None
 
 
-def _keeps_verbatim(source: str, english: str) -> bool:
+def keeps_verbatim(source: str, english: str) -> bool:
     """Whether every link, address and handle of ``source`` is in ``english`` unchanged."""
     return all(token.rstrip(".,;:)") in english for token in _KEPT_VERBATIM.findall(source))
 
@@ -54,13 +54,13 @@ def with_english(
     field as it is. A row already made English gives itself back."""
     attrs = dict(type_attrs)
     source_title = _str(attrs.get("title_original")) or title
-    english = _english_title(source_title, (translation or {}).get("title_en"))
+    english = english_title(source_title, (translation or {}).get("title_en"))
     if english and english != source_title:
         title, attrs["title_original"] = english, source_title
     source_text = _str(attrs.get("description_original")) or _str(attrs.get("description"))
     english_text = _str((translation or {}).get("description_en"))
     if source_text and english_text and english_text != source_text:
-        if _keeps_verbatim(source_text, english_text):
+        if keeps_verbatim(source_text, english_text):
             attrs["description"], attrs["description_original"] = english_text, source_text
     return title, attrs
 

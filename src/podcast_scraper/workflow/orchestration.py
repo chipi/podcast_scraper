@@ -3356,6 +3356,22 @@ def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
             maybe_update_pipeline_status(cfg, effective_output_dir, stage="done")
             return 0, f"refused: {_language_refusal}"
 
+        # The show's name, description and category in English, once per feed and before the
+        # episodes, so one run gives a show one name (#2776; `translation.show_texts`).
+        from .show_metadata import feed_dir_for_run
+        from .translation_stage import run_show_translation
+
+        _show_dir = feed_dir_for_run(Path(effective_output_dir))
+        if _show_dir is not None:
+            run_show_translation(
+                cfg,
+                feed_dir=_show_dir,
+                feed_language=getattr(feed, "language", None),
+                title=getattr(feed, "title", None),
+                description=getattr(feed_metadata, "description", None),
+                category=getattr(feed_metadata, "category", None),
+            )
+
         # THE CONFIG IS NOW FINAL, AND NOTHING ABOVE THIS LINE MAY CAPTURE IT. Steps 1.5-1.8 used
         # to run before the RSS fetch, which put them before the `model_copy` above — so every
         # object built there held the PREVIOUS Config instance, the one without

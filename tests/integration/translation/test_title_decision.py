@@ -1,9 +1,9 @@
-"""S2.4's title decision: the EPISODE title is translated, the SHOW name is not.
+"""S2.4's title decision: the EPISODE title is translated by the episode's stage.
 
-WHY IT HAD TO BE DECIDED RATHER THAN DRIFTED INTO. ADR-157's evidence includes the deployed model
-turning `Sesiones de Sendero` into `Trail Sessions`. A show's NAME is its identity — renaming it
-would change what the feed IS on every surface, in search, and in every listener's saved library.
-An EPISODE title describes that episode's content, which is what translation is for.
+The SHOW name was kept untranslated by D-42 (ADR-157's evidence: the deployed model turns
+`Sesiones de Sendero` into `Trail Sessions`). The operator amended D-42 on 2026-12-10: the app is
+English and identity is the feed id, so the show name field is translated too, once per feed
+(`run_show_translation`, #2776); inside the transcript the name stays as spoken (protected).
 
 AND THE EPISODE TITLE HAS TO BE IN ENGLISH, per §5.4 C-6. The roster reads the title for
 host/guest context and for NER candidate discovery, so passing a Spanish title to an English NER
@@ -116,8 +116,9 @@ class TestTheTitleIsRecordedInTheLedger:
         src = (
             _P(__file__).resolve().parents[3] / "src/podcast_scraper/workflow/translation_stage.py"
         ).read_text(encoding="utf-8")
-        # The title result is assigned to `doc.title_en`, never appended to `doc.units`.
-        assert "doc.title_en = _translate_title(" in src
+        # The title result is assigned to `doc.title_en` (`_translate_metadata`, #2776), never
+        # appended to `doc.units`.
+        assert "doc.title_en = english_title(" in src
         assert (
             'doc.units.append(\n                UnitRecord(\n                    unit_id="title"'
             not in src
@@ -164,11 +165,16 @@ class TestTheShowNameIsNotTranslated:
         stray = [u for u in uses if not any(p.match(u) for p in allowed)]
         assert uses and not stray, f"feed_title used for something other than protection: {stray}"
 
-    def test_the_helper_is_documented_as_episode_only(self) -> None:
-        from podcast_scraper.workflow.translation_stage import _translate_title
+    def test_the_show_name_is_translated_once_per_feed_not_by_the_episode(self) -> None:
+        """D-42 amended (the operator, 2026-12-10): the show NAME field is translated, once per
+        feed (`run_show_translation`), so concurrent episodes cannot give a show two names; the
+        transcript keeps the name as spoken (the test above)."""
+        import inspect
 
-        doc = _translate_title.__doc__ or ""
-        assert "SHOW NAME IS NOT TRANSLATED" in doc
+        from podcast_scraper.workflow import translation_stage as ts
+
+        assert "title" in inspect.signature(ts.run_show_translation).parameters
+        assert "D-42" in (ts.run_show_translation.__doc__ or "")
 
 
 class TestTheTitleTravelsWithContext:

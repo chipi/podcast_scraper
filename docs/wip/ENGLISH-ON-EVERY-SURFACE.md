@@ -64,6 +64,34 @@ title, show name and description for all five; search for "Obdachlosigkeit" hit 
 - **Failure**: each text is best effort, as the title is today: a failed translation leaves the key
   empty, the source is served, and the stage records it in its metrics. It never blocks the episode.
 
+## 3a. The files the stage writes (ingestion, 2026-12-11; the import's contract)
+
+**`feeds/<feed>/show.translation.json`** (`translation/show_texts.py`, written by
+`translation_stage.run_show_translation`, called once per feed per run after the language gate
+and before the episodes): only for a feed whose language is not English and with a translator
+configured. One flat object: `version` ("1.0"), `source_language`, `model`, `written_at` (UTC),
+and per text (`title`, `description`, `category`) `<field>_en` and `<field>_source_sha256`, plus
+`category_how` (`apple`: one of Apple's category names, kept from an `itunes:category` without a
+call or matched after translation; `translated`: it maps to none). The hash is sha256 over the
+UTF-8 of the stripped source the rows store (`corpus_catalog._feed_display_title`,
+`_feed_description`, `_feed_category` of the metadata `feed` block), as lowercase hex. A text
+with no source has `<field>_en` and its hash both null (a non-null `_en` with a null hash is
+read as stale). A file whose three hashes
+match is not rewritten; a changed text alone is translated again.
+
+**The import's rule** (`show_texts.english_of`): `<field>_en` is used only when it is a non-empty
+string, differs from the source, and its hash equals the source's; otherwise the source is
+served and no `*_original` is set (a stale file never pairs an English text with the wrong
+original). The originals come from the metadata `feed` block, not the file.
+
+**The episode's `<stem>.translation.json`** gains `description_en`, `title_source_sha256`,
+`description_source_sha256` (over the metadata `episode.title` / `episode.description`) and
+`skip_reason`. It is written for every non-English episode with a transcript path and a
+translator, also when the transcript is not translated (not a diarized screenplay, no source
+body, nothing to translate): no units then, `status` "skipped", `skip_reason` the stage's reason.
+An unchanged title or description is not sent again. The English title ends as the source does;
+a description that loses a link, address or handle is written as null.
+
 ## 4. Rows and the API
 
 - **The served columns hold English; the original moves beside it.** At import (`corpus_rows.py`),
@@ -195,7 +223,7 @@ way it is served.
    `GET /api/corpus/episodes/detail`. `podcast_title_original` and
    `podcast_description_original` wait for the show-level file (step 4); the list and digest
    routes and Studio's TS types do not carry the originals yet (step 7).
-4. Public (with ingestion): the stage's new texts, the description units, the feed-level `show.translation.json`, and metadata translation independent of the transcript.
+4. Public (with ingestion): the stage's new texts, the description units, the feed-level `show.translation.json`, and metadata translation independent of the transcript. **Stage done (2026-12-11, §3a)**; the rows import of the show file is Player's.
 5. News: a later batch, after podcasts work (§8 item 5).
 6. Item 10's display check (§6) on the new code.
 7. Studio: the original beside the English (§8 item 2).

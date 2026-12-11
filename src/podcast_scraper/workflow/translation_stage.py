@@ -264,6 +264,29 @@ def run_translation_stage(
                 outcome.status = STATUS_FAILED
                 outcome.reason = f"stage_error:{type(exc).__name__}"
 
+        if (
+            outcome.status == STATUS_SKIPPED
+            and outcome.reason in _METADATA_ONLY_REASONS
+            and effective_output_dir
+            and transcript_relpath
+        ):
+            # The transcript was not translated; the title and description still are (#2776).
+            try:
+                _translate_metadata_only(
+                    cfg,
+                    outcome,
+                    transcript_relpath=transcript_relpath,
+                    effective_output_dir=effective_output_dir,
+                    episode_title=episode_title,
+                    episode_description=episode_description,
+                )
+            except Exception:  # noqa: BLE001 - best effort: the source texts are served
+                logger.warning(
+                    "translation: the title and description of %s were not translated",
+                    transcript_relpath,
+                    exc_info=True,
+                )
+
         outcome.duration_s = time.monotonic() - started
 
     if effective_output_dir and transcript_relpath:
@@ -343,6 +366,9 @@ def analysis_blocked_reason(
 
     if doc is None:
         detail = "no translation was attempted"
+    elif not doc.units and doc.skip_reason:
+        # Only the title and description were translated (#2776).
+        detail = f"the transcript was not translated ({doc.skip_reason})"
     elif doc.failed_units:
         detail = f"{len(doc.failed_units)} of {len(doc.units)} units failed to translate"
     else:
@@ -412,15 +438,15 @@ def _translate_title(
     episode_title: Optional[str],
     source_language: str,
     context_sentences: Optional[list] = None,
+    *,
+    what: str = "the episode title",
 ) -> Optional[str]:
-    """The EPISODE title in English, or ``None`` (S2.4's title decision).
+    """A short text (*what*: the episode title, the show name, a category) in English, or ``None``.
 
-    THE SHOW NAME IS NOT TRANSLATED and is not passed here. ADR-157 measured the model turning
-    `Sesiones de Sendero` into `Trail Sessions`; a show's name is its identity, so renaming it
-    would change what the feed IS on every surface, in search, and in every listener's saved
-    library. An episode title describes that episode's content, which is what translation is
-    for, and §5.4 C-6 needs it in English because the roster reads it for host/guest context and
-    NER candidate discovery.
+    §5.4 C-6 needs the episode title in English because the roster reads it for host/guest context
+    and NER candidate discovery. The show name and category go through here too since the operator
+    amended D-42 (2026-12-10, ``run_show_translation``): the app is English. The show name inside
+    the transcript body stays as spoken (``translation_protect_names``).
 
     BEST EFFORT, ALWAYS. A title is one short unit and it is not part of the completeness gate:
     a failure costs the roster some context and the naming stage falls back to the source title.
@@ -473,14 +499,11 @@ def _translate_title(
         if result.get("alignment") in ("sentence", "unit") and sentences:
             out = str(sentences[0].get("en_text") or "").strip()
             if out:
-                logger.info("    translated the episode title: %r -> %r", title, out)
+                logger.info("    translated %s: %r -> %r", what, title, out)
                 return out
-        logger.info("    the episode title did not translate; naming will read the source title")
+        logger.info("    %s did not translate; the source is read", what)
     except Exception:  # noqa: BLE001 - see the docstring
-        logger.warning(
-            "    translating the episode title failed; naming will read the source title",
-            exc_info=True,
-        )
+        logger.warning("    translating %s failed; the source is read", what, exc_info=True)
     return None
 
 
@@ -514,6 +537,315 @@ def _translate_units(
         for unit_id, future in futures.items():
             out[unit_id] = future.result()
     return out
+
+
+#: Why the transcript was not translated, for which the episode's title and description still are
+#: (#2776: metadata translation does not wait on the transcript).
+_METADATA_ONLY_REASONS = (REASON_NO_TRANSCRIPT, "not_a_diarized_screenplay", "nothing_to_translate")
+
+
+def _pseudo_turn(cfg: Any, text: Optional[str], turn_id: str) -> Optional[tuple[str, list]]:
+    """*text* as one turn of its own, split into sentences by the transcript's splitter (the
+    ``speaker_turns`` hook): ``(text, turn dicts)``, or None when there is no text or no splitter.
+    """
+    from .. import stage_hooks
+
+    body = (text or "").strip()
+    if not body:
+        return None
+    segment = {
+        "speaker_label": turn_id,
+        "text": body,
+        "start": 0.0,
+        "end": 0.0,
+        "char_start": 0,
+        "char_end": len(body),
+    }
+    turns = stage_hooks.speaker_turns(
+        [segment],
+        screenplay_text=body,
+        max_sentence_words=int(getattr(cfg, "translation_max_sentence_words", 0) or 0),
+    )
+    if turns is None:
+        return None
+    return body, [t.to_dict() for t in turns.turns]
+
+
+def _opening_sentences(cfg: Any, text: Optional[str]) -> list[str]:
+    """The first sentences of *text* that can tell the model what it is about: the title's
+    context when there are no translation units to take it from."""
+    turned = _pseudo_turn(cfg, (text or "")[:4000], "context")
+    if turned is None:
+        return []
+    body, turn_dicts = turned
+    out: list[str] = []
+    for turn in turn_dicts:
+        for sentence in turn.get("sentences") or []:
+            found = body[int(sentence["char_start"]) : int(sentence["char_end"])].strip()
+            if len(found) >= 20:
+                out.append(found)
+            if len(out) >= _TITLE_CONTEXT_SENTENCES:
+                return out
+    return out
+
+
+def _translate_text(
+    cfg: Any, provider: Any, text: Optional[str], language: str, turn_id: str
+) -> Optional[str]:
+    """*text* in English as the transcript is translated: one pseudo-turn, packed with the
+    transcript's unit caps, the units' English joined in order. All or nothing: a failed unit
+    is no English at all, never a half-translated text."""
+    from ..translation.units import pack_units
+
+    turned = _pseudo_turn(cfg, text, turn_id)
+    if turned is None:
+        return None
+    body, turn_dicts = turned
+    units = pack_units(
+        turn_dicts,
+        screenplay_text=body,
+        source_language=language,
+        max_input_tokens=int(getattr(provider, "MODEL_INPUT_TOKEN_LIMIT", 2048) or 2048),
+        count_tokens=getattr(provider, "count_tokens", None),
+        max_words=int(getattr(cfg, "translation_max_unit_words", 0) or 0),
+    )
+    if not units:
+        return None
+    results = _translate_units(
+        provider, units, language, int(getattr(cfg, "translation_max_concurrency", 1) or 1)
+    )
+    parts: list[str] = []
+    for unit in units:
+        result = results.get(unit.unit_id) or {}
+        sentences = result.get("sentences") or []
+        if result.get("alignment") not in ("sentence", "unit") or not sentences:
+            return None
+        parts.extend(str(s.get("en_text") or "").strip() for s in sentences)
+    return " ".join(p for p in parts if p) or None
+
+
+def _translate_description(
+    cfg: Any, provider: Any, text: Optional[str], language: str, what: str
+) -> Optional[str]:
+    """A description in English, or None: failed, or a link, address or handle of the source did
+    not survive (the source is served then). Best effort, as the title."""
+    from ..translation.english import keeps_verbatim
+
+    source = (text or "").strip()
+    if not source:
+        return None
+    try:
+        english = _translate_text(cfg, provider, source, language, what.replace(" ", "_"))
+    except Exception:  # noqa: BLE001 - best effort: the source is served
+        logger.warning("    translating %s failed; the source is served", what, exc_info=True)
+        return None
+    if english is None:
+        logger.info("    %s did not translate; the source is served", what)
+        return None
+    if not keeps_verbatim(source, english):
+        logger.info(
+            "    %s lost a link, address or handle in translation; the source is served", what
+        )
+        return None
+    return english
+
+
+def _translate_metadata(
+    cfg: Any,
+    provider: Any,
+    doc: Any,
+    previous: Any,
+    *,
+    language: str,
+    episode_title: Optional[str],
+    episode_description: Optional[str],
+    context_sentences: list[str],
+) -> None:
+    """The episode's English title and description onto *doc*, each with its source's sha256.
+    A text whose source is unchanged since *previous* keeps its English and is not sent again."""
+    from ..translation.english import english_title
+    from ..translation.show_texts import source_sha256
+
+    title_sha = source_sha256(episode_title)
+    if previous is not None and previous.title_en and previous.title_source_sha256 == title_sha:
+        doc.title_en = previous.title_en
+    elif title_sha is not None:
+        raw = _translate_title(cfg, provider, episode_title, language, context_sentences)
+        doc.title_en = english_title(str(episode_title).strip(), raw)
+    else:
+        doc.title_en = None
+    doc.title_source_sha256 = title_sha
+
+    description_sha = source_sha256(episode_description)
+    if (
+        previous is not None
+        and previous.description_en
+        and previous.description_source_sha256 == description_sha
+    ):
+        doc.description_en = previous.description_en
+    else:
+        doc.description_en = _translate_description(
+            cfg, provider, episode_description, language, "the episode description"
+        )
+    doc.description_source_sha256 = description_sha
+
+
+def _translate_metadata_only(
+    cfg: Any,
+    outcome: TranslationOutcome,
+    *,
+    transcript_relpath: str,
+    effective_output_dir: str,
+    episode_title: Optional[str],
+    episode_description: Optional[str],
+) -> None:
+    """The title and description of an episode whose transcript was not translated, into its
+    ``translation.json`` (#2776): the app is English whatever happened to the transcript. A ledger
+    that already holds units keeps them; a new one records why the transcript was skipped."""
+    from ..translation.artifacts import (
+        load_translation_json,
+        TranslationDocument,
+        write_translation_json,
+    )
+    from ..translation.factory import create_translation_provider
+
+    language = outcome.source_language or ""
+    previous = load_translation_json(transcript_relpath, effective_output_dir)
+    if previous is not None and previous.units:
+        doc = previous
+    else:
+        base, _ = os.path.splitext(transcript_relpath)
+        doc = TranslationDocument(
+            episode_slug=os.path.basename(base),
+            source_language=language,
+            model=getattr(cfg, "translate_model", None),
+            source={"transcript_ref": transcript_relpath},
+            skip_reason=outcome.reason,
+        )
+    source_text, _segments = _load_source_transcript(
+        effective_output_dir, transcript_relpath, language
+    )
+    _translate_metadata(
+        cfg,
+        create_translation_provider(cfg),
+        doc,
+        previous,
+        language=language,
+        episode_title=episode_title,
+        episode_description=episode_description,
+        context_sentences=_opening_sentences(cfg, source_text),
+    )
+    write_translation_json(doc, transcript_relpath, effective_output_dir)
+
+
+def run_show_translation(
+    cfg: Any,
+    *,
+    feed_dir: Any,
+    feed_language: Optional[str],
+    title: Optional[str],
+    description: Optional[str],
+    category: Optional[str],
+) -> Optional[Dict[str, Any]]:
+    """The show's English name, description and category into ``feeds/<feed>/show.translation.json``
+    (``translation.show_texts``), once per feed per run, before the episodes. Returns the document,
+    or None for an English show, no translator, or a failure. Never raises into the run.
+
+    The show NAME is translated since the operator amended D-42 (2026-12-10): the app is English,
+    and identity is the feed id, not the name (ENGLISH-ON-EVERY-SURFACE.md §5). The transcript
+    still keeps the name as spoken (``translation_protect_names``)."""
+    from datetime import datetime, timezone
+
+    from ..translation.english import english_title
+    from ..translation.factory import create_translation_provider
+    from ..translation.show_texts import (
+        apple_category,
+        CATEGORY_APPLE,
+        CATEGORY_TRANSLATED,
+        load_show_translation,
+        SHOW_FIELDS,
+        show_translation_path,
+        SHOW_TRANSLATION_VERSION,
+        source_sha256,
+    )
+    from ..utils.atomic_io import write_json_atomic
+
+    _raw, language, _source = resolve_config_language(cfg, feed_language=feed_language)
+    if not language or language == "en" or not is_translation_configured(cfg):
+        return None
+    sources = {"title": title, "description": description, "category": category}
+    shas = {f: source_sha256(sources[f]) for f in SHOW_FIELDS}
+    previous = load_show_translation(feed_dir) or {}
+    if previous.get("source_language") != language:
+        previous = {}
+    if previous and all(previous.get(f"{f}_source_sha256") == shas[f] for f in SHOW_FIELDS):
+        return previous
+
+    with excluded_from_deadline():
+        try:
+            provider: Any = None
+            fresh = False
+            doc: Dict[str, Any] = {"version": SHOW_TRANSLATION_VERSION, "source_language": language}
+            for f in SHOW_FIELDS:
+                doc[f"{f}_source_sha256"] = shas[f]
+                if shas[f] is not None and previous.get(f"{f}_source_sha256") == shas[f]:
+                    doc[f"{f}_en"] = previous.get(f"{f}_en")
+                    if f == "category":
+                        doc["category_how"] = previous.get("category_how")
+                    continue
+                doc[f"{f}_en"] = None
+                if f == "category":
+                    doc["category_how"] = None
+                if shas[f] is None:
+                    continue
+                source = str(sources[f]).strip()
+                if f == "category" and apple_category(source):
+                    doc["category_en"], doc["category_how"] = apple_category(source), CATEGORY_APPLE
+                    continue
+                if provider is None:
+                    provider = create_translation_provider(cfg)
+                fresh = True
+                if f == "description":
+                    doc["description_en"] = _translate_description(
+                        cfg, provider, source, language, "the show description"
+                    )
+                elif f == "title":
+                    raw = _translate_title(
+                        cfg,
+                        provider,
+                        source,
+                        language,
+                        _opening_sentences(cfg, description),
+                        what="the show name",
+                    )
+                    doc["title_en"] = english_title(source, raw)
+                else:
+                    english = english_title(
+                        source,
+                        _translate_title(cfg, provider, source, language, what="the category"),
+                    )
+                    mapped = apple_category(english)
+                    doc["category_en"] = mapped or english
+                    if mapped:
+                        doc["category_how"] = CATEGORY_APPLE
+                    elif english:
+                        doc["category_how"] = CATEGORY_TRANSLATED
+            doc["model"] = (
+                getattr(cfg, "translate_model", None)
+                if fresh or not previous
+                else previous.get("model")
+            )
+            doc["written_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            write_json_atomic(show_translation_path(feed_dir), doc)
+            logger.info(
+                "    show texts in English: name %r, category %r",
+                doc.get("title_en"),
+                doc.get("category_en"),
+            )
+            return doc
+        except Exception:  # noqa: BLE001 - best effort: the show is served in its source texts
+            logger.warning("translation: the show texts were not translated", exc_info=True)
+            return None
 
 
 def _translate_episode(
@@ -729,15 +1061,10 @@ def _translate_episode(
             )
         )
 
-    # S2.4's TITLE DECISION: the EPISODE title is translated, the SHOW name is not.
-    #
-    # The show's name is its identity. ADR-157 measured the model turning `Sesiones de Sendero`
-    # into `Trail Sessions`, and renaming a show would change what the feed IS on every surface,
-    # in search, and in every listener's saved library. An episode title is a description of that
-    # episode's content, which is what translation is for — and §5.4 C-6 needs it in English,
-    # because the roster reads the title for host/guest context and for NER candidate discovery.
-    # Passing a Spanish title to an English NER points the §5.2 hazard (recall 2/2, precision
-    # 67% -> 18%) at the one input naming trusts most.
+    # The EPISODE title and description (#2776; the show's texts are translated once per feed,
+    # `run_show_translation`). §5.4 C-6 needs the title in English, because the roster reads it
+    # for host/guest context and for NER candidate discovery: a Spanish title to an English NER
+    # points the §5.2 hazard (recall 2/2, precision 67% -> 18%) at the one input naming trusts most.
     #
     # Best-effort by design: a failed title costs the roster some context, and the naming stage
     # falls back to the source title. It must never cost the episode its translation.
@@ -754,7 +1081,16 @@ def _translate_episode(
                 break
         if len(_title_context) >= _TITLE_CONTEXT_SENTENCES:
             break
-    doc.title_en = _translate_title(cfg, provider, episode_title, language, _title_context)
+    _translate_metadata(
+        cfg,
+        provider,
+        doc,
+        previous,
+        language=language,
+        episode_title=episode_title,
+        episode_description=episode_description,
+        context_sentences=_title_context,
+    )
 
     write_translation_json(doc, transcript_relpath, effective_output_dir)
     en_rel = write_translated_artifacts(
