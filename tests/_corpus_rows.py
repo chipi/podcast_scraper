@@ -40,7 +40,7 @@ from sqlalchemy.engine import Connection, Engine
 from tests._database import worker_database_url
 
 _NO_DATABASE = "set PODCAST_TEST_DATABASE_URL (make test-db-up)"
-_NAMESPACES = ("app_catalog_rows", "app_slug_index")
+_NAMESPACES = ("app_catalog_rows", "app_catalog_not_public", "app_slug_index")
 #: The API's own catalog functions, while :func:`corpus_rows_patch` replaces them.
 _REAL: dict[str, Any] = {}
 #: Open :func:`corpus_rows_settled` blocks: while any is, the harness's catalog functions call the

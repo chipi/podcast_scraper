@@ -288,3 +288,36 @@ def test_two_threads_reading_two_corpora_import_one_at_a_time(tmp_path: Path, mo
         thread.join()
     assert not failed, failed
     assert most[0] == 1, "two imports ran at once"
+
+
+def test_an_unpublished_item_is_hidden_from_the_first_public_read_after_the_change(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """RFC-138 §3 (Player's review-show guard): the catalog is served stale while it rebuilds
+    (``stale_ok``), so the first read after an unpublish filtered the old rows, which still said
+    public, and a signed-out Discover named the show. Which items are not public is read fresh."""
+    from types import SimpleNamespace
+
+    perf_cache.clear()
+    token = [1.0]
+    hidden: list[set[int]] = [set()]
+    audience = {1: "public", 2: "public"}
+    monkeypatch.setattr(catalog_cache, "catalog_token", lambda: token[0])
+    monkeypatch.setattr(
+        catalog_cache,
+        "_catalog_rows",
+        lambda root: [SimpleNamespace(item_id=i, audience=a) for i, a in sorted(audience.items())],
+    )
+    monkeypatch.setattr(
+        catalog_cache, "_not_public_items", lambda: frozenset(hidden[0]), raising=False
+    )
+
+    def public() -> list[int | None]:
+        return [r.item_id for r in catalog_cache.cached_catalog(tmp_path, viewer=Viewer.PUBLIC)]
+
+    assert public() == [1, 2]
+    audience[2], hidden[0], token[0] = "review", {2}, 2.0  # the unpublish and its bump
+    assert public() == [1]
+    admin = catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
+    assert [r.item_id for r in admin] == [1, 2]
+    perf_cache.clear()

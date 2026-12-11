@@ -47,6 +47,7 @@ from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 
 _CATALOG_NS = "app_catalog_rows"
 CATALOG_LAST_RUN_NS = _CATALOG_NS
+_NOT_PUBLIC_NS = "app_catalog_not_public"
 _TOKEN_BITS = (1 << 52) - 1
 #: Seconds a read row token is reused outside ``perf_cache.fresh()``.
 TOKEN_HOLD_S = 2.0
@@ -127,15 +128,33 @@ def _catalog_rows(root: Path) -> list[CatalogEpisodeRow]:
         return catalog_from_rows(conn, viewer=Viewer.ADMIN)
 
 
+def _not_public_items() -> frozenset[int]:
+    """The ids of the items whose audience is not public: a show in review's, a few."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.schema import content_items
+
+    statement = select(content_items.c.item_id).where(content_items.c.audience != "public")
+    with read_connection(corpus_ro_engine()) as conn:
+        return frozenset(int(i) for i in conn.execute(statement).scalars())
+
+
 def cached_catalog(root: Path, *, viewer: Viewer) -> list[CatalogEpisodeRow]:
     """The catalog of the served podcast items ``viewer`` may see, cached by
-    :func:`catalog_token`; a fresh list copy per call. ``viewer`` has no default (RFC-138 §3)."""
+    :func:`catalog_token`; a fresh list copy per call. ``viewer`` has no default (RFC-138 §3).
+
+    The catalog is served stale while it rebuilds (``stale_ok``), so its rows' audience can be the
+    one before an unpublish. For anyone but an admin, which items are not public is read on the
+    token, never stale (one small statement a token), and those are dropped too: the first read
+    after an unpublish named the show (Player's review-show guard)."""
     rows = perf_cache.get_or_compute(
         _CATALOG_NS, _key(root), catalog_token(), lambda: _catalog_rows(root), stale_ok=True
     )
     if viewer.sees_review:
         return list(rows)
-    return [row for row in rows if row.audience == "public"]
+    hidden = perf_cache.get_or_compute(
+        _NOT_PUBLIC_NS, _key(root), catalog_token(), lambda: _not_public_items()
+    )
+    return [row for row in rows if row.audience == "public" and row.item_id not in hidden]
 
 
 def cached_catalog_last_run(root: Path, *, viewer: Viewer) -> list[CatalogEpisodeRow]:
