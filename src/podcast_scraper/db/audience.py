@@ -85,6 +85,15 @@ class SyncReport:
     #: Entries with an audience whose source has no row yet: its first ingest writes it
     #: ``review`` and the next sync settles it.
     not_ingested: List[str] = field(default_factory=list)
+    #: Items brought in line with their source's stored audience (or, in a dry run, that would
+    #: be), whatever the spec states: an item written by a writer that named none (batch 2's,
+    #: after a rollback) took the column's ``review`` on a public show.
+    realigned: int = 0
+
+    @property
+    def moved(self) -> bool:
+        """Whether the sync changed (or would change) who sees anything."""
+        return bool(self.changed or self.realigned)
 
 
 def _where(entry: Any) -> Any:
@@ -96,8 +105,9 @@ def _where(entry: Any) -> Any:
 
 def sync(conn: Connection, entries: Iterable[Any], *, dry_run: bool = False) -> SyncReport:
     """Each spec entry's audience onto its source row and every item of that source. An entry
-    without one, and a source with no entry, keep what is stored; never ``public`` by absence.
-    ``dry_run`` reports what would change and writes nothing."""
+    without one, and a source with no entry, keep the source's stored audience; never ``public``
+    by absence. Then every item takes its source's audience (:func:`_realign`), whatever the spec
+    states. ``dry_run`` reports what would change and writes nothing."""
     report = SyncReport()
     for entry in entries:
         wanted: Optional[str] = getattr(entry, "audience", None)
@@ -130,7 +140,22 @@ def sync(conn: Connection, entries: Iterable[Any], *, dry_run: bool = False) -> 
                 )
         if row.audience != wanted or items:
             report.changed.append(Change(entry.url, row.natural_id, row.audience, wanted, items))
+    report.realigned = _realign(conn, dry_run=dry_run)
     return report
+
+
+def _realign(conn: Connection, *, dry_run: bool) -> int:
+    """Every item whose audience is not its source's takes the source's (RFC-138 §2: an item's
+    audience is its show's, denormalised); the count. With ``dry_run``, only the count."""
+    own = select(sources.c.audience).where(sources.c.source_id == content_items.c.source_id)
+    off = content_items.c.audience != own.scalar_subquery()
+    if dry_run:
+        return len(conn.execute(select(content_items.c.item_id).where(off)).all())
+    return int(
+        conn.execute(
+            update(content_items).where(off).values(audience=own.scalar_subquery())
+        ).rowcount
+    )
 
 
 def sync_at_run_start(entries: Iterable[Any]) -> Optional[SyncReport]:
@@ -149,7 +174,7 @@ def sync_at_run_start(entries: Iterable[Any]) -> Optional[SyncReport]:
     try:
         with pipeline_rw_engine().begin() as conn:
             report = sync(conn, entries)
-            if report.changed:
+            if report.moved:
                 from podcast_scraper.upgrade.rows import bump_corpus_revision
 
                 # What is served changed, as the audience route bumps for it: the catalog token
@@ -166,6 +191,11 @@ def sync_at_run_start(entries: Iterable[Any]) -> Optional[SyncReport]:
             c.before,
             c.after,
             c.items,
+        )
+    if report.realigned:
+        logger.warning(
+            "audience sync: %d items did not match their source's audience and now do",
+            report.realigned,
         )
     if report.unstated:
         logger.warning(

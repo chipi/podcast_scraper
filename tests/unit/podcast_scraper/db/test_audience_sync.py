@@ -135,6 +135,41 @@ def test_a_source_with_no_entry_keeps_what_is_stored(conn: Connection) -> None:
     assert _state(conn, show) == ("review", ["review", "review"])
 
 
+def test_an_item_old_code_wrote_review_on_a_public_show_is_public_after_one_sync(
+    conn: Connection,
+) -> None:
+    """RFC-138 §2: an item's audience is its show's, denormalised (database, 2026-12-11). Batch 2's
+    writer names none, so an episode it writes after a rollback takes the column's ``review`` on a
+    public show; the next sync brings it in line whatever the spec states for that entry."""
+    show = _show(conn, _SHOW, "public")
+    _items(conn, show, "rollback#", 1, "review")
+    report = audience.sync(conn, [_entry(_SHOW)])
+    assert _state(conn, show) == ("public", ["public", "public", "public"])
+    assert report.realigned == 1 and report.changed == []
+
+
+def test_a_review_show_s_stray_public_item_is_hidden_by_the_sync(conn: Connection) -> None:
+    show = _show(conn, _SHOW, "review")
+    _items(conn, show, "stray#", 1, "public")
+    report = audience.sync(conn, [])
+    assert _state(conn, show) == ("review", ["review", "review", "review"])
+    assert report.realigned == 1
+
+
+def test_a_dry_run_counts_the_items_to_realign_and_moves_none(conn: Connection) -> None:
+    show = _show(conn, _SHOW, "public")
+    _items(conn, show, "rollback#", 2, "review")
+    report = audience.sync(conn, [], dry_run=True)
+    assert _state(conn, show) == ("public", ["public", "public", "review", "review"])
+    assert report.realigned == 2
+
+
+def test_items_in_line_with_their_source_realign_nothing(conn: Connection) -> None:
+    _show(conn, _SHOW, "public")
+    _show(conn, "https://other.example/feed.xml", "review")
+    assert audience.sync(conn, [_entry(_SHOW)]).realigned == 0
+
+
 def test_an_entry_with_no_rows_yet_is_reported_and_writes_nothing(conn: Connection) -> None:
     report = audience.sync(conn, [_entry(_SHOW, "public")])
     assert report.changed == [] and report.not_ingested == [_SHOW]
@@ -215,6 +250,35 @@ def test_a_run_start_sync_that_moves_an_audience_bumps_the_corpus_revision(
         assert revision() == before + 1
     finally:
         audience.declare([])
+
+
+def test_a_run_start_sync_realigns_a_rollbacks_review_item_and_bumps_the_revision(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Database's rollback case (rb-old-1 on public source 52): one run-start sync, with the
+    entry stating nothing, makes the episode public, and the catalog token sees it."""
+    from contextlib import contextmanager
+
+    from podcast_scraper.db import engines, settings
+    from podcast_scraper.db.schema import corpus_revision
+
+    class _InTest:
+        @contextmanager
+        def begin(self) -> Iterator[Connection]:
+            yield conn
+
+    show = _show(conn, _SHOW, "public", items=1)
+    _items(conn, show, "rb-old-", 1, "review")
+    before = int(conn.execute(select(corpus_revision.c.revision)).scalar_one())
+    monkeypatch.setattr(settings, "pipeline_is_configured", lambda: True)
+    monkeypatch.setattr(engines, "pipeline_rw_engine", lambda: _InTest())
+    try:
+        report = audience.sync_at_run_start([_entry(_SHOW)])
+    finally:
+        audience.declare([])
+    assert report is not None and report.realigned == 1
+    assert _state(conn, show) == ("public", ["public", "public"])
+    assert int(conn.execute(select(corpus_revision.c.revision)).scalar_one()) == before + 1
 
 
 def test_the_run_start_declares_the_entries_for_the_runs_new_sources(monkeypatch) -> None:

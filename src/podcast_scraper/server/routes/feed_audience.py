@@ -88,7 +88,7 @@ def set_audience(root: Path, url: str, audience: str) -> Dict[str, Any]:
     try:
         with pipeline_rw_engine().begin() as conn:
             report = rows_audience.sync(conn, [entry])
-            bumped = bool(report.changed) and bump_corpus_revision(conn)
+            bumped = report.moved and bump_corpus_revision(conn)
             if before != audience:
                 atomic_write_text(path, dump_feeds_spec_yaml(updated))
                 wrote = True
