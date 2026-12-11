@@ -154,6 +154,10 @@ export type CorpusEpisodeDetailResponse = {
    *  ingests. Client uses this to build a "View transcript" launcher on
    *  ``EpisodeDetailPanel`` (opens via ``GET /api/corpus/text-file``). */
   transcript_relative_path?: string | null
+  /** The episode's enclosure, as the feed gives it (``content.media_url`` / rows ``type_attrs``). */
+  audio_url?: string | null
+  /** The run's persisted audio, corpus-relative, only while the file is on disk. */
+  audio_relative_path?: string | null
   bridge_partition?: BridgePartitionSummary | null
 }
 

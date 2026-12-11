@@ -41,6 +41,13 @@ export type TranscriptViewerOpenPayload = {
   subtitle?: string | null
   /** Optional GI quote start time (ms) to seek local audio on open. */
   audioSeekStartMs?: unknown
+  /**
+   * The run's persisted audio file, corpus-relative, while it is on disk (the episode detail's
+   * ``audio_relative_path``); played through ``/api/corpus/media``.
+   */
+  audioRelativePath?: string | null
+  /** The episode's enclosure (the detail's ``audio_url``), played when the run keeps no file. */
+  audioUrl?: string | null
   maxBytes?: number
 }
 
@@ -211,8 +218,16 @@ async function open(payload: TranscriptViewerOpenPayload): Promise<void> {
   const seekRaw = payload.audioSeekStartMs
   const seekNum = seekRaw == null ? NaN : Number(seekRaw)
   pendingSeekMs.value = Number.isFinite(seekNum) && seekNum >= 0 ? seekNum : null
-  const mediaRel = audioRelpathFromTranscriptRelpath(payload.transcriptRelpath)
-  void probeAndSetAudio(corpusMediaFileViewUrl(payload.corpusRoot, mediaRel), seq)
+  if (payload.audioRelativePath) {
+    audioUrl.value = corpusMediaFileViewUrl(payload.corpusRoot, payload.audioRelativePath)
+  } else if (payload.audioUrl) {
+    audioUrl.value = payload.audioUrl
+  } else if (payload.audioRelativePath === undefined && payload.audioUrl === undefined) {
+    // A caller that read no episode detail (a graph node's quote): the run's media/ guessed
+    // beside the transcript, shown only if it answers.
+    const mediaRel = audioRelpathFromTranscriptRelpath(payload.transcriptRelpath)
+    void probeAndSetAudio(corpusMediaFileViewUrl(payload.corpusRoot, mediaRel), seq)
+  }
   loading.value = true
   errorText.value = null
   dialogOpen.value = true
@@ -364,6 +379,7 @@ defineExpose({ open, close, seekToMs })
         aria-label="Episode audio"
         :src="audioUrl"
         @loadedmetadata="applyPendingSeek"
+        @error="audioUrl = null"
       />
     </template>
 

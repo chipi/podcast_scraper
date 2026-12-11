@@ -634,6 +634,52 @@ def test_corpus_episode_detail_prefixes_feed_run_root_on_nested_metadata_layout(
     assert dr.json()["transcript_relative_path"] == "feeds/myfeed/run_20260601/transcripts/one.txt"
 
 
+def test_corpus_episode_detail_names_the_episode_s_audio(tmp_path: Path) -> None:
+    """Studio's transcript dialog plays the run's persisted file while it is on disk, else the
+    feed's enclosure (batch 3): the detail carries both, the local one only while it exists
+    (an offloaded episode's ``audio_relpath`` names a file eviction removed)."""
+    feed_run = tmp_path / "feeds" / "myfeed" / "run_20260601"
+    meta = feed_run / "metadata"
+    meta.mkdir(parents=True)
+    (feed_run / "media").mkdir()
+    local = feed_run / "media" / "one.m4a"
+    local.write_bytes(b"ftypM4A")
+    doc = _episode_doc()
+    doc["content"] = {
+        "transcript_file_path": "transcripts/one.txt",
+        "media_url": "http://cdn.example/one.mp3",
+        "audio_relpath": "media/one.m4a",
+    }
+    (meta / "one.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
+
+    client = TestClient(create_app(tmp_path, static_dir=False))
+    rel = client.get("/api/corpus/episodes", params={"path": str(tmp_path)}).json()["items"][0][
+        "metadata_relative_path"
+    ]
+
+    def detail() -> dict:
+        r = client.get(
+            "/api/corpus/episodes/detail", params={"path": str(tmp_path), "metadata_relpath": rel}
+        )
+        assert r.status_code == 200
+        body: dict = r.json()
+        return body
+
+    first = detail()
+    assert first["audio_url"] == "http://cdn.example/one.mp3"
+    assert first["audio_relative_path"] == "feeds/myfeed/run_20260601/media/one.m4a"
+    played = client.get(
+        "/api/corpus/media",
+        params={"path": str(tmp_path), "relpath": first["audio_relative_path"]},
+    )
+    assert played.status_code == 200 and played.content == b"ftypM4A"
+
+    local.unlink()
+    evicted = detail()
+    assert evicted["audio_url"] == "http://cdn.example/one.mp3"
+    assert evicted["audio_relative_path"] is None
+
+
 def test_corpus_episode_detail_passes_through_absolute_feeds_prefixed_paths(
     tmp_path: Path,
 ) -> None:

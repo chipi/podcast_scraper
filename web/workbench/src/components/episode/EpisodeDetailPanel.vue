@@ -238,6 +238,8 @@ function openTranscriptViewer(): void {
     transcriptRelpath: rel,
     rawTabUrl: transcriptUrl.value,
     subtitle: detail.value?.episode_title || null,
+    audioRelativePath: detail.value?.audio_relative_path ?? null,
+    audioUrl: detail.value?.audio_url ?? null,
   })
 }
 

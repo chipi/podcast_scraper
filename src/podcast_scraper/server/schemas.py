@@ -4835,6 +4835,23 @@ class CorpusEpisodeDetailResponse(BaseModel):
             "via ``GET /api/corpus/text-file?path=<root>&relpath=<transcript>``."
         ),
     )
+    audio_url: str | None = Field(
+        default=None,
+        description=(
+            "The episode's enclosure as the feed gives it (``content.media_url``; served from rows "
+            "the item's ``type_attrs.media_url``), unchanged: a client plays it directly. ``None`` "
+            "when the feed gives none."
+        ),
+    )
+    audio_relative_path: str | None = Field(
+        default=None,
+        description=(
+            "Corpus-root-relative path of the run's persisted audio file "
+            "(``content.audio_relpath`` under its run), only while that file exists: an offloaded "
+            "episode's local copy is evicted. Played through ``GET /api/corpus/media``. ``None`` "
+            "served from rows, which keep no media path."
+        ),
+    )
     bridge_partition: "BridgePartitionSummary | None" = Field(
         default=None,
         description=(

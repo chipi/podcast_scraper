@@ -293,6 +293,63 @@ describe('TranscriptViewerDialog', () => {
     expect(w.find('[data-testid="transcript-viewer-audio"]').exists()).toBe(false)
   })
 
+  // Batch 3: the episode detail names the audio (``audio_relative_path`` while the run's file is
+  // on disk, else the enclosure ``audio_url``); the dialog plays it with no probe.
+  const heads = () =>
+    fetchWithTimeout.mock.calls.filter(
+      ([url, init]) => init?.method === 'HEAD' || String(url).includes('/api/corpus/media'),
+    )
+
+  it('plays the run’s file the detail names, without a probe', async () => {
+    installFetchRouter({ transcript: mockResponse({ ok: true, body: 'body' }) })
+    const w = mountDialog()
+    await exposed(w).open(
+      basePayload({
+        audioRelativePath: 'feeds/f/run_1/media/ep1.m4a',
+        audioUrl: 'https://cdn.example/ep1.mp3',
+      }),
+    )
+    await settle(w)
+    const src = w.find('[data-testid="transcript-viewer-audio"]').attributes('src') ?? ''
+    expect(src).toContain('/api/corpus/media')
+    expect(decodeURIComponent(src)).toContain('feeds/f/run_1/media/ep1.m4a')
+    expect(heads()).toEqual([])
+  })
+
+  it('plays the enclosure when the run keeps no file, without a probe', async () => {
+    installFetchRouter({ transcript: mockResponse({ ok: true, body: 'body' }) })
+    const w = mountDialog()
+    await exposed(w).open(
+      basePayload({ audioRelativePath: null, audioUrl: 'https://cdn.example/ep1.mp3' }),
+    )
+    await settle(w)
+    expect(w.find('[data-testid="transcript-viewer-audio"]').attributes('src')).toBe(
+      'https://cdn.example/ep1.mp3',
+    )
+    expect(heads()).toEqual([])
+  })
+
+  it('shows no player when the detail names no audio', async () => {
+    installFetchRouter({ transcript: mockResponse({ ok: true, body: 'body' }) })
+    const w = mountDialog()
+    await exposed(w).open(basePayload({ audioRelativePath: null, audioUrl: null }))
+    await settle(w)
+    expect(w.find('[data-testid="transcript-viewer-audio"]').exists()).toBe(false)
+    expect(heads()).toEqual([])
+  })
+
+  it('hides the player when the audio fails to load', async () => {
+    installFetchRouter({ transcript: mockResponse({ ok: true, body: 'body' }) })
+    const w = mountDialog()
+    await exposed(w).open(basePayload({ audioUrl: 'https://cdn.example/gone.mp3' }))
+    await settle(w)
+    const audio = w.find('[data-testid="transcript-viewer-audio"]')
+    expect(audio.exists()).toBe(true)
+    await audio.trigger('error')
+    await settle(w)
+    expect(w.find('[data-testid="transcript-viewer-audio"]').exists()).toBe(false)
+  })
+
   it('I5: timeline rows become seek buttons that seek the player when audio is present', async () => {
     installFetchRouter({
       transcript: mockResponse({ ok: true, body: 'body text' }),

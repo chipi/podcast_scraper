@@ -1,4 +1,4 @@
-"""GET /api/corpus/media — serve persisted episode audio under ``media/``."""
+"""GET and HEAD /api/corpus/media — serve persisted episode audio from a ``media/`` directory."""
 
 from __future__ import annotations
 
@@ -57,8 +57,9 @@ def _resolve_existing_media(verified: str, root_s: str) -> str | None:
 
 def _safe_media_target_str(base: Path, relpath: str) -> str:
     norm = relpath.strip().replace("\\", "/").lstrip("/")
-    prefix = f"{CORPUS_MEDIA_DIR}/"
-    if norm == CORPUS_MEDIA_DIR or not norm.startswith(prefix):
+    # A media/ directory anywhere above the file: the corpus root's, or a run's on a multi-feed
+    # corpus (feeds/<feed>/run_<id>/media/). ``..`` is refused by safe_relpath_under_corpus_root.
+    if CORPUS_MEDIA_DIR not in norm.split("/")[:-1]:
         raise HTTPException(status_code=400, detail="Path is not under corpus media store.")
     safe = safe_relpath_under_corpus_root(base, norm)
     if not safe:
@@ -69,7 +70,8 @@ def _safe_media_target_str(base: Path, relpath: str) -> str:
     return safe
 
 
-@router.get("/corpus/media")
+# HEAD too: Studio's transcript dialog probes before it shows the player.
+@router.api_route("/corpus/media", methods=["GET", "HEAD"])
 def corpus_media(
     request: Request,
     path: str | None = Query(
@@ -78,7 +80,7 @@ def corpus_media(
     ),
     relpath: str = Query(
         ...,
-        description="POSIX path relative to corpus root; must start with ``media/``.",
+        description="POSIX path relative to corpus root, inside a ``media/`` directory.",
     ),
 ) -> FileResponse:
     """Return episode audio from the allowlisted ``media/`` subtree."""
