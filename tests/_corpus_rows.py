@@ -191,8 +191,10 @@ def corpus_rows_patch() -> Iterator[None]:
 
     def search_rows(filtered: Any, output_dir: Path, *args: Any, **kwargs: Any) -> Any:
         # A search hydrates its transcript hits from search_chunks: the corpus it searches is
-        # imported first, as a catalog read imports it.
-        ensure(Path(output_dir))
+        # imported first, as a catalog read imports it. Not in a settled block, which promises no
+        # import: a test that wrote a row there would be re-imported mid-test.
+        if not _SETTLED[0]:
+            ensure(Path(output_dir))
         return hydrate(filtered, output_dir, *args, **kwargs)
 
     # A test of the search with no corpus database restores the real one.
