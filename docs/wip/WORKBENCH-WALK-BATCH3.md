@@ -98,11 +98,97 @@ Pass 2:
 
 One request took 3.8 s: `/api/corpus/feed-signals` for a feed.
 
-## Not walked yet
+## Pass 3, 2026-12-11 (the full re-walk, the operator's go)
 
-- A search result opened from the results list, and a person page reached from an episode's
-  people. The walk script's selectors did not match; this is not known to be an app fault.
-- Topic and show pages, and the graph's node detail.
-- The shell editors: enrichment config, feed overrides, scheduled jobs.
-- Everything after W1's later commits (to re-walk).
-- "Shows in review": plain Workbench has no such screen. It is Studio's, database's half of item 9.
+### How
+
+- **Code:** `batch-3/public` at `b57528e06` (W1 and the RFC-139 decisions included).
+- **Data:** `podcast_b3_walk2`, restored from the rehearsal dump
+  (`rehearsal-final-pre-mac4b/podcast_test_rehearsal_final.dump`, at `corpus_0034_audience`):
+  3,612 episodes, 1,109 articles, 100 sources, all public. Served from rows.
+- **Corpus dir:** a copy of the rehearsal corpus without `feeds/`, `sources/`, `enrichments/` or
+  run dirs.
+- **Registry:** a walk-only copy of the real one, plus one made-up entry naming source 98 (the
+  Hacker News source) as an aggregator, so `via` has something to show. The rehearsal registry
+  has none: "Hacker News has no entry".
+- **API:** on 18200 with `--enable-feeds-api --enable-operator-config-api --enable-jobs-api`, so
+  the Configuration dialog and its Publish/Unpublish button exist.
+- **Non-admin check:** a second API on 18201 with `PODCAST_SERVE_OPERATOR_PUBLIC=1`.
+- **Translated titles:** item 10's five-episode corpus (a copy) imported into
+  `podcast_b3_walk_i10` with `db import-corpus --unlisted public`, served on 18202.
+- **Method:** Playwright passes A to H, logging as before. Screenshots read by eye.
+
+### Pass 3 findings
+
+| # | Where | What | Kind | Proposed fix |
+| --- | --- | --- | --- | --- |
+| 6 | Configuration, Feeds | A spec entry that states no audience reads "Audience not stated" with a **Publish** button, whatever its rows hold. The rehearsal spec states none (`grep -c "audience:"` gives 0); every row is `public`. So the first click publishes, writing `audience: public` into the file. The PUT answers `items: 0`, `revision_bumped: false`. Only a second click unpublishes. | UX | Open, the owner's call: show the row's audience for an unstated entry (`/api/corpus/feeds` carries `audience`), or stamp the spec before the deploy (see 7) |
+| 7 | Configuration, Feeds | On a spec with no audience stamped, every list write is refused: Add, Edit, Delete and Raw JSON all send the whole list (`persistFeedsFromCrud`). `PUT /api/feeds` answers 400 "every feeds[] entry needs `audience`…; missing on" plus 98 URLs. The error fills the dialog and the list goes empty. This is the 2026-12-10 "Allow, for now" design: every write requires `audience`, and the stamp is "a tidy-up after" the deploy. From the deploy until the stamp, the Workbench cannot add, edit or delete a feed. | design gap | Open, database's call: stamp prod's spec in the deploy window, or have the list write accept an unchanged unstated entry |
+| 8 | Rows, source 98 | The Hacker News source (`source:a8c3140f4b866cb9bc76`, feed `hn.algolia.com/...`) is titled `attentionshoppers.net`, the host of one of its links. Today's code titles an unregistered source from its own feed host (`unregistered_source_title`, `source_url` first); the article site is only the fallback for items written before `source_url` existed. So this is stored data from older code. | data | Open, database's: a row fix from stored evidence (the source's feed URL). Prod not checked |
+| 9 | OG, episode card | A public episode's card is a 1.86 MB PNG: 3.0 s cold, 1.66 s warm (rendered again each time; `Cache-Control: max-age=3600` covers repeats at the edge). The person card is 23 KB in 0.14 s. | perf | Open: not measured further (the artwork's size is the likely cause, unverified) |
+
+### Walked and working
+
+- **Unpublish (RFC-138):** the second clicks moved The Rest Is History and meduza.io to review.
+  The PUTs answered 200 with `items: 64` and `items: 105`, `revision_bumped: true`. Rows after:
+  public 3,548 episodes and 1,004 articles, review 64 and 105, revision 8 to 10. The Library's
+  "In review" filter lists the 64. The second build logged `lease_refused`, with the feed named,
+  because the first build held the lease; the route documents that.
+- **The 409:** with the walk spec stamped from the rows (100 of 100 entries matched a row), a Raw
+  JSON write that flips the unpublished show back answers 409. The dialog says "A show's audience
+  is changed with its Publish or Unpublish button, not by editing the feed list." Rows unchanged.
+- **Who sees review**, on the `operator_public` posture:
+
+  | Caller | Episodes | Articles |
+  | --- | --- | --- |
+  | Anonymous | 401 | 401 |
+  | Listener (`pat-player`) | 403 | 403 |
+  | Creator (`cory-creator`) | 3,546 | 916 |
+  | Admin | 3,610 | 1,021 |
+
+  The differences match the 64 and 105 rows in review exactly. Anonymous and listener PUTs to
+  `/api/feeds/audience` answer 403. On the default `full` posture every request reads as admin,
+  by design (ADR-116, `viewer_access.operator_viewer`).
+- **OG:** the news-only person card (`person:min-aung-hlaing`, 14 public articles, no episode)
+  answers 200. The unpublished show and its episode answer 404 (RFC-138 §4).
+- **`via`:** 107 items carry it. A row reads "adamgreenough.net · via Walk Aggregator…", and the
+  publisher filter lists the 107.
+- **Translated titles** (item 10): the English title, then "Original title: …", in the list and
+  the rail. Show cards carry a language badge.
+- **Also working:** every main tab; the graph's node detail (Xi Jinping: 49 episodes and an "In
+  the news" section of articles); a topic opened from the show rail; a search result opened into
+  the episode rail; the six Configuration tabs (Feeds, Enrichment, Job Configuration, Scheduled,
+  Index, Health).
+- **Finding 2's fix** shows in the browser: "All time → Dec 11, 2026…".
+- **Problems logged:** no page errors, no console errors except the deliberate 400s and 409, and
+  no other `/api` response of 400 or more.
+- **Slow requests:** the digest (`window=all`) 3.6 to 4.3 s cold; `feed-signals` for one show 4.4
+  and 6.4 s cold.
+
+### Seen, not a Workbench fault
+
+- **Search** finds no news-only entity: Min Aung Hlaing returns other people and no article hit.
+  RFC-139 leaves search out ("whether person and organisation search over every type needs index
+  rows is not decided").
+- **Admin's news total is 1,021, not 1,109:** 88 articles are not served (23 withheld, 1
+  unusable, 64 `served=0`).
+- **Show descriptions** stay in the source language: no English description is stored
+  (`feed_description_original` is null). Item 10's question.
+
+### Not covered
+
+- **A person page reached from an episode's people:** the episode used on 12-10 was not on the
+  first page and the step timed out. The person rail was walked from the graph instead.
+- **Gestures overlay:** in passes B, C and E it covered the graph and the scripted "Got it" click
+  did nothing (the error was swallowed). In pass G it did not appear within 4 s. Unproven either
+  way.
+- **The projections after an unpublish:** counts and rankings were not checked.
+- **Republish:** not walked.
+- **Prod:**
+  - the HN source's title on prod;
+  - the OG card size on prod;
+  - whether prod's spec is stamped.
+- **Studio's screens:** Studio's review list is database's half of item 9.
+- **Translated titles in search:** item 10's search part, #2776.
+- **Phone width, and the light theme.**
+- **The 12-10 slow requests on prod.**
