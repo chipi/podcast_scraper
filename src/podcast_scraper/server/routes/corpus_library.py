@@ -62,6 +62,12 @@ from podcast_scraper.server.schemas import (
     CorpusSimilarEpisodesResponse,
     NewsItem,
 )
+from podcast_scraper.server.audience_filter import (
+    AUDIENCE_QUERY_DESCRIPTION,
+    AudienceFilter,
+    audience_for,
+    narrowed,
+)
 from podcast_scraper.server.viewer_access import operator_viewer
 from podcast_scraper.utils.path_validation import safe_relpath_under_corpus_root
 
@@ -473,6 +479,7 @@ def corpus_feeds(
         default=None,
         description="Corpus root (contains metadata/). Omit to use server default output_dir.",
     ),
+    audience: AudienceFilter = Query(default="all", description=AUDIENCE_QUERY_DESCRIPTION),
     viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusFeedsResponse:
     """List feeds and per-feed episode counts for the corpus library API.
@@ -509,10 +516,11 @@ def corpus_feeds(
             description=f.get("description"),
             podcast_ns=f.get("podcast_ns"),
             podcast_ns_episode_tags=f.get("podcast_ns_episode_tags") or {},
+            audience=audience_for(viewer, f["audience"]),
         )
         for f in feeds_raw
     ]
-    return CorpusFeedsResponse(path=str(root), feeds=feeds)
+    return CorpusFeedsResponse(path=str(root), feeds=narrowed(feeds, audience, viewer))
 
 
 @router.get("/corpus/feed-signals", response_model=CorpusFeedSignalsResponse)
@@ -587,6 +595,7 @@ def corpus_episodes(
         "topic-cluster membership), like the detail endpoint. Off by default to keep the "
         "list light; the show rail opts in for digest-parity topic pills.",
     ),
+    audience: AudienceFilter = Query(default="all", description=AUDIENCE_QUERY_DESCRIPTION),
     viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusEpisodesResponse:
     """Paginated episode list with optional feed, title, topic, and date filters.
@@ -605,7 +614,7 @@ def corpus_episodes(
     rss_by_feed = feed_rss_url_by_feed_id(rows)
     desc_by_feed = feed_description_by_feed_id(rows)
     filtered = filter_rows(
-        rows,
+        narrowed(rows, audience, viewer),
         feed_id=feed_id,
         title_q=q,
         topic_q=topic_q,
@@ -668,6 +677,7 @@ def corpus_episodes(
             has_kg=r.has_kg,
             has_video=r.has_video,
             enrichments_available=_row_enrichments_available(root, r, available),
+            audience=audience_for(viewer, r.audience),
         )
         for r, pills in zip(page_rows, pills_by_row)
     ]

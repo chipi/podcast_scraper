@@ -7,6 +7,7 @@ from typing import Any, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from podcast_scraper.rss.licence import LicenceDeclaration, LicenceRecord
+from podcast_scraper.server.audience_filter import AUDIENCE_FIELD_DESCRIPTION
 
 
 class TranscriptSegment(BaseModel):
@@ -267,6 +268,9 @@ class AppEpisodeSummary(BaseModel):
     slug: str = Field(description="Stable episode slug.")
     title: str = Field(description="Episode title.")
     feed_id: str = Field(description="Owning feed id.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
     language: str | None = Field(
         default=None,
         description=(
@@ -3024,6 +3028,9 @@ class AppPodcastItem(BaseModel):
     """One show in the user's library (Home 'Your shows')."""
 
     feed_id: str = Field(description="Feed id.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
     title: str | None = Field(default=None, description="Show display title.")
     artwork_url: str | None = Field(
         default=None, description="Preferred (local) show artwork, thumb size."
@@ -4298,6 +4305,9 @@ class CorpusFeedItem(BaseModel):
     """One feed row for GET /api/corpus/feeds."""
 
     feed_id: str = Field(description="Normalized feed id; empty string if missing in metadata.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
     source_id: str | None = Field(
         default=None,
         description=(
@@ -4567,6 +4577,9 @@ class CorpusEpisodeListItem(BaseModel):
     """Summary row for GET /api/corpus/episodes."""
 
     metadata_relative_path: str
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
     feed_id: str
     source_id: str | None = Field(
         default=None,

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.server.audience_filter import AudienceFilter
 
 from .corpus_search import run_corpus_search
 from .router import classify_query, tier_for_doc_type
@@ -45,6 +46,7 @@ def structured_corpus_search(
     top_k: int = 10,
     embedding_model: Optional[str] = None,
     dedupe_kg_surfaces: bool = True,
+    audience: AudienceFilter = "all",
     viewer: Viewer,
 ) -> Dict[str, Any]:
     """Run hybrid corpus search and assemble the structured result.
@@ -71,6 +73,7 @@ def structured_corpus_search(
         index_path=None,
         embedding_model=embedding_model,
         dedupe_kg_surfaces=dedupe_kg_surfaces,
+        audience=audience,
         viewer=viewer,
     )
     if outcome.error:

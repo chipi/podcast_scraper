@@ -906,12 +906,16 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
                 "podcast_ns": None,
                 "podcast_ns_episode_tags": {},
                 "has_video": False,
+                "audience": "review",
             },
         )
         bucket["episode_count"] = int(bucket["episode_count"]) + 1
         # PRD-049 FR1: a show with video says so on its page; any episode with a video will do.
         if not bucket["has_video"]:
             bucket["has_video"] = row.has_video
+        # RFC-138 §6.1: a show is in review until one of its episodes is published.
+        if row.audience == "public":
+            bucket["audience"] = "public"
         if bucket["display_title"] is None and row.feed_title:
             bucket["display_title"] = row.feed_title
         # #2776: a translated show is found by the name its feed gives too.

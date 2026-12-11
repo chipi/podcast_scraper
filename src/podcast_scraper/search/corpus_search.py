@@ -27,6 +27,7 @@ from typing import (
 
 from podcast_scraper import perf_cache, read_hooks
 from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.server.audience_filter import AudienceFilter, audience_for
 from podcast_scraper.search.cli_handlers import (
     _enrich_hit,
     _hit_passes_cli_filters,
@@ -981,12 +982,31 @@ def run_corpus_search(
     index_path: Optional[str] = None,
     embedding_model: Optional[str] = None,
     dedupe_kg_surfaces: bool = True,
+    audience: AudienceFilter = "all",
     viewer: Viewer,
 ) -> CorpusSearchOutcome:
-    """Embed ``query``, search the LanceDB index, apply metadata filters, return enriched rows."""
+    """Embed ``query``, search the LanceDB index, apply metadata filters, return enriched rows.
+
+    ``audience`` (RFC-138 §6.1) narrows an admin's search to the shows in review, as an episode
+    scope that goes into the query, or to the published ones, by dropping the review shows'
+    candidates; a hit with no episode (a storyline) is in neither show and kept for ``public``.
+    For anyone else it changes nothing: what they search holds no review show."""
+    from podcast_scraper.server import catalog_cache
+
     q = query.strip()
     if not q:
         return CorpusSearchOutcome(error="empty_query")
+    in_review: Optional[Set[str]] = None
+    if audience != "all" and viewer.sees_review:
+        in_review = {
+            r.episode_id
+            for r in catalog_cache.cached_catalog(output_dir, viewer=viewer)
+            if r.audience != "public" and r.episode_id
+        }
+        if audience == "review":
+            episode_ids = sorted(
+                in_review if episode_ids is None else in_review.intersection(episode_ids)
+            )
 
     top_k = max(1, min(int(top_k), 100))
     types_norm: Optional[List[str]] = None
@@ -1026,6 +1046,8 @@ def run_corpus_search(
     if episode_ids is not None:
         wanted = {e for e in episode_ids if isinstance(e, str)}
         candidates = [c for c in candidates if c.metadata.get("episode_id") in wanted]
+    if audience == "public" and in_review:
+        candidates = [c for c in candidates if c.metadata.get("episode_id") not in in_review]
     return _filter_and_enrich(
         candidates,
         output_dir,
@@ -1140,7 +1162,10 @@ def _fill_from_catalog(
         meta = r.get("metadata")
         if not isinstance(meta, dict):
             continue
-        row = catalog.get(item_of.get(str(meta.get("episode_id") or ""), -1))
+        episode = str(meta.get("episode_id") or "")
+        if viewer.sees_review and episode in item_of:
+            meta["audience"] = audience_for(viewer, "review" if episode in in_review else "public")
+        row = catalog.get(item_of.get(episode, -1))
         if row is None:
             continue
         if not meta.get("source_metadata_relative_path"):

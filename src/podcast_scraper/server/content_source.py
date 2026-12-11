@@ -22,6 +22,7 @@ from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.app_moments import episode_has_moments
 from podcast_scraper.server.artwork import artwork_url
+from podcast_scraper.server.audience_filter import AudienceFilter, audience_for, narrowed
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_catalog import (
     _load_metadata_doc,
@@ -101,6 +102,7 @@ class ContentSource(Protocol):
         has_video: Optional[bool] = None,
         offset: int = 0,
         limit: int = 20,
+        audience: AudienceFilter = "all",
         viewer: Viewer,
     ) -> EpisodeListResult:
         """Return a newest-first page of episodes and the total matching the filter."""
@@ -182,10 +184,13 @@ def _has_transcript(corpus_root: Path, metadata_relpath: str) -> bool:
     return transcript_relpath(content) is not None
 
 
-def row_to_summary(corpus_root: Path, row: CatalogEpisodeRow) -> AppEpisodeSummary:
+def row_to_summary(
+    corpus_root: Path, row: CatalogEpisodeRow, *, viewer: Optional[Viewer] = None
+) -> AppEpisodeSummary:
     """Map a catalog row to the consumer card shape (one metadata read for transcript).
 
-    Served from rows, the transcript and moments flags are the row's, with no file read."""
+    Served from rows, the transcript and moments flags are the row's, with no file read. With
+    ``viewer``, the card says its audience to an admin (RFC-138 §6.1)."""
     from_rows = corpus_served_from_rows() and row.has_transcript is not None
     if from_rows:
         has_transcript = bool(row.has_transcript)
@@ -222,6 +227,7 @@ def row_to_summary(corpus_root: Path, row: CatalogEpisodeRow) -> AppEpisodeSumma
         has_kg=row.has_kg,
         has_bridge=row.has_bridge,
         has_video=row.has_video,
+        audience=audience_for(viewer, row.audience) if viewer is not None else None,
     )
 
 
@@ -239,9 +245,11 @@ class LocalCorpusSource:
         has_video: Optional[bool] = None,
         offset: int = 0,
         limit: int = 20,
+        audience: AudienceFilter = "all",
         viewer: Viewer,
     ) -> EpisodeListResult:
-        """Newest-first page from the corpus scan, optionally scoped by feed/video/status.
+        """Newest-first page from the corpus scan, optionally scoped by feed/video/status, and
+        for an admin by audience (RFC-138 §6.1).
 
         Common path (no status filter) maps only the page slice — bounded metadata reads.
         A status filter maps the full filtered set first (O(episodes) reads, acceptable at
@@ -250,17 +258,20 @@ class LocalCorpusSource:
         off = max(0, offset)
         lim = max(1, min(200, limit))
         rows = filter_rows(
-            cached_catalog(self._root, viewer=viewer), feed_id=feed_id, has_video=has_video
+            narrowed(cached_catalog(self._root, viewer=viewer), audience, viewer),
+            feed_id=feed_id,
+            has_video=has_video,
         )
 
         if status in ("ready", "pending"):
-            mapped = [row_to_summary(self._root, r) for r in rows]
+            mapped = [row_to_summary(self._root, r, viewer=viewer) for r in rows]
             mapped = [m for m in mapped if m.status == status]
             return EpisodeListResult(items=mapped[off : off + lim], total=len(mapped))
 
         page_rows = rows[off : off + lim]
         return EpisodeListResult(
-            items=[row_to_summary(self._root, r) for r in page_rows], total=len(rows)
+            items=[row_to_summary(self._root, r, viewer=viewer) for r in page_rows],
+            total=len(rows),
         )
 
 

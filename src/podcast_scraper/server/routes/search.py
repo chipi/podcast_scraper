@@ -19,6 +19,11 @@ from podcast_scraper.search.compare import (
 )
 from podcast_scraper.search.groupings import search_operators
 from podcast_scraper.search.query_log import append_query_event
+from podcast_scraper.server.audience_filter import (
+    AUDIENCE_QUERY_DESCRIPTION,
+    AudienceFilter,
+    keeps,
+)
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.query_enricher_helper import apply_query_enrichers
 from podcast_scraper.server.schemas import (
@@ -66,10 +71,13 @@ def _news_hits(
     since: str | None,
     embedding_model: str | None,
     *,
+    audience: AudienceFilter = "all",
     viewer: Viewer,
 ) -> list[SearchHitModel]:
     """News hits for ``q`` (RFC-134 §9): one per item, built from the item's metadata now, so an
-    item whose ``serveable`` became ``none`` is dropped and no chunk text is ever returned."""
+    item whose ``serveable`` became ``none`` is dropped and no chunk text is ever returned.
+    ``audience`` narrows an admin's to the sources in review or the published ones (RFC-138
+    §6.1)."""
     from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend
     from podcast_scraper.search.hybrid_search import lance_index_dir
     from podcast_scraper.search.news_index import search_news
@@ -83,7 +91,11 @@ def _news_hits(
     model_id = (embedding_model or "").strip() or str(meta.get("embedding_model") or "")
     if not model_id:
         return []
-    shown = {i["item_id"]: i for i in cached_served_items(root, viewer=viewer)}
+    shown = {
+        i["item_id"]: i
+        for i in cached_served_items(root, viewer=viewer)
+        if keeps(i.get("audience"), audience, viewer)
+    }
     out: list[SearchHitModel] = []
     try:
         found = search_news(lance_dir, q, model_id, top_k=top_k, since=since)
@@ -117,6 +129,7 @@ async def _news_only_response(
     embedding_model: str | None,
     want_news: bool,
     *,
+    audience: AudienceFilter = "all",
     viewer: Viewer,
 ) -> CorpusSearchApiResponse:
     """A search that asked for no podcast type: news hits only (or none)."""
@@ -124,7 +137,7 @@ async def _news_only_response(
         return CorpusSearchApiResponse(query=q, results=[], query_type="semantic")
     async with _LANCE_GATE:
         hits = await run_in_threadpool(
-            _news_hits, root, q, top_k, since, embedding_model, viewer=viewer
+            _news_hits, root, q, top_k, since, embedding_model, audience=audience, viewer=viewer
         )
     return CorpusSearchApiResponse(query=q, results=hits, query_type="semantic")
 
@@ -203,6 +216,7 @@ async def search_corpus(
             "top-k response, ``operator=null``)."
         ),
     ),
+    audience: AudienceFilter = Query(default="all", description=AUDIENCE_QUERY_DESCRIPTION),
     viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusSearchApiResponse:
     """Semantic corpus search.
@@ -231,7 +245,7 @@ async def search_corpus(
     want_news = "news_article" in wanted and not episode_id and not grounded_only
     if "podcast_episode" not in wanted:
         return await _news_only_response(
-            root, q, top_k, since, embedding_model, want_news, viewer=viewer
+            root, q, top_k, since, embedding_model, want_news, audience=audience, viewer=viewer
         )
 
     # Run the native hybrid search off the event loop (keeps the loop free for
@@ -251,6 +265,7 @@ async def search_corpus(
             top_k=top_k,
             embedding_model=embedding_model,
             dedupe_kg_surfaces=dedupe_kg_surfaces,
+            audience=audience,
             viewer=viewer,
         )
 
@@ -277,7 +292,7 @@ async def search_corpus(
     if want_news:
         async with _LANCE_GATE:
             news_hits = await run_in_threadpool(
-                _news_hits, root, q, top_k, since, embedding_model, viewer=viewer
+                _news_hits, root, q, top_k, since, embedding_model, audience=audience, viewer=viewer
             )
         hits = sorted([*hits, *news_hits], key=lambda h: -h.score)[: max(top_k, len(hits))]
     stats_raw = outcome["lift_stats"]
