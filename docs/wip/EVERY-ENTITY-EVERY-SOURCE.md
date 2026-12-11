@@ -82,8 +82,8 @@ Sizes are my estimates in working sessions (one session about half a day), not m
 
 | # | Repo | Work | Depends on | Size |
 | --- | --- | --- | --- | --- |
-| W1 | public | Entity index over `ENTITY_SOURCES` (per entity: episodes and articles); org card `news` (item 11's pattern); `resolve_entity`, `search_interests`, entities search see news-only entities; scoped graph KG over both; OG cards. **Built (working tree, 2026-12-11), see "W1: what was built"** | item 11 merged | 3 |
-| W2 | Player | An entity page opened by a written id the identity build joined replaces its URL with the card's canonical id, so follow, favourite, share and "recently viewed" key on one id (public's review of W1, 2026-12-10); organisation page (the person/topic page shell, the existing org card and logo route); organisation chips in the episode's and the article's Who & what (reverts item 15); follow organisations (§6 item 1); search results | W1 | 3 |
+| W1 | public | Entity index over `ENTITY_SOURCES` (per entity: episodes and articles); org card `news` (item 11's pattern); `resolve_entity`, `search_interests`, entities search see news-only entities; scoped graph KG over both; OG cards. **Built: batch-3/public f9d9a080d (2026-12-11), see "W1: what was built"** | item 11 merged | 3 |
+| W2 | Player | An entity page opened by a written id the identity build joined replaces its URL with the card's canonical id, so follow, favourite, share and "recently viewed" key on one id (public's review of W1, 2026-12-10); organisation page (the person/topic page shell, the existing org card and logo route); organisation chips in the episode's and the article's Who & what (reverts item 15); follow organisations (§6 item 1); search results. **Built: batch-3/player e5e2a698 (2026-12-11), see "W2: what was built"** | W1 | 3 |
 | W3 | Common (with ingestion) | `person_web` / `org_web` read entities from both sources; `_drop_departed` keeps an entity present in either; `topic_similarity` / `topic_consensus` include news topics | W1's source set | 2 |
 | W4 | Common (with ingestion) | Identity: `ledger_items` and the guards' evidence read news items (ADR-180 decision 1); the resolver's files and rows paths agree; news as merge evidence (§6 item 4); honorific and title prefixes ("Mayor …"); a candidate rule better than surname plus initial, and an eval set before any merge | — | 3 |
 | W5 | all | RFC-138 alignment: review shows stay out of every reader W1-W4 widen (designed with RFC-138) | RFC-138 review | 1 |
@@ -141,9 +141,40 @@ articles naming it; under `max_items` an article can take the place of an older 
   (`test_scoped_graph_rows`) builds its oracle over both.
 - `topic_cooccurrence_corpus`, the search index, trends, storylines (deliberate, §3), identity (W4),
   enrichment (W3), Player (W2).
-- Prod: not run on prod data; the cost of the index build over every served article on the
-  prod-shaped corpus is not measured.
+- Prod: not run on prod data. The index build was measured on a clone of the rehearsal database
+  (4,905 items), served from rows, one build per process: 3.0 to 4.0 s before W1 and 4.2 to 6.8 s
+  with it, with peak RSS 374 to 376 MiB either way; the article maps add 2,733 persons, 10,152
+  topics and 3,511 organisations.
 - A written id only news joins (W4) stays a separate entity; honorifics are W4.
+
+### W2: what was built (2026-12-11)
+
+In Player (batch-3/player e5e2a698):
+
+- An entity page opened by a written id the identity build joined replaces its URL with the card's
+  canonical id; follow, share and recently viewed key on it.
+- `/organization/:id` is a page: the org card with its articles when the listener's Show news
+  setting is on (`?news=1`, the card a shared read as for people and topics), the logo, Follow and
+  Share.
+- Organisations are chips in an episode's and an article's Who & what (item 15 reverted).
+- Organisations are followable; `reference_integrity` re-keys `org:` ids (§7) and leaves the
+  publisher `org:` tokens of Less like this alone. A follow of an entity only articles name is not
+  read as gone.
+- Search shows the resolver's organisation answer in an Organisations section with its chip.
+- Entity and interest lookups pass the Show news setting.
+
+**Not covered (W2)**
+
+- A heart and a board for organisations: public's favourite and board kinds end at theme.
+- Copy link for an organisation: native link config (AASA, Android manifest) and public's
+  `spa._PATH_KIND`.
+- Organisation name search: `search_interests` has no organisation kind; Search shows only the
+  resolver's exact answer.
+- Organisation follows do not feed the news rails, Discover, Follows or Mix.
+- A followed news-only entity's Following row reads its card without `news`, so it falls back to
+  its id's words.
+- The file-served corpus's org id map; Playwright, iOS and Android; organisations have no hue of
+  their own.
 
 ## 6. The operator's decisions (2026-12-10)
 

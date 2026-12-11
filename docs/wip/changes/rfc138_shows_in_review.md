@@ -317,5 +317,20 @@ the publish test among them. Two things stood in the way first:
 - The fixture corpus's index has `insights=0`: the import writes no `corpus.insights` rows, with
   origin's code as with this change (both built `episodes=55 segments=249 insights=0 aux=1297`).
   A Studio CI run of 2026-12-09 built `insights=174 aux=1471`; why the two differ is not traced.
-- Callers outside public (Common's `storyline_history`, `app_momentum`, the MCP tools): not
-  threaded yet. Player's are in progress.
+- Callers outside public are threaded: Common's `storyline_history`, `app_momentum` and the MCP
+  tools (ba526cd, eb96d6b; the MCP reads as the public), and Player's routes (51b40b3f). Common's
+  review-show tests: `test_viewer_reads_rows.py` (the MCP catalog and explore, the explore route,
+  the perspectives cache) and `test_review_show_readers_rows.py` (the storylines and theme routes,
+  the nine CIL routes, momentum's shows and entities, the shown news, the MCP search and relational
+  tools). `storyline_history` has none; the MCP relational test does not notice its own viewer
+  flipped, since public's scoped graph does the hiding.
+- They found two leaks, both fixed. `clusters_of_kind` filled a member's `episode_ids` and
+  `news_item_ids` from the stored file lists with no audience filter, so the public storylines and
+  theme routes named a review show's episode ids (ids, no text): a read that does not see review
+  now drops them (8b202c9eb). Trending read the stored `temporal_velocity` series: built from the
+  public items of its run (`aggregate_inputs`), but a show unpublished since kept its topics and
+  people on the rail until the next enrichment run. Common's `_public_carrier` (73d1e1e) drops an entity only
+  items in review name.
+- The trending window after an unpublish: an entity a public show also names keeps the unpublished
+  show's share of its counts until the next enrichment run, as the catalog keeps its answer for the
+  token hold. Not fixed; the counts are rebuilt by that run.
