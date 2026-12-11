@@ -12,7 +12,7 @@
 > topics, themes and storylines are source-agnostic, and podcasts and news are sources into them
 > ([ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md) to
 > [ADR-188](../adr/ADR-188-settings-filter-what-is-shown.md)). Read this note's workstreams, gaps
-> and counts as history; RFC-139 §7 says which of §6's decisions are kept, superseded or open, and
+> and counts as history; RFC-139 §7 says which of §6's decisions are kept and which superseded, and
 > W3 is rebuilt on RFC-139 §4.
 
 ## 1. The rule

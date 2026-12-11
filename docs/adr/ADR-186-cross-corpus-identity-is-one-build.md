@@ -36,8 +36,8 @@ frequency moves 8 podcast member ids to a different cluster, with the served can
 3. **One set of rules for every type:** the candidate rules, the guards and the cautious-split
    principle of ADR-167 apply to items of any type. Wherever Common's identity documents say
    "episode", read "item of any source type".
-4. **A served canonical id stays its cluster's canonical when another type joins it** (ADR-166's
-   `keep_canonical`). This holds the canonical ids, not which cluster a member joins.
+4. **A served canonical id stays its cluster's canonical when another type joins it** (the ledger
+   build's `keep_canonical`, Common `stages/identity/ledger.py`; identity-merge-rule §4). This holds the canonical ids, not which cluster a member joins.
 5. **Frequency** (the seeding order and the canonical pick) counts every item the same, whatever
    its source type (RFC-139 O1, decided 2026-12-11). The member ids whose cluster changes are
    listed in the change's outcome table, and those that land on a different person become
@@ -53,15 +53,16 @@ frequency moves 8 podcast member ids to a different cluster, with the served can
   likely one person than two names anywhere. A publisher is meant to play the same part for
   articles; that is an analogy until it is measured, since a publisher names far more people than
   a show (see Consequences).
-- Making the scope a declared property of each type is the operator's decision B (2026-12-11); the
-  publisher as news' scope was decided the same day, put on hold with the others, and confirmed by
-  the operator later that day (RFC-139 §7 row 11, O5).
+- Making the scope a declared property of each type generalises the operator's "a publisher counts
+  as a show" (2026-12-11), which was put on hold with the operator's other decisions that day and
+  confirmed later that day (RFC-139 §7 row 11, O5).
 - One build keeps every join's evidence in one ledger, as ADR-166 requires.
 
 ## Alternatives Considered
 
 1. **Widen the inputs and keep the show-only scope:** measured, rejected. It joins nothing from
-   articles and moves 8 podcast member ids to a different cluster.
+   articles (0 of 11,883 candidates seen only in articles has a scope). The 8 podcast member ids
+   that change cluster are decision 5's frequency effect and move under either scope.
 2. **A separate news identity build:** rejected. Two builds give two answers for one person, the
    inconsistency this ADR removes.
 3. **Drop the scope rule for articles:** rejected for now. That is a join across scopes on name

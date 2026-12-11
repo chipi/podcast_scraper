@@ -16,7 +16,7 @@ podcast-specific in the entity nodes. The code built on it is source-specific: i
 podcast items only, the enrichers read podcasts with a separate news read beside them, and themes
 and storylines form from podcast topics with articles attached after (RFC-139, problem statement).
 An entity therefore behaves differently depending on which source named it, and each new source type
-would add a third set of special cases.
+would add another set of special cases.
 
 ## Decision
 
@@ -24,8 +24,10 @@ would add a third set of special cases.
    has one canonical id, one label, one page and one record whatever sources name it.
 2. **A source type contributes appearances,** never a kind of entity. An appearance is an item naming
    an entity, with a role.
-3. **Counts are per source type,** never one mixed count ("12 episodes · 30 articles";
-   `entity_item_counts`, Common CRFC-005).
+3. **Counts are per source type,** never one mixed count ("12 episodes · 30 articles"), as Common
+   CRFC-005 designed them. The table as built (public `db/schema.py`, `entity_item_counts`) holds
+   one count across types; adding the type is a corpus migration (RFC-139 §1, Rollout). A card
+   carries them as one map keyed by source type.
 4. **Every reader of entities takes all their appearances through one reader:** the entity index
    and cards, identity, enrichment, trends, themes and storylines. None reads a source type by name.
    A per-type parameter is allowed only as a declared input of one rule (a weight per type).
@@ -74,7 +76,7 @@ would add a third set of special cases.
 ## Implementation Notes
 
 - **Where:** Common `intelligence/enrichers/*`, `intelligence/search/topic_clusters.py`,
-  `enrichers/topic_theme_clusters.py`; public `server/kg_index.py`, `relational_view.py`.
+  `intelligence/enrichers/topic_theme_clusters.py`; public `server/kg_index.py`, `relational_view.py`.
 - **Check:** a static check fails on a content-type literal in entity code outside the type
   registry (RFC-139 §8).
 

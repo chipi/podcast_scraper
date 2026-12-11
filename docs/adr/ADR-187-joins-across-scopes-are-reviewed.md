@@ -38,7 +38,8 @@ no guard, kept, and listed by the census. The decisions below are for spelling v
 
 ## Rationale
 
-- A human decision beats a rule (Common CRFC-007 part 3), and the reviewed lists already carry
+- "Guards veto; a human decision beats a scorer" (Common CRFC-007 §3.3, today's rules being
+  scorer 0), and the reviewed lists already carry
   human decisions through the build with their own basis.
 - The set the review produces is the evidence the later rule needs; without it, any threshold is a
   guess.

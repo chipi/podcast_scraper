@@ -27,7 +27,7 @@
 > ([RFC-139](RFC-139-every-entity-every-source.md), [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md)
 > to [ADR-188](../adr/ADR-188-settings-filter-what-is-shown.md)). Where this RFC says otherwise
 > about entities (goal 3 for entity surfaces, §8's identity, §11's themes and storylines), RFC-139
-> §7 says what is kept, superseded or open. The text below is unchanged.
+> §7 says what is kept and what is superseded. The text below is unchanged.
 
 ## Abstract
 
@@ -405,9 +405,10 @@ The core release builds this section (R3a).
 > **2026-12-11:** the podcast-only formation of themes and storylines below (articles attach after;
 > news alone starts only a candidate) is superseded in part by
 > [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md): they form from the topics of every
-> source type. The first decision below already foresaw that once an article's weight is set.
-> The operator decided on 2026-12-11 (RFC-139 O2) that formation and lifecycle use one rule with
-> a per-type weight, articles below episodes; counts per type are kept
+> source type. The first of the 2026-11-18 decisions below already allowed news to form a
+> storyline once research set an article's weight; RFC-139 O2 (the operator, 2026-12-11) is that
+> weight: formation and lifecycle use one rule with a per-type weight, articles below episodes.
+> Counts per type are kept
 > ([RFC-139](RFC-139-every-entity-every-source.md) §7 rows 4-5).
 
 **Amended 2026-11-18.** The operator widened the release: news joins themes and storylines end to

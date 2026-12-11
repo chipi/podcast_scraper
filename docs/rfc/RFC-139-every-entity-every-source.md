@@ -49,7 +49,8 @@
 - **How:** one model (an entity, its appearances, counts per source type), one identity build over
   every type with a join scope each type declares, joins across scopes reviewed before any
   automatic rule, and the listener's source settings applied at read time only. The earlier
-  per-source decisions this changes are listed in §7, each marked superseded, kept or open.
+  per-source decisions this changes are listed in §7, each marked kept, superseded, generalised or
+  changed; none is open (§9).
 
 ## Problem statement
 
@@ -158,9 +159,14 @@ The operator accepted these on 2026-12-11. Each says how it is checked (§8).
   `author`, `participant`, an open vocabulary per ontology v3).
 - **An entity** is a person, organisation, topic or object (KG nodes), or a theme or storyline (a
   grouping of topics). It has one canonical id, one label and its appearances. It has no source type.
-- **Counts are per source type,** never one mixed count: `entity_item_counts(canonical_id,
-  content_type, items)` (Common CRFC-005) already holds this shape. A page says "12 episodes · 30
-  articles".
+- **Counts are per source type,** never one mixed count. A page says "12 episodes · 30 articles".
+  Common CRFC-005 §4 designed the counts this way; the table as built does not hold this shape: `entity_item_counts` (public `db/schema.py:1928-1945`)
+  is keyed `(build_id, entity_id)` with one `items` count across types, written by the projection
+  build (`db/projections.py`, `_write_counts`). Counts per type need a corpus migration (the source
+  type in the key, or a new table), the projection build writing them, and every reader of
+  `entity_item_counts` moved (Rollout). An entity's card carries them as one map keyed by source
+  type (`counts: {content_type: items}`), not as a named field per type; `episode_count` stays as a
+  deprecated alias until Player moves.
 - **No source-specific category of entity** exists in code, docs or reports. "Named only in
   articles" is a query over counts, used to measure a backlog, never a branch.
 
@@ -178,14 +184,16 @@ ADR-185 pins this.
   podcast"). An item with no publisher has no scope and joins nothing by the same-scope rule: never
   a guess (ADR-180 rule 6). A later type declares its own scope in its module.
 - **The same candidate rules, guards and evidence for every type.** A guard reads the items two
-  names share, of any type: two people named apart in one article are evidence the same way two
-  voices in one episode are.
+  names share, of any type: two people an article itself tells apart (a co-byline, or two mentions
+  the guard separates) are evidence the same way two voices in one episode are.
 - **Frequency and the canonical pick** follow one rule for every type: every item counts the same,
   whatever its source type (§9, O1, decided 2026-12-11). The member ids whose cluster changes (8
   on the snapshot) are listed one by one in the identity change's outcome table, and the ones that
   land on a different person become reviewed `apart` entries before the build ships.
 - **A served canonical id stays the canonical** of its cluster when a new source type joins it
-  (Common ADR-166's `keep_canonical`, CRFC-005 "a later import never moves it"). This protects the
+  (the ledger build's `keep_canonical`, Common `stages/identity/ledger.py`; identity-merge-rule
+  §4, "kept if already canonical"; CRFC-005 §3.3, "a later import that adds an alias never moves
+  it"). This protects the
   canonical ids, not which cluster a member joins: the 8 ids above changed cluster with
   `keep_canonical` held.
 - **A publisher is a far wider scope than a show:** a show names a small cast, a publisher
@@ -218,6 +226,13 @@ ADR-187 pins this.
 - **One reader** gives each entity its appearances across every source type. `person_web`,
   `org_web`, `topic_similarity`, `topic_consensus`, `temporal_velocity`, themes and storylines read
   it; none reads a source type by name.
+- **Public's entity readers are readers too:** the KG index (`server/kg_index.py`), the cards
+  (`server/relational_view.py`), the scoped graph (`search/scoped_graph.py`) and the OG cards
+  (`og/build.py`). Today they read a hard-coded pair, `ENTITY_SOURCES` (public
+  `content_types.py:53`), keep per-type maps by name (`news_person_ref_by_norm` and its siblings,
+  `kg_index.py:159-161`), and resolve a label from the podcast map first, then the news map
+  (`relational_view.py:313-318`): the "episode's spelling wins" shape removed above. They move to
+  the registered source types and one resolution order (Rollout).
 - **A per-type parameter is allowed only as a declared input of one rule** (a weight per source
   type, for example), never as a second code path.
 - **Themes and storylines: one rule with a per-type weight** (§9, O2, decided 2026-12-11). Every
@@ -251,7 +266,19 @@ ADR-187 pins this.
   appearances and counts; it never changes identity, enrichment, grouping or which entities exist.
 - **A page whose every appearance the listener's settings hide still exists** (§9, O3, decided
   2026-12-11): it shows the entity (name, bio, logo) and a line such as "3 articles, hidden by your
-  Show news setting", with a control to show them. Never not found.
+  Show news setting", with a control to show them. Never not found. Today's cards cannot do this:
+  with `news` off they never read the articles and return None for an entity with no episode
+  (public `relational_view.py:703-705`, `:1087-1089`, `:1343-1345`), which Player turns into a 404.
+  The card therefore always carries the per-type counts (§1), whatever the setting, and the article
+  list only when news is shown; it is never None for an entity with any appearance. That breaks the
+  card's "byte for byte the old one without news" promise (public `schemas.py:5574-5578`), so it is
+  a Player API contract change with its own version (Rollout).
+- **Lookup is existence; interest search is shown** (the operator, 2026-12-11). `resolve_entity`
+  resolves every entity whatever the settings, so a link or follow never depends on one.
+  `search_interests` leaves out an entity whose every appearance the settings hide; its page is
+  reached by link or follow.
+- **Source settings exist in Player only** (the operator, 2026-12-11). The operator's surfaces (the
+  Workbench and other operator tools) have no source settings and show every source type.
 - **Audience** (Player RFC-138, shows in review) is a separate filter with the same shape.
 
 ADR-188 pins this.
@@ -259,9 +286,9 @@ ADR-188 pins this.
 ### 7. Earlier decisions this RFC changes
 
 Each row names where the decision is recorded and what happens to it. Superseded rows get a note in
-their document pointing here; nothing earlier is rewritten. Every row's status was proposed by the
-builder and confirmed by the operator on 2026-12-11 (§9, O5), row 10a with the change the builder
-recommended.
+their document pointing here; earlier text is appended to, never rewritten. Every row's status was
+proposed by the builder and confirmed by the operator on 2026-12-11 (§9, O5); row 10a was then
+corrected by the operator the same day (§9, after O5).
 
 | # | Decision | Where | Here |
 | --- | --- | --- | --- |
@@ -279,18 +306,19 @@ recommended.
 | 8 | Co-appearance stays episodes-only | batch 3 item 3, the operator, 2026-12-10 | **Kept** (the operator's decision), written as a rule on roles (host, guest, participant) rather than on a source type (O4, decided 2026-12-11; §5): the same output today |
 | 9 | People named in articles count in trends; byline authors left out; organisations followable; no special Wikidata run | batch 3 item 3, the operator, 2026-12-10 | **Kept,** each as a consequence of §1 and §5 (trends read every appearance; authors by role) |
 | 10 | An entity named only in articles is not found for a listener with Show news off | batch 3 item 3 W1 and W2 (public f9d9a080d, Player e5e2a698) | **Superseded** by ADR-188: settings never decide existence. The page exists and says what the settings hide (O3, decided 2026-12-11; §6) |
-| 10a | The entity rail's type chip defaults to Podcasts ("RFC-134: podcast surfaces see news only when asked"); "In the news" sits below the podcast items | public UXS-019 (Frozen) | **Changed** (O5, 2026-12-11): under ADR-188 a chip is a read-time filter, and on an entity rail it defaults to the listener's Show news setting: every type when news is on, podcasts when it is off. Item surfaces keep the Podcasts default (row 1) |
+| 10a | The entity rail's type chip defaults to Podcasts ("RFC-134: podcast surfaces see news only when asked"); "In the news" sits below the podcast items | public UXS-019 (Frozen) | **Changed** (the operator, 2026-12-11): UXS-019's rail is the Workbench's, an operator surface with no source settings, so its entity-rail chip defaults to every source type. On Player's entity rails the chip defaults to the listener's Show news setting (every type when news is on, podcasts when it is off); that belongs in Player's UX spec. Item surfaces keep the Podcasts default (row 1) |
 | 11 | A publisher counts as a show; reviewed joins across the corpus; articles do not count toward frequency | the operator's three decisions, relayed by database on 2026-12-11, then all put on hold by the operator the same day | The first two **confirmed** by the operator on 2026-12-11 (O5) and pinned in ADR-186 and ADR-187. The third is replaced by O1's decision (every item counts the same, 2026-12-11) |
 
 Built code that follows a superseded row is reworked, not patched: Common 3adf168c (batch 3's W3,
-the enrichers' separate news read) is rebuilt on §4's one reader.
+the enrichers' separate news read) is rebuilt on §4's one reader, and public f9d9a080d's
+`ENTITY_SOURCES` (batch 3's W1) becomes the registered source types.
 
 ### 8. How each goal is checked
 
 | Goal | Check |
 | --- | --- |
 | 1 | An integration test: an entity named by an episode and an article under two spellings has one card, one id and per-type counts |
-| 2 | A unit test: the identity inputs read every registered source type; a static check fails on a content-type literal (`podcast_episode`, `news_article`, `PODCAST_ONLY`) in identity, enrichment or grouping code outside the type registry. Its allow-list is reviewed by the operator and is empty for identity, enrichment and grouping code when this ships; only item readers (row 1a) may stay on it |
+| 2 | A unit test: the identity inputs read every registered source type; a static check fails on a content-type literal (`podcast_episode`, `news_article`, `PODCAST_ONLY`, `ENTITY_SOURCES` as a fixed set) in identity, enrichment, grouping or entity-reader code outside the type registry; the entity readers are public's `server/kg_index.py`, `server/relational_view.py`, `search/scoped_graph.py` and `og/build.py`. Its allow-list is reviewed by the operator and is empty for all of these when this ships; only item readers (row 1a) may stay on it |
 | 3 | The same static check over the enrichers and the groupings; a test that each takes its entities from the one reader |
 | 4 | A test-only third source type (as RFC-134's core release proved the seams) runs through identity, enrichment, grouping and the entity cards |
 | 5 | Each identity change on a prod snapshot clone under the corpus change method: merges by scope and by kind, guard blocks, member ids that change cluster and served canonicals moved (predicted as integers); every cross-scope merge read against the reviewed list; and a labelled sample of new within-scope joins, publisher scopes first (precision on a stated number of pairs), since a wrong same-scope merge is otherwise not detected |
@@ -321,30 +349,62 @@ all recommendations"; "O5 all 7 also as recommended"). None is open.
   3. Themes: `news_item_ids` per member kept as appearances per type; `news_members` superseded
      (row 4a).
   4. The storyline `#newsonly` summary: kept as a read-time view of one type's appearances (row 4c).
-  5. The entity rail's type chip: changed to default to the listener's Show news setting (row 10a).
+  5. The entity rail's type chip: changed to default to the listener's Show news setting (row 10a);
+     corrected below for the Workbench.
   6. Row 11: the publisher as news' join scope (ADR-186) and reviewed joins across the corpus with
      the reviewed pairs as the labelled set (ADR-187) confirmed; "articles do not count toward
      frequency" replaced by O1.
   7. An item's own publisher is not one of the organisations it names (§5).
 
+Decided by the operator later on 2026-12-11, after the reviews by public and database:
+
+- **Lookup and interest search:** lookup always resolves an entity, whatever the settings;
+  interest search leaves out an entity whose every appearance the settings hide (§6). The other
+  option was interest search keeping it as a hit with its hidden count.
+- **The Workbench's entity-rail chip** defaults to every source type: the operator's surfaces have
+  no source settings, which exist in Player only (§6, row 10a).
+
 ## Rollout
 
 - **Docs first** (this RFC, ADR-185 to ADR-188, and the notes in the earlier documents).
-- **Then the code,** in batch 3 item 3: the one entity reader and the enrichers on it (replacing
-  Common 3adf168c); the identity inputs over every type with the scopes of §2; the static check of
-  §8.
+- **Then the code,** in batch 3 item 3:
+  - Common: the one entity reader and the enrichers on it (replacing Common 3adf168c); the identity
+    inputs over every type with the scopes of §2; byline authors left out of the identity
+    candidates (§5), built before 0069's measurement so the measurement is of what ships.
+  - Public: `ENTITY_SOURCES` and the KG index's per-type maps replaced by the registered source
+    types, with one resolution order (§4); the cards carrying `counts` per type and never None
+    (§1, §6), under a new Player API contract version that Player's release moves to; lookup
+    resolving whatever the settings, interest search filtering (§6); the readers of a theme's
+    `news_members` and a storyline's `news_scores` (`db/intents.py:2261-2263`, `:2403-2415`)
+    moved with row 4a, so the cards do not silently lose a theme's articles; the storyline OG card
+    passing `news=True` like the person, topic and organisation cards (`og/build.py:444`), since
+    an OG card has no listener.
+  - Both: the static check of §8.
+- **A corpus migration for counts per type** (§1), with its own change number from database: the
+  source type in `entity_item_counts`' key (or a new table), the projection build writing it, and
+  every reader of `entity_item_counts` moved.
 - **Then the corpus change** for the identity build under the method (Common change record 0069,
-  the number database assigned on 2026-12-11; the record is not written yet),
-  measured on a prod snapshot clone, with the outcome table, receipts and undo, and the operator's
-  go before prod.
+  the number database assigned on 2026-12-11; the record is not written yet), measured on a prod
+  snapshot clone with prod's feeds spec (the publisher check reads it), with the outcome table,
+  receipts and undo, and the operator's go before prod. The measurement times the whole identity
+  build's statements at about twice the items, not the ledger alone (prod's build had a 388 s
+  statement, batch 3 item 19).
+- **0069 is done only when every surface built from `entities.canonical_id` is consistent** for
+  the affected entities, in this order after the identity publish: the projection build
+  (`entity_item_counts`, `entity_weeks`, `cluster_reach`), checked to record the published identity
+  build; the search-index rows of moved members (targeted rows, never a rebuild); the enrichment
+  outputs keyed by canonical (`person_web`, `org_web`); then themes and storylines.
 - **Then the reviewed pairs** (§3): the proposal script, the operator's review, the build applying
   the lists.
 
 ## Rollback
 
 - The docs carry no runtime effect.
-- The identity change is undone from its receipts (0069); a published build is replaced by the
-  previous one, as every build retires the one before it.
+- The identity change is undone from its receipts (0069): `entities.canonical_id` and the
+  `identity_clusters` rows restored, then the derived surfaces of the Rollout rebuilt from the
+  restored state, in the same order. A retired identity build cannot be published again today:
+  Common `identity/db/corpus_identity.py` retires the previous build when a new one is published
+  (`:1127`), and a search of that file found no path that publishes a retired build.
 
 ## Not covered
 
@@ -360,11 +420,15 @@ all recommendations"; "O5 all 7 also as recommended"). None is open.
 - **Objects** (`Object` nodes) are named in §1 but no reader of objects was audited.
 - **Search** (the news tables of the index, RFC-134 §9) is not covered: whether person and
   organisation search over every type needs index rows is not decided.
-- **The MCP tools, the Workbench and Studio** were not read for per-source logic.
+- **The MCP tools, the Workbench and Studio** were not read for per-source logic. Public's scoped
+  graph (`search/scoped_graph.py:389-418`) reads `ENTITY_SOURCES` with no setting applied; whether
+  Player passes the setting to it is not checked.
+- **A bio or logo for an entity with no episode** is not checked: the cards must keep `web`
+  filled when the episodes are empty, and whether the enrichers write a record for such an entity
+  today is not read.
 - **The publisher scope's precision is not measured.** A publisher names far more people than a
   show does; how many within-publisher joins are wrong is unknown until check 5's labelled sample.
-- **Reviewed by the advisor** (claude-fable-5-1, 2026-12-11) before the operator: its findings are
-  applied here (the ADR-177 row, the theme and storyline rows 4a-4c, UXS-019's row 10a, the
-  `keep_canonical` wording, the within-scope check, the identical-id joins, the marks on the builder's classifications, since confirmed).
-  Player's W2 commit text, database's doc copies and the measurement's numbers themselves were not
-  re-read by it.
+- **Reviews.** The advisor (claude-fable-5-1) reviewed this before the operator's decisions and
+  again after them, and public and database reviewed it on 2026-12-11; their findings are applied
+  here. Player's review is not in yet. Player's W2 commit text, database's doc copies and the
+  measurement's numbers themselves were not re-read by any reviewer.
