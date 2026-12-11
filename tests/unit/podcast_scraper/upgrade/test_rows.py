@@ -383,6 +383,38 @@ def test_apply_undo_apply_gives_the_rows_of_one_apply(
     assert _ledger(engine, Retitle.id).last_run_id == again.run_id
 
 
+def test_a_second_undo_restores_from_the_second_apply_and_the_first_receipts_stay(
+    engine: Engine, items: dict[str, int]
+) -> None:
+    """Undo keeps its receipts as the audit trail and restores from the last apply's alone
+    (RFC-135 §4, database's ruling 2026-12-03). 0068's step 7 measured 54 receipts after an undo
+    and 108 after a re-apply; reviewer open call 4 asked that a second undo be known right."""
+    start = _snapshot(engine)
+    first = run_migration(engine, Retitle(items))
+    first_undo = undo_migration(engine, Retitle.id)
+    assert _snapshot(engine) == start
+    second = run_migration(engine, Retitle(items))
+    second_undo = undo_migration(engine, Retitle.id)
+    assert _snapshot(engine) == start
+    assert (first_undo.result["undid_run"], first_undo.result["restored"]) == (first.run_id, 3)
+    assert (second_undo.result["undid_run"], second_undo.result["restored"]) == (second.run_id, 3)
+    assert second_undo.receipts == 3
+    by_run: dict[int, int] = {}
+    for receipt in _receipts(engine):
+        by_run[receipt.run_id] = by_run.get(receipt.run_id, 0) + 1
+    assert by_run == {first.run_id: 3, second.run_id: 3}
+    assert _ledger(engine, Retitle.id).last_run_id == second_undo.run_id
+    with pytest.raises(RowsRefused, match="is not applied"):
+        undo_migration(engine, Retitle.id)
+    assert _runs(engine) == [
+        ("apply", "ok"),
+        ("undo", "ok"),
+        ("apply", "ok"),
+        ("undo", "ok"),
+        ("undo", "refused"),
+    ]
+
+
 def test_an_in_transaction_surface_sees_the_changes_and_its_failure_undoes_them(
     engine: Engine, items: dict[str, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:

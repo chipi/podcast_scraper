@@ -404,8 +404,19 @@ Omitted, each named in the manifest with its reason:
 The other 8 lie outside the census's 112. Two read key by key (`neither_one.py`):
 `01a15a63-…`, `https://iono.fm/e/1731812`. Both paths give no bullets on their reply and fall
 back to the whole reply as raw text (about 2,000 characters), while prod's row has a title and
-bullets. Prod's parse of these replies succeeded where the offline parse (`provider=None`) fails.
-These are batch 3 item 30's replies that do not parse even unsanitised. The maker leaves them
+bullets. ~~Prod's parse of these replies succeeded where the offline parse (`provider=None`)
+fails.~~
+
+**Corrected 2026-12-11** (the struck sentence was false): the cause is not `provider`;
+`parse_summary_output` (`schemas/summary_schema.py` 170-269) never reads it. The only path that
+returns no schema for a non-empty reply is a70d26377's guard (an object opening with `"title"` and
+no bullets key, lines 134-152 and 239-249), and that is what the two rows read show: no bullets,
+the whole reply as raw text. `summary_schema.py` is byte-identical at a70d26377, bbafb89c0 and
+`HEAD` (sha256 `b9e1a5e9…`), and a70d26377 is not in `origin/main` (`git merge-base
+--is-ancestor` fails), so the old path here has that guard and main's parser has not: without it
+the reply falls through to the heuristics, which give bullets. Not verified on the replies, and
+prod's deployed sha was not checked. Batch 3 item 30 verifies it by parsing the 8 with
+`summary_schema.py` at `a70d26377^`. These are batch 3 item 30's replies that do not parse even unsanitised. The maker leaves them
 out and names them, so 0068 never touches them. The other 6 were not read one by one.
 
 **The gate** (`scripts/measure/corpus_change_gate.py --database-url …/m0068_measure
@@ -528,12 +539,28 @@ Its added conditions and doubts, each answered by the builder after the read:
   row.last_run_id`, line 1307), restores from them, sets the ledger `undone` (line 1348), and
   deletes no receipt. So an undo after a re-apply restores from the second apply's 54 receipts,
   not all 108: a twice-applied migration undoes correctly.
+
+  Added 2026-12-11: this is the design, not an accident of the code. RFC-135 (lines 166-167):
+  "An undone run's receipts stay, as the audit trail; nothing reads them after the undo, and
+  nothing prunes them (database's ruling, 2026-12-03)." So section 4's "receipts consumed" was a
+  wrong prediction, not a fault of the runner. A test now runs apply, undo, apply, undo:
+  `tests/unit/podcast_scraper/upgrade/test_rows.py::test_a_second_undo_restores_from_the_second_apply_and_the_first_receipts_stay`.
+  It asserts that each undo restores the rows byte for byte, that each restores from its own
+  apply's 3 receipts with both applies' receipts kept, and that a third undo is refused. It passes
+  on the code as it is. A mutant (undo reading every receipt) was not run: the change gate hook
+  refuses an edit to `rows.py` without a record listing it.
 - **The digest at 7aaf9340b** (doubt c): `digest0068.py` there gives
   `cd043f1eb2aaffce826172022b37cb1330e7abae645fc815892fa008c9d70d62`, the gate report's.
 - **15 against 16** (doubt b): the manifest's 16 "no row" omissions are the 15 news replies and
   one Langfuse trace named `None` (`norow_split.py`).
 - **478 against 531** (doubt a): left as recorded in section 4. 531 is re-measured by the
   fixed `noreply.sql` (15 replies match no row, as stated), and 478's inputs are not kept.
+
+- **Correction to the review's premise** (2026-12-11): the review above accepted the 9 "neither"
+  rows on the cause "the offline parse (provider=None) fails". That cause was false (section 7,
+  corrected). The acceptance stands, since 0068 omits those rows by name and never touches them,
+  but its stated cause does not. CORRECTIONS SENT: database, as the reviewer's channel,
+  2026-12-11.
 
 Verdict: GO WITH CONDITIONS
 
@@ -568,11 +595,105 @@ _TODO_
 
 ## 10. Before apply / deploy
 
-_TODO_
+The runbook for prod (written 2026-12-11 by the builder; prod runs it, as it ran 0063's). The
+operator's go for the apply is separate and comes first (database's decision 2, 2026-12-10:
+"Running it on prod is a separate go, after batch 3 deploys").
+
+**Pre-flight: the outcome hook refuses the apply unless all of these hold** (`upgrade/rows.py`
+`prepare_regime`, 909-945):
+
+- prod runs the release whose code digest equals the shipped outcome's (the lock's re-measure);
+- prod's applied set equals the outcome's `applied_before`: `0055_seed_embeddings_from_lance`,
+  `0063_podcasting_tags`, `0066_topic_ids_one_per_label`;
+- 0068 is the first pending migration.
+
+**1. The reply snapshot (condition 1).** Made again from Langfuse just before the apply, not the
+measured copy (unlike 0063's frozen feed copy): the replies a nightly adds are the evidence for
+rows the nightly wrote, and the guard below refuses a row that matches no reply.
+
+```text
+PODCAST_DATABASE_CORPUS_RO_URL=<corpus_ro> \
+  python -m podcast_scraper.cli upgrade reply-snapshot --replies <pull.jsonl> --out <dir>
+```
+
+`<pull.jsonl>` is the Langfuse pull of every `summarization` generation
+(`docs/wip/0068-measure/lf_census_pull_since.py` with its start set to 2026-10-01), run on the
+mini. The command writes the manifest with each omitted item and its reason.
+
+**2. The dry run.** As `migrator`, with the corpus lease:
+
+```text
+python -m podcast_scraper.cli upgrade run --database --dry-run --reply-snapshot <dir>
+```
+
+Expect it to stop with `PlanStopped` (exit 4), listing every difference from the clone's plan.
+The diff is also kept on the refused run's row (`migration_runs.result.plan_diff`). Each entry
+must be one of these, by item, or the apply does not go ahead:
+
+- `prod_only`: an item new since the 2026-12-11 dump whose latest reply matches the old path;
+- `differs`, `inputs_sha256` only: a row a nightly rewrote after the dump, which still holds the
+  old path's output;
+- `clone_only`: an item the dump's plan held that prod's no longer does. Its cause must be named:
+  a reply that changed, or a nightly that rewrote the row with the new parse ("already new").
+
+The guard refuses the whole run if any row equals neither path (`RowsRefused`). That is a stop
+too: name the items and bring them to the operator. They are not made to fit.
+
+**3. The accept file.** A JSON file with `migration` (`0068_summaries_from_stored_replies`),
+`outcome_sha256` (the shipped outcome's), `operator_go` (date and words), and `entries`. Each
+entry carries the diff's `meta`, `kind` and `fields`, plus a `cause` (`outcome_hook.check_accept`
+297-314). The operator gives the go on the listed entries.
+
+**4. The apply:**
+
+```text
+python -m podcast_scraper.cli upgrade run --database --reply-snapshot <dir> \
+  --accept-plan-diff <accept.json>
+```
+
+It applies only if prod's plan still differs exactly as accepted.
+
+**5. Condition 3:** `item:news_article:00d1f2e9bc809acf5907` stays raw JSON (the operator's call);
+0068 does not touch it.
+
+**Then write these lines here** (the landing check reads them, `quality/change_gate.py` 406-426):
+
+```text
+Applied on prod: YYYY-MM-DD HH:MM:SSZ, release <sha>, migration run <n> ok.
+Operator go: YYYY-MM-DD HH:MM:SSZ
+Outcome sha256: <the shipped outcome's 64 hex>
+Accept sha256: <sha256 of the accept file>
+Module sha256: <sha256 of m0068_summaries_from_stored_replies.py>
+```
+
+**Undo**, if needed: `upgrade undo --migration 0068_summaries_from_stored_replies`. It restores
+the rows from this apply's receipts alone, refuses if any row changed since, and keeps the receipts
+(section 8, open call 4).
 
 ## 11. After apply / deploy
 
-_TODO_
+**Condition 2, after the first nightly following the apply** (read-only, as `corpus_ro`):
+
+```text
+psql "$CORPUS_RO_URL" -v run=<the apply's migration run id> \
+  -f docs/wip/0068-measure/search_after_nightly.sql
+```
+
+It takes the podcast items from the apply run's receipts and hashes each search doc's text from
+the row as it is now: one `summary` doc per bullet and one `summary_short`. It then compares
+each with `embeddings.text_hash`. It passes when `current` equals `docs`, and the second
+statement names any doc that fails (`no row` or `stale`). Until it passes, the state is
+"applied, search pending".
+
+Tried on `m0068_measure` (2026-12-11, 0068 undone, so read against apply run 19's receipts):
+
+- the check gave `26 | 227 | 227 | 227` (items, docs, docs with a row, current), the section 4
+  shape;
+- with one bullet of one of the 26 changed inside a rolled-back transaction, it gave `226` and
+  named `summary | 1897475d-9b60-447d-ba9b-79aa09f59551#b0 | stale`.
+
+The 36 changing docs are among the 227; after the apply and before the nightly they read stale,
+which is expected.
 
 ## 12. Retrospective
 
@@ -580,10 +701,17 @@ _TODO_
 
 ## Not covered
 
-- **`provider=None`.** The offline parse runs with `provider=None`; prod parsed with its vLLM
-  provider. For the 54 the old path reproduces prod's rows on every key, which shows the two
-  agree there. For the 8 replies that the offline parse cannot parse, they do not agree, and 0068
-  leaves those rows alone. Why prod's parse succeeded on them is batch 3 item 30, not read here.
+- **The old path's parser** (corrected 2026-12-11; this item used to say `provider=None`, which
+  was false): the old path parses with today's `summary_schema.py`, which has a70d26377's guard,
+  and origin/main has not. For the 54 the old path reproduces prod's rows on every key, so the
+  guard did not fire on them. For the 8 extra "neither" replies it is the candidate cause
+  (section 7), not verified on the replies. 0068 leaves those rows alone; batch 3 item 30 reads
+  them. Prod's deployed sha was not checked.
+- **`old_summary`'s docstring is wrong** and is left as it is: it says "the summary block the
+  pipeline stored from `reply` before 335212d0b". What it computes is bbafb89c0's sanitiser,
+  then today's parser, which equals what prod stored only where a70d26377's guard does not fire.
+  Correcting it changes the migration's code after its measurement, which the change gate takes
+  as a revision (a new prediction and acceptance), so it is not changed in this record.
 - **6 of the 8 extra "neither" rows** were not read one by one; 2 were (section 7).
 - **The search re-embed** is not measured: no index build ran on the copy. Section 11 reads it on
   prod after the nightly.
