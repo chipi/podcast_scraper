@@ -259,7 +259,17 @@ way it is served.
    (`test_app_translation_surface.py`). Player's web app reads no `translation_status` at all, so
    nothing is displayed for any status; showing one is a product decision not taken here.
 5. News: a later batch, after podcasts work (§8 item 5).
-6. Item 10's display check (§6) on the new code.
+6. Item 10's display check (§6) on the new code. **Player done (2026-12-11)**: a copy of item 10's
+   corpus (es, pt, de, fr, it; one episode each) imported into a local embedded database with
+   batch-3/public c497b1704, Common 633cd10 and Player 1cf81bee, served on loopback, the episode
+   pages walked in headless Chromium. On all five: the English title (the model's added full stop
+   gone), the language marker (ES, PT, DE, FR, IT), the transcript in English with the switch to
+   the source, and every quote "Translated from <language>" (43 of 43). Item 10 ran before the
+   description and show stages, so its descriptions and show names are the source's. For those,
+   a hand-written English show name and episode description (marked SYNTHETIC, in the copy only,
+   hashed over the stored strings) were added to El Hilo: the page and the About sheet show both
+   in English and no original, as decided (§8 item 2). Not covered: no baseline on the old code,
+   Studio (step 7), a phone, and real translator output for descriptions and show names.
 7. Studio: the original beside the English (§8 item 2).
 
 ## Not covered
