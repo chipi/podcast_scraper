@@ -67,6 +67,10 @@ NEWS = ContentType(
     restore_item=document.restore_item,
     stage_skip_reason=_stage_skip_reason,
     also_listed=document.also_listed,
+    join_scope=graph.publisher_scope,
+    # The operator, 2026-12-11 (RFC-139 O2): articles count below episodes; a starting weight
+    # until the measured table of how many themes and storylines change at each candidate.
+    group_weight=0.5,
 )
 
 TYPES: Tuple[ContentType, ...] = (NEWS,)
