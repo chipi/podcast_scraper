@@ -2227,6 +2227,9 @@ def _clusters(
         row["members"] = []
         row["canonicals"] = []
     hidden = set() if viewer.sees_review else _not_public(conn, by_id.values())
+    if hidden:
+        for row in by_id.values():
+            row["detail"] = _detail_without(row["detail"], hidden)
     for m in rows:
         cluster = by_id[m.pop("cluster_id")]
         lists = cluster["member_items"].get(m["topic_id"]) or {}
@@ -2253,6 +2256,7 @@ def _not_public(conn: Connection, found: Collection[dict[str, Any]]) -> set[str]
         for key in ("episode_ids", "news_item_ids")
         for i in lists.get(key) or []
     }
+    named |= {str(i) for row in found for i in _detail_item_ids(row["detail"])}
     if not named:
         return set()
     statement = select(content_items.c.natural_id).where(
@@ -2260,6 +2264,35 @@ def _not_public(conn: Connection, found: Collection[dict[str, Any]]) -> set[str]
         content_items.c.audience != "public",
     )
     return {str(i) for i in conn.execute(statement).scalars()}
+
+
+def _detail_item_ids(detail: dict[str, Any]) -> list[str]:
+    """The item ids a cluster's ``detail`` names: a theme's ``news_members``' ``news_item_ids``
+    and a storyline's ``news_scores`` keys."""
+    news_members = detail.get("news_members") or []
+    ids = [
+        str(i) for m in news_members if isinstance(m, dict) for i in m.get("news_item_ids") or []
+    ]
+    return ids + [str(k) for k in (detail.get("news_scores") or {})]
+
+
+def _detail_without(detail: dict[str, Any], hidden: set[str]) -> dict[str, Any]:
+    """``detail`` naming none of ``hidden`` (RFC-138 §3): a news member whose every article is
+    hidden is dropped, its topic being that article's."""
+    out = dict(detail)
+    if isinstance(detail.get("news_members"), list):
+        kept = []
+        for m in detail["news_members"]:
+            if not isinstance(m, dict) or not m.get("news_item_ids"):
+                kept.append(m)
+                continue
+            ids = [i for i in m["news_item_ids"] if str(i) not in hidden]
+            if ids:
+                kept.append({**m, "news_item_ids": ids})
+        out["news_members"] = kept
+    if isinstance(detail.get("news_scores"), dict):
+        out["news_scores"] = {k: v for k, v in detail["news_scores"].items() if k not in hidden}
+    return out
 
 
 def _news_topic_ids(row: dict[str, Any]) -> list[str]:
@@ -2275,12 +2308,15 @@ def _reach(
     news: Collection[str],
     *,
     viewer: Viewer,
-) -> tuple[dict[int, list[tuple[str, str, Any]]], dict[str, int], set[str]]:
-    """In one statement: the served items whose ``item_entities`` rows (any role) name a topic of
-    each canonical's alias group, as ``(natural id, content type, published_at)``; the canonical
-    of each news-only topic; and which of ``news`` are served items. The id lists are array
-    parameters: some 4,500 expanded literals took 60-100 ms to compile and send for the themes on
-    g66 (database's review R2.3)."""
+) -> tuple[dict[int, list[tuple[str, str, Any]]], dict[str, int], set[str], set[int]]:
+    """In one statement: the served items ``viewer`` sees whose ``item_entities`` rows (any role)
+    name a topic of each canonical's alias group, as ``(natural id, content type, published_at)``;
+    the canonical of each news-only topic; which of ``news`` are served items ``viewer`` sees; and
+    the canonicals only items ``viewer`` does not see reach (RFC-138 §3: a show in review's own
+    topics). Every audience is read and the viewer's applied here, so that last costs nothing.
+    The id lists are array parameters: some 4,500 expanded literals took 60-100 ms to compile and
+    send for the themes on g66 (database's review R2.3)."""
+    every = Viewer.ADMIN
     e, canon = entities.alias("e"), entities.alias("canon")
     news_topic = canon.c.natural_id == any_(literal(sorted(news_topics), ARRAY(Text)))
     reached = (
@@ -2290,6 +2326,7 @@ def _reach(
             item_entities.c.content_type,
             content_items.c.published_at,
             literal(None, Text).label("topic"),
+            content_items.c.audience,
         )
         .select_from(
             item_entities.join(e, e.c.entity_id == item_entities.c.entity_id).join(
@@ -2301,7 +2338,7 @@ def _reach(
                 e.c.canonical_id == any_(literal(sorted(canonicals), ARRAY(BigInteger))),
                 e.c.canonical_id.in_(select(canon.c.canonical_id).where(news_topic)),
             ),
-            _served(content_items, viewer),
+            _served(content_items, every),
         )
         .distinct()
     )
@@ -2311,6 +2348,7 @@ def _reach(
         literal(None, Text),
         literal(None, DateTime(timezone=True)),
         canon.c.natural_id,
+        literal(None, Text),
     ).where(news_topic)
     scored = select(
         literal(None, BigInteger),
@@ -2318,22 +2356,28 @@ def _reach(
         content_items.c.content_type,
         literal(None, DateTime(timezone=True)),
         literal(None, Text),
+        content_items.c.audience,
     ).where(
         content_items.c.natural_id == any_(literal(sorted(news), ARRAY(Text))),
-        _served(content_items, viewer),
+        _served(content_items, every),
     )
     by_canonical: dict[int, list[tuple[str, str, Any]]] = {}
     topic_canonical: dict[str, int] = {}
     served_news: set[str] = set()
+    unseen: set[int] = set()
     for row in conn.execute(union_all(reached, topics, scored)).all():
-        canonical, natural_id, content_type, published_at, topic = row
+        canonical, natural_id, content_type, published_at, topic, audience = row
+        sees = viewer.sees_review or audience == "public"
         if topic is not None:
             topic_canonical[topic] = canonical
         elif canonical is None:
-            served_news.add(natural_id)
-        else:
+            if sees:
+                served_news.add(natural_id)
+        elif sees:
             by_canonical.setdefault(canonical, []).append((natural_id, content_type, published_at))
-    return by_canonical, topic_canonical, served_news
+        else:
+            unseen.add(canonical)
+    return by_canonical, topic_canonical, served_news, unseen - set(by_canonical)
 
 
 def _news_scored(row: dict[str, Any]) -> list[str]:
@@ -2350,9 +2394,16 @@ def _shown_clusters(
     scored = {k for row in found for k in _news_scored(row)} if kind == "storyline" else set()
     canonicals = {c for row in found for c in row["canonicals"]}
     canonicals |= {row["anchor_canonical"] for row in found if row["anchor_canonical"]}
-    reach, topic_canonical, served_news = _reach(
+    reach, topic_canonical, served_news, unseen = _reach(
         conn, canonicals, news_topics, scored, viewer=viewer
     )
+    if unseen:
+        # The build is made over every audience: a member only a show in review carries is not
+        # this viewer's, nor its label (RFC-138 §3). A member no served item reaches stays.
+        for row in found:
+            pairs = [(m, c) for m, c in zip(row["members"], row["canonicals"]) if c not in unseen]
+            row["members"] = [m for m, _ in pairs]
+            row["canonicals"] = [c for _, c in pairs]
 
     def items(of: Collection[int], content_types: Collection[str]) -> set[str]:
         return {n for c in of for n, t, _ in reach.get(c, ()) if t in content_types}

@@ -264,3 +264,63 @@ def test_a_members_item_lists_name_no_item_of_a_show_in_review_to_the_public(
         }, kind
         assert member_lists(kind, Viewer.ADMIN) == lists, kind
     conn.rollback()
+
+
+def test_a_theme_or_storyline_names_the_public_no_topic_or_article_only_a_show_in_review_carries(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """RFC-138 (Public's review, reproduced): 8b202c9eb filtered the members' item lists only.
+    A public theme still listed a member topic only a review show carries, by its label, and its
+    ``detail`` named a review source's article; a storyline's ``news_scores`` too, and its members'
+    labels are the storyline's search text. The admin read keeps them all."""
+    ids = _corpus(conn)
+    items = corpus_metadata.tables["corpus.content_items"]
+    conn.execute(update(items).values(audience="public"))
+    review = _source(conn, "source:review")
+    review_news = _source(conn, "source:review-news", content_type="news_article")
+    r1 = _item(conn, review, "r1", served=1, audience="review", published_at=T0)
+    rn = _item(
+        conn,
+        review_news,
+        "rn",
+        served=1,
+        audience="review",
+        content_type="news_article",
+        published_at=T0,
+    )
+    secret = _typed(conn, "topic:secret", "topic", "SECRET REVIEW TOPIC")
+    _item_entity(conn, r1, secret)
+    _item_entity(conn, rn, ids["z"], content_type="news_article")
+    theme = {
+        **_theme("tc:keep", "ai and ml", "topic:ai", "topic:ai", "topic:ml", "topic:secret"),
+        "news_members": [
+            {"topic_id": "topic:z", "news_item_ids": ["item:n1", "item:rn"]},
+            {"topic_id": "topic:only-review", "news_item_ids": ["item:rn"]},
+        ],
+    }
+    storyline_members = [
+        {"topic_id": "topic:ai", "anchor": True, "lift_to_cluster": 3.0},
+        {"topic_id": "topic:ml", "anchor": False, "lift_to_cluster": 2.0},
+        {"topic_id": "topic:secret", "anchor": False, "lift_to_cluster": 1.0},
+    ]
+    _publish(
+        conn,
+        theme,
+        members=storyline_members,
+        news_scores={"item:n1": 1.0, "item:rn": 2.0},
+    )
+
+    def read(kind: str, viewer: Viewer) -> tuple[list[str], dict[str, Any]]:
+        [cluster] = intents.clusters_of_kind(conn, kind, viewer=viewer)
+        return [m["label"] for m in cluster["members"]], cluster["detail"]
+
+    labels, detail = read("theme", Viewer.PUBLIC)
+    assert labels == ["AI", "ML"]
+    assert detail["news_members"] == [{"topic_id": "topic:z", "news_item_ids": ["item:n1"]}]
+    labels, detail = read("storyline", Viewer.PUBLIC)
+    assert labels == ["AI", "ML"] and detail["news_scores"] == {"item:n1": 1.0}
+    labels, detail = read("theme", Viewer.ADMIN)
+    assert labels == ["AI", "ML", "SECRET REVIEW TOPIC"] and len(detail["news_members"]) == 2
+    labels, detail = read("storyline", Viewer.ADMIN)
+    assert "SECRET REVIEW TOPIC" in labels and "item:rn" in detail["news_scores"]
+    conn.rollback()
