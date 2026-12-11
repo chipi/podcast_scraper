@@ -531,7 +531,17 @@ Verdict: GO WITH CONDITIONS
   apply; "applied, search pending" until then.
 - **Condition 3:** `item:news_article:00d1f2e9bc809acf5907` stays raw JSON, the operator's call.
 
-**Outcome (2026-12-11):** `scripts/measure/build_outcome.py --migration
+**Outcome (2026-12-11, re-measured after the rebase onto `batch-3/public` 79d00ee22):**
+79d00ee22 (`db/projections.py`, batch 3 item 41) is in 0068's import closure, so the code digest
+moved to `50e5f0194a8daa18002b12af905b69b4a9668caf62859450c7a4467c0cc37bfd`. The landing test
+called the outcome below stale, as it should. On `m0068_measure`, 0068 was undone (run 20, 54
+rows restored), and the gate re-run at da450b07c (clean tree, 09:20:04Z, same reply snapshot,
+rolled back). Against the 08:55:38Z report, 3 of 23 keys differ: `code`, `code_digest`,
+`measured_at`. `plan_sha256` (`1b28d432…`) and `rows_changed` (54) are equal (`gate_diff.py`).
+`upgrade/outcomes/0068_summaries_from_stored_replies.json`, outcome
+357125c4b7a0cc53eac0311d65fee5eef045fa8f8027025754c9a53bd57f30c1. It replaces outcome ac398beb.
+
+**Outcome, superseded (2026-12-11, before the rebase):** `scripts/measure/build_outcome.py --migration
 0068_summaries_from_stored_replies` on the gate report measured at de4872efb (clean tree,
 08:55:38Z; code digest `cd043f1eb2aaffce826172022b37cb1330e7abae645fc815892fa008c9d70d62`, the
 same at 56a7beb3e and 7aaf9340b), on `m0068_measure` with the reply snapshot of section 7, rolled
