@@ -462,5 +462,7 @@ def render_card_png(model: OgCardModel) -> bytes:
         draw.text((_W - _PAD - cw, wy + 3), model.credit, font=credit_font, fill=_MUTED)
 
     buf = BytesIO()
-    img.save(buf, format="PNG", optimize=True)
+    # No optimize: on an episode's full-bleed photo it cost 1.9 of a 2.0 s render for a file about
+    # 5% smaller (walk finding 9, 2026-12-11).
+    img.save(buf, format="PNG")
     return buf.getvalue()

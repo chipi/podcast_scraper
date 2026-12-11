@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+import pytest
+
 from podcast_scraper.server.og.card import accent_for_kind, OgCardModel, render_card_png
 
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -254,3 +260,59 @@ def test_render_organization_with_its_own_accent() -> None:
     )
     assert png[:8] == _PNG_MAGIC
     assert _dims(png) == (1080, 1440)
+
+
+_FIXTURE_ART = (
+    Path(__file__).resolve().parents[3]
+    / "fixtures"
+    / "app-validation-corpus"
+    / "public"
+    / ".podcast_scraper"
+    / "corpus-art"
+)
+
+
+def _episode_card(art: bytes | None) -> OgCardModel:
+    return OgCardModel(
+        kicker="EPISODE",
+        title="An episode title that runs to two lines on the card",
+        blurb="A short summary of the episode, two or three sentences long, above the art.",
+        accent=accent_for_kind("episode"),
+        artwork=art,
+        background=art is not None,
+    )
+
+
+def test_a_card_is_encoded_without_the_png_optimiser(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Walk finding 9: ``optimize=True`` spent 1.9 of the 2.0 s an episode card took (its
+    full-bleed photo does not compress losslessly) for a file about 5% smaller."""
+    from PIL import Image
+
+    saved: list[dict] = []
+    real = Image.Image.save
+
+    def spy(self: Image.Image, fp: Any, format: Any = None, **params: Any) -> None:
+        saved.append(dict(params))
+        real(self, fp, format, **params)
+
+    monkeypatch.setattr(Image.Image, "save", spy)
+    render_card_png(_episode_card((_FIXTURE_ART / "p01.webp").read_bytes()))
+    assert saved and not any(p.get("optimize") for p in saved)
+
+
+def test_an_episode_backdrop_costs_a_bounded_multiple_of_a_plain_card() -> None:
+    """Walk finding 9's time bound, as a ratio on the same machine so a slow runner does not
+    flake it. A card without the backdrop renders in about 21 ms (2026-12-11, X3). With the PNG
+    optimiser, the backdrop card took 1.4 to 2.8 s on fixture art p01 to p03, about 70 to 130
+    times that. Without it, it takes 0.21 to 0.33 s, about 10 to 16 times."""
+    plain = min(_timed(lambda: render_card_png(_episode_card(None))) for _ in range(3))
+    for name in ("p01.webp", "p02.webp", "p03.webp"):
+        art = (_FIXTURE_ART / name).read_bytes()
+        backdrop = min(_timed(lambda: render_card_png(_episode_card(art))) for _ in range(2))
+        assert backdrop < 30 * plain, (name, backdrop, plain)
+
+
+def _timed(fn: Callable[[], object]) -> float:
+    start = time.perf_counter()
+    fn()
+    return time.perf_counter() - start
