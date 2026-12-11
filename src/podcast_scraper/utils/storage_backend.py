@@ -30,8 +30,10 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
+import uuid
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence
@@ -285,8 +287,14 @@ class RcloneStorageBackend(StorageBackend):
         if self.exists(rel_key):
             return True  # already archived (dedupe)
         target = self._target(rel_key)
+        # rclone (v1.75.2, the image's pin) uploads to `<name>.<8 hex><suffix>` and renames it
+        # when done. Killed by our timeout it cannot clean up, and the partial stays in the
+        # archive (prod, 2026-12-11: `2dd77cea….bin.931ee77b.partial`, batch 3 item 37). A suffix
+        # of this upload's own lets a failure delete exactly its partial, never another upload's.
+        # rclone refuses a suffix longer than 16 characters: `.` + 7 hex + `.partial` is 16.
+        suffix = f".{uuid.uuid4().hex[:7]}.partial"
         try:
-            proc = self._rclone("copyto", src_path, target)
+            proc = self._rclone("copyto", src_path, target, "--partial-suffix", suffix)
         except (subprocess.TimeoutExpired, OSError) as exc:
             logger.error(
                 "audio archive (rclone): upload timed out/failed %s -> %s: %s",
@@ -294,6 +302,7 @@ class RcloneStorageBackend(StorageBackend):
                 target,
                 exc,
             )
+            self._remove_partial(rel_key, suffix)
             return False
         if proc.returncode != 0:
             logger.error(
@@ -303,8 +312,38 @@ class RcloneStorageBackend(StorageBackend):
                 proc.returncode,
                 (proc.stderr or "").strip()[:400],
             )
+            self._remove_partial(rel_key, suffix)
             return False
         return True
+
+    def _remove_partial(self, rel_key: str, suffix: str) -> None:
+        """Delete what a failed upload to ``rel_key`` left under its own partial *suffix*. A
+        failure here is logged with the path pattern, so the stray can be found by hand."""
+        key = str(rel_key).strip().lstrip("/")
+        folder, _, name = key.rpartition("/")
+        # rclone filter globs treat * ? [ ] { } and \ as special; the archive's names are a hex
+        # digest and an extension, escaped anyway so a name can never widen the match.
+        pattern = "/" + re.sub(r"([*?\[\]{}\\])", r"\\\1", name) + ".*" + suffix
+        where = self._target(folder) if folder else f"{self.remote}:{self.base_path}"
+        try:
+            proc = self._rclone("delete", where, "--include", pattern, "--max-depth", "1")
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            logger.error(
+                "audio archive (rclone): could not remove the failed upload's partial %s%s: %s",
+                where,
+                pattern,
+                exc,
+            )
+            return
+        if proc.returncode != 0:
+            logger.error(
+                "audio archive (rclone): could not remove the failed upload's partial %s%s "
+                "(rc=%s): %s",
+                where,
+                pattern,
+                proc.returncode,
+                (proc.stderr or "").strip()[:400],
+            )
 
     def download(self, rel_key: str, dest_path: str) -> bool:
         """``rclone copyto`` the object at ``rel_key`` into ``dest_path``. Return success."""
