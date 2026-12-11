@@ -271,7 +271,8 @@ CHECKS: tuple[Check, ...] = (
         "embeddings.object_id and index_fingerprints.object_id name a row of the table their "
         "kind or scope keys to (a storyline's is 'storyline:' and its cluster's natural id, as "
         "the groupings writer keys it; a translated episode's source title or description is its "
-        "natural id and '#original', two_tier_rows.embedding_key), and nli_scores.insight_a / "
+        "natural id and '#original', two_tier_rows.embedding_key, on an item that keeps that "
+        "original in type_attrs), and nli_scores.insight_a / "
         "insight_b name an insight",
         """
         SELECT 'embeddings ' || m.kind || ' ' || m.object_id AS id
@@ -285,7 +286,12 @@ CHECKS: tuple[Check, ...] = (
            OR (m.kind IN ('summary_short', 'episode_title', 'episode_description')
                AND NOT EXISTS (
                 SELECT 1 FROM corpus.content_items x
-                WHERE x.natural_id = regexp_replace(m.object_id, '#original$', '')))
+                WHERE x.natural_id = regexp_replace(m.object_id, '#original$', '')
+                  AND (m.object_id NOT LIKE '%#original'
+                       OR coalesce(x.type_attrs ->> (CASE m.kind
+                              WHEN 'episode_title' THEN 'title_original'
+                              WHEN 'episode_description' THEN 'description_original'
+                           END), '') <> '')))
            OR (m.kind = 'summary' AND NOT EXISTS (
                 SELECT 1 FROM corpus.content_items x
                 WHERE x.natural_id = substring(m.object_id FROM '^(.*)#[^#]*$')))

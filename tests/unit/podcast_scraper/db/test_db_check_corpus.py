@@ -195,6 +195,8 @@ def _corpus(conn: Connection) -> SimpleNamespace:
             served=1,
             has_gi=True,
             has_transcript=True,
+            # Translated (#2776): its source title kept beside the English, embedded "#original".
+            type_attrs={"title_original": "Primeiro"},
         )
         .returning(content_items.c.item_id)
     ).scalar_one()
@@ -692,6 +694,15 @@ BROKEN: list[tuple[str, list[str]]] = [
     ("natural_id_refs", _embedding("insight", "insight:ghost")),
     ("natural_id_refs", _embedding("episode_title", "ghost")),
     ("natural_id_refs", _embedding("episode_title", "ghost#original")),
+    # Public's review: a "#original" vector of an item that keeps no original is stray.
+    (
+        "natural_id_refs",
+        [
+            _update(
+                "content_items", "type_attrs = type_attrs - 'title_original'", "natural_id = 'ep-1'"
+            )
+        ],
+    ),
     ("natural_id_refs", _embedding("summary", "ghost#b0")),
     ("natural_id_refs", _embedding("kg_topic", "ep-1#topic:ghost")),
     ("natural_id_refs", _embedding("kg_topic", "ghost#topic:vibes")),
