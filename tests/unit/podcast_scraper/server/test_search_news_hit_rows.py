@@ -82,6 +82,8 @@ def test_a_news_hit_carries_its_item_from_rows_and_no_metadata_path(
         "doc_type": "news_article",
         "item_id": first["item_id"],
         "source_id": first["item_id"],
+        # Read as an admin: the hit says its audience (RFC-138 §6.1 (b)).
+        "audience": first["audience"],
     }
     assert hit.news_item is not None and hit.news_item.title == first["title"]
     assert hit.source_tier == "news" and hit.text == ""
