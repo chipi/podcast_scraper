@@ -22,7 +22,7 @@ from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.app_moments import episode_has_moments
 from podcast_scraper.server.artwork import artwork_url
-from podcast_scraper.server.audience_filter import AudienceFilter, audience_for, narrowed
+from podcast_scraper.server.audience_filter import audience_for, AudienceFilter, narrowed
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_catalog import (
     _load_metadata_doc,

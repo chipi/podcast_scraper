@@ -28,7 +28,7 @@ AUDIENCE_FIELD_DESCRIPTION = (
 
 class _HasAudience(Protocol):
     @property
-    def audience(self) -> str: ...
+    def audience(self) -> Optional[str]: ...
 
 
 _R = TypeVar("_R", bound=_HasAudience)

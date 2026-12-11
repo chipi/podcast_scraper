@@ -27,7 +27,6 @@ from typing import (
 
 from podcast_scraper import perf_cache, read_hooks
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.server.audience_filter import AudienceFilter, audience_for
 from podcast_scraper.search.cli_handlers import (
     _enrich_hit,
     _hit_passes_cli_filters,
@@ -60,6 +59,7 @@ from podcast_scraper.search.hybrid_search import (
 )
 from podcast_scraper.search.indexer import is_source_layer_chunk
 from podcast_scraper.search.protocol import SearchResult
+from podcast_scraper.server.audience_filter import audience_for, AudienceFilter
 
 logger = logging.getLogger(__name__)
 

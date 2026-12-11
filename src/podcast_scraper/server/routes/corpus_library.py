@@ -16,6 +16,12 @@ from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.kg.pipeline import _podcast_node_id
 from podcast_scraper.search.corpus_similar import episode_scope_key, run_similar_episodes
+from podcast_scraper.server.audience_filter import (
+    audience_for,
+    AUDIENCE_QUERY_DESCRIPTION,
+    AudienceFilter,
+    narrowed,
+)
 from podcast_scraper.server.catalog_cache import current_catalog, current_catalog_last_run
 from podcast_scraper.server.cil_digest_topics import (
     build_cil_digest_topics_for_row,
@@ -61,12 +67,6 @@ from podcast_scraper.server.schemas import (
     CorpusSimilarEpisodeItem,
     CorpusSimilarEpisodesResponse,
     NewsItem,
-)
-from podcast_scraper.server.audience_filter import (
-    AUDIENCE_QUERY_DESCRIPTION,
-    AudienceFilter,
-    audience_for,
-    narrowed,
 )
 from podcast_scraper.server.viewer_access import operator_viewer
 from podcast_scraper.utils.path_validation import safe_relpath_under_corpus_root

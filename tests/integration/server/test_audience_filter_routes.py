@@ -99,7 +99,8 @@ def _feeds(corpus: Corpus, posture: str | None = None, **params: str) -> list[di
         "/api/corpus/feeds", params={"path": str(corpus.root), **params}
     )
     assert r.status_code == 200, r.text
-    return r.json()["feeds"]
+    found: list[dict] = r.json()["feeds"]
+    return found
 
 
 def _episodes(corpus: Corpus, posture: str | None = None, **params: str) -> list[dict]:
@@ -107,7 +108,8 @@ def _episodes(corpus: Corpus, posture: str | None = None, **params: str) -> list
         "/api/corpus/episodes", params={"path": str(corpus.root), "limit": "1000", **params}
     )
     assert r.status_code == 200, r.text
-    return r.json()["items"]
+    found: list[dict] = r.json()["items"]
+    return found
 
 
 def test_the_feed_list_narrows_to_review_or_public_for_the_admin(corpus: Corpus) -> None:
@@ -164,7 +166,8 @@ def _search(corpus: Corpus, posture: str | None = None, **params: str) -> list[d
         params={"path": str(corpus.root), "q": corpus.query, "top_k": "50", **params},
     )
     assert r.status_code == 200, r.text
-    return r.json()["results"]
+    found: list[dict] = r.json()["results"]
+    return found
 
 
 def _episode_of(hit: dict) -> str | None:

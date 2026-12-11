@@ -27,7 +27,8 @@ ROWS = [_Row("a", "public"), _Row("b", "review"), _Row("c", "public")]
     [("all", ["a", "b", "c"]), ("review", ["b"]), ("public", ["a", "c"])],
 )
 def test_an_admin_narrows_by_audience(audience: str, names: list[str]) -> None:
-    assert [r.name for r in narrowed(ROWS, audience, Viewer.ADMIN)] == names  # type: ignore[arg-type]
+    kept = narrowed(ROWS, audience, Viewer.ADMIN)  # type: ignore[arg-type]
+    assert [r.name for r in kept] == names
 
 
 @pytest.mark.parametrize("audience", ["all", "review", "public"])
