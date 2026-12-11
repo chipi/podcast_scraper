@@ -1261,3 +1261,28 @@ def test_carried_by_knows_a_person_who_only_speaks_in_a_quote(conn: Connection) 
     c.entity("person:quoted")
     c.quote(c.items["1"], "person:quoted", c.n2, "only")
     assert graph.carried_by(conn, ["person:quoted"], viewer=Viewer.PUBLIC) == {"person:quoted"}
+
+
+def test_a_group_s_label_names_the_public_no_topic_only_a_show_in_review_carries(
+    conn: Connection,
+) -> None:
+    """HIGH-1's pattern in the slice's groups catalogue (database's audit, item 4): the stored
+    label of a group is its anchor's or a member's name, and the build is made over every
+    audience. thc:s, named for topic:other (review-only), anchored on it, is shown to the public
+    by its public member's name; the admin keeps the stored one."""
+    c = Corpus(conn)
+    _review_only_topic(c)
+    other = conn.execute(
+        select(entities.c.label).where(entities.c.entity_id == c.e["topic:other"])
+    ).scalar_one()
+    conn.execute(
+        clusters.update()
+        .where(clusters.c.kind == "storyline")
+        .values(label=other, anchor_entity_id=c.e["topic:other"])
+    )
+    public = graph.slice_items(conn, ["episode:1"], viewer=Viewer.PUBLIC)
+    admin = graph.slice_items(conn, ["episode:1"], viewer=Viewer.ADMIN)
+    assert {g["id"]: g["label"] for g in admin["groups"]}["thc:s"] == other
+    shown = {g["id"]: g["label"] for g in public["groups"]}
+    assert "thc:s" in shown and shown["thc:s"] != other
+    assert other not in repr(public)

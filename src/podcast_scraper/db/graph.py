@@ -1991,7 +1991,54 @@ def _groups(conn: Connection, s: _Slice) -> tuple[dict[Ref, list[str]], dict[str
                 "label": row.label,
                 "parent_id": row.parent,
             }
+    if catalogue and not s.viewer.sees_review:
+        _unname_unseen(conn, build, catalogue, s.viewer)
     return {ref: sorted(ids) for ref, ids in of.items()}, catalogue
+
+
+def _unname_unseen(
+    conn: Connection, build: Any, catalogue: dict[str, dict[str, Any]], viewer: Viewer
+) -> None:
+    """A group's stored label is its anchor's or a member's name, and the build is made over every
+    audience: a label that names an entity no item ``viewer`` sees carries becomes the first
+    carried member's name, else the group's id (RFC-138 §3; intents._without_unseen for the
+    theme and storyline lists). One statement."""
+    c, own = clusters.alias("ul"), cluster_ids.alias("uo")
+    m, e, k = cluster_members.alias("um"), entities.alias("ue"), entities.alias("uk")
+
+    def named(groups: Any, entity: Any, order: Any) -> Any:
+        return (
+            select(
+                own.c.natural_id, e.c.label, k.c.label, _carried(k.c.canonical_id, viewer), order
+            )
+            .select_from(
+                groups.join(e, e.c.entity_id == entity).join(k, k.c.entity_id == e.c.canonical_id)
+            )
+            .where(c.c.build_id == build, own.c.natural_id.in_(list(catalogue)))
+        )
+
+    groups = c.join(own, own.c.cluster_id == c.c.cluster_id)
+    with_members = groups.join(
+        m, and_(m.c.build_id == c.c.build_id, m.c.cluster_id == c.c.cluster_id)
+    )
+    statement = union_all(
+        named(with_members, m.c.entity_id, m.c.entity_id),
+        named(groups, c.c.anchor_entity_id, literal(-1)),
+    ).subquery()
+    hidden: dict[str, set[str]] = {}
+    shown: dict[str, str] = {}
+    for gid, label, canonical_label, seen, _ in conn.execute(
+        select(statement).order_by(*statement.c[0:1], statement.c[4])
+    ):
+        if seen:
+            shown.setdefault(gid, canonical_label or label)
+        else:
+            hidden.setdefault(gid, set()).update(
+                str(n).casefold() for n in (label, canonical_label) if n
+            )
+    for gid, group in catalogue.items():
+        if str(group["label"] or "").casefold() in hidden.get(gid, ()):
+            group["label"] = shown.get(gid, gid)
 
 
 def _item_counts(conn: Connection, s: _Slice) -> Optional[dict[int, int]]:
