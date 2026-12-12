@@ -1,20 +1,21 @@
 """An operator-plane route reads as the admin only on the tailnet operator serve (RFC-138 §3):
 ``viewer_access.operator_viewer``. With the posture ``full`` a show in review is in the catalog
-list; on any other posture, with nobody signed in, it reads as the public and the show is not."""
+list and has its signals; on any other posture, with nobody signed in, it reads as the public and
+the show is not, and has none."""
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, update
+from sqlalchemy import create_engine, insert, select, update
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db import engines
 from podcast_scraper.db.corpus_writer import ensure_source, upsert_item
-from podcast_scraper.db.schema import content_items, sources
+from podcast_scraper.db.schema import content_items, entities, item_nodes, sources
 from podcast_scraper.db.settings import (
     ENV_CORPUS_RO_URL,
     ENV_PIPELINE_RW_URL,
@@ -48,7 +49,14 @@ def rows(url: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[
         source_id = ensure_source(conn, doc)
         upsert_item(conn, doc, source_id, metadata_relpath="feeds/show/run/e1.metadata.json")
         conn.execute(update(sources).values(audience="review"))
-        conn.execute(update(content_items).values(audience="review"))
+        conn.execute(update(content_items).values(audience="review", has_kg=True))
+        topic = conn.execute(
+            insert(entities)
+            .values(natural_id="topic:tides", type="topic", label="Tides", normalized_label="tides")
+            .returning(entities.c.entity_id)
+        ).scalar_one()
+        item = conn.execute(select(content_items.c.item_id)).scalar_one()
+        conn.execute(insert(item_nodes).values(item_id=item, entity_id=topic, position=0))
     engine.dispose()
     (tmp_path / "feeds.spec.yaml").write_text(
         f"feeds:\n  - url: {_FEED}\n    audience: review\n", encoding="utf-8"
@@ -78,3 +86,41 @@ def test_the_tailnet_operator_serve_lists_the_show_in_review(rows: Path) -> None
 
 def test_the_public_posture_without_a_user_does_not_list_it(rows: Path) -> None:
     assert _listed(rows, "operator_public") == []
+
+
+def _signals(root: Path, posture: str | None) -> Any:
+    from tests._corpus_rows import corpus_rows_settled
+
+    app = create_app(root, static_dir=False)
+    if posture is not None:
+        app.state.serve_posture = posture
+    with corpus_rows_settled(), perf_cache.fresh():
+        answer = TestClient(app).get(
+            "/api/corpus/feed-signals",
+            params={"path": str(root), "feed_id": generate_feed_id(_FEED)},
+        )
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def test_the_admin_reads_the_signals_of_a_show_in_review(rows: Path) -> None:
+    """RFC-138 P12: an admin reads a show in review everywhere a listener reads a public one."""
+    signals = _signals(rows, None)
+    assert signals["episode_count"] == 1
+    assert [t["topic_id"] for t in signals["top_topics"]] == ["topic:tides"]
+
+
+def test_the_public_reads_no_signals_of_a_show_in_review(rows: Path) -> None:
+    signals = _signals(rows, "operator_public")
+    assert (signals["episode_count"], signals["top_topics"]) == (0, [])
+
+
+def test_compute_feed_signals_reads_as_the_viewer_it_is_given(rows: Path) -> None:
+    from podcast_scraper.db.viewer import Viewer
+    from podcast_scraper.server.feed_signals import compute_feed_signals
+    from tests._corpus_rows import corpus_rows_settled
+
+    with corpus_rows_settled(), perf_cache.fresh():
+        admin = compute_feed_signals(rows, generate_feed_id(_FEED), viewer=Viewer.ADMIN)
+        public = compute_feed_signals(rows, generate_feed_id(_FEED), viewer=Viewer.PUBLIC)
+    assert (admin.episode_count, public.episode_count) == (1, 0)

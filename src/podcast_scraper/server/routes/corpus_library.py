@@ -534,6 +534,7 @@ def corpus_feed_signals(
     max_episodes: int = Query(
         default=500, ge=1, le=2000, description="Cap episodes scanned for the aggregate."
     ),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusFeedSignalsResponse:
     """Show-level aggregate signals for the Show rail landing (UXS-015 / RFC-104).
 
@@ -550,7 +551,9 @@ def corpus_feed_signals(
     """
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
-    return compute_feed_signals(root, feed_id, top_k=top_k, max_episodes=max_episodes)
+    return compute_feed_signals(
+        root, feed_id, viewer=viewer, top_k=top_k, max_episodes=max_episodes
+    )
 
 
 @router.get("/corpus/episodes", response_model=CorpusEpisodesResponse)

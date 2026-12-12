@@ -137,7 +137,9 @@ def test_every_shows_feed_signals_from_rows_equal_the_files(
     feeds = sorted({r.feed_id for r in rows if r.has_kg and r.feed_id})
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     from_files = {
-        f: feed_signals.compute_feed_signals(APP_VALIDATION_CORPUS, f).model_dump(exclude={"path"})
+        f: feed_signals.compute_feed_signals(
+            APP_VALIDATION_CORPUS, f, viewer=Viewer.PUBLIC
+        ).model_dump(exclude={"path"})
         for f in feeds
     }
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
@@ -146,7 +148,9 @@ def test_every_shows_feed_signals_from_rows_equal_the_files(
     monkeypatch.setattr(groupings, "load_theme_payload", lambda _root: None)
     with corpus_rows_settled():
         from_rows = {
-            f: feed_signals.compute_feed_signals(missing, f).model_dump(exclude={"path"})
+            f: feed_signals.compute_feed_signals(missing, f, viewer=Viewer.PUBLIC).model_dump(
+                exclude={"path"}
+            )
             for f in feeds
         }
     assert len(feeds) > 3

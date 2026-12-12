@@ -522,12 +522,17 @@ def compute_feed_signals(
     root: Path,
     feed_id: str,
     *,
+    viewer: Viewer,
     top_k: int = 8,
     max_episodes: int = 500,
 ) -> CorpusFeedSignalsResponse:
-    """Aggregate a show's Topic/Person KG entities + projected enrichment (see module doc)."""
-    # A show's signals are one answer for everyone (RFC-138 §4): the public view.
-    rows = filter_rows(cached_catalog(root, viewer=Viewer.PUBLIC), feed_id=feed_id)
+    """Aggregate a show's Topic/Person KG entities + projected enrichment (see module doc).
+
+    The show's episodes and their KG nodes are read as ``viewer``, so an admin reads a show in
+    review as a listener reads a public one (RFC-138 P12). The corpus-wide references the show is
+    measured against (umbrella topics, topic base rates and velocity, theme and storyline
+    clusters) stay the public corpus's: a public show's signals read the same for everyone."""
+    rows = filter_rows(cached_catalog(root, viewer=viewer), feed_id=feed_id)
 
     topic_eps: dict[str, tuple[str, set[str]]] = {}
     person_eps: dict[str, tuple[str, set[str]]] = {}
@@ -535,12 +540,12 @@ def compute_feed_signals(
     show_episode_ids: set[str] = set()
     scanned = 0
     # Served from rows, an episode's nodes are its item_nodes rows, as app_umbrellas and the KG
-    # index read them (the public view, as above): the show's signals read only the KG's Topic
-    # and Person nodes.
+    # index read them (as ``viewer``, as above): the show's signals read only the KG's Topic and
+    # Person nodes.
     from podcast_scraper.db.settings import corpus_served_from_rows
     from podcast_scraper.server.kg_index import served_kg_nodes
 
-    by_item = served_kg_nodes(viewer=Viewer.PUBLIC) if corpus_served_from_rows() else None
+    by_item = served_kg_nodes(viewer=viewer) if corpus_served_from_rows() else None
     for r in rows[:max_episodes]:
         art: dict[str, Any] | None
         if by_item is not None:
