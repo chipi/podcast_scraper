@@ -205,3 +205,39 @@ def test_an_admins_hits_say_their_audience_when_the_corpus_is_served_from_files(
     review = _search(corpus, audience="review")
     assert review, "a search for a review episode's title found nothing in review"
     assert {h["metadata"].get("audience") for h in review if _episode_of(h)} == {"review"}
+
+
+@pytest.mark.parametrize("served_from_rows", [True, False])
+def test_no_hit_of_any_type_from_a_show_in_review_reaches_the_public(
+    app_validation_search_index: Path,
+    corpus: Corpus,
+    monkeypatch: pytest.MonkeyPatch,
+    served_from_rows: bool,
+) -> None:
+    """RFC-138: the index is built over every audience, so search drops a show in review's hits for
+    a viewer who does not see review, whatever the hit's type and however the corpus is served.
+    Served from files only transcript hits were dropped: a review episode's title, description and
+    summary reached a listener (Player on MBP, batch-3/public 14bb34223)."""
+    from podcast_scraper.search.capability import structured_corpus_search
+
+    if not served_from_rows:
+        monkeypatch.delenv(ENV_SERVED_FROM_ROWS)
+    perf_cache.clear()
+
+    def episodes(viewer: Viewer, doc_types: list[str] | None = None) -> dict[str, set[str]]:
+        out = structured_corpus_search(
+            corpus.root, corpus.query, viewer=viewer, top_k=50, doc_types=doc_types
+        )
+        found: dict[str, set[str]] = defaultdict(set)
+        for hit in out["results"]:
+            if (episode := _episode_of(hit)) in corpus.review_episodes:
+                found[hit["metadata"]["doc_type"]].add(episode)
+        return found
+
+    in_review = episodes(Viewer.ADMIN)
+    assert {"episode_title", "summary"} <= set(
+        in_review
+    ), f"the admin's search for a review title found review hits of {sorted(in_review)} only"
+    assert episodes(Viewer.PUBLIC) == {}
+    for doc_type in sorted(in_review):
+        assert episodes(Viewer.PUBLIC, [doc_type]) == {}, doc_type

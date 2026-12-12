@@ -63,8 +63,9 @@ from podcast_scraper.server.audience_filter import audience_for, AudienceFilter
 
 logger = logging.getLogger(__name__)
 
-#: Transcript hits dropped by :func:`_hydrate_transcript_hits` since the process started, by
-#: reason: ``no_row``, ``not_served``, ``withheld``.
+#: Hits dropped since the process started, by reason: ``no_row``, ``not_served``, ``withheld``
+#: (transcript hits, :func:`_hydrate_transcript_hits`) and ``in_review`` (any hit of a show in
+#: review, for a viewer who does not see review).
 HYDRATION_DROPS: collections.Counter[str] = collections.Counter()
 
 _DEDUPE_KG_DOC_TYPES = frozenset({"kg_entity", "kg_topic"})
@@ -216,6 +217,29 @@ def _attach_storyline_metadata(
         meta["storyline_size"] = info["size"]
         meta["anchor_topic_id"] = info["anchor_topic_id"]
         meta["storyline_episode_ids"] = sorted(episodes_by_cluster.get(str(sid).strip(), ()))
+        out.append(row)
+    return out
+
+
+def _hide_review_members(rows: List[Dict[str, Any]], *, viewer: Viewer) -> List[Dict[str, Any]]:
+    """For a viewer who does not see review, a storyline hit's ``storyline_episode_ids`` without
+    the episodes of a show in review, and no storyline hit whose every member is one: storylines
+    are built over every audience (RFC-138), and a storyline hit has no episode of its own for the
+    drops by episode to judge. Read only when a storyline names an episode."""
+    if viewer.sees_review or not any(
+        isinstance(m := r.get("metadata"), dict) and m.get("storyline_episode_ids") for r in rows
+    ):
+        return rows
+    hidden = _not_public_episodes()
+    out: List[Dict[str, Any]] = []
+    for row in rows:
+        meta = row.get("metadata")
+        if isinstance(meta, dict) and (members := meta.get("storyline_episode_ids")):
+            shown = [e for e in members if e not in hidden]
+            if not shown:
+                HYDRATION_DROPS["in_review"] += 1
+                continue
+            meta["storyline_episode_ids"] = shown
         out.append(row)
     return out
 
@@ -605,6 +629,8 @@ def _enrich_lift_and_slice(
         ]
         if from_rows:
             enriched = _fill_from_catalog(enriched, output_dir, viewer=viewer)
+        else:
+            enriched = _drop_in_review(enriched, viewer=viewer)
         # Before the lift, so a lifted hit is lifted from the text it serves.
         enriched = _hydrate_quote_hits(
             _hydrate_transcript_hits(enriched, viewer=viewer), viewer=viewer
@@ -620,7 +646,10 @@ def _enrich_lift_and_slice(
         _attach_topic_cluster_metadata(enriched, output_dir)
         # AFTER the topic join and BEFORE the page slice: dropping an orphaned storyline must
         # not leave a hole in the returned page.
-        return _stamp_audience(_attach_storyline_metadata(enriched, output_dir), output_dir, viewer)
+        enriched = _hide_review_members(
+            _attach_storyline_metadata(enriched, output_dir), viewer=viewer
+        )
+        return _stamp_audience(enriched, output_dir, viewer)
 
     if dedupe_kg_surfaces:
         # The surface dedupe folds every later duplicate into its winner's counts, so it needs
@@ -1193,6 +1222,48 @@ def _fill_from_catalog(
         if not meta.get("feed_title") and row.feed_title:
             meta["feed_title"] = row.feed_title
     return rows
+
+
+def _not_public_episodes() -> frozenset[str]:
+    """The natural ids of the items that are not public (a show in review's, a few), read on the
+    catalog token and never stale, as :func:`catalog_cache.cached_catalog` reads its hidden set."""
+    from sqlalchemy import select
+
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.schema import content_items
+    from podcast_scraper.server import catalog_cache
+
+    def _read() -> frozenset[str]:
+        statement = select(content_items.c.natural_id).where(content_items.c.audience != "public")
+        with read_connection(corpus_ro_engine()) as conn:
+            return frozenset(str(n) for n in conn.execute(statement).scalars())
+
+    found: frozenset[str] = perf_cache.get_or_compute(
+        "search_not_public_episodes", "all", catalog_cache.catalog_token(), _read
+    )
+    return found
+
+
+def _drop_in_review(rows: List[Dict[str, Any]], *, viewer: Viewer) -> List[Dict[str, Any]]:
+    """Served from files, the hits of a show in review, whatever their type, for a viewer who does
+    not see review, counted as ``in_review``: the index is built over every audience (RFC-138), and
+    :func:`_fill_from_catalog`, which drops them served from rows, does not run. Before this, only
+    transcript hits were dropped here (by their ``search_chunks`` row), so a review episode's title,
+    description, summary and KG hits reached a listener."""
+    if viewer.sees_review or not any(
+        isinstance(m := r.get("metadata"), dict) and m.get("episode_id") for r in rows
+    ):
+        return rows
+    hidden = _not_public_episodes()
+    kept = [
+        r
+        for r in rows
+        if not (
+            isinstance(m := r.get("metadata"), dict) and str(m.get("episode_id") or "") in hidden
+        )
+    ]
+    HYDRATION_DROPS["in_review"] += len(rows) - len(kept)
+    return kept
 
 
 def cached_metadata_relpath_by_scope(output_dir: Path) -> Dict[str, str]:
