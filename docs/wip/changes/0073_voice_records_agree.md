@@ -236,9 +236,27 @@ The two differences, recounted on m0068_measure (`dry_run_check.sql`, `.out`):
 Cleaned turn prefixes the per-voice writer leaves naming an old label (its rule B, 0072 §3): 9,
 not predicted in §4.
 
+**Corrected 2026-12-12 (Dated: 2026-12-12T09:10; ingestion's lock-rehearsal finding).** §4's
+prediction and the dry run above are both on the state **without 0072**: the prediction ran on
+m0068_measure, and the dry run is `c0073_dry`'s run 23 (00:30:07Z), before run 24, 0072's apply
+(00:32:58Z). I wrote "0072 applied" for it, and the run-sheet carried that; it was false. Prod runs
+0073 after 0072 (registry order), so the integers to expect are run 25's, 0073's apply after 0072
+(`after_0072.sql`, `after_0072.out`): status ok, verify ok, 203,281 receipts, 1,032 items. By table:
+segments 202,055, item_sidecars 877, evidence 217, search_chunks 46, insights 30,
+insight_attribution 30, documents 12, content_items 7, person_roles 3, item_entities 2, item_nodes 1,
+entities 1. Its message: 190,651 segment labels set to the voice id, 10,375 typed `unknown`, 1,062
+diagnostics voices in 872 files agreed. Ingestion's rehearsal (a fresh TEMPLATE of m0068_measure
+with 0068, 0070, 0071 and 0072 applied) gives the same receipts by table.
+
+The labels split exactly: 175,381 were NULL before the chain (the dry run's figure) and 15,270 are
+segments run 24 (0072) set to NULL, which 0073's rule then labels. The 43 more diagnostics voices
+(1,062 against 1,019) and 37 more files are not split here: I believe they are the same unnamed
+voices' diagnostics, and have not run the check.
+
 ## 7. Measure
 
-_TODO_
+On `c0073_dry` after 0072: run 25 above (203,281 receipts, verify ok). The undo of run 25 and the
+measurement on the fresh dump are not done here; the lock's rehearsal runs the chain in order.
 
 ## 8. Verdict
 

@@ -1,0 +1,31 @@
+runs 23-25
+ run_id |           natural_id           |  kind   | status |          started_at           | receipts 
+--------+--------------------------------+---------+--------+-------------------------------+----------
+     23 | 0073_voice_records_agree       | dry_run | ok     | 2026-12-12 00:30:07.784214+00 | 187974
+     24 | 0072_published_names_completed | apply   | ok     | 2026-12-12 00:32:58.274309+00 | 24803
+     25 | 0073_voice_records_agree       | apply   | ok     | 2026-12-12 00:33:33.736382+00 | 203281
+(3 rows)
+
+run 25 receipts by table
+    target_table     | count  
+---------------------+--------
+ segments            | 202055
+ item_sidecars       |    877
+ evidence            |    217
+ search_chunks       |     46
+ insight_attribution |     30
+ insights            |     30
+ documents           |     12
+ content_items       |      7
+ person_roles        |      3
+ item_entities       |      2
+ item_nodes          |      1
+ entities            |      1
+(12 rows)
+
+run 25 segment labels set to the voice id, split by whether run 24 (0072) set them to NULL
+ labelled_by_0073 | of_them_unnamed_by_0072 | of_them_null_before_the_chain 
+------------------+-------------------------+-------------------------------
+           190651 |                   15270 |                        175381
+(1 row)
+
