@@ -324,3 +324,143 @@ def test_the_rows_are_read_in_calls_of_the_intents_own_cap(
     ask = {} if reader == "_chunk_rows" else {"viewer": Viewer.ADMIN}
     getattr(corpus_search, reader)([f"chunk:s__1:{n}" for n in range(5)], **ask)
     assert sizes == [2, 2, 1]
+
+
+def _translated_episode(conn: Connection) -> tuple[int, int, int]:  # noqa: F811
+    """A Spanish episode translated to English (#2776): its ``raw`` document is the Spanish source
+    (the index's source layer) and its ``en`` document the English render, on the same audio
+    timeline but cut differently (the render is per sentence, the source per turn)."""
+    source = _source(conn, title="Sesiones de Sendero")
+    item = _item(conn, source, "es1", served=1, language="es")
+    raw = _document(conn, item, variant="raw")
+    en = _document(conn, item, variant="en")
+    conn.execute(
+        insert(segments),
+        [
+            {
+                "item_id": item,
+                "document_id": raw,
+                "seq": 0,
+                "start_ms": 0,
+                "end_ms": 9000,
+                "text": "Lucía: Bienvenidos. Hoy hablamos de senderos.",
+            },
+            {
+                "item_id": item,
+                "document_id": raw,
+                "seq": 1,
+                "start_ms": 9000,
+                "end_ms": 20000,
+                "text": "\nJavier: Gracias, Lucía. Construir senderos que duran.",
+            },
+            {
+                "item_id": item,
+                "document_id": en,
+                "seq": 0,
+                "start_ms": 0,
+                "end_ms": 2000,
+                "text": "Lucía: Welcome.",
+            },
+            {
+                "item_id": item,
+                "document_id": en,
+                "seq": 1,
+                "start_ms": 2000,
+                "end_ms": 9000,
+                "text": " Today we talk about trails.",
+            },
+            {
+                "item_id": item,
+                "document_id": en,
+                "seq": 2,
+                "start_ms": 9000,
+                "end_ms": 14000,
+                "text": "\nJavier: Thank you, Lucía.",
+            },
+            {
+                "item_id": item,
+                "document_id": en,
+                "seq": 3,
+                "start_ms": 14000,
+                "end_ms": 20000,
+                "text": " Building trails that last.",
+            },
+        ],
+    )
+    return item, raw, en
+
+
+def test_english_passages_are_the_render_segments_over_the_hits_moment(
+    conn: Connection,  # noqa: F811
+) -> None:
+    from podcast_scraper.db import intents
+
+    item, _raw, _en = _translated_episode(conn)
+    english = _item(
+        conn, _source(conn, "source:b", title="An English show"), "en1", served=1, language="en"
+    )
+    out = intents.english_passages(
+        conn,
+        [
+            ("chunk:es:1:src", item, 9000, 20000),
+            ("chunk:es:0:src", item, 0, 9000),
+            ("chunk:es:u:src", item, None, None),  # untimed: no moment to match
+            ("chunk:en:0:src", english, 0, 5000),  # no English render
+        ],
+    )
+    assert out == {
+        "chunk:es:1:src": "Javier: Thank you, Lucía. Building trails that last.",
+        "chunk:es:0:src": "Lucía: Welcome. Today we talk about trails.",
+    }
+    conn.rollback()
+
+
+def test_a_source_layer_hit_shows_the_english_for_its_moment_and_keeps_the_match_language() -> None:
+    def fetch(ids: List[str]) -> List[Dict[str, Any]]:
+        return [
+            _chunk(
+                "chunk:es:1:src", item_id=7, text="Gracias, Lucía.", start_ms=9000, end_ms=20000
+            ),
+            _chunk(
+                "chunk:es:2:src", item_id=7, text="Sin traducción.", start_ms=30000, end_ms=31000
+            ),
+            _chunk("chunk:en:0", item_id=8, text="English analysis text."),
+        ]
+
+    asked: List[Any] = []
+
+    def english(wanted: List[Any]) -> Dict[str, str]:
+        asked.append(wanted)
+        return {"chunk:es:1:src": "Thank you, Lucía."}
+
+    rows = [
+        _hit("chunk:es:1:src", index_layer="source", language="es"),
+        _hit("chunk:es:2:src", index_layer="source", language="es"),
+        _hit("chunk:en:0"),
+    ]
+    out = corpus_search._hydrate_transcript_hits(rows, fetch, viewer=Viewer.PUBLIC, english=english)
+    # Only the source-layer hits are looked up, once, with their item and moment.
+    assert asked == [[("chunk:es:1:src", 7, 9000, 20000), ("chunk:es:2:src", 7, 30000, 31000)]]
+    shown, untranslated, analysis = out
+    assert shown["text"] == "Thank you, Lucía."
+    assert shown["metadata"]["language"] == "en"
+    assert shown["metadata"]["matched_language"] == "es"
+    # No English for that moment: the source text stays, labelled in its own language.
+    assert untranslated["text"] == "Sin traducción."
+    assert untranslated["metadata"]["language"] == "es"
+    assert "matched_language" not in untranslated["metadata"]
+    assert analysis["text"] == "English analysis text."
+    assert "matched_language" not in analysis["metadata"]
+
+
+def test_no_source_layer_hit_asks_for_no_english() -> None:
+    def english(wanted: List[Any]) -> Dict[str, str]:
+        raise AssertionError("asked for English with no source-layer hit")
+
+    out = corpus_search._hydrate_transcript_hits(
+        [_hit("chunk:a:0")],
+        lambda ids: [_chunk("chunk:a:0")],
+        viewer=Viewer.PUBLIC,
+        english=english,
+    )
+    assert out[0]["text"] == "row text"

@@ -290,6 +290,17 @@ def _chunk_rows(natural_ids: List[str]) -> List[Dict[str, Any]]:
     return found
 
 
+def _english_passages(wanted: List[Any]) -> Dict[str, str]:
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine
+
+    found: Dict[str, str] = {}
+    with corpus_ro_engine().connect() as conn:
+        for start in range(0, len(wanted), intents.MAX_KEYS):
+            found.update(intents.english_passages(conn, wanted[start : start + intents.MAX_KEYS]))
+    return found
+
+
 def _quote_rows(natural_ids: List[str], *, viewer: Viewer) -> List[Dict[str, Any]]:
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine
@@ -475,6 +486,7 @@ def _hydrate_transcript_hits(
     fetch: Optional[Callable[[List[str]], List[Dict[str, Any]]]] = None,
     *,
     viewer: Viewer,
+    english: Optional[Callable[[List[Any]], Dict[str, str]]] = None,
 ) -> List[Dict[str, Any]]:
     """Transcript hits read from the corpus rows (``search_chunks`` cut from ``segments``, r-search
     slice 3): the text, times, titles and canonical speakers. Rows only, no file fallback
@@ -482,6 +494,11 @@ def _hydrate_transcript_hits(
     build has written its rows yet), an item not served, a withheld one, or one of a show in
     review when the viewer does not see review (RFC-138; the index is built over every audience)
     is dropped. An untimed range has no ``timestamp_*_ms``; the index gave such a chunk 0.
+
+    A hit of a translated episode's source layer (``index_layer`` ``source``: a query matched the
+    text as spoken) shows the English render at the same moment (``intents.english_passages``),
+    with ``language`` ``en`` and ``matched_language`` the source's; with no English for that
+    moment its source text stays (the operator: user surfaces in English where possible).
 
     The drops are counted by reason in :data:`HYDRATION_DROPS`, and a call that dropped a hit for
     want of a row logs a warning: a deploy whose ``search_chunks`` is not filled drops every
@@ -530,6 +547,7 @@ def _hydrate_transcript_hits(
             meta["feed_title"] = chunk["source_title"]
         meta["speakers"] = chunk["speakers"]
         out.append(row)
+    _english_for_source_layer(out, chunks, english or _english_passages)
     HYDRATION_DROPS.update(dropped)
     if dropped["no_row"]:
         logger.warning(
@@ -539,6 +557,39 @@ def _hydrate_transcript_hits(
             dict(dropped),
         )
     return out
+
+
+def _english_for_source_layer(
+    rows: List[Dict[str, Any]],
+    chunks: Dict[str, Dict[str, Any]],
+    english: Callable[[List[Any]], Dict[str, str]],
+) -> None:
+    """Swap each source-layer transcript hit's text for the English at its moment, in place."""
+    from podcast_scraper.search.indexer import is_source_layer_chunk
+
+    source = [
+        r
+        for r in rows
+        if isinstance(r.get("metadata"), dict)
+        and r["metadata"].get("doc_type") == "transcript"
+        and is_source_layer_chunk(r["metadata"])
+    ]
+    if not source:
+        return
+    wanted = []
+    for r in dict.fromkeys(str(r["doc_id"]) for r in source):
+        c = chunks[r]
+        wanted.append((r, c.get("item_id"), c.get("start_ms"), c.get("end_ms")))
+    found = english(wanted)
+    for row in source:
+        passage = found.get(str(row["doc_id"]))
+        if passage is None:
+            continue
+        meta = row["metadata"]
+        if meta.get("language"):
+            meta["matched_language"] = meta["language"]
+        meta["language"] = "en"
+        row["text"] = passage
 
 
 def _lift_stats_for_page(enriched: List[Dict[str, Any]]) -> Dict[str, int]:

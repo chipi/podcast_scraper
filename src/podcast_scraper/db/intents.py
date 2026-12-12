@@ -85,6 +85,7 @@ from podcast_scraper.db.graph import (  # noqa: F401 - Common imports the two ru
     first_speaker,
     insight_current,
     insight_shown,
+    not_superseded,
     quote_current,
     quote_shown,
     raw_speaker_label,
@@ -351,6 +352,65 @@ def chunks_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[
         # Two members of one canonical person in one range name it once.
         row["speakers"] = list(dict.fromkeys(row["speakers"] or []))
     return rows
+
+
+def english_passages(
+    conn: Connection,
+    wanted: Sequence[tuple[str, int, Optional[int], Optional[int]]],
+) -> dict[str, str]:
+    """The English render's text at the moment of each source-language transcript hit (#2776; the
+    operator: every user surface in English where possible): ``wanted`` is ``(hit id, item_id,
+    start_ms, end_ms)`` for hits of a translated episode's source layer, whose offsets index the
+    source text and share only the audio timeline with the English body (``search.indexer``). The
+    answer is, per hit, the item's served ``en`` document's segments that overlap the range,
+    joined in ``seq`` order, stripped. A hit with no times, or whose item has no English render or
+    none of it in that range, is left out (its source text stays). One statement."""
+    timed = [(nid, item, s, e) for nid, item, s, e in wanted if s is not None and e is not None]
+    if not timed:
+        return {}
+    _keys([nid for nid, *_ in timed], "hit ids")
+    w = (
+        select(
+            literal_column("w.nid", Text).label("nid"),
+            literal_column("w.item_id", BigInteger).label("item_id"),
+            literal_column("w.s", BigInteger).label("s"),
+            literal_column("w.e", BigInteger).label("e"),
+        )
+        .select_from(
+            text(
+                "unnest(CAST(:nids AS text[]), CAST(:items AS bigint[]), "
+                "CAST(:starts AS bigint[]), "
+                "CAST(:ends AS bigint[])) AS w(nid, item_id, s, e)"
+            ).bindparams(
+                nids=[t[0] for t in timed],
+                items=[t[1] for t in timed],
+                starts=[t[2] for t in timed],
+                ends=[t[3] for t in timed],
+            )
+        )
+        .subquery("w")
+    )
+    statement = (
+        select(w.c.nid, segments.c.text)
+        .select_from(
+            w.join(
+                documents,
+                and_(
+                    documents.c.item_id == w.c.item_id,
+                    documents.c.kind == "transcript",
+                    documents.c.variant == "en",
+                    not_superseded(documents),
+                ),
+            ).join(segments, segments.c.document_id == documents.c.document_id)
+        )
+        .where(segments.c.start_ms < w.c.e, segments.c.end_ms > w.c.s)
+        .order_by(w.c.nid, segments.c.seq)
+    )
+    parts: dict[str, list[str]] = {}
+    for nid, piece in conn.execute(statement).all():
+        parts.setdefault(nid, []).append(piece or "")
+    out = {nid: "".join(p).strip() for nid, p in parts.items()}
+    return {nid: t for nid, t in out.items() if t}
 
 
 def quotes_by_natural_ids(
