@@ -234,3 +234,28 @@ class TestSpellingVariantsCollapseInTheAppIndex:
         index = kg_index.build_kg_index(tmp_path, viewer=Viewer.ADMIN)
         assert "person:albert-einstein" in index.person_to_eps
         assert "person:robert-jensen" in index.person_to_eps
+
+
+def test_a_spelling_resolves_to_the_label_its_own_items_show(tmp_path: Path) -> None:
+    """One person under three spellings: each spelling resolves to the person with that spelling's
+    label, so interest search can name them by the spelling the query matched (Player's
+    test_interest_search_lists_a_person_once_under_their_best_matching_name, red on 80dda748c)."""
+    from podcast_scraper.content_types import entity_types
+
+    for n, name in enumerate(("Majane Doe", "Dr Jane Doe", "Jane Doe")):
+        _write_episode(
+            tmp_path,
+            stem=f"000{n}",
+            episode_id=f"e{n}",
+            persons=[("person:jane-doe", name)],
+            topics=[],
+        )
+    _stamp(tmp_path, 1_000_000.0)
+    idx = kg_index.get_kg_index(tmp_path, viewer=Viewer.ADMIN)
+    for name in ("Majane Doe", "Dr Jane Doe", "Jane Doe"):
+        ref = idx.resolve("person", kg_index.normalize_label(name), entity_types())
+        assert ref is not None and (ref.id, ref.label) == ("person:jane-doe", name)
+    from podcast_scraper.server import relational_view
+
+    hits = relational_view.search_interests(tmp_path, "person", "jane")
+    assert [(h.id, h.label) for h in hits] == [("person:jane-doe", "Jane Doe")]

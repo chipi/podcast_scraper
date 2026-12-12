@@ -156,7 +156,9 @@ class KgEntityIndex:
     # never as a byline author (RFC-139 §5).
     other_items: dict[str, dict[str, dict[str, list[str]]]] = field(default_factory=dict)
     # Every type alike: kind to spelling (``normalize_label``) to the canonical ids it names, each
-    # with its items per content type (:meth:`resolve`), and each entity's ref by ``kind|id``.
+    # with its items per content type (:meth:`resolve`); each entity's first ref by ``kind|id``, and
+    # its first ref under each spelling by ``kind|spelling|id`` (the label that spelling's item
+    # shows: a search for "jane" lists Jane Doe as "Jane Doe", not as another item's spelling).
     spellings: dict[str, dict[str, dict[str, Counter[str]]]] = field(default_factory=dict)
     refs: dict[str, AppEntityRef] = field(default_factory=dict)
     # ``other_items`` merged over the types, per kind: what Player's reference integrity reads.
@@ -209,7 +211,9 @@ class KgEntityIndex:
             n = sum(c for t, c in by_type.items() if t in types)
             if n and (best is None or (-n, cid) < (-best[0], best[1])):
                 best = (n, cid)
-        return None if best is None else self.refs.get(f"{kind}|{best[1]}")
+        if best is None:
+            return None
+        return self.refs.get(f"{kind}|{norm}|{best[1]}") or self.refs.get(f"{kind}|{best[1]}")
 
     def person_articles(self, person_id: str) -> list[str]:
         """Ids of the items outside the catalog that name ``person_id`` (or any id of its group),
@@ -397,7 +401,8 @@ def _spell(
 ) -> None:
     """Count one item of ``content_type`` once under each spelling it uses for each entity it
     names (a topic's written spelling too, which is how that item's reader knows it), and keep each
-    entity's first ref: what :meth:`KgEntityIndex.resolve` reads."""
+    entity's first ref, overall and under each spelling: what :meth:`KgEntityIndex.resolve`
+    reads."""
     seen: set[tuple[str, str, str]] = set()
 
     def note(kind: _Kind, cid: str, label: str, spelling: str) -> None:
@@ -408,7 +413,9 @@ def _spell(
         spellings.setdefault(kind, {}).setdefault(norm, {}).setdefault(cid, Counter())[
             content_type
         ] += 1
-        refs.setdefault(f"{kind}|{cid}", AppEntityRef(id=cid, kind=kind, label=label))
+        ref = AppEntityRef(id=cid, kind=kind, label=label)
+        refs.setdefault(f"{kind}|{cid}", ref)
+        refs.setdefault(f"{kind}|{norm}|{cid}", ref)
 
     for p in persons:
         note("person", p.id, p.name, p.name)
