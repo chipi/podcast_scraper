@@ -298,21 +298,26 @@ on port 32769, 5,592,561,343 bytes.
 
 ### 3.3 `0071_source_publishers` (Public, 2.8.21), then 9b (publishers.yaml)
 
-- **Record:** §1-§6; §7-§12 are `_TODO_`. The runbook (§10) is routed to Public by database
-  (ruling 4).
+- **Record:** the runbook is §10 (Public, 29eeeee6b). Lines 19-23 are fixed: 0070 is 2.8.20, and
+  2.8.19 is unused because 0069 is not a migration.
 - **First:** registered and measured at the lock (DB-plan A.3a); prod's registry sha256
-  `4173d9aa…` (record §4).
-- **Command:** `"${CUT[@]}" -e PODCAST_PUBLISHERS_FILE=<path> … upgrade run --database
-  [--dry-run]`. The env name is from `publishers.py:129-132`. `corpus-cutover` does not set it
-  (infra `:135-141`), so the run passes it with `-e`.
-  - **The container path is NOT STATED** until Public's runbook. DB-plan 9b names "the
-    /app/output copy", which suggests `/app/output/publishers.yaml`. That is my inference, not
-    checked on the box.
+  `4173d9aa…aef2` (record §4). a35a84b35 exists on origin/batch-3/public, not on main.
+- **Before the dry run** (record §10): check the host file's sha256 against `4173d9aa…aef2`.
+- **Command:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database [--dry-run]`,
+  with no `-e`.
+  - The env name is from `publishers.py:129-132`. Compose does not set it (infra `:135-141`), but
+    Common's api image does: `ENV PODCAST_PUBLISHERS_FILE=/app/output/publishers.yaml` (Common
+    main fc4ac74, `docker/api/Dockerfile:22`; checked).
+  - `/app/output` is `corpus_data` (`podcast-db.yml:148`), bound to
+    `/srv/podcast-scraper/corpus` (prod.yml:333-338, deploy-prod.yml:457; Public's citations).
+  - A refusal that "names none of the stored sources" means the sample registry was read.
 - **Verify:** every source holds the publisher the registry names, and every other source
   holds NULL.
 - **Undo:** `upgrade undo --migration 0071_source_publishers`.
 - **Expected, on m0068_measure** with `publishers.prod-20261211.yaml`: sources 100; set 20;
   cleared 0; unchanged 80; receipts 20.
+- **The nightly writer** reads the same file (pipeline-llm Dockerfile:19), so it keeps what 0071
+  sets until 9b.
 - **9b, after 0071** (DB-plan 9b): replace the host file and the `/app/output` copy with Common
   `config/news/publishers.yaml` at b304ec21 (sha256 `9719f820…`), then record the new sha. How
   each copy is replaced, and an undo: NOT STATED (routed, ruling 4).
@@ -372,16 +377,20 @@ on port 32769, 5,592,561,343 bytes.
 
 ### 3.7 `0075_insight_voice_flags` (Public, 2.8.25)
 
-- **Record:** §1-§8; §8 "Not ready to apply" until the operator's C1 (96 no-quote insights shown
-  again) and C2 (649 hidden; 4 episodes headline the fallback).
-- **Command:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database [--dry-run]`,
-  after C1 and C2 are recorded (ruling 2).
+- **Record:** §1-§8, ready. The operator ruled on 2026-12-12: C1 keeps the 96 no-quote insights
+  as stored (hidden); C2 is accepted. A fresh reader's conditions are closed on 3c85eba26
+  (Public).
+- **Command:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database [--dry-run]`.
 - **Verify:** every served insight's flags follow its first quote.
-- **Undo:** `upgrade undo --migration 0075_insight_voice_flags`. On c0075_meas: 825 restored.
-- **Expected, on c0075_meas** (0072-0074 applied): 825 receipts; 150 items; `type_changed` 824;
-  `surfaceable_changed` 798.
-- **Derived:** the projections build once after 0077. The 96 enter enrichment at its next run
-  (record §5).
+- **Undo:** `upgrade undo --migration 0075_insight_voice_flags`. On the clone: 728 restored.
+- **Expected, with 0072-0074 applied** (Public): 728 receipts; 116 items; `type_changed` 728;
+  `surfaceable_changed` 702 (649 hidden, 53 shown again).
+- **Derived:** the projections build after 0077, and §4 step 3's enrich.
+  - The enrichers' GI is built live from `corpus.insights` (`intents.item_insights`;
+    `artifacts_from_rows.py:349-363` carries surfaceable, routing and salience). So 0075 changes
+    the input fingerprints of its 116 items, and the `--only` run picks them up.
+  - insight_density and insight_sentiment read `surfaceable` (`enrichers/_loaders.py:195`).
+  - The index reads no flag, so 0075 adds nothing to §4 step 1.
 
 ### 3.8 `0076_turns_from_rows` (Common, 2.8.26)
 
@@ -478,11 +487,7 @@ command (ruling 6); the census figures (ruling 7); the clones' dump (§0.3); bat
 
 Open:
 
-1. **0071** (routed to Public, ruling 4):
-   - the runbook (§10) is empty;
-   - the container path of `PODCAST_PUBLISHERS_FILE` is not stated;
-   - a35a84b35, cited by DB-plan A.3a, was not found;
-   - its lines 19-23 on 2.8.19 and 2.8.20 predate 0070's code.
+1. **0071**: closed by Public's runbook (29eeeee6b), now in §3.3. How 9b replaces the two copies stays open (item 3).
 2. **Infra** (routed, ruling 5): what the parallel deploy does while the control plane cannot
    start before `db-migrate` (§0.2).
 3. **Owners** (routed, ruling 9): the projection build before 0070; the derived steps of §4;
