@@ -1022,7 +1022,7 @@ def test_a_full_build_stores_the_host_facts_and_a_limited_one_leaves_them(
     _build(engine, root, lance, _Embed())
     value = stored()
     assert value is not None and set(value) == {"identity_build", "catalog_token", "facts"}
-    assert set(value["facts"]) == {"roles", "demoted", "merges", "names", "notes"}
+    assert set(value["facts"]) == {"roles", "demoted", "merges", "names", "notes", "shows"}
 
 
 def test_a_host_facts_failure_keeps_the_stored_row_and_the_build_still_writes_the_news_index(

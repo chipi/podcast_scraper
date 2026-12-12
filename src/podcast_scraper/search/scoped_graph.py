@@ -19,13 +19,13 @@ background builder builds the new ones (``perf_cache.get_or_compute``'s ``stale_
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, FrozenSet, Iterable, Iterator, Mapping, Optional, Sequence, Set, Tuple
 
 from podcast_scraper import read_hooks
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.graph_id_utils import strip_layer_prefixes
+from podcast_scraper.graph_id_utils import is_numbered_speaker_label, strip_layer_prefixes
 from podcast_scraper.search.corpus_graph import _normalize_type, CorpusGraph
 
 logger = logging.getLogger(__name__)
@@ -55,13 +55,21 @@ _INPUTS_NS = "graph_scope_inputs"
 class HostFacts:
     """What host reconciliation over the whole corpus gives the people it touches: each person's
     ``role`` once it ran (``mentioned`` for a demoted host), the demoted hosts, the unnamed voices
-    merged into a named host with that host's name, and the recurring-host notes."""
+    merged into a named host with that host's name, and the recurring-host notes.
+
+    ``shows``: the show each unnamed voice with a merge or a note was decided in. An unnamed voice's
+    id is not its show's (``person:speaker-03`` is in many), and the facts are stored, so a
+    request's graph can hold the id under a show the facts never saw: one whose episode came after
+    them, or a public show once the facts' show is unpublished (RFC-138 §3, database 2026-12-12).
+    :func:`_apply_host_facts` applies a voice's merge or note only where its node's shows in that
+    graph are exactly that one."""
 
     roles: Mapping[str, str]
     demoted: FrozenSet[str]
     merges: Mapping[str, str]
     names: Mapping[str, str]
     notes: Mapping[str, str]
+    shows: Mapping[str, str] = field(default_factory=dict)
 
 
 class _HostGraph(CorpusGraph):
@@ -123,6 +131,10 @@ def host_facts_of(
     graph.speakers = {graph._canon(strip_layer_prefixes(pid)) for pid in speakers}
     graph._reconcile_feed_hosts()
     nodes = graph._nodes
+    _named, voice_shows, _episodes = graph._collect_feed_host_voices()
+    decided = set(graph.merges) | {
+        nid for nid, n in nodes.items() if n.payload.get("recurring_host_note")
+    }
     return HostFacts(
         roles={
             nid: str(n.payload["role"])
@@ -140,6 +152,11 @@ def host_facts_of(
             nid: str(n.payload["recurring_host_note"])
             for nid, n in nodes.items()
             if n.payload.get("recurring_host_note")
+        },
+        shows={
+            voice: next(iter(shows))
+            for voice, shows in voice_shows.items()
+            if voice in decided and len(shows) == 1
         },
     )
 
@@ -188,6 +205,7 @@ def host_facts_value(facts: HostFacts) -> Dict[str, Any]:
         "merges": dict(sorted(facts.merges.items())),
         "names": dict(sorted(facts.names.items())),
         "notes": dict(sorted(facts.notes.items())),
+        "shows": dict(sorted(facts.shows.items())),
     }
 
 
@@ -200,6 +218,9 @@ def host_facts_of_value(value: Mapping[str, Any]) -> HostFacts:
         merges=dict(facts["merges"]),
         names=dict(facts["names"]),
         notes=dict(facts["notes"]),
+        # A row written before the shows were recorded has none: its voices' merges and notes are
+        # not applied (:func:`_apply_host_facts`) until the next index build rewrites it.
+        shows=dict(facts.get("shows") or {}),
     )
 
 
@@ -321,6 +342,20 @@ def _scope_inputs(root: Path) -> Tuple[Dict[str, str], Any, Dict[str, Tuple[str,
     return inputs
 
 
+def _decided_here(graph: CorpusGraph, facts: HostFacts, nid: str) -> bool:
+    """Whether the merge or note the facts hold for ``nid`` belongs on its node in ``graph``: a
+    named person's always; an unnamed voice's only when the node's shows in ``graph`` are exactly
+    the one it was decided in (:attr:`HostFacts.shows`). ``graph`` holds only what its viewer may
+    see, read for this request, so a show the viewer may not see never places one."""
+    node = graph._nodes[nid]
+    if not is_numbered_speaker_label(node.payload.get("name") or node.payload.get("label")):
+        return True
+    show = facts.shows.get(nid)
+    episodes = graph._person_episodes(nid)
+    here = {graph._episode_podcast(ep) for ep in episodes} - {None}
+    return show is not None and here == {show}
+
+
 def _apply_host_facts(graph: CorpusGraph, facts: HostFacts) -> None:
     """What ``_reconcile_feed_hosts`` over the whole corpus did to the people ``graph`` holds."""
     for nid, node in graph._nodes.items():
@@ -330,9 +365,13 @@ def _apply_host_facts(graph: CorpusGraph, facts: HostFacts) -> None:
             node.payload["role"] = facts.roles[nid]
         if nid in facts.demoted:
             node.payload["host_demoted_reason"] = "no attributed speech (metadata-only, #1169)"
-        if nid in facts.notes:
+        if nid in facts.notes and _decided_here(graph, facts, nid):
             node.payload["recurring_host_note"] = facts.notes[nid]
-    merges = {v: t for v, t in facts.merges.items() if v in graph._nodes}
+    merges = {
+        v: t
+        for v, t in facts.merges.items()
+        if v in graph._nodes and _decided_here(graph, facts, v)
+    }
     if not merges:
         return
     absent = {t for t in merges.values() if t not in graph._nodes}

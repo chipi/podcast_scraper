@@ -165,3 +165,103 @@ def test_a_voice_the_show_cannot_name_carries_the_whole_shows_note_in_a_scope_of
 
     assert scoped._nodes["person:speaker-03"].payload.get("recurring_host_note")
     _assert_as_whole(scoped, whole)
+
+
+def _on_show(doc: Dict[str, Any], show: str, title: str) -> Dict[str, Any]:
+    """``doc`` (an episode of ``podcast:unhedged``) as an episode of another show."""
+    moved: Dict[str, Any] = json.loads(json.dumps(doc).replace("podcast:unhedged", show))
+    for node in moved["nodes"]:
+        if node["id"] == show:
+            node["properties"]["title"] = title
+    return moved
+
+
+def _unhedged_voice() -> Dict[str, Dict[str, Any]]:
+    """Two Unhedged episodes whose host voice no episode names: the show's note."""
+    return {
+        "u3": _kg("u3", "person:speaker-03", "SPEAKER_03", guest_id="person:sam", guest_name="Sam"),
+        "u5": _kg("u5", "person:speaker-03", "SPEAKER_03", guest_id="person:ana", guest_name="Ana"),
+    }
+
+
+def _another_shows_voice() -> Dict[str, Any]:
+    """An episode of another public show whose host voice has the same unnamed id."""
+    doc = _kg("p1", "person:speaker-03", "SPEAKER_03", guest_id="person:lee", guest_name="Lee")
+    return _on_show(doc, "podcast:other", "Other Show")
+
+
+def test_a_shows_note_is_not_put_on_another_shows_voice_after_it_is_unpublished() -> None:
+    """RFC-138 §3 (database, 2026-12-12): the facts are stored, and an unpublish does not rewrite
+    them. Built while Unhedged was public, they carry its note on ``person:speaker-03``. After the
+    unpublish a listener's graph of another show's episode holds that id too, and the note named
+    the show in review on it."""
+    facts = host_facts_of(list(_unhedged_voice().values()), {}, None)
+    assert "Unhedged" in facts.notes["person:speaker-03"]
+
+    scoped = assemble(
+        [_another_shows_voice()],
+        [],
+        identity_map=None,
+        people=None,
+        topic_spellings={},
+        derive_speaker_links=True,
+        facts=facts,
+    )
+
+    assert not scoped._nodes["person:speaker-03"].payload.get("recurring_host_note")
+
+
+def test_a_voice_two_public_shows_share_carries_neither_shows_note() -> None:
+    """The whole build leaves a voice that spans shows alone (``_reconcile_feed_hosts``). Facts
+    stored before the second show's episode arrived put the first show's note on it."""
+    facts = host_facts_of(list(_unhedged_voice().values()), {}, None)
+
+    scoped = assemble(
+        [_unhedged_voice()["u3"], _another_shows_voice()],
+        [],
+        identity_map=None,
+        people=None,
+        topic_spellings={},
+        derive_speaker_links=True,
+        facts=facts,
+    )
+
+    assert not scoped._nodes["person:speaker-03"].payload.get("recurring_host_note")
+
+
+def test_a_voice_merged_into_one_shows_host_stays_itself_in_another_show() -> None:
+    """A merge is decided in its show: Unhedged's SPEAKER_03 is Katie Martin, another show's is
+    not."""
+    facts = _facts()
+    assert facts.merges == {"person:speaker-03": "person:katie-martin"}
+
+    scoped = _scoped_of([_another_shows_voice()], facts)
+
+    assert scoped.get_node("person:speaker-03") is not None
+    assert scoped.get_node("person:katie-martin") is None
+
+
+def test_a_stored_row_without_the_voices_shows_applies_no_voice_note_or_merge() -> None:
+    """A row the index build wrote before the shows were recorded: a voice's note or merge
+    cannot be placed, so none is applied; a named host's merge and every role still are."""
+    from podcast_scraper.search.scoped_graph import host_facts_of_value, host_facts_value
+
+    value = host_facts_value(host_facts_of(list(_unhedged_voice().values()), {}, None))
+    value.pop("shows")
+    facts = host_facts_of_value({"facts": value})
+
+    scoped = _scoped_of([_unhedged_voice()["u3"]], facts)
+
+    assert not scoped._nodes["person:speaker-03"].payload.get("recurring_host_note")
+
+
+def _scoped_of(docs: List[Dict[str, Any]], facts: HostFacts) -> CorpusGraph:
+    return assemble(
+        docs,
+        [],
+        identity_map=None,
+        people=None,
+        topic_spellings={},
+        derive_speaker_links=True,
+        facts=facts,
+    )
