@@ -32,7 +32,9 @@ _FROZEN = {
     ),
     "sanitize_summary": "75b2e18baa627db9d0e6549c75071f641517c89f7bd78887659c6ad39698adbb",
 }
-_PARSER_SHA256 = "b9e1a5e9e3323f2d8366233eed2663d40282b81a54d677cd2c891ad19951cf6c"
+# Moved for batch 3 item 30 (2026-12-12): its repairs run only where the guard refused the reply;
+# over the 4,114 stored Langfuse replies, 0 that bbafb89c0's parser parsed parse differently.
+_PARSER_SHA256 = "57fa6c13d7beb2fc3da4be9e15ae68787b8a88ad2c3b36935439cbdd4256227e"
 
 
 def _segment(source: str, name: str) -> str:
