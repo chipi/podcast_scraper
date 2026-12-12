@@ -845,9 +845,8 @@ def _build_cluster_card(
                 people_by_id[p.id] = p
                 person_counts[p.id] += 1
 
-    if not about:
-        return None
-
+    # A grouping no episode reaches still has its card when its articles do (RFC-139 §6): the
+    # caller decides existence from its counts.
     related_people = with_photos(
         [people_by_id[i] for i, _ in person_counts.most_common(top_k)], hosted_photo_urls(root)
     )
@@ -1037,7 +1036,8 @@ def build_theme_card(
         related_people=people,
         strongest_pair=pair,
     )
-    return _with_news(root, card, news=news)
+    card = _with_news(root, card, news=news)
+    return card if card.counts else None
 
 
 def build_storyline_card(
@@ -1095,7 +1095,8 @@ def build_storyline_card(
         state=life.get("state"),
         last_active_at=life.get("last_active_at"),
     )
-    return _with_news(root, card, news=news)
+    card = _with_news(root, card, news=news)
+    return card if card.counts else None
 
 
 def build_topic_card(

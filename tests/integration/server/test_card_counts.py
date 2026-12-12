@@ -194,3 +194,93 @@ def test_a_spelling_names_the_entity_most_items_name_under_it(corpus: Path) -> N
     assert ref is not None and ref.id == PERSON_BOTH
     assert index.resolve("person", norm, {ARTICLE}) is not None
     assert index.resolve("person", "no such spelling", entity_types()) is None
+
+
+def test_a_grouping_only_articles_give_has_its_card_from_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RFC-139 §6 over the rows, as prod serves it (Player's repro, tc:wire-desks and
+    thc:wire-stories): a theme and a storyline whose member topics only an article names have a
+    card counting the article, with news shown or not."""
+    from sqlalchemy import create_engine
+
+    from podcast_scraper.db.importers.corpus_groupings import (
+        Groupings,
+        publish_groupings,
+        STORYLINES,
+        THEMES,
+    )
+    from tests._database import worker_database_url
+    from tests.integration.server.test_entity_every_source import _add_nodes, TOPIC
+
+    root = _corpus(tmp_path)
+    second = "topic:wire-desk"
+    _add_nodes(
+        root / _NEWS,
+        [
+            {
+                "id": second,
+                "type": "Topic",
+                "properties": {"label": "Wire Desk", "slug": "wire-desk"},
+            }
+        ],
+    )
+    monkeypatch.setenv(
+        "PODCAST_PUBLISHERS_FILE", str(APP_VALIDATION_CORPUS.parent / "publishers.fixture.yaml")
+    )
+    catalog_cache.cached_catalog(root, viewer=Viewer.ADMIN)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    article = _item_id(root, _NEWS)
+    members = [{"topic_id": TOPIC}, {"topic_id": second}]
+    engine = create_engine(worker_database_url() or "")
+    try:
+        with engine.begin() as conn:
+            publish_groupings(
+                conn,
+                Groupings(
+                    payloads={
+                        THEMES: {
+                            "schema_version": "3",
+                            "clusters": [
+                                {
+                                    "graph_compound_parent_id": "tc:wire-desks",
+                                    "canonical_label": "Wire desks",
+                                    "member_count": 2,
+                                    "members": [
+                                        {**m, "episode_ids": [], "news_item_ids": [article]}
+                                        for m in members
+                                    ],
+                                }
+                            ],
+                        },
+                        STORYLINES: {
+                            "clusters": [
+                                {
+                                    "graph_compound_parent_id": "thc:wire-stories",
+                                    "canonical_label": "Wire stories",
+                                    "member_count": 2,
+                                    "members": [
+                                        {**m, "anchor": n == 0, "lift_to_cluster": 2.0 - n}
+                                        for n, m in enumerate(members)
+                                    ],
+                                    "news_scores": {article: 0.9},
+                                }
+                            ]
+                        },
+                    }
+                ),
+            )
+    finally:
+        engine.dispose()
+    perf_cache.clear()
+    with corpus_rows_settled():
+        for build, grouping in (
+            (relational_view.build_theme_card, "tc:wire-desks"),
+            (relational_view.build_storyline_card, "thc:wire-stories"),
+        ):
+            hidden = build(root, grouping)
+            assert hidden is not None, grouping
+            assert hidden.episodes == [] and hidden.counts == {ARTICLE: 1}, grouping
+            shown = build(root, grouping, news=True)
+            assert shown is not None and shown.article_count == 1, grouping  # type: ignore[attr-defined]
+    perf_cache.clear()

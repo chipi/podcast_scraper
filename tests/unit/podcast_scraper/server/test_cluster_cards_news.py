@@ -164,3 +164,64 @@ def test_a_rails_counts_are_its_cards(corpus: Path, kind: str, grouping: str) ->
     assert card is not None
     assert rv.grouping_counts(corpus, grouping, kind) == card.counts  # type: ignore[arg-type]
     assert rv.grouping_counts(corpus, "tc:" + "nothing", "theme") == {}
+
+
+def _articles_only(corpus: Path) -> None:
+    """Player's repro: a theme and a storyline whose member topics no episode names, one article
+    giving both (O2 lets news topics form groupings)."""
+    members = [{"topic_id": f"topic:wire-{n}", "label": f"Wire {n}"} for n in range(4)]
+    themes = corpus / "search" / "topic_clusters.json"
+    doc = json.loads(themes.read_text(encoding="utf-8"))
+    holder = doc["data"] if isinstance(doc.get("data"), dict) else doc
+    holder["clusters"].append(
+        {
+            "graph_compound_parent_id": "tc:wire-desks",
+            "canonical_label": "Wire desks",
+            "members": [{**m, "episode_ids": [], "news_item_ids": [_SUMMARY_NEW]} for m in members],
+        }
+    )
+    themes.write_text(json.dumps(doc), encoding="utf-8")
+    storylines = corpus / "enrichments" / "topic_theme_clusters.json"
+    doc = json.loads(storylines.read_text(encoding="utf-8"))
+    holder = doc["data"] if isinstance(doc.get("data"), dict) else doc
+    holder["clusters"].append(
+        {
+            "graph_compound_parent_id": "thc:wire-stories",
+            "canonical_label": "Wire stories",
+            "members": members,
+            "news_scores": {_SUMMARY_NEW: 0.9},
+        }
+    )
+    storylines.write_text(json.dumps(doc), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "kind,grouping", [("theme", "tc:wire-desks"), ("storyline", "thc:wire-stories")]
+)
+def test_a_grouping_only_articles_give_has_its_card_whatever_the_setting(
+    corpus: Path, kind: str, grouping: str
+) -> None:
+    """RFC-139 §6: theme and storyline pages follow the entity rule, never not found."""
+    _articles_only(corpus)
+    build = rv.build_theme_card if kind == "theme" else rv.build_storyline_card
+    hidden = build(corpus, grouping)
+    assert hidden is not None and type(hidden) is AppClusterCard
+    assert hidden.episodes == [] and hidden.episode_count == 0
+    assert hidden.counts == {"news_article": 1}
+    shown = build(corpus, grouping, news=True)
+    assert isinstance(shown, AppClusterCardWithNews)
+    assert [a.item_id for a in shown.articles] == [_SUMMARY_NEW]
+    assert rv.grouping_counts(corpus, grouping, kind) == hidden.counts  # type: ignore[arg-type]
+
+
+def test_a_grouping_with_no_episode_and_no_article_has_no_card(corpus: Path) -> None:
+    _articles_only(corpus)
+    path = corpus / "search" / "topic_clusters.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    holder = doc["data"] if isinstance(doc.get("data"), dict) else doc
+    for c in holder["clusters"]:
+        if c["graph_compound_parent_id"] == "tc:wire-desks":
+            for m in c["members"]:
+                m["news_item_ids"] = []
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    assert rv.build_theme_card(corpus, "tc:wire-desks") is None
