@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,6 +17,7 @@ from sqlalchemy import create_engine, MetaData, text
 from sqlalchemy.engine import make_url
 
 from podcast_scraper.db import migrate
+from podcast_scraper.db.schema import CORPUS_SCHEMA
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.extensions import load_extensions
 from tests._database import worker_database_url
@@ -522,3 +526,100 @@ def test_create_database_refuses_a_name_outside_the_throwaway_ones(name: str) ->
     with patch.object(migrate, "create_engine", side_effect=AssertionError("nothing connects")):
         with pytest.raises(ValueError, match="throwaway"):
             migrate.create_database("postgresql://u:p@127.0.0.1:1/postgres", name)
+
+
+def _corpus_at_0033(url: str) -> None:
+    """The corpus one step behind prod's lock: corpus_0034 alters ``content_items``."""
+    from alembic import command
+
+    migrate.upgrade_corpus(url)
+    engine = create_engine(normalize_url(url))
+    with engine.connect() as conn:
+        command.downgrade(migrate._config(CORPUS_SCHEMA, conn), "corpus_0033_reimport_storage")
+        conn.commit()
+    engine.dispose()
+
+
+def _corpus_version(url: str) -> str | None:
+    return migrate.corpus_status(url)[0]
+
+
+class _Reader:
+    """A second session holding ACCESS SHARE on ``content_items``, as an API read in an open
+    transaction does: corpus_0034's ``ALTER TABLE`` waits for it."""
+
+    def __init__(self, url: str) -> None:
+        self.engine = create_engine(
+            normalize_url(url), connect_args={"application_name": "lock-holder-test"}
+        )
+        self.conn = self.engine.connect()
+        self.conn.execute(text(f'LOCK TABLE "{CORPUS_SCHEMA}".content_items IN ACCESS SHARE MODE'))
+        self.pid = self.conn.execute(text("SELECT pg_backend_pid()")).scalar()
+
+    def release(self) -> None:
+        if not self.conn.closed:
+            self.conn.rollback()
+            self.conn.close()
+        self.engine.dispose()
+
+
+def _upgrade_in_thread(url: str) -> tuple[threading.Thread, dict[str, object]]:
+    done: dict[str, object] = {}
+
+    def run() -> None:
+        try:
+            done["applied"] = migrate.upgrade_corpus(url)
+        except Exception as exc:  # noqa: BLE001 - the test reads what the upgrade raised
+            done["error"] = exc
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    return thread, done
+
+
+@pytest.fixture
+def short_lock_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(migrate, "LOCK_TIMEOUT_MS", 200, raising=False)
+    monkeypatch.setattr(migrate, "LOCK_RETRY_BACKOFF_S", (0.2, 0.2, 0.2), raising=False)
+
+
+def test_a_held_table_lock_times_the_upgrade_out_and_it_retries_until_released(
+    url: str, short_lock_waits: None, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Batch 3, the lock wait limit: the upgrade gives up a lock it cannot get within
+    ``LOCK_TIMEOUT_MS`` (readers queue behind a waiting ALTER), rolls back and tries again."""
+    _corpus_at_0033(url)
+    reader = _Reader(url)
+    try:
+        with caplog.at_level(logging.WARNING, logger=migrate.__name__):
+            thread, done = _upgrade_in_thread(url)
+            time.sleep(0.5)
+            reader.release()
+            thread.join(10)
+        assert not thread.is_alive()
+        assert "error" not in done, done
+        assert done["applied"] == ["corpus_0034_audience", "corpus_0035_entity_type_counts"]
+        assert any("lock_timeout" in r.getMessage() for r in caplog.records), caplog.text
+    finally:
+        reader.release()
+        migrate.upgrade_corpus(url)
+
+
+def test_a_lock_never_released_fails_naming_the_holder_and_leaves_the_schema(
+    url: str, short_lock_waits: None
+) -> None:
+    _corpus_at_0033(url)
+    reader = _Reader(url)
+    try:
+        thread, done = _upgrade_in_thread(url)
+        thread.join(5)
+        assert not thread.is_alive(), "the upgrade is still waiting on the lock"
+        error = done.get("error")
+        assert isinstance(error, migrate.LockWaitExhausted), done
+        assert f"pid {reader.pid}" in str(error)
+        assert "lock-holder-test" in str(error)
+        assert _corpus_version(url) == "corpus_0033_reimport_storage"
+    finally:
+        reader.release()
+        thread.join(30)
+        migrate.upgrade_corpus(url)

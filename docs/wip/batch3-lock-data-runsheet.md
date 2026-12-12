@@ -90,11 +90,19 @@ Every command below is `"${CUT[@]}" …` unless it says otherwise.
     - all are held until the corpus transaction commits, because `_upgrade_schema` runs a
       schema's revisions in one transaction (`migrate.py:253-275`), under the schema's
       advisory lock.
-  - **No lock timeout.** `db upgrade` connects with `statement_timeout=0` and sets no
-    `lock_timeout` (`engines.py:105-112`; nothing in `migrate.py`). On prod the `ALTER TABLE`
-    waits behind any open transaction that has read `content_items` or `sources`, such as an
-    old API's long read, and every newer reader of those tables queues behind it until the
-    commit. On the idle copy there was nothing to wait for.
+  - **The lock wait limit** (operator's yes, batch 3; Public `db/migrate.py`, this branch).
+    `db upgrade` keeps `statement_timeout=0` and the schema's advisory lock. Inside each schema's
+    transaction, after that lock, it sets `lock_timeout` to 3 s (`LOCK_TIMEOUT_MS`).
+    - An `ALTER TABLE` that waits that long behind an open transaction on `content_items` or
+      `sources` (an old API's long read) rolls the schema's run back and tries again after 2,
+      4, 8, 16 and 32 s: six attempts, about 80 s at most.
+    - After the last attempt it exits 1, printing each session that holds a lock on the
+      schema's tables: pid, application_name, query start and state, as far as the role can read
+      them. Nothing of that schema is applied.
+    - Why 3 s: readers queue behind a waiting `ALTER`, and 3 s is under the corpus reads' 5 s
+      statement timeout. Why 80 s: it outlasts the 60 s idle-in-transaction timeout.
+    - On the idle copy there was nothing to wait for. A prod exit 1 here means: read the named
+      holder, and run `db-migrate` again once it is gone.
   - **Not measured:** the wait on prod's live tables, the `shared` and plane schemas' own
     upgrades, and the control plane's 600 s start budget against the two planes' migrate
     order.

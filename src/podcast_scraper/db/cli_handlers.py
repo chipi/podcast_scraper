@@ -186,7 +186,11 @@ def _upgrade(args: argparse.Namespace, log: logging.Logger) -> int:
         print(migrate.upgrade_sql(url, args.plane, from_revision=args.from_revision), end="")
         return 0
     url = DatabaseSettings.from_env().rw_url
-    applied = migrate.upgrade_all(url, args.plane)
+    try:
+        applied = migrate.upgrade_all(url, args.plane)
+    except migrate.LockWaitExhausted as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
     shared_current, shared_head = migrate.shared_status(url)
     corpus_current, corpus_head = migrate.corpus_status(url)
     current, head = migrate.status(url, args.plane)
