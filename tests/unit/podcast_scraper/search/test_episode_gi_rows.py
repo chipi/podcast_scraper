@@ -243,7 +243,7 @@ def test_served_from_rows_the_speaker_groups_are_the_rows_identity(
     """Served from rows the speaker scope's groups come from the rows' joins
     (``kg_index.served_entity_id_map``), not the file hook, which has none without Common or a
     ledger (review of #2721, item 6)."""
-    from podcast_scraper import read_hooks
+    from podcast_scraper import perf_cache, read_hooks
     from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
     from podcast_scraper.server import catalog_cache, kg_index
 
@@ -267,7 +267,12 @@ def test_served_from_rows_the_speaker_groups_are_the_rows_identity(
 
     monkeypatch.setattr(kg_index, "served_entity_id_map", served)
     monkeypatch.setattr(catalog_cache, "catalog_token", lambda: 7.0)
-    scopes = corpus_search._cached_insight_scopes(Path("/nowhere"), viewer=Viewer.ADMIN)
+    # The id map is cached stale_ok: another test's entry would be served in place of this one's.
+    perf_cache.clear()
+    try:
+        scopes = corpus_search._cached_insight_scopes(Path("/nowhere"), viewer=Viewer.ADMIN)
+    finally:
+        perf_cache.clear()
     assert [(s.insight_id, "person:countess" in s.speakers) for s in scopes] == [
         ("insight:i", True)
     ]

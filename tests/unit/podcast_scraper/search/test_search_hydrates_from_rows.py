@@ -464,3 +464,76 @@ def test_no_source_layer_hit_asks_for_no_english() -> None:
         english=english,
     )
     assert out[0]["text"] == "row text"
+
+
+def _queried(query: str) -> List[Dict[str, Any]]:
+    """Two source-layer hits of item 7 under ``query``: one with English for its moment, one
+    without; the item's English body says "Lucía", "trails" and "thank", never a Spanish word."""
+
+    def fetch(ids: List[str]) -> List[Dict[str, Any]]:
+        return [
+            _chunk(
+                "chunk:es:1:src",
+                item_id=7,
+                text="Gracias, Lucía. Construyendo senderos.",
+                start_ms=9000,
+                end_ms=20000,
+            ),
+            _chunk(
+                "chunk:es:2:src",
+                item_id=7,
+                text="Lucía, sin traducción.",
+                start_ms=None,
+                end_ms=None,
+            ),
+        ]
+
+    def english(wanted: List[Any]) -> Dict[str, str]:
+        return {"chunk:es:1:src": "Thank you, Lucía. Building trails."}
+
+    def bodies(items: List[int]) -> Dict[int, str]:
+        assert items == [7]
+        return {7: "Lucía: Thank you, Lucía. Building trails that last."}
+
+    rows = [
+        _hit("chunk:es:1:src", index_layer="source", language="es"),
+        _hit("chunk:es:2:src", index_layer="source", language="es"),
+    ]
+    return corpus_search._hydrate_transcript_hits(
+        rows, fetch, viewer=Viewer.PUBLIC, english=english, query=query, english_bodies=bodies
+    )
+
+
+def test_a_query_in_the_source_language_keeps_the_source_passages() -> None:
+    """The operator, 2026-12-12: a search in Spanish may show Spanish. "construyendo" is in the hit
+    and nowhere in the episode's English, so the query is Spanish."""
+    shown, untranslated = _queried("Construyendo senderos")
+    assert shown["text"] == "Gracias, Lucía. Construyendo senderos."
+    assert shown["metadata"]["language"] == "es"
+    assert "matched_language" not in shown["metadata"]
+    assert untranslated["text"] == "Lucía, sin traducción."
+
+
+def test_an_english_query_matching_only_shared_words_gets_the_english() -> None:
+    """Every query word the Spanish holds ("Lucía") is in the English too: an English search, so
+    the hit shows the English for its moment."""
+    shown, *rest = _queried("Lucía trails")
+    assert shown["text"] == "Thank you, Lucía. Building trails."
+    assert shown["metadata"]["language"] == "en"
+    assert shown["metadata"]["matched_language"] == "es"
+    # No English for the second hit's moment: an English search never shows the Spanish.
+    assert rest == []
+
+
+def test_with_no_query_a_source_passage_with_no_english_stays() -> None:
+    def bodies(items: List[int]) -> Dict[int, str]:
+        raise AssertionError("read the English bodies with no query")
+
+    out = corpus_search._hydrate_transcript_hits(
+        [_hit("chunk:es:2:src", index_layer="source", language="es")],
+        lambda ids: [_chunk("chunk:es:2:src", item_id=7, text="Sin traducción.")],
+        viewer=Viewer.PUBLIC,
+        english=lambda wanted: {},
+        english_bodies=bodies,
+    )
+    assert out[0]["text"] == "Sin traducción."

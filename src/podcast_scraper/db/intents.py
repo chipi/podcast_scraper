@@ -413,6 +413,31 @@ def english_passages(
     return {nid: t for nid, t in out.items() if t}
 
 
+def english_bodies(conn: Connection, item_ids: Sequence[int]) -> dict[int, str]:
+    """Each item's served ``en`` transcript document, its segments joined in ``seq`` order: the
+    English a source-layer hit's query words are tested against (the operator, 2026-12-12: a
+    search in English never shows the source language). An item with no English render is left
+    out. One statement."""
+    items = sorted({int(i) for i in item_ids})
+    if not items:
+        return {}
+    statement = (
+        select(documents.c.item_id, segments.c.text)
+        .select_from(documents.join(segments, segments.c.document_id == documents.c.document_id))
+        .where(
+            documents.c.item_id.in_(items),
+            documents.c.kind == "transcript",
+            documents.c.variant == "en",
+            not_superseded(documents),
+        )
+        .order_by(documents.c.item_id, segments.c.seq)
+    )
+    parts: dict[int, list[str]] = {}
+    for item_id, piece in conn.execute(statement).all():
+        parts.setdefault(int(item_id), []).append(piece or "")
+    return {item: "".join(p) for item, p in parts.items()}
+
+
 def quotes_by_natural_ids(
     conn: Connection, natural_ids: Sequence[str], *, viewer: Viewer
 ) -> list[dict[str, Any]]:

@@ -301,6 +301,17 @@ def _english_passages(wanted: List[Any]) -> Dict[str, str]:
     return found
 
 
+def _english_bodies(items: List[int]) -> Dict[int, str]:
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine
+
+    found: Dict[int, str] = {}
+    with corpus_ro_engine().connect() as conn:
+        for start in range(0, len(items), intents.MAX_KEYS):
+            found.update(intents.english_bodies(conn, items[start : start + intents.MAX_KEYS]))
+    return found
+
+
 def _quote_rows(natural_ids: List[str], *, viewer: Viewer) -> List[Dict[str, Any]]:
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine
@@ -487,6 +498,8 @@ def _hydrate_transcript_hits(
     *,
     viewer: Viewer,
     english: Optional[Callable[[List[Any]], Dict[str, str]]] = None,
+    query: Optional[str] = None,
+    english_bodies: Optional[Callable[[List[int]], Dict[int, str]]] = None,
 ) -> List[Dict[str, Any]]:
     """Transcript hits read from the corpus rows (``search_chunks`` cut from ``segments``, r-search
     slice 3): the text, times, titles and canonical speakers. Rows only, no file fallback
@@ -496,9 +509,9 @@ def _hydrate_transcript_hits(
     is dropped. An untimed range has no ``timestamp_*_ms``; the index gave such a chunk 0.
 
     A hit of a translated episode's source layer (``index_layer`` ``source``: a query matched the
-    text as spoken) shows the English render at the same moment (``intents.english_passages``),
-    with ``language`` ``en`` and ``matched_language`` the source's; with no English for that
-    moment its source text stays (the operator: user surfaces in English where possible).
+    text as spoken) follows the query's language (the operator, 2026-12-12: "if we search in
+    Spanish, I am ok to get results in Spanish, I just don't want results in Spanish if we search
+    in English"); :func:`_english_for_source_layer` has the rule and its known limit.
 
     The drops are counted by reason in :data:`HYDRATION_DROPS`, and a call that dropped a hit for
     want of a row logs a warning: a deploy whose ``search_chunks`` is not filled drops every
@@ -547,7 +560,9 @@ def _hydrate_transcript_hits(
             meta["feed_title"] = chunk["source_title"]
         meta["speakers"] = chunk["speakers"]
         out.append(row)
-    _english_for_source_layer(out, chunks, english or _english_passages)
+    out = _english_for_source_layer(
+        out, chunks, english or _english_passages, query, english_bodies or _english_bodies
+    )
     HYDRATION_DROPS.update(dropped)
     if dropped["no_row"]:
         logger.warning(
@@ -559,12 +574,62 @@ def _hydrate_transcript_hits(
     return out
 
 
+def _searched_in_source_language(
+    source: List[Dict[str, Any]],
+    chunks: Dict[str, Dict[str, Any]],
+    query: str,
+    english_bodies: Callable[[List[int]], Dict[int, str]],
+) -> bool:
+    """True when ``query`` is in a source language: a query word some source-layer hit holds as a
+    whole word that the hit's item's English never does. Only items with an English render are
+    evidence (with none there is nothing to compare)."""
+    words = list(dict.fromkeys(re.findall(r"\w+", query.lower())))
+    if not words:
+        return False
+    item_of = {
+        str(r["doc_id"]): int(i)
+        for r in source
+        if (i := chunks[str(r["doc_id"])].get("item_id")) is not None
+    }
+    items = sorted(set(item_of.values()))
+    bodies = {k: v.lower() for k, v in english_bodies(items).items()} if items else {}
+
+    def holds(text: str, word: str) -> bool:
+        return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text) is not None
+
+    for r in source:
+        item = item_of.get(str(r["doc_id"]))
+        body = None if item is None else bodies.get(item)
+        if body is None:
+            continue
+        text = str(r.get("text") or "").lower()
+        if any(holds(text, w) and not holds(body, w) for w in words):
+            return True
+    return False
+
+
 def _english_for_source_layer(
     rows: List[Dict[str, Any]],
     chunks: Dict[str, Dict[str, Any]],
     english: Callable[[List[Any]], Dict[str, str]],
-) -> None:
-    """Swap each source-layer transcript hit's text for the English at its moment, in place."""
+    query: Optional[str] = None,
+    english_bodies: Callable[[List[int]], Dict[int, str]] = _english_bodies,
+) -> List[Dict[str, Any]]:
+    """Each source-layer transcript hit in the query's language (the operator, 2026-12-12).
+
+    The query's language is read once, from lexical evidence against each hit's item's own English
+    (:func:`_searched_in_source_language`): a query word a source hit holds and its item's English
+    does not makes it a search in the source language, and every source hit stays as spoken.
+    Otherwise it is a search in English: each hit shows the English render at its moment
+    (``intents.english_passages``) with ``language`` ``en`` and ``matched_language`` the source's,
+    and a hit with no English for its moment is dropped. With no query (no language to read) a
+    hit with English shows it and one without keeps its source text.
+
+    Known limit: a word spoken in the source and rendered differently in the English (a loanword
+    or name the translation spells or translates otherwise, "fútbol" against "football") makes an
+    English query that uses the spoken form read as a search in the source language, and the
+    source hits stay as spoken. Only a query word absent from the item's whole English counts, so
+    a word both renders share never decides it."""
     from podcast_scraper.search.indexer import is_source_layer_chunk
 
     source = [
@@ -575,21 +640,27 @@ def _english_for_source_layer(
         and is_source_layer_chunk(r["metadata"])
     ]
     if not source:
-        return
+        return rows
+    if query and _searched_in_source_language(source, chunks, query, english_bodies):
+        return rows
     wanted = []
     for r in dict.fromkeys(str(r["doc_id"]) for r in source):
         c = chunks[r]
         wanted.append((r, c.get("item_id"), c.get("start_ms"), c.get("end_ms")))
     found = english(wanted)
+    gone: Set[int] = set()
     for row in source:
         passage = found.get(str(row["doc_id"]))
         if passage is None:
+            if query:
+                gone.add(id(row))
             continue
         meta = row["metadata"]
         if meta.get("language"):
             meta["matched_language"] = meta["language"]
         meta["language"] = "en"
         row["text"] = passage
+    return [r for r in rows if id(r) not in gone]
 
 
 def _lift_stats_for_page(enriched: List[Dict[str, Any]]) -> Dict[str, int]:
@@ -638,6 +709,7 @@ def _enrich_lift_and_slice(
     dedupe_kg_surfaces: bool,
     visible: Optional[Container[Any]] = None,
     viewer: Viewer,
+    query: Optional[str] = None,
 ) -> tuple[List[Dict[str, Any]], Dict[str, int]]:
     from podcast_scraper.identity.display import person_display
 
@@ -684,7 +756,7 @@ def _enrich_lift_and_slice(
             enriched = _drop_in_review(enriched, viewer=viewer)
         # Before the lift, so a lifted hit is lifted from the text it serves.
         enriched = _hydrate_quote_hits(
-            _hydrate_transcript_hits(enriched, viewer=viewer), viewer=viewer
+            _hydrate_transcript_hits(enriched, viewer=viewer, query=query), viewer=viewer
         )
         if lift:
             _lift_transcript_hits(enriched, visible, viewer=viewer)
@@ -1163,6 +1235,7 @@ def run_corpus_search(
         dedupe_kg_surfaces=dedupe_kg_surfaces,
         collect_cap=len(candidates),
         viewer=viewer,
+        query=q,
     )
 
 
@@ -1346,6 +1419,7 @@ def _filter_and_enrich(
     dedupe_kg_surfaces: bool,
     collect_cap: int,
     viewer: Viewer,
+    query: Optional[str] = None,
 ) -> CorpusSearchOutcome:
     """Apply metadata filters + enrich/lift/dedupe a candidate list (backend-agnostic).
 
@@ -1418,5 +1492,6 @@ def _filter_and_enrich(
         dedupe_kg_surfaces=dedupe_kg_surfaces,
         visible=visible,
         viewer=viewer,
+        query=query,
     )
     return CorpusSearchOutcome(results=enriched, lift_stats=lift_stats)

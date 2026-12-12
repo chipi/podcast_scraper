@@ -1,5 +1,6 @@
-"""A search hit on a translated episode's source layer is served in English (#2776, a8d04af7c),
-through ``GET /api/search`` over rows: the route the listener app's search shares
+"""A search hit on a translated episode's source layer is served in the query's language (the
+operator, 2026-12-12; English since #2776, a8d04af7c), through ``GET /api/search`` over rows: the
+route the listener app's search shares
 (``structured_corpus_search``). The fixture's p10 (es) is imported into rows, the index is built
 from rows with a fake embedder, and only the query's vector is faked.
 
@@ -97,12 +98,28 @@ def _source_hits(body: dict[str, Any]) -> List[dict[str, Any]]:
     return [r for r in body["results"] if str(r["doc_id"]).endswith(":src")]
 
 
-def test_a_source_layer_hit_is_served_in_english_through_the_search_route(
+def test_a_query_in_the_episodes_language_keeps_the_source_passage(client: TestClient) -> None:
+    """The operator, 2026-12-12: "if we search in Spanish, I am ok to get results in Spanish"."""
+    body = client.get(
+        "/api/search", params={"q": "Construyendo Senderos", "type": "transcript", "top_k": 20}
+    ).json()
+    hits = _source_hits(body)
+    assert hits, [r["doc_id"] for r in body["results"]]
+    for hit in hits:
+        meta = hit["metadata"]
+        assert meta["index_layer"] == "source"
+        assert meta["language"] == "es"
+        assert "matched_language" not in meta
+    assert any("senderos" in h["text"].lower() for h in hits)
+
+
+def test_an_english_query_that_reaches_the_source_layer_gets_the_english_passage(
     client: TestClient,
 ) -> None:
+    """ "I just don't want results in Spanish if we search in English": the names reach the
+    Spanish chunk, and every one of them is in the episode's English too."""
     body = client.get(
-        "/api/search",
-        params={"q": "Bienvenidos de nuevo a Sesiones de Sendero", "type": "transcript"},
+        "/api/search", params={"q": "Javier Benavides Cascadia", "type": "transcript", "top_k": 20}
     ).json()
     hits = _source_hits(body)
     assert hits, [r["doc_id"] for r in body["results"]]
@@ -113,4 +130,6 @@ def test_a_source_layer_hit_is_served_in_english_through_the_search_route(
     assert meta["matched_language"] == "es"
     assert meta["timestamp_start_ms"] == 0
     assert "Welcome back to Trail Sessions" in first["text"]
-    assert "Bienvenidos" not in first["text"]
+    for hit in hits:
+        assert hit["metadata"]["language"] == "en", hit["doc_id"]
+        assert "Bienvenidos" not in hit["text"]
