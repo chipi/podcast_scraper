@@ -238,7 +238,7 @@ def _topic(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
         build_topic_perspectives,
     )
 
-    card = build_topic_card(root, ident, news=True)
+    card = build_topic_card(root, ident, news=True, viewer=_VIEWER)
     if card is None:
         return None
     quote: str | None = None
@@ -246,7 +246,9 @@ def _topic(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     byline: str | None = None
     voices = len(card.related_people or [])
     # The card shows the leading voice's top take and the number of voices: one of each is read.
-    persp = build_topic_perspectives(root, ident, speakers_limit=1, insights_per_speaker=1)
+    persp = build_topic_perspectives(
+        root, ident, speakers_limit=1, insights_per_speaker=1, viewer=_VIEWER
+    )
     if persp and persp.perspectives:
         voices = persp.perspective_count or voices
         lead = persp.perspectives[0]
@@ -278,7 +280,7 @@ def _person(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None
     from podcast_scraper.server.catalog_cache import cached_catalog
     from podcast_scraper.server.relational_view import build_person_card
 
-    card = build_person_card(root, ident, news=True)
+    card = build_person_card(root, ident, news=True, viewer=_VIEWER)
     if card is None:
         return None
     web = card.web
@@ -406,7 +408,7 @@ def _person_photo(root: Path, person_id: str) -> bytes | None:
 def _org(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     from podcast_scraper.server.relational_view import build_org_card
 
-    card = build_org_card(root, ident, news=True)
+    card = build_org_card(root, ident, news=True, viewer=_VIEWER)
     if card is None:
         return None
     web = card.web
@@ -441,7 +443,9 @@ def _storyline(root: Path, ident: str, with_art: bool = True) -> OgCardModel | N
 
     if not groupings.available():
         return None  # no storylines installed: a topic card under a "Storyline" kicker would lie
-    card = build_topic_card(root, ident, news=True)  # an OG card has no listener (RFC-139)
+    card = build_topic_card(
+        root, ident, news=True, viewer=_VIEWER
+    )  # an OG card has no listener (RFC-139)
     if card is None:
         return None
     members = [card.label] + [t.label for t in (card.storyline_sibling_topics or []) if t.label]
@@ -472,7 +476,7 @@ def _theme(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     # storyline: which topics (blurb), how big (stats), and the trend when it is rising.
     from podcast_scraper.server.relational_view import build_theme_card
 
-    card = build_theme_card(root, ident)
+    card = build_theme_card(root, ident, viewer=_VIEWER)
     if card is None:
         return None
     members = [m.label for m in (card.member_topics or []) if m.label]

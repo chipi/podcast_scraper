@@ -78,7 +78,7 @@ def test_organization_build_model(monkeypatch: pytest.MonkeyPatch) -> None:
         industry="Finance",
     )
     card = SimpleNamespace(id="org:fed", label="The Federal Reserve", episode_count=17, web=web)
-    monkeypatch.setattr(arv, "build_org_card", lambda _root, _ident, news=False: card)
+    monkeypatch.setattr(arv, "build_org_card", lambda _root, _ident, news=False, **_k: card)
 
     m = build.build_og_model(_CORPUS, "organization", "org:fed")
     assert m is not None

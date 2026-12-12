@@ -160,8 +160,10 @@ def test_the_rows_scan_of_a_topic_matches_a_written_id_and_its_canonical_alike(
         "iter_kg_entities",
         lambda _root, _rows: iter([(row, [], [], [AppTopic(id="topic:ai-2", label="AI again")])]),
     )
-    by_alias = relational_view._topic_episodes(tmp_path, "topic:ai-2", [row])
-    by_canonical = relational_view._topic_episodes(tmp_path, "topic:ai", [row])
+    by_alias = relational_view._topic_episodes(tmp_path, "topic:ai-2", [row], viewer=Viewer.PUBLIC)
+    by_canonical = relational_view._topic_episodes(
+        tmp_path, "topic:ai", [row], viewer=Viewer.PUBLIC
+    )
     assert by_alias == by_canonical
     [(_, _, topics)] = by_alias
     assert [(t.id, t.label) for t in topics] == [("topic:ai", "Artificial Intelligence")]

@@ -298,6 +298,9 @@ ADR-187 pins this.
   public carrier already applies, Common 73d1e1e). Review items join in identity but do not count
   toward the canonical pick (§2); the enrichment and grouping reader reads public shows only (§4).
   Publishing a show needs no identity rebuild: its joins exist, and the next build counts it.
+  The cards (`server/relational_view.py`) are built as the viewer sees them (RFC-138 W5 with P12,
+  2026-12-12): an admin's include a show in review's own people, organisations and topics, and a
+  listener's and the OG cards' stay the public view.
 
 ADR-188 pins this.
 

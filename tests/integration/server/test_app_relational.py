@@ -239,15 +239,15 @@ def test_a_topic_named_only_in_news_has_its_card_with_news(
     assert news_only, "the fixture has no topic named only in news; nothing is tested"
     topic_id, articles = sorted(news_only.items())[0]
 
-    hidden = build_topic_card(fixture, topic_id)
+    hidden = build_topic_card(fixture, topic_id, viewer=Viewer.PUBLIC)
     assert hidden is not None and hidden.episodes == []
     assert hidden.counts == {"news_article": articles}
-    card = build_topic_card(fixture, topic_id, news=True)
+    card = build_topic_card(fixture, topic_id, news=True, viewer=Viewer.PUBLIC)
     assert card is not None, topic_id
     assert card.id == topic_id and card.label
     assert card.episodes == [] and card.episode_count == 0
     assert card.article_count == articles == len(card.articles)
-    assert build_topic_card(fixture, "topic:nobody", news=True) is None
+    assert build_topic_card(fixture, "topic:nobody", news=True, viewer=Viewer.PUBLIC) is None
 
 
 def test_a_person_in_episodes_and_news_is_one_card(
@@ -258,8 +258,8 @@ def test_a_person_in_episodes_and_news_is_one_card(
     from podcast_scraper.server.relational_view import build_person_card
 
     fixture = _news_fixture(tmp_path, monkeypatch)
-    plain = build_person_card(fixture, _NEWS_PERSON)
-    card = build_person_card(fixture, _NEWS_PERSON, news=True)
+    plain = build_person_card(fixture, _NEWS_PERSON, viewer=Viewer.PUBLIC)
+    card = build_person_card(fixture, _NEWS_PERSON, news=True, viewer=Viewer.PUBLIC)
     assert plain is not None and card is not None
     assert not hasattr(plain, "articles")
     assert [e.slug for e in card.episodes] == [e.slug for e in plain.episodes] != []
@@ -274,10 +274,10 @@ def test_a_person_named_only_in_news_has_its_card_with_news(
     from podcast_scraper.server import relational_view
 
     fixture = _news_fixture(tmp_path, monkeypatch)
-    monkeypatch.setattr(relational_view, "_person_episodes", lambda *_a: [])
-    hidden = relational_view.build_person_card(fixture, _NEWS_PERSON)
+    monkeypatch.setattr(relational_view, "_person_episodes", lambda *_a, **_k: [])
+    hidden = relational_view.build_person_card(fixture, _NEWS_PERSON, viewer=Viewer.PUBLIC)
     assert hidden is not None and hidden.counts == {"news_article": 2}
-    card = relational_view.build_person_card(fixture, _NEWS_PERSON, news=True)
+    card = relational_view.build_person_card(fixture, _NEWS_PERSON, news=True, viewer=Viewer.PUBLIC)
     assert card is not None
     assert card.label == "Skanda Amarnath"
     assert card.episodes == [] and card.episode_count == 0
@@ -300,8 +300,8 @@ def test_a_person_joined_under_another_id_is_one_card_with_every_ids_articles(
     monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {_NEWS_PERSON: canonical})
     perf_cache.clear()
 
-    by_canonical = build_person_card(fixture, canonical, news=True)
-    by_written = build_person_card(fixture, _NEWS_PERSON, news=True)
+    by_canonical = build_person_card(fixture, canonical, news=True, viewer=Viewer.PUBLIC)
+    by_written = build_person_card(fixture, _NEWS_PERSON, news=True, viewer=Viewer.PUBLIC)
     assert by_canonical is not None and by_written is not None
     assert by_canonical.episodes != [] and by_canonical.article_count == 2
     assert by_written.model_dump() == by_canonical.model_dump()

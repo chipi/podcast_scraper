@@ -26,12 +26,13 @@ from pathlib import Path
 for name in ("fastapi", "starlette"):
     sys.modules[name] = None  # ``import fastapi`` raises ImportError, as in the pipeline image
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import relational_view as rv
 from podcast_scraper.server.schemas import AppClusterCard
 
 root = Path(sys.argv[1])
 card = AppClusterCard(id="thc:none", label="None", member_topics=[], episode_count=0, episodes=[])
-out = rv._with_news(root, card, news=True)
+out = rv._with_news(root, card, news=True, viewer=Viewer.PUBLIC)
 assert out.article_count == 0 and out.articles == [], out
 print("NEWS-PATH-OK")
 """

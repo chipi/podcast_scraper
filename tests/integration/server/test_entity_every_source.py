@@ -126,7 +126,7 @@ def _card(kind: str, root: Path, entity_id: str, *, news: bool) -> object:
         "organization": relational_view.build_org_card,
         "topic": relational_view.build_topic_card,
     }[kind]
-    return build(root, entity_id, news=news)
+    return build(root, entity_id, news=news, viewer=Viewer.PUBLIC)
 
 
 NEWS_ONLY = [("person", PERSON), ("organization", ORG), ("topic", TOPIC)]
@@ -148,7 +148,9 @@ def test_an_entity_only_news_names_has_its_page_whatever_the_setting(
 
 
 def test_a_byline_author_has_no_page_and_is_not_found(corpus: Path) -> None:
-    assert relational_view.build_person_card(corpus, AUTHOR, news=True) is None
+    assert (
+        relational_view.build_person_card(corpus, AUTHOR, news=True, viewer=Viewer.PUBLIC) is None
+    )
     assert relational_view.resolve_entity(corpus, "Cy Example", news=True) is None
     assert relational_view.search_interests(corpus, "person", "Cy Example", news=True) == []
 
@@ -190,15 +192,15 @@ def test_search_interests_with_news_keeps_what_it_found_without(corpus: Path) ->
 def test_an_entity_both_sources_name_keeps_the_episodes_own_count(corpus: Path) -> None:
     """The articles count in ``article_count`` alone: ``episode_count`` and the episodes are the
     same asked with news and without."""
-    plain = relational_view.build_person_card(corpus, PERSON_BOTH)
-    card = relational_view.build_person_card(corpus, PERSON_BOTH, news=True)
+    plain = relational_view.build_person_card(corpus, PERSON_BOTH, viewer=Viewer.PUBLIC)
+    card = relational_view.build_person_card(corpus, PERSON_BOTH, news=True, viewer=Viewer.PUBLIC)
     assert plain is not None and card is not None
     assert plain.episode_count == card.episode_count > 0
     assert [e.slug for e in card.episodes] == [e.slug for e in plain.episodes]
     assert card.article_count == 2
 
-    plain_org = relational_view.build_org_card(corpus, ORG_BOTH)
-    org = relational_view.build_org_card(corpus, ORG_BOTH, news=True)
+    plain_org = relational_view.build_org_card(corpus, ORG_BOTH, viewer=Viewer.PUBLIC)
+    org = relational_view.build_org_card(corpus, ORG_BOTH, news=True, viewer=Viewer.PUBLIC)
     assert plain_org is not None and org is not None
     assert plain_org.episode_count == org.episode_count == 1
     assert org.article_count == 0 and org.articles == []
@@ -216,8 +218,10 @@ def test_the_index_keeps_episodes_and_articles_apart_at_the_canonical_level(
     episode names: one card with the episode's own count and the article, whichever id is asked."""
     monkeypatch.setattr(kg_index, "_canonical_topic_org_ids", lambda: {ORG_WRITTEN: ORG_BOTH})
     perf_cache.clear()
-    by_canonical = relational_view.build_org_card(corpus, ORG_BOTH, news=True)
-    by_written = relational_view.build_org_card(corpus, ORG_WRITTEN, news=True)
+    by_canonical = relational_view.build_org_card(corpus, ORG_BOTH, news=True, viewer=Viewer.PUBLIC)
+    by_written = relational_view.build_org_card(
+        corpus, ORG_WRITTEN, news=True, viewer=Viewer.PUBLIC
+    )
     assert by_canonical is not None and by_written is not None
     assert by_canonical.episode_count == 1 and by_canonical.article_count == 1
     assert by_written.model_dump() == by_canonical.model_dump()
@@ -268,7 +272,7 @@ def test_the_og_card_of_an_entity_only_news_names(corpus: Path) -> None:
         assert model is not None, entity_id
         assert model.stats == "1 article", model.stats
     both = build_og_model(corpus, "person", PERSON_BOTH, with_art=False)
-    plain = relational_view.build_person_card(corpus, PERSON_BOTH)
+    plain = relational_view.build_person_card(corpus, PERSON_BOTH, viewer=Viewer.PUBLIC)
     assert both is not None and both.stats is not None and plain is not None
     assert both.stats.split(" · ")[0] == f"{plain.episode_count} episodes"
 
@@ -345,10 +349,14 @@ def test_an_article_in_review_is_not_on_the_public_card_of_an_entity_with_episod
     episodes are the episodes' own whichever the articles."""
     risk_desks = _item_id(rows_corpus, _NEWS.replace("soil-report", "risk-desks"))
     with corpus_rows_settled():
-        before = relational_view.build_person_card(rows_corpus, PERSON_BOTH, news=True)
+        before = relational_view.build_person_card(
+            rows_corpus, PERSON_BOTH, news=True, viewer=Viewer.PUBLIC
+        )
         assert before is not None and before.article_count == 2
         _review(rows_corpus, risk_desks)
-        person = relational_view.build_person_card(rows_corpus, PERSON_BOTH, news=True)
+        person = relational_view.build_person_card(
+            rows_corpus, PERSON_BOTH, news=True, viewer=Viewer.PUBLIC
+        )
         assert person is not None and person.article_count == 1
         assert person.episode_count == before.episode_count > 0
         assert [a.item_id for a in person.articles] != [a.item_id for a in before.articles]
@@ -387,7 +395,9 @@ def test_an_articles_own_publisher_is_not_an_entity_it_names(corpus: Path) -> No
     """Who published an article is not who it names, as its byline author is not: Player's Who &
     what leaves both out (``app_news_rail.article_nodes``). Otherwise every publisher has an
     organisation page listing its whole output."""
-    assert relational_view.build_org_card(corpus, PUBLISHER, news=True) is None
+    assert (
+        relational_view.build_org_card(corpus, PUBLISHER, news=True, viewer=Viewer.PUBLIC) is None
+    )
     assert relational_view.resolve_entity(corpus, "Daily Example", news=True) is None
     index = kg_index.get_kg_index(corpus, viewer=Viewer.ADMIN)
     assert PUBLISHER not in index.org_to_arts

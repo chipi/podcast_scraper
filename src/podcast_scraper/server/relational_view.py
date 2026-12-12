@@ -73,9 +73,10 @@ from podcast_scraper.server.slugs import slug_for_row
 
 _DEFAULT_TOP_K = 12
 
-# The relational cards are aggregates, one answer for everyone (RFC-138 §4): every read below is
-# the public view, so a show in review shapes none of them.
-_VIEWER = Viewer.PUBLIC
+# The relational cards are read as the viewer sees them (RFC-138 W5 with P12, database
+# 2026-12-12): an admin's include a show in review's own people, organisations and topics, a
+# listener's never do. The entry points that are not cards (the resolver, the interest search,
+# a person's episode slugs, a grouping's counts) stay the public view.
 
 # topic_id -> {cluster_id, cluster_label, cluster_size}; from the corpus's topic-cluster file.
 ClusterMap = dict[str, dict[str, object]]
@@ -214,7 +215,7 @@ _MatchedEpisodes = list[tuple[CatalogEpisodeRow, list[AppEntity], list[AppTopic]
 
 
 def _person_episodes(
-    root: Path, person_id: str, rows: Sequence[CatalogEpisodeRow] | None
+    root: Path, person_id: str, rows: Sequence[CatalogEpisodeRow] | None, *, viewer: Viewer
 ) -> _MatchedEpisodes:
     """Episodes where ``person_id`` appears, in catalog order.
 
@@ -224,7 +225,7 @@ def _person_episodes(
     if rows is None:
         return [
             (e.row, e.persons, e.topics)
-            for e in get_kg_index(root, viewer=_VIEWER).person_episodes(person_id)
+            for e in get_kg_index(root, viewer=viewer).person_episodes(person_id)
         ]
     return [
         (row, persons, topics)
@@ -233,17 +234,17 @@ def _person_episodes(
     ]
 
 
-def _canonical_entity_id(root: Path, entity_id: str) -> str:
+def _canonical_entity_id(root: Path, entity_id: str, *, viewer: Viewer) -> str:
     """A topic's or org's canonical id (the id the KG index holds its episodes under), or the id
     itself from files or where it is its own canonical."""
-    return get_kg_index(root, viewer=_VIEWER).canonical_of.get(entity_id, entity_id)
+    return get_kg_index(root, viewer=viewer).canonical_of.get(entity_id, entity_id)
 
 
 def _topic_episodes(
-    root: Path, topic_id: str, rows: Sequence[CatalogEpisodeRow] | None
+    root: Path, topic_id: str, rows: Sequence[CatalogEpisodeRow] | None, *, viewer: Viewer
 ) -> _MatchedEpisodes:
     """Episodes about ``topic_id``, in catalog order (index fast-path, or a ``rows`` scan)."""
-    index = get_kg_index(root, viewer=_VIEWER)
+    index = get_kg_index(root, viewer=viewer)
     if rows is None:
         return [(e.row, e.persons, e.topics) for e in index.topic_episodes(topic_id)]
     # The same canonical ids the index holds, so a written id and its canonical agree here too.
@@ -257,14 +258,14 @@ def _topic_episodes(
 
 
 def _org_episodes(
-    root: Path, org_id: str, rows: Sequence[CatalogEpisodeRow] | None
+    root: Path, org_id: str, rows: Sequence[CatalogEpisodeRow] | None, *, viewer: Viewer
 ) -> list[tuple[CatalogEpisodeRow, list[AppEntity], list[AppEntity], list[AppTopic]]]:
     """Episodes mentioning ``org_id`` — ``(row, persons, orgs, topics)`` — in catalog order (#2031).
 
     Unlike the person/topic helpers, this carries ORGS through too, because the org card's
     co-occurrence lists both the people and the other orgs mentioned alongside it.
     """
-    index = get_kg_index(root, viewer=_VIEWER)
+    index = get_kg_index(root, viewer=viewer)
     if rows is None:
         return [(e.row, e.persons, e.orgs, e.topics) for e in index.org_episodes(org_id)]
     wanted = index.canonical_of.get(org_id, org_id)
@@ -311,7 +312,7 @@ def resolve_entity(
     if not norm:
         return None
     if rows is None:
-        index = get_kg_index(root, viewer=_VIEWER)
+        index = get_kg_index(root, viewer=Viewer.PUBLIC)
         types = shown_types(news=news)
         return (
             index.resolve("person", norm, types)
@@ -490,7 +491,7 @@ def search_interests(
         return []
     scored: list[tuple[int, int, str, AppInterestHit]] = []
     if kind in ("topic", "person"):
-        index = get_kg_index(root, viewer=_VIEWER)
+        index = get_kg_index(root, viewer=Viewer.PUBLIC)
         types = shown_types(news=news)
         # Two spellings of one canonical person share an id; keep whichever matches better.
         best: dict[str, tuple[int, int, str, AppInterestHit]] = {}
@@ -564,7 +565,7 @@ def person_episode_slugs(root: Path, person_id: str) -> list[str]:
     """
     rows = [
         row
-        for row, persons, _topics in _person_episodes(root, person_id, None)
+        for row, persons, _topics in _person_episodes(root, person_id, None, viewer=Viewer.PUBLIC)
         if any(p.id == person_id for p in persons)
     ]
     rows.sort(key=lambda r: _newest_first(r.publish_date), reverse=True)
@@ -628,29 +629,33 @@ def _related_topics(
     return [_enrich_topic(topics_by_id[i], cluster_map, storyline_map) for i in ranked]
 
 
-def _entity_articles(root: Path, entity_id: str, ids: list[str]) -> tuple[list[NewsItem], str]:
+def _entity_articles(
+    root: Path, entity_id: str, ids: list[str], *, viewer: Viewer
+) -> tuple[list[NewsItem], str]:
     """The articles that name any of ``ids`` (an entity's written and canonical ids), newest first,
     and ``entity_id``'s label as the first of them writes it ("" when none does)."""
     from podcast_scraper.server.news_access import articles_naming, node_label
 
-    found = articles_naming(root, ids, viewer=_VIEWER)
+    found = articles_naming(root, ids, viewer=viewer)
     label = node_label(root, entity_id, [i["item_id"] for i in found]) or ""
     return [NewsItem(**i) for i in found], label
 
 
-def _card_counts(kind: str, entity_id: str, episodes: int, root: Path) -> dict[str, int]:
+def _card_counts(
+    kind: str, entity_id: str, episodes: int, root: Path, *, viewer: Viewer
+) -> dict[str, int]:
     """A card's items per registered type (:meth:`KgEntityIndex.counts`, RFC-139 §1), its catalog
     entry the episodes the card lists, so ``episode_count`` is that entry; a type with none left
     out. Whatever the listener's setting: the setting decides what is listed, not what is counted
     (ADR-188)."""
-    index = get_kg_index(root, viewer=_VIEWER)
+    index = get_kg_index(root, viewer=viewer)
     others = {t: n for t, n in index.counts(kind, entity_id).items() if t != index.catalog_type}
     return {**({index.catalog_type: episodes} if episodes else {}), **others}
 
 
-def _found_label(root: Path, kind: str, entity_id: str) -> str:
+def _found_label(root: Path, kind: str, entity_id: str, *, viewer: Viewer) -> str:
     """The entity's label as the index's first item naming it writes it ("" when none does)."""
-    ref = get_kg_index(root, viewer=_VIEWER).refs.get(f"{kind}|{entity_id}")
+    ref = get_kg_index(root, viewer=viewer).refs.get(f"{kind}|{entity_id}")
     return ref.label if ref is not None else ""
 
 
@@ -658,6 +663,7 @@ def build_person_card(
     root: Path,
     person_id: str,
     *,
+    viewer: Viewer,
     rows: Sequence[CatalogEpisodeRow] | None = None,
     top_k: int = _DEFAULT_TOP_K,
     news: bool = False,
@@ -674,7 +680,7 @@ def build_person_card(
     episodes under it (``kg_index.person_canonical_of``), a written id answers the canonical's
     card, and the articles are those naming any id of the group (prod: ``person:zohran-mamdani``
     in news, joined to the podcast's "Zoran Mamdani")."""
-    index = get_kg_index(root, viewer=_VIEWER)
+    index = get_kg_index(root, viewer=viewer)
     group = index.group(person_id)
     person_id = group[0]
     cluster_map: ClusterMap = theme_map_by_topic(root)
@@ -689,7 +695,7 @@ def build_person_card(
     person_counts: Counter[str] = Counter()
     topic_counts: Counter[str] = Counter()
 
-    for row, persons, topics in _person_episodes(root, person_id, rows):
+    for row, persons, topics in _person_episodes(root, person_id, rows, viewer=viewer):
         match = next((p for p in persons if p.id == person_id), None)
         if match is None:
             continue
@@ -713,11 +719,13 @@ def build_person_card(
             topics_by_id[t.id] = t
             topic_counts[t.id] += 1
 
-    counts = _card_counts("person", person_id, len(appears_in), root)
+    counts = _card_counts("person", person_id, len(appears_in), root, viewer=viewer)
     if not counts:
         return None
-    articles, article_label = _entity_articles(root, person_id, group) if news else ([], "")
-    label = label or article_label or _found_label(root, "person", person_id)
+    articles, article_label = (
+        _entity_articles(root, person_id, group, viewer=viewer) if news else ([], "")
+    )
+    label = label or article_label or _found_label(root, "person", person_id, viewer=viewer)
 
     # Role aggregated across the SHARED episodes before any chip can claim it — see the note at the
     # collection site. `model_copy` rather than mutation: these entities come from the cached KG
@@ -756,6 +764,7 @@ def _build_cluster_card(
     root: Path,
     cluster_id: str,
     *,
+    viewer: Viewer,
     group_map: ClusterMap,
     id_key: str,
     label_key: str,
@@ -821,8 +830,8 @@ def _build_cluster_card(
     labels: dict[str, str] = {}
 
     for tid in member_ids:
-        tid = _canonical_entity_id(root, tid)
-        for row, persons, topics in _topic_episodes(root, tid, rows):
+        tid = _canonical_entity_id(root, tid, viewer=viewer)
+        for row, persons, topics in _topic_episodes(root, tid, rows, viewer=viewer):
             match = next((t for t in topics if t.id == tid), None)
             if match is None:
                 continue
@@ -961,13 +970,13 @@ def _label_key(text: str) -> str:
     return re.sub(r"[\W_]+", " ", text.split(":", 1)[-1].casefold()).strip()
 
 
-def _with_news(root: Path, card: AppClusterCard, *, news: bool) -> AppClusterCard:
+def _with_news(root: Path, card: AppClusterCard, *, viewer: Viewer, news: bool) -> AppClusterCard:
     """*card* with its counts per source type (RFC-139 §1, whatever ``news``) and, with ``news``,
     its articles: the cluster's news items as served (rights and registry applied; a
     serveable-none item dropped; no body text), newest first."""
     from podcast_scraper.server.news_access import news_items_in_cluster
 
-    found = news_items_in_cluster(root, card.id, viewer=_VIEWER)
+    found = news_items_in_cluster(root, card.id, viewer=viewer)
     card = card.model_copy(update={"counts": _grouping_counts(card.episode_count, found)})
     if not news:
         return card
@@ -995,19 +1004,22 @@ def grouping_counts(
 
     group_map = theme_map_by_topic(root) if kind == "theme" else storyline_map_by_topic(root)
     id_key = "cluster_id" if kind == "theme" else "storyline_id"
-    index = get_kg_index(root, viewer=_VIEWER)
+    index = get_kg_index(root, viewer=Viewer.PUBLIC)
     episodes: set[str] = set()
     for tid, info in group_map.items():
         if info.get(id_key) == grouping_id:
             tid = index.canonical_of.get(tid, tid)
             episodes.update(e.row.metadata_relative_path for e in index.topic_episodes(tid))
-    return _grouping_counts(len(episodes), news_items_in_cluster(root, grouping_id, viewer=_VIEWER))
+    return _grouping_counts(
+        len(episodes), news_items_in_cluster(root, grouping_id, viewer=Viewer.PUBLIC)
+    )
 
 
 def build_theme_card(
     root: Path,
     theme_id: str,
     *,
+    viewer: Viewer,
     rows: Sequence[CatalogEpisodeRow] | None = None,
     top_k: int = _DEFAULT_TOP_K,
     news: bool = False,
@@ -1023,6 +1035,7 @@ def build_theme_card(
         # There is no "most central" member to anchor on and no co-occurrence claim to evidence.
         rows=rows,
         top_k=top_k,
+        viewer=viewer,
     )
     if built is None:
         return None
@@ -1036,7 +1049,7 @@ def build_theme_card(
         related_people=people,
         strongest_pair=pair,
     )
-    card = _with_news(root, card, news=news)
+    card = _with_news(root, card, news=news, viewer=viewer)
     return card if card.counts else None
 
 
@@ -1044,6 +1057,7 @@ def build_storyline_card(
     root: Path,
     storyline_id: str,
     *,
+    viewer: Viewer,
     rows: Sequence[CatalogEpisodeRow] | None = None,
     top_k: int = _DEFAULT_TOP_K,
     news: bool = False,
@@ -1078,6 +1092,7 @@ def build_storyline_card(
         anchor=storyline_anchors(root).get(resolved_id),
         rows=rows,
         top_k=top_k,
+        viewer=viewer,
     )
     if built is None:
         return None
@@ -1095,7 +1110,7 @@ def build_storyline_card(
         state=life.get("state"),
         last_active_at=life.get("last_active_at"),
     )
-    card = _with_news(root, card, news=news)
+    card = _with_news(root, card, news=news, viewer=viewer)
     return card if card.counts else None
 
 
@@ -1103,6 +1118,7 @@ def build_topic_card(
     root: Path,
     topic_id: str,
     *,
+    viewer: Viewer,
     rows: Sequence[CatalogEpisodeRow] | None = None,
     top_k: int = _DEFAULT_TOP_K,
     news: bool = False,
@@ -1119,9 +1135,9 @@ def build_topic_card(
     people_by_id: dict[str, AppEntity] = {}
     person_counts: Counter[str] = Counter()
 
-    group = get_kg_index(root, viewer=_VIEWER).group(topic_id)
+    group = get_kg_index(root, viewer=viewer).group(topic_id)
     topic_id = group[0]
-    for row, persons, topics in _topic_episodes(root, topic_id, rows):
+    for row, persons, topics in _topic_episodes(root, topic_id, rows, viewer=viewer):
         match = next((t for t in topics if t.id == topic_id), None)
         if match is None:
             continue
@@ -1132,11 +1148,13 @@ def build_topic_card(
             people_by_id[p.id] = p
             person_counts[p.id] += 1
 
-    counts = _card_counts("topic", topic_id, len(about), root)
+    counts = _card_counts("topic", topic_id, len(about), root, viewer=viewer)
     if not counts:
         return None
-    articles, article_label = _entity_articles(root, topic_id, group) if news else ([], "")
-    label = label or article_label or _found_label(root, "topic", topic_id)
+    articles, article_label = (
+        _entity_articles(root, topic_id, group, viewer=viewer) if news else ([], "")
+    )
+    label = label or article_label or _found_label(root, "topic", topic_id, viewer=viewer)
 
     related_people = with_photos(
         [people_by_id[i] for i, _ in person_counts.most_common(top_k)], hosted_photo_urls(root)
@@ -1221,6 +1239,7 @@ def build_cluster_perspectives(
     cluster_id: str,
     kind: Literal["theme", "storyline"],
     *,
+    viewer: Viewer,
     mine_slugs: set[str] | None = None,
     speakers_offset: int = 0,
     speakers_limit: int | None = None,
@@ -1250,11 +1269,11 @@ def build_cluster_perspectives(
     if mine_slugs is not None:
         keep = {
             r.episode_id
-            for r in cached_catalog(root, viewer=_VIEWER)
+            for r in cached_catalog(root, viewer=viewer)
             if r.episode_id and slug_for_row(r) in mine_slugs
         }
     slug_by_episode = {
-        r.episode_id: slug_for_row(r) for r in cached_catalog(root, viewer=_VIEWER) if r.episode_id
+        r.episode_id: slug_for_row(r) for r in cached_catalog(root, viewer=viewer) if r.episode_id
     }
     page = read_hooks.topic_perspectives(
         root,
@@ -1344,6 +1363,7 @@ def build_org_card(
     root: Path,
     org_id: str,
     *,
+    viewer: Viewer,
     rows: Sequence[CatalogEpisodeRow] | None = None,
     top_k: int = _DEFAULT_TOP_K,
     news: bool = False,
@@ -1369,9 +1389,9 @@ def build_org_card(
     org_counts: Counter[str] = Counter()
     topic_counts: Counter[str] = Counter()
 
-    group = get_kg_index(root, viewer=_VIEWER).group(org_id)
+    group = get_kg_index(root, viewer=viewer).group(org_id)
     org_id = group[0]
-    for row, persons, orgs, topics in _org_episodes(root, org_id, rows):
+    for row, persons, orgs, topics in _org_episodes(root, org_id, rows, viewer=viewer):
         match = next((o for o in orgs if o.id == org_id), None)
         if match is None:
             continue
@@ -1390,11 +1410,13 @@ def build_org_card(
             topics_by_id[t.id] = t
             topic_counts[t.id] += 1
 
-    counts = _card_counts("organization", org_id, len(appears_in), root)
+    counts = _card_counts("organization", org_id, len(appears_in), root, viewer=viewer)
     if not counts:
         return None
-    articles, article_label = _entity_articles(root, org_id, group) if news else ([], "")
-    label = label or article_label or _found_label(root, "organization", org_id)
+    articles, article_label = (
+        _entity_articles(root, org_id, group, viewer=viewer) if news else ([], "")
+    )
+    label = label or article_label or _found_label(root, "organization", org_id, viewer=viewer)
 
     related_people = with_photos(
         [people_by_id[i] for i, _ in person_counts.most_common(top_k)], hosted_photo_urls(root)
@@ -1423,6 +1445,7 @@ def build_topic_perspectives(
     root: Path,
     topic_id: str,
     *,
+    viewer: Viewer,
     mine_slugs: set[str] | None = None,
     speakers_offset: int = 0,
     speakers_limit: int | None = None,
@@ -1439,11 +1462,11 @@ def build_topic_perspectives(
     """
     keep: set[str] | None = None
     if mine_slugs is not None:
-        rows = cached_catalog(root, viewer=_VIEWER)
+        rows = cached_catalog(root, viewer=viewer)
         keep = {r.episode_id for r in rows if r.episode_id and slug_for_row(r) in mine_slugs}
     # episode id -> slug, so each perspective insight can carry a jump-to-moment link (#2032).
     slug_by_episode = {
-        r.episode_id: slug_for_row(r) for r in cached_catalog(root, viewer=_VIEWER) if r.episode_id
+        r.episode_id: slug_for_row(r) for r in cached_catalog(root, viewer=viewer) if r.episode_id
     }
     page = read_hooks.topic_perspectives(
         root,
@@ -1463,6 +1486,7 @@ def build_topics_perspectives(
     root: Path,
     topic_ids: Sequence[str],
     *,
+    viewer: Viewer,
     mine_slugs: set[str] | None = None,
     speakers_offset: int = 0,
     speakers_limit: int | None = None,
@@ -1470,7 +1494,7 @@ def build_topics_perspectives(
 ) -> dict[str, AppTopicPerspectivesResponse | None]:
     """Per topic id, :func:`build_topic_perspectives` of that topic, the topics read together
     (database's review R10: a follows list of many topics is one read, not one per topic)."""
-    rows = cached_catalog(root, viewer=_VIEWER)
+    rows = cached_catalog(root, viewer=viewer)
     keep: set[str] | None = None
     if mine_slugs is not None:
         keep = {r.episode_id for r in rows if r.episode_id and slug_for_row(r) in mine_slugs}

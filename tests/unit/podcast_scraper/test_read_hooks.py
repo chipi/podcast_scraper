@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from podcast_scraper import builtin_read_hooks, read_hooks
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.extensions import Extension, use_extensions
 from podcast_scraper.read_hooks import ReadHooks
 
@@ -49,7 +50,7 @@ def test_without_an_insight_stage_a_topic_has_no_perspectives(tmp_path: Path) ->
     from podcast_scraper.server.relational_view import build_topic_perspectives
 
     with patch.object(builtin_read_hooks, "BUILTIN", _NONE):
-        assert build_topic_perspectives(tmp_path, "topic:ai") is None
+        assert build_topic_perspectives(tmp_path, "topic:ai", viewer=Viewer.PUBLIC) is None
 
 
 def test_without_the_stages_search_reads_kg_alone(tmp_path: Path) -> None:
@@ -130,10 +131,12 @@ def test_build_topics_perspectives_is_build_topic_perspectives_per_topic(tmp_pat
     topics = ["topic:ai", "topic:none", "topic:law"]
     with patch.object(builtin_read_hooks, "BUILTIN", hooks):
         for mine in (None, {"slug-1"}):
-            many = build_topics_perspectives(tmp_path, topics, mine_slugs=mine, speakers_limit=2)
+            many = build_topics_perspectives(
+                tmp_path, topics, mine_slugs=mine, speakers_limit=2, viewer=Viewer.PUBLIC
+            )
             assert list(many) == topics
             for t in topics:
                 assert many[t] == build_topic_perspectives(
-                    tmp_path, t, mine_slugs=mine, speakers_limit=2
+                    tmp_path, t, mine_slugs=mine, speakers_limit=2, viewer=Viewer.PUBLIC
                 )
             assert many["topic:none"] is None and many["topic:ai"] is not None

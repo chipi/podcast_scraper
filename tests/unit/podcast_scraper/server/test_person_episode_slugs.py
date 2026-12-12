@@ -56,7 +56,7 @@ def test_newest_first_undated_last_ties_in_catalog_order(monkeypatch: pytest.Mon
     matched: list[tuple[CatalogEpisodeRow, list[AppEntity], list[object]]] = [
         (r, [other] if r.episode_id == "not-them" else [me, other], []) for r in rows
     ]
-    monkeypatch.setattr(relational_view, "_person_episodes", lambda *_a: matched)
+    monkeypatch.setattr(relational_view, "_person_episodes", lambda *_a, **_k: matched)
 
     got = relational_view.person_episode_slugs(Path("/corpus"), "person:a")
 
@@ -72,7 +72,7 @@ def test_same_slugs_in_the_same_order_as_the_person_card() -> None:
     assert people, "the fixture has no people, so the comparison proves nothing"
     several = 0
     for pid in people:
-        card = relational_view.build_person_card(root, pid)
+        card = relational_view.build_person_card(root, pid, viewer=Viewer.PUBLIC)
         want = [e.slug for e in card.episodes] if card else []
         several += len(want) >= 2
         assert relational_view.person_episode_slugs(root, pid) == want, pid

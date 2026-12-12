@@ -60,13 +60,15 @@ def corpus(
     perf_cache.clear()
 
 
-def _card(kind: str, root: Path, entity_id: str, *, news: bool) -> object:
+def _card(
+    kind: str, root: Path, entity_id: str, *, news: bool, viewer: Viewer = Viewer.PUBLIC
+) -> object:
     build = {
         "person": relational_view.build_person_card,
         "organization": relational_view.build_org_card,
         "topic": relational_view.build_topic_card,
     }[kind]
-    return build(root, entity_id, news=news)
+    return build(root, entity_id, news=news, viewer=viewer)
 
 
 @pytest.mark.parametrize("kind,entity_id", NEWS_ONLY)
@@ -95,20 +97,22 @@ def test_with_news_shown_the_counts_are_the_same_and_the_articles_listed(
 
 def test_an_entity_both_sources_name_counts_each_and_the_alias_holds(corpus: Path) -> None:
     for news in (False, True):
-        person = relational_view.build_person_card(corpus, PERSON_BOTH, news=news)
+        person = relational_view.build_person_card(
+            corpus, PERSON_BOTH, news=news, viewer=Viewer.PUBLIC
+        )
         assert person is not None
         assert person.counts == {EPISODE: person.episode_count, ARTICLE: 2}
         assert person.episode_count == len(person.episodes) > 0
-        org = relational_view.build_org_card(corpus, ORG_BOTH, news=news)
+        org = relational_view.build_org_card(corpus, ORG_BOTH, news=news, viewer=Viewer.PUBLIC)
         assert org is not None
         assert org.counts == {EPISODE: org.episode_count} and org.episode_count == 1
 
 
 def test_an_entity_only_episodes_name_counts_its_episodes_alone(corpus: Path) -> None:
-    person = relational_view.build_person_card(corpus, PERSON_BOTH)
+    person = relational_view.build_person_card(corpus, PERSON_BOTH, viewer=Viewer.PUBLIC)
     assert person is not None
     topic_id = person.related_topics[0].id
-    topic = relational_view.build_topic_card(corpus, topic_id)
+    topic = relational_view.build_topic_card(corpus, topic_id, viewer=Viewer.PUBLIC)
     assert topic is not None
     assert topic.counts.get(EPISODE) == topic.episode_count > 0
 
@@ -135,6 +139,29 @@ def test_an_entity_only_a_review_article_names_has_no_public_card_either_way(
         for kind, entity_id in NEWS_ONLY:
             for news in (False, True):
                 assert _card(kind, root, entity_id, news=news) is None, (entity_id, news)
+    perf_cache.clear()
+
+
+def test_an_admin_opens_the_card_of_an_entity_only_a_review_article_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RFC-138 W5 with P12 (database, 2026-12-12): the operator sees a show in review's own people,
+    organisations and topics, so the card is built as the viewer sees it; the public's stays the
+    unknown id's None."""
+    root = _corpus(tmp_path)
+    monkeypatch.setenv(
+        "PODCAST_PUBLISHERS_FILE", str(APP_VALIDATION_CORPUS.parent / "publishers.fixture.yaml")
+    )
+    catalog_cache.cached_catalog(root, viewer=Viewer.ADMIN)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    perf_cache.clear()
+    with corpus_rows_settled():
+        _review(root, _item_id(root, _NEWS))
+        for kind, entity_id in NEWS_ONLY:
+            admin = _card(kind, root, entity_id, news=True, viewer=Viewer.ADMIN)
+            assert isinstance(admin, WITH_NEWS), (entity_id, admin)
+            assert admin.counts.get(ARTICLE) == 1, (entity_id, admin.counts)
+            assert _card(kind, root, entity_id, news=True) is None, entity_id
     perf_cache.clear()
 
 
@@ -173,10 +200,10 @@ def test_a_third_source_type_runs_through_the_index_lookup_and_cards(
     _third_type(monkeypatch)
     ref = relational_view.resolve_entity(corpus, "Zed Thirdtype")
     assert ref is not None and ref.id == THIRD_ONLY
-    card = relational_view.build_person_card(corpus, THIRD_ONLY)
+    card = relational_view.build_person_card(corpus, THIRD_ONLY, viewer=Viewer.PUBLIC)
     assert card is not None and card.label == "Zed Thirdtype"
     assert card.counts == {THIRD: 1} and card.episodes == []
-    both = relational_view.build_person_card(corpus, PERSON_BOTH, news=True)
+    both = relational_view.build_person_card(corpus, PERSON_BOTH, news=True, viewer=Viewer.PUBLIC)
     assert both is not None
     assert both.counts == {EPISODE: both.episode_count, ARTICLE: 2, THIRD: 1}
     assert both.article_count == 2
@@ -278,9 +305,9 @@ def test_a_grouping_only_articles_give_has_its_card_from_rows(
             (relational_view.build_theme_card, "tc:wire-desks"),
             (relational_view.build_storyline_card, "thc:wire-stories"),
         ):
-            hidden = build(root, grouping)
+            hidden = build(root, grouping, viewer=Viewer.PUBLIC)
             assert hidden is not None, grouping
             assert hidden.episodes == [] and hidden.counts == {ARTICLE: 1}, grouping
-            shown = build(root, grouping, news=True)
+            shown = build(root, grouping, news=True, viewer=Viewer.PUBLIC)
             assert shown is not None and shown.article_count == 1, grouping  # type: ignore[attr-defined]
     perf_cache.clear()
