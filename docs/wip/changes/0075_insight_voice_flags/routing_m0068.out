@@ -1,0 +1,5 @@
+ with_tier | routing_differs | salience_differs 
+-----------+-----------------+------------------
+    171691 |               0 |                1
+(1 row)
+
