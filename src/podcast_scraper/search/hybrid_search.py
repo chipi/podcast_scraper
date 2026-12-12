@@ -31,6 +31,7 @@ from ..utils.path_validation import (
     safe_resolve_directory,
 )
 from .backend import CompoundResult, ScoredResult, Tier
+from .indexer import INDEX_LAYER_SOURCE, is_source_layer_id
 from .protocol import SearchResult
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -239,6 +240,9 @@ def _to_search_result(result: ScoredResult) -> SearchResult:
         metadata["language"] = payload["language"]
     if payload.get("index_layer"):
         metadata["index_layer"] = payload["index_layer"]
+    elif is_source_layer_id(str(result.doc_id)):
+        # No table stores `index_layer`; the id records the layer, so this is not a default.
+        metadata["index_layer"] = INDEX_LAYER_SOURCE
     return SearchResult(doc_id=str(result.doc_id), score=float(result.score), metadata=metadata)
 
 

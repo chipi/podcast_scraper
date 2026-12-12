@@ -444,6 +444,12 @@ def is_source_layer_chunk(meta: Mapping[str, Any]) -> bool:
     return meta.get(INDEX_LAYER_KEY) == INDEX_LAYER_SOURCE
 
 
+def is_source_layer_id(doc_id: str) -> bool:
+    """True when ``doc_id`` names a source-layer chunk (``…:src``). The LanceDB tables store no
+    :data:`INDEX_LAYER_KEY`, so a served hit takes its marker from its id."""
+    return doc_id.endswith(f":{_SOURCE_LAYER_ID_SUFFIX}")
+
+
 def _source_layer_body(
     episode_root: Path, doc: Dict[str, Any], indexed_language: Optional[str]
 ) -> "Optional[tuple[Path, str]]":
