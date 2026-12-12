@@ -523,6 +523,68 @@ describe('TranscriptViewerDialog', () => {
     )
   })
 
+  describe('a translated episode (Studio walk S2)', () => {
+    function routeBoth() {
+      fetchWithTimeout.mockImplementation(async (url: string, init?: { method?: string }) => {
+        if ((init?.method ?? 'GET') === 'HEAD' || url.includes('.segments.json')) {
+          return mockResponse({ ok: false, status: 404 })
+        }
+        return mockResponse({
+          ok: true,
+          body: url.includes('ep1.es.txt')
+            ? 'Bienvenidos a Sesiones de Sendero.'
+            : 'Welcome back to Trail Sessions.',
+        })
+      })
+    }
+
+    it('shows no language switch for an episode served in one language', async () => {
+      routeBoth()
+      const w = mountDialog()
+      await exposed(w).open(basePayload())
+      await settle(w)
+      expect(w.find('[data-testid="transcript-viewer-language"]').exists()).toBe(false)
+    })
+
+    it('switches to the source transcript and back', async () => {
+      routeBoth()
+      const w = mountDialog()
+      await exposed(w).open(
+        basePayload({ originalTranscriptRelpath: 'transcripts/ep1.es.txt', originalLanguage: 'es' }),
+      )
+      await settle(w)
+      const body = () => w.get('[data-testid="transcript-viewer-body"]').text()
+      expect(body()).toContain('Welcome back to Trail Sessions.')
+      const original = w.get('[data-testid="transcript-viewer-language-original"]')
+      expect(original.text()).toBe('Original (ES)')
+      await original.trigger('click')
+      await settle(w)
+      expect(body()).toContain('Bienvenidos a Sesiones de Sendero.')
+      await w.get('[data-testid="transcript-viewer-language-en"]').trigger('click')
+      await settle(w)
+      expect(body()).toContain('Welcome back to Trail Sessions.')
+    })
+
+    it('marks the passage on the English only: its offsets index the English text', async () => {
+      routeBoth()
+      const w = mountDialog()
+      await exposed(w).open(
+        basePayload({
+          originalTranscriptRelpath: 'transcripts/ep1.es.txt',
+          charStart: 0,
+          charEnd: 7,
+          charPositionLabel: 'Characters 0–7',
+        }),
+      )
+      await settle(w)
+      expect(w.get('[data-testid="transcript-viewer-highlight"]').text()).toBe('Welcome')
+      await w.get('[data-testid="transcript-viewer-language-original"]').trigger('click')
+      await settle(w)
+      expect(w.find('[data-testid="transcript-viewer-highlight"]').exists()).toBe(false)
+      expect(w.find('[data-testid="transcript-viewer-char-range"]').exists()).toBe(false)
+    })
+  })
+
   it('exposes seekToMs without throwing when no audio element is mounted', async () => {
     installFetchRouter({ transcript: mockResponse({ ok: true, body: 'b' }) })
     const w = mountDialog()

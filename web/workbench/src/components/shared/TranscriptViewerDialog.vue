@@ -50,6 +50,13 @@ export type TranscriptViewerOpenPayload = {
   audioRelativePath?: string | null
   /** The episode's enclosure (the detail's ``audio_url``), played when the run keeps no file. */
   audioUrl?: string | null
+  /**
+   * A translated episode's transcript in its own language (the detail's
+   * ``transcript_original_relative_path``): the dialog offers a switch to it (Studio walk S2).
+   */
+  originalTranscriptRelpath?: string | null
+  /** That transcript's language (e.g. ``es``), shown on the switch. */
+  originalLanguage?: string | null
   maxBytes?: number
 }
 
@@ -69,8 +76,12 @@ const audioUrl = ref<string | null>(null)
 const pendingSeekMs = ref<number | null>(null)
 const audioEl = ref<HTMLAudioElement | null>(null)
 const openMaxBytes = ref(DEFAULT_TRANSCRIPT_VIEWER_MAX_BYTES)
+const openPayload = ref<TranscriptViewerOpenPayload | null>(null)
+const showingOriginal = ref(false)
 
 const transcriptOpenGate = new StaleGeneration()
+// The body's own: switching language must not make the open's audio probe stale.
+const bodyGate = new StaleGeneration()
 
 function resetState(): void {
   loading.value = false
@@ -87,6 +98,8 @@ function resetState(): void {
   audioUrl.value = null
   pendingSeekMs.value = null
   openMaxBytes.value = DEFAULT_TRANSCRIPT_VIEWER_MAX_BYTES
+  openPayload.value = null
+  showingOriginal.value = false
 }
 
 function close(): void {
@@ -139,7 +152,7 @@ async function fetchSegmentsJson(
   } catch {
     return null
   }
-  if (transcriptOpenGate.isStale(seq)) {
+  if (bodyGate.isStale(seq)) {
     return null
   }
   if (!res.ok) {
@@ -155,7 +168,7 @@ async function fetchSegmentsJson(
   } catch {
     return null
   }
-  if (transcriptOpenGate.isStale(seq)) {
+  if (bodyGate.isStale(seq)) {
     return null
   }
   if (transcriptExceedsMaxBytes(len, new TextEncoder().encode(rawText).length, maxBytes)) {
@@ -230,28 +243,48 @@ async function open(payload: TranscriptViewerOpenPayload): Promise<void> {
     const mediaRel = audioRelpathFromTranscriptRelpath(payload.transcriptRelpath)
     void probeAndSetAudio(corpusMediaFileViewUrl(payload.corpusRoot, mediaRel), seq)
   }
+  openPayload.value = payload
+  dialogOpen.value = true
+  await loadBody(payload, false)
+}
+
+/**
+ * Load the English transcript (with the passage marked) or, ``original``, the source-language
+ * one, unmarked: GI's offsets index the English text.
+ */
+async function loadBody(payload: TranscriptViewerOpenPayload, original: boolean): Promise<void> {
+  const seq = bodyGate.bump()
+  const maxBytes = openMaxBytes.value
+  const relpath = original && payload.originalTranscriptRelpath
+    ? payload.originalTranscriptRelpath
+    : payload.transcriptRelpath
+  showingOriginal.value = relpath !== payload.transcriptRelpath
+  oversized.value = false
+  highlightParts.value = null
+  highlightSegments.value = null
+  plainFullText.value = ''
+  segments.value = null
   loading.value = true
   errorText.value = null
-  dialogOpen.value = true
 
-  const url = corpusTextFileViewUrl(payload.corpusRoot, payload.transcriptRelpath)
+  const url = corpusTextFileViewUrl(payload.corpusRoot, relpath)
   let res: Response
   try {
     res = await fetchWithTimeout(url, { credentials: 'same-origin' })
   } catch (e) {
-    if (transcriptOpenGate.isCurrent(seq)) {
+    if (bodyGate.isCurrent(seq)) {
       loading.value = false
       errorText.value = e instanceof Error ? e.message : String(e)
     }
     return
   }
 
-  if (transcriptOpenGate.isStale(seq)) {
+  if (bodyGate.isStale(seq)) {
     return
   }
 
   if (!res.ok) {
-    if (transcriptOpenGate.isCurrent(seq)) {
+    if (bodyGate.isCurrent(seq)) {
       loading.value = false
       errorText.value = `HTTP ${res.status} loading transcript`
     }
@@ -260,7 +293,7 @@ async function open(payload: TranscriptViewerOpenPayload): Promise<void> {
 
   const contentLength = res.headers.get('Content-Length')
   if (transcriptExceedsMaxBytes(contentLength, 0, maxBytes)) {
-    if (transcriptOpenGate.isCurrent(seq)) {
+    if (bodyGate.isCurrent(seq)) {
       loading.value = false
       oversized.value = true
     }
@@ -271,20 +304,20 @@ async function open(payload: TranscriptViewerOpenPayload): Promise<void> {
   try {
     text = await res.text()
   } catch (e) {
-    if (transcriptOpenGate.isCurrent(seq)) {
+    if (bodyGate.isCurrent(seq)) {
       loading.value = false
       errorText.value = e instanceof Error ? e.message : String(e)
     }
     return
   }
 
-  if (transcriptOpenGate.isStale(seq)) {
+  if (bodyGate.isStale(seq)) {
     return
   }
 
   const byteLen = new TextEncoder().encode(text).length
   if (transcriptExceedsMaxBytes(contentLength, byteLen, maxBytes)) {
-    if (transcriptOpenGate.isCurrent(seq)) {
+    if (bodyGate.isCurrent(seq)) {
       loading.value = false
       oversized.value = true
     }
@@ -293,7 +326,10 @@ async function open(payload: TranscriptViewerOpenPayload): Promise<void> {
 
   const multi =
     Array.isArray(payload.charRanges) && payload.charRanges.length > 0
-  if (multi) {
+  if (showingOriginal.value) {
+    highlightParts.value = null
+    highlightSegments.value = null
+  } else if (multi) {
     const ranges = payload.charRanges as ReadonlyArray<{
       charStart: unknown
       charEnd: unknown
@@ -305,12 +341,12 @@ async function open(payload: TranscriptViewerOpenPayload): Promise<void> {
     highlightSegments.value = null
   }
   plainFullText.value = text
-  if (transcriptOpenGate.isCurrent(seq)) {
+  if (bodyGate.isCurrent(seq)) {
     loading.value = false
   }
 
-  void fetchSegmentsJson(payload.corpusRoot, payload.transcriptRelpath, maxBytes, seq).then((s) => {
-    if (transcriptOpenGate.isCurrent(seq)) {
+  void fetchSegmentsJson(payload.corpusRoot, relpath, maxBytes, seq).then((s) => {
+    if (bodyGate.isCurrent(seq)) {
       segments.value = s
       showTurnBreaks(s)
     }
@@ -346,6 +382,12 @@ function showTurnBreaks(s: TranscriptSegment[] | null): void {
   highlightParts.value = null
 }
 
+function showLanguage(original: boolean): void {
+  const payload = openPayload.value
+  if (!payload || original === showingOriginal.value) return
+  void loadBody(payload, original)
+}
+
 defineExpose({ open, close, seekToMs })
 </script>
 
@@ -372,8 +414,32 @@ defineExpose({ open, close, seekToMs })
       >
         <span class="font-medium text-muted">Audio: </span>{{ audioTimingLabel }}
       </p>
+      <div
+        v-if="openPayload?.originalTranscriptRelpath"
+        class="mt-1 flex items-center gap-1 text-[11px]"
+        role="group"
+        aria-label="Transcript language"
+        data-testid="transcript-viewer-language"
+      >
+        <button
+          type="button"
+          class="rounded border px-1.5 py-0.5"
+          :class="showingOriginal ? 'border-border text-muted' : 'border-primary bg-primary/10 font-medium text-surface-foreground'"
+          :aria-pressed="!showingOriginal"
+          data-testid="transcript-viewer-language-en"
+          @click="showLanguage(false)"
+        >English</button>
+        <button
+          type="button"
+          class="rounded border px-1.5 py-0.5"
+          :class="showingOriginal ? 'border-primary bg-primary/10 font-medium text-surface-foreground' : 'border-border text-muted'"
+          :aria-pressed="showingOriginal"
+          data-testid="transcript-viewer-language-original"
+          @click="showLanguage(true)"
+        >{{ openPayload.originalLanguage ? `Original (${openPayload.originalLanguage.toUpperCase()})` : 'Original' }}</button>
+      </div>
       <p
-        v-if="charPositionLabel"
+        v-if="charPositionLabel && !showingOriginal"
         class="mt-1 text-[11px] text-surface-foreground"
         data-testid="transcript-viewer-char-range"
       >

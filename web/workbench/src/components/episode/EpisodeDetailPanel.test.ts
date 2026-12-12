@@ -143,6 +143,38 @@ describe('EpisodeDetailPanel.vue', () => {
     expect(w.find('[data-testid="original-text"]').exists()).toBe(false)
   })
 
+  it('a translated episode opens its transcript with the source transcript to switch to (Studio walk S2)', async () => {
+    const opened: unknown[] = []
+    const Viewer = defineComponent({
+      name: 'TranscriptViewerDialog',
+      setup(_p, { expose }) {
+        expose({ open: (payload: unknown) => opened.push(payload) })
+        return () => h('div')
+      },
+    })
+    const w = mount(EpisodeDetailPanel, {
+      attachTo: document.body,
+      global: { stubs: { ...STUBS, TranscriptViewerDialog: Viewer } },
+    })
+    useShellStore().corpusPath = '/corpus'
+    useShellStore().healthStatus = 'ok'
+    const detail = detailOf({
+      transcript_relative_path: 'feeds/p10/run/transcripts/p10_e01.txt',
+      transcript_original_relative_path: 'feeds/p10/run/transcripts/p10_e01.es.txt',
+    })
+    fetchCorpusEpisodeDetail.mockResolvedValue(detail)
+    useSubjectStore().focusEpisode(detail.metadata_relative_path, { uiTitle: detail.episode_title })
+    for (let i = 0; i < 8; i++) await w.vm.$nextTick()
+    await w.get('[data-testid="episode-detail-view-transcript"]').trigger('click')
+    expect(opened).toEqual([
+      expect.objectContaining({
+        transcriptRelpath: 'feeds/p10/run/transcripts/p10_e01.txt',
+        originalTranscriptRelpath: 'feeds/p10/run/transcripts/p10_e01.es.txt',
+        originalLanguage: 'es',
+      }),
+    ])
+  })
+
   it('shows the detail error state when fetchCorpusEpisodeDetail rejects', async () => {
     fetchCorpusEpisodeDetail.mockRejectedValue(new Error('boom detail'))
     const w = mount(EpisodeDetailPanel, { attachTo: document.body, global: { stubs: STUBS } })

@@ -736,6 +736,7 @@ def corpus_episode_detail(
     else:
         transcript_relative_path = _read_transcript_relative_path(target, r.metadata_relative_path)
     audio_url, audio_relative_path = episode_audio(root, r)
+    transcript_original_relative_path = source_transcript_relpath(root, r, transcript_relative_path)
     return CorpusEpisodeDetailResponse(
         path=str(root),
         metadata_relative_path=r.metadata_relative_path,
@@ -770,7 +771,40 @@ def corpus_episode_detail(
         audio_url=audio_url,
         audio_relative_path=audio_relative_path,
         bridge_partition=bridge_partition,
+        transcript_original_relative_path=transcript_original_relative_path,
     )
+
+
+def source_transcript_relpath(
+    root: Path, row: CatalogEpisodeRow, transcript_relpath: str | None
+) -> str | None:
+    """A translated episode's transcript in its own language, ``<stem>.<lang>.txt`` beside the
+    English ``<stem>.txt`` (Studio walk S2): served from rows when the item's served transcript
+    has both an ``en`` and a ``raw`` variant (``rows_transcript_files`` reads the path back as the
+    ``raw`` body), from files when that file exists. None for an episode served in one language."""
+    if not transcript_relpath or not transcript_relpath.endswith(".txt"):
+        return None
+    stem = transcript_relpath[: -len(".txt")]
+    if corpus_served_from_rows():
+        if row.item_id is None:
+            return None
+        from podcast_scraper.db import intents
+        from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+        with read_connection(corpus_ro_engine()) as conn:
+            language, variants = intents.served_variants_of(conn, [row.item_id]).get(
+                row.item_id, (None, {})
+            )
+        lang = str(language or "").strip().lower()
+        if not lang or lang == "en" or not {"en", "raw"} <= set(variants):
+            return None
+        return f"{stem}.{lang}.txt"
+    lang = str(row.episode_language or "").strip().lower()
+    if not lang or lang == "en":
+        return None
+    candidate = f"{stem}.{lang}.txt"
+    safe = safe_relpath_under_corpus_root(root, candidate)
+    return candidate if safe and os.path.isfile(safe) else None
 
 
 def episode_audio(root: Path, row: CatalogEpisodeRow) -> tuple[str | None, str | None]:

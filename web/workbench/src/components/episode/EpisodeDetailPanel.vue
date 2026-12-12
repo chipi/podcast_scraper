@@ -233,6 +233,7 @@ function openTranscriptViewer(): void {
   const rel = detail.value?.transcript_relative_path
   const root = shell.corpusPath.trim()
   if (!rel || !root) return
+  const original = detail.value?.transcript_original_relative_path
   transcriptViewerRef.value?.open({
     corpusRoot: root,
     transcriptRelpath: rel,
@@ -240,6 +241,8 @@ function openTranscriptViewer(): void {
     subtitle: detail.value?.episode_title || null,
     audioRelativePath: detail.value?.audio_relative_path ?? null,
     audioUrl: detail.value?.audio_url ?? null,
+    originalTranscriptRelpath: original || null,
+    originalLanguage: original?.match(/\.([a-z]{2,3})\.txt$/)?.[1] ?? null,
   })
 }
 

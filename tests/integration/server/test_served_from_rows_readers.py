@@ -153,6 +153,59 @@ def test_every_transcript_and_its_segments_are_served_by_path_from_rows(
     assert not missing.exists()
 
 
+def test_a_translated_episodes_source_transcript_path_is_served_from_rows_as_from_files(
+    missing: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Studio walk S2 (2026-12-12): the transcript dialog offers the source transcript of a
+    translated episode, so detail hands out its path (``<stem>.<lang>.txt``), and only for an
+    episode served in English with a body in its own language too. The fixture's p10-p14 (15
+    episodes) are such; the path and the body it serves agree between files and rows."""
+    from fastapi.testclient import TestClient
+
+    from podcast_scraper.server.app import create_app
+    from tests._corpus_rows import corpus_rows_settled
+
+    p10_e01 = "feeds/p10/run_20260101-000000/metadata/p10_e01.metadata.json"
+    rows = list(catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN))
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    files_client = TestClient(create_app(APP_VALIDATION_CORPUS, static_dir=False))
+    files: dict[str, Any] = {}
+    for r in rows:
+        relpath = _detail(files_client, r, APP_VALIDATION_CORPUS).json()[
+            "transcript_original_relative_path"
+        ]
+        if relpath is None:
+            files[r.metadata_relative_path] = None
+            continue
+        body = files_client.get(
+            "/api/corpus/text-file", params={"path": str(APP_VALIDATION_CORPUS), "relpath": relpath}
+        )
+        assert body.status_code == 200, (relpath, body.text[:200])
+        files[r.metadata_relative_path] = (relpath, body.text)
+    translated = {k: v for k, v in files.items() if v is not None}
+    assert len(translated) == 15
+    relpath, body = translated[p10_e01]
+    assert relpath == "feeds/p10/run_20260101-000000/transcripts/p10_e01.es.txt"
+    assert "Bienvenidos" in body
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        client = TestClient(create_app(missing, static_dir=False))
+        served: dict[str, Any] = {}
+        for r in catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN):
+            if r.metadata_relative_path not in files:
+                continue
+            relpath = _detail(client, r, missing).json()["transcript_original_relative_path"]
+            if relpath is None:
+                served[r.metadata_relative_path] = None
+                continue
+            res = client.get(
+                "/api/corpus/text-file", params={"path": str(missing), "relpath": relpath}
+            )
+            served[r.metadata_relative_path] = (relpath, res.text)
+    assert served == files
+    assert not missing.exists()
+
+
 def test_served_from_rows_a_caption_or_note_by_path_is_not_found(
     missing: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

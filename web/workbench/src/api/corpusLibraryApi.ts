@@ -156,6 +156,9 @@ export type CorpusEpisodeDetailResponse = {
    *  ingests. Client uses this to build a "View transcript" launcher on
    *  ``EpisodeDetailPanel`` (opens via ``GET /api/corpus/text-file``). */
   transcript_relative_path?: string | null
+  /** A translated episode's transcript in its own language (``<stem>.<lang>.txt``), opened the
+   *  same way; ``null`` for an episode served in one language (Studio walk S2). */
+  transcript_original_relative_path?: string | null
   /** The episode's enclosure, as the feed gives it (``content.media_url`` / rows ``type_attrs``). */
   audio_url?: string | null
   /** The run's persisted audio, corpus-relative, only while the file is on disk. */

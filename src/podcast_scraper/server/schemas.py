@@ -4890,6 +4890,14 @@ class CorpusEpisodeDetailResponse(BaseModel):
             "via ``GET /api/corpus/text-file?path=<root>&relpath=<transcript>``."
         ),
     )
+    transcript_original_relative_path: str | None = Field(
+        default=None,
+        description=(
+            "A translated episode's transcript in its own language (``<stem>.<lang>.txt`` beside "
+            "``transcript_relative_path``, which is the English), opened the same way. ``None`` "
+            "for an episode served in one language (Studio walk S2)."
+        ),
+    )
     audio_url: str | None = Field(
         default=None,
         description=(
