@@ -54,6 +54,12 @@ ALLOWED: dict[tuple[str, str], str] = {
     "podcast insights whose flags it restamps",
     ("upgrade/migrations/m0077_summaries_from_unparsed_replies.py", "make_reply_snapshot"): "a "
     "migration's snapshot: it keeps only replies of served items",
+    ("upgrade/migrations/m0078_news_items_source_title.py", "_selected"): "a migration: it "
+    "rewrites served and unserved items alike and counts the served",
+    ("upgrade/migrations/m0078_news_items_source_title.py", "apply_rows"): "a migration: the "
+    "count of served items it wrote",
+    ("upgrade/migrations/m0078_news_items_source_title.py", "verify_rows"): "a migration: the "
+    "served items merge_source reads, newest first",
 }
 
 

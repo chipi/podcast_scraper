@@ -1,0 +1,226 @@
+---
+id: 0078_news_items_source_title
+class: full
+status: open
+issue: none (the operator opens issues; batch 3 item 25, milestone 1, 2026-12-12)
+touches:
+  - src/podcast_scraper/upgrade/migrations/m0078_news_items_source_title.py
+  - src/podcast_scraper/upgrade/lists/0078_news_items_source_title.json
+  - tests/integration/upgrade/test_m0078_news_items_source_title.py
+  - tests/unit/podcast_scraper/db/test_no_read_bypasses_served.py
+---
+
+# 0078: each news item states its source's stored title
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Registered at the lock,
+after 0077 (`to_version` 2.8.28); `upgrade/registry.py` is not edited here. The run is
+`upgrade run --database`, on the operator's go. Prod fixes come from stored evidence (rung 2): the
+right value is the source row's own title, already stored.
+
+## 1. Intake
+
+- **The finding.** The Workbench walk's pass 3, finding 8 (`docs/wip/WORKBENCH-WALK-BATCH3.md`,
+  9dfb930a1): source 98 (Hacker News, `source:a8c3140f4b866cb9bc76`, feed `hn.algolia.com`,
+  transport hn) titled `attentionshoppers.net`, the host of one of its links. Proposed fix: a row
+  fix from stored evidence. "Prod not checked."
+- **Prod checked (ingestion, 2026-12-12), read-only on `c_mv_b`** (`m0068_measure`, prod's state
+  after the 2026-12-11 nightly, with 0068-0077 and both builds applied):
+  - `sources.title` is right on prod. Source 98 is `Hacker News` (`updated_at` 2026-12-11
+    03:45Z), and all 20 news sources hold their publisher's name. The walk's title came from its
+    own database, imported by older code.
+  - Item rows are wrong. Of source 98's 352 items, 331 (created 2026-12-08 14:34Z to 2026-12-10
+    09:14Z) store an article host as `source_attrs.title`: `github.com` 44, `openai.com` 4,
+    `arxiv.org` 4, and 263 more hosts. The 21 created 2026-12-11 03:45-03:50Z store
+    `Hacker News`.
+- **Cause.** Before 2026-12-11 the writer titled a news item's source from the item's own link host.
+  Today `corpus_rows._source_title` (`db/corpus_rows.py:155-167`) gives the registry's publisher
+  name, or `None`, and never the item's publisher or URL host. A source the registry does not name
+  gets its own feed host once, at row creation (`unregistered_source_title`, `:170-177`). Items
+  written since 2026-12-11 are right, so the set is closed.
+- **Database's ruling, 2026-12-12.** The target is the items' `source_attrs.title`, as 0078 after
+  0077, in batch 3. Rung 1 was considered and refused: `catalog_rows.py` could read a news item's
+  feed title from its source row, but that changes what `feed_title` means for every source
+  (an item keeps its show's attributes as at ingest), and it leaves the latent `merge_source`
+  flip. The rule is general; the prediction is the measured id list, and a different set at the
+  lock stops the run.
+
+## 2. Outcome and baseline
+
+- **Not visible (corrected 2026-12-12, section 7).** A first draft said the catalog shows these
+  items' show as `github.com` and so on. That was wrong. The catalog takes an item's `feed_title`
+  from its own `source_attrs.title` (`server/catalog_rows.py:89`), and the episode APIs
+  (`server/content_source.py:208`, `server/routes/corpus_library.py:442`), OG kickers
+  (`server/og/build.py:544`, `:598`) and Studio's timeline (`NodeTimelineTab.vue:149`, `:155`)
+  read the catalog. But `catalog_row` returns `None` for an item with no
+  `metadata_relative_path`, and on `c_mv_b` it renders 0 of the 2,769 served news items (3,842 of
+  3,842 podcast items; `rehearsal/i25_cat.py`). No other reader of an item's `source_attrs` was
+  found in Public (`db/intents.py:690` feeds the catalog only), Studio (none), or Common, whose
+  identity ledger reads `source_attrs.type_attrs.feed_description` and takes the feed title from
+  `sources.title` (`identity/db/ledger_inputs.py:96-106`).
+- **Latent, the one effect.** `corpus_writer.merge_source` (`db/corpus_writer.py:338-372`) sets a source's columns
+  from its served items' `source_attrs`, newest first. Source 98's newest 12 served items say
+  `Hacker News`, so its title holds. If the newer items stopped being served, it would flip to an
+  article host.
+- **Baseline** (`rehearsal/i25_measure.py c_mv_b`, ingestion's scratchpad): 3,032 news items; 331
+  whose `source_attrs->>'title'` is distinct from their source's `sources.title`; all on source 98;
+  306 served, 25 not; 266 distinct item titles; none NULL; no news source with a NULL title. The
+  same 331 ids on `c_mv_base` (no chain): the chain does not touch them.
+
+## 3. Diagnosis by loss
+
+One cause, one source: the pre-2026-12-11 writer (section 1). No other news source has an item
+whose title differs from its source's (baseline). Podcast items are outside the rule: a podcast
+item states its show's title as its feed gave it at ingest, which is what the catalog means by
+`feed_title` (database's ruling).
+
+## 4. Prediction
+
+Dated: 2026-12-12
+
+On `c_mv_b`, which 0078 runs after (0068-0077 applied):
+
+| Number | Predicted |
+| --- | ---: |
+| items the rule selects | 331 |
+| of them served / not served | 306 / 25 |
+| items listed in `upgrade/lists/0078_news_items_source_title.json` | 331, the same ids |
+| `content_items` rows written, receipts | 331, 331 |
+| rows written in any other table | 0 |
+| after: news items distinct from their source's title | 0 |
+| after: source 98's served items, `merge_source_attrs` title newest first | `Hacker News` |
+| after: `sources` rows changed | 0 |
+| corpus revision | +1 |
+| undo: receipts restored, rows back to the before state | 331, all |
+| after: distinct `source_attrs.title` across the 331 | 1 (`Hacker News`; before 266) |
+| source 98's items the catalog renders, before and after | 0, 0 (row corrected: it said 306 to 0) |
+| `content_items.updated_at` set on the 331 | 0 (as 0063; the catalog token moves by the revision) |
+| source 98's 21 items created 2026-12-11: written, receipts | 0, 0 |
+| other 19 news sources' 2,680 items: written | 0 |
+| podcast items (3,844): written | 0 |
+| `sources`: rows written, `updated_at` changed (20 news sources) | 0, 0 |
+| index fingerprints changed by 0078; index rows written by it | 0; 0 |
+| a run whose selection differs from the list: rows written, receipts, revision | 0, 0, +0 |
+| re-apply after a full apply: refused ("applied already"); after undo and apply again, rows | refused; 331 |
+
+- **The rule.** A `news_article` item whose `source_attrs->>'title'` is distinct from its source's
+  `sources.title` (NULL counts as distinct) gets that title, and no other key of `source_attrs`
+  changes. (`sources.title` is NOT NULL in the schema, so no news source lacks one.)
+- **The list stops the run.** The selected set must equal the list's ids, each with the listed
+  source and title. Any id missing or extra, or a different title, is refused with the ids
+  (`RowsRefused`, nothing written).
+- **Reached:** the 331. **Not reached:** podcast items; news items whose title already equals their
+  source's (2,701).
+- **Must not move:** every other key of the 331 items' `source_attrs` and every other column;
+  `sources`; the search index. Index rows take `feed_title` from `sources.title`
+  (`search/rows_source.py:279`, `:363-364`), and the index fingerprint hashes the rows' text, so 0
+  items' fingerprints change.
+- **Derived surfaces: none render the change** (section 2). The catalog cache's token holds the
+  corpus revision (`server/catalog_cache.py:9-11`, `:77-82`), which the run bumps
+  (`upgrade/rows.py:1070`), so it rebuilds; its news rows stay 0 either way. No refresh step is
+  needed. Common's identity ledger does not read the key (`identity/db/ledger_inputs.py:96-106`).
+
+## 5. Acceptance
+
+A fresh reader (sonnet, `Review budget: minutes 5`, `minutes 5`), 2026-12-12, before any code:
+"RESULT: additions above"; citations wrong: none (it opened every cited file:line but
+`corpus_writer.py` past `:338` and `NodeTimelineTab.vue`). Its rows are in section 4 (the last ten
+of the table; re-apply follows the framework: a second apply is refused, as 0071's test shows).
+Its step-8 spot checks:
+
+- The first and last of the 331 by `created_at`: `source_attrs` before and after differ in `title`
+  only.
+- 3 items each titled `github.com`, `openai.com`, `arxiv.org`, and 2 of the 25 unserved: `title`
+  `Hacker News`, other keys byte-equal.
+- 2 of the 21 items created 2026-12-11: no receipt.
+- Source 98's row: `title` `Hacker News`, `updated_at` unchanged.
+- The served `feed_title` of 3 episodes through the catalog, and one OG kicker (`og/build.py:544`).
+- One podcast item and one item of another news source: `source_attrs.title` unchanged.
+- The receipts of 2 ids against the undo.
+
+## 6. Build
+
+Tests first (`tests/integration/upgrade/test_m0078_news_items_source_title.py`; collection failed on
+the missing module before the code), then
+`src/podcast_scraper/upgrade/migrations/m0078_news_items_source_title.py` and the list
+`src/podcast_scraper/upgrade/lists/0078_news_items_source_title.json` (written by
+`rehearsal/i25_measure.py c_mv_b`; the `c_mv_base` list holds the same 331 entries). The tests:
+
+- listed items get their source's title, other keys, `sources` and every other item column
+  unchanged, 4 receipts, revision +1, verify ok (a NULL item title is selected);
+- a selection that is not the list (an id missing, an id extra, a different title) is refused and
+  writes nothing, revision +0;
+- the dry run writes nothing;
+- a second apply is refused; undo restores; apply again writes the same;
+- the shipped list holds 331 entries, all source 98 with `Hacker News`.
+
+`pytest` of the file: 7 passed. `black --check`, `isort --check-only`: unchanged; `flake8 --config
+.flake8`: exit 0; `mypy` of the module: "Success: no issues found in 1 source file".
+
+## 7. Measure
+
+On `c_mv_78`, a TEMPLATE copy of `c_mv_b` (`c_mv_b` itself never written), with
+`rehearsal/i25_run.py`, `i25_spot.py`, `i25_cat.py` and `fpext3.py`:
+
+| Number | Predicted (section 4) | Measured |
+| --- | ---: | ---: |
+| selected, written, served, sources | 331, 331, 306, 1 | 331, 331, 306, 1 |
+| receipts | 331 | 331 |
+| verify | ok | ok ("331 item(s) hold their source's title, other keys unchanged; 1 source(s) merge to their own title") |
+| dry run: state digest changed | no | no |
+| items whose `source_attrs` changed vs `c_mv_b`; equal to the list | 331; yes | 331; yes |
+| of them, a key other than `title` changed | 0 | 0 |
+| distinct titles across the 331 | 266 → 1 | 266 → 1 (`Hacker News` 331) |
+| `sources` digest (all columns, all rows) | unchanged | unchanged |
+| every item's columns and keys other than the title (incl. `updated_at`, podcasts, other sources) | unchanged | unchanged |
+| corpus revision | +1 | 710 → 711 |
+| index fingerprints changed vs before 0078; texts to embed | same 236; same 853 | same 236 items (identical list); 853 |
+| undo: receipts restored; state digest vs before | 331; equal | 331; equal but the revision (712: the undo bumps it, `rows.py:1361`) |
+
+Step-8 spot checks (`i25_spot.py c_mv_b c_mv_78`), each as predicted:
+
+- first and last by `created_at` (`01cd599a81e4663d9b2c` 2026-12-08 14:34, `arxiv.org`;
+  `49dac87288ed5897cd4b` 2026-12-10 09:14, `github.com`): `Hacker News`, other keys equal;
+- 3 each of `github.com`, `openai.com`, `arxiv.org`, and 2 unserved (`0386d86e596acc2db46f`
+  `github.com`, `0af7d0b6836d58f19586` `blesswrong.com`): `Hacker News`, other keys equal;
+- 2 of the 21 created 2026-12-11 (`5085980f99ddc5d7ba29`, `9652407e7e0c585e4064`): unchanged;
+- source 98: `title` `Hacker News`, `updated_at` 2026-12-11 03:45:18.271032Z, `publisher_id`
+  10276, before and after;
+- a podcast item (`urn:bbc:podcast:m002lzkc`, `Curious Cases`) and another news source's item
+  (`3d6b9400b6a6e8988e1b`, `Al Jazeera`): unchanged;
+- the catalog check found the error in section 2: the catalog renders 0 news items, before and
+  after (`i25_cat.py`), so there is no `feed_title` or OG kicker to read for them.
+
+Not measured: the receipts of 2 ids read directly (the spot script stopped at the catalog check
+before it; the undo restoring all 331 to the before digest covers them); the gate report
+(`scripts/measure/corpus_change_gate.py`), which runs at the lock; the outcome hook's plan
+comparison. Builder's call: the change does what section 4 predicts and nothing else, but its only
+effect is the latent one (section 2); whether that is worth a migration in batch 3 is database's
+call, asked 2026-12-12.
+
+## 8. Verdict
+
+_TODO_
+
+## 9. Operator review
+
+_TODO_
+
+## 10. Before apply / deploy
+
+_TODO_
+
+## 11. After apply / deploy
+
+_TODO_
+
+## 12. Retrospective
+
+_TODO_
+
+## Not covered
+
+- Prod's own state at the lock: measured on the 2026-12-11 copy only. The list check stops the run
+  if the lock's set differs.
+- Whether prod's publisher registry names source 98: the 2026-12-11 items' `Hacker News` says it
+  does, but the registry file was not read.
+- The walk's own database (`attentionshoppers.net`) is not prod and is not fixed by this record.

@@ -211,8 +211,9 @@ on port 32769, 5,592,561,343 bytes.
 ## 2. Order, registration and outcomes
 
 1. **Registry order** (DB-plan 9a, 9c; RFC-139 line 440): 0068, 0070, 0071, 0072, 0073, 0074,
-   0075, 0076, 0077. `to_version` runs 2.8.18, 2.8.20-2.8.27; 2.8.19 is unused.
-2. **One release, one PR at the lock** (ruling 1). All nine ship in the batch 3 release and
+   0075, 0076, 0077, 0078. `to_version` runs 2.8.18, 2.8.20-2.8.28; 2.8.19 is unused. 0078 joined
+   on 2026-12-12 (batch 3 item 25, database's ruling).
+2. **One release, one PR at the lock** (ruling 1). All ten ship in the batch 3 release and
    register in one PR at the lock, in this order, so nothing crosses releases.
    - A Public migration registers in `upgrade/registry.py`, a Common one in
      `stages/extension.py`; both join one sorted list (`registry.get_migrations`).
@@ -231,12 +232,15 @@ on port 32769, 5,592,561,343 bytes.
    - 0068's shipped outcome is stale: `code_digest` 50e5f019. The tree's digest was
      ef5d7ecc5b40 per 0077 record §7. At batch-3/public fc671b67a it is d7f2fff06baa:
      `test_every_registered_migration_under_the_regime_is_allowed_to_land`, the one failure of
-     `test_change_gate.py` (62 passed), run 2026-12-12. This sheet's commit leaves it at the
-     same value. Which commit moved it from ef5d7ecc5b40 was not determined. DB-plan A.1
-     covers the rebuild.
+     `test_change_gate.py` (62 passed), run 2026-12-12. At ca3972ef4 it is 630e2b5eb60b. A
+     walk of every commit from fc671b67a (`rehearsal/digest_walk.sh`, ingestion's scratchpad)
+     shows almost every code commit moves it, because its closure is wide: f00762903,
+     b15dc619c, ad075b6e6, a8d04af7c, cd94b38ea, 944c7ba06, 3cdf250fc, 33c520917 each changed
+     it. 0078 does not (630e2b5eb60b with and without it). The rebuild at the lock is the cure,
+     not a fixed digest. DB-plan A.1 covers the rebuild.
 4. **0075** waits on the operator's C1 and C2 (its record §5) before prod's apply, not before its
    measurement (ruling 2).
-5. **0069** is measured on the same chain with all nine applied, 0077 included (its record §4,
+5. **0069** is measured on the same chain with all ten applied, 0077 and 0078 included (its record §4,
    revised 2026-12-12).
 
 ## 3. The steps
@@ -451,7 +455,29 @@ on port 32769, 5,592,561,343 bytes.
 - **Derived:** the index, immediately after (§4): item 481's `embeddings` 29 → 38.
 - **Owner:** ingestion (DB-plan 9c; the snapshot step, ruling 6).
 
-### 3.10 0069 through the first nightly (not a migration)
+### 3.10 `0078_news_items_source_title` (Public, 2.8.28)
+
+- **Record:** `docs/wip/changes/0078_news_items_source_title.md`, §1-§7.
+- **What it does:** each news item whose `source_attrs` title differs from its source's stored
+  `sources.title` gets that title, nothing else. On prod's 2026-12-11 state that is 331 items of
+  source 98 (Hacker News), written by pre-2026-12-11 code that titled from the link host. No
+  surface shows the value (the catalog renders no news item); it removes the latent rename of the
+  source by `merge_source` (record §2).
+- **First:** nothing. The list `upgrade/lists/0078_news_items_source_title.json` ships in the code;
+  the run is refused, writing nothing, if the rule's selection is not exactly the list.
+- **Commands:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database --dry-run`, then
+  the same with `--yes` and without `--dry-run`.
+- **Verify:** "331 item(s) hold their source's title, other keys unchanged; 1 source(s) merge to
+  their own title".
+- **Undo:** `upgrade undo --migration 0078_news_items_source_title`.
+- **Expected, on c_mv_b (0068-0077 applied) and its copy c_mv_78:** selected 331, written 331,
+  served 306, sources 1; receipts 331; revision +1. A refusal naming ids "listed, not selected"
+  or "selected, not listed" means prod's set moved: stop and report.
+- **Derived:** none. The catalog cache rebuilds on the revision; the index is unchanged (0
+  fingerprints, record §7).
+- **Owner:** ingestion.
+
+### 3.11 0069 through the first nightly (not a migration)
 
 - **Record:** Public `0069_identity_every_type.md`, §1-§4 and "Not covered".
 - **What applies it:** the first identity build on the batch 3 code, followed by a projections
@@ -494,7 +520,7 @@ Approved by database, 2026-12-12. In this order, after 0077:
    - **It also runs an identity build and then a projections build** (the rehearsal, §6). The
      projections build records the final corpus revision; until it runs, the published build is
      behind the corpus from 0072 on.
-   - **The identity build makes 0069's 58 moves** (§3.10; record table "The 58 moves the build
+   - **The identity build makes 0069's 58 moves** (§3.11; record table "The 58 moves the build
      makes with them") at the lock instead of at the first nightly. The chain adds none (§6.1).
      0069's record step 4, the re-measure on the fresh dump at the lock, checks them.
    - Not run on prod data beyond the rehearsal, so the count of items it enriches on prod is not
