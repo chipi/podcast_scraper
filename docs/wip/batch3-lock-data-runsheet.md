@@ -62,8 +62,42 @@ Every command below is `"${CUT[@]}" …` unless it says otherwise.
   `docker-compose.player-db.yml:26-28`, `db upgrade --plane player`, which also migrates
   corpus; `docker-compose.operator-db.yml:20-22`). The control plane never migrates
   (database, from infra `prod.yml:315-326`). I did not read those three files myself.
-- **Images.** Player's `db-migrate` runs `CL_IMAGE_PLAYER_API`, so Player's pinned Public must
-  contain corpus_0035. That pin is database's at the lock (ruling).
+- **From 0033.** Prod's corpus is at `corpus_0033_reimport_storage` (infra read the box
+  read-only, on the operator's go, relayed by database 2026-12-12). The lock moves it through
+  `corpus_0034_audience` and `corpus_0035_entity_type_counts`, so step 0's expected head is
+  corpus_0035.
+- **Images.** Either Player's or operator's `db-migrate` may run first:
+  - Player's runs `CL_IMAGE_PLAYER_API`;
+  - operator's runs the Common API image.
+
+  So both Player's Public pin and Common's `PUBLIC_REF` must carry corpus_0034 and corpus_0035.
+  Both pins are database's at the lock (ruling).
+- **How long, and what it locks** (measured 2026-12-12, `dumpcmp/time_upgrade.py` in
+  ingestion's scratchpad):
+  - The copy: a TEMPLATE copy of c0069_base (prod's 12-11 state, §0.3), taken down to corpus_0033
+    with alembic's downgrade, then `migrate.upgrade_corpus` (the corpus half of `db upgrade`),
+    then dropped.
+  - Wall time 0.037 s. `schema_history`: corpus_0034 20 ms, corpus_0035 6 ms.
+  - The two clones' own 0034 rows, from 2026-12-11, read 9 ms (m0068_measure) and 12 ms
+    (c0069_base).
+  - **No table rewrite:** the relfilenodes of `content_items`, `sources`, `entities` and
+    `projection_builds` are equal before and after. 0034 adds a column with a constant default
+    (catalog-only since PostgreSQL 11), sets a new default, and adds a CHECK constraint whose
+    validation scans the 6,876 items and 100 sources. Afterwards all 6,876 items read `public`.
+  - **Locks** (from PostgreSQL's rules, not observed on a busy database):
+    - `ADD COLUMN` and `ADD CONSTRAINT` take ACCESS EXCLUSIVE on `content_items` and `sources`;
+    - 0035's foreign keys take SHARE ROW EXCLUSIVE on `entities` and `projection_builds`;
+    - all are held until the corpus transaction commits, because `_upgrade_schema` runs a
+      schema's revisions in one transaction (`migrate.py:253-275`), under the schema's
+      advisory lock.
+  - **No lock timeout.** `db upgrade` connects with `statement_timeout=0` and sets no
+    `lock_timeout` (`engines.py:105-112`; nothing in `migrate.py`). On prod the `ALTER TABLE`
+    waits behind any open transaction that has read `content_items` or `sources`, such as an
+    old API's long read, and every newer reader of those tables queues behind it until the
+    commit. On the idle copy there was nothing to wait for.
+  - **Not measured:** the wait on prod's live tables, the `shared` and plane schemas' own
+    upgrades, and the control plane's 600 s start budget against the two planes' migrate
+    order.
 - **The check, read-only as corpus_ro:** `"${CUT[@]}" python -m podcast_scraper.cli db check`.
   It exits 0 at head or ahead, and 2 when behind or at an unknown revision
   (`db/cli_handlers.py:10-12`). Or, as monitor: `select version_num from
@@ -107,6 +141,21 @@ on port 32769, 5,592,561,343 bytes.
 - **Not shown:** the source dump file of c0069_base. I did not find its creation command.
   0068's record gives m0068_measure's dump as sha256 `603528847e…` (prod, 2026-12-11
   07:12-07:20Z). Equality is shown by content, not by the dump's sha.
+- **How both reached corpus_0034** (prod is at 0033). Each clone's `corpus.schema_history`
+  holds prod's own rows through corpus_0033: release 706b770, 2026-12-08 11:21:47Z. After that,
+  one local row each (release none):
+  - m0068_measure: 0034 at 2026-12-11 08:54:51Z, 9 ms. Its record §7 says it was brought to head
+    with `db upgrade --plane player` because the CLI refused 0033. It also holds empty `shared`
+    and `player` schemas.
+  - c0069_base: 0034 at 2026-12-11 10:50:09Z, 12 ms. It has no `shared` or `player` schema, so it
+    was a corpus-only upgrade. Which session ran it is not recorded in the table.
+- **Does 0034 change a row the records measured? No.** It adds `audience` to `sources` and
+  `content_items`, `'public'` on every existing row (6,876 of 6,876 on both clones), and touches
+  no other column.
+  - No batch 3 migration reads `audience`, nor does the projection build: `git grep audience`
+    over m0068-m0077 in both repos and `db/projections.py` finds nothing.
+  - Prod takes the same step at the deploy, before any data step. So the clones ran the data
+    changes at prod's schema order, and the records' integers need no note.
 - The chain clones (c0073_dry and its copies) are at corpus_0034, not at head. The lock's clone
   is brought to head before the chain (§2).
 
