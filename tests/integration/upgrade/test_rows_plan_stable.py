@@ -415,6 +415,11 @@ HELD = {
     ("jobs", "finished_at"),
     ("migration_runs", "finished_at"),
     ("parked_items", "released_at"),
+    # Operations state its writer stamps from the item's own clock (corpus_0036, item 46): when an
+    # item was parked (NULL while counting), and the manifest's own times, as its file holds them.
+    ("parked_items", "parked_at"),
+    ("processing_manifests", "generated_at"),
+    ("processing_manifests", "updated_at"),
 }
 
 
@@ -436,6 +441,8 @@ def test_every_time_and_uuid_column_is_stamped_or_held() -> None:
 #: Integer columns that hold a value, not a row's surrogate id.
 VALUES = {
     ("canonical_insights", "item_count"),
+    # The episode's index in its feed, as the incident line states it (corpus_0036).
+    ("corpus_incidents", "episode_idx"),
     ("canonical_insights", "member_count"),
     ("canonical_insights", "publisher_count"),
     ("canonical_insights", "speaker_count"),
@@ -479,6 +486,7 @@ VALUES = {
     ("person_rankings", "insights"),
     ("person_rankings", "items"),
     ("person_rankings", "rank"),
+    ("processing_manifests", "schema_version"),
     ("search_chunks", "end_offset"),
     ("search_chunks", "end_seq"),
     ("search_chunks", "start_offset"),

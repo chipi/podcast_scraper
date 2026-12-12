@@ -4856,6 +4856,9 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                 _inc_start = (
                     Path(_inc_default).stat().st_size if Path(_inc_default).is_file() else 0
                 )
+                from .db.operations_rows import incident_high_water
+
+                _inc_high_water = incident_high_water()
                 # Work-list honesty (2026-08-28): declare the planned feed count so a
                 # cap-halted batch reports "not found in the N of M feeds searched"
                 # instead of claiming corpus-wide absence for feeds it never reached.
@@ -4881,6 +4884,7 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                             exception_type=type(exc).__name__,
                             stage="pipeline",
                             feed_url=url,
+                            row_may_raise=False,
                         )
                         batch_results.append(
                             MultiFeedFeedResult(
@@ -4917,6 +4921,7 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                             exception_type=type(exc).__name__,
                             stage="config",
                             feed_url=url,
+                            row_may_raise=False,
                         )
                         batch_results.append(
                             MultiFeedFeedResult(
@@ -4966,6 +4971,7 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                             exception_type=type(exc).__name__,
                             stage="pipeline",
                             feed_url=url,
+                            row_may_raise=False,
                         )
                         batch_results.append(
                             MultiFeedFeedResult(
@@ -5026,6 +5032,7 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                     batch_results,
                     incident_log_path=_inc_default,
                     incident_log_start_offset=_inc_start,
+                    incident_high_water=_inc_high_water,
                 )
                 hooks_ok = True
                 if batch_results:

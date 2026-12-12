@@ -46,7 +46,7 @@ Rolling **per-feed operational** snapshot (updated each multi-feed finalize).
 | `finished_at` | string | yes | UTC ISO 8601 with `Z` when the summary document was written (batch finalize). |
 | `overall_ok` | boolean | yes | True only if every feed row has `ok: true`. |
 | `feeds` | array | yes | Per-feed outcomes (see below). |
-| `batch_incidents` | object | yes | Rollup of `corpus_incidents.jsonl` lines appended during this multi-feed batch only (byte window). |
+| `batch_incidents` | object | yes | Rollup of the incidents recorded during this multi-feed batch only: the `corpus_incidents` rows after the batch's start mark with a pipeline database, else the file's byte window. |
 
 **`feeds[]` object:**
 
@@ -65,9 +65,11 @@ Rolling **per-feed operational** snapshot (updated each multi-feed finalize).
 | Field | Type | Required | Description |
 | ----- | ---- | -------- | ----------- |
 | `log_path` | string | yes | Path to `corpus_incidents.jsonl` used for the rollup. |
-| `window_start_offset_bytes` | integer | yes | File size at batch start; lines appended after this offset belong to this batch. |
-| `window_end_offset_bytes` | integer | yes | File size when finalize ran. |
-| `lines_in_window` | integer | yes | Number of JSON lines parsed in the window. |
+| `window_after_incident_id` | integer | with a database | The newest `corpus_incidents` row id at batch start; the rows after it belong to this batch (batch 3 item 46). |
+| `window_source` | string | with a database | `corpus_incidents`. |
+| `window_start_offset_bytes` | integer | without a database | File size at batch start; lines appended after this offset belong to this batch. |
+| `window_end_offset_bytes` | integer | without a database | File size when finalize ran. |
+| `lines_in_window` | integer | yes | Number of incidents in the window. |
 | `episode_incidents_unique` | object | yes | Distinct episode keys per category: `policy`, `soft`, `hard`. |
 | `feed_incidents_unique` | object | yes | Distinct feed URLs with feed-scoped rows per category: `policy`, `soft`, `hard`. |
 | `episodes_documented_skips_unique` | integer | yes | Operator shortcut: same value as `episode_incidents_unique.policy`. |

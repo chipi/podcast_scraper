@@ -6,6 +6,8 @@ import json
 import logging
 from typing import Any, Literal, Optional
 
+from podcast_scraper.workflow.run_key import run_key_of
+
 logger = logging.getLogger(__name__)
 
 CostSoftCapAction = Literal["abort", "warn", "observe"]
@@ -287,7 +289,7 @@ def check_cost_soft_cap_at_stage(
                 exception_type="CostCapExceeded",
                 stage=stage,
                 feed_url=feed_url,
-                run_key=getattr(cfg, "run_id", None),
+                run_key=run_key_of(cfg),
             )
         raise
 

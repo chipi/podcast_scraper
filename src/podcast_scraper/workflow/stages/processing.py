@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 else:
     Episode = models.Episode  # type: ignore[assignment]
     RssFeed = models.RssFeed  # type: ignore[assignment]
+from podcast_scraper.workflow.run_key import run_key_of
+
 from ...rss import BYTES_PER_MB, http_head, OPENAI_MAX_FILE_SIZE_BYTES
 from ...utils.log_redaction import format_exception_for_log, redact_for_log
 from .. import metrics
@@ -874,8 +876,7 @@ def _record_processing_incident(
             feed_url=getattr(cfg, "rss_url", None),
             episode_id=episode_id,
             episode_idx=int(getattr(episode, "idx", 0) or 0),
-            run_key=getattr(cfg, "run_id", None)
-            or os.path.basename(os.path.normpath(effective_output_dir)),
+            run_key=run_key_of(cfg) or os.path.basename(os.path.normpath(effective_output_dir)),
         )
     except Exception:  # pragma: no cover - observability must never fail the episode
         logger.debug("could not record processing incident", exc_info=True)

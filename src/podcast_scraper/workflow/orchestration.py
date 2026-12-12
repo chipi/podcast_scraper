@@ -3143,6 +3143,10 @@ def _begin_run(
         rss_url=cfg.rss_url,
         run_key=_run_key(cfg, effective_output_dir),
     )
+    # The same key for every row writer of the run (``workflow.run_key``, item 46).
+    from .run_key import bind_run
+
+    bind_run(_run_key(cfg, effective_output_dir))
 
     # GitHub #557: structured incident log (episode/feed scope); default beside run artifacts.
     if not (cfg.incident_log_path or "").strip():
@@ -3152,6 +3156,15 @@ def _begin_run(
             }
         )
     return cfg, effective_output_dir, run_suffix, full_config_string, pipeline_metrics
+
+
+def _end_run_bindings() -> None:
+    """What :func:`_begin_run` bound for the run: the show sidecar and the run key."""
+    from .run_key import bind_run
+    from .show_events import unbind_show
+
+    unbind_show()
+    bind_run(None)
 
 
 def _corpus_deferred(step: str, directory: Optional[str], **kwargs: Any) -> None:
@@ -3512,9 +3525,7 @@ def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
         maybe_update_pipeline_status(cfg, effective_output_dir, stage="done")
         return result
     finally:
-        from .show_events import unbind_show
-
-        unbind_show()
+        _end_run_bindings()
         # GitHub #562: allow coercion INFO + screenplay warnings on the next Config / run.
         try:
             config.reset_screenplay_issue_562_gates()

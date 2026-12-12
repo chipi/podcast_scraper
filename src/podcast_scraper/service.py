@@ -103,6 +103,9 @@ def _run_multi_feed(cfg: config.Config, entries: List[config.RssFeedEntry]) -> S
     incident_log_start = (
         Path(incident_log_default).stat().st_size if Path(incident_log_default).is_file() else 0
     )
+    from .db.operations_rows import incident_high_water
+
+    incident_start_high_water = incident_high_water()
 
     summary_doc: Optional[Dict[str, Any]] = None
     hooks_ok = True
@@ -193,6 +196,7 @@ def _run_multi_feed(cfg: config.Config, entries: List[config.RssFeedEntry]) -> S
                             exception_type=type(exc).__name__,
                             stage="pipeline",
                             feed_url=url,
+                            row_may_raise=False,
                         )
                         err_parts.append(f"{url}: {msg}")
                         batch.append(
@@ -230,6 +234,7 @@ def _run_multi_feed(cfg: config.Config, entries: List[config.RssFeedEntry]) -> S
                     batch,
                     incident_log_path=incident_log_default,
                     incident_log_start_offset=incident_log_start,
+                    incident_high_water=incident_start_high_water,
                 )
                 if batch:
                     from . import cli_hooks

@@ -442,7 +442,16 @@ def log_multi_feed_summary_structured(
 
 
 def collect_corpus_status(corpus_parent: str) -> Dict[str, Any]:
-    """Inspect a corpus tree without network (GitHub #506)."""
+    """Inspect a corpus tree without network (GitHub #506).
+
+    With a pipeline database, ``sources`` lists each source's newest run and its failed episodes
+    from the rows (batch 3 item 46), and ``feeds_subdirs`` is left out: its ``index.json`` and
+    ``metadata/`` are read at ``feeds/<feed>/``, where today's runs write neither (they write
+    inside each run's directory), so it counted nothing. Without one, ``feeds_subdirs`` as before.
+    """
+    from podcast_scraper.db.settings import pipeline_is_configured
+
+    on_rows = pipeline_is_configured()
     parent = Path(filesystem.validate_and_normalize_output_dir(corpus_parent))
     manifest_path = parent / CORPUS_MANIFEST_FILE
     manifest: Optional[Dict[str, Any]] = None
@@ -455,7 +464,7 @@ def collect_corpus_status(corpus_parent: str) -> Dict[str, Any]:
 
     feeds_dir = parent / "feeds"
     per_feed: List[Dict[str, Any]] = []
-    if feeds_dir.is_dir():
+    if not on_rows and feeds_dir.is_dir():
         for child in sorted(feeds_dir.iterdir()):
             if not child.is_dir():
                 continue
@@ -511,15 +520,26 @@ def collect_corpus_status(corpus_parent: str) -> Dict[str, Any]:
         except json.JSONDecodeError:
             index_meta = None
 
+    by_feed: Dict[str, Any] = {"feeds_subdirs": per_feed}
+    if on_rows:
+        from podcast_scraper.db.operations_rows import source_run_status
+
+        by_feed = {"sources": [_with_feed_dir(src) for src in source_run_status()]}
     return {
         "corpus_parent": str(parent),
         "manifest_present": manifest is not None,
         "manifest_schema": (manifest or {}).get("schema_version"),
-        "feeds_subdirs": per_feed,
+        **by_feed,
         "search_index_present": lance_index.is_dir(),
         "search_embedding_model": (index_meta or {}).get("embedding_model"),
         "search_index_kind": (index_meta or {}).get("index_kind"),
     }
+
+
+def _with_feed_dir(src: Dict[str, Any]) -> Dict[str, Any]:
+    """A source's row with its workspace directory's name (``feeds/<dir>``), from its feed URL."""
+    url = src.get("rss_url")
+    return {**src, "dir": filesystem.feed_workspace_dirname(url) if url else None}
 
 
 def format_corpus_status_text(status: Dict[str, Any]) -> str:
@@ -535,6 +555,18 @@ def format_corpus_status_text(status: Dict[str, Any]) -> str:
         lines.append(f"Search embedding model: {status['search_embedding_model']}")
     if status.get("search_index_kind"):
         lines.append(f"Search index kind: {status['search_index_kind']}")
+    if "sources" in status:
+        lines.append("Sources (newest run):")
+        for src in status["sources"]:
+            lines.append(
+                f"  - {src['title']} ({src['natural_id']}): run={src['run'] or '-'} "
+                f"status={src['run_status'] or '-'} failed_episodes={src['failed_episodes']}"
+            )
+            if src.get("rss_url"):
+                lines.append(f"      feed: {src['rss_url']} (feeds/{src['dir']})")
+            if src.get("sample_error"):
+                lines.append(f"      sample_error: {src['sample_error']}")
+        return "\n".join(lines) + "\n"
     lines.append("Per-feed directories:")
     for row in status.get("feeds_subdirs") or []:
         lines.append(
@@ -554,6 +586,7 @@ def finalize_multi_feed_batch(
     *,
     incident_log_path: Optional[str] = None,
     incident_log_start_offset: int = 0,
+    incident_high_water: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Write manifest/summary logs and optionally build parent vector index (#505/#506).
 
@@ -565,7 +598,9 @@ def finalize_multi_feed_batch(
     **Incident rollup (GitHub #557 / opportunity #6):** When ``incident_log_path`` is set (default:
     ``<corpus_parent>/corpus_incidents.jsonl``), rows appended after ``incident_log_start_offset``
     are summarized into ``batch_incidents`` on ``corpus_run_summary.json`` so ``ok: true`` with
-    ``episodes_processed: 0`` is not mistaken for “no issues.”
+    ``episodes_processed: 0`` is not mistaken for “no issues.” With a pipeline database the
+    window is the ``corpus_incidents`` rows after ``incident_high_water``, the mark the batch took
+    at its start (``operations_rows.incident_high_water``; batch 3 item 46), not the file's bytes.
 
     Returns:
         The ``corpus_run_summary.json`` document (``feeds`` may be empty when no rows were
@@ -581,7 +616,23 @@ def finalize_multi_feed_batch(
         inc_path,
         int(getattr(template_cfg, "transcription_park_after_failures", 2)),
     )
-    records, end_off = parse_corpus_incident_jsonl_window(inc_path, int(incident_log_start_offset))
+    window: Dict[str, Any]
+    if incident_high_water is not None:
+        from podcast_scraper.db.operations_rows import incidents_after
+
+        records = incidents_after(incident_high_water)
+        window = {
+            "window_after_incident_id": int(incident_high_water),
+            "window_source": "corpus_incidents",
+        }
+    else:
+        records, end_off = parse_corpus_incident_jsonl_window(
+            inc_path, int(incident_log_start_offset)
+        )
+        window = {
+            "window_start_offset_bytes": int(incident_log_start_offset),
+            "window_end_offset_bytes": int(end_off),
+        }
     batch_counts, per_feed_inc = rollup_corpus_incidents_for_multi_feed_summary(records)
     ep_u = batch_counts["episode_incidents_unique"]
     pol = int(ep_u.get("policy", 0))
@@ -589,8 +640,7 @@ def finalize_multi_feed_batch(
     hrd = int(ep_u.get("hard", 0))
     batch_incidents: Dict[str, Any] = {
         "log_path": inc_path,
-        "window_start_offset_bytes": int(incident_log_start_offset),
-        "window_end_offset_bytes": int(end_off),
+        **window,
         "lines_in_window": len(records),
         "episode_incidents_unique": {
             "policy": pol,
@@ -608,8 +658,9 @@ def finalize_multi_feed_batch(
             "episodes_processed is per-feed success count from the pipeline (no feed-level "
             "exception). It can be 0 while ok is true when work finished without throw but no "
             "episode reached a full success path. episode_incidents_unique uses distinct "
-            "(feed_url, episode_id or episode_idx) from episode-scoped corpus_incidents.jsonl "
-            "rows in this byte window: policy=documented skips (e.g. API audio limits); soft/hard "
+            "(feed_url, episode_id or episode_idx) from episode-scoped corpus_incidents "
+            "rows in this batch's window: policy=documented skips (e.g. API audio limits); "
+            "soft/hard "
             "follow incident category. feed_incidents_unique counts distinct feed_url rows for "
             "feed-scoped incidents."
         ),

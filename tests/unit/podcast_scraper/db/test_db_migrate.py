@@ -598,7 +598,11 @@ def test_a_held_table_lock_times_the_upgrade_out_and_it_retries_until_released(
             thread.join(10)
         assert not thread.is_alive()
         assert "error" not in done, done
-        assert done["applied"] == ["corpus_0034_audience", "corpus_0035_entity_type_counts"]
+        assert done["applied"] == [
+            "corpus_0034_audience",
+            "corpus_0035_entity_type_counts",
+            "corpus_0036_operations_readers",
+        ]
         assert any("lock_timeout" in r.getMessage() for r in caplog.records), caplog.text
     finally:
         reader.release()

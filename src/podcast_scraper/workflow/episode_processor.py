@@ -37,6 +37,7 @@ else:
     Episode = models.Episode  # type: ignore[assignment]
     TranscriptionJob = models.TranscriptionJob  # type: ignore[assignment]
 from podcast_scraper.utils.corpus_walk import corpus_rglob
+from podcast_scraper.workflow.run_key import run_key_of
 
 from .. import stage_hooks
 from ..exceptions import ProviderError, ProviderRuntimeError
@@ -1218,7 +1219,7 @@ def _write_processing_manifest(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
-            run_key=getattr(cfg, "run_id", None),
+            run_key=run_key_of(cfg),
         )
 
     # --- Diarization: speaker count + speech seconds, from the diarizer's own result ---
@@ -1240,7 +1241,7 @@ def _write_processing_manifest(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
-            run_key=getattr(cfg, "run_id", None),
+            run_key=run_key_of(cfg),
         )
     elif num_spk is not None or speech_s is not None:
         diar = pm.stage_block(
@@ -1273,7 +1274,7 @@ def _write_processing_manifest(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
-            run_key=getattr(cfg, "run_id", None),
+            run_key=run_key_of(cfg),
         )
 
     # --- Naming: detected-vs-named + attribution health, from the roster's own diagnostics ---
@@ -1337,7 +1338,7 @@ def _write_processing_manifest(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
-            run_key=getattr(cfg, "run_id", None),
+            run_key=run_key_of(cfg),
         )
 
 
@@ -2557,7 +2558,7 @@ def _append_transcription_incident(
         feed_url=cfg.rss_url,
         episode_id=episode_id,
         episode_idx=episode_idx,
-        run_key=cfg.run_id,
+        run_key=run_key_of(cfg),
     )
     if category == "hard" and stage == "transcription":
         episode_park.note_failure(
@@ -2605,7 +2606,7 @@ def _skip_parked_episode(
         feed_url=cfg.rss_url,
         episode_id=episode_id,
         episode_idx=int(episode.idx),
-        run_key=cfg.run_id,
+        run_key=run_key_of(cfg),
     )
     _mark_episode_skipped_existing(episode, cfg, pipeline_metrics, reason)
     return True
@@ -2633,7 +2634,7 @@ def _append_preprocessing_incident(
         feed_url=cfg.rss_url,
         episode_id=episode_id,
         episode_idx=episode_idx,
-        run_key=cfg.run_id,
+        run_key=run_key_of(cfg),
     )
 
 
@@ -4186,7 +4187,8 @@ def _patch_manifest_asr_block(
 
     root = str(txt_path.parent.parent)
     rel = os.path.relpath(str(txt_path), root)
-    block = pm.read_stage(root, rel, "asr")
+    episode_id, _idx = _episode_id_and_idx_for_incident(job, cfg)
+    block = pm.read_stage(root, rel, "asr", episode_id=episode_id)
     if block is None:
         logger.info("repunctuate_only: no asr block in the manifest for %s; left alone", rel)
         return
@@ -4196,7 +4198,6 @@ def _patch_manifest_asr_block(
         metrics.get("punctuation_windows_repaired") or 0
     ) + int(repaired)
     block["metrics"] = metrics
-    episode_id, _idx = _episode_id_and_idx_for_incident(job, cfg)
     pm.update_stage(
         root,
         rel,
@@ -4205,7 +4206,7 @@ def _patch_manifest_asr_block(
         episode_id=episode_id,
         feed_id=getattr(cfg, "rss_url", None),
         run_id=run_id,
-        run_key=getattr(cfg, "run_id", None),
+        run_key=run_key_of(cfg),
         quality_flags=["asr_punctuation_repaired"] if repaired else (),
         drop_flags=() if remaining else ("asr_partly_unpunctuated",),
     )
@@ -5149,11 +5150,18 @@ def _record_language_refusal(
     from podcast_scraper.db.operations_rows import record_run_item_outcome
 
     record_run_item_outcome(
-        cfg.run_id,
+        run_key_of(cfg),
         cfg.rss_url,
         episode_id,
         "language_refused",
-        {"detail": detail, "detected": detected},
+        # What the record file holds: the skip gate compares ``requested`` with the language
+        # declared now (item 46).
+        {
+            "requested": primary_language(transcription_language(cfg) or ""),
+            "detail": detail,
+            "title": getattr(episode, "title", None),
+            "detected": detected,
+        },
     )
 
 
@@ -5202,11 +5210,34 @@ def _withdraw_served_runs(
 def _still_refused(
     episode: Episode, cfg: config.Config  # type: ignore[valid-type]
 ) -> Optional[str]:
-    """The refusal record's path when the episode was refused under the language declared NOW.
+    """Where the refusal is recorded, when the episode was refused under the language declared NOW.
 
     A changed declaration (an override, a corrected feed tag) is the operator's answer to the
     refusal, so the episode is tried again; an unreadable record is ignored rather than trusted.
+    With a pipeline database the record is the episode's newest ``language_refused`` outcome row
+    (batch 3 item 46), and the record file when it has none: a refusal written before item 46 that
+    migration 0079 could not tie to an episode id (the file is named by a hash of the id and does
+    not hold it) stays a refusal, so the DGX is not asked again (database, 2026-12-12).
     """
+    from podcast_scraper.db.settings import pipeline_is_configured
+
+    now = primary_language(transcription_language(cfg) or "")
+    if pipeline_is_configured():
+        from podcast_scraper.db.operations_rows import latest_refusal
+        from podcast_scraper.workflow.helpers import get_episode_id_from_episode
+
+        try:
+            episode_id, _ = get_episode_id_from_episode(episode, cfg.rss_url or "")
+            detail = latest_refusal(str(episode_id))
+        except Exception:  # noqa: BLE001 - no usable record: proceed as if none
+            logger.warning("could not read the language refusal row", exc_info=True)
+            return None
+        if detail is not None:
+            return (
+                f"run_item_outcomes language_refused {episode_id}"
+                if detail.get("requested") == now
+                else None
+            )
     try:
         path = _language_refusal_path(episode, cfg)
         if path is None or not os.path.exists(path):
@@ -5215,7 +5246,6 @@ def _still_refused(
             record = json.load(fh)
     except Exception:  # noqa: BLE001 - no usable record: proceed as if none
         return None
-    now = primary_language(transcription_language(cfg) or "")
     return path if record.get("requested") == now else None
 
 

@@ -55,6 +55,8 @@ if TYPE_CHECKING:
 else:
     Episode = models.Episode  # type: ignore[assignment]
     RssFeed = models.RssFeed  # type: ignore[assignment]
+from podcast_scraper.workflow.run_key import run_key_of
+
 from .. import stage_hooks
 from ..exceptions import (
     ProviderRuntimeError,
@@ -4230,7 +4232,7 @@ def _write_downstream_manifest_blocks(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
-            run_key=getattr(cfg, "run_id", None),
+            run_key=run_key_of(cfg),
         )
 
     if gi_meta is not None:
@@ -4256,7 +4258,7 @@ def _write_downstream_manifest_blocks(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
-            run_key=getattr(cfg, "run_id", None),
+            run_key=run_key_of(cfg),
         )
 
     if kg_meta is not None:
@@ -4279,7 +4281,7 @@ def _write_downstream_manifest_blocks(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
-            run_key=getattr(cfg, "run_id", None),
+            run_key=run_key_of(cfg),
         )
 
 
@@ -4393,7 +4395,7 @@ def _record_analysis_skipped(
                 episode_id=episode_id,
                 feed_id=getattr(cfg, "rss_url", None),
                 run_id=_resolved_run_id(cfg),
-                run_key=getattr(cfg, "run_id", None),
+                run_key=run_key_of(cfg),
             )
         except Exception:  # noqa: BLE001 — the manifest never fails the episode
             logger.debug("could not record %s as skipped", stage, exc_info=True)
@@ -4441,7 +4443,7 @@ def _record_type_skips(
                 episode_id=episode_id,
                 feed_id=getattr(cfg, "rss_url", None),
                 run_id=_resolved_run_id(cfg),
-                run_key=getattr(cfg, "run_id", None),
+                run_key=run_key_of(cfg),
             )
         except Exception:  # noqa: BLE001 — the manifest never fails the item
             logger.debug("could not record %s as skipped", stage, exc_info=True)

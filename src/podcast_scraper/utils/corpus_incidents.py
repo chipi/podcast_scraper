@@ -36,6 +36,7 @@ def append_corpus_incident(
     episode_id: Optional[str] = None,
     episode_idx: Optional[int] = None,
     run_key: Optional[str] = None,
+    row_may_raise: bool = True,
 ) -> None:
     """Append one JSON line to ``corpus_incidents.jsonl`` (thread-safe per path).
 
@@ -52,6 +53,8 @@ def append_corpus_incident(
         episode_idx: Optional 0-based episode index in the feed.
         run_key: The run's key (``ingestion_runs``), naming its row for the incident's table row
             with ``feed_url``; none leaves the row's ``run_id`` NULL.
+        row_may_raise: False for a batch's per-feed handler: under the strict setting a failed
+            row is logged and the batch goes on to its next feed (batch 3 item 46).
     """
     if not log_path or not str(log_path).strip():
         return
@@ -84,4 +87,4 @@ def append_corpus_incident(
             fh.write(line)
     from podcast_scraper.db.operations_rows import record_incident
 
-    record_incident(record, run_key=run_key)
+    record_incident(record, run_key=run_key, may_raise=row_may_raise)

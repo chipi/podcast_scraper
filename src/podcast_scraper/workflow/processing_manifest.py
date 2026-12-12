@@ -15,9 +15,13 @@ each stage's ``method_version`` (inside its block) is the reprocess **query key*
 stage's logic changes, so "reprocess exactly the episodes produced by the old naming logic" is a
 query, not a guess.
 
-Stages run sequentially within one episode's worker, so the writer is a read-modify-write on the
-sidecar: load-or-init, set ``stages[name]``, recompute the roll-ups, write back. Episodes run in
-parallel but each writes its own file, so there is no cross-episode contention.
+With a pipeline database the manifest is the episode's ``processing_manifests`` row for the run
+directory (batch 3 item 46; one row per sidecar, a new run starting a new one): a stage merges its
+block into the row and the roll-ups are recomputed under the row's lock, then the sidecar is
+written from the row. Without one, the writer is a read-modify-write on
+the sidecar: load-or-init, set ``stages[name]``, recompute the roll-ups, write back. Stages run
+sequentially within one episode's worker and each episode has its own manifest, so there is no
+cross-episode contention either way.
 """
 
 from __future__ import annotations
@@ -359,15 +363,36 @@ def _load(path: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _on_rows(episode_id: Optional[str]) -> bool:
+    from podcast_scraper.db.settings import pipeline_is_configured
+
+    return bool(episode_id) and pipeline_is_configured()
+
+
+def run_dir_of(effective_output_dir: str) -> str:
+    """The run directory's name, which keys the manifest's row beside the episode id."""
+    return os.path.basename(os.path.normpath(effective_output_dir))
+
+
 def read_stage(
-    effective_output_dir: str, rel_transcript_path: str, stage: str
+    effective_output_dir: str,
+    rel_transcript_path: str,
+    stage: str,
+    *,
+    episode_id: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """The manifest's current ``stages[stage]`` block, or ``None`` when there is no such block.
 
     For a stage that PATCHES its block: it starts from what is recorded and changes only what it
     measured, so a field it does not own survives instead of being rebuilt from a partial result.
+    Read from the episode's row with a pipeline database and ``episode_id``, else the sidecar.
     """
-    data = _load(manifest_path(effective_output_dir, rel_transcript_path))
+    if _on_rows(episode_id):
+        from podcast_scraper.db.operations_rows import manifest_of
+
+        data = manifest_of(str(episode_id), run_dir_of(effective_output_dir))
+    else:
+        data = _load(manifest_path(effective_output_dir, rel_transcript_path))
     block = (data or {}).get("stages", {}).get(stage)
     return dict(block) if isinstance(block, dict) else None
 
@@ -418,6 +443,26 @@ def update_stage(
     if not rel_transcript_path or not stage:
         return None
     path = manifest_path(effective_output_dir, rel_transcript_path)
+    if _on_rows(episode_id):
+        merged = _merge_on_rows(
+            str(episode_id),
+            run_dir_of(effective_output_dir),
+            stage,
+            block,
+            feed_id,
+            run_id,
+            quality_flags,
+            drop_flags,
+        )
+        if merged is None:
+            return None
+        return _written(path, merged, stage, block, run_key, quality_flags, on_rows=True)
+    from podcast_scraper.db.settings import pipeline_is_configured
+
+    if pipeline_is_configured():
+        logger.warning(
+            "processing_manifest: %s has no episode id, so no row; the sidecar is written", path
+        )
     data = _load(path) or _init_manifest(episode_id, feed_id, run_id)
     # git_sha is the exact-code backstop for the code that PRODUCED the manifest's current state
     # (ADR-132). On a reprocess/relabel the manifest file already exists, so _init_manifest is
@@ -444,13 +489,71 @@ def update_stage(
     data["cost_usd_total"] = _sum_cost(stages)
     data["pipeline_composition_version"] = pipeline_composition_version(stages.keys())
     data["updated_at"] = _utcnow()
+    return _written(path, data, stage, block, run_key, quality_flags)
+
+
+def _merge_on_rows(
+    episode_id: str,
+    run_dir: str,
+    stage: str,
+    block: Mapping[str, Any],
+    feed_id: Optional[str],
+    run_id: Optional[str],
+    quality_flags: Sequence[str],
+    drop_flags: Sequence[str],
+) -> Optional[Dict[str, Any]]:
+    """Merge ``block`` into the episode's row and return the whole manifest (``update_stage``'s
+    rules: identity overwritten when supplied, git provenance refreshed, flags merged then
+    dropped, cost and composition recomputed)."""
+    from podcast_scraper.db.operations_rows import merge_manifest_stage
+
+    def roll_up(doc: Dict[str, Any]) -> Dict[str, Any]:
+        flags = list(doc.get("quality_flags") or [])
+        for flag in quality_flags or ():
+            if flag and flag not in flags:
+                if flag not in QUALITY_FLAGS:
+                    logger.debug("processing_manifest: out-of-vocab quality flag %r", flag)
+                flags.append(flag)
+        if drop_flags:
+            flags = [f for f in flags if f not in drop_flags]
+        stages = doc.get("stages") or {}
+        return {
+            "quality_flags": flags,
+            "cost_usd_total": _sum_cost(stages),
+            "pipeline_composition_version": pipeline_composition_version(stages.keys()),
+        }
+
+    return merge_manifest_stage(
+        episode_id,
+        run_dir,
+        stage,
+        block,
+        identity={"feed_id": feed_id, "run_id": run_id, **git_ground_truth()},
+        roll_up=roll_up,
+        schema_version=MANIFEST_SCHEMA_VERSION,
+    )
+
+
+def _written(
+    path: str,
+    data: Dict[str, Any],
+    stage: str,
+    block: Mapping[str, Any],
+    run_key: Optional[str],
+    quality_flags: Sequence[str],
+    *,
+    on_rows: bool = False,
+) -> Optional[str]:
+    """Write the sidecar from ``data``, then the stage's ``processing_stages`` row and event. On
+    rows the manifest is already stored, so a sidecar that cannot be written stops nothing."""
     try:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, allow_nan=False, sort_keys=False)
         logger.debug("processing_manifest: wrote %s (stage=%s)", path, stage)
     except OSError as exc:
         logger.warning("processing_manifest: could not write %s: %s", path, exc)
-        return None
+        if not on_rows:
+            return None
     from podcast_scraper.db.operations_rows import record_stage
 
     record_stage(

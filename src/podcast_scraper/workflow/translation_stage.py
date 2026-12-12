@@ -53,6 +53,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+from podcast_scraper.workflow.run_key import run_key_of
+
 from ..languages import primary_language, resolve_config_language
 from ..translation.factory import is_translation_configured
 from ..utils.timeout import excluded_from_deadline
@@ -302,7 +304,7 @@ def run_translation_stage(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
-            run_key=getattr(cfg, "run_id", None),
+            run_key=run_key_of(cfg),
         )
     return outcome
 

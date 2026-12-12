@@ -72,6 +72,7 @@ TABLES = {
     "item_sidecars",
     "corpus_incidents",
     "parked_items",
+    "processing_manifests",
     "source_events",
     "search_queries",
     "nli_scores",
@@ -113,6 +114,7 @@ INDEXES = {
     "ingestion_runs_source_idx",
     "run_item_outcomes_run_idx",
     "run_item_outcomes_item_idx",
+    "run_item_outcomes_refused_idx",
     "processing_stages_run_idx",
     "processing_stages_item_idx",
     "corpus_incidents_created_idx",
@@ -2039,7 +2041,7 @@ def test_the_decided_names_map_is_written_with_the_partial_index_predicate(
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0035_entity_type_counts"]
+    assert scripts.get_heads() == ["corpus_0036_operations_readers"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2076,8 +2078,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0033_reimport_storage",
         "corpus_0034_audience",
         "corpus_0035_entity_type_counts",
+        "corpus_0036_operations_readers",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0035_entity_type_counts"
+    assert migrate.head_revision("corpus") == "corpus_0036_operations_readers"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2724,9 +2727,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0033_reimport_storage",
             "corpus_0034_audience",
             "corpus_0035_entity_type_counts",
+            "corpus_0036_operations_readers",
         ]
         rows = migrate.history_rows(url, "corpus", limit=40)
         assert [r["revision"] for r in rows] == [
+            "corpus_0036_operations_readers",
             "corpus_0035_entity_type_counts",
             "corpus_0034_audience",
             "corpus_0033_reimport_storage",
@@ -2824,7 +2829,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 35]
+        assert sorted(len(r) for r in results) == [0, 36]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()

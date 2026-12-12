@@ -10,8 +10,10 @@ download or fetch from then on, with an error log line, a GlitchTip event and a 
 when it is parked. An item that passes clears its count. A parked item is released only by hand
 (``parked-episodes --release``); an operator can also park one by hand (``--park``).
 
-State lives in ``parked_episodes.json`` beside the run's ``corpus_incidents.jsonl`` (the corpus
-parent for a multi-feed batch).
+State lives in ``parked_items`` with a pipeline database configured (batch 3 item 46): one row
+per item, for the whole corpus. ``parked_episodes.json`` beside the run's ``corpus_incidents.jsonl``
+(the corpus parent for a multi-feed batch) is still written from the same state, and is what is read
+without a database. A run that keeps no incident log parks nothing, either way.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ import tempfile
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, TypeVar
 
 from podcast_scraper.utils.log_redaction import redact_for_log
 
@@ -40,6 +42,43 @@ _lock = threading.Lock()
 _pending_failures: Dict[str, Dict[str, Dict[str, Any]]] = {}
 # state path -> stage -> ids that passed that stage in this batch
 _passed: Dict[str, Dict[str, set]] = {}
+
+T = TypeVar("T")
+
+
+def _on_rows() -> bool:
+    from podcast_scraper.db.settings import pipeline_is_configured
+
+    return pipeline_is_configured()
+
+
+def _change_state(
+    path: str, mutate: Callable[[Dict[str, Any]], T], **doc_fields: Any
+) -> Tuple[Optional[T], Dict[str, Any]]:
+    """Apply ``mutate`` to the state's ``episodes`` and save it: on rows in one transaction (the
+    file then written from the same state), else on the file. Returns ``mutate``'s result and the
+    document written; the result is ``None`` when the rows could not be changed (logged; raised
+    under the strict setting), and the file is then left as it was."""
+    if _on_rows():
+        from podcast_scraper.db.operations_rows import apply_park_state
+
+        held: Dict[str, Any] = {}
+
+        def on_rows(episodes: Dict[str, Any]) -> T:
+            out = mutate(episodes)
+            held["episodes"] = episodes
+            return out
+
+        result = apply_park_state(on_rows)
+        if "episodes" not in held or result is None:
+            return None, {}
+        doc = {"schema_version": SCHEMA_VERSION, **doc_fields, "episodes": held["episodes"]}
+    else:
+        doc = _load(path)
+        result = mutate(doc["episodes"])
+        doc.update(schema_version=SCHEMA_VERSION, **doc_fields)
+    _save(path, doc)
+    return result, doc
 
 
 def _now() -> str:
@@ -79,9 +118,14 @@ def parked_entry(incident_log_path: Optional[str], episode_id: Optional[str]) ->
     if path is None or not episode_id:
         return None
     try:
-        entry = _load(path)["episodes"].get(episode_id)
-    except (OSError, ValueError) as exc:
-        # An unreadable state file must not stop the nightly; it is logged and nothing is parked.
+        if _on_rows():
+            from podcast_scraper.db.operations_rows import park_entries
+
+            entry = park_entries().get(episode_id)
+        else:
+            entry = _load(path)["episodes"].get(episode_id)
+    except Exception as exc:  # noqa: BLE001 - an unreadable state must not stop the nightly
+        # Logged, and nothing is parked.
         logger.error("parked-episodes state unreadable, nothing parked: %s", exc)
         return None
     if isinstance(entry, dict) and entry.get("parked_at"):
@@ -127,20 +171,6 @@ def note_passed(
 def note_transcribed(incident_log_path: Optional[str], episode_id: Optional[str]) -> None:
     """Record a transcription that succeeded in this batch (clears the episode's count)."""
     note_passed(incident_log_path, episode_id, TRANSCRIPTION)
-
-
-def _record_parked(episode_id: str, entry: Dict[str, Any]) -> None:
-    """The parked item's ``parked_items`` row, beside the state file."""
-    from podcast_scraper.db.operations_rows import record_parked
-
-    failures = entry.get("failures") or []
-    record_parked(
-        episode_id,
-        feed_url=entry.get("feed_url"),
-        stage=str((failures[-1] if failures else {}).get("stage") or TRANSCRIPTION),
-        failures=failures,
-        parked_at=entry.get("parked_at"),
-    )
 
 
 def _alert_parked(episode_id: str, entry: Dict[str, Any], state_path: str) -> None:
@@ -202,12 +232,47 @@ def commit_batch(
         )
     if not failures and not any(passed.values()):
         return result
+
+    def count(episodes: Dict[str, Any]) -> Dict[str, Any]:
+        _count_batch(episodes, failures, passed, park_after, result)
+        return result
+
     try:
-        doc = _load(path)
+        done, doc = _change_state(path, count, park_after_failures=park_after)
     except (OSError, ValueError) as exc:
         logger.error("parked-episodes state unreadable, this batch not counted: %s", exc)
-        return result
+        return {"counted": False, "parked": [], "cleared": []}
+    if done is None:
+        logger.error("parked-episodes rows not changed, this batch not counted")
+        return {"counted": False, "parked": [], "cleared": []}
+    result["counted"] = True
     episodes = doc["episodes"]
+    for eid in result["parked"]:
+        _alert_parked(eid, episodes[eid], path)
+        from podcast_scraper.utils.corpus_incidents import append_corpus_incident
+
+        stage = str(episodes[eid]["failures"][-1].get("stage") or TRANSCRIPTION)
+        append_corpus_incident(
+            incident_log_path,
+            scope="episode",
+            category="policy",
+            message=f"parked after {len(episodes[eid]['failures'])} {stage} failures",
+            exception_type="EpisodeParked",
+            stage=stage,
+            feed_url=episodes[eid].get("feed_url"),
+            episode_id=eid,
+        )
+    return result
+
+
+def _count_batch(
+    episodes: Dict[str, Any],
+    failures: Dict[str, Dict[str, Any]],
+    passed: Dict[str, set],
+    park_after: int,
+    result: Dict[str, Any],
+) -> None:
+    """Count the batch into ``episodes``: clear what passed, add what failed, park at the limit."""
     # A pass clears only that stage's failures: a text item whose fetch passed and whose
     # metadata failed keeps counting its metadata failures.
     for stage, passed_ids in sorted(passed.items()):
@@ -236,31 +301,15 @@ def commit_batch(
         if len(entry["failures"]) >= park_after:
             entry["parked_at"] = _now()
             result["parked"].append(eid)
-    doc["schema_version"] = SCHEMA_VERSION
-    doc["park_after_failures"] = park_after
-    _save(path, doc)
-    result["counted"] = True
-    for eid in result["parked"]:
-        _alert_parked(eid, episodes[eid], path)
-        _record_parked(eid, episodes[eid])
-        from podcast_scraper.utils.corpus_incidents import append_corpus_incident
-
-        stage = str(episodes[eid]["failures"][-1].get("stage") or TRANSCRIPTION)
-        append_corpus_incident(
-            incident_log_path,
-            scope="episode",
-            category="policy",
-            message=f"parked after {len(episodes[eid]['failures'])} {stage} failures",
-            exception_type="EpisodeParked",
-            stage=stage,
-            feed_url=episodes[eid].get("feed_url"),
-            episode_id=eid,
-        )
-    return result
 
 
 def list_episodes(corpus_dir: str) -> Dict[str, Any]:
-    """The state file of a corpus parent: parked episodes and those still counting."""
+    """The park state: parked episodes and those still counting (the rows, else the corpus
+    parent's state file)."""
+    if _on_rows():
+        from podcast_scraper.db.operations_rows import park_entries
+
+        return {"schema_version": SCHEMA_VERSION, "episodes": park_entries()}
     return _load(str(Path(corpus_dir) / STATE_FILE))
 
 
@@ -270,11 +319,11 @@ def park(corpus_dir: str, episode_ids: Iterable[str], *, reason: str) -> List[st
     Returns the ids newly parked; one already parked is left as it is.
     """
     path = str(Path(corpus_dir) / STATE_FILE)
-    with _lock:
-        doc = _load(path)
-        episodes = doc["episodes"]
+    wanted = list(dict.fromkeys(episode_ids))
+
+    def park_them(episodes: Dict[str, Any]) -> List[str]:
         newly = []
-        for eid in dict.fromkeys(episode_ids):
+        for eid in wanted:
             entry = episodes.setdefault(eid, {"feed_url": None, "failures": [], "parked_at": None})
             if entry.get("parked_at"):
                 continue
@@ -283,13 +332,13 @@ def park(corpus_dir: str, episode_ids: Iterable[str], *, reason: str) -> List[st
             )
             entry["parked_at"] = _now()
             newly.append(eid)
-        if newly:
-            doc["schema_version"] = SCHEMA_VERSION
-            _save(path, doc)
-    for eid in newly:
+        return newly
+
+    with _lock:
+        newly, _doc = _change_state(path, park_them)
+    for eid in newly or []:
         logger.warning("%s parked by hand episode_id=%s: %s", LOG_MARKER, eid, reason)
-        _record_parked(eid, doc["episodes"][eid])
-    return newly
+    return newly or []
 
 
 def release(corpus_dir: str, episode_ids: Iterable[str], *, all_parked: bool = False) -> List[str]:
@@ -298,25 +347,28 @@ def release(corpus_dir: str, episode_ids: Iterable[str], *, all_parked: bool = F
     Raises KeyError naming any id that is not parked; nothing is changed then.
     """
     path = str(Path(corpus_dir) / STATE_FILE)
-    with _lock:
-        doc = _load(path)
-        episodes = doc["episodes"]
+    asked = list(dict.fromkeys(episode_ids))
+
+    def release_them(episodes: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+        # Returns (released, unknown); with an unknown id nothing is changed. Not raised here, so
+        # a refusal is not taken for a failed write of the rows.
         parked = sorted(e for e, v in episodes.items() if v.get("parked_at"))
-        wanted = parked if all_parked else list(dict.fromkeys(episode_ids))
+        wanted = parked if all_parked else asked
         unknown = [e for e in wanted if e not in parked]
         if unknown:
-            raise KeyError(", ".join(unknown))
+            return [], unknown
         for eid in wanted:
             del episodes[eid]
-        if wanted:
-            _save(path, doc)
-    for eid in wanted:
-        logger.warning("%s released episode_id=%s", LOG_MARKER, eid)
-    if wanted:
-        from podcast_scraper.db.operations_rows import record_released
+        return wanted, []
 
-        record_released(wanted)
-    return wanted
+    with _lock:
+        done, _doc = _change_state(path, release_them)
+    released, unknown = done or ([], [])
+    if unknown:
+        raise KeyError(", ".join(unknown))
+    for eid in released:
+        logger.warning("%s released episode_id=%s", LOG_MARKER, eid)
+    return released
 
 
 def _reset_for_tests() -> None:

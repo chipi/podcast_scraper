@@ -570,9 +570,15 @@ The `insight-clusters` subcommand is added by an installed extension; with it pr
 ## Corpus status (`corpus-status`)
 
 Offline summary for a **corpus parent** (multi-feed: directory containing `feeds/`): whether
-**`corpus_manifest.json`** is present, per-feed **`metadata/`** file counts, a sample of
-**`index.json`** failures when available, and whether **`<corpus_parent>/search`** holds a
-LanceDB index plus embedding model id from **`index_meta.json`** (GitHub #506 / RFC-063 §7).
+**`corpus_manifest.json`** is present, and whether **`<corpus_parent>/search`** holds a LanceDB
+index plus embedding model id from **`index_meta.json`** (GitHub #506 / RFC-063 §7).
+
+With a pipeline database configured, **`sources`** lists each source: its title, natural id, feed
+URL and `feeds/` directory (from its newest item), its newest run, that run's status, and its
+failed episodes with a sample error, read from `ingestion_runs` and `run_item_outcomes` (batch 3
+item 46). Without one, **`feeds_subdirs`** lists the `feeds/` directories with their
+`metadata/` file counts and `index.json` failures, read at `feeds/<feed>/`; today's runs write both
+inside each run's directory, so those counts are 0.
 
 ```bash
 python -m podcast_scraper.cli corpus-status --output-dir ./corpus_parent
@@ -585,7 +591,9 @@ An episode whose transcription fails in **`transcription_park_after_failures`** 
 (default 2; 0 turns parking off) is **parked**: later batches skip it before download until it is
 released by hand. A failure counts only in a batch where some other
 episode transcribed, so an endpoint outage parks nothing; a successful transcription clears the
-count. State is **`parked_episodes.json`** beside `corpus_incidents.jsonl` in the corpus parent.
+count. State is the **`parked_items`** rows with a pipeline database configured (one row per
+episode, for the whole corpus; batch 3 item 46), and **`parked_episodes.json`** beside
+`corpus_incidents.jsonl` in the corpus parent without one. The file is still written either way.
 
 Each park writes an error log line starting `EPISODE_PARKED`, a GlitchTip event
 ("Episode parked after N transcription failures: <episode_id>") and an `EpisodeParked` policy

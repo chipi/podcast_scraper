@@ -390,6 +390,12 @@ run_item_outcomes = Table(
     _created_at(),
     Index("run_item_outcomes_run_idx", "run_id"),
     Index("run_item_outcomes_item_idx", "item_id"),
+    # The skip gate's lookup of an episode's refusal, before its download (corpus_0036).
+    Index(
+        "run_item_outcomes_refused_idx",
+        text("(detail ->> 'episode_id')"),
+        postgresql_where=text("outcome = 'language_refused'"),
+    ),
 )
 
 # What produced a row (stage, method version, model, prompt hash, git sha, run).
@@ -1004,6 +1010,8 @@ corpus_incidents = Table(
     Column("feed_url", Text, nullable=True),
     Column("episode_id", Text, nullable=True),
     _created_at(),
+    # What a batch's rollup counts an episode with no id by (corpus_0036).
+    Column("episode_idx", Integer, nullable=True),
     Index("corpus_incidents_created_idx", text("created_at DESC")),
     Index("corpus_incidents_run_idx", "run_id"),
 )
@@ -1016,8 +1024,31 @@ parked_items = Table(
     Column("feed_url", Text, nullable=True),
     Column("stage", Text, nullable=True),
     Column("failures", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
-    Column("parked_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # NULL while the item is counting failures below the threshold (corpus_0036).
+    Column("parked_at", DateTime(timezone=True), nullable=True),
     Column("released_at", DateTime(timezone=True), nullable=True),
+)
+
+# An episode's processing manifest in one run directory, ``<transcript-base>.manifest.json``
+# (corpus_0036): its block per stage and the roll-ups over them. A new run starts a new manifest, as
+# it starts a new file. ``processing_stages`` keeps each run's blocks.
+processing_manifests = Table(
+    "processing_manifests",
+    corpus_metadata,
+    Column("episode_id", Text, primary_key=True),
+    # The run directory's name, which the file's path holds.
+    Column("run_dir", Text, primary_key=True),
+    Column("feed_id", Text, nullable=True),
+    Column("run_id", Text, nullable=True),
+    Column("schema_version", Integer, nullable=False),
+    Column("stages", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("quality_flags", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("cost_usd_total", DOUBLE_PRECISION, nullable=False, server_default=text("0")),
+    Column("pipeline_composition_version", Text, nullable=True),
+    Column("git_sha", Text, nullable=True),
+    Column("git_dirty", Boolean, nullable=True),
+    Column("generated_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
 )
 
 # A source's events, which ``show_metadata`` reads (``show_events/*.jsonl``).
