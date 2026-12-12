@@ -616,6 +616,9 @@ def _cmd_run_rows(args: argparse.Namespace, log: logging.Logger) -> int:
                 options["feed_snapshot"] = str(args.feed_snapshot)
             if getattr(args, "reply_snapshot", None) is not None:
                 options["reply_snapshot"] = str(args.reply_snapshot)
+            if getattr(args, "corpus_dir", None):
+                # 0079 reads the operations files under it (--corpus-dir, $CORPUS_DIR, $OUTPUT_DIR).
+                options["corpus_dir"] = str(Path(args.corpus_dir).expanduser().resolve())
             return run_migration(engine, mig, dry_run=args.dry_run, regime=regime, options=options)
 
         outcome, code = _rows_call(call, log)

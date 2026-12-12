@@ -1,0 +1,284 @@
+---
+id: 0079_operations_rows_from_files
+class: full
+status: open
+issue: none (the operator opens issues; batch 3 item 46's backfill, 2026-12-12)
+touches:
+  - src/podcast_scraper/upgrade/migrations/m0079_operations_rows_from_files.py
+  - src/podcast_scraper/upgrade/cli_handlers.py
+  - tests/integration/upgrade/test_m0079_operations_rows_from_files.py
+---
+
+# 0079: the operations files' history becomes rows
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Registered at the lock,
+after 0078 and after Common's m0062 (m0062 writes manifest files directly); `upgrade/registry.py`
+is not edited here. The run is `upgrade run --database --corpus-dir PATH`, on the operator's go.
+Rung 2: every row is copied from a file the corpus already stores; nothing is derived or called.
+
+## 1. Intake
+
+Dated: 2026-12-12
+
+- **Why.** Item 46 (ee9accf6c, `docs/wip/b3-item46-readers-to-rows.md`) moved five readers to rows
+  when the pipeline database is configured: the incident window, the parked state, the language
+  refusal gate, the processing manifest, the show-event fold, plus `corpus-status`. The writers
+  (item 38) write rows from the deploy on. The history before it is only in files, so without a
+  backfill each reader answers from an empty table on prod: the parked episode runs again, a
+  refused episode is downloaded again (R1's file fallback covers only refusals with no row),
+  `show.json`'s recent runs are empty, `corpus-status` shows no failures.
+- **Prod's tables are empty.** `m0068_measure` (prod's 2026-12-11 state) holds 0 rows in
+  `corpus_incidents`, `parked_items`, `run_item_outcomes` and `source_events`, and has no
+  `processing_manifests` (`measure_0079e.py`, scratchpad). Item 38's writers are not deployed there.
+- **Prod's files are not read.** Their counts come at the lock, on the operator's go. Everything
+  below is measured on `snapshots/rehearsal-final/corpus` against a copy of `m0068_measure`, whose
+  `ingestion_runs` hold a row for the same 8,721 run directories as the rehearsal DB's.
+
+## 2. Outcome and baseline
+
+Baseline, the rehearsal files (`measure_0079.py`, `probe_0079b.py`, `probe_0079c.py`,
+`probe_0079d.py`, `measure_0079e.py`, scratchpad):
+
+| Files | Count | Detail |
+| --- | --- | --- |
+| `corpus_incidents.jsonl` | 512 lines in 47 files | 427 at the root; 85 in 46 run directories (single-feed runs whose output was the run directory). None of the 85 equals a root line, exactly or on (time, episode, category). |
+| `parked_episodes.json` | 1 entry | at the root; `ParkedByHand`, parked 2026-11-17 |
+| `.language_refusals/*.json` | 4 files | named by sha1 of the episode id, no id, feed or run inside; 2 match an episode id in a metadata file |
+| `*.manifest.json` | 5,661 files | 4,485 under `feeds/*/run_*/transcripts`, 1,176 under `sources/*/*/run_*/transcripts`; every one holds `episode_id`; 45 (episode, run directory) pairs have two files, none across the two layouts |
+| `show_events/*.jsonl` | 7,820 events in 7,440 files | each line holds `ts` and `run_id`; 80 feed directories, all with a `sources` row |
+| run `index.json` | 8,726 files, 47,626 entries | 5,337 `ok`, 569 `failed`, 41,720 `skipped` |
+| news run `index.json` (`sources/*/*/run_*`) | 120 files | 1,176 `ok`; no news run has an `ingestion_runs` row (all 9,714 rows with a source are podcast sources, `probe_0079i.py`) |
+| run directories | 8,849 | 8,721 have an `ingestion_runs` row (key: the directory name, or its uuid when the run was given `--run-id`); 128 do not |
+
+## 3. Diagnosis by loss
+
+Each file kind maps to the row the live writer writes for it (`db/operations_rows.py`). What a
+file holds that its row cannot, or a row needs that no file holds:
+
+- **Incidents.** A line has no run key. The live caller passes the run's key (`run_key_of(cfg)`
+  or the run directory), so a live row of a run has a `run_id`. A run-level file's run is its
+  directory. A root line gets none, as the live writer gives none with no run key. 2 run-level
+  lines are of a run directory with no row. `created_at` is the line's `occurred_at`; the live
+  row's is `now()`, the same moment.
+- **Parked state.** The entry's `parked_at` and `failures` carry over; `stage` from the last
+  failure, as `apply_park_state` does.
+- **Refusals.** The live writer's row needs a `run_id` (not nullable) and states the episode id.
+  The 2 matched files take the run of the metadata file that matched. The 2 unmatched stay files;
+  item 46's R1 fallback reads them while no row exists. All 4 files hold `requested`, `detail`,
+  `title` and `detected`, the keys the live row's `detail` holds (`episode_processor.py`, the
+  refusal's write); a file lacking one would give a row lacking it, as the file reader gives.
+- **Manifests.** Keyed by (episode id, run directory name). The file-mode reader is `read_stage`
+  (`processing_manifest.py`), by the current transcript's path (`manifest_path`, transcript base
+  plus `.manifest.json`); `metadata_generation.py:4203` writes the same file by path. No reader
+  globs `*.manifest.json` (`grep` of `src/` for `.manifest.json` and `manifest_path(`; the
+  `corpus_delta.py` hits are another manifest). In 44 of the 45 doubled pairs one file has a
+  metadata file under its stem and the other does not: the other is an older title's manifest
+  left behind (`probe_0079d.py`), which no reader reaches. In the 45th neither has one; the choice
+  there is arbitrary. Every file holds only `MANIFEST_FIELDS`; `git_sha` is null in 756 (the
+  column is nullable); both times end in `+00:00` in all 5,661 (`measure_0079f.out`).
+- **Show events.** 262 events are of the 128 run directories with no run row: their `run_id` is
+  NULL, which `recent_source_events` groups as events of no known run. The live row's
+  `created_at` is `now()`; the backfill's is the line's `ts`, the moment it was written.
+- **Run outcomes.** `index.json` lists every episode of the feed and decides its status from the
+  files first (`run_index.py:661-698`, `839-840`); the live writer writes the status map
+  (`_build_status_map`, `run_index.py:91-111`; `orchestration.py:1853`), the episodes the run
+  recorded. So:
+  - a `skipped` entry has no live counterpart: not imported;
+  - an entry with no map trace (its `error_type`, `error_message` and `error_stage` all null) has
+    none either: on the rehearsal files there is none among the 5,906 `ok` and `failed`
+    (`measure_0079f.out`);
+  - an `ok` entry the map recorded `failed` (metadata present overrides it) reads `ok`: 16 `ok`
+    entries carry an `error_type`, the most that can be;
+  - the failed set is checked against a second source: the run's own summary in
+    `ingestion_runs.summary.failure_summary.failed_episode_ids`, written from the same metrics
+    as the map. On the rehearsal files every run agrees: 112 runs hold a failure summary and
+    their 569 failed entries; the other 8,609 runs have none and 0 failed entries
+    (`measure_0079g.py`). This reaches `corpus-status` (`source_run_status`), which counts
+    `failed` rows of each source's newest run.
+
+## 4. Prediction
+
+Dated: 2026-12-12
+
+- **One transaction.** The inserts, receipts and the verify run in the apply's transaction
+  (`upgrade/rows.py`, `run_migration`); a failed verify or a refusal rolls all of it back.
+- **The rules.**
+  1. *Refused unless empty.* The run is refused before it writes if any of the five tables holds a
+     row. Then nothing live is duplicated, and the history gets lower ids than anything written
+     after it: `recent_source_events` orders runs by `max(event_id)` (`operations_rows.py:578-590`),
+     and the incident window counts ids above a mark taken at a batch's start (`193-216`). A
+     second apply is refused by the framework; undo first.
+  2. *Incidents:* every line of `<corpus>/corpus_incidents.jsonl` and of
+     `<corpus>/feeds/*/run_*/corpus_incidents.jsonl`, merged and inserted in `occurred_at` order,
+     the live writer's columns, `created_at` = `occurred_at`. `run_id` of a run-level line:
+     `resolve_run_id` with the line's `feed_url` and the run directory's keys, the uuid in its
+     name first (a run given `--run-id`), then the name.
+  3. *Parked:* each entry of `<corpus>/parked_episodes.json`, as `apply_park_state` writes it.
+  4. *Refusals:* a file whose name is the sha1 of an episode id held by a metadata file under
+     `feeds/*/run_*/metadata`, whose run directory has a row: one `run_item_outcomes` row,
+     `language_refused`, `detail` = the file's fields plus `episode_id`, `created_at` = the file's
+     mtime. Other files: none.
+  5. *Manifests:* each `*.manifest.json` under `feeds/*/run_*/transcripts` and
+     `sources/*/*/run_*/transcripts`, its `MANIFEST_FIELDS` as they are, key (`episode_id`, run
+     directory name). A missing `updated_at` takes `generated_at`, then the file's mtime, and the
+     other way round; `stages` `{}`, `quality_flags` `[]` and `cost_usd_total` 0 when missing (the
+     table's defaults); another key is dropped. A doubled key keeps the file with a metadata file
+     under its stem; else the newer `updated_at`.
+  6. *Show events:* each line, `source_id` from the feed directory's `show.json` feed id,
+     `run_id` from `resolve_run_id` with `show.json`'s feed URL and the keys: the line's `run_id`,
+     then the file's run directory name's uuid, then the name. `created_at` = `ts`. Inserted in
+     `ts` order over all feeds: that order is the one `recent_source_events` ranks runs by, each
+     run by its newest event.
+  7. *Run outcomes:* each `ok` or `failed` entry of a run `index.json` whose run has a row
+     (`resolve_run_id` with the index's `feed_url` and the directory's keys) and that carries a
+     map trace: `outcome` = the status, `detail` = `episode_id`, `error_type`, `error_message`,
+     `stage` (the entry's `error_stage`), the live writer's keys; `item_id` as the live writer
+     finds it; `created_at` = the index's `created_at`. In index order, so `sample_error` is the
+     index's first failed entry.
+- **Predicted on the rehearsal files and a copy of `m0068_measure` at corpus_0036:**
+
+| Table | Rows | Detail |
+| --- | --- | --- |
+| `corpus_incidents` | 512 | 83 with a `run_id`; 427 root lines and 2 run-level lines without |
+| `parked_items` | 1 | `parked_at` 2026-11-17T08:15:20Z |
+| `run_item_outcomes` | 5,867 | 5,296 `ok`, 569 `failed`, 2 `language_refused` |
+| `processing_manifests` | 5,616 | 5,661 files less the 45 doubled |
+| `source_events` | 7,820 | 7,558 with a `run_id`, 262 without |
+
+19,816 receipts (512 + 1 + 5,867 + 5,616 + 7,820). Not written: 41 `ok` entries of runs with no
+row; 1,176 `ok` entries of the 120 news runs, which have no row (the live writer returns
+`no_run` for them too); 41,720 `skipped` entries; 2 unmatched refusal files; 45 left-behind
+manifests.
+
+- **Reached:** the five tables. **Must not move:** every other table; the files (read only).
+- **Derived surfaces.** None is built from these tables: the readers read them at the time of the
+  call (`park_entries`, `latest_refusal`, `manifest_of`, `recent_source_events`,
+  `source_run_status`, `incident_high_water`/`incidents_after`, called from
+  `corpus_operations.py`, `episode_park.py`, `episode_processor.py`, `processing_manifest.py`
+  and `show_metadata.py`; `grep` of `src/` for the six names). `show.json` is rewritten from the
+  fold at a feed's next finalize, not by this run.
+- **The verify, in the apply's transaction, each a check that can fail:**
+  - each table's row count equals the count of what the rules selected;
+  - each run's `failed` rows name exactly its summary's `failure_summary.failed_episode_ids`
+    (none when the summary has no failure summary): a second source, not the index;
+  - through the readers on the apply's connection: `park_entries` equals the parked file's
+    `episodes`; `latest_refusal` of each matched id equals its file's fields plus the id;
+    `manifest_of` of every kept file equals the file, times compared parsed;
+    `recent_source_events` of each source with events lists its runs newest first by the files'
+    newest `ts`.
+- **Undo** deletes the inserted rows from the receipts; the tables are empty again, if nothing
+  live wrote to them in between (the same condition as rule 1's).
+
+## 5. Acceptance
+
+A fresh reader (sonnet reviewer, `Review budget: minutes 5`), 2026-12-12, before any code: "RESULT:
+additions", nine findings, all taken into sections 3, 4 and 10:
+
+1. Rule 7 copied the index's file-derived status, not the live writer's map, and its verify was
+   circular. Now: the map-trace condition, the 16 `ok` entries named, and the verify against the
+   run summary's failed ids (a second source), measured first (`measure_0079f.py`, `g`).
+2. Rule 5's NOT NULL columns and time format: fallbacks named; the files measured (no extra keys,
+   all `+00:00`).
+3. The doubled manifest: `read_stage` named as the only reader by path; the 45th pair's choice
+   named arbitrary.
+4. Rule 1 and the order: incidents now ordered by `occurred_at`; a second apply's refusal stated;
+   the way out when rule 1 refuses at the lock (section 10).
+5. Rule 6's run key: the keys and the feed URL `resolve_run_id` is called with; `created_at` =
+   `ts` named a departure from the live `now()`.
+6. Refusal `detail` keys: all 4 files hold `detected`; a file lacking it gives what the file
+   reader gives.
+7. One transaction; undo's condition.
+8. Other readers: the six reader names grepped over `src/`.
+9. The incidents' run split explained.
+
+It did not open: `operations_rows.py:1-99` and `720-`; `run_index.py:1-90`, `876-`;
+`processing_manifest.py:40-95`, `245-356`, `417-570`; `episode_processor.py`'s R1 gate;
+`show_metadata.py`, `corpus_operations.py`, `cost_monitoring.py`, `episode_park.py`,
+`text_in.py`, `service.py`, `cli.py` beyond a grep; `upgrade/rows.py` outside `575-640`;
+`cli_handlers.py`; the measurement scripts.
+
+## 6. Build
+
+Dated: 2026-12-12
+
+Tests first (`tests/integration/upgrade/test_m0079_operations_rows_from_files.py`; collection
+failed on the missing module before the code), then the module, the readers' `conn` keyword
+(`db/operations_rows.py`: `park_entries`, `latest_refusal`, `manifest_of`, `recent_source_events`,
+`source_run_status` read on a given connection, so the verify reads the apply's own rows through
+them) and `upgrade run --database`'s `corpus_dir` option (`cli_handlers.py`: `--corpus-dir`, or
+`$CORPUS_DIR`/`$OUTPUT_DIR` as for the file migrations). The tests:
+
+- each file kind becomes its rows, with the live writer's columns and `detail` keys; a run given
+  `--run-id` and one not; a run directory with no row; a doubled manifest keeps the current
+  title's; a `skipped` entry and an entry with no map trace are not written;
+- the readers answer from the rows as from the files;
+- each of the five tables holding a row refuses the run, nothing written;
+- no `corpus_dir` refuses the run;
+- a run whose summary names other failed episodes fails the verify, nothing written;
+- the dry run writes nothing and counts the same;
+- a second apply is refused; undo empties the tables; apply again writes the same;
+- the files are left as they were (bytes and mtimes).
+
+`pytest` of the file: 12 passed. Mutants: the map-trace filter dropped, 3 failed; the doubled
+manifest chosen by time alone, 2 failed. `test_rows.py`'s option tests: 2 passed (the new
+`corpus_dir` one, and the `search_index` one now clears `$CORPUS_DIR`/`$OUTPUT_DIR`).
+`test_operations_rows.py` with the readers' change: passed in the same run as 0079's (79 passed,
+1 failed: the seed bug since fixed in 0079's test).
+
+## 7. Measure
+
+Dated: 2026-12-12
+
+`measure_0079_run.py` (scratchpad): `c79_measure`, a TEMPLATE copy of `m0068_measure` on the local
+test server, brought to corpus_0036 by `migrate.upgrade_corpus`; 0079 against the rehearsal files;
+dropped after.
+
+| | Predicted | Measured |
+| --- | --- | --- |
+| `corpus_incidents` | 512, 83 with a run | 512, 83 with a run |
+| `parked_items` | 1 | 1 (`26d7aade-…`, 2026-11-17 08:15:20+00, `transcription`) |
+| `run_item_outcomes` | 5,867: 5,296 `ok`, 569 `failed`, 2 refused | 5,867: 5,296 `ok`, 569 `failed`, 2 `language_refused` |
+| `processing_manifests` | 5,616 | 5,616 |
+| `source_events` | 7,820, 7,558 with a run | 7,820, 7,558 with a run |
+| receipts | 19,816 | 19,816 |
+| not written | 41 + 1,176 `ok` with no run; 41,720 `skipped`; 2 refusals; 45 manifests | 1,217 with no run; 41,720 `skipped`; 2 refusals unmatched; 45 manifests left behind; 0 with no map trace; 2 incidents with a NULL run |
+
+- Verify: ok, "19816 row(s) as written; 1733 run(s)' failed rows match their summaries; the readers
+  read 1 parked, 2 refusal(s), 5616 manifest(s) and 80 source(s)' events as the files hold them".
+- Times: dry run 19.3 s, apply 18.7 s, undo 5.7 s (19,816 receipts restored; all five tables 0).
+- The dry run left all five tables at 0.
+- 5,841 of the 5,867 outcomes have an `item_id`: 26 name an episode with no `content_items` row,
+  as the live writer leaves them.
+
+## 8. Verdict
+
+The prediction holds on every count, the verify's second source agrees for all 1,733 runs, and
+undo restores. Not yet measured: prod's files (at the lock, on the operator's go).
+
+## 9. Operator review
+
+## 10. Before apply / deploy
+
+- 0079 runs after `db upgrade` brought corpus to corpus_0036 and before the pipeline's first run
+  on the new images; a pipeline run in between makes rule 1 refuse.
+- If rule 1 refuses at the lock, nothing was written. The way out is the operator's: the rows the
+  live run wrote are also in its files, so with the pipeline stopped, deleting those rows (a
+  reviewed statement, not this migration) and running 0079 again imports them with the rest.
+
+## 11. After apply / deploy
+
+## 12. Retrospective
+
+## Not covered
+
+- Prod's files: counted at the lock, on the operator's go. The rehearsal copy is older than prod's
+  files, so prod's counts are larger.
+- The 2 unmatched refusals of the rehearsal copy stay file-only; R1 reads them.
+- `index.json`'s `skipped` entries are not imported; no reader reads them.
+- The 128 run directories with no run row: their outcomes are not imported, their events and
+  incidents are imported with no `run_id`.
+- One feed directory (`rss_feeds.transistor.fm_60d0ec78`) has no `show.json`: one run directory,
+  one `index.json`, no manifest, no show events. Its outcomes resolve the run by the index's own
+  `feed_url`, as every index does.
+- Whether Common, Player or Studio read these tables: not checked for this record (infra's
+  question, answered for item 46's readers: none does).

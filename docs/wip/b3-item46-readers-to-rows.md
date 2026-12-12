@@ -55,12 +55,14 @@ refusal gate also reads the record file when no row exists (R1): a refusal writt
 46 that 0079 cannot tie to an episode id (the file is named by a hash of the id and holds no id,
 feed or run) stays a refusal. On the rehearsal copy that is 2 of 4.
 
-## The 0079 backfill (to do)
+## The 0079 backfill
 
-- A row migration reading the files under a `corpus_dir` option, receipts and undo through
-  `Rows`, the full method; measured on the rehearsal copy's files; prod's counts at the lock, on
-  the operator's go.
+Dated: 2026-12-12
+
+- Its own record: `docs/wip/changes/0079_operations_rows_from_files.md` (the full method; the
+  rules, the prediction and the measure there).
 - It runs after Common's m0062 wherever both run: m0062 writes manifest files directly.
-- Rehearsal copy (`snapshots/rehearsal-final/corpus`): 427 incident lines, one parked episode, 4
-  refusal files (2 matched), 4485 manifests over 3612 episodes (667 with more than one run's),
-  7440 show-event files in 80 feeds, 8726 run `index.json` files.
+- This record's first census undercounted two kinds; the 0079 record's counts replace it: 512
+  incident lines, not 427 (85 more in 46 run directories), and 5,661 manifests, not 4,485 (1,176
+  more under `sources/`). It also leaves out the 120 news-run `index.json` files under
+  `sources/`.

@@ -297,6 +297,27 @@ What must not move: any row outside the 54; any key outside the five summary key
 
 Its own numbers: one migration, 0068, at 2.8.18, after 0063 in the registry.
 
+### Revision 3: `cli_handlers.py` passes `corpus_dir` for 0079
+
+Dated: 2026-12-12T17:24 (corrected: first written as 17:25, a minute I had not read off the clock; `date -u` read 17:24 just before)
+
+0079 (`docs/wip/changes/0079_operations_rows_from_files.md`) reads the operations files under
+`ctx.options["corpus_dir"]`. `upgrade run --database` gains it in `cli_handlers.py`, a file this
+record lists, measured 2026-12-11T09:20, so the edit is a revision of 0068 (change gate, a
+measured record guards its paths):
+
+- **The change.** Beside the three `if ... is not None: options[...]` lines of `_cmd_run_rows`'s
+  database branch, one more: `options["corpus_dir"]`, the resolved `--corpus-dir` (or
+  `$CORPUS_DIR`/`$OUTPUT_DIR`, the option's existing default) when set. No other line.
+- **0068 does not move.** `m0068` reads only `ctx.options["reply_snapshot"]`
+  (`m0068_summaries_from_stored_replies.py:345`). Options reach only `RowContext`
+  (`upgrade/rows.py:1041`); no plan, input or outcome hash includes them. So 0068's dry run, apply,
+  verify, receipts and outcome are what section 7 measured, with or without the new key.
+- **Its check.** `test_rows.py`'s `test_cli_search_index_reaches_the_migration_as_an_option` (now
+  clearing `$CORPUS_DIR`/`$OUTPUT_DIR`, so its exact-dict assertion holds on a host that sets
+  them) and the new `test_cli_corpus_dir_reaches_the_migration_as_an_option`; 0068's own test
+  file unchanged, passing.
+
 ## 5. Acceptance
 
 Dated: 2026-12-11T07:37
@@ -319,6 +340,18 @@ and the runner's code:
 Accepted. Two errors of mine surfaced while answering the reviews and are corrected in section 4:
 the no-reply count, first 3,083 by subtraction and in fact 3,098 by join; and revision 1's
 `Dated:` line, first written with a time I had not read.
+
+### Revision 3's acceptance
+
+Dated: 2026-12-12T17:25
+
+A fresh reader (sonnet reviewer, `Review budget: minutes 4`), given revision 3 and the diff:
+"RESULT: accept". The diff is one hunk at `cli_handlers.py:619-621`; `m0068` reads only
+`reply_snapshot` (`:345`) and never the options as a whole; options stop at `RowContext`
+(`rows.py:1041`), outside the plan, `_check_plan` and the outcome hook; only `m0079` reads
+`corpus_dir`; the search-index test keeps its exact-dict assertion and becomes hermetic. Its nit,
+not taken: flag-over-env precedence is argparse's own and is untested. It did not open
+`runner.py` or `prepare_regime`'s body and ran no tests.
 
 ## 6. Build
 

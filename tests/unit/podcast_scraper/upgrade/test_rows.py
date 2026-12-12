@@ -925,10 +925,37 @@ def test_cli_search_index_reaches_the_migration_as_an_option(
         return real(*a, **k)
 
     monkeypatch.setattr(rows_mod, "run_migration", _run)
+    for name in ("CORPUS_DIR", "OUTPUT_DIR"):
+        monkeypatch.delenv(name, raising=False)
     index = tmp_path / "lance_index"
     assert cli("run", "--database", "--dry-run", "--search-index", str(index)) == 0
     assert cli("run", "--database", "--dry-run") == 0
     assert seen == [{"search_index": str(index)}, {}]
+
+
+def test_cli_corpus_dir_reaches_the_migration_as_an_option(
+    engine: Engine, shipped: Retitle, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """0079 reads the operations files under ``ctx.options["corpus_dir"]``: ``--corpus-dir``, or
+    ``$CORPUS_DIR`` as for the file migrations."""
+    seen: list[dict[str, Any]] = []
+    real = rows_mod.run_migration
+
+    def _run(*a: Any, **k: Any) -> Any:
+        seen.append(dict(k.get("options") or {}))
+        return real(*a, **k)
+
+    monkeypatch.setattr(rows_mod, "run_migration", _run)
+    for name in ("CORPUS_DIR", "OUTPUT_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    corpus = tmp_path / "corpus"
+    assert cli("run", "--database", "--dry-run", "--corpus-dir", str(corpus)) == 0
+    monkeypatch.setenv("CORPUS_DIR", str(tmp_path / "env_corpus"))
+    assert cli("run", "--database", "--dry-run") == 0
+    assert seen == [
+        {"corpus_dir": str(corpus.resolve())},
+        {"corpus_dir": str((tmp_path / "env_corpus").resolve())},
+    ]
 
 
 def test_cli_after_commit_failure_exits_6_and_names_the_rerun(

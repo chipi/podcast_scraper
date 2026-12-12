@@ -94,11 +94,15 @@ def _write(
     return outcome if outcome == "failed" else _count(table, outcome)
 
 
-def _read(body: Callable[[Connection], T]) -> T:
+def _read(body: Callable[[Connection], T], conn: Optional[Connection] = None) -> T:
+    """``body`` on ``conn`` when given (a migration's transaction, which reads its own writes),
+    else on a read connection of the pipeline database."""
+    if conn is not None:
+        return body(conn)
     from podcast_scraper.db.engines import pipeline_rw_engine, read_connection
 
-    with read_connection(pipeline_rw_engine()) as conn:
-        return body(conn)
+    with read_connection(pipeline_rw_engine()) as read:
+        return body(read)
 
 
 def _iso(moment: Optional[datetime]) -> Optional[str]:
@@ -364,9 +368,9 @@ def _open_park_entries(conn: Connection, *, lock: bool = False) -> ParkEntries:
     }
 
 
-def park_entries() -> ParkEntries:
+def park_entries(*, conn: Optional[Connection] = None) -> ParkEntries:
     """The items parked or counting failures (not released), as the state file holds them."""
-    return _read(_open_park_entries)
+    return _read(_open_park_entries, conn)
 
 
 def _park_stage(entry: Mapping[str, Any]) -> str:
@@ -451,10 +455,12 @@ def record_source_event(
 # The language refusal the skip gate reads (item 46).
 
 
-def latest_refusal(episode_id: str) -> Optional[dict[str, Any]]:
+def latest_refusal(
+    episode_id: str, *, conn: Optional[Connection] = None
+) -> Optional[dict[str, Any]]:
     """The episode's newest ``language_refused`` outcome's detail, or ``None``."""
     return _read(
-        lambda conn: conn.execute(
+        lambda c: c.execute(
             select(run_item_outcomes.c.detail)
             .where(
                 run_item_outcomes.c.outcome == "language_refused",
@@ -462,7 +468,8 @@ def latest_refusal(episode_id: str) -> Optional[dict[str, Any]]:
             )
             .order_by(run_item_outcomes.c.outcome_id.desc())
             .limit(1)
-        ).scalar_one_or_none()
+        ).scalar_one_or_none(),
+        conn,
     )
 
 
@@ -494,15 +501,18 @@ def _manifest_doc(row: Any) -> dict[str, Any]:
     return doc
 
 
-def manifest_of(episode_id: str, run_dir: str) -> Optional[dict[str, Any]]:
+def manifest_of(
+    episode_id: str, run_dir: str, *, conn: Optional[Connection] = None
+) -> Optional[dict[str, Any]]:
     """The episode's manifest in ``run_dir`` as the file holds it, or ``None``."""
     row = _read(
-        lambda conn: conn.execute(
+        lambda c: c.execute(
             select(processing_manifests).where(
                 processing_manifests.c.episode_id == episode_id,
                 processing_manifests.c.run_dir == run_dir,
             )
-        ).one_or_none()
+        ).one_or_none(),
+        conn,
     )
     return None if row is None else _manifest_doc(row)
 
@@ -569,7 +579,7 @@ def merge_manifest_stage(
 
 
 def recent_source_events(
-    source_natural_id: str, runs: int
+    source_natural_id: str, runs: int, *, conn: Optional[Connection] = None
 ) -> list[tuple[Optional[str], list[dict[str, Any]]]]:
     """The source's events of its ``runs`` newest runs (by their newest event), newest run first,
     each as ``(run name, events in the order written)``. A run is named by its ``ingestion_runs``
@@ -578,8 +588,8 @@ def recent_source_events(
     newest = func.max(source_events.c.event_id)
     by_source = sources.c.natural_id == source_natural_id
 
-    def body(conn: Connection) -> list[tuple[Optional[str], list[dict[str, Any]]]]:
-        top = conn.execute(
+    def body(c: Connection) -> list[tuple[Optional[str], list[dict[str, Any]]]]:
+        top = c.execute(
             select(source_events.c.run_id, newest.label("newest"))
             .select_from(
                 source_events.join(sources, sources.c.source_id == source_events.c.source_id)
@@ -593,7 +603,7 @@ def recent_source_events(
             return []
         wanted = [r.run_id for r in top]
         held = [w for w in wanted if w is not None]
-        rows = conn.execute(
+        rows = c.execute(
             select(source_events.c.run_id, ingestion_runs.c.natural_id, source_events.c.event)
             .select_from(
                 source_events.join(
@@ -620,13 +630,13 @@ def recent_source_events(
             grouped[row.run_id].append(dict(row.event))
         return [(names.get(w), grouped[w]) for w in wanted]
 
-    return _read(body)
+    return _read(body, conn)
 
 
 # What ``corpus-status`` reports per source (item 46).
 
 
-def source_run_status() -> list[dict[str, Any]]:
+def source_run_status(*, conn: Optional[Connection] = None) -> list[dict[str, Any]]:
     """Each source's newest run and its failed episodes, by source natural id: ``natural_id``,
     ``title``, ``rss_url`` (its newest item's stated feed URL, or ``None``), ``run`` (the run's
     key), ``run_status``, ``run_at``, ``failed_episodes`` and ``sample_error`` (the first failed
@@ -685,7 +695,7 @@ def source_run_status() -> list[dict[str, Any]]:
         .order_by(sources.c.natural_id)
     )
     out = []
-    for row in _read(lambda conn: conn.execute(stmt).all()):
+    for row in _read(lambda c: c.execute(stmt).all(), conn):
         doc = dict(row._mapping)
         suffix = f":{doc['natural_id']}"
         if doc["run"] and doc["run"].endswith(suffix):
