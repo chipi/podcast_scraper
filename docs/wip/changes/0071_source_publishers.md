@@ -17,10 +17,11 @@ full"). This one writes `sources.publisher_id` only, which is not a content tabl
 to move no gating number.
 
 Number and version: id `0071_source_publishers`, `to_version` 2.8.21, set by database on
-2026-12-11. 2.8.19 and 2.8.20 are reserved for 0069 and 0070, neither written yet. The regime
-gates on registry order, not on versions (`upgrade/rows.py` `prepare_regime`). So 0071 applies
-before them while they are unregistered. If 0069 is registered before 0071 is applied on prod,
-0071 is refused ("run 0069 first") until 0069 runs.
+2026-12-11. 0070 (`0070_entity_type_counts`) is 2.8.20; 2.8.19 is unused, since 0069 is not a
+migration (it runs through the first nightly; the lock run-sheet §3.10). The regime gates on
+registry order, not on versions (`upgrade/rows.py` `prepare_regime`): at the lock 0071 is
+registered after 0070 and runs after it (corrected 2026-12-12; the first text predated 0070's
+code).
 
 ## 1. Intake
 
@@ -243,6 +244,8 @@ The step-8 spot checks are both readers', listed in section 4.
 
 ## 6. Build
 
+- The migration and its tests: a35a84b35 on `batch-3/public` (`git branch -r --contains
+  a35a84b35` gives `origin/batch-3/public`; it is not on main until batch 3 merges).
 - The writer: d2dce78a3, with its tests (`test_corpus_writer.py` publisher cases,
   `test_db_import_corpus.py`, `test_db_news_recheck.py`, `test_db_graph.py` `PUBLISHED_BY`).
 - The migration's scenario tests were written before its code:
@@ -256,7 +259,9 @@ The step-8 spot checks are both readers', listed in section 4.
 
 ## 7. Measure
 
-_TODO_
+On the lock's dress rehearsal (a TEMPLATE clone of m0068_measure, the chain in registry order),
+with the prod registry copy of §4: the integers are added there, against §4's prediction (sources
+100; set 20; cleared 0; unchanged 80; receipts 20).
 
 ## 8. Verdict
 
@@ -268,7 +273,37 @@ _TODO_
 
 ## 10. Before apply / deploy
 
-_TODO_
+Dated: 2026-12-12
+
+The runbook, at the lock, after 0070 (registry order) and before 9b:
+
+1. **Which registry the run reads.** `corpus-cutover` runs the Common api image
+   (`docker-compose.podcast-db.yml:129-131`, infra main 8655186, `CL_IMAGE_COMMON_API`, built as
+   `podcast-scraper-stack-api` by Common `.github/workflows/images.yml:38`). That image sets
+   `ENV PODCAST_PUBLISHERS_FILE=/app/output/publishers.yaml` (Common main fc4ac74,
+   `docker/api/Dockerfile:22`). `/app/output` is the `corpus_data` volume (`podcast-db.yml:148`),
+   bound to `PODCAST_CORPUS_HOST_PATH` (`docker-compose.prod.yml:333-338`), which the deploy writes
+   as `/srv/podcast-scraper/corpus` (`.github/workflows/deploy-prod.yml:457`). So the run reads the
+   host file `/srv/podcast-scraper/corpus/publishers.yaml` with no `-e`. Infra's compose files set
+   no `PODCAST_PUBLISHERS_FILE` themselves (`git grep` over infra origin/main: none).
+2. **Check the file is the measured one** before the dry run: its sha256 on the host equals
+   `4173d9aae1a082eae2e6057d640e12ab39f3d329c45cba8c39d1ed486639aef2` (§4). Different: stop; the
+   prediction is for that file.
+3. **Dry run:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database --dry-run`.
+   Expected: set 20, cleared 0, unchanged 80, receipts 20; its message names the registry's sha.
+   A refusal "names none of the stored sources" means the run read the image's sample, not the
+   host file: stop and check step 1.
+4. **Apply:** the same without `--dry-run`. Its verify: every source holds the publisher the
+   registry names, every other source NULL.
+5. **Spot checks** (§4, step 8): both BBC sources hold the same entity; `count(publisher_id)` on
+   `sources` is 20; the receipts delta is 20, all `sources`.
+6. **Undo,** if a check fails: `"${CUT[@]}" python -m podcast_scraper.cli upgrade undo
+   --migration 0071_source_publishers`; it restores the 20 receipts (NULL).
+7. **9b comes after,** not inside this runbook: replacing the host file with Common's registry
+   moves which publishers the next corpus write sets (the writer reads the same file,
+   `corpus_writer.py:701`, `:1146`; the nightly's image sets the same path, Common
+   `docker/pipeline-llm/Dockerfile:19`). Until 9b the nightly keeps what 0071 set, since both read
+   the same file.
 
 ## 11. After apply / deploy
 

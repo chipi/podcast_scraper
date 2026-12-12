@@ -42,7 +42,7 @@ class SourcePublishersMigration(RowMigration):
     """0071: every stored source's ``publisher_id``, as the writer sets it."""
 
     id = MIGRATION_ID
-    # 2.8.(number - 50), as 0051 to 0068; 2.8.19 and 2.8.20 are left for 0069 and 0070.
+    # 2.8.(number - 50), as 0051 to 0070; 2.8.19 is unused (0069 is not a migration).
     to_version = "2.8.21"
     description = "Set each source's publisher from the publisher registry"
 
