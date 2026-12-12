@@ -13,7 +13,7 @@ from sqlalchemy import and_, create_engine, func, insert, select, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import corpus_writer, engines, leases
-from podcast_scraper.db.corpus_rows import item_row, source_row, source_row_for
+from podcast_scraper.db.corpus_rows import item_row, source_natural_id, source_row, source_row_for
 from podcast_scraper.db.corpus_writer import (
     DOCUMENT_VERSIONS,
     ENV_STRICT,
@@ -1336,6 +1336,118 @@ def test_a_renamed_source_with_no_translation_takes_its_new_title(
     _metadata(tmp_path, "item:es6", doc)
     sync_episode(meta, transcript)
     assert _title(conn, "item:es6") == ("Caminos", None)
+
+
+def _described_row(
+    tmp_path: Path, conn: Connection, natural_id: str  # noqa: F811
+) -> tuple[Path, Path]:  # noqa: F811
+    doc = _doc(natural_id, language="es", title="Senderos", description="Charlas sobre senderos.")
+    doc["feed"]["language"] = "es"
+    meta = _metadata(tmp_path, natural_id, doc)
+    transcript = _write(tmp_path, BASE + ".txt", "Hola.\n")
+    _write(
+        tmp_path,
+        BASE + ".translation.json",
+        json.dumps({"title_en": "Trails", "description_en": "Talks about trails."}),
+    )
+    assert sync_episode(meta, transcript) == "written"
+    assert _description(conn, natural_id) == ("Talks about trails.", "Charlas sobre senderos.")
+    return meta, transcript
+
+
+def _description(conn: Connection, natural_id: str) -> tuple[Any, Any]:  # noqa: F811
+    attrs = _row(conn, "content_items", natural_id)["type_attrs"] or {}
+    return attrs.get("description"), attrs.get("description_original")
+
+
+def test_a_resync_with_no_translation_keeps_the_english_description(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Batch 3 (2), every surface in English: the episode's description is kept as its title is."""
+    meta, transcript = _described_row(tmp_path, conn, "item:es7")
+    (tmp_path / (BASE + ".translation.json")).unlink()
+    sync_episode(meta, transcript)
+    assert _description(conn, "item:es7") == ("Talks about trails.", "Charlas sobre senderos.")
+    assert _title(conn, "item:es7") == ("Trails", "Senderos")
+
+
+def test_a_changed_description_with_no_translation_takes_the_new_text(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, transcript = _described_row(tmp_path, conn, "item:es8")
+    (tmp_path / (BASE + ".translation.json")).unlink()
+    doc = _doc("item:es8", language="es", title="Senderos", description="Charlas nuevas.")
+    doc["feed"]["language"] = "es"
+    _metadata(tmp_path, "item:es8", doc)
+    sync_episode(meta, transcript)
+    assert _description(conn, "item:es8") == ("Charlas nuevas.", None)
+
+
+def _show_episode(tmp_path: Path, show_title: str) -> Path:
+    from tests.unit.podcast_scraper.db.test_show_english import _CATEGORY, _DESCRIPTION
+
+    run = tmp_path / "feeds" / "rss_es" / "run_20261211-000000" / "metadata"
+    run.mkdir(parents=True, exist_ok=True)
+    doc = _doc("item:es9", language="es", title="Senderos")
+    doc["feed"].update(
+        title=show_title, description=_DESCRIPTION, category=_CATEGORY, language="es"
+    )
+    (run / (BASE + ".txt")).write_text("Hola.\n", encoding="utf-8")
+    return _metadata(run, "item:es9", doc)
+
+
+def _show_row(conn: Connection) -> tuple[Any, Any, Any, Any, Any, Any]:  # noqa: F811
+    row = _row(conn, "sources", source_natural_id(_doc("item:es9")))
+    attrs = row["type_attrs"] or {}
+    return (
+        row["title"],
+        attrs.get("title_original"),
+        attrs.get("feed_description"),
+        attrs.get("feed_description_original"),
+        row["category"],
+        attrs.get("category_original"),
+    )
+
+
+def _english_show(tmp_path: Path, conn: Connection) -> Path:  # noqa: F811
+    from tests.unit.podcast_scraper.db.test_show_english import (
+        _CATEGORY,
+        _DESCRIPTION,
+        _show,
+        _TITLE,
+    )
+
+    meta = _show_episode(tmp_path, _TITLE)
+    show_file = tmp_path / "feeds" / "rss_es" / "show.translation.json"
+    show_file.write_text(json.dumps(_show()), encoding="utf-8")
+    assert sync_episode(meta, meta.with_name(BASE + ".txt")) == "written"
+    english = _show()["description_en"]
+    assert _show_row(conn) == ("Trail Sessions", _TITLE, english, _DESCRIPTION, "Sports", _CATEGORY)
+    show_file.unlink()
+    return meta
+
+
+def test_a_resync_with_no_show_file_keeps_the_shows_english(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The show's name, description and category, kept as an episode's title is."""
+    meta = _english_show(tmp_path, conn)
+    before = _show_row(conn)
+    sync_episode(meta, meta.with_name(BASE + ".txt"))
+    assert _show_row(conn) == before
+
+
+def test_a_renamed_show_with_no_show_file_takes_its_new_name(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    from tests.unit.podcast_scraper.db.test_show_english import _CATEGORY
+
+    _english_show(tmp_path, conn)
+    meta = _show_episode(tmp_path, "Charlas de Sendero")
+    sync_episode(meta, meta.with_name(BASE + ".txt"))
+    title, original, _, _, category, category_original = _show_row(conn)
+    assert (title, original) == ("Charlas de Sendero", None)
+    assert (category, category_original) == ("Sports", _CATEGORY)
 
 
 def test_every_content_type_the_writers_write_states_its_version_policy() -> None:

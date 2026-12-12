@@ -451,7 +451,9 @@ def upsert_item(
         raise RowRefused(f"item {wanted['natural_id']}: it is stored under another source")
     if keep_migration_keys:
         _keep_migration_keys(dict(stored), wanted)
-    _keep_english_title(dict(stored), wanted)
+    _keep_english(dict(stored), wanted, ITEM_ENGLISH)
+    if wanted["source_attrs"] is not None:
+        _keep_english(stored["source_attrs"] or {}, wanted["source_attrs"], SHOW_ENGLISH)
     changes = {column: value for column, value in wanted.items() if stored[column] != value}
     if changes:
         conn.execute(
@@ -533,19 +535,38 @@ ROWS_MIGRATION_KEYS: Mapping[tuple[str, ...], str] = {
 }
 
 
-def _keep_english_title(stored: Mapping[str, Any], wanted: dict[str, Any]) -> None:
-    """A sync that read no English title (no transcript path, a translation file missing,
-    unreadable or with an empty ``title_en``) keeps the stored English title and its
-    ``title_original`` while the metadata's title is still that source: without this the row went
-    back to the source language at every such sync. A renamed source is not kept: its English is
-    not known yet."""
+#: The English a sync puts in place of a source text, with the source kept beside it in
+#: ``type_attrs`` as ``<field>_original``: (field, whether the field is a ``type_attrs`` key).
+#: An item's own, then its show's, which ``source_attrs`` carries to :func:`merge_source`.
+ITEM_ENGLISH = (("title", False), ("description", True))
+SHOW_ENGLISH = (("title", False), ("feed_description", True), ("category", False))
+
+
+def _keep_english(
+    stored: Mapping[str, Any], wanted: dict[str, Any], fields: tuple[tuple[str, bool], ...]
+) -> None:
+    """A sync that read no English for a field (no transcript path; a translation or
+    ``show.translation.json`` missing, unreadable or with an empty English) keeps the stored
+    English and its ``<field>_original`` while the metadata's text is still that source: without
+    this the row went back to the source language at every such sync. A changed source is not
+    kept: its English is not known yet."""
     stored_attrs = stored.get("type_attrs") or {}
-    wanted_attrs = wanted.get("type_attrs") or {}
-    source = stored_attrs.get("title_original")
-    if "title_original" in wanted_attrs or not source or source != wanted.get("title"):
-        return
-    wanted["title"] = stored["title"]
-    wanted["type_attrs"] = {**wanted_attrs, "title_original": source}
+    attrs = dict(wanted.get("type_attrs") or {})
+    kept = False
+    for field, in_attrs in fields:
+        original = f"{field}_original"
+        source = stored_attrs.get(original)
+        english = (stored_attrs if in_attrs else stored).get(field)
+        served = (attrs if in_attrs else wanted).get(field)
+        if original in attrs or not source or not english or source != served:
+            continue
+        attrs[original], kept = source, True
+        if in_attrs:
+            attrs[field] = english
+        else:
+            wanted[field] = english
+    if kept:
+        wanted["type_attrs"] = attrs
 
 
 def _keep_migration_keys(stored: Mapping[str, Any], wanted: dict[str, Any]) -> None:
