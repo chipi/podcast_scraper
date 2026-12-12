@@ -1,0 +1,26 @@
+ variant | null_label_segments | prefix_voice_id | other_prefix | no_prefix 
+---------+---------------------+-----------------+--------------+-----------
+ adfree  |               85679 |            9775 |           58 |     75846
+ raw     |               89304 |           10121 |           63 |     79120
+(2 rows)
+
+other_prefix samples
+ variant | document_id | seq |  voice_id  |                                                          left                                                           
+---------+-------------+-----+------------+-------------------------------------------------------------------------------------------------------------------------
+ raw     |        6337 |   0 | SPEAKER_03 | SPEAKER: The morals are smart enough to understand that that actually is not what you wanted, but they still do it.
+ raw     |        6337 |  29 | SPEAKER_00 |                                                                                                                        +
+         |             |     |            | SPEAKER: Yeah, so, yeah, I'm super excited to talk to you, Tim, about the time horizon graph and meter.
+ raw     |        6337 |  41 | SPEAKER_00 |                                                                                                                        +
+         |             |     |            | SPEAKER: For me, it was mostly thinking about this problem of scalable oversight.
+ raw     |        6337 |  62 | SPEAKER_03 |                                                                                                                        +
+         |             |     |            | SPEAKER: One thing I resonate a lot with there is, you know, the thinking about where are where is most of your error c
+ raw     |        6337 |  84 | SPEAKER_00 |                                                                                                                        +
+         |             |     |            | SPEAKER: Yeah, I mean, I think I think there's an interesting question of whether whether that is the goal or something
+ raw     |        6337 |  93 | SPEAKER_00 |                                                                                                                        +
+         |             |     |            | SPEAKER: And I think I guess I yeah, I think you have to you have to kind of try you have to measure, you know, the mod
+ raw     |        6337 | 127 | SPEAKER_03 |                                                                                                                        +
+         |             |     |            | SPEAKER: With things like ARC AGI, there's a sort of adversarial selection going on where people are trying to make som
+ raw     |        6337 | 146 | SPEAKER_00 |                                                                                                                        +
+         |             |     |            | SPEAKER: I guess the, yeah, the, the place to start, um, for us, um, in terms of the motivation, um, for the Time Horiz
+(8 rows)
+

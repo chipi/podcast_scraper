@@ -1,0 +1,14 @@
+segments of the unnamed listed voices (raw + adfree): the per-voice writer leaves them NULL, the rule labels them
+ count 
+-------
+   398
+(1 row)
+
+chunks holding a listed voice segment whose speaker_id differs from its after-state
+(named: its entity, Chris Odinet new; unnamed: none), including a NULL before
+ item_id | count 
+---------+-------
+    1148 |    16
+    2893 |    30
+(2 rows)
+

@@ -1,0 +1,36 @@
+ variant | documents | items | segments | null_label | voice_id_label | named_label 
+---------+-----------+-------+----------+------------+----------------+-------------
+ adfree  |         6 |     6 |       57 |         54 |              3 |           0
+ cleaned |        13 |    13 |      210 |        210 |              0 |           0
+ raw     |         6 |     6 |       59 |         59 |              0 |           0
+(3 rows)
+
+ item_id |                                         title                                         | variant | count 
+---------+---------------------------------------------------------------------------------------+---------+-------
+     269 | Franklin: Revenge of the American Genius (Part 2)                                     | adfree  |     3
+     269 | Franklin: Revenge of the American Genius (Part 2)                                     | cleaned |     2
+     269 | Franklin: Revenge of the American Genius (Part 2)                                     | raw     |     3
+     295 | Britain in the 70s: The Bailout from Hell (Part 4)                                    | adfree  |     5
+     295 | Britain in the 70s: The Bailout from Hell (Part 4)                                    | cleaned |     4
+     295 | Britain in the 70s: The Bailout from Hell (Part 4)                                    | raw     |     5
+     305 | Brazil: The Emperor’s Anthem (Part 5)                                                 | adfree  |     2
+     305 | Brazil: The Emperor’s Anthem (Part 5)                                                 | cleaned |     1
+     305 | Brazil: The Emperor’s Anthem (Part 5)                                                 | raw     |     3
+     306 | The Netherlands: The Revolt that Made The Modern World (Part 4)                       | adfree  |     1
+     306 | The Netherlands: The Revolt that Made The Modern World (Part 4)                       | cleaned |     2
+     306 | The Netherlands: The Revolt that Made The Modern World (Part 4)                       | raw     |     2
+     322 | The Troubles: The Brink of Civil War (Part 2)                                         | adfree  |     5
+     322 | The Troubles: The Brink of Civil War (Part 2)                                         | cleaned |     5
+     322 | The Troubles: The Brink of Civil War (Part 2)                                         | raw     |     5
+    1157 | Tyler Cowen & Alex Tabarrok on AI, Jobs, and Economic Growth                          | cleaned |    24
+    1159 | Building Search for AI Agents with Exa CEO Will Bryk                                  | cleaned |     2
+    1276 | AI Is Crossing the Frontier of Human Knowledge | Kevin Weil                           | cleaned |    15
+    1283 | Jack Altman on Product-Market Fit                                                     | cleaned |    18
+    2113 | The AI Models Smart Enough to Know They're Cheating — Beth Barnes & David Rein [METR] | adfree  |    41
+    2113 | The AI Models Smart Enough to Know They're Cheating — Beth Barnes & David Rein [METR] | cleaned |    34
+    2113 | The AI Models Smart Enough to Know They're Cheating — Beth Barnes & David Rein [METR] | raw     |    41
+    2114 | When AI Discovers The Next Transformer - Robert Lange (Sakana)                        | cleaned |    38
+    2124 | Pedro Domingos: Tensor Logic Unifies AI Paradigms                                     | cleaned |    24
+    2145 | The Benchmark With No Instructions — ARC-AGI-3 (winning team!)                        | cleaned |    41
+(25 rows)
+

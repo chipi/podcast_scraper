@@ -1,0 +1,18 @@
+ item_id |   voice    |        new        | speaker_voice_type | surfaceable | count |  min   |  max   
+---------+------------+-------------------+--------------------+-------------+-------+--------+--------
+    1148 | SPEAKER_01 | David Clark       |                    |             |     4 |  94151 |  94156
+    1403 | SPEAKER_01 | William Dalrymple | unidentified       | f           |     7 |  63251 |  63258
+    2863 | SPEAKER_02 | (unnamed)         |                    |             |    16 |   3662 |   3699
+    2893 | SPEAKER_01 | Chris Odinet      |                    |             |    14 | 152838 | 152859
+    3481 | SPEAKER_06 | (unnamed)         |                    |             |     7 | 116059 | 116065
+    3687 | SPEAKER_03 | (unnamed)         | unknown            | f           |     3 | 138152 | 138175
+(6 rows)
+
+entities of the new names
+            n             | entity_id 
+--------------------------+-----------
+ person:david-clark       |     27618
+ person:chris-odinet      |          
+ person:william-dalrymple |     32304
+(3 rows)
+

@@ -1,0 +1,108 @@
+ item_id |                                    new_shape_names                                    |                                                      names                                                       | new_shape 
+---------+---------------------------------------------------------------------------------------+------------------------------------------------------------------------------------------------------------------+-----------
+      35 | ["Dara Ó Briain", "Hannah Fry", "Cédric Beaume", "Glynn Holt", "Lucy Bricheno"]       | ["Dara Ó Briain", "Hannah Fry", "Cédric Beaume", "Glynn Holt", "Lucy Bricheno", "Lucy Taylor", "Sasha Feachem"]  | t
+    1148 | []                                                                                    | ["David George"]                                                                                                 | f
+    1403 | ["Anita Anand", "William Dalrymple", "Fiona Hill"]                                    | ["Anita Anand", "William Dalrymple", "Fiona Hill"]                                                               | t
+    2863 | ["Steve Hatherly", "Fei Fei"]                                                         | ["Steve Hatherly", "Fei Fei", "Yushan"]                                                                          | t
+    2893 | []                                                                                    | ["David Beckworth", "Andrea Tosato"]                                                                             | f
+    3481 | ["Alec Hogg", "Kerry Lanaghan", "Wayne Sussman", "Tertuis Simmers", "Marek Masojada"] | ["Alec Hogg", "Kerry Lanaghan", "Wayne Sussman", "Tertuis Simmers", "Marek Masojada", "Chris Steyn", "Hermanus"] | t
+    3687 | ["Daniel Bear", "RJ Honicky", "Ron Alfa"]                                             | ["Daniel Bear", "RJ Honicky", "Ron Alfa"]                                                                        | t
+(7 rows)
+
+ item_id |        label         |   role    
+---------+----------------------+-----------
+      35 | Cédric Beaume        | guest
+      35 | Dara Ó Briain        | host
+      35 | Glynn Holt           | guest
+      35 | Hannah Fry           | host
+      35 | Lucy Bricheno        | guest
+    1148 | Bill Gates           | mentioned
+    1148 | Chris Dixon          | mentioned
+    1148 | David Clark          | host
+    1148 | David George         | host
+    1403 | Alexander Litvinenko | mentioned
+    1403 | Alexei Navalny       | mentioned
+    1403 | Anita Anand          | host
+    1403 | Anna Politkovskaya   | mentioned
+    1403 | Boris Nemtsov        | mentioned
+    1403 | Clifford Gaddy       | mentioned
+    1403 | Dmitry Medvedev      | mentioned
+    1403 | Evgeny Prigozhin     | mentioned
+    1403 | Fiona Hill           | guest
+    1403 | Vladimir Medinsky    | mentioned
+    1403 | William Dalrymple    | host
+    1403 | William de Rimpel    | mentioned
+    2863 | Fei Fei              | guest
+    2863 | Steve Hatherly       | host
+    2863 | Yuxian               | mentioned
+    2893 | Andrea Tosato        | guest
+    2893 | Chris Orenay         | guest
+    2893 | David Beckworth      | host
+    2893 | Yesha Yadav          | mentioned
+    3481 | Alec Hogg            | host
+    3481 | Kerry Lanaghan       | guest
+    3481 | Marek Masojada       | guest
+    3481 | Tertuis Simmers      | guest
+    3481 | Wayne Sussman        | guest
+    3687 | Daniel Bear          | guest
+    3687 | RJ Honicky           | guest
+    3687 | Ron Alfa             | guest
+(36 rows)
+
+ item_id |        label         |      role      
+---------+----------------------+----------------
+      35 | Cédric Beaume        | contributes_to
+      35 | Cédric Beaume        | mentions
+      35 | Dara Ó Briain        | contributes_to
+      35 | Dara Ó Briain        | mentions
+      35 | Glynn Holt           | contributes_to
+      35 | Glynn Holt           | mentions
+      35 | Hannah Fry           | contributes_to
+      35 | Hannah Fry           | mentions
+      35 | Lucy Bricheno        | contributes_to
+      35 | Lucy Bricheno        | mentions
+    1148 | Bill Gates           | mentions
+    1148 | Chris Dixon          | mentions
+    1148 | David Clark          | contributes_to
+    1148 | David Clark          | mentions
+    1148 | David George         | contributes_to
+    1148 | David George         | mentions
+    1403 | Alexander Litvinenko | mentions
+    1403 | Alexei Navalny       | mentions
+    1403 | Anna Politkovskaya   | mentions
+    1403 | Boris Nemtsov        | mentions
+    1403 | Clifford Gaddy       | mentions
+    1403 | Dmitry Medvedev      | mentions
+    1403 | Evgeny Prigozhin     | mentions
+    1403 | Fiona Hill           | contributes_to
+    1403 | Fiona Hill           | mentions
+    1403 | Vladimir Medinsky    | mentions
+    1403 | William de Rimpel    | mentions
+    2863 | Fei Fei              | contributes_to
+    2863 | Fei Fei              | mentions
+    2863 | Steve Hatherly       | contributes_to
+    2863 | Steve Hatherly       | mentions
+    2863 | Yuxian               | mentions
+    2893 | Andrea Tosato        | mentions
+    2893 | Chris Orenay         | mentions
+    2893 | David Beckworth      | contributes_to
+    2893 | David Beckworth      | mentions
+    2893 | Yesha Yadav          | mentions
+    3481 | Alec Hogg            | contributes_to
+    3481 | Alec Hogg            | mentions
+    3481 | Kerry Lanaghan       | contributes_to
+    3481 | Kerry Lanaghan       | mentions
+    3481 | Marek Masojada       | contributes_to
+    3481 | Marek Masojada       | mentions
+    3481 | Tertuis Simmers      | contributes_to
+    3481 | Tertuis Simmers      | mentions
+    3481 | Wayne Sussman        | contributes_to
+    3481 | Wayne Sussman        | mentions
+    3687 | Daniel Bear          | contributes_to
+    3687 | Daniel Bear          | mentions
+    3687 | RJ Honicky           | contributes_to
+    3687 | RJ Honicky           | mentions
+    3687 | Ron Alfa             | contributes_to
+    3687 | Ron Alfa             | mentions
+(53 rows)
+

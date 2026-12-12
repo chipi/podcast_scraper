@@ -1,0 +1,117 @@
+-[ RECORD 1 ]-+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+item_id       | 1148
+voice_id      | SPEAKER_01
+speaker_label | David Clark)
+title         | Why $1B Exits are Dead
+feed          | The a16z Show
+published_at  | 2026-05-29
+description   | David George, General Partner at a16z, and David Clark, CIO at VenCap, discuss how AI is reshaping venture capital and the technology industry itself. They examine why today’s AI companies are scaling faster than any previous generation of startups, and why the eventual outcomes may be significantly larger than most investors currently expect. The conversation covers frontier AI models, coding agents, open source competition, data center constraints, and who ultimately captures value in the AI ecosystem. They also discuss what these shifts mean for venture capital itself, including larger company outcomes, faster value creation, and the growing challenge of identifying durable winners in a market evolving at unprecedented speed. Resources: Follow David George on X: https://x.com/DavidGeorge83 Follow David Clark on X: https://x.com/daveclark85 Follow VenCap on X: https://www.vencap.com Stay Updated: Find a16z on YouTube: YouTube Find a16z on X Find a16z on LinkedIn Listen to the a16z Show on Spotify Listen to the a16z Show on Apple Podcasts Follow our host: https://twitter.com/eriktorenberg Please note that the content here is for informational purposes only; should NOT be taken as legal, business, tax, or investment advice or be used to evaluate any investment or security; and is not directed at any investors or potential investors in any a16z fund. a16z and its affiliates may maintain investments in the companies discussed. For more details please see a16z.com/disclosures. H
+speakers      | [{"id": "host", "name": "David George", "role": "host"}]
+diag          | {"role": "host", "named": true, "voice": "SPEAKER_01", "source": "known_hosts", "voice_type": "person", "talk_time_s": 414.5, "resolved_name": "David Clark)"}
+-[ RECORD 2 ]-+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+item_id       | 2893
+voice_id      | SPEAKER_01
+speaker_label | Chris Orenay
+title         | Yesha Yadav, Chris Odinet, and Andrea Tosato on the Moneyness of Stablecoins
+feed          | Macro Musings with David Beckworth
+published_at  | 2026-06-29
+description   | Yesha Yadav is a professor of law, the Milton R. Underwood Chair, the Associate Dean & Robert Belton Director of Culture & Community, and the Co-Faculty Director, Master of Laws (LL.M) Program at the Vanderbilt University Law School. Chris Odinet is a professor of law, Mosbacher Research Fellow, and Affiliate Professor of Finance at Texas A&M University School of Law. Andrea Tosato is professor of law at the Southern Methodist University Dedman School of Law. Yesha, Chris, and Andrea join the show to discuss their avenues into stablecoin regulation, their four-part definition of moneyness (nature of the claim, safety, discharge capacity, and negotiability), how Tether and Circle stack up to these definitions, the stablecoin bankruptcy conundrum, the progress the GENIUS Act made on closing legal loopholes, their prescriptions for policymakers, and much more. Watch the full length video on our new YouTube Channel! Check out the transcript for this week's episode, now with links. Recorded on May 20th, 2026 Subscribe to David's Substack: Macroeconomic Policy Nexus Follow David on X: @DavidBeckworth Follow Chris on X: @ChisOdinet Follow Andrea on X: @Andrea_Tosato Follow the show on X: @Macro_Musings Check out our Macro Musings merch! Timestamps 00:00:00 - Intro 00:01:26 - Career Backgrounds of Chris, Yesha, and Andrea 00:02:35 - Background on the Paper 00:06:52 - Structure of Money 00:17:33 - Moneyness: Nature of the Claim 00:22:37 - Moneyness: Safety 00:23:45 - Moneyness: Discha
+speakers      | [{"id": "host", "name": "David Beckworth", "role": "host"}, {"id": "guest", "name": "Andrea Tosato", "role": "guest", "respelled_from": "Andrea Tosoto"}]
+diag          | {"role": "guest", "named": true, "voice": "SPEAKER_01", "source": "roster", "voice_type": "person", "talk_time_s": 1087.2, "resolved_name": "Chris Orenay"}
+
+ speaker_label | seq | start_ms |       lab       |                                                                                                                                                     left                                                                                                                                                     
+---------------+-----+----------+-----------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Chris Orenay  |   0 |     1820 | David Beckworth | David Beckworth: Welcome to Macro Musings, where each week we pull back the curtain and take a closer look
+ Chris Orenay  |   1 |     6880 | David Beckworth |  at the most important macroeconomic issues of the past, present, and future. I am your
+ Chris Orenay  |   2 |    12540 | David Beckworth |  host, David Beckworth, a Senior Research Fellow with the Mercatus Center at George
+ Chris Orenay  |   3 |    16920 | David Beckworth |  Mason University, and I'm glad you decided to join us.
+ Chris Orenay  |   4 |    24780 | David Beckworth |  Our guests today are Chris Orenay, Andrea Tosoto, and Yesha Yarev. They have a new paper titled
+ Chris Orenay  |   5 |    31100 | David Beckworth |  The Moneyness of Stable Coins, where they argue that the key distinction and question about stable
+ Chris Orenay  |   6 |    36040 | David Beckworth |  coins is not merely whether they are backed or technically efficient, but whether they are
+ Chris Orenay  |   7 |    40820 | David Beckworth |  actually money-like in a legal and institutional sense. The authors develop a framework they call
+ Chris Orenay  |   8 |    46340 | David Beckworth |  moneyness, the degree to which an instrument functions like money. Their central claim is
+ Chris Orenay  |   9 |    51300 | David Beckworth |  that moneyness is not just an economic property, it is fundamentally a legal and institutional
+ Chris Orenay  |  10 |    56280 | David Beckworth |  construction. They argue that stable coins currently fall short of true moneyness, even after the
+ Chris Orenay  |  11 |    62460 | David Beckworth |  Genius Act, because there are still legal hurdles to be cleared. Welcome to the show, everyone.
+ Chris Orenay  |  12 |    68400 |                 |                                                                                                                                                                                                                                                                                                             +
+               |     |          |                 | SPEAKER_00: David, thank you for having us.
+ Chris Orenay  |  13 |    69920 | David Beckworth |                                                                                                                                                                                                                                                                                                             +
+               |     |          |                 | David Beckworth: Thank you.
+ Chris Orenay  |  14 |    70660 | David Beckworth |  Absolutely. Thank you for having us.
+ Chris Orenay  |  15 |    72060 | David Beckworth |  Well, it's great to have you on. It was a great paper, very topical, and we need legal
+ Chris Orenay  |  16 |    76040 | David Beckworth |  scholars like you working on this issue because it's more than economics, right? It's more than
+ Chris Orenay  |  17 |    79480 | David Beckworth |  finance. That's the key point of your paper. But before we get into it, why don't you tell us a
+ Chris Orenay  |  18 |    84080 | David Beckworth |  little bit more about yourself, starting with you, Chris?
+ Chris Orenay  |  19 |    86540 | Chris Orenay    |                                                                                                                                                                                                                                                                                                             +
+               |     |          |                 | Chris Orenay: Sure. Happy to. And I'm delighted to be here. I've been a longtime fan of the podcast. So my name
+ Chris Orenay  |  20 |    90180 | Chris Orenay    |  is Chris Orenay. I'm on the faculty at Texas A&M University's Law School. I teach property law,
+ Chris Orenay  |  21 |    96160 | Chris Orenay    |  commercial finance, bankruptcy, and I teach a class called Consumer Banking.
+ Chris Orenay  |  22 |   101000 |                 |                                                                                                                                                                                                                                                                                                             +
+               |     |          |                 | SPEAKER_00: David, thanks so much for having us again. And just to echo Chris, huge fan of yours and the
+ Chris Orenay  |  23 |   105520 |                 |  podcast for bringing so much insight to the world. So thank you for doing that. I am a
+ Chris Orenay  |  24 |   109940 |                 |  market structure nerd across the board. So huge markets, digital assets, payments, and
+ Chris Orenay  |  25 |   115000 |                 |  obviously, as we've discussed before, in the case of treasuries.
+ Chris Orenay  |  26 |   118200 | Andrea Tosato   |                                                                                                                                                                                                                                                                                                             +
+               |     |          |                 | Andrea Tosato: And again, I joined my co-authors and being delighted to be a big fan of the pod. I'm
+ Chris Orenay  |  27 |   123180 | Andrea Tosato   |  André Tozzato. I'm a professor at law at SMU Dedman School of Law. And I am fascinated by
+ Chris Orenay  |  28 |   129440 | Andrea Tosato   |  private law, commercial law, and in particular, the legal framework for digital assets.
+ Chris Orenay  |  29 |   133300 | Andrea Tosato   |  And from there, the road to stable coins is short.
+ Chris Orenay  |  30 |   136440 | David Beckworth |                                                                                                                                                                                                                                                                                                             +
+               |     |          |                 | David Beckworth: Well, I should mention to the listeners and watchers of the video that Yesha and I are
+ Chris Orenay  |  31 |   140140 | David Beckworth |  neighbors in Nashville.
+ Chris Orenay  |  32 |   141340 |                 |                                                                                                                                                                                                                                                                                                             +
+               |     |          |                 | SPEAKER_00: We are. But we haven't had a tea yet.
+ Chris Orenay  |  33 |   143120 | David Beckworth |                                                                                                                                                                                                                                                                                                             +
+               |     |          |                 | David Beckworth: We have not met up.
+ Chris Orenay  |  34 |   143660 | David Beckworth |  We have to correct that.
+ Chris Orenay  |  35 |   144860 | David Beckworth |  Yes. But I've been down to Vanderbilt a few times. You've been on the podcast at least
+ Chris Orenay  |  36 |   147800 | David Beckworth |  twice before. So check out the previous shows. Good discussions on the treasury market.
+ Chris Orenay  |  37 |   152500 | David Beckworth |  Maybe we'll come back because there's a lot going on there right now.
+ Chris Orenay  |  38 |   156020 | David Beckworth |  But let's talk about this paper. And tell me the journey into the paper. How did you
+ Chris Orenay  |  39 |   159800 | David Beckworth |  guys get involved in discussing stable coins and the money in this issue in particular?
+ David Clark)  |   0 |      240 | David George    | David George: Anthropic and OpenAI are adding more revenue per month than Meta, Google, or Microsoft. And I wouldn't be surprised if the combination of those two companies is doing 200,000,000,000 of revenue run rate. Between 2020 and 2024, top 1% exit started $10,000,000,000.
+ David Clark)  |   1 |    16355 | David Clark)    |                                                                                                                                                                                                                                                                                                             +
+               |     |          |                 | David Clark): We updated those numbers in February this year,
+ David Clark)  |   2 |    19795 | David Clark)    |  $20,000,000,000.
+ David Clark)  |   3 |    21155 | David Clark)    |  We just updated them yesterday.
+ David Clark)  |   4 |    23155 | David Clark)    |  It's now at $32,000,000,000.
+ David Clark)  |   5 |    24915 | David George    |                                                                                                                                                                                                                                                                                                             +
+               |     |          |                 | David George: So we've 10 x Yeah. Over the space of kind of twenty four months. When the models get really good and the products that get built around them get really good, you see this takeoff in usage happening. Are we in an AI bubble? I feel pretty confident saying that we're not in a bubble rig
+ David Clark)  |   6 |    41540 |                 |                                                                                                                                                                                                                                                                                                             +
+               |     |          |                 | SPEAKER_02: Over the last decade, venture capital adapted to companies becoming larger and staying private longer, but AI may be accelerating that trend dramatically.
+ David Clark)  |   7 |    51225 |                 |  The Frontier Labs are already adding revenue at a pace comparable to the largest software companies in the world despite being early in real enterprise adoption. Adoption.
+ David Clark)  |   8 |    60700 |                 |  At the same time, the infrastructure supporting this shift, compute, power, data centers, and talent, is increasingly constrained.
+ David Clark)  |   9 |    68700 |                 |  That combination is forcing investors to rethink some of their core assumptions around scale,
+ David Clark)  |  10 |    73660 |                 |  defensibility,
+ David Clark)  |  11 |    74765 |                 |  value capture,
+ David Clark)  |  12 |    76045 |                 |  and even how venture capital itself works.
+ David Clark)  |  13 |    79165 |                 |  A 16 z is David George and VenCap CIO, David Clark, discuss AI,
+ David Clark)  |  14 |    84445 |                 |  venture capital, and the next generation of massive technology companies.
+ David Clark)  |  15 |    90930 | David George    |                                                                                                                                                                                                                                                                                                             +
+               |     |          |                 | David George: I can't think of a time in my career where I have changed my mind about things at a faster clip, which is good, but it's also humbling. Right? Two big areas are scale and value capture. So on the scale side,
+ David Clark)  |  16 |   102965 | David George    |  the world kinda changed in November as it relates to our business, and I think sort of productivity in the workforce. The way that we thought about much of the AI work that was happening before that was a sort of, like, nebulous promise in the enterprise, but we probably were contextualizing it aro
+ David Clark)  |  17 |   120950 | David George    |  And then on the consumer side, you could think about AI companies like a consumer business, how many users they have Yeah. And what the price is, and how big that can get. And by the way, I think that's gonna be much bigger than people expect too, which we could talk about. But as of November, I th
+ David Clark)  |  18 |   137895 | David George    |  But just maybe to contextualize what's happened since then,
+ David Clark)  |  19 |   142055 | David George    |  basically, Anthropic and OpenAI are adding more revenue
+ David Clark)  |  20 |   145255 | David George    |  per month than
+ David Clark)  |  21 |   147760 | David George    |  Meta,
+ David Clark)  |  22 |   148560 | David George    |  Google,
+ David Clark)  |  23 |   149360 | David George    |  or Microsoft.
+ David Clark)  |  24 |   150880 | David George    |  They are already at that scale of revenue getting added,
+ David Clark)  |  25 |   154320 | David George    |  and actual diffusion of this technology into the real economy is tiny.
+ David Clark)  |  26 |   158640 | David George    |  It's, like, less than 5%.
+ David Clark)  |  27 |   160315 | David George    |  Now within coding and in tech forward companies,
+ David Clark)  |  28 |   163115 | David George    |  yes, it's much more advanced.
+ David Clark)  |  29 |   164875 | David George    |  But as it relates to every other function
+ David Clark)  |  30 |   167515 | David George    |  in the enterprise,
+ David Clark)  |  31 |   168635 | David George    |  full sort of utilization of the capabilities,
+ David Clark)  |  32 |   170875 | David George    |  we're nowhere right now. So if you pair that up
+ David Clark)  |  33 |   175610 | David George    |  with
+ David Clark)  |  34 |   176490 | David George    |  the fact that they're already getting bigger in terms of revenue added than the hyperscalers,
+ David Clark)  |  35 |   181050 | David George    |  and you're at less than 5% diffusion into the economy, I think the outcomes are gonna be extraordinary.
+ David Clark)  |  36 |   186090 | David George    |  So the thing that we've started to try to
+ David Clark)  |  37 |   188775 | David George    |  look at to gauge what can possibly happen, like, what's the upper bound,
+ David Clark)  |  38 |   193095 | David George    |  is enterprises are gonna have to pay for this somehow. Yeah. And so if you just look at the Fortune five hundred or the S and P five hundred, they're actually pretty close. They generate, like, 2,000,000,000,000
+ David Clark)  |  39 |   204280 | David George    |  of profit
+(80 rows)
+

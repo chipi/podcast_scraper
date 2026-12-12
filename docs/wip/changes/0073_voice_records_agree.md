@@ -1,0 +1,255 @@
+---
+id: 0073_voice_records_agree
+class: full
+status: open
+issue: none (the operator opens issues; batch 3 item 20, database's queue, 2026-12-11)
+touches:
+  - src/podcast_scraper/upgrade/migrations/m0073_voice_records_agree.py
+  - src/podcast_scraper/upgrade/lists/0073_voice_records_agree.json
+  - src/podcast_scraper/upgrade/registry.py
+---
+
+# 0073: every record of a voice says the same thing on rows (rebuild of withdrawn 0057)
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4, full class. Every
+section is filled before the step after it starts.
+
+Number and version: id `0073_voice_records_agree`, `to_version` 2.8.23, set by database on
+2026-12-11. Batch 3 item 20, the operator's option (a): each still-needed withdrawn change is
+rebuilt as a new rows migration from stored evidence, not a rerun of its file record. Registration
+waits for 0068 to land (the change gate refuses `upgrade/registry.py` while 0068's open record
+lists it). The work files are in [0073_voice_records_agree/](0073_voice_records_agree/).
+
+## 1. Intake
+
+- **What 0057 was.** Common's 0057 (`docs/wip/changes/0057_voice_records_agree.md` on
+  batch-3/common, withdrawn 2026-12-10, never applied on prod: in neither prod ledger) made, per
+  served episode and voice, the segments of both variants, the `speaker_diagnostics` voice and the
+  record's `speakers` entry agree on the name and the type, with the type following the roster's
+  rule (roster.py:1174, a named voice is `person`; :1186-1200, an unnamed one is commercial,
+  cameo, unidentified or unknown). Its §3 authority, restated here unchanged: the segments' label
+  is the name (every naming migration rewrote it, and the GI writer, turns and the player read
+  it); a null label becomes the voice id (`label_for`); the type is the rule over the name; the
+  diagnostics and the record follow.
+- **The organisation unnamings: the operator's decision, carried to 0073 (database, 2026-12-12).**
+  Quoted from 0057's record, lines 28-49:
+
+  > The decision as recorded (database, 2026-11-29) is "the frozen list plus the 2 organisation
+  > unnamings": "World Economic Forum" and "JPMorgan Chase". The census finds 3. The third is new:
+  > "Wiz" (Curious Cases, "Making Waves", SPEAKER_03, 17 segments per variant). The corpus kind vote
+  > calls all three organisations: Wiz 7:0, World Economic Forum 8:0, JPMorgan Chase 10:0. [...]
+  > The blind reader, unlike for the other two, judged Wiz CORRECT: "My name is Wiz, but people
+  > generally know me as Elizabeth at work" ([219s], a listener's letter). So for Wiz the writer's
+  > rule and the review disagree. Whether a reviewed self-introduction outranks the corpus vote
+  > belongs to the reviewed-names ADR [...]. Until then 0057 follows the writer.
+  >
+  > Operator decision 2026-11-30: go on the third organisation unnaming (Wiz). Given in the
+  > operator's own words in database's session and relayed to this one by database; not given in
+  > this session.
+
+  The caveat carries: for Wiz the review and the writer's rule disagree, and the operator chose
+  the writer's rule; the reviewed-names ADR may reverse it. Database's relay (2026-12-12): "0073
+  is the same fix on the same data".
+- **Two names 0057 sent to review.** Database (2026-12-12): a reviewer verdict is method; a fresh
+  reviewer judged both from stored evidence (`reviewer_verdicts.md`): "David Clark)" becomes
+  "David Clark" (item 1148), "Chris Orenay" becomes "Chris Odinet" (item 2893).
+- **The writer is fixed; 0073 repairs rows written before it.** Common 1f4304be (2026-12-01, "a
+  voice's type is decided on its final name": `types_follow_names`, run last in pipeline.py
+  `_after_naming`) is on main and live since the cut-over (Ingestion, 2026-12-12). Ingestion's
+  prod traces on c0069_base, by ingest day: rule breaks every day 11-25 to 12-08 (0 of 357
+  episodes with a `types_follow_names` step), none on 12-10 (1 of 47 with the step) and 12-11 (2
+  of 16). This record's own census by ingest month (`arrivals.out`) agrees: 0 breaks among the 63
+  episodes ingested after the cut-over import. An earlier message of mine to ingestion said new
+  runs keep adding disagreements; that was wrong after the cut-over.
+- **0072 first.** 0072 (2.8.22) writes 52 voices' names on 46 episodes and leaves an unnamed voice
+  with a NULL label; 0073's rule then gives it its voice id. 0068 and 0071 write no column 0073
+  reads.
+
+## 2. Outcome and baseline
+
+Wanted: on every served podcast episode, every voice's raw and adfree segments, its diagnostics
+voice and its record entry agree, and its type follows its name; the listed voices hold the
+operator's and the reviewer's names.
+
+Baseline: m0068_measure (prod's 2026-12-11 dump), `census.sql` (3 s, `census.out`): 3,842 served
+episodes; voices with segments 18,502 raw, 18,321 adfree; 18,670 diagnostics voices; 5,702
+voices placed in a record. Classes (voices / episodes; a voice can be in several):
+
+| Class | Voices | Episodes |
+| --- | ---: | ---: |
+| B diagnostics voice, no segments in either variant (they stay: the writer lists every roster voice) | 168 | 135 |
+| C raw and adfree labels differ (all raw null labels) | 20 | 19 |
+| G null labels in raw | 730 | 586 |
+| I diagnostics type is not the raw segments' | 909 | 747 |
+| J named, typed non-person in the diagnostics | 443 | 397 |
+| K unnamed, typed person in the diagnostics | 525 | 445 |
+| L the record places a name the raw segments do not carry (Ron Alfa, 3687) | 1 | 1 |
+| N a named label carrying a segment type (Dalrymple, 1403) | 1 | 1 |
+| organisation labels on a voice (Wiz 35, World Economic Forum 2863, JPMorgan Chase 3481) | 3 | 3 |
+
+Not a disagreement: 1,040 episodes keep the older record shape (no `voices`, no `placed`); their
+names match the segment labels on 1,981 of 1,992 voices (`m_class.out`). Of the record mismatches
+in today's shape (`per_voice.out`), 5 are named voices with no adfree segment (Kaiser Kuo twice,
+Nisha Chital, Jonathan Wolf twice): the record is built from the analysis variant, so it rightly
+does not place them (0057 §3 found the same). 0073 leaves them.
+
+## 3. Diagnosis
+
+- **Cause A, the writer** (0057 §3): the roster typed a voice before its last naming rungs. Fixed
+  in Common 1f4304be (§1). The rows written before it carry the J and K classes.
+- **Cause B, migrations** that rewrote one record of a voice and not the others: m0012:148,
+  m0016:349, m0025:984 pop `speaker_label` and set the segment type without the diagnostics (the
+  730 null labels); m0016 `_partial` typed segments `commercial` and left the diagnostics `unknown`
+  (the 45).
+- **What a label fix reaches on rows.** Segment text: no. A null-label segment's turn prefix is
+  already its voice id where it has one (`body_check.out`: 9,775 adfree, 10,121 raw); 6 items
+  carry a bare `SPEAKER:` prefix instead (`bare_speaker.out`: 59 raw, 57 adfree segments; Empire
+  items 269, 295, 305, 306, 322 and METR 2113). Their text is left as stored (Not covered).
+  Documents: no version moves (no text changes). `search_chunks.speakers`: the distinct
+  `segments.speaker_id` of a range (`db/search_chunks_writer.py:16, :140`), not labels, so the
+  rule changes no chunk. Insights: a segment typed `unknown` from an untyped voice-id label reads
+  as `unknown` already (RFC-131 S3), so no insight moves under the rule; only the listed voices
+  move insights (§4).
+- **The listed voices** go through 0072's per-voice writer, which writes every surface built from
+  a voice's name (0072 §3). 0073 adds one step 0072 refuses: a reviewed name with no person entity
+  ("Chris Odinet") is minted as the importer mints it (`db/corpus_entities.py:57` `entity_row`,
+  `canonical_id` its own id).
+
+## 4. Prediction
+
+Dated: 2026-12-12T00:40
+
+From `predict.sql` (`predict.out`) and `predict_insights.sql` (`predict_insights.out`), SQL
+independent of the migration's code, on m0068_measure.
+
+| Count | Predicted |
+| --- | ---: |
+| listed voices written / refused | 7 / 0 |
+| person entities minted | 1 ("Chris Odinet") |
+| segments of the listed voices, raw / adfree | 504 / 480 |
+| rule: segments given the voice id as label, raw / adfree | 89,304 / 85,679 |
+| rule: segments typed `unknown`, raw / adfree | 5,194 / 5,181 |
+| segment rows whose speaker columns differ after, raw / adfree | 94,939 / 91,277 |
+| after: null labels on a voice / named labels carrying a type | 0 / 0 |
+| diagnostics voices / files changed | 1,019 / 835 |
+| of them person to unknown / unknown to person / unidentified to person / unknown to commercial / commercial to person / unidentified to unknown | 528 / 259 / 182 / 45 / 2 / 1 |
+| diagnostics voices left disagreeing with their segments | 0 |
+| insights first quoted on an organisation voice, shown to hidden `unknown` (2863: 16, 3481: 7) | 23 |
+| insights first quoted on Dalrymple, hidden `unidentified` to shown person (63251-63258), S1n | 7 to 0 |
+| insights first quoted on the renamed voices, type unchanged (1148: 4, 2893: 14) | 18 |
+| insights first quoted on Ron Alfa's voice, unchanged hidden `unknown` | 3 |
+| segment text, documents, chunks moved by the rule | 0 / 0 / 0 |
+
+Rows added at step 5 (the acceptance read, below), each computed before any code:
+
+| Count | Predicted |
+| --- | ---: |
+| diagnostics voices whose name changes and type does not (1,019 - 1,017 transitions): the two renames, 1148 and 2893 (by key in `diagnostics_voices.tsv`; the list of all 1,019 is that file) | 2 |
+| insights first quoted on Wiz (item 35) | 0 |
+| insights whose `speaker_voice_type` the rule moves (the rule writes no `insights` row; only the per-voice writer does, for the 7 listed voices) | 0 |
+| records (`type_attrs.speakers`) changed: 1148 and 2893 (older shape: an entry for the new name appended, as 0072's `roster_after` does with no `voices` key), 3687 (Ron Alfa's entry, voices `SPEAKER_03` only, dropped); 35, 2863, 3481 unchanged (the organisations are in no entry); 1403 unchanged (Dalrymple already placed); the 5 ad-cut voices unchanged | 3 |
+| `content_items` rows written (the 7 listed items: `updated_at`, plus the 3 records) | 7 |
+| `entities`: inserted ("Chris Odinet") / updated (its `canonical_id`) / other entity rows | 1 / 1 / 0 |
+| `evidence.speaker_id`: Chris Orenay to Chris Odinet (2893) / organisation voices (their quotes hold no person now: 2863 32, 3481 9 already none) | 28 / 0 |
+| `insight_attribution`: Chris Orenay to Chris Odinet (2893) / elsewhere | 15 / 0 |
+| `person_roles`: Chris Odinet inserted guest / Chris Orenay guest to mentioned / other | 1 / 1 / 0 |
+| `item_entities` `contributes_to` inserted: Chris Odinet (2893) and William Dalrymple (1403, who has a host role and no edge today) | 2 |
+| `item_nodes` inserted: Chris Odinet | 1 |
+| segments whose text is rewritten (a listed voice's turn prefix), raw / adfree / cleaned, from `predict_text.sql` (`predict_text.out`): 35: 1/1/0, 1148: 12/12/0, 2863: 12/12/12, 2893: 18/18/33, 3481: 2/2/0 | 45 / 45 / 45 |
+| documents corrected (version + 1): raw / adfree / cleaned (items with a rewritten segment in that variant) | 5 / 5 / 2 |
+| evidence rows on or after the first rewritten adfree segment (an upper bound on offsets that move: 35 89, 1148 9, 2863 82, 2893 87, 3481 9) | at most 276 |
+| `search_chunks`: rows the rule writes / chunks whose `speakers` change (2893: the 30 chunks holding Chris Orenay's segments, his entity to Chris Odinet's) / chunks with a boundary in a segment whose prefix is rewritten, offsets that may move (1148 2, 2863 1, 2893 3), from `predict_chunks.sql` (`predict_chunks.out`) | 0 / 30 / at most 6 |
+
+Not moved, as integers: `search_chunks` by the rule 0; document versions by the rule 0; the 168
+diagnostics voices with no segments 0; the 1,040 older-shape records 0 (outside 1148, 2893); the 6
+bare-`SPEAKER:` items' text (59 raw, 57 adfree segments) 0.
+
+Step-8 spot checks: items 1148 and 2893 read "David Clark" and "Chris Odinet" in segments, the
+diagnostics voice and the record, and their insights keep their type; item 35's voice reads
+`SPEAKER_03`, `unknown`; item 3481 shows no "JPMorgan Chase" speaker; item 1403 Dalrymple has no
+segment type and the 7 insights are shown; one null-label episode has equal raw and adfree labels
+and no NULL; one older-shape record is unchanged.
+
+## 5. Acceptance
+
+A fresh agent (sonnet reviewer, 2026-12-12, given §1-§4, `predict*.sql`/`.out`, `census.out`,
+the method's §4a; no SQL) answered "Acceptance: rows to add (7)": the transitions' sum against
+1,019; the record entries; Wiz's insights; the entity and per-table rows; the rule's insight moves
+by identity; the voice-key lists; the not-moved integers; and the step-8 spot checks. Each is
+added above, the chunk rows from `predict_chunks.sql`.
+
+## 6. Build
+
+Scenario tests, written before the migration (first run: ImportError, the module absent):
+
+- `tests/integration/upgrade/test_m0073_voice_records_agree.py` (8): one episode with a voice in
+  each census class (J, K, an untyped voice-id label, m0016's commercial, a voice with no
+  segments), an organisation to unname and a reviewed rename whose name has no entity. Apply:
+  every record of every voice agrees; the organisation's quote still slices after its prefix is
+  rewritten and its insight is hidden `unknown`; the new name is minted as its own canonical; the
+  record follows the segments; a dry run writes nothing; undo restores every touched table
+  exactly; a listed voice in another state is refused and writes nothing; an entry without an
+  authority is refused.
+- `tests/unit/podcast_scraper/upgrade/test_m0073_voice_records_agree.py` (5): `voice_state` and
+  `diagnostics_agreed` alone, including segments that disagree among themselves (left to a reader)
+  and a diagnostics voice with no segments (unchanged).
+
+Code: `upgrade/migrations/m0073_voice_records_agree.py` and its list
+`upgrade/lists/0073_voice_records_agree.json` (7 entries, each with its authority). The listed
+voices go through `m0072._ItemWrite` unchanged; 0073 adds the entity mint, the rule's segment
+pass, and the diagnostics pass.
+
+One test expectation was mine and wrong: the dry-run test first expected 2 labels set to the voice
+id and the run gave 4. The 4 is right: an unnamed listed voice is left with a NULL label by the
+per-voice writer (0072's shape) and the rule then labels it, in both variants.
+
+Results: `pytest tests/integration/upgrade/test_m0073_voice_records_agree.py` "8 passed";
+`pytest tests/unit/podcast_scraper/upgrade/test_m0073_voice_records_agree.py` "5 passed".
+
+Dry run on `c0073_dry`, a `TEMPLATE` clone of m0068_measure, 2026-12-12 (`dry_run_0073.py`,
+`dry_run_0073.out`): status ok, verify ok ("the rule holds on every served episode; 7 listed
+voice(s) as listed"), 185 s, 187,974 receipts, 1,000 items. Against §4:
+
+| Count | Predicted | Dry run |
+| --- | ---: | ---: |
+| listed voices / entities minted | 7 / 1 | 7 / 1 |
+| segments typed `unknown` by the rule | 10,375 | 10,375 |
+| segments labelled with the voice id | 174,983 by the rule | 175,381 |
+| diagnostics voices agreed by the rule + by the per-voice writer's renames / files | 1,019 / 835 | 1,017 + 2 / 835 |
+| segments whose text is rewritten, raw + adfree / cleaned | 90 / 45 | 90 / 45 |
+| documents corrected | 12 | 12 |
+| evidence offsets moved (bound) / speakers changed | at most 276 / 28 | 189 / 28 |
+| insights changed / attribution changed | 30 / 15 | 30 / 15 |
+| records changed / an entry dropped (Ron Alfa) | 3 / 1 | 3 / 1 |
+| `person_roles` demoted / persons added / `contributes_to` added / `item_nodes` | 1 / 1 / 2 / 1 | 1 / 1 / 2 / 1 |
+| chunks whose `speakers` change / offsets moved (bound) | 30 / at most 6 | 46 / 2 |
+
+The two differences, recounted on m0068_measure (`dry_run_check.sql`, `.out`):
+
+- Labels: the rule's 174,983 plus the 398 segments of the 4 unnamed listed voices, which 0072's
+  per-voice writer leaves with a NULL label and the rule then labels: 175,381, exact. §4 did not
+  count those 398 under this row.
+- Chunks: 16 in 1148 and 30 in 2893, 46, exact. §4's chunk predictor counted only segments whose
+  `speaker_id` was not NULL before; David Clark's segments in 1148 held none, and the per-voice
+  writer gives them his entity. The predictor was wrong, not the migration.
+
+Cleaned turn prefixes the per-voice writer leaves naming an old label (its rule B, 0072 §3): 9,
+not predicted in §4.
+
+## 7. Measure
+
+_TODO_
+
+## 8. Verdict
+
+_TODO_
+
+## Not covered
+
+- The 6 items with a bare `SPEAKER:` turn prefix: the label becomes the voice id, the text still
+  says `SPEAKER:`. Rewriting it changes document text and quote offsets; not decided.
+- The older record shape (1,040 episodes) is not rebuilt: 0057 §3 found a wholesale rebuild
+  changes 1,579 records for reasons that are not this change's.
+- The 5 ad-cut named voices stay unplaced in the record.
+- The diagnostics `role` and `source` beyond the rule in the migration's docstring are not
+  measured here.

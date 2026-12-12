@@ -1,0 +1,1020 @@
+item_id	voice	nm	named	ty	nm	ty
+1	SPEAKER_05	SPEAKER_05	f	person		unknown
+13	SPEAKER_06	SPEAKER_06	f	person		unknown
+13	SPEAKER_11	SPEAKER_11	f	person		unknown
+14	SPEAKER_12	SPEAKER_12	f	person		unknown
+16	SPEAKER_03	SPEAKER_03	f	person		unknown
+18	SPEAKER_02	SPEAKER_02	f	person		unknown
+21	SPEAKER_00	SPEAKER_00	f	person		unknown
+26	SPEAKER_07	SPEAKER_07	f	person		unknown
+31	SPEAKER_07	SPEAKER_07	f	person		unknown
+35	SPEAKER_03	Wiz	t	person		unknown
+36	SPEAKER_01	SPEAKER_01	f	unknown		commercial
+36	SPEAKER_02	SPEAKER_02	f	unknown		commercial
+38	SPEAKER_03	SPEAKER_03	f	person		unknown
+39	SPEAKER_01	Brené Brown	t	unidentified	Brené Brown	person
+39	SPEAKER_09	Adam Grant	t	unidentified	Adam Grant	person
+40	SPEAKER_03	Brené Brown	t	unidentified	Brené Brown	person
+40	SPEAKER_04	Adam Grant	t	unidentified	Adam Grant	person
+42	SPEAKER_03	Brené Brown	t	unidentified	Brené Brown	person
+43	SPEAKER_02	Brené Brown	t	unidentified	Brené Brown	person
+44	SPEAKER_08	Adam Grant	t	unknown	Adam Grant	person
+45	SPEAKER_06	SPEAKER_06	f	person		unknown
+46	SPEAKER_07	Adam Grant	t	unidentified	Adam Grant	person
+47	SPEAKER_02	Brené Brown	t	unidentified	Brené Brown	person
+48	SPEAKER_08	SPEAKER_08	f	unknown		commercial
+48	SPEAKER_09	SPEAKER_09	f	person		unknown
+51	SPEAKER_00	SPEAKER_00	f	person		unknown
+53	SPEAKER_00	SPEAKER_00	f	person		unknown
+53	SPEAKER_01	SPEAKER_01	f	person		unknown
+56	SPEAKER_00	SPEAKER_00	f	person		unknown
+57	SPEAKER_00	SPEAKER_00	f	person		unknown
+60	SPEAKER_04	SPEAKER_04	f	person		unknown
+61	SPEAKER_03	SPEAKER_03	f	person		unknown
+62	SPEAKER_00	SPEAKER_00	f	person		unknown
+70	SPEAKER_04	Roger Hearing	t	unidentified	Roger Hearing	person
+95	SPEAKER_00	Steve McConnell	t	unidentified	Steve McConnell	person
+96	SPEAKER_00	Peter Walker	t	unidentified	Peter Walker	person
+97	SPEAKER_00	Laura Tacho	t	unidentified	Laura Tacho	person
+102	SPEAKER_01	Kent Beck	t	unidentified	Kent Beck	person
+103	SPEAKER_00	Scott Guthrie	t	unidentified	Scott Guthrie	person
+107	SPEAKER_01	SPEAKER_01	f	person		unknown
+109	SPEAKER_01	Dave Anderson	t	unidentified	Dave Anderson	person
+122	SPEAKER_01	Jean Lee	t	unknown	Jean Lee	person
+134	SPEAKER_01	Gergely Orosz	t	unidentified	Gergely Orosz	person
+150	SPEAKER_01	SPEAKER_01	f	person		unknown
+157	SPEAKER_00	SPEAKER_00	f	person		unknown
+157	SPEAKER_01	Peter Mattis	t	unknown	Peter Mattis	person
+171	SPEAKER_01	SPEAKER_01	f	person		unknown
+174	SPEAKER_00	Sarah Guo	t	unknown	Sarah Guo	person
+178	SPEAKER_01	SPEAKER_01	f	person		unknown
+179	SPEAKER_00	SPEAKER_00	f	person		unknown
+179	SPEAKER_02	SPEAKER_02	f	person		unknown
+186	SPEAKER_00	Simon Last	t	unknown	Simon Last	person
+187	SPEAKER_01	SPEAKER_01	f	person		unknown
+195	SPEAKER_00	SPEAKER_00	f	person		unknown
+195	SPEAKER_01	SPEAKER_01	f	person		unknown
+198	SPEAKER_01	SPEAKER_01	f	person		unknown
+201	SPEAKER_01	SPEAKER_01	f	person		unknown
+205	SPEAKER_00	SPEAKER_00	f	person		unknown
+205	SPEAKER_01	SPEAKER_01	f	person		unknown
+208	SPEAKER_01	SPEAKER_01	f	person		unknown
+212	SPEAKER_00	SPEAKER_00	f	person		unknown
+212	SPEAKER_01	SPEAKER_01	f	person		unknown
+214	SPEAKER_02	SPEAKER_02	f	person		unknown
+215	SPEAKER_00	Sarah Guo	t	unknown	Sarah Guo	person
+217	SPEAKER_01	SPEAKER_01	f	person		unknown
+217	SPEAKER_02	SPEAKER_02	f	person		unknown
+219	SPEAKER_02	SPEAKER_02	f	person		unknown
+223	SPEAKER_00	SPEAKER_00	f	person		unknown
+225	SPEAKER_00	Erik Allebest	t	unidentified	Erik Allebest	person
+225	SPEAKER_01	SPEAKER_01	f	person		unknown
+230	SPEAKER_00	SPEAKER_00	f	person		unknown
+266	SPEAKER_00	Dominic Sandbrook	t	unknown	Dominic Sandbrook	person
+266	SPEAKER_01	Tom Holland	t	unidentified	Tom Holland	person
+267	SPEAKER_01	Tom Holland	t	unknown	Tom Holland	person
+267	SPEAKER_02	Dominic Sandbrook	t	unidentified	Dominic Sandbrook	person
+270	SPEAKER_01	Tom Holland	t	unknown	Tom Holland	person
+271	SPEAKER_02	Dominic Sandbrook	t	unknown	Dominic Sandbrook	person
+271	SPEAKER_03	Tom Holland	t	unidentified	Tom Holland	person
+281	SPEAKER_04	SPEAKER_04	f	person		unknown
+287	SPEAKER_00	Dominic Sandbrook	t	unidentified	Dominic Sandbrook	person
+287	SPEAKER_01	Tom Holland	t	unknown	Tom Holland	person
+289	SPEAKER_00	Tom Holland	t	unknown	Tom Holland	person
+289	SPEAKER_01	Dominic Sandbrook	t	unidentified	Dominic Sandbrook	person
+290	SPEAKER_02	Tom Holland	t	unknown	Tom Holland	person
+293	SPEAKER_00	Tom Holland	t	unknown	Tom Holland	person
+293	SPEAKER_01	Dominic Sandbrook	t	unidentified	Dominic Sandbrook	person
+294	SPEAKER_01	Dominic Sandbrook	t	unknown	Dominic Sandbrook	person
+294	SPEAKER_02	Tom Holland	t	unknown	Tom Holland	person
+297	SPEAKER_04	Tom Holland	t	unidentified	Tom Holland	person
+301	SPEAKER_00	Dominic Sandbrook	t	unidentified	Dominic Sandbrook	person
+306	SPEAKER_02	Tom Holland	t	unknown	Tom Holland	person
+307	SPEAKER_01	Paul Rouse	t	unknown	Paul Rouse	person
+307	SPEAKER_02	Dominic Sandbrook	t	unknown	Dominic Sandbrook	person
+308	SPEAKER_03	Tom Holland	t	unknown	Tom Holland	person
+309	SPEAKER_01	Tom Holland	t	unknown	Tom Holland	person
+309	SPEAKER_02	Dominic Sandbrook	t	unidentified	Dominic Sandbrook	person
+310	SPEAKER_01	Dominic Sandbrook	t	unidentified	Dominic Sandbrook	person
+310	SPEAKER_02	Tom Holland	t	unknown	Tom Holland	person
+315	SPEAKER_04	Tom Holland	t	unidentified	Tom Holland	person
+315	SPEAKER_05	Dominic Sandbrook	t	unidentified	Dominic Sandbrook	person
+316	SPEAKER_00	Tom Holland	t	unknown	Tom Holland	person
+318	SPEAKER_01	Tom Holland	t	unidentified	Tom Holland	person
+318	SPEAKER_02	Dominic Sandbrook	t	unidentified	Dominic Sandbrook	person
+321	SPEAKER_03	Tom Holland	t	unknown	Tom Holland	person
+323	SPEAKER_01	Tom Holland	t	unknown	Tom Holland	person
+324	SPEAKER_02	Tom Holland	t	unknown	Tom Holland	person
+325	SPEAKER_01	Tom Holland	t	unknown	Tom Holland	person
+326	SPEAKER_00	Tom Holland	t	unknown	Tom Holland	person
+327	SPEAKER_00	Tom Holland	t	unknown	Tom Holland	person
+342	SPEAKER_01	Simon Shuster	t	unknown	Simon Shuster	person
+352	SPEAKER_00	James Green	t	unidentified	James Green	person
+354	SPEAKER_01	James Green	t	unknown	James Green	person
+356	SPEAKER_01	James Green	t	unidentified	James Green	person
+365	SPEAKER_00	SPEAKER_00	f	person		unknown
+382	SPEAKER_01	Isabela Cruz	t	unidentified	Isabela Cruz	person
+383	SPEAKER_00	Ewan Marshall	t	commercial	Ewan Marshall	person
+385	SPEAKER_00	Ewan Marshall	t	commercial	Ewan Marshall	person
+393	SPEAKER_00	James Green	t	unidentified	James Green	person
+399	SPEAKER_00	Laura Klein	t	unknown	Laura Klein	person
+415	SPEAKER_02	SPEAKER_02	f	person		unknown
+417	SPEAKER_02	Tracy Alloway	t	unknown	Tracy Alloway	person
+418	SPEAKER_00	SPEAKER_00	f	person		unknown
+418	SPEAKER_03	SPEAKER_03	f	person		unknown
+433	SPEAKER_05	SPEAKER_05	f	person		unknown
+439	SPEAKER_00	SPEAKER_00	f	person		unknown
+439	SPEAKER_03	Tracy Alloway	t	unknown	Tracy Alloway	person
+441	SPEAKER_01	SPEAKER_01	f	person		unknown
+449	SPEAKER_03	SPEAKER_03	f	person		unknown
+456	SPEAKER_00	SPEAKER_00	f	person		unknown
+456	SPEAKER_01	Joe Weisenthal	t	unknown	Joe Weisenthal	person
+458	SPEAKER_02	SPEAKER_02	f	person		unknown
+458	SPEAKER_03	Tracy Alloway	t	unknown	Tracy Alloway	person
+461	SPEAKER_00	SPEAKER_00	f	person		unknown
+461	SPEAKER_02	Joe Weisenthal	t	unknown	Joe Weisenthal	person
+461	SPEAKER_03	SPEAKER_03	f	person		unknown
+468	SPEAKER_01	SPEAKER_01	f	person		unknown
+471	SPEAKER_01	SPEAKER_01	f	person		unknown
+473	SPEAKER_05	David Fickling	t	unknown	David Fickling	person
+474	SPEAKER_03	SPEAKER_03	f	person		unknown
+476	SPEAKER_02	SPEAKER_02	f	person		unknown
+478	SPEAKER_03	SPEAKER_03	f	person		unknown
+485	SPEAKER_01	SPEAKER_01	f	person		unknown
+485	SPEAKER_04	SPEAKER_04	f	person		unknown
+490	SPEAKER_02	SPEAKER_02	f	person		unknown
+499	SPEAKER_02	SPEAKER_02	f	person		unknown
+506	SPEAKER_00	SPEAKER_00	f	unknown		commercial
+517	SPEAKER_08	SPEAKER_08	f	person		unknown
+522	SPEAKER_06	SPEAKER_06	f	person		unknown
+522	SPEAKER_11	SPEAKER_11	f	person		unknown
+528	SPEAKER_00	SPEAKER_00	f	person		unknown
+530	SPEAKER_03	SPEAKER_03	f	person		unknown
+533	SPEAKER_04	SPEAKER_04	f	person		unknown
+534	SPEAKER_05	SPEAKER_05	f	person		unknown
+536	SPEAKER_03	SPEAKER_03	f	person		unknown
+537	SPEAKER_06	SPEAKER_06	f	person		unknown
+538	SPEAKER_01	SPEAKER_01	f	person		unknown
+538	SPEAKER_02	SPEAKER_02	f	person		unknown
+540	SPEAKER_05	SPEAKER_05	f	person		unknown
+542	SPEAKER_02	SPEAKER_02	f	person		unknown
+543	SPEAKER_06	SPEAKER_06	f	person		unknown
+548	SPEAKER_01	SPEAKER_01	f	person		unknown
+549	SPEAKER_00	SPEAKER_00	f	person		unknown
+550	SPEAKER_02	SPEAKER_02	f	person		unknown
+552	SPEAKER_01	SPEAKER_01	f	person		unknown
+553	SPEAKER_01	SPEAKER_01	f	person		unknown
+555	SPEAKER_02	SPEAKER_02	f	person		unknown
+557	SPEAKER_01	SPEAKER_01	f	person		unknown
+558	SPEAKER_01	SPEAKER_01	f	person		unknown
+564	SPEAKER_04	SPEAKER_04	f	person		unknown
+564	SPEAKER_07	SPEAKER_07	f	person		unknown
+571	SPEAKER_05	SPEAKER_05	f	person		unknown
+576	SPEAKER_01	SPEAKER_01	f	person		unknown
+580	SPEAKER_04	SPEAKER_04	f	person		unknown
+582	SPEAKER_01	SPEAKER_01	f	person		unknown
+583	SPEAKER_01	SPEAKER_01	f	person		unknown
+585	SPEAKER_01	SPEAKER_01	f	person		unknown
+594	SPEAKER_02	SPEAKER_02	f	person		unknown
+595	SPEAKER_05	SPEAKER_05	f	person		unknown
+596	SPEAKER_03	SPEAKER_03	f	person		unknown
+597	SPEAKER_02	SPEAKER_02	f	person		unknown
+598	SPEAKER_02	SPEAKER_02	f	person		unknown
+600	SPEAKER_03	SPEAKER_03	f	person		unknown
+606	SPEAKER_04	SPEAKER_04	f	person		unknown
+611	SPEAKER_00	SPEAKER_00	f	person		unknown
+611	SPEAKER_01	SPEAKER_01	f	person		unknown
+612	SPEAKER_02	SPEAKER_02	f	person		unknown
+613	SPEAKER_01	SPEAKER_01	f	person		unknown
+614	SPEAKER_01	SPEAKER_01	f	person		unknown
+618	SPEAKER_01	SPEAKER_01	f	person		unknown
+618	SPEAKER_02	SPEAKER_02	f	person		unknown
+619	SPEAKER_02	SPEAKER_02	f	person		unknown
+620	SPEAKER_01	SPEAKER_01	f	person		unknown
+621	SPEAKER_01	SPEAKER_01	f	person		unknown
+624	SPEAKER_01	SPEAKER_01	f	person		unknown
+626	SPEAKER_01	SPEAKER_01	f	person		unknown
+627	SPEAKER_02	SPEAKER_02	f	person		unknown
+628	SPEAKER_00	SPEAKER_00	f	person		unknown
+629	SPEAKER_00	SPEAKER_00	f	person		unknown
+632	SPEAKER_02	SPEAKER_02	f	person		unknown
+634	SPEAKER_04	SPEAKER_04	f	person		unknown
+636	SPEAKER_02	SPEAKER_02	f	person		unknown
+637	SPEAKER_01	SPEAKER_01	f	person		unknown
+639	SPEAKER_03	SPEAKER_03	f	person		unknown
+641	SPEAKER_00	Ryan Knutson	t	unknown	Ryan Knutson	person
+641	SPEAKER_01	SPEAKER_01	f	person		unknown
+642	SPEAKER_03	SPEAKER_03	f	person		unknown
+644	SPEAKER_01	SPEAKER_01	f	person		unknown
+645	SPEAKER_03	SPEAKER_03	f	person		unknown
+646	SPEAKER_01	SPEAKER_01	f	person		unknown
+648	SPEAKER_01	SPEAKER_01	f	person		unknown
+653	SPEAKER_04	SPEAKER_04	f	person		unknown
+655	SPEAKER_01	SPEAKER_01	f	person		unknown
+656	SPEAKER_03	SPEAKER_03	f	person		unknown
+656	SPEAKER_04	SPEAKER_04	f	person		unknown
+658	SPEAKER_01	SPEAKER_01	f	person		unknown
+660	SPEAKER_01	SPEAKER_01	f	person		unknown
+663	SPEAKER_03	SPEAKER_03	f	person		unknown
+665	SPEAKER_04	SPEAKER_04	f	person		unknown
+666	SPEAKER_01	SPEAKER_01	f	person		unknown
+673	SPEAKER_04	Gerald C. Brown	t	unknown	Gerald C. Brown	person
+673	SPEAKER_06	SPEAKER_06	f	person		unknown
+674	SPEAKER_00	Jordan Schneider	t	unknown	Jordan Schneider	person
+674	SPEAKER_01	Garrett Berntsen	t	unknown	Garrett Berntsen	person
+675	SPEAKER_01	Jordan Schneider	t	unknown	Jordan Schneider	person
+693	SPEAKER_03	SPEAKER_03	f	person		unknown
+707	SPEAKER_02	SPEAKER_02	f	person		unknown
+712	SPEAKER_02	Wesley Morgan	t	unknown	Wesley Morgan	person
+712	SPEAKER_03	SPEAKER_03	f	person		unknown
+717	SPEAKER_03	SPEAKER_03	f	person		unknown
+718	SPEAKER_01	SPEAKER_01	f	person		unknown
+719	SPEAKER_00	SPEAKER_00	f	person		unknown
+719	SPEAKER_04	Niko Ciminelli	t	unknown	Niko Ciminelli	person
+720	SPEAKER_00	SPEAKER_00	f	person		unknown
+723	SPEAKER_00	SPEAKER_00	f	person		unknown
+727	SPEAKER_01	SPEAKER_01	f	person		unknown
+734	SPEAKER_00	SPEAKER_00	f	person		unknown
+740	SPEAKER_03	SPEAKER_03	f	person		unknown
+754	SPEAKER_03	SPEAKER_03	f	person		unknown
+784	SPEAKER_00	Prof Elaine Dennison	t	unidentified	Prof Elaine Dennison	person
+784	SPEAKER_01	SPEAKER_01	f	person		unknown
+795	SPEAKER_01	Jim Otvos	t	unknown	Jim Otvos	person
+800	SPEAKER_01	Brian Grosberg	t	unknown	Brian Grosberg	person
+866	SPEAKER_01	Mark Galeotti	t	unknown	Mark Galeotti	person
+873	SPEAKER_01	Mark Galeotti	t	unidentified	Mark Galeotti	person
+877	SPEAKER_01	SPEAKER_01	f	person		unknown
+881	SPEAKER_01	Mark Galeotti	t	unidentified	Mark Galeotti	person
+893	SPEAKER_00	SPEAKER_00	f	person		unknown
+897	SPEAKER_01	SPEAKER_01	f	person		unknown
+899	SPEAKER_03	SPEAKER_03	f	person		unknown
+916	SPEAKER_01	Charu Keshia	t	unknown	Charu Keshia	person
+921	SPEAKER_00	Nidhi Singh	t	unknown	Nidhi Singh	person
+924	SPEAKER_00	Nidhi Singh	t	unknown	Nidhi Singh	person
+925	SPEAKER_00	Tejas Bhardwaj	t	unknown	Tejas Bhardwaj	person
+926	SPEAKER_00	Nidhi Singh	t	unknown	Nidhi Singh	person
+930	SPEAKER_06	SPEAKER_06	f	person		unknown
+932	SPEAKER_02	SPEAKER_02	f	person		unknown
+935	SPEAKER_01	SPEAKER_01	f	person		unknown
+936	SPEAKER_06	SPEAKER_06	f	person		unknown
+939	SPEAKER_06	SPEAKER_06	f	person		unknown
+940	SPEAKER_01	SPEAKER_01	f	person		unknown
+942	SPEAKER_01	SPEAKER_01	f	person		unknown
+943	SPEAKER_01	SPEAKER_01	f	person		unknown
+944	SPEAKER_00	SPEAKER_00	f	person		unknown
+947	SPEAKER_02	Carl Frey	t	unidentified	Carl Frey	person
+949	SPEAKER_00	SPEAKER_00	f	person		unknown
+956	SPEAKER_02	Matthew Yglesias	t	unidentified	Matthew Yglesias	person
+956	SPEAKER_04	SPEAKER_04	f	person		unknown
+957	SPEAKER_01	Tim Wu	t	unidentified	Tim Wu	person
+958	SPEAKER_02	SPEAKER_02	f	person		unknown
+959	SPEAKER_13	SPEAKER_13	f	person		unknown
+961	SPEAKER_03	SPEAKER_03	f	person		unknown
+963	SPEAKER_00	Dan Rasmussen	t	unidentified	Dan Rasmussen	person
+964	SPEAKER_00	SPEAKER_00	f	person		unknown
+965	SPEAKER_02	SPEAKER_02	f	person		unknown
+971	SPEAKER_01	SPEAKER_01	f	person		unknown
+983	SPEAKER_01	SPEAKER_01	f	person		unknown
+992	SPEAKER_01	SPEAKER_01	f	unidentified		unknown
+1011	SPEAKER_00	Philip Ahn Cuddy	t	unknown	Philip Ahn Cuddy	person
+1012	SPEAKER_01	David Tizzard	t	unknown	David Tizzard	person
+1019	SPEAKER_01	Jihoon Suk	t	unknown	Jihoon Suk	person
+1020	SPEAKER_01	David Tizzard	t	unidentified	David Tizzard	person
+1021	SPEAKER_00	SPEAKER_00	f	person		unknown
+1023	SPEAKER_02	SPEAKER_02	f	person		unknown
+1028	SPEAKER_01	SPEAKER_01	f	person		unknown
+1033	SPEAKER_00	Duduzile Ramela	t	unknown	Duduzile Ramela	person
+1034	SPEAKER_00	SPEAKER_00	f	person		unknown
+1041	SPEAKER_01	SPEAKER_01	f	person		unknown
+1045	SPEAKER_04	SPEAKER_04	f	unknown		commercial
+1046	SPEAKER_01	Tatiana Teixeira	t	unknown	Tatiana Teixeira	person
+1047	SPEAKER_00	SPEAKER_00	f	unknown		commercial
+1051	SPEAKER_00	SPEAKER_00	f	person		unknown
+1057	SPEAKER_02	SPEAKER_02	f	person		unknown
+1060	SPEAKER_02	SPEAKER_02	f	person		unknown
+1062	SPEAKER_01	Nik Martelaro	t	unknown	Nik Martelaro	person
+1063	SPEAKER_01	SPEAKER_01	f	person		unknown
+1065	SPEAKER_01	Dan Saffer	t	unknown	Dan Saffer	person
+1068	SPEAKER_01	SPEAKER_01	f	person		unknown
+1070	SPEAKER_03	Dan Saffer	t	unknown	Dan Saffer	person
+1078	SPEAKER_00	Patrick McKenzie	t	unidentified	Patrick McKenzie	person
+1101	SPEAKER_01	SPEAKER_01	f	person		unknown
+1109	SPEAKER_00	SPEAKER_00	f	person		unknown
+1123	SPEAKER_00	SPEAKER_00	f	person		unknown
+1123	SPEAKER_01	SPEAKER_01	f	person		unknown
+1127	SPEAKER_03	SPEAKER_03	f	person		unknown
+1130	SPEAKER_00	Amjad Masad	t	unknown	Amjad Masad	person
+1134	SPEAKER_03	SPEAKER_03	f	person		unknown
+1137	SPEAKER_00	Adam Neumann	t	unidentified	Adam Neumann	person
+1141	SPEAKER_02	SPEAKER_02	f	person		unknown
+1142	SPEAKER_00	SPEAKER_00	f	person		unknown
+1143	SPEAKER_00	SPEAKER_00	f	person		unknown
+1143	SPEAKER_02	SPEAKER_02	f	person		unknown
+1148	SPEAKER_01	David Clark)	t	person	David Clark	person
+1148	SPEAKER_02	SPEAKER_02	f	person		unknown
+1153	SPEAKER_02	SPEAKER_02	f	person		unknown
+1155	SPEAKER_02	SPEAKER_02	f	person		unknown
+1155	SPEAKER_03	Martin Casado	t	unknown	Martin Casado	person
+1158	SPEAKER_01	Erik Torenberg	t	unknown	Erik Torenberg	person
+1160	SPEAKER_01	Martin Casado	t	unknown	Martin Casado	person
+1162	SPEAKER_01	Steven Sinofsky	t	unidentified	Steven Sinofsky	person
+1162	SPEAKER_02	Theo Jaffee	t	unknown	Theo Jaffee	person
+1163	SPEAKER_03	Anish Acharya	t	unidentified	Anish Acharya	person
+1164	SPEAKER_00	Dileep Thazhmon	t	unidentified	Dileep Thazhmon	person
+1165	SPEAKER_00	Marc Rowan	t	unidentified	Marc Rowan	person
+1166	SPEAKER_00	Robin Hanson	t	unidentified	Robin Hanson	person
+1167	SPEAKER_00	Ara Kharazian	t	unknown	Ara Kharazian	person
+1168	SPEAKER_00	Clem Delangue	t	unknown	Clem Delangue	person
+1175	SPEAKER_02	SPEAKER_02	f	person		unknown
+1180	SPEAKER_00	SPEAKER_00	f	person		unknown
+1181	SPEAKER_01	SPEAKER_01	f	person		unknown
+1186	SPEAKER_02	SPEAKER_02	f	person		unknown
+1190	SPEAKER_02	SPEAKER_02	f	person		unknown
+1191	SPEAKER_02	SPEAKER_02	f	person		unknown
+1194	SPEAKER_00	SPEAKER_00	f	person		unknown
+1194	SPEAKER_01	SPEAKER_01	f	person		unknown
+1194	SPEAKER_02	SPEAKER_02	f	person		unknown
+1196	SPEAKER_01	SPEAKER_01	f	person		unknown
+1198	SPEAKER_01	SPEAKER_01	f	person		unknown
+1209	SPEAKER_00	SPEAKER_00	f	person		unknown
+1210	SPEAKER_00	SPEAKER_00	f	person		unknown
+1211	SPEAKER_03	Aaron Levie	t	unknown	Aaron Levie	person
+1216	SPEAKER_00	SPEAKER_00	f	person		unknown
+1225	SPEAKER_00	Matt Bornstein	t	unknown	Matt Bornstein	person
+1225	SPEAKER_03	SPEAKER_03	f	person		unknown
+1228	SPEAKER_00	Ruby Thelot	t	unidentified	Ruby Thelot	person
+1229	SPEAKER_00	Chris Dixon	t	unknown	Chris Dixon	person
+1233	SPEAKER_02	Martin Casado	t	unidentified	Martin Casado	person
+1234	SPEAKER_00	Steven Sinofsky	t	unidentified	Steven Sinofsky	person
+1245	SPEAKER_03	SPEAKER_03	f	person		unknown
+1247	SPEAKER_03	SPEAKER_03	f	person		unknown
+1251	SPEAKER_00	SPEAKER_00	f	person		unknown
+1251	SPEAKER_01	SPEAKER_01	f	person		unknown
+1251	SPEAKER_02	SPEAKER_02	f	person		unknown
+1256	SPEAKER_00	Justin Johnson	t	unidentified	Justin Johnson	person
+1256	SPEAKER_03	SPEAKER_03	f	person		unknown
+1257	SPEAKER_02	SPEAKER_02	f	person		unknown
+1257	SPEAKER_03	SPEAKER_03	f	person		unknown
+1258	SPEAKER_02	SPEAKER_02	f	person		unknown
+1259	SPEAKER_01	SPEAKER_01	f	person		unknown
+1265	SPEAKER_01	SPEAKER_01	f	person		unknown
+1274	SPEAKER_02	Yoko Li	t	unknown	Yoko Li	person
+1285	SPEAKER_00	Samo Burja	t	unidentified	Samo Burja	person
+1291	SPEAKER_03	Elena Burger	t	unknown	Elena Burger	person
+1292	SPEAKER_10	SPEAKER_10	f	person		unknown
+1301	SPEAKER_05	SPEAKER_05	f	person		unknown
+1308	SPEAKER_00	SPEAKER_00	f	person		unknown
+1352	SPEAKER_02	SPEAKER_02	f	person		unknown
+1355	SPEAKER_02	SPEAKER_02	f	person		unknown
+1365	SPEAKER_02	SPEAKER_02	f	person		unknown
+1386	SPEAKER_03	SPEAKER_03	f	person		unknown
+1390	SPEAKER_02	SPEAKER_02	f	person		unknown
+1403	SPEAKER_01	William Dalrymple	t	unidentified	William Dalrymple	person
+1404	SPEAKER_00	Antony Beevor	t	unknown	Antony Beevor	person
+1417	SPEAKER_02	SPEAKER_02	f	person		unknown
+1431	SPEAKER_02	Evan Feigenbaum	t	unknown	Evan Feigenbaum	person
+1432	SPEAKER_00	Evan Osnos	t	unknown	Evan Osnos	person
+1441	SPEAKER_02	SPEAKER_02	f	person		unknown
+1441	SPEAKER_04	SPEAKER_04	f	person		unknown
+1441	SPEAKER_06	SPEAKER_06	f	person		unknown
+1458	SPEAKER_01	Dr. Ruby Wang	t	unknown	Dr. Ruby Wang	person
+1460	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1466	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1468	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1468	SPEAKER_01	Bob Spitz	t	unknown	Bob Spitz	person
+1470	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1472	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1473	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1474	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1475	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1476	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1477	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1477	SPEAKER_01	Toby Wilkinson	t	unknown	Toby Wilkinson	person
+1478	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1479	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1480	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1480	SPEAKER_01	Steven Pinker	t	unknown	Steven Pinker	person
+1481	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1482	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1483	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1484	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1485	SPEAKER_00	Tyler Cowen	t	unknown	Tyler Cowen	person
+1486	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1488	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1489	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1490	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1491	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1492	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1492	SPEAKER_01	Cass Sunstein	t	unknown	Cass Sunstein	person
+1493	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1494	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1495	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1496	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1497	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1498	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1499	SPEAKER_01	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1499	SPEAKER_02	Paul Gillingham	t	unknown	Paul Gillingham	person
+1500	SPEAKER_01	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1501	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1502	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1503	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1504	SPEAKER_00	Tyler Cowen	t	unidentified	Tyler Cowen	person
+1517	SPEAKER_01	SPEAKER_01	f	person		unknown
+1517	SPEAKER_03	SPEAKER_03	f	person		unknown
+1518	SPEAKER_09	SPEAKER_09	f	person		unknown
+1519	SPEAKER_05	SPEAKER_05	f	person		unknown
+1525	SPEAKER_07	SPEAKER_07	f	person		unknown
+1526	SPEAKER_03	SPEAKER_03	f	person		unknown
+1532	SPEAKER_11	Miles Bryan	t	unidentified	Miles Bryan	person
+1535	SPEAKER_06	SPEAKER_06	f	person		unknown
+1540	SPEAKER_00	Robert Blum	t	unknown	Robert Blum	person
+1580	SPEAKER_00	SPEAKER_00	f	person		unknown
+1586	SPEAKER_04	SPEAKER_04	f	person		unknown
+1586	SPEAKER_07	Amanda	t	unknown	Amanda	person
+1589	SPEAKER_09	Steve Levitt	t	unidentified	Steve Levitt	person
+1591	SPEAKER_02	Steve Levitt	t	unidentified	Steve Levitt	person
+1595	SPEAKER_03	SPEAKER_03	f	person		unknown
+1595	SPEAKER_04	Steve Levitt	t	unknown	Steve Levitt	person
+1601	SPEAKER_10	SPEAKER_10	f	person		unknown
+1606	SPEAKER_01	SPEAKER_01	f	person		unknown
+1606	SPEAKER_02	SPEAKER_02	f	person		unknown
+1608	SPEAKER_01	SPEAKER_01	f	person		unknown
+1610	SPEAKER_02	Scott Schambaugh	t	unidentified	Scott Schambaugh	person
+1613	SPEAKER_05	SPEAKER_05	f	unknown		commercial
+1614	SPEAKER_01	SPEAKER_01	f	person		unknown
+1614	SPEAKER_03	SPEAKER_03	f	person		unknown
+1615	SPEAKER_02	SPEAKER_02	f	unknown		commercial
+1616	SPEAKER_05	SPEAKER_05	f	person		unknown
+1616	SPEAKER_09	SPEAKER_09	f	unknown		commercial
+1617	SPEAKER_07	SPEAKER_07	f	person		unknown
+1618	SPEAKER_04	SPEAKER_04	f	person		unknown
+1621	SPEAKER_05	SPEAKER_05	f	unknown		commercial
+1622	SPEAKER_03	SPEAKER_03	f	unknown		commercial
+1622	SPEAKER_06	SPEAKER_06	f	person		unknown
+1622	SPEAKER_07	SPEAKER_07	f	person		unknown
+1623	SPEAKER_02	SPEAKER_02	f	unknown		commercial
+1623	SPEAKER_05	SPEAKER_05	f	person		unknown
+1624	SPEAKER_01	SPEAKER_01	f	person		unknown
+1625	SPEAKER_02	SPEAKER_02	f	unknown		commercial
+1626	SPEAKER_01	SPEAKER_01	f	person		unknown
+1626	SPEAKER_02	SPEAKER_02	f	unknown		commercial
+1627	SPEAKER_05	SPEAKER_05	f	unknown		commercial
+1634	SPEAKER_06	PJ Vogt	t	unidentified	PJ Vogt	person
+1635	SPEAKER_01	SPEAKER_01	f	person		unknown
+1636	SPEAKER_03	SPEAKER_03	f	person		unknown
+1636	SPEAKER_04	SPEAKER_04	f	person		unknown
+1638	SPEAKER_05	SPEAKER_05	f	unknown		commercial
+1639	SPEAKER_04	SPEAKER_04	f	person		unknown
+1642	SPEAKER_03	SPEAKER_03	f	person		unknown
+1646	SPEAKER_03	SPEAKER_03	f	person		unknown
+1646	SPEAKER_05	SPEAKER_05	f	person		unknown
+1646	SPEAKER_09	SPEAKER_09	f	person		unknown
+1649	SPEAKER_03	SPEAKER_03	f	person		unknown
+1651	SPEAKER_02	SPEAKER_02	f	person		unknown
+1652	SPEAKER_01	SPEAKER_01	f	person		unknown
+1653	SPEAKER_01	SPEAKER_01	f	unknown		commercial
+1656	SPEAKER_05	SPEAKER_05	f	person		unknown
+1657	SPEAKER_02	SPEAKER_02	f	person		unknown
+1658	SPEAKER_03	SPEAKER_03	f	person		unknown
+1660	SPEAKER_01	SPEAKER_01	f	person		unknown
+1661	SPEAKER_01	SPEAKER_01	f	person		unknown
+1662	SPEAKER_03	Erin Griffith	t	unknown	Erin Griffith	person
+1662	SPEAKER_06	SPEAKER_06	f	person		unknown
+1662	SPEAKER_08	SPEAKER_08	f	person		unknown
+1663	SPEAKER_00	SPEAKER_00	f	person		unknown
+1664	SPEAKER_04	SPEAKER_04	f	unknown		commercial
+1666	SPEAKER_01	SPEAKER_01	f	unknown		commercial
+1667	SPEAKER_01	SPEAKER_01	f	unknown		commercial
+1667	SPEAKER_02	SPEAKER_02	f	person		unknown
+1667	SPEAKER_03	SPEAKER_03	f	person		unknown
+1668	SPEAKER_01	SPEAKER_01	f	unknown		commercial
+1669	SPEAKER_01	SPEAKER_01	f	unknown		commercial
+1670	SPEAKER_01	SPEAKER_01	f	unknown		commercial
+1670	SPEAKER_05	SPEAKER_05	f	person		unknown
+1671	SPEAKER_01	SPEAKER_01	f	unknown		commercial
+1671	SPEAKER_02	SPEAKER_02	f	person		unknown
+1672	SPEAKER_01	SPEAKER_01	f	unknown		commercial
+1673	SPEAKER_05	SPEAKER_05	f	person		unknown
+1675	SPEAKER_00	SPEAKER_00	f	person		unknown
+1678	SPEAKER_00	SPEAKER_00	f	person		unknown
+1678	SPEAKER_04	Chris Painter	t	unidentified	Chris Painter	person
+1681	SPEAKER_06	Jensen Huang	t	unknown	Jensen Huang	person
+1705	SPEAKER_00	SPEAKER_00	f	person		unknown
+1717	SPEAKER_01	Azeem Azhar	t	unidentified	Azeem Azhar	person
+1719	SPEAKER_00	Azeem Azhar	t	unidentified	Azeem Azhar	person
+1720	SPEAKER_01	Azeem Azhar	t	unknown	Azeem Azhar	person
+1721	SPEAKER_01	Azeem Azhar	t	unknown	Azeem Azhar	person
+1749	SPEAKER_00	SPEAKER_00	f	person		unknown
+1750	SPEAKER_04	SPEAKER_04	f	person		unknown
+1753	SPEAKER_00	SPEAKER_00	f	person		unknown
+1755	SPEAKER_01	Dan Shipper	t	unidentified	Dan Shipper	person
+1756	SPEAKER_07	SPEAKER_07	f	person		unknown
+1757	SPEAKER_03	SPEAKER_03	f	person		unknown
+1757	SPEAKER_06	SPEAKER_06	f	person		unknown
+1758	SPEAKER_07	SPEAKER_07	f	person		unknown
+1758	SPEAKER_08	SPEAKER_08	f	person		unknown
+1761	SPEAKER_07	Stephen J. Dubner	t	unknown	Stephen J. Dubner	person
+1773	SPEAKER_04	C. Thi Nguyen	t	unknown	C. Thi Nguyen	person
+1787	SPEAKER_01	Michael Montgomery	t	unknown	Michael Montgomery	person
+1788	SPEAKER_00	Layman Pascal	t	unknown	Layman Pascal	person
+1790	SPEAKER_01	Damien Walter	t	unknown	Damien Walter	person
+1796	SPEAKER_01	Rowan Jacobsen	t	unknown	Rowan Jacobsen	person
+1799	SPEAKER_01	Luke Burgis	t	unknown	Luke Burgis	person
+1801	SPEAKER_00	David Wolpe	t	unknown	David Wolpe	person
+1818	SPEAKER_01	Rachel Cockerell	t	unknown	Rachel Cockerell	person
+1820	SPEAKER_01	Rebecca Newberger Goldstein	t	unknown	Rebecca Newberger Goldstein	person
+1824	SPEAKER_00	Kevin Mitchell	t	unknown	Kevin Mitchell	person
+1830	SPEAKER_01	David Epstein	t	unknown	David Epstein	person
+1834	SPEAKER_01	Stephen Witt	t	unknown	Stephen Witt	person
+1836	SPEAKER_01	Tyler Cowen	t	unknown	Tyler Cowen	person
+1840	SPEAKER_01	Susan Cain	t	unknown	Susan Cain	person
+1843	SPEAKER_01	Mike Munger	t	unknown	Mike Munger	person
+1846	SPEAKER_01	Andrew Huberman	t	unidentified	Andrew Huberman	person
+1869	SPEAKER_01	Ross Edgley	t	unknown	Ross Edgley	person
+1870	SPEAKER_11	Justin Norman	t	unidentified	Justin Norman	person
+1872	SPEAKER_08	Justin Norman	t	unidentified	Justin Norman	person
+1873	SPEAKER_07	Justin Norman	t	unidentified	Justin Norman	person
+1874	SPEAKER_02	Justin Norman	t	unidentified	Justin Norman	person
+1875	SPEAKER_05	Justin Norman	t	unknown	Justin Norman	person
+1877	SPEAKER_04	Justin Norman	t	unidentified	Justin Norman	person
+1883	SPEAKER_04	Justin Norman	t	unknown	Justin Norman	person
+1884	SPEAKER_07	Justin Norman	t	unknown	Justin Norman	person
+1885	SPEAKER_02	Justin Norman	t	unknown	Justin Norman	person
+1890	SPEAKER_03	Justin Norman	t	unidentified	Justin Norman	person
+1893	SPEAKER_02	Sid Sridhar	t	unknown	Sid Sridhar	person
+1894	SPEAKER_02	Justin Norman	t	unidentified	Justin Norman	person
+1895	SPEAKER_01	Justin Norman	t	unidentified	Justin Norman	person
+1896	SPEAKER_00	Dan Kleinbaum	t	unidentified	Dan Kleinbaum	person
+1896	SPEAKER_01	Justin Norman	t	unknown	Justin Norman	person
+1897	SPEAKER_00	Justin Norman	t	unidentified	Justin Norman	person
+1900	SPEAKER_07	Justin Norman	t	unidentified	Justin Norman	person
+1905	SPEAKER_03	Eloho Omame	t	unknown	Eloho Omame	person
+1910	SPEAKER_01	Justin Norman	t	unidentified	Justin Norman	person
+1912	SPEAKER_00	Justin Norman	t	unknown	Justin Norman	person
+1931	SPEAKER_06	SPEAKER_06	f	person		unknown
+1933	SPEAKER_03	Carin Zissis	t	unknown	Carin Zissis	person
+1935	SPEAKER_01	Carin Zissis	t	unknown	Carin Zissis	person
+1935	SPEAKER_03	SPEAKER_03	f	person		unknown
+1936	SPEAKER_02	Carin Zissis	t	unknown	Carin Zissis	person
+1938	SPEAKER_05	Carin Zissis	t	unknown	Carin Zissis	person
+1939	SPEAKER_04	Carin Zissis	t	unknown	Carin Zissis	person
+1943	SPEAKER_03	Carin Zissis	t	unknown	Carin Zissis	person
+1944	SPEAKER_02	Carin Zissis	t	unknown	Carin Zissis	person
+1945	SPEAKER_03	Robert Muggah	t	unknown	Robert Muggah	person
+1945	SPEAKER_04	Carin Zissis	t	unknown	Carin Zissis	person
+1946	SPEAKER_07	Carin Zissis	t	unknown	Carin Zissis	person
+1947	SPEAKER_03	Carin Zissis	t	unknown	Carin Zissis	person
+1948	SPEAKER_03	Carin Zissis	t	unknown	Carin Zissis	person
+1949	SPEAKER_04	Carin Zissis	t	unknown	Carin Zissis	person
+1950	SPEAKER_04	Carin Zissis	t	unknown	Carin Zissis	person
+1951	SPEAKER_06	Carin Zissis	t	unknown	Carin Zissis	person
+1953	SPEAKER_06	Carin Zissis	t	unknown	Carin Zissis	person
+1956	SPEAKER_05	Luisa Leme	t	unknown	Luisa Leme	person
+1959	SPEAKER_00	Luisa Leme	t	unknown	Luisa Leme	person
+1962	SPEAKER_09	Luisa Leme	t	unknown	Luisa Leme	person
+1963	SPEAKER_02	SPEAKER_02	f	person		unknown
+1964	SPEAKER_01	SPEAKER_01	f	person		unknown
+1970	SPEAKER_03	Carin Zissis	t	unknown	Carin Zissis	person
+1972	SPEAKER_04	SPEAKER_04	f	person		unknown
+1972	SPEAKER_08	Carin Zissis	t	unknown	Carin Zissis	person
+1992	SPEAKER_01	SPEAKER_01	f	person		unknown
+1992	SPEAKER_03	Robert Saunders	t	unknown	Robert Saunders	person
+1992	SPEAKER_04	David Runciman	t	unidentified	David Runciman	person
+1993	SPEAKER_00	SPEAKER_00	f	person		unknown
+1993	SPEAKER_01	David Runciman	t	unidentified	David Runciman	person
+1994	SPEAKER_00	SPEAKER_00	f	person		unknown
+1994	SPEAKER_01	David Runciman	t	unidentified	David Runciman	person
+1994	SPEAKER_02	Nikhil Krishnan	t	unknown	Nikhil Krishnan	person
+1996	SPEAKER_01	David Runciman	t	unidentified	David Runciman	person
+1996	SPEAKER_04	SPEAKER_04	f	person		unknown
+1997	SPEAKER_03	SPEAKER_03	f	person		unknown
+1997	SPEAKER_04	David Runciman	t	unidentified	David Runciman	person
+1998	SPEAKER_00	SPEAKER_00	f	person		unknown
+1998	SPEAKER_04	David Runciman	t	unidentified	David Runciman	person
+2000	SPEAKER_02	David Runciman	t	unidentified	David Runciman	person
+2000	SPEAKER_04	SPEAKER_04	f	person		unknown
+2001	SPEAKER_04	David Runciman	t	unidentified	David Runciman	person
+2001	SPEAKER_10	SPEAKER_10	f	person		unknown
+2002	SPEAKER_01	David Runciman	t	unidentified	David Runciman	person
+2002	SPEAKER_04	SPEAKER_04	f	person		unknown
+2009	SPEAKER_01	Helen Lewis	t	unknown	Helen Lewis	person
+2009	SPEAKER_04	SPEAKER_04	f	person		unknown
+2023	SPEAKER_01	Chris Smith	t	unknown	Chris Smith	person
+2024	SPEAKER_03	SPEAKER_03	f	person		unknown
+2030	SPEAKER_03	SPEAKER_03	f	person		unknown
+2031	SPEAKER_00	SPEAKER_00	f	person		unknown
+2031	SPEAKER_01	David Runciman	t	unidentified	David Runciman	person
+2032	SPEAKER_00	SPEAKER_00	f	unknown		commercial
+2034	SPEAKER_02	SPEAKER_02	f	unknown		commercial
+2035	SPEAKER_00	SPEAKER_00	f	unknown		commercial
+2036	SPEAKER_00	SPEAKER_00	f	unknown		commercial
+2040	SPEAKER_01	SPEAKER_01	f	person		unknown
+2047	SPEAKER_00	Andrew Polk	t	unknown	Andrew Polk	person
+2048	SPEAKER_00	Andrew Polk	t	unknown	Andrew Polk	person
+2049	SPEAKER_00	Andrew Polk	t	unknown	Andrew Polk	person
+2050	SPEAKER_00	Andrew Polk	t	unknown	Andrew Polk	person
+2051	SPEAKER_01	Andrew Polk	t	unknown	Andrew Polk	person
+2052	SPEAKER_01	Andrew Polk	t	unknown	Andrew Polk	person
+2053	SPEAKER_00	Andrew Polk	t	unknown	Andrew Polk	person
+2054	SPEAKER_00	Andrew Polk	t	unknown	Andrew Polk	person
+2055	SPEAKER_00	Andrew Polk	t	unknown	Andrew Polk	person
+2090	SPEAKER_01	Dr. Sarah Chan	t	unknown	Dr. Sarah Chan	person
+2095	SPEAKER_07	Julie Beck	t	unidentified	Julie Beck	person
+2099	SPEAKER_01	SPEAKER_01	f	person		unknown
+2101	SPEAKER_02	Natalie Brennan	t	unidentified	Natalie Brennan	person
+2101	SPEAKER_04	SPEAKER_04	f	person		unknown
+2105	SPEAKER_02	John Jumper	t	unknown	John Jumper	person
+2109	SPEAKER_03	SPEAKER_03	f	person		unknown
+2114	SPEAKER_02	Tim Scarfe	t	unknown	Tim Scarfe	person
+2123	SPEAKER_01	Professor Yi Ma	t	unknown	Professor Yi Ma	person
+2125	SPEAKER_00	Phelim Bradley	t	unknown	Phelim Bradley	person
+2128	SPEAKER_02	Tim Scarfe	t	unknown	Tim Scarfe	person
+2129	SPEAKER_01	Tim Scarfe	t	unknown	Tim Scarfe	person
+2131	SPEAKER_02	Prof. Andrew Gordon Wilson	t	unknown	Prof. Andrew Gordon Wilson	person
+2132	SPEAKER_03	Tim Scarfe	t	unknown	Tim Scarfe	person
+2136	SPEAKER_02	Maxwell Ramstead	t	unknown	Maxwell Ramstead	person
+2142	SPEAKER_00	Tim Scarfe	t	unknown	Tim Scarfe	person
+2143	SPEAKER_00	Tim Scarfe	t	unknown	Tim Scarfe	person
+2144	SPEAKER_00	Tim Scarfe	t	unknown	Tim Scarfe	person
+2146	SPEAKER_01	Tim Scarfe	t	unknown	Tim Scarfe	person
+2147	SPEAKER_00	SPEAKER_00	f	person		unknown
+2155	SPEAKER_02	Tim Scarfe	t	unidentified	Tim Scarfe	person
+2156	SPEAKER_07	SPEAKER_07	f	person		unknown
+2157	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2161	SPEAKER_01	Jason Goldberg	t	unknown	Jason Goldberg	person
+2165	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2166	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2167	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2168	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2168	SPEAKER_01	Sarah Laszlo	t	unknown	Sarah Laszlo	person
+2169	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2170	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2179	SPEAKER_00	Harrison Chase	t	unknown	Harrison Chase	person
+2183	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2183	SPEAKER_01	SPEAKER_01	f	person		unknown
+2185	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2186	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2187	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2188	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2190	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2191	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2192	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2192	SPEAKER_01	Avanab Roy	t	unidentified	Avanab Roy	person
+2192	SPEAKER_02	Raja Shankar	t	unidentified	Raja Shankar	person
+2193	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2194	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2195	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2196	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2197	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2198	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2199	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2199	SPEAKER_01	Paul Mikesell	t	unidentified	Paul Mikesell	person
+2200	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2201	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2203	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2204	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2204	SPEAKER_01	Angel Bush	t	unidentified	Angel Bush	person
+2205	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2206	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2206	SPEAKER_01	Caitlin Albertoli	t	unidentified	Caitlin Albertoli	person
+2207	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2208	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2209	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2210	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2211	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2211	SPEAKER_02	Sean Blagsvedt	t	unknown	Sean Blagsvedt	person
+2213	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2214	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2215	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2215	SPEAKER_10	SPEAKER_10	f	person		unknown
+2216	SPEAKER_00	Noah Kravitz	t	unknown	Noah Kravitz	person
+2217	SPEAKER_00	Noah Kravitz	t	unidentified	Noah Kravitz	person
+2222	SPEAKER_02	Michael Gold	t	unknown	Michael Gold	person
+2222	SPEAKER_06	SPEAKER_06	f	unknown		commercial
+2223	SPEAKER_05	SPEAKER_05	f	person		unknown
+2226	SPEAKER_03	SPEAKER_03	f	unknown		commercial
+2227	SPEAKER_04	SPEAKER_04	f	unknown		commercial
+2230	SPEAKER_04	SPEAKER_04	f	person		unknown
+2230	SPEAKER_07	SPEAKER_07	f	person		unknown
+2232	SPEAKER_06	SPEAKER_06	f	person		unknown
+2232	SPEAKER_08	SPEAKER_08	f	person		unknown
+2232	SPEAKER_09	SPEAKER_09	f	person		unknown
+2233	SPEAKER_04	SPEAKER_04	f	person		unknown
+2235	SPEAKER_03	SPEAKER_03	f	person		unknown
+2235	SPEAKER_04	SPEAKER_04	f	person		unknown
+2236	SPEAKER_04	SPEAKER_04	f	person		unknown
+2237	SPEAKER_05	SPEAKER_05	f	person		unknown
+2237	SPEAKER_08	SPEAKER_08	f	person		unknown
+2238	SPEAKER_12	SPEAKER_12	f	person		unknown
+2243	SPEAKER_01	SPEAKER_01	f	person		unknown
+2243	SPEAKER_02	SPEAKER_02	f	person		unknown
+2243	SPEAKER_08	SPEAKER_08	f	person		unknown
+2244	SPEAKER_03	SPEAKER_03	f	unknown		commercial
+2247	SPEAKER_03	SPEAKER_03	f	unknown		commercial
+2249	SPEAKER_03	SPEAKER_03	f	unknown		commercial
+2251	SPEAKER_03	SPEAKER_03	f	person		unknown
+2251	SPEAKER_05	SPEAKER_05	f	person		unknown
+2252	SPEAKER_01	SPEAKER_01	f	person		unknown
+2253	SPEAKER_07	SPEAKER_07	f	unknown		commercial
+2255	SPEAKER_02	SPEAKER_02	f	unknown		commercial
+2255	SPEAKER_03	SPEAKER_03	f	person		unknown
+2260	SPEAKER_15	SPEAKER_15	f	person		unknown
+2262	SPEAKER_02	SPEAKER_02	f	person		unknown
+2265	SPEAKER_05	SPEAKER_05	f	person		unknown
+2267	SPEAKER_01	SPEAKER_01	f	person		unknown
+2267	SPEAKER_06	SPEAKER_06	f	person		unknown
+2267	SPEAKER_09	SPEAKER_09	f	person		unknown
+2269	SPEAKER_02	SPEAKER_02	f	person		unknown
+2269	SPEAKER_08	SPEAKER_08	f	person		unknown
+2269	SPEAKER_09	SPEAKER_09	f	person		unknown
+2273	SPEAKER_10	SPEAKER_10	f	person		unknown
+2277	SPEAKER_05	SPEAKER_05	f	person		unknown
+2278	SPEAKER_03	SPEAKER_03	f	person		unknown
+2279	SPEAKER_09	SPEAKER_09	f	person		unknown
+2282	SPEAKER_09	SPEAKER_09	f	person		unknown
+2288	SPEAKER_00	SPEAKER_00	f	person		unknown
+2288	SPEAKER_04	SPEAKER_04	f	unknown		commercial
+2289	SPEAKER_02	David E. Sanger	t	unknown	David E. Sanger	person
+2289	SPEAKER_04	SPEAKER_04	f	unknown		commercial
+2290	SPEAKER_01	SPEAKER_01	f	person		unknown
+2290	SPEAKER_07	SPEAKER_07	f	person		unknown
+2291	SPEAKER_01	SPEAKER_01	f	person		unknown
+2291	SPEAKER_02	SPEAKER_02	f	person		unknown
+2296	SPEAKER_07	SPEAKER_07	f	unknown		commercial
+2298	SPEAKER_09	SPEAKER_09	f	person		unknown
+2298	SPEAKER_13	SPEAKER_13	f	person		unknown
+2300	SPEAKER_10	SPEAKER_10	f	person		unknown
+2305	SPEAKER_08	SPEAKER_08	f	unknown		commercial
+2306	SPEAKER_00	SPEAKER_00	f	person		unknown
+2307	SPEAKER_06	SPEAKER_06	f	person		unknown
+2307	SPEAKER_15	SPEAKER_15	f	person		unknown
+2308	SPEAKER_00	SPEAKER_00	f	person		unknown
+2312	SPEAKER_12	SPEAKER_12	f	person		unknown
+2313	SPEAKER_00	SPEAKER_00	f	person		unknown
+2313	SPEAKER_10	SPEAKER_10	f	person		unknown
+2315	SPEAKER_04	SPEAKER_04	f	person		unknown
+2320	SPEAKER_07	SPEAKER_07	f	person		unknown
+2320	SPEAKER_11	SPEAKER_11	f	person		unknown
+2324	SPEAKER_02	SPEAKER_02	f	person		unknown
+2325	SPEAKER_02	SPEAKER_02	f	person		unknown
+2327	SPEAKER_00	SPEAKER_00	f	person		unknown
+2327	SPEAKER_01	SPEAKER_01	f	person		unknown
+2327	SPEAKER_08	SPEAKER_08	f	person		unknown
+2331	SPEAKER_11	SPEAKER_11	f	person		unknown
+2335	SPEAKER_12	SPEAKER_12	f	person		unknown
+2336	SPEAKER_00	SPEAKER_00	f	person		unknown
+2336	SPEAKER_09	SPEAKER_09	f	person		unknown
+2337	SPEAKER_09	SPEAKER_09	f	person		unknown
+2341	SPEAKER_02	SPEAKER_02	f	person		unknown
+2342	SPEAKER_09	SPEAKER_09	f	person		unknown
+2344	SPEAKER_02	SPEAKER_02	f	person		unknown
+2344	SPEAKER_06	SPEAKER_06	f	unknown		commercial
+2344	SPEAKER_08	SPEAKER_08	f	person		unknown
+2345	SPEAKER_07	SPEAKER_07	f	unknown		commercial
+2346	SPEAKER_03	SPEAKER_03	f	person		unknown
+2349	SPEAKER_02	SPEAKER_02	f	person		unknown
+2349	SPEAKER_03	SPEAKER_03	f	person		unknown
+2351	SPEAKER_03	SPEAKER_03	f	person		unknown
+2351	SPEAKER_08	SPEAKER_08	f	person		unknown
+2352	SPEAKER_01	SPEAKER_01	f	person		unknown
+2352	SPEAKER_04	SPEAKER_04	f	person		unknown
+2354	SPEAKER_03	SPEAKER_03	f	person		unknown
+2358	SPEAKER_08	SPEAKER_08	f	unknown		commercial
+2359	SPEAKER_12	SPEAKER_12	f	person		unknown
+2359	SPEAKER_13	SPEAKER_13	f	person		unknown
+2360	SPEAKER_04	SPEAKER_04	f	person		unknown
+2361	SPEAKER_09	SPEAKER_09	f	person		unknown
+2362	SPEAKER_03	Deborah Kamen	t	unknown	Deborah Kamen	person
+2367	SPEAKER_02	SPEAKER_02	f	person		unknown
+2370	SPEAKER_10	SPEAKER_10	f	person		unknown
+2374	SPEAKER_17	SPEAKER_17	f	person		unknown
+2375	SPEAKER_00	SPEAKER_00	f	person		unknown
+2375	SPEAKER_01	SPEAKER_01	f	person		unknown
+2375	SPEAKER_12	SPEAKER_12	f	person		unknown
+2375	SPEAKER_13	SPEAKER_13	f	person		unknown
+2375	SPEAKER_16	SPEAKER_16	f	person		unknown
+2380	SPEAKER_05	SPEAKER_05	f	person		unknown
+2380	SPEAKER_18	SPEAKER_18	f	person		unknown
+2382	SPEAKER_07	Elizabeth Williamson	t	unknown	Elizabeth Williamson	person
+2383	SPEAKER_05	SPEAKER_05	f	person		unknown
+2387	SPEAKER_02	SPEAKER_02	f	person		unknown
+2387	SPEAKER_13	SPEAKER_13	f	person		unknown
+2389	SPEAKER_18	SPEAKER_18	f	person		unknown
+2390	SPEAKER_02	SPEAKER_02	f	person		unknown
+2391	SPEAKER_08	SPEAKER_08	f	person		unknown
+2394	SPEAKER_07	SPEAKER_07	f	person		unknown
+2401	SPEAKER_03	SPEAKER_03	f	person		unknown
+2401	SPEAKER_07	SPEAKER_07	f	unknown		commercial
+2401	SPEAKER_08	SPEAKER_08	f	person		unknown
+2401	SPEAKER_11	SPEAKER_11	f	person		unknown
+2401	SPEAKER_18	SPEAKER_18	f	person		unknown
+2404	SPEAKER_13	SPEAKER_13	f	person		unknown
+2404	SPEAKER_17	SPEAKER_17	f	person		unknown
+2411	SPEAKER_01	SPEAKER_01	f	person		unknown
+2438	SPEAKER_01	SPEAKER_01	f	person		unknown
+2463	SPEAKER_04	SPEAKER_04	f	person		unknown
+2467	SPEAKER_06	SPEAKER_06	f	person		unknown
+2473	SPEAKER_01	SPEAKER_01	f	person		unknown
+2476	SPEAKER_00	SPEAKER_00	f	person		unknown
+2476	SPEAKER_01	SPEAKER_01	f	person		unknown
+2480	SPEAKER_01	Robert Armstrong	t	unidentified	Robert Armstrong	person
+2484	SPEAKER_01	SPEAKER_01	f	person		unknown
+2491	SPEAKER_02	Andrew England	t	unknown	Andrew England	person
+2497	SPEAKER_00	SPEAKER_00	f	person		unknown
+2497	SPEAKER_01	SPEAKER_01	f	person		unknown
+2498	SPEAKER_00	SPEAKER_00	f	person		unknown
+2499	SPEAKER_02	SPEAKER_02	f	person		unknown
+2503	SPEAKER_00	SPEAKER_00	f	person		unknown
+2517	SPEAKER_01	SPEAKER_01	f	person		unknown
+2517	SPEAKER_02	SPEAKER_02	f	person		unknown
+2519	SPEAKER_01	SPEAKER_01	f	person		unknown
+2526	SPEAKER_02	SPEAKER_02	f	person		unknown
+2527	SPEAKER_03	SPEAKER_03	f	person		unknown
+2543	SPEAKER_00	SPEAKER_00	f	person		unknown
+2544	SPEAKER_01	SPEAKER_01	f	person		unknown
+2554	SPEAKER_01	Maryam Patton	t	unknown	Maryam Patton	person
+2556	SPEAKER_00	Önder Eren Akgül	t	unknown	Önder Eren Akgül	person
+2558	SPEAKER_01	Maryam Patton	t	unknown	Maryam Patton	person
+2596	SPEAKER_03	SPEAKER_03	f	person		unknown
+2602	SPEAKER_01	Ben Horowitz	t	unknown	Ben Horowitz	person
+2645	SPEAKER_01	Michael Dell	t	unknown	Michael Dell	person
+2687	SPEAKER_00	Katelyn Jetelina	t	unknown	Katelyn Jetelina	person
+2696	SPEAKER_00	Tom Frieden	t	unknown	Tom Frieden	person
+2699	SPEAKER_01	Peter Hotez	t	unknown	Peter Hotez	person
+2711	SPEAKER_00	Jonathan Kipnis	t	unknown	Jonathan Kipnis	person
+2712	SPEAKER_02	SPEAKER_02	f	person		unknown
+2737	SPEAKER_00	SPEAKER_00	f	person		unknown
+2751	SPEAKER_05	SPEAKER_05	f	person		unknown
+2751	SPEAKER_06	Jennifer Doudna	t	unknown	Jennifer Doudna	person
+2756	SPEAKER_02	Hannah Fry	t	unidentified	Hannah Fry	person
+2763	SPEAKER_03	SPEAKER_03	f	person		unknown
+2777	SPEAKER_02	Steve Hatherly	t	unknown	Steve Hatherly	person
+2778	SPEAKER_00	Steve Hatherly	t	unknown	Steve Hatherly	person
+2779	SPEAKER_02	Yu Shan	t	unknown	Yu Shan	person
+2780	SPEAKER_01	Yushan	t	unknown	Yushan	person
+2829	SPEAKER_01	Yushan	t	unknown	Yushan	person
+2841	SPEAKER_03	SPEAKER_03	f	person		unknown
+2847	SPEAKER_01	Yu Shan	t	unknown	Yu Shan	person
+2856	SPEAKER_00	SPEAKER_00	f	person		unknown
+2863	SPEAKER_02	World Economic Forum	t	person		unknown
+2893	SPEAKER_00	SPEAKER_00	f	person		unknown
+2893	SPEAKER_01	Chris Orenay	t	person	Chris Odinet	person
+2936	SPEAKER_00	SPEAKER_00	f	person		unknown
+2938	SPEAKER_03	SPEAKER_03	f	person		unknown
+2967	SPEAKER_04	SPEAKER_04	f	person		unknown
+2968	SPEAKER_03	SPEAKER_03	f	person		unknown
+2969	SPEAKER_10	SPEAKER_10	f	person		unknown
+2972	SPEAKER_09	SPEAKER_09	f	person		unknown
+2975	SPEAKER_02	SPEAKER_02	f	person		unknown
+2977	SPEAKER_07	SPEAKER_07	f	person		unknown
+2980	SPEAKER_02	SPEAKER_02	f	person		unknown
+2981	SPEAKER_00	SPEAKER_00	f	person		unknown
+2983	SPEAKER_06	SPEAKER_06	f	person		unknown
+2985	SPEAKER_03	SPEAKER_03	f	person		unknown
+2985	SPEAKER_05	SPEAKER_05	f	person		unknown
+2986	SPEAKER_04	SPEAKER_04	f	person		unknown
+2988	SPEAKER_01	SPEAKER_01	f	person		unknown
+2990	SPEAKER_02	SPEAKER_02	f	person		unknown
+2996	SPEAKER_01	Aishwarya Kekre	t	unknown	Aishwarya Kekre	person
+3006	SPEAKER_01	SPEAKER_01	f	person		unknown
+3011	SPEAKER_01	Chetana Sabnis	t	unknown	Chetana Sabnis	person
+3013	SPEAKER_00	Kartik Srivastava	t	unknown	Kartik Srivastava	person
+3036	SPEAKER_01	Shruti Rajagopalan	t	unidentified	Shruti Rajagopalan	person
+3067	SPEAKER_10	SPEAKER_10	f	person		unknown
+3068	SPEAKER_07	SPEAKER_07	f	person		unknown
+3072	SPEAKER_00	Alastair Campbell	t	unknown	Alastair Campbell	person
+3072	SPEAKER_02	Rory Stewart	t	unidentified	Rory Stewart	person
+3073	SPEAKER_03	Alastair Campbell	t	unknown	Alastair Campbell	person
+3074	SPEAKER_02	Rory Stewart	t	unknown	Rory Stewart	person
+3075	SPEAKER_02	Rory Stewart	t	unidentified	Rory Stewart	person
+3075	SPEAKER_05	Count Binface	t	unknown	Count Binface	person
+3076	SPEAKER_03	Rory Stewart	t	unidentified	Rory Stewart	person
+3077	SPEAKER_06	SPEAKER_06	f	person		unknown
+3079	SPEAKER_02	Alastair Campbell	t	unknown	Alastair Campbell	person
+3079	SPEAKER_03	Rory Stewart	t	unidentified	Rory Stewart	person
+3081	SPEAKER_00	Rory Stewart	t	unknown	Rory Stewart	person
+3081	SPEAKER_06	Odd Arne Westad	t	unknown	Odd Arne Westad	person
+3081	SPEAKER_07	Alastair Campbell	t	unidentified	Alastair Campbell	person
+3083	SPEAKER_02	Rory Stewart	t	unknown	Rory Stewart	person
+3083	SPEAKER_05	Alastair Campbell	t	unidentified	Alastair Campbell	person
+3084	SPEAKER_01	Alastair Campbell	t	unknown	Alastair Campbell	person
+3084	SPEAKER_02	Rory Stewart	t	unidentified	Rory Stewart	person
+3085	SPEAKER_08	William MacAskill	t	unknown	William MacAskill	person
+3093	SPEAKER_05	Rory Stewart	t	unidentified	Rory Stewart	person
+3093	SPEAKER_06	Alastair Campbell	t	unknown	Alastair Campbell	person
+3095	SPEAKER_03	Alastair Campbell	t	unidentified	Alastair Campbell	person
+3095	SPEAKER_04	Rory Stewart	t	unknown	Rory Stewart	person
+3096	SPEAKER_04	Rory Stewart	t	unidentified	Rory Stewart	person
+3096	SPEAKER_08	Alastair Campbell	t	unknown	Alastair Campbell	person
+3098	SPEAKER_05	Rory Stewart	t	unknown	Rory Stewart	person
+3098	SPEAKER_09	Alastair Campbell	t	unidentified	Alastair Campbell	person
+3107	SPEAKER_01	Dan Neidle	t	unknown	Dan Neidle	person
+3108	SPEAKER_05	Rory Stewart	t	unidentified	Rory Stewart	person
+3111	SPEAKER_05	Rory Stewart	t	unidentified	Rory Stewart	person
+3111	SPEAKER_07	James Cleverly	t	unknown	James Cleverly	person
+3112	SPEAKER_01	Anna Wintour	t	unknown	Anna Wintour	person
+3119	SPEAKER_06	SPEAKER_06	f	person		unknown
+3131	SPEAKER_01	Hannah Fry	t	unidentified	Hannah Fry	person
+3147	SPEAKER_03	Michael Stevens	t	unknown	Michael Stevens	person
+3165	SPEAKER_01	Işılay Gürsu	t	unknown	Işılay Gürsu	person
+3167	SPEAKER_00	William Armstrong	t	unknown	William Armstrong	person
+3167	SPEAKER_01	Sinem Adar	t	unknown	Sinem Adar	person
+3168	SPEAKER_01	Hannah Lucinda Smith	t	unknown	Hannah Lucinda Smith	person
+3170	SPEAKER_01	Jennifer Hattam	t	unknown	Jennifer Hattam	person
+3171	SPEAKER_01	Brett Wilson	t	unknown	Brett Wilson	person
+3172	SPEAKER_01	Suzy Hansen	t	unknown	Suzy Hansen	person
+3173	SPEAKER_01	Faisal Devji	t	unknown	Faisal Devji	person
+3178	SPEAKER_01	Kenan Orhan	t	unknown	Kenan Orhan	person
+3191	SPEAKER_03	SPEAKER_03	f	person		unknown
+3192	SPEAKER_00	SPEAKER_00	f	person		unknown
+3194	SPEAKER_00	SPEAKER_00	f	person		unknown
+3194	SPEAKER_03	Neil deGrasse Tyson	t	unknown	Neil deGrasse Tyson	person
+3195	SPEAKER_05	Negin Farsad	t	unknown	Negin Farsad	person
+3199	SPEAKER_01	SPEAKER_01	f	person		unknown
+3200	SPEAKER_01	Neil deGrasse Tyson	t	unknown	Neil deGrasse Tyson	person
+3227	SPEAKER_00	SPEAKER_00	f	person		unknown
+3240	SPEAKER_00	Jocko Willink	t	unknown	Jocko Willink	person
+3244	SPEAKER_01	David Perell	t	unknown	David Perell	person
+3247	SPEAKER_01	SPEAKER_01	f	person		unknown
+3247	SPEAKER_02	David Perell	t	unknown	David Perell	person
+3252	SPEAKER_02	David Perell	t	unknown	David Perell	person
+3259	SPEAKER_00	Terence Tao	t	unknown	Terence Tao	person
+3264	SPEAKER_00	SPEAKER_00	f	person		unknown
+3266	SPEAKER_04	SPEAKER_04	f	person		unknown
+3268	SPEAKER_00	Dwarkesh Patel	t	unknown	Dwarkesh Patel	person
+3272	SPEAKER_06	SPEAKER_06	f	person		unknown
+3277	SPEAKER_00	Dylan Patel	t	unknown	Dylan Patel	person
+3284	SPEAKER_00	Dwarkesh Patel	t	unknown	Dwarkesh Patel	person
+3290	SPEAKER_01	Ryan Greenblatt	t	unidentified	Ryan Greenblatt	person
+3314	SPEAKER_02	SPEAKER_02	f	person		unknown
+3315	SPEAKER_01	SPEAKER_01	f	person		unknown
+3320	SPEAKER_02	SPEAKER_02	f	person		unknown
+3326	SPEAKER_02	David Shapiro	t	unknown	David Shapiro	person
+3328	SPEAKER_00	Alec Hogg	t	unidentified	Alec Hogg	person
+3330	SPEAKER_01	Alec Hogg	t	unknown	Alec Hogg	person
+3332	SPEAKER_03	SPEAKER_03	f	person		unknown
+3358	SPEAKER_06	Alec Hogg	t	unknown	Alec Hogg	person
+3364	SPEAKER_02	SPEAKER_02	f	person		unknown
+3371	SPEAKER_01	SPEAKER_01	f	person		unknown
+3383	SPEAKER_00	Linda van Tilburg	t	unknown	Linda van Tilburg	person
+3404	SPEAKER_01	SPEAKER_01	f	person		unknown
+3404	SPEAKER_05	Willem Els	t	unidentified	Willem Els	person
+3404	SPEAKER_08	SPEAKER_08	f	person		unknown
+3422	SPEAKER_01	Linda van Tilburg	t	unknown	Linda van Tilburg	person
+3424	SPEAKER_05	Alec Hogg	t	unidentified	Alec Hogg	person
+3429	SPEAKER_00	SPEAKER_00	f	person		unknown
+3443	SPEAKER_05	Alec Hogg	t	unknown	Alec Hogg	person
+3448	SPEAKER_02	SPEAKER_02	f	person		unknown
+3448	SPEAKER_04	SPEAKER_04	f	person		unknown
+3450	SPEAKER_00	SPEAKER_00	f	person		unknown
+3452	SPEAKER_01	Chris Steyn	t	unknown	Chris Steyn	person
+3455	SPEAKER_02	SPEAKER_02	f	person		unknown
+3457	SPEAKER_01	Jonathan Deal	t	unknown	Jonathan Deal	person
+3458	SPEAKER_06	Alec Hogg	t	unknown	Alec Hogg	person
+3458	SPEAKER_07	William Saunderson-Meyer	t	unknown	William Saunderson-Meyer	person
+3462	SPEAKER_02	SPEAKER_02	f	person		unknown
+3469	SPEAKER_02	Tony Lennox	t	unknown	Tony Lennox	person
+3470	SPEAKER_01	SPEAKER_01	f	person		unknown
+3475	SPEAKER_00	SPEAKER_00	f	person		unknown
+3476	SPEAKER_00	SPEAKER_00	f	person		unknown
+3481	SPEAKER_06	JPMorgan Chase	t	person		unknown
+3485	SPEAKER_03	SPEAKER_03	f	person		unknown
+3492	SPEAKER_08	Alec Hogg	t	unidentified	Alec Hogg	person
+3503	SPEAKER_08	SPEAKER_08	f	person		unknown
+3513	SPEAKER_02	Dr Carla Mitchell	t	unknown	Dr Carla Mitchell	person
+3514	SPEAKER_00	SPEAKER_00	f	person		unknown
+3524	SPEAKER_07	Justin Wolfers	t	unknown	Justin Wolfers	person
+3534	SPEAKER_05	SPEAKER_05	f	person		unknown
+3541	SPEAKER_12	SPEAKER_12	f	person		unknown
+3552	SPEAKER_07	Kenny Malone	t	unidentified	Kenny Malone	person
+3559	SPEAKER_03	SPEAKER_03	f	person		unknown
+3563	SPEAKER_07	SPEAKER_07	f	person		unknown
+3581	SPEAKER_08	Amanda Aronczyk	t	unknown	Amanda Aronczyk	person
+3589	SPEAKER_01	SPEAKER_01	f	person		unknown
+3589	SPEAKER_03	SPEAKER_03	f	person		unknown
+3590	SPEAKER_06	SPEAKER_06	f	person		unknown
+3592	SPEAKER_06	SPEAKER_06	f	person		unknown
+3592	SPEAKER_13	SPEAKER_13	f	person		unknown
+3595	SPEAKER_13	SPEAKER_13	f	person		unknown
+3598	SPEAKER_02	SPEAKER_02	f	person		unknown
+3600	SPEAKER_02	Robert Smith	t	unknown	Robert Smith	person
+3604	SPEAKER_07	SPEAKER_07	f	person		unknown
+3609	SPEAKER_14	Jeff Guo	t	unknown	Jeff Guo	person
+3616	SPEAKER_00	SPEAKER_00	f	person		unknown
+3641	SPEAKER_00	Jenny Wen	t	unidentified	Jenny Wen	person
+3671	SPEAKER_00	Zevi Arnovitz	t	unidentified	Zevi Arnovitz	person
+3671	SPEAKER_02	SPEAKER_02	f	person		unknown
+3674	SPEAKER_02	SPEAKER_02	f	person		unknown
+3675	SPEAKER_00	SPEAKER_00	f	person		unknown
+3678	SPEAKER_01	Elena Verna	t	unidentified	Elena Verna	person
+3678	SPEAKER_02	SPEAKER_02	f	person		unknown
+3687	SPEAKER_00	SPEAKER_00	f	person		unknown
+3690	SPEAKER_02	SPEAKER_02	f	person		unknown
+3691	SPEAKER_01	SPEAKER_01	f	person		unknown
+3711	SPEAKER_01	SPEAKER_01	f	person		unknown
+3716	SPEAKER_00	SPEAKER_00	f	person		unknown
+3718	SPEAKER_00	SPEAKER_00	f	person		unknown
+3747	SPEAKER_00	SPEAKER_00	f	person		unknown
+3760	SPEAKER_01	SPEAKER_01	f	person		unknown
+3761	SPEAKER_01	John Platt	t	unknown	John Platt	person
+3763	SPEAKER_01	SPEAKER_01	f	person		unknown

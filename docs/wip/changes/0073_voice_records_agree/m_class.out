@@ -1,0 +1,13 @@
+                               k                                | count | count 
+----------------------------------------------------------------+-------+-------
+ name in speakers, entry predates voices and placed (old shape) |  1981 |  1039
+ name not in speakers                                           |     7 |     7
+ name in speakers, no voices, placed=false                      |     4 |     4
+(3 rows)
+
+ has_voices | count 
+------------+-------
+ f          |  1040
+ t          |  2696
+(2 rows)
+

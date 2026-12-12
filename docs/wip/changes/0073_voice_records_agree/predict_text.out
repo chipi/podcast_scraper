@@ -1,0 +1,16 @@
+ item_id | variant | segments_rewritten | evidence_at_or_after_first 
+---------+---------+--------------------+----------------------------
+      35 | adfree  |                  1 |                         89
+      35 | raw     |                  1 |                          0
+    1148 | adfree  |                 12 |                          9
+    1148 | raw     |                 12 |                          0
+    2863 | adfree  |                 12 |                         82
+    2863 | cleaned |                 12 |                          0
+    2863 | raw     |                 12 |                          0
+    2893 | adfree  |                 18 |                         87
+    2893 | cleaned |                 33 |                          0
+    2893 | raw     |                 18 |                          0
+    3481 | adfree  |                  2 |                          9
+    3481 | raw     |                  2 |                          0
+(12 rows)
+
