@@ -48,16 +48,19 @@ _INSIGHTS = (
 def flags(
     quoted: bool, label: Optional[str], vtype: Optional[str]
 ) -> Tuple[Optional[str], Optional[bool]]:
-    """The writer's ``(speaker_voice_type, surfaceable)`` for an insight's first quote's segment."""
-    if not quoted:
-        return None, None
+    """The writer's ``(speaker_voice_type, surfaceable)`` for an insight's first quote's segment
+    (``quoted`` true; an insight with no quote is left as stored, :func:`target`)."""
     kind = vtype or ("unknown" if is_raw_speaker_label(label) else None)
     return kind, (False if kind in NOT_SURFACEABLE else None)
 
 
 def target(r: Any) -> Dict[str, Any]:
-    """The row's flag columns as the writer stamps them."""
-    vt, surf = flags(bool(r.quoted), r.speaker_label, r.voice_type)
+    """The row's flag columns as the writer stamps them; none for an insight with no quote, which
+    keeps its stored flags (operator, 2026-12-12, §5 C1: the writer would show the 96 no-quote
+    insights again, and they stay hidden)."""
+    if not r.quoted:
+        return {}
+    vt, surf = flags(True, r.speaker_label, r.voice_type)
     values: Dict[str, Any] = {"speaker_voice_type": vt, "surfaceable": surf}
     if isinstance(r.tier, int):
         tag, salience = route_and_tag(r.tier, bool(r.grounded), surf)

@@ -17,20 +17,20 @@ fq as (
   order by su.insight_id, su.ord, e.evidence_id),
 t as (
   select ins.*, fq.insight_id is not null quoted,
-    case when fq.insight_id is null then null
+    case when fq.insight_id is null then ty0 -- C1 (operator 2026-12-12): no quote, left as stored
          when s.speaker_label is not null and s.speaker_label <> coalesce(s.voice_id, '') then s.voice_type
          else coalesce(s.voice_type, 'unknown') end ty1
   from ins left join fq using (insight_id)
   left join corpus.segments s on s.document_id = fq.document_id and s.seq = fq.start_seq),
 f as (
-  select t.*, case when ty1 in ('commercial', 'unknown', 'unidentified') then false end sf1
+  select t.*, case when not quoted then sf0 when ty1 in ('commercial', 'unknown', 'unidentified') then false end sf1
   from t),
 r as (
   select f.*,
-    case when tier is null then rt0
+    case when tier is null or not quoted then rt0
          when tier <= 0 then 'drop' when sf1 is distinct from false and tier >= 2 then 'surface'
          else 'connect' end rt1,
-    case when tier is null then round(sal0::numeric, 4)
+    case when tier is null or not quoted then round(sal0::numeric, 4)
          else round(least(1.0, (tier / 3.0) * 0.7 + (case when grounded then 0.2 else 0 end)
            + (case when sf1 is distinct from false then 0.1 else 0 end))::numeric, 4) end sal1
   from f)

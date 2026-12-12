@@ -28,8 +28,10 @@ def test_each_not_surfaceable_type_hides() -> None:
         assert flags(True, "SPEAKER_00", kind) == (kind, False)
 
 
-def test_an_insight_with_no_quote_has_no_type_and_is_shown() -> None:
-    assert flags(False, None, None) == (None, None)
+def test_an_insight_with_no_quote_keeps_its_stored_flags() -> None:
+    row = _row(quoted=False, speaker_label=None, speaker_voice_type="commercial")
+    assert target(row) == {}
+    assert not differs(row, target(row))
 
 
 def _row(**over: object) -> SimpleNamespace:

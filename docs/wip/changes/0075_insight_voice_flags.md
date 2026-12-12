@@ -133,6 +133,14 @@ apply the census finds no disagreement and a second apply is refused ("applied a
 framework's guard); undo restores every receipt and the census returns to
 `census_chain0074.out`.
 
+**Amended under C1** (Dated: 2026-12-12T02:40; the operator's ruling in §5): an insight with no
+quote keeps its stored flags, so `predict.sql` leaves type, `surfaceable`, routing and salience as
+stored for it (the writer's-rule run is kept as `predict_chain0074_writer_rule.out`). The new
+prediction (`predict_chain0074.out`): 171,691 read; 728 changed; type 728; `surfaceable` 702 (649
+hidden, 53 shown again, every one quoted); routing 702 (649 surface to connect, 53 connect to
+surface); salience 702; items 116. Acceptance rows as above with these numbers, except that the
+census after the apply keeps the 96 no-quote rows (3 classes), which C1 leaves by design.
+
 ## 5. Acceptance
 
 Dated: 2026-12-12T01:25
@@ -174,47 +182,54 @@ CONDITIONS**. Its findings, each checked here:
 - **C2, the operator:** accept the 649 hidden and the 4 episodes above that headline the fallback
   instead.
 
+Operator accepted: 2026-12-12, in the session (asked directly, not relayed). C1: keep the no-quote
+insights hidden (the rule change: an insight with no quote keeps its stored flags; re-predicted in
+§4 and re-measured in §7). C2: accept.
+
 Not covered here: search-index rows (`search_chunks` carry no flag), ranks (0075 writes none),
 the GI artifact restated from rows (`artifacts_from_rows.py:354-359`, which follows the columns).
 
 ## 6. Build
 
 - `src/podcast_scraper/upgrade/migrations/m0075_insight_voice_flags.py`: `flags` (the writer's rule:
-  the segment's type, else `unknown` for `is_raw_speaker_label`, else none; no quote, no type;
-  `surfaceable` false for commercial, unknown, unidentified), `target` (adds `route_and_tag`'s
-  routing and salience for an insight with a tier), `differs` (salience to 4 places: the column is
+  the segment's type, else `unknown` for `is_raw_speaker_label`, else none; `surfaceable` false
+  for commercial, unknown, unidentified), `target` (nothing for an insight with no quote, C1; else
+  the flags plus `route_and_tag`'s routing and salience for an insight with a tier), `differs` (salience to 4 places: the column is
   REAL); `InsightVoiceFlagsMigration.apply_rows` restamps each served podcast insight that differs,
   one receipt per row; `verify_rows` re-reads every served insight and fails on any that differs.
   Not registered yet: registration is step 7 at the lock, as for 0071 to 0073.
 - Tests first: `tests/unit/podcast_scraper/upgrade/test_m0075_insight_voice_flags.py` (7: the rule
-  per segment shape, no quote, routing and salience, the 4-place comparison) and
+  per segment shape, no quote left as stored, routing and salience, the 4-place comparison) and
   `tests/integration/upgrade/test_m0075_insight_voice_flags.py` (3: each class takes the writer's
-  flags and an already-right insight is left; after the apply the rule holds and a second apply is
+  flags, a no-quote insight and an already-right one are left; after the apply the rule holds and a second apply is
   refused; a dry run writes nothing and undo restores every insight row exactly).
 - **Dry run** on the chain clone (`dry_run_0075.py`, rolled back, `dry_run_0075.out`, 9.0 s):
   status ok, 825 receipts, 150 items, `insights_read` 171,691, `insights_changed` 825,
   `type_changed` 824, `surfaceable_changed` 798, verify ok ("every served insight's flags follow
-  its first quote"). Every predicted integer of §4 that the migration counts is equal.
+  its first quote"). Every predicted integer of §4 that the migration counts is equal. That run
+  was before C1; the C1 build is measured in §7.
 
 ## 7. Measure
 
 On `c0075_meas`, a TEMPLATE copy of the chain clone (0072, 0073 and 0074 applied; never prod),
-dropped after (`measure_0075.sh`, `run_0075.py`, `measure_0075.out`, EXIT 0, 2026-12-12):
+dropped after (`measure_0075.sh`, `run_0075.py`, `measure_0075.out`, EXIT 0, 2026-12-12), the C1
+build (the writer's-rule build measured the same way before C1: 825, 824, 798, 150, census after 0
+rows, undo 825 of 825):
 
 | Acceptance row | Measured |
 | --- | --- |
 | census before | the 14 classes of `census_chain0074.out`, row for row |
-| apply | status ok, 825 receipts, 150 items, `insights_changed` 825, `type_changed` 824, `surfaceable_changed` 798, verify ok, 8.7 s |
-| census after the apply | 0 rows: no served insight disagrees with the rule |
+| apply | status ok, 728 receipts, 116 items, `insights_changed` 728, `type_changed` 728, `surfaceable_changed` 702, verify ok, 8.1 s |
+| census after the apply | 3 rows: the 96 no-quote insights (53 commercial, 42 unknown, 1 unidentified), left by C1; no quoted insight disagrees |
 | a second apply | refused: "0075_insight_voice_flags is applied already" |
-| undo | status ok, 825 receipts restored, 0 kept, 150 items, 0.3 s |
-| census after the undo | the 14 classes again, row for row |
+| undo | status ok, 728 restored, 0 kept, 116 items, 0.3 s |
+| census after the undo | identical to the census before (`diff` empty) |
 
-Not measured: the enrichers' output with the 96 no-quote insights read (§5 C1), and a prod dump
-newer than 2026-12-11 (the lock's measurement re-runs the chain on the fresh dump).
+Not measured: a prod dump newer than 2026-12-11 (the lock's measurement re-runs the chain on the
+fresh dump).
 
 ## 8. Verdict
 
-Built and measured: every predicted integer matched, verify passed, and undo was exact. **Not ready
-to apply** until the operator's §5 C1 and C2 are recorded. Then step 7 at the lock: registration
-(`registry.py`) after 0074, and the measurement on the fresh dump with the chain applied first.
+Built and measured under the operator's C1 and C2: every predicted integer matched, verify passed,
+and undo was exact. Ready for step 7 at the lock: registration (`registry.py`) after 0074, and the
+measurement on the fresh dump with the chain applied first.

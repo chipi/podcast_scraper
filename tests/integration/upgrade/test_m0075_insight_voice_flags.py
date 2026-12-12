@@ -47,7 +47,7 @@ SEGS: List[Tuple[str, str, Optional[str], str]] = [
 INSIGHTS: List[Tuple[str, Optional[int], Optional[str], Optional[bool], str, int]] = [
     ("hidden", 1, None, None, "surface", 3),  # an unnamed voice: unknown, hidden
     ("shown", 0, "commercial", False, "connect", 2),  # a named voice once typed commercial
-    ("no-quote", None, "commercial", False, "connect", 2),  # ungrounded: no type, shown
+    ("no-quote", None, "commercial", False, "connect", 2),  # ungrounded: left as stored (C1)
     ("right", 2, "commercial", False, "connect", 3),  # already the writer's
 ]
 
@@ -192,12 +192,12 @@ def test_each_insight_takes_the_writers_flags(
     out = run_migration(migrator, m.InsightVoiceFlagsMigration(), options={})
     assert out.result["verify"]["ok"], out.result["verify"]
     counts = out.result["counts"]
-    assert counts["insights_read"] == 4 and counts["insights_changed"] == 3
-    assert counts["type_changed"] == 3 and counts["surfaceable_changed"] == 3
+    assert counts["insights_read"] == 4 and counts["insights_changed"] == 2
+    assert counts["type_changed"] == 2 and counts["surfaceable_changed"] == 2
     flags = _flags(engine)
     assert flags[world["hidden"]][:3] == ("unknown", False, "connect")
     assert flags[world["shown"]][:3] == (None, None, "surface")
-    assert flags[world["no-quote"]][:3] == (None, None, "surface")
+    assert flags[world["no-quote"]][:3] == ("commercial", False, "connect")
     assert flags[world["right"]][:3] == ("commercial", False, "connect")
 
 
@@ -218,7 +218,7 @@ def test_a_dry_run_writes_nothing_and_undo_restores_every_insight(
 ) -> None:
     before = _insights_json(engine)
     dry = run_migration(migrator, m.InsightVoiceFlagsMigration(), options={}, dry_run=True)
-    assert dry.result["counts"]["insights_changed"] == 3
+    assert dry.result["counts"]["insights_changed"] == 2
     assert _insights_json(engine) == before
     run_migration(migrator, m.InsightVoiceFlagsMigration(), options={})
     assert _insights_json(engine) != before
