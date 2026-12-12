@@ -252,6 +252,18 @@ describe('ResultCard', () => {
     expect(subject.graphNodeCyId).toBe('person:ada')
   })
 
+  it('an organization kg_entity row says it opens the organization and focuses it', async () => {
+    const w = mountCard({
+      hit: hitOf({ metadata: { doc_type: 'kg_entity', source_id: 'org:acme' } }),
+    })
+    const row = w.get('article')
+    expect(row.attributes('aria-label')).toBe('Open Organization panel')
+    const subject = useSubjectStore()
+    await row.trigger('click')
+    expect(subject.kind).toBe('graph-node')
+    expect(subject.graphNodeCyId).toBe('org:acme')
+  })
+
   it('treats an id starting with topic: as a topic entity even without a kg_topic doc_type', async () => {
     const w = mountCard({
       hit: hitOf({ metadata: { doc_type: 'insight', source_id: 'topic:foo' } }),

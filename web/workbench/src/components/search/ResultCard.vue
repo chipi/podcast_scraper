@@ -58,13 +58,13 @@ const TIER_LABELS: Record<string, string> = {
 const tierLabel = computed(() => TIER_LABELS[sourceTier.value] ?? 'Reference')
 
 /** FR1.5 — a kg_entity / kg_topic hit links its canonical id to its Detail panel. */
-const detailEntity = computed((): { id: string; kind: 'person' | 'topic' } | null => {
+const detailEntity = computed((): { id: string; kind: 'person' | 'org' | 'topic' } | null => {
   const dt = docType.value
   const sourceId = props.hit.metadata?.source_id
   const id = typeof sourceId === 'string' ? sourceId.trim() : ''
   if (!id) return null
   if (dt === 'kg_topic' || id.startsWith('topic:')) return { id, kind: 'topic' }
-  if (dt === 'kg_entity') return { id, kind: 'person' }
+  if (dt === 'kg_entity') return { id, kind: id.startsWith('org:') ? 'org' : 'person' }
   return null
 })
 
@@ -75,6 +75,8 @@ function focusDetailEntity(): void {
     // A kg_topic row's text is the topic's label; any other row's text is its passage.
     const label = docType.value === 'kg_topic' ? props.hit.text?.trim() : ''
     subject.focusTopic(e.id, label ? { uiTitle: label } : undefined)
+  } else if (e.kind === 'org') {
+    subject.focusEntity(e.id)
   } else {
     subject.focusPerson(e.id)
   }
@@ -130,7 +132,9 @@ const rowClickable = computed(
 const rowAriaLabel = computed<string | undefined>(() => {
   if (rowOpensDetailEntity.value) {
     const e = detailEntity.value!
-    return e.kind === 'topic' ? 'Open Topic panel' : 'Open Person panel'
+    return { topic: 'Open Topic panel', org: 'Open Organization panel', person: 'Open Person panel' }[
+      e.kind
+    ]
   }
   if (rowOpensLibrary.value) return 'Open episode in subject panel'
   return undefined
