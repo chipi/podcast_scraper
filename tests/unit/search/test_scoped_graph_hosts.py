@@ -265,3 +265,61 @@ def _scoped_of(docs: List[Dict[str, Any]], facts: HostFacts) -> CorpusGraph:
         derive_speaker_links=True,
         facts=facts,
     )
+
+
+def _silent_host_episode() -> Dict[str, Any]:
+    """An Unhedged episode Katie Martin hosts without a word: her STATES edge removed."""
+    doc = _kg("u1", "person:katie-martin", "Katie Martin", guest_id="person:rob", guest_name="Rob")
+    doc["edges"] = [
+        e
+        for e in doc["edges"]
+        if not (e["type"] == "STATES" and e["from"] == "person:katie-martin")
+    ]
+    return doc
+
+
+#: Unhedged is show 1 (public); show 2 is in review, where Katie Martin speaks.
+_KATIE_SPEAKS_IN = {"person:katie-martin": frozenset({2}), "person:rob": frozenset({1})}
+
+
+def _katie_role(facts: HostFacts, visible: frozenset) -> Any:
+    scoped = assemble(
+        [_silent_host_episode()],
+        [],
+        identity_map=None,
+        people=None,
+        topic_spellings={},
+        derive_speaker_links=True,
+        facts=facts,
+        visible_sources=visible,
+    )
+    katie = scoped._nodes["person:katie-martin"]
+    return katie.payload.get("role"), bool(katie.payload.get("host_demoted_reason"))
+
+
+def test_a_host_who_speaks_only_in_a_show_in_review_is_mentioned_to_a_listener() -> None:
+    """RFC-138 §3 (database, 2026-12-12): a host is demoted when they speak nowhere. Where is
+    the viewer's: a listener does not see the review show she speaks in, an admin does."""
+    facts = host_facts_of(
+        [_silent_host_episode()],
+        {"person:rob": "Rob"},
+        None,
+        speaker_sources=_KATIE_SPEAKS_IN,
+    )
+
+    assert _katie_role(facts, frozenset({1})) == ("mentioned", True)
+    assert _katie_role(facts, frozenset({1, 2})) == ("host", False)
+
+
+def test_a_host_kept_while_her_show_was_public_is_mentioned_once_it_is_unpublished() -> None:
+    """The stored facts were built while show 2 was public: she spoke, so she stayed a host.
+    After the unpublish a listener's graph re-decides it from the shows the listener sees."""
+    facts = host_facts_of(
+        [_silent_host_episode()],
+        {"person:rob": "Rob", "person:katie-martin": "Katie Martin"},
+        None,
+        speaker_sources=_KATIE_SPEAKS_IN,
+    )
+    assert facts.roles["person:katie-martin"] == "host"
+
+    assert _katie_role(facts, frozenset({1})) == ("mentioned", True)

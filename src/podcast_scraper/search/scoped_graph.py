@@ -62,7 +62,14 @@ class HostFacts:
     request's graph can hold the id under a show the facts never saw: one whose episode came after
     them, or a public show once the facts' show is unpublished (RFC-138 §3, database 2026-12-12).
     :func:`_apply_host_facts` applies a voice's merge or note only where its node's shows in that
-    graph are exactly that one."""
+    graph are exactly that one.
+
+    ``speaks``: each named host with the sources (shows) they speak in, over every served show,
+    a show in review included. A host is demoted when they speak in no show the viewer may see,
+    decided per request (:func:`_apply_host_facts`): ``roles`` and ``demoted`` are the public
+    corpus's at the last index build, so a host who speaks only in a show in review was kept for a
+    listener while that show was public, and an admin who sees it got the listener's demotion
+    (database, 2026-12-12). ``None`` where the row predates it or the corpus has no speech."""
 
     roles: Mapping[str, str]
     demoted: FrozenSet[str]
@@ -70,6 +77,7 @@ class HostFacts:
     names: Mapping[str, str]
     notes: Mapping[str, str]
     shows: Mapping[str, str] = field(default_factory=dict)
+    speaks: Optional[Mapping[str, FrozenSet[int]]] = None
 
 
 class _HostGraph(CorpusGraph):
@@ -110,6 +118,8 @@ def host_facts_of(
     kg: Iterable[Dict[str, Any]],
     speakers: Mapping[str, str],
     identity_map: Optional[Dict[str, str]],
+    *,
+    speaker_sources: Optional[Mapping[str, FrozenSet[int]]] = None,
 ) -> HostFacts:
     """:class:`HostFacts` of a corpus whose items' KG (read views, in catalog order) are ``kg``
     and whose GI speakers are ``speakers`` (id to name, ``intents.shown_quote_speakers``): the
@@ -135,6 +145,13 @@ def host_facts_of(
     decided = set(graph.merges) | {
         nid for nid, n in nodes.items() if n.payload.get("recurring_host_note")
     }
+    hosts = {
+        nid
+        for nid, n in nodes.items()
+        if n.type == "person"
+        and (n.payload.get("role") == "host" or n.payload.get("host_demoted_reason"))
+        and not is_numbered_speaker_label(n.payload.get("name") or n.payload.get("label"))
+    }
     return HostFacts(
         roles={
             nid: str(n.payload["role"])
@@ -158,6 +175,9 @@ def host_facts_of(
             for voice, shows in voice_shows.items()
             if voice in decided and len(shows) == 1
         },
+        speaks=(
+            {h: frozenset(speaker_sources.get(h, ())) for h in hosts} if speaker_sources else None
+        ),
     )
 
 
@@ -176,6 +196,17 @@ def _shown_speakers(engine: Any) -> Dict[str, str]:
         return intents.shown_quote_speakers(conn, viewer=_VIEWER)
 
 
+def _speaker_sources(engine: Any) -> Dict[str, FrozenSet[int]]:
+    """``intents.speaker_sources``, with parallel hash joins off as :func:`_shown_speakers`."""
+    from sqlalchemy import func, select
+
+    from podcast_scraper.db import intents
+
+    with engine.connect() as conn, conn.begin():
+        conn.execute(select(func.set_config("enable_parallel_hash", "off", True)))
+        return intents.speaker_sources(conn)
+
+
 def _host_facts_over(
     conn: Any, engine: Any, ids: Sequence[int], identity_map: Dict[str, str]
 ) -> HostFacts:
@@ -184,7 +215,9 @@ def _host_facts_over(
     from podcast_scraper.kg.corpus import kg_read_view
     from podcast_scraper.utils.memory import release_freed_memory
 
-    speakers = _shown_speakers(engine) if read_hooks.has_graph_layers() else {}
+    layers = read_hooks.has_graph_layers()
+    speakers = _shown_speakers(engine) if layers else {}
+    speaker_sources = _speaker_sources(engine) if layers else {}
 
     def kg() -> Iterator[Dict[str, Any]]:
         for start in range(0, len(ids), HOST_FACTS_CHUNK):
@@ -192,7 +225,7 @@ def _host_facts_over(
             built = kg_artifacts_from_rows(conn, chunk)
             yield from (kg_read_view(built[i]) for i in chunk if i in built)
 
-    facts = host_facts_of(kg(), speakers, identity_map)
+    facts = host_facts_of(kg(), speakers, identity_map, speaker_sources=speaker_sources)
     release_freed_memory()
     return facts
 
@@ -206,6 +239,11 @@ def host_facts_value(facts: HostFacts) -> Dict[str, Any]:
         "names": dict(sorted(facts.names.items())),
         "notes": dict(sorted(facts.notes.items())),
         "shows": dict(sorted(facts.shows.items())),
+        **(
+            {"speaks": {h: sorted(s) for h, s in sorted(facts.speaks.items())}}
+            if facts.speaks is not None
+            else {}
+        ),
     }
 
 
@@ -221,6 +259,11 @@ def host_facts_of_value(value: Mapping[str, Any]) -> HostFacts:
         # A row written before the shows were recorded has none: its voices' merges and notes are
         # not applied (:func:`_apply_host_facts`) until the next index build rewrites it.
         shows=dict(facts.get("shows") or {}),
+        speaks=(
+            {h: frozenset(int(x) for x in s) for h, s in facts["speaks"].items()}
+            if "speaks" in facts
+            else None
+        ),
     )
 
 
@@ -356,15 +399,27 @@ def _decided_here(graph: CorpusGraph, facts: HostFacts, nid: str) -> bool:
     return show is not None and here == {show}
 
 
-def _apply_host_facts(graph: CorpusGraph, facts: HostFacts) -> None:
-    """What ``_reconcile_feed_hosts`` over the whole corpus did to the people ``graph`` holds."""
+def _apply_host_facts(
+    graph: CorpusGraph, facts: HostFacts, visible_sources: Optional[FrozenSet[int]] = None
+) -> None:
+    """What ``_reconcile_feed_hosts`` over the whole corpus did to the people ``graph`` holds,
+    a host's demotion decided on the shows ``visible_sources`` (the viewer's) when the facts know
+    where each host speaks (:attr:`HostFacts.speaks`)."""
+    reason = "no attributed speech (metadata-only, #1169)"
     for nid, node in graph._nodes.items():
         if node.type != "person":
             continue
         if nid in facts.roles:
             node.payload["role"] = facts.roles[nid]
         if nid in facts.demoted:
-            node.payload["host_demoted_reason"] = "no attributed speech (metadata-only, #1169)"
+            node.payload["host_demoted_reason"] = reason
+        if facts.speaks is not None and visible_sources is not None and nid in facts.speaks:
+            if facts.speaks[nid] & visible_sources:
+                node.payload["role"] = "host"
+                node.payload.pop("host_demoted_reason", None)
+            else:
+                node.payload["role"] = "mentioned"
+                node.payload["host_demoted_reason"] = reason
         if nid in facts.notes and _decided_here(graph, facts, nid):
             node.payload["recurring_host_note"] = facts.notes[nid]
     merges = {
@@ -389,9 +444,11 @@ def assemble(
     topic_spellings: Mapping[str, Tuple[str, str]],
     derive_speaker_links: bool,
     facts: Optional[HostFacts],
+    visible_sources: Optional[FrozenSet[int]] = None,
 ) -> CorpusGraph:
     """The graph of these items' KG then GI (read views), as :meth:`CorpusGraph.build` builds
-    it, with ``facts`` (the whole corpus's host reconciliation) in place of its own."""
+    it, with ``facts`` (the whole corpus's host reconciliation) in place of its own, a host's
+    demotion decided on ``visible_sources``, the shows its viewer may see."""
     graph = CorpusGraph(identity_map=identity_map, people=people)
     for artifact in kg:
         graph._ingest(artifact, "kg")
@@ -400,7 +457,7 @@ def assemble(
     if derive_speaker_links:
         graph._derive_speaker_links()
     if facts is not None:
-        _apply_host_facts(graph, facts)
+        _apply_host_facts(graph, facts, visible_sources)
     graph._spell_topics(topic_spellings)
     graph._spell_people()
     return graph
@@ -446,6 +503,7 @@ def scoped_corpus_graph(
     root = Path(root)
     identity_map, people, spellings = _scope_inputs(root)
     facts = host_facts(root) if reconcile_hosts else None
+    visible = _visible_sources(viewer) if facts is not None and facts.speaks is not None else None
     layers = read_hooks.has_graph_layers()
     with read_connection(corpus_ro_engine()) as conn:
         scope, truncated = intents.scope_items(
@@ -476,8 +534,27 @@ def scoped_corpus_graph(
         topic_spellings=spellings,
         derive_speaker_links=derive_speaker_links,
         facts=facts,
+        visible_sources=visible,
     )
     return graph, truncated
+
+
+def _visible_sources(viewer: Viewer) -> FrozenSet[int]:
+    """``intents.visible_sources`` for ``viewer``'s class, cached on the catalog token and never
+    served stale: an unpublish must reach the next request."""
+    from podcast_scraper import perf_cache
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.server.catalog_cache import catalog_token
+
+    def read() -> FrozenSet[int]:
+        with read_connection(corpus_ro_engine()) as conn:
+            return intents.visible_sources(conn, viewer=viewer)
+
+    found: FrozenSet[int] = perf_cache.get_or_compute(
+        "graph_visible_sources", viewer.value, catalog_token(), read
+    )
+    return found
 
 
 __all__ = [

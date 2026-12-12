@@ -4331,6 +4331,50 @@ def shown_quote_speakers(conn: Connection, *, viewer: Viewer) -> dict[str, str]:
     }
 
 
+def speaker_sources(conn: Connection) -> dict[str, frozenset[int]]:
+    """:func:`shown_quote_speakers` over every served item whoever views it (``Viewer.ADMIN``),
+    each speaker with the sources (shows) they speak in: the host facts decide a host's demotion
+    per viewer from it, a show in review counting only for a viewer who sees it. One statement."""
+    from podcast_scraper.db.viewer import Viewer
+
+    i, c = insights.alias("i"), content_items.alias("c")
+    ev, sup = evidence.alias("ev"), insight_support.alias("sup")
+    spk, canon = entities.alias("spk"), entities.alias("canon")
+    statement = (
+        select(canon.c.natural_id, _shown_label_of(canon), c.c.source_id)
+        .distinct()
+        .select_from(
+            i.join(c, c.c.item_id == i.c.item_id)
+            .join(sup, sup.c.insight_id == i.c.insight_id)
+            .join(ev, ev.c.evidence_id == sup.c.evidence_id)
+            .join(spk, spk.c.entity_id == ev.c.speaker_id)
+            .join(canon, canon.c.entity_id == spk.c.canonical_id)
+        )
+        .where(
+            insight_shown(i, viewer=Viewer.ADMIN),
+            quote_shown(ev, viewer=Viewer.ADMIN),
+            c.c.has_gi,
+            _served(c, Viewer.ADMIN),
+            c.c.content_type.in_(GI_CONTENT_TYPES),
+            c.c.source_id.is_not(None),
+        )
+    )
+    found: dict[str, set[int]] = {}
+    for natural_id, label, source_id in conn.execute(statement):
+        if not is_raw_speaker_label(label):
+            found.setdefault(str(natural_id), set()).add(int(source_id))
+    return {speaker: frozenset(sources) for speaker, sources in found.items()}
+
+
+def visible_sources(conn: Connection, *, viewer: Viewer) -> frozenset[int]:
+    """The sources (shows) with a served item ``viewer`` may see."""
+    c = content_items.alias("c")
+    statement = (
+        select(c.c.source_id).distinct().where(_served(c, viewer), c.c.source_id.is_not(None))
+    )
+    return frozenset(int(s) for s in conn.execute(statement).scalars())
+
+
 #: ``scope_items``'s second hops: the entities the seed insights mention (``mentions``: the
 #: insights of ``insight_ids`` and of the items of ``item_natural_ids``), or the topics of the
 #: insights the seed people's quotes support (``spoken_topics``).
