@@ -581,11 +581,13 @@ def merge_manifest_stage(
 def recent_source_events(
     source_natural_id: str, runs: int, *, conn: Optional[Connection] = None
 ) -> list[tuple[Optional[str], list[dict[str, Any]]]]:
-    """The source's events of its ``runs`` newest runs (by their newest event), newest run first,
-    each as ``(run name, events in the order written)``. A run is named by its ``ingestion_runs``
-    key (its natural id less ``:<source>``); events of no known run are one group named ``None``.
-    """
-    newest = func.max(source_events.c.event_id)
+    """The source's events of its ``runs`` newest runs (by their newest event's time, then its
+    id), newest run first, each as ``(run name, events in time order)``. A run is named by its
+    ``ingestion_runs`` key (its natural id less ``:<source>``); events of no known run are one
+    group named ``None``. By time, not id: 0079 inserts the history after any live rows, with each
+    event's own time."""
+    newest = func.max(source_events.c.created_at)
+    last_id = func.max(source_events.c.event_id)
     by_source = sources.c.natural_id == source_natural_id
 
     def body(c: Connection) -> list[tuple[Optional[str], list[dict[str, Any]]]]:
@@ -596,7 +598,7 @@ def recent_source_events(
             )
             .where(by_source)
             .group_by(source_events.c.run_id)
-            .order_by(newest.desc())
+            .order_by(newest.desc(), last_id.desc())
             .limit(runs)
         ).all()
         if not top:
@@ -617,7 +619,7 @@ def recent_source_events(
                     source_events.c.run_id.is_(None) if None in wanted else false(),
                 ),
             )
-            .order_by(source_events.c.event_id)
+            .order_by(source_events.c.created_at, source_events.c.event_id)
         ).all()
         names: dict[Optional[int], Optional[str]] = {None: None}
         grouped: dict[Optional[int], list[dict[str, Any]]] = {w: [] for w in wanted}

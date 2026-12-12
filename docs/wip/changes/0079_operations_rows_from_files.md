@@ -103,7 +103,7 @@ Dated: 2026-12-12
 - **One transaction.** The inserts, receipts and the verify run in the apply's transaction
   (`upgrade/rows.py`, `run_migration`); a failed verify or a refusal rolls all of it back.
 - **The rules.**
-  1. *Refused unless empty.* The run is refused before it writes if any of the five tables holds a
+  1. *Refused unless empty* (superseded by revision 1 below: merge around live rows). The run is refused before it writes if any of the five tables holds a
      row. Then nothing live is duplicated, and the history gets lower ids than anything written
      after it: `recent_source_events` orders runs by `max(event_id)` (`operations_rows.py:578-590`),
      and the incident window counts ids above a mark taken at a batch's start (`193-216`). A
@@ -157,7 +157,8 @@ manifests.
   `corpus_operations.py`, `episode_park.py`, `episode_processor.py`, `processing_manifest.py`
   and `show_metadata.py`; `grep` of `src/` for the six names). `show.json` is rewritten from the
   fold at a feed's next finalize, not by this run.
-- **The verify, in the apply's transaction, each a check that can fail:**
+- **The verify, in the apply's transaction, each a check that can fail** (superseded by revision
+  1's verify below: the counts are the live rows plus the rows written):
   - each table's row count equals the count of what the rules selected;
   - each run's `failed` rows name exactly its summary's `failure_summary.failed_episode_ids`
     (none when the summary has no failure summary): a second source, not the index;
@@ -168,6 +169,44 @@ manifests.
     newest `ts`.
 - **Undo** deletes the inserted rows from the receipts; the tables are empty again, if nothing
   live wrote to them in between (the same condition as rule 1's).
+
+### Revision 1: merge around live rows (database's ruling)
+
+Dated: 2026-12-12T17:29
+
+Database, 2026-12-12, after the first measure: rule 1 let one pipeline job on the new images before
+0079 block the history behind live rows, leaving the operator a hand delete on prod at the lock.
+Ruling: merge, keep the run-sheet guard as well (no batch during 0079; ingestion told).
+
+- **Rule 1 becomes:** a live row is never changed or deleted. History is added where no row
+  stands for it:
+  - `parked_items`: a `park_key` with a row is skipped, a released row included (history adds
+    nothing a live row has decided);
+  - `processing_manifests`: an (`episode_id`, `run_dir`) with a row is skipped;
+  - `run_item_outcomes`: a (`run_id`, `detail->>'episode_id'`, `outcome`) with a row is skipped;
+  - `corpus_incidents` and `source_events` have no natural key, and a live job writes each one to
+    its file and its row: the history is the entries strictly older than the table's oldest row
+    (`occurred_at` / `ts` against `created_at`); none when the table is empty is a cutoff of
+    none. Entries at or after the cutoff are counted (`*_at_or_after_cutoff`): on prod they are the
+    minutes between the deploy and 0079, already rows unless a live row write failed, in which
+    case the file alone keeps them.
+- **The reader's order:** `recent_source_events` ranks runs by `max(created_at)`, then
+  `max(event_id)`, and lists a run's events by (`created_at`, `event_id`). The backfill sets
+  `created_at` from each event's own `ts`, so a history event inserted after a live one still
+  reads older. A live row's `created_at` is `now()` at its write, so the live order is unchanged.
+- **The incident window** stays by id: a batch running during 0079 would count history incidents
+  in its window, which the run-sheet guard prevents; a miss costs a noisy window report.
+- **Undo:** deletes the rows written, by their receipts; a live row has none and is never touched.
+  A history row a live job updated after the apply (a parked entry, a manifest) is deleted with
+  that update.
+- **Verify:** each table's rows equal the rows before the run plus the rows written; every live
+  row is byte-equal after the run; the failed-against-summary check covers the runs written; the
+  reader checks cover the keys written, and `recent_source_events` is checked against the merged
+  order (live and history, by time).
+- **Predicted, empty tables:** the same counts as before (section 7). **With live rows seeded**
+  (one per table, newer than every rehearsal entry, and one colliding manifest key, park key and
+  outcome key): the colliding keys are skipped (3 fewer), the live rows unchanged, every
+  rehearsal incident and event older than the live rows still written.
 
 ## 5. Acceptance
 
@@ -212,7 +251,8 @@ them) and `upgrade run --database`'s `corpus_dir` option (`cli_handlers.py`: `--
   `--run-id` and one not; a run directory with no row; a doubled manifest keeps the current
   title's; a `skipped` entry and an entry with no map trace are not written;
 - the readers answer from the rows as from the files;
-- each of the five tables holding a row refuses the run, nothing written;
+- each of the five tables holding a row refuses the run, nothing written (superseded: revision 1's
+  build replaced these five cases);
 - no `corpus_dir` refuses the run;
 - a run whose summary names other failed episodes fails the verify, nothing written;
 - the dry run writes nothing and counts the same;
@@ -224,6 +264,16 @@ manifest chosen by time alone, 2 failed. `test_rows.py`'s option tests: 2 passed
 `corpus_dir` one, and the `search_index` one now clears `$CORPUS_DIR`/`$OUTPUT_DIR`).
 `test_operations_rows.py` with the readers' change: passed in the same run as 0079's (79 passed,
 1 failed: the seed bug since fixed in 0079's test).
+
+### Revision 1's build
+
+Tests first: the five "a table holding a row refuses the run" cases became
+`test_live_rows_are_kept_and_history_is_added_around_them` (a live row in each table, three
+colliding on a key; kept byte-equal, history added, the merged event order, undo leaves the live
+rows) and `test_the_cutoff_splits_incidents_on_each_side`; `test_operations_rows.py` gains
+`test_runs_rank_by_their_newest_events_time_not_its_id`. An incident or event with no time takes
+its file's mtime. `pytest` of both files: 78 passed. Mutants: the reader back to `max(event_id)`,
+2 failed; the incident cutoff off, 1 failed.
 
 ## 7. Measure
 
@@ -250,26 +300,103 @@ dropped after.
 - 5,841 of the 5,867 outcomes have an `item_id`: 26 name an episode with no `content_items` row,
   as the live writer leaves them.
 
+### Revision 1's measure
+
+`measure_0079_merge.py` (scratchpad, output `measure_0079_merge.out`): `c79_merge`, a TEMPLATE copy
+of `m0068_measure` at corpus_0036; dropped after.
+
+- **Run A, empty tables:** 512, 1, 5,616, 5,867, 7,820 written; 19,816 receipts; every cutoff and
+  live-row count 0; verify ok ("19816 row(s) written around 0 live row(s) … 1733 run(s)' failed
+  rows match their summaries …"); apply 19.1 s; undo 19,816 receipts in 5.8 s, all tables 0.
+- **Run B, five live rows seeded** (one per table, `now()`, three colliding on a key run A wrote:
+  park key `26d7aade-…`, manifest (`000a26a5-…`, `run_03c9954e-…_20260906-034150`), outcome
+  (run 893, `substack:post:212722114`, `failed`)): 512 incidents and 7,820 events written (none at
+  or after the cutoff, all older than `now()`), parked 0, manifests 5,615, outcomes 5,866 (one
+  each skipped as a live row); 19,813 receipts; verify ok ("19813 row(s) written around 5 live
+  row(s), the live rows unchanged …"); apply 21.5 s. The live rows are in the tables byte-equal
+  after; undo restores 19,813 receipts and leaves exactly the five live rows.
+- As predicted in revision 1: the colliding keys skipped (3 fewer), the live rows unchanged, all
+  older history written.
+
 ## 8. Verdict
 
 The prediction holds on every count, the verify's second source agrees for all 1,733 runs, and
 undo restores. Not yet measured: prod's files (at the lock, on the operator's go).
+
+A first fresh read of the final code (sonnet reviewer, 2026-12-12, launched with "Review budget:
+minutes 10" and no token budget, so it is not this step's §4a review; about 8 minutes, 63,164
+tokens): "ACCEPT WITH NOTES", no blocker; both test files 78 passed in its own run; every number in
+section 7 matched the `.out` files. Its notes, taken into the record:
+
+1. Undo after a live update: a history row of `parked_items` or `processing_manifests` that a live
+   job later updates (`apply_park_state`'s upsert, `merge_manifest_stage`) is deleted by undo with
+   the live update. Now in "Undo" (section 4, revision 1) and "Not covered".
+2. A live write during the apply makes the verify's count check fail and rolls all of it back:
+   safe, now stated (section 10).
+3. The verify's failed check covers only runs with a written outcome; a run whose outcomes were
+   all skipped is not checked, and a written run holding a live failed row of another episode
+   would fail the verify (the safe direction). Now in "Not covered".
+4. The reader's new order ships with 0079 and changes a live reader: now in section 10 and "Not
+   covered" (for live rows, `now()` per transaction gives the same order as the ids for
+   transactions that do not overlap (step-8 review, open call (a)), clock skew
+   between writers aside).
+5. Entries at or after the cutoff are counted, never written: now in "Not covered".
+
+The §4a review follows, on this record.
+
+Review budget: minutes 10, tokens 70000
+
+The step-8 reviewer (sonnet, fresh; not the builder, not a step-5 reader), 2026-12-12, inputs as
+paths, ran both test files (78 passed, 11.4 s), wrote nothing. Its block (its own minutes, "~5",
+recorded as 5):
+
+```text
+REVIEW 0079_operations_rows_from_files 2026-12-12 commit (working tree on eb9d09b84) reviewer Sonnet (fresh) minutes 5
+PREDICTION vs MEASURE: 11 count lines compared, 11 equal, 0 differ
+REQUIRED ITEMS: refusals no corpus_dir, no feeds/ (untested), failed verify rolls back; undo recorded (19,816 and 19,813 restored, B leaves the live rows); second apply refused; live rows kept (byte-equal); not-covered present
+AFTER-STATE READ: B_after against B_before plus written; B_after_undo_equals_live; the src diff against eb9d09b84; the measure ran after the last source edit; the 5 section-8 notes taken in
+OPEN CALLS: (a) the live-order claim holds only for non-overlapping transactions; (b) the cutoff paths measured at 0 on rehearsal, tested on fixtures; (c) stale pre-revision text in sections 4, 6, 10; (d) a released live park row still blocks history; (e) live id order kept by the whole-row compare; (f) a live failed row of another episode in a written run fails the verify (stated)
+DOUBTED NUMBER: none
+VERDICT: GO WITH CONDITIONS  code, tests and measure agree with revision 1; fix the stale text and restate the ordering claim
+```
+
+Conditions met: (c) the pre-revision verify bullets (section 4), test list (section 6) and section
+10's first bullet are marked superseded; (a) restated in sections 8 and 10; (d) stated in revision
+1's rule; finding 4, the "no `feeds/`" refusal, now has a test. Not re-reviewed after these edits.
 
 ## 9. Operator review
 
 ## 10. Before apply / deploy
 
 - 0079 runs after `db upgrade` brought corpus to corpus_0036 and before the pipeline's first run
-  on the new images; a pipeline run in between makes rule 1 refuse.
-- If rule 1 refuses at the lock, nothing was written. The way out is the operator's: the rows the
-  live run wrote are also in its files, so with the pipeline stopped, deleting those rows (a
-  reviewed statement, not this migration) and running 0079 again imports them with the rest.
+  on the new images; a pipeline run in between made rule 1 refuse (superseded by revision 1, next
+  bullet: the run merges around it).
+- (Revision 1) A pipeline job before 0079 no longer blocks it: its rows are kept and the history
+  added around them. The guard stays (database's ruling; ingestion told): check the scheduler's
+  next start, and no batch runs during 0079, because a running batch's incident window would
+  count history incidents. A live write during the apply fails the verify's count check and rolls
+  the apply back: run it again once the job is done.
+- The commit that carries 0079 also changes a live reader: `recent_source_events` ranks a show's
+  runs by their newest event's time, then id (was id), and lists a run's events by time. It ships
+  with the image, before 0079 runs. For live rows it reads as before when their transactions do
+  not overlap; a transaction that starts earlier and inserts later has the lower `created_at` and
+  the higher id, and now ranks by its time.
+- Undo after the pipeline has run again deletes, with the history, any live update made to a
+  history parked entry or manifest since: undo before the pipeline restarts, or not at all.
 
 ## 11. After apply / deploy
 
 ## 12. Retrospective
 
 ## Not covered
+
+- Entries at or after a table's cutoff (incidents, events) are counted and never written: if a
+  live row write failed between the deploy and 0079, the file alone keeps that entry.
+- The verify's failed-against-summary check covers runs with at least one written outcome; a run
+  whose outcomes were all skipped as live rows is not checked.
+- The reader's order change is measured by its test and by the fresh read of `show_metadata.py`,
+  not on prod's rows; its cost is not measured (the `(source_id, created_at)` index covers it).
+- Undo's loss of a live update to a history parked entry or manifest (section 10).
 
 - Prod's files: counted at the lock, on the operator's go. The rehearsal copy is older than prod's
   files, so prod's counts are larger.

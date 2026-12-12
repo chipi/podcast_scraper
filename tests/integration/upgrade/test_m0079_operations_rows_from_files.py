@@ -492,44 +492,133 @@ def test_the_readers_answer_from_the_rows_as_from_the_files(
         )
 
 
-@pytest.mark.parametrize("table", [t.name for t in TABLES])
-def test_a_table_that_holds_a_row_already_refuses_the_run(
-    engine: Engine, migrator: Engine, tmp_path: Path, table: str
-) -> None:
-    _seed(engine)
-    corpus = _corpus(tmp_path)
+def _live(engine: Engine, cutoff: str) -> Dict[str, Any]:
+    """One live row per table, as item 38's writers would have written them after a deploy at
+    ``cutoff``: a colliding park key, manifest key and outcome key, and an incident and an event
+    at ``cutoff``. Returns each table's live rows as read back."""
     run_b = _run_id(engine, RUN_B)
     with engine.begin() as c:
         source_id = c.execute(select(sources.c.source_id)).scalar_one()
-        seeds: Dict[str, Dict[str, Any]] = {
-            "corpus_incidents": {"scope": "batch", "category": "policy"},
-            "parked_items": {"park_key": "live", "parked_at": None},
-            "processing_manifests": {
-                "episode_id": "live",
-                "run_dir": "run_live",
-                "schema_version": 1,
-                "generated_at": func.now(),
-                "updated_at": func.now(),
-            },
-            "run_item_outcomes": {
-                "run_id": run_b,
-                "outcome": "ok",
-                "detail": {"episode_id": "live"},
-            },
-            "source_events": {"source_id": source_id, "event": {"event_type": "live"}},
-        }
-        held = seeds[table]
-        c.execute(corpus_metadata.tables[f"corpus.{table}"].insert().values(**held))
-    before = _counts(engine)
-    with pytest.raises(RowsRefused, match=table):
-        _run(migrator, corpus)
-    assert _counts(engine) == before and _receipts(engine) == 0
+        c.execute(
+            corpus_incidents.insert().values(
+                scope="batch", category="policy", message="live", created_at=cutoff
+            )
+        )
+        c.execute(
+            parked_items.insert().values(
+                park_key="ep-parked", feed_url=FEED, stage="asr", failures=[], parked_at=cutoff
+            )
+        )
+        c.execute(
+            processing_manifests.insert().values(
+                episode_id="ep-1",
+                run_dir=RUN_A,
+                schema_version=1,
+                stages={"live": {"ran": True}},
+                generated_at=cutoff,
+                updated_at=cutoff,
+            )
+        )
+        c.execute(
+            run_item_outcomes.insert().values(
+                run_id=run_b,
+                outcome="failed",
+                detail={"episode_id": "ep-3", "error_message": "live"},
+                created_at=cutoff,
+            )
+        )
+        c.execute(
+            source_events.insert().values(
+                source_id=source_id,
+                run_id=run_b,
+                event={"event_type": "live", "ts": cutoff},
+                created_at=cutoff,
+            )
+        )
+    return {t.name: _rows(engine, t) for t in TABLES}
+
+
+def test_live_rows_are_kept_and_history_is_added_around_them(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    """Database's ruling: a pipeline job before 0079 does not block it. Live rows stay as they
+    are; history is added by natural key, and before the oldest live incident and event."""
+    _seed(engine)
+    corpus = _corpus(tmp_path)
+    live = _live(engine, "2026-11-02T00:00:00+00:00")
+    outcome = _run(migrator, corpus)
+    assert outcome.result["verify"]["ok"] is True
+    for table in TABLES:
+        after = _rows(engine, table)
+        assert all(row in after for row in live[table.name]), table.name
+    counts = outcome.result["counts"]
+    # Incidents: the two root lines (October) are older than the cutoff; the run-level line
+    # (2026-11-01T01:05) is older too. Events: the two of 2026-11-01 are; 11-02T02:03 and 11-03
+    # are at or after it.
+    assert (
+        counts["corpus_incidents"] == 3 and counts["not_written_incident_at_or_after_cutoff"] == 0
+    )
+    assert counts["source_events"] == 2 and counts["not_written_event_at_or_after_cutoff"] == 2
+    assert counts["parked_items"] == 1 and counts["not_written_parked_live_row"] == 1
+    assert counts["processing_manifests"] == 3 and counts["not_written_manifest_live_row"] == 1
+    assert counts["run_item_outcomes"] == 5 and counts["not_written_outcome_live_row"] == 1
+    assert _counts(engine) == {
+        k: v + 1
+        for k, v in {
+            "corpus_incidents": 3,
+            "parked_items": 1,
+            "processing_manifests": 3,
+            "run_item_outcomes": 5,
+            "source_events": 2,
+        }.items()
+    }
+    with engine.connect() as c:
+        ranked = ops.recent_source_events(run_source_natural_id(FEED) or "", 5, conn=c)
+    assert [(name, [e["event_type"] for e in evs]) for name, evs in ranked] == [
+        (RUN_B, ["live"]),
+        (UUID, ["hosts_detected", "guests_detected"]),
+    ]
+    undo = undo_migration(migrator, m.MIGRATION_ID)
+    assert undo.receipts == outcome.receipts
+    assert {t.name: _rows(engine, t) for t in TABLES} == live
+
+
+def test_the_cutoff_splits_incidents_on_each_side(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    _seed(engine)
+    corpus = _corpus(tmp_path)
+    with engine.begin() as c:
+        c.execute(
+            corpus_incidents.insert().values(
+                scope="batch", category="policy", created_at="2026-10-01T12:00:00+00:00"
+            )
+        )
+    outcome = _run(migrator, corpus)
+    counts = outcome.result["counts"]
+    assert counts["corpus_incidents"] == 1
+    assert counts["not_written_incident_at_or_after_cutoff"] == 2
+    assert [
+        r["message"] for r in _rows(engine, corpus_incidents, corpus_incidents.c.created_at)
+    ] == [
+        "cap",
+        None,
+    ]
 
 
 def test_without_a_corpus_dir_the_run_is_refused(engine: Engine, migrator: Engine) -> None:
     _seed(engine)
     with pytest.raises(RowsRefused, match="corpus_dir"):
         run_migration(migrator, m.OperationsRowsFromFilesMigration(), options={})
+    assert _counts(engine) == dict.fromkeys(EXPECTED, 0)
+
+
+def test_a_corpus_dir_without_feeds_is_refused(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    _seed(engine)
+    with pytest.raises(RowsRefused, match="no feeds/"):
+        _run(migrator, tmp_path)
     assert _counts(engine) == dict.fromkeys(EXPECTED, 0)
 
 

@@ -1058,6 +1058,31 @@ def test_the_show_fold_reads_the_newest_runs_events_from_the_rows(
     assert folded["transcripts_refused"] == 1
 
 
+def test_runs_rank_by_their_newest_events_time_not_its_id(db: Engine) -> None:
+    """0079 inserts the history after any live rows: an older event with a higher id still reads
+    older, and a run's events read in time order."""
+    source_id, _ = _a_source_and_item(db)
+    old_run, new_run = _open_run(db, key="run-old"), _open_run(db, key="run-new")
+    with db.begin() as c:
+        for run_id, ts in (
+            (new_run, "2026-12-12T10:00:00+00:00"),
+            (old_run, "2026-11-02T00:00:00+00:00"),
+            (old_run, "2026-11-01T00:00:00+00:00"),
+        ):
+            c.execute(
+                source_events.insert().values(
+                    source_id=source_id, run_id=run_id, event={"ts": ts}, created_at=ts
+                )
+            )
+    from podcast_scraper.db.ingestion_runs import run_source_natural_id
+
+    ranked = rows.recent_source_events(run_source_natural_id(FEED) or "", 5)
+    assert [(name, [e["ts"][:10] for e in evs]) for name, evs in ranked] == [
+        ("run-new", ["2026-12-12"]),
+        ("run-old", ["2026-11-01", "2026-11-02"]),
+    ]
+
+
 def test_events_of_no_known_run_are_one_group(db: Engine, tmp_path: Path) -> None:
     from podcast_scraper.workflow import show_metadata
 
