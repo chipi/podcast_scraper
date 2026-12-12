@@ -7,6 +7,7 @@ import {
   putFeedAudience,
   feedEntryAudience,
   type FeedApiEntry,
+  type FeedAudience,
   type FeedContentTypeOption,
 } from '../../api/feedsApi'
 import { fetchCorpusFeeds } from '../../api/corpusLibraryApi'
@@ -425,6 +426,7 @@ async function loadSourcesTab(tab: SourcesDialogTab): Promise<void> {
       feedsSpecRelPath.value = f.file_relpath
       feedContentTypes.value = f.content_types ?? []
       feedTransports.value = f.transports ?? []
+      void loadRowsAudience(p)
       syncFeedsEditorFromCrud()
       feedsNewUrl.value = ''
       cancelFeedEdit()
@@ -597,6 +599,35 @@ function feedEntryDisplayUrl(e: FeedApiEntry): string {
     }
   }
   return '(invalid entry)'
+}
+
+// An entry the spec leaves unstated keeps its source row's audience until prod's spec is stamped
+// (RFC-138 §8 Q8, 2026-12-10), so the list shows the rows' and offers the action that changes it
+// (walk finding 6): reading it as unstated offered Publish on a show already public.
+const rowsAudienceByUrl = ref<Record<string, FeedAudience>>({})
+
+async function loadRowsAudience(corpusPath: string): Promise<void> {
+  try {
+    const r = await fetchCorpusFeeds(corpusPath)
+    const m: Record<string, FeedAudience> = {}
+    for (const f of r.feeds) {
+      const u = f.rss_url?.trim()
+      if (u && (f.audience === 'public' || f.audience === 'review')) m[u] = f.audience
+    }
+    rowsAudienceByUrl.value = m
+  } catch {
+    rowsAudienceByUrl.value = {}
+  }
+}
+
+function feedRowsAudience(e: FeedApiEntry): FeedAudience | null {
+  return feedEntryAudience(e) === null
+    ? (rowsAudienceByUrl.value[feedEntryDisplayUrl(e)] ?? null)
+    : null
+}
+
+function feedShownAudience(e: FeedApiEntry): FeedAudience | null {
+  return feedEntryAudience(e) ?? feedRowsAudience(e)
 }
 
 function feedEntryHasExtraKeys(e: FeedApiEntry): boolean {
@@ -1153,16 +1184,16 @@ defineExpose({
                     </div>
                     <div
                       class="mt-0.5 text-[9px]"
-                      :class="feedEntryAudience(entry) === 'public' ? 'text-muted' : 'text-warning'"
+                      :class="feedShownAudience(entry) === 'public' ? 'text-muted' : 'text-warning'"
                       :data-testid="`sources-dialog-feeds-row-audience-${idx}`"
                     >
                       {{
-                        feedEntryAudience(entry) === 'public'
+                        feedShownAudience(entry) === 'public'
                           ? 'Public'
-                          : feedEntryAudience(entry) === 'review'
+                          : feedShownAudience(entry) === 'review'
                             ? 'In review — admins only'
                             : 'Audience not stated'
-                      }}
+                      }}{{ feedRowsAudience(entry) ? ' (its rows; not stated in the spec)' : '' }}
                     </div>
                     <div
                       v-if="feedEntryHasExtraKeys(entry)"
@@ -1219,11 +1250,11 @@ defineExpose({
                       @click="
                         void setFeedAudience(
                           idx,
-                          feedEntryAudience(entry) === 'public' ? 'review' : 'public',
+                          feedShownAudience(entry) === 'public' ? 'review' : 'public',
                         )
                       "
                     >
-                      {{ feedEntryAudience(entry) === 'public' ? 'Unpublish' : 'Publish' }}
+                      {{ feedShownAudience(entry) === 'public' ? 'Unpublish' : 'Publish' }}
                     </button>
                     <button
                       type="button"
