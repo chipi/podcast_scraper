@@ -31,7 +31,7 @@ from podcast_scraper.server.schemas import AppClusterCard
 
 root = Path(sys.argv[1])
 card = AppClusterCard(id="thc:none", label="None", member_topics=[], episode_count=0, episodes=[])
-out = rv._with_news(root, card)
+out = rv._with_news(root, card, news=True)
 assert out.article_count == 0 and out.articles == [], out
 print("NEWS-PATH-OK")
 """

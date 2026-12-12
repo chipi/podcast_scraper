@@ -1,6 +1,6 @@
 """Every entity, every source (batch 3 item 3, W1; W5 for W1's readers): a person, an organisation
 or a topic only news articles name is an entity like any other. Its page, its lookup and its search,
-its scoped graph and its share card exist for a listener with news on, an entity an episode also
+its scoped graph and its share card exist (its page whatever the setting: ADR-188), an entity an episode also
 names keeps the episodes' own count, and an article in review is shown to the admin only.
 
 The corpus is the app-validation corpus copied, with one article (``soil-report``) naming a person,
@@ -132,12 +132,13 @@ NEWS_ONLY = [("person", PERSON), ("organization", ORG), ("topic", TOPIC)]
 
 
 @pytest.mark.parametrize("kind,entity_id", NEWS_ONLY)
-def test_an_entity_only_news_names_has_its_page_with_news_on_and_none_with_it_off(
+def test_an_entity_only_news_names_has_its_page_whatever_the_setting(
     corpus: Path, kind: str, entity_id: str
 ) -> None:
-    """One entity whatever the source: the listener's Show news setting (``news=``) is what lets
-    an entity only articles name exist, as item 11 did for people and topics."""
-    assert _card(kind, corpus, entity_id, news=False) is None
+    """One entity whatever the source: the listener's Show news setting (``news=``) decides what
+    the page lists, never whether it exists (ADR-188; RFC-139 §7 row 10 supersedes W1's None)."""
+    hidden = _card(kind, corpus, entity_id, news=False)
+    assert hidden is not None and hidden.episodes == []  # type: ignore[attr-defined]
     card = _card(kind, corpus, entity_id, news=True)
     assert card is not None
     assert card.id == entity_id and card.label  # type: ignore[attr-defined]

@@ -441,7 +441,7 @@ def _storyline(root: Path, ident: str, with_art: bool = True) -> OgCardModel | N
 
     if not groupings.available():
         return None  # no storylines installed: a topic card under a "Storyline" kicker would lie
-    card = build_topic_card(root, ident)
+    card = build_topic_card(root, ident, news=True)  # an OG card has no listener (RFC-139)
     if card is None:
         return None
     members = [card.label] + [t.label for t in (card.storyline_sibling_topics or []) if t.label]

@@ -1,0 +1,138 @@
+"""RFC-139 §1 and §6, the card contract (ADR-185, ADR-188): every entity card carries its counts per
+source type (``counts: {content_type: items}``) whatever the listener's Show news setting, keeps
+``episode_count`` as an alias of its episodes' count, and exists for an entity with any public
+appearance: a card the setting hides is a card with no episodes and its articles counted, never
+None. An entity only items in review name has no card for the public.
+
+The corpus is ``test_entity_every_source``'s: the app-validation corpus with one article naming a
+person, an organisation and a topic no episode names; over the files and over the rows."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Iterator
+
+import pytest
+
+from podcast_scraper import perf_cache
+from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.server import catalog_cache, relational_view
+from podcast_scraper.server.schemas import (
+    AppOrgCardWithNews,
+    AppPersonCardWithNews,
+    AppTopicCardWithNews,
+)
+from tests._corpus_rows import corpus_rows_settled
+from tests.integration.conftest import APP_VALIDATION_CORPUS
+from tests.integration.server.test_entity_every_source import (
+    _corpus,
+    _item_id,
+    _NEWS,
+    _review,
+    NEWS_ONLY,
+    ORG_BOTH,
+    PERSON_BOTH,
+)
+
+pytestmark = [pytest.mark.integration]
+
+EPISODE = "podcast_episode"
+ARTICLE = "news_article"
+WITH_NEWS = (AppPersonCardWithNews, AppOrgCardWithNews, AppTopicCardWithNews)
+
+
+@pytest.fixture(params=["files", "rows"])
+def corpus(
+    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Path]:
+    root = _corpus(tmp_path)
+    monkeypatch.setenv(
+        "PODCAST_PUBLISHERS_FILE", str(APP_VALIDATION_CORPUS.parent / "publishers.fixture.yaml")
+    )
+    catalog_cache.cached_catalog(root, viewer=Viewer.ADMIN)
+    if request.param == "rows":
+        monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    else:
+        monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    perf_cache.clear()
+    yield root
+    perf_cache.clear()
+
+
+def _card(kind: str, root: Path, entity_id: str, *, news: bool) -> object:
+    build = {
+        "person": relational_view.build_person_card,
+        "organization": relational_view.build_org_card,
+        "topic": relational_view.build_topic_card,
+    }[kind]
+    return build(root, entity_id, news=news)
+
+
+@pytest.mark.parametrize("kind,entity_id", NEWS_ONLY)
+def test_a_card_the_setting_hides_is_a_card_with_its_articles_counted(
+    corpus: Path, kind: str, entity_id: str
+) -> None:
+    """Show news off: the card exists, lists no episode and no article, and counts the article
+    the setting hides, so Player can say "1 article, hidden by your Show news setting"."""
+    card = _card(kind, corpus, entity_id, news=False)
+    assert card is not None, entity_id
+    assert not isinstance(card, WITH_NEWS)
+    assert card.counts == {ARTICLE: 1}  # type: ignore[attr-defined]
+    assert card.episodes == [] and card.episode_count == 0  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("kind,entity_id", NEWS_ONLY)
+def test_with_news_shown_the_counts_are_the_same_and_the_articles_listed(
+    corpus: Path, kind: str, entity_id: str
+) -> None:
+    hidden = _card(kind, corpus, entity_id, news=False)
+    shown = _card(kind, corpus, entity_id, news=True)
+    assert isinstance(shown, WITH_NEWS)
+    assert shown.counts == hidden.counts == {ARTICLE: 1}  # type: ignore[attr-defined]
+    assert shown.article_count == len(shown.articles) == 1
+
+
+def test_an_entity_both_sources_name_counts_each_and_the_alias_holds(corpus: Path) -> None:
+    for news in (False, True):
+        person = relational_view.build_person_card(corpus, PERSON_BOTH, news=news)
+        assert person is not None
+        assert person.counts == {EPISODE: person.episode_count, ARTICLE: 2}
+        assert person.episode_count == len(person.episodes) > 0
+        org = relational_view.build_org_card(corpus, ORG_BOTH, news=news)
+        assert org is not None
+        assert org.counts == {EPISODE: org.episode_count} and org.episode_count == 1
+
+
+def test_an_entity_only_episodes_name_counts_its_episodes_alone(corpus: Path) -> None:
+    person = relational_view.build_person_card(corpus, PERSON_BOTH)
+    assert person is not None
+    topic_id = person.related_topics[0].id
+    topic = relational_view.build_topic_card(corpus, topic_id)
+    assert topic is not None
+    assert topic.counts.get(EPISODE) == topic.episode_count > 0
+
+
+def test_an_unknown_id_has_no_card(corpus: Path) -> None:
+    for kind in ("person", "organization", "topic"):
+        assert _card(kind, corpus, f"{kind}:nobody-at-all", news=False) is None
+
+
+def test_an_entity_only_a_review_article_names_has_no_public_card_either_way(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Audience is not the setting (RFC-139 §6): a review-only entity is the same 404 as an
+    unknown id, whatever is asked, with no hidden line that would reveal the show."""
+    root = _corpus(tmp_path)
+    monkeypatch.setenv(
+        "PODCAST_PUBLISHERS_FILE", str(APP_VALIDATION_CORPUS.parent / "publishers.fixture.yaml")
+    )
+    catalog_cache.cached_catalog(root, viewer=Viewer.ADMIN)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    perf_cache.clear()
+    with corpus_rows_settled():
+        _review(root, _item_id(root, _NEWS))
+        for kind, entity_id in NEWS_ONLY:
+            for news in (False, True):
+                assert _card(kind, root, entity_id, news=news) is None, (entity_id, news)
+    perf_cache.clear()

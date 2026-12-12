@@ -20,7 +20,9 @@ from pathlib import Path
 from typing import Any, Literal, Mapping, Sequence
 
 from podcast_scraper import perf_cache, read_hooks
+from podcast_scraper.content_types import PODCAST_EPISODE
 from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.news_items import NEWS_ARTICLE
 from podcast_scraper.search.groupings import STORYLINES_REL, TOPIC_CLUSTERS_FILENAME
 from podcast_scraper.search.groupings_served import (
     storyline_anchors,
@@ -643,6 +645,11 @@ def _entity_articles(root: Path, entity_id: str, ids: list[str]) -> tuple[list[N
     return [NewsItem(**i) for i in found], label
 
 
+def _type_counts(episodes: int, articles: int) -> dict[str, int]:
+    """A card's items per source type, the types it has none of left out (RFC-139 §1)."""
+    return {t: n for t, n in ((PODCAST_EPISODE, episodes), (NEWS_ARTICLE, articles)) if n}
+
+
 def build_person_card(
     root: Path,
     person_id: str,
@@ -653,9 +660,11 @@ def build_person_card(
 ) -> AppPersonCard | None:
     """Project the person's corpus footprint to a card, or ``None`` if they appear nowhere.
 
-    With ``news``, the card carries the articles that name them (:class:`AppPersonCardWithNews`),
-    and a person only articles name has one with no episodes: one person whatever the source (the
-    operator, 2026-12-10). Without it, the card is the episodes' alone, as it always was.
+    ``counts`` holds the episodes and the public articles that name them, whatever ``news``
+    (RFC-139 §1, §6), and a person only articles name has a card with no episodes: one person
+    whatever the source (the operator, 2026-12-10), and the Show news setting decides what is
+    listed, never whether the card exists (ADR-188). With ``news``, the card also lists the
+    articles (:class:`AppPersonCardWithNews`).
 
     A person joined by the identity build is one card under the canonical id: the index holds the
     episodes under it (``kg_index.person_canonical_of``), a written id answers the canonical's
@@ -700,7 +709,7 @@ def build_person_card(
             topics_by_id[t.id] = t
             topic_counts[t.id] += 1
 
-    articles, article_label = _entity_articles(root, person_id, group) if news else ([], "")
+    articles, article_label = _entity_articles(root, person_id, group)
     if not appears_in and not articles:
         return None
     label = label or article_label
@@ -725,6 +734,7 @@ def build_person_card(
         role=aggregate_role(roles),
         shows=_person_shows(list(zip(appears_in, roles))),
         episode_count=len(appears_in),
+        counts=_type_counts(len(appears_in), len(articles)),
         episodes=_sorted_episode_cards(root, appears_in),
         related_people=related_people,
         related_topics=related_topics,
@@ -947,15 +957,41 @@ def _label_key(text: str) -> str:
     return re.sub(r"[\W_]+", " ", text.split(":", 1)[-1].casefold()).strip()
 
 
-def _with_news(root: Path, card: AppClusterCard) -> AppClusterCardWithNews:
-    """*card* plus its articles: the cluster's news items as served (rights and registry applied;
-    a serveable-none item dropped; no body text), newest first."""
+def _with_news(root: Path, card: AppClusterCard, *, news: bool) -> AppClusterCard:
+    """*card* with its counts per source type (RFC-139 §1, whatever ``news``) and, with ``news``,
+    its articles: the cluster's news items as served (rights and registry applied; a
+    serveable-none item dropped; no body text), newest first."""
     from podcast_scraper.server.news_access import news_items_in_cluster
 
-    articles = [NewsItem(**i) for i in news_items_in_cluster(root, card.id, viewer=_VIEWER)]
+    found = news_items_in_cluster(root, card.id, viewer=_VIEWER)
+    card = card.model_copy(update={"counts": _type_counts(card.episode_count, len(found))})
+    if not news:
+        return card
+    articles = [NewsItem(**i) for i in found]
     return AppClusterCardWithNews(
         **card.model_dump(), articles=articles, article_count=len(articles)
     )
+
+
+def grouping_counts(
+    root: Path, grouping_id: str, kind: Literal["theme", "storyline"]
+) -> dict[str, int]:
+    """A theme's or storyline's items per source type, as its card counts them (the episodes of
+    every member topic, de-duplicated, and the cluster's public articles): what Home's and
+    Discover's rails carry, so Player can leave out one whose every appearance the listener's
+    settings hide (RFC-139 §6). Empty for an unknown id."""
+    from podcast_scraper.server.news_access import news_items_in_cluster
+
+    group_map = theme_map_by_topic(root) if kind == "theme" else storyline_map_by_topic(root)
+    id_key = "cluster_id" if kind == "theme" else "storyline_id"
+    index = get_kg_index(root, viewer=_VIEWER)
+    episodes: set[str] = set()
+    for tid, info in group_map.items():
+        if info.get(id_key) == grouping_id:
+            tid = index.canonical_of.get(tid, tid)
+            episodes.update(e.row.metadata_relative_path for e in index.topic_episodes(tid))
+    articles = news_items_in_cluster(root, grouping_id, viewer=_VIEWER)
+    return _type_counts(len(episodes), len(articles))
 
 
 def build_theme_card(
@@ -990,7 +1026,7 @@ def build_theme_card(
         related_people=people,
         strongest_pair=pair,
     )
-    return _with_news(root, card) if news else card
+    return _with_news(root, card, news=news)
 
 
 def build_storyline_card(
@@ -1048,7 +1084,7 @@ def build_storyline_card(
         state=life.get("state"),
         last_active_at=life.get("last_active_at"),
     )
-    return _with_news(root, card) if news else card
+    return _with_news(root, card, news=news)
 
 
 def build_topic_card(
@@ -1084,7 +1120,7 @@ def build_topic_card(
             people_by_id[p.id] = p
             person_counts[p.id] += 1
 
-    articles, article_label = _entity_articles(root, topic_id, group) if news else ([], "")
+    articles, article_label = _entity_articles(root, topic_id, group)
     if not about and not articles:
         return None
     label = label or article_label
@@ -1120,6 +1156,7 @@ def build_topic_card(
         storyline_size=tcsize if isinstance(tcsize, int) else 0,
         storyline_sibling_topics=storyline_siblings,
         episode_count=len(about),
+        counts=_type_counts(len(about), len(articles)),
         episodes=_sorted_episode_cards(root, about),
         related_people=related_people,
     )
@@ -1340,7 +1377,7 @@ def build_org_card(
             topics_by_id[t.id] = t
             topic_counts[t.id] += 1
 
-    articles, article_label = _entity_articles(root, org_id, group) if news else ([], "")
+    articles, article_label = _entity_articles(root, org_id, group)
     if not appears_in and not articles:
         return None
     label = label or article_label
@@ -1356,6 +1393,7 @@ def build_org_card(
         id=org_id,
         label=label or org_id.split(":", 1)[-1],
         episode_count=len(appears_in),
+        counts=_type_counts(len(appears_in), len(articles)),
         episodes=_sorted_episode_cards(root, appears_in),
         related_people=related_people,
         related_orgs=related_orgs,

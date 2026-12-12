@@ -839,6 +839,14 @@ class AppPersonCard(BaseModel):
         "role there (host of one show, guest on another). Hosted shows first, then by footprint.",
     )
     episode_count: int = Field(ge=0, description="Episodes this person appears in.")
+    counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Items per source type (content_type to items), whatever the listener's Show news "
+            "setting (RFC-139 §1, §6); a type with none is absent. episode_count is its "
+            "podcast_episode entry, kept as a deprecated alias until Player moves."
+        ),
+    )
     episodes: list[AppEpisodeSummary] = Field(
         default_factory=list, description="Appears-in episode cards (newest-first)."
     )
@@ -905,6 +913,14 @@ class AppOrgCard(BaseModel):
     id: str = Field(description="Canonical org id (org:{slug}).")
     label: str = Field(description="Display name.")
     episode_count: int = Field(ge=0, description="Episodes this org is mentioned in.")
+    counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Items per source type (content_type to items), whatever the listener's Show news "
+            "setting (RFC-139 §1, §6); a type with none is absent. episode_count is its "
+            "podcast_episode entry, kept as a deprecated alias until Player moves."
+        ),
+    )
     episodes: list[AppEpisodeSummary] = Field(
         default_factory=list, description="Mentioned-in episode cards (newest-first)."
     )
@@ -1023,6 +1039,14 @@ class AppClusterCard(BaseModel):
     episode_count: int = Field(
         default=0, ge=0, description="Distinct episodes across ALL member topics."
     )
+    counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Items per source type (content_type to items), whatever the listener's Show news "
+            "setting (RFC-139 §1, §6); a type with none is absent. episode_count is its "
+            "podcast_episode entry, kept as a deprecated alias until Player moves."
+        ),
+    )
     episodes: list[AppEpisodeSummary] = Field(
         default_factory=list, description="Episodes discussing ANY member topic, newest first."
     )
@@ -1122,6 +1146,14 @@ class AppTopicCard(BaseModel):
         description="Other topics in the same THEME ('discussed together') cluster.",
     )
     episode_count: int = Field(ge=0, description="Episodes this topic is discussed in.")
+    counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Items per source type (content_type to items), whatever the listener's Show news "
+            "setting (RFC-139 §1, §6); a type with none is absent. episode_count is its "
+            "podcast_episode entry, kept as a deprecated alias until Player moves."
+        ),
+    )
     episodes: list[AppEpisodeSummary] = Field(
         default_factory=list, description="Episodes-about cards (newest-first)."
     )
@@ -1200,6 +1232,14 @@ class AppInterestCluster(BaseModel):
     id: str = Field(description="Cluster id (graph_compound_parent_id, e.g. 'tc:…').")
     label: str = Field(description="Cluster canonical label.")
     size: int = Field(ge=0, description="Cross-corpus member count (prevalence).")
+    counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Items per source type (content_type to items), as the grouping's card counts them "
+            "(relational_view.grouping_counts); a rail leaves out a grouping whose every type the "
+            "listener's settings hide (RFC-139 §6)."
+        ),
+    )
 
 
 class AppInterestClustersResponse(BaseModel):
@@ -1217,6 +1257,14 @@ class AppStoryline(BaseModel):
 
     id: str = Field(description="Theme-cluster id (graph_compound_parent_id, 'thc:{slug}').")
     label: str = Field(description="Storyline canonical label.")
+    counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Items per source type (content_type to items), as the grouping's card counts them "
+            "(relational_view.grouping_counts); a rail leaves out a grouping whose every type the "
+            "listener's settings hide (RFC-139 §6)."
+        ),
+    )
     size: int = Field(ge=0, description="Member topic count.")
     anchor_topic_id: str = Field(description="Most-central member topic id — the card to open.")
 
@@ -5629,7 +5677,8 @@ class NewsItemDetailResponse(BaseModel):
 
 class AppClusterCardWithNews(AppClusterCard):
     """A theme or storyline card with its news articles (asked for with ``news=1``; the news
-    release's piece F). Without the ask, the card is :class:`AppClusterCard`, byte for byte."""
+    release's piece F). Without the ask, the card is :class:`AppClusterCard`, which still counts
+    the articles in ``counts`` (RFC-139 §6: the setting hides them, the card says how many)."""
 
     articles: list[NewsItem] = Field(
         default_factory=list,
@@ -5644,8 +5693,9 @@ class AppClusterCardWithNews(AppClusterCard):
 class AppPersonCardWithNews(AppPersonCard):
     """A person card with the articles that name them (asked for with ``news=1``). One person
     whatever the source (the operator, 2026-12-10): asked with news, a person only articles name has
-    this card with no episodes. Without the ask, the card is :class:`AppPersonCard`, byte for
-    byte."""
+    this card with no episodes. Without the ask, the card is :class:`AppPersonCard`: no articles
+    listed, but counted in ``counts``, and a person only articles name still has a card (ADR-188:
+    the Show news setting filters what is shown, never what exists; RFC-139 §6)."""
 
     articles: list[NewsItem] = Field(
         default_factory=list,

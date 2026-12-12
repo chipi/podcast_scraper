@@ -73,7 +73,7 @@ def corpus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return root
 
 
-def test_without_news_the_card_is_unchanged(corpus: Path) -> None:
+def test_without_news_the_card_lists_no_articles(corpus: Path) -> None:
     card = rv.build_theme_card(corpus, _THEME)
     assert type(card) is AppClusterCard
     assert "articles" not in card.model_dump() and "article_count" not in card.model_dump()
@@ -143,3 +143,24 @@ def test_a_theme_lists_the_articles_of_its_news_only_topics(corpus: Path) -> Non
     card = rv.build_theme_card(corpus, other["graph_compound_parent_id"], news=True)
     assert isinstance(card, AppClusterCardWithNews)
     assert [a.item_id for a in card.articles] == [_SUMMARY_NEW]
+
+
+def test_a_grouping_card_counts_its_articles_whatever_is_asked(corpus: Path) -> None:
+    """RFC-139 §1, §6: ``counts`` per source type with news shown or not; the articles are listed
+    only when asked."""
+    plain = rv.build_theme_card(corpus, _THEME)
+    card = rv.build_theme_card(corpus, _THEME, news=True)
+    assert plain is not None and isinstance(card, AppClusterCardWithNews)
+    assert (
+        plain.counts == card.counts == {"podcast_episode": plain.episode_count, "news_article": 2}
+    )
+    assert plain.episode_count > 0
+
+
+@pytest.mark.parametrize("kind,grouping", [("theme", _THEME), ("storyline", _STORYLINE)])
+def test_a_rails_counts_are_its_cards(corpus: Path, kind: str, grouping: str) -> None:
+    build = rv.build_theme_card if kind == "theme" else rv.build_storyline_card
+    card = build(corpus, grouping)
+    assert card is not None
+    assert rv.grouping_counts(corpus, grouping, kind) == card.counts  # type: ignore[arg-type]
+    assert rv.grouping_counts(corpus, "tc:" + "nothing", "theme") == {}

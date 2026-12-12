@@ -231,7 +231,7 @@ def test_a_topic_named_only_in_news_has_its_card_with_news(
     """One entity whatever its source (the operator, 2026-12-10): asked with its news, a topic only
     news names has a card carrying its articles, as one an episode names does (prod 1.2: a News
     "Who & what" chip opened ``/api/app/topics/topic:agency-china-spy -> 404``). Without the ask,
-    the card is what it was: none."""
+    the card still exists and counts its articles without listing them (ADR-188, RFC-139 §6)."""
     from podcast_scraper.server.relational_view import build_topic_card
 
     fixture = _news_fixture(tmp_path, monkeypatch)
@@ -239,7 +239,9 @@ def test_a_topic_named_only_in_news_has_its_card_with_news(
     assert news_only, "the fixture has no topic named only in news; nothing is tested"
     topic_id, articles = sorted(news_only.items())[0]
 
-    assert build_topic_card(fixture, topic_id) is None
+    hidden = build_topic_card(fixture, topic_id)
+    assert hidden is not None and hidden.episodes == []
+    assert hidden.counts == {"news_article": articles}
     card = build_topic_card(fixture, topic_id, news=True)
     assert card is not None, topic_id
     assert card.id == topic_id and card.label
@@ -268,12 +270,13 @@ def test_a_person_named_only_in_news_has_its_card_with_news(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The fixture's news person, with no episode left (what Hilda Sirec is on prod): a card with his
-    articles, not None."""
+    articles, not None, and with news not shown a card counting them (ADR-188, RFC-139 §6)."""
     from podcast_scraper.server import relational_view
 
     fixture = _news_fixture(tmp_path, monkeypatch)
     monkeypatch.setattr(relational_view, "_person_episodes", lambda *_a: [])
-    assert relational_view.build_person_card(fixture, _NEWS_PERSON) is None
+    hidden = relational_view.build_person_card(fixture, _NEWS_PERSON)
+    assert hidden is not None and hidden.counts == {"news_article": 2}
     card = relational_view.build_person_card(fixture, _NEWS_PERSON, news=True)
     assert card is not None
     assert card.label == "Skanda Amarnath"
