@@ -38,7 +38,7 @@ from podcast_scraper.identity.display import (
     PERSON_PAIR_ENRICHERS,
     spell_enrichment_people,
 )
-from podcast_scraper.server.corpus_signals import filtered_entity_signals
+from podcast_scraper.server.corpus_signals import filtered_entity_signals, screened_for
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.viewer_access import operator_viewer
 from podcast_scraper.utils.path_validation import (
@@ -263,8 +263,10 @@ def get_corpus_enrichment(
     enricher_id: str,
     request: Request,
     path: str | None = Query(default=None, description="Corpus output dir."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, Any]:
-    """Read a single corpus-scope enrichment envelope (404 if absent)."""
+    """Read a single corpus-scope enrichment envelope (404 if absent), less every row naming only a
+    show in review for a viewer who does not see review (:func:`screened_for`)."""
     import re
 
     if not re.match(_ENRICHER_ID_PATTERN, enricher_id):
@@ -279,7 +281,7 @@ def get_corpus_enrichment(
     if served:
         if from_rows is None:
             raise HTTPException(status_code=404, detail=f"no published build of {enricher_id}")
-        return _spelled(root, enricher_id, from_rows)
+        return _screened(root, enricher_id, _spelled(root, enricher_id, from_rows), viewer)
     # codeql[py/path-injection] — enricher_id passes the strict
     # ^[a-zA-Z0-9_]+$ regex above; safe_relpath_under_corpus_root then
     # normalises and rejects anything that would escape the corpus root.
@@ -306,7 +308,24 @@ def get_corpus_enrichment(
         token,
         lambda: _read_envelope(envelope_path),
     )
-    return _spelled(root, enricher_id, envelope)
+    return _screened(root, enricher_id, _spelled(root, enricher_id, envelope), viewer)
+
+
+def _screened(
+    root: Path, enricher_id: str, envelope: dict[str, Any], viewer: Viewer
+) -> dict[str, Any]:
+    """``envelope`` with its data screened for ``viewer``, held per catalog token: the screen reads
+    which ids the review shows alone carry, and that moves only with the catalog."""
+    if viewer.sees_review or not isinstance(envelope, dict):
+        return envelope
+    key = f"{root}::{enricher_id}::{envelope.get('computed_at')}::{viewer.value}"
+    data = perf_cache.get_or_compute(
+        "corpus_enrichment_screened",
+        key,
+        perf_cache.corpus_mtime(root),
+        lambda: screened_for(root, envelope.get("data"), viewer=viewer),
+    )
+    return envelope if data is envelope.get("data") else {**envelope, "data": data}
 
 
 def _spelled(root: Path, enricher_id: str, envelope: dict[str, Any]) -> dict[str, Any]:

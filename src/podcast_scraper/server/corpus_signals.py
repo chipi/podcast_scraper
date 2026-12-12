@@ -104,6 +104,85 @@ def corpus_signals(root: Path, wanted: set[str]) -> dict[str, Any]:
     return signals
 
 
+_ID_FIELD = re.compile(r"(?:^|_)ids?$")
+
+
+def _named_ids(node: Any, out: set[str]) -> set[str]:
+    """Every id an enrichment output names: the strings under an ``id``, ``*_id`` or ``*_ids``
+    key."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if _ID_FIELD.search(key) and isinstance(value, str):
+                out.add(value)
+            elif _ID_FIELD.search(key) and isinstance(value, list):
+                out.update(v for v in value if isinstance(v, str))
+            else:
+                _named_ids(value, out)
+    elif isinstance(node, list):
+        for item in node:
+            _named_ids(item, out)
+    return out
+
+
+def review_only_ids(root: Path, ids: set[str], *, viewer: Viewer) -> set[str]:
+    """Of ``ids``, those only items ``viewer`` does not see carry: a show in review's own entities,
+    insights and the clusters named for them (RFC-138 §3). An id no served item carries at all is
+    not one of them. Empty for a viewer who sees review, and on files, which hold no audience."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if viewer.sees_review or not ids or not corpus_served_from_rows():
+        return set()
+    from podcast_scraper.db import graph
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.search.corpus_search import shown_insight_ids_among
+
+    insights = {i for i in ids if i.startswith("insight:")}
+    rest = ids - insights
+    with read_connection(corpus_ro_engine()) as conn:
+        every = graph.carried_by(conn, rest, viewer=Viewer.ADMIN)
+        hidden = every - graph.carried_by(conn, every, viewer=viewer)
+        hidden |= rest & graph.clusters_named_for_unseen(conn, viewer=viewer)
+    if insights:
+        shown = shown_insight_ids_among(root, insights, viewer=Viewer.ADMIN)
+        hidden |= shown - shown_insight_ids_among(root, shown, viewer=viewer)
+    return hidden
+
+
+def _without(node: Any, hidden: set[str]) -> Any:
+    """``node`` less every list entry whose own id field names a hidden id, and hidden ids taken
+    out of every ``*_ids`` list. A copy; the stored output is shared."""
+    if isinstance(node, dict):
+        return {
+            key: (
+                [v for v in value if v not in hidden]
+                if _ID_FIELD.search(key) and isinstance(value, list)
+                else _without(value, hidden)
+            )
+            for key, value in node.items()
+        }
+    if isinstance(node, list):
+        return [_without(item, hidden) for item in node if not _names_hidden(item, hidden)]
+    return node
+
+
+def _names_hidden(item: Any, hidden: set[str]) -> bool:
+    return isinstance(item, dict) and any(
+        isinstance(value, str) and value in hidden
+        for key, value in item.items()
+        if _ID_FIELD.search(key)
+    )
+
+
+def screened_for(root: Path, data: Any, *, viewer: Viewer) -> Any:
+    """A corpus enrichment output as ``viewer`` may read it: every row naming something only a
+    show in review carries is dropped. The corpus enrichers build over public shows, but moving a
+    show to review does not rerun them, so until their next run the stored outputs still name its
+    people and topics; this screens them at read time (database's ruling, 2026-12-12). The counts
+    of a kept row still include the show's episodes until that run (RFC-138 §5)."""
+    hidden = review_only_ids(root, _named_ids(data, set()), viewer=viewer)
+    return _without(data, hidden) if hidden else data
+
+
 def as_int(value: Any) -> int:
     """``value`` as an int; 0 when it is empty or not a number."""
     try:
@@ -155,7 +234,8 @@ def filtered_entity_signals(root: Path, kind: str, id: str, *, viewer: Viewer) -
             lambda r: _hit(r.get("topic_a_id"), r.get("topic_b_id")),
         )
 
-    return out
+    screened: dict[str, Any] = screened_for(root, out, viewer=viewer)
+    return screened
 
 
 def _shown_pairs(
@@ -241,4 +321,6 @@ __all__ = [
     "norm_entity_id",
     "parse_envelope",
     "read_corpus_signals",
+    "review_only_ids",
+    "screened_for",
 ]
