@@ -284,6 +284,12 @@ Built 2026-12-11:
   on the way are in §4's revision note (a code fault in cleaned (C), fixed; the roster rule and
   count, revised).
 
+## Cross-change: 0072 and 0073
+
+0072 leaves an unnamed voice's `speaker_label` NULL (the shape 0049 left on prod); 0073's rule then
+gives every such segment its voice id. The registry applies them in order (2.8.22, then 2.8.23),
+so the chain ends consistent; 0072 is left as it is (database, 2026-12-12).
+
 ## Not covered
 
 - **Cleaned text left naming an old label:** 690 turn prefixes in 36 items, where the cleaned
