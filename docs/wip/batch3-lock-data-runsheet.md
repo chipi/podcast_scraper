@@ -298,7 +298,8 @@ on port 32769, 5,592,561,343 bytes.
   projection build is not undone.
 - **Expected on prod: inserted 0** (record §10, ruling 3). The build on the deployed code writes
   the type rows itself, and m0070 counts them unchanged. Its verify still proves the invariant;
-  0070 stays in the chain as that guarantee. This is inferred from code and test, not measured.
+  0070 stays in the chain as that guarantee. Measured in the rehearsal (§6): after the build,
+  inserted 0, unchanged 101,652, entities 97,592, verify ok.
   - On c0070_dry (type rows removed from a build): inserted 101,652; entities 97,592. That is not
     prod's number.
 - **Derived:** none beyond the build.
@@ -356,8 +357,14 @@ on port 32769, 5,592,561,343 bytes.
 - **Verify:** no served segment keeps a null label on a voice; diagnostics voices agree; the 7
   listed voices hold their new state; evidence slices.
 - **Undo:** `upgrade undo --migration 0073_voice_records_agree`.
-- **Expected, on c0073_dry** (dry run, 0072 applied): 7 voices; 1 entity minted; 187,974
-  receipts; 1,000 items.
+- **Expected, with 0072 applied:** 203,281 receipts (c0073_dry run 25, the apply after 0072;
+  the rehearsal's dry run and apply equal it table by table): segments 202,055,
+  item_sidecars 877, evidence 217, search_chunks 46, insights 30, insight_attribution 30,
+  documents 12, content_items 7, person_roles 3, item_entities 2, item_nodes 1, entities 1;
+  7 listed voices, 1 entity minted; 190,651 labels set, 10,375 typed unknown.
+  - Corrected 2026-12-12: this line said 187,974 "with 0072 applied". That was c0073_dry's
+    run 23, a dry run taken before 0072 (run 24). Public corrected its record §6
+    (59bc17965): 15,270 of the labels are segments 0072 sets to NULL.
 - **Derived:** the projections build once after 0077 (§4).
   - 0073 leaves 43 bodies out of step with their segments. It relabels one of two voices that
     shared a name without adding the turn break (0076 record §6).
@@ -473,6 +480,9 @@ Approved by database, 2026-12-12. In this order, after 0077:
 2. **One projections build:** `"${CUT[@]}" python -m podcast_scraper.cli db build-projections`.
    It records the final corpus revision. Until then the published build is behind the corpus
    from 0072 on. Whether any reader refuses a stale build: not checked.
+   - **The rehearsal (§6) shows step 3 does this itself.** After its enrichers, `enrich` ran an
+     identity build and then a projections build. So step 2 is redundant when step 3 follows
+     at once; it stays only if step 3 is deferred.
 3. **0074's enrichment, after 0075** (here, at the end): `"${CUT[@]}" python -m
    podcast_scraper.cli enrich --output-dir /app/output --only
    grounding_rate,guest_coappearance,insight_density,insight_sentiment`.
@@ -509,6 +519,89 @@ Open:
    7). This sheet quotes the records only.
 8. **Gates:** no outcome, gate report or §8 GO exists for 0070-0077; 0069 has no reviewer
    verdict.
+
+## 6. The dress rehearsal (2026-12-12, ingestion)
+
+Every step of §0.2 to §4 in order, on `c_rehearse`, a TEMPLATE copy of m0068_measure (prod's
+12-11 dump) brought to corpus_0035, then dropped. The code is the batch-3 heads: Public
+10f482ea1 and Common 8f161615, with the lock PR's registration made locally: all nine migrations
+registered in sheet order, uncommitted.
+
+- **How it ran:** through `python -m podcast_scraper.cli`, with Common's three extensions loaded
+  through Public's `use_extensions`, as an install would load them. One change:
+  `rows.prepare_regime` returned no regime (database's ruling A).
+  - **The outcome hook was not rehearsed.** Its exits 3, 4 and 5, the plan diff and the accept
+    file run for the first time at the lock, when the real outcomes are built in order.
+  - Commands ran locally against the clone, not in the CUT form. Every role's URL was the
+    local superuser.
+- **The table.** Wall times are from inside the CLI, so process start-up is not counted. Every
+  verify passed.
+
+  | Step | Dry run | Apply | Receipts | Against this sheet |
+  | --- | ---: | ---: | ---: | --- |
+  | 0 `db check` | | 0.1 s | | at head, corpus_0035 |
+  | 0068 | 0.2 s | 0.2 s | 54 | equal (26 podcast, 28 news; bullets 26, text 6, short 6) |
+  | projection build | | 48.5 s | | build 10; entity_type_counts 101,652 |
+  | 0070 | 5.6 s | 5.6 s | 0 | equal: inserted 0, now measured |
+  | 0071 | 0.1 s | 0.1 s | 20 | equal (set 20, cleared 0, unchanged 80) |
+  | 0072 | 36.9 s | 41.5 s | 24,803 | equal (52 voices, 46 episodes, documents 88) |
+  | 0073 | 217.2 s | 228.0 s | 203,281 | the sheet said 187,974; corrected in §3.5 |
+  | 0074 | 35.8 s | 35.5 s | 2,904 | equal (363, 331, 105, 1,450, 85 / 6) |
+  | 0075 | 8.2 s | 8.5 s | 728 | equal to Public's figures (116 items, 728, 702) |
+  | 0076 | 59.8 s | 61.3 s | 2,282 | equal (2,176 / 106 / 1,553 / 43 / 7 / 0) |
+  | 0077 snapshot | | not timed | | equal: sha 7dfcdc32…, kept the six, omitted 3,771 / 16 / 1 |
+  | 0077 | 0.1 s | 0.1 s | 6 | equal (podcast 1, news 5, already_new 0) |
+  | §4.1 index | | stopped at 30 min | | not rehearsable here (below) |
+  | §4.2 projections | | 52.5 s | | build 11 |
+  | §4.3 enrich | | 389.9 s | | enrichers 187.5 s, identity build 150.6 s, projections 51 s |
+  | undo 0077 | 0.1 s | 0.1 s | 6 | restored 6, kept 0 |
+
+- **Totals:**
+  - The chain's applies, both builds, the enrich and the undo: 872 s.
+  - Every command measured, dry runs included: 1,236 s.
+  - Neither includes the index.
+- **The lock's length per step:** the gate measurement, then the outcome build, then the apply.
+  - No record or gate report states how long its gate took (0068's gives only `measured_at`).
+  - For a rows migration the gate is a rolled-back apply plus the plan, with no row scoreboard
+    registered ("gated on the plan only"). So the dry-run column above is the best estimate of
+    each gate, and the outcome build is a copy of seconds.
+  - Estimate for the nine: gates about 364 s, applies about 381 s, plus the two builds and the
+    enrich.
+- **What differed from the sheet:**
+  - **0073's receipts:** the sheet carried a dry run taken before 0072. Corrected in §3.5.
+  - **0068 step 1:** the Langfuse pull (`lf_summaries_all.jsonl`) is not on ingestion's machine.
+    The rehearsal used the snapshot made from it on m0068_measure, kept at
+    `~/.local/share/closelistening/0068-reply-snapshot`. So the snapshot step itself was not
+    rehearsed.
+  - **0071:** outside Common's image `PODCAST_PUBLISHERS_FILE` has to be set by hand. On prod the
+    image sets it (§3.3). The run printed the registry's sha256 (`4173d9aa…aef2`), which prod can
+    check against §3.3.
+  - **0077 step 1:** once 0077 is registered, the module command prints a RuntimeWarning
+    ("found in sys.modules after import of package … prior to execution"). The cause is
+    `podcast_scraper/upgrade/__init__.py:26`, which imports the registry and so m0077 before
+    runpy runs it. The output was right, so the warning is harmless here; prod will print it.
+  - **§4.1 index:** not rehearsable without prod's `search/` LanceDB directory.
+    `two_tier_rows.py:23` trusts a stored fingerprint "only while the index still has the item's
+    rows in every tier". With an empty `--output-dir`, every item counted as changed.
+    - The run had written 4.1 GB at about 9 cores after 30 minutes and was stopped. Its local
+      Lance directory was deleted.
+    - It had already rewritten all 3,960 `index_fingerprints` rows (`indexed_at`); whether their
+      values changed was not checked.
+    - Prod's incremental index time is not estimated by this rehearsal.
+  - **§4.3 enrich:** besides its four enrichers it ran an identity build ("build 4 published,
+    98588 clusters, 59 canonicals moved") and a projections build (build 12). §4.2 is redundant
+    before it. The 59 moved canonicals are not predicted by any record I know of.
+  - **The enrich's scope:** insight_density and insight_sentiment ran on 296 episodes each;
+    grounding_rate and guest_coappearance ran once each, at corpus scope. That the 296 are the
+    union of 0074's and 0075's touched items is not checked.
+- **Not covered by the rehearsal:**
+  - the outcome hook;
+  - the CUT form and prod's roles and grants;
+  - the index's incremental run;
+  - 0068's snapshot step;
+  - any reader on the result: no API, Player or Studio was pointed at the clone;
+  - 9b;
+  - whether the 59 moved canonicals are right.
 
 ## Not covered
 
