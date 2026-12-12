@@ -365,7 +365,7 @@ on port 32769, 5,592,561,343 bytes.
   - Corrected 2026-12-12: this line said 187,974 "with 0072 applied". That was c0073_dry's
     run 23, a dry run taken before 0072 (run 24). Public corrected its record §6
     (59bc17965): 15,270 of the labels are segments 0072 sets to NULL.
-- **Derived:** the projections build once after 0077 (§4).
+- **Derived:** the projections build once after 0077, inside §4 step 2.
   - 0073 leaves 43 bodies out of step with their segments. It relabels one of two voices that
     shared a name without adding the turn break (0076 record §6).
   - Whether that shows in the transcript view, snippets or evidence offsets is with Public
@@ -400,7 +400,7 @@ on port 32769, 5,592,561,343 bytes.
 - **Undo:** `upgrade undo --migration 0075_insight_voice_flags`. On the clone: 728 restored.
 - **Expected, with 0072-0074 applied** (Public): 728 receipts; 116 items; `type_changed` 728;
   `surfaceable_changed` 702 (649 hidden, 53 shown again).
-- **Derived:** the projections build after 0077, and §4 step 3's enrich.
+- **Derived:** §4 step 2's enrich, which ends with the projections build.
   - The enrichers' GI is built live from `corpus.insights` (`intents.item_insights`;
     `artifacts_from_rows.py:349-363` carries surfaceable, routing and salience). So 0075 changes
     the input fingerprints of its 116 items, and the `--only` run picks them up.
@@ -454,8 +454,9 @@ on port 32769, 5,592,561,343 bytes.
 ### 3.10 0069 through the first nightly (not a migration)
 
 - **Record:** Public `0069_identity_every_type.md`, §1-§4 and "Not covered".
-- **What applies it:** the first nightly's identity build on the batch 3 code, followed by a
-  projections build (Common 314b7897). There is no flag.
+- **What applies it:** the first identity build on the batch 3 code, followed by a projections
+  build (Common 314b7897). There is no flag. At the lock that is §4 step 2's `enrich`, before
+  the first nightly (§6.1).
 - **First** (record §4): the O2 table and the undo proof repeated at the lock; the measurement on
   the fresh dump with 0068-0077 applied in order; an independent reviewer's verdict (not done).
 - **Expected, on c0069_r1 / c0069_base:** 58 members moved; themes 3,420 → 4,397; storylines
@@ -480,13 +481,7 @@ Approved by database, 2026-12-12. In this order, after 0077:
    - `--output-dir /app/output` is the corpus mount (§0.1). The records give `DIR`.
    - **`check-corpus` is not run between 0074 and this step:** its `natural_id_refs` check fails
      until the index sweeps the orphans (0074 record §10).
-2. **One projections build:** `"${CUT[@]}" python -m podcast_scraper.cli db build-projections`.
-   It records the final corpus revision. Until then the published build is behind the corpus
-   from 0072 on. Whether any reader refuses a stale build: not checked.
-   - **The rehearsal (§6) shows step 3 does this itself.** After its enrichers, `enrich` ran an
-     identity build and then a projections build. So step 2 is redundant when step 3 follows
-     at once; it stays only if step 3 is deferred.
-3. **0074's enrichment, after 0075** (here, at the end): `"${CUT[@]}" python -m
+2. **0074's enrichment, after 0075** (here, at the end): `"${CUT[@]}" python -m
    podcast_scraper.cli enrich --output-dir /app/output --only
    grounding_rate,guest_coappearance,insight_density,insight_sentiment`.
    - `--only` takes enricher ids (Public `enrichment/cli.py:80-83`; 0074 record §10 line 330),
@@ -496,7 +491,18 @@ Approved by database, 2026-12-12. In this order, after 0077:
      script, and the subcommand is routed in `cli.py:3415`, so the line above uses
      `python -m podcast_scraper.cli enrich`.
    - `person_web` and `topic_consensus` are the operator's call (0074 record §10).
-   - Not run anywhere, so the count of items it enriches on prod is not predicted.
+   - **It also runs an identity build and then a projections build** (the rehearsal, §6). The
+     projections build records the final corpus revision; until it runs, the published build is
+     behind the corpus from 0072 on.
+   - **The identity build makes 0069's 58 moves** (§3.10; record table "The 58 moves the build
+     makes with them") at the lock instead of at the first nightly. The chain adds none (§6.1).
+     0069's record step 4, the re-measure on the fresh dump at the lock, checks them.
+   - Not run on prod data beyond the rehearsal, so the count of items it enriches on prod is not
+     predicted.
+
+A separate projections build between the two steps was step 4.2 in drafts up to 09084a78d.
+Database dropped it on 2026-12-12 because step 2 runs one itself. §6 keeps the old numbers:
+there §4.1 is step 1, §4.2 the dropped build, §4.3 step 2.
 
 9b (publishers.yaml) stays tied to 0071 (§3.3).
 
@@ -659,7 +665,7 @@ on a TEMPLATE copy of m0068_measure at corpus_0035, with the batch-3 heads. Each
   The other 52 were not read item by item.
 - **For the lock:** 0069's prediction does not need re-making because of the chain; it is
   re-measured at the lock anyway, as its record step 4 already says (a fresh dump, every
-  migration applied first). §4.2 stays redundant when §4.3 follows (database to rule).
+  migration applied first). §4.2 was redundant before §4.3; database dropped it (§4).
 
 ### 6.2 The index's time on prod (estimate)
 
