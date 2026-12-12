@@ -1,0 +1,35 @@
+{
+ "kind": "dry_run",
+ "status": "ok",
+ "receipts": 6,
+ "counts": {
+  "items": 6,
+  "written": 6,
+  "already_new": 0,
+  "podcast_written": 1,
+  "news_written": 5
+ },
+ "message": "6 summary row(s) written, 0 already whole, from /home/marko/.cache/claude-tmp/claude-1000/-work-closelistening-ingestion/c7059843-390b-47f6-9169-6a053b13ed9f/scratchpad/c0077/snapshot",
+ "verify": {
+  "ok": true,
+  "message": "6 row(s) hold the written summary, other keys unchanged"
+ },
+ "snapshot": {
+  "generations_read": 4114,
+  "items_kept": [
+   "468e99b6-7c28-4fc4-86d7-b4f8016f319d",
+   "item:news_article:04c755c965b502edd7b0",
+   "item:news_article:12a657cf5df3b797e2ac",
+   "item:news_article:1bff5dc5be937b09e957",
+   "item:news_article:b67107937e4050534325",
+   "item:news_article:d347a9283d9ad02ee1f7"
+  ],
+  "files": 6,
+  "omitted_total": 3788,
+  "omitted_by_reason": {
+   "no row": 16,
+   "parse not valid": 1,
+   "row holds a summary": 3771
+  }
+ }
+}

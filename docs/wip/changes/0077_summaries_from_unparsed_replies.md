@@ -1,0 +1,328 @@
+---
+id: 0077_summaries_from_unparsed_replies
+class: full
+status: open
+issue: none (the operator opens issues; batch 3 item 30, 2026-12-12)
+touches:
+  - src/podcast_scraper/upgrade/migrations/m0077_summaries_from_unparsed_replies.py
+  - tests/integration/upgrade/test_m0077_summaries_from_unparsed_replies.py
+---
+
+# 0077: a summary, from the stored reply, for the six served items that hold none
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Registered at the lock,
+after 0076 (`to_version` 2.8.27); `upgrade/registry.py` is not edited here (0068's measured record
+lists it). The run is `upgrade run --database --reply-snapshot DIR`, on the operator's go.
+
+## 1. Intake
+
+- **The finding.** The database session's `docs/wip/item30-unparsed-replies-20261212.md`
+  (`/work/closelistening/database/docs/wip/`): 15 items (item 30 said 14) have a latest Langfuse
+  `summarization` reply that `parse_summary_reply` refused, in two shapes of malformed JSON and one
+  more. On prod's 2026-12-11 copy, 9 of the 15 hold a full 8-bullet summary and 6 hold none.
+- **The scope, the operator's.** The 6 served items with no summary key, and only them:
+  `468e99b6-7c28-4fc4-86d7-b4f8016f319d` (podcast, item_id 481) and five news articles
+  `item:news_article:` `04c755c965b502edd7b0` (6243), `12a657cf5df3b797e2ac` (5582),
+  `1bff5dc5be937b09e957` (6793), `b67107937e4050534325` (4643), `d347a9283d9ad02ee1f7` (5432). The
+  other 9 are left alone (the operator): `01a15a63-948d-7d3a-afff-cd2eaeeecd7d`,
+  `0b0a24d0-89d8-4b48-9fbe-959e8ad2f625`, `12384b58-c8d3-11f1-86a2-37e54ee19a85`,
+  `66bce408-ecd7-4b91-896f-40917cec2a1f`, `6ae56512e8cdbf26dd178d7c`,
+  `9382761e-0e46-4754-a3ca-8142b38528ca`, `cd45ce01-263b-4532-95cd-e5a38934e848`,
+  `gid://art19-episode-locator/V0/Qv7FBZzmWSofe3h6RvBLOdnY-qA7avriRCjNsUIeECw`,
+  `https://iono.fm/e/1731812`. The migration refuses to overwrite any row that holds a summary key.
+- **The cause fix.** Public 14bb34223, `schemas/summary_schema.py` `_complete_reply_readings`: a
+  reply the guard would refuse is tried with `strict=False`, the first complete object
+  (`raw_decode`), and the string closed at its newline. Over the 4,114 stored replies 0 that parsed
+  before parse differently and 77 that failed now parse. This record repairs the rows; it does not
+  touch the parser.
+- **The evidence.** The replies the model gave, from Langfuse `podcast-prod`, copied by the database
+  session to `~/.local/share/closelistening/item30/generations.jsonl` (4,114 generations; read-only
+  GETs; a decision of 0068, D1: Langfuse's stored replies are stored evidence). No LLM call, no
+  relabel and no rebuild.
+- **The model.** 0068 (`m0068_summaries_from_stored_replies.py`, its record and tests): the snapshot
+  with a manifest and a hash per file, the `--reply-snapshot` option, the product's own
+  `new_summary` and `row_keys`. 0077 imports those and does not edit them.
+- **The CLI.** `upgrade run --database --reply-snapshot DIR` passes the option to whichever
+  migration is next (`upgrade/cli_handlers.py:617-618`), so it serves 0077 unedited. The
+  `upgrade reply-snapshot` subcommand is hard-wired to 0068's maker (`cli_handlers.py:707`), so it
+  cannot make 0077's snapshot: 0077's maker is `make_reply_snapshot` in its module, run from a
+  script with the same arguments (`--replies`, `--out`) against a read-only engine. Editing
+  `cli_handlers.py` is not done here (0068's record lists it).
+
+## 2. Outcome and baseline
+
+Snapshot: `c0069_base` (127.0.0.1:32769), a restore of prod's 2026-12-11 dump, read only.
+
+- The 6 rows are `served = 1` (`withheld`, `unusable` false, `text_kept` true; `audience` public).
+  None holds a summary key: `summary_title`, `summary_bullets`, `summary_text`, `summary_short` and
+  `summary` are all absent on all 6 (`type_attrs ? key` false for each).
+  - 481 holds 12 keys: `link`, `licence`, `media_id`, `speakers`, `image_url`, `media_url`,
+    `has_bridge`, `media_type`, `podcast_ns`, `description`, `metadata_relative_path`,
+    `episode_image_local_relpath`.
+  - Each news row holds 5 or 6 keys: `url`, `serveable` (= `summary` on all 5), `has_bridge`,
+    `text_status`, `publisher_id`, and `byline` on 4643 and 5582.
+- Search-index rows on `corpus.embeddings` / `corpus.index_fingerprints`:
+  - 481: 29 embeddings (`episode_title` 1, `episode_description` 1, `kg_entity` 17, `kg_topic` 10),
+    none of kind `summary` or `summary_short`; 1 `index_fingerprints` row (scope `item`, indexed
+    2026-12-08).
+  - The 5 news articles: 0 embeddings and 0 `index_fingerprints` rows (cause in section 10: news is
+    indexed in LanceDB's own `news` table, from title and body, not in these two tables).
+  - The corpus: `summary` 30,863 rows, `summary_short` 3,841, `index_fingerprints` 3,842 item rows
+    (3,842 served podcast items) and 118 storyline rows; 0 rows of kind `news`.
+- Other derived surfaces of 481: 4 `enrichment_outputs` rows (`insight_density`, `insight_sentiment`,
+  2 each); 25 `search_chunks` rows. None for the news items. No materialized view exists in the
+  database. Whether those two enrichers read the summary was not checked (their names and inputs are
+  insights).
+- Baseline command: `psql -h 127.0.0.1 -p 32769 -U podcast -d c0069_base` over
+  `corpus.content_items`, `corpus.embeddings`, `corpus.index_fingerprints`.
+
+## 3. Diagnosis by loss
+
+The 6 items lose their whole summary: nothing is shown where the other served podcast items (3,841 of 3,842
+have a `summary_short`) and the served news articles show one. One cause, the parser (fixed in
+14bb34223). The six latest replies, by what the model wrote (masked: lengths only, no text; script
+`shapes.py`, the scratchpad's `c0077/`):
+
+| Shape | Items |
+| --- | ---: |
+| A complete object, then more text (1,535, 1,587, 1 and 5 characters after it) | 4 |
+| A raw newline before a closing quote | 1 |
+| An invalid control character in a string, not labelled by the script's probe | 1 |
+
+Each parses `valid` with 8 bullets through the repaired parser (`probe.py`: status `valid`, 8
+bullets for all six). The database session's third shape (a bullet missing its closing quote before
+a newline and `]`; 8 items) is not among these six by the script's labels; the tests cover all three
+shapes in synthetic text. Samples read: counts and key lengths only, no reply text is printed or
+stored in this change.
+
+## 4. Prediction
+
+Dated: 2026-12-12
+
+On `c0069_base`, the migration written from a snapshot of the 6 (the snapshot maker over the 4,114
+generations keeps exactly 6):
+
+- Counts: `items` 6, `written` 6 (`podcast_written` 1, `news_written` 5), `already_new` 0, receipts 6.
+  No item refused. The ledger's dry-run row is the only other write.
+- Keys written, no text:
+  - 481: `summary_title` (76 characters), `summary_bullets` (8 bullets), `summary_text` (454
+    characters), `summary_short` (454 characters): 4 keys; its type_attrs goes from 12 keys to 16.
+  - Each news article: one key, `summary`: 6243 327 characters, 5582 307, 6793 277, 4643 417, 5432
+    338. Its type_attrs goes from 5 (or 6) keys to 6 (or 7).
+- Snapshot (the maker over the 4,114 generations, which name 3,794 distinct item ids, one of them
+  the literal `None`): 6 kept and 6 files; 3,788 omitted with a reason. Of those, the 9 left-alone
+  items are omitted as "row holds a summary" (3,771 in all hold one); the rest are "no row" and
+  "parse not valid". The prediction of the other counts is the dry run's measurement (section 7),
+  not a number the change depends on.
+- What moves besides the 6 rows: the framework's own ledger rows (`corpus_migrations`,
+  `migration_runs`, `migration_receipts`: receipts +6, a run row per run), and what `run_migration`
+  writes for any row migration. A dry run writes only its `dry_run` ledger row.
+- What must not move: every other key of the 6 rows (12 on 481, 5 or 6 on each news article, all
+  kept); the other 6,870 `content_items` rows (6,876 in all); `served` and `audience` of the 6;
+  `search_chunks` (481's 25 rows: they are transcript chunks, `rows_source.py` `_docs`); 481's 4
+  `enrichment_outputs`; `embeddings` and `index_fingerprints` (this migration writes neither: 481
+  stays at 29 embeddings and 1 fingerprint until the index build). `verify_rows` ok.
+- A second apply is refused ("applied already"). An undo from the receipts returns 481 to its 12
+  keys and each news article to its 5 or 6; the other 6,870 rows are unchanged. The migration's
+  own overwrite guard (a row in the manifest that holds a different summary refuses the run) fires
+  on 0 of the 6 and is shown by a fixture test, not by prod.
+- The summary in the serving surface: the catalog reads `summary_bullets` and `summary_text` of the
+  row (`server/catalog_rows.py:94-95`); a news article's `summary` is read by `news_items.served_item`
+  when `serveable` is `summary`. All 5 news rows already say `serveable = summary` with no
+  `summary` key: that is the defect (an article cleared to show a summary, with none to show). After
+  the apply the 6 show one; the other items' fields do not change.
+- Why `summary_short` and `summary_text` of 481 are both 454 characters: `SummaryMetadata.
+  short_summary` is the first two bullets joined, and `summary_text` is `raw_text` first, then that
+  (`metadata_generation.py:866-875`, `corpus_catalog._summary_body_text`); a valid parse has no
+  `raw_text`. A news article's `summary` is the same string (`news/document.py:_summary_text`).
+- Left out on purpose: `item:news_article:3a1bb78adf825d5d76af` (item_id 6698) is served, holds no
+  summary and its one reply is cut mid-string (2,763 characters, ends inside a string): the repaired
+  parser reads it `degraded` with 16 bullets, so the maker omits it as "parse not valid". It is not
+  one of the operator's 15; it is named here and left alone.
+- Search index (the next incremental build, section 10, not part of this migration): 481 gains 9
+  `embeddings` rows (`summary_short` 1 at its natural id, `summary` 8 at `<id>#b0` to `<id>#b7`),
+  29 to 38; its `index_fingerprints` row is replaced (same key, new fingerprint); `summary` 30,863
+  to 30,871 and `summary_short` 3,841 to 3,842 corpus-wide. The 5 news articles: 0 rows in either
+  table, before and after. The other 3,841 items: unchanged fingerprints, nothing written.
+- The population reached: the 6. Not reached: the 9 items that hold a summary, any item whose reply
+  Langfuse does not hold, replies before 2026-10-01.
+
+## 5. Acceptance
+
+Prediction read by a fresh agent (method §4a; a read-only `reviewer` subagent, sections 1-4 only,
+before any code; it checked no code and no database). Rows it asked for, each added to section 4
+above:
+
+- Name what moves besides the 6 rows (ledger, receipts): added.
+- A second run and an undo, with integers: added.
+- 481's `enrichment_outputs` and `search_chunks`: added to what must not move; whether the two
+  enrichers read the summary is still not checked (Public holds no enricher module of those names:
+  `"insight_density"` appears only in `enrichment/protocol.py`), so the claim is "unchanged by this
+  migration", not "independent of the summary".
+- The `news` table in LanceDB and the serving surface: the serving surface is added to section 4;
+  the LanceDB `news` table is section 10's (it is rebuilt whole by every index build, from title and
+  body, and reads no summary).
+- Snapshot integers: added (6 kept; the rest is measured in section 7).
+- The overwrite guard: added, shown by a fixture test.
+- Contradiction it found: "every other table" against the ledger rows: resolved above. The
+  `summary_short` = `summary_text` = 454 question: answered in section 4. The shape taxonomy of
+  section 1 (the database session's) and of section 3 (this change's six) differ: named in section 3.
+
+Step-8 spot checks it asked for: read the after-state key names and lengths for 481 and two news
+rows (one with `byline`, one without); confirm the 9 left-alone ids are unchanged; the receipts
+count and the undo; 481's `embeddings` count still 29 before the index build.
+
+## 6. Build
+
+Uncommitted at the time of writing; the caller commits. Files:
+
+- `src/podcast_scraper/upgrade/migrations/m0077_summaries_from_unparsed_replies.py`: id
+  `0077_summaries_from_unparsed_replies`, `to_version` 2.8.27, registered at the lock, after 0076
+  (`upgrade/registry.py` is not edited, nor `m0068` or 0068's record). It imports 0068's
+  `new_summary`, `row_keys`, `_row`, `_file_name` and `_started`; it has its own
+  `make_reply_snapshot` and `_read_snapshot`, because 0068's carry its own id.
+- `tests/integration/upgrade/test_m0077_summaries_from_unparsed_replies.py`: 14 tests, synthetic
+  replies in the three shapes of item 30 (a bullet without its closing quote before the newline
+  and `]`; a complete object, `\n\n`, a second object; a raw newline before a closing quote).
+
+Tests first. Before the module existed: `ImportError: cannot import name
+'m0077_summaries_from_unparsed_replies' from 'podcast_scraper.upgrade.migrations'` (collection
+error, 0 tests run). First run after the module: 12 passed, 2 failed (a test's own mistakes: it
+expected a `no bullets` reason the parser never reaches, because an empty bullet list is already
+`invalid`; and its row-altering statement used `jsonb_set` with untyped parameters). Both test
+bugs were fixed and the reason `no bullets` was folded into `parse not valid`. Final: 14 passed.
+
+How the snapshot is made and run (the CLI): `upgrade run --database --reply-snapshot DIR` passes
+the option to the next pending migration (`upgrade/cli_handlers.py:617-618`), so it runs 0077
+unedited. `upgrade reply-snapshot` is hard-wired to 0068's maker (`cli_handlers.py:707`), so 0077's
+snapshot is made by calling `make_reply_snapshot(engine, replies_jsonl, out_dir)` from a script
+with a read-only engine (the dry run's `dry_run.py` does it). A `reply-snapshot --migration`
+option would need an edit to `cli_handlers.py`, which 0068's record lists; not done.
+
+## 7. Measure
+
+The dry run, on `c0077_dry`, a `CREATE DATABASE ... TEMPLATE c0069_base` copy (dropped afterwards;
+`c0069_base` was never written to): `run_migration(migrator_engine(url), migration,
+options={"reply_snapshot": DIR}, dry_run=True)`, snapshot from the jsonl through the maker.
+Result in `0077_summaries_from_unparsed_replies.dry_run_c0069_base.json` (counts, no reply text).
+
+| Number | Predicted (section 4) | Measured |
+| --- | ---: | ---: |
+| `items` | 6 | 6 |
+| `written` | 6 | 6 |
+| `podcast_written` | 1 | 1 |
+| `news_written` | 5 | 5 |
+| `already_new` | 0 | 0 |
+| receipts | 6 | 6 |
+| snapshot items kept, files | 6, 6 | 6, 6 |
+| `verify` | ok | ok ("6 row(s) hold the written summary, other keys unchanged") |
+| after the dry run: the 6 rows hold a summary key in `c0077_dry` | 0 (rolled back) | 0 |
+
+The kept ids are exactly the six. The snapshot omitted 3,788: "row holds a summary" 3,771, "no row" 16
+(15 news article ids that are not in this copy, and the literal id `None`), "parse not valid" 1
+(`item:news_article:3a1bb78adf825d5d76af`, section 4). The generations name 3,794 item ids, not the
+3,793 of the database's note; the one more is that id or the `None`.
+
+Not measured here: the full-clone apply and undo on a clone (the tests cover them on fixtures); the
+per-voice before/after excerpts; the gate report (`0077_summaries_from_unparsed_replies.gate.json`,
+`scripts/measure/corpus_change_gate.py`); the plan-input comparison of the outcome hook. The
+builder's GO is not given: the gate report and the review are the next steps.
+
+Lint and tests (Public worktree, the batch-3 venv): `black --check`: 2 files unchanged; `isort
+--check-only`: exit 0 (after one `isort` fix to the test file); `flake8 --config .flake8`: exit 0;
+`mypy`: "Success: no issues found in 2 source files". `pytest` of the 0077 tests, 0068's
+`test_m0068_summaries_from_stored_replies.py`, `test_registry_consistency.py` and
+`test_change_gate.py`: 102 passed, 1 failed. The one failure is
+`test_every_registered_migration_under_the_regime_is_allowed_to_land`: "0068_summaries_from_stored_replies:
+the outcome is stale: measured on code digest 50e5f0194a8d, the tree's is ef5d7ecc5b40", the known
+one on batch-3/public.
+
+## 8. Verdict
+
+Not started.
+
+## 9. Operator review
+
+Not started.
+
+## 10. Before apply / deploy
+
+The run steps (not run; the order is the operator's). The search-index half is read from the code at
+this commit's tree, and nothing was run against `c0069_base`.
+
+1. Make the snapshot, from a machine that holds the replies file and a read-only database:
+   `make_reply_snapshot(corpus_ro_engine(), ~/.local/share/closelistening/item30/generations.jsonl,
+   DIR)`. It must keep exactly the 6 ids of section 1 and write 6 files and `manifest.json` (mode
+   0700 for the directory, 0600 for each file).
+2. `upgrade run --database --reply-snapshot DIR --dry-run`, then without `--dry-run`. Expect the
+   counts of section 4.
+3. The search index. The command that writes the 6 items' index rows afterwards is the incremental
+   build, `python -m podcast_scraper.cli index --output-dir DIR` (no `--rebuild`), the one the
+   pipeline's post-run update also runs (`search/indexer.py:955-1000`, `maybe_index_corpus`):
+   - It is incremental. With no `--rebuild` nothing is removed (`indexer.py:970` is the only
+     removal, under `rebuild`; `cli_handlers.py:726` passes `rebuild=False`), `drop_existing` is
+     not passed, so `_plan_reindex_clear` clears nothing (`two_tier_indexer.py:373`), and each
+     served podcast item whose `index_fingerprints` row equals the fingerprint of its rows is
+     skipped (`two_tier_rows.py:568-577`).
+   - It cannot be scoped to items. It walks every served podcast item (`_served_items`,
+     `two_tier_rows.py:254-263`: `content_type == PODCAST` and served) and only `limit_episodes`
+     caps the walk, to the first N by `item_id`; the `index` command does not expose it, and the
+     capped walk also skips the withdrawal and the vector sweep (`two_tier_rows.py:546-548,
+     617-626`). So the cost is one read of each of the 3,842 served podcast items' rows, with 3,841
+     skipped by fingerprint, plus the news table below.
+   - `index-two-tier` is NOT the command to use: it passes `drop_existing=True`
+     (`cli_handlers.py:1133`), a "Full reindex" clear (`two_tier_indexer.py:373-374`). Do not run
+     it, nor `index --rebuild`.
+   - What it writes for 481 (`468e99b6-...`): its fingerprint changes because the rows it hashes
+     now include the summary rows (`rows_source.py:307-319` reads `summary_short` and
+     `summary_bullets` from `type_attrs`; `_episode_text_rows`, `indexer.py:575-640`, makes them).
+     It is embedded and written: `summary_short` 1 row (`embeddings.object_id` = the natural id,
+     `two_tier_rows.py:91, 127-131`) and `summary` 8 rows (`<id>#b0` to `<id>#b7`,
+     `two_tier_rows.py:125-126`), vectors embedded once, others looked up by text hash
+     (`item_lookups`, `two_tier_rows.py:210`) so its title, description and 27 kg rows are not
+     embedded again; its `index_fingerprints` row is replaced (`two_tier_rows.py:303-317`). The
+     LanceDB `aux` tier gets the same 9 rows. Expected: `embeddings` for 481 29 to 38; corpus
+     `summary` 30,863 to 30,871, `summary_short` 3,841 to 3,842.
+   - The 5 news articles have no `embeddings` and no `index_fingerprints` rows, and will have none
+     after, for a reason in the code, not an omission of the summaries: the rows build walks podcast
+     items only (`two_tier_rows.py:260`), and news is indexed in LanceDB's own `news` table
+     (`news_index.py:36`), "rebuilt whole from the corpus at the end of each index build"
+     (`news_index.py:5-8`): `news_index_rows_from_rows` (`news_index.py:161-196`) builds one row for
+     the title and one per body paragraph, and reads no summary (`grep -n summary
+     search/news_index.py` finds nothing). The embeddings kind `news` exists in the table's check
+     constraint but is in no writer's `BUILD_KINDS` (`two_tier_rows.py:107-109`) and holds 0 rows on
+     `c0069_base`. So 0077 changes nothing in the news index.
+   - Side effects of the same run, none about these 6: every build rebuilds the LanceDB `news` table
+     whole and embeds every news row again (`two_tier_rows.py:661-665`, `news_index.py:199-221`),
+     stores the interest index and the host facts (`two_tier_rows.py:646-660`) and sweeps vectors no
+     served item holds (`two_tier_rows.py:624-626`). The nightly build does the same.
+4. Check, from rows, after the index build: 481's `embeddings` 38, its fingerprint changed, corpus
+   `summary_short` 3,842; and that no row of the other 3,841 items' fingerprints moved.
+
+## 11. After apply / deploy
+
+Not started.
+
+## 12. Retrospective
+
+Not started.
+
+## Not covered
+
+- No gate report (`0077_summaries_from_unparsed_replies.gate.json`), no outcome file, no plan-input
+  comparison, no full-clone apply and undo: only the dry run's counts, and fixtures for apply and
+  undo.
+- No fresh-agent review of the built change (section 8), no operator review (section 9).
+- The registration: `upgrade/registry.py` is not edited here; "registered at the lock, after 0076"
+  is a statement of where it goes, and no test shows the lock's order with 0077 in it.
+  `test_registry_consistency.py` passes without 0077 registered.
+- The index step is read from code and not run: the 9 new rows, the 38 and the 3,842 are predictions
+  from `_episode_text_rows` and `embedding_key`, not measured. Whether the production index build is
+  run by the pipeline's post-run update or only by hand was not looked up.
+- Whether `insight_density` and `insight_sentiment` read the summary: not checked.
+- The other 9 items of item 30's 15 are left alone and were not compared with the repaired parse.
+- `item:news_article:3a1bb78adf825d5d76af` (a served news article with no summary and a cut reply)
+  and any other item whose Langfuse reply is missing or cut: no summary is written for them.
+- Replies before 2026-10-01, any summary made outside the prod gateway, and prod after the
+  2026-12-11 dump (`c0069_base`).
+- Mypy, black, isort and flake8 ran on the two new files only.
