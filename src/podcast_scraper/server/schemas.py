@@ -145,6 +145,9 @@ class AppEpisodeDetail(BaseModel):
     """Response for GET /api/app/episodes/{slug} — consumer episode detail."""
 
     slug: str = Field(description="Stable episode slug.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
     licence_summary: str | None = Field(
         default=None,
         description=(
