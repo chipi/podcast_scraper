@@ -289,6 +289,7 @@ def resolve_entity(
     *,
     rows: Sequence[CatalogEpisodeRow] | None = None,
     news: bool = False,
+    viewer: Viewer = Viewer.PUBLIC,
 ) -> AppEntityRef | None:
     """Resolve an exact/near-exact person/topic/org/storyline match for ``query``, else ``None``.
 
@@ -307,12 +308,15 @@ def resolve_entity(
     way, which keeps ONE definition of "does this query name an entity". A label match in the client
     could not rank, could not see past the endpoint's 50-item cap, and left every other consumer of
     this resolver blind to storylines.
+
+    ``viewer`` is whose items count, public by default as for the cards: an admin finds what only a
+    show in review carries, a listener never does (RFC-138 §3).
     """
     norm = normalize_label(query)
     if not norm:
         return None
     if rows is None:
-        index = get_kg_index(root, viewer=Viewer.PUBLIC)
+        index = get_kg_index(root, viewer=viewer)
         types = shown_types(news=news)
         return (
             index.resolve("person", norm, types)
@@ -470,7 +474,13 @@ def _match_rank(norm_label: str, norm_query: str) -> int | None:
 
 
 def search_interests(
-    root: Path, kind: InterestKind, query: str, limit: int = 20, *, news: bool = False
+    root: Path,
+    kind: InterestKind,
+    query: str,
+    limit: int = 20,
+    *,
+    news: bool = False,
+    viewer: Viewer = Viewer.PUBLIC,
 ) -> list[AppInterestHit]:
     """Followables of ``kind`` whose label contains ``query`` — the Interests search box.
 
@@ -485,13 +495,14 @@ def search_interests(
     A hit is each matching spelling's entity among the types ``news`` shows
     (:meth:`KgEntityIndex.resolve`), weighed by its items of those types: an entity whose every
     appearance the setting hides is not a hit (RFC-139 §6); its page is reached by link or follow.
+    ``viewer`` is whose items count, as in :func:`resolve_entity`.
     """
     norm_query = normalize_label(query)
     if not norm_query:
         return []
     scored: list[tuple[int, int, str, AppInterestHit]] = []
     if kind in ("topic", "person"):
-        index = get_kg_index(root, viewer=Viewer.PUBLIC)
+        index = get_kg_index(root, viewer=viewer)
         types = shown_types(news=news)
         # Two spellings of one canonical person share an id; keep whichever matches better.
         best: dict[str, tuple[int, int, str, AppInterestHit]] = {}
