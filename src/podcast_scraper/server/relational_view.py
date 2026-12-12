@@ -20,9 +20,8 @@ from pathlib import Path
 from typing import Any, Literal, Mapping, Sequence
 
 from podcast_scraper import perf_cache, read_hooks
-from podcast_scraper.content_types import PODCAST_EPISODE
+from podcast_scraper.content_types import shown_types
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.news_items import NEWS_ARTICLE
 from podcast_scraper.search.groupings import STORYLINES_REL, TOPIC_CLUSTERS_FILENAME
 from podcast_scraper.search.groupings_served import (
     storyline_anchors,
@@ -36,7 +35,7 @@ from podcast_scraper.search.groupings_served import (
     top_themes_by_member_count,
 )
 from podcast_scraper.server.app_umbrellas import umbrella_tokens
-from podcast_scraper.server.catalog_cache import cached_catalog
+from podcast_scraper.server.catalog_cache import cached_catalog, CATALOG_TYPE
 from podcast_scraper.server.content_source import row_to_summary
 from podcast_scraper.server.corpus_access import load_json_artifact
 from podcast_scraper.server.corpus_catalog import (
@@ -295,9 +294,11 @@ def resolve_entity(
     Precedence person > topic > org > storyline on a tie (all four have cards). Default path is an
     O(1) lookup in the cached KG index; a ``rows`` override scans that subset.
 
-    With ``news`` (the listener's Show news setting, as the cards take it), an entity only articles
-    name resolves too, after the episodes' own match of its kind; without it the answer is the
-    episodes' alone, as it always was. Not for a byline author: a person only wrote the article.
+    A spelling names the entity most of the items using it name, every registered type alike
+    (:meth:`KgEntityIndex.resolve`, RFC-139 §4), among the types ``news`` shows
+    (``content_types.shown_types``). Lookup is existence (RFC-139 §6): Player passes its
+    deployment's news flag, not the listener's setting. Not for a byline author: a person only
+    wrote the article.
 
     Storylines are resolved here rather than matched in the client (operator 2026-09-17). They live
     in a different artifact from the KG — ``enrichments/topic_theme_clusters.json``, not the
@@ -311,13 +312,11 @@ def resolve_entity(
         return None
     if rows is None:
         index = get_kg_index(root, viewer=_VIEWER)
+        types = shown_types(news=news)
         return (
-            index.person_ref_by_norm.get(norm)
-            or (news and index.news_person_ref_by_norm.get(norm))
-            or index.topic_ref_by_norm.get(norm)
-            or (news and index.news_topic_ref_by_norm.get(norm))
-            or index.org_ref_by_norm.get(norm)  # #2031 — orgs now have cards, so search finds them
-            or (news and index.news_org_ref_by_norm.get(norm))
+            index.resolve("person", norm, types)
+            or index.resolve("topic", norm, types)
+            or index.resolve("organization", norm, types)  # #2031 — orgs have cards
             or _storyline_ref_by_norm(root).get(norm)
             or _theme_ref_by_norm(root).get(norm)
         )
@@ -482,8 +481,9 @@ def search_interests(
     Ids are interest TOKENS, which is why a storyline returns its ``thc:`` id here while
     ``_storyline_ref_by_norm`` returns its anchor topic: this result is followed, that one opened.
 
-    With ``news``, a person or topic only articles name is a hit too, and an article counts toward
-    how much of the corpus an entity covers; without it the hits are the episodes' alone.
+    A hit is each matching spelling's entity among the types ``news`` shows
+    (:meth:`KgEntityIndex.resolve`), weighed by its items of those types: an entity whose every
+    appearance the setting hides is not a hit (RFC-139 §6); its page is reached by link or follow.
     """
     norm_query = normalize_label(query)
     if not norm_query:
@@ -491,25 +491,18 @@ def search_interests(
     scored: list[tuple[int, int, str, AppInterestHit]] = []
     if kind in ("topic", "person"):
         index = get_kg_index(root, viewer=_VIEWER)
-        refs = index.topic_ref_by_norm if kind == "topic" else index.person_ref_by_norm
-        eps = index.topic_to_eps if kind == "topic" else index.person_to_eps
-        arts = index.topic_to_arts if kind == "topic" else index.person_to_arts
-        if news:
-            refs = {
-                **(
-                    index.news_topic_ref_by_norm
-                    if kind == "topic"
-                    else index.news_person_ref_by_norm
-                ),
-                **refs,
-            }
+        types = shown_types(news=news)
         # Two spellings of one canonical person share an id; keep whichever matches better.
         best: dict[str, tuple[int, int, str, AppInterestHit]] = {}
-        for norm, ref in refs.items():
+        for norm in index.spellings.get(kind, {}):
             rank = _match_rank(norm, norm_query)
             if rank is None:
                 continue
-            weight = -len(eps.get(ref.id, ())) - (len(arts.get(ref.id, ())) if news else 0)
+            ref = index.resolve(kind, norm, types)
+            if ref is None:
+                continue
+            counts = index.counts(kind, ref.id)
+            weight = -sum(n for t, n in counts.items() if t in types)
             if ref.id not in best or (rank, weight, norm) < best[ref.id][:3]:
                 hit = AppInterestHit(id=ref.id, kind=kind, label=ref.label)
                 best[ref.id] = (rank, weight, norm, hit)
@@ -645,9 +638,20 @@ def _entity_articles(root: Path, entity_id: str, ids: list[str]) -> tuple[list[N
     return [NewsItem(**i) for i in found], label
 
 
-def _type_counts(episodes: int, articles: int) -> dict[str, int]:
-    """A card's items per source type, the types it has none of left out (RFC-139 §1)."""
-    return {t: n for t, n in ((PODCAST_EPISODE, episodes), (NEWS_ARTICLE, articles)) if n}
+def _card_counts(kind: str, entity_id: str, episodes: int, root: Path) -> dict[str, int]:
+    """A card's items per registered type (:meth:`KgEntityIndex.counts`, RFC-139 §1), its catalog
+    entry the episodes the card lists, so ``episode_count`` is that entry; a type with none left
+    out. Whatever the listener's setting: the setting decides what is listed, not what is counted
+    (ADR-188)."""
+    index = get_kg_index(root, viewer=_VIEWER)
+    others = {t: n for t, n in index.counts(kind, entity_id).items() if t != index.catalog_type}
+    return {**({index.catalog_type: episodes} if episodes else {}), **others}
+
+
+def _found_label(root: Path, kind: str, entity_id: str) -> str:
+    """The entity's label as the index's first item naming it writes it ("" when none does)."""
+    ref = get_kg_index(root, viewer=_VIEWER).refs.get(f"{kind}|{entity_id}")
+    return ref.label if ref is not None else ""
 
 
 def build_person_card(
@@ -709,10 +713,11 @@ def build_person_card(
             topics_by_id[t.id] = t
             topic_counts[t.id] += 1
 
-    articles, article_label = _entity_articles(root, person_id, group)
-    if not appears_in and not articles:
+    counts = _card_counts("person", person_id, len(appears_in), root)
+    if not counts:
         return None
-    label = label or article_label
+    articles, article_label = _entity_articles(root, person_id, group) if news else ([], "")
+    label = label or article_label or _found_label(root, "person", person_id)
 
     # Role aggregated across the SHARED episodes before any chip can claim it — see the note at the
     # collection site. `model_copy` rather than mutation: these entities come from the cached KG
@@ -734,7 +739,7 @@ def build_person_card(
         role=aggregate_role(roles),
         shows=_person_shows(list(zip(appears_in, roles))),
         episode_count=len(appears_in),
-        counts=_type_counts(len(appears_in), len(articles)),
+        counts=counts,
         episodes=_sorted_episode_cards(root, appears_in),
         related_people=related_people,
         related_topics=related_topics,
@@ -964,13 +969,20 @@ def _with_news(root: Path, card: AppClusterCard, *, news: bool) -> AppClusterCar
     from podcast_scraper.server.news_access import news_items_in_cluster
 
     found = news_items_in_cluster(root, card.id, viewer=_VIEWER)
-    card = card.model_copy(update={"counts": _type_counts(card.episode_count, len(found))})
+    card = card.model_copy(update={"counts": _grouping_counts(card.episode_count, found)})
     if not news:
         return card
     articles = [NewsItem(**i) for i in found]
     return AppClusterCardWithNews(
         **card.model_dump(), articles=articles, article_count=len(articles)
     )
+
+
+def _grouping_counts(episodes: int, items: list[dict[str, Any]]) -> dict[str, int]:
+    """A grouping's items per type: its episodes under the catalog's type, then its other items
+    under each one's own (RFC-139 §1)."""
+    others = Counter(NewsItem(**i).content_type for i in items)
+    return {**({CATALOG_TYPE: episodes} if episodes else {}), **dict(sorted(others.items()))}
 
 
 def grouping_counts(
@@ -990,8 +1002,7 @@ def grouping_counts(
         if info.get(id_key) == grouping_id:
             tid = index.canonical_of.get(tid, tid)
             episodes.update(e.row.metadata_relative_path for e in index.topic_episodes(tid))
-    articles = news_items_in_cluster(root, grouping_id, viewer=_VIEWER)
-    return _type_counts(len(episodes), len(articles))
+    return _grouping_counts(len(episodes), news_items_in_cluster(root, grouping_id, viewer=_VIEWER))
 
 
 def build_theme_card(
@@ -1120,10 +1131,11 @@ def build_topic_card(
             people_by_id[p.id] = p
             person_counts[p.id] += 1
 
-    articles, article_label = _entity_articles(root, topic_id, group)
-    if not about and not articles:
+    counts = _card_counts("topic", topic_id, len(about), root)
+    if not counts:
         return None
-    label = label or article_label
+    articles, article_label = _entity_articles(root, topic_id, group) if news else ([], "")
+    label = label or article_label or _found_label(root, "topic", topic_id)
 
     related_people = with_photos(
         [people_by_id[i] for i, _ in person_counts.most_common(top_k)], hosted_photo_urls(root)
@@ -1156,7 +1168,7 @@ def build_topic_card(
         storyline_size=tcsize if isinstance(tcsize, int) else 0,
         storyline_sibling_topics=storyline_siblings,
         episode_count=len(about),
-        counts=_type_counts(len(about), len(articles)),
+        counts=counts,
         episodes=_sorted_episode_cards(root, about),
         related_people=related_people,
     )
@@ -1377,10 +1389,11 @@ def build_org_card(
             topics_by_id[t.id] = t
             topic_counts[t.id] += 1
 
-    articles, article_label = _entity_articles(root, org_id, group)
-    if not appears_in and not articles:
+    counts = _card_counts("organization", org_id, len(appears_in), root)
+    if not counts:
         return None
-    label = label or article_label
+    articles, article_label = _entity_articles(root, org_id, group) if news else ([], "")
+    label = label or article_label or _found_label(root, "organization", org_id)
 
     related_people = with_photos(
         [people_by_id[i] for i, _ in person_counts.most_common(top_k)], hosted_photo_urls(root)
@@ -1393,7 +1406,7 @@ def build_org_card(
         id=org_id,
         label=label or org_id.split(":", 1)[-1],
         episode_count=len(appears_in),
-        counts=_type_counts(len(appears_in), len(articles)),
+        counts=counts,
         episodes=_sorted_episode_cards(root, appears_in),
         related_people=related_people,
         related_orgs=related_orgs,

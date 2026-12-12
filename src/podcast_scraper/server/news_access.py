@@ -181,6 +181,32 @@ def items_with_nodes(
     ]
 
 
+def entity_items(root: Path, *, viewer: Viewer) -> List[Tuple[str, Dict[str, Any]]]:
+    """``(item id, KG artifact)`` of each shown news item ``viewer`` may see, read as an episode's
+    KG is: the nodes it names with their labels, a byline author kept with ``role`` ``author`` (the
+    entity readers leave authors out by role, RFC-139 §5) and the article's own publisher left out,
+    since every article of a publisher would name it (RFC-139 §5, the operator 2026-12-11)."""
+    out = []
+    for item, nodes in items_with_nodes(root, viewer=viewer):
+        publisher = publisher_id(item)
+        artifact = {
+            "nodes": [
+                {
+                    "id": n["id"],
+                    "type": n["type"],
+                    "properties": {
+                        "label": n["label"],
+                        **({"role": "author"} if n.get("role") == "author" else {}),
+                    },
+                }
+                for n in nodes
+                if n["id"] != publisher
+            ]
+        }
+        out.append((item["item_id"], artifact))
+    return out
+
+
 def _node_index(root: Path) -> Dict[str, Dict[str, Optional[str]]]:
     """KG node id -> {item_id: the node's role in it} for the shown news items naming it (topics,
     people, organisations, objects); the role is ``author`` for a byline author, else ``None``."""

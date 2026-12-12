@@ -136,3 +136,61 @@ def test_an_entity_only_a_review_article_names_has_no_public_card_either_way(
             for news in (False, True):
                 assert _card(kind, root, entity_id, news=news) is None, (entity_id, news)
     perf_cache.clear()
+
+
+THIRD = "test_item"
+THIRD_ONLY = "person:zed-thirdtype"
+
+
+def _third_type(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A test-only third source type (RFC-139 §8 goal 4), registered as an extension would be: one
+    item naming a person no other type names, and the person both other types name."""
+    from podcast_scraper import content_types as ct
+
+    def items(_root: object, _viewer: object) -> list[tuple[str, dict]]:
+        nodes = [
+            {"id": THIRD_ONLY, "type": "Person", "properties": {"label": "Zed Thirdtype"}},
+            {"id": PERSON_BOTH, "type": "Person", "properties": {"label": "Skanda Amarnath"}},
+        ]
+        return [("item:test_item:1", {"nodes": nodes})]
+
+    third = ct.ContentType(
+        name=THIRD,
+        id_scheme="item",
+        stage_profile=ct.StageProfile(name=THIRD, stages=frozenset({ct.KG})),
+        default_transport=ct.RSS_ENCLOSURE,
+        source_kind="test",
+        entity_items=items,
+    )
+    monkeypatch.setattr(ct, "_from_extensions", lambda: ([third], []))
+    perf_cache.clear()
+
+
+def test_a_third_source_type_runs_through_the_index_lookup_and_cards(
+    corpus: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RFC-139 §8 goal 4: a type no entity reader names is read by all of them."""
+    _third_type(monkeypatch)
+    ref = relational_view.resolve_entity(corpus, "Zed Thirdtype")
+    assert ref is not None and ref.id == THIRD_ONLY
+    card = relational_view.build_person_card(corpus, THIRD_ONLY)
+    assert card is not None and card.label == "Zed Thirdtype"
+    assert card.counts == {THIRD: 1} and card.episodes == []
+    both = relational_view.build_person_card(corpus, PERSON_BOTH, news=True)
+    assert both is not None
+    assert both.counts == {EPISODE: both.episode_count, ARTICLE: 2, THIRD: 1}
+    assert both.article_count == 2
+
+
+def test_a_spelling_names_the_entity_most_items_name_under_it(corpus: Path) -> None:
+    """One resolution order over every type (RFC-139 §4): no type's spelling wins by being that
+    type's; the entity most of the shown items name under the spelling does, ties by id."""
+    from podcast_scraper.content_types import entity_types
+    from podcast_scraper.server import kg_index
+
+    index = kg_index.get_kg_index(corpus, viewer=Viewer.PUBLIC)
+    norm = kg_index.normalize_label("Skanda Amarnath")
+    ref = index.resolve("person", norm, entity_types())
+    assert ref is not None and ref.id == PERSON_BOTH
+    assert index.resolve("person", norm, {ARTICLE}) is not None
+    assert index.resolve("person", "no such spelling", entity_types()) is None

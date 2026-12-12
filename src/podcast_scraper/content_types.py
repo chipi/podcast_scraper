@@ -47,11 +47,6 @@ RSS_ENCLOSURE = "rss_enclosure"
 #: The default for every shared read: podcast episodes only.
 PODCAST_ONLY: FrozenSet[str] = frozenset({PODCAST_EPISODE})
 
-#: What an entity reader opts into (batch 3 item 3): a person, organisation or topic is one entity
-#: whatever source names it, so its episodes and its articles both count. ``PODCAST_ONLY`` stays the
-#: default for the episode surfaces (players, catalog, rails), which are about listening.
-ENTITY_SOURCES: FrozenSet[str] = frozenset({PODCAST_EPISODE, "news_article"})
-
 
 def item_content_type(doc: Any) -> str:
     """The type a metadata document declares; none declared means a podcast episode."""
@@ -168,6 +163,12 @@ class ContentType:
     #: answer in ``served``). ``None`` hook: every item is shown. News leaves out an item marked
     #: ``serveable: none`` or unusable, or whose text is not worth showing (``news_items``).
     is_shown: Optional[Callable[[Dict[str, Any]], bool]] = None
+    #: ``(corpus root, viewer) -> [(item id, KG artifact)]``: each item of this type outside the
+    #: catalog that the viewer may see, its artifact's ``nodes`` as a KG file holds them, the
+    #: type's own exclusions applied (news: an article's own publisher). What the entity readers
+    #: read for a type the catalog does not hold (RFC-139 §4, ADR-185); ``None`` hook: the catalog
+    #: reads the type, or it contributes no appearances.
+    entity_items: Optional[Callable[[Any, Any], Sequence[Tuple[str, Dict[str, Any]]]]] = None
 
     def __post_init__(self) -> None:
         if self.source_kind not in SOURCE_KINDS:
@@ -418,6 +419,13 @@ def entity_types() -> FrozenSet[str]:
     """Every registered type: what the identity build and the entity reader read (RFC-139 §2,
     ADR-186 decision 1). A new type is read with no change to their code."""
     return frozenset(registry()[0])
+
+
+def shown_types(*, news: bool) -> FrozenSet[str]:
+    """The registered types a listener's Show news setting shows: every one, or with it off every
+    one but those of the news source kind. A setting filters what is shown, never what exists
+    (RFC-139 §6, ADR-188); a deployment without news passes its flag here the same way."""
+    return frozenset(n for n, t in registry()[0].items() if news or t.source_kind != "news")
 
 
 def join_scope(kg: Dict[str, Any]) -> Optional[str]:

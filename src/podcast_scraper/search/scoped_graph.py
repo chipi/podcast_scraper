@@ -385,14 +385,15 @@ def scoped_corpus_graph(
     insights, sources and items named, and those its ``second_hop`` reaches), at most
     ``max_items`` of them, and whether more were left out. Served from rows only.
 
-    Built as :meth:`CorpusGraph.build` builds the whole graph, over those items, the articles
-    among them (``ENTITY_SOURCES``; the whole graph reads podcast KG only): each episode's KG in
-    catalog order, then each article's, then the GI (when a stage owns the GI layer) in item id
-    order, as Common's hook reads them, so a node is what the whole graph makes of the same items.
+    Built as :meth:`CorpusGraph.build` builds the whole graph, over those items of every
+    registered type (``entity_types``; the whole graph reads podcast KG only): each episode's KG in
+    catalog order, then each other item's in scope order, then the GI (when a stage owns the GI
+    layer) in item id order, as Common's hook reads them, so a node is what the whole graph makes
+    of the same items.
     ``reconcile_hosts`` applies :func:`host_facts`, the whole corpus's reconciliation, in place of
     the graph's own. ``viewer`` decides which items are in scope (RFC-138); the host facts are the
     public corpus's whatever the viewer."""
-    from podcast_scraper.content_types import ENTITY_SOURCES
+    from podcast_scraper.content_types import entity_types
     from podcast_scraper.db import intents
     from podcast_scraper.db.artifacts_from_rows import (
         gi_artifacts_from_rows,
@@ -415,7 +416,7 @@ def scoped_corpus_graph(
             source_ids=source_ids,
             item_natural_ids=item_natural_ids,
             second_hop=second_hop,
-            content_types=ENTITY_SOURCES,
+            content_types=entity_types(),
             gi_types=intents.GI_CONTENT_TYPES if layers else (),
             limit=max_items,
             viewer=viewer,

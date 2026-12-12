@@ -19,6 +19,7 @@ import pytest
 from sqlalchemy import create_engine, update
 
 from podcast_scraper import perf_cache
+from podcast_scraper.content_types import entity_types
 from podcast_scraper.db.schema import content_items
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.db.viewer import Viewer
@@ -326,8 +327,10 @@ def test_an_entity_only_a_review_article_names_is_not_found_by_the_public(
         assert admin.person_articles(PERSON) == [news_item]
         assert admin.org_articles(ORG) == [news_item]
         assert admin.topic_articles(TOPIC) == [news_item]
-        assert admin.news_person_ref_by_norm["ines newsonly"].id == PERSON
-        assert "ines newsonly" not in public.news_person_ref_by_norm
+        every = entity_types()
+        admin_ref = admin.resolve("person", "ines newsonly", every)
+        assert admin_ref is not None and admin_ref.id == PERSON
+        assert public.resolve("person", "ines newsonly", every) is None
         assert [
             i["item_id"]
             for i in news_access.articles_naming(rows_corpus, [PERSON], viewer=Viewer.ADMIN)

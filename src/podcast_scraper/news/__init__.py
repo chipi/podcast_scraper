@@ -8,7 +8,7 @@ summary and KG, never GI (E05 decisions), and never audio, transcription or ad c
 
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import Any, Dict, Optional, Sequence, Tuple
 
 from ..content_types import (
     ContentType,
@@ -53,6 +53,14 @@ def _identity(item: SourceItem) -> str:
     return url_identity(item.url)
 
 
+def _entity_items(root: Any, viewer: Any) -> Sequence[Tuple[str, Dict[str, Any]]]:
+    """The articles' appearances (``server.news_access.entity_items``), imported when read: the
+    server package imports this one."""
+    from ..server.news_access import entity_items
+
+    return entity_items(root, viewer=viewer)
+
+
 NEWS = ContentType(
     name=NEWS_ARTICLE,
     id_scheme="item",
@@ -69,6 +77,7 @@ NEWS = ContentType(
     also_listed=document.also_listed,
     join_scope=graph.publisher_scope,
     is_shown=_news_is_shown,
+    entity_items=_entity_items,
     # The operator, 2026-12-11 (RFC-139 O2): articles count below episodes; a starting weight
     # until the measured table of how many themes and storylines change at each candidate.
     group_weight=0.5,

@@ -17,33 +17,35 @@ convention as :func:`catalog_cache.cached_catalog`.
 One index per viewer class (RFC-138 §3): the admin's holds the shows in review, the public one does
 not; both are keyed on the corpus token, which a publish moves (it bumps the corpus revision).
 
-An entity is one entity whatever source names it (batch 3 item 3): the index reads the sources of
-``ENTITY_SOURCES``, and keeps an entity's episodes (``*_to_eps``, ``episodes``) and its articles
-(``*_to_arts``, ``news_*_ref_by_norm``) apart, both under the canonical id. Every episode reader
-sees the episodes alone, as before; the articles are read by the readers that ask for them.
+An entity is one entity whatever source names it (RFC-139 §1, ADR-185): the index reads every
+registered type (``content_types.entity_types``), the catalog's through its rows (``episodes``,
+``*_to_eps``) and every other through the type's ``entity_items`` hook (``other_items``), each under
+the canonical id, and names none of them. Every episode reader sees the episodes alone, as before.
+A spelling resolves by one order over every type the reader shows (:meth:`KgEntityIndex.resolve`).
 """
 
 from __future__ import annotations
 
 import logging
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator, NamedTuple, Sequence, TypeVar
+from typing import Any, Collection, Iterator, Literal, NamedTuple, Sequence, TypeVar
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db import intents
 from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.identity.display import person_display
-from podcast_scraper.server.catalog_cache import cached_catalog
+from podcast_scraper.server.catalog_cache import cached_catalog, CATALOG_TYPE, CATALOG_TYPES
 from podcast_scraper.server.corpus_access import load_json_artifact
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 from podcast_scraper.server.kg_view import entities_from_kg
 from podcast_scraper.server.schemas import AppEntity, AppEntityRef, AppTopic
 
 _INDEX_NS = "app_kg_entity_index"
+_Kind = Literal["person", "topic", "organization"]
 
 
 def normalize_label(text: str) -> str:
@@ -85,11 +87,10 @@ def iter_kg_entities(
 def served_kg_nodes(*, viewer: Viewer) -> dict[int, list[dict[str, Any]]]:
     """Every KG item ``viewer`` may see: its entity nodes, of the catalog's content types, item id
     to nodes in file order (``intents.kg_item_nodes``), over the ``corpus_ro`` engine."""
-    from podcast_scraper.content_types import PODCAST_ONLY
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
     with read_connection(corpus_ro_engine()) as conn:
-        return intents.kg_item_nodes(conn, PODCAST_ONLY, viewer=viewer)
+        return intents.kg_item_nodes(conn, CATALOG_TYPES, viewer=viewer)
 
 
 def served_entity_id_map(types: tuple[str, ...]) -> dict[str, str]:
@@ -148,17 +149,20 @@ class KgEntityIndex:
     person_canonical_of: dict[str, str] = field(default_factory=dict)
     # Canonical id to every id of its group, itself first: the ids an article may name it by.
     ids_of: dict[str, tuple[str, ...]] = field(default_factory=dict)
-    # The served articles (news item ids, in the order news_access serves them) that name each
-    # entity, by canonical id, never as a byline author. Apart from the episodes: ``episode_count``
-    # is the episodes' own.
+    # The catalog's content type (``catalog_cache.CATALOG_TYPE``): the key of the episodes' counts.
+    catalog_type: str = CATALOG_TYPE
+    # Every registered type outside the catalog: content type to kind (``person``, ``topic``,
+    # ``organization``) to canonical id to the ids of the items naming it, in the type's own order,
+    # never as a byline author (RFC-139 §5).
+    other_items: dict[str, dict[str, dict[str, list[str]]]] = field(default_factory=dict)
+    # Every type alike: kind to spelling (``normalize_label``) to the canonical ids it names, each
+    # with its items per content type (:meth:`resolve`), and each entity's ref by ``kind|id``.
+    spellings: dict[str, dict[str, dict[str, Counter[str]]]] = field(default_factory=dict)
+    refs: dict[str, AppEntityRef] = field(default_factory=dict)
+    # ``other_items`` merged over the types, per kind: what Player's reference integrity reads.
     person_to_arts: dict[str, list[str]] = field(default_factory=dict)
     topic_to_arts: dict[str, list[str]] = field(default_factory=dict)
     org_to_arts: dict[str, list[str]] = field(default_factory=dict)
-    # What an article's spelling resolves to, apart from the ``*_ref_by_norm`` the episodes make: a
-    # lookup that asks for news tries those first.
-    news_person_ref_by_norm: dict[str, AppEntityRef] = field(default_factory=dict)
-    news_topic_ref_by_norm: dict[str, AppEntityRef] = field(default_factory=dict)
-    news_org_ref_by_norm: dict[str, AppEntityRef] = field(default_factory=dict)
 
     def canonical(self, entity_id: str) -> str:
         """``entity_id``'s canonical id, whatever kind it is (itself when not joined)."""
@@ -175,16 +179,49 @@ class KgEntityIndex:
         """``items`` under their canonical ids and shown labels, as the index holds them."""
         return _by_canonical(items, self.canonical_of, self.shown_of)
 
+    def _cid(self, kind: str, entity_id: str) -> str:
+        if kind == "person":
+            return self.canonical(entity_id)
+        return self.canonical_of.get(entity_id, entity_id)
+
+    def items(self, kind: str, entity_id: str, content_type: str) -> list[str]:
+        """Ids of the items of ``content_type`` (outside the catalog) naming ``entity_id`` or any id
+        of its group, never as a byline author."""
+        by_kind = self.other_items.get(content_type, {}).get(kind, {})
+        return list(by_kind.get(self._cid(kind, entity_id), ()))
+
+    def counts(self, kind: str, entity_id: str) -> dict[str, int]:
+        """``entity_id``'s items per content type, every registered type alike, a type with none
+        left out (RFC-139 §1)."""
+        cid = self._cid(kind, entity_id)
+        eps = {"person": self.person_to_eps, "topic": self.topic_to_eps}.get(kind, self.org_to_eps)
+        out = {self.catalog_type: len(eps.get(cid, ()))}
+        for content_type, by_kind in sorted(self.other_items.items()):
+            out[content_type] = len(by_kind.get(kind, {}).get(cid, ()))
+        return {t: n for t, n in out.items() if n}
+
+    def resolve(self, kind: str, norm: str, types: Collection[str]) -> AppEntityRef | None:
+        """The entity of ``kind`` a spelling names among the items of ``types``: the one most of
+        those items name under it, every item counting the same (RFC-139 §4, O1), the smaller id
+        on a tie; ``None`` when no item of ``types`` uses the spelling."""
+        best: tuple[int, str] | None = None
+        for cid, by_type in self.spellings.get(kind, {}).get(norm, {}).items():
+            n = sum(c for t, c in by_type.items() if t in types)
+            if n and (best is None or (-n, cid) < (-best[0], best[1])):
+                best = (n, cid)
+        return None if best is None else self.refs.get(f"{kind}|{best[1]}")
+
     def person_articles(self, person_id: str) -> list[str]:
-        """Ids of the articles that name ``person_id`` (or any id of its group), not as author."""
+        """Ids of the items outside the catalog that name ``person_id`` (or any id of its group),
+        not as author, every such type merged."""
         return list(self.person_to_arts.get(self.canonical(person_id), ()))
 
     def topic_articles(self, topic_id: str) -> list[str]:
-        """Ids of the articles about ``topic_id`` (or any id of its group)."""
+        """As :meth:`person_articles`, for a topic."""
         return list(self.topic_to_arts.get(self.canonical_of.get(topic_id, topic_id), ()))
 
     def org_articles(self, org_id: str) -> list[str]:
-        """Ids of the articles that name ``org_id`` (or any id of its group)."""
+        """As :meth:`person_articles`, for an organisation."""
         return list(self.org_to_arts.get(self.canonical_of.get(org_id, org_id), ()))
 
     def person_episodes(self, person_id: str) -> list[EpisodeEntities]:
@@ -328,38 +365,61 @@ def _canonical_entities(
     return persons, orgs, topics
 
 
-def _article_entities(
+def _other_items(
     root: Path, viewer: Viewer, people: Any
-) -> Iterator[tuple[str, list[AppEntity], list[AppEntity], list[AppTopic]]]:
-    """``(item id, persons, orgs, topics)`` of each news article ``viewer`` may see, read as an
-    episode's KG is (:func:`entities_from_kg`: the same filters, labels and spellings), a byline
-    author and the article's own publisher left out: who wrote or published an article is not who
-    it names (the operator, 2026-12-10; Player's Who & what leaves out both). Nothing when the news
-    article is not one of ``ENTITY_SOURCES``."""
-    from podcast_scraper.content_types import ENTITY_SOURCES
-    from podcast_scraper.news_items import NEWS_ARTICLE
-    from podcast_scraper.server import news_access
+) -> Iterator[tuple[str, str, list[AppEntity], list[AppEntity], list[AppTopic]]]:
+    """``(content type, item id, persons, orgs, topics)`` of each item ``viewer`` may see of every
+    registered type the catalog does not hold, through the type's ``entity_items`` hook, read as an
+    episode's KG is (:func:`entities_from_kg`: the same filters, labels and spellings). A byline
+    author is left out: who wrote an item is not who it names (RFC-139 §5); the hook leaves out
+    what its type says (news: an article's own publisher)."""
+    from podcast_scraper.content_types import entity_types, registry
 
-    if NEWS_ARTICLE not in ENTITY_SOURCES:
-        return
-    for item, nodes in news_access.items_with_nodes(root, viewer=viewer):
-        publisher = news_access.publisher_id(item)
-        artifact = {
-            "nodes": [
-                {
-                    "id": n["id"],
-                    "type": n["type"],
-                    "properties": {
-                        "label": n["label"],
-                        **({"role": "author"} if n.get("role") == "author" else {}),
-                    },
-                }
-                for n in nodes
-                if n["id"] != publisher
-            ]
-        }
-        persons, orgs, topics = entities_from_kg(artifact, people=people)
-        yield item["item_id"], [p for p in persons if p.role != "author"], orgs, topics
+    types = registry()[0]
+    for name in sorted(entity_types() - CATALOG_TYPES):
+        hook = types[name].entity_items
+        if hook is None:
+            continue
+        for item_id, artifact in hook(root, viewer):
+            persons, orgs, topics = entities_from_kg(artifact, people=people)
+            yield name, item_id, [p for p in persons if p.role != "author"], orgs, topics
+
+
+def _spell(
+    spellings: dict[str, dict[str, dict[str, Counter[str]]]],
+    refs: dict[str, AppEntityRef],
+    content_type: str,
+    persons: list[AppEntity],
+    orgs: list[AppEntity],
+    topics: list[AppTopic],
+    written_topics: list[AppTopic],
+    others: dict[str, str],
+) -> None:
+    """Count one item of ``content_type`` once under each spelling it uses for each entity it
+    names (a topic's written spelling too, which is how that item's reader knows it), and keep each
+    entity's first ref: what :meth:`KgEntityIndex.resolve` reads."""
+    seen: set[tuple[str, str, str]] = set()
+
+    def note(kind: _Kind, cid: str, label: str, spelling: str) -> None:
+        norm = normalize_label(spelling)
+        if not norm or (kind, norm, cid) in seen:
+            return
+        seen.add((kind, norm, cid))
+        spellings.setdefault(kind, {}).setdefault(norm, {}).setdefault(cid, Counter())[
+            content_type
+        ] += 1
+        refs.setdefault(f"{kind}|{cid}", AppEntityRef(id=cid, kind=kind, label=label))
+
+    for p in persons:
+        note("person", p.id, p.name, p.name)
+    for o in orgs:
+        note("organization", o.id, o.name, o.name)
+    shown = {t.id: t for t in topics}
+    for t in topics:
+        note("topic", t.id, t.label, t.label)
+    for w in written_topics:
+        t = shown[others.get(w.id, w.id)]
+        note("topic", t.id, t.label, w.label)
 
 
 def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
@@ -376,6 +436,8 @@ def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
     person_to_eps: dict[str, list[int]] = defaultdict(list)
     topic_to_eps: dict[str, list[int]] = defaultdict(list)
     org_to_eps: dict[str, list[int]] = defaultdict(list)
+    spellings: dict[str, dict[str, dict[str, Counter[str]]]] = {}
+    refs: dict[str, AppEntityRef] = {}
     person_ref_by_norm: dict[str, AppEntityRef] = {}
     topic_ref_by_norm: dict[str, AppEntityRef] = {}
     org_ref_by_norm: dict[str, AppEntityRef] = {}
@@ -421,14 +483,10 @@ def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
             org_ref_by_norm.setdefault(
                 normalize_label(o.name), AppEntityRef(id=o.id, kind="organization", label=o.name)
             )
+        _spell(spellings, refs, CATALOG_TYPE, persons, orgs, topics, written_topics, others)
 
-    person_to_arts: dict[str, list[str]] = defaultdict(list)
-    topic_to_arts: dict[str, list[str]] = defaultdict(list)
-    org_to_arts: dict[str, list[str]] = defaultdict(list)
-    news_person_ref: dict[str, AppEntityRef] = {}
-    news_topic_ref: dict[str, AppEntityRef] = {}
-    news_org_ref: dict[str, AppEntityRef] = {}
-    for item_id, persons, orgs, topics in _article_entities(root, viewer, people):
+    other_items: dict[str, dict[str, dict[str, list[str]]]] = {}
+    for content_type, item_id, persons, orgs, topics in _other_items(root, viewer, people):
         written_topics = topics
         persons, orgs, topics = _canonical_entities(
             persons,
@@ -440,27 +498,18 @@ def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
             people=people,
         )
         persons, topics, orgs = _pooled(pool, persons), _pooled(pool, topics), _pooled(pool, orgs)
-        for p in persons:
-            person_to_arts[p.id].append(item_id)
-            news_person_ref.setdefault(
-                normalize_label(p.name), AppEntityRef(id=p.id, kind="person", label=p.name)
-            )
-        for t in topics:
-            topic_to_arts[t.id].append(item_id)
-            news_topic_ref.setdefault(
-                normalize_label(t.label), AppEntityRef(id=t.id, kind="topic", label=t.label)
-            )
-        shown_topic = {t.id: t for t in topics}
-        for w in written_topics:
-            t = shown_topic[others.get(w.id, w.id)]
-            news_topic_ref.setdefault(
-                normalize_label(w.label), AppEntityRef(id=t.id, kind="topic", label=t.label)
-            )
-        for o in orgs:
-            org_to_arts[o.id].append(item_id)
-            news_org_ref.setdefault(
-                normalize_label(o.name), AppEntityRef(id=o.id, kind="organization", label=o.name)
-            )
+        by_kind = other_items.setdefault(content_type, {})
+        for kind, entities in (("person", persons), ("topic", topics), ("organization", orgs)):
+            for e in entities:
+                by_kind.setdefault(kind, {}).setdefault(e.id, []).append(item_id)
+        _spell(spellings, refs, content_type, persons, orgs, topics, written_topics, others)
+
+    def merged(kind: str) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for content_type in sorted(other_items):
+            for cid, ids in other_items[content_type].get(kind, {}).items():
+                out.setdefault(cid, []).extend(ids)
+        return out
 
     return KgEntityIndex(
         episodes=episodes,
@@ -474,12 +523,12 @@ def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
         shown_of=shown_of,
         person_canonical_of=canonical,
         ids_of=_groups({**others, **canonical}),
-        person_to_arts=dict(person_to_arts),
-        topic_to_arts=dict(topic_to_arts),
-        org_to_arts=dict(org_to_arts),
-        news_person_ref_by_norm=news_person_ref,
-        news_topic_ref_by_norm=news_topic_ref,
-        news_org_ref_by_norm=news_org_ref,
+        other_items=other_items,
+        spellings={k: {n: dict(c) for n, c in v.items()} for k, v in spellings.items()},
+        refs=refs,
+        person_to_arts=merged("person"),
+        topic_to_arts=merged("topic"),
+        org_to_arts=merged("organization"),
     )
 
 

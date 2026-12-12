@@ -176,6 +176,21 @@ def test_p1_a_theme_reaching_at_most_one_served_episode_and_no_served_news_is_hi
     conn.rollback()
 
 
+def test_p1_a_theme_made_only_of_article_topics_is_kept_by_its_members_news(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """RFC-139 row 4a, Common e3abc707: article topics are theme members (``news_members`` is
+    empty), so a theme of article topics alone reaches its served news through its members."""
+    ids = _corpus(conn)
+    w = _typed(conn, "topic:w", "topic", "W")
+    _item_entity(conn, ids["n1"], w, content_type="news_article")
+    articles = _theme("tc:articles", "z and w", "topic:z", "topic:z", "topic:w")
+    unserved = _theme("tc:unserved", "x and w", "topic:x", "topic:x", "topic:um")
+    _publish(conn, articles, unserved)
+    assert _theme_ids(conn) == ["tc:articles"]
+    conn.rollback()
+
+
 def test_p3_super_themes_are_not_served(conn: Connection) -> None:  # noqa: F811
     _corpus(conn)
     _publish(conn, KEEP)

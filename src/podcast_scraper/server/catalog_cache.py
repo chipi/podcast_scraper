@@ -42,9 +42,15 @@ from typing import Any, Callable, Optional
 from sqlalchemy import func, select
 
 from podcast_scraper import perf_cache
+from podcast_scraper.content_types import PODCAST_EPISODE
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 
+#: The content type the catalog holds: an item reader, which lists one type (RFC-139 §7 rows 1 and
+#: 1a). The entity readers read its items through the catalog's rows and every other registered
+#: type through its ``entity_items`` hook, so they name no type themselves.
+CATALOG_TYPE = PODCAST_EPISODE
+CATALOG_TYPES = frozenset({CATALOG_TYPE})
 _CATALOG_NS = "app_catalog_rows"
 CATALOG_LAST_RUN_NS = _CATALOG_NS
 _NOT_PUBLIC_NS = "app_catalog_not_public"
