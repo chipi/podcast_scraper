@@ -31,6 +31,8 @@ export type CorpusFeedItem = {
   image_local_relpath?: string | null
   rss_url?: string | null
   description?: string | null
+  /** The show's description as published when ``description`` is its English (#2776); omitted for an English show. */
+  description_original?: string | null
   /** Feed language as a normalized primary subtag ('en'), or null when unknown (#2176). */
   language?: string | null
   /** The show's Podcasting 2.0 tags (RFC-136); null when none are stored. */

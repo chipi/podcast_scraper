@@ -317,6 +317,9 @@ watch(
           >
             {{ description }}
           </p>
+          <div v-if="description" data-testid="show-rail-description-original">
+            <OriginalText :show-description="feed?.description_original" />
+          </div>
           <button
             v-if="descIsLong"
             type="button"

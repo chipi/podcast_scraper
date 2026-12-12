@@ -897,6 +897,7 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
                 "image_local_relpath": None,
                 "rss_url": None,
                 "description": None,
+                "description_original": None,
                 "category": None,
                 "authors": (),
                 "language": None,
@@ -929,6 +930,8 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
             bucket["rss_url"] = row.feed_rss_url.strip() or None
         if bucket["description"] is None and row.feed_description:
             bucket["description"] = row.feed_description.strip() or None
+            # #2776: the original of the description shown, so from the same row.
+            bucket["description_original"] = row.feed_description_original
         if bucket["category"] is None and row.feed_category:
             bucket["category"] = row.feed_category.strip() or None
         if not bucket["authors"] and row.feed_authors:

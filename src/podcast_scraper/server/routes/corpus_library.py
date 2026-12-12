@@ -515,6 +515,7 @@ def corpus_feeds(
             image_local_relpath=f.get("image_local_relpath"),
             rss_url=f.get("rss_url"),
             description=f.get("description"),
+            description_original=f.get("description_original"),
             podcast_ns=f.get("podcast_ns"),
             podcast_ns_episode_tags=f.get("podcast_ns_episode_tags") or {},
             audience=audience_for(viewer, f["audience"]),

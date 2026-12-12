@@ -207,3 +207,22 @@ def test_the_feeds_route_serves_the_shows_original_name(tmp_path: Path, show: bo
     )
     [feed] = body["feeds"]
     assert feed["title_original"] == (_TITLE if show else None)
+
+
+@pytest.mark.parametrize("show", [True, False], ids=["translated", "untranslated"])
+def test_the_feeds_route_serves_the_shows_original_description(tmp_path: Path, show: bool) -> None:
+    """The Show rail shows the English show description; Studio's walk (S3, 2026-12-12) found no
+    original beside it, as /api/corpus/feeds carried none to show."""
+    from fastapi.testclient import TestClient
+
+    from podcast_scraper.server.app import create_app
+
+    _corpus(tmp_path, show=show)
+    body = (
+        TestClient(create_app(tmp_path, static_dir=False))
+        .get("/api/corpus/feeds", params={"path": str(tmp_path)})
+        .json()
+    )
+    [feed] = body["feeds"]
+    assert feed["description"] == (_show()["description_en"] if show else _DESCRIPTION)
+    assert feed["description_original"] == (_DESCRIPTION if show else None)

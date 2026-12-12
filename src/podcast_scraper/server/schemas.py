@@ -4416,6 +4416,13 @@ class CorpusFeedItem(BaseModel):
         default=None,
         description="Feed description from ``feed.description`` in metadata when present.",
     )
+    description_original: str | None = Field(
+        default=None,
+        description=(
+            "The show's description as published when ``description`` is its English translation "
+            "(#2776); null for an English show."
+        ),
+    )
 
 
 class CorpusFeedsResponse(BaseModel):

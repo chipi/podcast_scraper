@@ -169,6 +169,21 @@ describe('ShowRailPanel — header + episodes', () => {
     expect(english.find('[data-testid="show-rail-header-original"] [data-testid="original-text"]').exists()).toBe(false)
   })
 
+  it("shows a translated show's original description under its English one, and none for an English one", async () => {
+    stubApi(null, SIGNALS, [
+      { ...(FEED as object), description: 'A weekly look.', description_original: 'Una mirada semanal.' },
+    ])
+    const w = mount(ShowRailPanel)
+    await flushPromises()
+    const original = w.find('[data-testid="show-rail-description-original"]')
+    expect(original.text()).toContain('Original show description: Una mirada semanal.')
+
+    stubApi()
+    const english = mount(ShowRailPanel)
+    await flushPromises()
+    expect(english.find('[data-testid="show-rail-description-original"] [data-testid="original-text"]').exists()).toBe(false)
+  })
+
   it('lists the show episodes with the KG badge, and no GI badge of its own', async () => {
     stubApi()
     const w = mount(ShowRailPanel)
