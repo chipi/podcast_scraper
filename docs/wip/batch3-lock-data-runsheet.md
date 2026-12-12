@@ -3,7 +3,7 @@
 Drafted 2026-12-12 by ingestion, on database's request; revised the same day with database's
 rulings. This is what prod runs after the batch 3 deploy, in registry order: step 0, 0068, the
 projection build then 0070, 0071 (then publishers.yaml, 9b), 0072, 0073, 0074, 0075, 0076, 0077,
-the derived steps once after 0077 (§4), then 0069 through the first nightly.
+the derived steps once after 0078 (§4), then 0069 through the first nightly.
 
 - **Sources.** Every fact comes from one of these, cited at the point of use:
   - a change record (`docs/wip/changes/<id>.md`; Public's, except 0074 and 0076, which are in
@@ -278,7 +278,7 @@ on port 32769, 5,592,561,343 bytes.
     `summary_short` 6, `summary_text` 6; news `summary` 28; `already_new` 0; refusals 0;
   - snapshot omitted: 3,714 paths equal, 16 no row, 1 already new, 9 neither;
   - `plan_sha256` 1b28d432….
-- **Derived:** the search index, once after 0077 (§4). DB-plan D.10's check after the first
+- **Derived:** the search index, once after 0078 (§4). DB-plan D.10's check after the first
   nightly stays: `search_after_nightly.sql`, 36 of 36.
 - **Owner:** prod runs it; Public built it; database drives.
 
@@ -369,7 +369,7 @@ on port 32769, 5,592,561,343 bytes.
   - Corrected 2026-12-12: this line said 187,974 "with 0072 applied". That was c0073_dry's
     run 23, a dry run taken before 0072 (run 24). Public corrected its record §6
     (59bc17965): 15,270 of the labels are segments 0072 sets to NULL.
-- **Derived:** the projections build once after 0077, inside §4 step 2.
+- **Derived:** the projections build once after 0078, inside §4 step 2.
   - 0073 leaves 43 bodies out of step with their segments. It relabels one of two voices that
     shared a name without adding the turn break (0076 record §6).
   - Whether that shows in the transcript view, snippets or evidence offsets is with Public
@@ -391,7 +391,7 @@ on port 32769, 5,592,561,343 bytes.
   2,554 restored.
 - **Expected, on c0073_dry** with 0072 and 0073 applied: 2,904 receipts; 363 quotes removed; 331
   trimmed; 105 insights ungrounded; ranks 1,450; attribution 85 / 6.
-- **Derived:** index, projections and the `--only` enrich, all after 0077 or 0075 (§4).
+- **Derived:** index, projections and the `--only` enrich, all after 0078 or 0075 (§4).
   `check-corpus` is not run between 0074 and the index step.
 
 ### 3.7 `0075_insight_voice_flags` (Public, 2.8.25)
@@ -494,10 +494,15 @@ on port 32769, 5,592,561,343 bytes.
 
 ## 4. Derived steps, once after the chain (ruling 10)
 
-Approved by database, 2026-12-12. In this order, after 0077:
+Approved by database, 2026-12-12. In this order, after 0078:
 
-1. **The search index, immediately after 0077:** `"${CUT[@]}" python -m podcast_scraper.cli
+1. **The search index, immediately after 0078:** `"${CUT[@]}" python -m podcast_scraper.cli
    index --output-dir /app/output`. It is incremental: no `--rebuild`, never `index-two-tier`.
+   - **It also writes the host-facts row.** The rows index runs `store_host_facts` whenever the
+     walk has no episode limit (`search/two_tier_rows.py`, `if limit_episodes is None:`). A failure
+     there keeps the stored row and logs a WARNING. Public 69478e9cc (a host voice's note or merge
+     applies only in its show) and 2cada9292 (a host demoted on the shows the viewer may see) take
+     effect on prod through this row.
    - **Estimated time on prod: about 10 to 15 minutes** (§6.2). After the chain, 236 served podcast
      items change their index fingerprint and 853 texts have no stored vector. A nightly walks
      every item and took 580-896 s for 3,400-3,700 new texts (12-10 to 12-12).
@@ -717,6 +722,70 @@ on a TEMPLATE copy of m0068_measure at corpus_0035, with the batch-3 heads. Each
     items only).
   - Not covered: the walk start is my reading of the log, not a logged event.
   - Not covered: the prod host's load at the lock.
+
+## 7. After the deploy
+
+Neither step is a migration. Each is read-only or waits for the operator's go in prod's chat.
+
+### 7.1 Item 44: the audio-reference backfill (a dry run, then the write on the operator's go)
+
+The fix is Public d1dc3ce7f. `items_without_audioref` used to call every item GUID-less, because
+its `external_item_id` always equals its natural id. Prod's dry run on release 0f6f37c
+(2026-12-10 19:48Z) selected 459 items and skipped all 459 as `skip_no_guid`. The command is
+Common's (`stages/audio_sync/references.py`; batch-3 public has no `podcast_scraper.audio_sync`),
+in the service the recipe uses (Common `docs/recipes/audio-timing-drift.md`):
+
+```bash
+cd /srv/podcast-scraper
+$C run --rm --no-deps pipeline-llm python -m closelistening_common.stages.audio_sync \
+  build-references --corpus /app/output --rclone-remote audioarchive            # dry run
+$C run -d --no-deps --name audio-refs pipeline-llm python -m closelistening_common.stages.audio_sync \
+  build-references --corpus /app/output --rclone-remote audioarchive --write    # on the go
+docker logs -f audio-refs
+```
+
+Served from rows, the selection is every served podcast item with a `media_url` and no
+`item`/`audioref` asset row, read at run time. `--path` and `--force` do not apply. The dry run
+prints one line per item, `would_build` or a skip reason, and the counts at the end.
+
+Expected counts:
+
+- **selected:** 459 (12-10 19:48Z) plus the items ingested since then that still have no
+  reference. Not measured: the dry run is that count.
+- **`skip_no_guid`: 0.** Any `skip_no_guid` means the fix is not in the running image: stop.
+- **`skip_no_exact_original`:** includes the two WSJ episodes
+  (27f45852-f415-11f1-90ff-971c6414396b, 0ba722d6-f34f-11f1-a712-cf1b18474718), whose archive
+  uploads failed. How many others: not measured.
+- **`skip_duration_mismatch`, not in the archive, no segments:** not measured.
+- **The write:** the dry run's list, with `built` in place of `would_build`. A second dry run
+  selects nothing that the write built.
+- **Undo:** delete those items' `audioref` asset rows and files.
+
+Not checked:
+
+- whether `pipeline-llm` on the box has both the `audioarchive` rclone remote and the rows URL
+  that the rows path needs;
+- the free disk (each original goes to a temporary folder that is deleted after its episode).
+
+### 7.2 The split-host naming step on the first nightly (Common naming_b3 revision 2)
+
+Common's naming record, revision 2, names the unnamed half of a split host after the talk floor
+(`split_host_voice`). It runs only where `merge_split_voices` is on (prod_dgx_full.yaml:49).
+Evidence that prod has it on comes from prod's own output, not from a deploy file:
+
+- every rehearsal-final run from 20261026 to 20261129 (the snapshot's last day) carries a
+  `split_voices` report, 646 of them, all at threshold 0.8;
+- no run before 20261025 carries one.
+
+After the first nightly on the release, read only:
+
+- **Every new episode's `speakers.diagnostics.json` carries a `split_voices` report.** A run
+  without one means the merge is off on the box, and the step never runs: report it to the
+  operator; do not flip the flag.
+- **List every `split_host_voice` decision** in those sidecars' `decision_trace.voices`, with its
+  episode, voice, name, host voice, similarity, and `named` or `refused` with its reason. Read each
+  named voice's turns. The step is measured at 5 right of 5 on stored runs; a wrong one goes to
+  the operator.
 
 ## Not covered
 
