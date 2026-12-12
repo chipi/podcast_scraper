@@ -232,6 +232,7 @@ function onRowKeydown(ev: KeyboardEvent): void {
       <SearchResultRowIcon
         :doc-type="docType"
         :source-tier="sourceTier"
+        :source-id="typeof hit.metadata?.source_id === 'string' ? hit.metadata.source_id : null"
         data-testid="search-result-tier"
         :data-tier="tierLabel"
         :aria-label="`${tierLabel} · ${docType}`"
