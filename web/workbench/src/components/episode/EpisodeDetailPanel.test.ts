@@ -143,6 +143,13 @@ describe('EpisodeDetailPanel.vue', () => {
     expect(w.find('[data-testid="original-text"]').exists()).toBe(false)
   })
 
+  it('the header scrolls inside a capped height, so a long one never pushes the details out of reach (Studio walk finding A)', async () => {
+    const { w } = await mountWithEpisode(detailOf())
+    const header = w.get('[data-testid="episode-detail-header"]')
+    expect(header.classes()).toContain('overflow-y-auto')
+    expect(header.classes()).toContain('max-h-[40vh]')
+  })
+
   it('a translated episode opens its transcript with the source transcript to switch to (Studio walk S2)', async () => {
     const opened: unknown[] = []
     const Viewer = defineComponent({

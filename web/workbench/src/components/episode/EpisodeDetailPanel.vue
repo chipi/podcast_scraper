@@ -677,7 +677,12 @@ watch(
       No episode selected.
     </p>
     <template v-else>
-      <div class="shrink-0 border-b border-border px-2 py-2">
+      <!-- Capped and scrolling: a translated episode's originals made it taller than the window,
+           and the details below it (View transcript among them) were clipped out of reach. -->
+      <div
+        class="max-h-[40vh] shrink-0 overflow-y-auto border-b border-border px-2 py-2"
+        data-testid="episode-detail-header"
+      >
         <div class="flex min-w-0 items-start gap-3">
           <PodcastCover
             class="shrink-0"
