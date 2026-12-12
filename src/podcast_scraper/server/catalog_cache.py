@@ -165,9 +165,17 @@ def not_public_items(root: Path) -> frozenset[int]:
     """The ids of the items not public, read on :func:`catalog_token` and never stale: what a
     reader who does not see review drops from anything cached stale (the catalog, the slug index),
     whose rows' audience can be the one before an unpublish."""
+    return hidden_items()
+
+
+def hidden_items() -> frozenset[int]:
+    """:func:`not_public_items`, noted under its token for ``perf_cache``, which serves no stale
+    value from a token before one of these became not public."""
+    token = catalog_token()
     hidden: frozenset[int] = perf_cache.get_or_compute(
-        _NOT_PUBLIC_NS, _key(root), catalog_token(), lambda: _not_public_items()
+        _NOT_PUBLIC_NS, "rows", token, lambda: _not_public_items()
     )
+    perf_cache.note_hidden(token, hidden)
     return hidden
 
 

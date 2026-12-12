@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -259,3 +260,47 @@ def test_a_spelling_resolves_to_the_label_its_own_items_show(tmp_path: Path) -> 
 
     hits = relational_view.search_interests(tmp_path, "person", "jane")
     assert [(h.id, h.label) for h in hits] == [("person:jane-doe", "Jane Doe")]
+
+
+def test_an_unpublished_shows_entities_reach_no_public_reader_while_the_index_rebuilds(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """RFC-138 §3 (database, 2026-12-12): on rows the index's token is the catalog token, which an
+    unpublish moves, and the index is read stale while it rebuilds. The public index built before
+    the unpublish named the show's people, so the first public reads after it did too. The
+    rebuild is held until the reads are done, so a stale read would be the stale index."""
+    import threading
+
+    from podcast_scraper.db import settings
+    from podcast_scraper.server import catalog_cache
+
+    perf_cache.clear()
+    token = [1.0]
+    hidden: list[frozenset[int]] = [frozenset()]
+    rebuilt = threading.Event()
+
+    def build(_root: Path, *, viewer: Viewer) -> frozenset[str]:
+        if token[0] > 1.0:
+            rebuilt.wait(timeout=10)
+        shows = {1: "person:host", 2: "person:review-guest"}
+        seen = viewer.sees_review
+        return frozenset(p for i, p in shows.items() if seen or i not in hidden[0])
+
+    monkeypatch.setattr(settings, "corpus_served_from_rows", lambda: True)
+    monkeypatch.setattr(catalog_cache, "catalog_token", lambda: token[0])
+    monkeypatch.setattr(catalog_cache, "_not_public_items", lambda: hidden[0])
+    monkeypatch.setattr(kg_index, "build_kg_index", build)
+
+    def names(viewer: Viewer) -> Any:
+        return kg_index.get_kg_index(tmp_path, viewer=viewer)
+
+    try:
+        assert "person:review-guest" in names(Viewer.PUBLIC)
+        catalog_cache.hidden_items()  # as every public catalog read before the unpublish does
+        hidden[0], token[0] = frozenset({2}), 2.0  # the unpublish and its revision bump
+        assert "person:review-guest" not in names(Viewer.PUBLIC)
+        assert "person:review-guest" in names(Viewer.ADMIN)
+    finally:
+        rebuilt.set()
+        perf_cache.wait_for_rebuilds()
+        perf_cache.clear()

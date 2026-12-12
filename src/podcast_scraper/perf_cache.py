@@ -28,9 +28,10 @@ import os
 import queue
 import threading
 import time
+from collections import OrderedDict
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Dict, Hashable, Iterator, Tuple
+from typing import Any, Callable, Dict, Hashable, Iterator, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,42 @@ _BUILDER: list[threading.Thread] = []
 # previous test's value after the clear, and the next stale_ok read served it.
 _CLEARS: Dict[str, int] = {}
 _CLEARS_ALL = [0]
+# Served from rows, token -> the items not public at that token (:func:`note_hidden`), the last
+# few. A stale value is served only while every item hidden now was hidden at its token: one built
+# before an unpublish can show the show to anyone (RFC-138 §3, database 2026-12-12), whatever it
+# caches. Unknown at its token, the reader waits for the current value.
+_HIDDEN_AT: "OrderedDict[float, frozenset]" = OrderedDict()
+_HIDDEN_KEPT = 64
+_UNREAD = object()
+
+
+def note_hidden(token: float, hidden: frozenset) -> None:
+    """Record the items not public at ``token`` (``catalog_cache.hidden_items``)."""
+    with _LOCK:
+        _HIDDEN_AT[token] = hidden
+        _HIDDEN_AT.move_to_end(token)
+        while len(_HIDDEN_AT) > _HIDDEN_KEPT:
+            _HIDDEN_AT.popitem(last=False)
+
+
+def _hidden_now() -> Optional[frozenset]:
+    """The ids of the items not public now, read never stale; ``None`` served from files, where
+    nothing has an audience. Call without ``_LOCK`` held: it reads through this cache."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if not corpus_served_from_rows():
+        return None
+    from podcast_scraper.server.catalog_cache import hidden_items
+
+    return hidden_items()
+
+
+def _may_serve_stale(token: float, hidden: Optional[frozenset]) -> bool:
+    """Call with ``_LOCK`` held."""
+    if hidden is None:
+        return True
+    then = _HIDDEN_AT.get(token)
+    return then is not None and hidden <= then
 
 
 def _generation(namespace: str) -> Tuple[int, int]:
@@ -148,8 +185,12 @@ def get_or_compute(
     invalidates all of them at the same moment, and requests that arrived before the warmer
     rebuilt them each built several in turn, 8-10 s for Home's burst on a prod-shaped corpus
     against 1.6 s warm (2026-11-13), and 14.4 s for one /your-week on prod (2026-11-07).
+
+    Not a value from before an item became not public (:data:`_HIDDEN_AT`): the caller waits for
+    the current one instead.
     """
     flight_key = (namespace, key, token)
+    hidden: Any = _UNREAD
     while True:
         with _LOCK:
             store = _ns(namespace)
@@ -157,7 +198,9 @@ def get_or_compute(
             if hit is not None and hit[0] == token:
                 _STATS[namespace][0] += 1
                 return hit[1]
-            if stale_ok and hit is not None and not getattr(_FRESH, "depth", 0):
+            stale = stale_ok and hit is not None and not getattr(_FRESH, "depth", 0)
+            unread = stale and hidden is _UNREAD
+            if stale and not unread and hit is not None and _may_serve_stale(hit[0], hidden):
                 _STATS[namespace][3] += 1
                 if flight_key not in _IN_FLIGHT:
                     _STATS[namespace][1] += 1
@@ -166,15 +209,18 @@ def get_or_compute(
                     _ORDER.put(flight_key)
                     _ensure_builder()
                 return hit[1]
-            in_flight = _IN_FLIGHT.get(flight_key)
+            in_flight = None if unread else _IN_FLIGHT.get(flight_key)
             if in_flight is not None and _QUEUED.pop(flight_key, None) is not None:
                 done = in_flight  # queued, not started: build it here rather than wait on it
                 break
-            if in_flight is None:
+            if in_flight is None and not unread:
                 _STATS[namespace][1] += 1
                 done = threading.Event()
                 _IN_FLIGHT[flight_key] = done
                 break
+        if in_flight is None:
+            hidden = _hidden_now()  # outside the lock: it reads through this cache
+            continue
         in_flight.wait()
         with _LOCK:
             hit = _ns(namespace).get(key)
@@ -267,6 +313,7 @@ def clear(namespace: str | None = None) -> None:
         if namespace is None:
             _STORE.clear()
             _STATS.clear()
+            _HIDDEN_AT.clear()
             _CLEARS_ALL[0] += 1
         else:
             _STORE.pop(namespace, None)
