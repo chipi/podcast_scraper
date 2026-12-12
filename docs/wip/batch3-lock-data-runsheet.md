@@ -471,6 +471,9 @@ Approved by database, 2026-12-12. In this order, after 0077:
 
 1. **The search index, immediately after 0077:** `"${CUT[@]}" python -m podcast_scraper.cli
    index --output-dir /app/output`. It is incremental: no `--rebuild`, never `index-two-tier`.
+   - **Estimated time on prod: about 10 to 15 minutes** (§6.2). After the chain, 236 served podcast
+     items change their index fingerprint and 853 texts have no stored vector. A nightly walks
+     every item and took 580-896 s for 3,400-3,700 new texts (12-10 to 12-12).
    - It covers 0068 (36 docs), 0072 (1,457 chunks, 2 quotes), 0074 (363 orphan quote embeddings
      swept, 331 re-embedded) and 0077 (item 481). One full walk skips unchanged items by
      fingerprint (0077 record §10).
@@ -590,7 +593,7 @@ registered in sheet order, uncommitted.
     - Prod's incremental index time is not estimated by this rehearsal.
   - **§4.3 enrich:** besides its four enrichers it ran an identity build ("build 4 published,
     98588 clusters, 59 canonicals moved") and a projections build (build 12). §4.2 is redundant
-    before it. The 59 moved canonicals are not predicted by any record I know of.
+    before it. **The moves are 0069's, not the chain's** (§6.1).
   - **The enrich's scope:** insight_density and insight_sentiment ran on 296 episodes each;
     grounding_rate and guest_coappearance ran once each, at corpus scope. That the 296 are the
     union of 0074's and 0075's touched items is not checked.
@@ -602,6 +605,86 @@ registered in sheet order, uncommitted.
   - any reader on the result: no API, Player or Studio was pointed at the clone;
   - 9b;
   - whether the 59 moved canonicals are right.
+
+### 6.1 The identity moves in §4.3 are 0069's (measured 2026-12-12)
+
+Four identity builds alone (Common `run_identity_build`, as `refresh_identity_rows` runs it), each
+on a TEMPLATE copy of m0068_measure at corpus_0035, with the batch-3 heads. Each run lists every
+`entities.canonical_id` the build changed (`rehearsal/ident.py` in ingestion's scratchpad).
+
+| Clone | Chain applied | Feeds spec | Moves | Clusters |
+| --- | --- | --- | ---: | ---: |
+| A | none | prod's (sha256 `33ea4273…`) | 58 | 98,587 |
+| A′ | none | none (empty root) | 59 | 98,588 |
+| B | 0068-0077 and both builds, the point before §4.3 | prod's | 58 | 98,587 |
+| the rehearsal (§6) | all, with §4.1-§4.2 | none (empty root) | 59 | 98,588 |
+
+- **The chain moves nothing.** B's 58 equal A's 58, entity for entity, including the canonicals.
+  This answers 0069's "Not covered" (0072-0076 rename and retype voices that identity reads): on
+  this state they change no move.
+- **The 58 are 0069's measured list.** All 58 equal the record's table "The 58 moves the build
+  makes with them" (the record writes four long ids with `...`). The record measured them on
+  c0069_base, the same prod state (§0.3).
+- **The rehearsal's 59th** (`person:asim-enyte` "Asime Nyide") came from running without the feeds
+  spec: the spec's `known_hosts` feed the ledger. Prod has the spec, so prod makes 58.
+- **The first nightly makes them anyway.** A is the nightly's own build on batch-3 code over
+  unchanged data: published build 3, inputs not unchanged, so build 4 with the same 58. So the
+  moves belong to 0069 and the first identity build after the deploy, whichever comes first.
+  §4.3 only makes them at the lock instead of that night.
+- **Classes**, of the 58:
+  - 15 organisations: an article or a spelling variant (The Associated Press → Associated Press,
+    Defence → Defense, Organisation → Organization, Politiico → Politico, John Hopkins → Johns
+    Hopkins, Hural → Khural).
+  - 11 bare surnames to the full name (Putin, Macron, Zelensky, Stalin, Witkoff, Warsh, Medvedev,
+    Nabiullina, Mirziyoyev, Dmitriev, Burnham).
+  - 10 titled forms to the plain name (President Donald Trump, President Isaac Herzog, Senator
+    Jeff Merkley, Senator John Kennedy, Rep. Jim Himes, Judge Margaret Garnett, Maj. Gen. Turki
+    al-Malki, President Min Aung Hlaing, President Prabowo Subianto, President Ulle Madise).
+  - 13 transliteration and spelling variants (Chibis, Liberman, Kozak, Ho Hsing-chun, Alaire,
+    Naryshkin, Sobyanin, Lavrov, Mujibur, Sihasak ×2, Yahya Sarea, Trutnev).
+  - 4 unresolved placeholders to the named person (three Erdogan, one Gandhi).
+  - 5 other forms: an initial or a short form (Elaine W. Chen, Harvey C. Jones, Balen Shah, Dave
+    McCormick, Michael Waltz).
+- **Right or wrong, from stored evidence.** 0069's record judged the moves by name only. Here 6
+  of the riskiest were read against the items that name the member and the target (titles and
+  sources only, `rehearsal/evidence.py`). In each pair both name the same person in the same
+  story:
+  - Senator John Kennedy: the Nvidia hearing;
+  - Burnham: Meduza's Putin phone-in;
+  - Harvey Jones: Nvidia;
+  - Dmitriev: the Witkoff talks;
+  - Elaine W. Chen: STAT;
+  - Balen Shah: Nepal's prime minister.
+
+  The other 52 were not read item by item.
+- **For the lock:** 0069's prediction does not need re-making because of the chain; it is
+  re-measured at the lock anyway, as its record step 4 already says (a fresh dump, every
+  migration applied first). §4.2 stays redundant when §4.3 follows (database to rule).
+
+### 6.2 The index's time on prod (estimate)
+
+- **What the chain changes for the index**, counted read-only with the build's own functions
+  (`item_docs_from_rows`, `_episode_fingerprint`, `item_lookups`, Common's extensions loaded).
+  Each item's fingerprint now is compared with the stored one (prod's 12-11 rows), and the
+  texts with no stored vector are counted (`rehearsal/fpcheck3.py`):
+  - control, no chain: 5 items changed, 5 texts to embed (batch-3 code alone); 769,819 rows
+    against the 769,937 vector keys prod's 12-11 nightly reported;
+  - after the chain: **236 items changed, 46,889 rows in them, 853 texts to embed**.
+- **Prod's own nightly index runs** (VictoriaLogs, read-only). Each runs from the container's last
+  line before the index (`pipeline_rw engine ready`) to its summary line:
+
+  | Night | Wall | Items written | Texts embedded (key growth + vectors deleted) | Items walked |
+  | --- | ---: | ---: | ---: | ---: |
+  | 12-10 | 896 s | 47 | not derivable (no prior count) | 3,826 |
+  | 12-11 | 591 s | 16 | about 3,416 (3,391 + 25) | 3,842 |
+  | 12-12 | 580 s | 20 | about 3,686 (3,681 + 5) | 3,862 |
+
+- **Estimate: about 10 to 15 minutes.** Every run walks every item, and nightlies that embedded
+  4 times the chain's 853 texts took under 10 minutes.
+  - Not covered: news items, whose index is not in this walk (`_served_items` reads podcast
+    items only).
+  - Not covered: the walk start is my reading of the log, not a logged event.
+  - Not covered: the prod host's load at the lock.
 
 ## Not covered
 
