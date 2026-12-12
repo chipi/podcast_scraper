@@ -303,8 +303,8 @@ are of that index.
    - `person_web` and `org_web`;
    - themes and storylines.
 4. **The measurement at the lock:** a fresh prod dump (a prod action on the operator's go), the
-   batch-3 code at the lock, with 0068, 0070, 0071 and 0072 to 0076 applied first in registry
-   order. Prod's feeds spec.
+   batch-3 code at the lock, with 0068, 0070, 0071, 0072 to 0076 and 0077 applied first in
+   registry order (0077 added 2026-12-12, database). Prod's feeds spec.
 5. **An independent reviewer's verdict** on this record and the 25 entries.
 6. **The operator's check of the 25 entries: done (§2).** Then the deploy go.
 

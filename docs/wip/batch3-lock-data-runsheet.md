@@ -1,31 +1,121 @@
 # Batch 3 lock: the data run-sheet for prod (draft)
 
-Drafted 2026-12-12 by ingestion, on database's request. This is what prod runs after the batch 3
-deploy, in registry order: 0068, the projection build then 0070, 0071 (then publishers.yaml, 9b),
-0072, 0073, 0074, 0075, 0076, 0077, then 0069 through the first nightly.
+Drafted 2026-12-12 by ingestion, on database's request; revised the same day with database's
+rulings. This is what prod runs after the batch 3 deploy, in registry order: step 0, 0068, the
+projection build then 0070, 0071 (then publishers.yaml, 9b), 0072, 0073, 0074, 0075, 0076, 0077,
+the derived steps once after 0077 (§4), then 0069 through the first nightly.
 
 - **Sources.** Every fact comes from one of these, cited at the point of use:
   - a change record (`docs/wip/changes/<id>.md`; Public's, except 0074 and 0076, which are in
     Common);
-  - database's `docs/wip/batch3-list.md` section C ("DB-plan");
-  - the code, at Public batch-3/public ed8a3aac9 and Common batch-3/common 8f161615.
+  - database's `docs/wip/batch3-list.md` section C ("DB-plan") and database's rulings of
+    2026-12-12 ("ruling");
+  - the code, at Public batch-3/public (this commit's parent and this commit), Common
+    batch-3/common 8f161615 and infra main 8655186e7.
 - **Gaps.** Where a source is silent, the sheet says **NOT STATED**. It does not fill the gap.
 - **Integers.** Each expected integer names the clone it was measured on. Every clone is a copy
-  of prod's 2026-12-11 dump. Prod's own numbers come from the lock's measurement on a fresh dump;
-  none is predicted here.
+  of prod's 2026-12-11 dump (§0.3). Prod's own numbers come from the lock's measurement on a
+  fresh dump; none is predicted here.
 - **Status.** A draft. Nothing here is a go. Every step runs on the operator's go in prod's chat
   (DB-plan C, "each on its own go").
 
+## 0. Before step 1
+
+### 0.1 Where every step runs
+
+Rows migrations, the projection build and the snapshots run in the profile-only one-shot
+`corpus-cutover` (infra `infra/podcast-scraper/compose/docker-compose.podcast-db.yml:129-162`,
+read at infra main 8655186e7). It has:
+
+- the image `CL_IMAGE_COMMON_API` and `restart: "no"`;
+- the migrator, corpus_ro and pipeline_rw URLs as secrets (`:142-146`, `:173-178`);
+- the corpus at `/app/output`;
+- `/srv/corpus-upgrade-snapshots` at `/app/upgrade-snapshots` (`:152-156`).
+
+No command is committed (database, from infra). The form, with the compose file list that
+`scripts/ops/prod_health_lib.sh:39-46` builds:
+
+```bash
+cd /srv/podcast-scraper
+CUT=(docker compose --env-file .env
+     -f compose/docker-compose.stack.yml -f compose/docker-compose.prod.yml
+     -f compose/docker-compose.vps-prod.yml -f compose/docker-compose.secrets.yml
+     -f compose/docker-compose.podcast-db.yml
+     --profile cutover run --rm corpus-cutover)
+"${CUT[@]}" python -m podcast_scraper.cli <args>
+```
+
+- **The two conditional files.** `prod_health_lib.sh` adds `docker-compose.secrets.yml` only
+  when `/dev/shm/podcast-secrets` exists, and `docker-compose.podcast-db.yml` only when `.env`
+  holds `CONTROL_DB=1`. I did not check either on the box.
+- **Files the steps read or write** (reply snapshots, accept files, 0077's reply file) go under
+  the host's `/srv/corpus-upgrade-snapshots/`, which the container sees as
+  `/app/upgrade-snapshots/`. The service starts as root and drops to `podcast` (`:159`). Whether
+  that user can read a file placed there by `deploy`: not checked.
+
+Every command below is `"${CUT[@]}" …` unless it says otherwise.
+
+### 0.2 Step 0: the corpus schema is at head
+
+- **Who applies it.** corpus_0035 (0070's table) is applied by the first of Player's or
+  operator's deploys, through its `db-migrate` one-shot (database, from infra:
+  `docker-compose.player-db.yml:26-28`, `db upgrade --plane player`, which also migrates
+  corpus; `docker-compose.operator-db.yml:20-22`). The control plane never migrates
+  (database, from infra `prod.yml:315-326`). I did not read those three files myself.
+- **Images.** Player's `db-migrate` runs `CL_IMAGE_PLAYER_API`, so Player's pinned Public must
+  contain corpus_0035. That pin is database's at the lock (ruling).
+- **The check, read-only as corpus_ro:** `"${CUT[@]}" python -m podcast_scraper.cli db check`.
+  It exits 0 at head or ahead, and 2 when behind or at an unknown revision
+  (`db/cli_handlers.py:10-12`). Or, as monitor: `select version_num from
+  corpus.alembic_version`, which must be `corpus_0035_entity_type_counts`.
+- **No rows step runs until it passes.**
+- **(a) What a schema behind head does to the services**, from Public's code:
+  - Every Public server with a corpus_ro URL opens the corpus engine at startup
+    (`server/app.py:182-186`). That raises `DatabaseNotReady` when the corpus schema is behind
+    head (`db/engines.py:262-283`, `:212-216`). So the control-plane API, Player's API and
+    operator's API on the batch 3 image each fail to start until corpus_0035 is applied.
+  - A pipeline job's `pipeline_rw` engine refuses the same way (`engines.py:300-312`).
+  - An old image facing a schema ahead of it logs a warning and starts (`engines.py:203-211`).
+  - Seen live on 2026-12-12: 0077's snapshot command against c0073_dry (at corpus_0034)
+    stopped with `DatabaseNotReady: schema 'corpus' is at revision corpus_0034_audience,
+    behind head corpus_0035_entity_type_counts`.
+  - **NOT STATED:** what deploy-all-prod does with a control-plane container that fails to
+    start while Player's and operator's `db-migrate` have not yet run (they deploy in parallel,
+    per database): its restart policy, health gate and retry. Infra's.
+  - The missing `entity_type_counts` table is the same gate: a schema behind head. No reader
+    reads the table yet (0070 record §1).
+
+### 0.3 m0068_measure and c0069_base are the same prod state
+
+Measured 2026-12-12, read-only (`dumpcmp/fp.sql`, `dumpcmp/runs.sql` in ingestion's
+scratchpad). m0068_measure is on the port-32784 test server, 5,596,231,359 bytes; c0069_base is
+on port 32769, 5,592,561,343 bytes.
+
+| Fingerprint | m0068_measure | c0069_base |
+| --- | --- | --- |
+| content_items: count, md5 of natural_id, title, served, published_at | 6,876, `116e543e…` | 6,876, `116e543e…` |
+| content_items.type_attrs, md5 | `2e628534…` | `2e628534…` |
+| segments: count, md5 of text and label | 6,167,168, `a7545615…` | 6,167,168, `a7545615…` |
+| insights: count, md5 of ids | 171,691, `7b963849…` | 171,691, `7b963849…` |
+| embeddings | 769,937 | 769,937 |
+| corpus schema | corpus_0034_audience | corpus_0034_audience |
+| migration_runs 2-11 (0055, 0063, 0066, prod's own) | identical, to the microsecond | identical |
+| corpus_revision | 702 | 698 |
+
+- **The revision difference** is m0068_measure's four 0068 runs after the dump: applies 16
+  and 19, undos 18 and 20 (its runs 13-20). They leave 0068 `undone` and `type_attrs` equal.
+- **Not shown:** the source dump file of c0069_base. I did not find its creation command.
+  0068's record gives m0068_measure's dump as sha256 `603528847e…` (prod, 2026-12-11
+  07:12-07:20Z). Equality is shown by content, not by the dump's sha.
+- The chain clones (c0073_dry and its copies) are at corpus_0034, not at head. The lock's clone
+  is brought to head before the chain (§2).
+
 ## 1. Mechanics every rows migration shares
 
-- **Command.** `python -m podcast_scraper.cli upgrade run --database [--dry-run] [--yes]
-  [--reply-snapshot DIR] [--accept-plan-diff FILE]` (`upgrade/cli_handlers.py:70-120`).
+- **Command.** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database [--dry-run]
+  [--yes] [--reply-snapshot DIR] [--accept-plan-diff FILE]` (`upgrade/cli_handlers.py:70-120`).
 - **Role.** The migrator: `PODCAST_DATABASE_MIGRATOR_URL` (`db/settings.py:23`;
-  `migrator_engine`, `db/engines.py:115-141`).
-- **Where it runs on prod: NOT STATED** for batch 3. The cut-over ran its steps in the
-  profile-only one-shot `corpus-cutover` service, the only service with the migrator URL
-  (database's `cut-over-prod-steps-20261201.md` lines 99-104). No batch 3 document names the
-  container.
+  `migrator_engine`, `db/engines.py:115-141`), a secret of `corpus-cutover`.
 - **One migration per run.** `run --database` applies only the first pending registered rows
   migration (`cli_handlers.py:600-604`). Without a TTY it refuses unless given `--yes`
   (`_confirm_rows`, `cli_handlers.py:537-543`). `--reply-snapshot` goes to whichever migration
@@ -36,14 +126,8 @@ deploy, in registry order: 0068, the projection build then 0070, 0071 (then publ
   - the migration is not first pending;
   - prod's applied set is not the clone's `applied_before`;
   - the installed code's digest is not the outcome's `code_digest`.
-
-  Consequences:
-  - each outcome is built at the lock, on the release's final code, on a clone that has every
-    earlier migration of this sheet applied, in this order;
-  - any code change inside a migration's import closure after its outcome is built stales that
-    outcome.
 - **Shipped outcomes today:** Public `0051`, `0055`, `0063`, `0068`; Common up to `0066`. There
-  are none for 0070-0077. Each is a lock step (method §7-§8, `build_outcome.py`).
+  are none for 0070-0077. Each is built at the lock (§2).
 - **Other exit codes** (`cli_handlers.py:14-19`):
 
   | Exit | Meaning |
@@ -53,8 +137,8 @@ deploy, in registry order: 0068, the projection build then 0070, 0071 (then publ
   | 5 | the row scoreboard differs (applied; the undo is named) |
   | 6 | committed, an after-commit surface failed |
 
-- **Undo.** `python -m podcast_scraper.cli upgrade undo --migration <id> [--dry-run] [--yes]`
-  (`cli_handlers.py:140-145`, `653-669`).
+- **Undo.** `"${CUT[@]}" python -m podcast_scraper.cli upgrade undo --migration <id> [--dry-run]
+  [--yes]` (`cli_handlers.py:140-145`, `653-669`).
   - It restores the receipts of the migration's last run, all or nothing. It refuses if any row
     has changed since (RFC-135 §4).
   - It touches nothing outside the receipts: no search rows, projections, enrichment outputs or
@@ -67,387 +151,317 @@ deploy, in registry order: 0068, the projection build then 0070, 0071 (then publ
 - **Each apply bumps `corpus_revision`.** The published projection build is then behind the
   corpus (`projections.inputs_now`, `db/projections.py:634`).
 
-## 2. Order and registration: read before the lock
+## 2. Order, registration and outcomes
 
 1. **Registry order** (DB-plan 9a, 9c; RFC-139 line 440): 0068, 0070, 0071, 0072, 0073, 0074,
    0075, 0076, 0077. `to_version` runs 2.8.18, 2.8.20-2.8.27; 2.8.19 is unused.
-2. **Today only 0068 is registered** (Public `upgrade/registry.py:126`).
-   - 0070, 0071, 0072, 0073, 0075 and 0077 (Public) and 0074 and 0076 (Common) have modules and
-     tests but are not registered. Each record says it registers at the lock, after 0068 lands:
-     the change gate refuses an edit to `registry.py` while 0068's record is open.
-   - 0076 was registered in Common's `stages/extension.py` from 4382d2b2 until b7ce3650
-     (2026-12-12, database). With Common installed, it would have been first pending right after
-     0068, ahead of 0070-0075.
-   - **Rule (database, 2026-12-12): all of batch 3's data changes register at the lock, in this
-     order.** A Common migration registers in `extension.py`, a Public one in `registry.py`;
-     both join one sorted list (`registry.get_migrations`).
-3. **Registering in order is not enough.** The first-pending rule sees only registered ids.
-   - If the release registers all nine at once, the hook enforces the order: each refuses until
-     the one before it is applied.
-   - If they are registered one release at a time, nothing orders them across releases. Whether
-     batch 3 ships all nine registrations in one image is **NOT STATED**. Owner: database.
-4. **Outcomes chain.** Each outcome's `applied_before` names every earlier migration, so the
-   lock's measurement runs this whole sheet on one clone, in order, and builds each outcome
-   there. 0069's record wants its measurement on that same chain (§4 item 4).
+2. **One release, one PR at the lock** (ruling 1). All nine ship in the batch 3 release and
+   register in one PR at the lock, in this order, so nothing crosses releases.
+   - A Public migration registers in `upgrade/registry.py`, a Common one in
+     `stages/extension.py`; both join one sorted list (`registry.get_migrations`).
+   - Registered together, the first-pending rule orders them: each refuses until the one before
+     it is applied (`rows.py:921-922`).
+   - Today only 0068 is registered (Public `upgrade/registry.py:126`). 0076 was registered in
+     Common from 4382d2b2 until b7ce3650; with Common installed it would have been first
+     pending right after 0068.
+3. **Outcomes, at the lock** (ruling 2). The lock's measurement runs on a fresh prod dump, on one
+   clone, in registry order. Each outcome is built there, its `applied_before` chaining to the
+   last.
+   - The clone is brought to schema head first. The chain clones used so far are at
+     corpus_0034 (§0.3).
+   - Any code change inside a migration's import closure after its outcome is built stales that
+     outcome.
+   - 0068's shipped outcome is stale: `code_digest` 50e5f019. The tree's digest was
+     ef5d7ecc5b40 per 0077 record §7. At batch-3/public fc671b67a it is d7f2fff06baa:
+     `test_every_registered_migration_under_the_regime_is_allowed_to_land`, the one failure of
+     `test_change_gate.py` (62 passed), run 2026-12-12. This sheet's commit leaves it at the
+     same value. Which commit moved it from ef5d7ecc5b40 was not determined. DB-plan A.1
+     covers the rebuild.
+4. **0075** waits on the operator's C1 and C2 (its record §5) before prod's apply, not before its
+   measurement (ruling 2).
+5. **0069** is measured on the same chain with all nine applied, 0077 included (its record §4,
+   revised 2026-12-12).
 
 ## 3. The steps
 
 ### 3.1 `0068_summaries_from_stored_replies` (Public, 2.8.18)
 
 - **Record:** §10 (runbook), §7, §8 (GO WITH CONDITIONS). DB-plan A.1 and C.8.
-- **First:**
-  - prod at schema head with `db upgrade`, at the deploy (record §7, lines 385-387);
-  - 0068's outcome rebuilt on the final code. The shipped `code_digest` 50e5f019 is stale: 0077
-    record §7 quotes the landing test, "the tree's is ef5d7ecc5b40". DB-plan A.1 says
-    55e604d54 moved it and asks for step 7 in full;
-  - prod's applied set is exactly 0055, 0063, 0066 (the outcome's `applied_before`);
-  - the reply snapshot is re-made just before the apply (condition 1).
-- **Commands** (record §10):
-  1. As corpus_ro: `PODCAST_DATABASE_CORPUS_RO_URL=<corpus_ro> python -m podcast_scraper.cli
-     upgrade reply-snapshot --replies <pull.jsonl> --out <dir>`. `<pull.jsonl>` comes from
-     `docs/wip/0068-measure/lf_census_pull_since.py`, start 2026-10-01, run on the mini. The
+- **First:** step 0; 0068's outcome rebuilt at the lock (§2); prod's applied set exactly 0055,
+  0063, 0066 (the outcome's `applied_before`); the reply snapshot re-made just before the apply
+  (condition 1).
+- **Commands** (record §10; paths under the snapshots mount, §0.1):
+  1. `<pull.jsonl>` comes from `docs/wip/0068-measure/lf_census_pull_since.py`, start
+     2026-10-01, run on the mini. It is copied to `/srv/corpus-upgrade-snapshots/0068/` on the
+     box.
+  2. As corpus_ro: `"${CUT[@]}" python -m podcast_scraper.cli upgrade reply-snapshot --replies
+     /app/upgrade-snapshots/0068/pull.jsonl --out /app/upgrade-snapshots/0068/snapshot`. The
      dir is mode 700 and its files 600.
-  2. `python -m podcast_scraper.cli upgrade run --database --dry-run --reply-snapshot <dir>`.
-     Expect exit 4, with the plan's differences from the clone. Allowed kinds: `prod_only`,
-     `differs` (inputs_sha256 only), `clone_only` with its cause. A `RowsRefused` is a stop.
-  3. The accept JSON: `migration`, `outcome_sha256`, `operator_go`, and entries of
-     `meta, kind, fields, cause`.
-  4. `python -m podcast_scraper.cli upgrade run --database --yes --reply-snapshot <dir>
-     --accept-plan-diff <accept.json>`. `--yes` is needed only without a TTY; the record's line
-     has no `--yes`.
-  5. The five landing lines in the record: Applied on prod, Operator go, Outcome sha256, Accept
-     sha256, Module sha256.
-- **Verify:** "54 row(s) hold the whole summary, other keys unchanged". The run refuses
-  whole on a row equal to neither the old path nor the new.
+  3. `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database --dry-run
+     --reply-snapshot /app/upgrade-snapshots/0068/snapshot`.
+     - Expect exit 4, with the plan's differences from the clone.
+     - Allowed kinds: `prod_only`, `differs` (inputs_sha256 only), `clone_only` with its cause.
+     - A `RowsRefused` is a stop.
+  4. The accept JSON (`migration`, `outcome_sha256`, `operator_go`, entries of `meta, kind,
+     fields, cause`), at `/app/upgrade-snapshots/0068/accept.json`.
+  5. `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database --yes --reply-snapshot
+     /app/upgrade-snapshots/0068/snapshot --accept-plan-diff
+     /app/upgrade-snapshots/0068/accept.json`. The record's line has no `--yes`, which a
+     no-TTY run needs.
+  6. The five landing lines in the record.
+- **Verify:** "54 row(s) hold the whole summary, other keys unchanged".
 - **Undo:** `upgrade undo --migration 0068_summaries_from_stored_replies`. Measured on
   m0068_measure: 54 of 54 rows byte-equal after the undo.
-- **Expected, on m0068_measure** (prod dump 2026-12-11, sha256 603528847e…; gate
-  2026-12-11T09:20Z at da450b07c):
+- **Expected, on m0068_measure** (gate 2026-12-11T09:20Z at da450b07c):
   - written: 54 items (26 podcast, 28 news), 54 receipts; `summary_bullets` 26,
     `summary_short` 6, `summary_text` 6; news `summary` 28; `already_new` 0; refusals 0;
   - snapshot omitted: 3,714 paths equal, 16 no row, 1 already new, 9 neither;
-  - `plan_sha256` 1b28d432…;
-  - left alone: `search_chunks` 132,010 and `embeddings` 769,937.
-- **Derived:** search docs are stale until the first nightly (database's call (b); 36 docs on
-  26 podcast items re-embed). The check after the first nightly is DB-plan D.10:
-  `psql "$CORPUS_RO_URL" -v run=<apply run id> -f docs/wip/0068-measure/search_after_nightly.sql`,
-  which must show 36 of 36.
+  - `plan_sha256` 1b28d432….
+- **Derived:** the search index, once after 0077 (§4). DB-plan D.10's check after the first
+  nightly stays: `search_after_nightly.sql`, 36 of 36.
 - **Owner:** prod runs it; Public built it; database drives.
 
 ### 3.2 The projection build, then `0070_entity_type_counts` (Public, 2.8.20)
 
-- **Record:** §1, §4, §6 and §10's two bullets; §7, §8 and the rest of §10 are not started.
+- **Record:** §1, §4, §6 and §10, which states the prod expectation (revised 2026-12-12).
   DB-plan 9a.
-- **First:**
-  - schema `corpus_0035_entity_type_counts` (it creates the table). Who runs `db upgrade` for it,
-    and when: **NOT STATED** in the 0070 record. The 0068 record says prod runs `db upgrade` at
-    the deploy;
-  - 0070 registered and first pending; its outcome built at the lock (none exists).
+- **First:** step 0, since corpus_0035 creates the table; 0070's outcome built at the lock.
 - **Commands:**
-  1. As pipeline_rw (`PODCAST_DATABASE_PIPELINE_RW_URL`): `python -m podcast_scraper.cli db
-     build-projections`. It takes its own leases (`db/cli_handlers.py:50-52`).
-  2. Immediately after, as the migrator: `python -m podcast_scraper.cli upgrade run --database
+  1. As pipeline_rw: `"${CUT[@]}" python -m podcast_scraper.cli db build-projections`. It takes
+     its own leases (`db/cli_handlers.py:50-52`).
+  2. Immediately after: `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database
      [--dry-run]`.
-  - The record states only the order ("the projection build (`build-projections`), then 0070",
-    §10). The command lines are read from the code, not from the record.
+  - The record states only the order (§10). The command lines are read from the code.
 - **Refuses** with `RowsRefused` "build the projections first" when the published build's inputs
-  are not `inputs_now` (`m0070_entity_type_counts.py:51-58`). Any write between the two steps
-  (a nightly, another migration) makes 0070 refuse.
+  are not `inputs_now` (`m0070_entity_type_counts.py:51-58`). Any write between the two commands
+  makes 0070 refuse.
 - **Verify:** for the published build, each entity's type rows sum to its `entity_item_counts`
-  items and insights, and no type row names an entity without a counts row (`m0070…py:93-158`).
+  items and insights, and no type row names an entity without a counts row.
 - **Undo:** `upgrade undo --migration 0070_entity_type_counts` deletes the inserted rows. The
   projection build is not undone.
-- **Expected, on c0070_dry** (a copy of c0069_base with corpus_0035 applied; build 10, made with
-  the new code, its type rows then removed): inserted 101,652; unchanged 0; entities 97,592;
-  `rows_podcast_episode` 60,325; `rows_news_article` 41,327.
-  - **Not prod's expectation.** A build on the batch 3 code writes `entity_type_counts` itself
-    (`db/projections.py:328`, `:700`), and m0070 counts a present row as unchanged
-    (`m0070…py:70-72`; test `test_a_build_the_new_code_made_has_every_row_and_nothing_is_written`).
-  - So after step 1 on the deployed code, the expected result is inserted 0 and unchanged equal
-    to the build's rows. This is inferred from code and test; no record states it.
-- **Derived:** none beyond the build. "No reader reads the new table yet" (record §1).
-- **Owner:** the run order and the registration are database's (record §10). Who runs the
-  projection build: **NOT STATED**.
+- **Expected on prod: inserted 0** (record §10, ruling 3). The build on the deployed code writes
+  the type rows itself, and m0070 counts them unchanged. Its verify still proves the invariant;
+  0070 stays in the chain as that guarantee. This is inferred from code and test, not measured.
+  - On c0070_dry (type rows removed from a build): inserted 101,652; entities 97,592. That is not
+    prod's number.
+- **Derived:** none beyond the build.
+- **Owner:** the projection build's owner is routed by database (ruling 9).
 
 ### 3.3 `0071_source_publishers` (Public, 2.8.21), then 9b (publishers.yaml)
 
-- **Record:** §1-§6; §7-§12 are `_TODO_`, so **§10, the runbook, is empty**. DB-plan 9a and 9b
-  refer to "its runbook" and "record steps 1-6 (a35a84b35)". I did not find a35a84b35 in the
-  tree.
-- **First:**
-  - registered after 0068 lands and measured at step 7 on m0068_measure with prod's registry
-    (DB-plan A.3a). Step 7 has not been done;
-  - prod's registry sha256 is `4173d9aa…` (3,935 bytes; record §4).
-- **Command:** `python -m podcast_scraper.cli upgrade run --database [--dry-run]`, with
-  `PODCAST_PUBLISHERS_FILE` set to the registry (`publishers.py:129-132`).
-  - The host file is `/srv/podcast-scraper/corpus/publishers.yaml` (record §4).
-  - **The container path is NOT STATED** (the record points to the empty runbook). The run
-    message records the path and its sha256 (record §1).
+- **Record:** §1-§6; §7-§12 are `_TODO_`. The runbook (§10) is routed to Public by database
+  (ruling 4).
+- **First:** registered and measured at the lock (DB-plan A.3a); prod's registry sha256
+  `4173d9aa…` (record §4).
+- **Command:** `"${CUT[@]}" -e PODCAST_PUBLISHERS_FILE=<path> … upgrade run --database
+  [--dry-run]`. The env name is from `publishers.py:129-132`. `corpus-cutover` does not set it
+  (infra `:135-141`), so the run passes it with `-e`.
+  - **The container path is NOT STATED** until Public's runbook. DB-plan 9b names "the
+    /app/output copy", which suggests `/app/output/publishers.yaml`. That is my inference, not
+    checked on the box.
 - **Verify:** every source holds the publisher the registry names, and every other source
   holds NULL.
-- **Undo:** `upgrade undo --migration 0071_source_publishers`, which restores
-  `sources.publisher_id`.
-- **Expected, on m0068_measure** with the registry copy `publishers.prod-20261211.yaml`:
-  - sources 100; named 20; set 20; cleared 0; unchanged 80; no_entity_row 0;
-  - receipts 20; `count(publisher_id)` 0 → 20 (all news);
-  - `source:6e5787f5…` is listed in the registry but not stored, so no row is created.
-- **Derived:** none. Only the rows graph's `PUBLISHED_BY` reads it (record §1).
-- **9b, after 0071** (DB-plan 9b): replace prod's `publishers.yaml`, the host file and the
-  `/app/output` copy, with Common `config/news/publishers.yaml` at b304ec21 (sha256
-  `9719f820…`; only the header line differs). Then record the new sha.
-  - How each copy is replaced, and an undo: **NOT STATED**.
-  - Owner: prod, on the go.
+- **Undo:** `upgrade undo --migration 0071_source_publishers`.
+- **Expected, on m0068_measure** with `publishers.prod-20261211.yaml`: sources 100; set 20;
+  cleared 0; unchanged 80; receipts 20.
+- **9b, after 0071** (DB-plan 9b): replace the host file and the `/app/output` copy with Common
+  `config/news/publishers.yaml` at b304ec21 (sha256 `9719f820…`), then record the new sha. How
+  each copy is replaced, and an undo: NOT STATED (routed, ruling 4).
 
 ### 3.4 `0072_published_names_completed` (Public, 2.8.22)
 
-- **Record:** §1-§6, "Cross-change" and "Not covered". There are no §7-§12 headings, so there is
-  no runbook, verdict or outcome.
-- **First:** 0071 applied; the shipped list sha256 `3640a0b1…` (610 entries); verdicts from
-  Common 165a4342.
-- **Command:** `python -m podcast_scraper.cli upgrade run --database [--dry-run]`, with no
-  option. This is generic; the record has no runbook.
-- **Refuses whole on:** an entry with no verdict; an applying `undecidable`; a chained rename; a
-  target with no entity; a voice in an unexpected state; a segment with two turn prefixes; a
-  quote that does not slice after the write (record §1).
-- **Verify:** every written voice holds the list's state in raw and adfree; no unnamed voice's
-  old name is a turn prefix; every evidence row of the items slices; every corrected document's
-  body hash is its segments'.
-- **Undo:** `upgrade undo --migration 0072_published_names_completed`. Integration tests show
-  every touched table restored. Search vectors and `speaker_count` are not restored.
-- **Expected, on m0068_measure** (predicted 2026-12-11T21:36; dry run on m0072_dry): voices
-  written 52; episodes 46; receipts 24,803; segments changed 9,740 raw / 9,740 adfree; documents
-  corrected 39 / 39 / 10.
-- **Derived** (record §3, "Not covered"):
-  - the projections build after the commit;
-  - the next incremental index re-embeds 1,457 chunks and 2 quotes. Database's condition (show
-    on the clone that it re-embeds exactly those) is not done;
-  - `canonical_insights.speaker_count` stays stale until the next nightly groupings build.
-- **Owner:** prod. Who runs the index and projection steps: **NOT STATED**.
+- **Record:** §1-§6, "Cross-change" and "Not covered"; there are no §7-§12 headings.
+- **Command:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database [--dry-run]`.
+- **Refuses whole on:**
+  - an entry with no verdict, or an applying `undecidable`;
+  - a chained rename, or a target with no entity;
+  - a voice in an unexpected state, or a segment with two turn prefixes;
+  - a quote that does not slice after the write.
+- **Verify:** every written voice holds the list's state; no unnamed voice's old name is a turn
+  prefix; evidence slices; corrected bodies hash to their segments.
+- **Undo:** `upgrade undo --migration 0072_published_names_completed`.
+- **Expected, on m0068_measure** (dry run on m0072_dry): voices 52; episodes 46; receipts
+  24,803; documents corrected 39 / 39 / 10.
+- **Derived:** the index (1,457 chunks, 2 quotes) and the projections build, both once after
+  0077 (§4). `canonical_insights.speaker_count` stays stale until the next nightly groupings
+  build. Database's condition, that the index re-embeds exactly those 1,457 chunks, is not
+  shown on a clone.
 
 ### 3.5 `0073_voice_records_agree` (Public, 2.8.23)
 
 - **Record:** §1-§6; §7 and §8 are `_TODO_`.
-- **First:** 0072 applied (record §1).
-- **Command:** `python -m podcast_scraper.cli upgrade run --database [--dry-run]`, with no
-  option. This is generic.
-- **Verify:** no served raw or adfree segment keeps a null label on a voice; every diagnostics
-  voice agrees; the 7 listed voices hold their new state; evidence slices.
-- **Undo:** `upgrade undo --migration 0073_voice_records_agree`, which restores every touched
-  table (integration test).
-- **Expected, on c0073_dry** (a copy of m0068_measure with 0072 applied; dry run 2026-12-12):
-  7 voices written; 1 entity minted ("Chris Odinet"); 187,974 receipts; 1,000 items; segments
-  labelled with the voice id 175,381.
-- **Derived:** **NOT STATED.** The record has no derived-surface section.
-  - It hides 23 insights (organisation voices), which changes what projections count.
-  - 0073 also leaves a body out of step with its segments in 43 episodes. It relabels one of
-    two voices that shared a name without adding the turn break (found by 0076's chain run; see
-    3.8). Database asked Public on 2026-12-12 whether that shows in the transcript view,
-    snippets or evidence offsets. Open.
-- **Owner:** prod; Public built it.
+- **Command:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database [--dry-run]`.
+- **Verify:** no served segment keeps a null label on a voice; diagnostics voices agree; the 7
+  listed voices hold their new state; evidence slices.
+- **Undo:** `upgrade undo --migration 0073_voice_records_agree`.
+- **Expected, on c0073_dry** (dry run, 0072 applied): 7 voices; 1 entity minted; 187,974
+  receipts; 1,000 items.
+- **Derived:** the projections build once after 0077 (§4).
+  - 0073 leaves 43 bodies out of step with their segments. It relabels one of two voices that
+    shared a name without adding the turn break (0076 record §6).
+  - Whether that shows in the transcript view, snippets or evidence offsets is with Public
+    (database, 2026-12-12).
 
 ### 3.6 `0074_quotes_inside_one_turn` (Common, 2.8.24)
 
-- **Record** (Common): §1-§7 and §10; §8, §9, §11 and §12 are not started.
-- **First:** 0072 and 0073 applied; registered at the lock after 0073 and before 0075.
-- **Command:** `python -m podcast_scraper.cli upgrade run --database [--dry-run]`, with no
-  option, under the migrator (record §10 step 1).
-  - Measured on the clones with `run_migration` plus `max_parallel_workers_per_gather = 0`,
-    because of the clone container's 64 MB `/dev/shm`.
-  - Prod's Postgres was not checked for that limit (record §7).
-- **Verify:** the removed quotes and their support are gone; no served podcast quote spans two
-  voices or starts with its label; trimmed quotes slice; `insight_grounded_is_quoted`,
-  `attribution_is_first_speaker` and `evidence_ms` hold on the touched items; ranks as given.
-- **Undo:** `upgrade undo --migration 0074_quotes_inside_one_turn`. Measured on c0074_dry:
-  2,554 of 2,554 restored, sha256 of 5 tables equal.
-- **Expected:**
-  - on the chain, `c0073_dry` with 0072 and 0073 applied (code 10f18fc9): 2,904 receipts; 363
-    quotes removed; 331 trimmed; 105 insights left ungrounded; ranks changed 1,450; attribution
-    deleted 85, inserted 6;
-  - on c0069_base (before 0072 and 0073): 2,554 receipts; ranks 1,093; attribution 94 / 4.
-- **Derived** (record §10, in the record's order):
-  - an incremental `index` (no `--rebuild`, never `index-two-tier`). Until it runs,
-    `check-corpus natural_id_refs` fails: 363 orphan quote embeddings on the simulation;
-  - `db build-projections`;
-  - `podcast enrich --output-dir <corpus> --only <ids>` for the 201 items, with
-    `grounding_rate,guest_coappearance,insight_density,insight_sentiment`. `person_web` and
-    `topic_consensus` are the operator's call.
-- **Owner:** ingestion built it; prod runs it. Who runs the derived steps: **NOT STATED**.
+- **Record** (Common): §1-§7 and §10.
+- **Command:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database [--dry-run]`.
+  - Measured with `max_parallel_workers_per_gather = 0` because of the clone's 64 MB `/dev/shm`.
+  - Prod's Postgres was not checked for that limit.
+- **Verify:**
+  - the removed quotes and their support are gone;
+  - no quote spans two voices or starts with its label;
+  - trimmed quotes slice;
+  - the three corpus checks hold on the touched items;
+  - ranks are as given.
+- **Undo:** `upgrade undo --migration 0074_quotes_inside_one_turn`. On c0074_dry: 2,554 of
+  2,554 restored.
+- **Expected, on c0073_dry** with 0072 and 0073 applied: 2,904 receipts; 363 quotes removed; 331
+  trimmed; 105 insights ungrounded; ranks 1,450; attribution 85 / 6.
+- **Derived:** index, projections and the `--only` enrich, all after 0077 or 0075 (§4).
+  `check-corpus` is not run between 0074 and the index step.
 
 ### 3.7 `0075_insight_voice_flags` (Public, 2.8.25)
 
-- **Record:** §1-§8 (built 2026-12-12, ed8a3aac9). §8: "**Not ready to apply** until the
-  operator's §5 C1 and C2 are recorded":
-  - C1: the 96 no-quote insights shown again;
-  - C2: the 649 hidden, and 4 episodes that headline the fallback.
-- **First:** 0074 applied; registered at the lock after 0074 (§8).
-- **Command:** `python -m podcast_scraper.cli upgrade run --database [--dry-run]`, with no
-  option. Generic; the record has no §10.
+- **Record:** §1-§8; §8 "Not ready to apply" until the operator's C1 (96 no-quote insights shown
+  again) and C2 (649 hidden; 4 episodes headline the fallback).
+- **Command:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database [--dry-run]`,
+  after C1 and C2 are recorded (ruling 2).
 - **Verify:** every served insight's flags follow its first quote.
-- **Undo:** `upgrade undo --migration 0075_insight_voice_flags`. On c0075_meas: 825 restored,
-  and the census returned to `census_chain0074.out`.
-- **Expected, on c0075_meas** (a copy of c0073_dry with 0072-0074 applied): 825 receipts; 150
-  items; `insights_changed` 825; `type_changed` 824; `surfaceable_changed` 798 (649 hidden, 149
-  shown again).
-- **Derived:** **NOT STATED.**
-  - The enrichers read insights whose `surfaceable` is not false (record §5,
-    `_loaders.py:195`), so the 96 enter enrichment at its next run.
-  - Projections follow the corpus revision (§1 mechanics).
-- **Owner:** Public built it; prod runs it.
+- **Undo:** `upgrade undo --migration 0075_insight_voice_flags`. On c0075_meas: 825 restored.
+- **Expected, on c0075_meas** (0072-0074 applied): 825 receipts; 150 items; `type_changed` 824;
+  `surfaceable_changed` 798.
+- **Derived:** the projections build once after 0077. The 96 enter enrichment at its next run
+  (record §5).
 
 ### 3.8 `0076_turns_from_rows` (Common, 2.8.26)
 
-- **Record** (Common): §1-§8 with Revision 1 (b7ce3650, 8f161615). A fresh reader gave ACCEPT
-  WITH CONDITIONS, all met in 8f161615 (§8); §9-§12 are not started.
-- **First:** 0072-0075 applied; registered at the lock after 0075.
-  - It reads only `content_items`, `documents`, `segments`, `audio_fingerprints` and
-    `item_sidecars` (`m0076…py`, `_ITEMS` and `_SEGMENTS`).
-- **Command:** `python -m podcast_scraper.cli upgrade run --database [--dry-run]`, with no
-  option. Generic; §10 is not started.
-- **Verify:** every written item holds the turns it was given (sha256 of the turns array).
-- **Undo:** `upgrade undo --migration 0076_turns_from_rows`, which restores updated bodies and
-  deletes inserts. This is shown by the integration tests, not on a clone.
-- **Expected, on c0073_dry** (0072-0074 applied; Common 8f161615): 2,282 receipts; inserted
-  2,176; updated 106; unchanged 1,553; `from_body_spans` 43; `not_a_diarized_screenplay` 7;
-  `invariant_failure` 0. The receipts hold about 40 MB on c0069_base; not measured on the chain.
-- **Derived:** none stated. "Nothing reads turns" (record §1).
-- **Owner:** ingestion built it; prod runs it.
+- **Record** (Common): §1-§8, Revision 1 (8f161615), a fresh reader's ACCEPT WITH CONDITIONS with
+  its conditions met.
+- **Command:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database [--dry-run]`.
+- **Verify:** every written item holds the turns it was given.
+- **Undo:** `upgrade undo --migration 0076_turns_from_rows`. Shown by the integration tests, not
+  on a clone.
+- **Expected, on c0073_dry** (0072-0074 applied): 2,282 receipts; inserted 2,176; updated 106;
+  unchanged 1,553; `from_body_spans` 43; `not_a_diarized_screenplay` 7; `invariant_failure` 0.
+- **Derived:** none. "Nothing reads turns" (record §1).
 
 ### 3.9 `0077_summaries_from_unparsed_replies` (Public, 2.8.27)
 
-- **Record:** §1-§7 (dry run only) and §10; §8, §9, §11 and §12 are not started. There is no
-  gate and no outcome.
-- **First:**
-  - registered after 0076;
-  - the parser fix, Public 14bb34223;
-  - the evidence file `~/.local/share/closelistening/item30/generations.jsonl` (4,114
-    generations).
-  - 0077 imports 0068's helpers, so any change to m0068 stales 0077's digest too.
-- **Commands** (record §1, §10):
-  1. The snapshot, through `make_reply_snapshot(corpus_ro_engine(), <generations.jsonl>, DIR)`
-     called from a script. `upgrade reply-snapshot` is hard-wired to 0068's maker
-     (`cli_handlers.py:707`).
-     - **Who writes that script for prod, and where it runs: NOT STATED.**
-     - It must keep exactly the 6 ids: 6 files plus `manifest.json`, dir 0700, files 0600.
-  2. `python -m podcast_scraper.cli upgrade run --database --dry-run --reply-snapshot DIR`, then
-     the same without `--dry-run`.
+- **Record:** §1-§7 and §10; the snapshot command was added 2026-12-12 (record §1).
+- **First:** the reply file `~/.local/share/closelistening/item30/generations.jsonl` (4,114
+  generations, sha256 `7dfcdc3206c0e5daeb20a67cd87db0edae21f357f24e951ec6d55f9923b676bf`).
+  Ingestion supplies it; prod copies it to
+  `/srv/corpus-upgrade-snapshots/0077/generations.jsonl` (ruling 6).
+- **Commands:**
+  1. **The snapshot, as corpus_ro.** Prod's image carries `src` only (Public
+     `docker/api/Dockerfile:60-150`), so the maker has a module command:
+
+     ```bash
+     "${CUT[@]}" python -m podcast_scraper.upgrade.migrations.m0077_summaries_from_unparsed_replies \
+       --replies /app/upgrade-snapshots/0077/generations.jsonl \
+       --out /app/upgrade-snapshots/0077/snapshot
+     ```
+
+     It prints JSON: `replies_sha256`, `kept`, `omitted_by_reason`. Stop unless
+     `replies_sha256` is the sha above and `kept` is exactly the record §1's six ids. Expected
+     omitted, on c0069_base and c0073_dry: row holds a summary 3,771, no row 16, parse not
+     valid 1.
+  2. `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database --dry-run
+     --reply-snapshot /app/upgrade-snapshots/0077/snapshot`, then the same with `--yes` and
+     without `--dry-run`.
 - **Verify:** "6 row(s) hold the written summary, other keys unchanged".
-- **Undo:** `upgrade undo --migration 0077_summaries_from_unparsed_replies`. Item 481 goes back
-  to 12 keys, each news article to 5 or 6. Shown by fixtures, not on a clone.
-- **Expected:**
-  - on c0069_base: items 6; written 6 (podcast 1, news 5); `already_new` 0; receipts 6;
-    snapshot omitted 3,788 (row holds a summary 3,771, no row 16, parse not valid 1);
-  - on c0073_dry (0072-0074 applied, 0068 undone; 2026-12-12): the same integers.
-  - 0068 never writing these 6 is inferred from `m0068…py:17-22` (it writes only the summary
-    keys a row holds, and the 6 hold none). Not measured with 0068 applied.
-- **Derived** (record §10):
-  - the incremental index, `python -m podcast_scraper.cli index --output-dir DIR` (no
-    `--rebuild`, never `index-two-tier`). It walks every served podcast item and skips the rest
-    by fingerprint;
-  - item 481's `embeddings` 29 → 38;
-  - news is indexed in LanceDB `news`, which reads no summary.
-- **Owner:** DB-plan 9c says ingestion; the record sits under Public's change gate.
+- **Undo:** `upgrade undo --migration 0077_summaries_from_unparsed_replies`.
+- **Expected, on c0069_base and on c0073_dry:** written 6 (podcast 1, news 5); `already_new` 0;
+  receipts 6. That 0068 never writes these 6 is inferred from `m0068…py:17-22`, not measured
+  with 0068 applied.
+- **Derived:** the index, immediately after (§4): item 481's `embeddings` 29 → 38.
+- **Owner:** ingestion (DB-plan 9c; the snapshot step, ruling 6).
 
 ### 3.10 0069 through the first nightly (not a migration)
 
-- **Record:** Public `0069_identity_every_type.md`, §1-§4 and "Not covered". It has no §5-§12.
-  RFC-139 lines 436-441.
-- **What applies it:** the first nightly's identity build on the batch 3 code. There is no flag
-  (Common cac331f0 removed `SOURCES_MODE` and `FORMATION_MODE`). An identity publish is followed
-  by a projections build (Common 314b7897).
-- **First** (record §4):
-  - the O2 table repeated at the lock with a current index;
-  - the undo proof repeated on the fresh dump;
-  - the measurement on a fresh prod dump with 0068, 0070, 0071 and 0072-0076 applied in order.
-    0077 is not in the record's list;
-  - an independent reviewer's verdict: not done.
-- **Expected, on c0069_r1 / c0069_base** (Common a0b43311 vs a69acab7): 58 members moved (15
-  orgs, 43 people), 58 served canonicals lost; themes 3,420 → 4,397; storylines 118 → 118.
-  **Not prod's:** none of the batch 3 data changes was applied there.
-- **Undo:** redeploy the previous release. The identity build then moves the 58 back (record
-  §2b, measured on c0069_undo, `undo_compare` "differ: 0").
-- **Derived** (record §4 item 3, in order after the identity publish):
-  - the projections build recording the published identity build;
-  - the search-index rows of moved members ("targeted rows, never a rebuild");
-  - `person_web` and `org_web`;
-  - themes and storylines.
-  - **Owner: NOT STATED.**
-- **Go:** the deploy go, given with the outcome table and the reviewer's verdict (record §1).
+- **Record:** Public `0069_identity_every_type.md`, §1-§4 and "Not covered".
+- **What applies it:** the first nightly's identity build on the batch 3 code, followed by a
+  projections build (Common 314b7897). There is no flag.
+- **First** (record §4): the O2 table and the undo proof repeated at the lock; the measurement on
+  the fresh dump with 0068-0077 applied in order; an independent reviewer's verdict (not done).
+- **Expected, on c0069_r1 / c0069_base:** 58 members moved; themes 3,420 → 4,397; storylines
+  118 → 118. Not prod's.
+- **Undo:** redeploy the previous release (record §2b).
+- **Derived** (record §4 item 3): the projections build recording the identity build; targeted
+  search-index rows of moved members; `person_web` and `org_web`; themes and storylines. Owner
+  routed by database (ruling 9).
 
-## 4. Derived steps: per migration, or once at the end
+## 4. Derived steps, once after the chain (ruling 10)
 
-No record says any derived step may wait for the end of the chain. I searched the nine records
-for "once at the end", "after all" and "one index build": nothing. The rest of this section is
-my proposal, for database to rule on.
+Approved by database, 2026-12-12. In this order, after 0077:
 
-- **Search index.** 0068 (until the first nightly, by database's call), 0072 (1,457 chunks),
-  0074 (363 orphans, 331 re-embeds) and 0077 (9 rows on item 481) all name the incremental
-  `index`, one full walk that skips unchanged items by fingerprint.
-  - One run after 0077 covers all four (inferred from the records' description of the walk).
-  - Between 0074 and that run, `check-corpus natural_id_refs` fails (0074 record §10).
-  - The first nightly also runs it. Whether the batch may wait for the nightly: **database's
-    call.**
-- **Projections build.** 0070 needs one immediately before it. 0072, 0073, 0074 and 0075 each
-  move `corpus_revision`, and 0069's first nightly publishes an identity build followed by a
-  projections build.
-  - One build after 0077 serves readers on the final rows. Until then the published build is
-    behind the corpus. Whether any reader refuses a stale build: not checked.
-- **Enrichment for 0074's 201 items** (four deterministic enrichers): no other record asks for
-  enrichment, so it has no reason to wait. 0075's 96 newly shown insights are read at the next
-  enrichment run. Whether 0074's `--only` run should follow 0075 so it reads the final flags:
-  **NOT STATED**; I recommend after 0075.
-- **9b (publishers.yaml):** a file step, tied to 0071 (DB-plan 9b).
+1. **The search index, immediately after 0077:** `"${CUT[@]}" python -m podcast_scraper.cli
+   index --output-dir /app/output`. It is incremental: no `--rebuild`, never `index-two-tier`.
+   - It covers 0068 (36 docs), 0072 (1,457 chunks, 2 quotes), 0074 (363 orphan quote embeddings
+     swept, 331 re-embedded) and 0077 (item 481). One full walk skips unchanged items by
+     fingerprint (0077 record §10).
+   - `--output-dir /app/output` is the corpus mount (§0.1). The records give `DIR`.
+   - **`check-corpus` is not run between 0074 and this step:** its `natural_id_refs` check fails
+     until the index sweeps the orphans (0074 record §10).
+2. **One projections build:** `"${CUT[@]}" python -m podcast_scraper.cli db build-projections`.
+   It records the final corpus revision. Until then the published build is behind the corpus
+   from 0072 on. Whether any reader refuses a stale build: not checked.
+3. **0074's enrichment, after 0075** (here, at the end): `"${CUT[@]}" python -m
+   podcast_scraper.cli enrich --output-dir /app/output --only
+   grounding_rate,guest_coappearance,insight_density,insight_sentiment`.
+   - `--only` takes enricher ids (Public `enrichment/cli.py:80-83`; 0074 record §10 line 330),
+     not item ids. The 201 touched items are picked by their input fingerprints, which 0074
+     changed (0074 record §10, `enrichment/staleness.py:98`, `:110`).
+   - The record writes `podcast enrich`. Public's `pyproject.toml` declares no `podcast`
+     script, and the subcommand is routed in `cli.py:3415`, so the line above uses
+     `python -m podcast_scraper.cli enrich`.
+   - `person_web` and `topic_consensus` are the operator's call (0074 record §10).
+   - Not run anywhere, so the count of items it enriches on prod is not predicted.
+
+9b (publishers.yaml) stays tied to 0071 (§3.3).
 
 ## 5. Disagreements and gaps
 
-1. **Order versus registration** (§2): all nine register at the lock. Whether they ship in one
-   image is NOT STATED.
-2. **0068's outcome is stale:** 50e5f019 against the tree's ef5d7ecc5b40 (0077 record §7). DB-plan
-   A.1 asks for step 7 in full on the final code. The 0068 record does not mention 55e604d54.
-3. **0070's prod expectation:** the record's 101,652 inserts assume absent type rows. Run as
-   DB-plan 9a orders it, after a build on the deployed code, it inserts 0 (§3.2). No record
-   says so.
-4. **0071:** the runbook (§10) is empty. DB-plan 9a and 9b cite it, and A.3a cites "a35a84b35,
-   record steps 1-6". The container path of `PODCAST_PUBLISHERS_FILE` is NOT STATED.
-   - 0071's lines 19-23 ("2.8.19 and 2.8.20 are reserved for 0069 and 0070, neither written
-     yet … 0071 applies before them") predate 0070's code and contradict DB-plan 9a.
-5. **0072:**
-   - "Not covered" says "§6 checks both" (the index re-embed and `speaker_count`); §6 has no
-     such check, and there is no §7;
-   - three counts differ from 0064's file prediction, "not known now".
-6. **0073:** no derived-surface section. Its relabel leaves 43 bodies out of step with their
-   segments (§3.5; open with Public).
-7. **0076's record** says "last in batch 3's registry"; 0077 comes after it.
-8. **0077:** DB-plan 9a's order omits it, 9c includes it, and 0069's record §4 omits it from the
-   chain.
-   - The snapshot script for prod has no owner.
-   - DB-plan 9c names ingestion as its owner; the record is in Public.
-9. **DB-plan 9c census:** "1,277 voices" and "708 insights" are in no record. 0075's census
-   sums to 754 before 0074 and to 824 after it (0075 §4).
-10. **Clones under two names:** the records do not say that m0068_measure and c0069_base are the
-    same dump. 0068 gives sha256 603528847e…; the others say "prod's 2026-12-11 dump".
-11. **No step has a shipped outcome, gate report or §8 GO beyond 0068.**
-    - 0075's §8 is "not ready to apply" pending C1 and C2.
-    - 0069 has no reviewer verdict.
-12. **Roles:** the projection build runs as pipeline_rw, every migration as the migrator, and the
-    0068 snapshot as corpus_ro. Where the migrator runs on prod (container or service) is NOT
-    STATED.
+Resolved by database's rulings of 2026-12-12: registration in one release (ruling 1); outcomes at
+the lock (ruling 2); 0070's prod expectation, now in its record (ruling 3); the 0077 snapshot
+command (ruling 6); the census figures (ruling 7); the clones' dump (§0.3); batching (ruling 10).
 
-**Steps with no owner:** the projection build before 0070; `db upgrade` for corpus_0035; the
-derived steps of 0072, 0073, 0074, 0075 and 0069; 0077's snapshot script; how 9b replaces the
-two file copies.
+Open:
+
+1. **0071** (routed to Public, ruling 4):
+   - the runbook (§10) is empty;
+   - the container path of `PODCAST_PUBLISHERS_FILE` is not stated;
+   - a35a84b35, cited by DB-plan A.3a, was not found;
+   - its lines 19-23 on 2.8.19 and 2.8.20 predate 0070's code.
+2. **Infra** (routed, ruling 5): what the parallel deploy does while the control plane cannot
+   start before `db-migrate` (§0.2).
+3. **Owners** (routed, ruling 9): the projection build before 0070; the derived steps of §4;
+   0069's derived steps; how 9b replaces the two copies.
+4. **0072:** its "Not covered" says "§6 checks both" (the index re-embed and `speaker_count`);
+   §6 has no such check, and there is no §7.
+5. **0073:** no derived-surface section. Its 43 out-of-step bodies are with Public (§3.5).
+6. **0076's record** says "last in batch 3's registry"; 0077 comes after it.
+7. **Census figures:** DB-plan 9c's "1,277 voices" and "708 insights" came from database's own
+   census on m0068_measure, not from a record. Database is replacing them in its list (ruling
+   7). This sheet quotes the records only.
+8. **Gates:** no outcome, gate report or §8 GO exists for 0070-0077; 0069 has no reviewer
+   verdict.
 
 ## Not covered
 
 - I quoted the records' integers and did not reproduce them. The exceptions are 0076 and 0077
-  on c0073_dry, which I measured on 2026-12-12.
-- No command in this sheet was run against prod, or in prod's container, in this form.
-- I did not read the infra repo's runbooks beyond one grep for `corpus-cutover`, or prod's
-  compose files. Which container runs `upgrade run --database` after the cut-over is not
-  known.
+  on c0073_dry, measured on 2026-12-12, and §0.3's fingerprints.
+- No command here has run on prod or in `corpus-cutover`. The `CUT` form is assembled from infra's
+  files and database's relay. I read the `corpus-cutover` service and `prod_health_lib.sh` at
+  infra main 8655186e7. I did not read `player-db.yml`, `operator-db.yml`, `prod.yml` or
+  deploy-all-prod.
+- The 0077 module command's live run stopped at the schema check on a clone at corpus_0034, as
+  designed. Its manifest on c0073_dry comes from the same maker called directly (`dry_run.py`).
+  `main` itself is covered by its integration test.
+- File ownership and permissions under `/srv/corpus-upgrade-snapshots` for the `podcast` user:
+  not checked.
 - Player and Studio were not searched for readers of any changed table.
 - The undo-ordering claim (an earlier undo refused after a later rewrite) is inferred, not
   tested.
-- The chain clones lack 0068 and 0071 (0068 undone on c0073_dry). No clone has had the whole
-  sheet applied in order. That is the lock's measurement.
-- The 0068 runbook's accept-file schema is quoted from the record, not checked against
-  `outcome_hook.check_accept`.
+- No clone has had the whole sheet applied in order. That is the lock's measurement.

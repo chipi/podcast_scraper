@@ -11,8 +11,10 @@ Evidence: the replies the model gave, stored in Langfuse, copied once by
 row holds no summary key and the parse is valid with bullets. One file per item and a
 ``manifest.json`` with each file's natural id, trace id and sha256. The migration
 (``upgrade run --database --reply-snapshot DIR``) reads only that copy, refuses a file whose hash
-differs from the manifest, and calls no network and no model. The snapshot maker has no command of
-its own: ``upgrade reply-snapshot`` makes 0068's.
+differs from the manifest, and calls no network and no model. ``upgrade reply-snapshot`` makes
+0068's snapshot, so this one is made by this module, as ``corpus_ro``:
+``python -m podcast_scraper.upgrade.migrations.m0077_summaries_from_unparsed_replies --replies FILE
+--out DIR`` (:func:`main`; prod's image carries ``src`` only).
 
 What it writes: ``type_attrs`` of each item, set to its old keys plus the summary keys the product's
 own builders give for the parse (0068's ``row_keys``; a key with no value is absent). A row that
@@ -25,9 +27,12 @@ from the next incremental index build. Record:
 
 from __future__ import annotations
 
+import argparse
+import collections
 import hashlib
 import json
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -35,6 +40,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy import select
 from sqlalchemy.engine import Connection, Engine
 
+from ...db.engines import corpus_ro_engine
 from ...db.schema import content_items
 from ..rows import RowContext, RowMigration, RowResult, RowsRefused
 from .m0068_summaries_from_stored_replies import (
@@ -252,4 +258,36 @@ class SummariesFromUnparsedRepliesMigration(RowMigration):
         return True, f"{len(self._expected)} row(s) hold the written summary, other keys unchanged"
 
 
-__all__ = ["NEWS", "PODCAST", "SummariesFromUnparsedRepliesMigration", "make_reply_snapshot"]
+def main(argv: Optional[List[str]] = None) -> int:
+    """Make the snapshot as ``corpus_ro`` and print what it kept, by id, and the reasons for the
+    rest, with the reply file's sha256; no reply text."""
+    parser = argparse.ArgumentParser(prog=f"python -m {__name__}", description=main.__doc__)
+    parser.add_argument("--replies", required=True, type=Path, help="the Langfuse replies, jsonl")
+    parser.add_argument("--out", required=True, type=Path, help="the snapshot directory to write")
+    args = parser.parse_args(argv)
+    engine = corpus_ro_engine()
+    manifest = make_reply_snapshot(engine, args.replies, args.out)
+    report = {
+        "migration": MIGRATION_ID,
+        "replies_sha256": hashlib.sha256(args.replies.read_bytes()).hexdigest(),
+        "out": str(args.out),
+        "kept": sorted(manifest["items"]),
+        "omitted_by_reason": dict(
+            sorted(collections.Counter(manifest["omitted"].values()).items())
+        ),
+    }
+    print(json.dumps(report, indent=1))
+    return 0
+
+
+__all__ = [
+    "NEWS",
+    "PODCAST",
+    "SummariesFromUnparsedRepliesMigration",
+    "main",
+    "make_reply_snapshot",
+]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

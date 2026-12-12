@@ -48,6 +48,19 @@ lists it). The run is `upgrade run --database --reply-snapshot DIR`, on the oper
   cannot make 0077's snapshot: 0077's maker is `make_reply_snapshot` in its module, run from a
   script with the same arguments (`--replies`, `--out`) against a read-only engine. Editing
   `cli_handlers.py` is not done here (0068's record lists it).
+  - **Revision (2026-12-12, database: "the 0077 snapshot step on prod is yours").** Prod's image
+    carries `src` and `config` only (Public `docker/api/Dockerfile:60-150`), so a script under
+    `scripts/` or `docs/` is not on the box. The module now has its own command, as corpus_ro:
+    `python -m podcast_scraper.upgrade.migrations.m0077_summaries_from_unparsed_replies --replies
+    FILE --out DIR` (`main`). It prints the kept ids, the omitted reasons by tally and the reply
+    file's sha256, and no reply text.
+  - It opens `corpus_ro_engine()`, so it refuses when the corpus schema is behind head. Live on
+    `c0073_dry` (at corpus_0034): `DatabaseNotReady: schema 'corpus' is at revision
+    corpus_0034_audience, behind head corpus_0035_entity_type_counts`.
+  - Test first, `test_the_module_command_makes_the_snapshot_as_corpus_ro_and_prints_no_reply_text`.
+    It was red on `AttributeError: … has no attribute 'corpus_ro_engine'`; the file now gives
+    `15 passed`.
+  - This change moves 0077's code digest. There is no outcome yet, so nothing is staled.
 
 ## 2. Outcome and baseline
 
@@ -250,10 +263,13 @@ Not started.
 The run steps (not run; the order is the operator's). The search-index half is read from the code at
 this commit's tree, and nothing was run against `c0069_base`.
 
-1. Make the snapshot, from a machine that holds the replies file and a read-only database:
-   `make_reply_snapshot(corpus_ro_engine(), ~/.local/share/closelistening/item30/generations.jsonl,
-   DIR)`. It must keep exactly the 6 ids of section 1 and write 6 files and `manifest.json` (mode
-   0700 for the directory, 0600 for each file).
+1. Make the snapshot as corpus_ro, with the replies file
+   (`~/.local/share/closelistening/item30/generations.jsonl`, copied to the box):
+   `python -m podcast_scraper.upgrade.migrations.m0077_summaries_from_unparsed_replies --replies
+   FILE --out DIR`. The command form for prod is in `docs/wip/batch3-lock-data-runsheet.md`
+   §3.9.
+   - Its printed `kept` must be exactly the 6 ids of section 1; anything else is a stop.
+   - It writes 6 files and `manifest.json` (mode 0700 for the directory, 0600 for each file).
 2. `upgrade run --database --reply-snapshot DIR --dry-run`, then without `--dry-run`. Expect the
    counts of section 4.
 3. The search index. The command that writes the 6 items' index rows afterwards is the incremental

@@ -193,6 +193,17 @@ Not started.
   then 0070. 0070 refuses a published build that is not current, so the build must come after
   the last write to served content and to the identity and cluster builds before 0070 runs.
 - The registry entry after 0068 goes in at the lock (above).
+- **Prod's expectation** (database, 2026-12-12): on prod, after the projection build on the
+  deployed code, m0070 is expected to insert 0. That build writes `entity_type_counts` itself
+  (`db/projections.py:328`, `:700`), and m0070 counts a row already there as unchanged
+  (`m0070_entity_type_counts.py:70-72`; test
+  `test_a_build_the_new_code_made_has_every_row_and_nothing_is_written`).
+  - §4's 101,652 inserts were measured with the type rows removed from a build, so they are not
+    prod's number.
+  - Its verify still proves the invariant on prod's published build. 0070 stays in the chain as
+    that guarantee.
+  - This expectation is inferred from code and test; it was not measured on a clone in prod's
+    order.
 
 The rest: not started.
 

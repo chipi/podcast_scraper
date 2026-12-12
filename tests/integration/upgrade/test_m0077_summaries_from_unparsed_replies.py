@@ -495,3 +495,27 @@ def test_a_snapshot_made_by_the_maker_applies(
     m.make_reply_snapshot(engine, replies, out)
     outcome = _run(migrator, out)
     assert outcome.result["counts"]["written"] == 2
+
+
+def test_the_module_command_makes_the_snapshot_as_corpus_ro_and_prints_no_reply_text(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    """Prod's image carries ``src`` only, so the snapshot is made by ``python -m`` on this module."""
+    seeds: List[Seed] = [(m.PODCAST, SHAPE_A, "none", True), (m.NEWS, SHAPE_C, "other", True)]
+    ids = _seed(engine, tmp_path / "corpus", seeds)
+    replies = tmp_path / "replies.jsonl"
+    replies.write_text(
+        "\n".join(_line(nid, "2026-12-10T10:00:00+00:00", s[1]) for nid, s in zip(ids, seeds))
+        + "\n",
+        "utf-8",
+    )
+    monkeypatch.setattr(m, "corpus_ro_engine", lambda: engine)
+    out = tmp_path / "snapshot"
+    assert m.main(["--replies", str(replies), "--out", str(out)]) == 0
+    printed = capsys.readouterr().out
+    report = json.loads(printed)
+    assert report["kept"] == [ids[0]]
+    assert report["omitted_by_reason"] == {"row holds a summary": 1}
+    assert report["replies_sha256"] == hashlib.sha256(replies.read_bytes()).hexdigest()
+    assert json.loads((out / m.MANIFEST).read_text("utf-8"))["items"].keys() == {ids[0]}
+    assert SHAPE_A not in printed
