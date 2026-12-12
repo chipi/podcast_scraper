@@ -6,6 +6,8 @@ issue: none (the operator opens issues; batch 3 item 30, 2026-12-12)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0077_summaries_from_unparsed_replies.py
   - tests/integration/upgrade/test_m0077_summaries_from_unparsed_replies.py
+  - src/podcast_scraper/upgrade/__init__.py
+  - tests/unit/podcast_scraper/upgrade/test_upgrade_package_import.py
 ---
 
 # 0077: a summary, from the stored reply, for the six served items that hold none
@@ -61,6 +63,15 @@ lists it). The run is `upgrade run --database --reply-snapshot DIR`, on the oper
     It was red on `AttributeError: … has no attribute 'corpus_ro_engine'`; the file now gives
     `15 passed`.
   - This change moves 0077's code digest. There is no outcome yet, so nothing is staled.
+  - **Revision (2026-12-12, the lock's rehearsal).** Once 0077 is registered, the module command
+    printed runpy's RuntimeWarning ("found in sys.modules after import of package … prior to
+    execution"). `podcast_scraper/upgrade/__init__.py` imported the registry, and so every
+    registered migration, at package import. Its names now resolve on first use (PEP 562
+    `__getattr__`), so `python -m` imports the package without the migration.
+    - Test first, `test_upgrade_package_import.py`, with 0068 (registered today) run under
+      `-W error::RuntimeWarning`: red on that warning, then green.
+    - The change is outside 0077's module, so 0077's digest does not move. Whether it is inside
+      another migration's closure is read from `test_change_gate` (§10).
 
 ## 2. Outcome and baseline
 

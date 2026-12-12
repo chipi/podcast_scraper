@@ -22,10 +22,36 @@ table when that day comes.
 
 from __future__ import annotations
 
-from .migration import Migration, MigrationContext, MigrationResult
-from .registry import get_migrations
-from .runner import UpgradeRunner, UpgradeStatus
-from .state import FilesystemStateStore, StateStore
+import importlib
+from typing import Any
+
+# Resolved on first use (PEP 562), not at import: the registry imports every registered migration,
+# and a migration module run with ``python -m`` (0077's snapshot maker on prod) was then already
+# imported when runpy ran it, which warns and runs the module twice.
+_NAMES = {
+    "Migration": ".migration",
+    "MigrationContext": ".migration",
+    "MigrationResult": ".migration",
+    "get_migrations": ".registry",
+    "UpgradeRunner": ".runner",
+    "UpgradeStatus": ".runner",
+    "FilesystemStateStore": ".state",
+    "StateStore": ".state",
+}
+
+
+def __getattr__(name: str) -> Any:
+    module = _NAMES.get(name)
+    if module is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(importlib.import_module(module, __name__), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted({*globals(), *_NAMES})
+
 
 __all__ = [
     "Migration",
