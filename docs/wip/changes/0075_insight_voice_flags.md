@@ -85,7 +85,8 @@ seen", not a proof that the writer cannot produce one.
   segment's label is a name is that type as stored (the writer reads it), else the segment's type,
   `unknown` when untyped; `surfaceable` false for commercial, unknown, unidentified, else NULL (a
   named or shown voice, as 0072 writes it); `routing_tag` and `salience` from 0072's `route_and_tag`
-  (Common `_apply_route_and_tag`); no quote, no type.
+  (Common `_apply_route_and_tag`); no quote, no type (the writer's; 0075 under the operator's C1
+  leaves a no-quote insight as stored, §5).
 - **Causes** (0060 §1, unchanged on rows): m0038 set an insight's type and surfaceability from its
   first quote at the time, and later label and type changes (m0012, m0016, m0025; 0057's classes)
   moved the segments without the insights; m0048 ungrounded the ad-only insights and left a
@@ -105,7 +106,8 @@ after 0074 (`census_chain0074.out`): 824 insights disagree with the rule, 798 of
 `surfaceable`; 0074's 105 newly ungrounded insights add the no-quote `unknown` 42 and
 `unidentified` 1 and the quoted `unknown`/`unidentified` to none rows.
 
-Prediction (`predict.sql`, SQL independent of the migration's code; `predict_chain0074.out`;
+Prediction under the writer's rule, superseded by the C1 amendment below (`predict.sql` before C1,
+SQL independent of the migration's code; `predict_chain0074_writer_rule.out`;
 `max_parallel_workers_per_gather=0`, which ingestion's 0074 run needed against the container's
 64 MB `/dev/shm`):
 
@@ -140,6 +142,13 @@ prediction (`predict_chain0074.out`): 171,691 read; 728 changed; type 728; `surf
 hidden, 53 shown again, every one quoted); routing 702 (649 surface to connect, 53 connect to
 surface); salience 702; items 116. Acceptance rows as above with these numbers, except that the
 census after the apply keeps the 96 no-quote rows (3 classes), which C1 leaves by design.
+Salience changes with no flag change: 0 (the 1 before C1 was a no-quote insight).
+
+A quoted insight whose first quote has no segment row would split the two sides (`predict.sql`
+types it `unknown`, the migration gives none): `quoted_no_segment.sql` counts 0 of 168,521
+quoted served insights on the chain clone (`quoted_no_segment_chain0074.out`). A fresh reader of
+the C1 revision (2026-12-12) found this and the stale text fixed here; its verdict was ACCEPT WITH
+CONDITIONS, each closed in this revision.
 
 ## 5. Acceptance
 

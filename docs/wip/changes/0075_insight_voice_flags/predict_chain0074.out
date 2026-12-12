@@ -4,3 +4,15 @@
 (1 row)
 
 routing moves
+        move        | count 
+--------------------+-------
+ surface -> connect |   649
+ connect -> surface |    53
+(2 rows)
+
+salience changes with no flag change
+ count 
+-------
+     0
+(1 row)
+

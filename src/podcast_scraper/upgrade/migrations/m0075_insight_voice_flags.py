@@ -8,7 +8,8 @@ Common's GI writer stamps it (``gi/pipeline.py`` ``_voice_type_for_char_range``,
 raw label (``is_raw_speaker_label``), else none; ``surfaceable`` is false for commercial,
 unknown and unidentified, else NULL (shown); ``routing_tag`` and ``salience`` follow from ``tier``,
 ``grounded`` and ``surfaceable`` (``m0072.route_and_tag``, Common ``_apply_route_and_tag``). An
-insight with no quote has no type and is not hidden by voice. Writes ``insights`` only.
+insight with no quote keeps its stored flags (the operator, 2026-12-12: the writer would show it
+again). Writes ``insights`` only.
 
 Verify, in the apply's transaction: no served insight differs from the rule. Undo restores the
 receipts.
