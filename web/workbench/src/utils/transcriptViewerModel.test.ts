@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyTurnBreaks,
   buildTranscriptHighlightSegments,
   DEFAULT_TRANSCRIPT_VIEWER_MAX_BYTES,
   parseTranscriptSegmentsJson,
+  runsWithTurnBreaks,
   segmentsSidecarRelpathFromTranscriptRelpath,
   splitTranscriptAroundHighlight,
   transcriptExceedsMaxBytes,
+  turnBreaks,
 } from './transcriptViewerModel'
 
 describe('segmentsSidecarRelpathFromTranscriptRelpath', () => {
@@ -137,5 +140,65 @@ describe('buildTranscriptHighlightSegments', () => {
   it('returns null when ranges are empty or unusable', () => {
     expect(buildTranscriptHighlightSegments('hi', [])).toBeNull()
     expect(buildTranscriptHighlightSegments('hi', [{ charStart: null, charEnd: null }])).toBeNull()
+  })
+})
+
+// Item 74's shape (database, 2026-12-12): two voices once carried one name, so the stored text has
+// them in one turn line; their labels now differ, and the second voice's words need their own line.
+const BODY_74 =
+  'SPEAKER_02: Welcome, Maurice.\n' +
+  'Maurice Glasman: Lovely to be here. So as a Blue Labour supporter, what matters most? ' +
+  'Well, I am not a supporter.\n'
+const ENTRIES_74 = [
+  { startSec: 0, endSec: 2, text: 'Welcome, Maurice.', speakerLabel: 'SPEAKER_02' },
+  { startSec: 2, endSec: 4, text: 'Lovely to be here.', speakerLabel: 'Maurice Glasman' },
+  { startSec: 4, endSec: 8, text: 'So as a Blue Labour supporter, what matters most?', speakerLabel: 'SPEAKER_02' },
+  { startSec: 8, endSec: 10, text: 'Well, I am not a supporter.', speakerLabel: 'Maurice Glasman' },
+]
+
+describe('turnBreaks', () => {
+  it("starts a line with the voice's name where the label changes into a segment with no prefix", () => {
+    const breaks = turnBreaks(BODY_74, ENTRIES_74)
+    expect(breaks).toEqual([
+      { at: BODY_74.indexOf(' So as'), text: '\nSPEAKER_02:' },
+      { at: BODY_74.indexOf(' Well,'), text: '\nMaurice Glasman:' },
+    ])
+    expect(applyTurnBreaks(BODY_74, breaks)).toBe(
+      'SPEAKER_02: Welcome, Maurice.\n' +
+        'Maurice Glasman: Lovely to be here.\n' +
+        'SPEAKER_02: So as a Blue Labour supporter, what matters most?\n' +
+        'Maurice Glasman: Well, I am not a supporter.\n',
+    )
+  })
+
+  it('gives a same-label continuation no break (the stored text before the chain)', () => {
+    const same = ENTRIES_74.map((e) => ({ ...e, speakerLabel: 'Maurice Glasman' }))
+    expect(turnBreaks(BODY_74, same)).toEqual([])
+  })
+
+  it('gives no break where the segment already starts its own line', () => {
+    const body = 'Ann: Hello.\nBob: Hi there.\n'
+    const entries = [
+      { startSec: 0, endSec: 1, text: 'Hello.', speakerLabel: 'Ann' },
+      { startSec: 1, endSec: 2, text: 'Hi there.', speakerLabel: 'Bob' },
+    ]
+    expect(turnBreaks(body, entries)).toEqual([])
+  })
+
+  it('gives nothing when an entry is not found in order in the text (another variant, a changed body)', () => {
+    expect(turnBreaks(BODY_74, [...ENTRIES_74].reverse())).toEqual([])
+    expect(turnBreaks('other text', ENTRIES_74)).toEqual([])
+  })
+})
+
+describe('highlight runs with turn breaks', () => {
+  it('keeps each highlight on the same words and adds the names as plain runs', () => {
+    const start = BODY_74.indexOf('Blue Labour')
+    const runs = buildTranscriptHighlightSegments(BODY_74, [
+      { charStart: start, charEnd: start + 'Blue Labour'.length },
+    ])!
+    const broken = runsWithTurnBreaks(runs, turnBreaks(BODY_74, ENTRIES_74))
+    expect(broken.filter((r) => r.type === 'mark').map((r) => r.text)).toEqual(['Blue Labour'])
+    expect(broken.map((r) => r.text).join('')).toBe(applyTurnBreaks(BODY_74, turnBreaks(BODY_74, ENTRIES_74)))
   })
 })

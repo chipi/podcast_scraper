@@ -11,9 +11,11 @@ import {
   DEFAULT_TRANSCRIPT_VIEWER_MAX_BYTES,
   formatSegmentTimeRange,
   parseTranscriptSegmentsJson,
+  runsWithTurnBreaks,
   segmentsSidecarRelpathFromTranscriptRelpath,
   splitTranscriptAroundHighlight,
   transcriptExceedsMaxBytes,
+  turnBreaks,
   type TranscriptHighlightParts,
   type TranscriptHighlightSegment,
   type TranscriptSegment,
@@ -310,6 +312,7 @@ async function open(payload: TranscriptViewerOpenPayload): Promise<void> {
   void fetchSegmentsJson(payload.corpusRoot, payload.transcriptRelpath, maxBytes, seq).then((s) => {
     if (transcriptOpenGate.isCurrent(seq)) {
       segments.value = s
+      showTurnBreaks(s)
     }
   })
 
@@ -319,6 +322,28 @@ async function open(payload: TranscriptViewerOpenPayload): Promise<void> {
   if (hasMark) {
     await scrollFirstHighlightIntoView()
   }
+}
+
+/**
+ * The voices' names the text lacks, from the sidecar's labels (``turnBreaks``): shown as plain
+ * runs, so the body's offsets, and every highlight on them, stay as fetched.
+ */
+function showTurnBreaks(s: TranscriptSegment[] | null): void {
+  if (!s) return
+  const breaks = turnBreaks(plainFullText.value, s)
+  if (breaks.length === 0) return
+  const parts = highlightParts.value
+  const runs: TranscriptHighlightSegment[] =
+    highlightSegments.value ??
+    (parts
+      ? [
+          { type: 'text', text: parts.before },
+          { type: 'mark', text: parts.highlight },
+          { type: 'text', text: parts.after },
+        ]
+      : [{ type: 'text', text: plainFullText.value }])
+  highlightSegments.value = runsWithTurnBreaks(runs, breaks)
+  highlightParts.value = null
 }
 
 defineExpose({ open, close, seekToMs })

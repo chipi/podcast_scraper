@@ -10,6 +10,8 @@ export type TranscriptSegment = {
   startSec: number
   endSec: number
   text: string
+  /** The segment's voice label (``speaker_label``), when the sidecar carries one. */
+  speakerLabel?: string | null
 }
 
 function toFiniteNumber(v: unknown): number | null {
@@ -64,13 +66,94 @@ export function parseTranscriptSegmentsJson(raw: unknown): TranscriptSegment[] |
     if (start == null && end == null) {
       continue
     }
-    out.push({
+    const seg: TranscriptSegment = {
       startSec: start ?? end ?? 0,
       endSec: end ?? start ?? 0,
       text,
-    })
+    }
+    if (typeof o.speaker_label === 'string' && o.speaker_label.trim()) {
+      seg.speakerLabel = o.speaker_label.trim()
+    }
+    out.push(seg)
   }
   return out.length > 0 ? out : null
+}
+
+/** Where the viewer shows a voice's name that the transcript text does not carry. */
+export type TurnBreak = { at: number; text: string }
+
+const TURN_PREFIX_ONLY = /^\s*[^:\n]{1,80}:\s*$/
+
+/**
+ * Turn lines the text lacks (database, 2026-12-12): where two voices once carried one name, the
+ * stored text holds both in one turn line, and a later segment of the other voice has no
+ * ``Name:`` of its own. Each sidecar entry (its text without the prefix, in order) is found in
+ * ``body`` after the previous one; where its label differs from the previous entry's and the line
+ * before it holds no prefix, a break with its name goes before it. The breaks are display only:
+ * offsets into ``body`` (quote highlights) stay as they are. An entry not found in order (another
+ * variant, a body that changed) gives no breaks at all.
+ */
+export function turnBreaks(
+  body: string,
+  entries: ReadonlyArray<Pick<TranscriptSegment, 'text' | 'speakerLabel'>>,
+): TurnBreak[] {
+  const out: TurnBreak[] = []
+  let cursor = 0
+  let previous: string | null | undefined
+  for (const entry of entries) {
+    const words = entry.text.trim()
+    if (!words) continue
+    const at = body.indexOf(words, cursor)
+    if (at < 0) return []
+    const label = entry.speakerLabel?.trim() || null
+    if (previous !== undefined && label && previous && label !== previous) {
+      const lineStart = body.lastIndexOf('\n', at - 1) + 1
+      if (!TURN_PREFIX_ONLY.test(body.slice(lineStart, at))) {
+        let gap = at
+        while (gap > cursor && /[ \t]/.test(body[gap - 1])) gap--
+        out.push({ at: gap, text: `\n${label}:${gap === at ? ' ' : ''}` })
+      }
+    }
+    previous = label
+    cursor = at + words.length
+  }
+  return out
+}
+
+/** ``body`` with the breaks shown, as the viewer renders it. */
+export function applyTurnBreaks(body: string, breaks: ReadonlyArray<TurnBreak>): string {
+  let out = ''
+  let from = 0
+  for (const b of breaks) {
+    out += body.slice(from, b.at) + b.text
+    from = b.at
+  }
+  return out + body.slice(from)
+}
+
+/** Highlight runs over ``body`` with the breaks inserted as plain runs; marks keep their words. */
+export function runsWithTurnBreaks(
+  runs: ReadonlyArray<TranscriptHighlightSegment>,
+  breaks: ReadonlyArray<TurnBreak>,
+): TranscriptHighlightSegment[] {
+  const out: TranscriptHighlightSegment[] = []
+  let offset = 0
+  let next = 0
+  for (const run of runs) {
+    let rest = run.text
+    while (next < breaks.length && breaks[next].at <= offset + rest.length) {
+      const cut = breaks[next].at - offset
+      if (cut > 0) out.push({ type: run.type, text: rest.slice(0, cut) })
+      out.push({ type: 'text', text: breaks[next].text })
+      rest = rest.slice(cut)
+      offset += cut
+      next++
+    }
+    if (rest) out.push({ type: run.type, text: rest })
+    offset += rest.length
+  }
+  for (; next < breaks.length; next++) out.push({ type: 'text', text: breaks[next].text })
+  return out
 }
 
 export function transcriptExceedsMaxBytes(

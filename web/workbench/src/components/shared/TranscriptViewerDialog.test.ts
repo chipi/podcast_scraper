@@ -260,6 +260,69 @@ describe('TranscriptViewerDialog', () => {
     expect(timeline.text()).toContain('first')
   })
 
+  // Item 74's shape (database, 2026-12-12): two voices once named alike share one turn line.
+  const BODY_74 =
+    'SPEAKER_02: Welcome, Maurice.\n' +
+    'Maurice Glasman: Lovely to be here. So as a Blue Labour supporter, what matters most?\n'
+  const sidecar74 = (second: string) =>
+    mockResponse({
+      ok: true,
+      body: JSON.stringify([
+        { start: 0, end: 2, text: 'Welcome, Maurice.', speaker_label: 'SPEAKER_02' },
+        { start: 2, end: 4, text: 'Lovely to be here.', speaker_label: 'Maurice Glasman' },
+        {
+          start: 4,
+          end: 8,
+          text: 'So as a Blue Labour supporter, what matters most?',
+          speaker_label: second,
+        },
+      ]),
+    })
+
+  it("starts the other voice's own line from the sidecar, the highlight on the same words", async () => {
+    installFetchRouter({
+      transcript: mockResponse({ ok: true, body: BODY_74 }),
+      segments: sidecar74('SPEAKER_02'),
+    })
+    const w = mountDialog()
+    const start = BODY_74.indexOf('Blue Labour')
+    await exposed(w).open(basePayload({ charStart: start, charEnd: start + 'Blue Labour'.length }))
+    await settle(w)
+    await settle(w)
+    const body = w.get('[data-testid="transcript-viewer-body"]').element.textContent
+    expect(body).toBe(
+      'SPEAKER_02: Welcome, Maurice.\n' +
+        'Maurice Glasman: Lovely to be here.\n' +
+        'SPEAKER_02: So as a Blue Labour supporter, what matters most?\n',
+    )
+    expect(w.get('[data-testid="transcript-viewer-highlight"]').text()).toBe('Blue Labour')
+  })
+
+  it('gives a same-label continuation no new line', async () => {
+    installFetchRouter({
+      transcript: mockResponse({ ok: true, body: BODY_74 }),
+      segments: sidecar74('Maurice Glasman'),
+    })
+    const w = mountDialog()
+    await exposed(w).open(basePayload())
+    await settle(w)
+    await settle(w)
+    expect(w.get('[data-testid="transcript-viewer-body"]').element.textContent?.trim()).toBe(
+      BODY_74.trim(),
+    )
+  })
+
+  it('shows the text as it is when no sidecar loads', async () => {
+    installFetchRouter({ transcript: mockResponse({ ok: true, body: BODY_74 }) })
+    const w = mountDialog()
+    await exposed(w).open(basePayload())
+    await settle(w)
+    await settle(w)
+    expect(w.get('[data-testid="transcript-viewer-body"]').element.textContent?.trim()).toBe(
+      BODY_74.trim(),
+    )
+  })
+
   it('omits the timeline when no segments sidecar is available', async () => {
     installFetchRouter({
       transcript: mockResponse({ ok: true, body: 'body text' }),
