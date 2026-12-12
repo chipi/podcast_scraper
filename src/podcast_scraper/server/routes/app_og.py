@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse
 from podcast_scraper.server.corpus_access import corpus_root_or_503
 from podcast_scraper.server.og.build import build_og_model, OG_KINDS
 from podcast_scraper.server.og.card import render_card_png
+from podcast_scraper.server.og.render_cache import cached_render
 
 router = APIRouter(tags=["og"])
 
@@ -34,7 +35,7 @@ async def og_card_image(request: Request, kind: str, ident: str) -> Response:
     if model is None:
         raise HTTPException(status_code=404, detail="Nothing to render for this entity.")
     try:
-        png = await asyncio.to_thread(render_card_png, model)
+        png = await asyncio.to_thread(cached_render, model, render_card_png)
     except Exception as exc:  # noqa: BLE001 - Pillow missing / font load failure → degrade, not 500
         raise HTTPException(status_code=503, detail="Card renderer unavailable.") from exc
     return Response(

@@ -285,3 +285,83 @@ def test_share_page_carries_the_og_tags_a_link_preview_reads(
     assert f'property="og:image" content="http://testserver/og/{kind}/' in body
     assert 'property="og:title"' in body and 'name="twitter:card"' in body
     assert "<script" not in body  # a bare page, not the app
+
+
+@pytest.fixture(autouse=True)
+def _no_cached_cards() -> None:
+    # Each test sees a fresh card cache: a card rendered by an earlier test would hide a patched
+    # renderer (the 503 test) or a patched model.
+    from podcast_scraper.server.og import render_cache
+
+    render_cache.clear()
+
+
+def _count_renders(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    import podcast_scraper.server.routes.app_og as og_route
+
+    calls: list[object] = []
+    real = og_route.render_card_png
+
+    def _counting(model: object) -> bytes:
+        calls.append(model)
+        return real(model)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(og_route, "render_card_png", _counting)
+    return calls
+
+
+def test_a_second_request_for_a_card_does_not_render_it_again(
+    client: TestClient, ids: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _count_renders(monkeypatch)
+    first = client.get(f"/og/episode/{ids['episode']}.png")
+    second = client.get(f"/og/episode/{ids['episode']}.png")
+    assert first.status_code == second.status_code == 200
+    assert second.content == first.content
+    assert len(calls) == 1
+
+
+def test_a_changed_card_input_renders_the_card_again(
+    client: TestClient, ids: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import dataclasses
+
+    import podcast_scraper.server.routes.app_og as og_route
+
+    calls = _count_renders(monkeypatch)
+    assert client.get(f"/og/episode/{ids['episode']}.png").status_code == 200
+    real_build = og_route.build_og_model
+
+    def _retitled(root: Path, kind: str, ident: str) -> object:
+        model = real_build(root, kind, ident)
+        assert model is not None
+        return dataclasses.replace(model, title=model.title + " (retitled)")
+
+    monkeypatch.setattr(og_route, "build_og_model", _retitled)
+    assert client.get(f"/og/episode/{ids['episode']}.png").status_code == 200
+    assert len(calls) == 2
+    assert calls[1].title.endswith("(retitled)")  # type: ignore[attr-defined]
+
+
+def test_the_card_cache_drops_the_least_recently_used_card_past_its_byte_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from podcast_scraper.server.og import render_cache
+    from podcast_scraper.server.og.card import OgCardModel
+
+    monkeypatch.setattr(render_cache, "_MAX_BYTES", 25)
+    renders: list[str] = []
+
+    def _render(model: OgCardModel) -> bytes:
+        renders.append(model.title)
+        return model.title.encode() * 10
+
+    a, b, c = (OgCardModel(kicker="EPISODE", title=t) for t in ("a", "b", "c"))
+    render_cache.cached_render(a, _render)
+    render_cache.cached_render(b, _render)
+    render_cache.cached_render(a, _render)  # a is now the most recently used
+    render_cache.cached_render(c, _render)  # 30 bytes held: b goes, a stays
+    render_cache.cached_render(a, _render)
+    render_cache.cached_render(b, _render)
+    assert renders == ["a", "b", "c", "b"]
+    assert render_cache.cached_render(OgCardModel(kicker="E", title="x" * 3), _render) == b"x" * 30

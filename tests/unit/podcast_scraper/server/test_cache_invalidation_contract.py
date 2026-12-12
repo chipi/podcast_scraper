@@ -33,6 +33,10 @@ CONTRACT: dict[str, tuple[str, str]] = {
         "a pure function of its three string arguments",
     ),
     "server/og/card.py::_font": ("static", "a font file shipped with the code"),
+    "server/og/render_cache.py::_rendered_cache": (
+        "static",
+        "keyed by a digest of every card input, artwork included; a changed input is a new key",
+    ),
     "server/routes/corpus_library.py::episode_scope_enricher_ids": (
         "static",
         "the installed enrichers' manifests; extensions are discovered once per process",
