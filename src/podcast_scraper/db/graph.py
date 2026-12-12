@@ -230,18 +230,25 @@ def _carried(canonical_id: Any, viewer: Viewer) -> ColumnElement[bool]:
     )
 
 
+#: Ids per ``carried_by`` statement: Postgres binds at most 65,535 parameters in one, and an
+#: enrichment output can name more ids than that (40,764 in the walk corpus's temporal_velocity).
+_CARRIED_CHUNK = 20_000
+
+
 def carried_by(conn: Connection, natural_ids: Collection[str], *, viewer: Viewer) -> set[str]:
     """Of the entities ``natural_ids``, those an item ``viewer`` sees carries (:func:`_carried`):
     what a reader that serves an entity by its id (its photo, its logo) may show. One
-    statement."""
+    statement per :data:`_CARRIED_CHUNK` ids."""
     wanted = sorted(set(natural_ids))
-    if not wanted:
-        return set()
     e = entities.alias()
-    statement = select(e.c.natural_id).where(
-        e.c.natural_id.in_(wanted), _carried(e.c.canonical_id, viewer)
-    )
-    return {str(n) for n in conn.execute(statement).scalars()}
+    out: set[str] = set()
+    for start in range(0, len(wanted), _CARRIED_CHUNK):
+        statement = select(e.c.natural_id).where(
+            e.c.natural_id.in_(wanted[start : start + _CARRIED_CHUNK]),
+            _carried(e.c.canonical_id, viewer),
+        )
+        out.update(str(n) for n in conn.execute(statement).scalars())
+    return out
 
 
 _SLUG_RUN = re.compile(r"[^a-z0-9]+")
