@@ -198,14 +198,57 @@ def _purge_past_retention(conn: Connection, now: int) -> None:
     )
 
 
+def _named(envelope: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """The episode slugs and feed ids an envelope's ``names`` lists (both empty without it)."""
+    names = envelope.get("names")
+    if not isinstance(names, dict):
+        return [], []
+
+    def strings(key: str) -> list[str]:
+        raw = names.get(key)
+        return [s for s in raw if isinstance(s, str) and s] if isinstance(raw, list) else []
+
+    return strings("episodes"), strings("feeds")
+
+
+class _PublicNames:
+    """What the public viewer resolves, read once per poll: deliveries are public (RFC-138 §3)."""
+
+    def __init__(self, corpus_root: Path) -> None:
+        self._root = corpus_root
+        self._feeds: frozenset[str] | None = None
+
+    def gone(self, episodes: list[str], feeds: list[str]) -> list[str]:
+        from podcast_scraper.db.viewer import Viewer
+        from podcast_scraper.server.catalog_cache import cached_catalog
+        from podcast_scraper.server.slugs import resolve_slug
+
+        if feeds and self._feeds is None:
+            self._feeds = frozenset(
+                r.feed_id for r in cached_catalog(self._root, viewer=Viewer.PUBLIC) if r.feed_id
+            )
+        missing = [s for s in episodes if resolve_slug(self._root, s, viewer=Viewer.PUBLIC) is None]
+        return missing + [f for f in feeds if f not in (self._feeds or frozenset())]
+
+
 def list_pending(
-    data_dir: Path, *, channel: str, limit: int = 50, now: int | None = None
+    data_dir: Path,
+    *,
+    channel: str,
+    limit: int = 50,
+    now: int | None = None,
+    corpus_root: Path | None = None,
 ) -> list[dict[str, Any]]:
     """Pending envelopes for a channel — oldest-first, current-consent-filtered, non-expired.
 
     Excludes any envelope whose user has since unsubscribed (live ``comms`` re-check) and any whose
     ``expires_at`` has passed (so a homelab-down window can't flush stale digests on recovery). One
     query reads the pending envelopes together with each one's consent row.
+
+    An envelope whose ``names`` lists an episode or feed the public viewer no longer resolves (a
+    show unpublished since it was enqueued) is withdrawn: recorded ``failed`` with detail
+    ``withdrawn: …``, which does not suppress the channel. Without ``corpus_root`` an envelope that
+    names anything is held (left pending, not offered): it cannot be checked, so it is not sent.
     """
     now = int(time.time()) if now is None else now
     if _purge_due(now):
@@ -226,6 +269,7 @@ def list_pending(
         with read_connection(engine) as conn:
             return list(conn.execute(query).all())
 
+    public = _PublicNames(corpus_root) if corpus_root is not None else None
     out: list[dict[str, Any]] = []
     for row in read_with_retry(read):
         envelope = row.envelope
@@ -239,6 +283,19 @@ def list_pending(
         )
         if not _consent_allows(consent, envelope):
             continue
+        episodes, feeds = _named(envelope)
+        if episodes or feeds:
+            if public is None:
+                continue
+            gone = public.gone(episodes, feeds)
+            if gone:
+                record_status(
+                    data_dir,
+                    str(envelope.get("id") or ""),
+                    "failed",
+                    "withdrawn: no longer public: " + ", ".join(gone),
+                )
+                continue
         out.append(envelope)
         if len(out) >= max(0, limit):
             break
