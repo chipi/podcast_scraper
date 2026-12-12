@@ -451,6 +451,7 @@ def upsert_item(
         raise RowRefused(f"item {wanted['natural_id']}: it is stored under another source")
     if keep_migration_keys:
         _keep_migration_keys(dict(stored), wanted)
+    _keep_english_title(dict(stored), wanted)
     changes = {column: value for column, value in wanted.items() if stored[column] != value}
     if changes:
         conn.execute(
@@ -530,6 +531,21 @@ ROWS_MIGRATION_KEYS: Mapping[tuple[str, ...], str] = {
     ("type_attrs", "podcast_ns"): "0063_podcasting_tags",
     ("source_attrs", "type_attrs", "feed_podcast_ns"): "0063_podcasting_tags",
 }
+
+
+def _keep_english_title(stored: Mapping[str, Any], wanted: dict[str, Any]) -> None:
+    """A sync that read no English title (no transcript path, a translation file missing,
+    unreadable or with an empty ``title_en``) keeps the stored English title and its
+    ``title_original`` while the metadata's title is still that source: without this the row went
+    back to the source language at every such sync. A renamed source is not kept: its English is
+    not known yet."""
+    stored_attrs = stored.get("type_attrs") or {}
+    wanted_attrs = wanted.get("type_attrs") or {}
+    source = stored_attrs.get("title_original")
+    if "title_original" in wanted_attrs or not source or source != wanted.get("title"):
+        return
+    wanted["title"] = stored["title"]
+    wanted["type_attrs"] = {**wanted_attrs, "title_original": source}
 
 
 def _keep_migration_keys(stored: Mapping[str, Any], wanted: dict[str, Any]) -> None:

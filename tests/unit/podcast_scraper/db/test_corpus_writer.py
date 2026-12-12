@@ -6,7 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any, Callable, Iterator, Optional
 
 import pytest
 from sqlalchemy import and_, create_engine, func, insert, select, text
@@ -1288,6 +1288,54 @@ def test_a_translation_written_after_the_row_reaches_it_at_the_next_sync(
     _translated(tmp_path)
     sync_episode(meta, transcript)
     assert _title(conn, "item:es3") == ("Trails", "Senderos")
+
+
+def _english_row(
+    tmp_path: Path, conn: Connection, natural_id: str  # noqa: F811
+) -> tuple[Path, Path]:
+    meta, transcript = _spanish_episode(tmp_path, natural_id)
+    _translated(tmp_path)
+    assert sync_episode(meta, transcript) == "written"
+    assert _title(conn, natural_id) == ("Trails", "Senderos")
+    return meta, transcript
+
+
+def test_a_resync_with_no_transcript_keeps_the_english_title(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Batch 3 (2): a re-sync that reads no translation keeps the stored English title while the
+    source's title is the one the row was translated from."""
+    meta, _ = _english_row(tmp_path, conn, "item:es4")
+    sync_episode(meta, None)
+    assert _title(conn, "item:es4") == ("Trails", "Senderos")
+
+
+@pytest.mark.parametrize("left", [None, "not json {", json.dumps({"title_en": ""})])
+def test_a_resync_whose_translation_is_gone_unreadable_or_empty_keeps_the_english_title(
+    pipeline_db: None, conn: Connection, tmp_path: Path, left: Optional[str]  # noqa: F811
+) -> None:
+    meta, transcript = _english_row(tmp_path, conn, "item:es5")
+    sidecar = tmp_path / (BASE + ".translation.json")
+    if left is None:
+        sidecar.unlink()
+    else:
+        sidecar.write_text(left, encoding="utf-8")
+    sync_episode(meta, transcript)
+    assert _title(conn, "item:es5") == ("Trails", "Senderos")
+
+
+def test_a_renamed_source_with_no_translation_takes_its_new_title(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The kept English is the translation of the old source title; a feed that renamed the
+    episode serves the new title until the stage translates it."""
+    meta, transcript = _english_row(tmp_path, conn, "item:es6")
+    (tmp_path / (BASE + ".translation.json")).unlink()
+    doc = _doc("item:es6", language="es", title="Caminos")
+    doc["feed"]["language"] = "es"
+    _metadata(tmp_path, "item:es6", doc)
+    sync_episode(meta, transcript)
+    assert _title(conn, "item:es6") == ("Caminos", None)
 
 
 def test_every_content_type_the_writers_write_states_its_version_policy() -> None:

@@ -46,6 +46,14 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("upgrade/migrations/m0055_seed_embeddings_from_lance.py", "_served_item_docs"): "a migration",
     ("upgrade/migrations/m0072_published_names_completed.py", "_pending"): "a migration: the "
     "list's episode ids to the served items it rewrites",
+    ("upgrade/migrations/m0073_voice_records_agree.py", "<module>"): "a migration: its rule "
+    "holds on every served episode's segments and diagnostics",
+    ("upgrade/migrations/m0073_voice_records_agree.py", "_pending"): "a migration: the list's "
+    "episode ids to the served items it rewrites",
+    ("upgrade/migrations/m0075_insight_voice_flags.py", "<module>"): "a migration: the served "
+    "podcast insights whose flags it restamps",
+    ("upgrade/migrations/m0077_summaries_from_unparsed_replies.py", "make_reply_snapshot"): "a "
+    "migration's snapshot: it keeps only replies of served items",
 }
 
 
