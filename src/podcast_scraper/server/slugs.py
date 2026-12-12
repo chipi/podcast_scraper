@@ -63,12 +63,19 @@ def resolve_slug(corpus_root: Path, slug: str, *, viewer: Viewer) -> CatalogEpis
 
     A show in review answers a public viewer exactly as an unknown slug does (RFC-138 §3: slugs
     are computable from a feed and a guid, so the two must not differ). O(1) via the
-    corpus-mtime-cached :func:`_slug_index`.
+    corpus-mtime-cached :func:`_slug_index`. The index is served stale while it rebuilds, so for a
+    viewer who does not see review the never-stale not-public items are dropped too, as
+    :func:`~podcast_scraper.server.catalog_cache.cached_catalog` drops them: the first reads after
+    an unpublish resolved the episode (Player's review-show guard, 2026-12-12).
     """
     want = (slug or "").strip()
     if not want:
         return None
     row = _slug_index(corpus_root).get(want)
-    if row is None or (row.audience != "public" and not viewer.sees_review):
+    if row is None:
+        return None
+    if not viewer.sees_review and (
+        row.audience != "public" or row.item_id in catalog_cache.not_public_items(corpus_root)
+    ):
         return None
     return row

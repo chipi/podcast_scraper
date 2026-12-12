@@ -157,10 +157,18 @@ def cached_catalog(root: Path, *, viewer: Viewer) -> list[CatalogEpisodeRow]:
     )
     if viewer.sees_review:
         return list(rows)
-    hidden = perf_cache.get_or_compute(
+    hidden = not_public_items(root)
+    return [row for row in rows if row.audience == "public" and row.item_id not in hidden]
+
+
+def not_public_items(root: Path) -> frozenset[int]:
+    """The ids of the items not public, read on :func:`catalog_token` and never stale: what a
+    reader who does not see review drops from anything cached stale (the catalog, the slug index),
+    whose rows' audience can be the one before an unpublish."""
+    hidden: frozenset[int] = perf_cache.get_or_compute(
         _NOT_PUBLIC_NS, _key(root), catalog_token(), lambda: _not_public_items()
     )
-    return [row for row in rows if row.audience == "public" and row.item_id not in hidden]
+    return hidden
 
 
 def cached_catalog_last_run(root: Path, *, viewer: Viewer) -> list[CatalogEpisodeRow]:

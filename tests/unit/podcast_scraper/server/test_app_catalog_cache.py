@@ -321,3 +321,53 @@ def test_an_unpublished_item_is_hidden_from_the_first_public_read_after_the_chan
     admin = catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
     assert [r.item_id for r in admin] == [1, 2]
     perf_cache.clear()
+
+
+def test_an_unpublished_episodes_slug_resolves_for_no_public_reader_while_the_index_rebuilds(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """RFC-138 §3 (Player's review-show guard, 2026-12-12): the slug index is served stale while
+    it rebuilds, and its rows' audience is the one before an unpublish, so the first public reads
+    resolved the review episode's slug: the share page answered 200 where an unknown slug answers
+    404. The rebuild is held until the reads are done, so the index read is the stale one."""
+    import threading
+    from types import SimpleNamespace
+
+    perf_cache.clear()
+    token = [1.0]
+    hidden: list[set[int]] = [set()]
+    audience = {1: "public", 2: "public"}
+    rebuilt = threading.Event()
+
+    def rows(_root: Path) -> list[SimpleNamespace]:
+        if token[0] > 1.0:
+            rebuilt.wait(timeout=10)
+        return [
+            SimpleNamespace(
+                item_id=i,
+                audience=a,
+                feed_id="f1",
+                episode_id=f"e{i}",
+                metadata_relative_path=f"metadata/{i}.metadata.json",
+            )
+            for i, a in sorted(audience.items())
+        ]
+
+    monkeypatch.setattr(catalog_cache, "catalog_token", lambda: token[0])
+    monkeypatch.setattr(catalog_cache, "_catalog_rows", rows)
+    monkeypatch.setattr(
+        catalog_cache, "_not_public_items", lambda: frozenset(hidden[0]), raising=False
+    )
+    slug = slugs.episode_slug("f1", "e2", "metadata/2.metadata.json")
+    try:
+        # Twice: the first index built is dropped, the catalog's own build inside it moving the
+        # namespace's generation; the second is kept, as a warm index is in production.
+        for _ in range(2):
+            assert slugs.resolve_slug(tmp_path, slug, viewer=Viewer.PUBLIC) is not None
+        audience[2], hidden[0], token[0] = "review", {2}, 2.0  # the unpublish and its bump
+        assert slugs.resolve_slug(tmp_path, slug, viewer=Viewer.PUBLIC) is None
+        admin = slugs.resolve_slug(tmp_path, slug, viewer=Viewer.ADMIN)
+        assert admin is not None and admin.item_id == 2
+    finally:
+        rebuilt.set()
+        perf_cache.clear()
