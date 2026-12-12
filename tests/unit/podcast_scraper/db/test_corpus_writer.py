@@ -6,7 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Any, Callable, Iterator
 
 import pytest
 from sqlalchemy import and_, create_engine, func, insert, select, text
@@ -1245,6 +1245,49 @@ def test_an_episode_whose_transcript_was_not_translated_syncs_its_body_raw(
     item = _row(conn, "content_items", "item:es1")["item_id"]
     assert _versions(conn, item, "raw") == [(1, "created", False)]
     assert _versions(conn, item, "en") == []
+
+
+def _spanish_episode(tmp_path: Path, natural_id: str) -> tuple[Path, Path]:
+    doc = _doc(natural_id, language="es", title="Senderos")
+    doc["feed"]["language"] = "es"
+    return _metadata(tmp_path, natural_id, doc), _write(tmp_path, BASE + ".txt", "Hola.\n")
+
+
+def _translated(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        BASE + ".translation.json",
+        json.dumps({"status": "skipped", "units": [], "title_en": "Trails"}),
+    )
+
+
+def _title(conn: Connection, natural_id: str) -> tuple[str, Any]:  # noqa: F811
+    row = _row(conn, "content_items", natural_id)
+    return row["title"], (row["type_attrs"] or {}).get("title_original")
+
+
+def test_the_first_nightly_order_writes_the_english_title_with_its_source(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Item 10 / #2776: the translation stage runs before the episode's rows sync
+    (metadata_generation.py), so the row's first write is already English."""
+    meta, transcript = _spanish_episode(tmp_path, "item:es2")
+    _translated(tmp_path)
+    assert sync_episode(meta, transcript) == "written"
+    assert _title(conn, "item:es2") == ("Trails", "Senderos")
+
+
+def test_a_translation_written_after_the_row_reaches_it_at_the_next_sync(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Item 10 / #2776: a row written before its translation (a retry, ``translate_only``) gets
+    the English title and keeps the source beside it when the episode syncs again."""
+    meta, transcript = _spanish_episode(tmp_path, "item:es3")
+    assert sync_episode(meta, transcript) == "written"
+    assert _title(conn, "item:es3") == ("Senderos", None)
+    _translated(tmp_path)
+    sync_episode(meta, transcript)
+    assert _title(conn, "item:es3") == ("Trails", "Senderos")
 
 
 def test_every_content_type_the_writers_write_states_its_version_policy() -> None:
