@@ -64,6 +64,7 @@ import {
 } from '../../utils/graphHandoffInvariant'
 import { resolveHandoffCandidateNode } from '../../utils/graphHandoffRestore'
 import * as giKgCoseLayout from '../../utils/cyCoseLayoutOptions'
+import { bridgeIdsOffThread, runnableLayoutName } from '../../utils/cyWorkerLayout'
 import {
   syncGraphLabelTierClasses,
   syncGraphNodeVisibilityTierClasses,
@@ -1195,45 +1196,66 @@ function applyBridgeNodeClass(core: Core): void {
   }
   bridgeDebounceTimer = setTimeout(() => {
     bridgeDebounceTimer = null
-    doApplyBridgeNodeClassSync(core)
+    doApplyBridgeNodeClassOffThread(core)
   }, BRIDGE_DEBOUNCE_MS)
+}
+
+const BRIDGE_ELIGIBLE =
+  '[type = "Topic"], [type = "Podcast"], [type = "Entity_person"], [type = "Entity_organization"]'
+/* Threshold chosen after scanning prod-v2 by type: Topic p90 ≈ 0.005,
+   Entity_organization p90 ≈ 0.05, Podcast p90 ≈ 0.35. 0.05 catches
+   the analytically interesting bridges across all four types without
+   flooding the canvas with false positives. */
+const BRIDGE_THRESHOLD = 0.05
+
+function markBridges(core: Core, ids: Iterable<string>): void {
+  core.batch(() => {
+    core.nodes().removeClass('graph-bridge')
+    for (const id of ids) {
+      core.getElementById(id).addClass('graph-bridge')
+    }
+  })
+}
+
+/** The debounced pass's inner: the betweenness in the layout worker, so it no longer holds the
+ *  page (4.5 s on the walk corpus's 2,334-node graph, S6); on the page where there is no worker.
+ *  An answer for a graph that has since changed or gone is dropped; the next pass asks again. */
+function doApplyBridgeNodeClassOffThread(core: Core): void {
+  const cacheKey = `${core.nodes().length}:${core.edges().length}`
+  if (bridgeCacheKey === cacheKey && bridgeCacheIds) {
+    markBridges(core, bridgeCacheIds)
+    return
+  }
+  const asked = bridgeIdsOffThread(core, BRIDGE_ELIGIBLE, BRIDGE_THRESHOLD, (ids) => {
+    if (ids === null || cy !== core || core.destroyed()) return
+    if (`${core.nodes().length}:${core.edges().length}` !== cacheKey) return
+    markBridges(core, ids)
+    bridgeCacheKey = cacheKey
+    bridgeCacheIds = new Set(ids)
+  })
+  if (!asked) doApplyBridgeNodeClassSync(core)
 }
 
 /** Synchronous inner — also called directly when the caller MUST have
  *  the classes applied before returning (e.g., stack-test assertions).
  *  Includes a fast path for repeated calls on the same topology. */
 function doApplyBridgeNodeClassSync(core: Core): void {
-  const eligibleSelector =
-    '[type = "Topic"], [type = "Podcast"], [type = "Entity_person"], [type = "Entity_organization"]'
   const cacheKey = `${core.nodes().length}:${core.edges().length}`
   if (bridgeCacheKey === cacheKey && bridgeCacheIds) {
-    core.batch(() => {
-      core.nodes().removeClass('graph-bridge')
-      for (const id of bridgeCacheIds!) {
-        core.getElementById(id).addClass('graph-bridge')
-      }
-    })
+    markBridges(core, bridgeCacheIds)
     return
   }
   try {
     const bc = core.elements().betweennessCentrality({ directed: false })
-    /* Threshold chosen after scanning prod-v2 by type: Topic p90 ≈ 0.005,
-       Entity_organization p90 ≈ 0.05, Podcast p90 ≈ 0.35. 0.05 catches
-       the analytically interesting bridges across all four types without
-       flooding the canvas with false positives. */
-    const threshold = 0.05
     const nextIds = new Set<string>()
-    core.batch(() => {
-      core.nodes().removeClass('graph-bridge')
-      core.nodes(eligibleSelector).forEach((n) => {
-        const score = bc.betweennessNormalized(n)
-        if (Number.isFinite(score) && score >= threshold) {
-          n.addClass('graph-bridge')
-          const id = n.id()
-          if (typeof id === 'string') nextIds.add(id)
-        }
-      })
+    core.nodes(BRIDGE_ELIGIBLE).forEach((n) => {
+      const score = bc.betweennessNormalized(n)
+      if (Number.isFinite(score) && score >= BRIDGE_THRESHOLD) {
+        const id = n.id()
+        if (typeof id === 'string') nextIds.add(id)
+      }
     })
+    markBridges(core, nextIds)
     bridgeCacheKey = cacheKey
     bridgeCacheIds = nextIds
   } catch {
@@ -3034,7 +3056,7 @@ function runRelayout(): void {
   const layoutSpec =
     name === 'timeline'
       ? timelineLayoutSpec(c)
-      : { ...layoutOptionsFor(name), name }
+      : { ...layoutOptionsFor(name), name: runnableLayoutName(name) }
   let lo: { stop: () => void; one: (ev: string, fn: () => void) => void; run: () => void }
   try {
     lo = eles.layout(layoutSpec as never) as typeof lo
@@ -3440,7 +3462,7 @@ function redraw(): void {
         const initialSpec =
           layoutName === 'timeline'
             ? timelineLayoutSpec(priorCore)
-            : { ...layoutOpts, name: layoutName }
+            : { ...layoutOpts, name: runnableLayoutName(layoutName) }
         initialLo = layoutCollection.layout(initialSpec as never) as typeof initialLo
       } catch {
         releaseGraphCanvasLayoutHold()
@@ -3666,7 +3688,7 @@ function redraw(): void {
       const initialSpec =
         layoutName === 'timeline'
           ? timelineLayoutSpec(core)
-          : { ...layoutOpts, name: layoutName }
+          : { ...layoutOpts, name: runnableLayoutName(layoutName) }
       initialLo = layoutCollection.layout(initialSpec as never) as typeof initialLo
     } catch {
       cy = null
