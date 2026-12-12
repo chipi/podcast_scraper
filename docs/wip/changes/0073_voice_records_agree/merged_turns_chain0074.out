@@ -1,0 +1,23 @@
+item 74, the segments around each voice change with no prefix
+ seq |  voice_id  |  speaker_label  | prev_voice |   prev_label    | has_prefix |                             head                             
+-----+------------+-----------------+------------+-----------------+------------+--------------------------------------------------------------
+  17 | SPEAKER_00 | Maurice Glasman | SPEAKER_02 | SPEAKER_02      | f          |  Lovely to be here.
+  18 | SPEAKER_02 | SPEAKER_02      | SPEAKER_00 | Maurice Glasman | f          |  So as a Blue Labour MAGA supporter, in your view, what best
+  20 | SPEAKER_00 | Maurice Glasman | SPEAKER_02 | SPEAKER_02      | f          |  Well, I'm not a MAGA supporter.
+  23 | SPEAKER_02 | SPEAKER_02      | SPEAKER_00 | Maurice Glasman | f          |  Got it.
+  24 | SPEAKER_00 | Maurice Glasman | SPEAKER_02 | SPEAKER_02      | f          |  And due to a left-wing history of guilt by association,
+  42 | SPEAKER_02 | SPEAKER_02      | SPEAKER_00 | Maurice Glasman | f          |  And could you explain a little bit what the philosophy behi
+  43 | SPEAKER_00 | Maurice Glasman | SPEAKER_02 | SPEAKER_02      | f          |  Well, philosophically, we're quite Aristotelian.
+  59 | SPEAKER_02 | SPEAKER_02      | SPEAKER_00 | Maurice Glasman | f          |  And could you explain what you view as problematic about gr
+  60 | SPEAKER_00 | Maurice Glasman | SPEAKER_02 | SPEAKER_02      | f          |  We adore and are devoted to the individual development of i
+  72 | SPEAKER_02 | SPEAKER_02      | SPEAKER_00 | Maurice Glasman | f          |  Can you explain what you view post-liberalism to be, which 
+  73 | SPEAKER_00 | Maurice Glasman | SPEAKER_02 | SPEAKER_02      | f          |  Sure.
+  98 | SPEAKER_02 | SPEAKER_02      | SPEAKER_00 | Maurice Glasman | f          |  Well, people like Richard Tice and some members of Reform s
+(12 rows)
+
+every served adfree transcript: a voice change with no prefix where the labels now differ
+ boundaries | items 
+------------+-------
+       1905 |    49
+(1 row)
+
