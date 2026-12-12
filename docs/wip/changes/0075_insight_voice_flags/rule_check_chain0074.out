@@ -1,0 +1,9 @@
+ shape | mine | writer | count 
+-------+------+--------+-------
+(0 rows)
+
+ first_quote_segments | untyped | label_null | label_is_voice | differ 
+----------------------+---------+------------+----------------+--------
+               168521 |  129734 |          0 |          38787 |      0
+(1 row)
+

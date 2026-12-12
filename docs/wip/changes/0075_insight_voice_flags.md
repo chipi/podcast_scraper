@@ -97,20 +97,124 @@ seen", not a proof that the writer cannot produce one.
 
 ## 4. Prediction
 
-_TODO (after 0074 lands on the clone)_
+Dated: 2026-12-12T01:25
+
+Baseline: the chain clone `c0073_dry` (m0068_measure, prod's 2026-12-11 dump) with 0072, 0073
+and ingestion's 0074 applied (`migration_runs`: 0074 apply ok 2026-12-12 00:57:48). The census
+after 0074 (`census_chain0074.out`): 824 insights disagree with the rule, 798 of them in
+`surfaceable`; 0074's 105 newly ungrounded insights add the no-quote `unknown` 42 and
+`unidentified` 1 and the quoted `unknown`/`unidentified` to none rows.
+
+Prediction (`predict.sql`, SQL independent of the migration's code; `predict_chain0074.out`;
+`max_parallel_workers_per_gather=0`, which ingestion's 0074 run needed against the container's
+64 MB `/dev/shm`):
+
+| What | Predicted |
+| --- | ---: |
+| served podcast insights read | 171,691 |
+| insights changed | 825 |
+| `speaker_voice_type` changed | 824 |
+| `surfaceable` changed | 798 |
+| hidden (NULL to false) / shown again (false to NULL) | 649 / 149 |
+| `routing_tag` changed (surface to connect / connect to surface) | 798 (649 / 149) |
+| `salience` changed | 799 |
+| of those, with no flag change (stale before, m0068_measure's 1 as well) | 1 |
+| items | 150 |
+
+No served insight has a NULL tier, and none has `surfaceable` true (38,005 false, 133,686 NULL),
+so the comparison of NULL with true does not arise. A first run of `predict.sql` counted 47,671
+salience changes with no flag change: its CASE took `real` from the stored column, so the
+recomputed value was a float compared with a rounded numeric. Rounding both sides fixed it, and the
+same run on m0068_measure (47,185 before the fix) now agrees with `routing.sql`'s 1.
+
+Acceptance rows: the dry run's counts equal the table above (`insights_changed` 825,
+`type_changed` 824, `surfaceable_changed` 798, items 150) and its verify passes; after the
+apply the census finds no disagreement and a second apply is refused ("applied already", the
+framework's guard); undo restores every receipt and the census returns to
+`census_chain0074.out`.
 
 ## 5. Acceptance
 
-_TODO_
+Dated: 2026-12-12T01:25
+
+A fresh reviewer (sonnet, read-only, 2026-12-12) on §1-§4 and the work files: **ACCEPT WITH
+CONDITIONS**. Its findings, each checked here:
+
+1. **The rule is the writer's.** Common `gi/pipeline.py` `_voice_type_for_char_range` (:897-924)
+   gives the segment's `voice_type`, else `unknown` for a raw label (`is_raw_speaker_label`:
+   `speaker_NN`, `unknown_guest_N`), else none; `_voice_flags_for_insight` (:1369-1388) gives no
+   type without a quote, and the stamp (:1163-1168) sets `surfaceable` false only for a type in
+   `VOICE_TYPE_NOT_SURFACEABLE`, leaving it unset otherwise. `predict.sql` restates "raw label" as
+   "label NULL or equal to `voice_id`"; `rule_check.sql` compares both restatements over every
+   served insight's first-quote segment on the chain clone (`rule_check_chain0074.out`): 168,521
+   segments, 129,734 untyped, 0 with a NULL label, 38,787 labelled their voice id (all typed), and
+   **0 where the two differ**. The migration uses the writer's own test (`is_raw_speaker_label`).
+2. **The 149 shown again are 96 with no quote and 53 with one.** The 96 (`effects_chain0074.out`):
+   53 items, none grounded, all tier 2 or 3, stored `commercial`, `unknown` or `unidentified`;
+   the writer leaves an insight with no quote shown (`surfaceable` unset), so the rule shows them.
+   Serving still hides them (`graph.insight_shown`: grounded and quoted), but the enrichers read
+   insights whose `surfaceable` is not false (`enrichment/enrichers/_loaders.py:195`), so they
+   would newly read these 96. This is withdrawn 0060's condition 1 again (its 54 of 106).
+3. **Episodes** (`effects_chain0074.out`; "shown" is grounded and quoted, "attributed" is routing
+   alone): 4 items lose every shown `surface`-routed insight and headline the fallback instead
+   (`intents.mark_surfaced`: unattributed, not commercial, tier 2 or more): 1e51656a-7e3c-11f0-…
+   "How Agentic AI is Transforming The Startup Landscape" (7 to 0, fallback 7),
+   a17b5dc0-ec22-11f0-… "NVIDIA's Jensen Huang on Reasoning Models" (2 to 0, fallback 41),
+   a8d8d4d4-3143-11f0-… "AI is Making Enterprise Search Relevant" (6 to 0, fallback 6), and
+   urn:bbc:podcast:m002wt1v "The Welsh Marches" (4 to 0, fallback 9). None gains its first. Of the
+   649 hidden, 19 are still headlined by the fallback.
+4. **No `speaker` on rows:** 0060's speaker half and its condition 6 (the speaker display and the
+   ingest invariant) are out of scope (§3).
+
+**Conditions before apply** (the build and the dry run proceed):
+
+- **C1, the operator:** accept the 96 no-quote insights shown again (read by the enrichers, not by
+  a listener), or rule that an insight with no quote keeps `surfaceable` false, a rule change
+  that needs a new prediction. Recorded as a line `Operator accepted: <date> ...`.
+- **C2, the operator:** accept the 649 hidden and the 4 episodes above that headline the fallback
+  instead.
+
+Not covered here: search-index rows (`search_chunks` carry no flag), ranks (0075 writes none),
+the GI artifact restated from rows (`artifacts_from_rows.py:354-359`, which follows the columns).
 
 ## 6. Build
 
-_TODO_
+- `src/podcast_scraper/upgrade/migrations/m0075_insight_voice_flags.py`: `flags` (the writer's rule:
+  the segment's type, else `unknown` for `is_raw_speaker_label`, else none; no quote, no type;
+  `surfaceable` false for commercial, unknown, unidentified), `target` (adds `route_and_tag`'s
+  routing and salience for an insight with a tier), `differs` (salience to 4 places: the column is
+  REAL); `InsightVoiceFlagsMigration.apply_rows` restamps each served podcast insight that differs,
+  one receipt per row; `verify_rows` re-reads every served insight and fails on any that differs.
+  Not registered yet: registration is step 7 at the lock, as for 0071 to 0073.
+- Tests first: `tests/unit/podcast_scraper/upgrade/test_m0075_insight_voice_flags.py` (7: the rule
+  per segment shape, no quote, routing and salience, the 4-place comparison) and
+  `tests/integration/upgrade/test_m0075_insight_voice_flags.py` (3: each class takes the writer's
+  flags and an already-right insight is left; after the apply the rule holds and a second apply is
+  refused; a dry run writes nothing and undo restores every insight row exactly).
+- **Dry run** on the chain clone (`dry_run_0075.py`, rolled back, `dry_run_0075.out`, 9.0 s):
+  status ok, 825 receipts, 150 items, `insights_read` 171,691, `insights_changed` 825,
+  `type_changed` 824, `surfaceable_changed` 798, verify ok ("every served insight's flags follow
+  its first quote"). Every predicted integer of §4 that the migration counts is equal.
 
 ## 7. Measure
 
-_TODO_
+On `c0075_meas`, a TEMPLATE copy of the chain clone (0072, 0073 and 0074 applied; never prod),
+dropped after (`measure_0075.sh`, `run_0075.py`, `measure_0075.out`, EXIT 0, 2026-12-12):
+
+| Acceptance row | Measured |
+| --- | --- |
+| census before | the 14 classes of `census_chain0074.out`, row for row |
+| apply | status ok, 825 receipts, 150 items, `insights_changed` 825, `type_changed` 824, `surfaceable_changed` 798, verify ok, 8.7 s |
+| census after the apply | 0 rows: no served insight disagrees with the rule |
+| a second apply | refused: "0075_insight_voice_flags is applied already" |
+| undo | status ok, 825 receipts restored, 0 kept, 150 items, 0.3 s |
+| census after the undo | the 14 classes again, row for row |
+
+Not measured: the enrichers' output with the 96 no-quote insights read (§5 C1), and a prod dump
+newer than 2026-12-11 (the lock's measurement re-runs the chain on the fresh dump).
 
 ## 8. Verdict
 
-_TODO_
+Built and measured: every predicted integer matched, verify passed, and undo was exact. **Not ready
+to apply** until the operator's §5 C1 and C2 are recorded. Then step 7 at the lock: registration
+(`registry.py`) after 0074, and the measurement on the fresh dump with the chain applied first.

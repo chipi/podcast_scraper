@@ -1,0 +1,116 @@
+[long-job] start 2026-12-12T01:27:35Z in /work/closelistening/wt-b3walk: bash docs/wip/changes/0075_insight_voice_flags/measure_0075.sh
+== census before
+    q     |             k              | insights | surfaceable_differs 
+----------+----------------------------+----------+---------------------
+ no quote | commercial -> -            |       53 |                  53
+ no quote | unknown -> -               |       42 |                  42
+ no quote | unidentified -> -          |        1 |                   1
+ quoted   | - -> unknown               |      528 |                 528
+ quoted   | - -> unidentified          |      121 |                 121
+ quoted   | commercial -> -            |       36 |                  36
+ quoted   | unknown -> -               |       10 |                  10
+ quoted   | commercial -> unidentified |        9 |                   0
+ quoted   | unknown -> unidentified    |        8 |                   0
+ quoted   | commercial -> unknown      |        8 |                   0
+ quoted   | commercial -> cameo        |        4 |                   4
+ quoted   | unidentified -> -          |        2 |                   2
+ quoted   | unknown -> cameo           |        1 |                   1
+ quoted   | - -> cameo                 |        1 |                   0
+(14 rows)
+
+ served_insights | untyped 
+-----------------+---------
+          171691 |  133410
+(1 row)
+
+disagreements by ingest day from 2026-12-01: ingested_at is the pipeline day, created_at the insert
+(2026-12-08 for every episode the cut-over imported)
+  ingested  |  created   | insights | episodes | disagreeing 
+------------+------------+----------+----------+-------------
+ 2026-12-01 | 2026-12-08 |      894 |       18 |           0
+ 2026-12-02 | 2026-12-08 |      973 |       23 |           0
+ 2026-12-03 | 2026-12-08 |     1201 |       26 |           0
+ 2026-12-04 | 2026-12-08 |     1262 |       27 |           0
+ 2026-12-05 | 2026-12-08 |     1098 |       24 |           1
+ 2026-12-06 | 2026-12-08 |      129 |        3 |           1
+ 2026-12-07 | 2026-12-08 |      675 |       13 |           0
+ 2026-12-08 | 2026-12-08 |     1162 |       23 |           0
+ 2026-12-10 | 2026-12-10 |     2171 |       47 |           0
+ 2026-12-11 | 2026-12-11 |      780 |       16 |           0
+(10 rows)
+
+== apply, second apply, undo
+apply {"status": "ok", "receipts": 825, "items": 150, "counts": {"insights_read": 171691, "insights_changed": 825, "type_changed": 824, "surfaceable_changed": 798}, "verify": {"ok": true, "message": "every served insight's flags follow its first quote"}}
+apply seconds 8.7
+== census after apply
+ q | k | insights | surfaceable_differs 
+---+---+----------+---------------------
+(0 rows)
+
+ served_insights | untyped 
+-----------------+---------
+          171691 |  132904
+(1 row)
+
+disagreements by ingest day from 2026-12-01: ingested_at is the pipeline day, created_at the insert
+(2026-12-08 for every episode the cut-over imported)
+  ingested  |  created   | insights | episodes | disagreeing 
+------------+------------+----------+----------+-------------
+ 2026-12-01 | 2026-12-08 |      894 |       18 |           0
+ 2026-12-02 | 2026-12-08 |      973 |       23 |           0
+ 2026-12-03 | 2026-12-08 |     1201 |       26 |           0
+ 2026-12-04 | 2026-12-08 |     1262 |       27 |           0
+ 2026-12-05 | 2026-12-08 |     1098 |       24 |           0
+ 2026-12-06 | 2026-12-08 |      129 |        3 |           0
+ 2026-12-07 | 2026-12-08 |      675 |       13 |           0
+ 2026-12-08 | 2026-12-08 |     1162 |       23 |           0
+ 2026-12-10 | 2026-12-10 |     2171 |       47 |           0
+ 2026-12-11 | 2026-12-11 |      780 |       16 |           0
+(10 rows)
+
+again refused: 0075_insight_voice_flags is applied already
+again seconds 0.0
+undo RunOutcome(run_id=37, kind='undo', status='ok', receipts=825, item_ids=frozenset({515, 1028, 3591, 524, 2575, 2576, 534, 543, 550, 1576, 556, 561, 2098, 569, 574, 575, 2110, 2119, 2120, 2121, 74, 1615, 2133, 1622, 2134, 2152, 3690, 1645, 939, 1653, 1658, 1149, 643, 3206, 2183, 652, 3213, 659, 665, 672, 1189, 171, 173, 2734, 2228, 695, 2232, 1212, 2237, 2751, 194, 1220, 2244, 708, 714, 717, 2254, 718, 205, 723, 3284, 1750, 214, 217, 222, 2274, 234, 1261, 2801, 2293, 3318, 2296, 761, 1275, 2300, 2301, 2310, 269, 782, 3344, 2328, 1308, 3368, 2344, 306, 2363, 322, 2372, 2376, 2384, 2386, 1874, 2396, 2397, 2398, 1886, 2400, 1888, 2403, 1902, 2936, 893, 1407, 897, 1931, 1934, 3473, 1937, 3478, 2968, 1944, 2458, 2975, 416, 2976, 2981, 423, 936, 935, 426, 2987, 428, 1962, 942, 943, 944, 433, 434, 1969, 940, 442, 958, 960, 449, 964, 3542, 2519, 2011, 478, 485, 488, 1512, 490, 491, 1515, 1519, 496, 497, 1522, 503}), result={'of': 'undo', 'receipts': 825, 'restored': 825, 'kept': 0, 'kept_keys': [], 'items': 150, 'item_ids': [74, 171, 173, 194, 205, 214, 217, 222, 234, 269, 306, 322, 416, 423, 426, 428, 433, 434, 442, 449, 478, 485, 488, 490, 491, 496, 497, 503, 515, 524, 534, 543, 550, 556, 561, 569, 574, 575, 643, 652, 659, 665, 672, 695, 708, 714, 717, 718, 723, 761, 782, 893, 897, 935, 936, 939, 940, 942, 943, 944, 958, 960, 964, 1028, 1149, 1189, 1212, 1220, 1261, 1275, 1308, 1407, 1512, 1515, 1519, 1522, 1576, 1615, 1622, 1645, 1653, 1658, 1750, 1874, 1886, 1888, 1902, 1931, 1934, 1937, 1944, 1962, 1969, 2011, 2098, 2110, 2119, 2120, 2121, 2133, 2134, 2152, 2183, 2228, 2232, 2237, 2244, 2254, 2274, 2293, 2296, 2300, 2301, 2310, 2328, 2344, 2363, 2372, 2376, 2384, 2386, 2396, 2397, 2398, 2400, 2403, 2458, 2519, 2575, 2576, 2734, 2751, 2801, 2936, 2968, 2975, 2976, 2981, 2987, 3206, 3213, 3284, 3318, 3344, 3368, 3473, 3478, 3542, 3591, 3690], 'undid_run': 35, 'corpus_revision_bumped': True}, after_commit_failed=[], outcome_failed=[])
+undo seconds 0.3
+== census after undo
+    q     |             k              | insights | surfaceable_differs 
+----------+----------------------------+----------+---------------------
+ no quote | commercial -> -            |       53 |                  53
+ no quote | unknown -> -               |       42 |                  42
+ no quote | unidentified -> -          |        1 |                   1
+ quoted   | - -> unknown               |      528 |                 528
+ quoted   | - -> unidentified          |      121 |                 121
+ quoted   | commercial -> -            |       36 |                  36
+ quoted   | unknown -> -               |       10 |                  10
+ quoted   | commercial -> unidentified |        9 |                   0
+ quoted   | unknown -> unidentified    |        8 |                   0
+ quoted   | commercial -> unknown      |        8 |                   0
+ quoted   | commercial -> cameo        |        4 |                   4
+ quoted   | unidentified -> -          |        2 |                   2
+ quoted   | unknown -> cameo           |        1 |                   1
+ quoted   | - -> cameo                 |        1 |                   0
+(14 rows)
+
+ served_insights | untyped 
+-----------------+---------
+          171691 |  133410
+(1 row)
+
+disagreements by ingest day from 2026-12-01: ingested_at is the pipeline day, created_at the insert
+(2026-12-08 for every episode the cut-over imported)
+  ingested  |  created   | insights | episodes | disagreeing 
+------------+------------+----------+----------+-------------
+ 2026-12-01 | 2026-12-08 |      894 |       18 |           0
+ 2026-12-02 | 2026-12-08 |      973 |       23 |           0
+ 2026-12-03 | 2026-12-08 |     1201 |       26 |           0
+ 2026-12-04 | 2026-12-08 |     1262 |       27 |           0
+ 2026-12-05 | 2026-12-08 |     1098 |       24 |           1
+ 2026-12-06 | 2026-12-08 |      129 |        3 |           1
+ 2026-12-07 | 2026-12-08 |      675 |       13 |           0
+ 2026-12-08 | 2026-12-08 |     1162 |       23 |           0
+ 2026-12-10 | 2026-12-10 |     2171 |       47 |           0
+ 2026-12-11 | 2026-12-11 |      780 |       16 |           0
+(10 rows)
+
+[long-job] end 2026-12-12T01:28:09Z
+EXIT=0

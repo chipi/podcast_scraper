@@ -1,0 +1,20 @@
+{
+  "status": "ok",
+  "kind": "dry_run",
+  "receipts": 825,
+  "items": 150,
+  "counts": {
+    "insights_read": 171691,
+    "insights_changed": 825,
+    "type_changed": 824,
+    "surfaceable_changed": 798
+  },
+  "verify": {
+    "ok": true,
+    "message": "every served insight's flags follow its first quote"
+  },
+  "message": "825 of 171691 insight(s) restamped",
+  "seconds": 9.0
+}
+[long-job] end 2026-12-12T01:26:20Z
+EXIT=0
