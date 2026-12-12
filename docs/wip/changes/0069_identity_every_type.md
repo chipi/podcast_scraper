@@ -216,6 +216,11 @@ a0b43311. The details, commands and per-cluster lists are in `../0069-measure/o2
 (from `sl_run.py`, `th_run.py` and `compare.py`). The reader sees 3,842 episodes and 2,768
 articles.
 
+`th_run.py`'s "before" arm passes `news_rows=` to `build_topic_clusters_payload`: it runs only
+against Common a69acab7, which it measured. From Common e9ec059a on (the news join after forming
+removed, RFC-139 4a, 2026-12-12) the parameter is gone and that arm raises `TypeError`; the script
+is left as it was (database, 2026-12-12).
+
 **Storylines** barely move:
 
 - 112 of 118 published storylines are unchanged;
