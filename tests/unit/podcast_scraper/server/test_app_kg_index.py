@@ -268,7 +268,8 @@ def test_an_unpublished_shows_entities_reach_no_public_reader_while_the_index_re
     """RFC-138 §3 (database, 2026-12-12): on rows the index's token is the catalog token, which an
     unpublish moves, and the index is read stale while it rebuilds. The public index built before
     the unpublish named the show's people, so the first public reads after it did too. The
-    rebuild is held until the reads are done, so a stale read would be the stale index."""
+    background rebuild is held until the reads are done, so a stale read would be the stale
+    index; a reader the guard turns away builds the current one itself."""
     import threading
 
     from podcast_scraper.db import settings
@@ -280,7 +281,7 @@ def test_an_unpublished_shows_entities_reach_no_public_reader_while_the_index_re
     rebuilt = threading.Event()
 
     def build(_root: Path, *, viewer: Viewer) -> frozenset[str]:
-        if token[0] > 1.0:
+        if threading.current_thread().name == "perf-cache-rebuild":
             rebuilt.wait(timeout=10)
         shows = {1: "person:host", 2: "person:review-guest"}
         seen = viewer.sees_review
