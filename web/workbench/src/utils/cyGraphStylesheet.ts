@@ -797,6 +797,17 @@ export function buildGiKgCyStylesheet(options?: {
     },
   })
 
+  // The edges of a node faded below its zoom (syncGraphNodeVisibilityTierClasses): opacity 0 so
+  // the renderer skips them. After the dim / neighbour rules, which set edge opacity too.
+  style.push({
+    selector: 'edge.graph-edge-zoom-hidden',
+    style: {
+      opacity: 0,
+      'text-opacity': 0,
+      events: 'no',
+    },
+  })
+
   // Rules a build registered (extension point `graphStylesheet`): `base` right after the generic
   // node rule, so selection and state rules still win; `end` after everything.
   for (const entry of graphStylesheet.list()) {

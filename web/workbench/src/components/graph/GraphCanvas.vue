@@ -816,7 +816,7 @@ function restyleCy(c: Core): void {
   try {
     c.style().fromJson(buildCyStyle(c.nodes().length) as never).update()
     syncGraphLabelTierClasses(c)
-    syncGraphNodeVisibilityTierClasses(c)
+    syncGraphNodeVisibilityTierClasses(c, { resyncEdges: true })
     scheduleLabelCollisions()
   } catch {
     /* ignore */
@@ -1860,7 +1860,7 @@ function finishLayoutPass(core: Core): void {
   lastZoomLevel = cy.zoom()
   updateZoomPercentDisplay(cy)
   syncGraphLabelTierClasses(cy)
-  syncGraphNodeVisibilityTierClasses(cy)
+  syncGraphNodeVisibilityTierClasses(cy, { resyncEdges: true })
   labelCollisionTierZoomBand = labelZoomBand(cy.zoom())
   scheduleLabelCollisions()
   attachZoomRecenter(core)

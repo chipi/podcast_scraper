@@ -855,6 +855,25 @@ then the most connected); every other overlapping label gets the `graph-label-co
 which the stylesheet uses to hide its text while the node stays. Overlap is recomputed when the
 label tier switches, when nodes move and when the selection moves the priorities.
 
+**Zoom-faded types** (`graphTypeTraits.zoomHidden`; Insights on the default build): below their
+`minZoom` they get `graph-node-zoom-hidden` (opacity 0, no events). Two operator decisions,
+2026-12-13, measured on the walk corpus (2334 nodes, 17,429 edges at first draw):
+
+- **Layout: an Insight lays out as a leaf of its episode.** fcose keeps only a faded type's edge to
+  an Episode and ignores its other edges (an Insight's ~10 `ABOUT` edges to topics), which are still
+  drawn (`fcoseDroppedEdges` in `GraphCanvas.vue`). Every fcose path does this: the full redraw, the
+  incremental redraw, Re-layout (which adds the faded nodes back, as opacity 0 is not `:visible`)
+  and the expand's append. A whole-graph layout after an expand took 58.7 s with every edge and
+  2.5 s this way; a full redraw after an expand went from about 64 s to 3 s. The alternative of
+  leaving Insights out of the layout and placing them afterwards (option B) is closed.
+- **Edges: a faded node's edges are not drawn.** Cytoscape hides an edge for its ends' `display`,
+  not their opacity, so the faded Insights' edges were drawn at fit zoom. They now get
+  `graph-edge-zoom-hidden` (opacity 0) with their node, recomputed when a node's class flips or after
+  a layout pass (`syncGraphNodeVisibilityTierClasses`). At fit zoom 1505 of 17,429 edges are drawn
+  and a frame renders in about 51 ms instead of 136 to 178 ms; the fit view loses the Insight-to-topic
+  fans and is much sparser. Fit, zoom to 100% and PNG export take `:visible`, so they no longer
+  stretch to the faded Insights' positions.
+
 ---
 
 #### 3.6 TopicCluster compound fill tint
