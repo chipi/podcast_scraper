@@ -65,6 +65,7 @@ import {
 import { resolveHandoffCandidateNode } from '../../utils/graphHandoffRestore'
 import * as giKgCoseLayout from '../../utils/cyCoseLayoutOptions'
 import { bridgeIdsOffThread, runnableLayoutName } from '../../utils/cyWorkerLayout'
+import { watchSelectionDimTransition } from '../../utils/cySelectionDimTransition'
 import { runCorpusBeyondProbeWave } from '../../utils/graphCorpusBeyondProbes'
 import {
   syncGraphLabelTierClasses,
@@ -802,6 +803,18 @@ function applyContextEmphasis(core: Core): void {
       }
     })
   })
+}
+
+/** Rebuilds the stylesheet for the current node count and motion preference. */
+function restyleCy(c: Core): void {
+  try {
+    c.style().fromJson(buildCyStyle(c.nodes().length) as never).update()
+    syncGraphLabelTierClasses(c)
+    syncGraphNodeVisibilityTierClasses(c)
+    scheduleLabelCollisions()
+  } catch {
+    /* ignore */
+  }
 }
 
 function buildCyStyle(nodeCount: number) {
@@ -3612,6 +3625,7 @@ function redraw(): void {
       layout: { name: 'null' },
     })
     cy = core
+    watchSelectionDimTransition(core, () => restyleCy(core))
     if (import.meta.env.DEV) {
       ;(window as unknown as { __GIKG_CY_DEV__?: Core }).__GIKG_CY_DEV__ = core
     }
@@ -4535,18 +4549,7 @@ onMounted(() => {
     graphPrefersReducedMotion.value = reducedMotionMql.matches
     reducedMotionMqlHandler = (): void => {
       graphPrefersReducedMotion.value = reducedMotionMql!.matches
-      const c = cy
-      if (!c) {
-        return
-      }
-      try {
-        c.style().fromJson(buildCyStyle(c.nodes().length) as never).update()
-        syncGraphLabelTierClasses(c)
-        syncGraphNodeVisibilityTierClasses(c)
-        scheduleLabelCollisions()
-      } catch {
-        /* ignore */
-      }
+      if (cy) restyleCy(cy)
     }
     reducedMotionMql.addEventListener('change', reducedMotionMqlHandler)
   }
