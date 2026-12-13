@@ -597,6 +597,11 @@ on port 32769, 5,592,561,343 bytes.
   118 → 118. Not prod's.
 - **Undo** (record §2b, re-proven 2026-12-13 with W4): redeploy the previous release (Common
   main fc4ac74, Public 9c5d66e), then at once, not at the next nightly:
+  - **Step 1 below FAILED in the drill (2026-12-13); do not use it.** With no enrichment
+    config, `--only insight_density` matched no enricher, the run ended `partial` (exit 1),
+    and no identity build ran: W4's map stayed served (`differ: 70` against the baseline).
+    The previous release's own `refresh_ledger_after`, called directly, gave `differ: 0`; how
+    it ships is database's decision, pending.
   1. The identity build: `"${CUT[@]}" python -m podcast_scraper.cli enrich --output-dir
      /app/output --only insight_density`. The previous release has no identity command of its
      own; an `enrich` that ends ok or skipped runs it last (Public 9c5d66e
