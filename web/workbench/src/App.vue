@@ -47,7 +47,7 @@ import {
   GRAPH_DEFAULT_EPISODE_CAP,
   selectWithLensWidening,
 } from './utils/graphEpisodeSelection'
-import { graphLensWidenedNote } from './utils/graphLensLabels'
+import { graphLensSyncNote } from './utils/graphLensLabels'
 import { utcYmdDaysAgo } from './utils/localCalendarDate'
 import { findRawNodeInArtifactByIdOrPrefixed } from './utils/parsing'
 import { stripLayerPrefixesForCil } from './utils/mergeGiKg'
@@ -535,8 +535,7 @@ let corpusGraphSyncQueued = false
  */
 async function runCorpusGraphSyncBody(): Promise<void> {
   const gen = corpusGraphSyncGate.bump()
-  const explicitLens = nextCorpusSyncIsExplicitLens
-  nextCorpusSyncIsExplicitLens = false
+  const explicitLens = graphExplorer.takeExplicitLensChoice()
   artifacts.setCorpusPath(shell.corpusPath)
   const root = shell.corpusPath.trim()
   if (!root) {
@@ -589,9 +588,13 @@ async function runCorpusGraphSyncBody(): Promise<void> {
   // A first visit widens silently; an explicit lens choice says what it shows instead (database's
   // ruling, 2026-12-13: a 7d click on a corpus with nothing that recent showed 30 days unannounced).
   graphExplorer.setLensWidenedNote(
-    explicitLens && picked.widened && selectedRelPaths.length > 0
-      ? graphLensWidenedNote(requestedSince, appliedStep.sinceYmd)
-      : null,
+    graphLensSyncNote({
+      explicit: explicitLens,
+      widened: picked.widened,
+      found: selectedRelPaths.length > 0,
+      requestedSinceYmd: requestedSince,
+      appliedSinceYmd: appliedStep.sinceYmd,
+    }),
   )
   graphExplorer.setLastAutoLoad({ capped: wasCapped, episodes: picked.episodeCount })
   if (selectedRelPaths.length === 0) {
@@ -644,11 +647,7 @@ async function ensureCorpusGraphBaselineForHandoff(): Promise<void> {
 
 provide(corpusGraphBaselineLoaderKey, ensureCorpusGraphBaselineForHandoff)
 
-/** The next corpus sync answers an explicit lens choice (a preset or Since), not a first visit. */
-let nextCorpusSyncIsExplicitLens = false
-
 async function onCorpusGraphLensReload(): Promise<void> {
-  nextCorpusSyncIsExplicitLens = true
   graphExpansion.resetExpansionState()
   graphExpansion.invalidateCorpusBeyondHints()
   artifacts.clearManualGraphSelection()

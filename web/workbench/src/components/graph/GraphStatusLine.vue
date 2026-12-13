@@ -105,12 +105,14 @@ watch(sinceYmd, () => {
 function applyPreset(days: 7 | 30 | 90): void {
   graphExplorer.setPresetDays(days)
   bumpSinceInputFromStore()
+  graphExplorer.markExplicitLensChoice()
   emit('request-reload')
 }
 
 function applyAll(): void {
   graphExplorer.setAllTime()
   bumpSinceInputFromStore()
+  graphExplorer.markExplicitLensChoice()
   emit('request-reload')
 }
 
@@ -120,6 +122,7 @@ function applySinceInput(): void {
     return
   }
   graphExplorer.setSinceYmd(raw)
+  graphExplorer.markExplicitLensChoice()
   emit('request-reload')
 }
 

@@ -267,6 +267,19 @@ describe('GraphStatusLine', () => {
       expect(w.emitted('request-reload')).toHaveLength(1)
     })
 
+    it('a preset or All marks the sync it asks for as an explicit lens choice, once', async () => {
+      // The corpus sync shows the widened-lens note only for an explicit choice; a first visit,
+      // which nothing here marks, widens silently (database's ruling, 2026-12-13).
+      const ge = useGraphExplorerStore()
+      expect(ge.takeExplicitLensChoice()).toBe(false)
+      await clickPreset('7d')
+      expect(ge.takeExplicitLensChoice()).toBe(true)
+      expect(ge.takeExplicitLensChoice()).toBe(false)
+      const w = mountControls()
+      await w.findAll('button').find((b) => b.text() === 'All')!.trigger('click')
+      expect(ge.takeExplicitLensChoice()).toBe(true)
+    })
+
     it('the active preset gets a ring-2 highlight', async () => {
       const ge = useGraphExplorerStore()
       ge.setPresetDays(7)
@@ -286,6 +299,7 @@ describe('GraphStatusLine', () => {
       await input.setValue('2021-06-01')
       expect(useGraphExplorerStore().sinceYmd).toBe('2021-06-01')
       expect(w.emitted('request-reload')).toHaveLength(1)
+      expect(useGraphExplorerStore().takeExplicitLensChoice()).toBe(true)
     })
 
     it('ignores a malformed date (no store write, no emit)', async () => {
@@ -295,6 +309,7 @@ describe('GraphStatusLine', () => {
       await input.trigger('change')
       expect(useGraphExplorerStore().sinceYmd).toBe('')
       expect(w.emitted('request-reload')).toBeUndefined()
+      expect(useGraphExplorerStore().takeExplicitLensChoice()).toBe(false)
     })
   })
 

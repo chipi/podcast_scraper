@@ -36,6 +36,19 @@ export function graphLensWidenedNote(requestedSinceYmd: string, appliedSinceYmd:
   return `No episodes ${within}; showing ${showing}`
 }
 
+/** The note for a corpus sync's outcome: only an explicit lens choice that widened and found episodes. */
+export function graphLensSyncNote(o: {
+  explicit: boolean
+  widened: boolean
+  found: boolean
+  requestedSinceYmd: string
+  appliedSinceYmd: string
+}): string | null {
+  return o.explicit && o.widened && o.found
+    ? graphLensWidenedNote(o.requestedSinceYmd, o.appliedSinceYmd)
+    : null
+}
+
 export function formatGraphNodeCount(n: number): string {
   if (!Number.isFinite(n) || n < 0) return '0'
   if (n >= 1000) {

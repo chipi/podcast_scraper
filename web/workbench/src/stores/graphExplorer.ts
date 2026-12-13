@@ -58,6 +58,8 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
   const lastAutoLoadEpisodes = ref<number | null>(null)
   /** Set when an explicit lens choice had no episodes and the sync widened it; else `null`. */
   const lensWidenedNote = ref<string | null>(null)
+  /** A lens choice from the status line waits for the corpus sync it asked for. */
+  const explicitLensChoicePending = ref(false)
   /**
    * What the canvas drew (nodes whose display is not none, the Episodes among them, connected
    * components of what is drawn), published after each layout pass and Degree change; `null`
@@ -141,6 +143,17 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
     lensWidenedNote.value = v
   }
 
+  function markExplicitLensChoice(): void {
+    explicitLensChoicePending.value = true
+  }
+
+  /** Whether the sync now starting answers a lens choice (then cleared), or is a first visit. */
+  function takeExplicitLensChoice(): boolean {
+    const v = explicitLensChoicePending.value
+    explicitLensChoicePending.value = false
+    return v
+  }
+
   /** Advance ``preferredLayout`` to the next algorithm in ``GRAPH_LAYOUT_CYCLE_ORDER``. */
   function cyclePreferredLayout(): GraphLayoutName {
     const order = GRAPH_LAYOUT_CYCLE_ORDER as readonly GraphLayoutName[]
@@ -176,6 +189,8 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
     setLastAutoLoadCapped,
     setLastAutoLoad,
     setLensWidenedNote,
+    markExplicitLensChoice,
+    takeExplicitLensChoice,
     cyclePreferredLayout,
   }
 })
