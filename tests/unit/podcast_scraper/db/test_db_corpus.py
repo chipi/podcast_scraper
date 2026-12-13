@@ -149,6 +149,7 @@ INDEXES = {
     "insights_document_idx",
     "insight_attribution_item_idx",
     "segments_speaker_idx",
+    "segments_commercial_idx",
     "documents_supersedes_idx",
     "documents_series_root_key",
     "cluster_id_history_new_idx",
@@ -1619,6 +1620,65 @@ def test_the_evidence_speaker_index_is_partial_on_a_known_speaker(conn: Connecti
     )
 
 
+def test_the_segments_commercial_index_is_partial_on_commercial(conn: Connection) -> None:
+    """Common's canonical insights read the insights a quote's commercial segments cover; with no
+    index on ``voice_type`` that read scanned every segment and passed corpus_ro's 5 s timeout on
+    prod (2026-12-13 02:09Z). The index holds the commercial segments only (corpus_0037)."""
+    defs: dict[str, str] = dict(
+        conn.execute(
+            text("SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'corpus'")
+        ).all()
+    )
+    assert re.search(
+        r"ON ONLY corpus\.segments USING btree \(item_id, document_id, seq\) "
+        r"WHERE \(voice_type = 'commercial'::text\)$",
+        defs["segments_commercial_idx"],
+    )
+    children = conn.execute(
+        text(
+            "SELECT count(*) FROM pg_inherits WHERE inhparent = "
+            "'corpus.segments_commercial_idx'::regclass"
+        )
+    ).scalar_one()
+    assert children == len(_partitions(conn)) == 16
+
+
+def test_a_quotes_commercial_probe_reads_the_commercial_index(conn: Connection) -> None:
+    """The covered read's probe, a quote's own document and seq range among the commercial
+    segments, is answered from the partial index (on a fixture too small for the planner to choose
+    it, so sequential scans are off, as they cost the most on the full corpus)."""
+    item = _item(conn, _source(conn))
+    doc = _document(conn, item, variant="adfree")
+    for seq, voice in ((0, "commercial"), (1, None), (2, "commercial")):
+        conn.execute(
+            insert(corpus_metadata.tables["corpus.segments"]).values(
+                item_id=item, document_id=doc, seq=seq, text=f"s{seq}", voice_type=voice
+            )
+        )
+    conn.execute(text("ANALYZE corpus.segments"))
+    conn.execute(text("SET LOCAL enable_seqscan = off"))
+    plan = "\n".join(
+        r[0]
+        for r in conn.execute(
+            text(
+                "EXPLAIN SELECT 1 FROM corpus.segments WHERE item_id = :i AND document_id = :d "
+                "AND seq BETWEEN 0 AND 1 AND voice_type = 'commercial'"
+            ),
+            {"i": item, "d": doc},
+        ).all()
+    )
+    children = {
+        r[0]
+        for r in conn.execute(
+            text(
+                "SELECT inhrelid::regclass::text FROM pg_inherits WHERE inhparent = "
+                "'corpus.segments_commercial_idx'::regclass"
+            )
+        ).all()
+    }
+    assert any(c.split(".")[-1] in plan for c in children), plan
+
+
 def test_every_foreign_key_has_an_index_that_starts_with_its_columns(conn: Connection) -> None:
     # A delete of a parent row checks (and cascades into) its children by these columns; with no
     # index each one scans the child table. A wipe after the KG importer stalled for 27+ minutes on
@@ -2041,7 +2101,7 @@ def test_the_decided_names_map_is_written_with_the_partial_index_predicate(
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0036_operations_readers"]
+    assert scripts.get_heads() == ["corpus_0037_segments_commercial"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2079,8 +2139,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0034_audience",
         "corpus_0035_entity_type_counts",
         "corpus_0036_operations_readers",
+        "corpus_0037_segments_commercial",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0036_operations_readers"
+    assert migrate.head_revision("corpus") == "corpus_0037_segments_commercial"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2728,9 +2789,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0034_audience",
             "corpus_0035_entity_type_counts",
             "corpus_0036_operations_readers",
+            "corpus_0037_segments_commercial",
         ]
         rows = migrate.history_rows(url, "corpus", limit=40)
         assert [r["revision"] for r in rows] == [
+            "corpus_0037_segments_commercial",
             "corpus_0036_operations_readers",
             "corpus_0035_entity_type_counts",
             "corpus_0034_audience",
@@ -2829,7 +2892,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 36]
+        assert sorted(len(r) for r in results) == [0, 37]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()

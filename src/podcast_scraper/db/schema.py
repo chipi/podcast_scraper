@@ -894,6 +894,14 @@ segments = Table(
         f"voice_type IS NULL OR voice_type IN ({_VOICE_TYPES})", name="segments_voice_type_check"
     ),
     Index("segments_speaker_idx", "speaker_id"),
+    # The commercial segments a quote of the same document covers (corpus_0037).
+    Index(
+        "segments_commercial_idx",
+        "item_id",
+        "document_id",
+        "seq",
+        postgresql_where=text("voice_type = 'commercial'"),
+    ),
     postgresql_partition_by="HASH (item_id)",
 )
 

@@ -58,20 +58,22 @@ Every command below is `"${CUT[@]}" …` unless it says otherwise.
 
 ### 0.2 Step 0: the corpus schema is at head
 
-- **Who applies it.** corpus_0035 (0070's table) is applied by the first of Player's or
-  operator's deploys, through its `db-migrate` one-shot (database, from infra:
+- **Who applies it.** corpus_0035 (0070's table) to corpus_0037 are applied by the first of
+  Player's or operator's deploys, through its `db-migrate` one-shot (database, from infra:
   `docker-compose.player-db.yml:26-28`, `db upgrade --plane player`, which also migrates
   corpus; `docker-compose.operator-db.yml:20-22`). The control plane never migrates
   (database, from infra `prod.yml:315-326`). I did not read those three files myself.
 - **From 0033.** Prod's corpus is at `corpus_0033_reimport_storage` (infra read the box
   read-only, on the operator's go, relayed by database 2026-12-12). The lock moves it through
-  `corpus_0034_audience` and `corpus_0035_entity_type_counts`, so step 0's expected head is
-  corpus_0035.
+  `corpus_0034_audience`, `corpus_0035_entity_type_counts`, `corpus_0036_operations_readers`
+  and `corpus_0037_segments_commercial`, so step 0's expected head is corpus_0037.
+  *Corrected 2026-12-13:* this said corpus_0035; corpus_0036 (item 46) and corpus_0037 (the
+  commercial segments' index, database's ruling 2026-12-13) came after it.
 - **Images.** Either Player's or operator's `db-migrate` may run first:
   - Player's runs `CL_IMAGE_PLAYER_API`;
   - operator's runs the Common API image.
 
-  So both Player's Public pin and Common's `PUBLIC_REF` must carry corpus_0034 and corpus_0035.
+  So both Player's Public pin and Common's `PUBLIC_REF` must carry corpus_0034 to corpus_0037.
   Both pins are database's at the lock (ruling).
 - **How long, and what it locks** (measured 2026-12-12, `dumpcmp/time_upgrade.py` in
   ingestion's scratchpad):
@@ -104,19 +106,23 @@ Every command below is `"${CUT[@]}" …` unless it says otherwise.
       statement timeout. Why 80 s: it outlasts the 60 s idle-in-transaction timeout.
     - On the idle copy there was nothing to wait for. A prod exit 1 here means: read the named
       holder, and run `db-migrate` again once it is gone.
+  - **corpus_0037** (measured 2026-12-13 on c_ci88, a TEMPLATE copy of c_mv_b, through
+    `migrate._upgrade_schema`, warm cache): the partial index on `segments` builds in
+    0.29-0.31 s under a SHARE lock on `segments` and its 16 partitions. An insert loop beside it
+    waited at most 0.278 s; a read loop never waited (worst 0.001 s). corpus_0036 was not timed.
   - **Not measured:** the wait on prod's live tables, the `shared` and plane schemas' own
     upgrades, and the control plane's 600 s start budget against the two planes' migrate
     order.
 - **The check, read-only as corpus_ro:** `"${CUT[@]}" python -m podcast_scraper.cli db check`.
   It exits 0 at head or ahead, and 2 when behind or at an unknown revision
   (`db/cli_handlers.py:10-12`). Or, as monitor: `select version_num from
-  corpus.alembic_version`, which must be `corpus_0035_entity_type_counts`.
+  corpus.alembic_version`, which must be `corpus_0037_segments_commercial`.
 - **No rows step runs until it passes.**
 - **(a) What a schema behind head does to the services**, from Public's code:
   - Every Public server with a corpus_ro URL opens the corpus engine at startup
     (`server/app.py:182-186`). That raises `DatabaseNotReady` when the corpus schema is behind
     head (`db/engines.py:262-283`, `:212-216`). So the control-plane API, Player's API and
-    operator's API on the batch 3 image each fail to start until corpus_0035 is applied.
+    operator's API on the batch 3 image each fail to start until corpus_0037 is applied.
   - A pipeline job's `pipeline_rw` engine refuses the same way (`engines.py:300-312`).
   - An old image facing a schema ahead of it logs a warning and starts (`engines.py:203-211`).
   - Seen live on 2026-12-12: 0077's snapshot command against c0073_dry (at corpus_0034)
