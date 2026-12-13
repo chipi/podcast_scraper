@@ -837,7 +837,7 @@ on a TEMPLATE copy of m0068_measure at corpus_0035, with the batch-3 heads. Each
 
 ## 7. After the deploy
 
-Neither step is a migration. Each is read-only or waits for the operator's go in prod's chat.
+No step here is a migration. Each is read-only or waits for the operator's go in prod's chat.
 
 ### 7.1 Item 44: the audio-reference backfill (a dry run, then the write on the operator's go)
 
@@ -931,6 +931,35 @@ So 10 with a photo and Henri Corbin without (ingestion scratchpad `i26/eval43.ou
 person is re-judged from the cached payload every run with no fetch (f74af75), so they come back on
 that first run. Expected also: none of the 122 read as wrong gains a row. Not shown before the
 deploy: no enrichment has run with this code on prod's data.
+
+### 7.5 Item 6: items via an aggregator, counted and seen (Public, database's request)
+
+Read only, in the Workbench as an admin, once the deploy runs Public 4dac4cff7 and b38bc9f56 (the
+article rail named "Hacker News · news.ycombinator.com" for a site story via
+Hacker News; it now names the site and "via Hacker News", as the rows do). `via` is decided when
+an item is served, from the publisher registry, and is not stored in a row.
+
+1. **The count.** Dashboard, the news line: "News: N items from P publishers (… V via
+   aggregators)". `V` is `GET /api/corpus/news/summary`'s `via`. Library, News, Publishers: the
+   line "Via aggregators, also counted under their publishers above: Hacker News V articles."
+2. **One rendered item.** Library, News, Articles: a row reading "`<site>` · via Hacker News";
+   its "→" opens the rail, whose line reads the same. A registered publisher's story via Hacker
+   News reads "`<publisher>` · `<domain>` · via Hacker News".
+
+Expected:
+
+- **V: NOT STATED.** It is above 0 only if prod's registry (`/app/output/publishers.yaml`) has
+  an aggregator entry listing its news source under `sources:`. The rehearsal registry copy has
+  no Hacker News entry and serves 0 of 1,021 items with `via`. With a scratch entry for Hacker
+  News's source `source:a8c3140f4b866cb9bc76`, the same rows served 108: 107 unregistered sites
+  and 1 The Verge story (2026-12-13, Public).
+- **V = 0 on prod:** read the registry for the entry, read only (`grep -n -A6 "org:hacker-news"
+  /app/output/publishers.yaml` in the API container). If it is missing or lists no source, adding
+  it is prod data, on the operator's go (NEWS-AGGREGATOR-PUBLISHERS.md, "Registry"); it is not a
+  failure of this deploy.
+
+Not checked: Player's rows and card rail (asked of player, 2026-12-13); prod's registry; whether
+Hacker News's source id on prod is the one above.
 
 ## Not covered
 
