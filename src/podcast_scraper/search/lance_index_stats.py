@@ -37,6 +37,9 @@ class LanceIndexStats:
     total_vectors: int = 0
     doc_type_counts: Dict[str, int] = field(default_factory=dict)
     feeds_indexed: List[str] = field(default_factory=list)
+    #: ``doc_type_counts`` per ``show_id`` (``""`` for rows naming none), from the same scan: the
+    #: route screens the totals by feed for a viewer who does not see review (RFC-138 §3).
+    counts_by_feed: Dict[str, Dict[str, int]] = field(default_factory=dict)
     embedding_model: Optional[str] = None
     embedding_provider: Optional[str] = None
     embedding_dim: Optional[int] = None
@@ -94,6 +97,8 @@ def _read_lance_index_stats_uncached(p: Path) -> Optional[LanceIndexStats]:
         if not cols:
             dt = _TIER_DEFAULT_DOC_TYPE.get(tier, tier)
             st.doc_type_counts[dt] = st.doc_type_counts.get(dt, 0) + n
+            nofeed = st.counts_by_feed.setdefault("", {})
+            nofeed[dt] = nofeed.get(dt, 0) + n
             continue
         for r in tbl.search().limit(max(n, 1)).select(cols).to_list():
             dt = r.get("doc_type") or _TIER_DEFAULT_DOC_TYPE.get(tier, tier)
@@ -101,6 +106,8 @@ def _read_lance_index_stats_uncached(p: Path) -> Optional[LanceIndexStats]:
             sid = r.get("show_id")
             if sid:
                 feeds.add(str(sid))
+            per = st.counts_by_feed.setdefault(str(sid) if sid else "", {})
+            per[dt] = per.get(dt, 0) + 1
     st.feeds_indexed = sorted(feeds)
     try:
         st.last_updated = (

@@ -2,8 +2,10 @@
 
 The index holds every show's vectors, a show in review's too. ``feeds_indexed`` names a show in
 review to the admin alone (RFC-138 §3): anyone else reads it less the feeds outside the public
-catalog, as a show in review is absent from every other read. The totals stay the index's own:
-they name no feed.
+catalog, as a show in review is absent from every other read. The totals (``total_vectors``,
+``doc_type_counts``) are screened the same way (database's ruling, 2026-12-13): anyone else counts
+the public feeds' rows and the rows naming no feed, summed from the cached scan's per-feed counts,
+so no request reads the index for it.
 """
 
 from __future__ import annotations
@@ -84,9 +86,21 @@ def index_stats(
         return envelope
     public = {normalize_feed_id(r.feed_id) for r in cached_catalog(root, viewer=Viewer.PUBLIC)}
     shown = [f for f in envelope.stats.feeds_indexed if f in public]
-    return envelope.model_copy(
-        update={"stats": envelope.stats.model_copy(update={"feeds_indexed": shown})}
-    )
+    update: dict[str, object] = {"feeds_indexed": shown}
+    from podcast_scraper.search.hybrid_search import lance_index_dir
+    from podcast_scraper.search.lance_index_stats import read_lance_index_stats
+
+    raw = read_lance_index_stats(lance_index_dir(root.resolve()))
+    if raw is not None:
+        types: dict[str, int] = {}
+        for feed, counts in raw.counts_by_feed.items():
+            if feed and normalize_feed_id(feed) not in public:
+                continue
+            for dt, n in counts.items():
+                types[dt] = types.get(dt, 0) + n
+        update["total_vectors"] = sum(types.values())
+        update["doc_type_counts"] = types
+    return envelope.model_copy(update={"stats": envelope.stats.model_copy(update=update)})
 
 
 def _index_stats(request: Request, root: Path, embedding_model: str | None) -> IndexStatsEnvelope:

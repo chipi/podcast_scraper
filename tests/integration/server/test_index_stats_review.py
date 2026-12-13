@@ -1,8 +1,8 @@
 """``GET /api/index/stats`` and a show in review (RFC-138 §3, player's creator sweep 2026-12-13):
 ``feeds_indexed`` names the review show's feed to the admin alone. Anyone else (the public, and a
 creator on the public operator surface, who reads as the public) reads the index's feeds less those
-outside the public catalog. The totals stay the index's own (``total_vectors``,
-``doc_type_counts``): they name no feed."""
+outside the public catalog, and totals (``total_vectors``, ``doc_type_counts``) less the review
+show's rows (database's ruling, 2026-12-13); rows naming no feed stay in."""
 
 from __future__ import annotations
 
@@ -74,12 +74,17 @@ def rows(url: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[
     _empty_corpus(url)
 
 
-def _feeds(root: Path, posture: str | None) -> tuple[list[str], int]:
+def _feeds(root: Path, posture: str | None) -> tuple[list[str], int, dict[str, int]]:
     from tests._corpus_rows import corpus_rows_settled
 
     fake = LanceIndexStats(
-        total_vectors=5,
-        doc_type_counts={"insight": 5},
+        total_vectors=7,
+        doc_type_counts={"insight": 5, "transcript": 1, "summary": 1},
+        counts_by_feed={
+            generate_feed_id(_REVIEW): {"insight": 3, "transcript": 1},
+            generate_feed_id(_PUBLIC): {"insight": 2},
+            "": {"summary": 1},
+        },
         feeds_indexed=[generate_feed_id(_REVIEW), generate_feed_id(_PUBLIC)],
         embedding_model=config_constants.DEFAULT_EMBEDDING_MODEL,
         embedding_dim=384,
@@ -93,16 +98,19 @@ def _feeds(root: Path, posture: str | None) -> tuple[list[str], int]:
         answer = TestClient(app).get("/api/index/stats", params={"path": str(root)})
     assert answer.status_code == 200, answer.text
     stats = answer.json()["stats"]
-    return list(stats["feeds_indexed"]), int(stats["total_vectors"])
+    assert "counts_by_feed" not in stats
+    return list(stats["feeds_indexed"]), int(stats["total_vectors"]), dict(stats["doc_type_counts"])
 
 
 def test_the_admin_reads_every_indexed_feed(rows: Path) -> None:
-    feeds, total = _feeds(rows, None)
+    feeds, total, types = _feeds(rows, None)
     assert sorted(feeds) == sorted([generate_feed_id(_REVIEW), generate_feed_id(_PUBLIC)])
-    assert total == 5
+    assert total == 7
+    assert types == {"insight": 5, "transcript": 1, "summary": 1}
 
 
 def test_the_public_reads_no_feed_of_a_show_in_review(rows: Path) -> None:
-    feeds, total = _feeds(rows, "operator_public")
+    feeds, total, types = _feeds(rows, "operator_public")
     assert feeds == [generate_feed_id(_PUBLIC)]
-    assert total == 5
+    assert total == 3
+    assert types == {"insight": 2, "summary": 1}
