@@ -1,0 +1,49 @@
+image fc4ac74ecb4f3271b721f140394a37e986d3c93d public=9c5d66e6812c66816b1c489e3345e5373716e77e ghcr.io/chipi/closelistening-common-api@sha256:bc41b4ad20e3523d9e56b3a56a11feaf7538a960af732ae46e0ed1ff8b9b44cc
+script sha256 6b635250cb3e3cb9b6a1254d30b2e0ae2bc8fec6d175e9e10eb839352d3c44e0
+== 0 before
+identity 1 retired
+identity 2 retired
+identity 3 published
+projections 10 retired identity_build_id=3
+projections 11 published identity_build_id=3
+== 1 batch 3 + W4: identity build, then projections
+identity 1 retired
+identity 2 retired
+identity 3 retired
+identity 4 published
+projections 11 retired identity_build_id=3
+projections 12 published identity_build_id=4
+== 2a guard: the script without PODCAST_CORPUS_SERVED_FROM_ROWS
+refused: not served from rows (set PODCAST_CORPUS_SERVED_FROM_ROWS=1)
+GUARD_EXIT=2
+identity 1 retired
+identity 2 retired
+identity 3 retired
+identity 4 published
+projections 11 retired identity_build_id=3
+projections 12 published identity_build_id=4
+== 2b step 1: identity_rebuild.py in the previous release's image
+2026-12-13 16:05:27,544 INFO rollback: identity build after rollback: build 5 published, 99897 clusters, 70 canonicals moved
+identity rebuild: ok
+REBUILD_EXIT=0
+identity 1 retired
+identity 2 retired
+identity 3 retired
+identity 4 retired
+identity 5 published
+projections 11 retired identity_build_id=3
+projections 12 published identity_build_id=4
+== 2c step 2: db build-projections in the previous release's image
+PROJECTIONS_EXIT=0
+identity 1 retired
+identity 2 retired
+identity 3 retired
+identity 4 retired
+identity 5 published
+projections 12 retired identity_build_id=4
+projections 13 published identity_build_id=5
+== 3 the maps
+differ: 70
+differ: 70
+differ: 0
+ROLLBACK_DRILL3_DONE

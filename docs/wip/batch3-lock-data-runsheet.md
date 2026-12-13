@@ -595,27 +595,60 @@ on port 32769, 5,592,561,343 bytes.
   the fresh dump with 0068-0077 applied in order; an independent reviewer's verdict (not done).
 - **Expected, on c0069_r1 / c0069_base:** 58 members moved; themes 3,420 → 4,397; storylines
   118 → 118. Not prod's.
-- **Undo** (record §2b, re-proven 2026-12-13 with W4): redeploy the previous release (Common
-  main fc4ac74, Public 9c5d66e), then at once, not at the next nightly:
-  - **Step 1 below FAILED in the drill (2026-12-13); do not use it.** With no enrichment
-    config, `--only insight_density` matched no enricher, the run ended `partial` (exit 1),
-    and no identity build ran: W4's map stayed served (`differ: 70` against the baseline).
-    The previous release's own `refresh_ledger_after`, called directly, gave `differ: 0`; how
-    it ships is database's decision, pending.
-  1. The identity build: `"${CUT[@]}" python -m podcast_scraper.cli enrich --output-dir
-     /app/output --only insight_density`. The previous release has no identity command of its
-     own; an `enrich` that ends ok or skipped runs it last (Public 9c5d66e
-     `enrichment/cli.py:455` -> `refresh_ledger_after` -> `refresh_identity_rows`, served from
-     rows). `insight_density` is deterministic (Common fc4ac74). Not with
-     `--no-identity-ledger`, and not through `upgrade run`, which refreshes only after an applied
-     migration (`upgrade/cli_handlers.py:458`).
-  2. The projections build: `"${CUT[@]}" python -m podcast_scraper.cli db build-projections`.
+- **Undo** (record §2b; drilled 2026-12-13, below). Redeploy the previous release: the Common
+  API image `ghcr.io/chipi/closelistening-common-api@sha256:bc41b4ad20e3523d9e56b3a56a11feaf7538a960af732ae46e0ed1ff8b9b44cc`
+  (Common main fc4ac74, `closelistening.public-ref` 9c5d66e) as `CL_IMAGE_COMMON_API`. Then at
+  once, not at the next nightly; until step 2 runs it serves W4's canonical map from the rows:
+  1. **The script on the box.** Public `scripts/ops/rollback/identity_rebuild.py` at commit
+     3dade125f, as `/srv/podcast-scraper/rollback/identity_rebuild-3dade125f.py`, mode 0644
+     (the service drops to `podcast`). `sha256sum` must print
+     `6b635250cb3e3cb9b6a1254d30b2e0ae2bc8fec6d175e9e10eb839352d3c44e0`; any other: stop.
+  2. **The identity build**, with the previous release's own code (`refresh_ledger_after`, on rows
+     `refresh_identity_rows`). The previous release has no identity-only command; its `enrich`
+     runs the build only when its config enables the enricher asked for, and in the drill it ran
+     nothing. `RB` is `CUT` (§0.1) with the variable and the read-only mount before the service:
+
+     ```bash
+     cd /srv/podcast-scraper
+     RB=(docker compose --env-file .env
+         -f compose/docker-compose.stack.yml -f compose/docker-compose.prod.yml
+         -f compose/docker-compose.vps-prod.yml -f compose/docker-compose.secrets.yml
+         -f compose/docker-compose.podcast-db.yml
+         --profile cutover run --rm
+         -e PODCAST_CORPUS_SERVED_FROM_ROWS=1
+         -v /srv/podcast-scraper/rollback/identity_rebuild-3dade125f.py:/app/rollback/identity_rebuild.py:ro
+         corpus-cutover)
+     "${RB[@]}" python /app/rollback/identity_rebuild.py /app/output
+     ```
+
+     - Expect `identity build after rollback: build N published, … canonicals moved` with as
+       many moved as the batch-3 build moved, then `identity rebuild: ok`, exit 0.
+     - Exit 2: refused (not served from rows, or bad usage), nothing written. Exit 1: the build
+       was refused or failed, and the published build stays. Either: stop.
+     - `PODCAST_CORPUS_SERVED_FROM_ROWS=1` is passed explicitly: `corpus-cutover` takes it from
+       `.env` (infra main 8655186e7, `docker-compose.podcast-db.yml`), which I have not read.
+       Unset, the script refuses rather than rebuild the files ledger and exit 0.
+  3. **The projections build:** `"${RB[@]}" python -m podcast_scraper.cli db build-projections`.
      The previous release does not follow an identity publish with one (Common 314b7897 is
-     batch-3 only).
-  - Until step 1 runs, the previous release serves W4's canonical map from the rows. No ledger
-    file and no receipts are needed (record §2b: nothing serving reads the ledger file on rows).
-  - Expected: the identity build moves back exactly the members the batch-3 build moved
-    (rehearsal: 70 back, `differ: 0` against the baseline).
+     batch-3 only). Check the published projections build records step 2's build:
+     `select inputs->>'identity_build_id' from corpus.projection_builds where state = 'published'`.
+  - No ledger file and no receipts are needed (record §2b: nothing serving reads the ledger file
+    on rows).
+  - **The drill** (2026-12-13; Public `docs/wip/0069-measure/w4/rollback/`): a TEMPLATE copy of
+    c_mv_b carrying batch 3 and W4 (identity build 4, 70 moved; projections build 12 recording
+    it). The image above on the dev engine, the script from 3dade125f mounted read-only, the same
+    arguments; `docker run` with the image's own entrypoint in place of `compose run` (no prod
+    compose here), and the clone's URLs as env in place of the secrets.
+    - Without the variable: `refused: not served from rows`, exit 2, nothing written.
+    - Step 2: `build 5 published, 99897 clusters, 70 canonicals moved`, `identity rebuild: ok`,
+      exit 0. Step 3: exit 0; projections build 13 records `identity_build_id=5`.
+    - The map after the undo against the baseline: `differ: 0` (against W4's: 70).
+  - **The first drill failed** (`rollback_drill.sh`): the step written here before,
+    `enrich --only insight_density`, matched no enricher without enrichment config, ended
+    `partial` (exit 1), and ran no identity build; W4's map stayed served (`differ: 70`).
+  - Not drilled: `docker compose run` itself and the two conditional compose files (§0.1); the
+    redeploy that sets `CL_IMAGE_COMMON_API`; prod's `.env`; whether `podcast` reads a 0644 file
+    owned by `deploy` on the box (in the drill the file was 0644 and read).
 - **Derived** (record §4 item 3): the projections build recording the identity build; targeted
   search-index rows of moved members; `person_web` and `org_web`; themes and storylines. Owner
   routed by database (ruling 9).

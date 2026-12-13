@@ -1,0 +1,32 @@
+old common fc4ac74, old public 9c5d66e68
+== 0 start
+identity 1 retired
+identity 2 retired
+identity 3 retired
+identity 4 published
+projections 12 retired identity_build_id=4
+projections 13 published identity_build_id=4
+== 1 identity_rebuild.py, previous release
+2026-12-13 16:51:33,581 INFO rollback: identity build after rollback: build 5 published, 99897 clusters, 70 canonicals moved
+identity rebuild: ok
+REBUILD_EXIT=0
+identity 1 retired
+identity 2 retired
+identity 3 retired
+identity 4 retired
+identity 5 published
+projections 12 retired identity_build_id=4
+projections 13 published identity_build_id=4
+== 2 db build-projections, previous release
+PROJECTIONS_EXIT=0
+identity 1 retired
+identity 2 retired
+identity 3 retired
+identity 4 retired
+identity 5 published
+projections 13 retired identity_build_id=4
+projections 14 published identity_build_id=5
+== 3 the maps
+differ: 70
+differ: 0
+ROLLBACK_DRILL2_DONE
