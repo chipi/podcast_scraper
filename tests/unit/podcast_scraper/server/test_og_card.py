@@ -316,3 +316,37 @@ def _timed(fn: Callable[[], object]) -> float:
     start = time.perf_counter()
     fn()
     return time.perf_counter() - start
+
+
+def test_a_highlight_card_resolves_its_episode_as_the_viewer_given(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Player's seventh review (2026-12-13): an admin's highlight on an episode of a show in review
+    answered 404, as the card resolved the slug as the public. Signed-in callers pass the viewer;
+    without one it stays the public view."""
+    from types import SimpleNamespace
+
+    from podcast_scraper.db.viewer import Viewer
+    from podcast_scraper.server import slugs
+    from podcast_scraper.server.og.build import build_highlight_card
+
+    row = SimpleNamespace(
+        duration_seconds=600,
+        publish_date="2026-12-01",
+        episode_image_local_relpath=None,
+        feed_image_local_relpath=None,
+        feed_title="Review Show",
+        episode_title="In review",
+    )
+    seen: list[Viewer] = []
+
+    def resolve(_root: Path, _slug: str, *, viewer: Viewer) -> Any:
+        seen.append(viewer)
+        return row if viewer is Viewer.ADMIN else None
+
+    monkeypatch.setattr(slugs, "resolve_slug", resolve)
+    highlight = {"episode_slug": "in-review", "quote_text": "A line.", "start_ms": 61_000}
+    assert build_highlight_card(tmp_path, highlight, with_art=False) is None
+    card = build_highlight_card(tmp_path, highlight, with_art=False, viewer=Viewer.ADMIN)
+    assert card is not None and card.title == "In review" and card.quote == "A line."
+    assert seen == [Viewer.PUBLIC, Viewer.ADMIN]

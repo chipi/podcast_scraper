@@ -562,7 +562,11 @@ _MAX_HIGHLIGHT_QUOTE = 320
 
 
 def build_highlight_card(
-    root: Path, highlight: dict[str, object], *, with_art: bool = True
+    root: Path,
+    highlight: dict[str, object],
+    *,
+    with_art: bool = True,
+    viewer: Viewer = _VIEWER,
 ) -> OgCardModel | None:
     """The card for ONE of a user's highlights — the quote card (operator 2026-10-05).
 
@@ -572,11 +576,13 @@ def build_highlight_card(
     before its words were captured carries no quote; the card still names the episode and the time.
 
     Not an OG card: a highlight is private, so this is served signed-in, never unfurled. ``None``
-    when the episode has left the corpus.
+    when the episode has left the corpus, or is not ``viewer``'s: the signed-in caller passes its
+    viewer, so an admin's highlight on a show in review has its card (RFC-138 §3); without one it
+    is the public view.
     """
     from podcast_scraper.server.slugs import resolve_slug
 
-    row = resolve_slug(root, str(highlight.get("episode_slug") or ""), viewer=_VIEWER)
+    row = resolve_slug(root, str(highlight.get("episode_slug") or ""), viewer=viewer)
     if row is None:
         return None
     quote = _clip(str(highlight.get("quote_text") or "") or None, _MAX_HIGHLIGHT_QUOTE)
