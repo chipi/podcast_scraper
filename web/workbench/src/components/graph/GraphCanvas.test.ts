@@ -1110,6 +1110,43 @@ describe('GraphCanvas bottom-bar wiring', () => {
     expect(track).toHaveBeenCalledWith('graph_redraw', expect.anything())
   })
 
+  it('relayout below the zoom threshold still lays the zoom-hidden nodes out, by their episode edge', async () => {
+    // S7 (2026-12-13): Re-layout took `:visible`, and an Insight faded to opacity 0 is not visible,
+    // so a Re-layout while zoomed out left every Insight where it was.
+    graphTypeTraits.register({ id: 'zh', zoomHidden: { types: ['Insight'], minZoom: 1000 } })
+    const data = giData()
+    data.nodes = [...(data.nodes ?? []), { id: 'insight:one', type: 'Insight', properties: { text: 'One' } }]
+    data.edges = [
+      ...(data.edges ?? []),
+      { from: 'insight:one', to: 'episode:ep-1', type: 'HAS_INSIGHT' },
+      { from: 'insight:one', to: 'topic:ai', type: 'ABOUT' },
+    ]
+    const w = await mountTracked(data)
+    const core = liveCore()
+    const insight = core.nodes().filter((n) => n.data('type') === 'Insight')
+    expect(insight.hasClass('graph-node-zoom-hidden')).toBe(true)
+    // The class fades opacity through a transition the headless core never finishes: set its end.
+    insight.style('opacity', 0)
+    expect(insight.visible()).toBe(false)
+    const proto = Object.getPrototypeOf(cytoscape({ headless: true }).collection())
+    const laidOut: string[][] = []
+    const real = proto.layout
+    proto.layout = function (this: Collection, opts: unknown) {
+      laidOut.push(this.map((e) => (e.isNode() ? e.id() : `${e.source().data('type')}>${e.target().data('type')}`)))
+      return real.call(this, opts)
+    }
+    try {
+      barVm(w).vm.$emit('relayout')
+      await tick(SETTLE_MS)
+    } finally {
+      proto.layout = real
+    }
+    expect(laidOut.length).toBeGreaterThan(0)
+    const first = laidOut[0]!
+    expect(first).toContain(insight.id())
+    expect(first.filter((x) => x.includes('Insight'))).toEqual(['Insight>Episode'])
+  })
+
   it('relayout keeps a selected node where it was on screen', async () => {
     const w = await mountTracked()
     emitOn('topic:ai', 'tap')
@@ -2333,6 +2370,45 @@ function grownData(): ArtifactData {
 }
 
 describe('GraphCanvas artifact changes', () => {
+  it('draws an artifact change that arrives while a layout is still running, once it stops', async () => {
+    // S7 finding A (2026-12-13): scheduleRedraw parks a redraw asked for mid-layout in
+    // redrawPending, which only the end of redraw() flushed, and redraw() returns before its layout
+    // stops. On the walk corpus the initial load's second wave (2334 nodes, 1640 drawn) was lost.
+    const proto = Object.getPrototypeOf(cytoscape({ headless: true }).collection())
+    const real = proto.layout
+    const held: (() => void)[] = []
+    proto.layout = function (this: Collection, opts: unknown) {
+      const lo = real.call(this, opts)
+      const run = lo.run.bind(lo)
+      lo.run = () => {
+        held.push(run)
+        return lo
+      }
+      return lo
+    }
+    try {
+      await mountTracked(giData(), { settle: false })
+      await tick(50)
+      expect(held.length).toBe(1)
+      const more = giData()
+      more.nodes = [...(more.nodes ?? []), { id: 'topic:late', type: 'Topic', properties: { label: 'Late' } }]
+      more.edges = [...(more.edges ?? []), { from: 'episode:ep-1', to: 'topic:late', type: 'ABOUT' }]
+      loadGi(more)
+      await tick(SETTLE_MS)
+      proto.layout = real
+      held.shift()!()
+      await tick(SETTLE_MS)
+      await tick(SETTLE_MS)
+      while (held.length) {
+        held.shift()!()
+        await tick(SETTLE_MS)
+      }
+    } finally {
+      proto.layout = real
+    }
+    expect(liveCore().nodes().filter((n) => String(n.id()).endsWith('topic:late')).length).toBe(1)
+  })
+
   it('lays a zoom-hidden node out by its edge to its episode only, its other edges left to drawing', async () => {
     // S7 (2026-12-13): an Insight's ~10 ABOUT edges made a whole-graph fcose take 58.7 s on the
     // walk corpus; laid out as a leaf of its episode, 2.5 s, its space still reserved.

@@ -1804,6 +1804,24 @@ function fcoseLayoutable(eles: Collection): Collection {
   return dropped.empty() ? eles : eles.difference(dropped)
 }
 
+/**
+ * What Re-layout lays out: the visible elements, plus under fcose the nodes faded below their zoom
+ * (opacity 0 is not `:visible`) and their edges to laid-out nodes, so a Re-layout while zoomed out
+ * moves the Insights with their episodes instead of leaving them where they were (S7, 2026-12-13).
+ */
+function relayoutElements(c: Core): Collection {
+  const visible = c.elements(':visible')
+  if (preferredLayout.value !== 'fcose') return visible
+  const faded = c.nodes('.graph-node-zoom-hidden').filter((n) => n.style('display') !== 'none')
+  if (faded.empty()) return fcoseLayoutable(visible)
+  const nodes = visible.nodes().union(faded)
+  const ids = new Set(nodes.map((n) => n.id()))
+  const edges = faded
+    .connectedEdges()
+    .filter((e) => e.style('display') !== 'none' && ids.has(e.source().id()) && ids.has(e.target().id()))
+  return fcoseLayoutable(visible.union(faded).union(edges))
+}
+
 function finishLayoutPass(core: Core): void {
   if (!cy || cy !== core) {
     return
@@ -2185,6 +2203,15 @@ function finishLayoutPass(core: Core): void {
   }
   // Set cooldown to prevent immediate redraws from watchers reacting to layout state changes
   layoutCompletionCooldownUntil = Date.now() + 300 // 300ms cooldown
+  // A redraw asked for while this layout ran was parked in redrawPending; redraw()'s own flush ran
+  // before the layout stopped, so nothing else would run it (S7 finding A: a load's second wave
+  // was never drawn). scheduleRedraw defers it past the cooldown.
+  if (redrawPending && redrawGateDepth === 0) {
+    redrawPending = false
+    void nextTick(() => {
+      scheduleRedraw()
+    })
+  }
   releaseGraphPaintAfterLayout(core)
   // Layout just completed and the canvas may have been resizing during it
   // (Library/Search/Dashboard handoff: graph mounting + detail panel opening
@@ -3067,8 +3094,7 @@ function setupBoxZoomListeners(): void {
 function runRelayout(): void {
   const c = cy
   if (!c) return
-  const visible = c.elements(':visible')
-  const eles = preferredLayout.value === 'fcose' ? fcoseLayoutable(visible) : visible
+  const eles = relayoutElements(c)
   if (eles.length === 0) return
 
   const gen = graphLayoutGate.bump()
