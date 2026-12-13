@@ -107,3 +107,31 @@ def test_only_the_admins_interest_search_finds_an_entity_only_the_review_show_ca
 
     assert own.id in admin
     assert own.id not in listener
+
+
+def test_a_person_cards_shows_carry_their_audience_for_the_admin_alone(root: Path) -> None:
+    """RFC-138 §6.1 (Player's ask, 2026-12-13): each of ``/persons/{id}``'s shows says whether it
+    is in review for an admin, by the show page's rule (in review until one episode is public), and
+    says nothing to a listener."""
+    feeds: dict[str, str] = {}
+    for row in cached_catalog(root, viewer=Viewer.ADMIN):
+        if feeds.get(row.feed_id) != "public":
+            feeds[row.feed_id] = row.audience
+    person = relational_view.resolve_entity(
+        root, _review_only_spelling(root, "person"), viewer=Viewer.ADMIN
+    )
+    public_person = sorted(get_kg_index(root, viewer=Viewer.PUBLIC).spellings.get("person", {}))[0]
+    listener_found = relational_view.resolve_entity(root, public_person)
+    assert person is not None and listener_found is not None
+
+    shows = []
+    for pid in (person.id, listener_found.id):
+        card = relational_view.build_person_card(root, pid, viewer=Viewer.ADMIN)
+        assert card is not None
+        shows += card.shows
+    assert {s.audience for s in shows} == {"public", "review"}
+    assert all(s.audience == feeds[s.feed_id] for s in shows), shows
+
+    card = relational_view.build_person_card(root, listener_found.id, viewer=Viewer.PUBLIC)
+    assert card is not None and card.shows
+    assert all(s.audience is None for s in card.shows)

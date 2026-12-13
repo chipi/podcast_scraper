@@ -35,6 +35,7 @@ from podcast_scraper.search.groupings_served import (
     top_themes_by_member_count,
 )
 from podcast_scraper.server.app_umbrellas import umbrella_tokens
+from podcast_scraper.server.audience_filter import audience_for
 from podcast_scraper.server.catalog_cache import cached_catalog, CATALOG_TYPE
 from podcast_scraper.server.content_source import row_to_summary
 from podcast_scraper.server.corpus_access import load_json_artifact
@@ -596,12 +597,21 @@ def aggregate_role(roles: Sequence[str | None]) -> str | None:
     return max(ranked, key=lambda r: ROLE_RANK.get(r, 0))
 
 
-def _person_shows(pairs: Sequence[tuple[CatalogEpisodeRow, str | None]]) -> list[AppPersonShow]:
+def _person_shows(
+    root: Path, pairs: Sequence[tuple[CatalogEpisodeRow, str | None]], *, viewer: Viewer
+) -> list[AppPersonShow]:
     """Group a person's appearances by show, aggregating their role within each show.
 
     A person can host one show and guest on another, so role is resolved per-feed. Hosted shows
     sort first, then by episode footprint, then title — so the card leads with "their" shows.
-    """
+    An admin reads each show's audience by the show page's rule (RFC-138 §6.1: in review until one
+    of its episodes is public, ``aggregate_feeds``), over all of the show's episodes, not only
+    the person's."""
+    public_feeds = (
+        {r.feed_id for r in cached_catalog(root, viewer=viewer) if r.audience == "public"}
+        if viewer.sees_review
+        else set()
+    )
     by_feed: dict[str, dict[str, Any]] = {}
     for row, role in pairs:
         fid = row.feed_id or ""
@@ -618,6 +628,7 @@ def _person_shows(pairs: Sequence[tuple[CatalogEpisodeRow, str | None]]) -> list
             title=slot["title"],
             role=aggregate_role(slot["roles"]),
             episode_count=slot["count"],
+            audience=audience_for(viewer, "public" if fid in public_feeds else "review"),
         )
         for fid, slot in by_feed.items()
     ]
@@ -756,7 +767,7 @@ def build_person_card(
         id=person_id,
         label=label or person_id.split(":", 1)[-1],
         role=aggregate_role(roles),
-        shows=_person_shows(list(zip(appears_in, roles))),
+        shows=_person_shows(root, list(zip(appears_in, roles)), viewer=viewer),
         episode_count=len(appears_in),
         counts=counts,
         episodes=_sorted_episode_cards(root, appears_in),

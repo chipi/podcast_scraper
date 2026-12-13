@@ -685,6 +685,9 @@ class AppEpisodeRecap(BaseModel):
     artwork_url: str | None = Field(
         default=None, description="Preferred artwork (our local copy, medium size) when present."
     )
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
     key_points: list[str] = Field(
         default_factory=list, description="Summary bullet points — the gist to consolidate."
     )
@@ -786,6 +789,9 @@ class AppPersonShow(BaseModel):
         "role the person holds across this show's episodes. Null when unknown.",
     )
     episode_count: int = Field(ge=0, description="Episodes of this show the person appears in.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
 
 
 class AppPersonWeb(BaseModel):
@@ -3349,6 +3355,9 @@ class LibraryItem(BaseModel):
     feed_url: str | None = Field(default=None, description="RSS feed URL.")
     title: str | None = Field(default=None, description="Show title.")
     added_at: int | None = Field(default=None, description="Unix time subscribed.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
 
 
 class LibraryAdd(BaseModel):
