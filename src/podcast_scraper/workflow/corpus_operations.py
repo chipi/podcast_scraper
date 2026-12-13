@@ -456,7 +456,9 @@ def write_corpus_run_summary(
     batch_incidents: Optional[Dict[str, Any]] = None,
     per_feed_incidents: Optional[Dict[str, Dict[str, int]]] = None,
 ) -> Dict[str, Any]:
-    """Write machine-readable batch summary JSON (GitHub #506). Returns the written document."""
+    """Write machine-readable batch summary JSON (GitHub #506); served from rows, its
+    ``corpus_meta`` row too, which is what the dashboard reads (database, 2026-12-13). Returns the
+    written document."""
     parent = Path(filesystem.validate_and_normalize_output_dir(corpus_parent))
     doc = build_corpus_run_summary_document(
         str(parent),
@@ -467,6 +469,12 @@ def write_corpus_run_summary(
     )
     path = parent / CORPUS_RUN_SUMMARY_FILE
     path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        from podcast_scraper.enrichment import rows_inputs
+
+        rows_inputs.put_meta("corpus_run_summary", doc)
     logger.info("Wrote corpus run summary: %s", path)
     logger.info(
         "corpus_multi_feed_summary: %s", json.dumps(doc, ensure_ascii=False, sort_keys=True)

@@ -19,16 +19,19 @@ from podcast_scraper.server.app import create_app
 from podcast_scraper.utils import filesystem
 from podcast_scraper.workflow.corpus_operations import (
     CORPUS_MANIFEST_FILE,
+    CORPUS_RUN_SUMMARY_FILE,
     MultiFeedFeedResult,
     upsert_corpus_manifest_feed,
     utc_iso_now,
     write_corpus_manifest,
+    write_corpus_run_summary,
 )
 from tests._database import worker_database_url
 
 pytestmark = [pytest.mark.integration]
 
 _A, _B, _C = (f"https://{h}.example/feed.xml" for h in ("a", "b", "c"))
+_KEYS = ("corpus_manifest", "corpus_run_summary")
 
 
 def _fr(url: str) -> MultiFeedFeedResult:
@@ -45,19 +48,19 @@ def served_from_rows(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
     engines.init_corpus_engine(CorpusSettings(url=url))
     engine = create_engine(url)
     with engine.begin() as conn:
-        conn.execute(delete(corpus_meta).where(corpus_meta.c.key == "corpus_manifest"))
+        conn.execute(delete(corpus_meta).where(corpus_meta.c.key.in_(_KEYS)))
     try:
         yield engine
     finally:
         with engine.begin() as conn:
-            conn.execute(delete(corpus_meta).where(corpus_meta.c.key == "corpus_manifest"))
+            conn.execute(delete(corpus_meta).where(corpus_meta.c.key.in_(_KEYS)))
         engine.dispose()
 
 
-def _row(engine: Any) -> Any:
+def _row(engine: Any, key: str = "corpus_manifest") -> Any:
     with engine.connect() as conn:
         return conn.execute(
-            select(corpus_meta.c.value).where(corpus_meta.c.key == "corpus_manifest")
+            select(corpus_meta.c.value).where(corpus_meta.c.key == key)
         ).scalar_one_or_none()
 
 
@@ -111,3 +114,76 @@ def test_on_files_no_row_is_written(
 
     assert (parent / CORPUS_MANIFEST_FILE).is_file()
     assert _row(served_from_rows) is None
+
+
+def test_a_run_summary_write_writes_the_row_the_dashboard_serves(
+    tmp_path: Path, served_from_rows: Any
+) -> None:
+    """Served from rows, /corpus/documents/run-summary is the ``corpus_run_summary`` row."""
+    parent = tmp_path / "corpus"
+    parent.mkdir()
+    with served_from_rows.begin() as conn:
+        conn.execute(
+            insert(corpus_meta).values(key="corpus_run_summary", value={"feeds": [], "old": True})
+        )
+
+    doc = write_corpus_run_summary(str(parent), [_fr(_A), _fr(_C)], overall_ok=True)
+
+    on_disk = json.loads((parent / CORPUS_RUN_SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert on_disk == doc
+    assert _row(served_from_rows, "corpus_run_summary") == on_disk
+    client = TestClient(create_app(parent, static_dir=False))
+    got = client.get("/api/corpus/documents/run-summary")
+    assert got.status_code == 200, got.text
+    assert [f["feed_url"] for f in got.json()["feeds"]] == [_A, _C]
+
+
+def test_on_files_a_run_summary_writes_no_row(
+    tmp_path: Path, served_from_rows: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS)
+    parent = tmp_path / "corpus"
+    parent.mkdir()
+
+    write_corpus_run_summary(str(parent), [_fr(_A)], overall_ok=True)
+
+    assert (parent / CORPUS_RUN_SUMMARY_FILE).is_file()
+    assert _row(served_from_rows, "corpus_run_summary") is None
+
+
+def test_a_rollback_rewrites_the_manifest_row_with_the_cost_that_remains(
+    tmp_path: Path, served_from_rows: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DELETE /api/corpus/runs/<id> re-aggregates the manifest's cost_rollup through
+    write_corpus_manifest: served from rows, the row follows the file."""
+    from podcast_scraper.server.routes import corpus_rollback
+
+    parent = tmp_path / "corpus"
+    show = parent / "feeds" / "rss_show"
+    for run_id, idx, cost in (("R1", 1, 2.0), ("R2", 2, 3.0)):
+        run = show / f"run_{run_id}"
+        (run / "metadata").mkdir(parents=True)
+        (run / "transcripts").mkdir(parents=True)
+        name = f"{idx:04d} - Ep {idx}"
+        (run / "transcripts" / f"{name}.txt").write_text("hello", encoding="utf-8")
+        (run / "metadata" / f"{name}.metadata.json").write_text(
+            json.dumps({"episode": {"guid": f"g{idx}", "episode_id": f"ep-{idx}"}}),
+            encoding="utf-8",
+        )
+        (run / "metrics.json").write_text(json.dumps({"llm_gi_cost_usd": cost}), encoding="utf-8")
+    write_corpus_manifest(str(parent), [])
+    assert _row(served_from_rows)["cost_rollup"]["total_cost_usd"] == 5.0
+    monkeypatch.setattr(corpus_rollback, "_spawn_rebuild_thread", lambda **k: k["gate"].end(None))
+    app = create_app(parent, static_dir=False)
+    app.state.operator_api_key = "k"
+    client = TestClient(app)
+    client.headers["X-Operator-Key"] = "k"
+
+    got = client.request(
+        "DELETE", "/api/corpus/runs/R1", params={"path": str(parent), "confirm": "R1"}
+    )
+
+    assert got.status_code == 202, got.text
+    on_disk = json.loads((parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8"))
+    assert on_disk["cost_rollup"]["total_cost_usd"] == 3.0
+    assert _row(served_from_rows) == on_disk
