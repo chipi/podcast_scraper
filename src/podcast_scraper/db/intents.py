@@ -1426,7 +1426,9 @@ def canonical_members(
     conn: Connection, canonical_id: str, *, viewer: Viewer
 ) -> Optional[dict[str, Any]]:
     """The canonical insight ``canonical_id`` of the published cluster build, or None when it has
-    none: ``canonical_id``, ``insight_type``, ``representative`` (its insight's natural id), the
+    none or ``viewer`` sees none of its members (RFC-138 §3; database, 2026-12-13: its head named a
+    review show's counts and representative, and a 200 beside an unknown id's 404 told that it
+    exists): ``canonical_id``, ``insight_type``, ``representative`` (its insight's natural id), the
     counts stored at publish, ``first_published_at`` and ``last_published_at``, and ``members``:
     the members :func:`insight_shown` shows on a served item, newest item first, each an
     :func:`item_insights` row (its first :data:`CANONICAL_QUOTES` quotes, ``quote_count`` the
@@ -1489,6 +1491,8 @@ def canonical_members(
         .order_by(ci.c.published_at.desc().nulls_last(), i.c.insight_id)
     )
     members = _with_attribution(_rows(conn, statement))
+    if not members:
+        return None
     for member in members:
         member["quote_count"] = len(member["quotes"])
         member["quotes"] = member["quotes"][:CANONICAL_QUOTES]

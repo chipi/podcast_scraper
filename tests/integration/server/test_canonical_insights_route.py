@@ -109,3 +109,29 @@ def test_the_route_serves_a_canonical_resolves_a_merge_and_refuses_a_split(
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "0")
     assert client.get(f"/api/canonical-insights/{C2}").status_code == 404
     conn.rollback()
+
+
+def test_a_canonical_only_a_show_in_review_carries_answers_the_public_as_an_unknown_id(
+    conn: Connection, client: Any  # noqa: F811
+) -> None:
+    """Database's ruling (2026-12-13, Public's finding): canonical_members returned a canonical's
+    head (counts, representative insight id) with no member the viewer sees, so the public got 200
+    and an empty member list, both a leak and an oracle beside an unknown id's 404."""
+    from sqlalchemy import text
+
+    _corpus(conn)
+    conn.execute(text("update corpus.content_items set audience = 'public'"))
+    conn.execute(
+        text(
+            "update corpus.content_items set audience = 'review'"
+            " where natural_id in ('item:1', 'item:2')"
+        )
+    )
+    publish_groupings(conn, Groupings(payloads={CANONICAL: _doc(_canonical(C1, "a", "a", "b"))}))
+    assert client.get(f"/api/canonical-insights/{C1}").status_code == 200  # the admin's
+    client.app.state.serve_posture = "operator_public"
+    hidden = client.get(f"/api/canonical-insights/{C1}")
+    unknown = client.get(f"/api/canonical-insights/{C4}")
+    assert (hidden.status_code, hidden.json()) == (unknown.status_code, unknown.json())
+    assert hidden.status_code == 404
+    conn.rollback()
