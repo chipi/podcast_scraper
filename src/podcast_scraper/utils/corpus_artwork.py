@@ -13,7 +13,7 @@ import hashlib
 import logging
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 from urllib.parse import urlparse
 
 from podcast_scraper.db.settings import assets_root
@@ -167,11 +167,18 @@ THUMB_MAX_PX = 320
 #: Android's WebView went blank under that load (2026-10-08, Pixel 8, build 1.0.2).
 MEDIUM_MAX_PX = 1024
 
+#: Every downscale of an original, each at ``corpus-art/derived/<kind>/<stem>.jpg``. A reader that
+#: screens art (the binary route's review screen, Player's guard) reads this list, so a new kind
+#: is screened once it is added here (database, 2026-12-13).
+DERIVED_ART_KINDS: Tuple[str, ...] = ("thumb", "medium")
+
 
 def _derived_path(corpus_root: Path, original_abs: str, kind: str) -> Path:
     # Beside the original, in whichever store holds it: the pipeline writes into the corpus's
     # store (and its downscales with it) until the writer registers assets (row 17), the readers
     # serve the assets root's.
+    if kind not in DERIVED_ART_KINDS:
+        raise ValueError(f"downscale kind {kind!r} is not in DERIVED_ART_KINDS")
     store = art_store_dir(corpus_root)
     if not resolves_under_root(original_abs, store):
         store = Path(corpus_root) / CORPUS_ART_REL_PREFIX
@@ -197,6 +204,12 @@ def _write_derived(corpus_root: Path, original_abs: str, kind: str, max_px: int)
     except Exception as exc:  # noqa: BLE001 - undecodable / unwritable -> the original is served
         logger.debug("%s not written for %s: %s", kind, original_abs, exc)
         return False
+
+
+def derived_art_path(corpus_root: Path, original_abs: str, kind: str) -> Path:
+    """Where the *kind* downscale of *original_abs* lives, for a kind in
+    :data:`DERIVED_ART_KINDS` (any other raises ``ValueError``)."""
+    return _derived_path(corpus_root, original_abs, kind)
 
 
 def thumbnail_path(corpus_root: Path, original_abs: str) -> Path:

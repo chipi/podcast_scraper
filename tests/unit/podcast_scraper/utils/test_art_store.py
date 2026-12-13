@@ -8,7 +8,15 @@ from pathlib import Path
 
 import pytest
 
-from podcast_scraper.utils.corpus_artwork import art_file, art_ref, art_store_dir
+from podcast_scraper.utils.corpus_artwork import (
+    _derived_path,
+    art_file,
+    art_ref,
+    art_store_dir,
+    DERIVED_ART_KINDS,
+    medium_path,
+    thumbnail_path,
+)
 
 pytestmark = [pytest.mark.unit]
 
@@ -62,3 +70,21 @@ def test_an_asset_path_in_the_art_store_is_its_url_ref() -> None:
     )
     assert art_ref("person_images/ann.png") is None
     assert art_ref(None) is None and art_ref("") is None
+
+
+def test_every_downscale_is_a_kind_in_the_one_list(tmp_path: Path) -> None:
+    """A reader that screens art (Player's guard, the binary route's review screen) reads
+    ``DERIVED_ART_KINDS`` instead of scanning call sites (database, 2026-12-13)."""
+    original = str(art_store_dir(tmp_path) / "sha256" / "ab" / "cd" / "abcd.png")
+    assert DERIVED_ART_KINDS == ("thumb", "medium")
+    assert thumbnail_path(tmp_path, original) == _derived_path(tmp_path, original, "thumb")
+    assert medium_path(tmp_path, original) == _derived_path(tmp_path, original, "medium")
+    for kind in DERIVED_ART_KINDS:
+        assert _derived_path(tmp_path, original, kind).parent.name == kind
+
+
+@pytest.mark.parametrize("kind", ["large", "", "../thumb", "Thumb"])
+def test_a_downscale_kind_not_in_the_list_is_refused(tmp_path: Path, kind: str) -> None:
+    original = str(art_store_dir(tmp_path) / "sha256" / "ab" / "cd" / "abcd.png")
+    with pytest.raises(ValueError, match="DERIVED_ART_KINDS"):
+        _derived_path(tmp_path, original, kind)
