@@ -59,6 +59,20 @@ describe('appendedLayout', () => {
     expect(apart('n3', 'b')).toBeLessThan(apart('n3', 'a'))
   })
 
+  it('leaves out the edges it is told to, and the drawn nodes only they reach', async () => {
+    const cy = drawn()
+    cy.add([
+      { data: { id: 'ins' }, position: { x: 1, y: 1 } },
+      { data: { id: 'toA', source: 'ins', target: 'a' } },
+      { data: { id: 'toFar', source: 'ins', target: 'far' } },
+    ])
+    cy.nodes().style({ width: 20, height: 20 })
+    const layout = appendedLayout(cy, cy.$('#ins'), { name: 'fcose', animate: false }, cy.$('#toFar'))
+    expect(layout).not.toBeNull()
+    const eles = (layout as unknown as { options: { eles: cytoscape.Collection } }).options.eles
+    expect(eles.map((e) => e.id()).sort()).toEqual(['a', 'ins', 'toA'])
+  })
+
   it('has nothing to lay out without appended nodes', () => {
     expect(appendedLayout(drawn(), cytoscape({ headless: true }).collection(), { name: 'fcose' })).toBeNull()
   })

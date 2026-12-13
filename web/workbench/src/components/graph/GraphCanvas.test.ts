@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import type { Core, NodeSingular } from 'cytoscape'
+import type { Collection, Core, NodeSingular } from 'cytoscape'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import cytoscape from 'cytoscape'
 import { defineComponent, h, nextTick } from 'vue'
@@ -2333,6 +2333,41 @@ function grownData(): ArtifactData {
 }
 
 describe('GraphCanvas artifact changes', () => {
+  it('lays a zoom-hidden node out by its edge to its episode only, its other edges left to drawing', async () => {
+    // S7 (2026-12-13): an Insight's ~10 ABOUT edges made a whole-graph fcose take 58.7 s on the
+    // walk corpus; laid out as a leaf of its episode, 2.5 s, its space still reserved.
+    graphTypeTraits.register({ id: 'zh', zoomHidden: { types: ['Insight'], minZoom: 0.5 } })
+    const data = giData()
+    data.nodes = [...(data.nodes ?? []), { id: 'insight:one', type: 'Insight', properties: { text: 'One' } }]
+    data.edges = [
+      ...(data.edges ?? []),
+      { from: 'insight:one', to: 'episode:ep-1', type: 'HAS_INSIGHT' },
+      { from: 'insight:one', to: 'topic:ai', type: 'ABOUT' },
+    ]
+    const proto = Object.getPrototypeOf(cytoscape({ headless: true }).collection())
+    const laidOut: { nodes: string[]; edges: string[] }[] = []
+    const real = proto.layout
+    proto.layout = function (this: Collection, opts: unknown) {
+      laidOut.push({
+        nodes: this.nodes().map((n) => n.id()),
+        edges: this.edges().map((e) => `${e.source().data('type')}>${e.target().data('type')}`),
+      })
+      return real.call(this, opts)
+    }
+    try {
+      await mountCanvas(data)
+    } finally {
+      proto.layout = real
+    }
+    const core = liveCore()
+    const insight = core.nodes().filter((n) => n.data('type') === 'Insight')
+    expect(insight.length).toBe(1)
+    expect(insight.connectedEdges().length).toBe(2)
+    const full = laidOut.find((l) => l.nodes.includes(insight.id()))
+    expect(full).toBeDefined()
+    expect(full!.edges.filter((e) => e.includes('Insight'))).toEqual(['Insight>Episode'])
+  })
+
   it('lays appended nodes out beside their neighbour, the drawn graph held, without rebuilding it', async () => {
     // S7 (2026-12-13): the append was never laid out, each node left on a 40 px ring around one
     // neighbour; now the appended nodes are laid out with every drawn node they touch fixed.

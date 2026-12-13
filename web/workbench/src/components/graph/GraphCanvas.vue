@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import cytoscape, { type Core, type NodeSingular } from 'cytoscape'
+import cytoscape, { type Collection, type Core, type NodeSingular } from 'cytoscape'
 // @ts-expect-error — package has no TypeScript types (CommonJS extension)
 import registerNavigator from 'cytoscape-navigator'
 import 'cytoscape-navigator/cytoscape.js-navigator.css'
@@ -1777,6 +1777,33 @@ function releaseGraphPaintAfterLayout(core: Core): void {
 const APPLY_RESCUE_DELAY_MS = 600
 let applyRescueGeneration = -1
 
+/**
+ * The edges fcose leaves out: those of a zoom-hidden node (`graphTypeTraits.zoomHidden`: Insights)
+ * that do not reach an Episode, when it has one that does. An Insight then lays out as a leaf of its
+ * episode, its space still reserved, without its ~10 ABOUT edges to topics. On the walk corpus after
+ * an expand a whole-graph layout took 58.7 s with every edge (22,947) and 2.5 s with these left out
+ * (4,541) (S7, 2026-12-13). The edges are still drawn; only the layout ignores them.
+ */
+function fcoseDroppedEdges(core: Core): Collection {
+  const types = new Set(graphTypeTraits.list().flatMap((t) => t.zoomHidden?.types ?? []))
+  let out = core.collection()
+  if (types.size === 0) return out
+  core.nodes().forEach((n) => {
+    if (!types.has(String(n.data('type') ?? ''))) return
+    const edges = n.connectedEdges()
+    const toEpisode = edges.filter((e) => e.source().data('type') === 'Episode' || e.target().data('type') === 'Episode')
+    if (toEpisode.nonempty()) out = out.union(edges.difference(toEpisode))
+  })
+  return out
+}
+
+/** What fcose lays out of `eles` (`fcoseDroppedEdges` left out). */
+function fcoseLayoutable(eles: Collection): Collection {
+  if (eles.empty() || !cy) return eles
+  const dropped = fcoseDroppedEdges(cy)
+  return dropped.empty() ? eles : eles.difference(dropped)
+}
+
 function finishLayoutPass(core: Core): void {
   if (!cy || cy !== core) {
     return
@@ -3040,7 +3067,8 @@ function setupBoxZoomListeners(): void {
 function runRelayout(): void {
   const c = cy
   if (!c) return
-  const eles = c.elements(':visible')
+  const visible = c.elements(':visible')
+  const eles = preferredLayout.value === 'fcose' ? fcoseLayoutable(visible) : visible
   if (eles.length === 0) return
 
   const gen = graphLayoutGate.bump()
@@ -3315,7 +3343,10 @@ function tryIncrementalAppendFastPath(art: ParsedArtifact): boolean {
     let fresh = core.collection()
     for (const id of appendPendingIds) fresh = fresh.union(core.$id(id))
     const name = preferredLayout.value
-    const lo = name === 'fcose' ? appendedLayout(core, fresh, { ...layoutOptionsFor(name), name: runnableLayoutName(name) }) : null
+    const lo =
+      name === 'fcose'
+        ? appendedLayout(core, fresh, { ...layoutOptionsFor(name), name: runnableLayoutName(name) }, fcoseDroppedEdges(core))
+        : null
     if (lo === null) {
       appendPendingIds.clear()
       finishLayoutPass(core)
@@ -3507,7 +3538,7 @@ function redraw(): void {
 
       const layoutGen = graphLayoutGate.bump()
       const layoutName = preferredLayout.value
-      const layoutCollection = priorCore.elements().filter((ele) => {
+      const addedCollection = priorCore.elements().filter((ele) => {
         if (ele.isNode()) {
           return addedNodeIds.has(ele.id())
         }
@@ -3515,6 +3546,7 @@ function redraw(): void {
           addedNodeIds.has(ele.source().id()) || addedNodeIds.has(ele.target().id())
         )
       })
+      const layoutCollection = layoutName === 'fcose' ? fcoseLayoutable(addedCollection) : addedCollection
 
       let initialLo: { stop: () => void; one: (ev: string, fn: () => void) => void; run: () => void }
       try {
@@ -3735,7 +3767,7 @@ function redraw(): void {
 
     const layoutGen = graphLayoutGate.bump()
     let initialLo: { stop: () => void; one: (ev: string, fn: () => void) => void; run: () => void }
-    const layoutCollection = useIncrementalLayout
+    const allOrAdded = useIncrementalLayout
       ? core.elements().filter((ele) => {
           if (ele.isNode()) {
             return addedNodeIds.has(ele.id())
@@ -3745,6 +3777,7 @@ function redraw(): void {
           )
         })
       : core.elements()
+    const layoutCollection = layoutName === 'fcose' ? fcoseLayoutable(allOrAdded) : allOrAdded
     try {
       const initialSpec =
         layoutName === 'timeline'
