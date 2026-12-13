@@ -915,6 +915,23 @@ nightly between the dump and the lock, or by this one. The check then is that th
 equals the recount over the members, which `i80/speaker_count.sql` runs, scoped to the 58 items.
 A canonical id missing from the published build is regrouped, not an error.
 
+### 7.4 Item 26's person photos, after the first person_web run
+
+Read only, after the first nightly on the release whose enrichment ran `person_web`. Item 26
+(Common 72767cc, f74af75) keeps 11 people prod's 2026-12-10 dry run refused, each read as right.
+Each now has a kept person_web row and, where the payload carries one, a photo:
+
+Andy Grove → Andrew Grove; Bertrand Barre → Bertrand Barère; Charles Trevelyan → Charles Edward
+Trevelyan, 1st Baronet; Christian Huygens → Christiaan Huygens; David Maxwell Fyfe → David
+Maxwell Fyfe, 1st Earl of Kilmuir; Hakim Jeffries → Hakeem Jeffries; Henri Corbin → Henry Corbin
+(no photo in the payload); Isaac Lemaire → Isaac Le Maire; Jo In-sung → Zo In-sung; Ken Rogoff →
+Kenneth Rogoff; P.J. Harvey → PJ Harvey.
+
+So 10 with a photo and Henri Corbin without (ingestion scratchpad `i26/eval43.out`). A refused
+person is re-judged from the cached payload every run with no fetch (f74af75), so they come back on
+that first run. Expected also: none of the 122 read as wrong gains a row. Not shown before the
+deploy: no enrichment has run with this code on prod's data.
+
 ## Not covered
 
 - I quoted the records' integers and did not reproduce them. The exceptions are 0076 and 0077
