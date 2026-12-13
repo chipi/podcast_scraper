@@ -127,3 +127,35 @@ def test_art_a_public_show_also_uses_is_served_to_the_public(rows: Path) -> None
     answer = _get(rows, "operator_public", _SHARED_ART)
     assert answer.status_code == 200
     assert "private" not in answer.headers.get("cache-control", "")
+
+
+def _derived(art: str, kind: str) -> str:
+    stem = Path(art).stem
+    return f".podcast_scraper/corpus-art/derived/{kind}/{stem}.jpg"
+
+
+def _write_derived(root: Path) -> None:
+    for art in (_REVIEW_ONLY_ART, _SHARED_ART):
+        for kind in ("thumb", "medium"):
+            (root / _derived(art, kind)).parent.mkdir(parents=True, exist_ok=True)
+            (root / _derived(art, kind)).write_bytes(b"\xff\xd8\xff\xe0JFIF")
+
+
+@pytest.mark.parametrize("kind", ["thumb", "medium"])
+def test_the_downscales_of_review_only_art_are_an_unknown_ref_to_the_public(
+    rows: Path, kind: str
+) -> None:
+    """Player's ninth review (2026-12-13): the original was screened, its thumb and medium were
+    not, and on prod their stem is the original's sha256, which anyone holding the show's cover
+    from its public feed can compute: a leak and an existence oracle."""
+    _write_derived(rows)
+    hidden = _get(rows, "operator_public", _derived(_REVIEW_ONLY_ART, kind))
+    unknown = _get(rows, "operator_public", _derived(_UNKNOWN_ART, kind))
+    assert (hidden.status_code, unknown.status_code) == (404, 404)
+    assert hidden.json() == unknown.json()
+    admin = _get(rows, None, _derived(_REVIEW_ONLY_ART, kind))
+    assert admin.status_code == 200
+    assert admin.headers["cache-control"].startswith("private")
+    shared = _get(rows, "operator_public", _derived(_SHARED_ART, kind))
+    assert shared.status_code == 200
+    assert "private" not in shared.headers.get("cache-control", "")

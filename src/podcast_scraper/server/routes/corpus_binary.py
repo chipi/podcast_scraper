@@ -19,7 +19,13 @@ from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.catalog_cache import cached_catalog, catalog_token
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.viewer_access import operator_viewer
-from podcast_scraper.utils.corpus_artwork import art_file, CORPUS_ART_REL_PREFIX
+from podcast_scraper.utils.corpus_artwork import (
+    art_file,
+    art_store_dir,
+    CORPUS_ART_REL_PREFIX,
+    medium_path,
+    thumbnail_path,
+)
 
 router = APIRouter(tags=["corpus"])
 
@@ -30,11 +36,22 @@ _REVIEW_ONLY_NS = "corpus_binary_review_only"
 
 
 def _art_targets(root: Path, viewer: Viewer) -> set[str]:
+    """Each art file the viewer's catalog names, with its thumb and medium: a downscale is the
+    same picture, and its stem is the original's sha256, which anyone holding the show's cover
+    can compute (Player's ninth review, 2026-12-13)."""
+    store = art_store_dir(root)
     found: set[str] = set()
     for row in cached_catalog(root, viewer=viewer):
         for ref in (row.feed_image_local_relpath, row.episode_image_local_relpath):
-            if ref and (target := art_file(root, ref)):
-                found.add(target)
+            if not ref or not (target := art_file(root, ref)):
+                continue
+            found.add(target)
+            for derived in (thumbnail_path(root, target), medium_path(root, target)):
+                if not derived.is_relative_to(store):
+                    continue
+                as_ref = f"{CORPUS_ART_REL_PREFIX}/{derived.relative_to(store).as_posix()}"
+                if served := art_file(root, as_ref):
+                    found.add(served)
     return found
 
 
