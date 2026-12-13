@@ -1,0 +1,491 @@
+---
+id: 0080_host_names_guarded
+class: full
+status: open
+issue: none (the operator opens issues; batch 3, database's order 2026-12-12, the operator's choice of right.json)
+touches:
+  - src/podcast_scraper/upgrade/migrations/m0080_host_names_guarded.py
+  - src/podcast_scraper/upgrade/lists/0080_host_names_guarded.json
+---
+
+# 0080: the host names Common's self-address guard reads again, on rows
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4, full class. Every
+section is filled before the step after it starts.
+
+Number and version: id `0080_host_names_guarded`, `to_version` 2.8.30 (2.8.(number - 50), as 0051
+to 0079). It registers after 0079 at the lock; this change does not touch `upgrade/registry.py`
+(database, 2026-12-12, as for 0079). The work files are in
+[0080_host_names_guarded/](0080_host_names_guarded/).
+
+## 1. Intake
+
+- **The writer change.** Common batch-3/common c623eed, roster revision 3.2.2
+  (`guard_self_addressed_hosts` in `providers/ml/diarization/roster.py`). A voice the roster would
+  name after a stated host is not named after that host when its own talk addresses the host by
+  name: it fires at two or more self-addressed vocatives that outnumber the voice's own uses of the
+  name by others. The guard's exceptions and its swap, absent co-host and removal paths are in the
+  Common record `docs/wip/changes/naming_b3_host_snap_talk_floor.md` (sections 3.2.2 and "3.2.2
+  chosen: what ships"). On the file replay it makes 103 changes: 84 read right, 7 wrong, 11
+  ambiguous, 1 unreadable; full diarization suite 1108 passed.
+- **What the rows hold.** The rows were written by the roster before 3.2.2. Common's
+  `docs/wip/changes/naming_b3_rows_migration_measure.md` (batch-3/common 6269ef5) replays old
+  (c65acf8) and new (c623eed) rosters over c_mv_b's rows (`rows_replay.py`, inputs from rows only:
+  the `speaker_diagnostics` body, raw segments, the item description, the feed description). 108
+  changes in 79 episodes. 99 apply in 73 episodes, meaning the voice holds the old roster's name
+  today. Their verdicts: 83 right, 6 wrong, 9 ambiguous, 1 unreadable.
+- **The list.** The operator chose the changes read as right (database's relay, 2026-12-12).
+  Database's rule after the duplicate check: keep a change only if both voices are confirmed as the
+  same person; freeze the list after that, record each verdict with its deciding lines, and have
+  verify assert the duplicate names that remain. The pair re-reads (raw segments on c_mv_b,
+  `pair_read.py` and `vocative_neighbours.py`) took two out:
+  - item 954 SPEAKER_02. SPEAKER_02 asks "Can you explain this to our listeners?" and SPEAKER_00
+    answers, so they are two people.
+  - item 1661 SPEAKER_00. SPEAKER_00 asks "my question for you guys ..." and SPEAKER_03 answers,
+    citing "the thing that Kevin's bringing up", so they are two people.
+
+  One was kept, item 2312 SPEAKER_05. SPEAKER_04 says "I'm Michael Barbaro". SPEAKER_05 is
+  addressed as "Michael" twice by the guest between its own turns and answers ("if I may,
+  Michael?" / "Unintuitively, but yes."). Their one hand-over is the intro running into "David,
+  welcome back to The Daily", and neither answers the other. Frozen: **81 voices in 58
+  episodes**, `upgrade/lists/0080_host_names_guarded.json`. Each entry's `why` carries the change's
+  source and its verdict with the deciding lines.
+- **Roles.** `role` is the role the 3.2.2 roster gives a named voice on the rows replay
+  (`role_of.py`: the 81 replay as listed, 0 mismatches; 50 named, all `host`). One override, by the
+  read: item 2312 SPEAKER_09 ("David Gelles", gained) is `guest`, because SPEAKER_05 opens "David,
+  welcome back to The Daily" and the stored diagnostics role is `guest`. The other three gained
+  voices are co-hosts the roster leaves `host`: 3193 Chuck Nice, 313 Tom Holland, 3121 Hannah Fry.
+  Every renamed voice's stored segment role is already `host`.
+- **The writer.** 0072's per-voice writer (`m0072._ItemWrite`) writes every surface built from a
+  voice's name (0072 §3), through a subclass with two departures (§4 "Revised", §6): the cleaned
+  variant is rewritten by voice in one pass, and no known host is demoted. 0072's module is
+  unchanged. 0073's rule (applied before 0080) then holds on the written voices: 0072's writer
+  leaves an unnamed voice's label NULL, and 0080 sets it to the voice id itself, as 0073 does.
+  0073's diagnostics agreement runs over the written items.
+- **Swaps.** 0072 refused a chained rename, where one listed voice takes another's old name,
+  because 0049's verdict rule required it. 0080's list holds swaps (Hard Fork, The Rest Is History,
+  Empire and others: two hosts trade names), each voice read right. The writer reads every stored
+  state before it writes. In the cleaned variant, every prefix's label is mapped to its target in
+  one simultaneous pass, so a swap cannot chain. A label whose voices would take two names refuses
+  the run. (Until database's ruling of 2026-12-13 the plan was 0072's aligned path C and label
+  path B, which would have left a swap's cleaned prefixes; §4's first tables still show that plan
+  and are kept as dated.)
+
+## 2. Outcome and baseline
+
+Wanted: on the 58 listed episodes, the 81 voices hold the names 3.2.2 gives them, in raw and
+adfree segments (speaker columns and turn prefix), the cleaned variant's turn prefixes, evidence
+speakers, chunks, insights, attribution, the person rows, the diagnostics and the record. No other
+voice and no other item changes. The only name left on two voices of one listed episode is item
+2312's "Michael Barbaro" (SPEAKER_04, SPEAKER_05).
+
+Baseline: c_mv_b (prod 2026-12-11 plus 0068 to 0077, corpus revision 710), `predict.py`
+(`predict.out`, below). All 81 voices hold their listed old state; 0 hold the new one; 0 are
+refused. One name will remain on two voices of one listed episode: 2312's "Michael Barbaro"
+(SPEAKER_04 holds it today; SPEAKER_05 takes it).
+
+## 3. Diagnosis
+
+- **Cause:** the pre-3.2.2 roster named a voice after a stated host from the host pool, even when
+  that voice addressed the host by name (the Common record's §3.1 to §3.2.2: the attribution of
+  each change to the guard's rungs is `attribution32.txt`). The writer is fixed in Common c623eed.
+  The rows written before it are repaired here from stored evidence only: the decision is the
+  replay of the shipped roster over stored rows, plus a read of the stored segments. No DGX, no
+  LLM, no relabel.
+- **Population reached:** the 81 listed voices. **Not reached:** the 18 applying changes left out:
+  6 wrong, 9 ambiguous, 1 unreadable, 2 two-people pairs. The 9 replay changes whose voice does not
+  hold the old name today (`applies` false) are also left out, as is every episode the roster
+  changes after this list was frozen.
+
+## 4. Prediction
+
+Dated: 2026-12-12T15:20
+
+From `predict.py` (`predict.out`) and one SQL count (evidence, person roles, cleaned documents and
+records in the 58 items), read-only on c_mv_b, independent of the migration's code.
+
+| Count | Predicted |
+| --- | ---: |
+| listed voices written / already as listed / refused | 81 / 0 / 0 |
+| items written | 58 |
+| new names without a person entity | 0 |
+| segments of the listed voices, raw / adfree (each one's speaker columns change) | 28,780 / 28,758 |
+| of them on voices that lose their name, raw / adfree (written twice: the writer's NULL, then 0073's voice id) | 9,182 / 9,170 |
+| segment receipts, raw + adfree (57,538 + 18,352) | 75,890 |
+| segments whose turn prefix is rewritten, raw / adfree | 3,489 / 3,481 |
+| a segment with two prefixes of its voice (refuses) | 0 |
+| documents corrected, raw / adfree | 58 / 58 |
+| cleaned documents in the items / cleaned prefixes naming an old label (an upper bound on cleaned rewrites, aligned + by label + left) | 58 / at most 2,968 |
+| evidence rows quoting a listed voice / their speaker changes | 2,315 / 2,315 |
+| evidence rows in the items (an upper bound on rows written: speaker or offsets) | at most 4,690 |
+| insights first quoted on a listed voice / whose type or shown flag changes | 1,202 / 544 |
+| search chunks in the items (an upper bound on chunks written) | at most 2,654 |
+| insight attribution rows in the items (an upper bound on rows removed) | at most 1,696 |
+| person roles in the items | 392 |
+| records with a `speakers` roster in the items / content_items rows written | 58 / 58 |
+| diagnostics files written (the writer, then 0073's agreement where it differs) | 58 to 116 receipts |
+| names on two voices of one listed episode after | 1 (2312 "Michael Barbaro", SPEAKER_04 + SPEAKER_05) |
+| receipts in all | between 81,000 and 92,000 (replaced at step 5 by the exact 86,605 below) |
+
+Not moved: every voice of the 58 items that is not listed (labels and types); every item outside
+the 58; the `entities` table (no name is minted).
+
+Step-8 spot checks (1641's cleaned line superseded by "Revised": the prefixes follow by voice):
+
+- item 280 (The Rest Is History): SPEAKER_01 reads "Tom Holland" in raw and adfree, with the turn
+  prefix "Tom Holland:", and its quotes' speaker is Tom Holland's entity.
+- item 1641 (Hard Fork swap): SPEAKER_02 reads "Casey Newton" and SPEAKER_03 "Kevin Roose", and
+  the cleaned variant either aligned the swap or left both prefixes, with none chained.
+- item 3216: SPEAKER_04 reads `SPEAKER_04` (label and prefix), typed `unknown`, with its quotes'
+  insights hidden `unknown`.
+- item 2312: SPEAKER_09 reads "David Gelles" with person role `guest`; SPEAKER_04 and SPEAKER_05
+  both read "Michael Barbaro".
+- one unlisted voice of item 280 is unchanged.
+
+Rows added at step 5 (the acceptance read, below). Dated: 2026-12-12T16:40. Each was computed
+before any migration code by `predict_exact.py` (`predict_exact.out`). It reads c_mv_b read-only.
+Attribution is the exception: on c0080_dry, a TEMPLATE copy of c_mv_b, the predicted evidence
+speakers are written in a transaction, `db.graph.first_speakers` is read, and the transaction is
+rolled back. Segments, prefixes, the cleaned variant, evidence, chunks, insights and person rows are
+restated from 0072 §3, not imported from the writer. **The diagnostics and record rows are not
+independent:** they call 0072's `diagnostics_after` and `roster_after` and 0073's
+`diagnostics_agreed`.
+
+| Count | Predicted |
+| --- | ---: |
+| swap voices (a new name another listed voice of the episode holds today), by identity in `predict_exact.out` | 37 |
+| cleaned: items on path C (aligned) / path B (by label) | 0 / 58 |
+| cleaned prefixes rewritten by label / left (a label another voice keeps or takes) / aligned | 1,285 / 1,634 / 0 |
+| cleaned segments rewritten / cleaned documents corrected | 1,285 / 39 |
+| documents corrected, raw / adfree / cleaned | 58 / 58 / 39 |
+| segments written, raw / adfree (speaker columns; with the text where a prefix is rewritten) | 28,780 / 28,758 |
+| second writes (0073's voice id on an unnamed voice's NULL label), raw / adfree | 9,182 / 9,170 |
+| segments whose `speaker_id` changes, raw / adfree | 28,595 / 28,573 |
+| named voices whose segments take their entity / take NULL (the writer's GI rule: the entity only if a quote of the item is spoken by it after) | 50 / 0 |
+| segments whose `speaker_role` changes, raw + adfree (the 4 gained voices: 2,268 NULL to host, 364 NULL to guest, the latter 2312 SPEAKER_09) | 2,632 |
+| segments whose `voice_type` changes, raw / adfree (unnamed to `unknown`; gained voices' type to none) | 10,498 / 10,486 |
+| evidence: speaker changed / offsets moved / text rewritten / rows written / not its stored slice (refuses) | 2,315 / 4,317 / 0 / 4,522 / 0 |
+| chunks: `speakers` changed / offsets moved / rows written | 1,767 / 482 / 1,943 |
+| insights written (type, shown, routing or salience) | 544 |
+| attribution: removed / added / changed (a change is a delete and an insert) | 409 / 94 / 729 |
+| `item_nodes` inserted (9: Tom Holland 280, 282, 285, 300, 6320; Dominic Sandbrook 273, 313; Sonal Chokshi 1176; Anish Acharya 1261) | 9 |
+| `person_roles` set (12, by identity in `predict_exact.out`: 9 NULL to host, 3 mentioned to host) | 12 |
+| persons demoted host to `mentioned` (`_demote_stale`: an old name on no raw voice after; 40, by identity) / their `contributes_to` deleted | 40 / 40 |
+| `person_roles` receipts: deleted / inserted | 43 / 52 |
+| `item_entities` `contributes_to` inserted / deleted | 11 / 40 |
+| diagnostics: files the writer changes / voices / files 0073's agreement then changes / voices | 58 / 81 / 34 / 35 |
+| items without a diagnostics sidecar | 0 |
+| records changed / in the older shape (no `voices`) | 34 / 25 |
+| item 2312's roster after: entries named "Michael Barbaro" (SPEAKER_04; SPEAKER_05) | 2 |
+| after, on the 58 items: null labels on a voice / named labels carrying a type / diagnostics voices disagreeing with their segments | 0 / 0 / 0 |
+
+Receipts by table: segments 77,175, evidence 4,522, insight_attribution 1,961, search_chunks 1,943,
+insights 544, documents 155, person_roles 95, item_sidecars 92, content_items 58, item_entities 51,
+item_nodes 9. **Total 86,605**, replacing the range above.
+
+Must not move, as integers. The 46,624 raw and adfree segments of the 58 items' unlisted voices
+keep their label and type: 0 receipts on them. No item outside the 58 is written: 0 receipts with
+another item. The `entities` table gets 0 receipts.
+
+Two consequences the list does not show, sent to database on 2026-12-12 for a decision. Both were
+decided and are superseded by "Revised" below (0 demoted; the cleaned variant by voice):
+
+- **The 40 demotions** are hosts whose only named voice in the episode was a listed one, so the
+  read moves the name off it: Kevin Roose 18, Casey Newton 7, Dominic Sandbrook 7, Tom Holland 3,
+  Ben Horowitz 2, and 10 others once each. The read says the name is wrong on that voice. It does
+  not say the host is absent from the episode: their own voice can be unnamed. I have not read
+  whether each of the 40 is present.
+- **The cleaned variant** of the swap items keeps the old names on 1,634 turn prefixes, because
+  path B leaves a label another listed voice takes. Raw and adfree change, so the cleaned text then
+  disagrees with them on those turns. Today it carries the same names raw does.
+
+Spot checks added (superseded by "Revised" for 1641 and the demotions): item 1641 is a swap on path B (the cleaned prefixes are left, none chained);
+there is no swap on path C. Item 3216: Jeremy Au demoted to `mentioned`. Item 282: Tom Holland
+gains a node, a host role and a `contributes_to` edge, and Dominic Sandbrook is demoted.
+
+### Revised after database's rulings (Dated: 2026-12-13T00:20)
+
+Database's rulings, 2026-12-12 and 2026-12-13, change the build, not the list:
+
+1. **No known host is demoted.** A person is a known host when a known-host name matches by Common's
+   `_same_person_name`, restated. The names come from the speaker diagnostics' `tried.known_hosts`,
+   `decision_trace.inputs.detection.hosts`, `inputs.known_hosts` and the `host_pool` names, and
+   from the context sidecar's `basic.hosts`. Database kept the context sidecar as a source because
+   it is stored evidence naming the show's hosts. All 40 demotions are known hosts
+   (`known_hosts.py`, `known_hosts.out`): 38 through the diagnostics sources, and 2 only through
+   `context.basic.hosts` (3179 Chuck Nice, 2040 Joe Peissel). So **0 are demoted** and there is
+   no remainder to read. Each of the 12 promotions is a listed voice's new name, so its voice is
+   named after the change, and all 12 stay.
+2. **The cleaned variant is rewritten by voice.** No item takes path C because the cleaned text
+   merges and drops turns: 5,889 raw turns against 4,874 cleaned in the 58 items. Its segments
+   carry no times, no `voice_id` and no `source_segment_id` (0 of 9,445). Aligned by text, its
+   prefixes say what raw says today (2,602 old names against 10 new: `cleaned_vs_list.py`). Every
+   cleaned prefix maps to a voice by its label alone: 4,836 known prefixes, all by label, 0
+   ambiguous, 0 needing text alignment (`cleaned_map.py`). 0080 rewrites them in one pass, so a
+   swap cannot chain, and refuses the run if a label's voices would take two names.
+3. **Role override, item 2312.** David Gelles is `guest`. The `role_overrides` entry in the frozen
+   list carries the deciding line and the reason. Database chose option (c) on 2026-12-13.
+
+The exact prediction re-run (`predict_exact.py`, `predict_exact.out`; `predict_exact_v1.out` before
+the rulings, `predict_exact_v2.out` before the override) changes these rows. `predict_exact.out` was
+regenerated on 2026-12-13 from the shipped script, after its lint renames. It is identical to the
+output the dated prediction was made from, apart from one printed line: the override line printed
+the wrong variable, a slip in a rename, now fixed. No count changed. Every other row of the table above
+is unchanged.
+
+| Count | Predicted |
+| --- | ---: |
+| cleaned prefixes rewritten by voice / left | 2,968 / 0 |
+| cleaned segments rewritten / cleaned documents corrected | 2,968 / 58 |
+| documents corrected, raw / adfree / cleaned | 58 / 58 / 58 |
+| known hosts kept / persons demoted | 40 / 0 |
+| role overrides (2312 David Gelles: host to guest; his `contributes_to` edge props to guest) | 1 |
+| `person_roles` receipts: deleted / inserted (3 mentions replaced, 9 roles added, the override's 1 + 1) | 4 / 13 |
+| `item_entities`: inserted / deleted / updated | 11 / 0 / 1 |
+
+Receipts by table: segments 78,858, evidence 4,522, insight_attribution 1,961, search_chunks 1,943,
+insights 544, documents 174, item_sidecars 92, content_items 58, person_roles 17, item_entities 12,
+item_nodes 9. **Total 88,190.**
+
+## 5. Acceptance
+
+A fresh agent (sonnet reviewer, 2026-12-12, given §1-§4, `predict.py`/`.out`, the method's §4a,
+the writer's code and 0073's record; no SQL) answered "Acceptance: rows to add (10)" in 5 minutes:
+
+- the exact cleaned paths and counts;
+- the evidence offsets and text;
+- the chunks;
+- the insights written and attribution by kind;
+- the segment columns besides the label;
+- the person rows per table and the demotions by identity;
+- the swaps by identity, with the refusal 0072 had for them;
+- the diagnostics and records split, and 2312's roster;
+- the post-state rule and the not-moved items as integers;
+- the receipts as a per-table sum.
+
+Each is added above from `predict_exact.py`. The swap refusal: 0080 replaces 0072's chained-rename
+refusal with verify's duplicate-name assertion and the old-state check of every listed voice (§6).
+
+## 6. Build
+
+Scenario tests, written before the module (first run: ImportError, the module absent), then
+extended with each ruling:
+
+- `tests/integration/upgrade/test_m0080_host_names_guarded.py` (32). The fixture is one episode
+  holding a swap of two hosts, a fragment named after a third host (her only voice), an unnamed
+  guest who gains a name and replaces her own mention, and a guest left alone. The cleaned text
+  merges and drops turns, as on prod. A second item is left alone. The tests check:
+  - every variant, quote, insight, diagnostics voice and record follows the voices;
+  - the cleaned text follows every voice;
+  - the known host keeps host;
+  - an item outside the list is not written;
+  - a dry run writes nothing, and undo restores every touched table exactly;
+  - an override applies, and undoes; it also applies on an item whose voices are all as listed
+    (a re-run after a partial apply);
+  - refusals: a voice in another state, a new name without an entity, a cleaned label whose
+    voices part ways, an override on an episode not in the list;
+  - verify fails on a duplicate name the list does not expect, and on demoting a host no stored
+    list names;
+  - verify names each of eleven writer breaks, with nothing written:
+    - a known host demoted;
+    - an unlisted voice's label changed, or its text changed;
+    - an item outside written;
+    - the cleaned prefixes not following their voices turn by turn;
+    - a raw prefix left, or a label left;
+    - a named label typed, or a null label;
+    - diagnostics left;
+    - a quote not slicing.
+  - verify names each of two override breaks (the roles, the edge).
+  - Verify's unlisted check compares an md5 per unlisted voice, taken before the write, over its
+    segments' label, type, role, speaker and text. Its cleaned check is exact: the prefixes after
+    equal the prefixes before, each mapped through the voice targets.
+- `tests/unit/podcast_scraper/upgrade/test_m0080_host_names_guarded.py` (18): the list and its
+  refusals; the role overrides; `same_person` against Common's rule; the known-host sources;
+  `cleaned_targets` (a swap, a label with two targets, a label with one); `duplicates_after`.
+
+Code: `upgrade/migrations/m0080_host_names_guarded.py` and the list
+`upgrade/lists/0080_host_names_guarded.json`, which holds 81 voices, 1 remaining duplicate and 1
+role override. `_HostItemWrite` subclasses 0072's writer with two departures:
+`_cleaned_document` (by voice) and `_demote_stale` (restated, skipping known hosts). 0072's module
+is unchanged.
+
+Results:
+
+On the final module (sha256 `47dfc307…b2c5c9`), 2026-12-13:
+
+- `pytest tests/unit/podcast_scraper/upgrade/test_m0080_host_names_guarded.py`: "18 passed".
+- `pytest tests/integration/upgrade/test_m0080_host_names_guarded.py`: "32 passed".
+- Mutants (`mutants.out`, from `make_mutants80.py` and `run_mutants80.sh`): 28
+  exact-once replacements in the module, each run against both files: "MUTANTS killed=28
+  survived=0 restored=ok". m27 makes an override need a pending voice, and m28 drops the role,
+  speaker and text from the unlisted digest.
+- `predict_exact.py` carries `# noqa: C901` on its per-item loop. It is a one-off measuring
+  script, kept as one loop so that it reads next to §4.
+- A process note, with no output kept: one false kill along the way. The first null-label break hit a listed voice, which 0073's rule
+  then relabels, so the case failed on the unmutated module too. It was moved to an unlisted
+  voice, and the original then passed before the mutants were re-run.
+
+## 7. Measure
+
+On the final module, `m0080_host_names_guarded.py` sha256
+`47dfc30710b6039685116b57e630848ac3a624556901f976e263b97779f2b5c9`, with the list sha256
+`56c087a668c8b5d9a824cc796129754f9a37716427ac469e04a0509be3ddfdd6`. The copy is c0080_dry, a
+TEMPLATE copy of c_mv_b that I created fresh for this run and drop at the end, 2026-12-13. The
+order was: dry run, apply, spot checks, derived, undo, with one apply. The earlier runs on the
+module before the reader's changes are superseded and their outputs overwritten.
+
+The machine was shared during the run (load 21 on 32 cores, from other worktrees' test and
+browser runs), so the seconds below are wall times under that load, not a benchmark.
+
+- **Dry run** (`dry_run_0080.py`, `dry_run_0080.out`): status ok, 142.3 s, **88,190 receipts**,
+  equal to §4 in every table. Verify ok: "81 voice(s) in 58 item(s) as listed; the remaining
+  duplicate name(s) ['Michael Barbaro'] as expected". Counts:
+  - cleaned prefixes by voice 2,968;
+  - known hosts kept 40, persons demoted 0, role overrides 1;
+  - segment labels set to the voice id 18,352;
+  - diagnostics voices agreed 35.
+- **Apply** (`apply_0080.out`): 130.4 s, 88,190 receipts, per-table receipts identical to the dry
+  run's, verify ok. Spot checks (`spot_checks.sql`, `spot_checks.out`), each as §4 says:
+  - 280 SPEAKER_01 is "Tom Holland" in raw and adfree (465 segments each), with 45 "Tom Holland:"
+    prefixes and 0 "Dominic Sandbrook:"; its 12 quotes are Tom Holland's.
+  - 1641: SPEAKER_02 "Casey Newton", SPEAKER_03 "Kevin Roose"; the cleaned prefixes after are
+    Casey Newton 44, Kevin Roose 43. These counts show no direction. That the prefixes follow
+    their voices turn by turn is verify's exact cleaned check (`_bad_cleaned`), which passed in
+    this apply, and the integration tests' swap.
+  - 3216 SPEAKER_04 is `SPEAKER_04` and `unknown`, and its 6 insights are hidden `unknown`. Jeremy
+    Au stays host.
+  - 2312: SPEAKER_04 and SPEAKER_05 are "Michael Barbaro" and SPEAKER_09 is "David Gelles" with
+    role guest. In person_roles David Gelles is guest and Michael Barbaro host; David Gelles'
+    edge reads `[{"role": "guest"}]`.
+  - 282: Tom Holland and Dominic Sandbrook both host, each with a node and a `contributes_to`
+    edge.
+- **Undo** (`undo_0080.py`, `undo_0080.out`): status ok, 88,190 receipts restored. In the 58 items,
+  every table 0080 writes equals c_mv_b by row count and by the md5 of its rows in key order:
+  segments, documents, evidence, search_chunks, insights, insight_attribution, item_nodes,
+  person_roles, item_entities, item_sidecars, content_items. The whole `entities` table is
+  compared by row count only (141,708 on both). That is enough there because 0080 writes no
+  entities receipts: it inserts and updates no entity row, and a new name without an entity is
+  refused. "UNDO EXACT: 12 of 12 tables equal".
+- **Derived surfaces** (`derived_0080.py`, `derived_0080.out`, read-only on c_mv_b and on the
+  applied copy, no model run, 5.9 s wall time):
+  - the search index: on the applied copy none of the 58 items' stored fingerprints is current
+    (`applied_index_stale 58`), and neither is it on c_mv_b (`base_index_current 0`). The chain
+    before 0080 has already changed their text, so the index walks them again whatever 0080 does.
+    The script does not compare c_mv_b's computed fingerprint with the applied one, so it does not
+    show that 0080 itself changes each fingerprint. Their 4,715 rows have 2,077 texts with no
+    stored vector, which the next incremental index embeds (18 were already pending on c_mv_b).
+  - enrichment: all 58 items' input fingerprints change, so an `enrich` run recomputes them.
+  - `canonical_insights.speaker_count` and the projections are corpus builds, not measured here
+    (as in 0072 §3).
+
+## 8. Verdict
+
+**First reader** (a fresh sonnet reviewer, 2026-12-13, on module sha `e4eb9307…`): GO WITH
+CONDITIONS. It read the module, the tests, this record, the outputs and Common's
+`_same_person_name`, and ran no SQL and no tests. It found no path where 0080 writes something
+other than this record says. Its condition and notes, and what was done about each:
+
+1. Condition: the measurements might not be on the final module. Met: the module changed after
+   the review (notes 2, 4 and 6), so §6 and §7 were re-run in full on the final module and record
+   its sha256 (`47dfc307…`).
+2. An override on an item whose voices were all as listed was refused. Fixed: the override looks
+   the item up among all listed items, and a test covers it (mutant m27).
+3. The `entities` undo evidence is a count only. Reworded in §7: count only, plus no entities
+   receipts.
+4. Verify's cleaned check could not see a swap left unrewritten, and its unlisted check read only
+   label and type. Fixed: the cleaned check is exact turn by turn, and the unlisted check digests
+   label, type, role, speaker and text (tests `cleaned` and `unlisted_text`; mutants m07, m28).
+5. Three §7 figures had no output behind them (the derived run's "4 s", an 88,187 run, a second
+   apply). Dropped. The re-run has one apply, and the derived output carries its wall time.
+6. `cleaned_targets` also maps a named voice's voice-id label. Said in its docstring.
+7. Parts not mutated (`_MIN_ALIKE`, the title set, `host_pool`'s list-or-string branch, the
+   `gone` filter): left. The cleaned `moved` logic it named is gone with note 4.
+8. `same_person` keeps a different person who shares a surname. Added to Not covered.
+
+**Second reader** (a fresh sonnet reviewer, 2026-12-13, on module sha `47dfc307…`, the final one):
+GO WITH CONDITIONS, with no code defect found. It checked both shas, reproduced the list's sha
+from `make_list0080.py`, and ran the two test files ("50 passed"). It confirmed 0072, 0073,
+`registry.py` and `pyproject.toml` untouched, and got `SECRETS SCAN: PASS` on `--tree`. It checked
+every §7 number against its output, and the run order against file mtimes. All eight §8 items above
+were confirmed met against the code. Its two conditions and five notes, and what was done:
+
+1. Condition: §7 said all 58 fingerprints change, but the script compares each with the stored
+   one, not with c_mv_b's. Reworded in §7.
+2. Condition: §1 and §2 still described the cleaned plan before the ruling (paths C and B).
+   Rewritten in §1 and §2; §4's dated first tables are marked superseded where they differ.
+3. Several §1 and §4 figures had no output file. Each script was run again read-only on c_mv_b on
+   2026-12-13, its output kept beside it, and each figure reproduced:
+   - `cleaned_vs_list.out`: 5,889 raw against 4,874 cleaned turns, 0 of 9,445, 2,602 old against
+     10 new;
+   - `cleaned_map.out`: 4,836 known, all by label, 2,968 changes;
+   - `dup_check.out` (over the frozen list): 58 episodes, 1 with a duplicate (2312 Michael
+     Barbaro);
+   - `pair_read.out` and `vocative_neighbours.out`: the lines §1 quotes for 954, 1661 and 2312;
+   - `role_of.out`: "entries: 81 | mismatches: 0 | new roles: {None: 31, 'host': 50}". Its output
+     equals `frozen_roles.json` byte for byte. role_of needs Common's replay copies (`rows_replay.py`,
+     the old and new roster files) from the scratchpad and Common's `src` (wt-common-b3 6269ef5).
+     So the scratchpad twin of `role_of.py` was run; the committed copy does not run on its own.
+4. `predict_exact.out` predated the shipped script's edits. Regenerated (§4 "Revised" says how);
+   no count changed.
+5. `known_hosts.out` predated its scripts' edits. Regenerated from the shipped scripts: identical.
+6. The 1641 spot check shows no direction. Reworded in §7 to cite verify's exact check.
+7. The false-kill story has no output. Marked as a process note in §6.
+
+## 9. Operator review
+
+_TODO_
+
+## 10. Before apply / deploy
+
+Run steps, after 0079 (database, 2026-12-12; 0079 runs after Common's m0062):
+
+1. Registration after 0079 at the lock (`upgrade/registry.py`, not touched here).
+2. `upgrade run --database --migration 0080_host_names_guarded`, expected on prod's rows at the
+   chain's state: 81 voices in 58 items. The 88,190 receipts are c_mv_b's, which is prod 12-11 plus
+   0068-0077. Prod's own dry run is diffed against this record's before the apply.
+3. Derived: if 0080 runs before the run-sheet's §4 derived steps, those steps cover it with no
+   extra run. The incremental `index` walks the 58 items, which the chain has already changed, and
+   embeds 2,077 texts. `enrich` recomputes the 58 items by their input fingerprints and then runs
+   the identity and projections builds. If 0080 runs after §4, it needs its own incremental
+   `python -m podcast_scraper.cli index --output-dir /app/output` (no `--rebuild`) and `enrich`.
+   On the time: a nightly walk took 580-896 s for 3,400-3,700 new texts (run-sheet §6.2). I have
+   not measured an index run for 0080's 2,077.
+4. Undo: `upgrade undo --migration 0080_host_names_guarded`, proven exact on the copy (§7).
+
+## 11. After apply / deploy
+
+_TODO_
+
+## 12. Retrospective
+
+_TODO_
+
+## Not covered
+
+- **Prod's rows.** Every number is c_mv_b's (prod 2026-12-11 plus 0068-0077). Prod at the lock has
+  newer episodes and 0078/0079 applied. The voices' old state is checked at apply (refusal), and
+  the counts are not predicted for prod.
+- **The 18 applying changes left out** (6 wrong, 9 ambiguous, 1 unreadable, 2 two-people pairs)
+  and the 9 whose voice does not hold the old name today stay as they are. Episodes ingested after
+  the dump are named by the 3.2.2 roster once Common ships it, not by 0080.
+- **Roles beyond the list.** The list role is the replay's (`host` for all 50 named, one override).
+  1142 "Ali Ghodsi" keeps `host` on SPEAKER_03, as his stored segments and person role already
+  say; whether he is a guest was not read. The 12 promotions were not read one by one; each
+  follows from a name read right.
+- **The 40 known hosts kept** are kept by the stored host lists. That they spoke in each episode
+  was not read; their own voice is unnamed in the rows.
+- **Not re-derived here:** the Common replay figures in §1 (103, 108, 99, 83/6/9/1) are the
+  Common records' (`naming_b3_rows_migration_measure.md`), and the 81 per-voice `why` verdicts are
+  my reads, recorded in the list. Neither has an output in this directory.
+- **`same_person` can keep a different person.** It is Common's rule: same last token, a subset
+  of words, or the same first name with alike surnames. Two different people who share a surname
+  ("Ann Cole" and "Bob Cole") count as one, so a person a stored host list names only by a shared
+  surname is kept as host rather than demoted. The 40 kept on c_mv_b were each matched to a
+  stored list (`known_hosts.out`), and I did not read them one by one for this case.
+- **The cleaned text** follows the voices by label. A cleaned turn whose label raw does not hold
+  (an LLM-cleaned turn naming someone else) is left. The 4,836 known prefixes are all mapped.
+- **Derived surfaces not run.** No index build or enrich ran: their reach is measured by
+  fingerprint only. `canonical_insights.speaker_count`, the projections and the identity build
+  are corpus builds, left to the run-sheet's §4 or the nightly.
+- **Registration and the outcome hook.** 0080 is not in `upgrade/registry.py` (at the lock, after
+  0079), so no outcome file, gate report or §8 verdict exists yet.

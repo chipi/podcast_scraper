@@ -1,0 +1,59 @@
+ 1679 raw_turns= 102 cleaned_turns=  95 src=0 {'listed_turns': 46, 'cleaned_says_old': 44, 'unlisted_same': 51, 'listed_unmatched': 2}
+  282 raw_turns=  79 cleaned_turns=  35 src=0 {'listed_turns': 38, 'listed_unmatched': 22, 'cleaned_says_old': 16, 'unlisted_same': 19}
+ 1640 raw_turns= 100 cleaned_turns=  91 src=0 {'listed_turns': 84, 'cleaned_says_old': 80, 'unlisted_differs': 10, 'unlisted_same': 1, 'listed_unmatched': 4}
+ 1608 raw_turns=  36 cleaned_turns=  34 src=0 {'listed_turns': 18, 'cleaned_says_old': 17, 'unlisted_same': 17, 'listed_unmatched': 1}
+  274 raw_turns= 112 cleaned_turns= 107 src=0 {'listed_turns': 105, 'listed_unmatched': 15, 'cleaned_says_old': 90, 'unlisted_same': 7}
+ 1658 raw_turns= 134 cleaned_turns= 125 src=0 {'listed_turns': 97, 'listed_unmatched': 15, 'cleaned_says_old': 50, 'cleaned_other': 30, 'unlisted_same': 29, 'cleaned_says_new': 2}
+ 1142 raw_turns= 169 cleaned_turns= 146 src=0 {'listed_turns': 105, 'cleaned_says_old': 68, 'unlisted_same': 40, 'listed_unmatched': 37}
+ 1642 raw_turns=  94 cleaned_turns=  89 src=0 {'unlisted_same': 50, 'listed_turns': 39, 'cleaned_says_old': 39}
+ 3216 raw_turns=  23 cleaned_turns=  14 src=0 {'unlisted_same': 9, 'listed_turns': 6, 'listed_unmatched': 3, 'cleaned_says_old': 3}
+ 1216 raw_turns=  52 cleaned_turns=  49 src=0 {'unlisted_same': 28, 'listed_turns': 22, 'cleaned_says_old': 20, 'listed_unmatched': 2}
+ 1641 raw_turns= 109 cleaned_turns= 103 src=0 {'unlisted_same': 16, 'listed_turns': 92, 'cleaned_says_old': 87, 'listed_unmatched': 5}
+  285 raw_turns=  86 cleaned_turns=  71 src=0 {'listed_turns': 41, 'listed_unmatched': 9, 'cleaned_says_old': 32, 'unlisted_same': 36}
+  300 raw_turns=  88 cleaned_turns=  41 src=0 {'listed_turns': 35, 'listed_unmatched': 16, 'cleaned_says_old': 18, 'unlisted_same': 17, 'cleaned_other': 1}
+ 1176 raw_turns= 134 cleaned_turns= 120 src=0 {'listed_turns': 53, 'cleaned_says_old': 44, 'listed_unmatched': 9, 'unlisted_same': 70}
+ 1184 raw_turns=  74 cleaned_turns=  51 src=0 {'unlisted_same': 26, 'listed_turns': 20, 'cleaned_says_old': 10, 'unlisted_differs': 2, 'listed_unmatched': 10}
+ 1613 raw_turns=  94 cleaned_turns=  67 src=0 {'listed_turns': 76, 'listed_unmatched': 58, 'cleaned_says_old': 17, 'cleaned_says_new': 1, 'unlisted_same': 4}
+ 1648 raw_turns= 104 cleaned_turns= 101 src=0 {'unlisted_same': 59, 'listed_turns': 43, 'cleaned_says_old': 42, 'listed_unmatched': 1}
+ 1615 raw_turns= 103 cleaned_turns=  53 src=0 {'listed_turns': 38, 'cleaned_says_old': 9, 'unlisted_same': 11, 'listed_unmatched': 29}
+ 1605 raw_turns=  87 cleaned_turns=  86 src=0 {'listed_turns': 74, 'cleaned_says_old': 74, 'unlisted_same': 12}
+ 1639 raw_turns=  73 cleaned_turns=  67 src=0 {'unlisted_same': 43, 'listed_turns': 25, 'cleaned_says_old': 24, 'listed_unmatched': 1}
+ 2312 raw_turns=  85 cleaned_turns=  45 src=0 {'unlisted_same': 5, 'listed_turns': 62, 'cleaned_says_old': 33, 'listed_unmatched': 29}
+ 1646 raw_turns=  94 cleaned_turns=  86 src=0 {'unlisted_same': 53, 'listed_turns': 31, 'cleaned_says_old': 30, 'listed_unmatched': 1}
+  313 raw_turns= 107 cleaned_turns=  78 src=0 {'listed_turns': 90, 'listed_unmatched': 12, 'cleaned_says_old': 78}
+ 1657 raw_turns= 111 cleaned_turns= 108 src=0 {'listed_turns': 57, 'listed_unmatched': 1, 'cleaned_says_old': 56, 'unlisted_same': 51}
+  966 raw_turns=  46 cleaned_turns=  43 src=0 {'unlisted_differs': 10, 'unlisted_same': 20, 'listed_turns': 13, 'listed_unmatched': 1, 'cleaned_says_old': 12}
+  280 raw_turns=  93 cleaned_turns=  62 src=0 {'listed_turns': 45, 'cleaned_says_old': 26, 'unlisted_same': 32, 'listed_unmatched': 19}
+ 1666 raw_turns= 114 cleaned_turns=  82 src=0 {'unlisted_same': 44, 'listed_turns': 42, 'cleaned_says_old': 23, 'listed_unmatched': 19}
+ 1603 raw_turns= 128 cleaned_turns= 125 src=0 {'unlisted_same': 19, 'listed_turns': 109, 'listed_unmatched': 3, 'cleaned_says_old': 106}
+ 1637 raw_turns= 100 cleaned_turns=  97 src=0 {'unlisted_same': 52, 'listed_turns': 46, 'cleaned_says_old': 45, 'listed_unmatched': 1}
+  273 raw_turns= 124 cleaned_turns=  91 src=0 {'listed_turns': 55, 'listed_unmatched': 17, 'cleaned_says_old': 38, 'unlisted_same': 51}
+ 3179 raw_turns= 190 cleaned_turns= 155 src=0 {'unlisted_same': 85, 'listed_turns': 78, 'cleaned_says_old': 59, 'listed_unmatched': 19}
+ 6320 raw_turns=  51 cleaned_turns=  27 src=0 {'listed_turns': 24, 'listed_unmatched': 13, 'unlisted_same': 15, 'cleaned_says_old': 11}
+ 1669 raw_turns=  92 cleaned_turns=  62 src=0 {'unlisted_same': 23, 'listed_turns': 41, 'cleaned_says_old': 15, 'listed_unmatched': 26, 'unlisted_differs': 2}
+ 3114 raw_turns= 155 cleaned_turns= 102 src=0 {'listed_turns': 138, 'cleaned_says_old': 55, 'listed_unmatched': 82, 'cleaned_says_new': 1}
+ 2040 raw_turns=  21 cleaned_turns=  18 src=0 {'listed_turns': 11, 'listed_unmatched': 10, 'unlisted_same': 2, 'cleaned_says_old': 1}
+ 1634 raw_turns= 129 cleaned_turns= 125 src=0 {'unlisted_same': 32, 'listed_turns': 93, 'cleaned_says_old': 92, 'listed_unmatched': 1}
+ 3121 raw_turns= 102 cleaned_turns=  86 src=0 {'listed_turns': 102, 'cleaned_says_old': 82, 'listed_unmatched': 20}
+ 1243 raw_turns= 102 cleaned_turns=  75 src=0 {'unlisted_differs': 6, 'listed_turns': 24, 'cleaned_says_old': 14, 'listed_unmatched': 9, 'unlisted_same': 34, 'cleaned_other': 1}
+ 1676 raw_turns= 115 cleaned_turns= 107 src=0 {'unlisted_same': 13, 'listed_turns': 98, 'cleaned_says_old': 94, 'listed_unmatched': 4}
+ 3193 raw_turns= 208 cleaned_turns= 193 src=0 {'listed_turns': 153, 'cleaned_says_old': 134, 'listed_unmatched': 16, 'cleaned_other': 3, 'unlisted_same': 54}
+ 1665 raw_turns=  48 cleaned_turns=  32 src=0 {'listed_turns': 27, 'listed_unmatched': 12, 'unlisted_same': 15, 'cleaned_says_old': 15}
+ 1614 raw_turns= 113 cleaned_turns= 103 src=0 {'unlisted_same': 59, 'listed_turns': 46, 'cleaned_says_old': 44, 'listed_unmatched': 2}
+ 1672 raw_turns= 127 cleaned_turns=  88 src=0 {'unlisted_same': 23, 'listed_turns': 54, 'listed_unmatched': 35, 'cleaned_says_old': 19, 'unlisted_differs': 1}
+ 1651 raw_turns= 104 cleaned_turns=  89 src=0 {'unlisted_same': 49, 'listed_turns': 45, 'cleaned_says_old': 40, 'listed_unmatched': 5}
+ 1625 raw_turns= 114 cleaned_turns=  85 src=0 {'listed_turns': 90, 'cleaned_says_old': 38, 'listed_unmatched': 51, 'cleaned_says_new': 1, 'unlisted_same': 11}
+ 1350 raw_turns=  48 cleaned_turns=  40 src=0 {'unlisted_same': 20, 'listed_turns': 24, 'listed_unmatched': 5, 'cleaned_says_old': 19}
+ 3153 raw_turns= 167 cleaned_turns= 138 src=0 {'unlisted_same': 62, 'listed_turns': 75, 'cleaned_says_old': 61, 'listed_unmatched': 14}
+ 1664 raw_turns=  76 cleaned_turns=  56 src=0 {'listed_turns': 24, 'listed_unmatched': 14, 'unlisted_same': 21, 'cleaned_says_old': 10}
+ 1261 raw_turns= 141 cleaned_turns= 128 src=0 {'unlisted_same': 86, 'listed_turns': 46, 'cleaned_says_old': 41, 'listed_unmatched': 5, 'unlisted_differs': 1}
+ 1611 raw_turns=  31 cleaned_turns=  37 src=0 {'listed_turns': 16, 'cleaned_says_old': 13, 'unlisted_same': 11, 'listed_unmatched': 3}
+ 1622 raw_turns=  89 cleaned_turns=  62 src=0 {'listed_turns': 33, 'cleaned_says_old': 13, 'listed_unmatched': 18, 'unlisted_same': 28, 'cleaned_other': 2}
+  948 raw_turns=  73 cleaned_turns=  61 src=0 {'listed_turns': 24, 'cleaned_says_old': 23, 'unlisted_same': 34, 'unlisted_differs': 2, 'listed_unmatched': 1}
+  298 raw_turns= 122 cleaned_turns= 114 src=0 {'listed_turns': 117, 'listed_unmatched': 7, 'cleaned_says_old': 110, 'unlisted_same': 3}
+  276 raw_turns= 104 cleaned_turns=  96 src=0 {'listed_turns': 88, 'cleaned_says_old': 56, 'listed_unmatched': 32, 'unlisted_same': 14}
+ 1659 raw_turns= 134 cleaned_turns= 130 src=0 {'listed_turns': 113, 'listed_unmatched': 4, 'cleaned_says_old': 109, 'unlisted_same': 20}
+ 1610 raw_turns= 117 cleaned_turns= 101 src=0 {'listed_turns': 52, 'cleaned_says_old': 43, 'unlisted_same': 57, 'listed_unmatched': 9}
+ 1369 raw_turns= 112 cleaned_turns=  81 src=0 {'listed_turns': 112, 'cleaned_says_old': 60, 'listed_unmatched': 51, 'cleaned_says_new': 1}
+  277 raw_turns= 149 cleaned_turns= 121 src=0 {'listed_turns': 134, 'cleaned_says_old': 100, 'cleaned_says_new': 4, 'listed_unmatched': 30}
+TOTAL {'cleaned_with_source_segment_id': 0, 'cleaned_segments': 9445, 'raw_turns': 5889, 'cleaned_turns': 4874, 'listed_turns': 3489, 'cleaned_says_old': 2602, 'unlisted_same': 1643, 'listed_unmatched': 840, 'unlisted_differs': 34, 'cleaned_other': 37, 'cleaned_says_new': 10}

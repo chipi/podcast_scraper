@@ -1,0 +1,21 @@
+DUPLICATE after 2312 Michael Barbaro ['SPEAKER_04', 'SPEAKER_05']
+attribution_rows_in_items 1696
+chunks_in_items 2654
+cleaned_old_prefixes 2968
+documents_adfree_corrected 58
+documents_raw_corrected 58
+duplicate_names_after 1
+evidence_on_listed_voices 2315
+evidence_speaker_changes 2315
+insights_first_quoted_on_listed 1202
+insights_type_or_shown_change 544
+items_not_served 0
+items_to_write 58
+new_names_without_entity 0
+segments_adfree 28758
+segments_adfree_text_rewritten 3481
+segments_adfree_unnamed 9170
+segments_raw 28780
+segments_raw_text_rewritten 3489
+segments_raw_unnamed 9182
+voices_to_write 81
