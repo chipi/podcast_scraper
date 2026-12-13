@@ -1824,8 +1824,9 @@ let applyRescueGeneration = -1
  * The edges fcose leaves out: those of a zoom-hidden node (`graphTypeTraits.zoomHidden`: Insights)
  * that do not reach an Episode, when it has one that does. An Insight then lays out as a leaf of its
  * episode, its space still reserved, without its ~10 ABOUT edges to topics. On the walk corpus after
- * an expand a whole-graph layout took 58.7 s with every edge (22,947) and 2.5 s with these left out
- * (4,541) (S7, 2026-12-13). The edges are still drawn; only the layout ignores them.
+ * an expand a whole-graph layout took 58.7 s with every edge and 2.5 s with these left out (S7,
+ * 2026-12-13, measured before edge ids came from their ends, when appends left some edges with stale
+ * ends). The edges are still drawn; only the layout ignores them.
  */
 function fcoseDroppedEdges(core: Core): Collection {
   const types = new Set(graphTypeTraits.list().flatMap((t) => t.zoomHidden?.types ?? []))
@@ -3237,7 +3238,8 @@ function scheduleRedraw(): void {
   }
   // V5 fix: previously this set ``redrawPending = true`` and bailed, but
   // ``redrawPending`` is only flushed at the END of a running ``redraw()``
-  // (the ``finally`` block at the bottom of ``redraw``). With no redraw
+  // (the ``finally`` block at the bottom of ``redraw``) and when a layout
+  // pass finishes (``finishLayoutPass``). With no redraw
   // running, the pending flag never gets consumed → FSM-pipeline-driving
   // redraws triggered during the post-layout cooldown window are lost
   // entirely. Episode-panel "Open in graph" hot-state hits this:

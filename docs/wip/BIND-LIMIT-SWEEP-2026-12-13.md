@@ -14,7 +14,7 @@ have no such limit.
 | --- | --- | --- |
 | `cad335a7a` | `db/graph.py` `carried_by` | every id an enrichment output names (40,764 for `temporal_velocity` on the walk corpus) |
 | `c725467fa` | `db/graph.py` `_entity_types` | a walk's last step: `FANOUT` 200 per frontier node, `MAX_BUDGET` 3,000 frontier nodes, so only the entity count (105,811 on the walk corpus) |
-| this record's commit | `db/transcript_segments.py` `raw_segments_of_documents`: two lists in one statement, items and their documents | 4,721 items and 12,932 segment documents on the walk corpus: at most 17,653 parameters, the limit at about 3.7 times its size |
+| f01f2cde2 | `db/transcript_segments.py` `raw_segments_of_documents`: two lists in one statement, items and their documents | 4,721 items and 12,932 segment documents on the walk corpus: at most 17,653 parameters, the limit at about 3.7 times its size |
 
 The graph pair asks in chunks of `_CARRIED_CHUNK` (20,000) ids; the segments read asks per
 `_DOCUMENTS_CHUNK` (10,000) documents with their items, so at most 20,000 parameters. Each has a
