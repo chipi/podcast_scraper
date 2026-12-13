@@ -84,9 +84,12 @@ export function layoutPositions(request: LayoutRequest): Record<string, { x: num
     // not from the page's positions, as it does on the page (S7, 2026-12-13).
     layout: { name: 'preset' },
   })
+  // fcose recentres on the collection's box only when no node is fixed (relocateComponent).
+  const fixed = request.options.fixedNodeConstraint
+  const centre = Array.isArray(fixed) && fixed.length > 0 ? undefined : request.centre
   const box = cy.elements().boundingBox()
-  const dx = request.centre ? request.centre.x - (box.x1 + box.w / 2) : 0
-  const dy = request.centre ? request.centre.y - (box.y1 + box.h / 2) : 0
+  const dx = centre ? centre.x - (box.x1 + box.w / 2) : 0
+  const dy = centre ? centre.y - (box.y1 + box.h / 2) : 0
   cy.layout({
     ...request.options,
     name: 'fcose',

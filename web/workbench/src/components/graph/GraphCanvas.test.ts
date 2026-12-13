@@ -2318,6 +2318,12 @@ describe('GraphCanvas episode territory', () => {
   })
 })
 
+/** A node fcose held fixed comes back where it was, give or take float noise (about 1e-14). */
+function expectHeld(at: { x: number; y: number }, was: { x: number; y: number }): void {
+  expect(at.x).toBeCloseTo(was.x, 6)
+  expect(at.y).toBeCloseTo(was.y, 6)
+}
+
 /** giData plus a topic hanging off episode two. */
 function grownData(): ArtifactData {
   const d = giData()
@@ -2327,20 +2333,57 @@ function grownData(): ArtifactData {
 }
 
 describe('GraphCanvas artifact changes', () => {
-  it('adds appended nodes next to their neighbour without rebuilding the graph', async () => {
+  it('lays appended nodes out beside their neighbour, the drawn graph held, without rebuilding it', async () => {
+    // S7 (2026-12-13): the append was never laid out, each node left on a 40 px ring around one
+    // neighbour; now the appended nodes are laid out with every drawn node they touch fixed.
     await mountTracked()
     const core = liveCore()
     const kept = { ...cyNode('episode:ep-1').position() }
+    const neighbour = { ...cyNode('episode:ep-2').position() }
     loadGi(grownData())
     await tick(50)
     expect(cyKit.cores).toHaveLength(1)
     expect(liveCore()).toBe(core)
     expect(cyNode('topic:new').empty()).toBe(false)
+    expectHeld(cyNode('episode:ep-1').position(), kept)
+    expectHeld(cyNode('episode:ep-2').position(), neighbour)
     const a = cyNode('topic:new').position()
-    const b = cyNode('episode:ep-2').position()
-    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(40, 0)
-    expect(cyNode('episode:ep-1').position()).toEqual(kept)
+    const apart = Math.hypot(a.x - neighbour.x, a.y - neighbour.y)
+    expect(apart).not.toBeCloseTo(40, 0)
+    expect(apart).toBeGreaterThan(10)
     expect(useGraphHandoffStore().lastInvariant).toMatchObject({ missing: [] })
+  })
+
+  it('keeps a drawn node that a later artifact re-keys from KG to GI, in place, without rebuilding', async () => {
+    // S7 (2026-12-13): an expand's second chunk brought `k:org:national-treasury` as
+    // `g:org:national-treasury` (that episode's GI names it), and the whole graph was rebuilt.
+    await mountTracked()
+    const artifacts = useArtifactsStore()
+    const first = giData({
+      nodes: [...giData().nodes!, { id: 'k:org:treasury', type: 'Entity', properties: { name: 'Treasury' } }],
+      edges: [...giData().edges!, { from: 'episode:ep-1', to: 'k:org:treasury', type: 'MENTIONS' }],
+    } as never)
+    artifacts.parsedList = [parseArtifact('ep1.kg.json', first)]
+    await tick(SETTLE_MS)
+    const core = liveCore()
+    expect(core.$id('k:org:treasury').nonempty()).toBe(true)
+    const at = { ...core.$id('k:org:treasury').position() }
+    const later = giData({
+      episode_id: 'ep-9',
+      nodes: [
+        { id: 'g:org:treasury', type: 'Entity', properties: { name: 'Treasury' } },
+        { id: 'topic:new', type: 'Topic', properties: { label: 'New' } },
+      ],
+      edges: [{ from: 'g:org:treasury', to: 'topic:new', type: 'ABOUT' }],
+    } as never)
+    // The merge keeps an entity's first occurrence; the appended artifact sorts first here, as
+    // that chunk's did on the walk corpus, so the GI-keyed id wins.
+    artifacts.parsedList = [parseArtifact('ep0.kg.json', later), ...artifacts.parsedList]
+    await tick(50)
+    expect(liveCore()).toBe(core)
+    expect(core.$id('k:org:treasury').empty()).toBe(true)
+    expectHeld(core.$id('g:org:treasury').position(), at)
+    expect(core.$id('topic:new').nonempty()).toBe(true)
   })
 
   it('re-runs the layout-pass overlays after an in-place append', async () => {
@@ -2926,11 +2969,14 @@ describe('GraphCanvas redraw scheduling and in-place appends', () => {
     const data = giData()
     data.nodes = [...(data.nodes ?? []), { id: 'person:late', type: 'Person', properties: { name: 'Late' } }]
     data.edges = [...(data.edges ?? []), { from: 'person:late', to: 'topic:ai', type: 'SPOKE_IN' }]
+    const b = { ...cyNode('topic:ai').position() }
     loadGi(data)
     await tick(50)
     const a = cyNode('person:late').position()
-    const b = cyNode('topic:ai').position()
-    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(40, 0)
+    expectHeld(cyNode('topic:ai').position(), b)
+    const apart = Math.hypot(a.x - b.x, a.y - b.y)
+    expect(apart).not.toBeCloseTo(40, 0)
+    expect(apart).toBeGreaterThan(10)
   })
 
   it('adds an appended node that has no neighbour yet without positioning it', async () => {

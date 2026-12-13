@@ -173,6 +173,44 @@ describe('fcose-worker (S6)', () => {
     expect(inWorker.p1).not.toEqual(before.p1)
   })
 
+  it('with fixed nodes, places the rest as fcose does on the page and moves no fixed node', async () => {
+    // An expand lays out only the appended nodes, the nodes they touch held where they are drawn
+    // (S7, 2026-12-13). fcose does not recentre when a node is fixed, so neither may the worker.
+    const seeded = () => {
+      const cy = graph()
+      cy.nodes().positions((_n: unknown, i: number) => ({ x: (i * 37) % 100, y: (i * 53) % 100 }))
+      return cy
+    }
+    const at = (cy: Core) =>
+      Object.fromEntries(
+        cy.nodes(':childless').map((n) => [n.id(), [Math.round(n.position('x')), Math.round(n.position('y'))]]),
+      )
+    const place = async (cy: Core, name: string) => {
+      const p1 = cy.$id('p1').position()
+      const layout = cy.$('#t1, #p1, #e1, #x1, #x3, #x4').layout({
+        randomize: false,
+        animate: false,
+        fit: false,
+        fixedNodeConstraint: [{ nodeId: 'p1', position: { x: p1.x, y: p1.y } }],
+        name,
+      } as never)
+      const seen = stops(layout as never)
+      layout.run()
+      await seen.done
+      return at(cy)
+    }
+    vi.stubGlobal('Worker', undefined)
+    const onPage = await place(seeded(), (await freshModule()).WORKER_LAYOUT)
+    vi.stubGlobal('Worker', FakeWorker)
+    const before = at(seeded())
+    const inWorker = await place(seeded(), (await freshModule()).WORKER_LAYOUT)
+
+    expect(FakeWorker.made).toHaveLength(1)
+    expect(inWorker).toEqual(onPage)
+    expect(inWorker.p1).toEqual(before.p1)
+    expect(inWorker.e1).not.toEqual(before.e1)
+  })
+
   it('without a Worker, fcose runs on the page and still emits layoutstop', async () => {
     vi.stubGlobal('Worker', undefined)
     const { WORKER_LAYOUT } = await freshModule()

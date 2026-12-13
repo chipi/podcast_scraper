@@ -65,6 +65,8 @@ import {
 import { resolveHandoffCandidateNode } from '../../utils/graphHandoffRestore'
 import * as giKgCoseLayout from '../../utils/cyCoseLayoutOptions'
 import { bridgeIdsOffThread, runnableLayoutName } from '../../utils/cyWorkerLayout'
+import { appendedLayout } from '../../utils/graphAppendLayout'
+import { appendRenames } from '../../utils/graphAppendRenames'
 import { watchSelectionDimTransition } from '../../utils/cySelectionDimTransition'
 import { runCorpusBeyondProbeWave } from '../../utils/graphCorpusBeyondProbes'
 import {
@@ -428,6 +430,10 @@ let redrawPending = false
 let redrawDebounceTimer: ReturnType<typeof setTimeout> | null = null
 /** Prevents immediate redraws after layout completion (cooldown for watcher cascades). */
 let layoutCompletionCooldownUntil = 0
+/** The layout of an expand's appended nodes, while it runs; a later chunk stops it and lays out
+ *  everything appended since the last one finished (`appendPendingIds`). */
+let appendLayoutRun: { stop: () => void } | null = null
+const appendPendingIds = new Set<string>()
 let resizeObs: ResizeObserver | null = null
 /** Watches a container too small to lay out in, and redraws once it has a size. */
 let sizeWaitObs: ResizeObserver | null = null
@@ -3209,11 +3215,28 @@ function tryIncrementalAppendFastPath(art: ParsedArtifact): boolean {
   })
   if (!elements.length) return false
 
+  // A drawn node re-keyed under its other layer prefix is swapped for its new id where it stands.
+  const nextNodeIds = new Set<string>()
+  for (const el of elements) {
+    const d = el.data
+    if (typeof d?.id === 'string' && !d.source && !d.target) nextNodeIds.add(d.id)
+  }
+  const renames = appendRenames(
+    core.nodes().map((n) => n.id()),
+    nextNodeIds,
+  )
+  if (renames === null) return false
+  const renamedAt = new Map<string, { x: number; y: number }>()
+  for (const [from, to] of renames) {
+    const p = core.$id(from).position()
+    renamedAt.set(to, { x: p.x, y: p.y })
+  }
+
   // Compute delta: elements in the new set not already in cy.
   const existingIds = new Set<string>()
   core.elements().forEach((e) => {
     const id = e.id()
-    if (typeof id === 'string' && id.length > 0) existingIds.add(id)
+    if (typeof id === 'string' && id.length > 0 && !renames.has(id)) existingIds.add(id)
   })
   const deltaElements = elements.filter((el) => {
     const id = el.data?.id
@@ -3262,6 +3285,8 @@ function tryIncrementalAppendFastPath(art: ParsedArtifact): boolean {
       const d = el.data
       const id = typeof d?.id === 'string' ? d.id : null
       if (!id || d?.source || d?.target) return el // edges keep as-is
+      const was = renamedAt.get(id)
+      if (was) return { ...el, position: was }
       const neighbour = newNodeIdToNeighbour.get(id)
       const p = neighbour ? existingPos.get(neighbour) : null
       if (!p) return el // no known neighbour, fall through to cy default (0,0)
@@ -3271,17 +3296,40 @@ function tryIncrementalAppendFastPath(art: ParsedArtifact): boolean {
     })
 
     core.batch(() => {
+      for (const from of renames.keys()) core.$id(from).remove()
       // cy.add() is idempotent on duplicate ids per docs; the delta filter
       // above still guards us in case that behaviour ever changes.
       core.add(positionedDelta)
     })
 
-    // Fast path skips fcose entirely: new nodes are pre-positioned near their
-    // existing neighbours (which is where fcose would have put them anyway),
-    // so a relaxation pass costs 1500-2000ms for negligible visual gain.
-    // If a specific corpus makes the layout look wonky, a follow-up can add
-    // an opt-in ``relayoutOnFastPath`` flag.
-    finishLayoutPass(core)
+    // The appended nodes are laid out in the worker, every drawn node they touch held where it is
+    // (S7, 2026-12-13). Seeded on a 40 px ring around one neighbour and never laid out, they had
+    // distorted the graph. A chunk arriving while a previous one is laid out stops that layout
+    // and lays out both.
+    for (const el of positionedDelta) {
+      const d = el.data
+      if (typeof d?.id === 'string' && !d.source && !d.target && !renamedAt.has(d.id)) appendPendingIds.add(d.id)
+    }
+    appendLayoutRun?.stop()
+    appendLayoutRun = null
+    let fresh = core.collection()
+    for (const id of appendPendingIds) fresh = fresh.union(core.$id(id))
+    const name = preferredLayout.value
+    const lo = name === 'fcose' ? appendedLayout(core, fresh, { ...layoutOptionsFor(name), name: runnableLayoutName(name) }) : null
+    if (lo === null) {
+      appendPendingIds.clear()
+      finishLayoutPass(core)
+    } else {
+      const run = lo
+      appendLayoutRun = run
+      run.one('layoutstop', () => {
+        if (appendLayoutRun !== run || core.destroyed()) return
+        appendLayoutRun = null
+        appendPendingIds.clear()
+        finishLayoutPass(core)
+      })
+      run.run()
+    }
   } finally {
     redrawGateDepth -= 1
   }
@@ -3293,6 +3341,9 @@ function redraw(): void {
     redrawPending = true
     return
   }
+  appendLayoutRun?.stop()
+  appendLayoutRun = null
+  appendPendingIds.clear()
   redrawGateDepth += 1
   try {
     const priorCore = cy
@@ -4140,15 +4191,10 @@ watch(
             const id = n.id()
             if (typeof id === 'string' && id.length > 0) cyIds.push(id)
           })
+          // A drawn node may come back under its other layer prefix (`k:` to `g:`) when a later
+          // chunk brings it from a GI artifact: still an append (S7, 2026-12-13).
           if (cyIds.length > 0 && currentNodeIds.size >= cyIds.length) {
-            let allPresent = true
-            for (const id of cyIds) {
-              if (!currentNodeIds.has(id)) {
-                allPresent = false
-                break
-              }
-            }
-            if (allPresent) isIncrementalAppend = true
+            if (appendRenames(cyIds, currentNodeIds) !== null) isIncrementalAppend = true
           }
         }
 
