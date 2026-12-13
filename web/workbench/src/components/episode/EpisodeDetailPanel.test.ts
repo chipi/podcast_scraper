@@ -138,6 +138,28 @@ describe('EpisodeDetailPanel.vue', () => {
     expect(original).toContain('Original show description: Historias de América Latina.')
   })
 
+  it('a translated episode shows its English description above the original (item 10, 2026-12-13)', async () => {
+    const { w } = await mountWithEpisode(
+      detailOf({
+        episode_title: 'Ten years of the accord',
+        episode_title_original: 'Diez años del acuerdo',
+        episode_description: 'A decade later.',
+        episode_description_original: 'Una década después.',
+      }),
+    )
+    expect(w.get('[data-testid="episode-description"]').text()).toBe('A decade later.')
+    expect(w.get('[data-testid="original-text"]').text()).toContain(
+      'Original description: Una década después.',
+    )
+  })
+
+  it('an English episode shows no description line, as before', async () => {
+    const { w } = await mountWithEpisode(
+      detailOf({ episode_title: 'Ten years', episode_description: 'A decade later.' }),
+    )
+    expect(w.find('[data-testid="episode-description"]').exists()).toBe(false)
+  })
+
   it('an English episode shows no original line', async () => {
     const { w } = await mountWithEpisode(detailOf())
     expect(w.find('[data-testid="original-text"]').exists()).toBe(false)

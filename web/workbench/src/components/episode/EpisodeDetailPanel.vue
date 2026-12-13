@@ -732,6 +732,14 @@ watch(
                     </span>
                   </div>
                 </div>
+                <!-- A translated episode's English description, the original under it (#2776). An
+                     English episode shows the summary below and no description, as before. -->
+                <p
+                  v-if="detail.episode_description_original && detail.episode_description?.trim()"
+                  data-testid="episode-description"
+                  class="mt-1 line-clamp-3 min-w-0 break-words text-[11px] leading-snug"
+                  :title="detail.episode_description"
+                >{{ detail.episode_description.trim() }}</p>
                 <OriginalText
                   :title="detail.episode_title_original"
                   :show="detail.podcast_title_original"

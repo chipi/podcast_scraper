@@ -72,6 +72,38 @@ def test_the_episode_detail_route_serves_the_source_title_beside_the_english() -
     assert body["episode_description_original"] is None
 
 
+def test_the_episode_detail_route_serves_the_english_description_beside_the_source(
+    tmp_path: Path,
+) -> None:
+    """Studio's episode details show the English description with the original under it (item
+    10's Studio check, 2026-12-13: the route served only the original)."""
+    import json
+    import shutil
+
+    from fastapi.testclient import TestClient
+
+    from podcast_scraper.server.app import create_app
+
+    if not _FIXTURE.is_dir():
+        pytest.skip(f"fixture corpus missing: {_FIXTURE}")
+    root = tmp_path / "corpus"
+    shutil.copytree(_FIXTURE / "feeds" / "p10", root / "feeds" / "p10")
+    ledger = next(root.glob("feeds/p10/run_*/transcripts/p10_e01.translation.json"))
+    doc = json.loads(ledger.read_text(encoding="utf-8"))
+    english = "Lucía Herrera talks with the trail builder Javier Benavides about drainage."
+    doc["description_en"] = english
+    ledger.write_text(json.dumps(doc), encoding="utf-8")
+    meta = next(root.glob("feeds/p10/run_*/metadata/p10_e01.metadata.json"))
+    detail = TestClient(create_app(root, static_dir=False)).get(
+        "/api/corpus/episodes/detail",
+        params={"path": str(root), "metadata_relpath": str(meta.relative_to(root))},
+    )
+    assert detail.status_code == 200, detail.text
+    body = detail.json()
+    assert body["episode_description"] == english
+    assert body["episode_description_original"].startswith("Lucía Herrera conversa con")
+
+
 @pytest.mark.parametrize(
     ("route", "params", "key"),
     [

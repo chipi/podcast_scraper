@@ -130,6 +130,8 @@ export type CorpusEpisodeDetailResponse = {
   episode_title: string
   /** A translated item's source texts, beside their English (#2776); left out for English ones. */
   episode_title_original?: string | null
+  /** The description as served: the English when the translation kept one, else the feed's. */
+  episode_description?: string | null
   episode_description_original?: string | null
   podcast_title_original?: string | null
   podcast_description_original?: string | null

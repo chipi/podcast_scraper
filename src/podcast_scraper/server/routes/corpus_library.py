@@ -749,6 +749,7 @@ def corpus_episode_detail(
         episode_id=r.episode_id,
         episode_title=r.episode_title,
         episode_title_original=r.episode_title_original,
+        episode_description=r.episode_description,
         episode_description_original=r.episode_description_original,
         podcast_title_original=r.feed_title_original,
         podcast_description_original=r.feed_description_original,
