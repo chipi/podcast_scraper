@@ -120,6 +120,16 @@ class EpisodeEntities(NamedTuple):
     orgs: list[AppEntity]
 
 
+class ItemEntities(NamedTuple):
+    """One item outside the catalog (an article) and the entities it names, canonical, never its
+    byline author or its own publisher: what a card counts beside its episodes (W1-a)."""
+
+    content_type: str
+    persons: list[AppEntity]
+    topics: list[AppTopic]
+    orgs: list[AppEntity]
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -165,6 +175,8 @@ class KgEntityIndex:
     person_to_arts: dict[str, list[str]] = field(default_factory=dict)
     topic_to_arts: dict[str, list[str]] = field(default_factory=dict)
     org_to_arts: dict[str, list[str]] = field(default_factory=dict)
+    # Each of those items by id, with the entities it names.
+    other_item_entities: dict[str, ItemEntities] = field(default_factory=dict)
 
     def canonical(self, entity_id: str) -> str:
         """``entity_id``'s canonical id, whatever kind it is (itself when not joined)."""
@@ -493,6 +505,7 @@ def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
         _spell(spellings, refs, CATALOG_TYPE, persons, orgs, topics, written_topics, others)
 
     other_items: dict[str, dict[str, dict[str, list[str]]]] = {}
+    other_item_entities: dict[str, ItemEntities] = {}
     for content_type, item_id, persons, orgs, topics in _other_items(root, viewer, people):
         written_topics = topics
         persons, orgs, topics = _canonical_entities(
@@ -505,6 +518,7 @@ def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
             people=people,
         )
         persons, topics, orgs = _pooled(pool, persons), _pooled(pool, topics), _pooled(pool, orgs)
+        other_item_entities[item_id] = ItemEntities(content_type, persons, topics, orgs)
         by_kind = other_items.setdefault(content_type, {})
         for kind, entities in (("person", persons), ("topic", topics), ("organization", orgs)):
             for e in entities:
@@ -536,6 +550,7 @@ def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
         person_to_arts=merged("person"),
         topic_to_arts=merged("topic"),
         org_to_arts=merged("organization"),
+        other_item_entities=other_item_entities,
     )
 
 

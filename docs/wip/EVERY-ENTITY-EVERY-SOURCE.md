@@ -52,6 +52,8 @@ Read from source, not from prod data. "Deliberate" means a comment gives the rea
 | Search and lookup | public `resolve_entity`, `search_interests`, Player `/entities/search` | a news-only entity cannot be found or followed | no |
 | Search index | public `two_tier_indexer.py:866`, `news_index.py` (topic rows only) | person and organisation search over news | yes (own tables) |
 | Graph view | public `scoped_graph.py:407` (KG `PODCAST_ONLY`, GI both) | news entities in the relational graph | no |
+| Cards' related lists (added 2026-12-13) | public `relational_view.py` person, topic and org cards count co-occurrence over episodes only | related people, organisations and topics; a news-only entity has none | no; W1's scope left it out, no decision did (W1-a) |
+| Whole corpus graph (added 2026-12-13; **the audit missed it**) | public `CorpusGraph.build` reads podcast KG only | news entities in the corpus graph | no (W1-b) |
 | Trends | Common `temporal_velocity.py:423-427` | persons from news | yes: bylines (2026-12-09) |
 | Storylines | Common `storyline_news.py` | news forming a storyline (it attaches after) | yes |
 | Merge counting | Common `merge_rule.py:132-135` | news counts in a merge's episode count | yes |
@@ -92,6 +94,8 @@ Sizes are my estimates in working sessions (one session about half a day), not m
 | # | Repo | Work | Depends on | Size |
 | --- | --- | --- | --- | --- |
 | W1 | public | Entity index over `ENTITY_SOURCES` (per entity: episodes and articles); org card `news` (item 11's pattern); `resolve_entity`, `search_interests`, entities search see news-only entities; scoped graph KG over both; OG cards. **Built: batch-3/public f9d9a080d (2026-12-11), see "W1: what was built"** | item 11 merged | 3 |
+| W1-a | public | The cards' related people, organisations and topics count every item that names the entity, an article at its type's `group_weight` (news 0.5, database's choice of 2026-12-13 from the measurement); bylines, the article's own publisher and review items left out. One rule for every entity (database, 2026-12-13: option a). See "W1-a: what was built" | W1 | 1 |
+| W1-b | public | `CorpusGraph.build` over news. First: which surfaces read it, and its node and edge growth with news on the rehearsal rows, for database to decide how it is shown (S7: the graph is bound by size) | W1 | — |
 | W2 | Player | An entity page opened by a written id the identity build joined replaces its URL with the card's canonical id, so follow, favourite, share and "recently viewed" key on one id (public's review of W1, 2026-12-10); organisation page (the person/topic page shell, the existing org card and logo route); organisation chips in the episode's and the article's Who & what (reverts item 15); follow organisations (§6 item 1); search results. **Built: batch-3/player e5e2a698 (2026-12-11), see "W2: what was built"** | W1 | 3 |
 | W3 | Common (with ingestion) | `person_web` / `org_web` read entities from both sources; `_drop_departed` keeps an entity present in either; `topic_similarity` / `topic_consensus` include news topics. **Built: batch-3/common 3adf168c (2026-12-11), see "W3: what was built"; `topic_consensus` not (no article GI on rows)** | W1's source set | 2 |
 | W4 | Common (with ingestion) | Identity: `ledger_items` and the guards' evidence read news items (ADR-180 decision 1); the resolver's files and rows paths agree; news as merge evidence (§6 item 4); honorific and title prefixes ("Mayor …"); a candidate rule better than surname plus initial, and an eval set before any merge | — | 3 |
@@ -155,6 +159,37 @@ articles naming it; under `max_items` an article can take the place of an older 
   with it, with peak RSS 374 to 376 MiB either way; the article maps add 2,733 persons, 10,152
   topics and 3,511 organisations.
 - A written id only news joins (W4) stays a separate entity; honorifics are W4.
+
+### W1-a: what was built (2026-12-13)
+
+- `server/kg_index.py`: the index keeps each article with what it names (`other_item_entities`,
+  `ItemEntities`), as filtered as `*_to_arts`: no byline author, no own publisher, only the
+  viewer's class's articles.
+- `server/relational_view.py`: the person, topic and organisation cards add their articles'
+  co-occurrences after their episodes', each article at `ContentType.group_weight` (news 0.5). The
+  counts are float tallies ranked as `Counter.most_common` ranks them (ties by first count). Whatever
+  the Show news setting: it decides what is listed, not what is counted (ADR-188).
+- Tests: `test_entity_every_source.py` (a news-only person, organisation and topic each get their
+  article's entities; an organisation episodes name also counts its article, and the public's card
+  leaves out a review article's people while the admin's keeps them).
+- A topic's share card counts its related people as voices, so a news-only topic reads "1 article ·
+  1 voice" (kept: an episode-mentioned person already counts; database, 2026-12-13).
+
+Measured on a copy of the rehearsal restore at corpus head, as the public sees it, 150 sampled
+entities per kind and group. Entities named by both sources, top-5 of each list against episodes
+only, weight 0.5: persons 65 of 150 cards changed (mean top-5 overlap 0.953), organisations 89
+(0.953), topics 43 (0.987); at weight 1: 73 (0.923), 96 (0.918), 45 (0.980). News-only: 284 of
+300 person lists filled, 430 of 450 organisation lists, 119 of 150 topic lists, whatever the weight.
+Card build time on the same sample (median of three, alternating, at load 7 to 11 from other
+worktrees): medians moved by 0.2 ms or less in every group (persons both 8.91 to 9.14 ms,
+organisations both 5.05 to 5.08 ms, topics both 3.13 to 3.17 ms); the slowest card,
+`person:donald-trump` with 88 articles, went from 13.0 to 18.6 ms.
+
+**Not covered (W1-a)**
+
+- Theme and storyline cards: their people come from their members, unchanged.
+- Prod data; entities outside the sample.
+- The whole corpus graph (W1-b).
 
 ### W2: what was built (2026-12-11)
 

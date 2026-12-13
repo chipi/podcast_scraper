@@ -14,13 +14,13 @@ from __future__ import annotations
 import os
 import re
 import urllib.parse
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Mapping, Sequence
 
 from podcast_scraper import perf_cache, read_hooks
-from podcast_scraper.content_types import shown_types
+from podcast_scraper.content_types import content_type, shown_types
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.groupings import STORYLINES_REL, TOPIC_CLUSTERS_FILENAME
 from podcast_scraper.search.groupings_served import (
@@ -44,6 +44,7 @@ from podcast_scraper.server.corpus_catalog import (
 )
 from podcast_scraper.server.kg_index import (
     get_kg_index,
+    ItemEntities,
     iter_kg_entities,
     normalize_label,
 )
@@ -650,7 +651,7 @@ def _person_shows(
 
 def _related_topics(
     root: Path,
-    topic_counts: Counter[str],
+    topic_counts: Mapping[str, float],
     topics_by_id: dict[str, AppTopic],
     cluster_map: ClusterMap,
     storyline_map: ClusterMap,
@@ -659,8 +660,33 @@ def _related_topics(
     """The card's most-shared topics, leaving out umbrella subjects (``app_umbrellas``): a topic
     on nearly every episode is shared with everyone and says nothing about this one."""
     umbrellas = umbrella_tokens(root)
-    ranked = [i for i, _ in topic_counts.most_common() if i not in umbrellas][:top_k]
+    ranked = [i for i in _ranked(topic_counts) if i not in umbrellas][:top_k]
     return [_enrich_topic(topics_by_id[i], cluster_map, storyline_map) for i in ranked]
+
+
+def _ranked(counts: Mapping[str, float]) -> list[str]:
+    """The ids by count, highest first; ties in the order they were first counted, as
+    ``Counter.most_common`` orders them."""
+    return sorted(counts, key=counts.__getitem__, reverse=True)
+
+
+def _related_weight(content_type_name: str) -> float:
+    """An item's weight in a card's related lists, an episode's being 1: its type's grouping weight
+    (``ContentType.group_weight``, news 0.5, the operator, 2026-12-11). Cards rank by relevance as
+    groupings do (W1-a, database, 2026-12-13)."""
+    return float(content_type(content_type_name).group_weight)
+
+
+def _articles_of(root: Path, kind: str, entity_id: str, *, viewer: Viewer) -> list[ItemEntities]:
+    """The items outside the catalog that name ``entity_id`` (any id of its group), with what each
+    names: never its byline author or its own publisher, and only those ``viewer`` sees (W5)."""
+    index = get_kg_index(root, viewer=viewer)
+    ids = {
+        "person": index.person_articles,
+        "topic": index.topic_articles,
+        "organization": index.org_articles,
+    }[kind](entity_id)
+    return [index.other_item_entities[i] for i in ids if i in index.other_item_entities]
 
 
 def _entity_articles(
@@ -726,8 +752,8 @@ def build_person_card(
     people_by_id: dict[str, AppEntity] = {}
     related_roles: dict[str, list[str]] = {}
     topics_by_id: dict[str, AppTopic] = {}
-    person_counts: Counter[str] = Counter()
-    topic_counts: Counter[str] = Counter()
+    person_counts: dict[str, float] = defaultdict(float)
+    topic_counts: dict[str, float] = defaultdict(float)
 
     for row, persons, topics in _person_episodes(root, person_id, rows, viewer=viewer):
         match = next((p for p in persons if p.id == person_id), None)
@@ -752,6 +778,16 @@ def build_person_card(
         for t in topics:
             topics_by_id[t.id] = t
             topic_counts[t.id] += 1
+    # Every item that names the person counts, its articles too (W1-a, item 3).
+    for art in _articles_of(root, "person", person_id, viewer=viewer):
+        w = _related_weight(art.content_type)
+        for p in art.persons:
+            if p.id != person_id:
+                people_by_id.setdefault(p.id, p)
+                person_counts[p.id] += w
+        for t in art.topics:
+            topics_by_id.setdefault(t.id, t)
+            topic_counts[t.id] += w
 
     counts = _card_counts("person", person_id, len(appears_in), root, viewer=viewer)
     if not counts:
@@ -768,7 +804,7 @@ def build_person_card(
     related_people = with_photos(
         [
             people_by_id[i].model_copy(update={"role": aggregate_role(related_roles.get(i, []))})
-            for i, _ in person_counts.most_common(top_k)
+            for i in _ranked(person_counts)[:top_k]
         ],
         hosted_photo_urls(root),
     )
@@ -1167,7 +1203,7 @@ def build_topic_card(
     label = ""
     about: list[CatalogEpisodeRow] = []
     people_by_id: dict[str, AppEntity] = {}
-    person_counts: Counter[str] = Counter()
+    person_counts: dict[str, float] = defaultdict(float)
 
     group = get_kg_index(root, viewer=viewer).group(topic_id)
     topic_id = group[0]
@@ -1181,6 +1217,11 @@ def build_topic_card(
         for p in persons:
             people_by_id[p.id] = p
             person_counts[p.id] += 1
+    for art in _articles_of(root, "topic", topic_id, viewer=viewer):
+        w = _related_weight(art.content_type)
+        for p in art.persons:
+            people_by_id.setdefault(p.id, p)
+            person_counts[p.id] += w
 
     counts = _card_counts("topic", topic_id, len(about), root, viewer=viewer)
     if not counts:
@@ -1191,7 +1232,7 @@ def build_topic_card(
     label = label or article_label or _found_label(root, "topic", topic_id, viewer=viewer)
 
     related_people = with_photos(
-        [people_by_id[i] for i, _ in person_counts.most_common(top_k)], hosted_photo_urls(root)
+        [people_by_id[i] for i in _ranked(person_counts)[:top_k]], hosted_photo_urls(root)
     )
     info = cluster_map.get(topic_id) or {}
     cid, clabel, csize = info.get("cluster_id"), info.get("cluster_label"), info.get("cluster_size")
@@ -1419,9 +1460,9 @@ def build_org_card(
     people_by_id: dict[str, AppEntity] = {}
     orgs_by_id: dict[str, AppEntity] = {}
     topics_by_id: dict[str, AppTopic] = {}
-    person_counts: Counter[str] = Counter()
-    org_counts: Counter[str] = Counter()
-    topic_counts: Counter[str] = Counter()
+    person_counts: dict[str, float] = defaultdict(float)
+    org_counts: dict[str, float] = defaultdict(float)
+    topic_counts: dict[str, float] = defaultdict(float)
 
     group = get_kg_index(root, viewer=viewer).group(org_id)
     org_id = group[0]
@@ -1443,6 +1484,18 @@ def build_org_card(
         for t in topics:
             topics_by_id[t.id] = t
             topic_counts[t.id] += 1
+    for art in _articles_of(root, "organization", org_id, viewer=viewer):
+        w = _related_weight(art.content_type)
+        for p in art.persons:
+            people_by_id.setdefault(p.id, p)
+            person_counts[p.id] += w
+        for o in art.orgs:
+            if o.id != org_id:
+                orgs_by_id.setdefault(o.id, o)
+                org_counts[o.id] += w
+        for t in art.topics:
+            topics_by_id.setdefault(t.id, t)
+            topic_counts[t.id] += w
 
     counts = _card_counts("organization", org_id, len(appears_in), root, viewer=viewer)
     if not counts:
@@ -1453,9 +1506,9 @@ def build_org_card(
     label = label or article_label or _found_label(root, "organization", org_id, viewer=viewer)
 
     related_people = with_photos(
-        [people_by_id[i] for i, _ in person_counts.most_common(top_k)], hosted_photo_urls(root)
+        [people_by_id[i] for i in _ranked(person_counts)[:top_k]], hosted_photo_urls(root)
     )
-    related_orgs = [orgs_by_id[i] for i, _ in org_counts.most_common(top_k)]
+    related_orgs = [orgs_by_id[i] for i in _ranked(org_counts)[:top_k]]
     related_topics = _related_topics(
         root, topic_counts, topics_by_id, cluster_map, storyline_map, top_k
     )

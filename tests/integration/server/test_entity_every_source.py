@@ -267,10 +267,12 @@ def test_a_scoped_graph_reads_the_articles_kg(rows_corpus: Path) -> None:
 def test_the_og_card_of_an_entity_only_news_names(corpus: Path) -> None:
     from podcast_scraper.server.og.build import build_og_model
 
+    # A topic's card counts its related people as voices; since W1-a its article's person is one.
+    expected = {"person": "1 article", "organization": "1 article", "topic": "1 article · 1 voice"}
     for kind, entity_id in NEWS_ONLY:
         model = build_og_model(corpus, kind, entity_id, with_art=False)
         assert model is not None, entity_id
-        assert model.stats == "1 article", model.stats
+        assert model.stats == expected[kind], model.stats
     both = build_og_model(corpus, "person", PERSON_BOTH, with_art=False)
     plain = relational_view.build_person_card(corpus, PERSON_BOTH, viewer=Viewer.PUBLIC)
     assert both is not None and both.stats is not None and plain is not None
@@ -401,3 +403,46 @@ def test_an_articles_own_publisher_is_not_an_entity_it_names(corpus: Path) -> No
     assert relational_view.resolve_entity(corpus, "Daily Example", news=True) is None
     index = kg_index.get_kg_index(corpus, viewer=Viewer.ADMIN)
     assert PUBLISHER not in index.org_to_arts
+
+
+def _ids(entities: object) -> set[str]:
+    return {e.id for e in entities}  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("news", [False, True])
+def test_a_news_only_entitys_card_lists_what_its_articles_also_name(
+    corpus: Path, news: bool
+) -> None:
+    """W1-a (database, 2026-12-13): a card's related people, organisations and topics count every
+    item that names the entity, articles too, so an entity only articles name has them. Never a
+    byline author or the article's own publisher. The Show news setting decides what is listed, not
+    what is counted (ADR-188)."""
+    person = _card("person", corpus, PERSON, news=news)
+    org = _card("organization", corpus, ORG, news=news)
+    topic = _card("topic", corpus, TOPIC, news=news)
+    assert {TOPIC, "topic:erosion-soil"} <= _ids(person.related_topics)  # type: ignore[attr-defined]
+    assert PERSON in _ids(org.related_people)  # type: ignore[attr-defined]
+    assert ORG_WRITTEN in _ids(org.related_orgs)  # type: ignore[attr-defined]
+    assert TOPIC in _ids(org.related_topics)  # type: ignore[attr-defined]
+    assert PERSON in _ids(topic.related_people)  # type: ignore[attr-defined]
+    for card in (person, org, topic):
+        listed = _ids(card.related_people) | _ids(getattr(card, "related_orgs", []))  # type: ignore[attr-defined]
+        assert not listed & {AUTHOR, "person:ana-example", PUBLISHER}, listed
+
+
+def test_an_entity_with_episodes_also_counts_its_articles_but_not_a_review_one(
+    rows_corpus: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One rule for every entity: an organisation episodes name lists who its articles name too
+    (``soil-report`` names it as ``ORG_WRITTEN``, joined to ``ORG_BOTH``). With that article in
+    review, the public's card leaves its people out and the admin's keeps them (W5)."""
+    monkeypatch.setattr(kg_index, "_canonical_topic_org_ids", lambda: {ORG_WRITTEN: ORG_BOTH})
+    perf_cache.clear()
+    with corpus_rows_settled():
+        before = relational_view.build_org_card(rows_corpus, ORG_BOTH, viewer=Viewer.PUBLIC)
+        assert before is not None and PERSON in _ids(before.related_people)
+        _review(rows_corpus, _item_id(rows_corpus, _NEWS))
+        public = relational_view.build_org_card(rows_corpus, ORG_BOTH, viewer=Viewer.PUBLIC)
+        admin = relational_view.build_org_card(rows_corpus, ORG_BOTH, viewer=Viewer.ADMIN)
+    assert public is not None and PERSON not in _ids(public.related_people)
+    assert admin is not None and PERSON in _ids(admin.related_people)
