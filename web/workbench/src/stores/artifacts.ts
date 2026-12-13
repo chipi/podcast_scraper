@@ -214,6 +214,7 @@ export const useArtifactsStore = defineStore('artifacts', () => {
     if (!opts?.preserveExpansion) {
       useGraphExpansionStore().resetExpansionState()
     }
+    useGraphExpansionStore().noteLoadStart()
     for (const h of artifactLoadHooks.list()) h.onLoadStart?.({ preserveExpansion: Boolean(opts?.preserveExpansion) })
     const seq = loadGate.bump()
     loading.value = true

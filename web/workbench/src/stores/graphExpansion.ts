@@ -6,6 +6,13 @@ export const useGraphExpansionStore = defineStore('graphExpansion', () => {
   const expandedBySeed = ref<Record<string, { addedRelPaths: string[] }>>({})
   const truncationLine = ref<string | null>(null)
   const expansionBusyCyId = ref<string | null>(null)
+  /**
+   * Whether the latest graph load was started by an expand (set as each load starts). A build's
+   * graph-shown hooks read it to skip work an expand did not ask for: Studio's sibling merge added
+   * ~650 nodes ~15 s after an expand on the walk graph (S7, 2026-12-13). It holds after the expand
+   * ends, since the last chunk's hook can run after that, until a load outside an expand starts.
+   */
+  const lastLoadWasExpand = ref(false)
 
   /** Probe result: ``node-episodes`` would append GI/KG not already in ``selectedRelPaths``. */
   const corpusBeyondByCyId = ref<Record<string, boolean>>({})
@@ -51,6 +58,11 @@ export const useGraphExpansionStore = defineStore('graphExpansion', () => {
     expansionBusyCyId.value = cyId?.trim() ? cyId.trim() : null
   }
 
+  /** A graph load is starting: it is an expand's while one is busy. */
+  function noteLoadStart(): void {
+    lastLoadWasExpand.value = expansionBusyCyId.value !== null
+  }
+
   function resetExpansionState(): void {
     expandedBySeed.value = {}
     truncationLine.value = null
@@ -90,6 +102,8 @@ export const useGraphExpansionStore = defineStore('graphExpansion', () => {
     expandedBySeed,
     truncationLine,
     expansionBusyCyId,
+    lastLoadWasExpand,
+    noteLoadStart,
     isExpanded,
     clearTruncationLine,
     setTruncationLine,

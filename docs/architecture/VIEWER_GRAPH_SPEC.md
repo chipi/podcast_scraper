@@ -1623,6 +1623,14 @@ Three **UX triggers** were discussed for *when* to pull in sibling episodes:
 
 - Digest “open in graph” flows.
 - Library episode detail / “Open in graph” (unless we later wire the same merge helper behind an explicit control there).
+- **An expand** (double-tap, RFC-076): it does not trigger the merge (2026-12-13). An expand is
+  already a deliberate, capped request for one node's episodes; merging siblings on top of it grew
+  the walk graph by about 650 more nodes (2408 to 3058) about 15 s after the double-tap, a second
+  unrequested growth that moved the graph again. The viewer marks each load as it starts:
+  `graphExpansion.lastLoadWasExpand` is true for a load started while an expand is busy, and stays
+  true until a load outside an expand starts (the expand's last chunk can report the graph shown
+  after the expand ends). A build's merge hook returns early while it is true; Studio's
+  `maybeMergeClusterSiblingEpisodes` does. Every other graph load still merges.
 
 ### See also (layout, separate workstream)
 
