@@ -319,8 +319,9 @@ way it is served.
      | SWR (de) | 176 | 4 | 0 |
      | Voz do Brasil (pt) | 211 | 150 | 31 |
 
-     All 40 "other" windows were read by eye. One is another language: El Hilo's 0 to 30 s ad. The
-     other 39 are the requested language misread by the detector, which tells Portuguese and
+     Of each of the 40 "other" windows, the first 70 characters were read by eye (not the whole
+     window). One is another language: El Hilo's 0 to 30 s ad. In the other 39 those characters
+     are the requested language, misread by the detector, which tells Portuguese and
      Italian from Spanish poorly on short windows. No window reads as English. Not covered: the
      241 undecided windows (a short passage in another language could sit there); one episode
      per show, too few to rule out a pattern on new feeds; the detector is too weak to guard a

@@ -1,4 +1,4 @@
-list /home/marko/.cache/claude-tmp/claude-1000/-work-closelistening-public/d9a8676a-fe7f-442f-b42a-9da8e63998da/scratchpad/i20/run4/0049_list.json sha256 3640a0b1d69a9a79c8f5f7ec198f67de92529fa7ad759b5b159608e03fe10dc2
+list $S/i20/run4/0049_list.json sha256 3640a0b1d69a9a79c8f5f7ec198f67de92529fa7ad759b5b159608e03fe10dc2
 entries 610
        0  S12 segment slice: quote not its slice AFTER (refuse)
        0  S12 segment slice: quote not its slice BEFORE

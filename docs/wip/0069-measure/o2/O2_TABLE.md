@@ -6,6 +6,9 @@ Nothing written to any DB, repo or production system; no index built.
 
 ## Commands (all in S/c0069/o2/)
 
+`sl_run.py`, `th_run.py` and `tv_measure.py` are in Common `docs/wip/0069-measure/`
+(they import Common's package; ADR-170).
+
 ```text
 U=postgresql+psycopg://podcast:podcast@127.0.0.1:32769/c0069_r1
 L=/work/closelistening/snapshots/rehearsal-final/search_index        # the only lance index found

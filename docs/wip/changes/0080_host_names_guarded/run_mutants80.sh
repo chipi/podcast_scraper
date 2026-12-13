@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run_mutants80.sh: each 0080 mutant in place of the module, both 0080 test files, KILLED/SURVIVED per mutant.
 # The original is restored from a backup after every mutant and checked by sha256 at the end.
-S=/home/marko/.cache/claude-tmp/claude-1000/-work-closelistening-ingestion/c7059843-390b-47f6-9169-6a053b13ed9f/scratchpad
+S=${S:?the session scratchpad}
 P=$S/pub-0069n
 M=$P/src/podcast_scraper/upgrade/migrations/m0080_host_names_guarded.py
 B=$S/rowsmig/m0080.orig.py

@@ -594,13 +594,15 @@ on port 32769, 5,592,561,343 bytes.
 - **First** (record §4): the O2 table and the undo proof repeated at the lock; the measurement on
   the fresh dump with 0068-0077 applied in order; an independent reviewer's verdict (not done).
 - **Expected, on c0069_r1 / c0069_base:** 58 members moved; themes 3,420 → 4,397; storylines
-  118 → 118. Not prod's.
+  118 → 118. Not prod's. **With W4** (record §2d, c_mv_b): 70 members moved: 57 of the 58,
+  12 W4 moves (al-Malki's among them, the 58th with a new canonical) and Ali's apart. Themes
+  and storylines were not re-measured with W4.
 - **Undo** (record §2b; drilled 2026-12-13, below). Redeploy the previous release: the Common
-  API image `ghcr.io/chipi/closelistening-common-api@sha256:bc41b4ad20e3523d9e56b3a56a11feaf7538a960af732ae46e0ed1ff8b9b44cc`
+  API image (`ghcr.io/chipi/<Common API image>@sha256:bc41b4ad20e3523d9e56b3a56a11feaf7538a960af732ae46e0ed1ff8b9b44cc`)
   (Common main fc4ac74, `closelistening.public-ref` 9c5d66e) as `CL_IMAGE_COMMON_API`. Then at
   once, not at the next nightly; until step 2 runs it serves W4's canonical map from the rows:
-  1. **The script on the box.** Public `scripts/ops/rollback/identity_rebuild.py` at commit
-     3dade125f, as `/srv/podcast-scraper/rollback/identity_rebuild-3dade125f.py`, mode 0644
+  1. **The script on the box.** Common `scripts/ops/rollback/identity_rebuild.py` at commit
+     257060d, as `/srv/podcast-scraper/rollback/identity_rebuild-257060d.py`, mode 0644
      (the service drops to `podcast`). `sha256sum` must print
      `6b635250cb3e3cb9b6a1254d30b2e0ae2bc8fec6d175e9e10eb839352d3c44e0`; any other: stop.
   2. **The identity build**, with the previous release's own code (`refresh_ledger_after`, on rows
@@ -616,7 +618,7 @@ on port 32769, 5,592,561,343 bytes.
          -f compose/docker-compose.podcast-db.yml
          --profile cutover run --rm
          -e PODCAST_CORPUS_SERVED_FROM_ROWS=1
-         -v /srv/podcast-scraper/rollback/identity_rebuild-3dade125f.py:/app/rollback/identity_rebuild.py:ro
+         -v /srv/podcast-scraper/rollback/identity_rebuild-257060d.py:/app/rollback/identity_rebuild.py:ro
          corpus-cutover)
      "${RB[@]}" python /app/rollback/identity_rebuild.py /app/output
      ```
@@ -634,9 +636,10 @@ on port 32769, 5,592,561,343 bytes.
      `select inputs->>'identity_build_id' from corpus.projection_builds where state = 'published'`.
   - No ledger file and no receipts are needed (record §2b: nothing serving reads the ledger file
     on rows).
-  - **The drill** (2026-12-13; Public `docs/wip/0069-measure/w4/rollback/`): a TEMPLATE copy of
+  - **The drill** (2026-12-13; Common `docs/wip/0069-measure/w4/rollback/`): a TEMPLATE copy of
     c_mv_b carrying batch 3 and W4 (identity build 4, 70 moved; projections build 12 recording
-    it). The image above on the dev engine, the script from 3dade125f mounted read-only, the same
+    it). The image above on the dev engine, the script from Public 3dade125f (the same bytes as Common
+    257060d) mounted read-only, the same
     arguments; `docker run` with the image's own entrypoint in place of `compose run` (no prod
     compose here), and the clone's URLs as env in place of the secrets.
     - Without the variable: `refused: not served from rows`, exit 2, nothing written.
@@ -690,8 +693,9 @@ Approved by database, 2026-12-12. In this order, after 0080 (the chain's last mi
    - **It also runs an identity build and then a projections build** (the rehearsal, §6). The
      projections build records the final corpus revision; until it runs, the published build is
      behind the corpus from 0072 on.
-   - **The identity build makes 0069's 58 moves** (§3.13; record table "The 58 moves the build
-     makes with them") at the lock instead of at the first nightly. The chain adds none (§6.1).
+   - **The identity build makes 0069's moves, 70 with W4** (§3.13; record §2d, and the table
+     "The 58 moves the build makes with them" for the 58 before W4) at the lock instead of at
+     the first nightly. The chain adds none (§6.1).
      0069's record step 4, the re-measure on the fresh dump at the lock, checks them.
    - Not run on prod data beyond the rehearsal, so the count of items it enriches on prod is not
      predicted.
@@ -898,13 +902,14 @@ The fix is Public d1dc3ce7f. `items_without_audioref` used to call every item GU
 its `external_item_id` always equals its natural id. Prod's dry run on release 0f6f37c
 (2026-12-10 19:48Z) selected 459 items and skipped all 459 as `skip_no_guid`. The command is
 Common's (`stages/audio_sync/references.py`; batch-3 public has no `podcast_scraper.audio_sync`),
-in the service the recipe uses (Common `docs/recipes/audio-timing-drift.md`):
+in the service the recipe uses (Common `docs/recipes/audio-timing-drift.md`). `COMMON_PKG` is
+Common's import package, as its `pyproject.toml` names it (this repository does not, ADR-170):
 
 ```bash
 cd /srv/podcast-scraper
-$C run --rm --no-deps pipeline-llm python -m closelistening_common.stages.audio_sync \
+$C run --rm --no-deps pipeline-llm python -m "$COMMON_PKG".stages.audio_sync \
   build-references --corpus /app/output --rclone-remote audioarchive            # dry run
-$C run -d --no-deps --name audio-refs pipeline-llm python -m closelistening_common.stages.audio_sync \
+$C run -d --no-deps --name audio-refs pipeline-llm python -m "$COMMON_PKG".stages.audio_sync \
   build-references --corpus /app/output --rclone-remote audioarchive --write    # on the go
 docker logs -f audio-refs
 ```

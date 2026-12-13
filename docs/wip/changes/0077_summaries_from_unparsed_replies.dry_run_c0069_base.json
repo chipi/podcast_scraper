@@ -9,7 +9,7 @@
   "podcast_written": 1,
   "news_written": 5
  },
- "message": "6 summary row(s) written, 0 already whole, from /home/marko/.cache/claude-tmp/claude-1000/-work-closelistening-ingestion/c7059843-390b-47f6-9169-6a053b13ed9f/scratchpad/c0077/snapshot",
+ "message": "6 summary row(s) written, 0 already whole, from $S/c0077/snapshot",
  "verify": {
   "ok": true,
   "message": "6 row(s) hold the written summary, other keys unchanged"

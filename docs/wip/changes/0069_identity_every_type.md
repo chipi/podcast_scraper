@@ -4,16 +4,16 @@ class: full
 status: open
 issue: none (the operator opens issues; public RFC-139, ADR-185 to ADR-188)
 touches:
-  - Common src/closelistening_common/stages/kg/entity_clusters.py
-  - Common src/closelistening_common/stages/identity/ledger.py
-  - Common src/closelistening_common/stages/identity/guards.py
-  - Common src/closelistening_common/identity/db/ledger_inputs.py
-  - Common src/closelistening_common/identity/db/corpus_identity.py
-  - Common src/closelistening_common/identity/merge_rule.py
-  - Common src/closelistening_common/stages/upgrade/lists/s5d_reviewed_fuzzy_joins.json
-  - Common src/closelistening_common/stages/upgrade/lists/s5d_reviewed_fuzzy_joins.decided_at.json
-  - Common src/closelistening_common/stages/identity/person_match.py
-  - Common src/closelistening_common/stages/speaker_detectors/naming_vocabulary.py
+  - Common src/<package>/stages/kg/entity_clusters.py
+  - Common src/<package>/stages/identity/ledger.py
+  - Common src/<package>/stages/identity/guards.py
+  - Common src/<package>/identity/db/ledger_inputs.py
+  - Common src/<package>/identity/db/corpus_identity.py
+  - Common src/<package>/identity/merge_rule.py
+  - Common src/<package>/stages/upgrade/lists/s5d_reviewed_fuzzy_joins.json
+  - Common src/<package>/stages/upgrade/lists/s5d_reviewed_fuzzy_joins.decided_at.json
+  - Common src/<package>/stages/identity/person_match.py
+  - Common src/<package>/stages/speaker_detectors/naming_vocabulary.py
 ---
 
 # 0069: one identity build over every source type
@@ -67,7 +67,7 @@ Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Des
 - Each run is the nightly's build (`corpus_identity.build_identity_on`) in one transaction,
   rolled back.
 - Each run reads the person and organisation member-to-canonical map before and after the build
-  inside that transaction (`../0069-measure/rehearse.py`).
+  inside that transaction (Common `docs/wip/0069-measure/rehearse.py`).
 - The feeds spec is the 12-06 rehearsal copy, not prod's.
 
 | Code | Moved | Orgs | People | Served canonicals lost | Refused | Seconds | Output |
@@ -79,7 +79,7 @@ Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Des
 
 Today's code changing nothing means the moves are RFC-139's alone, with no drift since the
 last published build. The cause of the wrong joins is visible in the ledger
-(`../0069-measure/why.py`):
+(Common `docs/wip/0069-measure/why.py`):
 
 - a cluster's scope is the union of its members';
 - inside one publisher the near-spelling and bare-surname rules meet thousands of names;
@@ -206,7 +206,7 @@ Witkoff). I judged each by its names only; no item was read.
 
 ## 2b. Undo proof (rehearsal)
 
-The steps, on a throwaway copy of c0069_base (`c0069_undo`, `../0069-measure/undo.py`), each
+The steps, on a throwaway copy of c0069_base (`c0069_undo`, Common `docs/wip/0069-measure/undo.py`), each
 build committed:
 
 1. Read the baseline person and organisation map: 34,152 members, 33,214 canonicals.
@@ -216,8 +216,11 @@ build committed:
    back, 33,214 canonicals.
 4. Compare the step 3 map with the baseline (`undo_compare.py`): `differ: 0`.
 
-**The undo is redeploying the previous release.** Its first nightly gives back the baseline
-canonical map. Receipts of `entities.canonical_id` are not needed on this evidence.
+**The undo is redeploying the previous release**, then the identity build and the projections
+build at once (run-sheet §3.13). Receipts of `entities.canonical_id` are not needed on this
+evidence. *Corrected 2026-12-13:* this said "its first nightly gives back the baseline
+canonical map". The nightly's identity build runs at the end of `enrich`, which in the drill
+ran nothing without an enricher its config enables (§3.13, "The first drill failed").
 
 **Correction (2026-12-13): a69acab7 is not the previous release.** It is on batch-3/common only.
 The previous release is Common main fc4ac74, the code in Common's deployed API image
@@ -225,14 +228,14 @@ The previous release is Common main fc4ac74, the code in Common's deployed API i
 canonical against build 3 (§2's "today's" row), so the steps above show the map coming back, but
 they did not run the code a redeploy runs.
 
-**Re-proven with the previous release and W4** (`w4/undo_w4.sh`, `w4/undo_w4.log`), on a TEMPLATE
-copy of `c_mv_b`, each build committed:
+**Re-proven with the previous release and W4** (Common `docs/wip/0069-measure/w4/undo_w4.sh`,
+`w4/undo_w4.log`), on a TEMPLATE copy of `c_mv_b`, each build committed:
 
 1. Baseline: 34,153 members, 33,215 canonicals.
 2. Build with the batch-3 code (Common 891c3b7, W4): build 4, 70 moved, 33,147 canonicals.
 3. Build with the previous release (Common fc4ac74, Public 9c5d66e): build 5, 70 moved back, 33,215
    canonicals. Against the baseline: `differ: 0`.
-4. The served joins (`w4/served_check.py`): the previous release, served from rows, with an
+4. The served joins (Common `w4/served_check.py`): the previous release, served from rows, with an
    `identity_ledger.json` stamped `…-publisher-verified/2` beside it. The file reads
    `version_mismatch` to that code, and the served map still equals the baseline (`differ: 0`,
    938 joined members, 41,767 entries).
@@ -248,9 +251,12 @@ reads `identity_ledger.json`, in the previous release or in batch 3:
   with the running code's rule version. The previous release's first build after the redeploy
   rebuilds with its own rule, because the inputs' `ledger_sha256` changes with the rule.
 
-So the undo needs no /1 ledger artifact and no receipts: the redeploy, then one identity build
-(the nightly, or `refresh_identity_rows` at once). Between the redeploy and that build, the
-previous release serves W4's map from the rows. Still reading the file: the quality report
+So the undo needs no /1 ledger artifact and no receipts: the redeploy, then one identity build,
+run at once with Common `scripts/ops/rollback/identity_rebuild.py` (257060d; the previous
+release has no identity-only command), then `db build-projections`: run-sheet §3.13, drilled
+in the previous release's image (differ 0, projections recording the new build). Between the
+redeploy and that build, the previous release serves W4's map from the rows.
+Still reading the file: the quality report
 (`name_report`), old file migrations, and `edges_cli`'s refresh after a pass that rewrote GI or KG
 files, which writes the file without a rows check; none of them serves.
 
@@ -266,7 +272,7 @@ starts anyway; batch 3's schema migrations are not undone by the redeploy.
 
 Measured read-only on `c0069_r1`, clock fixed at 2026-12-11. Before is Common a69acab7, after is
 a0b43311. The details, commands and per-cluster lists are in `../0069-measure/o2/O2_TABLE.md`
-(from `sl_run.py`, `th_run.py` and `compare.py`). The reader sees 3,842 episodes and 2,768
+(from `compare.py` and Common `docs/wip/0069-measure/o2/{sl_run,th_run}.py`). The reader sees 3,842 episodes and 2,768
 articles.
 
 `th_run.py`'s "before" arm passes `news_rows=` to `build_topic_clusters_payload`: it runs only
@@ -309,8 +315,8 @@ The identity build alone (`build_identity_on`), each run on a TEMPLATE copy of `
 dropped; the eval set, the scripts and every file are in Common
 `docs/wip/w4-identity-across-news`.
 
-**`c_mv_b` against `c0069_base`, on the build's inputs** (`w4/inputs_diff.py`, the build's own
-`_read_rows` and input digests under the same code, read-only; `w4/inputs_diff.out`,
+**`c_mv_b` against `c0069_base`, on the build's inputs** (Common `docs/wip/0069-measure/w4/inputs_diff.py`, the
+build's own `_read_rows` and input digests under the same code, read-only; `w4/inputs_diff.out`,
 `w4/inputs_rows_diff.txt`). They are not the same state:
 
 - `c_mv_b` is `c0069_base` with the batch-3 chain applied on 12-12 (0068, 0070 to 0077;

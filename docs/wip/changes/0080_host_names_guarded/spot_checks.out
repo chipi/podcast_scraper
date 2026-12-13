@@ -1,4 +1,4 @@
-psql:/home/marko/.cache/claude-tmp/claude-1000/-work-closelistening-ingestion/c7059843-390b-47f6-9169-6a053b13ed9f/scratchpad/pub-0069n/docs/wip/changes/0080_host_names_guarded/spot_checks.sql:2: WARNING:  SET TRANSACTION can only be used in transaction blocks
+psql:$S/pub-0069n/docs/wip/changes/0080_host_names_guarded/spot_checks.sql:2: WARNING:  SET TRANSACTION can only be used in transaction blocks
 SET
 1. item 280 SPEAKER_01: labels by variant, turn prefixes, quote speakers
  variant | speaker_label | voice_type | segs | tom_prefix | dominic_prefix 
