@@ -42,6 +42,12 @@ _ENTRY_COLUMNS = (
 )
 
 
+#: Documents per statement of :func:`raw_segments_of_documents`, which binds a document and its
+#: item each: Postgres binds at most 65,535 parameters in one, and the walk corpus's 4,721 items
+#: and 12,932 segment documents put the limit at about 3.7 times its size (2026-12-13).
+_DOCUMENTS_CHUNK = 10_000
+
+
 def raw_segments(conn: Connection, item_id: int, variant: str) -> Optional[List[Dict[str, Any]]]:
     """The segment entries of the item's served ``variant`` transcript, or ``None``."""
     served = served_document(conn, item_id, TRANSCRIPT, variant)
@@ -59,20 +65,22 @@ def raw_segments_of_documents(
     conn: Connection, documents: Mapping[int, int]
 ) -> Dict[int, Optional[List[Dict[str, Any]]]]:
     """:func:`raw_segments` of many documents (``document_id`` to its ``item_id``), each the
-    served document of its variant, in one statement: per document id, its entries or ``None``."""
-    if not documents:
-        return {}
-    rows = conn.execute(
-        select(segments.c.document_id, *_ENTRY_COLUMNS)
-        .where(
-            segments.c.item_id.in_(sorted(set(documents.values()))),
-            segments.c.document_id.in_(sorted(documents)),
-        )
-        .order_by(segments.c.document_id, segments.c.seq)
-    ).all()
+    served document of its variant, one statement per :data:`_DOCUMENTS_CHUNK` documents: per
+    document id, its entries or ``None``."""
+    ids = sorted(documents)
     by_document: Dict[int, List[Any]] = {}
-    for row in rows:
-        by_document.setdefault(row[0], []).append(row[1:])
+    for start in range(0, len(ids), _DOCUMENTS_CHUNK):
+        chunk = ids[start : start + _DOCUMENTS_CHUNK]
+        rows = conn.execute(
+            select(segments.c.document_id, *_ENTRY_COLUMNS)
+            .where(
+                segments.c.item_id.in_(sorted({documents[d] for d in chunk})),
+                segments.c.document_id.in_(chunk),
+            )
+            .order_by(segments.c.document_id, segments.c.seq)
+        ).all()
+        for row in rows:
+            by_document.setdefault(row[0], []).append(row[1:])
     return {document_id: _entries_of(by_document.get(document_id, [])) for document_id in documents}
 
 

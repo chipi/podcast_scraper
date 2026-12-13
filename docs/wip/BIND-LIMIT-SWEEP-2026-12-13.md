@@ -14,9 +14,12 @@ have no such limit.
 | --- | --- | --- |
 | `cad335a7a` | `db/graph.py` `carried_by` | every id an enrichment output names (40,764 for `temporal_velocity` on the walk corpus) |
 | `c725467fa` | `db/graph.py` `_entity_types` | a walk's last step: `FANOUT` 200 per frontier node, `MAX_BUDGET` 3,000 frontier nodes, so only the entity count (105,811 on the walk corpus) |
+| this record's commit | `db/transcript_segments.py` `raw_segments_of_documents`: two lists in one statement, items and their documents | 4,721 items and 12,932 segment documents on the walk corpus: at most 17,653 parameters, the limit at about 3.7 times its size |
 
-Both now ask in chunks of `_CARRIED_CHUNK` (20,000) ids, and each has a test at 70,000 ids that
-raised before the fix.
+The graph pair asks in chunks of `_CARRIED_CHUNK` (20,000) ids; the segments read asks per
+`_DOCUMENTS_CHUNK` (10,000) documents with their items, so at most 20,000 parameters. Each has a
+test at 70,000 parameters that raised before the fix. The segments read was chunked although it
+is below the limit at twice prod: its headroom was the smallest found (database, 2026-12-13).
 
 ## Below the limit, with the headroom to watch
 
@@ -24,17 +27,13 @@ Live counts on the walk corpus (a prod copy at `corpus_0035`), read-only:
 
 | Site | Size now | Params now | Headroom |
 | --- | --- | --- | --- |
-| `db/transcript_segments.py:68,69` `raw_segments_of_documents`: two lists in one statement, items and their documents | 4,721 items, 12,932 documents with segments (at most 3 on one item) | at most about 17,650 | about 3.7x prod: **the next site to reach the limit as the corpus grows** |
 | item-wide lists, one per statement (`artifacts_from_rows`, `ledger_inputs`, `rows_artifacts`) | 4,721 items | 4,721 | about 13x |
 | `db/intents.py:3611` `trending`, every ranked topic before the `limit` cut (no caller in any `src` tree) | 2,144 ranked | 2,144 | about 30x |
 | `db/importers/corpus_groupings.py:585,593` canonical-insight import | 150 canonical insights | 150 | large |
 | history imports, 4-column multi-row inserts | 932 cluster history rows, 0 canonical-insight history rows | 3,728 | about 17x |
 | storyline fingerprints, 4 columns | 234 storylines | 936 | large |
 
-The transcript-segments statement takes one served document per variant, so 12,932 (which may
-count superseded documents too) is its worst case: 4,721 + 12,932 = 17,653 parameters, about
-35,000 at twice prod, and the limit at about 3.7 times the walk corpus. When the corpus nears
-that size, chunk it the same way.
+The nearest of these is now the item-wide lists, at about 13 times the walk corpus.
 
 ## How the sweep was done
 
