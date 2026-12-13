@@ -22,6 +22,8 @@ from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import relational_view
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.kg_index import get_kg_index
+from podcast_scraper.server.schemas import AppTopShow
+from podcast_scraper.server.slugs import slug_for_row
 from tests._corpus_rows import corpus_rows_settled
 from tests._database import worker_database_url
 
@@ -135,3 +137,47 @@ def test_a_person_cards_shows_carry_their_audience_for_the_admin_alone(root: Pat
     card = relational_view.build_person_card(root, listener_found.id, viewer=Viewer.PUBLIC)
     assert card is not None and card.shows
     assert all(s.audience is None for s in card.shows)
+
+
+def test_an_entity_cards_episodes_carry_their_audience_for_the_admin_alone(root: Path) -> None:
+    """RFC-138 §6.1 (player's G4 review, 2026-12-13): the person, topic and organisation cards'
+    episode rows say each episode's audience to an admin, and nothing to a listener; a review-only
+    topic's episodes read None for the admin before."""
+    audience = {slug_for_row(r): r.audience for r in cached_catalog(root, viewer=Viewer.ADMIN)}
+    index = get_kg_index(root, viewer=Viewer.ADMIN)
+    seen: set[str | None] = set()
+    for kind, build in (
+        ("person", relational_view.build_person_card),
+        ("topic", relational_view.build_topic_card),
+        ("org", relational_view.build_org_card),
+    ):
+        spellings = sorted(index.spellings.get(kind, {}))
+        if kind != "org":
+            spellings = [_review_only_spelling(root, kind)] + spellings[:3]
+        for spelling in spellings[:4]:
+            found = relational_view.resolve_entity(root, spelling, viewer=Viewer.ADMIN)
+            if found is None:
+                continue
+            card = build(root, found.id, viewer=Viewer.ADMIN)
+            if card is None:
+                continue
+            for e in card.episodes:
+                assert e.audience == audience[e.slug], (kind, found.id, e.slug)
+                seen.add(e.audience)
+            listener = build(root, found.id, viewer=Viewer.PUBLIC)
+            if listener is not None:
+                assert all(e.audience is None for e in listener.episodes)
+    assert seen == {"public", "review"}
+
+
+def test_show_audiences_names_each_show_by_the_show_rule_for_the_admin_alone(root: Path) -> None:
+    """``top_shows`` is built by Player from a topic card's episodes; each show's audience is the
+    show page's rule over all its episodes (in review until one is public), which this gives."""
+    rule: dict[str, str] = {}
+    for row in cached_catalog(root, viewer=Viewer.ADMIN):
+        if rule.get(row.feed_id) != "public":
+            rule[row.feed_id] = row.audience
+    assert set(rule.values()) == {"public", "review"}
+    assert relational_view.show_audiences(root, viewer=Viewer.ADMIN) == rule
+    assert relational_view.show_audiences(root, viewer=Viewer.PUBLIC) == {}
+    assert "audience" in AppTopShow.model_fields

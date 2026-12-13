@@ -1113,6 +1113,9 @@ class AppTopShow(BaseModel):
     count: int = Field(ge=0, description="Episodes of this show discussing the topic.")
     artwork_url: str | None = Field(default=None, description="The show's stored artwork, thumb.")
     image_url: str | None = Field(default=None, description="Feed-hosted image — fallback only.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
 
 
 class AppTopicCard(BaseModel):

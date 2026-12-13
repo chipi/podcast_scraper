@@ -560,9 +560,12 @@ def _newest_first(publish_date: str | None) -> tuple[bool, str]:
     return (publish_date is not None, publish_date or "")
 
 
-def _sorted_episode_cards(root: Path, rows: list[CatalogEpisodeRow]) -> list[AppEpisodeSummary]:
-    """Project rows to episode cards, newest-first (undated episodes sort last)."""
-    cards = [row_to_summary(root, r) for r in rows]
+def _sorted_episode_cards(
+    root: Path, rows: list[CatalogEpisodeRow], *, viewer: Viewer
+) -> list[AppEpisodeSummary]:
+    """Project rows to episode cards, newest-first (undated episodes sort last). Each says its
+    audience to an admin (RFC-138 §6.1)."""
+    cards = [row_to_summary(root, r, viewer=viewer) for r in rows]
     cards.sort(key=lambda c: _newest_first(c.publish_date), reverse=True)
     return cards
 
@@ -597,6 +600,19 @@ def aggregate_role(roles: Sequence[str | None]) -> str | None:
     return max(ranked, key=lambda r: ROLE_RANK.get(r, 0))
 
 
+def show_audiences(root: Path, *, viewer: Viewer) -> dict[str, str]:
+    """Each show's audience for an admin, by the show page's rule (RFC-138 §6.1: in review until one
+    of its episodes is public, ``aggregate_feeds``), over all the show's episodes; empty for anyone
+    else, who sees no show in review. Player's ``top_shows`` reads it, as ``_person_shows`` does."""
+    if not viewer.sees_review:
+        return {}
+    out: dict[str, str] = {}
+    for r in cached_catalog(root, viewer=viewer):
+        if r.feed_id and out.get(r.feed_id) != "public":
+            out[r.feed_id] = "public" if r.audience == "public" else "review"
+    return out
+
+
 def _person_shows(
     root: Path, pairs: Sequence[tuple[CatalogEpisodeRow, str | None]], *, viewer: Viewer
 ) -> list[AppPersonShow]:
@@ -607,11 +623,7 @@ def _person_shows(
     An admin reads each show's audience by the show page's rule (RFC-138 §6.1: in review until one
     of its episodes is public, ``aggregate_feeds``), over all of the show's episodes, not only
     the person's."""
-    public_feeds = (
-        {r.feed_id for r in cached_catalog(root, viewer=viewer) if r.audience == "public"}
-        if viewer.sees_review
-        else set()
-    )
+    audiences = show_audiences(root, viewer=viewer)
     by_feed: dict[str, dict[str, Any]] = {}
     for row, role in pairs:
         fid = row.feed_id or ""
@@ -628,7 +640,7 @@ def _person_shows(
             title=slot["title"],
             role=aggregate_role(slot["roles"]),
             episode_count=slot["count"],
-            audience=audience_for(viewer, "public" if fid in public_feeds else "review"),
+            audience=audience_for(viewer, audiences.get(fid, "review")),
         )
         for fid, slot in by_feed.items()
     ]
@@ -770,7 +782,7 @@ def build_person_card(
         shows=_person_shows(root, list(zip(appears_in, roles)), viewer=viewer),
         episode_count=len(appears_in),
         counts=counts,
-        episodes=_sorted_episode_cards(root, appears_in),
+        episodes=_sorted_episode_cards(root, appears_in, viewer=viewer),
         related_people=related_people,
         related_topics=related_topics,
         web=_person_web(root, person_id),
@@ -1067,7 +1079,7 @@ def build_theme_card(
         label=label,
         member_topics=members,
         episode_count=len(about),
-        episodes=_sorted_episode_cards(root, about),
+        episodes=_sorted_episode_cards(root, about, viewer=viewer),
         related_people=people,
         strongest_pair=pair,
     )
@@ -1125,7 +1137,7 @@ def build_storyline_card(
         label=label,
         member_topics=members,
         episode_count=len(about),
-        episodes=_sorted_episode_cards(root, about),
+        episodes=_sorted_episode_cards(root, about, viewer=viewer),
         related_people=people,
         strongest_pair=pair,
         aliases=list(life.get("aliases") or []),
@@ -1210,7 +1222,7 @@ def build_topic_card(
         storyline_sibling_topics=storyline_siblings,
         episode_count=len(about),
         counts=counts,
-        episodes=_sorted_episode_cards(root, about),
+        episodes=_sorted_episode_cards(root, about, viewer=viewer),
         related_people=related_people,
     )
     if not news:
@@ -1452,7 +1464,7 @@ def build_org_card(
         label=label or org_id.split(":", 1)[-1],
         episode_count=len(appears_in),
         counts=counts,
-        episodes=_sorted_episode_cards(root, appears_in),
+        episodes=_sorted_episode_cards(root, appears_in, viewer=viewer),
         related_people=related_people,
         related_orgs=related_orgs,
         related_topics=related_topics,

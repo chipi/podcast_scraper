@@ -1,4 +1,9 @@
-"""GET /api/corpus/binary — serve downloaded podcast artwork."""
+"""GET /api/corpus/binary — serve downloaded podcast artwork.
+
+Art only a show in review uses is the admin's alone (RFC-138 §3): any other viewer gets the unknown
+ref's 404, so the route says nothing of what review holds, and the admin's copy is ``private``. Art
+a public show also uses is served to all. The rule matches Player's ``/api/app/artwork``.
+"""
 
 from __future__ import annotations
 
@@ -9,10 +14,39 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
+from podcast_scraper import perf_cache
+from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.server.catalog_cache import cached_catalog, catalog_token
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
+from podcast_scraper.server.viewer_access import operator_viewer
 from podcast_scraper.utils.corpus_artwork import art_file, CORPUS_ART_REL_PREFIX
 
 router = APIRouter(tags=["corpus"])
+
+# The admin's copy of art only a show in review uses: kept by that browser alone, never by a shared
+# cache that would hand it to someone else.
+_PRIVATE = "private, max-age=3600"
+_REVIEW_ONLY_NS = "corpus_binary_review_only"
+
+
+def _art_targets(root: Path, viewer: Viewer) -> set[str]:
+    found: set[str] = set()
+    for row in cached_catalog(root, viewer=viewer):
+        for ref in (row.feed_image_local_relpath, row.episode_image_local_relpath):
+            if ref and (target := art_file(root, ref)):
+                found.add(target)
+    return found
+
+
+def _review_only_targets(root: Path) -> frozenset[str]:
+    """The art files only a show in review uses, built once per catalog token."""
+    targets: frozenset[str] = perf_cache.get_or_compute(
+        _REVIEW_ONLY_NS,
+        str(root),
+        catalog_token(),
+        lambda: frozenset(_art_targets(root, Viewer.ADMIN) - _art_targets(root, Viewer.PUBLIC)),
+    )
+    return targets
 
 
 def _safe_artwork_target_str(base: Path, relpath: str) -> str:
@@ -59,10 +93,14 @@ def corpus_binary(
     # codeql[py/path-injection] -- target from normpath+startswith in safe_relpath (art_file).
     if not os.path.isfile(target):
         raise HTTPException(status_code=404, detail="File not found.")
+    review_only = target in _review_only_targets(root)
+    if review_only and not operator_viewer(request).sees_review:
+        raise HTTPException(status_code=404, detail="File not found.")
 
     media_type, _ = mimetypes.guess_type(os.path.basename(target))
     # codeql[py/path-injection] -- target sanitized above.
     return FileResponse(
         path=target,
         media_type=media_type or "application/octet-stream",
+        headers={"Cache-Control": _PRIVATE} if review_only else None,
     )
