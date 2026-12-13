@@ -40,7 +40,7 @@ const graphExpansion = useGraphExpansionStore()
 const artifacts = useArtifactsStore()
 const gf = useGraphFilterStore()
 
-const { sinceYmd, lastAutoLoadWasCapped } = storeToRefs(graphExplorer)
+const { sinceYmd, lastAutoLoadWasCapped, drawnCounts } = storeToRefs(graphExplorer)
 const { expandedBySeed } = storeToRefs(graphExpansion)
 const { loading: artifactsLoading } = storeToRefs(artifacts)
 
@@ -56,8 +56,9 @@ const presetBtnClass =
 const presetBtnClassEmbedded =
   'rounded border border-border bg-surface px-1.5 py-px text-[9px] text-surface-foreground hover:bg-overlay/40'
 
-/** Episode anchors visible in the graph after toolbar type filters (matches canvas). */
+/** Episodes drawn; before the canvas has drawn, those in the filtered artifact. */
 const episodeCount = computed(() => {
+  if (drawnCounts.value) return drawnCounts.value.episodes
   const nodes = gf.filteredArtifact?.data?.nodes
   if (!Array.isArray(nodes)) return 0
   let n = 0
@@ -68,11 +69,14 @@ const episodeCount = computed(() => {
 })
 
 const nodeCount = computed(() => {
+  if (drawnCounts.value) return drawnCounts.value.nodes
   const nodes = gf.filteredArtifact?.data?.nodes
   return Array.isArray(nodes) ? nodes.length : 0
 })
 
-const componentCount = computed(() => weaklyConnectedComponentCount(gf.filteredArtifact))
+const componentCount = computed(() =>
+  drawnCounts.value ? drawnCounts.value.components : weaklyConnectedComponentCount(gf.filteredArtifact),
+)
 
 /** Cross-episode expand appended artifacts beyond the auto slice — offer one-click restore. */
 const showGraphFullReset = computed(() => Object.keys(expandedBySeed.value).length > 0)

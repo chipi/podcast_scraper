@@ -649,7 +649,7 @@ async function onCorpusGraphLensReload(): Promise<void> {
 
 /**
  * Graph status bar “Reset”: collapse cross-episode expansion bookkeeping, restore the same time slice as
- * first corpus auto-sync (15-episode cap), clear graph/subject focus, reload from API, then fit in
+ * first corpus auto-sync (`GRAPH_DEFAULT_EPISODE_CAP` episodes), clear graph/subject focus, reload from API, then fit in
  * ``finishLayoutPass`` (no pending viewport preserve).
  */
 async function onGraphCorpusFullReset(): Promise<void> {

@@ -1621,6 +1621,22 @@ describe('GraphCanvas degree filter', () => {
     expect(cyNode('person:ada').style('display')).toBe('element')
     expect(liveCore().edges().filter((e) => e.style('display') === 'none')).toHaveLength(0)
   })
+
+  it('publishes what it drew for the status line, after a draw and after the filter changes', async () => {
+    // S7 (2026-12-13): the status line counted the artifact, so a Degree bucket left it overcounting.
+    await mountTracked()
+    const ge = useGraphExplorerStore()
+    const all = liveCore().nodes()
+    expect(ge.drawnCounts).toEqual({
+      nodes: all.length,
+      episodes: all.filter((n) => n.data('type') === 'Episode').length,
+      components: liveCore().elements().components().length,
+    })
+    ge.activeDegreeBucket = '2-5'
+    await tick()
+    // topic:ai and episode:ep-1 stay, joined by their edge.
+    expect(ge.drawnCounts).toEqual({ nodes: 2, episodes: 1, components: 1 })
+  })
 })
 
 describe('GraphCanvas zoom behaviour', () => {

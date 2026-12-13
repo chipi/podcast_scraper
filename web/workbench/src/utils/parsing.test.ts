@@ -944,6 +944,34 @@ describe('toCytoElements', () => {
     expect(hit?.data.parent).toBe('tc:test')
   })
 
+  it('keeps an edge its id when the artifact gains edges before it, and unique for parallel edges', () => {
+    // S7 (2026-12-13): ids were positional (`e${i}`). An append adds only ids the canvas lacks, so
+    // after a growth that shifted the indices an existing id kept its old ends: on the walk graph
+    // 607 of the artifact's 17,429 connections were not drawn and 607 stale ones were drawn twice.
+    const art = parsedGi()
+    const before = toCytoElements(art).filter((e) => 'source' in e.data)
+    const first = before[0]!.data as { source: string; target: string }
+    const grown: ParsedArtifact = {
+      ...art,
+      data: {
+        ...art.data,
+        edges: [
+          { from: first.target, to: first.source, type: 'RELATED_TO' },
+          { from: first.source, to: first.target, type: 'RELATED_TO' },
+          { from: first.source, to: first.target, type: 'RELATED_TO' },
+          ...(art.data.edges ?? []),
+        ],
+      },
+    }
+    const after = toCytoElements(grown).filter((e) => 'source' in e.data)
+    for (const e of before) {
+      const d = e.data as { id: string; source: string; target: string; edgeType: string }
+      const same = after.find((x) => x.data.id === d.id)!.data as typeof d
+      expect([same.source, same.target, same.edgeType]).toEqual([d.source, d.target, d.edgeType])
+    }
+    const ids = after.map((e) => e.data.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
 })
 
 describe('toCytoElements — Episode publishDate (RFC-080 V3)', () => {

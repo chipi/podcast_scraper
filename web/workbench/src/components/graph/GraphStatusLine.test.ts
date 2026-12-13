@@ -100,6 +100,29 @@ describe('GraphStatusLine', () => {
       expect(w.get('[data-testid="graph-status-component-count"]').text()).toBe('2')
     })
 
+    it('counts what the canvas drew once it has drawn, not the whole artifact (S7, 2026-12-13)', async () => {
+      // The Degree filter hides nodes on the canvas only; the artifact still holds them.
+      loadGiArtifact({
+        model_version: 'm',
+        prompt_version: 'p',
+        nodes: [
+          { id: 'e1', type: 'Episode' },
+          { id: 'e2', type: 'Episode' },
+          { id: 't1', type: 'Topic' },
+        ],
+        edges: [{ from: 'e1', to: 't1', type: 'mentions' }],
+      })
+      const w = mountSummary()
+      useGraphExplorerStore().setDrawnCounts({ nodes: 2, episodes: 1, components: 1 })
+      await w.vm.$nextTick()
+      expect(w.get('[data-testid="graph-status-episode-count"]').text()).toBe('1')
+      expect(w.get('[data-testid="graph-status-node-count"]').text()).toBe('2')
+      expect(w.get('[data-testid="graph-status-component-count"]').text()).toBe('1')
+      useGraphExplorerStore().setDrawnCounts(null)
+      await w.vm.$nextTick()
+      expect(w.get('[data-testid="graph-status-node-count"]').text()).toBe('3')
+    })
+
     it('hidden-by-default Quote nodes are excluded from the node count', () => {
       loadGiArtifact({
         model_version: 'm',

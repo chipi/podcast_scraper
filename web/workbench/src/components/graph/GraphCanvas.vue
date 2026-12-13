@@ -1637,6 +1637,49 @@ function applyDegreeVisibility(core: Core): void {
   })
 }
 
+/**
+ * Publish what is drawn for the status line (`graphExplorer.drawnCounts`): the nodes the Degree
+ * filter shows (decided as `applyDegreeVisibility` does, without reading styles), and connected
+ * components among them by union-find. Compound parents (topic clusters) are not counted as
+ * components of their own: they hold their members on screen. Reading every element's style and
+ * cytoscape's `components()` took about 400 ms on the walk graph (S7, 2026-12-13).
+ */
+function publishDrawnCounts(core: Core): void {
+  const bucket = activeDegreeBucket.value
+  const parent = new Map<string, string>()
+  let nodes = 0
+  let episodes = 0
+  core.nodes().forEach((n) => {
+    if (bucket && degreeBucketFor(n.degree(false)) !== bucket) return
+    nodes += 1
+    if (n.data('type') === 'Episode') episodes += 1
+    if (!n.isParent()) parent.set(n.id(), n.id())
+  })
+  const find = (x: string): string => {
+    let r = x
+    while (parent.get(r) !== r) r = parent.get(r)!
+    let c = x
+    while (parent.get(c) !== r) {
+      const next = parent.get(c)!
+      parent.set(c, r)
+      c = next
+    }
+    return r
+  }
+  let components = parent.size
+  core.edges().forEach((e) => {
+    const a = e.source().id()
+    const b = e.target().id()
+    if (!parent.has(a) || !parent.has(b)) return
+    const ra = find(a)
+    const rb = find(b)
+    if (ra === rb) return
+    parent.set(ra, rb)
+    components -= 1
+  })
+  ge.setDrawnCounts({ nodes, episodes, components })
+}
+
 function recomputeDegreeHistogram(core: Core): void {
   const counts = emptyDegreeCounts()
   core.nodes().forEach((n) => {
@@ -1853,6 +1896,7 @@ function finishLayoutPass(core: Core): void {
     safeGraphWatch(`plugin:${plugin.id}:layout`, () => plugin.onLayoutPass?.(c))
   }
   applyDegreeVisibility(cy)
+  publishDrawnCounts(cy)
   applyViewportPreserveOrFit(cy, snap)
   // Clear the fit request flag after applying viewport (fit or preserve)
   nav.clearRequestFitAfterLoad()
@@ -3240,9 +3284,11 @@ function scheduleRedraw(): void {
  * graph-v3 #1211 — incremental append fast path.
  *
  * When the filteredArtifact watcher detects an ``isIncrementalAppend``
- * (superset of the current cy element set), this appends the delta via
- * ``cy.add()`` and re-runs fcose with ``randomize:false`` so existing
- * node positions are preserved as the layout's starting state. Avoids
+ * (superset of the current cy element set, allowing a node's g:/k: prefix
+ * flip, ``appendRenames``), this appends the delta via ``cy.add()`` and lays
+ * out only the appended nodes (``appendedLayout``: fcose in the worker, every
+ * drawn node they touch fixed where it is), so the graph on screen keeps its
+ * shape (S7, 2026-12-13). Avoids
  * the full cy destroy+recreate + fcose-from-scratch that ``redraw()``
  * otherwise does — 1200-1400ms saved on prod-v2 (833→1157 nodes).
  *
@@ -3500,6 +3546,7 @@ function redraw(): void {
       const el = container.value
       if (!el) {
         graphCyNodeCount.value = 0
+        ge.setDrawnCounts(null)
         releaseGraphCanvasLayoutHold()
         lastSelectedRelPathsCountAfterLayout = 0
         lastCommittedFilteredNodeIds.clear()
@@ -3514,6 +3561,7 @@ function redraw(): void {
           '<p class="p-4 text-sm text-muted">Load artifacts and use "Load selected" to render the graph.</p>'
         degreeHistogramCounts.value = {}
         graphCyNodeCount.value = 0
+        ge.setDrawnCounts(null)
         releaseGraphCanvasLayoutHold()
         lastSelectedRelPathsCountAfterLayout = 0
         lastCommittedFilteredNodeIds.clear()
@@ -3531,6 +3579,7 @@ function redraw(): void {
           '<p class="p-4 text-sm text-muted">No nodes in this view (adjust filters).</p>'
         degreeHistogramCounts.value = {}
         graphCyNodeCount.value = 0
+        ge.setDrawnCounts(null)
         releaseGraphCanvasLayoutHold()
         lastSelectedRelPathsCountAfterLayout = 0
         lastCommittedFilteredNodeIds.clear()
@@ -3561,6 +3610,7 @@ function redraw(): void {
       seedPositionsForIncrementalAppend(priorCore, addedNodeIds)
 
       graphCyNodeCount.value = nodeCount
+      ge.setDrawnCounts(null)
 
       const layoutGen = graphLayoutGate.bump()
       const layoutName = preferredLayout.value
@@ -3658,6 +3708,7 @@ function redraw(): void {
     const el = container.value
     if (!el || !containerCanLayOut(el)) {
       graphCyNodeCount.value = 0
+      ge.setDrawnCounts(null)
       releaseGraphCanvasLayoutHold()
       lastSelectedRelPathsCountAfterLayout = 0
       lastCommittedFilteredNodeIds.clear()
@@ -3672,6 +3723,7 @@ function redraw(): void {
         '<p class="p-4 text-sm text-muted">Load artifacts and use “Load selected” to render the graph.</p>'
       degreeHistogramCounts.value = {}
       graphCyNodeCount.value = 0
+      ge.setDrawnCounts(null)
       releaseGraphCanvasLayoutHold()
       lastSelectedRelPathsCountAfterLayout = 0
       lastCommittedFilteredNodeIds.clear()
@@ -3691,6 +3743,7 @@ function redraw(): void {
         '<p class="p-4 text-sm text-muted">No nodes in this view (adjust filters).</p>'
       degreeHistogramCounts.value = {}
       graphCyNodeCount.value = 0
+      ge.setDrawnCounts(null)
       releaseGraphCanvasLayoutHold()
       lastSelectedRelPathsCountAfterLayout = 0
       lastCommittedFilteredNodeIds.clear()
@@ -3699,6 +3752,7 @@ function redraw(): void {
     }
 
     graphCyNodeCount.value = nodeCount
+    ge.setDrawnCounts(null)
     el.innerHTML = ''
     applyGraphCanvasImmediateHide(el)
     const layoutName = preferredLayout.value
@@ -3818,6 +3872,7 @@ function redraw(): void {
         /* ignore */
       }
       graphCyNodeCount.value = 0
+      ge.setDrawnCounts(null)
       releaseGraphCanvasLayoutHold()
       return
     }
@@ -3866,6 +3921,7 @@ function redraw(): void {
         /* ignore */
       }
       graphCyNodeCount.value = 0
+      ge.setDrawnCounts(null)
       releaseGraphCanvasLayoutHold()
       return
     }
@@ -4278,7 +4334,8 @@ watch(
           // Internal incremental append (double-tap expand, NodeDetail
           // "Load" on a cluster member, auto-merge on selection growth):
           // when node ids are stable (superset of the prior set), try
-          // the fast path (cy.add + fcose with randomize:false) —
+          // the fast path (cy.add + a layout of only the appended nodes,
+          // the drawn ones fixed) —
           // 200-400ms saved by avoiding a full cy destroy +
           // fcose-from-scratch. Falls through to scheduleRedraw() when
           // the fast path can't run (cy is null, layout in flight,
@@ -4496,6 +4553,7 @@ watch(
       if (!c) return
       const snap = captureSelectedViewportAnchor(c)
       applyDegreeVisibility(c)
+      publishDrawnCounts(c)
       applyViewportPreserveOrFit(c, snap)
       lastZoomLevel = c.zoom()
       updateZoomPercentDisplay(c)
@@ -4726,6 +4784,7 @@ onUnmounted(() => {
   detachRadialKeydown()
   destroyCy()
   graphCyNodeCount.value = 0
+  ge.setDrawnCounts(null)
   pendingViewportPreserve = null
   egoPriorFullGraphViewportPreserve = null
   releaseGraphCanvasLayoutHold()

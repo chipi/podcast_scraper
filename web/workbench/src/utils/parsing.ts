@@ -1014,16 +1014,21 @@ export function toGraphElements(art: ParsedArtifact): {
     }
   })
   const idSet = new Set(visNodes.map((x) => x.id))
+  // An edge's id comes from its ends and type (plus an occurrence count for parallel copies), not its
+  // index: the canvas's appends add only ids it lacks, so a positional id that shifted when the
+  // artifact grew kept its old ends (S7, 2026-12-13: 607 of 17,429 connections undrawn on the walk graph).
+  const seenEdgeKeys = new Map<string, number>()
   const visEdges = rawEdges.map((e, i) => {
     if (!e || typeof e !== 'object') {
       return { id: `e${i}`, from: '', to: '', label: '' }
     }
-    return {
-      id: `e${i}`,
-      from: e.from != null ? String(e.from) : '',
-      to: e.to != null ? String(e.to) : '',
-      label: canonicalArtifactEdgeType(e.type ? String(e.type) : undefined),
-    }
+    const from = e.from != null ? String(e.from) : ''
+    const to = e.to != null ? String(e.to) : ''
+    const label = canonicalArtifactEdgeType(e.type ? String(e.type) : undefined)
+    const key = `edge:${from}|${label}|${to}`
+    const n = seenEdgeKeys.get(key) ?? 0
+    seenEdgeKeys.set(key, n + 1)
+    return { id: n === 0 ? key : `${key}#${n}`, from, to, label }
   })
   return { visNodes, visEdges, idSet }
 }

@@ -54,6 +54,17 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
   const graphTabOpenedThisSession = ref(false)
   /** Last corpus API auto-sync applied the episode cap (pool larger than cap). */
   const lastAutoLoadWasCapped = ref(false)
+  /**
+   * What the canvas drew (nodes whose display is not none, the Episodes among them, connected
+   * components of what is drawn), published after each layout pass and Degree change; `null`
+   * before a draw. The status line counts these, not the artifact: the Degree filter hides nodes on
+   * the canvas only (S7, 2026-12-13). Nodes faded below their zoom count: they are drawn zoomed in.
+   */
+  const drawnCounts = ref<{ nodes: number; episodes: number; components: number } | null>(null)
+
+  function setDrawnCounts(v: { nodes: number; episodes: number; components: number } | null): void {
+    drawnCounts.value = v
+  }
 
   function clearDegreeBucket(): void {
     activeDegreeBucket.value = null
@@ -138,6 +149,8 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
     seeded,
     graphTabOpenedThisSession,
     lastAutoLoadWasCapped,
+    drawnCounts,
+    setDrawnCounts,
     markGraphTabOpenedOnce,
     seedFromCorpusLensIfNeeded,
     resetSinceYmdToInitialCorpusSeed,
