@@ -218,6 +218,26 @@ export function selectRelPathsForGraphLoad(
   }
 }
 
+/**
+ * The corpus graph's auto-load over a widening schedule (the requested window first, then wider):
+ * the first window with episodes, or the last one, empty. `widened` says the window used is not the
+ * requested one, so an explicit lens choice can say what it shows instead (S7, 2026-12-13).
+ */
+export function selectWithLensWidening<T extends { sinceYmd: string; label: string }>(
+  artifactRows: ArtifactListRowForGraph[],
+  schedule: readonly T[],
+  cap: number,
+): { selectedRelPaths: string[]; wasCapped: boolean; episodeCount: number; applied: T; widened: boolean } {
+  let result = { selectedRelPaths: [] as string[], wasCapped: false, episodeCount: 0 }
+  let applied = schedule[0]!
+  for (const step of schedule) {
+    result = selectRelPathsForGraphLoad(artifactRows, step.sinceYmd, cap)
+    applied = step
+    if (result.selectedRelPaths.length > 0) break
+  }
+  return { ...result, applied, widened: applied !== schedule[0] }
+}
+
 function publishMsFromEpisodeNode(art: ParsedArtifact): number | null {
   const nodes = Array.isArray(art.data.nodes) ? art.data.nodes : []
   for (const n of nodes) {

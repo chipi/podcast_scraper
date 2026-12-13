@@ -123,6 +123,34 @@ describe('GraphStatusLine', () => {
       expect(w.get('[data-testid="graph-status-node-count"]').text()).toBe('3')
     })
 
+    it('splits the episodes into loaded and related when more are drawn than the auto-load took', async () => {
+      // Database's ruling (2026-12-13): "32 episodes (capped)" read as if 32 were the cap (22);
+      // Studio's sibling merge had added 10.
+      const ge = useGraphExplorerStore()
+      const w = mountSummary()
+      ge.setLastAutoLoad({ capped: true, episodes: 22 })
+      ge.setDrawnCounts({ nodes: 100, episodes: 32, components: 1 })
+      await w.vm.$nextTick()
+      expect(w.get(SUMMARY).text()).toContain('32 episodes (22 loaded + 10 related)')
+      expect(w.find('[data-testid="graph-status-capped"]').exists()).toBe(false)
+      ge.setDrawnCounts({ nodes: 100, episodes: 22, components: 1 })
+      await w.vm.$nextTick()
+      expect(w.get(SUMMARY).text()).toContain('22 episodes (capped)')
+    })
+
+    it('says so when an explicit lens choice was widened to find episodes', async () => {
+      const ge = useGraphExplorerStore()
+      const w = mountSummary()
+      ge.setLensWidenedNote('No episodes in the last 7 days; showing the last 30 days')
+      await w.vm.$nextTick()
+      expect(w.get('[data-testid="graph-status-lens-label"]').text()).toBe(
+        'No episodes in the last 7 days; showing the last 30 days',
+      )
+      ge.setLensWidenedNote(null)
+      await w.vm.$nextTick()
+      expect(w.get('[data-testid="graph-status-lens-label"]').text()).toMatch(/^Showing /)
+    })
+
     it('hidden-by-default Quote nodes are excluded from the node count', () => {
       loadGiArtifact({
         model_version: 'm',

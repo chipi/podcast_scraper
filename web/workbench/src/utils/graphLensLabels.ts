@@ -24,6 +24,18 @@ export function graphLensSummaryLabel(sinceYmd: string): string {
   return `since ${s}`
 }
 
+/**
+ * The status line's note when an explicit lens choice had no episodes and the corpus sync widened
+ * it (database's ruling, 2026-12-13), e.g. "No episodes in the last 7 days; showing the last 30 days".
+ */
+export function graphLensWidenedNote(requestedSinceYmd: string, appliedSinceYmd: string): string {
+  const req = graphLensSummaryLabel(requestedSinceYmd)
+  const got = graphLensSummaryLabel(appliedSinceYmd)
+  const within = req.startsWith('last ') ? `in the ${req}` : req
+  const showing = got.startsWith('last ') ? `the ${got}` : got
+  return `No episodes ${within}; showing ${showing}`
+}
+
 export function formatGraphNodeCount(n: number): string {
   if (!Number.isFinite(n) || n < 0) return '0'
   if (n >= 1000) {

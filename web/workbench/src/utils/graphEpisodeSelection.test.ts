@@ -12,6 +12,7 @@ import {
   isValidPublishYmd,
   selectParsedArtifactsForGraphLoad,
   selectRelPathsForGraphLoad,
+  selectWithLensWidening,
 } from './graphEpisodeSelection'
 
 describe('selectRelPathsForGraphLoad', () => {
@@ -56,6 +57,40 @@ describe('selectRelPathsForGraphLoad', () => {
     // same node count repaints ~4× the pixels. The cap tracks interaction cost, not layout time;
     // see the constant's doc for the rationale.
     expect(GRAPH_DEFAULT_EPISODE_CAP).toBe(22)
+  })
+})
+
+describe('selectWithLensWidening', () => {
+  const rows = [
+    { relative_path: 'm/a.gi.json', kind: 'gi', publish_date: '2024-01-10' },
+    { relative_path: 'm/b.gi.json', kind: 'gi', publish_date: '2024-06-20' },
+  ]
+  const schedule = [
+    { sinceYmd: '2024-07-01', label: 'default' },
+    { sinceYmd: '2024-06-01', label: '30d' },
+    { sinceYmd: '', label: 'all' },
+  ]
+
+  it('takes the first window with episodes and says it widened', () => {
+    // S7 (2026-12-13): a 7d click on a corpus with nothing that recent showed 30 days, silently.
+    const r = selectWithLensWidening(rows, schedule, 10)
+    expect(r.applied).toEqual(schedule[1])
+    expect(r.widened).toBe(true)
+    expect(r.episodeCount).toBe(1)
+    expect(r.selectedRelPaths).toEqual(['m/b.gi.json'])
+  })
+
+  it('does not say it widened when the first window has episodes', () => {
+    const r = selectWithLensWidening(rows, [{ sinceYmd: '2024-06-01', label: 'default' }, ...schedule], 10)
+    expect(r.widened).toBe(false)
+    expect(r.applied.label).toBe('default')
+  })
+
+  it('ends on the last window, empty, when no window has episodes', () => {
+    const r = selectWithLensWidening([], schedule, 10)
+    expect(r.selectedRelPaths).toEqual([])
+    expect(r.applied.label).toBe('all')
+    expect(r.episodeCount).toBe(0)
   })
 })
 

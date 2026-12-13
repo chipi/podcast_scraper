@@ -40,7 +40,8 @@ const graphExpansion = useGraphExpansionStore()
 const artifacts = useArtifactsStore()
 const gf = useGraphFilterStore()
 
-const { sinceYmd, lastAutoLoadWasCapped, drawnCounts } = storeToRefs(graphExplorer)
+const { sinceYmd, lastAutoLoadWasCapped, lastAutoLoadEpisodes, lensWidenedNote, drawnCounts } =
+  storeToRefs(graphExplorer)
 const { expandedBySeed } = storeToRefs(graphExpansion)
 const { loading: artifactsLoading } = storeToRefs(artifacts)
 
@@ -72,6 +73,16 @@ const nodeCount = computed(() => {
   if (drawnCounts.value) return drawnCounts.value.nodes
   const nodes = gf.filteredArtifact?.data?.nodes
   return Array.isArray(nodes) ? nodes.length : 0
+})
+
+/**
+ * More episodes drawn than the auto-load selected (Studio's cluster siblings, an expand): split them,
+ * so "(capped)" does not read as if the count were the cap (database's ruling, 2026-12-13).
+ */
+const episodeSplit = computed(() => {
+  const loaded = lastAutoLoadEpisodes.value
+  if (loaded == null || artifacts.manualGraphSelection || episodeCount.value <= loaded) return null
+  return { loaded, related: episodeCount.value - loaded }
 })
 
 const componentCount = computed(() =>
@@ -132,11 +143,13 @@ const summaryRootClass = computed(() =>
   <!-- Counts only — top row; ``data-testid="graph-status-line"`` stays on this strip for E2E. -->
   <div v-if="props.variant === 'summary'" :class="summaryRootClass" data-testid="graph-status-line">
     <div class="leading-tight">
-      <span data-testid="graph-status-lens-label">Showing {{ lensLabel }}</span>
+      <span data-testid="graph-status-lens-label">{{ lensWidenedNote ?? `Showing ${lensLabel}` }}</span>
       <span class="text-border"> · </span>
       <span>
         <span data-testid="graph-status-episode-count">{{ episodeCount }}</span>
-        episodes<span v-if="lastAutoLoadWasCapped" data-testid="graph-status-capped"> (capped)</span>
+        episodes<span v-if="episodeSplit" data-testid="graph-status-episode-split">
+          ({{ episodeSplit.loaded }} loaded + {{ episodeSplit.related }} related)</span
+        ><span v-else-if="lastAutoLoadWasCapped" data-testid="graph-status-capped"> (capped)</span>
       </span>
       <span class="text-border"> · </span>
       <span>

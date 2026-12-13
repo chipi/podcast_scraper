@@ -54,6 +54,10 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
   const graphTabOpenedThisSession = ref(false)
   /** Last corpus API auto-sync applied the episode cap (pool larger than cap). */
   const lastAutoLoadWasCapped = ref(false)
+  /** Episodes the last corpus auto-sync selected (`null` before one); more drawn are "related". */
+  const lastAutoLoadEpisodes = ref<number | null>(null)
+  /** Set when an explicit lens choice had no episodes and the sync widened it; else `null`. */
+  const lensWidenedNote = ref<string | null>(null)
   /**
    * What the canvas drew (nodes whose display is not none, the Episodes among them, connected
    * components of what is drawn), published after each layout pass and Degree change; `null`
@@ -128,6 +132,15 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
     lastAutoLoadWasCapped.value = v
   }
 
+  function setLastAutoLoad(v: { capped: boolean; episodes: number }): void {
+    lastAutoLoadWasCapped.value = v.capped
+    lastAutoLoadEpisodes.value = v.episodes
+  }
+
+  function setLensWidenedNote(v: string | null): void {
+    lensWidenedNote.value = v
+  }
+
   /** Advance ``preferredLayout`` to the next algorithm in ``GRAPH_LAYOUT_CYCLE_ORDER``. */
   function cyclePreferredLayout(): GraphLayoutName {
     const order = GRAPH_LAYOUT_CYCLE_ORDER as readonly GraphLayoutName[]
@@ -149,6 +162,8 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
     seeded,
     graphTabOpenedThisSession,
     lastAutoLoadWasCapped,
+    lastAutoLoadEpisodes,
+    lensWidenedNote,
     drawnCounts,
     setDrawnCounts,
     markGraphTabOpenedOnce,
@@ -159,6 +174,8 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
     setPresetDays,
     setAllTime,
     setLastAutoLoadCapped,
+    setLastAutoLoad,
+    setLensWidenedNote,
     cyclePreferredLayout,
   }
 })

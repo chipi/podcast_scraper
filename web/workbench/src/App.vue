@@ -45,8 +45,9 @@ import { useUserPreferencesStore } from './stores/userPreferences'
 import type { EnvelopeSource } from './services/graphHandoffFsm'
 import {
   GRAPH_DEFAULT_EPISODE_CAP,
-  selectRelPathsForGraphLoad,
+  selectWithLensWidening,
 } from './utils/graphEpisodeSelection'
+import { graphLensWidenedNote } from './utils/graphLensLabels'
 import { utcYmdDaysAgo } from './utils/localCalendarDate'
 import { findRawNodeInArtifactByIdOrPrefixed } from './utils/parsing'
 import { stripLayerPrefixesForCil } from './utils/mergeGiKg'
@@ -534,6 +535,8 @@ let corpusGraphSyncQueued = false
  */
 async function runCorpusGraphSyncBody(): Promise<void> {
   const gen = corpusGraphSyncGate.bump()
+  const explicitLens = nextCorpusSyncIsExplicitLens
+  nextCorpusSyncIsExplicitLens = false
   artifacts.setCorpusPath(shell.corpusPath)
   const root = shell.corpusPath.trim()
   if (!root) {
@@ -569,27 +572,28 @@ async function runCorpusGraphSyncBody(): Promise<void> {
   // stuck-timeout. Walk the window outward (7d → 30d → 90d → all) until
   // we find data, and update ``sinceYmd`` so the UI lens control reflects
   // what was actually loaded.
-  let selectedRelPaths: string[] = []
-  let wasCapped = false
+  const requestedSince = graphExplorer.sinceYmd
   const widenSchedule: ReadonlyArray<{ sinceYmd: string; label: string }> = [
-    { sinceYmd: graphExplorer.sinceYmd, label: 'default' },
+    { sinceYmd: requestedSince, label: 'default' },
     { sinceYmd: utcYmdDaysAgo(30), label: '30d' },
     { sinceYmd: utcYmdDaysAgo(90), label: '90d' },
     { sinceYmd: '', label: 'all' },
   ]
-  let appliedStep: (typeof widenSchedule)[number] | null = null
-  for (const step of widenSchedule) {
-    const attempt = selectRelPathsForGraphLoad(rows, step.sinceYmd, GRAPH_DEFAULT_EPISODE_CAP)
-    selectedRelPaths = attempt.selectedRelPaths
-    wasCapped = attempt.wasCapped
-    appliedStep = step
-    if (selectedRelPaths.length > 0) break
-  }
+  const picked = selectWithLensWidening(rows, widenSchedule, GRAPH_DEFAULT_EPISODE_CAP)
+  const { selectedRelPaths, wasCapped } = picked
+  const appliedStep = picked.applied
   // Sync the lens control to the window we actually used.
-  if (appliedStep && appliedStep.sinceYmd !== graphExplorer.sinceYmd) {
+  if (appliedStep.sinceYmd !== graphExplorer.sinceYmd) {
     graphExplorer.setSinceYmd(appliedStep.sinceYmd)
   }
-  graphExplorer.setLastAutoLoadCapped(wasCapped)
+  // A first visit widens silently; an explicit lens choice says what it shows instead (database's
+  // ruling, 2026-12-13: a 7d click on a corpus with nothing that recent showed 30 days unannounced).
+  graphExplorer.setLensWidenedNote(
+    explicitLens && picked.widened && selectedRelPaths.length > 0
+      ? graphLensWidenedNote(requestedSince, appliedStep.sinceYmd)
+      : null,
+  )
+  graphExplorer.setLastAutoLoad({ capped: wasCapped, episodes: picked.episodeCount })
   if (selectedRelPaths.length === 0) {
     artifacts.clearSelection()
     return
@@ -640,7 +644,11 @@ async function ensureCorpusGraphBaselineForHandoff(): Promise<void> {
 
 provide(corpusGraphBaselineLoaderKey, ensureCorpusGraphBaselineForHandoff)
 
+/** The next corpus sync answers an explicit lens choice (a preset or Since), not a first visit. */
+let nextCorpusSyncIsExplicitLens = false
+
 async function onCorpusGraphLensReload(): Promise<void> {
+  nextCorpusSyncIsExplicitLens = true
   graphExpansion.resetExpansionState()
   graphExpansion.invalidateCorpusBeyondHints()
   artifacts.clearManualGraphSelection()

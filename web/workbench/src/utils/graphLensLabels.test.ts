@@ -3,6 +3,7 @@ import {
   formatGraphNodeCount,
   graphLensActivePreset,
   graphLensSummaryLabel,
+  graphLensWidenedNote,
 } from './graphLensLabels'
 import { utcYmdDaysAgo } from './localCalendarDate'
 
@@ -56,6 +57,15 @@ describe('graphLensSummaryLabel', () => {
 
   it('uses the trimmed value in the custom fallback', () => {
     expect(graphLensSummaryLabel('  2019-12-31  ')).toBe('since 2019-12-31')
+  })
+})
+
+describe('graphLensWidenedNote', () => {
+  it('names what was asked for and what is shown', () => {
+    expect(graphLensWidenedNote(utcYmdDaysAgo(7), utcYmdDaysAgo(30))).toBe(
+      'No episodes in the last 7 days; showing the last 30 days',
+    )
+    expect(graphLensWidenedNote('2026-12-10', '')).toBe('No episodes since 2026-12-10; showing all time')
   })
 })
 
