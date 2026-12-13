@@ -595,7 +595,22 @@ on port 32769, 5,592,561,343 bytes.
   the fresh dump with 0068-0077 applied in order; an independent reviewer's verdict (not done).
 - **Expected, on c0069_r1 / c0069_base:** 58 members moved; themes 3,420 → 4,397; storylines
   118 → 118. Not prod's.
-- **Undo:** redeploy the previous release (record §2b).
+- **Undo** (record §2b, re-proven 2026-12-13 with W4): redeploy the previous release (Common
+  main fc4ac74, Public 9c5d66e), then at once, not at the next nightly:
+  1. The identity build: `"${CUT[@]}" python -m podcast_scraper.cli enrich --output-dir
+     /app/output --only insight_density`. The previous release has no identity command of its
+     own; an `enrich` that ends ok or skipped runs it last (Public 9c5d66e
+     `enrichment/cli.py:455` -> `refresh_ledger_after` -> `refresh_identity_rows`, served from
+     rows). `insight_density` is deterministic (Common fc4ac74). Not with
+     `--no-identity-ledger`, and not through `upgrade run`, which refreshes only after an applied
+     migration (`upgrade/cli_handlers.py:458`).
+  2. The projections build: `"${CUT[@]}" python -m podcast_scraper.cli db build-projections`.
+     The previous release does not follow an identity publish with one (Common 314b7897 is
+     batch-3 only).
+  - Until step 1 runs, the previous release serves W4's canonical map from the rows. No ledger
+    file and no receipts are needed (record §2b: nothing serving reads the ledger file on rows).
+  - Expected: the identity build moves back exactly the members the batch-3 build moved
+    (rehearsal: 70 back, `differ: 0` against the baseline).
 - **Derived** (record §4 item 3): the projections build recording the identity build; targeted
   search-index rows of moved members; `person_web` and `org_web`; themes and storylines. Owner
   routed by database (ruling 9).

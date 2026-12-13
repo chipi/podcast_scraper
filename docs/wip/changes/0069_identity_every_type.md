@@ -336,7 +336,7 @@ that saw only labels and stored descriptions, blind and shuffled
 | title strip | Prime Minister Anthony Albanese -> Anthony Albanese | BBC 4373 | 109 same | same | same |
 | title strip | Prime Minister Anwar Ibrahim -> Anwar Ibrahim | The Diplomat 4658, 6514 | 99 same | same | same |
 | title strip | Prime Minister Narendra Modi -> Narendra Modi | China-Global South 257 | 77 same | same | same |
-| title strip | Sen. Jack Reed -> Jack Reed | (eval pair 127) | 127 same | same | same |
+| title strip | Sen. Jack Reed -> Jack Reed | Ars Technica 4934; Ars Technica 4968, The Verge 5061, 5062 | 127 same | same | same |
 | title strip | Prime Minister Andy Burnham -> Andy Burnham | BBC 5464, 6423; Past Present Future 1979, 1981, 1995 | 101 unsure | same | same |
 | title strip | Maj Gen Turki al-Malki -> Turki al-Maliki (canonical only; joined in the base) | BBC 4220 | none | same | same |
 | title + family | Chancellor Merz -> Friedrich Merz | Rest Is Politics 3060; 3094, 3092; Sinica 1436 | none | same | same |
