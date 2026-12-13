@@ -279,7 +279,39 @@ way it is served.
    rail's header and the Shows grid's cards draw the original show name under the English. The
    graph's episode nodes keep the English label on the canvas; selecting one opens the episode
    details (`GraphCanvas.vue` `subject.focusEpisode`), where the original title shows. Checked by
-   unit tests only, not in a browser on a translated corpus.
+   unit tests only, not in a browser on a translated corpus. **Studio's half of item 10's display
+   check (2026-12-13, ingestion)**, in a browser on real translator output:
+   - The corpus: a copy of item 10's corpus (corpus4; corpus3, which Player read, unchanged), the
+     show texts and episode titles and descriptions translated by the current stage
+     (`run_show_translation` and the stage's `_translate_metadata_only`, called by a scratch
+     driver, not by a feed run). The translator was `google/translategemma-12b-it` on the DGX
+     through the dev gateway, gpu-mode prod and not changed. It sent 20 translation calls
+     (counted 20 beforehand) and 84 `/tokenize` calls. Imported with batch-3/public 954f70bd0 and
+     Common 3df41e5 into a local embedded database and served on loopback with Player bff5e517.
+     Studio was batch-3/studio 0ff18f2, walked in headless Chromium.
+   - Shown in English, each with its "Original …" line: the Library rows (title, show name), the
+     Shows grid (name, description, language badge) and the episode details (title, show name).
+     El Hilo reads "The Thread", A Voz do Brasil "The Voice of Brazil". SWR's show stays
+     `"Das Wissen" | SWR`, as the translator returned it.
+   - The transcript dialog offers "English" and "Original (ES)", and each shows its own text. On
+     12-11 it had no switch.
+   - **Gap: the episode's English description is not shown.** The details show only the
+     "Original description". The rows hold the English (`content_items.type_attrs.description`,
+     for it, es, de), but `/api/corpus/episodes/detail` serves only `episode_description_original`
+     (`CorpusEpisodeDetailResponse`; `corpus_library.py` sets no English field), and
+     `EpisodeDetailPanel.vue` renders only the originals. The show's English description is served
+     (`feed_description`) and shown in the Shows grid.
+   - Seen in passing, a stored ASR artifact, not a display fault: El Hilo's first segment (0 to
+     29.6 s, an English-language ad) is Dutch in the Spanish transcript (`.es.txt`,
+     `.es.segments.json`; requested and reported language `es`). The Original view shows it.
+   - No `/api/corpus/media` request was made, so the 12-11 405 did not recur. The dialog's audio
+     element showed the duration (51:44); its source URL was not read.
+   - Errors: 404 only, from the enrichment, topic-cluster and storyline routes (no enrichment ran
+     on this corpus).
+   - Not covered: quotes' translation marker in Studio (the graph was opened but no quote
+     selected); the orchestration call site (`orchestration.py:3392`), which the driver bypasses,
+     is covered by no test (the two tests naming `run_show_translation` call it directly); a phone;
+     no baseline on the old code.
 
 ## Not covered
 
