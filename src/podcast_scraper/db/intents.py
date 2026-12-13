@@ -2615,6 +2615,11 @@ def clusters_of_kind(conn: Connection, kind: str, *, viewer: Viewer) -> list[dic
     - P4: a storyline's ``episode_ids`` are the served episodes that reach its anchor or two of
       its member canonical topics, newest first; its voices and counts come from them.
 
+    The graph's theme bubbles (``graph.groups_summary``, kind ``theme``) are the themes this
+    returns for the viewer (database, 2026-12-13: they had shown 566 themes P1 hides on the walk
+    corpus). Its storylines are not filtered by it, and its super themes stay as the bubbles'
+    parents, structure rather than listener items.
+
     Three statements (two for super themes and none for them shown)."""
     return _clusters(conn, kind, None, viewer=viewer)
 

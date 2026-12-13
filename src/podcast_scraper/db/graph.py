@@ -1532,10 +1532,11 @@ def _groups_reaching(
 
 def groups_summary(conn: Connection, kind: str, *, viewer: Viewer) -> dict[str, Any]:
     """``groups.summary``: every group of ``kind`` in the published cluster build (CRFC-004 §2,
-    the top-down bubbles and their links), in one statement with the revision and build ids: each
-    group's ``id``, ``kind``, ``label``, ``parent_id`` and ``child_count`` (the groups whose
-    parent it is), and ``links``, ``cluster_links``' weights between two groups of the kind, from
-    the same build, so the two never mix builds. Weights are corpus-wide, not the loaded graph's.
+    the top-down bubbles and their links), in one statement with the revision and build ids (for
+    themes, then the reads of the L3 rules below): each group's ``id``, ``kind``, ``label``,
+    ``parent_id`` and ``child_count`` (the groups whose parent it is), and ``links``,
+    ``cluster_links``' weights between two groups of the kind, from the same build, so the two
+    never mix builds. Weights are corpus-wide, not the loaded graph's.
     With no published build, both lists are empty. Nothing writes ``cluster_links`` yet (the
     viewer derives its top-down links itself, ``topDownSlice.ts``), so ``links`` is empty until
     a writer exists; one would be the groupings importer's (CRFC-005 §8).
@@ -1543,7 +1544,13 @@ def groups_summary(conn: Connection, kind: str, *, viewer: Viewer) -> dict[str, 
     The build is made over every audience, so for a viewer who does not see review a second
     statement keeps only the groups with a member that viewer reaches (:func:`_groups_reaching`)
     and their parents (RFC-138 §3): a group made only of a show in review names that show's
-    topics in its label. ``child_count`` and ``links`` then count the kept groups only."""
+    topics in its label. ``child_count`` and ``links`` then count the kept groups only.
+
+    A theme is a bubble only if :func:`~podcast_scraper.db.intents.clusters_of_kind` serves it to
+    the viewer, the L3 read-time rules (M4, P1) included, so the bubbles and the lists agree
+    (database, 2026-12-13). Storylines and the super-theme parents, the bubbles' structure, are
+    not filtered by it. The preset is cached per revision, so the rules' reads run once per
+    revision and viewer."""
     if kind not in GROUP_KINDS:
         raise UnknownKind(f"grouping kind {kind!r} is not one of {list(GROUP_KINDS)}")
     build = (
@@ -1632,6 +1639,13 @@ def groups_summary(conn: Connection, kind: str, *, viewer: Viewer) -> dict[str, 
         weights = [w for w in weights if w["a"] in kept and w["b"] in kept]
         if groups:
             _unname_unseen(conn, build, {g["id"]: g for g in groups}, viewer)
+    if groups and kind == "theme":
+        # intents imports this module, so the rule is imported where it is used.
+        from podcast_scraper.db.intents import clusters_of_kind
+
+        served = {c["natural_id"] for c in clusters_of_kind(conn, "theme", viewer=viewer)}
+        groups = [g for g in groups if g["id"] in served]
+        weights = [w for w in weights if w["a"] in served and w["b"] in served]
     return {
         "format": FORMAT,
         "corpus_revision": revision,

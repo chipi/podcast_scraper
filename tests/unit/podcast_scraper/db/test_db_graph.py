@@ -1041,8 +1041,9 @@ def test_groups_summary_shows_the_public_only_groups_it_reaches_and_their_parent
         got = graph.groups_summary(conn, kind, viewer=viewer)
         return [(g["id"], g["child_count"]) for g in got["groups"]]
 
-    # tc:quiet's topic and ic:i's insight are on item 2 only, now in review.
-    assert ids("theme", Viewer.ADMIN) == [("tc:quiet", 0)]
+    # tc:quiet's topic and ic:i's insight are on item 2 only, now in review. tc:quiet is one
+    # topic, which M4 hides from everyone since themes follow clusters_of_kind (2026-12-13).
+    assert ids("theme", Viewer.ADMIN) == []
     assert ids("theme", Viewer.PUBLIC) == []
     assert ids("insight", Viewer.ADMIN) == [("ic:i", 0)]
     assert ids("insight", Viewer.PUBLIC) == []

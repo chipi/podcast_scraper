@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import update
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.db import intents
+from podcast_scraper.db import graph, intents
 from podcast_scraper.db.importers.corpus_groupings import (
     Groupings,
     publish_groupings,
@@ -188,6 +188,31 @@ def test_p1_a_theme_made_only_of_article_topics_is_kept_by_its_members_news(
     unserved = _theme("tc:unserved", "x and w", "topic:x", "topic:x", "topic:um")
     _publish(conn, articles, unserved)
     assert _theme_ids(conn) == ["tc:articles"]
+    conn.rollback()
+
+
+def test_a_theme_p1_hides_is_no_bubble_and_super_theme_parents_stay(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """groups.summary's themes are clusters_of_kind's (database, 2026-12-13): a theme reaching one
+    served episode and no served news is not a bubble, for the public and the admin. Storylines
+    and the super-theme parents, the bubbles' structure, are unchanged."""
+    ids = _corpus(conn)
+    items = corpus_metadata.tables["corpus.content_items"]
+    conn.execute(update(items).values(audience="public"))
+    _item_entity(conn, ids["4"], ids["x"])
+    one = _theme("tc:one", "one", "topic:x", "topic:x", "topic:z")
+    unserved_news = _theme("tc:unserved-news", "x", "topic:x", "topic:x", "topic:m-l")
+    _publish(conn, one, unserved_news)
+    for viewer in (Viewer.PUBLIC, Viewer.ADMIN):
+        bubbles = {g["id"] for g in graph.groups_summary(conn, "theme", viewer=viewer)["groups"]}
+        assert bubbles == {"tc:one"}, viewer
+    assert [
+        g["id"] for g in graph.groups_summary(conn, "super_theme", viewer=Viewer.ADMIN)["groups"]
+    ] == ["sth:tech"]
+    assert [
+        g["id"] for g in graph.groups_summary(conn, "storyline", viewer=Viewer.ADMIN)["groups"]
+    ] == ["thc:machines"]
     conn.rollback()
 
 
