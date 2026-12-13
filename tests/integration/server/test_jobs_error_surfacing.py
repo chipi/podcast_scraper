@@ -287,6 +287,59 @@ def test_finalize_job_returns_none_on_success(tmp_path: Path) -> None:
     assert result is None
 
 
+_STAMP_REFUSED_CHILD = """
+import sys
+from unittest.mock import patch
+from podcast_scraper import cli
+with patch.object(cli, "_validate_ffmpeg"), patch.object(cli, "_validate_python_version"):
+    raise SystemExit(cli.main([sys.argv[1], "--output-dir", sys.argv[2]],
+                              run_pipeline_fn=lambda cfg: (1, "ok")))
+"""
+
+
+def test_a_refused_manifest_stamp_finalizes_the_job_failed_with_its_cause(tmp_path: Path) -> None:
+    """The pipeline itself succeeds, then the corpus_manifest stamp is refused
+    (CorpusManifestMissing): the job's process must exit nonzero, so the registry row reads
+    ``failed`` with the refusal as its error_reason, never ``succeeded``. A real child process,
+    as the API spawns one, so the exit code is the interpreter's, not a mocked return."""
+    import os
+    import subprocess
+    import sys
+
+    corpus = tmp_path / "corpus"
+    (corpus / "feeds").mkdir(parents=True)
+    manifest = corpus / "corpus_manifest.json"
+    manifest.write_text("{not json", encoding="utf-8")
+    log_relpath = ".viewer/jobs/stamp-job.log"
+    (tmp_path / ".viewer" / "jobs").mkdir(parents=True)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PODCAST_DATABASE")}
+    proc = subprocess.run(
+        [sys.executable, "-c", _STAMP_REFUSED_CHILD, "https://a.example/feed.xml", str(corpus)],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=120,
+    )
+    (tmp_path / log_relpath).write_text(proc.stdout + proc.stderr, encoding="utf-8")
+    assert manifest.read_text(encoding="utf-8") == "{not json"
+    assert proc.returncode != 0, proc.stderr[-2000:]
+
+    _seed_job(tmp_path, job_id="stamp-job", log_relpath=log_relpath)
+    relpath = asyncio.run(
+        _finalize_job(tmp_path, "stamp-job", exit_code=proc.returncode, cancelled=False)
+    )
+    assert relpath == log_relpath
+    _patch_error_reason_from_log(tmp_path, "stamp-job", log_relpath)
+
+    from podcast_scraper.server.jobs import get_job
+
+    rec = get_job(tmp_path, "stamp-job")
+    assert rec is not None
+    assert rec["status"] == "failed"
+    assert "CorpusManifestMissing" in (rec.get("error_reason") or "")
+    assert "unreadable" in (rec.get("error_reason") or "")
+
+
 # ---------------------------------------------------------------------------
 # Fix 1 — preflight provider-secret check
 # ---------------------------------------------------------------------------

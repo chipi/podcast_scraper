@@ -365,7 +365,8 @@ def write_corpus_manifest(
     corpus_parent: str,
     feed_results: List[MultiFeedFeedResult],
 ) -> None:
-    """Write ``corpus_manifest.json`` at the corpus parent (GitHub #506)."""
+    """Write ``corpus_manifest.json`` at the corpus parent (GitHub #506); served from rows, its
+    ``corpus_meta`` row too, which is what the dashboard reads (database, 2026-12-13)."""
     parent = Path(filesystem.validate_and_normalize_output_dir(corpus_parent))
     feeds_out: List[Dict[str, Any]] = []
     for fr in feed_results:
@@ -386,6 +387,12 @@ def write_corpus_manifest(
     path = parent / CORPUS_MANIFEST_FILE
     parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        from podcast_scraper.enrichment import rows_inputs
+
+        rows_inputs.put_meta("corpus_manifest", doc)
     logger.info(
         "Wrote corpus manifest: %s (cost_rollup.total_cost_usd=%s over %d runs)",
         path,
