@@ -688,7 +688,39 @@ def catalog_items(
     statement = _catalog_rows().where(
         and_(_served(content_items, viewer), content_items.c.content_type.in_(types))
     )
-    return _rows(conn, statement)
+    return _rows(conn, statement.order_by(content_items.c.item_id))
+
+
+def served_item_ids_in_corpus_order(
+    conn: Connection, content_types: Collection[str], *, viewer: Viewer
+) -> list[int]:
+    """The served items of these content types, in the order the files plane walks them.
+
+    A walk that keeps the first form it meets (the entity reader's label) answers what the files
+    plane answers only when it meets the items in the same order: sorted KG paths. An episode
+    keeps its metadata's corpus path (``type_attrs.metadata_relative_path``, under ``feeds/``),
+    compared in byte order as Python compares paths; ``sources/`` sorts after ``feeds/``, so the
+    news follow. A news item keeps no path, and its run directory starts with the run's uuid, so
+    its files order cannot be rebuilt: it walks by its source's natural id, ``ingested_at`` and
+    ``external_item_id``, a stand-in. ``item_id`` last, so the order never rests on the heap."""
+    types = sorted(content_types)
+    if not types:
+        return []
+    path = content_items.c.type_attrs["metadata_relative_path"].astext.collate("C")
+    statement = (
+        select(content_items.c.item_id)
+        .join(sources, sources.c.source_id == content_items.c.source_id)
+        .where(and_(_served(content_items, viewer), content_items.c.content_type.in_(types)))
+        .order_by(
+            path.is_(None),
+            path,
+            sources.c.natural_id.collate("C"),
+            content_items.c.ingested_at,
+            content_items.c.external_item_id.collate("C"),
+            content_items.c.item_id,
+        )
+    )
+    return [int(r[0]) for r in conn.execute(statement)]
 
 
 def catalog_items_of(

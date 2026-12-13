@@ -227,6 +227,59 @@ def test_catalog_items_of_are_the_catalogs_rows_of_those_ids_in_one_statement(
     conn.rollback()
 
 
+def test_catalog_items_come_in_item_id_order_after_an_update_moves_a_row(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Without an ORDER BY the rows come in heap order, and an UPDATE writes the row's new version
+    after the others: the first item would then come last."""
+    source = _source(conn, raw_feed_id="feed-a")
+    ids = [_item(conn, source, str(n), served=1) for n in range(1, 4)]
+    conn.execute(
+        text("UPDATE corpus.content_items SET title = 'moved' WHERE item_id = :i"), {"i": ids[0]}
+    )
+    found = intents.catalog_items(conn, {"podcast_episode"}, viewer=Viewer.ADMIN)
+    assert [r["item_id"] for r in found] == ids
+    conn.rollback()
+
+
+def test_served_item_ids_come_in_the_files_planes_order(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Episodes by their metadata's corpus path, compared as Python compares the sorted KG paths
+    (byte order, so ``B`` before ``a``); then news, which keeps no path, by its source's natural
+    id, ``ingested_at`` and ``external_item_id``; ``item_id`` last."""
+    feed = _source(conn, raw_feed_id="feed-a")
+    rel = "feeds/{}/run_1/metadata/x.metadata.json"
+    ep_a = _item(conn, feed, "1", served=1, type_attrs={"metadata_relative_path": rel.format("a")})
+    ep_b = _item(conn, feed, "2", served=1, type_attrs={"metadata_relative_path": rel.format("B")})
+    _item(conn, feed, "3", served=0, type_attrs={"metadata_relative_path": rel.format("0")})
+    src_b = _source(conn, "source:news-b", content_type="news_article")
+    src_a = _source(conn, "source:news-a", content_type="news_article")
+    news = {"content_type": "news_article", "served": 1}
+    b_late = _item(conn, src_b, "4", ingested_at=T0 + timedelta(hours=1), **news)
+    b_early = _item(conn, src_b, "5", ingested_at=T0, **news)
+    a_ext_z = _item(conn, src_a, "z", ingested_at=T0, **news)
+    a_ext_y = _item(conn, src_a, "y", ingested_at=T0, **news)
+    conn.execute(
+        text("UPDATE corpus.content_items SET title = 'moved' WHERE item_id = :i"), {"i": ep_a}
+    )
+
+    with _statements(conn) as seen:
+        found = intents.served_item_ids_in_corpus_order(
+            conn, {"podcast_episode", "news_article"}, viewer=Viewer.ADMIN
+        )
+    assert len(seen) == 1
+    assert found == [ep_b, ep_a, a_ext_y, a_ext_z, b_early, b_late]
+    assert intents.served_item_ids_in_corpus_order(conn, {"news_article"}, viewer=Viewer.ADMIN) == [
+        a_ext_y,
+        a_ext_z,
+        b_early,
+        b_late,
+    ]
+    assert intents.served_item_ids_in_corpus_order(conn, set(), viewer=Viewer.ADMIN) == []
+    conn.rollback()
+
+
 def test_an_items_type_attrs_are_read_by_id_in_one_statement(
     conn: Connection,  # noqa: F811
 ) -> None:
