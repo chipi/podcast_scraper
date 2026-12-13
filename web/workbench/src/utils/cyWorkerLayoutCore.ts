@@ -38,6 +38,9 @@ export interface LayoutRequest {
   elements: ElementDefinition[]
   /** The layout options less the element functions, which the elements now carry. */
   options: Record<string, unknown>
+  /** Where fcose centres the result on the page: the centre of the laid-out elements' box, which
+   *  counts an edge reaching outside them, as the copy cannot. */
+  centre?: { x: number; y: number }
 }
 
 export interface BridgeRequest {
@@ -76,7 +79,14 @@ export function layoutPositions(request: LayoutRequest): Record<string, { x: num
     styleEnabled: true,
     style: STYLE,
     elements: request.elements,
+    // Keep the page's positions at construction: the default layout (and `null` too, measured)
+    // moved the copy's nodes onto a diagonal, so fcose with randomize false started from there and
+    // not from the page's positions, as it does on the page (S7, 2026-12-13).
+    layout: { name: 'preset' },
   })
+  const box = cy.elements().boundingBox()
+  const dx = request.centre ? request.centre.x - (box.x1 + box.w / 2) : 0
+  const dy = request.centre ? request.centre.y - (box.y1 + box.h / 2) : 0
   cy.layout({
     ...request.options,
     name: 'fcose',
@@ -90,7 +100,7 @@ export function layoutPositions(request: LayoutRequest): Record<string, { x: num
   cy.nodes().forEach((n) => {
     if (!n.isParent()) {
       const p = n.position()
-      out[n.id()] = { x: p.x, y: p.y }
+      out[n.id()] = { x: p.x + dx, y: p.y + dy }
     }
   })
   cy.destroy()

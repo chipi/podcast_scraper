@@ -11,9 +11,11 @@
  * (`cyWorkerLayoutCore.ts`) and the positions are applied with `layoutPositions`, which emits
  * `layoutstart`, `layoutready` and `layoutstop` as the built-in layouts do.
  *
- * It runs fcose on the page instead when the layout covers part of the graph (an incremental
- * append: its edges reach nodes outside the collection, which a copy could not hold) or when there
- * is no `Worker` (unit tests, an old browser).
+ * A layout of part of the graph (expand's append, the `:visible` re-layout) runs in the worker too
+ * (S7, 2026-12-13). The copy holds what fcose itself lays out on the page: the collection's nodes, a
+ * node whose parent is outside it as top-level, and only the edges with both ends inside it (fcose
+ * drops the others, `processEdges`). Nodes outside it are never moved. It runs fcose on the page
+ * when there is no `Worker` (unit tests, an old browser).
  *
  * `bridgeIdsOffThread` does the same for the bridge pass's betweenness centrality.
  */
@@ -101,11 +103,13 @@ function px(value: unknown): number {
   return Number.isFinite(n) ? n : 0
 }
 
-/** The elements as the worker needs them: what fcose reads from each, measured on the page. */
+/** The elements as the worker needs them: what fcose reads from each, measured on the page, and
+ *  only what fcose lays out of `eles` (no parent or edge end outside it). */
 export function layoutPayload(
   eles: Collection,
   options: Record<string, unknown>,
 ): ElementDefinition[] {
+  const inside = new Set(eles.nodes().map((n) => n.id()))
   const rep = options.nodeRepulsion as ElementFn<NodeSingular> | undefined
   const len = options.idealEdgeLength as ElementFn<EdgeSingular> | undefined
   const el = options.edgeElasticity as ElementFn<EdgeSingular> | undefined
@@ -120,7 +124,7 @@ export function layoutPayload(
       rep: valueOf(rep, n, 4500),
     }
     const parent = n.parent()
-    if (parent.nonempty()) data.parent = parent.first().id()
+    if (parent.nonempty() && inside.has(parent.first().id())) data.parent = parent.first().id()
     const p = n.position()
     out.push({
       group: 'nodes',
@@ -130,6 +134,7 @@ export function layoutPayload(
     })
   })
   eles.edges().forEach((e) => {
+    if (!inside.has(e.source().id()) || !inside.has(e.target().id())) return
     const data: LayoutData = {
       id: e.id(),
       source: e.source().id(),
@@ -179,8 +184,7 @@ function WorkerLayout(this: WorkerLayoutThis, options: LayoutOptions) {
 WorkerLayout.prototype.run = function run(this: WorkerLayoutThis) {
   const options = this.options
   const eles = options.eles
-  const whole = eles.length === options.cy.elements().length
-  const w = whole ? layoutWorker() : null
+  const w = layoutWorker()
   if (!w) {
     const lo = eles.layout({ ...options, name: 'fcose' } as never)
     for (const type of ['layoutstart', 'layoutready', 'layoutstop']) {
@@ -190,7 +194,13 @@ WorkerLayout.prototype.run = function run(this: WorkerLayoutThis) {
     lo.run()
     return this
   }
-  const request = { kind: 'layout', elements: layoutPayload(eles, options), options: plainOptions(options) }
+  const box = eles.boundingBox()
+  const request = {
+    kind: 'layout',
+    elements: layoutPayload(eles, options),
+    options: plainOptions(options),
+    centre: { x: box.x1 + box.w / 2, y: box.y1 + box.h / 2 },
+  }
   this.requestId = ask<LayoutRequest>(w, request as Omit<LayoutRequest, 'id'>, (reply) => {
     this.requestId = undefined
     if (this.stopped || options.cy.destroyed()) return

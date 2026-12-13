@@ -20,7 +20,8 @@ class FakeWorker {
   postMessage(request: WorkerRequest): void {
     this.requests.push(request)
     setTimeout(() => {
-      if (!this.terminated) this.onmessage?.({ data: this.reply(request) })
+      // A worker receives a structured clone, never the page's objects.
+      if (!this.terminated) this.onmessage?.({ data: this.reply(structuredClone(request)) })
     }, 0)
   }
   terminate(): void {
@@ -134,17 +135,42 @@ describe('fcose-worker (S6)', () => {
     expect(FakeWorker.made[0]!.terminated).toBe(true)
   })
 
-  it('lays part of the graph out on the page, as an incremental append asks', async () => {
-    const { WORKER_LAYOUT } = await freshModule()
-    const cy = graph()
-    const part = cy.$('#p2, #e1, #x4')
-    const layout = part.layout({ name: WORKER_LAYOUT, randomize: true } as never)
-    const seen = stops(layout as never)
-    layout.run()
-    await seen.done
+  it('lays part of the graph out in the worker, placing it as fcose places it on the page', async () => {
+    // Expand's append and the :visible re-layout lay out part of the graph, and ran fcose on the
+    // page (S7, 2026-12-13). fcose drops an edge reaching outside its collection and lays a node
+    // whose parent is outside as top-level, so the worker's copy holds neither.
+    const seeded = () => {
+      const cy = graph()
+      cy.nodes().positions((_n: unknown, i: number) => ({ x: (i * 37) % 100, y: (i * 53) % 100 }))
+      return cy
+    }
+    const part = (cy: Core) => cy.$('#t1, #p1, #e1, #x1, #x3, #x4')
+    // fcose: randomize false needs quality 'proof' (its README); that pair starts from the positions.
+    const opts = { randomize: false, quality: 'proof', animate: false, fit: false }
+    const at = (cy: Core) =>
+      Object.fromEntries(
+        cy.nodes(':childless').map((n) => [n.id(), [Math.round(n.position('x')), Math.round(n.position('y'))]]),
+      )
+    const place = async (cy: Core, name: string) => {
+      const layout = part(cy).layout({ ...opts, name } as never)
+      const seen = stops(layout as never)
+      layout.run()
+      await seen.done
+      return at(cy)
+    }
+    vi.stubGlobal('Worker', undefined)
+    const onPage = await place(seeded(), (await freshModule()).WORKER_LAYOUT)
+    vi.stubGlobal('Worker', FakeWorker)
+    const before = at(seeded())
+    const inWorker = await place(seeded(), (await freshModule()).WORKER_LAYOUT)
 
-    expect(FakeWorker.made).toHaveLength(0)
-    expect(seen.count).toBeGreaterThan(0)
+    expect(FakeWorker.made).toHaveLength(1)
+    const sent = FakeWorker.made[0]!.requests[0]!.elements.map((e) => e.data.id)
+    expect(sent.sort()).toEqual(['e1', 'p1', 't1', 'x1', 'x3'].sort())
+    expect(FakeWorker.made[0]!.requests[0]!.elements.find((e) => e.data.id === 't1')!.data.parent).toBeUndefined()
+    expect(inWorker).toEqual(onPage)
+    for (const id of ['t2', 'p2']) expect(inWorker[id]).toEqual(before[id])
+    expect(inWorker.p1).not.toEqual(before.p1)
   })
 
   it('without a Worker, fcose runs on the page and still emits layoutstop', async () => {
