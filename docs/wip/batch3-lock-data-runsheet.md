@@ -244,11 +244,21 @@ on port 32769, 5,592,561,343 bytes.
 4. **0075** waits on the operator's C1 and C2 (its record §5) before prod's apply, not before its
    measurement (ruling 2).
 5. **0069** is measured on the same chain with all ten applied, 0077 and 0078 included (its record §4,
-   revised 2026-12-12). Whether its measurement adds 0079 and 0080 is **NOT STATED**.
-   - The identity build groups by the bridges, the ledger and the reviewed lists. It also reads
-     `item_nodes` and `item_entities` (Common `identity/db/corpus_identity.py:845`, `:999`), which
-     0080 writes in 58 items (9 nodes inserted, 11 edges inserted, 1 updated).
-   - Whether those writes change 0069's 58 moves is not measured.
+   revised 2026-12-12). **0079 and 0080 change none of its moves** (measured 2026-12-13,
+   database's request):
+   - Two TEMPLATE copies of c_mv_b, both brought to corpus_0036. `c_mv_i80` then had 0079 (on
+     the rehearsal files: 19,816 receipts, verify ok) and 0080 (88,190, verify ok) applied;
+     `c_mv_i0`, the control, had neither. On each, the identity build alone ran as §4 step 2 runs
+     it (`rehearsal/ident.py`, prod's feeds spec `33ea4273…`). The code was Public batch-3/public
+     e7c6782c9 and Common batch-3/common af7054f (scratchpad `i80/`).
+   - Both made 58 moves and 98,587 clusters. By (entity, from, to), the 58 equal clone B's
+     measured 58 (§6.1) and each other, labels included (`i80/cmp.out`).
+   - The build's report differs from B's in one figure: `attribution_rows` 131,508 → 131,193.
+     That is 0080's 409 attribution rows removed and 94 added (0080 record §4). The control's
+     report equals B's in full.
+   - The identity build reads `item_nodes` and `item_entities` (Common
+     `identity/db/corpus_identity.py:845`, `:999`), which 0080 writes in 58 items. On this state
+     those writes move nothing.
 
 ## 3. The steps
 
@@ -549,14 +559,28 @@ on port 32769, 5,592,561,343 bytes.
   | search rows and embeddings | §4 step 1, the incremental `index` | the 58 items' stored fingerprints are stale (they already were on c_mv_b); 2,077 texts have no stored vector |
   | person projections (person rankings, topic speakers, counts) | §4 step 2, the projections build that ends `enrich` | a whole-corpus build over `item_entities` and `item_nodes` (`db/projections.py`) |
   | enrich inputs | §4 step 2's `--only` run | all 58 items' input fingerprints change; the four enrichers re-run them by fingerprint |
-  | `canonical_insights.speaker_count` | **none at the lock** | counts distinct attribution persons per canonical at the groupings publish (`importers/corpus_groupings.py:626-660`); 0080 changes attribution in the 58 items |
+  | `canonical_insights.speaker_count` | the first nightly (database's ruling (a), 2026-12-13); checked in §7.3 | on c_mv_b, 3 published canonicals have a member in the 58 items, and 0 of their counts change |
 
-  - **`speaker_count` has no step,** as for 0072 (§3.4). The groupings, and with them the
-    canonical counts, are published only after `topic_theme_clusters` runs
-    (`db/enrichment_rows.py`, module docstring), and §4 step 2's `--only` list leaves it out.
-    The publish is a whole-corpus build; I found no form of it scoped to the 58 items. Sent to
-    database for a ruling (2026-12-13). I have not checked whether the nightly's
-    `topic_theme_clusters` re-runs, and so republishes, when only attribution changed.
+  - **How the nightly recounts it.** A canonical's counts are computed only when the canonical
+    document is published (`importers/corpus_groupings.py`, `_canonicals`, "never taken from the
+    payload"). A publish without that document copies the canonicals with their counts
+    (`_carry_canonicals`), and the `topic_theme_clusters` publish is such a publish. The canonical
+    document is rebuilt from rows by Common's `_build_insight_clusters`
+    (`stage_owners.py:882`, `insight_clusters.py` `_hold_canonical_insights`), a `corpus_indexed`
+    hook. The nightly's multi-feed finalize fires that hook whenever the parent index completes,
+    with no delta gate (`workflow/corpus_operations.py`, `finalize_multi_feed_batch`). So the
+    first nightly whose index completes recounts every canonical from the attribution 0080 left.
+    It does not depend on any input fingerprint.
+  - §4 step 1's `index` does not fire the hook: only `index --with-clusters` does
+    (`search/cli_handlers.py:745-760`), and §4 does not pass it.
+  - **Measured** (`i80/speaker_count.sql`, `.out`, read-only, recounting by `_canonical_counts`'
+    rule on c_mv_i0 and c_mv_i80):
+    - `01a257f1-1000-752a-905b-70b8ea6c22ff` stays 2 (Charles Savage, Martin Casado → Ali
+      Ghodsi, Charles Savage);
+    - `01a257f1-1000-7ca1-8eb4-c02442081de5` stays 1 (Kevin Roose → Casey Newton);
+    - `01a257f1-1000-7ccb-a979-ec70c76719f8` stays 1 (Ben Horowitz).
+    So on c_mv_b's published build the stale window changes no count. Prod's canonical build at
+    the lock is newer than c_mv_b's and is not measured.
   - Enrichers outside the `--only` list that read speakers: `topic_consensus` (corpus scope), the
     operator's call as in §4. `person_web` is entity scope, and 0080 mints no entity.
 - **Owner:** ingestion.
@@ -875,6 +899,22 @@ After the first nightly on the release, read only:
   named voice's turns. The step is measured at 5 right of 5 on stored runs; a wrong one goes to
   the operator.
 
+### 7.3 0080's canonical speaker counts, after the first nightly (database's ruling (a))
+
+Read only, after the first nightly on the release whose parent index completed (its log line
+"canonical insights: built from rows: N canonicals"). For the three canonicals of §3.12, read the
+published build's `canonical_insights.speaker_count` and the distinct `insight_attribution`
+persons over their members:
+
+- `01a257f1-1000-752a-905b-70b8ea6c22ff`: 2 (Ali Ghodsi, Charles Savage);
+- `01a257f1-1000-7ca1-8eb4-c02442081de5`: 1 (Casey Newton);
+- `01a257f1-1000-7ccb-a979-ec70c76719f8`: 1 (Ben Horowitz).
+
+These are c_mv_b's figures with 0080 applied. On prod a canonical may have been regrouped by a
+nightly between the dump and the lock, or by this one. The check then is that the stored count
+equals the recount over the members, which `i80/speaker_count.sql` runs, scoped to the 58 items.
+A canonical id missing from the published build is regrouped, not an error.
+
 ## Not covered
 
 - I quoted the records' integers and did not reproduce them. The exceptions are 0076 and 0077
@@ -892,6 +932,7 @@ After the first nightly on the release, read only:
 - The undo-ordering claim (an earlier undo refused after a later rewrite) is inferred, not
   tested.
 - No clone has had the whole sheet applied in order. That is the lock's measurement.
-- 0079 and 0080 (§3.11, §3.12) were never applied together, or after 0078, on any clone. 0079 was
-  measured on a copy of m0068_measure and 0080 on c_mv_b (0068-0077). The §4 steps were not
-  re-run with them.
+- 0079 and 0080 (§3.11, §3.12) were applied together only on c_mv_i80 (c_mv_b, so 0068-0077
+  without 0078), for the identity check (§2.5). Neither has run after 0078. Of the §4 steps,
+  only step 2's identity build was re-run with them; the index, the enrichers and the
+  projections build were not.
