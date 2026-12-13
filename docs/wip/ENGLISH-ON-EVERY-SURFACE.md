@@ -300,18 +300,40 @@ way it is served.
      for it, es, de), but `/api/corpus/episodes/detail` serves only `episode_description_original`
      (`CorpusEpisodeDetailResponse`; `corpus_library.py` sets no English field), and
      `EpisodeDetailPanel.vue` renders only the originals. The show's English description is served
-     (`feed_description`) and shown in the Shows grid.
+     (`feed_description`) and shown in the Shows grid. **Fixed in 218eb0e22**: the route serves
+     `episode_description` and the details show it above the original; seen on corpus4.
    - Seen in passing, a stored ASR artifact, not a display fault: El Hilo's first segment (0 to
      29.6 s, an English-language ad) is Dutch in the Spanish transcript (`.es.txt`,
      `.es.segments.json`; requested and reported language `es`). The Original view shows it.
+     **Measured (2026-12-13): one ad, not a pattern.** The tree's own detector
+     (`text_language.detect_language`: function words; en, de, es, pt, fr, it and nl; undecided
+     under 15 words) read the five stored source transcripts, with segments joined into windows
+     of 15 words or more (ingestion scratchpad `item10/lang_drift.py`). Windows read as the
+     requested language, undecided, or as another language:
+
+     | show (requested) | requested | undecided | other |
+     | --- | --- | --- | --- |
+     | Italiano ON-Air (it) | 54 | 23 | 6 |
+     | El Hilo (es) | 313 | 58 | 3 |
+     | RFI (fr) | 65 | 6 | 0 |
+     | SWR (de) | 176 | 4 | 0 |
+     | Voz do Brasil (pt) | 211 | 150 | 31 |
+
+     All 40 "other" windows were read by eye. One is another language: El Hilo's 0 to 30 s ad. The
+     other 39 are the requested language misread by the detector, which tells Portuguese and
+     Italian from Spanish poorly on short windows. No window reads as English. Not covered: the
+     241 undecided windows (a short passage in another language could sit there); one episode
+     per show, too few to rule out a pattern on new feeds; the detector is too weak to guard a
+     run.
    - No `/api/corpus/media` request was made, so the 12-11 405 did not recur. The dialog's audio
      element showed the duration (51:44); its source URL was not read.
    - Errors: 404 only, from the enrichment, topic-cluster and storyline routes (no enrichment ran
      on this corpus).
+   - The orchestration call site (`orchestration.py:3392`), which the driver bypasses, had no
+     test. `test_show_translation_feed_run.py` (e65e0c398) covers it: a feed run through
+     `service.run`, which fails with the call disabled.
    - Not covered: quotes' translation marker in Studio (the graph was opened but no quote
-     selected); the orchestration call site (`orchestration.py:3392`), which the driver bypasses,
-     is covered by no test (the two tests naming `run_show_translation` call it directly); a phone;
-     no baseline on the old code.
+     selected); a phone; no baseline on the old code.
 
 ## Not covered
 
