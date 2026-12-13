@@ -3,7 +3,8 @@
 Drafted 2026-12-12 by ingestion, on database's request; revised the same day with database's
 rulings. This is what prod runs after the batch 3 deploy, in registry order: step 0, 0068, the
 projection build then 0070, 0071 (then publishers.yaml, 9b), 0072, 0073, 0074, 0075, 0076, 0077,
-the derived steps once after 0078 (§4), then 0069 through the first nightly.
+0078, 0079, 0080, the derived steps once after 0080 (§4), then 0069 through the first nightly.
+0079 and 0080 joined on 2026-12-13 (database).
 
 - **Sources.** Every fact comes from one of these, cited at the point of use:
   - a change record (`docs/wip/changes/<id>.md`; Public's, except 0074 and 0076, which are in
@@ -211,9 +212,11 @@ on port 32769, 5,592,561,343 bytes.
 ## 2. Order, registration and outcomes
 
 1. **Registry order** (DB-plan 9a, 9c; RFC-139 line 440): 0068, 0070, 0071, 0072, 0073, 0074,
-   0075, 0076, 0077, 0078. `to_version` runs 2.8.18, 2.8.20-2.8.28; 2.8.19 is unused. 0078 joined
-   on 2026-12-12 (batch 3 item 25, database's ruling).
-2. **One release, one PR at the lock** (ruling 1). All ten ship in the batch 3 release and
+   0075, 0076, 0077, 0078, 0079, 0080. `to_version` runs 2.8.18, 2.8.20-2.8.30; 2.8.19 is unused.
+   0078 joined on 2026-12-12 (batch 3 item 25, database's ruling); 0079 (2.8.29, item 46's
+   backfill) and 0080 (2.8.30, the host names) on 2026-12-13. 0079 also comes after Common's
+   m0062, which writes manifest files directly (0079 record, header).
+2. **One release, one PR at the lock** (ruling 1). All twelve ship in the batch 3 release and
    register in one PR at the lock, in this order, so nothing crosses releases.
    - A Public migration registers in `upgrade/registry.py`, a Common one in
      `stages/extension.py`; both join one sorted list (`registry.get_migrations`).
@@ -241,7 +244,11 @@ on port 32769, 5,592,561,343 bytes.
 4. **0075** waits on the operator's C1 and C2 (its record §5) before prod's apply, not before its
    measurement (ruling 2).
 5. **0069** is measured on the same chain with all ten applied, 0077 and 0078 included (its record §4,
-   revised 2026-12-12).
+   revised 2026-12-12). Whether its measurement adds 0079 and 0080 is **NOT STATED**.
+   - The identity build groups by the bridges, the ledger and the reviewed lists. It also reads
+     `item_nodes` and `item_entities` (Common `identity/db/corpus_identity.py:845`, `:999`), which
+     0080 writes in 58 items (9 nodes inserted, 11 edges inserted, 1 updated).
+   - Whether those writes change 0069's 58 moves is not measured.
 
 ## 3. The steps
 
@@ -278,7 +285,7 @@ on port 32769, 5,592,561,343 bytes.
     `summary_short` 6, `summary_text` 6; news `summary` 28; `already_new` 0; refusals 0;
   - snapshot omitted: 3,714 paths equal, 16 no row, 1 already new, 9 neither;
   - `plan_sha256` 1b28d432….
-- **Derived:** the search index, once after 0078 (§4). DB-plan D.10's check after the first
+- **Derived:** the search index, once after 0080 (§4). DB-plan D.10's check after the first
   nightly stays: `search_after_nightly.sql`, 36 of 36.
 - **Owner:** prod runs it; Public built it; database drives.
 
@@ -369,7 +376,7 @@ on port 32769, 5,592,561,343 bytes.
   - Corrected 2026-12-12: this line said 187,974 "with 0072 applied". That was c0073_dry's
     run 23, a dry run taken before 0072 (run 24). Public corrected its record §6
     (59bc17965): 15,270 of the labels are segments 0072 sets to NULL.
-- **Derived:** the projections build once after 0078, inside §4 step 2.
+- **Derived:** the projections build once after 0080, inside §4 step 2.
   - 0073 leaves 43 bodies out of step with their segments. It relabels one of two voices that
     shared a name without adding the turn break (0076 record §6).
   - Whether that shows in the transcript view, snippets or evidence offsets is with Public
@@ -391,7 +398,7 @@ on port 32769, 5,592,561,343 bytes.
   2,554 restored.
 - **Expected, on c0073_dry** with 0072 and 0073 applied: 2,904 receipts; 363 quotes removed; 331
   trimmed; 105 insights ungrounded; ranks 1,450; attribution 85 / 6.
-- **Derived:** index, projections and the `--only` enrich, all after 0078 or 0075 (§4).
+- **Derived:** index, projections and the `--only` enrich, all after 0080 or 0075 (§4).
   `check-corpus` is not run between 0074 and the index step.
 
 ### 3.7 `0075_insight_voice_flags` (Public, 2.8.25)
@@ -477,7 +484,84 @@ on port 32769, 5,592,561,343 bytes.
   fingerprints, record §7).
 - **Owner:** ingestion.
 
-### 3.11 0069 through the first nightly (not a migration)
+### 3.11 `0079_operations_rows_from_files` (Public, 2.8.29)
+
+- **Record:** `docs/wip/changes/0079_operations_rows_from_files.md`, §1-§8 (revision 1, merge
+  around live rows; the step-8 review's GO WITH CONDITIONS, conditions met, not re-reviewed after).
+- **What it does:** copies the operations files' history into the five tables item 46's readers
+  now read: `corpus_incidents`, `parked_items`, `run_item_outcomes`, `processing_manifests`,
+  `source_events`. A live row is never changed; history is added around it (record §4, revision
+  1).
+- **Order:** after 0078 and after Common's m0062 (record, header). Whether m0062 has run on prod
+  by then is **NOT STATED** here.
+- **Run steps** (Public's three, record §10):
+  1. **The corpus directory, mounted, as `--corpus-dir`.** The run reads the files:
+     `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database --corpus-dir /app/output
+     --dry-run`, then the same with `--yes` and without `--dry-run`. `/app/output` is the corpus
+     mount (§0.1). Without `--corpus-dir` (or `$CORPUS_DIR` / `$OUTPUT_DIR`) the run refuses
+     (`upgrade/cli_handlers.py:179-182`).
+  2. **The scheduler guard: no pipeline batch during 0079.** Check the scheduler's next start
+     first. A running batch's incident window would count history incidents. A live write during
+     the apply fails the verify's count check and rolls it back: run it again once the job is
+     done.
+  3. **Undo only before the pipeline restarts.**
+     `upgrade undo --migration 0079_operations_rows_from_files`, before the pipeline's next run or
+     not at all. After it, undo deletes, with the history, any live update made since to a
+     history parked entry or manifest.
+- **Verify:** each table's rows equal the rows before plus the rows written; every live row
+  byte-equal; the failed-against-summary check over the runs written; the readers read the keys
+  written (record §4, revision 1).
+- **Expected:** not predicted for prod; prod's files are counted at the lock, on the operator's go
+  (record §1). On the rehearsal files against a copy of m0068_measure: 19,816 receipts (512
+  incidents, 1 parked, 5,867 outcomes, 5,616 manifests, 7,820 events), 19,813 with five live rows
+  seeded (record §7).
+- **Derived:** the record names none. The readers read the tables directly (record §1).
+- **Also ships with it:** `recent_source_events` ranks a show's runs by their newest event's time,
+  then id (record §10). That change goes live with the image, before 0079 runs.
+- **Owner:** ingestion.
+
+### 3.12 `0080_host_names_guarded` (Public, 2.8.30)
+
+- **Record:** `docs/wip/changes/0080_host_names_guarded.md`, §1-§8 (two fresh readers, GO WITH
+  CONDITIONS, conditions met; Public 24685b1b8).
+- **What it does:** 81 voices in 58 episodes take the names roster 3.2.2 gives them, on every
+  surface built from a voice's name. No known host is demoted, and 2312 David Gelles becomes
+  guest. The list `upgrade/lists/0080_host_names_guarded.json` ships in the code.
+- **Order:** after 0079.
+- **Commands:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database --dry-run`, then
+  the same with `--yes` and without `--dry-run`.
+- **Refuses whole on:** a listed voice in neither its old nor its new state, a new name with no
+  entity, a cleaned label whose voices would take two names, or an override outside the list.
+- **Verify:** "81 voice(s) in 58 item(s) as listed; the remaining duplicate name(s) ['Michael
+  Barbaro'] as expected". Also: no known host demoted, no unlisted voice or outside item written,
+  the cleaned prefixes follow their voices turn by turn, and the override holds.
+- **Undo:** `upgrade undo --migration 0080_host_names_guarded`. On c0080_dry: "UNDO EXACT: 12 of
+  12 tables equal".
+- **Expected, on c_mv_b (0068-0077 applied, not 0078 or 0079):** 88,190 receipts (segments 78,858,
+  evidence 4,522, insight_attribution 1,961, search_chunks 1,943, insights 544, documents 174,
+  item_sidecars 92, content_items 58, person_roles 17, item_entities 12, item_nodes 9). Not prod's:
+  prod's dry run is diffed against the record's before the apply. A refusal naming a voice "in
+  another state" means prod moved: stop and report.
+- **Derived surfaces,** each with the step that refreshes it:
+
+  | Surface | Step | Reach (record §7) |
+  | --- | --- | --- |
+  | search rows and embeddings | §4 step 1, the incremental `index` | the 58 items' stored fingerprints are stale (they already were on c_mv_b); 2,077 texts have no stored vector |
+  | person projections (person rankings, topic speakers, counts) | §4 step 2, the projections build that ends `enrich` | a whole-corpus build over `item_entities` and `item_nodes` (`db/projections.py`) |
+  | enrich inputs | §4 step 2's `--only` run | all 58 items' input fingerprints change; the four enrichers re-run them by fingerprint |
+  | `canonical_insights.speaker_count` | **none at the lock** | counts distinct attribution persons per canonical at the groupings publish (`importers/corpus_groupings.py:626-660`); 0080 changes attribution in the 58 items |
+
+  - **`speaker_count` has no step,** as for 0072 (§3.4). The groupings, and with them the
+    canonical counts, are published only after `topic_theme_clusters` runs
+    (`db/enrichment_rows.py`, module docstring), and §4 step 2's `--only` list leaves it out.
+    The publish is a whole-corpus build; I found no form of it scoped to the 58 items. Sent to
+    database for a ruling (2026-12-13). I have not checked whether the nightly's
+    `topic_theme_clusters` re-runs, and so republishes, when only attribution changed.
+  - Enrichers outside the `--only` list that read speakers: `topic_consensus` (corpus scope), the
+    operator's call as in §4. `person_web` is entity scope, and 0080 mints no entity.
+- **Owner:** ingestion.
+
+### 3.13 0069 through the first nightly (not a migration)
 
 - **Record:** Public `0069_identity_every_type.md`, §1-§4 and "Not covered".
 - **What applies it:** the first identity build on the batch 3 code, followed by a projections
@@ -494,9 +578,10 @@ on port 32769, 5,592,561,343 bytes.
 
 ## 4. Derived steps, once after the chain (ruling 10)
 
-Approved by database, 2026-12-12. In this order, after 0078:
+Approved by database, 2026-12-12. In this order, after 0080 (the chain's last migration since
+2026-12-13; it was 0078):
 
-1. **The search index, immediately after 0078:** `"${CUT[@]}" python -m podcast_scraper.cli
+1. **The search index, immediately after 0080:** `"${CUT[@]}" python -m podcast_scraper.cli
    index --output-dir /app/output`. It is incremental: no `--rebuild`, never `index-two-tier`.
    - **It also writes the host-facts row.** The rows index runs `store_host_facts` whenever the
      walk has no episode limit (`search/two_tier_rows.py`, `if limit_episodes is None:`). A failure
@@ -506,6 +591,9 @@ Approved by database, 2026-12-12. In this order, after 0078:
    - **Estimated time on prod: about 10 to 15 minutes** (§6.2). After the chain, 236 served podcast
      items change their index fingerprint and 853 texts have no stored vector. A nightly walks
      every item and took 580-896 s for 3,400-3,700 new texts (12-10 to 12-12).
+     - That count is the chain to 0078. 0080 adds to it: on c_mv_b with 0080 applied, its 58
+       items have 2,077 texts with no stored vector, against 18 before 0080 (0080 record §7). I
+       did not measure the walk with 0079 and 0080 applied, so the estimate does not cover them.
    - It covers 0068 (36 docs), 0072 (1,457 chunks, 2 quotes), 0074 (363 orphan quote embeddings
      swept, 331 re-embedded) and 0077 (item 481). One full walk skips unchanged items by
      fingerprint (0077 record §10).
@@ -525,7 +613,7 @@ Approved by database, 2026-12-12. In this order, after 0078:
    - **It also runs an identity build and then a projections build** (the rehearsal, §6). The
      projections build records the final corpus revision; until it runs, the published build is
      behind the corpus from 0072 on.
-   - **The identity build makes 0069's 58 moves** (§3.11; record table "The 58 moves the build
+   - **The identity build makes 0069's 58 moves** (§3.13; record table "The 58 moves the build
      makes with them") at the lock instead of at the first nightly. The chain adds none (§6.1).
      0069's record step 4, the re-measure on the fresh dump at the lock, checks them.
    - Not run on prod data beyond the rehearsal, so the count of items it enriches on prod is not
@@ -804,3 +892,6 @@ After the first nightly on the release, read only:
 - The undo-ordering claim (an earlier undo refused after a later rewrite) is inferred, not
   tested.
 - No clone has had the whole sheet applied in order. That is the lock's measurement.
+- 0079 and 0080 (§3.11, §3.12) were never applied together, or after 0078, on any clone. 0079 was
+  measured on a copy of m0068_measure and 0080 on c_mv_b (0068-0077). The §4 steps were not
+  re-run with them.
