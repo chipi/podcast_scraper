@@ -44,7 +44,8 @@ def writer(rows: Path) -> Iterator[Engine]:  # noqa: F811
 
 def _forget(engine: Engine) -> None:
     with engine.begin() as conn:
-        conn.execute(delete(corpus_meta).where(corpus_meta.c.key == scoped_graph.HOST_FACTS_KEY))
+        keys = (scoped_graph.HOST_FACTS_KEY, scoped_graph.HOST_FACTS_ADMIN_KEY)
+        conn.execute(delete(corpus_meta).where(corpus_meta.c.key.in_(keys)))
     perf_cache.clear(scoped_graph._FACTS_NS)
 
 
@@ -180,3 +181,73 @@ def test_a_store_of_unchanged_facts_moves_no_revision(
         after_first = revision()
         assert not scoped_graph.store_host_facts(writer, rows)
     assert revision() == after_first
+
+
+def _admin_stored(engine: Engine) -> Any:
+    with engine.connect() as conn:
+        return conn.execute(
+            select(corpus_meta.c.value).where(
+                corpus_meta.c.key == scoped_graph.HOST_FACTS_ADMIN_KEY
+            )
+        ).scalar_one_or_none()
+
+
+def test_a_host_who_speaks_only_in_a_show_in_review_is_in_the_admins_facts_alone(
+    rows: Path, writer: Engine  # noqa: F811
+) -> None:
+    """Database's ruling (2026-12-13, Public's self-review of 2cada9292): the facts were built over
+    public items alone, so a host only a show in review carries got none, and an admin's graph
+    neither demoted nor merged for them. The admin's facts are now built over every served item and
+    stored beside the public's, which stay as they were."""
+    from sqlalchemy import text, update
+
+    from podcast_scraper.db.schema import content_items, sources
+    from tests._corpus_rows import corpus_rows_settled
+
+    with corpus_rows_settled():
+        scoped_graph.store_host_facts(writer, rows)
+    everyone = scoped_graph.host_facts_of_value(_stored(writer))
+    shows_of = """
+        select distinct ci.source_id from corpus.item_entities ie
+        join corpus.entities e on e.entity_id = ie.entity_id
+        join corpus.content_items ci on ci.item_id = ie.item_id
+        where e.natural_id = :h and ci.served = 1"""
+    with writer.connect() as conn:
+        single = {
+            h: shows[0]
+            for h in sorted(h for h, role in everyone.roles.items() if role == "host")
+            if len(shows := conn.execute(text(shows_of), {"h": h}).scalars().all()) == 1
+        }
+    assert single, "a host carried by one show"
+    host, show = next(iter(single.items()))
+    with writer.connect() as conn:
+        before = dict(conn.execute(select(sources.c.source_id, sources.c.audience)).all())
+
+    def audience(value: str) -> None:
+        with writer.begin() as conn:
+            conn.execute(update(sources).where(sources.c.source_id == show).values(audience=value))
+            conn.execute(
+                update(content_items)
+                .where(content_items.c.source_id == show)
+                .values(audience=value)
+            )
+            bump_corpus_revision(conn)
+
+    try:
+        audience("review")
+        with corpus_rows_settled():
+            scoped_graph.store_host_facts(writer, rows)
+        public = scoped_graph.host_facts_of_value(_stored(writer))
+        admin = scoped_graph.host_facts_of_value(_admin_stored(writer))
+        assert host not in public.roles
+        assert admin.roles.get(host) == "host"
+        perf_cache.clear(scoped_graph._FACTS_NS)
+        with corpus_rows_settled():
+            assert scoped_graph.host_facts(rows, viewer=Viewer.ADMIN) == admin
+            assert scoped_graph.host_facts(rows) == public
+    finally:
+        audience(before[show])
+        with writer.begin() as conn:
+            conn.execute(
+                delete(corpus_meta).where(corpus_meta.c.key == scoped_graph.HOST_FACTS_ADMIN_KEY)
+            )

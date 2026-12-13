@@ -48,6 +48,11 @@ _FACTS_NS = "graph_host_facts"
 #: (:func:`store_host_facts`): over rows the whole-corpus read runs there, not on a request. A
 #: read takes the row however old, so the facts can lag up to one nightly build.
 HOST_FACTS_KEY = "host_facts"
+#: The facts over every served item, a show in review's too, which a viewer who sees review reads
+#: (database, 2026-12-13): over public items alone a host only a show in review carries had none,
+#: so an admin's graph neither demoted nor merged for them. :data:`HOST_FACTS_KEY` stays the
+#: public items' facts, so a listener's graph is unchanged.
+HOST_FACTS_ADMIN_KEY = "host_facts:admin"
 _INPUTS_NS = "graph_scope_inputs"
 
 
@@ -69,7 +74,11 @@ class HostFacts:
     decided per request (:func:`_apply_host_facts`): ``roles`` and ``demoted`` are the public
     corpus's at the last index build, so a host who speaks only in a show in review was kept for a
     listener while that show was public, and an admin who sees it got the listener's demotion
-    (database, 2026-12-12). ``None`` where the row predates it or the corpus has no speech."""
+    (database, 2026-12-12). ``None`` where the row predates it or the corpus has no speech.
+
+    A viewer who sees review reads the facts built over every served item
+    (:data:`HOST_FACTS_ADMIN_KEY`), so a host only a show in review carries has a role, a demotion
+    and merges there; a listener reads the public items' (database, 2026-12-13)."""
 
     roles: Mapping[str, str]
     demoted: FrozenSet[str]
@@ -267,7 +276,7 @@ def host_facts_of_value(value: Mapping[str, Any]) -> HostFacts:
     )
 
 
-def _stored_host_facts() -> Optional[HostFacts]:
+def _stored_host_facts(key: str = HOST_FACTS_KEY) -> Optional[HostFacts]:
     from sqlalchemy import select
 
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
@@ -275,7 +284,7 @@ def _stored_host_facts() -> Optional[HostFacts]:
 
     with read_connection(corpus_ro_engine()) as conn:
         value = conn.execute(
-            select(corpus_meta.c.value).where(corpus_meta.c.key == HOST_FACTS_KEY)
+            select(corpus_meta.c.value).where(corpus_meta.c.key == key)
         ).scalar_one_or_none()
     return None if value is None else host_facts_of_value(value)
 
@@ -305,23 +314,29 @@ def store_host_facts(engine: Any, root: Path) -> bool:
                 identity_builds.c.state == "published"
             )
         ).scalar_one_or_none()
-        # One answer for everyone, like the other aggregates (RFC-138 §4): public shows only.
-        catalog = catalog_from_rows(conn, viewer=Viewer.PUBLIC)
-        ids = [r.item_id for r in catalog if r.item_id is not None]
-        facts = host_facts_value(_host_facts_over(conn, engine, ids, identity_map))
+        # The public shows' facts, every listener's (RFC-138 §4), and every served show's, the
+        # admin's (HOST_FACTS_ADMIN_KEY).
+        built = {}
+        for key, viewer in ((HOST_FACTS_KEY, Viewer.PUBLIC), (HOST_FACTS_ADMIN_KEY, Viewer.ADMIN)):
+            catalog = catalog_from_rows(conn, viewer=viewer)
+            ids = [r.item_id for r in catalog if r.item_id is not None]
+            built[key] = host_facts_value(_host_facts_over(conn, engine, ids, identity_map))
+        facts = built[HOST_FACTS_KEY]
         conn.rollback()
-    value = {"identity_build": build, "catalog_token": token, "facts": facts}
-    statement = insert(corpus_meta).values(key=HOST_FACTS_KEY, value=value)
-    upsert = statement.on_conflict_do_update(
-        index_elements=[corpus_meta.c.key],
-        set_={"value": statement.excluded.value, "updated_at": func.now()},
-    )
+    changed = False
     with engine.begin() as conn:
-        before = conn.execute(
-            select(corpus_meta.c.value).where(corpus_meta.c.key == HOST_FACTS_KEY).with_for_update()
-        ).scalar_one_or_none()
-        conn.execute(upsert)
-        changed = before is None or before.get("facts") != facts
+        for key, value_facts in built.items():
+            value = {"identity_build": build, "catalog_token": token, "facts": value_facts}
+            statement = insert(corpus_meta).values(key=key, value=value)
+            upsert = statement.on_conflict_do_update(
+                index_elements=[corpus_meta.c.key],
+                set_={"value": statement.excluded.value, "updated_at": func.now()},
+            )
+            before = conn.execute(
+                select(corpus_meta.c.value).where(corpus_meta.c.key == key).with_for_update()
+            ).scalar_one_or_none()
+            conn.execute(upsert)
+            changed = changed or before is None or before.get("facts") != value_facts
         if changed:
             bump_corpus_revision(conn)
     logger.info(
@@ -334,12 +349,19 @@ def store_host_facts(engine: Any, root: Path) -> bool:
     return changed
 
 
-def _build_host_facts(root: Path) -> HostFacts:
+def _build_host_facts(root: Path, viewer: Viewer = _VIEWER) -> HostFacts:
     """The stored facts when :data:`HOST_FACTS_KEY` holds a row, however old; else built over rows
-    on ``corpus_ro``, as before the row existed."""
+    on ``corpus_ro``, as before the row existed. For a viewer who sees review, the
+    :data:`HOST_FACTS_ADMIN_KEY` row when there is one; before a build stored it, the public
+    facts, as before it existed (building over every item on a request could pass corpus_ro's
+    statement timeout)."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.server.catalog_cache import cached_catalog
 
+    if viewer.sees_review:
+        admin = _stored_host_facts(HOST_FACTS_ADMIN_KEY)
+        if admin is not None:
+            return admin
     stored = _stored_host_facts()
     if stored is not None:
         return stored
@@ -349,17 +371,19 @@ def _build_host_facts(root: Path) -> HostFacts:
         return _host_facts_over(conn, corpus_ro_engine(), ids, identity_map)
 
 
-def host_facts(root: Path) -> HostFacts:
-    """:class:`HostFacts` of the corpus at ``root``, per corpus token: the first build waits
-    (single-flight), a later token serves the last facts while the background builder builds."""
+def host_facts(root: Path, *, viewer: Viewer = _VIEWER) -> HostFacts:
+    """:class:`HostFacts` of the corpus at ``root`` for ``viewer`` (the public's unless it sees
+    review), per corpus token: the first build waits (single-flight), a later token serves the
+    last facts while the background builder builds."""
     from podcast_scraper import perf_cache
 
     root = Path(root)
+    admin = viewer.sees_review
     facts: HostFacts = perf_cache.get_or_compute(
         _FACTS_NS,
-        str(root.resolve()),
+        f"{root.resolve()}|admin" if admin else str(root.resolve()),
         perf_cache.corpus_mtime(root),
-        lambda: _build_host_facts(root),
+        lambda: _build_host_facts(root, Viewer.ADMIN if admin else _VIEWER),
         stale_ok=True,
     )
     return facts
@@ -487,8 +511,8 @@ def scoped_corpus_graph(
     layer) in item id order, as Common's hook reads them, so a node is what the whole graph makes
     of the same items.
     ``reconcile_hosts`` applies :func:`host_facts`, the whole corpus's reconciliation, in place of
-    the graph's own. ``viewer`` decides which items are in scope (RFC-138); the host facts are the
-    public corpus's whatever the viewer."""
+    the graph's own. ``viewer`` decides which items are in scope (RFC-138) and which host facts
+    apply: the public items' for a listener, every served item's for a viewer who sees review."""
     from podcast_scraper.content_types import entity_types
     from podcast_scraper.db import intents
     from podcast_scraper.db.artifacts_from_rows import (
@@ -502,7 +526,7 @@ def scoped_corpus_graph(
 
     root = Path(root)
     identity_map, people, spellings = _scope_inputs(root)
-    facts = host_facts(root) if reconcile_hosts else None
+    facts = host_facts(root, viewer=viewer) if reconcile_hosts else None
     visible = _visible_sources(viewer) if facts is not None and facts.speaks is not None else None
     layers = read_hooks.has_graph_layers()
     with read_connection(corpus_ro_engine()) as conn:
