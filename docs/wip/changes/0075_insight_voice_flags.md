@@ -107,6 +107,7 @@ after 0074 (`census_chain0074.out`): 824 insights disagree with the rule, 798 of
 `unidentified` 1 and the quoted `unknown`/`unidentified` to none rows.
 
 Prediction under the writer's rule, superseded by the C1 amendment below (`predict.sql` before C1,
+kept as `predict_writer_rule.sql`,
 SQL independent of the migration's code; `predict_chain0074_writer_rule.out`;
 `max_parallel_workers_per_gather=0`, which ingestion's 0074 run needed against the container's
 64 MB `/dev/shm`):

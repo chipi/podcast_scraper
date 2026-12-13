@@ -241,8 +241,8 @@ on port 32769, 5,592,561,343 bytes.
      b15dc619c, ad075b6e6, a8d04af7c, cd94b38ea, 944c7ba06, 3cdf250fc, 33c520917 each changed
      it. 0078 does not (630e2b5eb60b with and without it). The rebuild at the lock is the cure,
      not a fixed digest. DB-plan A.1 covers the rebuild.
-4. **0075** waits on the operator's C1 and C2 (its record §5) before prod's apply, not before its
-   measurement (ruling 2).
+4. **0075**: the operator ruled on C1 and C2 on 2026-12-12 (its record §5; §3.7 below), so its
+   prod apply no longer waits on them (ruling 2 had held the apply, not the measurement).
 5. **0069** is measured on the same chain with all ten applied, 0077 and 0078 included (its record §4,
    revised 2026-12-12). **0079 and 0080 change none of its moves** (measured 2026-12-13,
    database's request):

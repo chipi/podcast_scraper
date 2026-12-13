@@ -565,6 +565,37 @@ describe('TranscriptViewerDialog', () => {
       expect(body()).toContain('Welcome back to Trail Sessions.')
     })
 
+    it('a switch back before the source transcript answers keeps the English (stale answer dropped)', async () => {
+      // a0b2e22b1's body has its own stale-generation gate: a late answer for an earlier switch
+      // must not overwrite the body the reader switched to since.
+      let releaseSource: (r: Response) => void = () => {}
+      fetchWithTimeout.mockImplementation(async (url: string, init?: { method?: string }) => {
+        if ((init?.method ?? 'GET') === 'HEAD' || url.includes('.segments.json')) {
+          return mockResponse({ ok: false, status: 404 })
+        }
+        if (url.includes('ep1.es.txt')) {
+          return new Promise<Response>((resolve) => {
+            releaseSource = resolve
+          })
+        }
+        return mockResponse({ ok: true, body: 'Welcome back to Trail Sessions.' })
+      })
+      const w = mountDialog()
+      await exposed(w).open(
+        basePayload({ originalTranscriptRelpath: 'transcripts/ep1.es.txt', originalLanguage: 'es' }),
+      )
+      await settle(w)
+      await w.get('[data-testid="transcript-viewer-language-original"]').trigger('click')
+      await settle(w)
+      await w.get('[data-testid="transcript-viewer-language-en"]').trigger('click')
+      await settle(w)
+      releaseSource(mockResponse({ ok: true, body: 'Bienvenidos a Sesiones de Sendero.' }))
+      await settle(w)
+      const body = w.get('[data-testid="transcript-viewer-body"]').text()
+      expect(body).toContain('Welcome back to Trail Sessions.')
+      expect(body).not.toContain('Bienvenidos')
+    })
+
     it('marks the passage on the English only: its offsets index the English text', async () => {
       routeBoth()
       const w = mountDialog()

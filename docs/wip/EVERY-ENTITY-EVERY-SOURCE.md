@@ -189,7 +189,7 @@ organisations both 5.05 to 5.08 ms, topics both 3.13 to 3.17 ms); the slowest ca
 
 - Theme and storyline cards: their people come from their members, unchanged.
 - Prod data; entities outside the sample.
-- The whole corpus graph (W1-b).
+- The whole corpus graph (W1-b; closed, not built: see the plan's W1-b row).
 
 ### W2: what was built (2026-12-11)
 
