@@ -8,6 +8,7 @@ import { computed, ref, watch } from 'vue'
 import { fetchNewsItem, type NewsItemDetail, type NewsKgNode } from '../../api/newsApi'
 import { useShellStore } from '../../stores/shell'
 import { useSubjectStore } from '../../stores/subject'
+import { newsOrigin } from '../../utils/newsOrigin'
 import { formatAbsoluteLocal } from '../../utils/relativeTime'
 import { primaryLanguage } from '../../utils/language'
 import { StaleGeneration } from '../../utils/staleGeneration'
@@ -49,9 +50,16 @@ const showLanguage = computed(() => {
   return !!lang && lang !== 'en'
 })
 const partialText = computed(() => ['teaser', 'video'].includes(item.value?.text_status ?? ''))
+/**
+ * Whom the card names, as the news rows do (item 6, D2 a): a site story via an aggregator names the
+ * site and the aggregator, not the aggregator as its publisher.
+ */
+const origin = computed(() => (item.value ? newsOrigin(item.value) : null))
+const viaSuffix = computed(() => (origin.value?.via ? ` · via ${origin.value.via}` : ''))
 /** The link out's accessible name says where it goes and that it leaves the app (UXS-019). */
 const openLabel = computed(() => {
-  const domain = item.value?.publisher?.domain || item.value?.site || ''
+  const domain =
+    (origin.value?.isPublisher ? item.value?.publisher?.domain : '') || item.value?.site || ''
   return domain
     ? `Open article on ${domain}, opens in a new tab`
     : 'Open article, opens in a new tab'
@@ -83,7 +91,11 @@ function openNode(n: NewsKgNode): void {
       >
         {{ item.title }}
       </h3>
-      <p v-if="item.publisher" class="mt-1 text-[11px] text-surface-foreground" data-testid="article-publisher">
+      <p
+        v-if="item.publisher && origin?.isPublisher"
+        class="mt-1 text-[11px] text-surface-foreground"
+        data-testid="article-publisher"
+      >
         <button
           type="button"
           class="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -91,10 +103,11 @@ function openNode(n: NewsKgNode): void {
           :title="`All of ${item.publisher.name}'s articles`"
           @click="shell.openLibraryNews(item.publisher.id)"
         >{{ item.publisher.name }}</button>
-        <span v-if="item.publisher.domain" class="text-muted">· {{ item.publisher.domain }}</span>
+        <span v-if="item.publisher.domain" class="text-muted">&nbsp;· {{ item.publisher.domain }}</span>
+        <span v-if="viaSuffix" class="text-muted">{{ viaSuffix }}</span>
       </p>
       <p v-else-if="item.site" class="mt-1 text-[11px] text-surface-foreground" data-testid="article-site">
-        {{ item.site }}
+        {{ item.site }}{{ viaSuffix }}
       </p>
       <p v-if="authors.length" class="mt-0.5 text-[11px] text-muted" data-testid="article-byline">
         By
