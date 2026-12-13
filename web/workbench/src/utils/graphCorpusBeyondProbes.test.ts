@@ -81,4 +81,32 @@ describe('runCorpusBeyondProbeWave', () => {
     expect(probed).toBe(3)
     expect(applied).toBe(0)
   })
+
+  it('aborts the probes in flight once the wave is stale', async () => {
+    // After a reload the old wave's probes kept their requests open: 462 to 467 requests on
+    // 30d to 90d against 452 before probes ran six at a time (S7, 2026-12-13).
+    let stale = false
+    let started = 0
+    let aborted = 0
+    await runCorpusBeyondProbeWave({
+      candidates: ids(20),
+      probe: (_id, signal) =>
+        new Promise<boolean>((resolve, reject) => {
+          started += 1
+          if (started === 3) setTimeout(() => (stale = true), 5)
+          signal.addEventListener('abort', () => {
+            aborted += 1
+            reject(new Error('aborted'))
+          })
+        }),
+      commit: () => {},
+      apply: () => {},
+      stale: () => stale,
+      concurrency: 3,
+      chunk: 20,
+    })
+    expect(started).toBe(3)
+    expect(aborted).toBe(3)
+  })
 })
+

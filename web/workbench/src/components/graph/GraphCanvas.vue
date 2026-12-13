@@ -2203,9 +2203,10 @@ async function runNodeEpisodesCorpusBeyondProbes(): Promise<void> {
   })
   await runCorpusBeyondProbeWave({
     candidates,
-    probe: async (id) =>
+    probe: async (id, signal) =>
       wouldCrossEpisodeExpandAppendNewArtifacts(
-        (await fetchNodeEpisodes(root, id, GRAPH_NODE_EPISODES_EXPAND_MAX)).episodes,
+        (await fetchNodeEpisodes(root, id, GRAPH_NODE_EPISODES_EXPAND_MAX, undefined, signal))
+          .episodes,
         selected,
       ),
     commit: (id, would) => graphExpansion.commitCorpusBeyondProbe(waveGen, id, would),

@@ -499,11 +499,16 @@ export type CorpusNodeEpisodesResponse = {
 /** Default max episodes for cross-episode graph expand (viewer → ``POST /api/corpus/node-episodes``). */
 export const GRAPH_NODE_EPISODES_EXPAND_MAX = 2048
 
+/**
+ * ``signal`` aborts the request (the expand-hint probes, when their wave is superseded); a request
+ * with a signal is never shared with another caller's, so aborting it cancels only its own.
+ */
 export async function fetchNodeEpisodes(
   corpusPath: string,
   nodeId: string,
   maxEpisodes?: number | null,
   contentTypes?: string[],
+  signal?: AbortSignal,
 ): Promise<CorpusNodeEpisodesResponse> {
   const root = corpusPath.trim()
   if (!root) {
@@ -520,21 +525,21 @@ export async function fetchNodeEpisodes(
   if (contentTypes?.length) {
     body.content_types = contentTypes
   }
-  const capKey = maxEpisodes != null && maxEpisodes > 0 ? String(maxEpisodes) : 'all'
-  const typesKey = contentTypes?.length ? contentTypes.join(',') : 'podcast'
-  return dedupeInFlight(
-    `POST|/api/corpus/node-episodes|${root}|${id}|${capKey}|${typesKey}`,
-    async () => {
+  const request = async (): Promise<CorpusNodeEpisodesResponse> => {
     const res = await fetchWithTimeout('/api/corpus/node-episodes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal,
     })
     if (!res.ok) {
       const t = await res.text()
       raiseCorpusHttpError(res, t)
     }
     return (await res.json()) as CorpusNodeEpisodesResponse
-    },
-  )
+  }
+  if (signal) return request()
+  const capKey = maxEpisodes != null && maxEpisodes > 0 ? String(maxEpisodes) : 'all'
+  const typesKey = contentTypes?.length ? contentTypes.join(',') : 'podcast'
+  return dedupeInFlight(`POST|/api/corpus/node-episodes|${root}|${id}|${capKey}|${typesKey}`, request)
 }
