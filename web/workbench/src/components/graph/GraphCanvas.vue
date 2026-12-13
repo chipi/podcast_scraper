@@ -804,13 +804,14 @@ function applyContextEmphasis(core: Core): void {
   })
 }
 
-function buildCyStyle() {
+function buildCyStyle(nodeCount: number) {
   return [
     ...(buildGiKgCyStylesheet({
       includeSearchHit: true,
       // PRD-033 FR5.1 — emphasize nodes relevant to the active search context.
       includeContextEmphasis: true,
       prefersReducedMotion: graphPrefersReducedMotion.value,
+      nodeCount,
       // RFC-080 V5 — opt-in via lens flag (defaults off; user toggle
       // persists across reloads via useGraphLensesStore).
       enableNodeSizeByDegree: lenses.nodeSizeByDegree,
@@ -3602,7 +3603,7 @@ function redraw(): void {
     const core = cytoscape({
       container: el,
       elements,
-      style: buildCyStyle(),
+      style: buildCyStyle(nodeCount),
       wheelSensitivity: 0.35,
       // No layout at construction: the real one runs below and places every node itself.
       // Cytoscape's default grid layout would run here first, and on a container with no usable
@@ -4538,7 +4539,7 @@ onMounted(() => {
         return
       }
       try {
-        c.style().fromJson(buildCyStyle() as never).update()
+        c.style().fromJson(buildCyStyle(c.nodes().length) as never).update()
         syncGraphLabelTierClasses(c)
         syncGraphNodeVisibilityTierClasses(c)
         scheduleLabelCollisions()
