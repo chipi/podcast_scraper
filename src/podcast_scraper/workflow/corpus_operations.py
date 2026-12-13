@@ -277,13 +277,45 @@ def is_multi_feed_batch_child(cfg: "config.Config") -> bool:
     return filesystem.corpus_root_of_workspace(out) is not None
 
 
+class CorpusManifestMissing(RuntimeError):
+    """``corpus_manifest.json`` is missing or unreadable in a corpus that had one: patching it would
+    rewrite it with one feed's row and lose every other feed's."""
+
+
+def _evidence_of_a_lost_manifest(parent: Path) -> Optional[str]:
+    """Why a corpus with no ``corpus_manifest.json`` must have had one, or ``None``: served from
+    rows, the ``corpus_manifest`` row the cut-over imported from the file (a rows-mode restore
+    leaves the file out). Other feeds' workspaces are not evidence: a corpus can have them and never
+    have had a manifest (``corpus_metrics``: a corpus without one is a normal state)."""
+    from podcast_scraper.db.settings import corpus_served_from_rows
+
+    if corpus_served_from_rows():
+        from podcast_scraper.enrichment import rows_inputs
+
+        if rows_inputs.meta_value("corpus_manifest") is not None:
+            return "the corpus_meta row 'corpus_manifest', imported from it at the cut-over"
+    return None
+
+
+def _other_feed_workspaces(parent: Path, feed_url: str) -> List[str]:
+    own = filesystem.feed_workspace_dirname(feed_url)
+    feeds_dir = parent / "feeds"
+    if not feeds_dir.is_dir():
+        return []
+    return sorted(p.name for p in feeds_dir.iterdir() if p.is_dir() and p.name != own)
+
+
 def upsert_corpus_manifest_feed(
     corpus_parent: str,
     feed_result: MultiFeedFeedResult,
 ) -> None:
     """Patch or create ``corpus_manifest.json`` for one feed (#807).
 
-    Preserves other feed rows and re-aggregates ``cost_rollup`` from disk.
+    Preserves other feed rows and re-aggregates ``cost_rollup`` from disk. Unreadable, or missing
+    where the corpus had one (:func:`_evidence_of_a_lost_manifest`), it raises
+    :class:`CorpusManifestMissing` and writes nothing (database, 2026-12-13: it rewrote the file
+    with this feed's row alone, losing every other feed's). Missing beside other feeds' workspaces
+    alone, it warns with their count and creates the file.
     """
     parent = Path(filesystem.validate_and_normalize_output_dir(corpus_parent))
     path = parent / CORPUS_MANIFEST_FILE
@@ -291,10 +323,29 @@ def upsert_corpus_manifest_feed(
     if path.is_file():
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(doc, dict) and isinstance(doc.get("feeds"), list):
-                feed_results = _manifest_feed_rows_to_results(doc["feeds"])
         except (OSError, ValueError) as exc:
-            logger.warning("upsert_corpus_manifest_feed: unreadable %s (%s)", path, exc)
+            raise CorpusManifestMissing(
+                f"{path} is unreadable ({exc}); not rewriting it with {feed_result.feed_url} alone"
+            ) from exc
+        if isinstance(doc, dict) and isinstance(doc.get("feeds"), list):
+            feed_results = _manifest_feed_rows_to_results(doc["feeds"])
+    else:
+        evidence = _evidence_of_a_lost_manifest(parent)
+        if evidence is not None:
+            raise CorpusManifestMissing(
+                f"{path} is missing but the corpus had one ({evidence}); restore it before a run "
+                f"stamps {feed_result.feed_url}, or every other feed's row is lost"
+            )
+        others = _other_feed_workspaces(parent, feed_result.feed_url)
+        if others:
+            logger.warning(
+                "upsert_corpus_manifest_feed: no %s beside %d other feeds' workspaces (%s, ...); "
+                "creating it with %s alone. If this corpus had a manifest, restore it.",
+                path,
+                len(others),
+                others[0],
+                feed_result.feed_url,
+            )
     sub = filesystem.feed_workspace_dirname(feed_result.feed_url)
     replaced = False
     for i, fr in enumerate(feed_results):

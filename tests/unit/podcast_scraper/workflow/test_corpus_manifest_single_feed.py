@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from podcast_scraper import config
 from podcast_scraper.workflow.corpus_operations import (
     _manifest_feed_rows_to_results,
@@ -117,3 +119,101 @@ def test_manifest_feed_rows_to_results_parses_failure_kind() -> None:
     out = _manifest_feed_rows_to_results(rows)
     assert len(out) == 1
     assert out[0].failure_kind == "soft"
+
+
+_A, _B, _C = (f"https://{h}.example/feed.xml" for h in ("a", "b", "c"))
+
+
+def _fr(url: str, n: int = 1) -> MultiFeedFeedResult:
+    return MultiFeedFeedResult(url, True, None, n, finished_at=utc_iso_now())
+
+
+def _two_feed_corpus(tmp_path: Path) -> Path:
+    """A corpus whose manifest lists feeds A and B, each with its workspace under ``feeds/``."""
+    from podcast_scraper.utils import filesystem
+
+    parent = tmp_path / "corpus"
+    for url in (_A, _B):
+        (parent / "feeds" / filesystem.feed_workspace_dirname(url)).mkdir(parents=True)
+        upsert_corpus_manifest_feed(str(parent), _fr(url))
+    doc = json.loads((parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8"))
+    assert sorted(f["feed_url"] for f in doc["feeds"]) == [_A, _B]
+    return parent
+
+
+def test_a_missing_manifest_beside_other_feeds_only_warns_on_files(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Other feeds' workspaces do not prove a manifest was lost: a corpus can have them and never
+    have had one (test_mixed_corpus_guards' fixture corpus has 14 and no manifest). On files the
+    upsert creates the file as before, with a warning that names them."""
+    import logging
+
+    parent = _two_feed_corpus(tmp_path)
+    (parent / CORPUS_MANIFEST_FILE).unlink()
+    with caplog.at_level(logging.WARNING, logger="podcast_scraper.workflow.corpus_operations"):
+        upsert_corpus_manifest_feed(str(parent), _fr(_C))
+    doc = json.loads((parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8"))
+    assert [f["feed_url"] for f in doc["feeds"]] == [_C]
+    assert "2 other feeds' workspaces" in caplog.text
+
+
+def test_an_unreadable_manifest_is_refused_and_left_as_it_is(tmp_path: Path) -> None:
+    """An unreadable manifest used to be logged and overwritten with this feed's row alone."""
+
+    from podcast_scraper.workflow.corpus_operations import CorpusManifestMissing
+
+    parent = _two_feed_corpus(tmp_path)
+    (parent / CORPUS_MANIFEST_FILE).write_text("{not json", encoding="utf-8")
+    with pytest.raises(CorpusManifestMissing, match="unreadable"):
+        upsert_corpus_manifest_feed(str(parent), _fr(_C))
+    assert (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8") == "{not json"
+
+
+def test_served_from_rows_a_stored_manifest_row_means_the_file_was_lost(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Served from rows the feeds' workspaces need not be on disk (a rows-mode restore leaves them
+    out); the cut-over's ``corpus_manifest`` row says the corpus had a manifest."""
+
+    from podcast_scraper.db import settings
+    from podcast_scraper.enrichment import rows_inputs
+    from podcast_scraper.workflow.corpus_operations import CorpusManifestMissing
+
+    parent = tmp_path / "corpus"
+    parent.mkdir()
+    monkeypatch.setattr(settings, "corpus_served_from_rows", lambda: True)
+    monkeypatch.setattr(
+        rows_inputs,
+        "meta_value",
+        lambda key: (
+            {"feeds": [{"feed_url": _A}, {"feed_url": _B}]} if key == "corpus_manifest" else None
+        ),
+    )
+    with pytest.raises(CorpusManifestMissing, match="corpus_manifest"):
+        upsert_corpus_manifest_feed(str(parent), _fr(_C))
+    assert not (parent / CORPUS_MANIFEST_FILE).exists()
+
+
+def test_a_new_corpus_or_its_first_feed_still_writes_its_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No manifest, no other feed's workspace and no stored row: a new corpus, written as before.
+    The run's own workspace exists by the time it stamps the manifest, and is not another feed."""
+    from podcast_scraper.db import settings
+    from podcast_scraper.enrichment import rows_inputs
+    from podcast_scraper.utils import filesystem
+
+    parent = tmp_path / "corpus"
+    (parent / "feeds" / filesystem.feed_workspace_dirname(_A)).mkdir(parents=True)
+    upsert_corpus_manifest_feed(str(parent), _fr(_A))
+    doc = json.loads((parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8"))
+    assert [f["feed_url"] for f in doc["feeds"]] == [_A]
+
+    rows_parent = tmp_path / "rows"
+    rows_parent.mkdir()
+    monkeypatch.setattr(settings, "corpus_served_from_rows", lambda: True)
+    monkeypatch.setattr(rows_inputs, "meta_value", lambda key: None)
+    upsert_corpus_manifest_feed(str(rows_parent), _fr(_B))
+    doc = json.loads((rows_parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8"))
+    assert [f["feed_url"] for f in doc["feeds"]] == [_B]
