@@ -1266,6 +1266,19 @@ def test_carried_by_answers_for_more_ids_than_one_statement_may_bind(conn: Conne
     assert graph.carried_by(conn, asked, viewer=Viewer.ADMIN) == {"topic:other", "topic:ai"}
 
 
+def test_the_types_of_the_reached_entities_are_read_for_more_ids_than_one_statement_may_bind(
+    conn: Connection,
+) -> None:
+    """A walk's last step reaches up to FANOUT entities from each of up to MAX_BUDGET frontier
+    nodes, bounded only by the corpus's entities (105,811 in the walk corpus, 2026-12-13); one IN
+    over 70,000 ids raised OperationalError (65,535 bind parameters)."""
+    c = Corpus(conn)
+    _review_only_topic(c)
+    ai = c.e["topic:ai"]
+    asked = [ai] + list(range(10_000_000, 10_070_000))
+    assert graph._entity_types(conn, asked) == {ai: "Topic"}
+
+
 def test_carried_by_knows_a_person_who_only_speaks_in_a_quote(conn: Connection) -> None:
     """A quote's speaker is carried by the quote's item (Public's review: it failed closed)."""
     c = Corpus(conn)

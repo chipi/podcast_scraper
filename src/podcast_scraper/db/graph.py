@@ -230,8 +230,9 @@ def _carried(canonical_id: Any, viewer: Viewer) -> ColumnElement[bool]:
     )
 
 
-#: Ids per ``carried_by`` statement: Postgres binds at most 65,535 parameters in one, and an
-#: enrichment output can name more ids than that (40,764 in the walk corpus's temporal_velocity).
+#: Ids per statement of ``carried_by`` and ``_entity_types``: Postgres binds at most 65,535
+#: parameters in one, and an enrichment output can name more ids than that (40,764 in the walk
+#: corpus's temporal_velocity), as can a walk's last step.
 _CARRIED_CHUNK = 20_000
 
 
@@ -1790,15 +1791,19 @@ def _walk(conn: Connection, s: _Slice, seed: Ref, branches: Branches, keep: froz
 
 
 def _entity_types(conn: Connection, ids: Sequence[int]) -> dict[int, str]:
-    """The node type of each entity a path's last step reached, so ``keep`` can choose."""
-    if not ids:
-        return {}
-    rows = conn.execute(
-        select(entities.c.entity_id, entities.c.type).where(
-            entities.c.entity_id.in_(sorted(set(ids)))
+    """The node type of each entity a path's last step reached, so ``keep`` can choose. Up to
+    FANOUT entities from each of up to MAX_BUDGET frontier nodes, so one statement per
+    :data:`_CARRIED_CHUNK` ids."""
+    wanted = sorted(set(ids))
+    out: dict[int, str] = {}
+    for start in range(0, len(wanted), _CARRIED_CHUNK):
+        rows = conn.execute(
+            select(entities.c.entity_id, entities.c.type).where(
+                entities.c.entity_id.in_(wanted[start : start + _CARRIED_CHUNK])
+            )
         )
-    )
-    return {row.entity_id: ENTITY_TYPES.get(row.type, row.type) for row in rows}
+        out.update({row.entity_id: ENTITY_TYPES.get(row.type, row.type) for row in rows})
+    return out
 
 
 # --- the tail: nodes, items, induced edges ---------------------------------------------------
