@@ -241,3 +241,88 @@ def test_no_hit_of_any_type_from_a_show_in_review_reaches_the_public(
     assert episodes(Viewer.PUBLIC) == {}
     for doc_type in sorted(in_review):
         assert episodes(Viewer.PUBLIC, [doc_type]) == {}, doc_type
+
+
+def test_a_listeners_top_k_is_not_shortened_by_a_show_in_reviews_hits(
+    app_validation_search_index: Path, corpus: Corpus
+) -> None:
+    """Player's eighth review (2026-12-13): the index ranked a show in review's hits and cut at
+    top_k before they were dropped for a listener, so a query matching a review title came back
+    short of top_k, and Player's has_more (it asks offset + limit + 1) read false where an unknown
+    twin reads true: an existence oracle. A listener's top_k is the first top_k of what they may
+    see."""
+    from podcast_scraper.search.capability import structured_corpus_search
+
+    def hits(top_k: int) -> list[str]:
+        out = structured_corpus_search(corpus.root, corpus.query, viewer=Viewer.PUBLIC, top_k=top_k)
+        assert not out.get("error"), out
+        return [h["doc_id"] for h in out["results"]]
+
+    admin = structured_corpus_search(corpus.root, corpus.query, viewer=Viewer.ADMIN, top_k=5)
+    assert {
+        _episode_of(h) for h in admin["results"]
+    } & corpus.review_episodes, (
+        "the review show's hits must rank in the first 5, or this test proves nothing"
+    )
+    visible = hits(50)
+    for top_k in (3, 5, 10):
+        assert len(hits(top_k)) == min(top_k, len(visible)), top_k
+
+
+def test_a_show_in_review_leading_past_the_over_fetch_does_not_shorten_a_listeners_top_k(
+    app_validation_search_index: Path, corpus: Corpus, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The over-fetch (top_k x 6) left room for a show in review's hits to be dropped after the
+    ranking; a show leading by more than 5/6 of the window still shortened a listener's answer.
+    Here the window is top_k (no over-fetch), so the review show's five leading hits fill it: the
+    short answer is asked again with the index ranking only what the listener may see (database,
+    2026-12-13)."""
+    from podcast_scraper.search.capability import structured_corpus_search
+
+    calls = _record_filters(monkeypatch, fetch_multiplier=1)
+    admin = structured_corpus_search(corpus.root, corpus.query, viewer=Viewer.ADMIN, top_k=5)
+    assert all(
+        _episode_of(h) in corpus.review_episodes for h in admin["results"]
+    ), "the review show must fill the admin's first 5, or the window is not crossed"
+    calls.clear()
+    listener = structured_corpus_search(corpus.root, corpus.query, viewer=Viewer.PUBLIC, top_k=5)
+    assert len(listener["results"]) == 5
+    assert not {_episode_of(h) for h in listener["results"]} & corpus.review_episodes
+    assert ["episode_id__notin" in (f or {}) for f in calls] == [False, True]
+
+
+def _record_filters(monkeypatch: pytest.MonkeyPatch, **fixed: int) -> list[dict | None]:
+    """Each ``hybrid_candidates`` call's ``filters``, in order (``fixed`` passed through)."""
+    from podcast_scraper.search import corpus_search
+
+    real = corpus_search.hybrid_candidates
+    calls: list[dict | None] = []
+
+    def recording(*args, **kwargs):
+        calls.append(kwargs.get("filters"))
+        return real(*args, **{**kwargs, **fixed})
+
+    monkeypatch.setattr(corpus_search, "hybrid_candidates", recording)
+    return calls
+
+
+def test_a_listeners_full_answer_never_runs_the_prefiltered_query(
+    app_validation_search_index: Path, corpus: Corpus, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The prefilter costs about 60 ms a query on the walk index (725k vectors, 2026-12-13), so a
+    listener's search runs it only as a fallback: an answer that comes back with top_k hits, a show
+    in review among the candidates or not, is the one unfiltered query (database, 2026-12-13)."""
+    from podcast_scraper.search.capability import structured_corpus_search
+
+    calls = _record_filters(monkeypatch)
+    admin = structured_corpus_search(corpus.root, corpus.query, viewer=Viewer.ADMIN, top_k=3)
+    assert {
+        _episode_of(h) for h in admin["results"]
+    } & corpus.review_episodes, (
+        "the review show's hits must rank in the first 3, or the common path is not tested"
+    )
+    calls.clear()
+    listener = structured_corpus_search(corpus.root, corpus.query, viewer=Viewer.PUBLIC, top_k=3)
+    assert len(listener["results"]) == 3
+    assert len(calls) == 1
+    assert "episode_id__notin" not in (calls[0] or {})

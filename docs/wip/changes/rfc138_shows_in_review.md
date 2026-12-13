@@ -246,7 +246,13 @@ index build reads as the admin). Each reader that hands their content to a viewe
   for a public viewer, whatever its doc type: a summary, title, description or KG hit carries the
   index's own text, so the catalog fill is where it is dropped. A transcript hit is dropped again
   at hydration (`search_chunks` carries the item's audience). Both count as `in_review` in
-  `HYDRATION_DROPS`, not as the missing-row warning.
+  `HYDRATION_DROPS`, not as the missing-row warning. Dropped after the ranking, a show in review
+  leading the over-fetch window (top_k x 6) by more than 5/6 of it shortened a public answer below
+  top_k, which a paged caller (Player's `has_more`) read as no more results, where an unknown
+  twin's query reads more: an existence oracle (Player's eighth review, 2026-12-13). A public
+  answer short of top_k whose candidates held a review show's hit is asked once more with the
+  index ranking only public episodes (`episode_id__notin`, NULL-safe: a hit with no episode is
+  kept). Only then: the prefilter cost about 60 ms a query on every search (database, 2026-12-13).
 - **`groups.summary`** (`db/graph.py`): a public viewer gets the groups with a member it reaches
   (an entity some public item carries, or a shown insight) and their parents of any kind;
   `child_count` and `links` count those only. A group made only of a show in review names that
@@ -326,7 +332,18 @@ the publish test among them. Two things stood in the way first:
   measured. One run each, the second after the first (a warm cache may explain the faster one).
   Database accepted that cost for a manual admin publish (2026-12-10): a publish refreshes the
   counts within about two minutes, through `projections.after_batch` after the response.
-- Search served from files (`_from_rows()` false) has no audience filter: files carry none.
+- Search served from files (`_from_rows()` false) drops a show in review's hits by the rows'
+  not-public ids (`_drop_in_review`, 817bfbbf6); the files carry no audience.
+- Known limit, the search fallback's timing (for RFC-138 §5, which is Player's): a public search
+  that takes the fallback runs the whole search twice. Walk index (725k vectors), scratch copy of
+  the walk corpus (4,721 items, 100 shows), public viewer, top_k 10, 20 queries, two runs per
+  case, load 1.9 to 3.6. The common path (no fallback, 0 of 20 searches took it) matched the code
+  before the fallback: p95 159 / 155 ms against 158 / 146 ms with 1 show in review (180 items),
+  145 / 157 ms against 152 / 161 ms with 5 (773 items). A search forced onto the fallback (its
+  first answer trimmed by one hit): p50 263 to 283 ms, p95 305 to 330 ms, against about 130 ms
+  and 160 ms. Not measured: how often a real answer comes back short with a review hit among its
+  candidates; which part of the second pass costs what (the index query, the hydration, the
+  enrichment; whether the query's embedding is cached between the two) was not profiled.
 - `groups.summary`'s ancestor walk is tested two levels deep (storyline to super-theme); a deeper
   chain is not.
 - `canonical_insights`' 409 names successor ids with no viewer check: an id, never text.

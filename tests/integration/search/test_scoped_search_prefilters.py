@@ -117,6 +117,12 @@ def test_the_filter_syntax_quotes_values_and_rejects_unknown_keys(tmp_path):
     assert b._to_sql({"episode_id__in": []}) == "1 = 0"  # an empty world matches nothing
     assert b._to_sql({"publish_date__gte": "2026-01-01"}) == "publish_date >= '2026-01-01'"
     assert b._to_sql({"show_id__contains": "Quiet"}) == "lower(show_id) LIKE '%quiet%'"
+    # A listener's prefilter: none of the not-public episodes, and a row naming none (an article,
+    # a storyline) is kept; an empty list filters nothing.
+    assert b._to_sql({"episode_id__notin": ["r'1", "r2"]}) == (
+        "(episode_id IS NULL OR episode_id NOT IN ('r''1', 'r2'))"
+    )
+    assert b._to_sql({"episode_id__notin": []}) is None
     with pytest.raises(ValueError):
         b._to_sql({"show_id; drop": "x"})
     with pytest.raises(ValueError):

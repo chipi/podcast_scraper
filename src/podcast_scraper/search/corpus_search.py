@@ -1193,50 +1193,76 @@ def run_corpus_search(
     # raises ``QueryEmbeddingError`` when the index is fine but the query couldn't be
     # embedded (model missing/offline). These are distinct: re-indexing fixes the first,
     # not the second — so surface them as different error codes.
-    try:
-        candidates = hybrid_candidates(
-            output_dir,
-            q,
-            top_k=top_k,
-            doc_types=doc_types,
-            embedding_model=embedding_model,
-            filters=_query_scope(
-                doc_types=doc_types,
-                feed=feed,
-                since=since,
-                episode_id=episode_id,
-                episode_ids=episode_ids,
-            ),
-            tier_filters=_tier_scope(output_dir, speaker=speaker, topic=topic, viewer=viewer),
-        )
-    except QueryEmbeddingError as exc:
-        return CorpusSearchOutcome(
-            error="embed_failed",
-            detail=f"query embedding failed (model missing or offline): {exc}",
-        )
-    if candidates is None:
-        return CorpusSearchOutcome(error="no_index", detail="no LanceDB index (run `cli index`)")
-    if episode_ids is not None:
-        wanted = {e for e in episode_ids if isinstance(e, str)}
-        candidates = [c for c in candidates if c.metadata.get("episode_id") in wanted]
-    if audience == "public" and in_review:
-        candidates = [c for c in candidates if c.metadata.get("episode_id") not in in_review]
-    return _filter_and_enrich(
-        candidates,
-        output_dir,
-        types_norm=types_norm,
+    scope = _query_scope(
+        doc_types=doc_types,
         feed=feed,
         since=since,
-        speaker=speaker,
-        topic=topic,
         episode_id=episode_id,
-        grounded_only=grounded_only,
-        top_k=top_k,
-        dedupe_kg_surfaces=dedupe_kg_surfaces,
-        collect_cap=len(candidates),
-        viewer=viewer,
-        query=q,
+        episode_ids=episode_ids,
     )
+    tier_scope = _tier_scope(output_dir, speaker=speaker, topic=topic, viewer=viewer)
+
+    def ranked(
+        filters: Optional[Dict[str, Any]],
+    ) -> Tuple[CorpusSearchOutcome, List[SearchResult]]:
+        try:
+            candidates = hybrid_candidates(
+                output_dir,
+                q,
+                top_k=top_k,
+                doc_types=doc_types,
+                embedding_model=embedding_model,
+                filters=filters,
+                tier_filters=tier_scope,
+            )
+        except QueryEmbeddingError as exc:
+            return (
+                CorpusSearchOutcome(
+                    error="embed_failed",
+                    detail=f"query embedding failed (model missing or offline): {exc}",
+                ),
+                [],
+            )
+        if candidates is None:
+            return (
+                CorpusSearchOutcome(error="no_index", detail="no LanceDB index (run `cli index`)"),
+                [],
+            )
+        if episode_ids is not None:
+            wanted = {e for e in episode_ids if isinstance(e, str)}
+            candidates = [c for c in candidates if c.metadata.get("episode_id") in wanted]
+        if audience == "public" and in_review:
+            candidates = [c for c in candidates if c.metadata.get("episode_id") not in in_review]
+        outcome = _filter_and_enrich(
+            candidates,
+            output_dir,
+            types_norm=types_norm,
+            feed=feed,
+            since=since,
+            speaker=speaker,
+            topic=topic,
+            episode_id=episode_id,
+            grounded_only=grounded_only,
+            top_k=top_k,
+            dedupe_kg_surfaces=dedupe_kg_surfaces,
+            collect_cap=len(candidates),
+            viewer=viewer,
+            query=q,
+        )
+        return outcome, candidates
+
+    outcome, candidates = ranked(scope)
+    # The index holds every audience (RFC-138), so a show in review's hits take places in the
+    # over-fetch window and drop after it for a viewer who does not see review; a show leading the
+    # window shortened the answer below top_k, which a paged caller read as no more results
+    # (Player's eighth review). Such an answer is asked once more with the index ranking only what
+    # the viewer may see. Only then: the prefilter cost about 60 ms a query on the walk index
+    # (725k vectors), against nothing for the unfiltered query (database, 2026-12-13).
+    if outcome.error is None and not viewer.sees_review and len(outcome.results) < top_k:
+        hidden = _not_public_episodes()
+        if hidden and any(str(c.metadata.get("episode_id") or "") in hidden for c in candidates):
+            outcome, _ = ranked({**(scope or {}), "episode_id__notin": sorted(hidden)})
+    return outcome
 
 
 def cached_episode_gi_paths(output_dir: Path, *, viewer: Viewer) -> Mapping[str, Any]:
