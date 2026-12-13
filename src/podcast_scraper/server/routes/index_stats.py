@@ -1,4 +1,10 @@
-"""GET /api/index/stats — LanceDB vector index metrics + staleness (GitHub #507)."""
+"""GET /api/index/stats — LanceDB vector index metrics + staleness (GitHub #507).
+
+The index holds every show's vectors, a show in review's too. ``feeds_indexed`` names a show in
+review to the admin alone (RFC-138 §3): anyone else reads it less the feeds outside the public
+catalog, as a show in review is absent from every other read. The totals stay the index's own:
+they name no feed.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +13,9 @@ from pathlib import Path
 
 from fastapi import APIRouter, Query, Request
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.corpus_scope import normalize_feed_id
+from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.index_rebuild import rebuild_status_snapshot
 from podcast_scraper.server.index_staleness import compute_index_staleness
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
@@ -18,6 +26,7 @@ from podcast_scraper.server.schemas import (
     IndexTimeseriesResponse,
 )
 from podcast_scraper.server.single_flight import single_flight
+from podcast_scraper.server.viewer_access import operator_viewer
 
 logger = logging.getLogger(__name__)
 
@@ -67,9 +76,16 @@ def index_stats(
         return IndexStatsEnvelope(available=False, reason="no_corpus_path")
     # Concurrent callers for one corpus + model share ONE computation (single_flight.py: the
     # 2026-10-15 operator smoke saw this at ~200 s per call while retries piled up).
-    return single_flight(
+    envelope = single_flight(
         ("index_stats", str(root), embedding_model),
         lambda: _index_stats(request, root, embedding_model),
+    )
+    if envelope.stats is None or operator_viewer(request).sees_review:
+        return envelope
+    public = {normalize_feed_id(r.feed_id) for r in cached_catalog(root, viewer=Viewer.PUBLIC)}
+    shown = [f for f in envelope.stats.feeds_indexed if f in public]
+    return envelope.model_copy(
+        update={"stats": envelope.stats.model_copy(update={"feeds_indexed": shown})}
     )
 
 
