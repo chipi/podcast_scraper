@@ -60,6 +60,8 @@ ALLOWED: dict[tuple[str, str], str] = {
     "count of served items it wrote",
     ("upgrade/migrations/m0078_news_items_source_title.py", "verify_rows"): "a migration: the "
     "served items merge_source reads, newest first",
+    ("upgrade/migrations/m0080_host_names_guarded.py", "_pending_voices"): "a migration: its "
+    "list's episodes, resolved to served items",
 }
 
 
