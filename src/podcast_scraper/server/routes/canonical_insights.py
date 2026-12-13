@@ -55,7 +55,7 @@ def canonical_insight(canonical_id: str, viewer: Viewer = Depends(operator_viewe
         found = intents.canonical_members(conn, canonical_id, viewer=viewer)
         if found is not None:
             return _response(found, None)
-        successors = intents.canonical_successors(conn, canonical_id)
+        successors = intents.canonical_successors(conn, canonical_id, viewer=viewer)
         if len(successors) == 1:
             merged = intents.canonical_members(conn, successors[0], viewer=viewer)
             if merged is not None:

@@ -1497,11 +1497,13 @@ def canonical_members(
     return out
 
 
-def canonical_successors(conn: Connection, canonical_id: str) -> list[str]:
+def canonical_successors(conn: Connection, canonical_id: str, *, viewer: Viewer) -> list[str]:
     """The canonical ids of the published cluster build that ``canonical_id`` became through its
     id history (merges and splits, followed up to :data:`CANONICAL_CHAIN` changes), sorted: one for
-    a merge, several for a split, none for an unknown id or one whose line ended. One
-    statement."""
+    a merge, several for a split, none for an unknown id or one whose line ended. Only the ones
+    ``viewer`` may see: some member :func:`insight_shown` shows on an item served to it (RFC-138
+    §3; database, 2026-12-13), so a split names the public no canonical a show in review alone
+    carries. One statement."""
     natural_id = _canonical_uuid(canonical_id)
     if natural_id is None:
         return []
@@ -1519,6 +1521,15 @@ def canonical_successors(conn: Connection, canonical_id: str) -> list[str]:
         .where(step.c.build_id == published, chain.c.depth < CANONICAL_CHAIN)
     )
     c, k = canonical_insights.alias("c"), canonical_insight_ids.alias("k")
+    m, i, ci = canonical_insight_members.alias("m"), insights.alias("i"), content_items.alias("ci")
+    seen = exists().where(
+        m.c.build_id == published,
+        m.c.canonical_insight_id == c.c.canonical_insight_id,
+        i.c.insight_id == m.c.insight_id,
+        ci.c.item_id == i.c.item_id,
+        _served(ci, viewer),
+        insight_shown(i, viewer=viewer),
+    )
     statement = (
         select(cast(k.c.natural_id, Text).label("id"))
         .distinct()
@@ -1531,6 +1542,7 @@ def canonical_successors(conn: Connection, canonical_id: str) -> list[str]:
                 ),
             )
         )
+        .where(seen)
         .order_by(text("id"))
     )
     return [str(r) for r in conn.execute(statement).scalars()]

@@ -387,9 +387,41 @@ def test_canonical_successors_follow_merges_and_splits_to_the_published_ids(
     )
     with _statements(conn) as seen, warnings.catch_warnings():
         warnings.simplefilter("error", SAWarning)  # a unary distinct() warned (Player, row 27)
-        assert intents.canonical_successors(conn, C3) == [C2, C4]
+        assert intents.canonical_successors(conn, C3, viewer=Viewer.ADMIN) == [C2, C4]
     assert len(seen) == 1
-    assert intents.canonical_successors(conn, C1) == [C2, C4]
-    assert intents.canonical_successors(conn, C2) == []
-    assert intents.canonical_successors(conn, "nope") == []
+    assert intents.canonical_successors(conn, C1, viewer=Viewer.ADMIN) == [C2, C4]
+    assert intents.canonical_successors(conn, C2, viewer=Viewer.ADMIN) == []
+    assert intents.canonical_successors(conn, "nope", viewer=Viewer.ADMIN) == []
+    conn.rollback()
+
+
+def test_a_split_names_the_public_no_canonical_only_a_show_in_review_carries(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Player's seventh review, database's ruling (2026-12-13): a split id's 409 listed every id
+    it became, for every viewer, so the public learnt the id of a canonical whose members are all on
+    a show in review. A successor is the viewer's when some member is on an item it may see."""
+    _corpus(conn)
+    conn.execute(text("update corpus.content_items set audience = 'public'"))
+    conn.execute(
+        text("update corpus.content_items set audience = 'review' where natural_id = 'item:1'")
+    )
+    publish_groupings(conn, Groupings(payloads={CANONICAL: _doc(_canonical(C1, "a", "a", "b"))}))
+    publish_groupings(
+        conn,
+        Groupings(
+            payloads={
+                CANONICAL: _doc(
+                    _canonical(C2, "b", "b", "c"),
+                    _canonical(C4, "a", "a", "d"),  # a and d are item 1's, in review
+                    history=[
+                        {"old_id": C1, "new_id": C2, "kind": "split"},
+                        {"old_id": C1, "new_id": C4, "kind": "split"},
+                    ],
+                )
+            }
+        ),
+    )
+    assert intents.canonical_successors(conn, C1, viewer=Viewer.ADMIN) == [C2, C4]
+    assert intents.canonical_successors(conn, C1, viewer=Viewer.PUBLIC) == [C2]
     conn.rollback()
