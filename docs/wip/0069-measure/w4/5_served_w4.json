@@ -1,0 +1,9 @@
+{
+ "code_rule_version": "cluster-person-no-bridge-guarded-publisher-verified/2",
+ "file_state": "ok",
+ "served_entries": 41767,
+ "baseline_members": 34153,
+ "baseline_joined_members": 938,
+ "differ": 0,
+ "sample": {}
+}

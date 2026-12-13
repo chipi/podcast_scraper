@@ -11,6 +11,9 @@ touches:
   - Common src/closelistening_common/identity/db/corpus_identity.py
   - Common src/closelistening_common/identity/merge_rule.py
   - Common src/closelistening_common/stages/upgrade/lists/s5d_reviewed_fuzzy_joins.json
+  - Common src/closelistening_common/stages/upgrade/lists/s5d_reviewed_fuzzy_joins.decided_at.json
+  - Common src/closelistening_common/stages/identity/person_match.py
+  - Common src/closelistening_common/stages/speaker_detectors/naming_vocabulary.py
 ---
 
 # 0069: one identity build over every source type
@@ -29,6 +32,9 @@ Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Des
   migration. The data migrations run before that nightly (database orders them).
 - **The code.** batch-3/common: cac331f0 (switches removed), 66e6db80 (an organisation pair can
   be reviewed apart, and 25 apart entries), a0b43311 (RFC-139 step 3 and its review fixes).
+  W4 (identity across news, 2026-12-13): 3df41e5 (the resolver's files path reads every type,
+  no byline author), 332ef7e (person titles, gendered title pairs, pair 65 apart, rule version
+  /2), 891c3b7 (three joins restored as reviewed groups). e496631 is a test fix only.
 
 ### Decisions
 
@@ -43,6 +49,15 @@ Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Des
     reviewer's verdict;
   - the undo is redeploying the previous release, proven on the clone to give back the
     baseline canonical map, or else receipts of `entities.canonical_id`.
+- **W4's rulings** (database, 2026-12-13), all in the build at the lock:
+  - a title is stripped only for a person, only when two words or more remain, and never when
+    what remains starts with "of"; the title-plus-family reference stays (#904);
+  - a gendered title pair (prince/princess, king/queen, duke/duchess, lord/lady, sir/dame,
+    count/countess and the like) is never a one-word spelling variant;
+  - pair 65 (the boxer Muhammad Ali, "Ali" the episode editor) is kept apart;
+  - the three joins the two-word limit splits (Allenby, Lula, Mkhwanazi) are restored as
+    reviewed groups;
+  - the ledger's rule version moves to `cluster-person-no-bridge-guarded-publisher-verified/2`.
 
 ## 2. Rehearsal (c0069_base, prod's 12-11 dump)
 
@@ -204,6 +219,44 @@ build committed:
 **The undo is redeploying the previous release.** Its first nightly gives back the baseline
 canonical map. Receipts of `entities.canonical_id` are not needed on this evidence.
 
+**Correction (2026-12-13): a69acab7 is not the previous release.** It is on batch-3/common only.
+The previous release is Common main fc4ac74, the code in Common's deployed API image
+(`batch3-lock-data-runsheet.md`), with its `PUBLIC_REF` Public 9c5d66e. a69acab7 changes no
+canonical against build 3 (§2's "today's" row), so the steps above show the map coming back, but
+they did not run the code a redeploy runs.
+
+**Re-proven with the previous release and W4** (`w4/undo_w4.sh`, `w4/undo_w4.log`), on a TEMPLATE
+copy of `c_mv_b`, each build committed:
+
+1. Baseline: 34,153 members, 33,215 canonicals.
+2. Build with the batch-3 code (Common 891c3b7, W4): build 4, 70 moved, 33,147 canonicals.
+3. Build with the previous release (Common fc4ac74, Public 9c5d66e): build 5, 70 moved back, 33,215
+   canonicals. Against the baseline: `differ: 0`.
+4. The served joins (`w4/served_check.py`): the previous release, served from rows, with an
+   `identity_ledger.json` stamped `…-publisher-verified/2` beside it. The file reads
+   `version_mismatch` to that code, and the served map still equals the baseline (`differ: 0`,
+   938 joined members, 41,767 entries).
+
+**Why the ledger's new rule version does not break the undo.** Served from rows, nothing serving
+reads `identity_ledger.json`, in the previous release or in batch 3:
+
+- the id map is `entities.canonical_id` (`ledger.served_id_map` -> `intents.entity_id_map`);
+- the display, the group borrows and the refresh branch to rows (`ledger_display.build_from_ledger`,
+  `web_borrows._group_borrows`, `refresh_guard` -> `refresh_identity_rows`, which reads and writes
+  no ledger file);
+- the identity build makes its ledger in memory from the rows (`build_ledger_from_rows`), stamped
+  with the running code's rule version. The previous release's first build after the redeploy
+  rebuilds with its own rule, because the inputs' `ledger_sha256` changes with the rule.
+
+So the undo needs no /1 ledger artifact and no receipts: the redeploy, then one identity build
+(the nightly, or `refresh_identity_rows` at once). Between the redeploy and that build, the
+previous release serves W4's map from the rows. Still reading the file: the quality report
+(`name_report`), old file migrations, and `edges_cli`'s refresh after a pass that rewrote GI or KG
+files, which writes the file without a rows check; none of them serves.
+
+The previous release logs that the schema (corpus_0036) is ahead of its head (corpus_0033) and
+starts anyway; batch 3's schema migrations are not undone by the redeploy.
+
 **Not covered:**
 
 - only the member-to-canonical map was compared; the derived surfaces were not;
@@ -249,6 +302,59 @@ article's topic forms themes like an episode's.
 
 The lance index is the rehearsal snapshot's (2026-12-06), not the 12-11 dump's. The theme numbers
 are of that index.
+
+## 2d. W4 on the rehearsal (2026-12-13)
+
+The identity build alone (`build_identity_on`), each run on a TEMPLATE copy of `c_mv_b` and then
+dropped; the eval set, the scripts and every file are in Common
+`docs/wip/w4-identity-across-news`.
+
+**`c_mv_b` against `c0069_base`, on the build's inputs** (`w4/inputs_diff.py`, the build's own
+`_read_rows` and input digests under the same code, read-only; `w4/inputs_diff.out`,
+`w4/inputs_rows_diff.txt`). They are not the same state:
+
+- `c_mv_b` is `c0069_base` with the batch-3 chain applied on 12-12 (0068, 0070 to 0077;
+  `corpus.migration_runs`).
+- The identity inputs differ in 14 `item_entities` rows (4 only in `c0069_base`, 10 only in
+  `c_mv_b`; all `contributes_to`, a host or guest), 5 `item_nodes` rows and 1 entity
+  (`person:chris-odinet`). Every one is a receipt of 0072_published_names_completed (12
+  `item_entities`, 4 `item_nodes`) or 0073_voice_records_agree (2, 1 and the entity). The
+  bridges, the served canonicals and `entity_identifiers` (empty in both) are equal.
+- The batch-3 base code (Common 3df41e5) makes the same 58 moves on `c_mv_b` as round 4 on
+  `c0069_base`: all 58 (entity, from, to) equal. 0072 and 0073 move no canonical.
+
+**Moves against build 3:** base 58; with W4 and the three restored groups, **70**. The 57 shared
+moves are round 4's (read in §2). The 13 new, each read by ingestion and by a fresh sonnet reader
+that saw only labels and stored descriptions, blind and shuffled
+(`reader2/labels.jsonl`; it agreed on all 13):
+
+| path | move | deciding items | eval set | ingestion | second reader |
+| --- | --- | --- | --- | --- | --- |
+| title strip | Governor Kathy Hochul -> Kathy Hochul | Odd Lots 430; 4892 | 82 same | same | same |
+| title strip | Maj Gen Turki al-Maliki -> Turki al-Maliki | BBC 6445; BBC 4239, Al Jazeera 6119 | 90 same | same | same |
+| title strip | Mayor Zohran Mamdani -> Zohran Mamdani | Past Present Future 1997; Odd Lots 422 | 81 same | same | same |
+| title strip | Prime Minister Anthony Albanese -> Anthony Albanese | BBC 4373 | 109 same | same | same |
+| title strip | Prime Minister Anwar Ibrahim -> Anwar Ibrahim | The Diplomat 4658, 6514 | 99 same | same | same |
+| title strip | Prime Minister Narendra Modi -> Narendra Modi | China-Global South 257 | 77 same | same | same |
+| title strip | Sen. Jack Reed -> Jack Reed | (eval pair 127) | 127 same | same | same |
+| title strip | Prime Minister Andy Burnham -> Andy Burnham | BBC 5464, 6423; Past Present Future 1979, 1981, 1995 | 101 unsure | same | same |
+| title strip | Maj Gen Turki al-Malki -> Turki al-Maliki (canonical only; joined in the base) | BBC 4220 | none | same | same |
+| title + family | Chancellor Merz -> Friedrich Merz | Rest Is Politics 3060; 3094, 3092; Sinica 1436 | none | same | same |
+| title + family | Mayor Mamdani -> Zohran Mamdani | The Daily 2269; Odd Lots 422, Sinica 1426 | 231 unsure | same | same |
+| title + family | Secretary Gaertner -> Francisco Gaertner | Explaining Brazil 367 (both) | none | same | same |
+| apart | "Ali" split from Muhammad Ali | Philosophy For Our Times 69, 92 | 65 different | different | different |
+
+Restored as reviewed groups (proposals in the outcome table; with them the build keeps build 3's
+join):
+
+| group | deciding items | ingestion | second reader |
+| --- | --- | --- | --- |
+| General Allenby + "Allenby" (new group) | Empire 1345 (episode 412), 1399 (episode 413) | same | same |
+| President Lula + "Lula" (added to the existing Lula group) | Explaining Brazil 366, 387, 390 | same | same |
+| General Mkhwanazi + "Mkhwanazi" (new group) | BizNews Radio 3346, 6332, 3470 | same | same, **on outside knowledge**: the bare side's description (3470, "a public figure whose press conference …") does not name him |
+
+The gendered-pair refusal moves nothing here: "Prince of Wales" and "Princess of Wales" are
+separate canonicals in build 3 and in every run.
 
 ## 3. The enrichers (RFC-139 step 3), on the same clone
 
@@ -304,15 +410,19 @@ are of that index.
    - themes and storylines.
 4. **The measurement at the lock:** a fresh prod dump (a prod action on the operator's go), the
    batch-3 code at the lock, with 0068, 0070, 0071, 0072 to 0076 and 0077 applied first in
-   registry order (0077 added 2026-12-12, database). Prod's feeds spec.
+   registry order (0077 added 2026-12-12, database). Prod's feeds spec. The code includes W4
+   (§2d): the outcome table counts the moves against build 3 with it, lists W4's moves by path
+   (title strip, title + family, apart) and the three restored groups as proposals, and the
+   undo proof (§2b) is repeated with the previous release, fc4ac74.
 5. **An independent reviewer's verdict** on this record and the 25 entries.
 6. **The operator's check of the 25 entries: done (§2).** Then the deploy go.
 
 ## Not covered
 
-- **The moves are judged by name only.** No item was read for any of the 77; the operator
-  checked the 25 entries by name, too. RFC-139 §8 check 5's labelled sample with a stated
-  precision is not done.
+- **The moves are judged by name only** for §2's 77 (and so the 57 the W4 build shares). No
+  item was read for them; the operator checked the 25 entries by name, too. RFC-139 §8 check
+  5's labelled sample with a stated precision is not done. W4's 13 new moves and 3 restores
+  (§2d) were read on their stored descriptions by two model readers; no human read them.
 - **Not prod's state.** This is the 12-11 dump with the 12-06 feeds spec. None of batch 3's
   data changes are applied, and two of them (0072 to 0076) rename and retype voices that
   identity reads.
