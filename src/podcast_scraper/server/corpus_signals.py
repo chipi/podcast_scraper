@@ -235,7 +235,18 @@ def filtered_entity_signals(root: Path, kind: str, id: str, *, viewer: Viewer) -
         )
 
     screened: dict[str, Any] = screened_for(root, out, viewer=viewer)
-    return screened
+    # A container the screen emptied would still say the id was there; an unknown id has none
+    # (Player's reviewer, 2026-12-13).
+    return {k: v for k, v in screened.items() if _has_rows(v) or not _has_rows(out[k])}
+
+
+def _has_rows(node: Any) -> bool:
+    """Whether ``node`` holds a non-empty list anywhere."""
+    if isinstance(node, list):
+        return bool(node)
+    if isinstance(node, dict):
+        return any(_has_rows(v) for v in node.values())
+    return False
 
 
 def _shown_pairs(

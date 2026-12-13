@@ -165,6 +165,29 @@ def test_a_listeners_topic_card_names_no_partner_topic_only_the_review_show_carr
     assert partner in admin
 
 
+@pytest.mark.parametrize(
+    ("kind", "enricher_id", "a", "b"),
+    [
+        ("person", "guest_coappearance", "person_a_id", "person_b_id"),
+        ("topic", "topic_cooccurrence_corpus", "topic_a_id", "topic_b_id"),
+    ],
+)
+def test_a_listeners_card_for_an_entity_only_the_review_show_carries_reads_as_an_unknown_id(
+    root: Path, kind: str, enricher_id: str, a: str, b: str
+) -> None:
+    """A container the screen emptied still said the id was there (Player's reviewer, 2026-12-13:
+    ``{"guest_coappearance": {"pairs": []}}`` where an unknown id answers ``{}``)."""
+    pairs = _envelope(root, enricher_id, "full")["pairs"]
+    hidden = sorted(_review_only(root, {str(p[k]) for p in pairs for k in (a, b)}))
+    assert hidden, "the stored output names nothing only the review show carries: no case"
+    unknown = filtered_entity_signals(root, kind, f"{kind}:no-such-entity", viewer=Viewer.PUBLIC)
+
+    for entity in hidden:
+        public = filtered_entity_signals(root, kind, entity, viewer=Viewer.PUBLIC)
+        assert public == unknown, (entity, public)
+    assert filtered_entity_signals(root, kind, hidden[0], viewer=Viewer.ADMIN)
+
+
 # topic_consensus and topic_theme_clusters are screened the same way, but this corpus's review show
 # carries none of their names, so they have no case here.
 @pytest.mark.parametrize(

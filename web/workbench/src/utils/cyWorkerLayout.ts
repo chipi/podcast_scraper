@@ -34,6 +34,16 @@ import {
 
 export const WORKER_LAYOUT = 'fcose-worker'
 
+/** The graph container's count of layouts the worker computed, so an e2e run can tell the worker
+ *  path from the on-page fallback: both end in the same `layoutstop`. */
+export const WORKER_LAYOUTS_ATTR = 'data-gi-worker-layouts'
+
+function countWorkerLayout(cy: Core): void {
+  const el = cy.container()
+  if (!el) return
+  el.setAttribute(WORKER_LAYOUTS_ATTR, String(Number(el.getAttribute(WORKER_LAYOUTS_ATTR) ?? 0) + 1))
+}
+
 type ElementFn<T> = number | ((ele: T) => number)
 
 let worker: Worker | null | undefined
@@ -198,6 +208,7 @@ WorkerLayout.prototype.run = function run(this: WorkerLayoutThis) {
       const p = positions[n.id()]
       return p ? { x: p.x, y: p.y } : false
     }
+    countWorkerLayout(options.cy)
     eles.nodes().layoutPositions(this as never, { ...options, animate: false } as never, at as never)
   })
   return this
