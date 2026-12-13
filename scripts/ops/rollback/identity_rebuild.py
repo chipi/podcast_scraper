@@ -6,19 +6,26 @@
 
 Usage (batch-3 run-sheet §3.13): ``python identity_rebuild.py /app/output``. Exit 0 when the
 build ran (published or unchanged), 1 when it was refused or failed (the published build stays),
-2 on bad usage.
+2 on bad usage or when the corpus is not served from rows: there ``refresh_ledger_after`` would
+rebuild the files ledger, exit 0 and undo nothing.
 """
 
 import logging
 import sys
 from pathlib import Path
 
+from closelistening_common import served_rows
 from closelistening_common.stages.identity.refresh_guard import refresh_ledger_after
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2 or not Path(argv[1]).is_dir():
         print("usage: identity_rebuild.py <corpus root>", file=sys.stderr)
+        return 2
+    if not served_rows.on_rows():
+        print(
+            "refused: not served from rows (set PODCAST_CORPUS_SERVED_FROM_ROWS=1)", file=sys.stderr
+        )
         return 2
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
