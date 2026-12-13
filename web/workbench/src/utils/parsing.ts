@@ -267,13 +267,29 @@ export function findRawNodeInArtifact(
 ): RawGraphNode | null {
   if (!art?.data) return null
   const nodes = Array.isArray(art.data.nodes) ? art.data.nodes : []
-  const sid = String(nodeId)
+  return rawNodeIndex(nodes).get(String(nodeId)) ?? null
+}
+
+/**
+ * Raw nodes by id, built once per node list and again when its length changes (a node appended in
+ * place); the first node of a repeated id wins, as the scan it replaces did. The graph looks up
+ * every node at a time (expand hints, rail): a scan per lookup cost 3.4 s on the walk graph's first
+ * draw (S7, 2026-12-13).
+ */
+const rawNodeIndexes = new WeakMap<RawGraphNode[], { length: number; byId: Map<string, RawGraphNode> }>()
+
+function rawNodeIndex(nodes: RawGraphNode[]): Map<string, RawGraphNode> {
+  const cached = rawNodeIndexes.get(nodes)
+  if (cached && cached.length === nodes.length) return cached.byId
+  const byId = new Map<string, RawGraphNode>()
   for (const n of nodes) {
-    if (n && n.id != null && String(n.id) === sid) {
-      return n
+    if (n && n.id != null) {
+      const id = String(n.id)
+      if (!byId.has(id)) byId.set(id, n)
     }
   }
-  return null
+  rawNodeIndexes.set(nodes, { length: nodes.length, byId })
+  return byId
 }
 
 /**

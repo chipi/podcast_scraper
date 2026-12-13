@@ -65,6 +65,7 @@ import {
 import { resolveHandoffCandidateNode } from '../../utils/graphHandoffRestore'
 import * as giKgCoseLayout from '../../utils/cyCoseLayoutOptions'
 import { bridgeIdsOffThread, runnableLayoutName } from '../../utils/cyWorkerLayout'
+import { runCorpusBeyondProbeWave } from '../../utils/graphCorpusBeyondProbes'
 import {
   syncGraphLabelTierClasses,
   syncGraphNodeVisibilityTierClasses,
@@ -2199,24 +2200,17 @@ async function runNodeEpisodesCorpusBeyondProbes(): Promise<void> {
       /* ignore */
     }
   })
-  for (const id of candidates) {
-    if (!cy || cy !== core) {
-      return
-    }
-    if (graphExpansion.peekCorpusBeyondProbeGen() !== waveGen) {
-      return
-    }
-    try {
-      const res = await fetchNodeEpisodes(root, id, GRAPH_NODE_EPISODES_EXPAND_MAX)
-      const would = wouldCrossEpisodeExpandAppendNewArtifacts(res.episodes, selected)
-      graphExpansion.commitCorpusBeyondProbe(waveGen, id, would)
-    } catch {
-      graphExpansion.commitCorpusBeyondProbe(waveGen, id, false)
-    }
-    if (cy === core) {
-      applyCrossEpisodeExpandHints(core)
-    }
-  }
+  await runCorpusBeyondProbeWave({
+    candidates,
+    probe: async (id) =>
+      wouldCrossEpisodeExpandAppendNewArtifacts(
+        (await fetchNodeEpisodes(root, id, GRAPH_NODE_EPISODES_EXPAND_MAX)).episodes,
+        selected,
+      ),
+    commit: (id, would) => graphExpansion.commitCorpusBeyondProbe(waveGen, id, would),
+    apply: () => applyCrossEpisodeExpandHints(core),
+    stale: () => cy !== core || graphExpansion.peekCorpusBeyondProbeGen() !== waveGen,
+  })
 }
 
 function scheduleNodeEpisodesCorpusBeyondProbes(): void {

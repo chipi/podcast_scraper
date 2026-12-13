@@ -215,6 +215,37 @@ describe('findRawNodeInArtifact', () => {
   it('returns null for null artifact', () => {
     expect(findRawNodeInArtifact(null, 'x')).toBeNull()
   })
+
+  it('reads the node list once, not once per lookup', () => {
+    // The corpus probe wave looked up every graph node per answer by a scan of the artifact's
+    // nodes: 3.4 s of self time on the walk graph's first draw (S7, 2026-12-13).
+    const raw = Array.from({ length: 1000 }, (_, i) => ({ id: `n${i}`, type: 'Topic' }))
+    let reads = 0
+    const nodes = new Proxy(raw, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads += 1
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    const art = { name: 'a.kg.json', kind: 'kg', data: { nodes, edges: [] } } as unknown as ParsedArtifact
+    findRawNodeInArtifact(art, 'n0')
+    const afterFirst = reads
+
+    for (let i = 0; i < 1000; i++) expect(findRawNodeInArtifact(art, `n${i}`)?.id).toBe(`n${i}`)
+
+    expect(reads).toBe(afterFirst)
+  })
+
+  it('answers as the scan did: the first of duplicate ids, numeric ids, and nodes added later', () => {
+    const first = { id: 'dup', type: 'Topic', label: 'first' }
+    const nodes: Record<string, unknown>[] = [first, { id: 'dup', type: 'Topic', label: 'second' }, { id: 7, type: 'Topic' }]
+    const art = { name: 'a.kg.json', kind: 'kg', data: { nodes, edges: [] } } as unknown as ParsedArtifact
+    expect(findRawNodeInArtifact(art, 'dup')).toBe(first)
+    expect(findRawNodeInArtifact(art, 7)?.id).toBe(7)
+    expect(findRawNodeInArtifact(art, '7')?.id).toBe(7)
+    nodes.push({ id: 'late', type: 'Topic' })
+    expect(findRawNodeInArtifact(art, 'late')?.id).toBe('late')
+  })
 })
 
 // ── defaultFilterState ──
