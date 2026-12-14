@@ -40,7 +40,7 @@ const graphExpansion = useGraphExpansionStore()
 const artifacts = useArtifactsStore()
 const gf = useGraphFilterStore()
 
-const { sinceYmd, lastAutoLoadWasCapped, lastAutoLoadEpisodes, lensWidenedNote, drawnCounts } =
+const { sinceYmd, lastAutoLoadWasCapped, lastAutoLoadEpisodes, relatedEpisodes, lensWidenedNote, drawnCounts } =
   storeToRefs(graphExplorer)
 const { expandedBySeed } = storeToRefs(graphExpansion)
 const { loading: artifactsLoading } = storeToRefs(artifacts)
@@ -76,14 +76,23 @@ const nodeCount = computed(() => {
 })
 
 /**
- * More episodes drawn than the auto-load selected (Studio's cluster siblings, an expand): split them,
- * so "(capped)" does not read as if the count were the cap (database's ruling, 2026-12-13).
+ * Episodes a build added on its own (Studio's cluster siblings) are "related", every other drawn
+ * episode "loaded", the operator's own additions included (database's rulings, 2026-12-13 and
+ * 2026-12-14). Related is capped at the episodes drawn: a filter can hide some of them.
  */
 const episodeSplit = computed(() => {
-  const loaded = lastAutoLoadEpisodes.value
-  if (loaded == null || artifacts.manualGraphSelection || episodeCount.value <= loaded) return null
-  return { loaded, related: episodeCount.value - loaded }
+  if (lastAutoLoadEpisodes.value == null || artifacts.manualGraphSelection) return null
+  const related = Math.min(relatedEpisodes.value, episodeCount.value)
+  if (related <= 0) return null
+  return { loaded: episodeCount.value - related, related }
 })
+
+/** "(capped)" beside a count above the cap read as if the count were the cap. */
+const showCapped = computed(
+  () =>
+    lastAutoLoadWasCapped.value &&
+    (lastAutoLoadEpisodes.value == null || episodeCount.value <= lastAutoLoadEpisodes.value),
+)
 
 const componentCount = computed(() =>
   drawnCounts.value ? drawnCounts.value.components : weaklyConnectedComponentCount(gf.filteredArtifact),
@@ -152,7 +161,7 @@ const summaryRootClass = computed(() =>
         <span data-testid="graph-status-episode-count">{{ episodeCount }}</span>
         episodes<span v-if="episodeSplit" data-testid="graph-status-episode-split">
           ({{ episodeSplit.loaded }} loaded + {{ episodeSplit.related }} related)</span
-        ><span v-else-if="lastAutoLoadWasCapped" data-testid="graph-status-capped"> (capped)</span>
+        ><span v-else-if="showCapped" data-testid="graph-status-capped"> (capped)</span>
       </span>
       <span class="text-border"> · </span>
       <span>

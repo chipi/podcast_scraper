@@ -74,6 +74,7 @@ import { useArtifactsStore } from '../../stores/artifacts'
 import { useGraphAnalyticsStore } from '../../stores/graphAnalytics'
 import { useGraphExpansionStore } from '../../stores/graphExpansion'
 import { useGraphExplorerStore } from '../../stores/graphExplorer'
+import { useGraphFilterStore } from '../../stores/graphFilters'
 import { useGraphHandoffStore } from '../../stores/graphHandoff'
 import { useGraphLensesStore } from '../../stores/graphLenses'
 import { useGraphNavigationStore } from '../../stores/graphNavigation'
@@ -1145,6 +1146,54 @@ describe('GraphCanvas bottom-bar wiring', () => {
     const first = laidOut[0]!
     expect(first).toContain(insight.id())
     expect(first.filter((x) => x.includes('Insight'))).toEqual(['Insight>Episode'])
+  })
+
+  it('a drawn Quote with no speaker keeps its edge to its Insight in the layout', async () => {
+    // With Quote zoom-hidden too (Studio), an Insight's edges other than to its Episode were left
+    // out, its SUPPORTED_BY edges among them, and a Quote with no speaker reaches no Episode: fcose
+    // laid it out as a component of its own, away from its insight (advisor, database's ruling
+    // 2026-12-14).
+    graphTypeTraits.register({ id: 'zhq', zoomHidden: { types: ['Insight', 'Quote'], minZoom: 1000 } })
+    const data = giData()
+    data.nodes = [
+      ...(data.nodes ?? []),
+      { id: 'insight:one', type: 'Insight', properties: { text: 'One' } },
+      { id: 'quote:solo', type: 'Quote', properties: { text: 'Q' } },
+      { id: 'quote:spoken', type: 'Quote', properties: { text: 'R' } },
+    ]
+    data.edges = [
+      ...(data.edges ?? []),
+      { from: 'insight:one', to: 'episode:ep-1', type: 'HAS_INSIGHT' },
+      { from: 'insight:one', to: 'topic:ai', type: 'ABOUT' },
+      { from: 'insight:one', to: 'quote:solo', type: 'SUPPORTED_BY' },
+      { from: 'insight:one', to: 'quote:spoken', type: 'SUPPORTED_BY' },
+      { from: 'quote:spoken', to: 'person:ada', type: 'SPOKEN_BY' },
+    ]
+    const w = await mountTracked(data)
+    useGraphFilterStore().toggleAllowedType('Quote')
+    await tick(SETTLE_MS)
+    const core = liveCore()
+    expect(core.$id('quote:solo').nonempty()).toBe(true)
+    core.nodes('[type = "Insight"], [type = "Quote"]').style('opacity', 0)
+    const proto = Object.getPrototypeOf(cytoscape({ headless: true }).collection())
+    const laidOut: string[][] = []
+    const real = proto.layout
+    proto.layout = function (this: Collection, opts: unknown) {
+      laidOut.push(this.map((e) => (e.isNode() ? e.id() : `${e.source().id()}>${e.target().id()}`)))
+      return real.call(this, opts)
+    }
+    try {
+      barVm(w).vm.$emit('relayout')
+      await tick(SETTLE_MS)
+    } finally {
+      proto.layout = real
+    }
+    const first = laidOut[0]!
+    expect(first).toContain('quote:solo')
+    expect(first).toContain('insight:one>quote:solo')
+    expect(first).toContain('insight:one>quote:spoken')
+    // The Insight's other edges stay out: the 58.7 s whole-graph layout came from them.
+    expect(first.filter((x) => x.startsWith('insight:one>topic:'))).toEqual([])
   })
 
   it('relayout keeps a selected node where it was on screen', async () => {

@@ -123,19 +123,42 @@ describe('GraphStatusLine', () => {
       expect(w.get('[data-testid="graph-status-node-count"]').text()).toBe('3')
     })
 
-    it('splits the episodes into loaded and related when more are drawn than the auto-load took', async () => {
+    it("counts only the sibling merge's episodes as related; the rest are loaded", async () => {
       // Database's ruling (2026-12-13): "32 episodes (capped)" read as if 32 were the cap (22);
-      // Studio's sibling merge had added 10.
+      // Studio's sibling merge had added 10. Its ruling of 2026-12-14: only those are related, and
+      // an episode the operator asked for (the territory strip, Open in graph) is loaded.
       const ge = useGraphExplorerStore()
       const w = mountSummary()
       ge.setLastAutoLoad({ capped: true, episodes: 22 })
-      ge.setDrawnCounts({ nodes: 100, episodes: 32, components: 1 })
+      ge.noteRelatedEpisodes(10)
+      ge.setDrawnCounts({ nodes: 100, episodes: 35, components: 1 })
       await w.vm.$nextTick()
-      expect(w.get(SUMMARY).text()).toContain('32 episodes (22 loaded + 10 related)')
+      expect(w.get(SUMMARY).text()).toContain('35 episodes (25 loaded + 10 related)')
+      expect(w.find('[data-testid="graph-status-capped"]').exists()).toBe(false)
+    })
+
+    it('shows no split when the operator alone added episodes, and no "(capped)" beside a count above the cap', async () => {
+      const ge = useGraphExplorerStore()
+      const w = mountSummary()
+      ge.setLastAutoLoad({ capped: true, episodes: 22 })
+      ge.setDrawnCounts({ nodes: 100, episodes: 24, components: 1 })
+      await w.vm.$nextTick()
+      expect(w.find('[data-testid="graph-status-episode-split"]').exists()).toBe(false)
       expect(w.find('[data-testid="graph-status-capped"]').exists()).toBe(false)
       ge.setDrawnCounts({ nodes: 100, episodes: 22, components: 1 })
       await w.vm.$nextTick()
       expect(w.get(SUMMARY).text()).toContain('22 episodes (capped)')
+    })
+
+    it('a new auto-load starts with nothing related', async () => {
+      const ge = useGraphExplorerStore()
+      const w = mountSummary()
+      ge.setLastAutoLoad({ capped: false, episodes: 20 })
+      ge.noteRelatedEpisodes(5)
+      ge.setLastAutoLoad({ capped: false, episodes: 20 })
+      ge.setDrawnCounts({ nodes: 100, episodes: 25, components: 1 })
+      await w.vm.$nextTick()
+      expect(w.find('[data-testid="graph-status-episode-split"]').exists()).toBe(false)
     })
 
     it('says so when an explicit lens choice was widened to find episodes', async () => {

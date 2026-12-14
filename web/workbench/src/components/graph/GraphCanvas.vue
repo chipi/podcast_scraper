@@ -1829,16 +1829,25 @@ let applyRescueGeneration = -1
  * an expand a whole-graph layout took 58.7 s with every edge and 2.5 s with these left out (S7,
  * 2026-12-13, measured before edge ids came from their ends, when appends left some edges with stale
  * ends). The edges are still drawn; only the layout ignores them.
+ *
+ * An edge to a zoom-hidden node that reaches no Episode is kept: with Quote zoom-hidden (Studio), a
+ * Quote with no speaker had only its Insight's SUPPORTED_BY edge, and fcose laid it out as a
+ * component of its own, away from its insight (database's ruling, 2026-12-14).
  */
 function fcoseDroppedEdges(core: Core): Collection {
   const types = new Set(graphTypeTraits.list().flatMap((t) => t.zoomHidden?.types ?? []))
   let out = core.collection()
   if (types.size === 0) return out
+  const isEpisode = (n: NodeSingular) => n.data('type') === 'Episode'
+  const reachesEpisode = (n: NodeSingular) => n.neighborhood('node[type = "Episode"]').nonempty()
+  const anchored = (n: NodeSingular) => !types.has(String(n.data('type') ?? '')) || reachesEpisode(n)
   core.nodes().forEach((n) => {
     if (!types.has(String(n.data('type') ?? ''))) return
     const edges = n.connectedEdges()
-    const toEpisode = edges.filter((e) => e.source().data('type') === 'Episode' || e.target().data('type') === 'Episode')
-    if (toEpisode.nonempty()) out = out.union(edges.difference(toEpisode))
+    const toEpisode = edges.filter((e) => isEpisode(e.source()) || isEpisode(e.target()))
+    if (toEpisode.empty()) return
+    const toUnanchored = edges.filter((e) => !anchored(e.source().same(n) ? e.target() : e.source()))
+    out = out.union(edges.difference(toEpisode).difference(toUnanchored))
   })
   return out
 }
