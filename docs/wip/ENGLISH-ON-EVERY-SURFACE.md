@@ -55,9 +55,15 @@ title, show name and description for all five; search for "Obdachlosigkeit" hit 
   (`workflow/show_metadata.py`) and holds no model output.
 - **The metadata file keeps the source untouched**: Common's speaker checks read the raw
   `feed.title` (`kg/speaker_coherence.py:434`), and the source stays the evidence.
-- **Independent of the transcript**: metadata translation runs for every non-English episode and
-  show, also when the transcript is not translated (skipped as not a diarized screenplay, refused,
-  or `english_withdrawn`); context sentences come from the source transcript then.
+- **Independent of the transcript's translation, not of a transcript**: with a translator, every
+  non-English show's texts are translated, and every non-English episode's title and description
+  when the episode has a transcript path (`run_translation_stage`). They come with the
+  transcript's translation, also when its English is then withdrawn (`english_withdrawn`); and
+  alone when the transcript is skipped as `no_transcript` (no source body at the path),
+  `not_a_diarized_screenplay` or `nothing_to_translate` (`_METADATA_ONLY_REASONS`), context
+  sentences then from the source transcript. An episode with no transcript path, or skipped for
+  any other reason, gets no English title or description (fable review P-L1; #2776 step 4's
+  commit message, 326c3d761, said "every non-English episode's title and description").
 - **Clean-up**: the English title keeps the source's final punctuation (item 10: `title_en` adds a
   full stop the source never had). A description's English is kept only if every URL, e-mail
   address and @handle of the source is in it unchanged; otherwise the source is served.
