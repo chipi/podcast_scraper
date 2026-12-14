@@ -223,7 +223,27 @@ code from git (a worktree of batch-3/public at 70da82a1d) and with the change; n
 
 ## 8. Verdict
 
-_TODO_
+Review budget: minutes 5, tokens not set at launch (the review used 39,844)
+
+```text
+REVIEW translated_segments_voice_fields  2026-12-14  commit 9cc04e32e  reviewer sonnet fresh  minutes 5
+INPUTS READ: CORPUS_CHANGE_METHOD.md §4a; this record §1-§7 and Not covered (at 0a5be24ce); ingestion scratchpad item10/tr_render_compare.py and item10/tr_excerpts.md; git show 9cc04e32e -- src and its message; 0a5be24ce's message. Not opened: the Common test file (its result taken from the record).
+PREDICTION vs GATE: 35 rows, 35 equal; differs: none (counted from the script's rows; §7 states PASS with every row as predicted).
+REQUIRED ITEMS: segment per verdict n/a (no migration); refusals n/a (no apply); code clean 9cc04e32e; undo n/a (no apply); second apply n/a (no apply); census vs gate suffixes n/a (no apply); not-covered present (6 entries); ci-fast log missing, acceptable under the batch-3 rule (changed-file gates until the lock; make gates-changed STAGED=1 quoted).
+AFTER-STATE READ: 5 changed voices read, 5 right, 0 wrong; spot checks 2 of 3 pass (El Hilo 0.0 s and 138.2 s; the Player's English labels not checked, allowed by the record).
+OPEN CALLS: 0068's one stale refusal, the same at 70da82a1d, its digest moved by this file: accept, re-measure 0068 at the lock. The cross-promo detector groups English by speaker and can cut more on such episodes; fixture-only: accept as intended. The whole-unit fallback (0 units in the corpus) is unit-tested only: accept.
+DOUBTED NUMBER: none
+VERDICT: GO  all 35 replay rows equal the dated prediction, the diff is the minimal voice carry on both render paths, label and text unchanged.
+```
+
+Builder's note: the review counted §7's rows rather than seeing the script's raw output; the
+full output is in this session's transcript (`tr_render_compare.py`, `PASS`, EXIT=0).
+
+Commit ids: the code was built and reviewed as 9cc04e32e; before the push it was rebased onto
+batch-3/public (one upstream commit, `web/workbench` graph files only) and ships as cf66bb478,
+with the translation code, its tests and the gate config byte-identical (`git diff 9cc04e32e
+cf66bb478` over those paths: empty). Where this record and the next commit's message say
+9cc04e32e, read cf66bb478.
 
 ## 9. Operator review
 
