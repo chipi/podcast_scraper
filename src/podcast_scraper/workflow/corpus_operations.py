@@ -320,27 +320,8 @@ def upsert_corpus_manifest_feed(
     """
     parent = Path(filesystem.validate_and_normalize_output_dir(corpus_parent))
     path = parent / CORPUS_MANIFEST_FILE
-    feed_results: List[MultiFeedFeedResult] = []
-    if path.is_file():
-        try:
-            doc = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            raise CorpusManifestMissing(
-                f"{path} is unreadable ({exc}); not rewriting it with {feed_result.feed_url} alone"
-            ) from exc
-        if not (isinstance(doc, dict) and isinstance(doc.get("feeds"), list)):
-            raise CorpusManifestMissing(
-                f"{path} parses but holds no feeds list; not rewriting it with "
-                f"{feed_result.feed_url} alone"
-            )
-        feed_results = _manifest_feed_rows_to_results(doc["feeds"])
-    else:
-        evidence = _evidence_of_a_lost_manifest(parent)
-        if evidence is not None:
-            raise CorpusManifestMissing(
-                f"{path} is missing but the corpus had one ({evidence}); restore it before a run "
-                f"stamps {feed_result.feed_url}, or every other feed's row is lost"
-            )
+    feed_results = _stored_manifest_results(parent, feed_result.feed_url)
+    if not path.is_file():
         others = _other_feed_workspaces(parent, feed_result.feed_url)
         if others:
             logger.warning(
@@ -351,19 +332,55 @@ def upsert_corpus_manifest_feed(
                 others[0],
                 feed_result.feed_url,
             )
-    sub = filesystem.feed_workspace_dirname(feed_result.feed_url)
-    replaced = False
-    for i, fr in enumerate(feed_results):
-        if (
-            fr.feed_url == feed_result.feed_url
-            or filesystem.feed_workspace_dirname(fr.feed_url) == sub
-        ):
-            feed_results[i] = feed_result
-            replaced = True
-            break
-    if not replaced:
-        feed_results.append(feed_result)
-    write_corpus_manifest(str(parent), feed_results)
+    write_corpus_manifest(str(parent), _merged_feed_results(feed_results, [feed_result]))
+
+
+def _stored_manifest_results(parent: Path, writing: str) -> List[MultiFeedFeedResult]:
+    """The feed rows of the stored ``corpus_manifest.json``, before a write of ``writing`` (the
+    feeds about to be stamped) merges into them; none when there is no file and no evidence the
+    corpus had one. Unreadable, parsed but without a ``feeds`` list, or missing where the corpus
+    had one (:func:`_evidence_of_a_lost_manifest`): :class:`CorpusManifestMissing`, nothing
+    written (database, 2026-12-13; fable review P-M1, P-M3)."""
+    path = parent / CORPUS_MANIFEST_FILE
+    if path.is_file():
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise CorpusManifestMissing(
+                f"{path} is unreadable ({exc}); not rewriting it with {writing} alone"
+            ) from exc
+        if not (isinstance(doc, dict) and isinstance(doc.get("feeds"), list)):
+            raise CorpusManifestMissing(
+                f"{path} parses but holds no feeds list; not rewriting it with {writing} alone"
+            )
+        return _manifest_feed_rows_to_results(doc["feeds"])
+    evidence = _evidence_of_a_lost_manifest(parent)
+    if evidence is not None:
+        raise CorpusManifestMissing(
+            f"{path} is missing but the corpus had one ({evidence}); restore it before a run "
+            f"stamps {writing}, or every other feed's row is lost"
+        )
+    return []
+
+
+def _merged_feed_results(
+    stored: List[MultiFeedFeedResult], new: List[MultiFeedFeedResult]
+) -> List[MultiFeedFeedResult]:
+    """``stored`` with each of ``new`` in its feed's place (same URL or same workspace), else
+    appended: a write keeps every feed it does not stamp."""
+    out = list(stored)
+    for feed_result in new:
+        sub = filesystem.feed_workspace_dirname(feed_result.feed_url)
+        for i, fr in enumerate(out):
+            if (
+                fr.feed_url == feed_result.feed_url
+                or filesystem.feed_workspace_dirname(fr.feed_url) == sub
+            ):
+                out[i] = feed_result
+                break
+        else:
+            out.append(feed_result)
+    return out
 
 
 def write_corpus_manifest(
@@ -661,7 +678,10 @@ def finalize_multi_feed_batch(
 ) -> Dict[str, Any]:
     """Write manifest/summary logs and optionally build parent vector index (#505/#506).
 
-    **Partial batches:** Manifest and summary are written even when some feeds failed.
+    **Partial batches:** Manifest and summary are written even when some feeds failed. The
+    manifest merges the batch's feeds into the stored one, keeping every feed the batch did not
+    run; an unreadable, malformed or lost manifest raises :class:`CorpusManifestMissing` before
+    anything is written, as the single-feed upsert does.
     When ``vector_search`` is enabled, ``index_corpus`` still runs on the
     corpus parent so completed feeds contribute to the unified index; failed feeds
     simply omit metadata until a later successful run.
@@ -678,7 +698,11 @@ def finalize_multi_feed_batch(
         recorded).
     """
     overall_ok = all(fr.ok for fr in feed_results) if feed_results else True
-    write_corpus_manifest(corpus_parent, feed_results)
+    # Merged as the single-feed upsert merges: a batch over some feeds keeps the others' rows in
+    # the manifest and the corpus_meta row the dashboard and health read (fable review P-M1).
+    parent = Path(filesystem.validate_and_normalize_output_dir(corpus_parent))
+    stored = _stored_manifest_results(parent, f"this batch's {len(feed_results)} feed(s)")
+    write_corpus_manifest(str(parent), _merged_feed_results(stored, list(feed_results)))
     inc_path = (incident_log_path or "").strip() or _default_corpus_incident_log_path(corpus_parent)
     # Before the incident window is read, so this batch's EpisodeParked rows are in its summary.
     from podcast_scraper.workflow import episode_park
