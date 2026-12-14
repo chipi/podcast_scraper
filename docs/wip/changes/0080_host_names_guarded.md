@@ -835,6 +835,33 @@ staled. No other migration imports `m0080_host_names_guarded`.
 **Not predicted:** an apply and undo (the writes are unchanged, so neither is re-run); prod's
 list bytes (the shipped file is the one hashed).
 
+**The step-5 reader's conditions** (database's reader, `review/0080_r3rev_step5.md`, accept with
+conditions; written here 2026-12-14T18:33Z, before any code):
+
+1. **Strict decoding.** The parsers do `json.loads(raw.decode("utf-8"))`, never
+   `json.loads(raw)`. `json.loads` on bytes detects UTF-16/32, strips a BOM and decodes with
+   `surrogatepass`; today's `read_text(encoding="utf-8")` refuses all three.
+   - Unit tests: a list file with a UTF-8 BOM, and one holding surrogate bytes (`\xed\xa0\x80`),
+     are still refused, before and after the change.
+   - The shipped list is pure ASCII, so the dry run cannot show this.
+2. **The hash covers `apply_rows` only.** The verify reads no list file. `verify_rows` (:879)
+   and the helpers it calls use state the apply left (`_items`, `_pending`, `_dups`, `_texts`,
+   `_overridden` and the rest). From :879 to the end of the module there is no `list_file`,
+   `load_*`, `read_text`, `read_bytes` or `open(`. `m0080_cleaned_check` reads no file.
+3. **A TOCTOU test, red first, beside the read-count test.**
+   - After the list file's first read, the test rewrites it with list B: different voices and a
+     role override.
+   - It asserts that the voices written and the override applied are list A's, and that the
+     printed hash is `sha256(A)`.
+   - Predicted red today: reads 2 (the overrides) and 3 (the hash) see B.
+   - The read-count test keeps its `== 1` assertion.
+4. **The prediction, tightened.**
+   - Between `dry_run_r2_committed.out` and the new run, only the number after `seconds` may
+     differ. `items 58` and `turns hook provided: True` must be equal, as must every other line.
+   - `run_r2_0080.py` builds `HostNamesGuardedMigration()` with the class default
+     `list_file = LIST_FILE` (:35 of the script; :533 of the module): the same file
+     `sha256sum` hashed.
+
 ## 5. Acceptance
 
 A fresh agent (sonnet reviewer, 2026-12-12, given §1-§4, `predict.py`/`.out`, the method's §4a,
