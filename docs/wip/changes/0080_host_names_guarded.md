@@ -7,9 +7,15 @@ touches:
   - src/podcast_scraper/upgrade/migrations/m0080_host_names_guarded.py
   - src/podcast_scraper/upgrade/lists/0080_host_names_guarded.json
   - src/podcast_scraper/stage_hooks.py
+  - tests/unit/podcast_scraper/upgrade/test_m0080_host_names_guarded.py
+  - tests/integration/upgrade/test_m0080_host_names_guarded.py
 ---
 
 # 0080: the host names Common's self-address guard reads again, on rows
+
+Depends on Common (Revision 2): Common's `stages/stage_owners.py` registers the
+`turns_document_from_rows` hook. No Common commit holds it yet; the record pins that commit's sha
+when it exists.
 
 Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4, full class. Every
 section is filled before the step after it starts.
@@ -63,7 +69,9 @@ to 0079). It registers after 0079 at the lock; this change does not touch `upgra
   unchanged. 0073's rule (applied before 0080) then holds on the written voices: 0072's writer
   leaves an unnamed voice's label NULL, and 0080 sets it to the voice id itself, as 0073 does.
   0073's diagnostics agreement runs over the written items.
-- **Swaps.** 0072 refused a chained rename, where one listed voice takes another's old name,
+- **Swaps.** (Superseded by §4 "Revision 2 after the second step-5 read" where they differ: a label
+  whose voices take two names no longer refuses; each prefix is decided by its aligned turn.)
+  0072 refused a chained rename, where one listed voice takes another's old name,
   because 0049's verdict rule required it. 0080's list holds swaps (Hard Fork, The Rest Is History,
   Empire and others: two hosts trade names), each voice read right. The writer reads every stored
   state before it writes. In the cleaned variant, every prefix's label is mapped to its target in
@@ -77,7 +85,8 @@ to 0079). It registers after 0079 at the lock; this change does not touch `upgra
 Wanted: on the 58 listed episodes, the 81 voices hold the names 3.2.2 gives them, in raw and
 adfree segments (speaker columns and turn prefix), the cleaned variant's turn prefixes, evidence
 speakers, chunks, insights, attribution, the person rows, the diagnostics and the record. No other
-voice and no other item changes. The only name left on two voices of one listed episode is item
+voice and no other item changes. (Superseded by §4 "Revision 2 after the second step-5 read":
+the items' turns sidecars change too, 57 receipts, and the receipts total is 87,919, not 88,190.) The only name left on two voices of one listed episode is item
 2312's "Michael Barbaro" (SPEAKER_04, SPEAKER_05).
 
 Baseline: c_mv_b (prod 2026-12-11 plus 0068 to 0077, corpus revision 710), `predict.py`
@@ -243,7 +252,9 @@ Database's rulings, 2026-12-12 and 2026-12-13, change the build, not the list:
    `context.basic.hosts` (3179 Chuck Nice, 2040 Joe Peissel). So **0 are demoted** and there is
    no remainder to read. Each of the 12 promotions is a listed voice's new name, so its voice is
    named after the change, and all 12 stay.
-2. **The cleaned variant is rewritten by voice.** No item takes path C because the cleaned text
+2. **The cleaned variant is rewritten by voice.** (Superseded by Revision 2 and §4 "Revision 2
+   after the second step-5 read": "0 needing text alignment" was the wrong test, prefixes are
+   decided by their aligned turn, and no label refuses.) No item takes path C because the cleaned text
    merges and drops turns: 5,889 raw turns against 4,874 cleaned in the 58 items. Its segments
    carry no times, no `voice_id` and no `source_segment_id` (0 of 9,445). Aligned by text, its
    prefixes say what raw says today (2,602 old names against 10 new: `cleaned_vs_list.py`). Every
@@ -436,6 +447,200 @@ compared with the integers above. The spot checks add:
 - item 2312: its turns body byte-identical to c_mv_b's;
 - one written item's turns body carrying a renamed voice's new label.
 
+### Revision 2 after the second step-5 read: the alignment guarded, verify independent
+
+Dated: 2026-12-14T16:27Z
+
+(From `date -u`, after the pair read's result, by database's instruction. The section's text
+was drafted from 16:00Z, uncommitted. No 0080 code has been written.)
+
+The second step-5 reader (§5, "For Revision 2") said ACCEPT WITH CONDITIONS, and database ruled
+that all seven apply (2026-12-14). Condition 2 moves the counts, so this prediction replaces
+"Revision 2" above where they differ, and goes to a third fresh step-5 read before any 0080 code.
+No file under `src/` has been written for Revision 2: `git status` in Public shows only
+`docs/wip` files.
+
+**One alignment for the scripts (condition 7):**
+
+- `0080_host_names_guarded/align0080.py`: `turns`, `norm`, `align` and `swap_guard_ok`, imported
+  by every script written from here on: `predict_exact_r3.py` and `turns_side_by_side.py`.
+- The three older copies stay as they were, as dated evidence, and none of them is imported again.
+  How they differ:
+  - `cleaned_map.py` cuts each turn at 120 normalised characters, not 80 (:102). Its `norm`
+    strips the ends. It skips an empty raw text but not an empty cleaned one (:108).
+  - `cleaned_vs_list.py` cuts at 80 characters, with no empty guard. It keys its pairs by the raw
+    turn (`pairs[i] = j`, :99), where the others key by the cleaned turn.
+  - `predict_exact_r2.py` cuts at 80, with no empty guard, keyed by the cleaned turn.
+  - All three score a pair with difflib's default `autojunk`. `align0080` turns it off for the
+    pair ratio too, and its `norm` also collapses runs of white space and strips the ends.
+- The migration's writer and its verify each get their own implementation (condition 1), so this
+  module is the prediction's alone.
+
+**The guard (condition 2):**
+
+- (a) A pair is kept only when both normalised first-80-character texts hold at least 20
+  characters and its ratio is at least 0.6.
+- (b) A prefix on a swap label is rewritten only on a pair with ratio of at least 0.8 and a margin
+  of at least 0.15 over the runner-up. The runner-up is the cleaned turn's best ratio against any
+  other raw turn within 3 turns either side. Otherwise the prefix is left.
+- (c) Database's ruling (2026-12-14), "leave when unsure": an unaligned prefix on a label the map
+  would rewrite is rewritten by label only when the unguarded alignment (no 20-character floor)
+  has no pair for it, or pairs it with a listed voice whose old name is this label. Otherwise it
+  is left. The floor had made item 1640 seq 40 ('Kevin Roose', too short to pair) a by-label
+  rewrite to 'Casey Newton'. Its unguarded pair is raw seq 212, SPEAKER_02, an unlisted voice, at
+  ratio 1.00. Item 1640's cleaned text labels raw SPEAKER_02's turns 'Kevin Roose'
+  (`turns_side_by_side.py 1640`: C10 and C12 pair with SPEAKER_02 at 1.00). Before the floor, this
+  prefix was one of the 24 "aligned to an unlisted voice, left".
+
+**The prediction, re-run** (`predict_exact_r3.py`, `predict_exact_r3.out`; c_mv_b read-only;
+attribution on c0080_r2, rolled back). Only the cleaned rows move; every other count printed is
+identical to `predict_exact_r2.out` (diffed).
+
+| Count | Revision 2 | Now |
+| --- | ---: | ---: |
+| cleaned prefixes on a held label | 4,836 | 4,836 |
+| rewritten: aligned to a listed voice, old name | 2,602 | 2,439 |
+| rewritten: unaligned, by label | 125 | 201 |
+| left: aligned to a listed voice, already its target | 10 | 8 |
+| left: aligned to a listed voice, naming another | 37 | 34 |
+| left: aligned to an unlisted voice | 1,676 | 1,611 |
+| left: on a swap label, pair below the guard | — | 30 |
+| left: unaligned on a swap label | 207 | 266 |
+| left: unaligned, label unchanged | 179 | 246 |
+| left: unaligned, the unguarded pair disagrees (1640 seq 40) | — | 1 |
+| cleaned prefixes rewritten / cleaned segments rewritten / cleaned documents corrected | 2,727 / 2,727 / 58 | 2,640 / 2,640 / 58 |
+
+Receipts by table: segments 78,530, evidence 4,522, insight_attribution 1,961, search_chunks 1,943,
+insights 544, documents 174, item_sidecars 149, content_items 58, person_roles 17, item_entities 12,
+item_nodes 9. **Total 87,919** (88,006 − 2,727 + 2,640).
+
+Black reformatted `predict_exact_r3.py` after the run. Re-run from the committed bytes, it gives a
+`.out` and a pairs file byte-identical to the ones committed (`cmp`).
+
+The lists of left prefixes by item and seq are in `predict_exact_r3.out`, and they replace
+Revision 2's lists above. `turns_not_built_refuses 1` there is item 2312. The script does not
+model the migration's `turns_left` list (default `[2312]`), which leaves that item instead of
+refusing; the script says so in its last lines.
+
+**Ratios and margins (condition 2c,** `predict_exact_r3.out`, `hist` lines; bins of 0.1, 0.9
+includes 1.0):
+
+- rewritten, aligned: 0.6:13, 0.7:13, 0.8:59, 0.9:2,354. On swap labels: 0.8:36, 0.9:1,197, with
+  margins +0.3:1, +0.4:20, +0.5:137, +0.6:680, +0.7:389, +0.8:6.
+- left, swap label below the guard (30): ratios 0.6:9, 0.7:19, 0.9:2. Margins +0.0:2, +0.3:14,
+  +0.4:13, +0.5:1. The two at ratio 0.9 are item 277 seq 134 ('Dominic Sandbrook') and seq 136
+  ('Tom Holland'), both at ratio 1.00 and margin +0.00: the same text in a neighbouring raw turn.
+- left, aligned to an unlisted voice: 0.6:15, 0.7:30, 0.8:35, 0.9:1,531.
+- left, already target: 0.9:8. Left, naming another: 0.8:1, 0.9:33. None of these on a swap
+  label is named another or unlisted.
+- pairs in 0.6-0.7: 37 in all. 9 are on swap labels, and the guard leaves all 9.
+
+**The pairs read by hand (condition 2d):** a sonnet reader I launched, 2026-12-14T16:22Z
+(`pair_read_r3.out`, the reader's report verbatim, over `pairs_0080_r3.jsonl`, plus the read-only viewer `turns_side_by_side.py`
+on c_mv_b). It moves no count.
+
+- **All 1,271 pairs on a swap label:** 1,269 same passage, 0 different, 2 unsure.
+  - The 1,233 rewrites are all the same passage. In every one the cleaned label equals the raw
+    label, which is the voice's old name, and each (item, voice, old name) has one target.
+  - The 30 below the guard: 28 same. The 2 unsure are item 277 seq 134 and 136. They are two
+    identical adjacent raw turns (" An artillery officer."), so the text cannot say which twin is
+    which. Both are left.
+  - The 8 already-target pairs are all the same passage.
+  - The weakest matches (ratio 0.56 to 0.70) still read as the same passage, cleaned up.
+- **The sample** (every 40th other pair, 73): 73 the same passage.
+- **Item 1658's every-fourth pattern:** the pairing is right, not shifted. All 108 pairs are the
+  same text (ratio 0.86 to 1.00, margin +0.43 to +0.71) and advance monotonically through raw. The
+  cleaned variant labels raw SPEAKER_01's turns 'SPEAKER_03'. These alternate with 'Casey Newton'
+  turns on SPEAKER_02, hence the regular seq 4, 8, 12 … pattern.
+  - The reader's content read fits the list. Raw SPEAKER_01 (named 'Kevin Roose' today) addresses
+    "Kevin", and SPEAKER_02 says "So, Casey". So the names sit on the wrong voices today, as the
+    list's swap says.
+  - Oddities that change no decision: cleaned 'SPEAKER_03' also stands for the guest on raw
+    SPEAKER_03, and cleaned C58 and C68 say Casey on raw SPEAKER_01.
+- **Item 1640 seq 40** ("hanging around 50%."): raw seq 212, SPEAKER_02, the interviewee
+  answering Casey Newton's question. It is not Kevin Roose's turn, so leaving it is right. In
+  1640's cleaned text 'Kevin Roose' covers two voices: 33 turns on raw SPEAKER_00, 9 on SPEAKER_02
+  (every paired SPEAKER_02 turn), and 3 unaligned.
+- **Not read** (the reader's Not covered):
+  - only the first 200 characters of each turn were compared;
+  - the 1,059 identical-text swap lines were bucketed by equality, not read one by one;
+  - non-swap pairs beyond the every-40th sample were not read;
+  - whether the target names are right was read only in 1658;
+  - unpaired raw turns and the other two unaligned 'Kevin Roose' turns of 1640 were not opened.
+
+**The verify, independent of the writer (condition 1).** Verify runs in the apply transaction,
+after the writes.
+
+- Its own alignment implementation, in its own function in the module, written without the
+  writer's code or `align0080`. The writer does not call it.
+- Its buckets come from the before-state: the cleaned and raw texts and labels as the receipts
+  table holds them before the write. They are not read from the rows after.
+- It compares each bucket's count with this section's dated integers (2,439 / 201 / 8 / 34 / 1,611
+  / 30 / 266 / 246 / 1), held as constants in the module. It does not compare with the apply's
+  own counts. A count that differs on prod fails verify, and goes to the owner as a plan
+  difference.
+- It checks that every cleaned, raw and adfree segment's text after equals its text before with
+  only turn-prefix labels substituted: with each `Name:` prefix replaced by a placeholder, the two
+  texts are equal.
+- Every rewritten prefix says its voice's target after, and every left prefix says its label
+  before.
+
+**The turns, checked independently of the hook's output (condition 3).** For each of the 57 items
+written:
+
+- The hook's build over the rows before equals the stored body before, by canonical-JSON sha.
+  This also shows a builder version change on prod as a difference before anything is written.
+- Old and new turns have the same count, the same order and the same offsets. They differ only in
+  the speaker label and the rewritten prefix text.
+- The new turns' label set equals the item's raw label set after.
+- No old label of a listed voice survives in the turns unless a voice still holds it after.
+
+These replace the tautological check "the stored body equals the hook's build after".
+
+**turns_left (condition 4):**
+
+- An item with no stored `turns` sidecar takes the insert path, with an insert receipt and an
+  undo that deletes it. A test covers it.
+- The effective `turns_left` list is written into the outcome and the receipts' run note.
+- Widening it at step 10 needs a dated note in this record, and the prod dry run's diff beside
+  it.
+- How runs get the hook. Public's `stage_hooks` finds Common's hooks through the extension entry
+  point (`podcast_scraper.extensions.load_extensions`, `metadata.entry_points`). Common's
+  `stages/extension.py` contributes `stage_owners.BUILTIN`, where the hook is registered.
+  - Public-only runs have no Common distribution, so 0080 refuses before any write, by design.
+    That covers Public's CI and this session's venv, where `site-packages` has no closelistening
+    distribution (checked 2026-12-14). Putting Common on `PYTHONPATH` registers no entry point.
+    Public's tests register a fake hook by patching `load_extensions`.
+  - The clone re-measure (database's ruling, 2026-12-14): the extension is found through
+    Common's `scripts/run_tests.py` entry-point shim, as Common's tests find it. Prod finds it
+    through the installed distribution.
+    - The shim is `entry_point_shims(repos, dest)` (:62). It writes a temporary
+      `<name>-0.0.0.dist-info` whose `entry_points.txt` declares `[podcast_scraper.extensions]`
+      from Common's pyproject. The runner imports it from the pinned Common checkout and puts its
+      dest and Common's `src` on `sys.path`. Nothing is installed or patched.
+    - Probe in this venv (`ci88/shim_probe.py`, Common review/fixes): "entry points: ['mcp',
+      'intelligence', 'stages']", and `load_extensions` loads the same three. `stages` carries
+      `stage_owners.BUILTIN`.
+  - How the lock's chain gate gets the entry point: not verified by me (Not covered); database
+    checks it at the lock.
+
+**Stale text (condition 6), marked here and in place:**
+
+- §1 "Swaps" (a label with two names refuses);
+- §2 "No other voice and no other item changes" (the turns sidecars change: 57 receipts);
+- §4 "Revised" ruling 2 ("refuses", "0 needing text alignment");
+- the 88,190 in §2 and §4, now 87,919;
+- §6's test counts (32 / 18) and module sha, and §7's module sha, all before Revision 2;
+- §6 calls the cleaned check "exact".
+
+Each is superseded by this section where they differ.
+
+**Step-8 spot checks added** (database, 2026-12-14):
+
+- item 1640 seq 40 stays 'Kevin Roose' in the cleaned variant;
+- item 277 seq 134 stays 'Dominic Sandbrook' and seq 136 stays 'Tom Holland' (ratio 1.00,
+  margin +0.00, left).
+
 ## 5. Acceptance
 
 A fresh agent (sonnet reviewer, 2026-12-12, given §1-§4, `predict.py`/`.out`, the method's §4a,
@@ -455,10 +660,40 @@ the writer's code and 0073's record; no SQL) answered "Acceptance: rows to add (
 Each is added above from `predict_exact.py`. The swap refusal: 0080 replaces 0072's chained-rename
 refusal with verify's duplicate-name assertion and the old-state check of every listed voice (§6).
 
-For Revision 2 (fable review M1, M3, M8): _the fresh reader's acceptance, dated, goes here before
-any code._
+For Revision 2 (fable review M1, M3, M8), the second step-5 read: the fresh reader's verdict,
+verbatim (database's file `review/0080_r2_step5.md`). Database ruled that all seven conditions
+apply (2026-12-14); they are worked into §4 "Revision 2 after the second step-5 read". On
+condition 5: I wrote "17:00" without reading the clock. The text was written at 11:15:22Z and
+committed at 11:19:22Z, so the stamp was corrected to 11:15Z (a99295c01), and §4's new section is
+dated from the clock.
+
+> For Revision 2 (step-5 read), 2026-12-14, fresh reader (sonnet), launched by database. Read §1-§4, R2, the new Not covered, predict_exact_r2.py/.out, turns_probe_2312.py/.out, empty_pid.py, cleaned_vs_list.py/.out, the shipped module :161-181, :275-296, :640-660. Ran no SQL, tests or scripts.
+>
+> VERDICT: ACCEPT WITH CONDITIONS. The rule is safe in direction (leaves when unsure) and the arithmetic closes.
+>
+> 1. Verify's alignment must be separate code, buckets from the before-state. Alignment reads only text, so after the write it yields the same pairs: a mispair passes unless the verify has its own implementation. State whether _aligned is shared; make the verify's copy independent. Left buckets ("names another", "unlisted", "already target") decided from cleaned and raw labels BEFORE the write (else a failed rewrite looks like "names another"). Compare bucket counts against the dated §4 R2 integers (2,602 / 125 / 10 / 37 / 1,676 / 207 / 179), not the apply's own. The unaligned non-swap rule accepts both outcomes; only the count catches a writer that rewrites none of the 125. Add: cleaned text after equals text before with only prefix labels substituted.
+>
+> 2. Alignment guard and measured margin. No ratio distribution or near-threshold count recorded. Failure shapes: positional zip inside `replace` opcode blocks (one merged/dropped cleaned turn shifts every later pair); short turns ("okay" vs "okay so" = 0.73; repeated back-channels in `equal` blocks); empty normalised text scores 1.0 (no non-empty guard in predict_exact_r2.py/cleaned_vs_list.py, unlike cleaned_map.py:108; the three scripts disagree); no runner-up margin. Bound in the record's favour: a mispair rewrites only when the cleaned label equals the aligned voice's old label, so risk concentrates on swap labels. Required before code: (a) minimum ~20 normalised chars on both turns and non-empty, else unaligned; (b) on a swap label, rewrite only with ratio >= 0.8 and best exceeding second-best within ±3 turns by >= 0.15, else unaligned (left); (c) record ratio histograms per bucket, especially swap labels, and the count in 0.6-0.7; (d) read the swap items' pairs by hand against raw (as pair_read.py did), a sample for the rest. Counts will move: re-date the prediction. Item 1658's regular pattern (seq 4, 8, 12 …, SPEAKER_03 aligned to SPEAKER_01) is unread evidence the pairing is not always right.
+>
+> 3. The turns check is tautological (stores the hook's output, compares to the hook's output). Add: for each of the 57, the build over rows before equals the stored body before; old and new turns differ only in speaker label and rewritten prefix text (same count, order, offsets); new turns' label set equals the item's raw labels after; no old label of a listed voice survives where not held after. The label-only diff also shows a builder version change on prod.
+>
+> 4. turns_left: sound (missing hook refuses; None/TurnInvariantError outside the list refuses; "left exactly the unbuilt" blocks silent leaving). Conditions: cover an item with no stored turns sidecar (insert path); record the effective turns_left list in receipts/outcome; a step-10 widening needs a dated record note and the prod dry-run diff; state how Public's gate and clone runs get a registered hook.
+>
+> 5. Dating. "Dated 2026-12-14T17:00" is later than the commit (12:19:22 +0100) and the files' mtimes (predict_exact_r2.out 12:18:31, .py 12:18:26, turns_probe_2312.out 12:18:17). Correct the stamp; re-date after condition 2. "Before code" cannot be verified from the record alone.
+>
+> 6. Stale text contradicting R2: §1 "Swaps" (refuses on two names); §4 "Revised" ruling 2 ("refuses", "0 needing text alignment"); §2 "No other voice and no other item changes" (turns now change, 57 receipts); 88,190 in §2/§4, §6 test counts (32/18) and the module sha in §6/§7 are pre-R2; §6 calls the cleaned check "exact". Front matter `touches:` lacks new tests; name Common's stages/stage_owners.py as a dependency with a pinned Common sha.
+>
+> 7. Anchor: 0076's census (1,645) covers "builder right on today's rows", not the after-state or these 57; condition 3's per-item check closes that. Three alignment copies (cleaned_map.py, cleaned_vs_list.py, predict_exact_r2.py): pick one and import it, or state the differences.
+>
+> Checked consistent: buckets sum to 4,836; 2,727 rewritten; 2,968 − 2,727 = 241 = 10 + 24 + 207; segment receipts 78,617; receipts sum 88,006 (item_sidecars 92 + 57 = 149; insight_attribution 1,961); 88,190 − 241 + 57 = 88,006; turns 57 + 1 = 58, 2 via body spans. predict_exact_r2.out prints `turns_not_built_refuses 1` (the script does not model turns_left): add one line saying so. person_id guard at :293 matches; no list name raises. 2312 probe consistent with §1.
+>
+> Not covered: ran nothing; did not check the shim; did not read the 37, the 10 or any aligned pair against raw; did not check Common's side or a stage_hooks.py change (none in the tree yet); did not re-check the 81 verdicts, 40 known hosts, evidence, chunks, insights, attribution or person rows; did not check red-first tests at line level.
 
 ## 6. Build
+
+(Superseded by §4 "Revision 2 after the second step-5 read" where they differ. This section is
+the build measured 2026-12-13: its module sha `47dfc307…`, its test counts (18 unit, 32
+integration) and its "exact" cleaned check are before Revision 2, whose build is not written.)
 
 (Corrected 2026-12-14: "written before the module (first run: ImportError, the module absent)"
 was false. The transcript shows the tests written at 22:38:05Z and the module at 22:46:41Z, with
@@ -521,6 +756,9 @@ On the final module (sha256 `47dfc307…b2c5c9`), 2026-12-13:
   voice, and the original then passed before the mutants were re-run.
 
 ## 7. Measure
+
+(Superseded by §4 "Revision 2 after the second step-5 read" where they differ: this is the
+2026-12-13 measure of the module before Revision 2; Revision 2 is re-measured on c0080_r2.)
 
 On the final module, `m0080_host_names_guarded.py` sha256
 `47dfc30710b6039685116b57e630848ac3a624556901f976e263b97779f2b5c9`, with the list sha256
@@ -657,6 +895,9 @@ _TODO_
 
 ## Not covered
 
+- **How the lock's chain gate gets the turns hook's entry point** (Revision 2): not verified by
+  me. The re-measure uses Common's `run_tests.py` shim; prod uses the installed distribution.
+  Database checks the gate at the lock.
 - **Prod's rows.** Every number is c_mv_b's (prod 2026-12-11 plus 0068-0077). Prod at the lock has
   newer episodes and 0078/0079 applied. The voices' old state is checked at apply (refusal), and
   the counts are not predicted for prod.
