@@ -670,8 +670,54 @@ hook found through Common's `entry_point_shims`, Common review/fixes plus its un
   rule text alone. It was told not to read the writer, `align0080` or the prediction scripts, and
   it reports reading only this section of the record. Before code, over c_mv_b, it gave the dated
   integers (`check_buckets_c_mv_b.py`, `check_buckets_c_mv_b.out`: "BUCKETS: EQUAL").
-- Not covered: undo was not run on c0080_r4 (the integration tests run undo on a written item and
-  on the insert path); the run used Common's uncommitted hook; prod's buckets are a step-10 read.
+- Not covered at the run: undo on c0080_r4, and Common's hook was uncommitted then. Both are
+  answered below (step-8 conditions 1 and 2). Prod's buckets are a step-10 read.
+
+**Step-8 conditions on Revision 2** (database's reader, SOUND WITH CONDITIONS,
+`review/0080_r2_step8.md` in database's scratchpad):
+
+1. **A dry run from the committed bytes**, Common ec7f1c1 and Public c4039cec5 (both with no src
+   change on top), on a fresh copy (c0080_r6, dropped after): `dry_run_r2_committed.out`, status
+   ok, 87,919 receipts. Its diff against `dry_run_r2_0080.out` is `dry_run_r2_committed.diff`,
+   which is empty. The diff leaves out only the seconds, run id and timestamp lines.
+2. **Undo on c0080_r4** (`undo_check_r2.py`, `undo_check_r2.out`): undo status ok, 87,919
+   receipts. Every table the receipts touch is then EQUAL to c_mv_b by row count and content md5
+   (md5 over the sorted md5 of each row's text). That covers content_items, documents, evidence,
+   insight_attribution, insights, item_entities, item_nodes, item_sidecars, person_roles,
+   search_chunks and segments (6,167,168 rows).
+   - The 57 turns sidecars in 0080's receipts are byte-equal to c_mv_b's (one md5 over the 57),
+     and the 18 file-era digests are back, 18 of 18.
+   - The script's own last query failed on `target_key`'s type. It was re-run read-only in psql,
+     and the follow-up is appended to the `.out`. Its first count, 2,300, took in every migration's
+     receipts; the corrected line, 0080's alone, says 57.
+3. **Red-first evidence** (`red_first_r2.out`). The `git archive` rerun on 1f95c5e83's src was
+   refused by the corpus change gate hook, because extracting it writes under `src/`. So that
+   rerun does not exist. The file instead holds the tool results from this session's transcript,
+   with their timestamps and a key saying which are red first:
+   - unit tests 2 failed (16:53:20Z);
+   - integration tests 14 failed with only the hook point added (16:56:58Z), the M8 test among
+     them failing for the wrong reason;
+   - the envelope test 1 failed (17:20:02Z);
+   - the M8 mutant killed, with its reason (17:09:35Z).
+4. **The 17:19Z note first appears in c4039cec5, the same commit as the code, so git cannot show it
+   came before the edit.** The session transcript does show it, by its tool-call timestamps: the
+   record Edit with the note at 17:19:46Z, the envelope test's Edit at 17:19:56Z, its red run at
+   17:20:02Z, then the code Edits to `m0080_host_names_guarded.py` at 17:20:23Z and 17:20:26Z
+   (`tool_use_at.py` over the transcript, in the scratchpad). The record file's mtime is no
+   evidence: the file has been edited since.
+5. **Full suite: CI at push, not yet run.** No full suite on this machine (the operator's rule). Its
+   verdict line goes here when the round is pushed.
+6. **Revision 2's module sha256**, at c4039cec5:
+   - `m0080_host_names_guarded.py`
+     39560308d56eb2b0f6213cb3b12ed3363d17a1693dae5c97bdd2e4ed455446d4;
+   - `m0080_cleaned_check.py`
+     092d2cc7ac0c3bddfb0c6beb2fd08024221979e9259e9f2faca30621675aefd2.
+
+   The outcome's counts carry 0072's keys `cleaned_prefixes_aligned`, `cleaned_prefixes_by_label`
+   and `cleaned_prefixes_left` at 0. They are 0072's `_COUNTS`, which 0080 inherits and does not
+   use. They are left in place, not dropped, because dropping them changes the module after its
+   measure. **For step 10:** read those three as unused, not as zero decisions; 0080's own counts
+   are `cleaned_<bucket>` and `cleaned_prefixes_rewritten`.
 
 **turns_left (condition 4):**
 

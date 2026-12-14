@@ -1,0 +1,22 @@
+tables the receipts touch: ['content_items', 'documents', 'evidence', 'insight_attribution', 'insights', 'item_entities', 'item_nodes', 'item_sidecars', 'person_roles', 'search_chunks', 'segments']
+undo status ok kind undo receipts 87919
+EQUAL content_items: rows 6876 / 6876, md5 472b7cc422aa / 472b7cc422aa
+EQUAL documents: rows 17065 / 17065, md5 2ac58962bb66 / 2ac58962bb66
+EQUAL evidence: rows 333882 / 333882, md5 ddc14b4e72e0 / ddc14b4e72e0
+EQUAL insight_attribution: rows 131508 / 131508, md5 d28275a61348 / d28275a61348
+EQUAL insights: rows 171691 / 171691, md5 51cc76c7dc0b / 51cc76c7dc0b
+EQUAL item_entities: rows 155848 / 155848, md5 a45497853c10 / a45497853c10
+EQUAL item_nodes: rows 153953 / 153953, md5 d6728a8b2653 / d6728a8b2653
+EQUAL item_sidecars: rows 22047 / 22047, md5 b055bcd7bf10 / b055bcd7bf10
+EQUAL person_roles: rows 32581 / 32581, md5 8cf5ead54e0e / 8cf5ead54e0e
+EQUAL search_chunks: rows 132010 / 132010, md5 d510c6fe7e4b / d510c6fe7e4b
+EQUAL segments: rows 6167168 / 6167168, md5 cb608f5bc7ef / cb608f5bc7ef
+-- follow-up (the script's last query failed on target_key's type; read-only, with a cast)
+turns sidecars in the receipts: 2300
+their bodies' md5, c0080_r4 after undo: b56f8ac2d7eb2262f95ef1c348b51a10
+their bodies' md5, c_mv_b:               b56f8ac2d7eb2262f95ef1c348b51a10
+the 18 digests after undo, non-null: 18 of 18
+-- corrected: the line above counted every migration's turns receipts (2300); 0080's alone:
+turns sidecars in 0080's receipts: 57
+their bodies' md5, c0080_r4 after undo: 4c91ae5b7c07fda4ce4c99a24ae17eaa
+their bodies' md5, c_mv_b:               4c91ae5b7c07fda4ce4c99a24ae17eaa
