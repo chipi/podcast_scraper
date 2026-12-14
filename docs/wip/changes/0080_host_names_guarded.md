@@ -1063,7 +1063,13 @@ browser runs), so the seconds below are wall times under that load, not a benchm
   - Red first at 18:35:36Z (`0080_host_names_guarded/red_first_r3.out`):
     - the read-count test failed with `assert 3 == 1`;
     - the TOCTOU test failed with `assert 1 == 0`, because list B's override was applied;
-    - the BOM and surrogate-bytes refusals passed, before the change as after.
+    - the BOM and surrogate-bytes refusals passed, before the change as after. They were never
+      red; their red evidence is the mutant `json.loads(raw)`, below (step-8 condition 2).
+  - The module at 164b0079a: sha256
+    `f00176c36cf4506dfbbb08dc21eeabd3e17366cdd8b78ec4b1d79c343bea770f` (`git show
+    164b0079a:… | sha256sum`; step-8 condition 1).
+  - Step 8: database's reader (`review/0080_r3rev_step8.md`), SOUND WITH CONDITIONS, no code
+    defect; its two conditions are the two lines above.
   - After the change, 0080's three test files: 81 passed.
   - The mutant `json.loads(raw)` is killed by both UTF-8 cases, `2 failed, 21 passed`
     (`mutant_r3.out`); the module's sha256 is the same before and after.
