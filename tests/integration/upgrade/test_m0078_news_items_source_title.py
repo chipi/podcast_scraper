@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
@@ -199,6 +200,16 @@ def test_each_listed_news_item_gets_its_sources_title_and_nothing_else_moves(
     assert outcome.receipts == 4 and _receipts(engine) == 4
     assert _revision(engine) == revision + 1
     assert outcome.result["verify"]["ok"] is True
+
+
+def test_the_message_names_the_sha256_of_the_list_it_applied(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    ids = _seed(engine, SEEDS)
+    list_file = _list(tmp_path, _wrong(ids))
+    sha = hashlib.sha256(list_file.read_bytes()).hexdigest()
+    outcome = _run(migrator, list_file)
+    assert f"{list_file.name} sha256 {sha}" in outcome.result["message"]
 
 
 @pytest.mark.parametrize(

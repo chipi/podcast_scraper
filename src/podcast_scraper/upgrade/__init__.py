@@ -23,7 +23,13 @@ table when that day comes.
 from __future__ import annotations
 
 import importlib
-from typing import Any
+from typing import Any, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .migration import Migration, MigrationContext, MigrationResult
+    from .registry import get_migrations
+    from .runner import UpgradeRunner, UpgradeStatus
+    from .state import FilesystemStateStore, StateStore
 
 # Resolved on first use (PEP 562), not at import: the registry imports every registered migration,
 # and a migration module run with ``python -m`` (0077's snapshot maker on prod) was then already

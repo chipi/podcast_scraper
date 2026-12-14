@@ -15,6 +15,7 @@ Undo restores the receipts. Record: ``docs/wip/changes/0078_news_items_source_ti
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Dict, Set, Tuple
@@ -36,7 +37,12 @@ Listed = Dict[str, Tuple[str, str]]
 
 def load_list(path: Path = LIST_FILE) -> Listed:
     """The measured list, ``{item: (source, title)}``."""
-    data = json.loads(path.read_text(encoding="utf-8"))
+    return parse_list(path.read_bytes())
+
+
+def parse_list(raw: bytes) -> Listed:
+    """The measured list from the file's bytes, so a caller can hash exactly what it parsed."""
+    data = json.loads(raw.decode("utf-8"))
     out: Listed = {}
     for entry in data["items"]:
         item = str(entry["item"])
@@ -102,7 +108,8 @@ class NewsItemsSourceTitleMigration(RowMigration):
 
     def apply_rows(self, ctx: RowContext) -> RowResult:
         """Write the title on every selected item; refused unless the selection is the list."""
-        listed = load_list(self.list_file)
+        raw = self.list_file.read_bytes()
+        listed = parse_list(raw)
         rows = _selected(ctx.conn)
         selected: Listed = {r.natural_id: (r.source, r.source_title) for r in rows}
         differ = _differences(selected, listed)
@@ -126,7 +133,8 @@ class NewsItemsSourceTitleMigration(RowMigration):
         return RowResult(
             message=(
                 f"{counts['written']} news item(s) of {counts['sources']} source(s) given their "
-                f"source's title ({counts['served']} served), as listed in {self.list_file.name}"
+                f"source's title ({counts['served']} served), as listed in {self.list_file.name} "
+                f"sha256 {hashlib.sha256(raw).hexdigest()}"
             ),
             counts=counts,
         )

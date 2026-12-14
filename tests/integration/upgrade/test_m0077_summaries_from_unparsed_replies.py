@@ -519,3 +519,27 @@ def test_the_module_command_makes_the_snapshot_as_corpus_ro_and_prints_no_reply_
     assert report["replies_sha256"] == hashlib.sha256(replies.read_bytes()).hexdigest()
     assert json.loads((out / m.MANIFEST).read_text("utf-8"))["items"].keys() == {ids[0]}
     assert SHAPE_A not in printed
+
+
+def test_the_printed_and_kept_hash_is_of_the_bytes_the_maker_parsed(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    """The replies file changing after the maker read it does not move the hash it reports."""
+    seeds: List[Seed] = [(m.PODCAST, SHAPE_A, "none", True)]
+    ids = _seed(engine, tmp_path / "corpus", seeds)
+    replies = tmp_path / "replies.jsonl"
+    replies.write_text(_line(ids[0], "2026-12-10T10:00:00+00:00", SHAPE_A) + "\n", "utf-8")
+    parsed = hashlib.sha256(replies.read_bytes()).hexdigest()
+    real = m.make_reply_snapshot
+
+    def then_rewritten(*args: Any) -> Dict[str, Any]:
+        manifest = real(*args)
+        replies.write_text("rewritten after the read\n", "utf-8")
+        return manifest
+
+    monkeypatch.setattr(m, "corpus_ro_engine", lambda: engine)
+    monkeypatch.setattr(m, "make_reply_snapshot", then_rewritten)
+    out = tmp_path / "snapshot"
+    assert m.main(["--replies", str(replies), "--out", str(out)]) == 0
+    assert json.loads(capsys.readouterr().out)["replies_sha256"] == parsed
+    assert json.loads((out / m.MANIFEST).read_text("utf-8"))["replies_sha256"] == parsed

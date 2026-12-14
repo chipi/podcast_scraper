@@ -156,6 +156,21 @@ the missing module before the code), then
 `pytest` of the file: 7 passed. `black --check`, `isort --check-only`: unchanged; `flake8 --config
 .flake8`: exit 0; `mypy` of the module: "Success: no issues found in 1 source file".
 
+### Revision (2026-12-14T18:06Z, the build review: the list's hash)
+
+The build review (database's reader batch, `build_review_0077_0080orig_lists.md` §C) found the
+list sound with conditions: "No hash of the list in the record; the migration prints none, unlike
+0080." This revision had no prediction and no step-5 reader before its code.
+
+- The apply reads the list file once, parses those bytes (`parse_list`; `load_list` now wraps
+  it) and ends its message with `as listed in <file> sha256 <hex>` of the same bytes. (0080
+  hashes its list with a second read.)
+- The shipped list's sha256: `d3fdabe55fb15b4d3d8ae895a91a2d651939210e42a6248b5f3b6f1dc5be5547`
+  (`sha256sum`, 2026-12-14). The apply on prod must print this value.
+- Test first, `test_the_message_names_the_sha256_of_the_list_it_applied`. Red at 18:06:07Z: the
+  message ended `as listed in 0078.json` with no hash. After: the file gives `8 passed`.
+- The code change moves 0078's digest. 0078 has no outcome yet, so nothing is staled.
+
 ## 7. Measure
 
 On `c_mv_78`, a TEMPLATE copy of `c_mv_b` (`c_mv_b` itself never written), with

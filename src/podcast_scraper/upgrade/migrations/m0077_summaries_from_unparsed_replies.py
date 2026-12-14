@@ -79,12 +79,14 @@ def _why_not(content_type: str, reply: str) -> Optional[str]:
 def make_reply_snapshot(engine: Engine, replies_jsonl: Path, out_dir: Path) -> Dict[str, Any]:
     """Keep, for each item the replies name, the latest reply when the item is served, its row holds
     no summary key and the reply parses valid with bullets; write each into ``out_dir`` (mode 0700,
-    files 0600) with the manifest, which says why each other item was left out; returns it.
+    files 0600) with the manifest, which says why each other item was left out and holds the sha256
+    of the replies bytes it parsed; returns it.
 
     ``replies_jsonl`` holds one Langfuse generation per line: ``episode`` (the item's natural id),
     ``trace_id``, ``start`` and ``content`` (the reply)."""
+    raw = replies_jsonl.read_bytes()
     latest: Dict[str, Dict[str, Any]] = {}
-    for line in replies_jsonl.read_text("utf-8").splitlines():
+    for line in raw.decode("utf-8").splitlines():
         if not line.strip():
             continue
         entry = json.loads(line)
@@ -128,7 +130,12 @@ def make_reply_snapshot(engine: Engine, replies_jsonl: Path, out_dir: Path) -> D
                 "start": entry["start"],
                 "content_type": content_type,
             }
-    manifest = {"migration": MIGRATION_ID, "items": items, "omitted": omitted}
+    manifest = {
+        "migration": MIGRATION_ID,
+        "items": items,
+        "omitted": omitted,
+        "replies_sha256": hashlib.sha256(raw).hexdigest(),
+    }
     target = out_dir / MANIFEST
     target.write_text(json.dumps(manifest, indent=2, sort_keys=True), "utf-8")
     os.chmod(target, 0o600)
@@ -269,7 +276,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     manifest = make_reply_snapshot(engine, args.replies, args.out)
     report = {
         "migration": MIGRATION_ID,
-        "replies_sha256": hashlib.sha256(args.replies.read_bytes()).hexdigest(),
+        "replies_sha256": manifest["replies_sha256"],
         "out": str(args.out),
         "kept": sorted(manifest["items"]),
         "omitted_by_reason": dict(
