@@ -9,6 +9,7 @@ import { useShellStore } from "../../stores/shell"
 import { useSubjectStore } from "../../stores/subject"
 import { graphNodeTypeChrome } from "../../utils/colors"
 import { truncate } from "../../utils/formatting"
+import { primaryLanguage } from "../../utils/language"
 import { nodeDetailExtensions, type NodeDetailContext } from "../../extensions"
 import {
   findRawNodeInArtifact,
@@ -275,6 +276,27 @@ const displayName = computed(() => {
     return ""
   }
   return fullPrimaryNodeLabel(n)
+})
+
+/**
+ * A translated quote's source language (item 10): the GI's `translation` on a quote of a
+ * translated episode, as Player labels it "Translated from Spanish". Null for a quote said in
+ * English or kept as said.
+ */
+const quoteTranslatedFrom = computed((): { lang: string; label: string } | null => {
+  if (!isQuoteNode.value) return null
+  const t = node.value?.properties?.translation as
+    | { translated?: unknown; source_language?: unknown }
+    | undefined
+  const lang = t?.translated === true ? primaryLanguage(String(t.source_language ?? '')) : null
+  if (!lang || lang === 'en') return null
+  let name = lang.toUpperCase()
+  try {
+    name = new Intl.DisplayNames(['en'], { type: 'language' }).of(lang) ?? name
+  } catch {
+    // An unknown tag keeps its code.
+  }
+  return { lang, label: `Translated from ${name}` }
 })
 
 /** Full passage for copy/paste; header may still clamp visually. */
@@ -820,6 +842,12 @@ const graphConnectionsCenterInView = computed((): boolean => {
               </button>
             </div>
           </div>
+          <p
+            v-if="quoteTranslatedFrom"
+            class="mt-0.5 text-[11px] italic text-muted"
+            data-testid="node-detail-translated-from"
+            :data-lang="quoteTranslatedFrom.lang"
+          >{{ quoteTranslatedFrom.label }}</p>
           <component
             :is="section.component"
             v-for="(section, i) in extensionSections('header')"

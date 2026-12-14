@@ -333,8 +333,15 @@ way it is served.
    - The orchestration call site (`orchestration.py:3392`), which the driver bypasses, had no
      test. `test_show_translation_feed_run.py` (e65e0c398) covers it: a feed run through
      `service.run`, which fails with the call disabled.
-   - Not covered: quotes' translation marker in Studio (the graph was opened but no quote
-     selected); a phone; no baseline on the old code.
+   - Not covered: a phone; no baseline on the old code.
+   - Quotes' translation marker in Studio (2026-12-14, Public): there was none. Studio's graph
+     rail is the Workbench's `NodeDetail.vue`, which showed a quote's English text and read
+     nothing of the `translation` the GI puts on a translated episode's quote
+     (`artifacts_from_rows.py`, from the evidence's `translated_from`); no file in the
+     Workbench or Studio read it. The rail now says "Translated from Spanish" under such a quote
+     (`node-detail-translated-from`, its `data-lang` the source language), nothing for a quote
+     said in English. Checked by a unit test (red before, green after), not in a browser on
+     corpus4; Studio shows it once its Public checkout includes this change.
 
 ## Not covered
 
