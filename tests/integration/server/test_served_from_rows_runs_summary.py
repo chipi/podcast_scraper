@@ -153,3 +153,63 @@ def test_the_runs_served_from_rows_are_the_files_runs(
     assert [r["relative_path"] for r in mine] == NATURAL_IDS
     assert [f["feed_id"] for f in files] == ["p01", "p01", "p01"]
     assert [f["errors_total"] for f in files] == [None, 3, 0]
+
+
+def _set_audience(source_natural: str, audience: str) -> None:
+    from sqlalchemy import func, select, update
+
+    from podcast_scraper.db.schema import content_items, corpus_revision, sources
+
+    url = worker_database_url()
+    assert url is not None
+    engine = create_engine(url)
+    try:
+        with engine.begin() as conn:
+            source_id = conn.execute(
+                select(sources.c.source_id).where(sources.c.natural_id == source_natural)
+            ).scalar_one()
+            conn.execute(
+                update(sources).where(sources.c.source_id == source_id).values(audience=audience)
+            )
+            conn.execute(
+                update(content_items)
+                .where(content_items.c.source_id == source_id)
+                .values(audience=audience)
+            )
+            conn.execute(
+                update(corpus_revision)
+                .where(corpus_revision.c.id == 1)
+                .values(revision=corpus_revision.c.revision + 1, updated_at=func.now())
+            )
+    finally:
+        engine.dispose()
+
+
+def test_a_review_shows_runs_are_the_admins_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, runs_written: Path
+) -> None:
+    """The route read every run with its source's feed id: a creator on the public operator
+    surface saw a show in review's runs, feed id and counts (the fable advisor's router sweep,
+    2026-12-14). Anyone but the admin reads only the runs of public shows."""
+    from podcast_scraper import perf_cache
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    missing = tmp_path / "no-corpus-here"
+
+    def run_ids(posture: str | None) -> set[str]:
+        app = create_app(missing, static_dir=False)
+        if posture is not None:
+            app.state.serve_posture = posture
+        with corpus_rows_settled(), perf_cache.fresh():
+            got = TestClient(app).get("/api/corpus/runs/summary", params={"path": str(missing)})
+        assert got.status_code == 200, got.text
+        return {r["relative_path"] for r in got.json()["runs"]}
+
+    assert set(NATURAL_IDS) <= run_ids("operator_public")
+    _set_audience(SOURCE, "review")
+    try:
+        assert not set(NATURAL_IDS) & run_ids("operator_public")
+        assert set(NATURAL_IDS) <= run_ids(None)
+    finally:
+        _set_audience(SOURCE, "public")

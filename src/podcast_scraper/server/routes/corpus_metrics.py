@@ -7,7 +7,7 @@ import logging
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
@@ -18,6 +18,7 @@ from podcast_scraper.search.corpus_scope import normalize_feed_id
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_digest import load_digest_topics
 from podcast_scraper.server.pathutil import resolved_corpus_root_str
+from podcast_scraper.server.public_scope import public_scope
 from podcast_scraper.server.routes.corpus_library import _resolve_corpus_root
 from podcast_scraper.server.schemas import (
     CorpusRunsSummaryResponse,
@@ -189,6 +190,27 @@ def corpus_stats(
     )
 
 
+def _feeds_as_seen(request: Request, path: str | None) -> Callable[[dict], dict]:
+    """The corpus documents list every feed by its RSS URL (``feeds[].feed_url``): anyone but
+    the admin reads the public shows' feeds alone (RFC-138 §3; the fable advisor's router sweep,
+    2026-12-14). The corpus-wide totals (``cost_rollup``, ``batch_incidents``) are kept."""
+    if operator_viewer(request).sees_review:
+        return lambda doc: doc
+    root = _resolve_corpus_root(path, getattr(request.app.state, "output_dir", None))
+    urls = public_scope(root).rss_urls
+
+    def screen(doc: dict) -> dict:
+        feeds = doc.get("feeds")
+        if not isinstance(feeds, list):
+            return doc
+        kept = [
+            f for f in feeds if isinstance(f, dict) and str(f.get("feed_url") or "").strip() in urls
+        ]
+        return {**doc, "feeds": kept}
+
+    return screen
+
+
 @router.get("/corpus/documents/manifest")
 def corpus_manifest_document(
     request: Request,
@@ -202,8 +224,11 @@ def corpus_manifest_document(
     """
     from podcast_scraper.db.settings import corpus_served_from_rows
 
+    screen = _feeds_as_seen(request, path)
     if corpus_served_from_rows():
-        return _meta_document("corpus_manifest", "corpus_manifest.json", missing_is_null=True)
+        return _meta_document(
+            "corpus_manifest", "corpus_manifest.json", missing_is_null=True, screen=screen
+        )
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
     root_safe = resolved_corpus_root_str(root, anchor)
@@ -226,13 +251,19 @@ def corpus_manifest_document(
             status_code=500,
             detail="corpus_manifest.json must be a JSON object.",
         )
-    return JSONResponse(content=data_any)
+    return JSONResponse(content=screen(data_any))
 
 
-def _meta_document(key: str, filename: str, *, missing_is_null: bool = False) -> JSONResponse:
+def _meta_document(
+    key: str,
+    filename: str,
+    *,
+    missing_is_null: bool = False,
+    screen: Callable[[dict], dict] = lambda doc: doc,
+) -> JSONResponse:
     """Served from rows, the corpus-wide document ``filename`` as the import keeps it: the
     ``corpus_meta`` row ``key``, answered as the file route answers a missing (404, or ``null``
-    with ``missing_is_null``) or non-object file."""
+    with ``missing_is_null``) or non-object file, and passed through ``screen``."""
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
@@ -244,7 +275,7 @@ def _meta_document(key: str, filename: str, *, missing_is_null: bool = False) ->
         raise HTTPException(status_code=404, detail=f"{filename} not found.")
     if not isinstance(row["value"], dict):
         raise HTTPException(status_code=500, detail=f"{filename} must be a JSON object.")
-    return JSONResponse(content=row["value"])
+    return JSONResponse(content=screen(row["value"]))
 
 
 @router.get("/corpus/documents/run-summary")
@@ -256,8 +287,9 @@ def corpus_run_summary_document(
     ``corpus_run_summary`` row."""
     from podcast_scraper.db.settings import corpus_served_from_rows
 
+    screen = _feeds_as_seen(request, path)
     if corpus_served_from_rows():
-        return _meta_document("corpus_run_summary", "corpus_run_summary.json")
+        return _meta_document("corpus_run_summary", "corpus_run_summary.json", screen=screen)
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
     root_safe = resolved_corpus_root_str(root, anchor)
@@ -280,20 +312,20 @@ def corpus_run_summary_document(
             status_code=500,
             detail="corpus_run_summary.json must be a JSON object.",
         )
-    return JSONResponse(content=data_any)
+    return JSONResponse(content=screen(data_any))
 
 
-def _runs_from_rows(root: Path) -> list[CorpusRunSummaryItem]:
+def _runs_from_rows(root: Path, *, viewer: Viewer) -> list[CorpusRunSummaryItem]:
     """Served from rows, the newest runs' rows from ``ingestion_runs`` (database, 2026-11-30):
     ``relative_path`` is the run's natural id (there is no file) and ``feed_id`` its source's feed
-    id, the catalog's, so a run names a feed ``/corpus/feeds`` lists. Cached on the corpus
-    token."""
+    id, the catalog's, so a run names a feed ``/corpus/feeds`` lists. As ``viewer`` sees them
+    (``ingestion_run_summaries``). Cached on the corpus token, per viewer."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.intents import ingestion_run_summaries
 
     def _read() -> list[CorpusRunSummaryItem]:
         with read_connection(corpus_ro_engine()) as conn:
-            found = ingestion_run_summaries(conn, _MAX_RUN_JSON_FILES)
+            found = ingestion_run_summaries(conn, _MAX_RUN_JSON_FILES, viewer=viewer)
         items = [
             _run_item(r["summary"], r["natural_id"], r["raw_feed_id"])
             for r in found
@@ -303,7 +335,7 @@ def _runs_from_rows(root: Path) -> list[CorpusRunSummaryItem]:
         return items
 
     runs: list[CorpusRunSummaryItem] = perf_cache.get_or_compute(
-        "corpus_runs_summary", "rows", perf_cache.corpus_mtime(root), _read
+        "corpus_runs_summary", ("rows", viewer.value), perf_cache.corpus_mtime(root), _read
     )
     return list(runs)
 
@@ -324,7 +356,9 @@ def corpus_runs_summary(
     from podcast_scraper.db.settings import corpus_served_from_rows
 
     if corpus_served_from_rows():
-        return CorpusRunsSummaryResponse(path=str(root), runs=_runs_from_rows(root))
+        return CorpusRunsSummaryResponse(
+            path=str(root), runs=_runs_from_rows(root, viewer=operator_viewer(request))
+        )
     root_safe = resolved_corpus_root_str(root, anchor)
 
     def _compute() -> list[CorpusRunSummaryItem]:

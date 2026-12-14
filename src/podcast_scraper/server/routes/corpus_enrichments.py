@@ -103,6 +103,7 @@ def _read_envelope(envelope_path: Path) -> dict[str, Any]:
 def list_corpus_enrichments(
     request: Request,
     path: str | None = Query(default=None, description="Corpus output dir."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, Any]:
     """List every corpus-scope envelope present under ``enrichments/``.
 
@@ -115,19 +116,23 @@ def list_corpus_enrichments(
     one produced seconds ago: ``topic_cooccurrence_corpus.json`` was listed here for days
     after that enricher stopped running, still 1.5 MB, still looking live. Silent staleness is
     the same failure mode that let a 3 ms enrichment no-op pass for a working pass.
+
+    ``size_bytes`` is that of the envelope ``/corpus/enrichments/{id}`` serves the viewer: the
+    stored size told a creator a show in review was in an output (the fable advisor's router
+    sweep, 2026-12-14).
     """
     root = _resolve_corpus(request, path)
     from podcast_scraper.db.settings import corpus_served_from_rows
 
     if corpus_served_from_rows():
-        return _list_from_rows(root)
+        return _list_from_rows(root, viewer)
     enrichments_dir = root / "enrichments"
     if not enrichments_dir.is_dir():
         return {"enrichments": []}
 
     # Serve the parsed catalogue from cache when the enrichments dir hasn't changed since (mtime
     # token; see the module-level cache above). Checked BEFORE the loop so a hit skips every parse.
-    cache_key = os.path.normpath(str(enrichments_dir))
+    cache_key = f"{os.path.normpath(str(enrichments_dir))}::{viewer.value}"
     # root is _resolve_corpus-validated (resolve_corpus_path_param raises on escape); "enrichments"
     # is a constant segment and getmtime only stats it.
     # codeql[py/path-injection] -- enrichments_dir under a validated corpus root (Type 1).
@@ -181,7 +186,11 @@ def list_corpus_enrichments(
                 "enricher_version": parsed.get("enricher_version"),
                 "schema_version": parsed.get("schema_version"),
                 "file": envelope.name,
-                "size_bytes": envelope.stat().st_size,
+                "size_bytes": (
+                    envelope.stat().st_size
+                    if viewer.sees_review
+                    else _served_size(root, enricher_id, parsed, viewer)
+                ),
                 # When this artifact was computed — the field that makes staleness legible.
                 "computed_at": parsed.get("computed_at"),
                 # True / False / None (unknown: no run summary to compare against).
@@ -196,7 +205,13 @@ def list_corpus_enrichments(
     return result
 
 
-def _list_from_rows(root: Path) -> dict[str, Any]:
+def _served_size(root: Path, enricher_id: str, envelope: dict[str, Any], viewer: Viewer) -> int:
+    """The size of ``envelope`` as ``/corpus/enrichments/{id}`` serves it to ``viewer``."""
+    served = _screened(root, enricher_id, _spelled(root, enricher_id, envelope), viewer)
+    return len(json.dumps(served, ensure_ascii=False).encode("utf-8"))
+
+
+def _list_from_rows(root: Path, viewer: Viewer) -> dict[str, Any]:
     """Served from rows, each enricher with a published corpus build and the storyline file (the
     cluster build's kept envelope), as their reassembled envelopes, in enricher id order.
     ``schema_version`` is not kept by any row (None); ``produced_by_latest_run`` is read from the
@@ -230,7 +245,7 @@ def _list_from_rows(root: Path) -> dict[str, Any]:
                 "enricher_version": envelope.get("enricher_version"),
                 "schema_version": None,
                 "file": f"{enricher_id}.json",
-                "size_bytes": len(json.dumps(envelope, ensure_ascii=False).encode("utf-8")),
+                "size_bytes": _served_size(root, enricher_id, envelope, viewer),
                 "computed_at": envelope.get("computed_at"),
                 "produced_by_latest_run": (
                     None if latest_run_ids is None else enricher_id in latest_run_ids

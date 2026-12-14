@@ -241,3 +241,30 @@ def test_a_community_whose_member_only_the_review_show_carries_is_dropped_whole(
     out = _without(data, {"person:ana-review"})
     assert out["communities"] == [data["communities"][1]]
     assert out["pairs"] == data["pairs"]
+
+
+def test_the_enrichment_lists_sizes_are_of_what_the_viewer_is_served(root: Path) -> None:
+    """The list gave the stored envelope's size to everyone: a creator could tell a show in
+    review was in an output by its size (the fable advisor's router sweep, 2026-12-14). Each
+    size is that of the envelope ``/corpus/enrichments/{id}`` serves the viewer."""
+
+    def sizes(posture: str) -> dict[str, int]:
+        app = create_app(root, static_dir=False)
+        app.state.serve_posture = posture
+        r = TestClient(app).get("/api/corpus/enrichments", params={"path": str(root)})
+        assert r.status_code == 200, r.text
+        return {e["enricher_id"]: e["size_bytes"] for e in r.json()["enrichments"]}
+
+    def served(posture: str) -> int:
+        app = create_app(root, static_dir=False)
+        app.state.serve_posture = posture
+        r = TestClient(app).get(
+            "/api/corpus/enrichments/guest_coappearance", params={"path": str(root)}
+        )
+        assert r.status_code == 200, r.text
+        return len(json.dumps(r.json(), ensure_ascii=False).encode("utf-8"))
+
+    admin, public = sizes("full"), sizes("operator_public")
+    assert public["guest_coappearance"] < admin["guest_coappearance"]
+    assert public["guest_coappearance"] == served("operator_public")
+    assert admin["guest_coappearance"] == served("full")

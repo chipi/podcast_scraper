@@ -3777,11 +3777,17 @@ def item_enricher_ids(conn: Connection, item_ids: Sequence[int]) -> list[dict[st
     return _rows(conn, statement)
 
 
-def ingestion_run_summaries(conn: Connection, limit: int) -> list[dict[str, Any]]:
+def ingestion_run_summaries(
+    conn: Connection, limit: int, *, viewer: Viewer
+) -> list[dict[str, Any]]:
     """The newest ``limit`` ingestion runs that have a summary (``run.json``'s body):
     ``natural_id``, ``summary``, ``finished_at`` and ``raw_feed_id`` (the run's source's feed id,
     the catalog's ``feed_id``; None for a run with no source), newest ``finished_at`` first. One
-    statement."""
+    statement.
+
+    A viewer who does not see review reads only the runs of public shows (RFC-138 §3; the fable
+    advisor's router sweep, 2026-12-14): not a show in review's, and not a run with no source,
+    whose summary can name any show's episodes."""
     statement = (
         select(
             ingestion_runs.c.natural_id,
@@ -3798,6 +3804,8 @@ def ingestion_run_summaries(conn: Connection, limit: int) -> list[dict[str, Any]
         )
         .limit(limit)
     )
+    if not viewer.sees_review:
+        statement = statement.where(sources.c.audience == "public")
     return _rows(conn, statement)
 
 

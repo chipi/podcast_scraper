@@ -1,4 +1,10 @@
-"""GET and HEAD /api/corpus/media — serve persisted episode audio from a ``media/`` directory."""
+"""GET and HEAD /api/corpus/media — serve persisted episode audio from a ``media/`` directory.
+
+Anyone but the admin gets media only under a feed directory a public show's items live in
+(RFC-138 §3): any other path, a show in review's or a show no served item names yet, is the
+unknown ref's 404, so the route says nothing of what review holds (the fable advisor's router
+sweep, 2026-12-14). A show's audience is its items', so its feed directory is one audience.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +16,8 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
+from podcast_scraper.server.public_scope import public_scope
+from podcast_scraper.server.viewer_access import operator_viewer
 from podcast_scraper.utils.corpus_media import CORPUS_MEDIA_DIR
 from podcast_scraper.utils.path_validation import (
     normpath_if_under_root,
@@ -96,6 +104,8 @@ def corpus_media(
         )
 
     target = _safe_media_target_str(root, relpath)
+    if not operator_viewer(request).sees_review and not public_scope(root).holds_path(relpath):
+        raise HTTPException(status_code=404, detail="File not found.")
 
     root_sd = safe_resolve_directory(root)
     if root_sd is None:
