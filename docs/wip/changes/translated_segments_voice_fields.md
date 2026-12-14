@@ -253,6 +253,79 @@ with the translation code, its tests and the gate config byte-identical (`git di
 cf66bb478` over those paths: empty). Where this record and the next commit's message say
 9cc04e32e, read cf66bb478.
 
+### The step-8 conditions, 2026-12-14T18:24Z
+
+**The bare turn, field by field** (the Low finding at the test file's :157).
+
+- `test_an_empty_voice_field_alone_is_not_written` gives a turn with exactly one of `speaker`,
+  `speaker_role` and `voice_type` set to `""`, and asserts the segment has no such key.
+- The reader's mutant, through `mutate.py` on `artifacts.py`: `and t.get(k)` becomes
+  `and (t.get(k) or k == "<field>")`, so `""` is copied for that one field. Output in
+  `translated_segments_voice_fields/mutants.out`.
+  - `voice_type` and `speaker_role`, against the file without the new test
+    (`--deselect` of it): **survived** both, `5 passed, 3 deselected`. This confirms the finding.
+  - With the new test: **killed** both, `1 failed, 7 passed`. For `voice_type` the failure is
+    `test_an_empty_voice_field_alone_is_not_written[voice_type]`.
+  - `artifacts.py` has the same sha256 before and after (c759b137…).
+  - My first old-side runs passed `-k not …` unquoted. pytest exited 4, a usage error, which
+    mutate.py counts as a kill. Those lines are kept in the .out and prove nothing.
+- After: the file gives `8 passed`.
+
+**Which migrations' closures hold `translation/artifacts.py`**
+(`translated_segments_voice_fields/closures_with_artifacts.py`, read-only, `module_closure` as
+the digest uses it; output `closures_with_artifacts.out`; run as `closures_with_artifacts.py
+<public> <common>/src/<package>/stages/upgrade/migrations`, so Public's tree names no Common
+package).
+
+- **77 of 77** migration modules in Public's and Common's packages reach
+  `podcast_scraper.translation.artifacts`. The 77 include `m0080_cleaned_check`, a helper module
+  with no record.
+- The chain from one of them (0078): `m0078 -> podcast_scraper.db.corpus_rows ->
+  podcast_scraper.translation.english -> podcast_scraper.translation.artifacts`. `corpus_rows` is
+  imported almost everywhere.
+- The open ones are:
+  - Public: 0068 (registered), 0070, 0071, 0072, 0073, 0075, 0077, 0078, 0079, 0080;
+  - Common: 0074 and 0076.
+- Of these, only 0068 has a shipped outcome. Every other open migration is measured at the lock,
+  on code that already holds this change.
+- So an edit to `artifacts.py` moves every migration's digest. The landed ones are no longer
+  compared by `check_landing`.
+- The "registered" column reads Public's registry alone. Common's migrations register through the
+  extension, which this run did not load (`extension_migrations()` returned 0), so their rows say
+  `other`.
+
+**The `content.speakers` reader.** Traced in the code; nothing run.
+
+- **The writer:** `metadata_generation._prepare_base_metadata_objects` → `stage_hooks.speaker_record`
+  (metadata_generation.py:3730) → Common `stage_owners._speaker_record` →
+  `speaker_stage/record._build_speaker_record` → `_build_speakers_from_diarized_segments`
+  (record.py:283).
+- **What it reads:** the segments `resolve_segments_path(..., ANALYSIS)` gives, the ad-free
+  sidecar first. From each segment it takes `speaker` (or `speaker_id`), `speaker_label` and
+  `speaker_role` (record.py:330-355). It never reads `voice_type`.
+- **When it reads English:** `_prepare_base_metadata_objects` runs at metadata_generation.py:4638,
+  before `run_translation_stage` at :4711.
+  - In the pass that translates an episode, `content.speakers` comes from the source-language
+    segments, which this change does not touch.
+  - Only a later metadata pass over an episode already translated reads English. Translation
+    swaps the English render into the canonical `<base>.segments.json` (`_swap_in_translation`,
+    artifacts.py:549-650). The English ad-free base copies `speaker`, `speaker_role` and
+    `voice_type` from it (Common `stages/workflow/adfree_transcript.py:98`).
+- **What changes on such a pass, read from the code:**
+
+  | Field | Before this change (English segments had no `speaker` or role) | After |
+  | --- | --- | --- |
+  | `diarization_num_speakers` | the count of named labels | the raw-id count, as the source pass gives |
+  | each entry's `voices` | `[]` | the raw ids |
+  | each entry's `role` | the `detected_guests` hint, else `host` | the roster's role, as the source pass gives |
+
+  - So after this change a later pass agrees with the first, where before it disagreed. The one
+    remaining difference: a turn that holds two raw ids under one label gives all its English
+    segments the first segment's `speaker`, so that label's `voices` can lose an id.
+  - Not checked: which later passes exist (a reprocess, a metadata-only re-run); whether
+    `run_show_translation` re-runs the speaker record. Nothing was run, and prod holds no
+    translated episodes.
+
 ## 9. Operator review
 
 _TODO_

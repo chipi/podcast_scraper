@@ -115,6 +115,10 @@ lists it). The run is `upgrade run --database --reply-snapshot DIR`, on the oper
       other import, so `podcast_scraper.upgrade.runner` joins every migration's closure: 0068's
       went from 579 to 580 modules. `registry` was already in it. From now on an edit to
       `runner.py` moves every migration's digest.
+      - Database's ruling (2026-12-14): keep `runner` in the block, with its types.
+        "podcast_scraper.upgrade.runner is in every migration's closure (0068: 579 → 580); an
+        edit to runner.py moves every unlanded outcome's digest." 0068's move is the same
+        expected red, re-gated at the lock.
     - **Staled outcomes** (Medium; checked against `check_landing` with every tracked file as HEAD
       holds it):
       - The shipped outcomes are 0051, 0055, 0063 and 0068. All four closures contain

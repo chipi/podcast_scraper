@@ -1,0 +1,27 @@
+# mutate.py runs on src/podcast_scraper/translation/artifacts.py, 2026-12-14 (step-8 condition: the bare turn).
+# The first two 'tests: old' blocks passed '-k not ...' unquoted: pytest exit 4 (usage error), counted as a kill by mutate.py; they prove nothing.
+== mutant: copy "" for voice_type; tests: old
+MUTANT KILLED: check exited 4. Last lines (read WHY it failed):
+mutate exit=0
+== mutant: copy "" for voice_type; tests: new
+MUTANT KILLED: check exited 1. Last lines (read WHY it failed):
+  1 failed, 7 passed, 1 warning in 0.34s
+mutate exit=0
+== mutant: copy "" for speaker_role; tests: old
+MUTANT KILLED: check exited 4. Last lines (read WHY it failed):
+mutate exit=0
+== mutant: copy "" for speaker_role; tests: new
+MUTANT KILLED: check exited 1. Last lines (read WHY it failed):
+  1 failed, 7 passed, 1 warning in 0.32s
+mutate exit=0
+== mutant: copy "" for voice_type; tests: old (new test deselected)
+MUTANT SURVIVED: check exited 0. Last lines (read WHY it failed):
+  5 passed, 3 deselected, 1 warning in 0.22s
+mutate exit=1
+== mutant: copy "" for speaker_role; tests: old (new test deselected)
+MUTANT SURVIVED: check exited 0. Last lines (read WHY it failed):
+  5 passed, 3 deselected, 1 warning in 0.24s
+mutate exit=1
+MUTANT KILLED: check exited 1. Last lines (read WHY it failed):
+== the voice_type kill, -rf:
+  FAILED tests/unit/podcast_scraper/translation/test_the_english_render_keeps_the_voice.py::test_an_empty_voice_field_alone_is_not_written[voice_type]

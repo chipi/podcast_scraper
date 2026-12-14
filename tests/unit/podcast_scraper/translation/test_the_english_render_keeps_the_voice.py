@@ -157,3 +157,13 @@ def test_a_turn_without_voice_fields_gives_segments_without_them(
     bare = _turn("t0000", "Ana", ["Hola."], speaker="", speaker_role=None)
     (seg,) = _render(monkeypatch, [(bare, ["Hola."], ["Hello."])])
     assert not {"speaker", "speaker_role", "voice_type"} & set(seg)
+
+
+@pytest.mark.parametrize("field", ["speaker", "speaker_role", "voice_type"])
+def test_an_empty_voice_field_alone_is_not_written(
+    monkeypatch: pytest.MonkeyPatch, field: str
+) -> None:
+    """Each field on its own: the step-8 reader's mutant copying "" for one field only."""
+    bare = _turn("t0000", "Ana", ["Hola."], **{field: ""})
+    (seg,) = _render(monkeypatch, [(bare, ["Hola."], ["Hello."])])
+    assert field not in seg
