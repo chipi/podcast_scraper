@@ -225,19 +225,27 @@ code from git (a worktree of batch-3/public at 70da82a1d) and with the change; n
 
 Review budget: minutes 5, tokens 40000 (used 47,858 tokens, 6 tool uses, 45.3 s wall, from database's harness; over the token budget)
 
+The reader's text, verbatim, under a header that carries its measured time:
+
 ```text
-REVIEW translated_segments_voice_fields  2026-12-14  commit 9cc04e32e  reviewer sonnet fresh  minutes 5
-INPUTS READ: CORPUS_CHANGE_METHOD.md §4a; this record §1-§7 and Not covered (at 0a5be24ce); ingestion scratchpad item10/tr_render_compare.py and item10/tr_excerpts.md; git show 9cc04e32e -- src and its message; 0a5be24ce's message. Not opened: the Common test file (its result taken from the record).
-PREDICTION vs GATE: 35 rows, 35 equal; differs: none (counted from the script's rows; §7 states PASS with every row as predicted).
-REQUIRED ITEMS: segment per verdict n/a (no migration); refusals n/a (no apply); code clean 9cc04e32e; undo n/a (no apply); second apply n/a (no apply); census vs gate suffixes n/a (no apply); not-covered present (6 entries); ci-fast log missing, acceptable under the batch-3 rule (changed-file gates until the lock; make gates-changed STAGED=1 quoted).
-AFTER-STATE READ: 5 changed voices read, 5 right, 0 wrong; spot checks 2 of 3 pass (El Hilo 0.0 s and 138.2 s; the Player's English labels not checked, allowed by the record).
-OPEN CALLS: 0068's one stale refusal, the same at 70da82a1d, its digest moved by this file: accept, re-measure 0068 at the lock. The cross-promo detector groups English by speaker and can cut more on such episodes; fixture-only: accept as intended. The whole-unit fallback (0 units in the corpus) is unit-tested only: accept.
-DOUBTED NUMBER: none
-VERDICT: GO  all 35 replay rows equal the dated prediction, the diff is the minimal voice carry on both render paths, label and text unchanged.
+REVIEW translated_segments_voice_fields  2026-12-14  commit cf66bb478  reviewer sonnet fresh (database)  minutes 1 (45.3 s, from database's launch record), tokens 47858 (budget 40000, over by 7858)
+Step-8 review, 2026-12-14, fresh reader (sonnet), launched by database. Budget: minutes 5, tokens 40000.
+Verdict: GO WITH CONDITIONS. The measured outcome meets the dated prediction; tests and mutants are meaningful. Two conditions; neither blocks. Ran nothing; read the record, the Public diff cf66bb478 and both test files, including the Common file.
+Outcome vs prediction (§7 against §4): every number matches: speaker 0 -> 1,388, speaker_role 0 -> 476, voice_type 0 -> 967, 11 commercial on the ad-free base. Must-not-move rows 5 of 5 on text, excised ranges and cross-promo end; 1,388 of 1,388 on segment keys. GI quote count 224 matches the figure added at acceptance (§4 138-141 vs §7 207-208); 221 + 3 + 17 + 133 = 374. Limits: the 35 rows are the builder's count (line 239), not re-derived; both renders reproduce the stored text.
+Code (artifacts.py): minimal; _VOICE_FIELDS spread as **voice on the fallback and per-sentence paths, only non-empty strings copied; label still from speaker_label. No bug found.
+Tests, Common test_the_english_voice_reaches_the_adfree_base.py: lines 93-113 run ad-first and ad-between-host-turns through the real formatter and build_adfree_artifacts, checking commercial text is exactly the ad's English, ranges slice art.text correctly, host has speaker_role and no voice_type: a real check. Lines 116-129 cover cross-promo (one label over two raw ids); `== first_host["char_start"] > 0` fails if the detector declines. Unit text hardcoded as "x" (line 57), harmless.
+Tests, Public unit file (5): distinct three-turn voices (124-131); label test (134-141); fallback (144-150); bare turn (154-158). The 8 unit and 2 replay mutants are meaningful; kill counts are the record's claim.
+Findings:
+- Low, test_the_english_render_keeps_the_voice.py:157: the empty-string case covers speaker only; a mutant copying "" for voice_type or speaker_role alone survives. Add a bare turn with voice_type="".
+- Low, record line 232: tests ran against 9cc04e32e, shipped as cf66bb478; line 244 says byte-identical; accepted, not diffed.
+Open calls: 0068 digest moved: accept on condition; 0068 must be re-measured at the lock (line 276), an unfinished obligation. Cross-promo by raw speaker id: accept; matches the source path; pinned by the Common test; no corpus4 episode exercises it (line 266). Whole-unit fallback untested on corpus: accept; unit test covers it; 0 of 393 units on that path.
+Conditions: (1) re-measure 0068 at the lock, and list which other open migrations' closures contain translation/artifacts.py (line 280 admits not done). (2) Before the step-9 operator review, trace the content.speakers metadata reader, which now sees roles and types on translated episodes; prod has none today, so this can follow the deploy.
+Not covered: no tests or mutants run; 35 rows and GI counts not recomputed; Player's English labels not checked; Common formatter pass-through (formatting.py:86) taken from the record; make ci-fast not run; no secrets scan.
+VERDICT: GO WITH CONDITIONS  (the reader's own verdict line above, repeated here in the block's VERDICT form)
 ```
 
-Builder's note: the review counted §7's rows rather than seeing the script's raw output; the
-full output is in this session's transcript (`tr_render_compare.py`, `PASS`, EXIT=0).
+The first step-8 review of this record ran without a token budget; it is under "Review history" at
+the end of this record, marked non-compliant (database's ruling (ii), 2026-12-14).
 
 Commit ids: the code was built and reviewed as 9cc04e32e; before the push it was rebased onto
 batch-3/public (one upstream commit, `web/workbench` graph files only) and ships as cf66bb478,
@@ -281,3 +289,26 @@ _TODO_
   listed here.
 - Translated episodes ingested before this change keep their English segments without the fields;
   none exist on prod.
+
+## Review history
+
+**Non-compliant: launched without a token budget (2026-12-14).** My first step-8 reader (launched
+2026-12-14T09:57:40Z) was given "Budget: 5 minutes" and no token budget, against method §4a. It
+used 39,844 tokens. Database ruled to move it out of §8 rather than delete it; the gate judges the
+compliant review above. Its budget line and block, verbatim as they stood in §8:
+
+Review budget: minutes 5, tokens not set at launch (the review used 39,844)
+
+```text
+REVIEW translated_segments_voice_fields  2026-12-14  commit 9cc04e32e  reviewer sonnet fresh  minutes 5
+INPUTS READ: CORPUS_CHANGE_METHOD.md §4a; this record §1-§7 and Not covered (at 0a5be24ce); ingestion scratchpad item10/tr_render_compare.py and item10/tr_excerpts.md; git show 9cc04e32e -- src and its message; 0a5be24ce's message. Not opened: the Common test file (its result taken from the record).
+PREDICTION vs GATE: 35 rows, 35 equal; differs: none (counted from the script's rows; §7 states PASS with every row as predicted).
+REQUIRED ITEMS: segment per verdict n/a (no migration); refusals n/a (no apply); code clean 9cc04e32e; undo n/a (no apply); second apply n/a (no apply); census vs gate suffixes n/a (no apply); not-covered present (6 entries); ci-fast log missing, acceptable under the batch-3 rule (changed-file gates until the lock; make gates-changed STAGED=1 quoted).
+AFTER-STATE READ: 5 changed voices read, 5 right, 0 wrong; spot checks 2 of 3 pass (El Hilo 0.0 s and 138.2 s; the Player's English labels not checked, allowed by the record).
+OPEN CALLS: 0068's one stale refusal, the same at 70da82a1d, its digest moved by this file: accept, re-measure 0068 at the lock. The cross-promo detector groups English by speaker and can cut more on such episodes; fixture-only: accept as intended. The whole-unit fallback (0 units in the corpus) is unit-tested only: accept.
+DOUBTED NUMBER: none
+VERDICT: GO  all 35 replay rows equal the dated prediction, the diff is the minimal voice carry on both render paths, label and text unchanged.
+```
+
+Builder's note on it, as it stood: the review counted §7's rows rather than seeing the script's raw
+output; the full output is in this session's transcript (`tr_render_compare.py`, `PASS`, EXIT=0).

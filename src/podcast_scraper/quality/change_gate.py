@@ -55,8 +55,13 @@ LANDING_STEPS = PRE_BUILD_STEPS + ("6", "7", "8")
 APPLIED_STEPS = ("10", "11")
 _DATED = re.compile(r"^Dated:\s*\d{4}-\d{2}-\d{2}", re.MULTILINE)
 _DATED_AT = re.compile(
-    r"^Dated:\s*(\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?)", re.MULTILINE
+    r"^Dated:\s*(\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})?)?)",
+    re.MULTILINE,
 )
+#: Any ``Dated:`` whose value starts with a digit, wherever it sits on a line (a heading may carry
+#: one in parentheses); a placeholder such as ``Dated: YYYY-...`` is not a stamp.
+_STAMP = re.compile(r"\bDated:\s*(\d[^\s,;)]*)")
+_ZONED = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$")
 _INTEGER = re.compile(r"\b\d+\b")
 _ACCEPTED = re.compile(r"^Operator accepted:\s*\d{4}-\d{2}-\d{2}", re.MULTILINE)
 _SECTION = re.compile(r"^## (\d+)\.[^\n]*\n", re.MULTILINE)
@@ -205,16 +210,51 @@ def _revision_problems(rec: Record) -> List[str]:
         return []
     out = []
     for step, what in (("4", "prediction"), ("5", "acceptance (by the reviewer)")):
-        stamps = [
-            as_utc(datetime.fromisoformat(m.replace(" ", "T")))
-            for m in _DATED_AT.findall(rec.sections.get(step, ""))
-        ]
+        stamps = dated_stamps(rec.sections.get(step, ""))
         if not stamps or max(stamps) <= measured:
             out.append(
                 f"step {step}: the change was measured at "
                 f"{measured.isoformat(timespec='minutes')}; "
                 f"a revision needs a new {what} dated after it ('Dated: YYYY-MM-DDTHH:MM', UTC)"
             )
+    return out
+
+
+def dated_stamps(text: str) -> List[datetime]:
+    """Each line-leading ``Dated:`` stamp in ``text`` as a UTC datetime; one without a zone is read
+    as UTC (the records before 2026-12-14 wrote none)."""
+    return [
+        as_utc(datetime.fromisoformat(m.replace(" ", "T").replace("Z", "+00:00")))
+        for m in _DATED_AT.findall(text)
+    ]
+
+
+def stamp_problems(added_lines: Iterable[str], at: datetime, where: str) -> List[str]:
+    """What is wrong with the ``Dated:`` stamps a change adds: each is an ISO date-time with its
+    zone (``date -u +%Y-%m-%dT%H:%MZ``), no later than ``at``, the author time of the commit that
+    adds it (the clock, at the commit hook).
+
+    Batch 3, 2026-12-14: stamps were written from no clock, hours in the future, and a future stamp
+    passes :func:`_revision_problems` whatever came first. A bare date stays legal in prose, but
+    not as a stamp.
+    """
+    out: List[str] = []
+    limit = as_utc(at)
+    for line in added_lines:
+        for m in _STAMP.finditer(line):
+            value = m.group(1)
+            if not _ZONED.match(value):
+                out.append(
+                    f"{where}: stamp 'Dated: {value}' has no zone; write the UTC date-time from "
+                    "the clock (date -u +%Y-%m-%dT%H:%MZ)"
+                )
+                continue
+            stamp = as_utc(datetime.fromisoformat(value.replace("Z", "+00:00")))
+            if stamp > limit:
+                out.append(
+                    f"{where}: stamp 'Dated: {value}' is later than the commit that adds it "
+                    f"({limit.isoformat(timespec='seconds')}); read it from the clock"
+                )
     return out
 
 

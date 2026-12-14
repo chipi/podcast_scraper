@@ -21,7 +21,7 @@ pytestmark = [pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[4]
 MIG = "src/podcast_scraper/upgrade/migrations/m0099_x.py"
 DONE = {s: f"done for step {s}" for s in cg.LANDING_STEPS}
-DONE["4"] = "Dated: 2026-10-18\n\nS1n 1786 -> 7."
+DONE["4"] = "Dated: 2026-10-18T06:00Z\n\nS1n 1786 -> 7."
 DONE["8"] = "Verdict: GO\n\nthe reviewer's reasons; outcome {sha}"
 
 
