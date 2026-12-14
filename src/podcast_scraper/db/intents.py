@@ -1259,34 +1259,15 @@ CLIP_INSIGHT_COLUMNS = (
 CLIP_QUOTE_FIELDS = ("natural_id", "text", "start_ms", "end_ms", "speaker_natural_id", "speaker")
 
 
-def _about_of(i: Any) -> Any:
-    """The scalar subquery of an insight's ``ABOUT`` mentions as :func:`_mentions_of` packs them,
-    without the group's ``canonical_id`` and ``shown_label``: ``{kind, natural_id, type, label}`` of
-    the written entity, by natural id."""
-    m, w = insight_mentions.alias("m"), entities.alias("w")
-    mention = func.jsonb_build_object(
-        "kind", m.c.kind, "natural_id", w.c.natural_id, "type", w.c.type, "label", w.c.label
-    )
-    return (
-        select(
-            func.coalesce(
-                func.jsonb_agg(aggregate_order_by(mention, w.c.natural_id.collate("C"))),
-                literal("[]").cast(JSONB),
-            )
-        )
-        .select_from(m.join(w, w.c.entity_id == m.c.entity_id))
-        .where(m.c.insight_id == i.c.insight_id, m.c.kind == "ABOUT")
-        .scalar_subquery()
-    )
-
-
 def item_clip_insights(
     conn: Connection, item_ids: Sequence[int], *, viewer: Viewer
 ) -> list[dict[str, Any]]:
     """:func:`item_insights` with only what clip scoring reads: the shown insights of these items
     in the same order, each with :data:`CLIP_INSIGHT_COLUMNS` and ``attributed``, its shown quotes
     with :data:`CLIP_QUOTE_FIELDS` in ``ord`` order, and its ``ABOUT`` mentions as
-    :func:`_about_of` packs them. Each value is ``item_insights``' own. Player's reel read every
+    :func:`_mentions_of` packs them without the group's ``canonical_id`` and ``shown_label``:
+    ``{kind, natural_id, type, label}`` of the written entity, by natural id. Each value is
+    ``item_insights``' own. Player's reel read every
     insight's full quotes and every mention with its group's label for 1,316 items cold, three
     statements of 500 that each hit prod's 5 s cap for corpus_ro (batch 3 item 40)."""
     keys = _keys(item_ids, "item ids")
