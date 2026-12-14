@@ -110,6 +110,28 @@ Every command below is `"${CUT[@]}" …` unless it says otherwise.
     `migrate._upgrade_schema`, warm cache): the partial index on `segments` builds in
     0.29-0.31 s under a SHARE lock on `segments` and its 16 partitions. An insert loop beside it
     waited at most 0.278 s; a read loop never waited (worst 0.001 s). corpus_0036 was not timed.
+  - **corpus_0037 and a running nightly** (from the code, not observed; the fable review's
+    question, database's ruling 2026-12-14). The nightly and enrich need not stop for step 0:
+    1. Prod is at corpus_0033, so 0034 to 0037 run in one transaction. 0034's `ADD COLUMN` takes
+       ACCESS EXCLUSIVE on `content_items` and `sources` and holds it to commit, before 0037 asks
+       for SHARE on `segments`.
+    2. Public writes `segments` only inside `corpus_writer.sync_documents` (the insert and
+       `_clear_cut_rows`' delete) and in `db import` (`importers/corpus_documents.py`). In the
+       nightly's per-item transaction (`sync_rows`), `ensure_source` and `upsert_item` write
+       `sources` and `content_items` before `sync_documents` touches `segments`.
+    3. So a transaction holding ROW EXCLUSIVE on a segments partition holds it on `content_items`
+       too: 0034 waits for it (the lock wait limit above), and once 0034 holds its lock no new
+       writer gets past `upsert_item`. When 0037 runs, no writer holds `segments`. Enrich writes
+       no `segments`; its reads take ACCESS SHARE, which SHARE does not block.
+
+    **Run alone** (a schema already at corpus_0036), 0037 waits for the per-item transaction in
+    flight on each attempt, and exits 1 only if writers keep it past 3 s on all six; per-item
+    transaction length on prod is not measured. `CREATE INDEX CONCURRENTLY` is no drop-in:
+    PostgreSQL does not build one on a partitioned table (it takes `ON ONLY` on the parent,
+    `CONCURRENTLY` per partition, then `ATTACH PARTITION`), and `CONCURRENTLY` cannot run inside
+    the transaction `_upgrade_schema` opens. Not read: Common's `artifact_rows` GI hook (its
+    docstring in Public says it writes evidence, not segments) and the order of `db import`'s
+    statements, which nothing here runs at the lock.
   - **Not measured:** the wait on prod's live tables, the `shared` and plane schemas' own
     upgrades, and the control plane's 600 s start budget against the two planes' migrate
     order.
