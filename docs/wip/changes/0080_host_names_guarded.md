@@ -6,6 +6,7 @@ issue: none (the operator opens issues; batch 3, database's order 2026-12-12, th
 touches:
   - src/podcast_scraper/upgrade/migrations/m0080_host_names_guarded.py
   - src/podcast_scraper/upgrade/lists/0080_host_names_guarded.json
+  - src/podcast_scraper/stage_hooks.py
 ---
 
 # 0080: the host names Common's self-address guard reads again, on rows
@@ -247,6 +248,163 @@ Receipts by table: segments 78,858, evidence 4,522, insight_attribution 1,961, s
 insights 544, documents 174, item_sidecars 92, content_items 58, person_roles 17, item_entities 12,
 item_nodes 9. **Total 88,190.**
 
+### Revision 2: the cleaned variant by its aligned turn; the turns sidecar rebuilt; the person id guarded (fable review M1, M3, M8)
+
+Dated: 2026-12-14T17:00
+
+This is a revision of a measured change (§7, 2026-12-13). Three of the fable review's confirmed
+findings change the build. Database ruled on 2026-12-14.
+
+**M1: the cleaned variant decided per prefix by its aligned raw turn.** The shipped
+`cleaned_targets` maps every cleaned prefix by its label alone. On a swap item, a label is one
+listed voice's old name and another's new name, so the label map rewrites a prefix without knowing
+whose turn it is. It also rewrites the 10 prefixes that already say a voice's new name (making
+them wrong) and 24 prefixes whose turn is an unlisted voice's. "Revised" above said "0 needing text
+alignment". That was true of the label map (every prefix has a label), and it was the wrong test.
+0072's path C (an exact match of the label sequences) still fits 0 of the 58 items: the cleaned text
+merges and drops turns (5,889 raw turns against 4,874 cleaned). So the alignment is by text, as
+`cleaned_vs_list.py` already measured: difflib opcodes over each turn's normalised first 80
+characters, a pair kept at ratio 0.6 or above. The rule (database, 2026-12-14: "0080 never writes a
+name it can't attribute to a turn"), for each cleaned prefix on a label a raw voice holds:
+
+- aligned to a listed voice's turn and saying its old name: that voice's target;
+- aligned to a listed voice's turn and already saying its target, or naming someone else: left;
+- aligned to an unlisted voice's turn: left;
+- unaligned, on a swap label: left;
+- unaligned, any other label: by the label map, as before.
+
+A label whose voices take two targets no longer refuses the run: such a label is either aligned
+per turn or, unaligned, a swap label that is left.
+
+**Verify's new cleaned check** replaces `_bad_cleaned`'s exact map comparison. It is independent of
+the rule's code path. Raw is written through the per-voice writer, and the check re-aligns the
+cleaned text after the write against raw after the write. Every aligned cleaned prefix on a held
+label must equal its aligned raw turn's label after, unless it is in a named "left" bucket: names
+another, an unlisted voice's turn, or a pinned "already target". Every unaligned one must equal its
+label before, or that label's single target. The counts per bucket must equal the apply's.
+
+**M3: the turns sidecar rebuilt.** 0076 wrote every served item's `turns` sidecar from the rows,
+and its labels are the segments' labels. 0080 renames 81 voices, so without this the 58 items'
+turns keep the old names. 0080 is in Public, and 0076's builder is Common's (ADR-170: Public names
+no private package). So, database's option (a):
+
+- Public `stage_hooks` gains a `turns_document_from_rows` hook (rows, language, transcript path ->
+  a turns document or None);
+- Common registers it in `stages/stage_owners.py`, as 0076's `build_document` then
+  `build_from_body_spans`;
+- 0080 calls it per written item after the segment writes, and writes the `item_sidecars` `turns`
+  body through `ctx.rows`, so the receipts and undo cover it;
+- with no hook registered, 0080 refuses the run before any write (`RowsRefused`); it never skips;
+- an item the builder returns None for (or raises `TurnInvariantError` on) refuses the run, naming
+  its id and reason, unless it is in the accepted "turns left" list. That list comes from
+  `ctx.options["turns_left"]`, defaulting to `[2312]` (the shape of 0076's ruling G), so a prod-only
+  case is read at the step-10 dry run and needs no code change;
+- verify asserts the 0076 invariant on the 58 items after the write: each written turns body
+  equals the hook's build over the rows after, by canonical-JSON sha. Each turns-left item's stored
+  body is byte-identical to before, and the turns-left items are exactly the ones not built.
+
+Why 2312 is left (`turns_probe_2312.py`, `turns_probe_2312.out`, c_mv_b read-only). Today it builds 85 turns, equal to
+its stored sidecar. After 0080, seq 21 (SPEAKER_04) and seq 22 (SPEAKER_05) are adjacent and both
+"Michael Barbaro", the one duplicate the list keeps (§1). The screenplay formatter merges adjacent
+segments with one label into one turn, but the body keeps "\nMichael Barbaro: David, welcome back to
+The Daily." So the re-render differs from the body at character 2,047, and `build_document` returns
+None. `build_from_body_spans` returns None too. Database ruled to leave it (2026-12-14, option a).
+
+**M8: the person id guarded.** `person_id` raises `ValueError` for a name with no slug characters.
+`_demote_stale` catches it where it builds `on_voice` (`m0080_host_names_guarded.py:281-284`), but
+not at :293, where it calls `person_id(lab)` on a stored person's label. That call is reached only
+when the label is one of the list's old names, because the `or` short-circuits on `lab not in olds`.
+A raise there would end the run with an untyped error. It now raises `RowsRefused`, naming the item
+and the label. On the frozen list, none of the 20 old names and none of the 16 new names raises
+(`empty_pid.py`: "raising or empty 0" on both sides), so no count moves.
+
+**The exact prediction, re-run** (`predict_exact_r2.py`, `predict_exact_r2.out`; c_mv_b read-only;
+attribution on c0080_r2, my own TEMPLATE copy of c_mv_b created 2026-12-14, rolled back). It is
+`predict_exact.py` with the cleaned block replaced by the rule above (restated: `_turns`, `_aligned`,
+not imported from the writer), and a turns block. The turns block calls Common's 0076 builder,
+through a `turns_builder` module on the path that re-exports it, because Public names no private
+package (ADR-170). That module is the scratchpad's `ci88/turns_builder.py`, uncommitted, as
+`role_of.py` takes `rows_replay` (§8, item 3). So the committed scripts do not run on their own,
+and **the turns rows are not independent of the builder**; their independent anchor is
+0076's census (1,645 file-era sidecars equal to the rows-built turns). Rows that change from
+"Revised":
+
+| Count | Predicted |
+| --- | ---: |
+| cleaned prefixes on a held label | 4,836 |
+| rewritten: aligned to a listed voice, old name / unaligned, by label | 2,602 / 125 |
+| left: aligned to a listed voice, already its target / naming another | 10 / 37 |
+| left: aligned to an unlisted voice / unaligned on a swap label / unaligned, label unchanged | 1,676 / 207 / 179 |
+| cleaned prefixes rewritten / cleaned segments rewritten / cleaned documents corrected | 2,727 / 2,727 / 58 |
+| labels with two targets (refused before) | not refused: decided per prefix |
+| turns sidecars: updated / unchanged / inserted / left (2312) / refused | 57 / 0 / 0 / 1 / 0 |
+| of the 57, built from body spans | 2 |
+| stored person labels whose `person_id` raises at :293 (refuse) | 0 |
+
+Every other row of "Revised" is unchanged: segments' raw and adfree writes, evidence, chunks,
+insights, attribution, persons, records, diagnostics. The cleaned segment receipts fall from 2,968 to
+2,727, and `item_sidecars` gains 57 turns receipts.
+
+Receipts by table: segments 78,617, evidence 4,522, insight_attribution 1,961, search_chunks 1,943,
+insights 544, documents 174, item_sidecars 149, content_items 58, person_roles 17, item_entities 12,
+item_nodes 9. **Total 88,006.**
+
+The cleaned prefixes left, by item and segment seq (from `predict_exact_r2.out`):
+
+- unaligned on a swap label (207):
+  - 274 (9): 12, 63, 65, 170, 178, 179, 181, 183, 210
+  - 276 (9): 12, 18, 37, 43, 49, 53, 189, 213, 217
+  - 277 (13): 2, 6, 8, 14, 55, 61, 63, 87, 89, 104, 190, 202, 291
+  - 1142 (25): 22, 26, 30, 38, 94, 98, 102, 108, 225, 231, 233, 254, 258, 262, 266, 270, 272,
+    274, 276, 278, 280, 282, 284, 285, 287
+  - 1369 (20): 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 35, 63, 96, 102
+  - 1613 (41): 8, 12, 14, 16, 28, 30, 33, 35, 37, 39, 41, 43, 45, 47, 49, 51, 53, 55, 57, 59,
+    61, 63, 65, 67, 69, 71, 79, 87, 89, 91, 97, 116, 118, 122, 135, 147, 166, 176, 178, 186, 205
+  - 1625 (29): 8, 29, 31, 33, 35, 37, 39, 40, 50, 56, 64, 87, 91, 95, 113, 121, 141, 147, 151,
+    153, 157, 159, 161, 163, 165, 167, 169, 173, 175
+  - 1634 (1): 114
+  - 1658 (6): 89, 99, 123, 143, 147, 161
+  - 1659 (1): 196
+  - 2312 (4): 60, 67, 85, 103
+  - 3114 (46): 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 31, 41, 43, 45, 47, 49, 51, 53, 55,
+    63, 65, 73, 75, 133-151 (19 consecutive), 167, 168
+  - 3121 (1): 118
+  - 3193 (2): 34, 64
+- aligned to an unlisted voice, which the label map rewrote (24 of the 1,676):
+  - 966 (9): 0, 28, 32, 35, 46, 50, 54, 57, 61
+  - 1184 (1): 16
+  - 1243 (2): 2, 26
+  - 1640 (10): 20, 24, 28, 32, 36, 40, 44, 48, 52, 56
+  - 1669 (1): 16
+  - 1672 (1): 94
+
+**Tests, red first** (each fails on the shipped module):
+
+- a swap fixture whose cleaned text drops one turn, so one prefix on the swap label is unaligned:
+  it is left, not mapped;
+- a cleaned prefix that already says its voice's new name: left;
+- a cleaned prefix aligned to an unlisted voice whose label a listed voice also holds: left;
+- verify's cleaned check fails when a prefix aligned to a listed voice is not rewritten, and when
+  an unaligned swap-label prefix is rewritten;
+- the turns sidecar of a written item carries the new labels and undoes exactly;
+- no hook registered: the run refuses, nothing written;
+- an item the builder cannot build, not in `turns_left`: the run refuses, naming it; in
+  `turns_left`: its body is untouched, and verify fails if it changed;
+- a stored person, named by a listed old name, whose label has no slug characters: `RowsRefused`,
+  naming the item and the label.
+
+**The re-measure** (database, 2026-12-14) is on c0080_r2, dropped once this record closes. It runs
+dry run, apply, spot checks, the 0076 invariant over the 58 items, undo, then a second apply, each
+compared with the integers above. The spot checks add:
+
+- item 1613 (a swap with 41 unaligned swap-label prefixes): one aligned prefix of a listed voice
+  rewritten to its target, and seq 8's unaligned prefix left as it was;
+- item 1640: seq 20's prefix, aligned to an unlisted voice, left (the label map rewrote it);
+- item 1641 (Hard Fork swap, every swap prefix aligned): SPEAKER_02's aligned prefixes say "Casey
+  Newton";
+- item 2312: its turns body byte-identical to c_mv_b's;
+- one written item's turns body carrying a renamed voice's new label.
+
 ## 5. Acceptance
 
 A fresh agent (sonnet reviewer, 2026-12-12, given §1-§4, `predict.py`/`.out`, the method's §4a,
@@ -265,6 +423,9 @@ the writer's code and 0073's record; no SQL) answered "Acceptance: rows to add (
 
 Each is added above from `predict_exact.py`. The swap refusal: 0080 replaces 0072's chained-rename
 refusal with verify's duplicate-name assertion and the old-state check of every listed voice (§6).
+
+For Revision 2 (fable review M1, M3, M8): _the fresh reader's acceptance, dated, goes here before
+any code._
 
 ## 6. Build
 
@@ -482,8 +643,27 @@ _TODO_
   ("Ann Cole" and "Bob Cole") count as one, so a person a stored host list names only by a shared
   surname is kept as host rather than demoted. The 40 kept on c_mv_b were each matched to a
   stored list (`known_hosts.out`), and I did not read them one by one for this case.
-- **The cleaned text** follows the voices by label. A cleaned turn whose label raw does not hold
-  (an LLM-cleaned turn naming someone else) is left. The 4,836 known prefixes are all mapped.
+- **The cleaned text** (Revision 2) follows each voice by its aligned turn. Left as they were, and
+  so possibly disagreeing with raw on that turn:
+  - 207 unaligned prefixes on a swap label. Each keeps its pre-0080 name, which is the old name of
+    whichever voice's turn it is;
+  - 1,676 aligned to an unlisted voice, and 37 aligned to a listed voice but naming someone else;
+  - a cleaned turn whose label raw does not hold (an LLM-cleaned turn naming someone else).
+
+  Listed by item and seq in §4 Revision 2. The alignment is difflib over each turn's first 80
+  normalised characters, kept at ratio 0.6 or above. A wrong pair at that ratio would rewrite a
+  prefix to the wrong voice's name. Pairs were not read one by one.
+- **Item 2312's turns are left** (Revision 2, `turns_left`). After 0080 its turns sidecar keeps the
+  old labels: SPEAKER_05 "David Gelles", SPEAKER_09 unnamed. Its segments, cleaned text and
+  diagnostics carry the new names. The user-visible effect: that one episode's turn view shows the
+  old names.
+- **0076's turns builder cannot represent two adjacent voices that share a name.** The screenplay
+  formatter merges adjacent segments with one label into one turn, so the re-render differs from
+  the body, and both `build_document` and `build_from_body_spans` return None. This is a fact about
+  the builder, not about 0080. Database put it on the batch 3 list as its own item for Common's
+  turns builder (2026-12-14).
+- **The turns rows of the prediction** call 0076's builder through Common directly, so they are not
+  independent of the builder 0080's hook runs. Their anchor is 0076's census.
 - **Derived surfaces not run.** No index build or enrich ran: their reach is measured by
   fingerprint only. `canonical_insights.speaker_count`, the projections and the identity build
   are corpus builds, left to the run-sheet's §4 or the nightly.
