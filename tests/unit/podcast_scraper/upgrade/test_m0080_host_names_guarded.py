@@ -142,6 +142,110 @@ def test_a_label_two_voices_hold_with_one_name_after_maps() -> None:
     assert cleaned_targets(rsegs, voices) == ({"Kim": "Lee", "S0": "Lee", "S4": "Lee"}, [])
 
 
+# Revision 2 (record §4 "Revision 2 after the second step-5 read"): each cleaned prefix decided by
+# its aligned raw turn, under the guard. One raw turn and one cleaned turn per segment, in step, so
+# difflib pairs them position by position; the texts differ enough that no neighbour scores near.
+P0 = "The first long passage is about the weather high in the northern mountains."
+P1 = "A second passage describes trains that keep running late across the city."
+P2 = "Thirdly we hear the full history of the old town hall and its clock tower."
+P3 = "The fourth part lists gardening tools, their prices and where to buy them."
+P4 = "Our committee met on Tuesday to discuss the new public library budget plan."
+P4_CLOSE = "Our committee gathered on Friday to argue about the library budget plan."
+P5 = "Fifth comes a recipe for bread with seeds, honey and a long slow rise."
+P5_ELSEWHERE = "Nothing like this was ever said by anyone in the raw transcript at all."
+RAW_R2 = [
+    (0, "S0", "Kim", P0),
+    (1, "S1", "Lee", P1),
+    (2, "S2", "Ann", P2),
+    (3, "S4", "Ori", P3),
+    (4, "S0", "Kim", P4),
+    (5, "S1", "Lee", P5),
+    (6, "S2", "Ann", "Yes."),
+    (7, "S4", "Ori", "Yes."),
+    (8, "S4", "Ori", "Ok."),
+]
+CLEANED_R2 = [
+    (0, "Kim", P0),  # aligned to S0, its old name: rewritten to Lee
+    (1, "Kim", P1),  # aligned to S1, already its target: left
+    (2, "Kim", P2),  # aligned to S2, whose old name is Ann: names another, left
+    (3, "Ann", P3),  # aligned to S4, an unlisted voice: left
+    (4, "Lee", P4_CLOSE),  # a swap label on a pair under 0.8: left
+    (5, "Lee", P5_ELSEWHERE),  # a swap label, no pair: left
+    (6, "Ann", "Yes."),  # too short to pair; unguarded, S2 saying its old name: by label
+    (7, "Ann", "Yes."),  # too short; unguarded, S4 (unlisted): left
+    (8, "Ori", "Ok."),  # too short; its label maps to itself: left
+]
+VOICES_R2 = {
+    "S0": _Voice("S0", "Kim", "Lee", "host"),
+    "S1": _Voice("S1", "Lee", "Kim", "host"),
+    "S2": _Voice("S2", "Ann", None, None),
+}
+
+
+def _raw_r2() -> list:
+    return [
+        SimpleNamespace(
+            seq=s, voice_id=v, speaker_label=lab, text=("\n" if s else "") + f"{lab}: {t}"
+        )
+        for s, v, lab, t in RAW_R2
+    ]
+
+
+def _cleaned_r2() -> list:
+    return [
+        SimpleNamespace(seq=s, text=("\n" if s else "") + f"{lab}: {t}") for s, lab, t in CLEANED_R2
+    ]
+
+
+def test_each_cleaned_prefix_is_decided_by_its_aligned_turn_under_the_guard() -> None:
+    from podcast_scraper.upgrade.migrations.m0080_host_names_guarded import cleaned_decisions
+
+    decided, counts = cleaned_decisions(_raw_r2(), _cleaned_r2(), VOICES_R2)
+    assert decided == {(0, 0): "Lee", (6, 0): "S2"}
+    assert dict(counts) == {
+        "rewritten_aligned": 1,
+        "left_already_target": 1,
+        "left_names_another": 1,
+        "left_unlisted": 1,
+        "left_swap_below_guard": 1,
+        "left_unaligned_swap": 1,
+        "rewritten_by_label": 1,
+        "left_unguarded_disagrees": 1,
+        "left_unaligned_unchanged": 1,
+    }
+
+
+def test_the_writer_and_the_verify_decide_the_same_buckets() -> None:
+    """The verify's own implementation (``m0080_cleaned_check``, written apart) agrees with the
+    writer on this fixture; on c_mv_b they agree on all 4,836 prefixes
+    (``check_buckets_c_mv_b.out``)."""
+    from podcast_scraper.upgrade.migrations.m0080_cleaned_check import cleaned_check
+    from podcast_scraper.upgrade.migrations.m0080_host_names_guarded import cleaned_decisions
+
+    _decided, counts = cleaned_decisions(_raw_r2(), _cleaned_r2(), VOICES_R2)
+    raw = [(r.seq, r.voice_id, r.speaker_label, r.text) for r in _raw_r2()]
+    cleaned = [(c.seq, c.text) for c in _cleaned_r2()]
+    voices = {k: (v.old, v.new) for k, v in VOICES_R2.items()}
+    buckets, _problems = cleaned_check(raw, cleaned, cleaned, voices)
+    assert dict(buckets) == dict(counts)
+
+
+def test_the_guard_s_pair_ratios_are_as_the_fixture_needs() -> None:
+    """The fixture's own premise, checked apart from both implementations: P4_CLOSE pairs with P4
+    between 0.6 and 0.8, and P5_ELSEWHERE does not reach 0.6 with P5."""
+    import difflib
+    import re
+
+    def norm(s: str) -> str:
+        return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", "", s.lower())).strip()[:80]
+
+    def ratio(a: str, b: str) -> float:
+        return difflib.SequenceMatcher(None, norm(a), norm(b), autojunk=False).ratio()
+
+    assert 0.6 <= ratio(P4, P4_CLOSE) < 0.8
+    assert ratio(P5, P5_ELSEWHERE) < 0.6
+
+
 def test_duplicates_are_names_on_more_than_one_voice_of_an_item() -> None:
     held: Dict[Tuple[int, str], Dict[str, FrozenSet[Tuple[Optional[str], Optional[str]]]]] = {
         (1, "S0"): {"raw": frozenset({("Ann", None)})},

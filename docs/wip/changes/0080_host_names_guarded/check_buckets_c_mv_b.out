@@ -1,0 +1,11 @@
+items 58
+EQUAL left_already_target: check 8, dated 8
+EQUAL left_names_another: check 34, dated 34
+EQUAL left_swap_below_guard: check 30, dated 30
+EQUAL left_unaligned_swap: check 266, dated 266
+EQUAL left_unaligned_unchanged: check 246, dated 246
+EQUAL left_unguarded_disagrees: check 1, dated 1
+EQUAL left_unlisted: check 1611, dated 1611
+EQUAL rewritten_aligned: check 2439, dated 2439
+EQUAL rewritten_by_label: check 201, dated 201
+sum 4836; BUCKETS: EQUAL

@@ -5,6 +5,7 @@ status: open
 issue: none (the operator opens issues; batch 3, database's order 2026-12-12, the operator's choice of right.json)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0080_host_names_guarded.py
+  - src/podcast_scraper/upgrade/migrations/m0080_cleaned_check.py   # verify's own cleaned check
   - src/podcast_scraper/upgrade/lists/0080_host_names_guarded.json
   - src/podcast_scraper/stage_hooks.py
   - tests/unit/podcast_scraper/upgrade/test_m0080_host_names_guarded.py
@@ -348,6 +349,19 @@ no private package). So, database's option (a):
   equals the hook's build over the rows after, by canonical-JSON sha. Each turns-left item's stored
   body is byte-identical to before, and the turns-left items are exactly the ones not built.
 
+**The hook moves shipped code digests** (database's ruling (a), received by 2026-12-14T17:15Z).
+Every migration module's import closure (`outcome_hook.module_closure`) reaches
+`podcast_scraper.stage_hooks`: 0068's holds 579 modules, including `stage_hooks` and
+`builtin_stage_hooks`, and 0072's and 0080's hold them too. So adding the field moves the code
+digest of every outcome whose closure reaches it. Today the only registered Public outcome is
+0068's. 0072's and 0080's are re-gated at the lock on the final tree, with 0068's re-measure,
+which was already scheduled as the lock's last step.
+
+0068 was stale before this change, too. The gate's `check_landing` run over HEAD 18ae3aecb's bytes
+(the scratchpad's `landing_at.py`) says "measured on code digest 50e5f0194a8d, the tree's is
+be553d2a8595". The tree with the hook gives d62aa3450721. Until the lock this is the one expected
+red in `gates-changed`, not suppressed and not waived in the test.
+
 Why 2312 is left (`turns_probe_2312.py`, `turns_probe_2312.out`, c_mv_b read-only). Today it builds 85 turns, equal to
 its stored sidecar. After 0080, seq 21 (SPEAKER_04) and seq 22 (SPEAKER_05) are adjacent and both
 "Michael Barbaro", the one duplicate the list keeps (§1). The screenplay formatter merges adjacent
@@ -607,6 +621,57 @@ written:
 - No old label of a listed voice survives in the turns unless a voice still holds it after.
 
 These replace the tautological check "the stored body equals the hook's build after".
+
+**Deviation found at the dry run, 2026-12-14T17:19Z** (database's ruling (1), before the check was
+changed). The first real-code dry run (`run_r2_0080.py`, on c0080_r3, a TEMPLATE copy of c_mv_b)
+failed verify with 18 problems, all "turns before". A read-only census on c_mv_b over all 58 listed
+items (`turns_before_diff.py`, `turns_before_diff.out`):
+
+- All 58 are built before: 56 through rows, and 966 and 1640 through body spans. All 58 have a
+  stored body, the turn counts are equal, and no turn differs in any of them.
+- 18 items differ only in the top-level `source.segments_sha256`: the stored body carries the
+  file-era segments.json digest, and the rows build gives null. `segments_ref` and
+  `transcript_ref` are equal. These are file-era sidecars that 0076 left because their turns
+  equalled the rows build. The 18: 273, 274, 276, 277, 280, 282, 285, 298, 300, 313, 1176, 1261,
+  2040, 3114, 3121, 3179, 3193, 6320.
+- Every one of the 18 is among the 57 items whose turns 0080 writes. The 58th item, 2312, is left
+  by `turns_left` and is not among the 18. So each of the 18 gets `segments_sha256` null after,
+  with the old value in its `item_sidecars` receipt for undo. No item of the 18 keeps its stored
+  body.
+- The predicted receipts are unchanged at **87,919**. The null is part of the same turns update
+  that `predict_exact_r3.out` already counts (`turns_updated 57`, `item_sidecars` 149).
+- The before-check excludes exactly `source.segments_sha256`, by name. Any other difference in the
+  envelope or the turns still fails verify. The writer writes the built body as 0076 does for an
+  item it rewrites; it does not carry the stored digest over, because that digest is of a file
+  whose labels no longer match.
+
+**The real-code run, Revision 2** (step 4 of database's "go to code"; `run_r2_0080.py`, the turns
+hook found through Common's `entry_point_shims`, Common review/fixes plus its uncommitted
+`stage_owners` hook; on c0080_r4, a fresh TEMPLATE copy of c_mv_b; the machine's load was about
+1.3 on 32 cores):
+
+- **Dry run** (`dry_run_r2_0080.out`): status ok, **87,919 receipts**, 58 items, verify ok ("81
+  voice(s) in 58 item(s) as listed; the remaining duplicate name(s) ['Michael Barbaro'] as
+  expected").
+- **Apply** (`apply_r2_0080.out`): status ok, 87,919 receipts, verify ok. The counts are identical
+  to the dry run's (`diff`). Receipts by table, each equal to §4's dated line: segments 78,530,
+  evidence 4,522, insight_attribution 1,961, search_chunks 1,943, insights 544, documents 174,
+  item_sidecars 149, content_items 58, person_roles 17, item_entities 12, item_nodes 9.
+- **Cleaned buckets**, each equal to the dated integers: 2,439 / 201 / 8 / 34 / 1,611 / 30 / 266 /
+  246 / 1, with 2,640 prefixes rewritten. Turns: updated 57, unchanged 0, inserted 0, left [2312]
+  of turns_left [2312].
+- **Spot checks** (`spot_checks_r2.out`):
+  - `spot_checks_r2.sql`: all three rows ok=t (277 seq 134 'Dominic Sandbrook', 277 seq 136 'Tom
+    Holland', 1640 seq 40 'Kevin Roose', each left).
+  - The 18 file-era digests are null after, 18 of 18, and 18 receipts hold the old value.
+  - 2312's turns body has the same md5 as on c_mv_b (e73ac0f1…).
+  - 280 SPEAKER_01's turns read 'Tom Holland', 45.
+- The verify's cleaned check is `m0080_cleaned_check.py`, written by a sonnet implementer from the
+  rule text alone. It was told not to read the writer, `align0080` or the prediction scripts, and
+  it reports reading only this section of the record. Before code, over c_mv_b, it gave the dated
+  integers (`check_buckets_c_mv_b.py`, `check_buckets_c_mv_b.out`: "BUCKETS: EQUAL").
+- Not covered: undo was not run on c0080_r4 (the integration tests run undo on a written item and
+  on the insert path); the run used Common's uncommitted hook; prod's buckets are a step-10 read.
 
 **turns_left (condition 4):**
 
