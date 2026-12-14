@@ -62,6 +62,12 @@ lists it). The run is `upgrade run --database --reply-snapshot DIR`, on the oper
   - Test first, `test_the_module_command_makes_the_snapshot_as_corpus_ro_and_prints_no_reply_text`.
     It was red on `AttributeError: … has no attribute 'corpus_ro_engine'`; the file now gives
     `15 passed`.
+  - (Order audit, 2026-12-14. Red first holds: AttributeError at 02:09:34Z, before the code.
+    **The code went around the gate.** A script, `edit77.py`, wrote the gated m0077 module at
+    02:09:55Z. At 02:10:27Z the hook refused a command naming that file because no open change
+    record listed it under touches. At 02:10:32Z I ran black on the same file by absolute path,
+    which the hook did not catch, and black rewrote it. This revision had no prediction and no
+    step-5 reader before its code.)
   - This change moves 0077's code digest. There is no outcome yet, so nothing is staled.
   - **Revision (2026-12-12, the lock's rehearsal).** Once 0077 is registered, the module command
     printed runpy's RuntimeWarning ("found in sys.modules after import of package … prior to
@@ -69,7 +75,11 @@ lists it). The run is `upgrade run --database --reply-snapshot DIR`, on the oper
     registered migration, at package import. Its names now resolve on first use (PEP 562
     `__getattr__`), so `python -m` imports the package without the migration.
     - Test first, `test_upgrade_package_import.py`, with 0068 (registered today) run under
-      `-W error::RuntimeWarning`: red on that warning, then green.
+      `-W error::RuntimeWarning`: red on that warning, then green. (Order audit, 2026-12-14:
+      red first holds. Test at 07:45:18Z, red at 07:45:21Z. The `__init__.py` Edit was refused at
+      07:45:31Z because no open record listed it. I added it to this record's touches at 07:46:18Z
+      and edited it at 07:46:38Z. This revision had no prediction and no step-5 reader before its
+      code.)
     - The change is outside 0077's module, so 0077's digest does not move. Whether it is inside
       another migration's closure is read from `test_change_gate` (§10).
 

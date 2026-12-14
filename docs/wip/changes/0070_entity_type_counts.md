@@ -22,7 +22,7 @@ move no gating number.
 Number and version: id `0070_entity_type_counts`, `to_version` 2.8.20, the number database
 reserved (0071's record: "2.8.19 and 2.8.20 are reserved for 0069 and 0070").
 
-**Registry entry at the lock, after 0068** (database, 2026-12-12). The code ships to batch-3/public
+**Registry entry at the lock, after 0068** (database, 2026-12-12 (local date; the UTC day was 2026-12-11)). The code ships to batch-3/public
 without its entry in `upgrade/registry.py`: 0068's measured record lists that file, and the gate
 refuses an edit to it until 0068's record is re-dated. The entry goes in at the lock, after 0068,
 so the registry's order is 0068, 0070, 0071, 0072 (RFC-139 §Rollout: "0068, 0070, 0071, 0072 to
@@ -84,7 +84,13 @@ Not started.
 
 ## 4. Prediction
 
-Dated: 2026-12-12
+Dated: 2026-12-11T23:40Z
+
+(Corrected 2026-12-14. I first wrote "2026-12-12", the local date. The commit that added it,
+f9e854253, is 2026-12-12 00:40 +0100, which is 2026-12-11 23:40 UTC, and the gate reads stamps
+as UTC. So the stamp was later than its commit. 23:40Z is that commit's time. This session's
+transcript holds no write of this text with the record's path, so the time it was written is not
+known; it was no later than the commit.)
 
 **Snapshot.** c0070_dry, above. The integers come from
 `scratchpad/c0070/baseline.py`, `off.py` and `fresh_build.py`, which read with the build's own
@@ -100,7 +106,7 @@ items, 1,715,857 insights), the per-entity rows are not. The type rows come from
 and the build's counts are the older ones, so with the code as first written 0070 on build 9
 would have failed its verify (6 entities whose type rows do not sum to their counts row) and
 rolled back (derived from `off.py`'s comparison; the run was not made on build 9, which the fresh
-build then retired). **Since 2026-12-12 (database's decision) 0070 refuses a published build that
+build then retired). **Since 2026-12-12 (local date; the UTC day was 2026-12-11) (database's decision) 0070 refuses a published build that
 is not current before it writes anything**: its `inputs` must equal `projections.inputs_now`, the
 inputs a build made now would record. On this snapshot build 9 would be refused (`corpus_revision
 692 -> 698`) with "build the projections first" (derived from its inputs; not run, build 9 is
@@ -150,7 +156,7 @@ Not started.
     nothing; a build the new code made gets nothing written; only the missing rows are inserted;
     no published build writes nothing; only the published build is written; a corrupted sum and a
     stray row fail verify; a counts row that disagrees fails the run and rolls it back.
-  - Added 2026-12-12, seen failing first (`DID NOT RAISE RowsRefused`), in the same file: a
+  - Added 2026-12-12 (local date; the UTC day was 2026-12-11), seen failing first (`DID NOT RAISE RowsRefused`), in the same file: a
     published build behind the corpus is refused before anything is written, with "build the
     projections first", and no receipt; a build made after the corpus moved is current again and
     the run writes its rows.
@@ -164,7 +170,7 @@ Not started.
 - `upgrade/migrations/m0070_entity_type_counts.py`; not registered yet (registry entry at the lock,
   after 0068, above). It raises `RowsRefused` when the published build's `inputs` are not
   `inputs_now`, naming each input that moved.
-- Tests (2026-12-12, on the dev engine's Postgres): the m0070 file, `test_db_projections.py`,
+- Tests (2026-12-12 (local date; the UTC day was 2026-12-11), on the dev engine's Postgres): the m0070 file, `test_db_projections.py`,
   `test_db_entity_type_counts.py` and `test_db_corpus.py` -> `202 passed`;
   `test_rows_plan_stable.py`, `test_registry_consistency.py` and `upgrade/test_rows.py` ->
   `93 passed`.
@@ -189,7 +195,7 @@ Not started.
 
 ## 10. Before apply / deploy
 
-- **Run order at the lock** (database, 2026-12-12): the projection build (`build-projections`),
+- **Run order at the lock** (database, 2026-12-12 (local date; the UTC day was 2026-12-11)): the projection build (`build-projections`),
   then 0070. 0070 refuses a published build that is not current, so the build must come after
   the last write to served content and to the identity and cluster builds before 0070 runs.
 - The registry entry after 0068 goes in at the lock (above).
