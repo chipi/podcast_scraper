@@ -210,6 +210,13 @@ on port 32769, 5,592,561,343 bytes.
   - Undo runs in reverse order. That an undo of an earlier migration is refused after a later
     one rewrote the same rows is inferred from the all-or-nothing rule, not tested on these
     chains.
+  - **The receipts undo ends at §4 step 2.** That step's identity build stamps
+    `content_items.updated_at` on every item naming a renamed member (Common
+    `corpus_identity.py` `_STAMP_RENAMED`), and rewrites `entities` and `insight_attribution`.
+    0072, 0073, 0074, 0077, 0078 and 0080 hold whole-row `content_items` receipts, so after step
+    2 their undo refuses ("changed since the apply") on any item the build touched. From step 2
+    on, the chain's undo is the pre-lock pg_dump (§3.13's rollback for 0069). Found by the fable
+    review of 2026-12-14; not measured on a clone.
 - **Derived surfaces are manual.** `AFTER_COMMIT_SURFACES` and `IN_TRANSACTION_SURFACES` are
   empty (`rows.py:67,70`), so no migration here refreshes anything itself.
 - **Each apply bumps `corpus_revision`.** The published projection build is then behind the
@@ -696,6 +703,12 @@ Approved by database, 2026-12-12. In this order, after 0080 (the chain's last mi
      script, and the subcommand is routed in `cli.py:3415`, so the line above uses
      `python -m podcast_scraper.cli enrich`.
    - `person_web` and `topic_consensus` are the operator's call (0074 record §10).
+   - **Before it, the feeds spec is checked:** `"${CUT[@]}" sha256sum /app/output/feeds.spec.yaml`
+     must start `33ea4273` (the rehearsal's prod spec, §6.1 clone A). A missing or different spec
+     stops the lock: prod's published build predates `config_hosts_feeds`, so ConfigHostsLost
+     cannot refuse this first build, and clone A′ (no spec) made a 59th, wrong move. After it:
+     the published `identity_builds` row's `inputs->>'config_hosts_feeds'` must be above 0.
+   - **Past this step the receipts undo no longer works** (§1, Undo).
    - **It also runs an identity build and then a projections build** (the rehearsal, §6). The
      projections build records the final corpus revision; until it runs, the published build is
      behind the corpus from 0072 on.
