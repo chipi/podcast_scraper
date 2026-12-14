@@ -64,6 +64,7 @@ import {
 } from '../../utils/graphHandoffInvariant'
 import { resolveHandoffCandidateNode } from '../../utils/graphHandoffRestore'
 import * as giKgCoseLayout from '../../utils/cyCoseLayoutOptions'
+import { armLayoutWatchdog } from '../../utils/layoutWatchdog'
 import { bridgeIdsOffThread, runnableLayoutName } from '../../utils/cyWorkerLayout'
 import { appendedLayout } from '../../utils/graphAppendLayout'
 import { appendRenames } from '../../utils/graphAppendRenames'
@@ -323,7 +324,8 @@ async function expandOrCollapseGraphNode(core: Core, cyId: string): Promise<void
       await artifacts.appendRelativeArtifacts(flat.slice(i, i + CHUNK))
     }
     const added = artifacts.selectedRelPaths.filter((p) => !prevSel.has(p.replace(/\\/g, '/')))
-    graphExpansion.recordExpand(id, added)
+    // A chunk can re-key the seed (`renameSeed` moves the busy id with it).
+    graphExpansion.recordExpand(graphExpansion.expansionBusyCyId ?? id, added)
     if (res.truncated && res.total_matched != null) {
       graphExpansion.setTruncationLine(
         `Showing ${res.episodes.length} of ${res.total_matched} episodes (max_episodes cap).`,
@@ -2526,6 +2528,8 @@ function destroyCy(): void {
     }
     activeElesLayout = null
   }
+  appendLayoutRun?.stop()
+  appendLayoutRun = null
   if (import.meta.env.DEV && cy) {
     const w = window as unknown as { __GIKG_CY_DEV__?: Core }
     if (w.__GIKG_CY_DEV__ === cy) {
@@ -3151,6 +3155,11 @@ function runRelayout(): void {
     }
     activeElesLayout = null
   }
+  // The Re-layout lays out every appended node too: an append layout left running moved them
+  // beside it (advisor, 08390e6cd).
+  appendLayoutRun?.stop()
+  appendLayoutRun = null
+  appendPendingIds.clear()
 
   graphContentHiddenUntilLayout.value = true
   const graphEl = container.value
@@ -3203,7 +3212,7 @@ function runRelayout(): void {
     // a fresh redraw cycle from quiescent state.
     graphHandoff.advanceState('redrawing_full')
   }
-  lo.one('layoutstop', () => {
+  const finish = (): void => {
     if (graphLayoutGate.isStale(gen)) {
       return
     }
@@ -3217,10 +3226,26 @@ function runRelayout(): void {
     // F2 — advance redrawing_full → applying via the FSM event API.
     graphHandoff.notifyLayoutStop()
     finishLayoutPass(cy)
+  }
+  const settle = armLayoutWatchdog(eles.length, (ms) => {
+    if (graphLayoutGate.isStale(gen)) return
+    console.warn(
+      `[GraphCanvas] layout watchdog after ${ms}ms — stopping the Re-layout and showing the graph as it is (elements=${eles.length})`,
+    )
+    try {
+      lo.stop()
+    } catch {
+      /* ignore */
+    }
+    finish()
+  })
+  lo.one('layoutstop', () => {
+    if (settle()) finish()
   })
   try {
     lo.run()
   } catch {
+    settle()
     activeElesLayout = null
     releaseGraphCanvasLayoutHold()
   }
@@ -3329,9 +3354,14 @@ function tryIncrementalAppendFastPath(art: ParsedArtifact): boolean {
   )
   if (renames === null) return false
   const renamedAt = new Map<string, { x: number; y: number }>()
+  // What the re-added node must keep: its selection and the graph-* classes the canvas set on it
+  // (advisor, 2b988edf1).
+  const renamedState = new Map<string, { selected: boolean; classes: string[] }>()
   for (const [from, to] of renames) {
-    const p = core.$id(from).position()
+    const old = core.$id(from)
+    const p = old.position()
     renamedAt.set(to, { x: p.x, y: p.y })
+    renamedState.set(to, { selected: old.selected(), classes: old.classes().filter((c) => c.startsWith('graph-')) })
   }
 
   // Compute delta: elements in the new set not already in cy.
@@ -3402,7 +3432,16 @@ function tryIncrementalAppendFastPath(art: ParsedArtifact): boolean {
       // cy.add() is idempotent on duplicate ids per docs; the delta filter
       // above still guards us in case that behaviour ever changes.
       core.add(positionedDelta)
+      for (const [to, kept] of renamedState) {
+        const n = core.$id(to)
+        if (kept.classes.length) n.addClass(kept.classes.join(' '))
+        if (kept.selected) n.select()
+      }
     })
+    for (const [from, to] of renames) {
+      graphExpansion.renameSeed(from, to)
+      if (selectedNodeId.value === from) selectedNodeId.value = to
+    }
 
     // The appended nodes are laid out in the worker, every drawn node they touch held where it is
     // (S7, 2026-12-13). Seeded on a 40 px ring around one neighbour and never laid out, they had
@@ -3879,11 +3918,12 @@ function redraw(): void {
       return
     }
     activeElesLayout = initialLo
-    initialLo.one('layoutstop', () => {
+    const fullLo = initialLo
+    const finishFull = (): void => {
       if (graphLayoutGate.isStale(layoutGen)) {
         return
       }
-      if (activeElesLayout === initialLo) {
+      if (activeElesLayout === fullLo) {
         activeElesLayout = null
       }
       if (!cy || cy !== core) {
@@ -3892,6 +3932,21 @@ function redraw(): void {
         return
       }
       finishLayoutPass(core)
+    }
+    const settleFull = armLayoutWatchdog(layoutCollection.length, (ms) => {
+      if (graphLayoutGate.isStale(layoutGen)) return
+      console.warn(
+        `[GraphCanvas] layout watchdog after ${ms}ms — stopping the full layout and showing the graph as it is (elements=${layoutCollection.length})`,
+      )
+      try {
+        fullLo.stop()
+      } catch {
+        /* ignore */
+      }
+      finishFull()
+    })
+    initialLo.one('layoutstop', () => {
+      if (settleFull()) finishFull()
     })
     // Advance FSM state through the redraw barrier so ``layoutstop`` lands
     // in a state where the FSM accepts the transition. Without this,
@@ -3915,6 +3970,7 @@ function redraw(): void {
     try {
       initialLo.run()
     } catch {
+      settleFull()
       activeElesLayout = null
       cy = null
       try {

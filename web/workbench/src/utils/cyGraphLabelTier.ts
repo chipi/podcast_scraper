@@ -54,7 +54,8 @@ export function syncGraphLabelTierClasses(core: Core): void {
   })
 }
 
-/** Class the stylesheet paints as `opacity: 0` + `events: no` + `visibility: hidden`. */
+/** Class the stylesheet paints as `opacity: 0` + `text-opacity: 0` + `events: no` (no
+ *  `visibility` rule). Once the fade ends, cytoscape's `visible()` is false for the node. */
 export type GraphNodeVisibilityClass = 'graph-node-zoom-hidden'
 
 /** graph-v3 tier 6-2 — apply the zoom-gated visibility class to the node types a build declares

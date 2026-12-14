@@ -382,9 +382,14 @@ function showTurnBreaks(s: TranscriptSegment[] | null): void {
   highlightParts.value = null
 }
 
+/**
+ * A press on the language shown reloads it only when its load failed: the pressed button names the
+ * language the error is about, and pressing it again is the retry (advisor, a0b2e22b1).
+ */
 function showLanguage(original: boolean): void {
   const payload = openPayload.value
-  if (!payload || original === showingOriginal.value) return
+  if (!payload) return
+  if (original === showingOriginal.value && (loading.value || errorText.value === null)) return
   void loadBody(payload, original)
 }
 

@@ -54,6 +54,28 @@ export const useGraphExpansionStore = defineStore('graphExpansion', () => {
     truncationLine.value = null
   }
 
+  /**
+   * A drawn node re-keyed under its other layer prefix (`k:` to `g:`) keeps its expansion: an
+   * expand recorded, the one running and the corpus probe's answer move to the new id. Left under
+   * the old id, the seed showed as unexpanded and could not be collapsed (advisor, 2b988edf1).
+   */
+  function renameSeed(from: string, to: string): void {
+    const a = from.trim()
+    const b = to.trim()
+    if (!a || !b || a === b) return
+    if (Object.hasOwn(expandedBySeed.value, a)) {
+      const next = { ...expandedBySeed.value, [b]: expandedBySeed.value[a]! }
+      delete next[a]
+      expandedBySeed.value = next
+    }
+    if (Object.hasOwn(corpusBeyondByCyId.value, a)) {
+      const next = { ...corpusBeyondByCyId.value, [b]: corpusBeyondByCyId.value[a]! }
+      delete next[a]
+      corpusBeyondByCyId.value = next
+    }
+    if (expansionBusyCyId.value === a) expansionBusyCyId.value = b
+  }
+
   function setBusy(cyId: string | null): void {
     expansionBusyCyId.value = cyId?.trim() ? cyId.trim() : null
   }
@@ -108,6 +130,7 @@ export const useGraphExpansionStore = defineStore('graphExpansion', () => {
     clearTruncationLine,
     setTruncationLine,
     recordExpand,
+    renameSeed,
     collapseSeed,
     setBusy,
     resetExpansionState,

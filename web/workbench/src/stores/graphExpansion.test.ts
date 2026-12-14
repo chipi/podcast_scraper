@@ -285,4 +285,28 @@ describe('useGraphExpansionStore', () => {
       expect(s.corpusBeyondAppendKnown('node-2')).toBeUndefined()
     })
   })
+
+  describe('renameSeed', () => {
+    it('moves the record, the busy id and the probe answer to the new id', () => {
+      const s = useGraphExpansionStore()
+      s.recordExpand('k:org:x', ['a.kg.json'])
+      s.setBusy('k:org:x')
+      s.commitCorpusBeyondProbe(s.peekCorpusBeyondProbeGen(), 'k:org:x', true)
+      s.renameSeed('k:org:x', 'g:org:x')
+      expect(s.expandedBySeed).toEqual({ 'g:org:x': { addedRelPaths: ['a.kg.json'] } })
+      expect(s.isExpanded('g:org:x')).toBe(true)
+      expect(s.expansionBusyCyId).toBe('g:org:x')
+      expect(s.corpusBeyondAppendKnown('g:org:x')).toBe(true)
+      expect(s.corpusBeyondAppendKnown('k:org:x')).toBeUndefined()
+    })
+
+    it('leaves everything else alone', () => {
+      const s = useGraphExpansionStore()
+      s.recordExpand('topic:a', ['a.kg.json'])
+      s.setBusy('topic:b')
+      s.renameSeed('k:org:x', 'g:org:x')
+      expect(s.expandedBySeed).toEqual({ 'topic:a': { addedRelPaths: ['a.kg.json'] } })
+      expect(s.expansionBusyCyId).toBe('topic:b')
+    })
+  })
 })

@@ -2481,6 +2481,33 @@ describe('GraphCanvas artifact changes', () => {
     expect(useGraphHandoffStore().lastInvariant).toMatchObject({ missing: [] })
   })
 
+  it('a Re-layout stops the append layout still running', async () => {
+    // runRelayout stopped only its own layout: an expand's append layout kept running beside the
+    // Re-layout, both moving the appended nodes (advisor, 08390e6cd).
+    const w = await mountTracked()
+    const proto = Object.getPrototypeOf(cytoscape({ headless: true }).collection())
+    const real = proto.layout
+    const held = { stop: vi.fn(), run: vi.fn(), one: vi.fn(), on: vi.fn() }
+    proto.layout = function (this: Collection, opts: Record<string, unknown>) {
+      if (opts && 'fixedNodeConstraint' in opts) {
+        held.run.mockReturnValue(held)
+        return held
+      }
+      return real.call(this, opts)
+    }
+    try {
+      loadGi(grownData())
+      await tick(50)
+      expect(held.run).toHaveBeenCalledTimes(1)
+      expect(held.stop).not.toHaveBeenCalled()
+      barVm(w).vm.$emit('relayout')
+      await tick(50)
+    } finally {
+      proto.layout = real
+    }
+    expect(held.stop).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps a drawn node that a later artifact re-keys from KG to GI, in place, without rebuilding', async () => {
     // S7 (2026-12-13): an expand's second chunk brought `k:org:national-treasury` as
     // `g:org:national-treasury` (that episode's GI names it), and the whole graph was rebuilt.
@@ -2511,6 +2538,47 @@ describe('GraphCanvas artifact changes', () => {
     expect(core.$id('k:org:treasury').empty()).toBe(true)
     expectHeld(core.$id('g:org:treasury').position(), at)
     expect(core.$id('topic:new').nonempty()).toBe(true)
+  })
+
+  it('a re-keyed node keeps its selection, its graph classes and its expansion record', async () => {
+    // The re-key removed the node and added it under its new id: it lost :selected and the graph-*
+    // classes, and expandedBySeed stayed keyed by the old id, so the seed showed as unexpanded and
+    // could not be collapsed (advisor, 2b988edf1).
+    await mountTracked()
+    const artifacts = useArtifactsStore()
+    const first = giData({
+      nodes: [...giData().nodes!, { id: 'k:org:treasury', type: 'Entity', properties: { name: 'Treasury' } }],
+      edges: [
+        ...giData().edges!,
+        { from: 'episode:ep-1', to: 'k:org:treasury', type: 'MENTIONS' },
+        { from: 'episode:ep-2', to: 'k:org:treasury', type: 'MENTIONS' },
+      ],
+    } as never)
+    artifacts.parsedList = [parseArtifact('ep1.kg.json', first)]
+    await tick(SETTLE_MS)
+    const core = liveCore()
+    const expansion = useGraphExpansionStore()
+    expansion.recordExpand('k:org:treasury', ['a/ep9.kg.json'])
+    await tick()
+    core.$id('k:org:treasury').select()
+    core.$id('k:org:treasury').addClass('graph-search-hit')
+    expect(core.$id('k:org:treasury').hasClass('graph-expand-seed')).toBe(true)
+    const later = giData({
+      episode_id: 'ep-9',
+      nodes: [
+        { id: 'g:org:treasury', type: 'Entity', properties: { name: 'Treasury' } },
+        { id: 'topic:new', type: 'Topic', properties: { label: 'New' } },
+      ],
+      edges: [{ from: 'g:org:treasury', to: 'topic:new', type: 'ABOUT' }],
+    } as never)
+    artifacts.parsedList = [parseArtifact('ep0.kg.json', later), ...artifacts.parsedList]
+    await tick(50)
+    expect(liveCore()).toBe(core)
+    const renamed = core.$id('g:org:treasury')
+    expect(renamed.selected()).toBe(true)
+    expect(renamed.hasClass('graph-search-hit')).toBe(true)
+    expect(renamed.hasClass('graph-expand-seed')).toBe(true)
+    expect(Object.keys(expansion.expandedBySeed)).toEqual(['g:org:treasury'])
   })
 
   it('re-runs the layout-pass overlays after an in-place append', async () => {
@@ -2936,6 +3004,37 @@ describe('GraphCanvas layouts that are still running', () => {
     expect(hangKit.stopped).toBe(1)
     expect(w.find('[data-testid="graph-layout-loading"]').exists()).toBe(false)
     expect(w.find('[aria-busy]').attributes('aria-busy')).toBe('false')
+  })
+
+  it('a Re-layout that never ends is stopped at its watchdog and the canvas shown', async () => {
+    // Full-redraw and Re-layout layouts had no time limit: a worker layout that never answers left
+    // the overlay up for good (advisor, 08390e6cd).
+    const { layoutWatchdog } = await import('../../utils/layoutWatchdog')
+    const w = await mountTracked()
+    const budget = vi.spyOn(layoutWatchdog, 'ms').mockReturnValue(30)
+    setLayout('hang' as never)
+    barVm(w).vm.$emit('relayout')
+    await tick()
+    expect(hangKit.started).toBe(1)
+    expect(w.find('[data-testid="graph-layout-loading"]').exists()).toBe(true)
+    await tick(SETTLE_MS)
+    expect(budget.mock.calls[0]![0]).toBeGreaterThan(0)
+    expect(hangKit.stopped).toBe(1)
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('layout watchdog after 30ms'))
+    expect(w.find('[data-testid="graph-layout-loading"]').exists()).toBe(false)
+  })
+
+  it('a full redraw whose layout never ends is stopped at its watchdog and the canvas shown', async () => {
+    const { layoutWatchdog } = await import('../../utils/layoutWatchdog')
+    const w = await mountTracked()
+    vi.spyOn(layoutWatchdog, 'ms').mockReturnValue(30)
+    setLayout('hang' as never)
+    ;(w.vm as unknown as { redraw: () => void }).redraw()
+    await tick()
+    expect(hangKit.started).toBe(1)
+    await tick(SETTLE_MS)
+    expect(hangKit.stopped).toBe(1)
+    expect(w.find('[data-testid="graph-layout-loading"]').exists()).toBe(false)
   })
 
   it('stops a layout that is still running when the graph is rebuilt', async () => {

@@ -135,6 +135,57 @@ describe('fcose-worker (S6)', () => {
     expect(FakeWorker.made[0]!.terminated).toBe(true)
   })
 
+  it('leaves a hidden node where it is, as fcose on the page does', async () => {
+    // The recentring shift was added to every node, hidden ones too: fcose on the page lays out
+    // and moves no display:none node (advisor, 7339fedb0).
+    const { WORKER_LAYOUT } = await freshModule()
+    const cy = graph()
+    cy.nodes().positions((_n: unknown, i: number) => ({ x: 1000 + i * 40, y: 900 + i * 25 }))
+    cy.$id('hidden').position({ x: 5, y: 7 })
+    const layout = cy.elements().layout({ name: WORKER_LAYOUT, randomize: true } as never)
+    const seen = stops(layout as never)
+    layout.run()
+    await seen.done
+    expect(cy.$id('hidden').position()).toEqual({ x: 5, y: 7 })
+    expect(cy.$id('p1').position('x')).not.toBe(1000 + 3 * 40)
+  })
+
+  it('stopping one layout leaves the others in flight in a worker, and a bridge request answered', async () => {
+    // Stopping a layout ended the shared worker and errored every request waiting on it: another
+    // layout then ran fcose on the page and a bridge request was dropped (advisor, 08390e6cd).
+    const { WORKER_LAYOUT, bridgeIdsOffThread } = await freshModule()
+    const cy = graph()
+    const first = cy.elements().layout({ name: WORKER_LAYOUT, randomize: true } as never)
+    const second = cy.elements().layout({ name: WORKER_LAYOUT, randomize: true } as never)
+    const seen = stops(second as never)
+    first.run()
+    second.run()
+    let bridges: string[] | null | undefined
+    bridgeIdsOffThread(cy, 'node', 0, (ids) => (bridges = ids))
+    first.stop()
+    await seen.done
+    await tick()
+
+    expect(seen.count).toBe(1)
+    expect(FakeWorker.made[0]!.terminated).toBe(true)
+    expect(FakeWorker.made).toHaveLength(2)
+    expect(FakeWorker.made[1]!.requests.map((r) => r.kind)).toEqual(['layout', 'bridges'])
+    expect(Array.isArray(bridges)).toBe(true)
+  })
+
+  it('a worker failing still errors every request waiting on it', async () => {
+    const { WORKER_LAYOUT } = await freshModule()
+    const cy = graph()
+    const layout = cy.elements().layout({ name: WORKER_LAYOUT, randomize: true } as never)
+    const seen = stops(layout as never)
+    layout.run()
+    FakeWorker.made[0]!.terminated = true
+    FakeWorker.made[0]!.onerror?.()
+    await seen.done
+    expect(seen.count).toBe(1)
+    expect(FakeWorker.made).toHaveLength(1)
+  })
+
   it('lays part of the graph out in the worker, placing it as fcose places it on the page', async () => {
     // Expand's append and the :visible re-layout lay out part of the graph, and ran fcose on the
     // page (S7, 2026-12-13). fcose drops an edge reaching outside its collection and lays a node

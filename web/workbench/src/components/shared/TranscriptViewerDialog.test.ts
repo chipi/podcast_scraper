@@ -596,6 +596,37 @@ describe('TranscriptViewerDialog', () => {
       expect(body).not.toContain('Bienvenidos')
     })
 
+    it('a failed source transcript can be asked for again with the same button', async () => {
+      // The failed fetch left Original pressed, and a press on the pressed button did nothing, so
+      // the source transcript could be retried only by going to English first (advisor, a0b2e22b1).
+      let sourceFails = true
+      fetchWithTimeout.mockImplementation(async (url: string, init?: { method?: string }) => {
+        if ((init?.method ?? 'GET') === 'HEAD' || url.includes('.segments.json')) {
+          return mockResponse({ ok: false, status: 404 })
+        }
+        if (url.includes('ep1.es.txt')) {
+          return sourceFails
+            ? mockResponse({ ok: false, status: 503 })
+            : mockResponse({ ok: true, body: 'Bienvenidos a Sesiones de Sendero.' })
+        }
+        return mockResponse({ ok: true, body: 'Welcome back to Trail Sessions.' })
+      })
+      const w = mountDialog()
+      await exposed(w).open(
+        basePayload({ originalTranscriptRelpath: 'transcripts/ep1.es.txt', originalLanguage: 'es' }),
+      )
+      await settle(w)
+      const original = w.get('[data-testid="transcript-viewer-language-original"]')
+      await original.trigger('click')
+      await settle(w)
+      expect(original.attributes('aria-pressed')).toBe('true')
+      expect(w.text()).toContain('HTTP 503 loading transcript')
+      sourceFails = false
+      await original.trigger('click')
+      await settle(w)
+      expect(w.get('[data-testid="transcript-viewer-body"]').text()).toContain('Bienvenidos a Sesiones de Sendero.')
+    })
+
     it('marks the passage on the English only: its offsets index the English text', async () => {
       routeBoth()
       const w = mountDialog()

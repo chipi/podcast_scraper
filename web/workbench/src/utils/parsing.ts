@@ -275,6 +275,11 @@ export function findRawNodeInArtifact(
  * place); the first node of a repeated id wins, as the scan it replaces did. The graph looks up
  * every node at a time (expand hints, rail): a scan per lookup cost 3.4 s on the walk graph's first
  * draw (S7, 2026-12-13).
+ *
+ * The invariant it rests on: a parsed node list is never edited in place except by appending. A
+ * node replaced, removed and re-added, or re-keyed at the same length would be served from the old
+ * index. No code writes a node list so (Workbench and Studio, 2026-12-14); a merge or rename builds
+ * a new list, which gets its own index.
  */
 const rawNodeIndexes = new WeakMap<RawGraphNode[], { length: number; byId: Map<string, RawGraphNode> }>()
 

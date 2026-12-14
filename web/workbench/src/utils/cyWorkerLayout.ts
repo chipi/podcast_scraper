@@ -50,7 +50,8 @@ type ElementFn<T> = number | ((ele: T) => number)
 
 let worker: Worker | null | undefined
 let nextId = 1
-const waiting = new Map<number, (reply: WorkerReply) => void>()
+/** Each request the worker has not answered, kept so a stop can re-post the others. */
+const waiting = new Map<number, { message: LayoutRequest | BridgeRequest; done: (reply: WorkerReply) => void }>()
 
 function layoutWorker(): Worker | null {
   if (worker !== undefined) return worker
@@ -64,22 +65,41 @@ function layoutWorker(): Worker | null {
   }
   if (worker) {
     worker.onmessage = (event: MessageEvent<WorkerReply>) => {
-      const done = waiting.get(event.data.id)
+      const pending = waiting.get(event.data.id)
       waiting.delete(event.data.id)
-      done?.(event.data)
+      pending?.done(event.data)
     }
     worker.onerror = () => endWorker('the layout worker failed')
   }
   return worker
 }
 
-/** Stops the worker (and the layout it is computing); every request waiting gets an error. */
+/** The worker failed: every request waiting on it gets an error (its caller falls back). */
 function endWorker(reason: string): void {
   worker?.terminate()
   worker = undefined
   const pending = [...waiting]
   waiting.clear()
-  for (const [id, done] of pending) done({ id, error: reason })
+  for (const [id, { done }] of pending) done({ id, error: reason })
+}
+
+/**
+ * Drops request `id`. A worker computes one request at a time and cannot be interrupted, so the
+ * worker is ended to stop the work; the requests still waiting are posted again to a fresh one.
+ * Erroring them, as a failure does, ran another layout's fcose on the page and dropped a bridge
+ * request (advisor, 08390e6cd).
+ */
+function cancel(id: number): void {
+  if (!waiting.delete(id)) return
+  worker?.terminate()
+  worker = undefined
+  if (waiting.size === 0) return
+  const w = layoutWorker()
+  if (!w) {
+    endWorker('the layout worker could not be restarted')
+    return
+  }
+  for (const { message } of waiting.values()) w.postMessage(message)
 }
 
 function ask<R extends LayoutRequest | BridgeRequest>(
@@ -88,8 +108,9 @@ function ask<R extends LayoutRequest | BridgeRequest>(
   done: (reply: WorkerReply) => void,
 ): number {
   const id = nextId++
-  waiting.set(id, done)
-  w.postMessage({ ...request, id })
+  const message = { ...request, id } as R
+  waiting.set(id, { message, done })
+  w.postMessage(message)
   return id
 }
 
@@ -227,9 +248,8 @@ WorkerLayout.prototype.run = function run(this: WorkerLayoutThis) {
 WorkerLayout.prototype.stop = function stop(this: WorkerLayoutThis) {
   this.stopped = true
   if (this.requestId !== undefined) {
-    waiting.delete(this.requestId)
+    cancel(this.requestId)
     this.requestId = undefined
-    endWorker('the layout was stopped')
   }
   this.inPage?.stop()
   return this

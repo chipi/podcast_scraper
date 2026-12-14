@@ -101,7 +101,8 @@ export function layoutPositions(request: LayoutRequest): Record<string, { x: num
   } as never).run()
   const out: Record<string, { x: number; y: number }> = {}
   cy.nodes().forEach((n) => {
-    if (!n.isParent()) {
+    // fcose on the page lays out no display:none node; shifted, it drifted on every layout.
+    if (!n.isParent() && !n.hasClass(HIDDEN_CLASS)) {
       const p = n.position()
       out[n.id()] = { x: p.x + dx, y: p.y + dy }
     }
