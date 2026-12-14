@@ -170,6 +170,29 @@ def test_an_unreadable_manifest_is_refused_and_left_as_it_is(tmp_path: Path) -> 
     assert (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8") == "{not json"
 
 
+def test_served_from_rows_a_failed_row_write_leaves_the_file_as_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fable review P-L2: the file was written before the corpus_meta row, so a row that failed
+    left the file ahead of the row the dashboard reads, and the rollback route's re-aggregation
+    logged it as a plain failure. The row goes first: a failed row write changes nothing."""
+    from podcast_scraper.db import settings
+    from podcast_scraper.enrichment import rows_inputs
+    from podcast_scraper.workflow.corpus_operations import write_corpus_manifest
+
+    parent = _two_feed_corpus(tmp_path)
+    before = (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8")
+
+    def refused(key: str, doc: object) -> None:
+        raise RuntimeError("the corpus_meta write failed")
+
+    monkeypatch.setattr(settings, "corpus_served_from_rows", lambda: True)
+    monkeypatch.setattr(rows_inputs, "put_meta", refused)
+    with pytest.raises(RuntimeError, match="corpus_meta"):
+        write_corpus_manifest(str(parent), [_fr(_A, 9)])
+    assert (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8") == before
+
+
 class _BatchCfg:
     vector_search = False
 

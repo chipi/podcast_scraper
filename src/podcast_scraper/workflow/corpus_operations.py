@@ -407,14 +407,16 @@ def write_corpus_manifest(
         "cost_rollup": cost_rollup,
     }
     path = parent / CORPUS_MANIFEST_FILE
-    parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     from podcast_scraper.db.settings import corpus_served_from_rows
 
+    # The row first: it is what the dashboard reads, and a failed row write then leaves the file
+    # as it was instead of ahead of the row (fable review P-L2).
     if corpus_served_from_rows():
         from podcast_scraper.enrichment import rows_inputs
 
         rows_inputs.put_meta("corpus_manifest", doc)
+    parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     logger.info(
         "Wrote corpus manifest: %s (cost_rollup.total_cost_usd=%s over %d runs)",
         path,
