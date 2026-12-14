@@ -280,6 +280,28 @@ def test_served_item_ids_come_in_the_files_planes_order(
     conn.rollback()
 
 
+def test_a_feed_whose_name_another_feeds_starts_with_comes_first_as_its_path_sorts(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Fable review C3: the files plane sorts ``Path`` objects, part by part, so ``show/`` comes
+    before ``show-2/``; compared as whole strings ``-`` (0x2d) sorts before ``/`` (0x2f) and the
+    order flips. Each part is compared in byte order, as Python compares the parts."""
+    from pathlib import PurePosixPath
+
+    feed = _source(conn, raw_feed_id="feed-a")
+    rel = "feeds/{}/run_1/metadata/x.metadata.json"
+    names = ["show-2", "show", "show.b", "Show", "show 3"]
+    ids = {
+        n: _item(conn, feed, str(i), served=1, type_attrs={"metadata_relative_path": rel.format(n)})
+        for i, n in enumerate(names)
+    }
+    found = intents.served_item_ids_in_corpus_order(conn, {"podcast_episode"}, viewer=Viewer.ADMIN)
+    by_path = sorted(names, key=lambda n: PurePosixPath(rel.format(n)))
+    assert by_path[:3] == ["Show", "show", "show 3"]
+    assert found == [ids[n] for n in by_path]
+    conn.rollback()
+
+
 def test_an_items_type_attrs_are_read_by_id_in_one_statement(
     conn: Connection,  # noqa: F811
 ) -> None:

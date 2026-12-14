@@ -699,21 +699,24 @@ def served_item_ids_in_corpus_order(
     A walk that keeps the first form it meets (the entity reader's label) answers what the files
     plane answers only when it meets the items in the same order: sorted KG paths. An episode
     keeps its metadata's corpus path (``type_attrs.metadata_relative_path``, under ``feeds/``),
-    compared in byte order as Python compares paths; ``sources/`` sorts after ``feeds/``, so the
-    news follow. A news item keeps no path, and its run directory starts with the run's uuid, so
-    its files order cannot be rebuilt: it walks by its source's natural id, ``ingested_at`` and
+    compared part by part, each part in byte order, as Python compares ``Path`` objects (whole
+    strings would put ``show-2/`` before ``show/``: ``-`` sorts before ``/``; fable review C3);
+    ``sources/`` sorts after ``feeds/``, so the news follow. A news item keeps no path, and its
+    run directory starts with the run's uuid, so its files order cannot be rebuilt: it walks by
+    its source's natural id, ``ingested_at`` and
     ``external_item_id``, a stand-in. ``item_id`` last, so the order never rests on the heap."""
     types = sorted(content_types)
     if not types:
         return []
-    path = content_items.c.type_attrs["metadata_relative_path"].astext.collate("C")
+    path = content_items.c.type_attrs["metadata_relative_path"].astext
+    parts = func.string_to_array(path, "/", type_=ARRAY(Text)).collate("C")
     statement = (
         select(content_items.c.item_id)
         .join(sources, sources.c.source_id == content_items.c.source_id)
         .where(and_(_served(content_items, viewer), content_items.c.content_type.in_(types)))
         .order_by(
             path.is_(None),
-            path,
+            parts,
             sources.c.natural_id.collate("C"),
             content_items.c.ingested_at,
             content_items.c.external_item_id.collate("C"),
