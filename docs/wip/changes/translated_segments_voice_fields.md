@@ -177,10 +177,18 @@ mutants it asked for are in the added rows.
 - `config/corpus_change_gate.json`: `src/podcast_scraper/translation/artifacts.py` in
   `content_code`. Every edit to it after that went through the editor, judged by the hook; the
   mutants below were applied and reverted the same way, not by a script.
-- Still to write, in Common (its `run_tests.py` reads Public's committed HEAD, so after this
-  commit): an El Hilo-shaped English ad-free base with the commercial voice first and not first,
-  through Common's formatter and ad-free stage; the cross-promo detector on a fixture where two
-  raw ids share one label, its run before and after the fields.
+- Common `tests/integration/translation/test_the_english_voice_reaches_the_adfree_base.py`, 3
+  tests through Common's formatter and ad-free stage, run with `run_tests.py --named-only` against
+  this commit (9cc04e32e): 3 passed; against 70da82a1d (no change): 3 failed. An El Hilo-shaped
+  English ad-free base, the ad voice first and between the host's turns: its segments typed
+  `commercial` are exactly the ad's English, their ranges in the ad-free text, `speaker`
+  `SPEAKER_00`; the host's carry `speaker_role` `host` and no type. The cross-promo detector, one
+  label over two raw ids (the promo's reader never speaks again, the host talks to the end):
+  with the fields it finds the promo, ending at the host's first English sentence; without them
+  the shared label recurs and it finds nothing. The detector's own docstring names raw
+  diarization segments (`speaker`) as its input, which is the source path; the English path now
+  groups the same way. This is a change in what the English ad-free cut can remove on such an
+  episode, and the intended one.
 
 ## 7. Measure
 
@@ -210,8 +218,8 @@ code from git (a worktree of batch-3/public at 70da82a1d) and with the change; n
   the replay: `voice_type` dropped (9 rows miss) and the first turn's voice everywhere (19 rows
   miss): both killed.
 - Builder's call: **GO** on the Public change; the deciding numbers are the replay's 35 rows, all
-  as predicted, with the old code faithful. The two Common tests (§6) are still to write before
-  the verdict.
+  as predicted, with the old code faithful; the Common tests (§6) red on the old code and green
+  on the new.
 
 ## 8. Verdict
 
