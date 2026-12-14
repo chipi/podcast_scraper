@@ -57,6 +57,10 @@ STATUS_FAILED = "failed"
 #: translate) but the episode's title and description were (#2776); ``skip_reason`` says why.
 STATUS_SKIPPED = "skipped"
 
+#: A source turn's voice, carried onto each English pseudo-segment it renders (never the label,
+#: which `render_target_text` takes on its own): the voice id, the roster role, the voice type.
+_VOICE_FIELDS = ("speaker", "speaker_role", "voice_type")
+
 
 def _optional_int(value: Any) -> Optional[int]:
     """An int from a ledger field, or None when it is absent or unreadable (never raises)."""
@@ -426,6 +430,15 @@ def render_target_text(
     """
     records = {r.unit_id: r for r in doc.units}
     turn_label = {str(t.get("turn_id")): str(t.get("speaker_label") or "") for t in turns}
+    # The turn's voice rides along (record translated_segments_voice_fields): without it every
+    # reader of the English segments saw an untyped voice — El Hilo's ad as "Unidentified
+    # speaker 1", GI's quotes as an unknown voice. The formatter passes these through as given.
+    turn_voice = {
+        str(t.get("turn_id")): {
+            k: t[k] for k in _VOICE_FIELDS if isinstance(t.get(k), str) and t.get(k)
+        }
+        for t in turns
+    }
     # Source sentence times, so the English cues line up with the original audio.
     sent_time: Dict[str, Tuple[float, float]] = {}
     for t in turns:
@@ -441,6 +454,7 @@ def render_target_text(
         if rec is None or not rec.ok:
             continue
         label = turn_label.get(unit.turn_id, unit.speaker_label)
+        voice = turn_voice.get(unit.turn_id, {})
         if rec.alignment == "unit":
             # The whole-unit fallback: one cue spanning the unit, timed from its first to its
             # last source sentence. Coarser, and the artifact says so via `alignment`.
@@ -457,6 +471,7 @@ def render_target_text(
                         "text": text,
                         "unit_id": unit.unit_id,
                         "sent_id": first.sent_id,
+                        **voice,
                     }
                 )
             continue
@@ -474,6 +489,7 @@ def render_target_text(
                     "text": text,
                     "unit_id": unit.unit_id,
                     "sent_id": sid,
+                    **voice,
                 }
             )
 

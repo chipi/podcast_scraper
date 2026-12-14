@@ -1,0 +1,255 @@
+---
+id: translated_segments_voice_fields
+class: full
+status: open
+issue: batch 3 item 12 (Player's walk of item 10's corpus4, El Hilo's English view)
+touches:
+  - src/podcast_scraper/translation/artifacts.py
+---
+
+# translated_segments_voice_fields — the English render keeps each source turn's voice
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Every section is filled
+before the step after it starts. A skipped step is written `MISSED: <what and why>`, and it counts
+only once this record has a line `Operator accepted: YYYY-MM-DD <what>`.
+
+## 1. Intake
+
+- Player's item 12 walk (2026-12-14, Player's scratchpad `item12b/walk/es-episode.png` against
+  `es-original.png`): El Hilo's English view shows its 0:00 ad as "Unidentified speaker 1"
+  (the original: "Advertisement"), and the original's "Unidentified speaker 1" at 2:18 is
+  "speaker 2" in English.
+- The same two observations in item 10's findings (ingestion scratchpad `item10/findings.md`,
+  2026-12-10): source segment 0 is a Dutch ad; the voice is "Advertisement" in the source view and
+  "Unidentified speaker 1" in the English view. Not traced then.
+- RFC-124 §5.1 and D-24 / S2.6: the English render is one pseudo-segment per source sentence,
+  rendered through the source's screenplay formatter, with the speaker label carried verbatim
+  from the source turn (`translation/artifacts.py` `render_target_text`).
+- The formatter already passes `speaker`, `speaker_role` and `voice_type` through to its offset
+  segments when present (Common `stages/providers/ml/diarization/formatting.py:86`, "dropping
+  these here would resurrect the guest-as-host bug"); `render_target_text` never sets them.
+- Readers of the three fields on a segment: the rows import (`document_cut.py:109`, `voice_type`
+  and `speaker_role` per entry, `speaker` as the voice id), the served segments
+  (`db/transcript_segments.py:104`), the display labels ("Advertisement", "Unidentified speaker
+  N", `server/schemas.py:23`), the opening cross-promo detector (Common
+  `cleaning/commercial/crosspromo.py:88`, which groups by `speaker` before `speaker_label`).
+- GI's quote attribution (Common `gi/pipeline.py:897-923`, `:993-1001`): a quote whose span lies
+  in a segment with a `voice_type` gets no Person and that voice's friendly label; a raw label
+  with no type gets `unknown`; a named label a Person. On a translated episode it reads the
+  English ad-free base (the quotes' `variant` is `adfree`, their ranges in the English text), so
+  the fix moves quotes' `podcast_episode.speaker_voice_type` (measured in §3).
+- Not traced: the metadata reader the formatter's comment names ("prefers the ad-free segments"),
+  which writes `content.speakers`, and the Player's "Unidentified speaker N" numbering.
+- The ad cut does not read `voice_type` as the code stands: the commercial-voice read (Common
+  record `adcut_rows_and_commercial_voice`, B) was withdrawn on 2026-12-14 after two read misses.
+- Prod holds no translated episodes (database session, item 12's check: 0 translation sidecars).
+  This changes new translated episodes only; nothing stored is reprocessed.
+- Gate gap: `translation/artifacts.py` writes `*.segments.json` (a content file) but was not in
+  `config/corpus_change_gate.json`'s `content_code`; added with this record.
+
+## 2. Outcome and baseline
+
+The change's own outcome: on each translated episode's English segments (`<base>.segments.json`
+and `<base>.adfree.segments.json`), the share carrying their source turn's `voice_type`, `speaker`
+and `speaker_role`. Corpus: item 10's `corpus4` (ingestion scratchpad `item10/corpus4`, 5
+translated episodes: es El Hilo, pt Voz do Brasil, de SWR Das Wissen, fr RFI, it Italiano ON-Air;
+the files its rows import read). Script: ingestion scratchpad `item10/tr_voice_baseline.py`.
+
+| field | English segments whose source turn has it | English segments carrying it |
+| --- | --- | --- |
+| `voice_type` | 967 of 1,388 | **0** |
+| `speaker` | 1,388 of 1,388 | **0** |
+| `speaker_role` | 476 of 1,388 | **0** |
+
+The ad-free English segments are the same 1,388 with the same counts (no English cut on any of the
+5). Source voice types present: `commercial` (El Hilo, RFI), `cameo`, `unidentified`, `unknown`.
+
+## 3. Diagnosis by loss
+
+One cause, no ranking needed: `render_target_text` builds each English pseudo-segment from
+`turn_label` (the turn's `speaker_label`) and nothing else of the turn
+(`translation/artifacts.py:428`, `:456`, `:473`). There is no English diarization; the speaker ids
+are the source's. Both of item 12's symptoms follow: El Hilo's turn `t0000` (`speaker`
+`SPEAKER_00`, `voice_type` `commercial`) renders with no `voice_type`, so the reader labels it as
+an unidentified voice, and that voice, counted first, shifts `SPEAKER_08` (`voice_type`
+`unidentified`, turn `t0002`) to the second unidentified number. The 0:25 split is not this cause:
+the English cues are one per source sentence by design (RFC-124 §5.1).
+
+Measured with the fix simulated (each stored English segment given its source turn's three fields,
+then the screenplay and the ad-free base rebuilt; ingestion scratchpad `item10/tr_voice_adfree.py`):
+
+- The rebuild is faithful: the rebuilt English text equals the stored `<base>.txt` and the rebuilt
+  ad-free text the stored `<base>.adfree.txt` on 5 of 5.
+- With the fields: English text equal on 5 of 5 (the formatter writes only `speaker_label` into the
+  text); ad-free text equal on 5 of 5; excised ranges `[]` both ways on 5 of 5; opening cross-promo
+  end 0 both ways on 5 of 5; ad-free segment counts equal.
+- Segments the ad-free base now shows as `commercial`: **11** (El Hilo 9, RFI 2); 0 before.
+- GI's quote attribution, computed by GI's own rule over the English ad-free base (ingestion
+  scratchpad `item10/tr_voice_gi.py`; every quote's range reproduces its text, 374 of 374): the
+  computation with today's segments equals the stored `podcast_episode.speaker_voice_type` and
+  `speaker_id` on **374 of 374** quotes (faithful). With the fields: **224** quotes move, 221 from
+  `unknown` to `unidentified` (El Hilo 3, RFI 53, SWR 72, Voz do Brasil 93) and 3 from `unknown`
+  to `cameo` (RFI 2, SWR 1); 17 stay `unknown` (Voz do Brasil voices the source types `unknown`);
+  the 133 quotes with a Person (`speaker_id`) do not move.
+- The rows import (`document_cut._anchor_fields`, `:109-117`) keeps a `voice_type` in
+  `{person, cameo, commercial, unknown, unidentified}` and takes `voice_id` from `speaker`. Every
+  source voice type here is in that set, so an English document's rows would gain `voice_type` on
+  967, `speaker_role` on 476 and `voice_id` on 1,388 entries (0 today).
+- A translation unit holds one `turn_id` (`translation/units.py`), so no English segment sits
+  under two turns. `speaker_label` and `speaker` map one to one in all 5 episodes, so the
+  cross-promo detector's grouping cannot differ here; 0 of the 393 units take the whole-unit
+  fallback (`alignment == "unit"`), so the fallback is covered by unit tests only.
+
+## 4. Prediction
+
+Dated: 2026-12-14
+
+On `corpus4`'s 5 translated episodes, the English artifacts re-rendered by the changed
+`render_target_text` from the stored turns and `translation.json` (no translator call), against the
+same render by the current code:
+
+- English segments carrying `voice_type` equal to their source turn's: **0 -> 967** of 967;
+  `speaker`: **0 -> 1,388** of 1,388; `speaker_role`: **0 -> 476** of 476. No segment carries a
+  field its source turn does not have (0 before, 0 after).
+- Must not move: the English text (`<base>.txt`) byte-equal on 5 of 5; every segment's `start`,
+  `end`, `speaker_label`, `text`, `char_start`, `char_end`, `unit_id`, `sent_id` equal on 1,388 of
+  1,388; the ad-free text byte-equal on 5 of 5; excised ranges equal on 5 of 5 (all `[]`); opening
+  cross-promo end equal on 5 of 5 (all 0); the source-language files untouched.
+- The ad-free English segments: the same three counts as the English segments (967, 1,388, 476);
+  segments with `voice_type` `commercial`: **0 -> 11** (El Hilo 9, RFI 2).
+- El Hilo's English segment at 0.0 s carries `voice_type` `commercial` and `speaker`
+  `SPEAKER_00`; its segment at 138.2 s carries `voice_type` `unidentified` and `speaker`
+  `SPEAKER_08`.
+- Population reached: new translated episodes (any language the translation stage renders).
+  Not reached: prod (no translated episodes); the display numbering itself (not read in this
+  record; the labels follow from the fields, checked by the served segments carrying them).
+- Tests, written first and red on the current code: a commercial turn renders an English segment
+  with `voice_type` `commercial`; a host turn's `speaker_role` and every turn's `speaker` carry
+  through, on both the per-sentence path and the whole-unit fallback (`alignment == "unit"`); a
+  turn without the fields gives segments without them; the English text is unchanged by them; an
+  El Hilo-shaped English ad-free base (a commercial turn first) keeps the commercial span on its
+  ad-free segments, where the ad-free stage's consumers read it.
+- Mutants, each killed by a named test: `voice_type` not copied; `speaker_role` not copied;
+  `speaker` not copied; the fields copied on the per-sentence path only (not the fallback); a
+  field written as `None` where the turn has none.
+
+Added at acceptance (§5):
+
+- GI's quote attribution over the re-rendered English ad-free base, by GI's rule: **224** of 374
+  quotes move (221 `unknown` -> `unidentified`, 3 `unknown` -> `cameo`, by episode as §3); 17 stay
+  `unknown`; the 133 with a Person do not move. A reader sees "Unidentified speaker" or the cameo
+  label where it saw the unknown voice's.
+- The rows import's entries for the English document (`document_cut` over the re-rendered
+  segments, no database): `voice_type` equal to the source turn's on **967**, `speaker_role` on
+  **476**, `voice_id` equal to the turn's `speaker` on **1,388**; 0 of each today.
+- More tests and mutants: a two-turn fixture with different values (mutant: the first turn's
+  fields copied to every segment); `speaker` in place of `speaker_label` in the text (killed by
+  the text-equal test); an empty-string turn field is not copied (mutant: `""` written); an
+  El Hilo-shaped ad-free base with the commercial voice not first; the cross-promo detector on a
+  fixture where two raw ids share one label, its run before and after the fields.
+- Step-8 spot checks: the served English segments for El Hilo's 0.0 s and 138.2 s entries
+  (`voice_type` `commercial` / `unidentified`, `speaker` `SPEAKER_00` / `SPEAKER_08`); the
+  Player's English labels for them, if Player renders them (not in this record's reach otherwise).
+
+## 5. Acceptance
+
+Fresh agent (Sonnet reviewer), 2026-12-14, before any code: **not complete**. It did not read the
+method's §4a (its search hung and was stopped); it reviewed the record against the code and data.
+Checked: `render_target_text` drops exactly `speaker`, `speaker_role` and `voice_type`
+(`artifacts.py:452-477`); `backchannel` is read only by unit building (`units.py:258`, `:277`); the
+counts recount from the two scripts (1,388 / 967 / 476; 11 commercial). Rows it asked for, added
+above: the rows import's `voice_id` / `voice_type` / `speaker_role`; the cross-promo fixture; the
+whole-unit fallback (0 in the corpus, unit tests only); GI's quote attribution before and after
+(measured in §3: 224 quotes move); the Player's labels as a spot check. Two further tests and three
+mutants it asked for are in the added rows.
+
+## 6. Build
+
+- Tests first: `tests/unit/podcast_scraper/translation/test_the_english_render_keeps_the_voice.py`,
+  5 tests over the pseudo-segments `render_target_text` hands to the screenplay hook (a capturing
+  hook stands in: Common's formatter is not installed in Public's environment). Red on the current
+  code: 3 failed (`KeyError: 'voice_type'`, the three that carry a voice), 2 passed (the label and
+  the no-fields tests, which guard what must not change). After the code: 5 passed.
+- `translation/artifacts.py`: `_VOICE_FIELDS = ("speaker", "speaker_role", "voice_type")`;
+  `render_target_text` builds each turn's non-empty string values of those fields and adds them to
+  every pseudo-segment the turn renders, on the per-sentence path and the whole-unit fallback.
+  The label is still the turn's `speaker_label`.
+- `config/corpus_change_gate.json`: `src/podcast_scraper/translation/artifacts.py` in
+  `content_code`. Every edit to it after that went through the editor, judged by the hook; the
+  mutants below were applied and reverted the same way, not by a script.
+- Still to write, in Common (its `run_tests.py` reads Public's committed HEAD, so after this
+  commit): an El Hilo-shaped English ad-free base with the commercial voice first and not first,
+  through Common's formatter and ad-free stage; the cross-promo detector on a fixture where two
+  raw ids share one label, its run before and after the fields.
+
+## 7. Measure
+
+Replay (ingestion scratchpad `item10/tr_render_measure.py`, then `item10/tr_render_compare.py`):
+every translated episode of `corpus4` re-rendered from its stored turns and `translation.json`
+through Common's formatter (the hook Common registers, `stage_owners._screenplay`), with the old
+code from git (a worktree of batch-3/public at 70da82a1d) and with the change; no translator call.
+
+- Faithful: both renders reproduce the stored `<base>.txt` and `<base>.adfree.txt` on 5 of 5.
+- English text byte-equal 5 of 5; `start`, `end`, `speaker_label`, `text`, `char_start`,
+  `char_end`, `unit_id`, `sent_id` equal on 1,388 of 1,388 segments; ad-free text equal 5 of 5;
+  excised ranges equal 5 of 5.
+- English and ad-free segments carrying the turn's field, before -> after: `speaker` 0 -> 1,388,
+  `speaker_role` 0 -> 476, `voice_type` 0 -> 967; a field the turn lacks: 0 after, for each.
+- Ad-free segments typed `commercial`: 0 -> 11.
+- GI's quote attribution over the ad-free base: 374 quotes; `unknown` -> `unidentified` 221,
+  `unknown` -> `cameo` 3, `unknown` stays 17, a Person stays 133.
+- The rows import's anchor fields for the English segments: `voice_type` equal to the turn's on
+  967, `speaker_role` on 476, `voice_id` equal to the turn's `speaker` on 1,388; before: 0 entries
+  with any of them.
+- El Hilo's 0.0 s segment: (`commercial`, `SPEAKER_00`); 138.2 s: (`unidentified`, `SPEAKER_08`).
+- Verdict line: `PASS`, every row as predicted.
+- Mutants against the unit tests (each applied and reverted through the editor): `voice_type`
+  dropped (3 failed), `speaker_role` dropped (2), `speaker` dropped (3), the fallback without the
+  fields (1), every value written including `None` and `""` (2), `""` written (1), the first
+  turn's voice on every segment (2), `speaker` in place of the label (1): 8 of 8 killed. Against
+  the replay: `voice_type` dropped (9 rows miss) and the first turn's voice everywhere (19 rows
+  miss): both killed.
+- Builder's call: **GO** on the Public change; the deciding numbers are the replay's 35 rows, all
+  as predicted, with the old code faithful. The two Common tests (§6) are still to write before
+  the verdict.
+
+## 8. Verdict
+
+_TODO_
+
+## 9. Operator review
+
+_TODO_
+
+## 10. Before apply / deploy
+
+_TODO_
+
+## 11. After apply / deploy
+
+_TODO_
+
+## 12. Retrospective
+
+_TODO_
+
+## Not covered
+
+- `corpus4` is 5 episodes. None has an opening cross-promo or an English ad cut, so the cross-promo
+  detector's grouping by `speaker` instead of `speaker_label` is not exercised by the measure; on
+  an episode where one named voice spans several raw ids, or one raw id carries two labels, the
+  detector's runs could differ. Not measured.
+- The display numbering ("Unidentified speaker N") is not read here; the record checks the fields
+  the reader is given, not the reader.
+- The metadata reader that writes `content.speakers` from the ad-free segments is not traced: on a
+  translated episode it may now see roles and voice types it did not, and what it writes is not
+  measured.
+- The whole-unit fallback: 0 of the corpus's 393 units take it; unit tests only.
+- Migration digests: `translation/artifacts.py` is inside 0068's code closure. `check_landing`
+  refuses 0068 as stale before this change (tree digest 79ac1ac46e9f at 70da82a1d) and after it
+  (04dcedaa0eb8), the same single refusal (`make gates-changed STAGED=1`: the one failure,
+  `test_every_registered_migration_under_the_regime_is_allowed_to_land`); 0068's re-measure at the
+  lock is on the code with this change. Which other open migrations' closures hold the file is not
+  listed here.
+- Translated episodes ingested before this change keep their English segments without the fields;
+  none exist on prod.

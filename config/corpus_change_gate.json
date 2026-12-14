@@ -3,7 +3,8 @@
   "records_dir": "docs/wip/changes",
   "regime_from_migration": "0031",
   "content_code": [
-    "src/podcast_scraper/upgrade/*.py"
+    "src/podcast_scraper/upgrade/*.py",
+    "src/podcast_scraper/translation/artifacts.py"
   ],
   "content_files": [
     "*.gi.json",
