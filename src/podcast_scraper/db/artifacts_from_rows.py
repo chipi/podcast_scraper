@@ -47,7 +47,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, any_, BigInteger, bindparam, func, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.engine import Connection
 from sqlalchemy.sql.expression import FromClause, Join
 
@@ -169,6 +170,13 @@ def topic_spellings_from_rows(conn: Connection) -> Dict[str, Tuple[str, str]]:
     return {nid: (label, slug or nid.partition(":")[2]) for nid, label, slug in rows}
 
 
+def _keys(keys: Sequence[int]) -> Any:
+    """``keys`` as one ``bigint[]`` parameter for ``col = ANY(...)``: an IN list binds one
+    parameter per id, a statement may bind at most 65,535, and some callers pass every served
+    item (fable review C4)."""
+    return any_(bindparam("keys", list(keys), type_=ARRAY(BigInteger)))
+
+
 def kg_from_rows(conn: Connection, item_id: int) -> Optional[Dict[str, Any]]:
     """The item's KG 3.0 artifact from rows, or None when the item has no entity node."""
     return kg_artifacts_from_rows(conn, [item_id]).get(item_id)
@@ -197,7 +205,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
                 sources.c.type_attrs.label("source_type_attrs"),
             )
             .join(sources, sources.c.source_id == content_items.c.source_id)
-            .where(content_items.c.item_id.in_(keys))
+            .where(content_items.c.item_id == _keys(keys))
         )
     }
     nodes_of: Dict[int, List[Tuple[str, str, Dict[str, Any]]]] = {}
@@ -221,7 +229,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
                 item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id)
             )
         )
-        .where(item_nodes.c.item_id.in_(keys))
+        .where(item_nodes.c.item_id == _keys(keys))
         .order_by(item_nodes.c.item_id, item_nodes.c.position)
     ):
         nodes_of.setdefault(item_id, []).append(
@@ -237,7 +245,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
             item_entities.c.edge_props,
         ).where(
             and_(
-                item_entities.c.item_id.in_(keys),
+                item_entities.c.item_id == _keys(keys),
                 item_entities.c.role.in_(("mentions", "contributes_to")),
             )
         )
@@ -250,7 +258,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
     authors_of: Dict[int, List[str]] = {}
     for item_id, person_id in conn.execute(
         select(person_roles.c.item_id, person_roles.c.person_id).where(
-            and_(person_roles.c.item_id.in_(keys), person_roles.c.role == "author")
+            and_(person_roles.c.item_id == _keys(keys), person_roles.c.role == "author")
         )
     ):
         authors_of.setdefault(item_id, []).append(node_of[(item_id, person_id)][1])
@@ -549,7 +557,7 @@ def _gi_artifacts(
                 sources.c.raw_feed_id,
             )
             .join(sources, sources.c.source_id == content_items.c.source_id)
-            .where(content_items.c.item_id.in_(keys), content_items.c.has_gi.is_(True))
+            .where(content_items.c.item_id == _keys(keys), content_items.c.has_gi.is_(True))
         )
     }
     with_gi = sorted(items)
