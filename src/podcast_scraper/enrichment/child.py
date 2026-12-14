@@ -9,6 +9,17 @@ The parent (:func:`run_in_child`) sends the pickled enricher, its call and the r
 stdin and reads the pickled result, or the exception to re-raise, from stdout. The child
 (:func:`main`, ``python -m podcast_scraper.enrichment.child``) logs to stderr. It reads corpus
 rows over one ``corpus_ro`` connection and opens no ``pipeline_rw`` engine: the parent publishes.
+
+Cancellation: the child's ``ctx.cancel_event`` is a fresh event that nothing sets (:func:`_call`),
+so a walk's cancel checks never fire here; a cap or a cancel ends the child by killing its
+process group (SIGTERM, then SIGKILL after :data:`KILL_GRACE_S`). Fable review P-L3.
+
+One connection, no overflow (:func:`child_env`): a second read while one is open waits for the
+pool and then fails. Only deterministic corpus enrichers run here (``executor._runs_in_child``),
+and in Common's (checked 2026-12-14, fable review P-L4) each one reads from one thread at a time:
+a ``sync_enricher`` body, or one ``asyncio.to_thread`` awaited before the next
+(``topic_consensus``, ``topic_similarity``); none uses ``gather`` or a thread pool. Not checked: a
+read nested inside another on the same thread, which would also need a second connection.
 """
 
 from __future__ import annotations
