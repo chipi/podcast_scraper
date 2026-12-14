@@ -9,13 +9,15 @@ touches:
   - src/podcast_scraper/stage_hooks.py
   - tests/unit/podcast_scraper/upgrade/test_m0080_host_names_guarded.py
   - tests/integration/upgrade/test_m0080_host_names_guarded.py
+  - docs/wip/changes/0080_host_names_guarded/*.py   # the prediction's and probes' scripts
+  - docs/wip/changes/0080_host_names_guarded/*.sql  # the spot checks
 ---
 
 # 0080: the host names Common's self-address guard reads again, on rows
 
 Depends on Common (Revision 2): Common's `stages/stage_owners.py` registers the
-`turns_document_from_rows` hook. No Common commit holds it yet; the record pins that commit's sha
-when it exists.
+`turns_document_from_rows` hook. No Common commit holds it yet (the hook is part of the code still
+to write), so there is no sha to name. The record pins that commit's sha before the lock.
 
 Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4, full class. Every
 section is filled before the step after it starts.
@@ -283,7 +285,8 @@ is unchanged.
 
 Receipts by table: segments 78,858, evidence 4,522, insight_attribution 1,961, search_chunks 1,943,
 insights 544, documents 174, item_sidecars 92, content_items 58, person_roles 17, item_entities 12,
-item_nodes 9. **Total 88,190.**
+item_nodes 9. **Total 88,190.** (Superseded: Revision 2 gives 88,006, and §4 "Revision 2 after
+the second step-5 read" gives 87,919.)
 
 ### Revision 2: the cleaned variant by its aligned turn; the turns sidecar rebuilt; the person id guarded (fable review M1, M3, M8)
 
@@ -385,7 +388,8 @@ and **the turns rows are not independent of the builder**; their independent anc
 
 Every other row of "Revised" is unchanged: segments' raw and adfree writes, evidence, chunks,
 insights, attribution, persons, records, diagnostics. The cleaned segment receipts fall from 2,968 to
-2,727, and `item_sidecars` gains 57 turns receipts.
+2,727, and `item_sidecars` gains 57 turns receipts. (Superseded by §4 "Revision 2 after the
+second step-5 read" where they differ: the cleaned rows, 2,640 rewritten, and 87,919 receipts.)
 
 Receipts by table: segments 78,617, evidence 4,522, insight_attribution 1,961, search_chunks 1,943,
 insights 544, documents 174, item_sidecars 149, content_items 58, person_roles 17, item_entities 12,
@@ -572,13 +576,20 @@ on c_mv_b). It moves no count.
 after the writes.
 
 - Its own alignment implementation, in its own function in the module, written without the
-  writer's code or `align0080`. The writer does not call it.
+  writer's code or `align0080`. The writer does not call it, and it shares no helper with the
+  writer. The step-8 reader checks that.
+- It reproduces the guard in full (third step-5 read, condition 1):
+  - the 20-character floor;
+  - the 0.8 ratio and the 0.15 margin over the runner-up within 3 turns, on a swap label;
+  - an unguarded pass (no floor) for ruling (c). Without it the verify cannot reach the split of
+    1 left, 246 unchanged and 201 by label.
 - Its buckets come from the before-state: the cleaned and raw texts and labels as the receipts
   table holds them before the write. They are not read from the rows after.
 - It compares each bucket's count with this section's dated integers (2,439 / 201 / 8 / 34 / 1,611
   / 30 / 266 / 246 / 1), held as constants in the module. It does not compare with the apply's
-  own counts. A count that differs on prod fails verify, and goes to the owner as a plan
-  difference.
+  own counts. The constants are c_mv_b's. Prod may legitimately differ: a mismatch there fails
+  verify and is a plan difference, read at step 10 against prod's dry run. It is not a verify
+  bug.
 - It checks that every cleaned, raw and adfree segment's text after equals its text before with
   only turn-prefix labels substituted: with each `Name:` prefix replaced by a placeholder, the two
   texts are equal.
@@ -618,7 +629,7 @@ These replace the tautological check "the stored body equals the hook's build af
       `<name>-0.0.0.dist-info` whose `entry_points.txt` declares `[podcast_scraper.extensions]`
       from Common's pyproject. The runner imports it from the pinned Common checkout and puts its
       dest and Common's `src` on `sys.path`. Nothing is installed or patched.
-    - Probe in this venv (`ci88/shim_probe.py`, Common review/fixes): "entry points: ['mcp',
+    - Probe in this venv (`0080_host_names_guarded/shim_probe.py`, Common review/fixes): "entry points: ['mcp',
       'intelligence', 'stages']", and `load_extensions` loads the same three. `stages` carries
       `stage_owners.BUILTIN`.
   - How the lock's chain gate gets the entry point: not verified by me (Not covered); database
@@ -635,11 +646,29 @@ These replace the tautological check "the stored body equals the hook's build af
 
 Each is superseded by this section where they differ.
 
-**Step-8 spot checks added** (database, 2026-12-14):
+**Step-8 spot checks added** (database, 2026-12-14), as one named query:
+`0080_host_names_guarded/spot_checks_r2.sql`, read-only, one row per check, each with `ok`.
 
 - item 1640 seq 40 stays 'Kevin Roose' in the cleaned variant;
 - item 277 seq 134 stays 'Dominic Sandbrook' and seq 136 stays 'Tom Holland' (ratio 1.00,
   margin +0.00, left).
+
+On c_mv_b, before any apply, all three rows read `ok` true: "Kevin Roose: hanging around 50%.",
+"Dominic Sandbrook: An artillery officer." and "Tom Holland: An artillery officer." (`psql` with
+`default_transaction_read_only`). A rewrite of any of them makes its row false.
+
+**Dating** (third step-5 read, condition 3):
+
+- 16:27Z is the `date -u` read after the pair read's result, by database's instruction. It
+  dates the prediction, not the completion of the text. These were finished after it:
+  `shim_probe.py` (16:28:59Z), black's reformat of `predict_exact_r3.py` (16:29:00Z),
+  `turns_side_by_side.py` (16:29:45Z) and the record text (16:30:44Z), all before the commit at
+  16:31:26Z.
+- The pair reader read `scratchpad/w4/pairs_0080_r3.jsonl`, written at 16:20:55Z. The reader was
+  launched at 16:22:01Z, the first timestamp in its transcript. The committed
+  `pairs_0080_r3.jsonl` (mtime 16:26:46Z) is a `cp` of that file, and its sha256 is the same:
+  2293842a8e16eab5…, which is also the sha of the two re-runs (`pairs_0080_r3b`, `_r3c`). So
+  the reader read the committed bytes.
 
 ## 5. Acceptance
 
@@ -688,6 +717,31 @@ dated from the clock.
 > Checked consistent: buckets sum to 4,836; 2,727 rewritten; 2,968 − 2,727 = 241 = 10 + 24 + 207; segment receipts 78,617; receipts sum 88,006 (item_sidecars 92 + 57 = 149; insight_attribution 1,961); 88,190 − 241 + 57 = 88,006; turns 57 + 1 = 58, 2 via body spans. predict_exact_r2.out prints `turns_not_built_refuses 1` (the script does not model turns_left): add one line saying so. person_id guard at :293 matches; no list name raises. 2312 probe consistent with §1.
 >
 > Not covered: ran nothing; did not check the shim; did not read the 37, the 10 or any aligned pair against raw; did not check Common's side or a stage_hooks.py change (none in the tree yet); did not re-check the 81 verdicts, 40 known hosts, evidence, chunks, insights, attribution or person rows; did not check red-first tests at line level.
+
+The third step-5 read, of §4 "Revision 2 after the second step-5 read" (c8959d17a): the fresh
+reader's verdict, verbatim (database's file `review/0080_r3_step5.md`). Database: if these
+conditions are met, the build starts without another step-5 reader. They are answered in that
+section: the verify's full guard and the meaning of a prod mismatch; the stale text in Not
+covered and in §4; the dating; the shim's path; the spot checks as `spot_checks_r2.sql`.
+
+> For Revision 2 after the second read (third step-5 read), 2026-12-14T16:33Z, fresh reader (sonnet), launched by database. Read: R2 step-5 report, the 0080 record §4 "Revision 2 after the second step-5 read" (:450-643), §1/§2/Not covered stale markers, align0080.py, shim_probe.py, turns_side_by_side.py, predict_exact_r3.py (:360-475, imports), predict_exact_r3.out (counts, hist, receipts line), pair_read_r3.out (head). Ran: git log/diff --stat 1f95c5e83..c8959d17a (src/ empty), ls mtimes, grep, arithmetic by hand. No SQL, tests, cmp of re-runs.
+>
+> VERDICT: ACCEPT WITH CONDITIONS. The integers close and the guard is in the script; the record's Not covered still states the pre-R3 numbers, and verify/spot checks are promises, not code.
+>
+> 1. Verify independence (R2 cond 1): PARTLY. Plan states all four parts (own implementation not calling align0080, before-state buckets, constants 2,439/201/8/34/1,611/30/266/246/1 vs the dated integers, placeholder-label text equality incl. adfree). No code exists, so independence is untested at step 5. Conditions: the verify's own implementation must reproduce the guard in full (20-char floor, 0.8/0.15 swap guard within +-3, and ruling ii's unguarded-pair rule: it needs an unguarded pass too, else it cannot reach the 1 / 246 / 201 split); the constants must be keyed to c_mv_b with a note that prod may legitimately differ (a mismatch is a plan difference, not a verify bug); the step-8 reader checks the verify shares no helper with the writer.
+> 2. Guard and margin (cond 2): MET. a/b/c in align0080.py:19-24,50-72 and predict_exact_r3.py:372,455-471; hist lines present; 37 pairs in 0.6-0.7, 9 on swap labels all left; pairs read by hand (1,271 swap pairs, 73 sample, 1658 resolved: 108 pairs same text, monotone, margin +0.43..+0.71, so the SPEAKER_03 pattern is a cleaned-label oddity, not a shift). "No count moved": consistent (reader DIFFERENT 0). Caveat: reader checked target names only in 1658, and read the first 200 chars.
+> 3. Turns check (cond 3): MET as plan (build-before sha vs stored body, same count/order/offsets, label set vs raw after, no surviving old label). Code and tests still to be checked at step 8.
+> 4. turns_left (cond 4): MET. Insert path with test, effective list in outcome and run note, widening needs dated note plus prod dry-run diff, shim route per ruling iii (shim_probe.py uses entry_point_shims, installs nothing; its output quoted: mcp, intelligence, stages). Chain-gate entry point stays in Not covered (:898, :624). Path cited as ci88/shim_probe.py but the file is in the 0080 folder; fix the path.
+> 5. Dating (cond 5): PARTLY. Stamp 16:27Z (=17:27 +0100) is after pair_read_r3.out and pairs_0080_r3.jsonl (17:26:46) and predict_exact_r3.out (17:22:54), and before the commit (16:31:26Z): honest. But shim_probe.py (17:28:59), predict_exact_r3.py (17:29:00, black), turns_side_by_side.py (17:29:45) and the record (17:30:44) all postdate the stamp; the record says the black reformat came after the run and that a rerun from committed bytes is byte-identical (cmp), which I did not re-run. State that the stamp is the date -u of the pair read, not of the text's completion. git diff 1f95c5e83..c8959d17a -- src/ is empty (the commit touches only docs/wip/changes, 7 files): "no src written" true. The jsonl (16:26:46Z) is newer than the reader's stated launch (16:22Z) and the .out (16:22:54Z): say whether the reader read a copy of the same bytes.
+> 6. Stale text (cond 6): NOT MET. Marked in place at §1:72, §2:88, §4:255, §6:694, §7:760. But the closing Not covered still says 207 unaligned swap prefixes, 1,676 unlisted, 37 naming another, "Listed by item and seq in §4 Revision 2", and "Pairs were not read one by one" (:921-929), all contradicted by §4 R3 (266/1,611/34, lists in predict_exact_r3.out, pairs read). Also :286 "Total 88,190" and :387 (2,968 to 241) are unmarked inside §4. Front matter touches: lists no align/shim files; Common sha pin still absent (:16, "no Common commit holds it yet"), acceptable only if it is pinned before the lock.
+> 7. One alignment copy (cond 7): MET for new scripts. predict_exact_r3.py:71 imports align0080 as al and holds no difflib call; turns_side_by_side.py imports it. Three older copies remain as dated evidence, differences listed (:467-475), and the migration's own writer/verify copies are by design separate.
+>
+> Spot checks: present (:638-642) as prose. They can fail (1640 seq 40 would flip to 'Casey Newton' under the old floor rule; 277 134/136 sit at ratio 1.00 margin +0.00 below the guard). No SQL or test is named for them; spot_checks.sql is the 12-13 file. Add the queries to the step-8 list.
+> Numbers (from .out): 2,439+201=2,640; left 8+34+1,611+30+266+246+1=2,196; 2,640+2,196=4,836. Swap pairs 1,233+30+8=1,271. Receipts 58+174+4,522+1,961+544+12+9+149+17+1,943+78,530=87,919 (= 88,006-2,727+2,640). Hist sums match (2,439; 1,611; 1,233; 30).
+>
+> Checked consistent: counts, receipts, hist/margin sums, guard code vs record text, 1640 seq 40 and 277 134/136 listed in the .out, src untouched since 1f95c5e83, 1658 resolved, turns_not_built_refuses 1 explained.
+>
+> Not covered: no re-run of predict_exact_r3.py (byte-identical claim and cmp unchecked); did not read pairs against raw myself; did not read the pair_read_r3.out past its head; did not check Common, a stage_hooks.py, tests, or the migration module (not changed); did not check the 1 skipped swap-label-with-unguarded-pair case beyond reading the code; counts are c_mv_b's, not prod's.
 
 ## 6. Build
 
@@ -918,16 +972,19 @@ _TODO_
   ("Ann Cole" and "Bob Cole") count as one, so a person a stored host list names only by a shared
   surname is kept as host rather than demoted. The 40 kept on c_mv_b were each matched to a
   stored list (`known_hosts.out`), and I did not read them one by one for this case.
-- **The cleaned text** (Revision 2) follows each voice by its aligned turn. Left as they were, and
-  so possibly disagreeing with raw on that turn:
-  - 207 unaligned prefixes on a swap label. Each keeps its pre-0080 name, which is the old name of
-    whichever voice's turn it is;
-  - 1,676 aligned to an unlisted voice, and 37 aligned to a listed voice but naming someone else;
+- **The cleaned text** (§4 "Revision 2 after the second step-5 read") follows each voice by its
+  aligned turn, under the guard. Left as they were, and so possibly disagreeing with raw on that
+  turn:
+  - 266 unaligned prefixes on a swap label, and 30 on a swap label whose pair is below the guard.
+    Each keeps its pre-0080 name, which is the old name of whichever voice's turn it is;
+  - 1,611 aligned to an unlisted voice, 34 aligned to a listed voice but naming someone else, and
+    1 unaligned whose unguarded pair disagrees (1640 seq 40);
   - a cleaned turn whose label raw does not hold (an LLM-cleaned turn naming someone else).
 
-  Listed by item and seq in §4 Revision 2. The alignment is difflib over each turn's first 80
-  normalised characters, kept at ratio 0.6 or above. A wrong pair at that ratio would rewrite a
-  prefix to the wrong voice's name. Pairs were not read one by one.
+  Listed by item and seq in `predict_exact_r3.out`. The alignment is `align0080.py`'s. The pairs
+  were read by hand: every swap-label pair, item 1658 and every 40th other pair, by their first
+  200 characters (`pair_read_r3.out`). The other non-swap pairs were not read, and the target
+  names were checked by content only in item 1658.
 - **Item 2312's turns are left** (Revision 2, `turns_left`). After 0080 its turns sidecar keeps the
   old labels: SPEAKER_05 "David Gelles", SPEAKER_09 unnamed. Its segments, cleaned text and
   diagnostics carry the new names. The user-visible effect: that one episode's turn view shows the
