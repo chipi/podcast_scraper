@@ -964,6 +964,68 @@ def _edge(engine: Engine, item: int, name: str) -> Any:
     return rows[0][0] if rows else None
 
 
+def _watch_list_reads(
+    monkeypatch: pytest.MonkeyPatch, path: Path, after_first: Optional[bytes] = None
+) -> List[bytes]:
+    """Every read of ``path`` through ``Path.read_text`` / ``read_bytes``, as the bytes returned;
+    with ``after_first``, the file is rewritten to it once the first read has returned."""
+    reads: List[bytes] = []
+    real_bytes, real_text = Path.read_bytes, Path.read_text
+
+    def seen(raw: bytes) -> None:
+        reads.append(raw)
+        if after_first is not None and len(reads) == 1:
+            path.write_bytes(after_first)
+
+    def read_bytes(self: Path) -> bytes:
+        raw = real_bytes(self)
+        if self == path:
+            seen(raw)
+        return raw
+
+    def read_text(self: Path, *a: Any, **kw: Any) -> str:
+        out = real_text(self, *a, **kw)
+        if self == path:
+            seen(out.encode("utf-8"))
+        return out
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    monkeypatch.setattr(Path, "read_text", read_text)
+    return reads
+
+
+def test_the_list_is_read_once_and_the_printed_hash_is_of_those_bytes(
+    migrator: Engine, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = world.migration.list_file
+    reads = _watch_list_reads(monkeypatch, path)
+    out = _run(migrator, world)
+    assert out.result["verify"]["ok"] is True, out.result
+    assert len(reads) == 1
+    assert out.result["message"].endswith(
+        f"list {path.name} sha256 {hashlib.sha256(reads[0]).hexdigest()}"
+    )
+
+
+def test_a_list_rewritten_after_the_read_changes_nothing_the_run_applies_or_prints(
+    engine: Engine, migrator: Engine, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """List A is read; then the file holds list B (a voice fewer, and a role override). What is
+    applied, voices and overrides, and the printed hash are A's."""
+    path = world.migration.list_file
+    a = path.read_bytes()
+    b = json.dumps(
+        {"voices": LIST[:2] + LIST[3:], "remaining_duplicates": [], "role_overrides": OVERRIDE}
+    ).encode("utf-8")
+    _watch_list_reads(monkeypatch, path, after_first=b)
+    out = _run(migrator, world)
+    assert out.result["verify"]["ok"] is True, out.result
+    assert out.result["counts"]["listed_voices"] == len(LIST)
+    assert out.result["counts"]["role_overrides"] == 0
+    assert _roles(engine, world.item)["Kim Abel"] != {"guest"}
+    assert out.result["message"].endswith(f"sha256 {hashlib.sha256(a).hexdigest()}")
+
+
 def test_a_listed_role_override_replaces_the_stored_role_and_the_edge(
     engine: Engine, migrator: Engine, world: World, tmp_path: Path
 ) -> None:

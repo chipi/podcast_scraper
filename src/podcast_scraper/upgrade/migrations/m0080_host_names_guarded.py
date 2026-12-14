@@ -137,9 +137,20 @@ _COUNTS = _VOICE_COUNTS + (
 )
 
 
+def _list_data(raw: bytes) -> Any:
+    # Strict UTF-8, as read_text read it: json.loads on bytes would strip a BOM, detect UTF-16/32
+    # and decode surrogates.
+    return json.loads(raw.decode("utf-8"))
+
+
 def load_list(path: Path = LIST_FILE) -> Tuple[Dict[Key, Entry], Duplicates]:
     """The frozen list and the names it expects on two voices of one episode after the apply."""
-    data = json.loads(path.read_text(encoding="utf-8"))
+    return parse_list(path.read_bytes())
+
+
+def parse_list(raw: bytes) -> Tuple[Dict[Key, Entry], Duplicates]:
+    """:func:`load_list` from the file's bytes, so the apply parses and hashes one read."""
+    data = _list_data(raw)
     out: Dict[Key, Entry] = {}
     for ep, voice, old, new, role, why in data["voices"]:
         key = (str(ep), str(voice))
@@ -161,7 +172,12 @@ def load_list(path: Path = LIST_FILE) -> Tuple[Dict[Key, Entry], Duplicates]:
 def load_overrides(path: Path = LIST_FILE) -> List[Tuple[str, str, str, str]]:
     """The list's person role exceptions, ``(episode, person, role, why)``: a role the read decides
     against the stored roles, written as listed."""
-    data = json.loads(path.read_text(encoding="utf-8"))
+    return parse_overrides(path.read_bytes())
+
+
+def parse_overrides(raw: bytes) -> List[Tuple[str, str, str, str]]:
+    """:func:`load_overrides` from the file's bytes."""
+    data = _list_data(raw)
     out: List[Tuple[str, str, str, str]] = []
     for ep, person, role, why in data.get("role_overrides") or []:
         if role not in ("host", "guest"):
@@ -534,6 +550,8 @@ class HostNamesGuardedMigration(RowMigration):
     expected_cleaned: Mapping[str, int] = EXPECTED_CLEANED
 
     def __init__(self) -> None:
+        self._overrides: List[Tuple[str, str, str, str]] = []
+        self._list_sha = ""
         self._pending: Dict[int, Dict[str, _Voice]] = {}
         self._items: Dict[int, str] = {}
         self._others: Dict[Tuple[int, str], str] = {}
@@ -552,7 +570,11 @@ class HostNamesGuardedMigration(RowMigration):
     def apply_rows(self, ctx: RowContext) -> RowResult:
         """The listed voices, then 0073's rule over them."""
         counts: Dict[str, int] = {k: 0 for k in _COUNTS}
-        listed, self._dups = load_list(self.list_file)
+        # One read: the voices, the duplicates, the overrides and the printed hash are its bytes.
+        raw = self.list_file.read_bytes()
+        listed, self._dups = parse_list(raw)
+        self._overrides = parse_overrides(raw)
+        self._list_sha = hashlib.sha256(raw).hexdigest()
         self._pending = self._pending_voices(ctx.conn, listed, counts)
         self._others = self._unlisted(ctx.conn)
         if self._pending and not stage_hooks.provides_turns_document_from_rows():
@@ -580,7 +602,7 @@ class HostNamesGuardedMigration(RowMigration):
         self._diagnostics(ctx, counts)
         self._role_overrides(ctx, counts)
         self._turns(ctx, counts)
-        list_sha = hashlib.sha256(self.list_file.read_bytes()).hexdigest()
+        list_sha = self._list_sha
         buckets = ", ".join(f"{b} {counts[f'cleaned_{b}']}" for b in CLEANED_BUCKETS)
         return RowResult(
             item_ids=set(self._pending) | {i for i, _p in self._overridden},
@@ -763,7 +785,7 @@ class HostNamesGuardedMigration(RowMigration):
         their ``contributes_to`` edge says it."""
         self._overridden = {}
         by_ep = {ep: item for item, ep in self._items.items()}
-        for ep, person, role, _why in load_overrides(self.list_file):
+        for ep, person, role, _why in self._overrides:
             item = by_ep.get(ep)
             if item is None:
                 raise RowsRefused(f"{MIGRATION_ID}: role override {ep}: not a listed item")

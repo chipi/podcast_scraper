@@ -68,6 +68,25 @@ def test_role_overrides_read_as_listed_and_refuse_without_a_role_or_authority(
             load_overrides(path)
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"\xef\xbb\xbf" + json.dumps({"voices": [], "role_overrides": []}).encode(),
+        b'{"voices": [], "role_overrides": [["ep", "\xed\xa0\x80", "guest", "why"]]}',
+    ],
+    ids=["utf-8 BOM", "surrogate bytes"],
+)
+def test_a_list_that_is_not_strict_utf8_json_is_refused(tmp_path: Path, raw: bytes) -> None:
+    """``json.loads`` on bytes would accept both (it strips a BOM, decodes surrogatepass); the
+    list is read as strict UTF-8, so neither loads."""
+    path = tmp_path / "list.json"
+    path.write_bytes(raw)
+    with pytest.raises(ValueError):
+        load_list(path)
+    with pytest.raises(ValueError):
+        load_overrides(path)
+
+
 def test_a_voice_listed_twice_is_refused(tmp_path: Path) -> None:
     row = ["ep", "SPEAKER_00", "Kim Host", "Lee Host", "host", "why"]
     with pytest.raises(RowsRefused, match="listed twice"):
