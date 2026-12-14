@@ -1057,6 +1057,29 @@ browser runs), so the seconds below are wall times under that load, not a benchm
   - `canonical_insights.speaker_count` and the projections are corpus builds, not measured here
     (as in 0072 §3).
 
+### Revision 3: the list read once (2026-12-14T20:38Z)
+
+- **Build** (Public 164b0079a).
+  - Red first at 18:35:36Z (`0080_host_names_guarded/red_first_r3.out`):
+    - the read-count test failed with `assert 3 == 1`;
+    - the TOCTOU test failed with `assert 1 == 0`, because list B's override was applied;
+    - the BOM and surrogate-bytes refusals passed, before the change as after.
+  - After the change, 0080's three test files: 81 passed.
+  - The mutant `json.loads(raw)` is killed by both UTF-8 cases, `2 failed, 21 passed`
+    (`mutant_r3.out`); the module's sha256 is the same before and after.
+- **Dry run** on `c0080_r5`, a fresh TEMPLATE copy of c_mv_b (no other session on c_mv_b),
+  dropped after. It ran `run_r2_0080.py` on the committed 164b0079a with the default `LIST_FILE`
+  (`dry_run_r3.out`).
+  - `diff` against `dry_run_r2_committed.out` (`dry_run_r3.diff`) is one line:
+    `items 58 seconds 86.7` against `items 58 seconds 93.1`.
+  - Every other line is equal: `turns hook provided: True`, status ok, 87,919 receipts, every
+    count, the receipts per table, verify's message, and the message ending
+    `sha256 56c087a668c8b5d9a824cc796129754f9a37716427ac469e04a0509be3ddfdd6`, the shipped
+    list's `sha256sum`.
+  - 93.1 s is under the 174 s bound.
+- **Against §4 Revision 3:** every row is as predicted.
+- **Not measured:** an apply and undo (the writes are unchanged); prod's list bytes.
+
 ## 8. Verdict
 
 **First reader** (a fresh sonnet reviewer, 2026-12-13, on module sha `e4eb9307…`): GO WITH
