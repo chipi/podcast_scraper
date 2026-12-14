@@ -311,8 +311,9 @@ def upsert_corpus_manifest_feed(
 ) -> None:
     """Patch or create ``corpus_manifest.json`` for one feed (#807).
 
-    Preserves other feed rows and re-aggregates ``cost_rollup`` from disk. Unreadable, or missing
-    where the corpus had one (:func:`_evidence_of_a_lost_manifest`), it raises
+    Preserves other feed rows and re-aggregates ``cost_rollup`` from disk. Unreadable, parsed but
+    without a ``feeds`` list, or missing where the corpus had one
+    (:func:`_evidence_of_a_lost_manifest`), it raises
     :class:`CorpusManifestMissing` and writes nothing (database, 2026-12-13: it rewrote the file
     with this feed's row alone, losing every other feed's). Missing beside other feeds' workspaces
     alone, it warns with their count and creates the file.
@@ -327,8 +328,12 @@ def upsert_corpus_manifest_feed(
             raise CorpusManifestMissing(
                 f"{path} is unreadable ({exc}); not rewriting it with {feed_result.feed_url} alone"
             ) from exc
-        if isinstance(doc, dict) and isinstance(doc.get("feeds"), list):
-            feed_results = _manifest_feed_rows_to_results(doc["feeds"])
+        if not (isinstance(doc, dict) and isinstance(doc.get("feeds"), list)):
+            raise CorpusManifestMissing(
+                f"{path} parses but holds no feeds list; not rewriting it with "
+                f"{feed_result.feed_url} alone"
+            )
+        feed_results = _manifest_feed_rows_to_results(doc["feeds"])
     else:
         evidence = _evidence_of_a_lost_manifest(parent)
         if evidence is not None:

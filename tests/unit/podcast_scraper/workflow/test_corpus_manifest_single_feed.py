@@ -170,6 +170,23 @@ def test_an_unreadable_manifest_is_refused_and_left_as_it_is(tmp_path: Path) -> 
     assert (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8") == "{not json"
 
 
+@pytest.mark.parametrize(
+    "body", ["{}", "[]", '{"feeds": {}}', '{"feeds": null}', '"feeds"'], ids=repr
+)
+def test_a_manifest_that_parses_but_holds_no_feeds_list_is_refused(
+    tmp_path: Path, body: str
+) -> None:
+    """Fable review P-M3: JSON that is not ``{"feeds": [...]}`` read as no feeds and was
+    overwritten with this feed's row alone, as an unreadable one was before."""
+    from podcast_scraper.workflow.corpus_operations import CorpusManifestMissing
+
+    parent = _two_feed_corpus(tmp_path)
+    (parent / CORPUS_MANIFEST_FILE).write_text(body, encoding="utf-8")
+    with pytest.raises(CorpusManifestMissing, match="no feeds list"):
+        upsert_corpus_manifest_feed(str(parent), _fr(_C))
+    assert (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8") == body
+
+
 def test_served_from_rows_a_stored_manifest_row_means_the_file_was_lost(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
