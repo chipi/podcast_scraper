@@ -301,14 +301,32 @@ def _english_passages(wanted: List[Any]) -> Dict[str, str]:
     return found
 
 
-def _english_bodies(items: List[int]) -> Dict[int, str]:
-    from podcast_scraper.db import intents
-    from podcast_scraper.db.engines import corpus_ro_engine
+#: At most this many items' English bodies are kept per catalog token, the oldest dropped first.
+_ENGLISH_BODIES_MAX = 256
 
-    found: Dict[int, str] = {}
-    with corpus_ro_engine().connect() as conn:
-        for start in range(0, len(items), intents.MAX_KEYS):
-            found.update(intents.english_bodies(conn, items[start : start + intents.MAX_KEYS]))
+
+def _english_bodies(items: List[int]) -> Dict[int, str]:
+    """The items' English transcripts, kept per item until the catalog token moves (one dict per
+    token in ``perf_cache``, so its ``clear`` empties it): each search with a source-layer hit read
+    them again, whole (the fable advisor's review, 2026-12-14)."""
+    from podcast_scraper.db import engines, intents
+    from podcast_scraper.server import catalog_cache
+
+    kept: "collections.OrderedDict[int, str]" = perf_cache.get_or_compute(
+        "search_english_bodies", "items", catalog_cache.catalog_token(), collections.OrderedDict
+    )
+    found: Dict[int, str] = {i: kept[i] for i in items if i in kept}
+    missing = [i for i in items if i not in kept]
+    if missing:
+        read: Dict[int, str] = {}
+        with engines.corpus_ro_engine().connect() as conn:
+            for start in range(0, len(missing), intents.MAX_KEYS):
+                batch = missing[start : start + intents.MAX_KEYS]
+                read.update(intents.english_bodies(conn, batch))
+        found.update(read)
+        kept.update(read)
+        while len(kept) > _ENGLISH_BODIES_MAX:
+            kept.popitem(last=False)
     return found
 
 

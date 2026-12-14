@@ -348,3 +348,11 @@ def test_stats_cached_per_dir_and_invalidate_on_mtime(lance_dir, monkeypatch):
     _os.utime(lance_dir, (future, future))
     read_lance_index_stats(lance_dir)
     assert opens["n"] == 3  # mtime changed (reindex) → recompute
+
+
+def test_doc_type_by_month_counts_only_the_shows_asked_for(lance_dir_dated):
+    """``/index/timeseries`` for a viewer who does not see review counts the public feeds' rows
+    only, as ``/index/stats`` does (the fable advisor's review, 2026-12-14)."""
+    out = read_lance_doc_type_by_month(lance_dir_dated, shows={"feed-A"})
+    assert out == {"2026-01": {"transcript": 1, "insight": 1}, "2026-02": {"transcript": 1}}
+    assert read_lance_doc_type_by_month(lance_dir_dated, shows=set()) == {}

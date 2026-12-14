@@ -11,7 +11,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import AbstractSet, Dict, List, Optional
 
 from .. import perf_cache
 from .backends.lancedb_backend import LanceDBBackend
@@ -121,7 +121,9 @@ def _read_lance_index_stats_uncached(p: Path) -> Optional[LanceIndexStats]:
     return st
 
 
-def read_lance_doc_type_by_month(lance_dir: Path | str) -> Dict[str, Dict[str, int]]:
+def read_lance_doc_type_by_month(
+    lance_dir: Path | str, *, shows: Optional[AbstractSet[str]] = None
+) -> Dict[str, Dict[str, int]]:
     """Aggregate index rows into ``month (YYYY-MM) -> {doc_type: count}``.
 
     Buckets every indexed document by its ``publish_date`` month and ``doc_type``
@@ -129,6 +131,9 @@ def read_lance_doc_type_by_month(lance_dir: Path | str) -> Dict[str, Dict[str, i
     parseable ``publish_date`` are skipped. Powers the Index section's
     document-types-over-time chart (publish month — the only per-row date the
     index carries). Returns ``{}`` when the index is absent/unreadable.
+
+    ``shows``: count only the rows of these feeds (stripped ``show_id``) and the rows naming
+    none, as ``/index/stats`` totals them for a viewer who does not see review (RFC-138 §3).
     """
     p = Path(lance_dir)
     if not p.is_dir():
@@ -145,8 +150,11 @@ def read_lance_doc_type_by_month(lance_dir: Path | str) -> Dict[str, Dict[str, i
         n = tbl.count_rows()
         if n <= 0 or "publish_date" not in tbl.schema.names:
             continue
-        cols = [c for c in ("doc_type", "publish_date") if c in tbl.schema.names]
+        cols = [c for c in ("doc_type", "publish_date", "show_id") if c in tbl.schema.names]
         for r in tbl.search().limit(n).select(cols).to_list():
+            show = str(r.get("show_id") or "").strip()
+            if shows is not None and show and show not in shows:
+                continue
             pd = r.get("publish_date")
             if not isinstance(pd, str) or len(pd) < 7:
                 continue

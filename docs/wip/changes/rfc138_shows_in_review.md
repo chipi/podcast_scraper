@@ -346,7 +346,6 @@ the publish test among them. Two things stood in the way first:
   enrichment; whether the query's embedding is cached between the two) was not profiled.
 - `groups.summary`'s ancestor walk is tested two levels deep (storyline to super-theme); a deeper
   chain is not.
-- `canonical_insights`' 409 names successor ids with no viewer check: an id, never text.
 - `served_entity_id_map` and `read_hooks.served_id_map` hold ids of entities only a show in review
   carries; not reviewed for what they hand a public reader.
 - `run-local-stack.sh` still defaults the UI port to 5174, shared with other checkouts; a run

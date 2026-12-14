@@ -159,3 +159,21 @@ def test_the_downscales_of_review_only_art_are_an_unknown_ref_to_the_public(
     shared = _get(rows, "operator_public", _derived(_SHARED_ART, kind))
     assert shared.status_code == 200
     assert "private" not in shared.headers.get("cache-control", "")
+
+
+def test_art_no_served_item_names_yet_is_an_unknown_ref_to_the_public(rows: Path) -> None:
+    """A show just added in review has its cover stored before any item is served, so its art was
+    in neither catalog and the deny-list (the admin's art less the public's) let it through; the
+    stem is the cover's sha256, computable from the public feed (the fable advisor's review,
+    2026-12-14). Anyone but the admin gets only the public catalog's art."""
+    orphan = ".podcast_scraper/corpus-art/not-served-yet.webp"
+    (rows / orphan).write_bytes(b"RIFF\x00\x00\x00\x00WEBP")
+    (rows / _derived(orphan, "thumb")).parent.mkdir(parents=True, exist_ok=True)
+    (rows / _derived(orphan, "thumb")).write_bytes(b"\xff\xd8\xff\xe0JFIF")
+    for ref in (orphan, _derived(orphan, "thumb")):
+        hidden = _get(rows, "operator_public", ref)
+        assert hidden.status_code == 404, ref
+        assert hidden.json() == _get(rows, "operator_public", _UNKNOWN_ART).json()
+        admin = _get(rows, None, ref)
+        assert admin.status_code == 200, ref
+        assert admin.headers["cache-control"].startswith("private")

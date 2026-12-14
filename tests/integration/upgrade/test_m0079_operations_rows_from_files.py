@@ -682,3 +682,49 @@ def test_a_run_whose_summary_names_other_failures_fails_the_verify_and_writes_no
     with pytest.raises(VerifyFailed, match="failed"):
         _run(migrator, corpus)
     assert _counts(engine) == dict.fromkeys(EXPECTED, 0) and _receipts(engine) == 0
+
+
+def test_a_newer_live_refusal_in_another_run_stays_the_latest(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    """The refusal file (2026-01-01) is added beside a live refusal of the same episode in another
+    run (2026-11-05): the live one stays the latest the skip gate reads, and the verify expects
+    that (the fable advisor's review, 2026-12-14)."""
+    _seed(engine)
+    corpus = _corpus(tmp_path)
+    live = {"episode_id": "ep-refused", "requested": "en", "detail": "live"}
+    with engine.begin() as c:
+        c.execute(
+            run_item_outcomes.insert().values(
+                run_id=_run_id(engine, UUID),
+                outcome="language_refused",
+                detail=live,
+                created_at="2026-11-05T00:00:00+00:00",
+            )
+        )
+    outcome = _run(migrator, corpus)
+    assert outcome.result["verify"]["ok"] is True, outcome.result["verify"]
+    assert outcome.result["counts"]["run_item_outcomes"] == 6
+    with engine.connect() as c:
+        assert ops.latest_refusal("ep-refused", conn=c) == live
+
+
+def test_an_undated_incident_or_event_after_the_cutoff_is_counted_as_undated(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    """A record with no time of its own is dated by its file's mtime; a file written since the
+    cutoff put it among the post-cutover records, so the dry run did not show the history it
+    dropped. It is counted as undated (the fable advisor's review, 2026-12-14)."""
+    _seed(engine)
+    corpus = _corpus(tmp_path)
+    feed = next((corpus / "feeds").iterdir())
+    with (corpus / "corpus_incidents.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"scope": "batch", "category": "policy", "message": "no time"}) + "\n")
+    with (feed / "show_events" / f"{RUN_A}.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"event_type": "hosts_detected", "run_id": UUID}) + "\n")
+    _live(engine, "2026-11-02T00:00:00+00:00")
+    counts = _run(migrator, corpus).result["counts"]
+    assert counts["not_written_incident_undated"] == 1
+    assert counts["not_written_incident_at_or_after_cutoff"] == 0
+    assert counts["not_written_event_undated"] == 1
+    assert counts["not_written_event_at_or_after_cutoff"] == 2

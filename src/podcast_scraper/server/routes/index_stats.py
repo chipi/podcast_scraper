@@ -202,8 +202,19 @@ def index_timeseries(
     lance_dir = lance_index_dir(root.resolve())
     from podcast_scraper.search.lance_index_stats import read_lance_doc_type_by_month
 
+    # Counted every row, a show in review's months and counts reached a creator against the
+    # screened /index/stats (the fable advisor's review, 2026-12-14): the same public feeds here.
+    shows = (
+        None
+        if operator_viewer(request).sees_review
+        else {
+            f
+            for r in cached_catalog(root, viewer=Viewer.PUBLIC)
+            if (f := normalize_feed_id(r.feed_id))
+        }
+    )
     try:
-        by_month = read_lance_doc_type_by_month(lance_dir)
+        by_month = read_lance_doc_type_by_month(lance_dir, shows=shows)
     except Exception as exc:  # noqa: BLE001 — same guard as /index/stats above (#1546): a
         # monitoring endpoint must never 500 on an unreadable index (LanceDB's Rust layer raises on
         # ``/root/.cargo`` build path under the non-root runtime user). Report unavailable instead.

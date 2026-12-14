@@ -163,7 +163,9 @@ manifests.
   - each run's `failed` rows name exactly its summary's `failure_summary.failed_episode_ids`
     (none when the summary has no failure summary): a second source, not the index;
   - through the readers on the apply's connection: `park_entries` equals the parked file's
-    `episodes`; `latest_refusal` of each matched id equals its file's fields plus the id;
+    `episodes`; `latest_refusal` of each matched id equals its file's fields plus the id,
+    unless a live refusal of that episode is newer (the reader takes the newest by
+    `created_at`, then `outcome_id`; the fable advisor's review, 2026-12-14);
     `manifest_of` of every kept file equals the file, times compared parsed;
     `recent_source_events` of each source with events lists its runs newest first by the files'
     newest `ts`.
@@ -189,7 +191,9 @@ Ruling: merge, keep the run-sheet guard as well (no batch during 0079; ingestion
     (`occurred_at` / `ts` against `created_at`); none when the table is empty is a cutoff of
     none. Entries at or after the cutoff are counted (`*_at_or_after_cutoff`): on prod they are the
     minutes between the deploy and 0079, already rows unless a live row write failed, in which
-    case the file alone keeps them.
+    case the file alone keeps them. An entry with no time of its own is dated by its file's
+    mtime; one that lands at or after the cutoff that way is counted apart
+    (`incident_undated`, `event_undated`), since it may be old history in a file written since.
 - **The reader's order:** `recent_source_events` ranks runs by `max(created_at)`, then
   `max(event_id)`, and lists a run's events by (`created_at`, `event_id`). The backfill sets
   `created_at` from each event's own `ts`, so a history event inserted after a live one still

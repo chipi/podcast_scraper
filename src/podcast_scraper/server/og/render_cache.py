@@ -35,6 +35,9 @@ def model_digest(model: OgCardModel) -> str:
         elif isinstance(value, tuple) and value and isinstance(value[0], bytes):
             h.update(b"g" + b"".join(hashlib.sha256(v).digest() for v in value))
         else:
+            # By repr: right for the str, number and None fields the model holds today. A field
+            # whose repr omits what it renders (an object with a default repr, a dict whose order
+            # varies) would serve a stale card: digest it explicitly when one is added.
             h.update(b"r" + repr(value).encode())
         h.update(b"\0")
     return h.hexdigest()

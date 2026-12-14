@@ -1166,3 +1166,26 @@ def test_an_error_log_line_never_raises_out_of_the_logging_call_when_strict(
 
     monkeypatch.setattr(engines, "pipeline_rw_engine", broken)
     logging.getLogger("podcast_scraper.some_module").error("a pipeline error")
+
+
+def test_the_latest_refusal_is_the_newest_by_time_not_by_id(db: Engine) -> None:
+    """0079 inserts a refusal file's history after the live rows, with the file's own time: an
+    older refusal then has the higher id than a newer live one, and was read as the latest (the
+    fable advisor's review, 2026-12-14). The newest by time wins; the id breaks a tie."""
+    from sqlalchemy import insert
+
+    run_id = _open_run(db)
+    with db.begin() as conn:
+        for when, said in (
+            (datetime(2026, 12, 10, tzinfo=timezone.utc), "live, newer"),
+            (datetime(2026, 1, 1, tzinfo=timezone.utc), "file, older"),
+        ):
+            conn.execute(
+                insert(run_item_outcomes).values(
+                    run_id=run_id,
+                    outcome="language_refused",
+                    detail={"episode_id": "ep-9", "detail": said},
+                    created_at=when,
+                )
+            )
+    assert rows.latest_refusal("ep-9") == {"episode_id": "ep-9", "detail": "live, newer"}

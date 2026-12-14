@@ -211,3 +211,33 @@ def test_the_public_operator_surface_serves_no_enrichment_row_naming_only_the_re
 
     assert not (public & hidden), sorted(public & hidden)[:5]
     assert public, f"{enricher_id} lost every row, not only the review show's"
+
+
+def test_a_community_whose_member_only_the_review_show_carries_is_dropped_whole() -> None:
+    """A ``guest_coappearance`` community is labelled and slugged by its anchor member's name
+    (``community_label``, ``community_id`` ``pco:<slug>``) and counts its members: taking the hidden
+    person out of ``member_ids`` left the name and the count (the fable advisor's review,
+    2026-12-14). A row whose ids list lost a hidden id and that carries a label or name is dropped;
+    a row naming no hidden id is kept as it is."""
+    from podcast_scraper.server.corpus_signals import _without
+
+    data: dict[str, Any] = {
+        "communities": [
+            {
+                "community_id": "pco:ana-review",
+                "community_label": "Ana Review",
+                "member_ids": ["person:ana-review", "person:bo-public"],
+                "member_count": 2,
+            },
+            {
+                "community_id": "pco:cy-public",
+                "community_label": "Cy Public",
+                "member_ids": ["person:cy-public", "person:di-public"],
+                "member_count": 2,
+            },
+        ],
+        "pairs": [{"person_a_id": "person:bo-public", "person_b_id": "person:cy-public"}],
+    }
+    out = _without(data, {"person:ana-review"})
+    assert out["communities"] == [data["communities"][1]]
+    assert out["pairs"] == data["pairs"]

@@ -114,3 +114,46 @@ def test_the_public_reads_no_feed_of_a_show_in_review(rows: Path) -> None:
     assert feeds == [generate_feed_id(_PUBLIC)]
     assert total == 3
     assert types == {"insight": 2, "summary": 1}
+
+
+_READ_BY_MONTH = "podcast_scraper.search.lance_index_stats.read_lance_doc_type_by_month"
+
+
+def _months(root: Path, posture: str | None) -> dict[str, dict[str, int]]:
+    from tests._corpus_rows import corpus_rows_settled
+
+    by_feed = {
+        generate_feed_id(_REVIEW): {"2023-11": {"insight": 3}},
+        generate_feed_id(_PUBLIC): {"2024-01": {"insight": 2}},
+        "": {"2024-01": {"summary": 1}},
+    }
+
+    def fake(_dir: object, shows: object = None) -> dict[str, dict[str, int]]:
+        out: dict[str, dict[str, int]] = {}
+        for feed, months in by_feed.items():
+            if shows is not None and feed and feed not in shows:  # type: ignore[operator]
+                continue
+            for month, types in months.items():
+                for dt, n in types.items():
+                    out.setdefault(month, {})[dt] = out.get(month, {}).get(dt, 0) + n
+        return out
+
+    app = create_app(root, static_dir=False)
+    if posture is not None:
+        app.state.serve_posture = posture
+    with corpus_rows_settled(), perf_cache.fresh(), patch(_READ_BY_MONTH, side_effect=fake):
+        answer = TestClient(app).get("/api/index/timeseries", params={"path": str(root)})
+    assert answer.status_code == 200, answer.text
+    return {m["month"]: m["doc_types"] for m in answer.json()["by_month"]}
+
+
+def test_the_timeseries_counts_no_row_of_a_show_in_review_for_the_public(rows: Path) -> None:
+    """``/index/timeseries`` counted every index row: against the screened ``/index/stats`` a
+    count oracle, and it named the months the hidden show published (the fable advisor's review,
+    2026-12-14). The admin reads every month; anyone else the public feeds' and the rows naming no
+    feed."""
+    assert _months(rows, None) == {
+        "2023-11": {"insight": 3},
+        "2024-01": {"insight": 2, "summary": 1},
+    }
+    assert _months(rows, "operator_public") == {"2024-01": {"insight": 2, "summary": 1}}

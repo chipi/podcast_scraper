@@ -135,7 +135,9 @@ class _Expected:
 #: The reasons a file entry is not written that the counts always name, 0 included.
 _ALWAYS_COUNTED = (
     "incident_at_or_after_cutoff",
+    "incident_undated",
     "event_at_or_after_cutoff",
+    "event_undated",
     "parked_live_row",
     "manifest_live_row",
     "outcome_live_row",
@@ -265,9 +267,12 @@ class OperationsRowsFromFilesMigration(RowMigration):
         ]
         for path, run_dir in files:
             for _n, record in _lines(path):
-                moment = _moment(record.get("occurred_at")) or _mtime(path)
+                own = _moment(record.get("occurred_at"))
+                moment = own or _mtime(path)
                 if cutoff is not None and moment >= cutoff:
-                    skip("incident_at_or_after_cutoff")
+                    # Dated by a file written since the cutoff, a record with no time of its own is
+                    # counted apart, so the dry run shows the history it drops.
+                    skip("incident_at_or_after_cutoff" if own else "incident_undated")
                     continue
                 run_id = None
                 if run_dir is not None:
@@ -364,6 +369,7 @@ class OperationsRowsFromFilesMigration(RowMigration):
                 "episode_id": episode_id,
                 **{k: v for k, v in fields.items() if k != "episode_id"},
             }
+            moment = _mtime(path)
             ctx.rows.insert(
                 "run_item_outcomes",
                 {
@@ -371,10 +377,22 @@ class OperationsRowsFromFilesMigration(RowMigration):
                     "item_id": item_id_for(ctx.conn, episode_id),
                     "outcome": "language_refused",
                     "detail": detail,
-                    "created_at": _mtime(path),
+                    "created_at": moment,
                 },
             )
-            self._expected.refusals[episode_id] = detail
+            # The skip gate reads the newest refusal by time: a newer live one of the episode, in
+            # another run, stays the latest (the fable advisor's review, 2026-12-14).
+            newest_live = max(
+                (
+                    r["created_at"]
+                    for r in self._expected.live["run_item_outcomes"]
+                    if r["outcome"] == "language_refused"
+                    and (r["detail"] or {}).get("episode_id") == episode_id
+                ),
+                default=None,
+            )
+            if newest_live is None or moment > newest_live:
+                self._expected.refusals[episode_id] = detail
             self._wrote("run_item_outcomes")
 
     def _manifests(self, ctx: RowContext, corpus: Path, skip: Any) -> None:
@@ -449,9 +467,10 @@ class OperationsRowsFromFilesMigration(RowMigration):
                 continue
             for path in files:
                 for _n, event in _lines(path):
-                    moment = _moment(event.get("ts")) or _mtime(path)
+                    own = _moment(event.get("ts"))
+                    moment = own or _mtime(path)
                     if cutoff is not None and moment >= cutoff:
-                        skip("event_at_or_after_cutoff")
+                        skip("event_at_or_after_cutoff" if own else "event_undated")
                         continue
                     keys = run_keys(path.stem, event.get("run_id"))
                     run_id = self._run_id(ctx.conn, keys, feed.url)

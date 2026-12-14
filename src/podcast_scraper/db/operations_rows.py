@@ -458,7 +458,8 @@ def record_source_event(
 def latest_refusal(
     episode_id: str, *, conn: Optional[Connection] = None
 ) -> Optional[dict[str, Any]]:
-    """The episode's newest ``language_refused`` outcome's detail, or ``None``."""
+    """The episode's newest ``language_refused`` outcome's detail, or ``None``. By time, then id:
+    0079 inserts a refusal file's history after the live rows, with the file's own time."""
     return _read(
         lambda c: c.execute(
             select(run_item_outcomes.c.detail)
@@ -466,7 +467,7 @@ def latest_refusal(
                 run_item_outcomes.c.outcome == "language_refused",
                 run_item_outcomes.c.detail["episode_id"].astext == episode_id,
             )
-            .order_by(run_item_outcomes.c.outcome_id.desc())
+            .order_by(run_item_outcomes.c.created_at.desc(), run_item_outcomes.c.outcome_id.desc())
             .limit(1)
         ).scalar_one_or_none(),
         conn,

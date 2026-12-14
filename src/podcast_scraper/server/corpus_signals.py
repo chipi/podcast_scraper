@@ -105,6 +105,7 @@ def corpus_signals(root: Path, wanted: set[str]) -> dict[str, Any]:
 
 
 _ID_FIELD = re.compile(r"(?:^|_)ids?$")
+_NAME_FIELD = re.compile(r"(?:^|_)(?:label|name)$")
 
 
 def _named_ids(node: Any, out: set[str]) -> set[str]:
@@ -166,11 +167,21 @@ def _without(node: Any, hidden: set[str]) -> Any:
 
 
 def _names_hidden(item: Any, hidden: set[str]) -> bool:
-    return isinstance(item, dict) and any(
-        isinstance(value, str) and value in hidden
-        for key, value in item.items()
-        if _ID_FIELD.search(key)
-    )
+    """Whether the row names a hidden id: in an id field, or in an ids list of a row that carries
+    a label or name, which can be that member's own (a co-appearance community is labelled and
+    slugged by its anchor member's name, and counts its members; the fable advisor's review,
+    2026-12-14)."""
+    if not isinstance(item, dict):
+        return False
+    for key, value in item.items():
+        if not _ID_FIELD.search(key):
+            continue
+        if isinstance(value, str) and value in hidden:
+            return True
+        if isinstance(value, list) and any(isinstance(v, str) and v in hidden for v in value):
+            if any(_NAME_FIELD.search(k) for k in item):
+                return True
+    return False
 
 
 def screened_for(root: Path, data: Any, *, viewer: Viewer) -> Any:

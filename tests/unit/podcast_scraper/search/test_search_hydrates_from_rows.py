@@ -537,3 +537,40 @@ def test_with_no_query_a_source_passage_with_no_english_stays() -> None:
         english_bodies=bodies,
     )
     assert out[0]["text"] == "Sin traducción."
+
+
+def test_the_english_bodies_are_read_once_per_item_and_catalog_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each search with a source-layer hit read those items' whole English transcripts again
+    (the fable advisor's review, 2026-12-14): they are kept per item until the catalog token
+    moves, and a new search reads only the items it has not read."""
+    import contextlib
+
+    from podcast_scraper import perf_cache
+    from podcast_scraper.db import engines, intents
+    from podcast_scraper.server import catalog_cache
+
+    asked: List[List[int]] = []
+
+    def bodies(_conn: Any, items: List[int]) -> Dict[int, str]:
+        asked.append(sorted(items))
+        return {i: f"english {i}" for i in items}
+
+    class _Engine:
+        def connect(self) -> Any:
+            return contextlib.nullcontext(None)
+
+    token = ["t1"]
+    monkeypatch.setattr(intents, "english_bodies", bodies)
+    monkeypatch.setattr(engines, "corpus_ro_engine", lambda: _Engine())
+    monkeypatch.setattr(catalog_cache, "catalog_token", lambda: token[0])
+    perf_cache.clear("search_english_bodies")
+
+    assert corpus_search._english_bodies([1, 2]) == {1: "english 1", 2: "english 2"}
+    assert corpus_search._english_bodies([2, 1]) == {1: "english 1", 2: "english 2"}
+    assert corpus_search._english_bodies([2, 3]) == {2: "english 2", 3: "english 3"}
+    assert asked == [[1, 2], [3]]
+    token[0] = "t2"
+    corpus_search._english_bodies([1])
+    assert asked[-1] == [1]

@@ -300,7 +300,10 @@ ADR-187 pins this.
   Publishing a show needs no identity rebuild: its joins exist, and the next build counts it.
   The cards (`server/relational_view.py`) are built as the viewer sees them (RFC-138 W5 with P12,
   2026-12-12): an admin's include a show in review's own people, organisations and topics, and a
-  listener's and the OG cards' stay the public view. The entity lookup and the interest search
+  listener's and the OG cards' stay the public view. The themes and storylines on the cards are
+  the public view for everyone, an admin included: groupings are one answer for every viewer
+  (RFC-138 §4, `search/groupings_served.py`), so an admin's card does not show a grouping only a
+  show in review's topics make. The entity lookup and the interest search
   (`resolve_entity`, `search_interests`) take the viewer too, public when none is passed: an
   admin's find what only a show in review carries (Player's ask G5, 2026-12-12).
 
