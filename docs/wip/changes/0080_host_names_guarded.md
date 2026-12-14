@@ -781,6 +781,60 @@ On c_mv_b, before any apply, all three rows read `ok` true: "Kevin Roose: hangin
   2293842a8e16eab5…, which is also the sha of the two re-runs (`pairs_0080_r3b`, `_r3c`). So
   the reader read the committed bytes.
 
+### Revision 3: the list read once, the printed hash of those bytes (database's ruling)
+
+Dated: 2026-12-14T18:30Z
+
+**Why.** Database's ruling 2 (2026-12-14): fix 0080's list read as 0078's was fixed (Public
+ad7236b7e), parsing once and hashing those bytes. Today `apply_rows` reads the list file three
+times:
+
+- `load_list` reads it with `read_text` (:142, called at :555);
+- `load_overrides` reads it again with `read_text` (:164, called from `_role_overrides` at :766);
+- the message's hash comes from a third read with `read_bytes` (:583).
+
+So the printed sha256 need not be of the bytes the run applied.
+
+**The change** (no code yet; the step-5 reader comes first).
+
+- `apply_rows` reads `self.list_file` once with `read_bytes`.
+- The voices, the remaining duplicates and the role overrides are all parsed from those bytes.
+  `parse_list(raw)` and `parse_overrides(raw)` take bytes; `load_list` and `load_overrides` stay
+  as wrappers that read a path, for the tests.
+- `_role_overrides` uses the overrides parsed from those bytes.
+- The message's hash is `sha256(raw)`.
+- Nothing else moves: no rule, count, check or write.
+
+**Predicted**, on a fresh TEMPLATE copy of c_mv_b (`c0080_r5`, dropped after), through
+`0080_host_names_guarded/run_r2_0080.py` as the dry run that made `dry_run_r2_committed.out`:
+
+| Row | Predicted |
+| --- | --- |
+| status, kind | ok, dry_run |
+| receipts | 87,919 |
+| every key of `counts` | equal to `dry_run_r2_committed.out`'s, key by key |
+| the message | equal to `dry_run_r2_committed.out`'s, byte for byte, ending `list 0080_host_names_guarded.json sha256 56c087a668c8b5d9a824cc796129754f9a37716427ac469e04a0509be3ddfdd6` |
+| that hash | equal to `sha256sum src/podcast_scraper/upgrade/lists/0080_host_names_guarded.json` (56c087a6…, read 2026-12-14T18:30Z) |
+| verify | ok, its message equal to the committed run's |
+| wall time, bound | at most 174 s (2x the committed run's 86.7 s) |
+
+The comparison is `diff` of the two outputs with only the seconds line differing. Any other line
+differing is a stop.
+
+**Tests, red first.**
+
+- An integration test runs the apply with the list file's reads counted (`Path.read_text` and
+  `Path.read_bytes` on that path). It asserts one read, and the message's hash equal to the
+  sha256 of the bytes that read returned.
+- Predicted red today on the read count: 3.
+- The existing 0080 unit and integration files stay green unchanged.
+
+**Digest.** The module edit moves 0080's code digest. 0080 has no outcome yet, so nothing is
+staled. No other migration imports `m0080_host_names_guarded`.
+
+**Not predicted:** an apply and undo (the writes are unchanged, so neither is re-run); prod's
+list bytes (the shipped file is the one hashed).
+
 ## 5. Acceptance
 
 A fresh agent (sonnet reviewer, 2026-12-12, given §1-§4, `predict.py`/`.out`, the method's §4a,

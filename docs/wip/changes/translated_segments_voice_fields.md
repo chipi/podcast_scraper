@@ -352,7 +352,11 @@ _TODO_
   the reader is given, not the reader.
 - The metadata reader that writes `content.speakers` from the ad-free segments is not traced: on a
   translated episode it may now see roles and voice types it did not, and what it writes is not
-  measured.
+  measured. (Traced in code since, §8's step-8 conditions, 2026-12-14. What that trace did not
+  check, and nothing ran: which later metadata passes over an already-translated episode exist (a
+  reprocess, a metadata-only re-run), and whether `run_show_translation` re-runs the speaker
+  record. Only such a pass reads the English segments. Database holds the trace among its
+  after-deploy checks.)
 - The whole-unit fallback: 0 of the corpus's 393 units take it; unit tests only.
 - Migration digests: `translation/artifacts.py` is inside 0068's code closure. `check_landing`
   refuses 0068 as stale before this change (tree digest 79ac1ac46e9f at 70da82a1d) and after it
