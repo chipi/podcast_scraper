@@ -1,0 +1,43 @@
+== common worktree
+== clone c_mv_81 (made by the first run, kept)
+0080_host_names_guarded
+0079_operations_rows_from_files
+0078_news_items_source_title
+== prep (schema head, 0078, 0079, 0080)
+extensions: ['mcp', 'intelligence', 'stages']
+schema: []
+0078_news_items_source_title applied already, skipped
+0079_operations_rows_from_files applied already, skipped
+0080_host_names_guarded applied already, skipped
+== measure
+extensions: ['mcp', 'intelligence', 'stages']
+== before: {"items": [2559, 2565], "sidecars_all": "0d5c1a11fa05f9f222e025563ee8ea93", "sidecars_other": "acb146815addab7e70e2d33ada6021a9", "listed_bridges": "eb66deab3870c9dab5c8ca39a3b58a92", "listed_items": "3f18d00cb4a2715ca4b6b8134a4bec04", "other_items_stamps": "45fb06c3c6216320021593ebb85cf414", "entities": "3848d29beeb7feb5becfea1029492d4a", "orphans": 2, "bridge_digest": "d9206d1b696c838f7ec93628570ccf0d653fe75e0c97d8dbf893487e628fd665", "counts": {"entities": 141708, "item_entities": 155859, "insight_mentions": 1747650, "identity_builds": 3, "identity_changes": 47047, "entity_identifiers": 0, "item_nodes": 153962, "embeddings": 769937}, "status": null}
+   failing checks: {'natural_id_refs': 363, 'json_entity_ids': 2}
+   entry [2559, 23, {"id": "topic:k-rt-sorunu", "type": "topic", "aliases": ["topic:kurt-sorunu"], "sources": {"gi": true, "kg": true}, "display_name": "kürt sorunu"}]
+   entry [2565, 24, {"id": "topic:merasimi-rifat-te", "type": "topic", "aliases": ["topic:merasimi-tesrifat"], "sources": {"gi": true, "kg": true}, "display_name": "teşrifat merasimi"}]
+== gate: {"computed_class": "full", "why": ["2 row(s) of content_items written", "2 row(s) of item_sidecars written", "no row scoreboard registered: gated on the plan only"], "rows_changed_by_table": {"item_sidecars": 2, "content_items": 2}, "verify": {"ok": true, "message": "2 bridge(s) as listed, each its before-image with one entry moved; 2 item(s) stamped; json_entity_ids passes"}}
+== after the gate, unchanged: {'sidecars_all': True, 'listed_items': True, 'status': True}
+== negative control: {"refused": true, "message": "0081_bridge_ids_on_their_rows: 2 bridge entr(ies) with no row the rule does not take: tag:blogger.com,1999:blog-1793063735579568706.post-1515154927178009499: topic:merasimi-rifat-te: its alias row topic:merasimi-tesrifat's label 'ceremonial protocol' is not its display name's; tag:blogger.com,1999:blog-1793063735579568706.post-7556576044575364143: topic:k-rt-sorunu: its alias row topic:kurt-sorunu is not its own canonical", "nothing_written": {"sidecars_all": true, "listed_items": true, "other_items_stamps": true, "status": true}}
+== apply: {"status": "ok", "receipts": 4, "by_table": {"item_sidecars": 2, "content_items": 2}, "counts": {"bridges": 2, "entries": 2, "refused": 0}, "message": "2 bridge entr(ies) in 2 item(s) put on their row, as listed in 0081_bridge_ids_on_their_rows.json sha256 70a386a80f77f185eef7c9787ddef8f95a5374e57932e75deb682c3aad3372f1", "verify": {"ok": true, "message": "2 bridge(s) as listed, each its before-image with one entry moved; 2 item(s) stamped; json_entity_ids passes"}, "corpus_revision_bumped": true}
+== after apply: {"items": [2559, 2565], "sidecars_all": "09f97ee8b69ca7d1935d8449363118fb", "sidecars_other": "acb146815addab7e70e2d33ada6021a9", "listed_bridges": "11c31abc57bcb1dba756f053457bf0c1", "listed_items": "e96bd1a91b1bf12bf889a4353998faba", "other_items_stamps": "45fb06c3c6216320021593ebb85cf414", "entities": "3848d29beeb7feb5becfea1029492d4a", "orphans": 0, "bridge_digest": "d9206d1b696c838f7ec93628570ccf0d653fe75e0c97d8dbf893487e628fd665", "counts": {"entities": 141708, "item_entities": 155859, "insight_mentions": 1747650, "identity_builds": 3, "identity_changes": 47047, "entity_identifiers": 0, "item_nodes": 153962, "embeddings": 769937}, "status": "applied"}
+   failing checks: {'natural_id_refs': 363}
+   entry [2559, 23, {"id": "topic:kurt-sorunu", "type": "topic", "aliases": ["topic:k-rt-sorunu"], "sources": {"gi": true, "kg": true}, "display_name": "kürt sorunu"}]
+   entry [2565, 24, {"id": "topic:merasimi-tesrifat", "type": "topic", "aliases": ["topic:merasimi-rifat-te"], "sources": {"gi": true, "kg": true}, "display_name": "teşrifat merasimi"}]
+== after vs before, equal: {'sidecars_other': True, 'other_items_stamps': True, 'entities': True, 'bridge_digest': True, 'counts': True, 'fuzzy_merges': True}
+== checks changed: {'json_entity_ids': (2, 0)}
+== second apply: refused: 0081_bridge_ids_on_their_rows is applied already
+== undo: {'status': 'ok', 'receipts': 4} {'sidecars_all': True, 'listed_items': True, 'other_items_stamps': True, 'entities': True, 'orphans': True, 'bridge_digest': True} status undone
+== apply again: {'receipts': 4, 'bodies_equal_first_apply': True}
+== orphan_ids5.sql after
+== every bridge identities[] entry whose id names no entities row
+== the alias rows, normalized_label
+       natural_id        | normalized_label  |       label       
+== bridge sidecars in all
+== remove the common worktree
+measure-0081.log:0078_news_items_source_title ok receipts 331 verify True 331 item(s) hold their source's title, other keys unchanged; 1 source(s) merge to their own title 1s
+measure-0081.log:0079_operations_rows_from_files ok receipts 19816 verify True 19816 row(s) written around 0 live row(s), the live rows unchanged; 1733 run(s)' failed rows match their summaries; the readers read 1 parked, 2 refusal(s), 5616 manifest(s) and 80 source(s)' events as the files and the live rows hold them 41s
+measure-0081c.log:0079_operations_rows_from_files
+measure-0081c.log:0078_news_items_source_title
+measure-0081c.log:0078_news_items_source_title applied already, skipped
+measure-0081c.log:0079_operations_rows_from_files applied already, skipped
+measure-0081c.log:0080_host_names_guarded ok receipts 87919 verify True 81 voice(s) in 58 item(s) as listed; the remaining duplicate name(s) ['Michael Barbaro'] as expected 167s

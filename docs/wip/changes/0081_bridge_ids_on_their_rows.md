@@ -319,7 +319,103 @@ Database's go to code: 2026-12-15, after step 5 (keep `gi_id`, 4 receipts accept
 
 ## 7. Measure
 
-_TODO_
+Measured 2026-12-15 on `c_mv_81`, a TEMPLATE copy of c_mv_b brought to schema head
+(`corpus_0036`, `corpus_0037`) with 0078, 0079 and 0080 applied. Code: Public 1a4881200.
+
+- **Beside this record** (`0081_bridge_ids_on_their_rows/`): `prep_0081.py`, `shim.py`, the
+  output `measure_0081.out` and `measure_0081.json`, and the gate report
+  `0081_bridge_ids_on_their_rows.gate.json`.
+- **Not in the repo:** the measure script and its driver (`measure_0081.py`, `run_0081.sh`), in
+  Public's session scratchpad, `~/.cache/ptg/m/0081/`.
+  - The measure imports Common's identity module for the bridge digest, and the driver's paths
+    name the checkout. ADR-170's guard refuses either in a public file, as with 0080's and
+    0069's rehearsal scripts.
+  - The measure reads the before-state, runs the gate, the negative control, the apply, the
+    second apply, the undo and the reapply, in that order, printing each.
+
+- **The chain before it:**
+  - 0078: 331 receipts, verify ok.
+  - 0079 (the rehearsal files, as its record measured): 19,816 receipts, verify ok.
+  - 0080: 87,919 receipts, verify ok, "81 voice(s) in 58 item(s) as listed".
+  - Each equals its record's figure.
+- **Common:** both scripts load Common's extensions through its entry-point shim (`shim.py`, the
+  method of 0080's clone re-measure): "extensions: ['mcp', 'intelligence', 'stages']".
+  - 0080 refused without its `turns_document_from_rows` hook. That hook is on Common
+    `origin/review/fixes` (d8bcc0e), not on `batch-3/common`, so the prep used `review/fixes`.
+  - The 0081 measure used `batch-3/common` 117c662.
+- **Four runs before the one reported:**
+  - 0080 refused twice: first with no Common, then on `batch-3/common`.
+  - The measure's first state read called `run_checks` on a connection that had begun a
+    transaction (a script bug).
+  - Postgres could not resize a shared memory segment for a parallel query: this worktree's test
+    container has Docker's default 64 MB `/dev/shm`.
+  - The reported run sets `max_parallel_workers_per_gather=0` for the measure's sessions
+    (`PGOPTIONS`). That changes plans, not results.
+
+Before and after, against §4:
+
+| Number | Predicted | Measured |
+| --- | --- | --- |
+| bridge sidecars / entries rewritten | 2 / 2 | 2 / 2 (`counts`: bridges 2, entries 2, refused 0) |
+| receipts | 4: `item_sidecars` 2, `content_items` 2 | 4: `{"item_sidecars": 2, "content_items": 2}` |
+| `json_entity_ids` | 2 → 0 | 2 → 0 |
+| other `check-corpus` checks | `natural_id_refs` 363, no new failure | all 34 checks run; the only change is `json_entity_ids` (2, 0); `natural_id_refs` 363 before and after |
+| item 2559's entry | `topic:kurt-sorunu`, aliases `["topic:k-rt-sorunu"]`, position 23 | the same, position 23 |
+| item 2565's entry | `topic:merasimi-tesrifat`, aliases `["topic:merasimi-rifat-te"]`, position 24 | the same, position 24 |
+| `fuzzy_merges` of the two bodies | unchanged | equal before and after |
+| other sidecars (every kind, the other bridges) | unchanged | md5 over all of them equal before and after (`sidecars_other`) |
+| `content_items` rows of other items | unchanged | md5 of every other item's `updated_at` equal |
+| `entities` | unchanged | md5 over every row equal |
+| `entities`, `item_entities`, `insight_mentions`, `identity_*`, `entity_identifiers`, `item_nodes`, `embeddings` counts | unchanged | equal (141,708; 155,859; 1,747,650; builds 3, changes 47,047; 0; 153,962; 769,937) |
+| identity build's bridge input digest (`bridge_docs_from_rows`) | unchanged | `d9206d1b…fd665` before and after |
+| entries with no row (`orphan_ids5.sql`'s rule) | 0 after | 2 before, 0 after; the SQL file itself, run after: 0 rows |
+| a second apply | writes 0 | refused: "0081_bridge_ids_on_their_rows is applied already" |
+
+- **The gate** (`rows.gate_report`: the apply in a transaction that is rolled back):
+  - class full: "2 row(s) of content_items written", "2 row(s) of item_sidecars written";
+  - "no row scoreboard registered: gated on the plan only", so no gating number was measured,
+    for this change or any other rows migration here;
+  - plan 2 entries, `plan_sha256` c1c4cc52…5506, `code_digest` 64de5eef…d4b2, 15 migrations
+    applied before;
+  - the clone after the gate equals the clone before it (sidecars, items, status).
+- **The negative control** (§4 (c)):
+  - `topic:merasimi-tesrifat`'s label was set to "ceremonial protocol", and `topic:kurt-sorunu`'s
+    canonical to another canonical topic.
+  - Apply refused and named both: "…post-1515154927178009499: topic:merasimi-rifat-te: its alias
+    row topic:merasimi-tesrifat's label 'ceremonial protocol' is not its display name's;
+    …post-7556576044575364143: topic:k-rt-sorunu: its alias row topic:kurt-sorunu is not its own
+    canonical".
+  - Nothing was written: the sidecars, the two items, other items' stamps and the status were all
+    equal. The two rows were then put back.
+- **The undo** (§4 (f)):
+  - `undo_migration`: status ok, 4 receipts restored;
+  - afterwards these equal the before-state: every sidecar, the two items' rows (`updated_at`
+    included), other items' stamps, `entities`, the orphan count and the bridge digest;
+  - the migration reads `undone`, and the next apply runs.
+- **Apply again:** 4 receipts. The two bodies and every sidecar equal the first apply's.
+- **The apply's message:** "2 bridge entr(ies) in 2 item(s) put on their row, as listed in
+  0081_bridge_ids_on_their_rows.json sha256 70a386a8…72f1". Verify: "2 bridge(s) as listed, each
+  its before-image with one entry moved; 2 item(s) stamped; json_entity_ids passes".
+  `corpus_revision` advanced.
+- **The per-item plan for step 10:** the gate report's `plan` (2 entries, sha above). Prod's dry
+  run is diffed against it.
+- **Derived surfaces (census):** what reads the two rows 0081 writes.
+  - The identity build reads served bridges only. Its digest was measured equal.
+  - The enrichers read served items only (§3).
+  - The Studio viewer reads a bridge through Public's artifacts route. In rows mode that is
+    `server/rows_artifacts.artifact` (`:47-48`): "None when no served episode has one there", and
+    the route answers 404. So the viewer cannot reach these two served = 0 bridges (read
+    2026-12-15: Studio `giBridge.ts:42` fetches `….bridge.json` through `fetchArtifactJson`).
+  - Search index, views, projections: no reader of bridge sidecars was found, so no refresh step.
+  - The stamp moves the two items' `updated_at`, which per-item caches key on; both items are
+    served = 0.
+- **Not run here:**
+  - the full `upgrade verify` over every migration the clone holds (`verify_all`): 0078 to 0081
+    are not registered, so the registry's verify does not reach them;
+  - per-voice excerpts: 0081 changes no voice.
+- **Builder's verdict: GO.** The deciding number: `json_entity_ids` 2 → 0, with the full
+  `check-corpus` set otherwise equal and 0 rows written outside the two bridges and their two
+  stamps.
 
 ## 8. Verdict
 
@@ -347,7 +443,13 @@ _TODO_
   spot check (g) at step 10.
 - File-mode readers: whether either item's bridge file exists on a disk a file-mode reader walks.
   Prod serves from rows. The files keep the old ids by design (§3).
-- The Studio viewer's bridge data source: to be read at step 7. Until then it is not covered.
+- The Studio viewer: read at step 7, rows mode only (§7, census). In file mode the route reads the
+  file on disk, with no served filter; whether those files exist is the file-mode item above.
+- Step 7 ran on Common `review/fixes` for 0080 (its hook is not on `batch-3/common` yet) and
+  `batch-3/common` for 0081. The lock's chain runs on whatever Common the lock pins.
+- No gating scoreboard number was measured: no row scoreboard is registered (the gate says so).
+- `verify_all` (every applied migration's verify, after 0081) was not run: 0078 to 0081 are not
+  registered.
 - Common's `cil_parity.py:817-920` calls the bridge id helpers. It is a parity checker, and its
   source of bridges is not traced.
 - The search index and the views: a grep of Public and Common found no reader of bridge
