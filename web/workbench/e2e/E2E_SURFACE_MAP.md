@@ -706,6 +706,13 @@ item open `sources-dialog-index-panel`), `feed-overrides-mocks.spec.ts` (`feed-o
 `feed-override-adv-*`, `feed-override-extras` round-trip, revert to a bare URL, `feed-override-error`,
 server-rejected save).
 
+### Added 2026-12-13
+
+| Spec | Covers | Data |
+| ---- | ------ | ---- |
+| `episode-rail-long-original.spec.ts` | The Episode rail with a tall translated header (long original description and titles, added to the detail answer in flight): a plain click on View transcript opens the transcript at each viewport, the header scrolling on its own (capped at 40vh) instead of the status-bar footer taking the click. | live, detail answer extended in flight |
+| `graph-layout-worker.spec.ts` | S6: the corpus graph's fcose layout runs in the Web Worker, not on the page; the container's `data-gi-worker-layouts` counts the worker's layouts (`cyWorkerLayout.ts`), since the on-page fallback draws the same graph. | live |
+
 ### Out of the default run
 
 `playwright.config.ts` ignores `validation/` and `live/`; the handoff and perf suites run in the
