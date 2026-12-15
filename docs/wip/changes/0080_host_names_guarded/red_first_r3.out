@@ -1,0 +1,6 @@
+E       assert 3 == 1
+E        +  where 3 = len([b'{"voices": [["ep80", "SPEAKER_00", "Kim Abel", "Lee Brand", "host", "revision 3.2.2 host-name guard; read right"], ...Pat Dunn", "guest", "revision 3.2.2 host-name guard; read right"]], "remaining_dupl
+E       assert 1 == 0
+FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_the_list_is_read_once_and_the_printed_hash_is_of_those_bytes
+FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_a_list_rewritten_after_the_read_changes_nothing_the_run_applies_or_prints
+2 failed, 2 passed, 66 deselected, 1 warning in 1.11s

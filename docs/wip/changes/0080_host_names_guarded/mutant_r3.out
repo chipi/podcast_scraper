@@ -1,0 +1,10 @@
+restore verified (sha256 matches original): True
+MUTANT KILLED: check exited 1. Last lines (read WHY it failed):
+    <scratchpad>/pub-0069n/tests/conftest.py:59: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+      import starlette.testclient  # noqa: F401
+  
+  -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+  =========================== short test summary info ============================
+  FAILED tests/unit/podcast_scraper/upgrade/test_m0080_host_names_guarded.py::test_a_list_that_is_not_strict_utf8_json_is_refused[utf-8 BOM]
+  FAILED tests/unit/podcast_scraper/upgrade/test_m0080_host_names_guarded.py::test_a_list_that_is_not_strict_utf8_json_is_refused[surrogate bytes]
+  2 failed, 21 passed, 1 warning in 0.26s

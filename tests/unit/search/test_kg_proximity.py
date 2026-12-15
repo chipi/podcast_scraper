@@ -116,3 +116,24 @@ def test_retrieval_without_kg_components_unchanged():
     layer = RetrievalLayer(_FakeBackend())
     out = layer.retrieve("Sam Altman", [0.1])
     assert {r.doc_id for r in out} == {"seg1", "ins0"}
+
+
+def _hub_graph(insight_ids):
+    graph = CorpusGraph()
+    graph._upsert_node("topic:hub", "topic", {}, "kg")
+    for iid in insight_ids:
+        graph._upsert_node(iid, "insight", {"text": iid}, "gi")
+        graph._add_edge(iid, "topic:hub", "ABOUT")
+    return graph
+
+
+def test_hits_at_one_distance_come_in_id_order_whatever_the_graph_was_built_from():
+    # Common's MCP ego_network compares a subject's scoped graph with the whole corpus graph
+    # (served_rows/test_mcp_graph_scope_rows.py): the neighbour sets differ in how they were
+    # built, and ties took the BFS's set-iteration order, so the order and the cut at k moved.
+    ids = [f"insight:{n:03d}" for n in range(40)]
+    forward = KGProximitySearch(_hub_graph(ids), max_hops=1).search("topic:hub", k=10)
+    backward = KGProximitySearch(_hub_graph(ids[::-1]), max_hops=1).search("topic:hub", k=10)
+    assert [r.doc_id for r in forward] == ids[:10]
+    assert [r.doc_id for r in backward] == ids[:10]
+    assert [r.rank for r in forward] == list(range(1, 11))

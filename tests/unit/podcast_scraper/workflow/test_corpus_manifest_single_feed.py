@@ -170,6 +170,82 @@ def test_an_unreadable_manifest_is_refused_and_left_as_it_is(tmp_path: Path) -> 
     assert (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8") == "{not json"
 
 
+def test_served_from_rows_a_failed_row_write_leaves_the_file_as_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fable review P-L2: the file was written before the corpus_meta row, so a row that failed
+    left the file ahead of the row the dashboard reads, and the rollback route's re-aggregation
+    logged it as a plain failure. The row goes first: a failed row write changes nothing."""
+    from podcast_scraper.db import settings
+    from podcast_scraper.enrichment import rows_inputs
+    from podcast_scraper.workflow.corpus_operations import write_corpus_manifest
+
+    parent = _two_feed_corpus(tmp_path)
+    before = (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8")
+
+    def refused(key: str, doc: object) -> None:
+        raise RuntimeError("the corpus_meta write failed")
+
+    monkeypatch.setattr(settings, "corpus_served_from_rows", lambda: True)
+    monkeypatch.setattr(rows_inputs, "put_meta", refused)
+    with pytest.raises(RuntimeError, match="corpus_meta"):
+        write_corpus_manifest(str(parent), [_fr(_A, 9)])
+    assert (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8") == before
+
+
+class _BatchCfg:
+    vector_search = False
+
+
+def _finalize(parent: Path, batch: list) -> None:
+    from podcast_scraper.workflow.corpus_operations import finalize_multi_feed_batch
+
+    log = parent / "corpus_incidents.jsonl"
+    log.touch()
+    finalize_multi_feed_batch(
+        str(parent), _BatchCfg(), batch, incident_log_path=str(log)  # type: ignore[arg-type]
+    )
+
+
+def test_a_batch_over_some_feeds_keeps_the_other_feeds_rows(tmp_path: Path) -> None:
+    """Fable review P-M1: the batch's finalize wrote the manifest (and, served from rows, the
+    corpus_meta row) from the batch's feeds alone, while the single-feed upsert keeps the others:
+    a partial batch dropped every other feed from what the dashboard and health read."""
+    parent = _two_feed_corpus(tmp_path)
+    _finalize(parent, [_fr(_A, 7), _fr(_C, 3)])
+    doc = json.loads((parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8"))
+    by_url = {f["feed_url"]: f for f in doc["feeds"]}
+    assert sorted(by_url) == [_A, _B, _C]
+    assert by_url[_A]["episodes_processed"] == 7 and by_url[_C]["episodes_processed"] == 3
+
+
+def test_a_batch_refuses_an_unreadable_manifest_as_the_upsert_does(tmp_path: Path) -> None:
+    from podcast_scraper.workflow.corpus_operations import CorpusManifestMissing
+
+    parent = _two_feed_corpus(tmp_path)
+    (parent / CORPUS_MANIFEST_FILE).write_text("{not json", encoding="utf-8")
+    with pytest.raises(CorpusManifestMissing, match="unreadable"):
+        _finalize(parent, [_fr(_A)])
+    assert (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8") == "{not json"
+
+
+@pytest.mark.parametrize(
+    "body", ["{}", "[]", '{"feeds": {}}', '{"feeds": null}', '"feeds"'], ids=repr
+)
+def test_a_manifest_that_parses_but_holds_no_feeds_list_is_refused(
+    tmp_path: Path, body: str
+) -> None:
+    """Fable review P-M3: JSON that is not ``{"feeds": [...]}`` read as no feeds and was
+    overwritten with this feed's row alone, as an unreadable one was before."""
+    from podcast_scraper.workflow.corpus_operations import CorpusManifestMissing
+
+    parent = _two_feed_corpus(tmp_path)
+    (parent / CORPUS_MANIFEST_FILE).write_text(body, encoding="utf-8")
+    with pytest.raises(CorpusManifestMissing, match="no feeds list"):
+        upsert_corpus_manifest_feed(str(parent), _fr(_C))
+    assert (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8") == body
+
+
 def test_served_from_rows_a_stored_manifest_row_means_the_file_was_lost(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

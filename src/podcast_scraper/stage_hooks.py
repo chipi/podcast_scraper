@@ -83,6 +83,14 @@ InsightGroundingFromRows = Callable[
     [Any, int],
     Tuple[Dict[str, str], Dict[str, Tuple[float, Optional[float]]]],
 ]
+#: An item's turns document from its raw segment rows (``item_id, seq, start_ms, end_ms,
+#: speaker_label, text, voice_id, speaker_role, voice_type``), its language and its stored
+#: transcript path: ``(document, how)``. ``how`` names the path that built it, or, with no
+#: document, why none was built. The turns builder is private (ADR-170), so a migration that
+#: renames voices reaches it only through this hook (0080 Revision 2).
+TurnsDocumentFromRows = Callable[
+    [Sequence[Any], Optional[str], Optional[str]], Tuple[Optional[Dict[str, Any]], str]
+]
 #: ``(cfg, output_dir)``. After every episode of the run is finalized and on disk, before the
 #: run is marked done. Must not raise.
 RunCompletedHook = Callable[[Any, str], None]
@@ -272,6 +280,7 @@ class PipelineHooks:
     insight_grounding: Optional[InsightGrounding] = None
     index_rows_from_rows: Sequence[IndexRowsFromRowsHook] = field(default_factory=tuple)
     insight_grounding_from_rows: Optional[InsightGroundingFromRows] = None
+    turns_document_from_rows: Optional[TurnsDocumentFromRows] = None
     corpus_rows_imported: Sequence[CorpusRowsImportedHook] = field(default_factory=tuple)
     enrich_edges: Optional[EnrichEdges] = None
     artifact_kinds: Sequence[ArtifactKind] = field(default_factory=tuple)
@@ -497,6 +506,22 @@ def insight_grounding_from_rows(
         if hooks.insight_grounding_from_rows is not None:
             return hooks.insight_grounding_from_rows(conn, item_id)
     return {}, {}
+
+
+def provides_turns_document_from_rows() -> bool:
+    """Whether any loaded stage, built-in or an extension's, builds turns documents from rows."""
+    return any(hooks.turns_document_from_rows is not None for hooks in _all())
+
+
+def turns_document_from_rows(
+    rows: Sequence[Any], language: Optional[str], transcript_path: Optional[str]
+) -> Tuple[Optional[Dict[str, Any]], str]:
+    """The item's turns document from its rows: the first owner that sets the hook answers;
+    without one, ``(None, "no_turns_hook")`` (a caller that must write turns refuses)."""
+    for hooks in _all():
+        if hooks.turns_document_from_rows is not None:
+            return hooks.turns_document_from_rows(rows, language, transcript_path)
+    return None, "no_turns_hook"
 
 
 def corpus_rows_imported(conn: Any, corpus_root: Path) -> None:

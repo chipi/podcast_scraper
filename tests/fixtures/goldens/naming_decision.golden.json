@@ -2195,7 +2195,7 @@
         "role": "unknown",
         "source": "raw",
         "voice": "SPEAKER_02",
-        "voice_type": "cameo"
+        "voice_type": "commercial"
       }
     ]
   },
@@ -2271,7 +2271,7 @@
         "role": "unknown",
         "source": "raw",
         "voice": "SPEAKER_02",
-        "voice_type": "cameo"
+        "voice_type": "commercial"
       }
     ]
   },
@@ -2347,7 +2347,7 @@
         "role": "unknown",
         "source": "raw",
         "voice": "SPEAKER_02",
-        "voice_type": "cameo"
+        "voice_type": "commercial"
       }
     ]
   },

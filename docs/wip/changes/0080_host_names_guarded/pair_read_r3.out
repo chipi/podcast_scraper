@@ -1,0 +1,63 @@
+Pair read for 0080 Revision 2 (condition 2d), 2026-12-14T16:22Z, reader (sonnet). Read: all 1402 lines of pairs_0080_r3.jsonl (the 3 non-identical 1658 non-swap lines, all 215 non-identical swap lines, all 11 non-identical sample lines and the short identical lines by eye; the other identical lines by exact text equality of the stored 200 chars), item 1658 end to end and item 1640 around cleaned seq 40 in the viewer. Ran: python scripts by path in w4/ (stat.py, show2.py, hi.py, lab.py, cons.py, lowm.py, samp.py, s3.py, raw1640.py, raw1640b.py) and the read-only viewer turns_side_by_side.py on the 22 items in the file (output in w4/v/); two read-only SELECTs on c_mv_b for item 1640. No writes, no git, no installs.
+
+## Task 1: swap_label lines (1271)
+
+Result: SAME 1269, DIFFERENT 0, UNSURE 2.
+
+By decision:
+- rewrite to X: 1233 lines: SAME 1233, DIFFERENT 0, UNSURE 0.
+- left (guard): 30 lines: SAME 28, DIFFERENT 0, UNSURE 2.
+- left (already target): 8 lines: SAME 8, DIFFERENT 0, UNSURE 0.
+
+Buckets: 1059 swap lines have identical cleaned/raw text (SAME by equality; 56 of the 1012 non-1658 identical ones are under 40 normalised characters, and I read those: all are distinctive phrases with margin 0.50 or more, except the two below). 212 lines are not identical (209 outside 1658, 3 in 1658): each is the same sentences with cleanup (filler words dropped, "prs" for "prescriptions" being an LLM/ASR variant, punctuation, an em dash for a comma, a duplicate sentence trimmed, a raw turn starting mid-sentence where the cleaned turn starts a few words later). The weakest text matches (ratio or similarity 0.56-0.70) are still the same passage on reading: it3114 C61/R245 (potty mouth, Iberians), it3114 C163/R667 (Supra, 80 and a new set), it1625 C105/R405 (David Fife), it276 C168/R1414 (Robespierre as precursor of communism), it276 C176/R1441 (plebiscite, 10 August), it277 C75/R792 (Biot sulks).
+
+UNSURE pairs (2), both left (guard), both harmless to the rewrite:
+- it277 cleaned C134 [Dominic Sandbrook] / raw R1422 [Dominic Sandbrook/SPEAKER_04], ratio 1.00, margin 0.00: text " An artillery officer." Raw R1423 [Tom Holland/SPEAKER_03] has the same text. Text cannot tell which twin pairs with which.
+- it277 cleaned C136 [Tom Holland] / raw R1423, ratio 1.00, margin 0.00: same twin. The labels agree in both pairs (Dominic with SPEAKER_04, Tom with SPEAKER_03), so the likely reading is that each is correct, but a text read alone cannot separate them. The decision is "left (guard)" for both, so nothing is rewritten.
+
+DIFFERENT pairs: none.
+
+"Rewrite to X": is the raw label/voice consistent with the cleaned label being that voice's old name? Yes in every case I saw. All 1233 rewrite lines have cleaned label equal to the raw segment's label (0 mismatches), and for each (item, raw voice, cleaned label) the rewrite target is a single value (no voice has two different targets). Pairs per item (voice, old name, target): 274 SPEAKER_05 Dominic->Tom (43), SPEAKER_06 Tom->Dominic (44); 277 SPEAKER_03 Tom->Dominic (48), SPEAKER_04 Dominic->Tom (37); 313 SPEAKER_02 Tom->Dominic (37); 1142 SPEAKER_01 Ali->Martin (17), SPEAKER_03 Martin->Ali (43); 1369 SPEAKER_00 William->Anita (31), SPEAKER_01 Anita->William (27); 1605, 1625, 1657, 1659, 1613, 1634, 1641, 1665, 1676 are Kevin/Casey swaps; 1658 SPEAKER_02 Casey->Kevin (48); 1603 SPEAKER_02 Casey->'SPEAKER_02' (51), 1640 SPEAKER_01 Casey->'SPEAKER_01' (45), 276 SPEAKER_03 Dominic->'SPEAKER_03' (23); 2312 SPEAKER_05 David Gelles->Michael Barbaro (16); 3114 Michael/Hannah (21 each); 3121 SPEAKER_00 Hannah->Michael (37); 3193 SPEAKER_03 Chuck Nice->Neil deGrasse Tyson (79). Whether the new names are right (who the voice really is) I did not judge from names alone; the 1658 content check below supports the SPEAKER_02 Casey->Kevin claim in that one item.
+
+Seven swap lines where cleaned label differs from raw label (none is a "rewrite" line; all are "left (already target)" or "left (guard)", with the cleaned label already equal to the voice's target name):
+- it1613 C83 [Kevin Roose] / R185 [Casey Newton/SPEAKER_01] ("Well, Casey, the other big AI story...", already target)
+- it1625 C52 [Casey Newton] / R267 [Kevin Roose/SPEAKER_00] (already target)
+- it1369 C45 [Anita Anand] / R171 [William Dalrymple/SPEAKER_00] (already target)
+- it277 C4 [Dominic] / R12 [Tom Holland/SPEAKER_03] and C12 / R26 (already target); C10 [Tom] / R24 [Dominic/SPEAKER_04] (already target)
+- it277 C188 [Dominic] / R2836 [Tom Holland/SPEAKER_03], ratio 0.725, margin 0.372, left (guard): cleaned is a one-line quip ("Reading Robespierre's speech to your local Jacobin club, come children, gather around...") and raw R2836 is a long Tom turn that begins with those same words ("speech to your local jacobank club come children gather around I have to read it yes so Robespier is very shaken..."). Same passage (counted SAME); the raw turn carries the quip at its start, so the label disagreement is real, and the guard leaves it.
+In all seven the text is the same passage; the label difference is the cleaned label already being the target name.
+
+## Task 2: sample (non-swap, excluding 1658): 73 lines
+
+SAME 73, DIFFERENT 0, UNSURE 0. 62 identical, 11 non-identical (it3216 C8, it1615 C84, it1646 C85 [ratio 0.625 margin 0.20], it966 C35, it1666 C101, it3179 C72 and C171, it2040 C64 [0.625], it1672 C133, it3153 C208, it1622 C40 and it276 C51 are cleanup variants; all read as the same passage). Rewrite lines in the sample: it1666 C101 -> 'SPEAKER_02', it2040 C64 -> 'SPEAKER_00', it3153 C208 -> 'SPEAKER_01', it1672 C133 -> 'SPEAKER_02', it276 C51 -> 'Dominic Sandbrook'; the raw label equals the cleaned label in each.
+
+## Task 3: item 1658
+
+The pairing is right; it is not shifted. The cleaned label differs from the raw label because the cleaned variant labels one speaker's turns 'SPEAKER_03' where the raw has 'Kevin Roose' on voice SPEAKER_01.
+
+Evidence: every cleaned/raw pair in 1658 is the same text at ratio 0.86-1.00 and margin +0.43 to +0.71; 108 pairs in the file, all read in the viewer (102 identical, 6 non-identical: 3 swap-labelled, 3 not; all the same passage). The pairs advance monotonically (cleaned index 2..124 maps to raw index 3..132 in order), with the other speaker's turns interleaved: cleaned 'Casey Newton' turns pair to raw SPEAKER_02, cleaned 'SPEAKER_03' turns pair to raw SPEAKER_01 (first 44 cleaned turns), then cleaned 'SPEAKER_03' pairs to raw SPEAKER_03 in the Adam Rodman interview, then to SPEAKER_01 again in the last segment. Counts of 1658 lines by (cleaned label, raw voice): Casey Newton/SPEAKER_02 50; SPEAKER_03/SPEAKER_01 29; SPEAKER_03/SPEAKER_03 15; David Duveneau/SPEAKER_04 14.
+
+Quoted C/R lines (viewer):
+- C2 seq 4.0 'SPEAKER_03': 'You know what? I guess I should go read that email again.' paired R3 seq 6.0 'Kevin Roose' voice SPEAKER_01 ratio 1.00 margin +0.64.
+- C4 seq 8.0 'SPEAKER_03': "and it's not the same. It's not the same, but I've been catching up on all the latest AI news, Kevin. And I I had to ask..." paired R5 seq 8.0 'Kevin Roose' voice SPEAKER_01 ratio 1.00 margin +0.60.
+- C6 seq 12.0 'SPEAKER_03': 'the company had to add instructions to its latest model to forbid codex from randomly mentioning an assortment of mythical...' paired R7 seq 10.0 'Kevin Roose' voice SPEAKER_01 ratio 1.00 margin +0.65.
+(The "every 4th seq" pattern is cleaned seq 4, 8, 12 being every other cleaned turn: the SPEAKER_03 turns alternate with 'Casey Newton' turns, which pair to raw SPEAKER_02, e.g. C3 seq 6.0 'Casey Newton' / R4 seq 7.0 voice SPEAKER_02, ratio 1.00.)
+
+Why the labels differ: by content, voice SPEAKER_01 is the person addressed as "Kevin" in these lines ("I've been catching up... Kevin") and SPEAKER_02 the one addressed as "Casey" ("So, Casey, there's been a lot happening with OpenAI", R10 on SPEAKER_02). So the raw has the two names on the wrong voices (SPEAKER_01 'Kevin Roose', SPEAKER_02 'Casey Newton'), and the cleaned variant has 'Casey Newton' on the SPEAKER_02 side (matching raw's wrong name) and an unresolved id 'SPEAKER_03' on the SPEAKER_01 side. That agrees with the migration's decision for 1658: 48 'Casey Newton' cleaned turns on SPEAKER_02 rewritten to 'Kevin Roose', and 29 cleaned 'SPEAKER_03' turns paired to raw SPEAKER_01 left ("names another"). Two oddities that do not change the verdict: cleaned 'SPEAKER_03' is also used for the guest Adam Rodman (pairs to raw SPEAKER_03, left unlisted), so that cleaned id means two people; and a few cleaned turns are under the wrong person even in the cleaned text (C58 'Casey Newton' / R59 raw voice SPEAKER_01 'Curious how doctors are feeling...'; C68 'Casey Newton' / R69 raw SPEAKER_01), where the raw voice and cleaned label disagree and neither is rewritten. Unaligned 'SPEAKER_03' turns (C44, C46, C51, C59, C73, C75, C122) are not covered by any pairing.
+
+1658 swap-labelled lines: 50, all SAME (47 identical; 3 trimmed variants: C115/R250, C135/R302, C139/R312 ("prs" vs "prescriptions" etc)). 1658 non-swap lines: 58, all SAME.
+
+## Task 4: item 1640, cleaned seq 40
+
+C20 seq 40.0 'Kevin Roose': 'hanging around 50%.' is unaligned. In the raw, seq 212 is voice SPEAKER_02, text "\nSPEAKER_02: hanging around 50%." It is the answer to the question in raw seq 211 (voice SPEAKER_01, 'Casey Newton': "What was the Roomba's market share in The US at the time?"), so it is the interviewee (the iRobot-side guest; the raw names the voice only 'SPEAKER_02', so I do not assert a name). It is not Kevin Roose's turn; the cleaned label 'Kevin Roose' is wrong for that turn.
+
+Does item 1640's cleaned text generally label SPEAKER_02's turns 'Kevin Roose'? Yes. The raw has 10 turns on SPEAKER_02, all named 'SPEAKER_02' in the raw text; in the cleaned, the 9 that pair to a raw SPEAKER_02 turn are all labelled 'Kevin Roose' (e.g. C16, C18, C22, C24 are the guest talking about mopping robots, market share and antitrust), and the tenth is C20. The cleaned has 45 'Kevin Roose' turns: 33 on raw SPEAKER_00 (the real Kevin), 9 on SPEAKER_02, 3 unaligned (C20 and two others I did not open). So the cleaned label 'Kevin Roose' covers two different voices in this item. Note the swap-labelled lines for 1640 are the 45 'Casey Newton' / SPEAKER_01 pairs (all SAME), not these; the two sampled non-swap 'Kevin Roose'/SPEAKER_00 lines (no swap label) are SAME. Pairing C20 with raw 212 at ratio 1.00 would be a same-text pair, but the label on it (cleaned 'Kevin Roose', raw SPEAKER_02) would then be a cleaned label that is wrong for that voice; leaving it unaligned avoids acting on it.
+
+## Not covered:
+- The jsonl text fields are cut at 200 characters, so equality and my reads cover the first 200 characters of each turn only, not whole turns. A cleaned turn that merged several raw turns would show only its first raw turn here.
+- Identical-text lines (1059 swap, 62 sample, 102 in 1658) were bucketed by equality, not read one by one; I read only the short ones (under 40 normalised characters) and the weak-margin ones. Identical text appearing twice in one item (like it277 'An artillery officer.') was found only through margin; I did not search raw turns for duplicates of every identical text.
+- Only the sampled non-swap lines (every 40th) were read; the other non-swap pairs (most of the corpus, including all swap-label-free items) were not read.
+- Whether the target names (who each voice really is) are right was not judged except by content in item 1658 and by consistency (one target per item/voice) elsewhere; I did not check the speakers' names against the audio, show notes or the migration's record.
+- Raw turns left unpaired (12 in 1640, 26 in 1658) and the cleaned turns that are unaligned were not read as a class beyond the 1640 seq 40 case and the 1658 SPEAKER_03 list above; whether those unpaired turns carry swap labels was not checked.
+- 1640's 3 unaligned 'Kevin Roose' turns: only C20 was read; I did not read the other two.
+- No check was made against prod or against any database other than c_mv_b; the viewer's pairing equals align0080.align as run on that copy.

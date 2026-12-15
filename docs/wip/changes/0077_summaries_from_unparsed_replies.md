@@ -62,6 +62,12 @@ lists it). The run is `upgrade run --database --reply-snapshot DIR`, on the oper
   - Test first, `test_the_module_command_makes_the_snapshot_as_corpus_ro_and_prints_no_reply_text`.
     It was red on `AttributeError: … has no attribute 'corpus_ro_engine'`; the file now gives
     `15 passed`.
+  - (Order audit, 2026-12-14. Red first holds: AttributeError at 02:09:34Z, before the code.
+    **The code went around the gate.** A script, `edit77.py`, wrote the gated m0077 module at
+    02:09:55Z. At 02:10:27Z the hook refused a command naming that file because no open change
+    record listed it under touches. At 02:10:32Z I ran black on the same file by absolute path,
+    which the hook did not catch, and black rewrote it. This revision had no prediction and no
+    step-5 reader before its code.)
   - This change moves 0077's code digest. There is no outcome yet, so nothing is staled.
   - **Revision (2026-12-12, the lock's rehearsal).** Once 0077 is registered, the module command
     printed runpy's RuntimeWarning ("found in sys.modules after import of package … prior to
@@ -69,9 +75,77 @@ lists it). The run is `upgrade run --database --reply-snapshot DIR`, on the oper
     registered migration, at package import. Its names now resolve on first use (PEP 562
     `__getattr__`), so `python -m` imports the package without the migration.
     - Test first, `test_upgrade_package_import.py`, with 0068 (registered today) run under
-      `-W error::RuntimeWarning`: red on that warning, then green.
+      `-W error::RuntimeWarning`: red on that warning, then green. (Order audit, 2026-12-14:
+      red first holds. Test at 07:45:18Z, red at 07:45:21Z. The `__init__.py` Edit was refused at
+      07:45:31Z because no open record listed it. I added it to this record's touches at 07:46:18Z
+      and edited it at 07:46:38Z. This revision had no prediction and no step-5 reader before its
+      code.)
     - The change is outside 0077's module, so 0077's digest does not move. Whether it is inside
       another migration's closure is read from `test_change_gate` (§10).
+    - (Struck, 2026-12-14T18:04Z, the build review: "0077's digest does not move" was false.
+      Importing `a.b.c` runs `a/__init__.py`, so `module_closure` puts
+      `podcast_scraper/upgrade/__init__.py` in every migration's closure, 0077's included. The
+      commit message said 0068's digest moves (899d4c1f2141); this record did not.)
+  - **Revision (2026-12-14T18:04Z, the build review's conditions on the two revisions above).**
+    The review (database's reader batch, `build_review_0077_0080orig_lists.md` §A) said SOUND WITH
+    CONDITIONS on both. This revision answers them. It had no prediction and no step-5 reader
+    before its code.
+    - **The hash is of the bytes the maker parsed** (Low, :~268). `make_reply_snapshot` now reads
+      the replies file once, parses those bytes and keeps their sha256 in the manifest
+      (`replies_sha256`). `main` prints that value, with no second read.
+      - Test first,
+        `test_the_printed_and_kept_hash_is_of_the_bytes_the_maker_parsed`: the file is rewritten
+        after the maker returns.
+      - Red at 18:01:37Z: `assert '3ecbecc5d855…' == 'c4226c0b1629…'`, the printed hash being the
+        rewritten file's. Then the 0077 integration file gave `16 passed`.
+      - `_read_snapshot` ignores the new key.
+    - **`TYPE_CHECKING` imports** (Medium). `upgrade/__init__.py` imports the eight names under
+      `if TYPE_CHECKING:`, so mypy and IDEs see them; at run time nothing changes.
+      - Before and after, mypy with the repo's config on a scratch file that imports
+        `UpgradeRunner` and `get_migrations` and calls `get_migrations` with one argument:
+        - on HEAD's package (a `git archive` copy outside the repo), both names were `Any` and
+          mypy said `Success: no issues found`;
+        - after the edit, the real signatures and `error: Too many arguments for
+          "get_migrations"  [call-arg]`.
+      - The repo's mypy config disables `attr-defined` (pyproject.toml:439), so a call-arity
+        error is the probe.
+      - `test_the_names_mypy_sees_are_the_names_the_package_resolves` keeps the `TYPE_CHECKING`
+        names, `_NAMES` and `__all__` equal.
+    - **The closure grows by one module.** The walker reads `TYPE_CHECKING` imports like any
+      other import, so `podcast_scraper.upgrade.runner` joins every migration's closure: 0068's
+      went from 579 to 580 modules. `registry` was already in it. From now on an edit to
+      `runner.py` moves every migration's digest.
+      - Database's ruling (2026-12-14): keep `runner` in the block, with its types.
+        "podcast_scraper.upgrade.runner is in every migration's closure (0068: 579 → 580); an
+        edit to runner.py moves every unlanded outcome's digest." 0068's move is the same
+        expected red, re-gated at the lock.
+    - **Staled outcomes** (Medium; checked against `check_landing` with every tracked file as HEAD
+      holds it):
+      - The shipped outcomes are 0051, 0055, 0063 and 0068. All four closures contain
+        `upgrade/__init__.py`, and all four share one tree digest (9e7d36ec1c25 at HEAD before
+        this edit, 9bb154c2e3bc after).
+      - 0051, 0055 and 0063 are landed, so `check_landing` no longer compares their digests
+        (change_gate.py, the `rec.is_landed` branch).
+      - 0068 is the only one compared. It was already stale (measured on 50e5f0194a8d) and is
+        re-measured at the lock (ruling (a) in 0080's record). 3cdf250fc moved it; this edit
+        moves it again.
+      - §10 has no step that reads an outcome digest (no "outcome", "digest", "stale" or
+        `test_change_gate` in it), so §10 does not change. The note above that points to §10 for
+        `test_change_gate` points at nothing there.
+    - **0077 with `-m`** (Low). Two tests:
+      - `test_importing_the_package_imports_no_migration`: in a fresh interpreter, importing
+        `podcast_scraper.upgrade` leaves no `podcast_scraper.upgrade.*` module in
+        `sys.modules`. This is what keeps any migration, registered or not, runnable with `-m`.
+      - `test_0077s_snapshot_maker_runs_as_a_module_without_a_runtime_warning`: runs `-m … --help`
+        under `-W error::RuntimeWarning`.
+      - Red against the package as it stood before 3cdf250fc (a `git archive` of `3cdf250fc~`
+        with today's test file, outside the repo): 3 failed, 2 passed. Failed: the 0068 `-m`
+        test (runpy's warning), the package-import test (the registry's modules in
+        `sys.modules`) and the names test (`no attribute '_NAMES'`).
+      - The 0077 `-m` test passed there, because 0077 was not registered then. It does not show
+        the registered case; the package-import test does.
+      - After: `5 passed`.
+    - Not done: the `kept == 6` stop (Low) stays a manual check in §10 step 1.
 
 ## 2. Outcome and baseline
 

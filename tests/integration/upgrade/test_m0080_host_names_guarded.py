@@ -96,8 +96,64 @@ LIST = [
 ]
 
 
+#: The cleaned buckets of this world (record §4 "Revision 2 after the second step-5 read"), worked
+#: by hand from the rule: Kim's and Lee's turns pair with raw and are rewritten; the guest's
+#: "SPEAKER_03:" turn has no raw neighbour in step (difflib inserts it) and is rewritten by label;
+#: "Ann Cole: A short aside, Ann." is under 20 characters, its unguarded pair Ann's own voice, by
+#: label. Raw's last segment has no prefix, so Ori's raw turn runs on and no longer equals the
+#: cleaned one; difflib's replace block pairs the cleaned Ori turn with the guest's raw turn
+#: (ratio 0.636), a listed voice whose old and new names are not "Ori Evans": left, naming another.
+CLEANED_BUCKETS = {"rewritten_aligned": 2, "rewritten_by_label": 2, "left_names_another": 1}
+
+#: Items the fake turns builder cannot build (as 0076's builder returns None for item 2312).
+UNBUILDABLE: set = set()
+
+
 def _sha(texts: Sequence[str]) -> str:
     return hashlib.sha256("".join(texts).encode("utf-8")).hexdigest()
+
+
+def _fake_turns(rows: Sequence[Any], language: Any, transcript_path: Any) -> Tuple[Any, str]:
+    """A stand-in for Common's 0076 builder behind Public's ``turns_document_from_rows`` hook: one
+    turn per raw row, in the stored body's shape (speaker, label, role, type, times, segment,
+    character span after the label line)."""
+    if rows and int(rows[0].item_id) in UNBUILDABLE:
+        return None, "not_a_diarized_screenplay"
+    turns, at = [], 0
+    for r in rows:
+        label = r.speaker_label or r.voice_id or ""
+        body = (r.text or "").lstrip("\n")
+        if body.startswith(label + ": "):
+            body = body[len(label) + 2 :]
+        start = at + len(label) + 2
+        turns.append(
+            {"turn_id": f"t{int(r.seq):04d}", "speaker": r.voice_id, "speaker_label": label,
+             "speaker_role": r.speaker_role, "voice_type": r.voice_type,
+             "start_ms": r.start_ms or 0, "end_ms": r.end_ms or 0, "segment_idx": [int(r.seq)],
+             "char_start": start, "char_end": start + len(body),
+             "sentences": [{"sent_id": f"t{int(r.seq):04d}.s01", "char_start": start,
+                            "char_end": start + len(body)}]}  # fmt: skip
+        )
+        at = start + len(body) + 1
+    source = {"segments_ref": None, "segments_sha256": None, "transcript_ref": None}
+    return {"turns": turns, "version": "test", "source": source}, "rows"
+
+
+@pytest.fixture(autouse=True)
+def turns_hook(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Common's hook, registered as an extension would register it (record §4, condition 4:
+    Public's tests patch ``load_extensions``)."""
+    from podcast_scraper import extensions
+    from podcast_scraper.stage_hooks import PipelineHooks
+
+    ext = extensions.Extension(
+        name="test-turns",
+        pipeline_hooks=PipelineHooks(name="test-turns", turns_document_from_rows=_fake_turns),
+    )
+    monkeypatch.setattr(extensions, "load_extensions", lambda: [ext])
+    UNBUILDABLE.clear()
+    yield
+    UNBUILDABLE.clear()
 
 
 @dataclass
@@ -240,6 +296,7 @@ def _quote(c: Any, item: int, doc: int, seq: int, words: str, speaker: int, natu
 def world(engine: Engine, tmp_path: Path) -> World:
     migration = m.HostNamesGuardedMigration()
     migration.list_file = _list_file(tmp_path / "inputs", LIST)
+    migration.expected_cleaned = dict(CLEANED_BUCKETS)
     with engine.begin() as c:
         source = ensure_source(
             c,
@@ -311,6 +368,9 @@ def world(engine: Engine, tmp_path: Path) -> World:
                     {"item_id": it, "person_id": ent["Ori Evans"], "role": "guest"},
                 ],
             )
+        for it in (item, other):
+            body, _how = _fake_turns(_raw_rows(c, it), None, None)
+            c.execute(insert(item_sidecars).values(item_id=it, kind="turns", body=body))
         ins_kim = _quote(c, item, docs["adfree"], 1, "glad to be on", ent["Lee Brand"], "q1")
         ins_aside = _quote(c, item, docs["adfree"], 2, "A short aside", ent["Ann Cole"], "q2")
     return World(item, other, docs, ins_kim, ins_aside, migration)
@@ -382,7 +442,13 @@ def test_the_cleaned_variant_follows_every_voice_though_its_turns_differ_from_ra
     engine: Engine, migrator: Engine, world: World
 ) -> None:
     out = _run(migrator, world)
-    assert out.result["counts"]["cleaned_prefixes_by_voice"] == 4
+    assert out.result["verify"]["ok"] is True, out.result
+    assert out.result["counts"]["cleaned_prefixes_rewritten"] == 4
+    assert {
+        k[len("cleaned_") :]: v
+        for k, v in out.result["counts"].items()
+        if k.startswith("cleaned_") and k != "cleaned_prefixes_rewritten" and v
+    } == CLEANED_BUCKETS
     assert _texts(engine, world.docs["cleaned"]) == [
         "Lee Brand: Welcome back, Kim, to the show.\nPat Dunn: I am the guest today.",
         "\nKim Abel: Thanks, Lee here, glad to be on.",
@@ -391,21 +457,300 @@ def test_the_cleaned_variant_follows_every_voice_though_its_turns_differ_from_ra
     ]
 
 
-def test_a_cleaned_label_whose_voices_part_ways_is_refused_and_writes_nothing(
+def test_a_cleaned_label_whose_voices_part_ways_is_decided_turn_by_turn(
     engine: Engine, migrator: Engine, world: World
 ) -> None:
     # SPEAKER_04's raw segments also say "Kim Abel": a cleaned "Kim Abel:" turn could be either
-    # voice, and only SPEAKER_00 becomes Lee Brand.
+    # voice, and only SPEAKER_00 becomes Lee Brand. Revision 2: no refusal; each prefix follows its
+    # aligned turn. The first turn is SPEAKER_00's, so it takes Lee Brand. "Ori Evans" is now held
+    # by no raw voice, so its cleaned prefix is not counted.
     with engine.begin() as c:
         c.execute(
             text(
-                "update corpus.segments set speaker_label='Kim Abel' where document_id=:d"
-                " and voice_id='SPEAKER_04'"
+                "update corpus.segments set speaker_label='Kim Abel', text=replace(text,"
+                " 'Ori Evans:', 'Kim Abel:') where document_id=:d and voice_id='SPEAKER_04'"
             ),
             {"d": world.docs["raw"]},
         )
+    _restore_turns(engine, world)
+    world.migration.expected_cleaned = {"rewritten_aligned": 2, "rewritten_by_label": 2}
+    # SPEAKER_01 becomes Kim Abel and SPEAKER_04 keeps it: one more name on two voices.
+    world.migration.list_file = _list_file(
+        world.migration.list_file.parent / "split",
+        LIST,
+        [[EP, "Kim Abel", ["SPEAKER_01", "SPEAKER_04"]]],
+    )
+    out = _run(migrator, world)
+    assert out.result["verify"]["ok"] is True, out.result
+    assert _texts(engine, world.docs["cleaned"])[0].startswith("Lee Brand: Welcome back")
+
+
+def _raw_rows(c: Any, item: int) -> List[Any]:
+    return list(
+        c.execute(
+            text(
+                "select s.item_id, s.seq, s.start_ms, s.end_ms, s.speaker_label, s.text,"
+                " s.voice_id, s.speaker_role, s.voice_type from corpus.segments s"
+                " join corpus.documents d on d.document_id = s.document_id"
+                " where s.item_id = :i and d.variant = 'raw' order by s.seq"
+            ),
+            {"i": item},
+        ).all()
+    )
+
+
+def _restore_turns(engine: Engine, w: World) -> None:
+    """A test that edits raw rows stores the turns those rows build, as 0076 would have."""
+    with engine.begin() as c:
+        body, _how = _fake_turns(_raw_rows(c, w.item), None, None)
+        c.execute(
+            text("update corpus.item_sidecars set body=:b where item_id=:i and kind='turns'"),
+            {"b": json.dumps(body), "i": w.item},
+        )
+
+
+def _set_cleaned(engine: Engine, w: World, seq: int, new_text: str) -> None:
+    with engine.begin() as c:
+        c.execute(
+            text("update corpus.segments set text=:t where document_id=:d and seq=:s"),
+            {"t": new_text, "d": w.docs["cleaned"], "s": seq},
+        )
+
+
+def test_an_unaligned_prefix_on_a_swap_label_is_left(
+    engine: Engine, migrator: Engine, world: World
+) -> None:
+    # The cleaned text says something raw never said under "Lee Brand", a swap label: no turn to
+    # attribute it to, so it keeps its name (the label map would have made it "Kim Abel").
+    _set_cleaned(engine, world, 1, "\nLee Brand: Something wholly different that raw never held.")
+    world.migration.expected_cleaned = {
+        "rewritten_aligned": 1, "rewritten_by_label": 2, "left_names_another": 1,
+        "left_unaligned_swap": 1,
+    }  # fmt: skip
+    out = _run(migrator, world)
+    assert out.result["verify"]["ok"] is True, out.result
+    assert _texts(engine, world.docs["cleaned"])[1].startswith("\nLee Brand: Something wholly")
+
+
+def test_a_cleaned_prefix_already_saying_its_target_is_left(
+    engine: Engine, migrator: Engine, world: World
+) -> None:
+    # The first cleaned turn is SPEAKER_00's, and already says its new name.
+    _set_cleaned(
+        engine,
+        world,
+        0,
+        "Lee Brand: Welcome back, Kim, to the show.\nSPEAKER_03: I am the guest today.",
+    )
+    world.migration.expected_cleaned = {
+        "rewritten_aligned": 1, "rewritten_by_label": 2, "left_names_another": 1,
+        "left_already_target": 1,
+    }  # fmt: skip
+    out = _run(migrator, world)
+    assert out.result["verify"]["ok"] is True, out.result
+    assert _texts(engine, world.docs["cleaned"])[0].startswith("Lee Brand: Welcome back")
+
+
+def test_a_cleaned_prefix_aligned_to_an_unlisted_voice_is_left(
+    engine: Engine, migrator: Engine, world: World
+) -> None:
+    # Ori's turn (SPEAKER_04, unlisted), whole as raw runs it on, labelled with Ann's name in the
+    # cleaned text: it pairs with raw exactly. The label map would make it SPEAKER_02; the turn is
+    # not hers, so it is left.
+    ori = "\nAnn Cole: And I am the other guest. So, Kim, what is next?"
+    _set_cleaned(engine, world, 3, ori)
+    world.migration.expected_cleaned = {"rewritten_aligned": 2, "rewritten_by_label": 2,
+                                        "left_unlisted": 1}  # fmt: skip
+    out = _run(migrator, world)
+    assert out.result["verify"]["ok"] is True, out.result
+    assert _texts(engine, world.docs["cleaned"])[3] == ori
+
+
+def test_cleaned_buckets_unlike_the_expected_fail_verify_and_write_nothing(
+    engine: Engine, migrator: Engine, world: World
+) -> None:
+    world.migration.expected_cleaned = {"rewritten_aligned": 4, "left_unlisted": 1}
     before = _snapshot(engine)
-    with pytest.raises(RowsRefused, match="carry different names"):
+    with pytest.raises(VerifyFailed, match="cleaned buckets"):
+        _run(migrator, world)
+    assert _snapshot(engine) == before
+
+
+def _turns_body(engine: Engine, item: int) -> Any:
+    rows = _rows(
+        engine, "select body from corpus.item_sidecars where item_id=:i and kind='turns'", i=item
+    )
+    return rows[0][0] if rows else None
+
+
+def test_the_turns_sidecar_takes_the_new_labels_and_undo_restores_it(
+    engine: Engine, migrator: Engine, world: World
+) -> None:
+    before = _snapshot(engine)
+    old = _turns_body(engine, world.item)
+    out = _run(migrator, world)
+    assert out.result["verify"]["ok"] is True, out.result
+    new = _turns_body(engine, world.item)
+    assert [t["speaker_label"] for t in new["turns"]] == [
+        "Lee Brand", "Kim Abel", "SPEAKER_02", "Pat Dunn", "Ori Evans", "Lee Brand",
+    ]  # fmt: skip
+    assert [t["start_ms"] for t in new["turns"]] == [t["start_ms"] for t in old["turns"]]
+    assert _turns_body(engine, world.other) == old  # the other item, built from the same rows
+    undo_migration(migrator, m.MIGRATION_ID)
+    after = _snapshot(engine)
+    after["corpus_revision"] = before["corpus_revision"]
+    assert after == before
+
+
+def test_with_no_turns_hook_the_run_is_refused_and_writes_nothing(
+    engine: Engine, migrator: Engine, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from podcast_scraper import extensions
+
+    monkeypatch.setattr(extensions, "load_extensions", lambda: [])
+    before = _snapshot(engine)
+    with pytest.raises(RowsRefused, match="turns_document_from_rows"):
+        _run(migrator, world)
+    assert _snapshot(engine) == before
+
+
+def test_an_item_the_builder_cannot_build_is_refused_unless_left(
+    engine: Engine, migrator: Engine, world: World
+) -> None:
+    UNBUILDABLE.add(world.item)
+    before = _snapshot(engine)
+    with pytest.raises(RowsRefused, match=f"item {world.item}.*not_a_diarized_screenplay"):
+        _run(migrator, world)
+    assert _snapshot(engine) == before
+    old = _turns_body(engine, world.item)
+    out = run_migration(migrator, world.migration, options={"turns_left": [world.item]})
+    assert out.result["verify"]["ok"] is True, out.result
+    assert _turns_body(engine, world.item) == old
+    assert f"turns left [{world.item}]" in out.result["message"]
+
+
+def test_a_left_item_whose_turns_change_fails_verify(
+    engine: Engine, migrator: Engine, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    UNBUILDABLE.add(world.item)
+
+    def touch(w: Any) -> None:
+        w.rows.update(
+            "item_sidecars", {"item_id": w.item, "kind": "turns"}, {"body": {"turns": []}}
+        )
+
+    _break_after_write(monkeypatch, touch)
+    before = _snapshot(engine)
+    with pytest.raises(VerifyFailed, match="turns left"):
+        run_migration(migrator, world.migration, options={"turns_left": [world.item]})
+    assert _snapshot(engine) == before
+
+
+def test_an_item_without_a_stored_turns_sidecar_gets_one_and_undo_removes_it(
+    engine: Engine, migrator: Engine, world: World
+) -> None:
+    with engine.begin() as c:
+        c.execute(
+            text("delete from corpus.item_sidecars where item_id=:i and kind='turns'"),
+            {"i": world.item},
+        )
+    before = _snapshot(engine)
+    out = _run(migrator, world)
+    assert out.result["verify"]["ok"] is True, out.result
+    assert _turns_body(engine, world.item)["turns"][0]["speaker_label"] == "Lee Brand"
+    assert out.result["counts"]["turns_inserted"] == 1
+    undo_migration(migrator, m.MIGRATION_ID)
+    after = _snapshot(engine)
+    after["corpus_revision"] = before["corpus_revision"]
+    assert after == before
+
+
+def test_a_stored_person_whose_old_name_has_no_slug_is_refused_naming_it(
+    engine: Engine, migrator: Engine, world: World, tmp_path: Path
+) -> None:
+    # Fable review M8: `person_id` raises on a label with no slug characters; a stored person so
+    # labelled, under a listed old name, ends the run as a refusal naming the item and the label,
+    # not as an untyped error.
+    with engine.begin() as c:
+        c.execute(
+            text(
+                "update corpus.segments set speaker_label='!!!' where item_id=:i"
+                " and voice_id='SPEAKER_02'"
+            ),
+            {"i": world.item},
+        )
+        c.execute(text("update corpus.entities set label='!!!' where label='Ann Cole'"))
+    _restore_turns(engine, world)
+    rows = [r if r[1] != "SPEAKER_02" else [EP, "SPEAKER_02", "!!!", "", "", WHY] for r in LIST]
+    world.migration.list_file = _list_file(tmp_path / "m8", rows)
+    before = _snapshot(engine)
+    with pytest.raises(RowsRefused, match=f"item {world.item}.*'!!!'"):
+        _run(migrator, world)
+    assert _snapshot(engine) == before
+
+
+def _set_turns_source(engine: Engine, item: int, source: Dict[str, Any]) -> None:
+    with engine.begin() as c:
+        c.execute(
+            text(
+                "update corpus.item_sidecars set body = jsonb_set(body, '{source}', cast(:s as"
+                " jsonb)) where item_id=:i and kind='turns'"
+            ),
+            {"s": json.dumps(source), "i": item},
+        )
+
+
+def test_a_file_era_segments_digest_is_the_one_envelope_field_the_rows_cannot_know(
+    engine: Engine, migrator: Engine, world: World
+) -> None:
+    # Record §4, the deviation found at the dry run (18 file-era sidecars on c_mv_b): the stored
+    # body carries source.segments_sha256, the rows build gives null. Verify passes, and the item
+    # is written with the build's null; undo restores the digest.
+    _set_turns_source(
+        engine,
+        world.item,
+        {"segments_ref": None, "segments_sha256": "ab" * 32, "transcript_ref": None},
+    )
+    before = _snapshot(engine)
+    out = _run(migrator, world)
+    assert out.result["verify"]["ok"] is True, out.result
+    assert _turns_body(engine, world.item)["source"]["segments_sha256"] is None
+    undo_migration(migrator, m.MIGRATION_ID)
+    after = _snapshot(engine)
+    after["corpus_revision"] = before["corpus_revision"]
+    assert after == before
+
+
+def test_any_other_envelope_difference_before_fails_verify(
+    engine: Engine, migrator: Engine, world: World
+) -> None:
+    _set_turns_source(
+        engine,
+        world.item,
+        {"segments_ref": "transcripts/other.segments.json", "segments_sha256": None,
+         "transcript_ref": None},
+    )  # fmt: skip
+    before = _snapshot(engine)
+    with pytest.raises(VerifyFailed, match="turns before"):
+        _run(migrator, world)
+    assert _snapshot(engine) == before
+
+
+def test_a_stored_turns_body_unlike_the_build_before_fails_verify(
+    engine: Engine, migrator: Engine, world: World
+) -> None:
+    # The stored turns are not what the builder makes of today's rows (on prod: a builder version
+    # change): the label-only comparison cannot vouch for the rebuild.
+    with engine.begin() as c:
+        c.execute(
+            text(
+                "update corpus.item_sidecars set body = jsonb_set(body, '{turns,0,start_ms}',"
+                " '999') where item_id=:i and kind='turns'"
+            ),
+            {"i": world.item},
+        )
+    before = _snapshot(engine)
+    with pytest.raises(VerifyFailed, match="turns before"):
         _run(migrator, world)
     assert _snapshot(engine) == before
 
@@ -593,6 +938,12 @@ def test_the_duplicate_name_the_list_expects_passes_verify(
     world.migration.list_file = _list_file(
         tmp_path / "dup", rows, [[EP, "Ori Evans", ["SPEAKER_03", "SPEAKER_04"]]]
     )
+    # By hand: Kim's and Lee's turns pair with unlisted voices; "SPEAKER_03:" unaligned, by label;
+    # Ann's short turn maps to itself; the cleaned Ori turn pairs with SPEAKER_03, now Ori Evans.
+    world.migration.expected_cleaned = {
+        "left_unlisted": 2, "rewritten_by_label": 1, "left_unaligned_unchanged": 1,
+        "left_already_target": 1,
+    }  # fmt: skip
     out = _run(migrator, world)
     assert out.result["verify"]["ok"] is True, out.result
     assert "Ori Evans" in out.result["verify"]["message"]
@@ -611,6 +962,68 @@ def _edge(engine: Engine, item: int, name: str) -> Any:
         n=name,
     )
     return rows[0][0] if rows else None
+
+
+def _watch_list_reads(
+    monkeypatch: pytest.MonkeyPatch, path: Path, after_first: Optional[bytes] = None
+) -> List[bytes]:
+    """Every read of ``path`` through ``Path.read_text`` / ``read_bytes``, as the bytes returned;
+    with ``after_first``, the file is rewritten to it once the first read has returned."""
+    reads: List[bytes] = []
+    real_bytes, real_text = Path.read_bytes, Path.read_text
+
+    def seen(raw: bytes) -> None:
+        reads.append(raw)
+        if after_first is not None and len(reads) == 1:
+            path.write_bytes(after_first)
+
+    def read_bytes(self: Path) -> bytes:
+        raw = real_bytes(self)
+        if self == path:
+            seen(raw)
+        return raw
+
+    def read_text(self: Path, *a: Any, **kw: Any) -> str:
+        out = real_text(self, *a, **kw)
+        if self == path:
+            seen(out.encode("utf-8"))
+        return out
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    monkeypatch.setattr(Path, "read_text", read_text)
+    return reads
+
+
+def test_the_list_is_read_once_and_the_printed_hash_is_of_those_bytes(
+    migrator: Engine, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = world.migration.list_file
+    reads = _watch_list_reads(monkeypatch, path)
+    out = _run(migrator, world)
+    assert out.result["verify"]["ok"] is True, out.result
+    assert len(reads) == 1
+    assert out.result["message"].endswith(
+        f"list {path.name} sha256 {hashlib.sha256(reads[0]).hexdigest()}"
+    )
+
+
+def test_a_list_rewritten_after_the_read_changes_nothing_the_run_applies_or_prints(
+    engine: Engine, migrator: Engine, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """List A is read; then the file holds list B (a voice fewer, and a role override). What is
+    applied, voices and overrides, and the printed hash are A's."""
+    path = world.migration.list_file
+    a = path.read_bytes()
+    b = json.dumps(
+        {"voices": LIST[:2] + LIST[3:], "remaining_duplicates": [], "role_overrides": OVERRIDE}
+    ).encode("utf-8")
+    _watch_list_reads(monkeypatch, path, after_first=b)
+    out = _run(migrator, world)
+    assert out.result["verify"]["ok"] is True, out.result
+    assert out.result["counts"]["listed_voices"] == len(LIST)
+    assert out.result["counts"]["role_overrides"] == 0
+    assert _roles(engine, world.item)["Kim Abel"] != {"guest"}
+    assert out.result["message"].endswith(f"sha256 {hashlib.sha256(a).hexdigest()}")
 
 
 def test_a_listed_role_override_replaces_the_stored_role_and_the_edge(
@@ -686,6 +1099,7 @@ def test_an_override_applies_on_an_item_whose_voices_are_all_as_listed(
 ) -> None:
     done = [[EP, "SPEAKER_04", "Someone Else", "Ori Evans", "guest", WHY]]
     world.migration.list_file = _list_file(tmp_path / "ovr", done, overrides=OVERRIDE)
+    world.migration.expected_cleaned = {}  # no voice written, no cleaned prefix decided
     out = _run(migrator, world)
     assert out.result["verify"]["ok"] is True, out.result
     assert (out.result["counts"]["voices_written"], out.result["counts"]["role_overrides"]) == (
@@ -750,7 +1164,7 @@ def _slice(w: Any) -> None:
         ("demote", "known host"),
         ("unlisted", "an unlisted voice changed"),
         ("outside", "written outside"),
-        ("cleaned", "cleaned prefixes do not follow their voices"),
+        ("cleaned", "rewritten prefix says"),
         ("unlisted_text", "an unlisted voice changed"),
         ("prefix", "keeps the prefix 'Kim Abel'"),
         ("label", "label 'Kim Abel'"),

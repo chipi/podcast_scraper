@@ -699,21 +699,24 @@ def served_item_ids_in_corpus_order(
     A walk that keeps the first form it meets (the entity reader's label) answers what the files
     plane answers only when it meets the items in the same order: sorted KG paths. An episode
     keeps its metadata's corpus path (``type_attrs.metadata_relative_path``, under ``feeds/``),
-    compared in byte order as Python compares paths; ``sources/`` sorts after ``feeds/``, so the
-    news follow. A news item keeps no path, and its run directory starts with the run's uuid, so
-    its files order cannot be rebuilt: it walks by its source's natural id, ``ingested_at`` and
+    compared part by part, each part in byte order, as Python compares ``Path`` objects (whole
+    strings would put ``show-2/`` before ``show/``: ``-`` sorts before ``/``; fable review C3);
+    ``sources/`` sorts after ``feeds/``, so the news follow. A news item keeps no path, and its
+    run directory starts with the run's uuid, so its files order cannot be rebuilt: it walks by
+    its source's natural id, ``ingested_at`` and
     ``external_item_id``, a stand-in. ``item_id`` last, so the order never rests on the heap."""
     types = sorted(content_types)
     if not types:
         return []
-    path = content_items.c.type_attrs["metadata_relative_path"].astext.collate("C")
+    path = content_items.c.type_attrs["metadata_relative_path"].astext
+    parts = func.string_to_array(path, "/", type_=ARRAY(Text)).collate("C")
     statement = (
         select(content_items.c.item_id)
         .join(sources, sources.c.source_id == content_items.c.source_id)
         .where(and_(_served(content_items, viewer), content_items.c.content_type.in_(types)))
         .order_by(
             path.is_(None),
-            path,
+            parts,
             sources.c.natural_id.collate("C"),
             content_items.c.ingested_at,
             content_items.c.external_item_id.collate("C"),
@@ -1256,34 +1259,15 @@ CLIP_INSIGHT_COLUMNS = (
 CLIP_QUOTE_FIELDS = ("natural_id", "text", "start_ms", "end_ms", "speaker_natural_id", "speaker")
 
 
-def _about_of(i: Any) -> Any:
-    """The scalar subquery of an insight's ``ABOUT`` mentions as :func:`_mentions_of` packs them,
-    without the group's ``canonical_id`` and ``shown_label``: ``{kind, natural_id, type, label}`` of
-    the written entity, by natural id."""
-    m, w = insight_mentions.alias("m"), entities.alias("w")
-    mention = func.jsonb_build_object(
-        "kind", m.c.kind, "natural_id", w.c.natural_id, "type", w.c.type, "label", w.c.label
-    )
-    return (
-        select(
-            func.coalesce(
-                func.jsonb_agg(aggregate_order_by(mention, w.c.natural_id.collate("C"))),
-                literal("[]").cast(JSONB),
-            )
-        )
-        .select_from(m.join(w, w.c.entity_id == m.c.entity_id))
-        .where(m.c.insight_id == i.c.insight_id, m.c.kind == "ABOUT")
-        .scalar_subquery()
-    )
-
-
 def item_clip_insights(
     conn: Connection, item_ids: Sequence[int], *, viewer: Viewer
 ) -> list[dict[str, Any]]:
     """:func:`item_insights` with only what clip scoring reads: the shown insights of these items
     in the same order, each with :data:`CLIP_INSIGHT_COLUMNS` and ``attributed``, its shown quotes
     with :data:`CLIP_QUOTE_FIELDS` in ``ord`` order, and its ``ABOUT`` mentions as
-    :func:`_about_of` packs them. Each value is ``item_insights``' own. Player's reel read every
+    :func:`_mentions_of` packs them without the group's ``canonical_id`` and ``shown_label``:
+    ``{kind, natural_id, type, label}`` of the written entity, by natural id. Each value is
+    ``item_insights``' own. Player's reel read every
     insight's full quotes and every mention with its group's label for 1,316 items cold, three
     statements of 500 that each hit prod's 5 s cap for corpus_ro (batch 3 item 40)."""
     keys = _keys(item_ids, "item ids")

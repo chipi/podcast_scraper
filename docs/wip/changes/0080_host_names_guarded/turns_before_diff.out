@@ -1,0 +1,152 @@
+== item 273 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - Britain_ God Save the King _Part_20261011-160537.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - Britain_ God Save the King _Part_20261011-160537.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - Britain_ God Save the King _Part_20261011-160537.segments.json", "segments_sha256": "6ed4f8cf72a9576191503f1eb510850bdd7957e4161225a0dc9d7ec462f5b3f2", "transcript_ref": "transcripts/0001 - Britain_ God Save the King _Part_20261011-160537.txt"}
+  turns built 124 stored 124
+== item 274 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - The First World War_ Churchill_s_20261011-193232.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - The First World War_ Churchill_s_20261011-193232.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - The First World War_ Churchill_s_20261011-193232.segments.json", "segments_sha256": "f02c9293b59f08cb31d44603386c89fff0678b5c0f9642b4f20661f9702ef281", "transcript_ref": "transcripts/0001 - The First World War_ Churchill_s_20261011-193232.txt"}
+  turns built 112 stored 112
+== item 276 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - The Terror_ The Reign of Robespi_20261012-071918.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - The Terror_ The Reign of Robespi_20261012-071918.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - The Terror_ The Reign of Robespi_20261012-071918.segments.json", "segments_sha256": "1079357c4de9878cd019f9a3c02445ac17f52b082a0740c0092a27f614f78799", "transcript_ref": "transcripts/0001 - The Terror_ The Reign of Robespi_20261012-071918.txt"}
+  turns built 104 stored 104
+== item 277 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - The Terror_ The Fall of Robespie_20261012-125503.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - The Terror_ The Fall of Robespie_20261012-125503.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - The Terror_ The Fall of Robespie_20261012-125503.segments.json", "segments_sha256": "eb926cb26187b47e6afea61bc869ccaef60a589140f539dfc571850b40bf9a9a", "transcript_ref": "transcripts/0001 - The Terror_ The Fall of Robespie_20261012-125503.txt"}
+  turns built 149 stored 149
+== item 280 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - The Terror_ Death at the Guillot_20261016-203127.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - The Terror_ Death at the Guillot_20261016-203127.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - The Terror_ Death at the Guillot_20261016-203127.segments.json", "segments_sha256": "94486296eb842e672c26f5f00c7bc94b2770c3356e4873b3bd709b4c95abe627", "transcript_ref": "transcripts/0001 - The Terror_ Death at the Guillot_20261016-203127.txt"}
+  turns built 93 stored 93
+== item 282 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - Revolution in the Soviet Empire__2be69d98-0fa8-4f94-b252-12e6a4847f60_20261102-004504.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - Revolution in the Soviet Empire__2be69d98-0fa8-4f94-b252-12e6a4847f60_20261102-004504.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - Revolution in the Soviet Empire__2be69d98-0fa8-4f94-b252-12e6a4847f60_20261102-004504.segments.json", "segments_sha256": "3d766f763b409d51b19f4612d6e9051b5224cdce7f74780418ebab239a1c13b9", "transcript_ref": "transcripts/0001 - Revolution in the Soviet Empire__2be69d98-0fa8-4f94-b252-12e6a4847f60_20261102-004504.txt"}
+  turns built 79 stored 79
+== item 285 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - The Death of Captain Cook_ Massa_3e103a70-d683-4bf7-88bb-e464ffd6697a_20261126-012503.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - The Death of Captain Cook_ Massa_3e103a70-d683-4bf7-88bb-e464ffd6697a_20261126-012503.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - The Death of Captain Cook_ Massa_3e103a70-d683-4bf7-88bb-e464ffd6697a_20261126-012503.segments.json", "segments_sha256": "302d71195f01af2b1e681880e927b582cbb9b481999f719c3a7f1526aa3effcd", "transcript_ref": "transcripts/0001 - The Death of Captain Cook_ Massa_3e103a70-d683-4bf7-88bb-e464ffd6697a_20261126-012503.txt"}
+  turns built 86 stored 86
+== item 298 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - Age of Extinction_ The Strangest_63a92534-85fd-401f-aadd-8c2fdc1c86e9_20261203-010250.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - Age of Extinction_ The Strangest_63a92534-85fd-401f-aadd-8c2fdc1c86e9_20261203-010250.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - Age of Extinction_ The Strangest_63a92534-85fd-401f-aadd-8c2fdc1c86e9_20261203-010250.segments.json", "segments_sha256": "dc7e3b54db8ec1e109ca61370eb8539f833d86bb91a523c7a07d68f9350703fd", "transcript_ref": "transcripts/0001 - Age of Extinction_ The Strangest_63a92534-85fd-401f-aadd-8c2fdc1c86e9_20261203-010250.txt"}
+  turns built 122 stored 122
+== item 300 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - The Charge of the Light Brigade__6e774598-54a9-4354-8ab7-5775a7b9ca46_20261119-005332.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - The Charge of the Light Brigade__6e774598-54a9-4354-8ab7-5775a7b9ca46_20261119-005332.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - The Charge of the Light Brigade__6e774598-54a9-4354-8ab7-5775a7b9ca46_20261119-005332.segments.json", "segments_sha256": "448dc8172d79fd6151ef997c00cabcf8dc39e387cb44462738d3403a67bb058c", "transcript_ref": "transcripts/0001 - The Charge of the Light Brigade__6e774598-54a9-4354-8ab7-5775a7b9ca46_20261119-005332.txt"}
+  turns built 88 stored 88
+== item 313 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - The Charge of the Light Brigade__b6ddb646-db5d-40fa-b2ac-e6e502c1b643_20261116-003839.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - The Charge of the Light Brigade__b6ddb646-db5d-40fa-b2ac-e6e502c1b643_20261116-003839.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - The Charge of the Light Brigade__b6ddb646-db5d-40fa-b2ac-e6e502c1b643_20261116-003839.segments.json", "segments_sha256": "1f29a695d05a22195e9de1e4c7ac4a1fe5587f46b3f53c30d54bd3771a310135", "transcript_ref": "transcripts/0001 - The Charge of the Light Brigade__b6ddb646-db5d-40fa-b2ac-e6e502c1b643_20261116-003839.txt"}
+  turns built 107 stored 107
+== item 948 how=rows built=True stored=True
+  turns built 73 stored 73
+== item 966 how=from_body_spans built=True stored=True
+  turns built 60 stored 60
+== item 1142 how=rows built=True stored=True
+  turns built 169 stored 169
+== item 1176 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - From the Telephone to Modern Com_2fba6632-b220-469d-90a9-ef2fded0fd98_20261115-001320.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - From the Telephone to Modern Com_2fba6632-b220-469d-90a9-ef2fded0fd98_20261115-001320.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - From the Telephone to Modern Com_2fba6632-b220-469d-90a9-ef2fded0fd98_20261115-001320.segments.json", "segments_sha256": "0797afccb24ce90ee6e937617590a199dee0ab60906e40401da42e77bdc01f12", "transcript_ref": "transcripts/0001 - From the Telephone to Modern Com_2fba6632-b220-469d-90a9-ef2fded0fd98_20261115-001320.txt"}
+  turns built 134 stored 134
+== item 1184 how=rows built=True stored=True
+  turns built 74 stored 74
+== item 1216 how=rows built=True stored=True
+  turns built 52 stored 52
+== item 1243 how=rows built=True stored=True
+  turns built 102 stored 102
+== item 1261 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0002 - The New AI Agents That Shop_ Pla_e8ad2629-625e-4980-8203-f6e57c22210e_20261106-013648.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0002 - The New AI Agents That Shop_ Pla_e8ad2629-625e-4980-8203-f6e57c22210e_20261106-013648.txt"}
+  top source: stored {"segments_ref": "transcripts/0002 - The New AI Agents That Shop_ Pla_e8ad2629-625e-4980-8203-f6e57c22210e_20261106-013648.segments.json", "segments_sha256": "0fb95c68b3938de54db0226950a61e5a8cfba61e827f814fbc40a4c63d3d0320", "transcript_ref": "transcripts/0002 - The New AI Agents That Shop_ Pla_e8ad2629-625e-4980-8203-f6e57c22210e_20261106-013648.txt"}
+  turns built 141 stored 141
+== item 1350 how=rows built=True stored=True
+  turns built 48 stored 48
+== item 1369 how=rows built=True stored=True
+  turns built 112 stored 112
+== item 1603 how=rows built=True stored=True
+  turns built 128 stored 128
+== item 1605 how=rows built=True stored=True
+  turns built 87 stored 87
+== item 1608 how=rows built=True stored=True
+  turns built 36 stored 36
+== item 1610 how=rows built=True stored=True
+  turns built 117 stored 117
+== item 1611 how=rows built=True stored=True
+  turns built 31 stored 31
+== item 1613 how=rows built=True stored=True
+  turns built 94 stored 94
+== item 1614 how=rows built=True stored=True
+  turns built 113 stored 113
+== item 1615 how=rows built=True stored=True
+  turns built 103 stored 103
+== item 1622 how=rows built=True stored=True
+  turns built 89 stored 89
+== item 1625 how=rows built=True stored=True
+  turns built 114 stored 114
+== item 1634 how=rows built=True stored=True
+  turns built 129 stored 129
+== item 1637 how=rows built=True stored=True
+  turns built 100 stored 100
+== item 1639 how=rows built=True stored=True
+  turns built 73 stored 73
+== item 1640 how=from_body_spans built=True stored=True
+  turns built 113 stored 113
+== item 1641 how=rows built=True stored=True
+  turns built 109 stored 109
+== item 1642 how=rows built=True stored=True
+  turns built 94 stored 94
+== item 1646 how=rows built=True stored=True
+  turns built 93 stored 93
+== item 1648 how=rows built=True stored=True
+  turns built 104 stored 104
+== item 1651 how=rows built=True stored=True
+  turns built 104 stored 104
+== item 1657 how=rows built=True stored=True
+  turns built 111 stored 111
+== item 1658 how=rows built=True stored=True
+  turns built 134 stored 134
+== item 1659 how=rows built=True stored=True
+  turns built 134 stored 134
+== item 1664 how=rows built=True stored=True
+  turns built 76 stored 76
+== item 1665 how=rows built=True stored=True
+  turns built 48 stored 48
+== item 1666 how=rows built=True stored=True
+  turns built 114 stored 114
+== item 1669 how=rows built=True stored=True
+  turns built 92 stored 92
+== item 1672 how=rows built=True stored=True
+  turns built 127 stored 127
+== item 1676 how=rows built=True stored=True
+  turns built 115 stored 115
+== item 1679 how=rows built=True stored=True
+  turns built 102 stored 102
+== item 2040 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - Ep 94 - China_s hollow growth_19aa1683-7436-421b-ba45-dafb8720a180_20261023-024710.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - Ep 94 - China_s hollow growth_19aa1683-7436-421b-ba45-dafb8720a180_20261023-024710.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - Ep 94 - China_s hollow growth_19aa1683-7436-421b-ba45-dafb8720a180_20261023-024710.segments.json", "segments_sha256": "e695e6eb3288660be75e5f69ba21eb7bdd0d848aed3d20a763fe28abece37029", "transcript_ref": "transcripts/0001 - Ep 94 - China_s hollow growth_19aa1683-7436-421b-ba45-dafb8720a180_20261023-024710.txt"}
+  turns built 21 stored 21
+== item 2312 how=rows built=True stored=True
+  turns built 85 stored 85
+== item 3114 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - How Fluoride Saved Our Teeth_02895a40-9628-424a-9602-bbdabf790b71_20261122-041846.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - How Fluoride Saved Our Teeth_02895a40-9628-424a-9602-bbdabf790b71_20261122-041846.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - How Fluoride Saved Our Teeth_02895a40-9628-424a-9602-bbdabf790b71_20261122-041846.segments.json", "segments_sha256": "67e289fa5ed252d80d6b337ab6a00da3e07f6f66dc03db3ed41db7200670dbb5", "transcript_ref": "transcripts/0001 - How Fluoride Saved Our Teeth_02895a40-9628-424a-9602-bbdabf790b71_20261122-041846.txt"}
+  turns built 155 stored 155
+== item 3121 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - Aphantasia Is Connecting Our Min_37b86bcd-726a-4365-93d1-b8d8a4d08ee8_20261130-020414.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - Aphantasia Is Connecting Our Min_37b86bcd-726a-4365-93d1-b8d8a4d08ee8_20261130-020414.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - Aphantasia Is Connecting Our Min_37b86bcd-726a-4365-93d1-b8d8a4d08ee8_20261130-020414.segments.json", "segments_sha256": "f8887f6f9e7bdf666ce75a49612b7cbb4ab6cc5d34435910d18b17011a87d125", "transcript_ref": "transcripts/0001 - Aphantasia Is Connecting Our Min_37b86bcd-726a-4365-93d1-b8d8a4d08ee8_20261130-020414.txt"}
+  turns built 102 stored 102
+== item 3153 how=rows built=True stored=True
+  turns built 167 stored 167
+== item 3179 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - Cosmic Queries _ Black Hole Para_02895a40-9628-424a-9602-bbdabf790b71_20261122-043814.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - Cosmic Queries _ Black Hole Para_02895a40-9628-424a-9602-bbdabf790b71_20261122-043814.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - Cosmic Queries _ Black Hole Para_02895a40-9628-424a-9602-bbdabf790b71_20261122-043814.segments.json", "segments_sha256": "9e999c814ab67d0bf213fd7e031ea18eaa13158662ab3a86503bca6376a5c04f", "transcript_ref": "transcripts/0001 - Cosmic Queries _ Black Hole Para_02895a40-9628-424a-9602-bbdabf790b71_20261122-043814.txt"}
+  turns built 190 stored 190
+== item 3193 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - Neutrinos on Ice with Francis Ha_7b497207-1a9e-4254-a720-88aa1946a92e_20261125-034805.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - Neutrinos on Ice with Francis Ha_7b497207-1a9e-4254-a720-88aa1946a92e_20261125-034805.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - Neutrinos on Ice with Francis Ha_7b497207-1a9e-4254-a720-88aa1946a92e_20261125-034805.segments.json", "segments_sha256": "d4f088c6f3016a1bde02ba5457b9facdbc402aee6f012c5651b9066e3b2bea29", "transcript_ref": "transcripts/0001 - Neutrinos on Ice with Francis Ha_7b497207-1a9e-4254-a720-88aa1946a92e_20261125-034805.txt"}
+  turns built 208 stored 208
+== item 3216 how=rows built=True stored=True
+  turns built 23 stored 23
+== item 6320 how=rows built=True stored=True
+  top source: built  {"segments_ref": "transcripts/0001 - Watergate_ The Most Disastrous B_25a4988b-3473-45e7-b9e9-65507c0d18ee_20261210-015421.segments.json", "segments_sha256": null, "transcript_ref": "transcripts/0001 - Watergate_ The Most Disastrous B_25a4988b-3473-45e7-b9e9-65507c0d18ee_20261210-015421.txt"}
+  top source: stored {"segments_ref": "transcripts/0001 - Watergate_ The Most Disastrous B_25a4988b-3473-45e7-b9e9-65507c0d18ee_20261210-015421.segments.json", "segments_sha256": "17fa5d2e8250dd060bc17bc1ec0242ea09eb4fb7770c3d61fd19827e89468a0f", "transcript_ref": "transcripts/0001 - Watergate_ The Most Disastrous B_25a4988b-3473-45e7-b9e9-65507c0d18ee_20261210-015421.txt"}
+  turns built 51 stored 51
