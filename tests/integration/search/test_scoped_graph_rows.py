@@ -23,6 +23,7 @@ from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_graph, relational_queries as rq, scoped_graph
 from podcast_scraper.search.corpus_graph import CorpusGraph
 from podcast_scraper.server import catalog_cache
+from tests._corpus_rows import corpus_rows_settled
 from tests.integration.conftest import APP_VALIDATION_CORPUS
 from tests.unit.search.test_scoped_graph_hosts import _assert_as_whole
 
@@ -62,7 +63,10 @@ def rows(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     for namespace in (scoped_graph._FACTS_NS, scoped_graph._INPUTS_NS):
         perf_cache.clear(namespace)
-    yield APP_VALIDATION_CORPUS
+    # Read-only from here: unsettled, every token read re-stamped the whole corpus on disk (about
+    # 140 ms), and these tests read the catalog hundreds of times (2,000 stamps, 93 s locally).
+    with corpus_rows_settled():
+        yield APP_VALIDATION_CORPUS
     for namespace in (scoped_graph._FACTS_NS, scoped_graph._INPUTS_NS):
         perf_cache.clear(namespace)
 
@@ -165,7 +169,6 @@ def test_the_cap_keeps_the_newest_items_and_says_more_exist(rows: Path) -> None:
 def test_a_scoped_build_is_seven_statements_however_many_items(
     rows: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from tests._corpus_rows import corpus_rows_settled
     from tests._small_intent_cap import at_the_real_cap
 
     # The statements counted are chunks of the real cap, which PODCAST_TEST_INTENT_CAP lowers.
