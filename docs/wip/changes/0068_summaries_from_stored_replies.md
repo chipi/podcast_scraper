@@ -617,7 +617,33 @@ Verdict: GO WITH CONDITIONS
   match the rule today. 10 of them are among 0068's 54, so after 0068 the rule hides this one
   item.
 
-**Outcome (2026-12-11, re-measured after the rebase onto `batch-3/public` 79d00ee22):**
+**Outcome (2026-12-15, re-measured at batch-3/public f6e76fa2e):** the code digest moved again,
+to `04dcedaa0eb8e0ef9f54d83474bc6d67bf5867ab217a35af4866169f96d80008`, through commits in 0068's
+import closure since da450b07c (`m0068_summaries_from_stored_replies.py` itself is unchanged since
+then); batch-3/public's test-unit called the outcome stale (`test_change_gate.py`). Re-measured by
+Public under batch 3 item e:
+
+- **Where:** a temporary detached checkout of f6e76fa2e (`git worktree add --detach`), so the
+  stamp is a clean tree: `git status --porcelain` printed 0 lines before and after the run, and
+  the import path was the checkout's own `src`. It was removed after the run (`git worktree
+  remove`). The usual checkout holds untracked WIP folders that are not this measure's.
+- **The copy:** `m0068_m2`, a `CREATE DATABASE … TEMPLATE m0068_measure` copy (0068 undone there,
+  run 20), brought to head by `db upgrade --plane player` from the checkout: `corpus_0035`,
+  `corpus_0036` and `corpus_0037` applied, the steps prod takes at batch 3's deploy before 0068.
+  m0068_measure itself is not written.
+- **The gate:** `scripts/measure/corpus_change_gate.py --migration 0068_summaries_from_stored_replies
+  --database-url …/m0068_m2 --reply-snapshot …/0068-reply-snapshot --snapshot
+  prod-corpus-20261211-603528847e` (same reply snapshot, rolled back; 16:21:24Z; EXIT 0):
+  class `full`, `rows_changed` 54. Against the 09:20:04Z report, 4 of 23 keys differ: `clone`
+  (`m0068_m2`), `code` (f6e76fa2e, dirty false), `code_digest` and `measured_at`. `plan_sha256`
+  (`1b28d432…`), `rows_changed`, the class and verify ("54 row(s) hold the whole summary, other
+  keys unchanged") are equal.
+- `upgrade/outcomes/0068_summaries_from_stored_replies.json`, outcome
+  649f1285b5f6c46d6f74f8246cb07506b505a392831fdb05128e8dc68ed5cfc0. It replaces outcome
+  357125c4. A later commit into the import closure makes it stale again; item e re-measures it at
+  the end of the batch if so.
+
+**Outcome, superseded (2026-12-11, re-measured after the rebase onto `batch-3/public` 79d00ee22):**
 79d00ee22 (`db/projections.py`, batch 3 item 41) is in 0068's import closure, so the code digest
 moved to `50e5f0194a8daa18002b12af905b69b4a9668caf62859450c7a4467c0cc37bfd`. The landing test
 called the outcome below stale, as it should. On `m0068_measure`, 0068 was undone (run 20, 54
