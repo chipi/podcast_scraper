@@ -56,7 +56,10 @@ def corpus(
     else:
         monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     perf_cache.clear()
-    yield root
+    # As test_entity_every_source's fixture: read-only from here, so no corpus stamp per token read
+    # (50 of this file's 96 s in the by-key cap job's set, 2026-12-15).
+    with corpus_rows_settled():
+        yield root
     perf_cache.clear()
 
 
