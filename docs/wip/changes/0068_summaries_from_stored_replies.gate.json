@@ -17,18 +17,18 @@
     "written": 54
   },
   "apply_message": "54 summary row(s) rebuilt, 0 already whole, from /home/marko/.local/share/closelistening/0068-reply-snapshot",
-  "clone": "postgresql+psycopg://podcast:***@127.0.0.1:32784/m0068_measure",
+  "clone": "postgresql+psycopg://podcast:***@127.0.0.1:32784/m0068_rm_20261215t0748",
   "code": {
     "dirty": false,
-    "sha": "da450b07c2f5df3e03d2114f4c55b2be6fb0e1ad"
+    "sha": "575f7ca034624dbe16dd0f01deac1252fd40a07f"
   },
-  "code_digest": "50e5f0194a8daa18002b12af905b69b4a9668caf62859450c7a4467c0cc37bfd",
+  "code_digest": "077555c8db8a86bfd3334bc6244fc033544d01a932b3306da8fa85d11095fa48",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-11T09:20:04Z",
+  "measured_at": "2026-12-15T07:49:35Z",
   "migration": "0068_summaries_from_stored_replies",
   "plan": [
     {

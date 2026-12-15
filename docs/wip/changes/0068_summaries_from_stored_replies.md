@@ -617,7 +617,44 @@ Verdict: GO WITH CONDITIONS
   match the rule today. 10 of them are among 0068's 54, so after 0068 the rule hides this one
   item.
 
-**Outcome (2026-12-11, re-measured after the rebase onto `batch-3/public` 79d00ee22):**
+**Outcome (2026-12-15T07:50Z, re-measured on b3/fable-round 575f7ca03, the ingestion session, by
+database's ruling):** the batch's changes since 2026-12-11 moved 0068's import closure, so the
+landing test called the outcome stale (code digest `50e5f019…` against the tree's). It is the one
+red CI allowed, and it skipped every job behind test-unit: integration, e2e, acceptance, compat.
+Re-measured now so those run before the lock; the lock re-measures again on the final tree.
+
+- **The copy.** `m0068_measure` (left unwritten) was copied with `CREATE DATABASE m0068_rm_20261215t0748
+  TEMPLATE m0068_measure` in **5.4 s**, with 0 other connections on it.
+  - Its last 0068 run is #20, `undo` ok (2026-12-11 09:19:57Z), so it is in the before-state; no
+    undo was needed.
+  - The copy was dropped after.
+- **The gate.** `scripts/measure/corpus_change_gate.py --migration
+  0068_summaries_from_stored_replies --database-url …/m0068_rm_20261215t0748 --reply-snapshot
+  ~/.local/share/closelistening/0068-reply-snapshot --snapshot prod-corpus-20261211-603528847e`,
+  rolled back, on a clean tree at the pushed 575f7ca03. It ran twice on the same copy:
+  - first into the scratchpad, compared before anything in the repo was written;
+  - then into this record's `gate.json`, **1.8 s**.
+  The two reports differ only in `measured_at`.
+- **Against the 2026-12-11 09:20:04Z report** (`gate_cmp.py`, the ingestion scratchpad): 4 of 23
+  keys differ:
+  - `clone`: the copy's name;
+  - `code`: da450b07c → 575f7ca03, clean;
+  - `code_digest`: → `077555c8db8a86bfd3334bc6244fc033544d01a932b3306da8fa85d11095fa48`;
+  - `measured_at`.
+  Equal: `plan_sha256` `1b28d43274282309f15f6a997b040e58bffbc2ff7011c051d6a58884efa809b7`,
+  `rows_changed` 54, `scoreboard_before`, `scoreboard_after` and `episode_deltas`.
+- **The outcome.** `scripts/measure/build_outcome.py --migration 0068_summaries_from_stored_replies`
+  (0.5 s) wrote `upgrade/outcomes/0068_summaries_from_stored_replies.json`, outcome
+  893fd64d268e3b06eb9096e71f48ec428fbcc25ebe773d8720c194dab171bc13. It replaces outcome 357125c4.
+  Its diff from 357125c4 is `code_digest` and `code_sha` only.
+- **Wall time, the whole run:** 57 s, 07:48:57Z to 07:49:54Z. That covers the copy, both gate
+  runs, the comparisons, the outcome and the drop.
+- **Paid or remote:** nothing. No LLM: the migration reads the stored replies. No DGX. The gate,
+  the outcome script and the migration import no HTTP or model client (grep).
+- **Not covered.** Any later commit that touches 0068's import closure makes this stale again. The
+  lock re-measures on the final tree.
+
+**Outcome, superseded (2026-12-11, re-measured after the rebase onto `batch-3/public` 79d00ee22):**
 79d00ee22 (`db/projections.py`, batch 3 item 41) is in 0068's import closure, so the code digest
 moved to `50e5f0194a8daa18002b12af905b69b4a9668caf62859450c7a4467c0cc37bfd`. The landing test
 called the outcome below stale, as it should. On `m0068_measure`, 0068 was undone (run 20, 54
