@@ -272,10 +272,42 @@ def test_a_child_opens_no_pipeline_rw_engine(
     assert _backends(corpus_ro, f"{CHILD_APPLICATION_PREFIX}writer") == 0
 
 
+def _sleeping(url: str, name: str) -> int:  # noqa: F811
+    from sqlalchemy import create_engine
+
+    engine = create_engine(settings.normalize_url(url))
+    try:
+        with engine.connect() as conn:
+            return int(
+                conn.execute(
+                    text(
+                        "SELECT count(*) FROM pg_stat_activity WHERE application_name = :n"
+                        " AND state = 'active' AND query LIKE 'SELECT pg_sleep%'"
+                    ),
+                    {"n": name},
+                ).scalar_one()
+            )
+    finally:
+        engine.dispose()
+
+
 def test_a_killed_child_leaves_no_statement_running(tmp_path: Path, corpus_ro: str) -> None:
-    result = _run(tmp_path, [Probe("sleeper", pg_sleep_s=60)], children=1)
-    assert result.per_enricher_metrics["sleeper"].runs_timeout == 1
+    executor = _executor(tmp_path, [Probe("sleeper", pg_sleep_s=60)], children=1, cap_s=CAP_S)
     name = f"{CHILD_APPLICATION_PREFIX}sleeper"
+
+    async def run_seeing_the_statement() -> Any:
+        # The cap must kill a child whose statement is running: one that ends the run before
+        # pg_sleep starts leaves no statement either, and the test would pass on nothing.
+        task = asyncio.create_task(executor.run())
+        deadline = time.monotonic() + CAP_S
+        while not await asyncio.to_thread(_sleeping, corpus_ro, name):
+            assert not task.done(), "the run ended before the child's pg_sleep started"
+            assert time.monotonic() < deadline, "the child's pg_sleep did not start before the cap"
+            await asyncio.sleep(0.1)
+        return await task
+
+    result = asyncio.run(run_seeing_the_statement())
+    assert result.per_enricher_metrics["sleeper"].runs_timeout == 1
     deadline = time.monotonic() + 5
     while _backends(corpus_ro, name) and time.monotonic() < deadline:
         time.sleep(0.2)
