@@ -385,8 +385,9 @@ on port 32769, 5,592,561,343 bytes.
   sets until 9b.
 - **9b, after 0071** (DB-plan 9b): replace prod's registry with Common
   `config/news/publishers.yaml` at b304ec21 (sha256 `9719f820…`), then record the new sha.
-  Written by Public 2026-12-15 from the repos; **the box was not read** (infra's ssh was refused,
-  2026-12-15), so the box checks below come first.
+  Written by Public 2026-12-15 from the repos; the box facts below are from infra's read-only
+  script, run unchanged by the prod session on the operator's go at 2026-12-15T17:51:46Z (nothing
+  written).
   - **It changes no data.** Prod's copy (`publishers.prod-20261211.yaml`, sha256 `4173d9aa…aef2`)
     and b304ec21's differ in one comment line (line 18, Hacker News). Both load as 20 publishers
     and `load_registry` returns equal registries (`reg_eq.py`, Public's scratch, 2026-12-15). So
@@ -399,24 +400,40 @@ on port 32769, 5,592,561,343 bytes.
     pipeline-llm and corpus-cutover. The player and operator public projects mount the external
     volume `${PODCAST_CORPUS_VOLUME:-compose_corpus_data}` read-only (`player-public.yml:652-654`,
     `operator-public.yml:166-168`). No compose step or deploy workflow writes the file (infra,
-    `git grep`, 2026-12-15). So "the host file and the `/app/output` copy" are the same file, if
-    that external volume is the control project's bind: **not checked** (box only).
-  - **Box checks, read-only, first** (the operator's ssh; infra has the script): `stat` and
-    `sha256sum` of `/srv/podcast-scraper/corpus/publishers.yaml` (expect `4173d9aa…aef2`);
-    `docker volume inspect` of the public projects' corpus volume (expect a bind of that folder);
-    the `/app/output` mounts of the running api and pipeline containers. A second file, another
-    sha or another volume: stop.
-  - **Save:** `cp -p publishers.yaml publishers.yaml.pre-9b` beside it, and record both sha256s.
-    No backup is taken before a deploy (infra); the nightly corpus snapshot is a daily copy, not
-    this step's.
-  - **Replace:** copy b304ec21's file to the box, check its sha256 starts `9719f820`, then
-    `cat` it over the old file (the inode, owner and mode stay). Who may write the file (`deploy`,
-    root, or uid 1000, which the entrypoint chowns `/app/output` to): **not checked**; `stat`
-    above answers it.
-  - **Verify:** the file's sha256 starts `9719f820`; the api's news list names the same publishers
-    as before (the registries are equal, so any difference is a stop).
-  - **Undo:** `cat publishers.yaml.pre-9b > publishers.yaml`; the sha256 is `4173d9aa…aef2` again.
-    Nothing else to undo: no row changes.
+    `git grep`, 2026-12-15).
+  - **The box, read 2026-12-15T17:51:46Z (infra's script):** the two names are one file.
+    `compose_corpus_data` is `driver=local` with `{"device":"/srv/podcast-scraper/corpus","o":"bind","type":"none"}`,
+    and `PODCAST_CORPUS_VOLUME` is unset in the host `.env`, so the default name applies. Every
+    running `/app/output` mount is that volume: compose-api-1 read-write; player-board-summarizer-1,
+    player-digest-scheduler-1, player-mcp-1, operator-api-1 and player-api-1 read-only.
+    pipeline-llm and corpus-cutover were not running, so their mounts were not observed; by compose
+    (`prod.yml:297`, `podcast-db.yml:143`) they mount the same volume read-write.
+    - The file: `owner=deploy(1000) group=docker(1000) mode=644 size=3935 mtime=2026-12-10 19:21:19Z`,
+      sha256 `4173d9aa…aef2`, as expected. The folder: `deploy(1000):docker(1000) 755`.
+    - Other copies under `/srv` to depth 4: one,
+      `/srv/podcast-scraper/corpus/publishers.yaml.bak-20261210-item17` (3814 bytes, mtime
+      2026-11-23 23:09:55Z, sha256 `f5ce7a23…3d828`), item 17's backup. It is not read by
+      anything (`PODCAST_PUBLISHERS_FILE` names `publishers.yaml`); 9b leaves it.
+    - Who can write it: `deploy` on the host (uid 1000, group docker); in containers, only
+      compose-api-1 and the read-write jobs. `docker exec` there is root (`uid=0(root)`) while the
+      serving process is uid 1000, so a write through `docker exec` needs `-u 1000:1000`.
+  - **Box checks at the step, read-only:** the same script again. The file's sha256 is still
+    `4173d9aa…aef2` and the volume is still that bind; any other answer: stop.
+  - **Save:** as `deploy` on the host, in `/srv/podcast-scraper/corpus`:
+    `cp -p publishers.yaml publishers.yaml.bak-<YYYYMMDD>-9b` (item 17's naming), and record both
+    sha256s. No backup is taken before a deploy (infra); the nightly corpus snapshot is a daily
+    copy, not this step's.
+  - **Replace:** as `deploy` on the host (no `docker exec`): copy b304ec21's file to the box,
+    check its sha256 starts `9719f820`, then `cat` it over `publishers.yaml`, so the inode, the
+    `deploy:docker` owner and mode 644 stay.
+  - **Verify:** the file's sha256 starts `9719f820`, and `stat` still shows
+    `deploy(1000) docker(1000) 644`; the api's news list names the same publishers as before (the
+    registries are equal, so any difference is a stop).
+  - **Undo:** as `deploy`, `cat publishers.yaml.bak-<YYYYMMDD>-9b > publishers.yaml`; the sha256 is
+    `4173d9aa…aef2` again. Nothing else to undo: no row changes.
+  - **Not covered:** paths deeper than depth 4 under `/srv`; whether a process holds the registry
+    in memory beyond the caches named above (the registries are equal, so a stale one serves the
+    same answer); pipeline-llm's and corpus-cutover's live mounts.
 
 ### 3.4 `0072_published_names_completed` (Public, 2.8.22)
 
@@ -808,11 +825,11 @@ command (ruling 6); the census figures (ruling 7); the clones' dump (§0.3); bat
 
 Open:
 
-1. **0071**: closed by Public's runbook (29eeeee6b), now in §3.3. 9b is in §3.3 (2026-12-15): one file, no data change; its box checks are still to run.
+1. **0071**: closed by Public's runbook (29eeeee6b), now in §3.3. 9b is in §3.3 (2026-12-15): one file, no data change; the box was read at 17:51:46Z (infra's script): one file behind both names, sha as expected, written as `deploy` on the host.
 2. **Infra** (routed, ruling 5): what the parallel deploy does while the control plane cannot
    start before `db-migrate` (§0.2).
 3. **Owners** (routed, ruling 9): the projection build before 0070; the derived steps of §4;
-   0069's derived steps; how 9b replaces the two copies.
+   0069's derived steps. (How 9b replaces "the two copies": closed, they are one file, §3.3.)
 4. **0072:** corrected 2026-12-15: its "Not covered" said "§6 checks both" (the index re-embed and `speaker_count`);
    §6 had no such check. The record now says neither is checked there, where each runs, and that database's re-embed condition is still to be shown.
 5. **0073:** its derived-surface section was added 2026-12-15 (record, "Derived surfaces"). Its 43 out-of-step bodies are still with Public (§3.5).
