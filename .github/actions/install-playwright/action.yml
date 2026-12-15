@@ -13,7 +13,9 @@ description: |
   downloads are cached under the runner image (`ImageOS`, `ImageVersion`), the browser, and the
   installed Playwright version, so the browser build and the libraries always match. On a hit
   nothing is fetched: the cached packages are installed, and `install-deps` (which goes to the
-  mirror) runs only if the browser's binaries still miss a shared library (`ldd`). If installing
+  mirror) runs only if `install-deps --dry-run` still lists a package (an `apt-get install -s`
+  over the browser's package list: no download). Such a hit then saves a new entry with what
+  install-deps downloaded added, so the next hit is complete. If installing
   the cached files fails, the step installs afresh as before. Run it after `npm ci` in
   `working-directory`.
 
@@ -50,7 +52,9 @@ runs:
         set -euo pipefail
         version=$(node_modules/.bin/playwright --version | awk '{print $2}')
         deps=$([ "$WITH_DEPS" = "true" ] && echo deps || echo nodeps)
-        base="playwright-v1-${ImageOS:-unknown}-${ImageVersion:-unknown}-${BROWSER}-${deps}-${version}"
+        # v2 (2026-12-15): the v1 entries were captured by a fallback after a half-failed cached
+        # install, and lack the fonts that install had already put in place.
+        base="playwright-v2-${ImageOS:-unknown}-${ImageVersion:-unknown}-${BROWSER}-${deps}-${version}"
         echo "debs=${RUNNER_TEMP}/apt-playwright-${BROWSER}" >> "$GITHUB_OUTPUT"
         # Where Playwright installs the browser: PLAYWRIGHT_BROWSERS_PATH when the runner sets it.
         # Caching ~/.cache/ms-playwright there saved an empty entry (Player run 46396602855).
@@ -87,18 +91,14 @@ runs:
           printf 'APT::Keep-Downloaded-Packages "true";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\n' \
             | sudo tee /etc/apt/apt.conf.d/99keep-downloaded-packages >/dev/null
         }
-        missing_libs() {
-          # Shared libraries the browser's own binaries cannot resolve on this machine, looked up
-          # where Playwright runs them (PLAYWRIGHT_BROWSERS_PATH on the X3). No binary found is
-          # not "none missing": it reports "no-browser". -L: the folder may be a symlink.
-          local dir="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" bins
-          bins=$(find -L "$dir" -type f \( -name chrome -o -name chrome-headless-shell \
-              -o -name headless_shell -o -name firefox -o -name 'lib*.so' \) 2>/dev/null || true)
-          if [ -z "$bins" ]; then
-            echo "no-browser"
-            return
-          fi
-          printf '%s\n' "$bins" | xargs -r ldd 2>/dev/null | grep -c "not found" || true
+        deps_complete() {
+          # Whether apt would install anything for this browser: Playwright's own dry-run, an
+          # `apt-get install -s` over its package list, from the local apt lists (no download).
+          # It replaced an ldd scan, which never read 0 for firefox (its bundled libnss3,
+          # libmozgtk and the rest resolve only from its own folder at run time), so every hit
+          # ran install-deps against the mirror. A failing dry-run (no apt lists) reads as
+          # incomplete: install-deps runs, as before.
+          node_modules/.bin/playwright install-deps --dry-run "$BROWSER"
         }
         fresh() {
           if [ "$WITH_DEPS" = "true" ]; then
@@ -108,7 +108,7 @@ runs:
             ls /var/cache/apt/archives/*.deb 2>/dev/null | sort > "$before" || true
             node_modules/.bin/playwright install --with-deps "$BROWSER"
             rm -rf "$DEB_DIR" && mkdir -p "$DEB_DIR"
-            ls /var/cache/apt/archives/*.deb 2>/dev/null | sort | comm -13 "$before" - \
+            { ls /var/cache/apt/archives/*.deb 2>/dev/null || true; } | sort | comm -13 "$before" - \
               | xargs -r -I{} cp {} "$DEB_DIR"/
             if ! ls "$DEB_DIR"/*.deb >/dev/null 2>&1; then
               # Nothing new to download (all present on the image, or already in the apt
@@ -142,11 +142,25 @@ runs:
           fi
           # A no-op when the cached browser is complete; downloads what is missing otherwise.
           node_modules/.bin/playwright install "$BROWSER" || ok=false
-          if [ "$ok" = "true" ] && [ "$WITH_DEPS" = "true" ] && [ "$(missing_libs)" != "0" ]; then
-            echo "playwright: the browser still misses shared libraries; running install-deps"
-            node_modules/.bin/playwright install-deps "$BROWSER" || ok=false
+          completed=false
+          if [ "$ok" = "true" ] && [ "$WITH_DEPS" = "true" ] && ! deps_complete; then
+            echo "playwright: the cached set misses system packages; running install-deps"
+            keep_debs
+            before=$(mktemp)
+            ls /var/cache/apt/archives/*.deb 2>/dev/null | sort > "$before" || true
+            if node_modules/.bin/playwright install-deps "$BROWSER"; then
+              # Add what it downloaded to the set, and save that as a new entry.
+              { ls /var/cache/apt/archives/*.deb 2>/dev/null || true; } | sort | comm -13 "$before" - \
+                | xargs -r -I{} cp {} "$DEB_DIR"/
+              completed=true
+            else
+              ok=false
+            fi
           fi
-          if [ "$ok" = "true" ]; then
+          if [ "$ok" = "true" ] && [ "$completed" = "true" ]; then
+            echo "playwright: saving the cached set with what install-deps added ($(ls "$DEB_DIR"/*.deb | wc -l) packages)"
+            echo "save=true" >> "$GITHUB_OUTPUT"
+          elif [ "$ok" = "true" ]; then
             echo "save=false" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::playwright: the cached files (${RESTORED}) did not install; installing afresh and saving a fresh entry"
