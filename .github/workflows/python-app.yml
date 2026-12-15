@@ -1065,11 +1065,14 @@ jobs:
         # Create reports directory for coverage output
         mkdir -p reports
         # Run all integration tests with coverage and network guard
-        set +e  # Don't exit on non-zero return code yet
-        OUTPUT=$(pytest tests/integration/ -v -m integration -n "$(python3 -c 'import os; print(max(1, (os.cpu_count() or 2) - 2))')" --json-report --json-report-file=reports/pytest-integration.json --junitxml=reports/junit-integration.xml --cov=podcast_scraper --cov=src/podcast_scraper --cov-append --cov-report=xml:reports/coverage-integration.xml --cov-report=term-missing --cov-fail-under=42 --disable-socket --allow-hosts=127.0.0.1,localhost --reruns 2 --reruns-delay 1 2>&1)
+        # Streamed, not captured: a job that ran out its 45 minutes printed nothing from pytest, so a
+        # hang could not be told from a slow suite (batch-3/public, 2026-12-15). pipefail keeps
+        # pytest's exit code rather than tee's.
+        set +e -o pipefail  # Don't exit on non-zero return code yet
+        pytest tests/integration/ -v -m integration -n "$(python3 -c 'import os; print(max(1, (os.cpu_count() or 2) - 2))')" --json-report --json-report-file=reports/pytest-integration.json --junitxml=reports/junit-integration.xml --cov=podcast_scraper --cov=src/podcast_scraper --cov-append --cov-report=xml:reports/coverage-integration.xml --cov-report=term-missing --cov-fail-under=42 --disable-socket --allow-hosts=127.0.0.1,localhost --reruns 2 --reruns-delay 1 --durations=30 2>&1 | tee reports/pytest-integration.out
         PYTEST_EXIT_CODE=$?
         set -e  # Re-enable exit on error
-        echo "$OUTPUT"
+        OUTPUT=$(cat reports/pytest-integration.out)
         # Verify tests were collected and run
         if echo "$OUTPUT" | grep -q "no tests collected"; then
           echo "ERROR: No tests were collected!"
