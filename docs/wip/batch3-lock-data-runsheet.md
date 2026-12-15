@@ -690,6 +690,9 @@ on port 32769, 5,592,561,343 bytes.
      `select inputs->>'identity_build_id' from corpus.projection_builds where state = 'published'`.
   - No ledger file and no receipts are needed (record §2b: nothing serving reads the ledger file
     on rows).
+  - **Superseded: drilled with Revision 1 (70); re-drill at 68 by Ingestion before the lock.**
+    The drill's figures below (70 moved, 99,897 clusters, `differ: 70`) are not the lock's
+    expectation; Ingestion re-drills and replaces them.
   - **The drill** (2026-12-13; Common `docs/wip/0069-measure/w4/rollback/`): a TEMPLATE copy of
     c_mv_b carrying batch 3 and W4 (identity build 4, 70 moved; projections build 12 recording
     it). The image above on the dev engine, the script from Public 3dade125f (the same bytes as Common
