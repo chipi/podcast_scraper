@@ -72,7 +72,10 @@ test.describe('Graph time lens and counts strip (UXS-004)', () => {
   test('presets and the Since date relabel the strip and change the episode count', async ({
     page,
   }) => {
-    await page.clock.setFixedTime(PINNED_NOW)
+    // Start the clock at PINNED_NOW and let it run. A fixed clock (setFixedTime) never ends the
+    // canvas's 300 ms post-layout cooldown (Date.now() + 300, GraphCanvas.vue), so after the first
+    // draw no redraw ran; the count read the artifact until c98ef54a3 made it read the canvas.
+    await page.clock.setSystemTime(PINNED_NOW)
     await openGraph(page)
     const label = page.getByTestId('graph-status-lens-label')
     const lens = page.getByTestId('graph-status-lens-selector')
