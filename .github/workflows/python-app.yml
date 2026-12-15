@@ -605,9 +605,9 @@ jobs:
           exit 1
         fi
         # Exit with pytest's exit code (fails if any tests failed or coverage below threshold)
-        if [ $PYTEST_EXIT_CODE -ne 0 ]; then
+        if [ "$PYTEST_EXIT_CODE" -ne 0 ]; then
           echo "ERROR: pytest exited with code $PYTEST_EXIT_CODE (some tests failed or coverage below threshold)"
-          exit $PYTEST_EXIT_CODE
+          exit "$PYTEST_EXIT_CODE"
         fi
       env:
         PACKAGE: podcast_scraper
