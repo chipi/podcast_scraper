@@ -1590,12 +1590,16 @@ jobs:
     # acceptance-relevant paths (provider wiring / profiles / harness / E2E mock) so a
     # fixture-run regression like #1527 (config-only litellm base dialing <host>:4001) is caught
     # BEFORE merge, not only on the post-merge main-push run.
+    # batch-3/**: on its pushes, PRs into it and dispatches on it, as test-integration and
+    # test-e2e, so a batch meets this job before the lock's PR into main.
     if: |
       (
-        github.event_name == 'push' &&
-        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6') &&
-        needs.detect-changes.outputs.python == 'true'
-      ) || (
+        (github.event_name == 'push' &&
+        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6' ||
+         startsWith(github.ref, 'refs/heads/batch-3/'))) ||
+        (github.event_name == 'pull_request' && startsWith(github.base_ref, 'batch-3/')) ||
+        (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/batch-3/'))
+      ) && needs.detect-changes.outputs.python == 'true' || (
         github.event_name == 'pull_request' &&
         needs.detect-changes.outputs.acceptance == 'true'
       )
