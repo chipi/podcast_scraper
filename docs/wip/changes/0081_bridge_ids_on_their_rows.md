@@ -165,7 +165,15 @@ The rule:
   - `fuzzy_merges` stays as it is. Its `gi_id` keeps the old id: it records the GI node id the
     builder merged, which is true of that build. Rewriting it would give `gi_id = kg_id`, a merge
     0066 drops as empty. So the old id is kept in two places, `aliases` and `gi_id`, and nowhere
-    else.
+    else. `json_entity_ids` leaves `fuzzy_merges` out by design, so the check passes.
+  - Why this differs from 0066's `_rekey_bridge`, which rewrites every string and drops an empty
+    merge:
+    - 0066 re-keyed ids that were rows and became alias rows, so the old id still resolves
+      through `entities`;
+    - here the old id never was a row, so the merge record and the alias are the only places it
+      is kept;
+    - rewriting `gi_id` would empty that record.
+  - Database ruled to keep `gi_id`, 2026-12-15 (after step 5).
   - Every other key stays as it is.
 - **Stamp:** the migration calls `stamp_item` on each item whose bridge it rewrites
   (`db/corpus_writer.py:500`: every writer of what an item serves stamps it, and readers key
@@ -273,7 +281,41 @@ Its nine conditions, and where each is folded in:
 
 ## 6. Build
 
-_TODO_
+Database's go to code: 2026-12-15, after step 5 (keep `gi_id`, 4 receipts accepted).
+
+- **Tests first:** `tests/integration/upgrade/test_m0081_bridge_ids_on_their_rows.py`, written
+  before the module. Red: `ImportError: cannot import name 'm0081_bridge_ids_on_their_rows'`.
+  - The two prod-shaped bodies, with neighbours, `fuzzy_merges` and a clean third bridge.
+    Asserts: the exact entries; `fuzzy_merges` unchanged; every other key, bridge and sidecar kind
+    unchanged; exactly the two items stamped; receipts `{"item_sidecars": 2, "content_items": 2}`;
+    `json_entity_ids` 2 before and 0 after.
+  - An entry whose new id sorts elsewhere moves to its place in id order; other aliases keep their
+    order and the old id comes last.
+  - Eight refusals, each writing nothing and naming the item and the reason: label, not canonical,
+    no alias row, two alias rows, a `person:` id, the new id as another entry's id, the new id in
+    another entry's aliases, two entries onto one alias.
+  - A selection that is not the list (missing, extra, another old id, as `topic:k-rt-s`) is refused.
+  - The dry run writes nothing. A second apply is refused; undo restores bodies and stamps exactly;
+    apply again gives the same after-state. Undo refuses when a rewritten body changed after the
+    apply.
+  - Verify's independence: with the apply's `rewritten` patched to drop the old id from the
+    aliases, verify fails and nothing lands.
+  - The shipped list is the record's two entries.
+- **Code:** `src/podcast_scraper/upgrade/migrations/m0081_bridge_ids_on_their_rows.py` and the list
+  `src/podcast_scraper/upgrade/lists/0081_bridge_ids_on_their_rows.json` (the two items' natural
+  ids and id pairs, read on c_mv_b). Not registered: batch 3's migrations register in one PR at the
+  lock (run sheet §2).
+  - **Apply:** selects every bridge whose identities hold an id with no row. It refuses on any entry
+    the rule does not take, then on a selection that is not the list, then writes each body and the
+    item's stamp through `ctx.rows`.
+  - **Verify:** reads this run's receipts. It checks they are exactly the listed items' bridges and
+    stamps, and recomputes each expected body from the before-image and the list (its own code,
+    not `rewritten`). It checks that the old id is left only once in the entry's aliases and in
+    fuzzy merges' `gi_id`, and that `json_entity_ids` passes.
+  - **Undo:** the framework's: it refuses, restoring nothing, when a row changed since the apply
+    (`rows.py` `undo_migration`).
+- **Gates:** `make gates-changed SINCE=origin/batch-3/public`: "GATES: PASS" (pytest "744 passed,
+  75 skipped"; the 0081 file alone "19 passed").
 
 ## 7. Measure
 
