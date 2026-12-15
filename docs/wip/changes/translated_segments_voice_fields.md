@@ -223,7 +223,7 @@ code from git (a worktree of batch-3/public at 70da82a1d) and with the change; n
 
 ## 8. Verdict
 
-Review budget: minutes 5, tokens not set at launch (the review used 39,844)
+Review budget: minutes 5, tokens 40000 (used 47,858 tokens, 6 tool uses, 45.3 s wall, from database's harness; over the token budget)
 
 ```text
 REVIEW translated_segments_voice_fields  2026-12-14  commit 9cc04e32e  reviewer sonnet fresh  minutes 5
