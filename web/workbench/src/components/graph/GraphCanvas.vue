@@ -2258,7 +2258,9 @@ function finishLayoutPass(core: Core): void {
     graphHandoff.advanceState('ready')
   }
   // Set cooldown to prevent immediate redraws from watchers reacting to layout state changes
-  layoutCompletionCooldownUntil = Date.now() + 300 // 300ms cooldown
+  // A monotonic clock: on the wall clock a time set back (or the e2e's fixed clock) held every
+  // redraw in this cooldown until it caught up, so a lens change never redrew the canvas.
+  layoutCompletionCooldownUntil = performance.now() + 300 // 300ms cooldown
   // A redraw asked for while this layout ran was parked in redrawPending; redraw()'s own flush ran
   // before the layout stopped, so nothing else would run it (S7 finding A: a load's second wave
   // was never drawn). scheduleRedraw defers it past the cooldown.
@@ -3283,12 +3285,12 @@ function scheduleRedraw(): void {
   //
   // Schedule a deferred redraw that fires AFTER the cooldown ends so the
   // FSM-driving pipeline actually runs.
-  if (Date.now() < layoutCompletionCooldownUntil) {
+  if (performance.now() < layoutCompletionCooldownUntil) {
     redrawPending = true
     if (redrawDebounceTimer) {
       clearTimeout(redrawDebounceTimer)
     }
-    const remaining = Math.max(0, layoutCompletionCooldownUntil - Date.now())
+    const remaining = Math.max(0, layoutCompletionCooldownUntil - performance.now())
     // Add the existing 150ms debounce ON TOP of the cooldown remainder so
     // we don't fire mid-cooldown and so subsequent watchers coalesce.
     redrawDebounceTimer = setTimeout(() => {
@@ -3344,7 +3346,7 @@ function tryIncrementalAppendFastPath(art: ParsedArtifact): boolean {
   const core = cy
   if (redrawGateDepth > 0) return false
   if (activeElesLayout) return false
-  if (Date.now() < layoutCompletionCooldownUntil) return false
+  if (performance.now() < layoutCompletionCooldownUntil) return false
 
   const elements = toCytoElements(art, {
     enableAggregatedEdges: lenses.aggregatedEdges,
