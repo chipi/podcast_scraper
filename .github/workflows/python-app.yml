@@ -74,7 +74,8 @@ on:
       # lint + build and skips every heavy test job and coverage-unified.
       - '.github/workflows/**'
   pull_request:
-    branches: [ "main", "release/2.4", "release/2.5", "release/2.6", "feat/*-release" ]
+    # batch-3/**: a batch PR got no unit suite unless someone dispatched it (2026-12-15).
+    branches: [ "main", "release/2.4", "release/2.5", "release/2.6", "feat/*-release", "batch-3/**" ]
     paths:
       - '**.py'
       - '**.j2'
@@ -582,12 +583,15 @@ jobs:
         export PYTHONPATH
         # Create reports directory for coverage output
         mkdir -p reports
-        # Run tests with coverage and capture output and exit code
+        # Run tests with coverage; the output streams to the log as it comes (tee), so a run the
+        # job timeout cancels still shows how far it got: captured in $(...), it printed only at
+        # the end, and a cancelled run's log showed nothing (batch-3/public, 2026-12-15). The 50
+        # slowest tests are listed at the end.
         set +e  # Don't exit on non-zero return code yet
-        OUTPUT=$(pytest tests/unit/ tests/guardrails/ -v --tb=short -n "$(python3 -c 'import os; print(max(1, (os.cpu_count() or 2) - 2))')" --json-report --json-report-file=reports/pytest-unit.json --junitxml=reports/junit-unit.xml --cov=podcast_scraper --cov=src/podcast_scraper --cov-report=xml:reports/coverage.xml --cov-report=term-missing --reruns 2 --reruns-delay 1 2>&1)
-        PYTEST_EXIT_CODE=$?
+        pytest tests/unit/ tests/guardrails/ -v --tb=short --durations=50 -n "$(python3 -c 'import os; print(max(1, (os.cpu_count() or 2) - 2))')" --json-report --json-report-file=reports/pytest-unit.json --junitxml=reports/junit-unit.xml --cov=podcast_scraper --cov=src/podcast_scraper --cov-report=xml:reports/coverage.xml --cov-report=term-missing --reruns 2 --reruns-delay 1 2>&1 | tee reports/pytest-unit.log
+        PYTEST_EXIT_CODE=${PIPESTATUS[0]}
         set -e  # Re-enable exit on error
-        echo "$OUTPUT"
+        OUTPUT=$(cat reports/pytest-unit.log)
         # Verify tests were collected and run
         if echo "$OUTPUT" | grep -q "no tests collected"; then
           echo "ERROR: No tests were collected!"
