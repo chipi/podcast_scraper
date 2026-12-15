@@ -102,7 +102,10 @@ def corpus(
     else:
         monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     perf_cache.clear()
-    yield root
+    # Imported above and only read from here: unsettled, every token read re-stamps the corpus on
+    # disk (73 of this file's 131 s in the by-key cap job's set, 2026-12-15).
+    with corpus_rows_settled():
+        yield root
     perf_cache.clear()
 
 
@@ -116,7 +119,8 @@ def rows_corpus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Pat
     catalog_cache.cached_catalog(root, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     perf_cache.clear()
-    yield root
+    with corpus_rows_settled():
+        yield root
     perf_cache.clear()
 
 
