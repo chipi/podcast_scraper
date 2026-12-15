@@ -107,7 +107,16 @@ class Probe:
         return EnricherResult(status=STATUS_OK, data=data, records_written=1)
 
 
-def _executor(root: Path, probes: list[Probe], children: int) -> EnrichmentExecutor:
+# A cap counts from the child's spawn, start-up included. Under coverage a child took 1.56 to
+# 1.71 s to write its first mark on a laptop (2026-12-15), and longer on CI's runner, so a 2 s cap
+# could end the run before the probe started: the cap test then found no marks, and the cancel
+# test waited for one forever (test-unit's 25-minute timeout, run 49479059598). A cap a test
+# means to reach is CAP_S; one it must not reach is NO_CAP_S.
+CAP_S = 8
+NO_CAP_S = 120
+
+
+def _executor(root: Path, probes: list[Probe], children: int, cap_s: int = 2) -> EnrichmentExecutor:
     registry = EnricherRegistry()
     for p in probes:
         registry.register(p)
@@ -117,16 +126,17 @@ def _executor(root: Path, probes: list[Probe], children: int) -> EnrichmentExecu
         enricher_set=EnricherSet(
             enabled_enrichers=[p.manifest.id for p in probes],
             per_enricher_config={
-                p.manifest.id: {"expected_duration_s": 2} for p in probes if p.pg_sleep_s
-            }
-            | {p.manifest.id: {"expected_duration_s": 2} for p in probes if p.grandchild},
+                p.manifest.id: {"expected_duration_s": cap_s}
+                for p in probes
+                if p.pg_sleep_s or p.grandchild
+            },
         ),
         child_processes=children,
     )
 
 
-def _run(root: Path, probes: list[Probe], children: int) -> Any:
-    return asyncio.run(_executor(root, probes, children).run())
+def _run(root: Path, probes: list[Probe], children: int, cap_s: int = 2) -> Any:
+    return asyncio.run(_executor(root, probes, children, cap_s).run())
 
 
 def _data(root: Path, eid: str) -> dict[str, Any]:
@@ -194,7 +204,7 @@ def test_a_child_has_one_corpus_ro_connection_and_names_itself(tmp_path: Path) -
 
 
 def test_the_cap_kills_the_child_and_its_process_group(tmp_path: Path) -> None:
-    result = _run(tmp_path, [Probe("stuck", hold_s=60, grandchild=True)], children=1)
+    result = _run(tmp_path, [Probe("stuck", hold_s=60, grandchild=True)], children=1, cap_s=CAP_S)
     assert result.per_enricher_metrics["stuck"].runs_timeout == 1
     child = int((tmp_path / "marks" / "stuck.pid").read_text())
     grandchild = int((tmp_path / "marks" / "stuck.grandchild").read_text())
@@ -203,12 +213,17 @@ def test_the_cap_kills_the_child_and_its_process_group(tmp_path: Path) -> None:
 
 
 def test_a_cancelled_run_kills_the_child_and_its_process_group(tmp_path: Path) -> None:
-    executor = _executor(tmp_path, [Probe("long", hold_s=60, grandchild=True)], children=1)
+    executor = _executor(
+        tmp_path, [Probe("long", hold_s=60, grandchild=True)], children=1, cap_s=NO_CAP_S
+    )
     marks = tmp_path / "marks"
 
     async def run_then_cancel() -> None:
         task = asyncio.create_task(executor.run())
+        deadline = time.monotonic() + 30
         while not (marks / "long.grandchild").exists():
+            assert not task.done(), "the run ended before the probe started its grandchild"
+            assert time.monotonic() < deadline, "the probe started no grandchild in 30 s"
             await asyncio.sleep(0.05)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
