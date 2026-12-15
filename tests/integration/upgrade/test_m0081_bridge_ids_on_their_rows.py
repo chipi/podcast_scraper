@@ -198,9 +198,12 @@ def _prod_list(tmp_path: Path, ids: Dict[int, str]) -> Path:
     )
 
 
-def _run(migrator: Engine, list_file: Path, **kw: Any) -> Any:
+def _run(migrator: Engine, list_file: Path, expected: Optional[m.Listed] = None, **kw: Any) -> Any:
+    """Run 0081 with ``list_file`` as apply's list; verify's constants are the list's pairs
+    unless ``expected`` is given (the shipped constants name prod's items, not these)."""
     migration = m.BridgeIdsOnTheirRowsMigration()
     migration.list_file = list_file
+    migration.expected = expected if expected is not None else m.parse_list(list_file.read_bytes())
     return run_migration(migrator, migration, options={}, **kw)
 
 
@@ -470,6 +473,47 @@ def test_verify_fails_and_nothing_lands_when_the_rewrite_is_not_the_rule(
     with pytest.raises(VerifyFailed):
         _run(migrator, _prod_list(tmp_path, ids))
     assert _sidecars(engine) == before and _receipts_by_table(engine) == {}
+
+
+def test_verify_checks_its_own_constants_not_the_list_apply_read(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    """The list file and verify's constants are two things: a list that names an entry the
+    constants do not (here one item more) passes apply's selection check and fails verify, and
+    nothing lands. Step 8's condition 1 (database, 2026-12-16)."""
+    ids = _seed(engine, {1: KURT, 2: TESRIFAT})
+    path = _prod_list(tmp_path, ids)
+    only_one = {ids[1]: ("topic:k-rt-sorunu", "topic:kurt-sorunu")}
+    before = _sidecars(engine)
+    with pytest.raises(VerifyFailed, match="constants"):
+        _run(migrator, path, expected=only_one)
+    assert _sidecars(engine) == before and _receipts_by_table(engine) == {}
+
+
+def test_a_rewritten_fuzzy_merge_gi_id_fails_verify_and_nothing_lands(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The merge record keeps the GI id the build merged (database's ruling): an apply that also
+    rewrote ``fuzzy_merges[*].gi_id`` to the new id fails verify. Step 8's condition 2."""
+    ids = _seed(engine, {1: KURT, 2: TESRIFAT})
+    real = m.rewritten
+
+    def gi_id_too(body: Dict[str, Any], old: str, new: str) -> Dict[str, Any]:
+        out = real(body, old, new)
+        for merge in out.get("fuzzy_merges") or []:
+            if merge.get("gi_id") == old:
+                merge["gi_id"] = new
+        return out
+
+    monkeypatch.setattr(m, "rewritten", gi_id_too)
+    before = _sidecars(engine)
+    with pytest.raises(VerifyFailed):
+        _run(migrator, _prod_list(tmp_path, ids))
+    assert _sidecars(engine) == before and _receipts_by_table(engine) == {}
+
+
+def test_the_shipped_constants_are_the_shipped_list() -> None:
+    assert m.EXPECTED == m.load_list()
 
 
 def test_the_shipped_list_is_the_records_two_entries() -> None:

@@ -22,7 +22,7 @@
     "refused": 0
   },
   "apply_message": "2 bridge entr(ies) in 2 item(s) put on their row, as listed in 0081_bridge_ids_on_their_rows.json sha256 70a386a80f77f185eef7c9787ddef8f95a5374e57932e75deb682c3aad3372f1",
-  "code_digest": "64de5eefb3252645ed755fc471b645f167034fb1c9beea700edad3d8c088d4b2",
+  "code_digest": "c7d122efc4d873e0a7aad89551ca885a1414162eb203bc6b3246287e1ea341b2",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],

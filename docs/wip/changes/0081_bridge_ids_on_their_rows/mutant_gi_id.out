@@ -1,0 +1,40 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______ test_a_rewritten_fuzzy_merge_gi_id_fails_verify_and_nothing_lands _______
+
+engine = Engine(postgresql+psycopg://podcast:***@127.0.0.1:32784/podcast_test_828342_main)
+migrator = Engine(postgresql+psycopg://podcast:***@127.0.0.1:32784/podcast_test_828342_main)
+tmp_path = PosixPath('/home/marko/.cache/ptg/b/test_a_rewritten_fuzzy_merge_g0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7cf636ddf200>
+
+    def test_a_rewritten_fuzzy_merge_gi_id_fails_verify_and_nothing_lands(
+        engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The merge record keeps the GI id the build merged (database's ruling): an apply that also
+        rewrote ``fuzzy_merges[*].gi_id`` to the new id fails verify. Step 8's condition 2."""
+        ids = _seed(engine, {1: KURT, 2: TESRIFAT})
+        real = m.rewritten
+    
+        def gi_id_too(body: Dict[str, Any], old: str, new: str) -> Dict[str, Any]:
+            out = real(body, old, new)
+            for merge in out.get("fuzzy_merges") or []:
+                if merge.get("gi_id") == old:
+                    merge["gi_id"] = new
+            return out
+    
+        monkeypatch.setattr(m, "rewritten", gi_id_too)
+        before = _sidecars(engine)
+>       with pytest.raises(VerifyFailed):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE VerifyFailed
+
+tests/integration/upgrade/test_m0081_bridge_ids_on_their_rows.py:514: Failed
+=============================== warnings summary ===============================
+tests/conftest.py:59
+  /work/closelistening/wt-b3walk/tests/conftest.py:59: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    import starlette.testclient  # noqa: F401
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/integration/upgrade/test_m0081_bridge_ids_on_their_rows.py::test_a_rewritten_fuzzy_merge_gi_id_fails_verify_and_nothing_lands
+1 failed, 1 warning in 1.10s

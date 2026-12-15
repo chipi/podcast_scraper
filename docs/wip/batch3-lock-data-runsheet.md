@@ -674,8 +674,9 @@ on port 32769, 5,592,561,343 bytes.
   2026-12-15).
   - Step 5: ACCEPT WITH CONDITIONS, folded in; prediction restated 2026-12-15T22:18Z.
   - Step 7: measured on `c_mv_81` (c_mv_b with 0078 to 0080), equal to §4.
-  - Step 8: ACCEPT WITH CONDITIONS (2026-12-15T23:07Z); Revision 1 (verify's constants) in
-    progress.
+  - Step 8: ACCEPT WITH CONDITIONS (2026-12-15T23:07Z). Revision 1 (verify checks the module's
+    `EXPECTED`, not the list file) accepted at 23:15:16Z, built and re-run on `c_mv_81` (record
+    §6, "Build of Revision 1").
   - It joins the lock on the operator's go, like the rest.
 - **Module:** `upgrade/migrations/m0081_bridge_ids_on_their_rows.py`, list
   `upgrade/lists/0081_bridge_ids_on_their_rows.json` (sha256 70a386a8…72f1 at step 7). Not
@@ -701,8 +702,10 @@ on port 32769, 5,592,561,343 bytes.
       label all stop here, and apply would refuse whole anyway;
   - the list's sha256 equals the gate's (70a386a8…72f1);
   - the dry run's `plan_sha256` and per-item `inputs_sha256` equal the gate report's
-    (`0081_bridge_ids_on_their_rows.gate.json`, plan c1c4cc52…5506). They differ if either body
-    changed since 12-11;
+    (`0081_bridge_ids_on_their_rows.gate.json`, plan c1c4cc52…5506, regenerated after Revision 1
+    with the plan unchanged). They differ if either body changed since 12-11;
+  - the `code_digest` of the module at the lock equals the gate's (c7d122ef… since Revision 1;
+    64de5eef… before it). Any later change to the module regenerates the gate;
   - items 2559 and 2565 (by natural id) are still served = 0. Served, the identity build's digest
     and 0069's build would move.
 - **Step 10, after the apply:**

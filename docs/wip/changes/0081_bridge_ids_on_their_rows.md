@@ -322,6 +322,27 @@ Its nine conditions, and where each is folded in:
    "any other table" are defined. The re-dated prediction (22:18Z) carries the count change.
 9. **Spot checks:** (a) to (g) in §4.
 
+### Acceptance of Revision 1 (verify's constants)
+
+Dated: 2026-12-15T23:15:16Z, fresh reader (sonnet), launched by database
+
+ACCEPT WITH CONDITIONS, as a prediction and a decision. The reader's text is kept in database's
+scratchpad (`review/0081_rev1_step5.md`).
+
+- **Database's decision:** the stamp stays through `ctx.rows`, not `stamp_item`. The reader
+  confirmed `stamp_item` (`corpus_writer.py:500-509`) writes with no receipt, and that 0072, 0073
+  and 0080 stamp through the rows layer. So the receipts stay at 4 and undo restores
+  `updated_at`. Item 8 above ("`stamp_item`: called") is superseded by this.
+- **The conditions:**
+  1. The code change moves `gate.json`'s `code_digest` (64de5eef…), and `plan_sha256` if the plan
+     hash covers code. Both are regenerated after the code lands, and run-sheet §3.12a's step-10
+     comparisons take the new values.
+  2. When the code lands: a grep showing verify no longer reads the list file; the pin test
+     (`EXPECTED` equals the shipped list) red first; the "22 passed" output.
+  3. The `gi_id` mutant and its red output are recorded in §6.
+  4. The red output of each of the three new tests is stated, or it is said plainly that one has
+     none.
+
 ## 6. Build
 
 Database's go to code: 2026-12-15, after step 5 (keep `gi_id`, 4 receipts accepted).
@@ -359,6 +380,45 @@ Database's go to code: 2026-12-15, after step 5 (keep `gi_id`, 4 receipts accept
     (`rows.py` `undo_migration`).
 - **Gates:** `make gates-changed SINCE=origin/batch-3/public`: "GATES: PASS" (pytest "744 passed,
   75 skipped"; the 0081 file alone "19 passed").
+- **What the red above shows** (step 8's reader): the `ImportError` was module-wide. All 19 tests
+  were red for one reason (no module), not each for its own. Tests and module are in one commit
+  (1a4881200), so the order is not shown by git, and the red output was not saved.
+
+### Build of Revision 1
+
+After Revision 1's acceptance (§5, 2026-12-15T23:15:16Z). Outputs beside the record, in
+`0081_bridge_ids_on_their_rows/`: `red_rev1.out`, `mutant_gi_id.out`, `rev1_0081.out`.
+
+- **Tests first**, three added to the 0081 file. The red of each, against the code at 1a4881200
+  (`red_rev1.out`, "2 failed, 20 passed"):
+  - verify checks its own constants, not the list apply read (the list names both items, the
+    constants one): `Failed: DID NOT RAISE VerifyFailed`;
+  - the pin test, `EXPECTED` equals the shipped list: `AttributeError: module
+    '…m0081_bridge_ids_on_their_rows' has no attribute 'EXPECTED'`;
+  - an apply that also rewrites `fuzzy_merges[*].gi_id` fails verify: **no red against the code**.
+    Verify's `_off` already refused it ("a key other than identities changed"), so it passed at
+    once. Its red is against a mutant of verify with that check made `False and …`
+    (`mutant_gi_id.out`): `Failed: DID NOT RAISE VerifyFailed`, "1 failed". The module was copied
+    back after the mutant run; `git diff --stat` on it was empty.
+- **Code:**
+  - `EXPECTED` in the module: the two natural ids and their `(old id, new id)` pairs;
+  - `verify_rows` reads `self.expected` (default `EXPECTED`), not the list file;
+  - apply is unchanged but for a comment at the stamp saying why it is not `stamp_item`.
+  - The grep, over the module's `verify_rows` alone, for `list_file`, `parse_list`, `load_list`
+    or `read_bytes`: no line (grep exit 1). Apply's lines 198-199 still read the list.
+- **Tests:** the 0081 file, "22 passed" (`.venv/bin/python -m pytest -q
+  tests/integration/upgrade/test_m0081_bridge_ids_on_their_rows.py`).
+- **On c_mv_81** (`rev1_0081.out`, Public's code only, no Common):
+  - verify on the applied run (run 44) with `EXPECTED`: ok, "2 bridge(s) as listed, each its
+    before-image with one entry moved; 2 item(s) stamped; json_entity_ids passes";
+  - with `EXPECTED` naming one item: fails, "receipts name [both], the constants [one]";
+  - undo (run 45): 4 restored, 0 kept;
+  - the gate, regenerated on the pending state: class full, `item_sidecars` 2 and
+    `content_items` 2, verify ok. `plan_sha256` is unchanged (c1c4cc52…5506), and so are the
+    per-item `inputs_sha256`. `code_digest` moves from 64de5eef… to c7d122ef…, the only change in
+    `0081_bridge_ids_on_their_rows.gate.json`;
+  - the reapply (run 47): 4 receipts, verify ok. The list's sha256 is unchanged (70a386a8…72f1).
+- Every number above equals Revision 1's prediction (§4).
 
 ## 7. Measure
 

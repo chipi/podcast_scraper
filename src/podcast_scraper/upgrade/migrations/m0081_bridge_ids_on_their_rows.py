@@ -41,6 +41,20 @@ TOPIC = "topic:"
 #: ``{item natural id: (old id, new id)}``.
 Listed = Dict[str, Tuple[str, str]]
 
+#: What verify checks the run against, written here and not read from the list file apply reads
+#: (step 8, condition 1): prod's two entries, read on c_mv_b (record §2). Items are named by their
+#: natural ids; their ``item_id`` is the dump's (2559 and 2565 on c_mv_b).
+EXPECTED: Listed = {
+    "tag:blogger.com,1999:blog-1793063735579568706.post-7556576044575364143": (
+        "topic:k-rt-sorunu",
+        "topic:kurt-sorunu",
+    ),
+    "tag:blogger.com,1999:blog-1793063735579568706.post-1515154927178009499": (
+        "topic:merasimi-rifat-te",
+        "topic:merasimi-tesrifat",
+    ),
+}
+
 
 def load_list(path: Path = LIST_FILE) -> Listed:
     """The measured list, ``{item: (old, new)}``."""
@@ -176,6 +190,7 @@ class BridgeIdsOnTheirRowsMigration(RowMigration):
     description = "Put each bridge identity whose id names no row on the alias that is its row"
 
     list_file: Path = LIST_FILE
+    expected: Listed = EXPECTED
 
     def apply_rows(self, ctx: RowContext) -> RowResult:
         """Rewrite every selected bridge; refused unless every entry with no row is taken and the
@@ -219,6 +234,9 @@ class BridgeIdsOnTheirRowsMigration(RowMigration):
                 {"item_id": item_id, "kind": "bridge"},
                 {"body": rewritten(body, old, new), "updated_at": func.now()},
             ):
+                # The stamp ``corpus_writer.stamp_item`` writes, but through ``ctx.rows`` so it has
+                # a receipt and undo restores it (stamp_item's own UPDATE has none), as 0072, 0073
+                # and 0080 stamp.
                 ctx.rows.update("content_items", {"item_id": item_id}, {"updated_at": func.now()})
                 counts["bridges"] += 1
                 counts["entries"] += 1
@@ -234,11 +252,12 @@ class BridgeIdsOnTheirRowsMigration(RowMigration):
         )
 
     def verify_rows(self, conn: Connection) -> Tuple[bool, str]:
-        """In the apply's transaction, from this run's receipts and the list, sharing no code with
-        the apply's selection or rewrite: the receipts are exactly the listed items' bridges and
-        stamps; each bridge is its before-image with the listed entry moved; the old id is left only
-        in that entry's aliases (once) and fuzzy merges' ``gi_id``; ``json_entity_ids`` passes."""
-        listed = parse_list(self.list_file.read_bytes())
+        """In the apply's transaction, from this run's receipts and :data:`EXPECTED` (not the list
+        file apply reads), sharing no code with the apply's selection or rewrite: the receipts are
+        exactly the expected items' bridges and stamps; each bridge is its before-image with the
+        expected entry moved; the old id is left only in that entry's aliases (once) and fuzzy
+        merges' ``gi_id``; ``json_entity_ids`` passes."""
+        listed = self.expected
         receipts = _this_run(conn)
         tables = {r[0] for r in receipts}
         if not tables <= {"item_sidecars", "content_items"}:
@@ -256,7 +275,9 @@ class BridgeIdsOnTheirRowsMigration(RowMigration):
         stamped = {int(r[1]["item_id"]) for r in receipts if r[0] == "content_items"}
         written = {names.get(i) for i in bodies}
         if written != set(listed) or {names.get(i) for i in stamped} != set(listed):
-            return False, f"receipts name {sorted(map(str, written))}, the list {sorted(listed)}"
+            return False, (
+                f"receipts name {sorted(map(str, written))}, the constants {sorted(listed)}"
+            )
         held: Dict[int, Any] = dict(
             conn.execute(
                 text(
