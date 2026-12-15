@@ -40,7 +40,9 @@ on:
   push:
     # feat/*-release: a feature-release branch's integration-only tests (Postgres + LanceDB rows,
     # row migrations) run in no PR job, so the full test-integration runs on its pushes.
-    branches: [ "main", "release/2.4", "release/2.5", "release/2.6", "feat/*-release" ]
+    # batch-3/**: a batch branch's integration and e2e suites run before the lock's push to main,
+    # not first at it (2026-12-15).
+    branches: [ "main", "release/2.4", "release/2.5", "release/2.6", "feat/*-release", "batch-3/**" ]
     paths:
       # A regime migration's shipped outcome and its change record: the landing test
       # (quality/test_change_gate.py) refuses a stale or unbound one, so a commit that rebuilds
@@ -1001,10 +1003,14 @@ jobs:
       # Ensure consistent cache paths for Hugging Face libraries
       HF_HOME: /home/runner/.cache/huggingface
       HF_HUB_CACHE: /home/runner/.cache/huggingface/hub
+    # batch-3/**: on its pushes, PRs into it and dispatches on it (see on.push).
     if: |
-      github.event_name == 'push' &&
+      ((github.event_name == 'push' &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6' ||
-       (startsWith(github.ref, 'refs/heads/feat/') && endsWith(github.ref, '-release'))) &&
+       (startsWith(github.ref, 'refs/heads/feat/') && endsWith(github.ref, '-release')) ||
+       startsWith(github.ref, 'refs/heads/batch-3/'))) ||
+      (github.event_name == 'pull_request' && startsWith(github.base_ref, 'batch-3/')) ||
+      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/batch-3/'))) &&
       needs.detect-changes.outputs.python == 'true'
     steps:
     - uses: actions/checkout@v7
@@ -1417,9 +1423,13 @@ jobs:
       # this job loads them from cache only. OFFLINE=1 means the HF libs never
       # attempt (socket-blocked) network calls — zero 3rd-party traffic at test time.
       HF_HUB_OFFLINE: "1"
+    # batch-3/**: on its pushes, PRs into it and dispatches on it (see on.push).
     if: |
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6') &&
+      ((github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6' ||
+       startsWith(github.ref, 'refs/heads/batch-3/'))) ||
+      (github.event_name == 'pull_request' && startsWith(github.base_ref, 'batch-3/')) ||
+      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/batch-3/'))) &&
       needs.detect-changes.outputs.python == 'true'
     # App state and the corpus rows are Postgres (ADR-169): the catalog reads rows, and tests
     # import their file corpus first (tests/_corpus_rows.py), so every pytest job needs the DB.
