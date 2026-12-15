@@ -97,11 +97,15 @@ _RUNTIME_PATTERNS = (
 )
 
 
-def _stamp(root: Path) -> int:
+#: ``{path relative to the root: (size, mtime_ns)}``.
+Files = dict[str, tuple[int, int]]
+
+
+def _files(root: Path) -> Files:
     """Every file under ``root`` but :data:`_RUNTIME_OUTPUTS` and :data:`_RUNTIME_PATTERNS`, by
     path, size and mtime: the importer reads more than metadata (transcripts, GI and KG, artwork,
     ``search/``'s themes), and a delete or a same-mtime edit moves no newest mtime."""
-    files = []
+    files: Files = {}
     for path in sorted(root.rglob("*")):
         if path.is_file():
             rel = path.relative_to(root).as_posix()
@@ -110,11 +114,23 @@ def _stamp(root: Path) -> int:
             ):
                 continue
             stat = path.stat()
-            files.append((rel, stat.st_size, stat.st_mtime_ns))
-    return hash(tuple(files))
+            files[rel] = (stat.st_size, stat.st_mtime_ns)
+    return files
 
 
-#: Each checked-in fixture root's stamp, taken on its first read this session (module docstring).
+def _digest(files: Files) -> int:
+    return hash(tuple(sorted(files.items())))
+
+
+def _stamp(root: Path) -> int:
+    """:func:`_files` of ``root`` as one number."""
+    return _digest(_files(root))
+
+
+#: Each checked-in fixture root's files, taken on its first read this session (module docstring),
+#: kept so a root that moved can be told file by file.
+_FIXTURE_FILES: dict[str, Files] = {}
+#: Their stamps.
 _FIXTURE_STAMPS: dict[str, int] = {}
 
 
@@ -124,17 +140,39 @@ def _session_stamp(root: Path) -> int:
     if "/tests/fixtures/" not in f"{key}/":
         return _stamp(Path(root))
     if key not in _FIXTURE_STAMPS:
-        _FIXTURE_STAMPS[key] = _stamp(Path(root))
+        _FIXTURE_FILES[key] = _files(Path(root))
+        _FIXTURE_STAMPS[key] = _digest(_FIXTURE_FILES[key])
     return _FIXTURE_STAMPS[key]
 
 
+def _moves(before: Files, after: Files) -> list[str]:
+    """Each file added, removed or changed between ``before`` and ``after``, with size and mtime."""
+
+    def at(entry: tuple[int, int]) -> str:
+        return f"{entry[0]} bytes, mtime {entry[1]}"
+
+    lines = [f"added {rel} ({at(after[rel])})" for rel in sorted(after.keys() - before.keys())]
+    lines += [f"removed {rel} ({at(before[rel])})" for rel in sorted(before.keys() - after.keys())]
+    for rel in sorted(before.keys() & after.keys()):
+        (size, mtime), (size2, mtime2) = before[rel], after[rel]
+        if (size, mtime) != (size2, mtime2):
+            lines.append(f"changed {rel} ({size} -> {size2} bytes, mtime {mtime} -> {mtime2})")
+    return lines
+
+
 def _check_fixture_roots() -> None:
-    """Fail when a fixture root's files moved since its first read: tests read stale rows after."""
-    moved = sorted(key for key, stamp in _FIXTURE_STAMPS.items() if _stamp(Path(key)) != stamp)
-    if moved:
+    """Fail when a fixture root's files moved since its first read: tests read stale rows after.
+    The failure names each file that moved (Player's CI, 2026-12-16, had the root alone)."""
+    lines: list[str] = []
+    for key in sorted(_FIXTURE_STAMPS):
+        now = _files(Path(key))
+        if _digest(now) != _FIXTURE_STAMPS[key]:
+            lines.append(key)
+            lines.extend(f"  {line}" for line in _moves(_FIXTURE_FILES.get(key, {}), now))
+    if lines:
         raise AssertionError(
             "a test wrote into a fixture corpus, so the rows read after it were stale (copy it to "
-            "tmp_path first; tests/_corpus_rows.py): " + ", ".join(moved)
+            "tmp_path first; tests/_corpus_rows.py):\n" + "\n".join(lines)
         )
 
 

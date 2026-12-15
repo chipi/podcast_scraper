@@ -6,6 +6,7 @@ read and its catalog read, and the subject's node was missing (main 4de5cc75c an
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -84,14 +85,15 @@ def test_an_edit_to_what_the_import_reads_moves_the_stamp(tmp_path: Path, edited
 
 def _walks(monkeypatch: pytest.MonkeyPatch) -> list:
     walked: list = []
-    real = harness._stamp
+    real = harness._files
 
-    def counted(root: Path) -> int:
+    def counted(root: Path) -> harness.Files:
         walked.append(Path(root))
         return real(root)
 
-    monkeypatch.setattr(harness, "_stamp", counted)
+    monkeypatch.setattr(harness, "_files", counted)
     monkeypatch.setattr(harness, "_FIXTURE_STAMPS", {})
+    monkeypatch.setattr(harness, "_FIXTURE_FILES", {})
     return walked
 
 
@@ -126,3 +128,28 @@ def test_a_write_into_a_fixture_root_fails_the_session_naming_the_root(
     (root / "feeds" / "f" / "e.metadata.json").write_text('{"changed": true}', encoding="utf-8")
     with pytest.raises(AssertionError, match=re.escape(str(root.resolve()))):
         harness._check_fixture_roots()
+
+
+def test_the_failure_names_each_added_removed_and_changed_file_with_size_and_mtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Player's CI (2026-12-16, workers gw0 and gw3) failed with the root alone, so nobody could
+    tell which file moved or which test moved it."""
+    _walks(monkeypatch)
+    root = _corpus(tmp_path / "tests" / "fixtures" / "corpus")
+    gone = root / "search" / "topic_clusters.json"
+    gone_size, gone_mtime = gone.stat().st_size, gone.stat().st_mtime_ns
+    harness._session_stamp(root)
+    edited = root / "feeds" / "f" / "e.metadata.json"
+    edited.write_text('{"changed": true}', encoding="utf-8")
+    os.utime(edited, ns=(1_700_000_000_000_000_000, 1_700_000_000_000_000_000))
+    (root / "feeds" / "f" / "new.gi.json").write_text("{}", encoding="utf-8")
+    gone.unlink()
+    with pytest.raises(AssertionError) as raised:
+        harness._check_fixture_roots()
+    message = str(raised.value)
+    new = root / "feeds" / "f" / "new.gi.json"
+    assert f"added feeds/f/new.gi.json (2 bytes, mtime {new.stat().st_mtime_ns})" in message
+    assert f"removed search/topic_clusters.json ({gone_size} bytes, mtime {gone_mtime})" in message
+    assert "changed feeds/f/e.metadata.json (2 -> 17 bytes, mtime " in message
+    assert "-> 1700000000000000000)" in message
