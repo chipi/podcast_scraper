@@ -38,6 +38,7 @@ from podcast_scraper.enrichment.protocol import (
 )
 from podcast_scraper.enrichment.registry import EnricherRegistry
 from podcast_scraper.server import catalog_cache
+from tests._enrichment_run import assert_run_ok
 from tests.integration.conftest import APP_VALIDATION_CORPUS
 from tests.integration.enrichment.test_loaders_over_rows import _instant
 
@@ -113,7 +114,7 @@ def _run(root: Path, *, force: bool) -> tuple[Dict[str, Any], list[str]]:
     result = asyncio.run(
         executor.run(episode_bundles=bundles, options=ExecutorOptions(force=force))
     )
-    assert result.status == "ok", result.run_summary
+    assert_run_ok(result)
     out: Dict[str, Any] = {}
     for e in map(registry.get, ids):
         writes = e.manifest.writes
@@ -301,7 +302,7 @@ def _run_one(root: Path, enricher: Any) -> None:
             options=ExecutorOptions(),
         )
     )
-    assert result.status == "ok", result.run_summary
+    assert_run_ok(result)
 
 
 class _EntityLike:
@@ -531,7 +532,7 @@ def test_a_phase_of_more_publishes_than_pipeline_connections_lands_with_no_wait_
         )
         got = _built(ids)
 
-    assert result.status == "ok", result.run_summary
+    assert_run_ok(result)
     assert sorted(got) == sorted(ids), dict(enrichment_rows.OUTCOMES)
     assert outside_while_running[0] == 0
     assert most_by_one_thread[0] == 1
