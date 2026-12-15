@@ -134,7 +134,11 @@ runs:
           ok=true
           if [ "$WITH_DEPS" = "true" ] && ls "$DEB_DIR"/*.deb >/dev/null 2>&1; then
             echo "playwright: installing $(ls "$DEB_DIR"/*.deb | wc -l) cached system packages (${RESTORED})"
-            sudo dpkg -i "$DEB_DIR"/*.deb || ok=false
+            # --auto-deconfigure: the set holds a library and its data package together
+            # (libasound2t64 and libasound2-data 1.2.11-1ubuntu0.6), the data package "breaks" the
+            # image's older library, and plain `dpkg -i` refused it on every hit, so each run fell
+            # back to the mirror and saved the same set again (viewer-e2e, run 49508084031).
+            sudo dpkg -i --auto-deconfigure "$DEB_DIR"/*.deb || ok=false
           fi
           # A no-op when the cached browser is complete; downloads what is missing otherwise.
           node_modules/.bin/playwright install "$BROWSER" || ok=false
