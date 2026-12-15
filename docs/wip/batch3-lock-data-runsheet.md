@@ -668,6 +668,23 @@ on port 32769, 5,592,561,343 bytes.
     operator's call as in §4. `person_web` is entity scope, and 0080 mints no entity.
 - **Owner:** ingestion.
 
+### 3.12a `0081_bridge_ids_on_their_rows` (Public, 2.8.31; proposed 2026-12-15)
+
+- **Record:** `docs/wip/changes/0081_bridge_ids_on_their_rows.md`, §1-§4 (database's request,
+  2026-12-15). Steps 5 to 8 are not done; it joins the lock on the operator's go, like the rest.
+- **Why:** step 10's `check-corpus` refuses on `json_entity_ids`. Prod's 12-15 dump (infra's drill,
+  run 49633010863) and c_mv_b both fail it on 2 bridge sidecars: an `identities[]` entry whose `id`
+  is an old mint with no `entities` row, while its alias is today's mint and the row.
+- **What it does:** each such entry takes the alias that is its row as `id`, and the old id moves
+  into `aliases`. The rule is general; on c_mv_b it takes exactly 2 entries of 6,871 bridge
+  sidecars, both on items with served = 0 (record §4).
+- **Order:** after 0080. No batch 3 change writes a bridge sidecar, and 0069's identity build reads
+  served > 0 bridges only.
+- **Verify:** `json_entity_ids` passes, and each rewritten body differs from its receipt only in the
+  rewritten entries' `id` and `aliases`.
+- **Undo:** from the receipts (the old bodies).
+- **Owner:** Public.
+
 ### 3.13 0069 through the first nightly (not a migration)
 
 - **Record:** Public `0069_identity_every_type.md`, §1-§4 and "Not covered".
