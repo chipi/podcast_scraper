@@ -42,15 +42,20 @@ The gate report decides the class at step 7.
   it leaves out `identities[*].aliases` and `fuzzy_merges` by design, since they name ids the bridge
   folded into an identity. It reads `identities[*].id`.
 - The precedent: Common `m0066_topic_ids_one_per_label` rewrote bridge bodies through its alias map
-  (ids that were rows and became aliases), into the same shape this change writes: the row's id in
-  `id`, the folded id in `aliases`. Its map holds ids that were rows, and neither of these two ids
-  ever was, so it left them (it did rewrite both bodies, above).
+  (`_rekey_bridge`, ids that were rows and became aliases). It rewrites every string, keeps the
+  identities in id order, drops the moved id from `aliases`, and drops a fuzzy merge whose two ids
+  become one. Its map holds ids that were rows, and neither of these two ids ever was, so it left
+  them (it did rewrite both bodies, above).
+- The builder: Common `stages/builders/bridge_builder.py`. A fuzzy merge (`_fuzzy_reconcile`,
+  :163-198) keeps the GI node's id as the identity's `id`, adds the KG node's id to its `aliases`,
+  and records `{gi_id, kg_id, gi_name, kg_name, similarity}` in `fuzzy_merges`. The identities are
+  written sorted by `str(id)` (:266).
 - The mint: Public `graph_id_utils.topic_node_id` at batch-3/public 3037bb5de gives
   "teşrifat merasimi" → `topic:merasimi-tesrifat` and "kürt sorunu" → `topic:kurt-sorunu`.
 - Batch 3's other changes (0068, 0070 to 0080, Common's 0074 and 0076): no record names a bridge
   sidecar write. 0072 and 0073 write `speaker_diagnostics`; 0080 writes `turns`. So none fixes or
   moves these two.
-- The readers of `identities[].id` (audited 2026-12-15, below): none changes its output today.
+- The readers of `identities[].id` (audited 2026-12-15, §3): none changes its output today.
 
 ## 2. Outcome and baseline
 
@@ -63,96 +68,208 @@ json_entity_ids`.
 | c_mv_b, batch-3/public 3037bb5de | the same, `PYTHONPATH=src` | `FAIL json_entity_ids: 2` |
 | prod 2026-12-15 dump (infra's drill) | the same, prod's image | `json_entity_ids` failed on 2 rows |
 
-The two, read on c_mv_b (`item_sidecars` kind `bridge`, `body -> 'identities'`):
+The two, read on c_mv_b (`item_sidecars` kind `bridge`; `orphan_ids5.sql`, `orphan_ids7.sql` and
+`orphan_ids8.sql` in `0081_bridge_ids_on_their_rows/` beside this record, each in a read-only
+transaction):
 
 | Item (served) | Entry `id` (no row) | `display_name` | `aliases` | The alias's row |
 | --- | --- | --- | --- | --- |
-| 2565 `…post-1515154927178009499` (0) | `topic:merasimi-rifat-te` | teşrifat merasimi | `["topic:merasimi-tesrifat"]` | `topic:merasimi-tesrifat`, label "teşrifat merasimi", its own canonical |
-| 2559 `…post-7556576044575364143` (0) | `topic:k-rt-sorunu` | kürt sorunu | `["topic:kurt-sorunu"]` | `topic:kurt-sorunu`, label "kürt sorunu", its own canonical |
+| 2565 `…post-1515154927178009499` (0) | `topic:merasimi-rifat-te` | teşrifat merasimi | `["topic:merasimi-tesrifat"]` | entity 376366 `topic:merasimi-tesrifat`, label "teşrifat merasimi", its own canonical |
+| 2559 `…post-7556576044575364143` (0) | `topic:k-rt-sorunu` | kürt sorunu | `["topic:kurt-sorunu"]` | entity 61572 `topic:kurt-sorunu`, label "kürt sorunu", its own canonical |
 
-- Both items' `item_entities` link the alias's row. The entry's `id` is an older mint that dropped
-  the non-ASCII letter (ş, ü).
+- Each entry in full: `{"id", "type": "topic", "aliases", "sources": {"gi": true, "kg": true},
+  "display_name"}`. Each body's top-level keys: `emitted_at`, `episode_id`, `fuzzy_merges`,
+  `identities`, `schema_version`.
+- Each body holds one fuzzy merge, the pair itself:
+  - 2559: `{"gi_id": "topic:k-rt-sorunu", "kg_id": "topic:kurt-sorunu", "gi_name": "kürt sorunu",
+    "kg_name": "kürt sorunu", "similarity": 1.0}`;
+  - 2565: `{"gi_id": "topic:merasimi-rifat-te", "kg_id": "topic:merasimi-tesrifat",
+    "gi_name": "teşrifat merasimi", "kg_name": "teşrifat merasimi", "similarity": 1.0}`.
+- Every place either old id appears in the rows: exactly 2 per body, `identities[k].id` and
+  `fuzzy_merges[0].gi_id`. No sidecar of any other kind or item names either, nor any
+  `item_nodes.props` of the two items, nor any `embeddings.object_id`.
+- Each identities list has 25 entries, sorted by id (C collation); so are all 6,871 bridge bodies
+  (0 unsorted). The entry sits at 1-based position 23 (item 2559) and 24 (item 2565).
 - Infra's drill message named the second id `topic:k-rt-s`. On c_mv_b it is `topic:k-rt-sorunu`.
-  Which is the 12-15 dump's is read at step 10.
+  Which is the 12-15 dump's is read at step 10 (§4, check (f)).
 - Gating scoreboard numbers: the change targets none. Its population is served = 0, and the
   scoreboard reads the served corpus. They are measured before and after at step 7 by the gate.
 
 ## 3. Diagnosis by loss
 
-One cause, the whole population: a bridge written before the mint transliterated non-ASCII letters
-kept the old mint in `identities[].id`, and the alias it carries is today's mint, which is the row.
-Nothing else in the corpus fails the check (`json_entity_ids: 2`, both this cause).
+One cause, the whole population: the bridge builder fuzzy-merged a GI topic node minted the old
+way (the non-ASCII letter dropped: `k-rt`, `rifat-te`) with the KG node minted today's way, at
+similarity 1.0. The builder keys the merged identity by the GI id (bridge_builder.py:163-198), so
+`identities[].id` is the old mint and the alias is today's, which is the row. No GI row names the old
+id now (§2), so the entry's `id` is the one place the check reads it. Nothing else in the corpus
+fails the check (`json_entity_ids: 2`, both this cause; entries with no row, corpus-wide, by
+prefix: `topic` 2, nothing else).
 
 Who reads `identities[].id`, and whether the two change their output today (audited 2026-12-15;
-the identity build's filter was read directly, the rest are from a sonnet reader's report with
-file:line citations):
+lines marked "read" were read directly, the rest are from a sonnet reader's report with file:line
+citations):
 
 - Common `identity/db/corpus_identity.py:227-258` `bridge_rows` (the identity build's input):
-  `.where(content_items.c.served > 0)` at :255. Both items are served = 0, so the build never reads
-  these bodies, and its input digest (`bridge_docs`, over the rows read) does not include them.
+  `.where(content_items.c.served > 0)` at :255 (read). Both items are served = 0, so the build
+  never reads these bodies. Its consumers read the same filtered rows: `_inputs` at :316 and
+  `merge_rule.py:79` and `:156` (the union-find over `identities[].id`). So the build's input
+  digest (`bridge_docs`, over the rows read) does not include them.
+- Public enrichers: `enrichment/enrichers/_loaders.py:57-63` `load_bridge` reads
+  `rows_inputs.bridge_doc(item_id)` (:227, by item id) for a bundle with an item id (read). Those
+  bundles come only from `rows_inputs.bundles_from_rows` (:51-77), which selects
+  `_served(content_items, viewer)` at :69 (read). `_served` is `db/graph.py:182`:
+  `served = 1` (read). So no enricher reads these two bodies.
 - Public `server/cil_digest_topics.py:144` emits topic `(id, label)`, but only in file mode. In
-  rows mode, `cil_digest_topics_for_rows` returns `intents.item_topic_pills` first (read directly:
-  the `corpus_served_from_rows()` branch).
+  rows mode, `cil_digest_topics_for_rows` returns `intents.item_topic_pills` first (read: the
+  `corpus_served_from_rows()` branch).
 - Public `server/routes/corpus_library.py:927` counts identities by source and never reads `id`.
   Rows mode does not read the sidecar.
 - Common `person_web.py:1044` gathers ids into a set used only to keep or drop person rows; a
   topic id never matches one.
 - Common `cil_queries.py`, `transcript_chunk_lift.py` and `name_report.py` read bridge files
   (file mode), not rows.
-- Not determined: whether the two items' bridge files exist on any disk that a file-mode reader
-  walks. Prod serves from rows.
+- The bridge files on disk: Public `db/corpus_writer.py` `_kept_kinds` keeps the rows when a run
+  writes no file, and `write_bridge` (:718) replaces the row from the file when a run writes one.
+  So the files diverge from the rows by design, as they have since 0066. A later run that rewrites
+  either item's bridge file writes whatever that build mints, into the row too.
+- The Studio viewer's bridge data: checked at step 7 (which API it reads, and whether that reads
+  served = 0 items); until then not covered.
 
 ## 4. Prediction
 
-Dated: 2026-12-15T22:08Z
+Dated: 2026-12-15T22:18Z (restated after step 5; the first prediction, 2026-12-15T22:08Z,
+predicted 2 receipts and no `content_items` row, and is superseded)
 
-The rule, general:
+The rule:
 
-- For every `item_sidecars` row of kind `bridge`, every `identities[]` entry whose `id` names no
-  `entities.natural_id` is rewritten when all of these hold:
-  - exactly one of its `aliases` names an `entities` row;
-  - that row's `normalized_label` equals `normalized_label(display_name)`, with Public's
-    `db.corpus_entities.normalized_label`;
-  - that row is its own canonical.
-- The rewrite: the entry's `id` becomes that alias, its `aliases` lose that alias and gain the old
-  `id`, and every other key of the entry and of the body stays as it was.
-- An entry the rule does not take is listed, not rewritten.
-- The receipt holds the sidecar's whole old body. Undo restores it from the receipt.
-- Verify is `json_entity_ids` itself, plus a body diff: each rewritten body differs from its
-  receipt only in the rewritten entries' `id` and `aliases`.
+- **Who:** every `item_sidecars` row of kind `bridge`; in it, every `identities[]` entry whose `id`
+  names no `entities.natural_id`.
+- **Taken** when all of these hold:
+  1. the `id` starts `topic:`;
+  2. exactly one of its `aliases` names an `entities` row, and that alias starts `topic:`;
+  3. that row's `normalized_label` equals Public's `db.corpus_entities.normalized_label` of the
+     entry's `display_name`;
+  4. that row is its own canonical (`canonical_id = entity_id`);
+  5. no other entry of the same body has that alias as its `id` or in its `aliases`;
+  6. no other entry of the same body is taken onto the same alias.
+- **Refused** otherwise. An entry with no row that is not taken, a `person:` or `org:` one included,
+  is a refusal. `apply_rows` raises before writing anything and names every such entry: item id,
+  entry id and the failed condition. A scenario test covers each condition.
+- **The rewrite of a taken entry:**
+  - its `id` becomes the alias;
+  - its `aliases` become the others in their stored order, then the old id appended;
+  - every other key of the entry stays as it is.
+- **The rest of the body:**
+  - `identities` is re-sorted by `str(id)`, as the builder writes it (bridge_builder.py:266) and
+    0066 keeps it;
+  - `fuzzy_merges` stays as it is. Its `gi_id` keeps the old id: it records the GI node id the
+    builder merged, which is true of that build. Rewriting it would give `gi_id = kg_id`, a merge
+    0066 drops as empty. So the old id is kept in two places, `aliases` and `gi_id`, and nowhere
+    else.
+  - Every other key stays as it is.
+- **Stamp:** the migration calls `stamp_item` on each item whose bridge it rewrites
+  (`db/corpus_writer.py:500`: every writer of what an item serves stamps it, and readers key
+  per-item caches on `updated_at`). The stamp is a receipted `content_items` update.
+- **Receipt:** the sidecar's whole old row; and the item's old `updated_at`.
+- **Undo:** from the receipts. Before restoring, it checks that each current body equals the
+  receipt's after-image and refuses if one differs.
+- **Verify** (`verify_rows`): it shares no code with `apply_rows`' selection.
+  - It recomputes the expected rewrite from the receipts' before-images with its own reading of
+    the rule, and checks that the stored body equals it.
+  - It checks against constants: items `{2559, 2565}` and the two `(old id, new id)` pairs below.
+    A clone or prod whose population differs fails verify, as 0080 does with its list.
+  - Each rewritten body differs from its before-image only at the taken entry's `id` and
+    `aliases`, and the old id appears in exactly the two places above.
+  - `json_entity_ids` passes.
+  - Receipts equal the rewritten rows: 2 `item_sidecars` and 2 `content_items`.
 
-On c_mv_b (prod 2026-12-11 with 0068 and 0070 to 0077 applied). The measurement at step 7 runs on
-a clone of it with 0078 to 0080 applied too, so 0081 sees what it follows. None of 0078 to 0080
-writes a bridge sidecar, so the integers below hold there.
+The integers below are on c_mv_b (prod 2026-12-11 with 0068 and 0070 to 0077 applied). The
+measurement at step 7 runs on a clone of it with 0078 to 0080 applied too, so 0081 sees what it
+follows. None of 0078 to 0080 writes a bridge sidecar, so the integers hold there.
 
 | Number | Before | After |
 | --- | --- | --- |
 | bridge sidecars rewritten | — | 2 (items 2559 and 2565) |
 | `identities[]` entries rewritten | — | 2 |
-| entries with an id naming no row, listed and not rewritten | — | 0 |
-| receipts | 0 | 2 |
+| entries refused (no row, not taken) | — | 0 |
+| collisions (condition 5 or 6) | — | 0 |
+| receipts | 0 | 4: `item_sidecars` 2, `content_items` 2 |
 | `json_entity_ids` failures | 2 | 0 |
 | item 2565's entry `id` / `aliases` | `topic:merasimi-rifat-te` / `["topic:merasimi-tesrifat"]` | `topic:merasimi-tesrifat` / `["topic:merasimi-rifat-te"]` |
 | item 2559's entry `id` / `aliases` | `topic:k-rt-sorunu` / `["topic:kurt-sorunu"]` | `topic:kurt-sorunu` / `["topic:k-rt-sorunu"]` |
-| rows changed in any table but `item_sidecars` | — | 0 |
-| `item_sidecars` rows changed of another kind | — | 0 |
+| the entry's 1-based position in `identities` (2559 / 2565) | 23 / 24 | 23 / 24 (re-sorted: `ideology-…` < `kurt-sorunu` < `methodology-…`; `history-…` < `merasimi-tesrifat` < `methodology-…`) |
+| `fuzzy_merges` of the two bodies | as in §2 | unchanged |
+| occurrences of either old id in the two bodies | 2 each (`id`, `gi_id`) | 2 each (`aliases`, `gi_id`) |
+| the two items' `content_items` rows changed | — | 2, `updated_at` only |
+| rows changed in any other table | — | 0 |
+| `item_sidecars` rows of another kind, or of the other 6,869 bridges, changed | — | 0 |
+| a second apply | — | writes 0 (not pending) |
 | other `check-corpus` checks failing | `natural_id_refs: 363` (0074's orphans, swept by §4 step 1) | the same 363; no new failure |
 
+- "Any other table" leaves out the migration framework's own: `corpus_migrations`,
+  `migration_runs` and `migration_receipts`. It also leaves out `corpus_revision`, whose one row the
+  framework advances after any apply with receipts (`upgrade/rows.py:1070`).
 - Population reached: 2 sidecars of c_mv_b's 6,871 bridge sidecars, both on items with served = 0.
   Not reached: the other 6,869, every entry of which names a row.
-  - Read on c_mv_b 2026-12-15 (`~/.cache/ptg/m/orphan_ids5.sql`, read only): every `identities[]`
-    entry whose `id` names no row, over all bridge sidecars. Two rows came back, the two above,
-    each with exactly 1 alias that names a row.
+  - Read on c_mv_b 2026-12-15 (`orphan_ids5.sql`): every `identities[]` entry whose `id` names no
+    row, over all bridge sidecars. Two rows came back, the two above, each with exactly 1 alias
+    that names a row.
   - Each alias row's `normalized_label` equals Public's `normalized_label` of the entry's
-    `display_name` ("teşrifat merasimi", "kürt sorunu"), and each row is its own canonical.
+    `display_name`, and each row is its own canonical (`orphan_ids8.sql`).
+  - No other entry of either body has the new id as its id or alias (`orphan_ids7.sql`).
 - Must not move: every gating scoreboard number; the identity build's input digest and plan (it
   reads served > 0 only); every served surface; the counts of `entities`, `item_entities`,
   `insight_mentions` and `identity_*`.
 - No trade-rule moves: no voice, name, role or insight changes.
 
+Step-8 spot checks (each one can fail):
+
+- (a) The two rewritten entries equal the table above, cell for cell, `fuzzy_merges` included.
+- (b) The identity build's `bridge_docs` input digest on the clone is identical before and after.
+- (c) A negative control on a clone: one entry's alias pointed at a row with another label, and
+  another's at a row that is not its own canonical. Apply refuses, names both, and writes nothing
+  (0 receipts, every body equal).
+- (d) The full `check-corpus` result set equals the before set except `json_entity_ids` going
+  2 to 0; `natural_id_refs` stays at 363.
+- (e) `orphan_ids5.sql` re-run after the apply returns 0 rows: a count by SQL that shares nothing
+  with the migration.
+- (f) The apply–undo–apply drill on a clone:
+  - an aggregate hash of every `item_sidecars` row and the two `content_items` rows, taken before;
+  - after the apply, the hash of the other 6,869 bridge bodies and of every other sidecar kind
+    is unchanged;
+  - after the undo, the whole hash equals the before hash, and the migration reads pending;
+  - a second apply gives the same after-state as the first.
+- (g) At step 10, on the real 12-15 dump (or the lock's dump), `orphan_ids5.sql` runs before the
+  apply. A different id (`topic:k-rt-s` against `topic:k-rt-sorunu`) or a third row stops the apply
+  and reopens this section. A third row is refused by apply anyway (rule, "Refused"). A different
+  id fails verify's constants.
+
 ## 5. Acceptance
 
-_TODO: a fresh reader's step-5 verdict, launched by database._
+Step 5, 2026-12-15T22:13Z, by a fresh reader (sonnet) that database launched. Full text:
+database's scratchpad, `review/0081_step5.md`. **VERDICT: ACCEPT WITH CONDITIONS.**
+
+Its nine conditions, and where each is folded in:
+
+1. **Other occurrences of the old ids:** §2 counts them, 2 per body (`id` and `fuzzy_merges[0].gi_id`).
+   §4 keeps `gi_id` and says why, and verify asserts the old id is in exactly `aliases` and `gi_id`.
+   - This is neither of the reviewer's two options (rewrite them, or assert 0). It goes back to
+     database with this record.
+2. **Collisions are refused:** §4 rule, conditions 5 and 6; 0 predicted on c_mv_b (`orphan_ids7.sql`).
+3. **`topic:` only:** §4 rule, condition 1. A `person:` or `org:` entry with no row is refused.
+4. **An entry not taken is a refusal:** apply raises, writes nothing and names each one, with a
+   scenario test (§4, "Refused").
+5. **Readers:** §3 cites `rows_inputs.py:69` and `_served` (graph.py:182), `bridge_doc` :227,
+   `merge_rule.py:79` and `:156`, `corpus_identity.py:316`, and the files' divergence by design.
+   The Studio viewer is checked at step 7.
+6. **The new body exactly:** the order of `aliases`, the re-sort of `identities` by id, and
+   positions 23 and 24 unchanged (§4 table); verify asserts it.
+7. **Independent verify:** constants, a recomputation from the receipts, the exactly-2 diff, and
+   receipts equal to the rewritten rows (§4, "Verify"). An undo precheck, and the
+   apply–undo–apply drill with hashes (spot check (f)).
+8. **`stamp_item`:** called; 2 `content_items` rows and 4 receipts predicted. The tables left out of
+   "any other table" are defined. The re-dated prediction (22:18Z) carries the count change.
+9. **Spot checks:** (a) to (g) in §4.
 
 ## 6. Build
 
@@ -185,10 +302,14 @@ _TODO_
 ## Not covered
 
 - The 12-15 dump's two ids: infra's message gives the second as `topic:k-rt-s`. Not read; that is
-  step 10's plan diff.
+  spot check (g) at step 10.
 - File-mode readers: whether either item's bridge file exists on a disk a file-mode reader walks.
-  Prod serves from rows.
-- The Studio viewer's bridge data source: not traced (the audit's reader did not determine it).
+  Prod serves from rows. The files keep the old ids by design (§3).
+- The Studio viewer's bridge data source: to be read at step 7. Until then it is not covered.
+- Common's `cil_parity.py:817-920` calls the bridge id helpers. It is a parity checker, and its
+  source of bridges is not traced.
+- The search index and the views: a grep of Public and Common found no reader of bridge
+  sidecars there. The grep is not exhaustive.
 - The registry position: 0081, `to_version` 2.8.31, after 0080, in the batch 3 order (run-sheet §2).
   None of batch 3's changes writes a bridge sidecar, so nothing before it changes its population.
   0069's identity build after it does not read served = 0 bridges.

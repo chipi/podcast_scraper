@@ -670,8 +670,9 @@ on port 32769, 5,592,561,343 bytes.
 
 ### 3.12a `0081_bridge_ids_on_their_rows` (Public, 2.8.31; proposed 2026-12-15)
 
-- **Record:** `docs/wip/changes/0081_bridge_ids_on_their_rows.md`, §1-§4 (database's request,
-  2026-12-15). Steps 5 to 8 are not done; it joins the lock on the operator's go, like the rest.
+- **Record:** `docs/wip/changes/0081_bridge_ids_on_their_rows.md`, §1-§5 (database's request,
+  2026-12-15). Step 5: ACCEPT WITH CONDITIONS, folded in; prediction restated 2026-12-15T22:18Z.
+  Steps 6 to 8 are not done; it joins the lock on the operator's go, like the rest.
 - **Why:** step 10's `check-corpus` refuses on `json_entity_ids`. Prod's 12-15 dump (infra's drill,
   run 49633010863) and c_mv_b both fail it on 2 bridge sidecars: an `identities[]` entry whose `id`
   is an old mint with no `entities` row, while its alias is today's mint and the row.
@@ -680,9 +681,15 @@ on port 32769, 5,592,561,343 bytes.
   sidecars, both on items with served = 0 (record §4).
 - **Order:** after 0080. No batch 3 change writes a bridge sidecar, and 0069's identity build reads
   served > 0 bridges only.
-- **Verify:** `json_entity_ids` passes, and each rewritten body differs from its receipt only in the
-  rewritten entries' `id` and `aliases`.
-- **Undo:** from the receipts (the old bodies).
+- **Refuses whole on:** any entry with no row that the rule does not take (not `topic:`, no single
+  matching alias row, a label or canonical mismatch, a collision in the body).
+- **Verify:** `json_entity_ids` passes, the two items and id pairs equal the record's constants, and
+  each rewritten body differs from its receipt only in the rewritten entries' `id` and `aliases`.
+- **Before the apply:** the record's `orphan_ids5.sql` (§4, check (g)) on the dump. A different id
+  or a third row stops here.
+- **Expected:** 4 receipts (`item_sidecars` 2, `content_items` 2).
+- **Undo:** from the receipts (the old bodies and `updated_at`), after checking each body is still
+  the after-image.
 - **Owner:** Public.
 
 ### 3.13 0069 through the first nightly (not a migration)
