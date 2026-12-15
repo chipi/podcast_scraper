@@ -64,6 +64,49 @@ async function stableEpisodeCount(page: Page): Promise<number> {
   return last
 }
 
+async function presetsAndSince(page: Page): Promise<void> {
+  await openGraph(page)
+  const label = page.getByTestId('graph-status-lens-label')
+  const lens = page.getByTestId('graph-status-lens-selector')
+  await expect(label).toHaveText('Showing all time')
+  await expect(page.getByTestId('graph-status-capped')).toBeVisible()
+
+  const n7 = await lensChange(page, () =>
+    lens.getByRole('button', { name: '7d', exact: true }).click(),
+  )
+  await expect(label).toHaveText('Showing last 7 days')
+
+  const n30 = await lensChange(page, () =>
+    lens.getByRole('button', { name: '30d', exact: true }).click(),
+  )
+  await expect(label).toHaveText('Showing last 30 days')
+
+  const n90 = await lensChange(page, () =>
+    lens.getByRole('button', { name: '90d', exact: true }).click(),
+  )
+  await expect(label).toHaveText('Showing last 90 days')
+
+  // Each wider window holds one more corpus episode than the last (1 / 2 / 3).
+  expect(n30).toBe(n7 + 1)
+  expect(n90).toBe(n30 + 1)
+  await expect(page.getByTestId('graph-status-capped')).toHaveCount(0)
+
+  const since = page.getByTestId('graph-status-since-input')
+  // `fill` already fires `change` on a date input; dispatching another would reload twice.
+  const nSince = await lensChange(page, () => since.fill('2026-01-01'))
+  await expect(label).toHaveText('Showing since 2026-01-01')
+  // 2026-01-01 → 2026-07-17 holds three more corpus episodes than 90 days. It was five until
+  // 2026-10-13, when the non-English episodes moved back a year (p14_e01 on 2026-01-01 and
+  // p10_e01 on 2026-01-19 were two of them; operator: keep the designed newest episode newest).
+  expect(nSince).toBe(n90 + 3)
+
+  await lens.getByRole('button', { name: 'All', exact: true }).click()
+  await expect(label).toHaveText('Showing all time')
+  await expect(page.getByTestId('graph-status-capped')).toBeVisible()
+  await expect(page.getByTestId('graph-status-episode-count')).not.toHaveText(String(nSince))
+  expect(await stableEpisodeCount(page)).toBeGreaterThan(nSince)
+}
+
 test.describe('Graph time lens and counts strip (UXS-004)', () => {
   test.beforeEach(async ({ page }) => {
     await mockSignIn(page, 'creator', { liveApi: true })
@@ -72,50 +115,16 @@ test.describe('Graph time lens and counts strip (UXS-004)', () => {
   test('presets and the Since date relabel the strip and change the episode count', async ({
     page,
   }) => {
-    // Start the clock at PINNED_NOW and let it run. A fixed clock (setFixedTime) never ends the
-    // canvas's 300 ms post-layout cooldown (Date.now() + 300, GraphCanvas.vue), so after the first
-    // draw no redraw ran; the count read the artifact until c98ef54a3 made it read the canvas.
     await page.clock.setSystemTime(PINNED_NOW)
-    await openGraph(page)
-    const label = page.getByTestId('graph-status-lens-label')
-    const lens = page.getByTestId('graph-status-lens-selector')
-    await expect(label).toHaveText('Showing all time')
-    await expect(page.getByTestId('graph-status-capped')).toBeVisible()
+    await presetsAndSince(page)
+  })
 
-    const n7 = await lensChange(page, () =>
-      lens.getByRole('button', { name: '7d', exact: true }).click(),
-    )
-    await expect(label).toHaveText('Showing last 7 days')
-
-    const n30 = await lensChange(page, () =>
-      lens.getByRole('button', { name: '30d', exact: true }).click(),
-    )
-    await expect(label).toHaveText('Showing last 30 days')
-
-    const n90 = await lensChange(page, () =>
-      lens.getByRole('button', { name: '90d', exact: true }).click(),
-    )
-    await expect(label).toHaveText('Showing last 90 days')
-
-    // Each wider window holds one more corpus episode than the last (1 / 2 / 3).
-    expect(n30).toBe(n7 + 1)
-    expect(n90).toBe(n30 + 1)
-    await expect(page.getByTestId('graph-status-capped')).toHaveCount(0)
-
-    const since = page.getByTestId('graph-status-since-input')
-    // `fill` already fires `change` on a date input; dispatching another would reload twice.
-    const nSince = await lensChange(page, () => since.fill('2026-01-01'))
-    await expect(label).toHaveText('Showing since 2026-01-01')
-    // 2026-01-01 → 2026-07-17 holds three more corpus episodes than 90 days. It was five until
-    // 2026-10-13, when the non-English episodes moved back a year (p14_e01 on 2026-01-01 and
-    // p10_e01 on 2026-01-19 were two of them; operator: keep the designed newest episode newest).
-    expect(nSince).toBe(n90 + 3)
-
-    await lens.getByRole('button', { name: 'All', exact: true }).click()
-    await expect(label).toHaveText('Showing all time')
-    await expect(page.getByTestId('graph-status-capped')).toBeVisible()
-    await expect(page.getByTestId('graph-status-episode-count')).not.toHaveText(String(nSince))
-    expect(await stableEpisodeCount(page)).toBeGreaterThan(nSince)
+  // A fixed clock fakes Date only. The canvas's cooldowns measure durations, so they must not read
+  // the wall clock: on Date.now() a frozen (or jumped) clock never ended the 300 ms post-layout
+  // cooldown and no redraw ran after the first draw (c98ef54a3 made the count show it).
+  test('the presets still redraw with the wall clock frozen', async ({ page }) => {
+    await page.clock.setFixedTime(PINNED_NOW)
+    await presetsAndSince(page)
   })
 
   // The chip tracks active search highlights, not the Show-on-graph click itself (measured: going

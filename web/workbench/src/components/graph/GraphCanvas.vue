@@ -430,7 +430,11 @@ let nodeEpisodesCorpusBeyondDebounce: ReturnType<typeof setTimeout> | null = nul
 let redrawPending = false
 /** Debounce rapid-fire redraw() calls from multiple watchers firing in sequence. */
 let redrawDebounceTimer: ReturnType<typeof setTimeout> | null = null
-/** Prevents immediate redraws after layout completion (cooldown for watcher cascades). */
+/**
+ * Prevents immediate redraws after layout completion (cooldown for watcher cascades). This and
+ * the recenter deadline measure durations on performance.now(): on the wall clock a jump back
+ * stalled every redraw, and a frozen clock never ended the cooldown (a fixed-clock e2e, 2026-12-15).
+ */
 let layoutCompletionCooldownUntil = 0
 /** The layout of an expand's appended nodes, while it runs; a later chunk stops it and lays out
  *  everything appended since the last one finished (`appendPendingIds`). */
@@ -553,7 +557,7 @@ let pendingRecenterCyId: string | null = null
 let pendingRecenterUntil = 0
 function armPendingRecenter(cyId: string, durationMs = 5000): void {
   pendingRecenterCyId = cyId
-  pendingRecenterUntil = Date.now() + durationMs
+  pendingRecenterUntil = performance.now() + durationMs
 }
 /**
  * Recenter on the pending focus target if still armed. Used by ResizeObserver
@@ -561,7 +565,7 @@ function armPendingRecenter(cyId: string, durationMs = 5000): void {
  * that didn't fire on the observer, e.g. tab switches, rapid clicks, etc.).
  */
 function recenterIfPending(core: Core): void {
-  if (!pendingRecenterCyId || Date.now() >= pendingRecenterUntil) {
+  if (!pendingRecenterCyId || performance.now() >= pendingRecenterUntil) {
     return
   }
   try {
@@ -2258,7 +2262,7 @@ function finishLayoutPass(core: Core): void {
     graphHandoff.advanceState('ready')
   }
   // Set cooldown to prevent immediate redraws from watchers reacting to layout state changes
-  layoutCompletionCooldownUntil = Date.now() + 300 // 300ms cooldown
+  layoutCompletionCooldownUntil = performance.now() + 300 // 300ms cooldown
   // A redraw asked for while this layout ran was parked in redrawPending; redraw()'s own flush ran
   // before the layout stopped, so nothing else would run it (S7 finding A: a load's second wave
   // was never drawn). scheduleRedraw defers it past the cooldown.
@@ -3283,12 +3287,12 @@ function scheduleRedraw(): void {
   //
   // Schedule a deferred redraw that fires AFTER the cooldown ends so the
   // FSM-driving pipeline actually runs.
-  if (Date.now() < layoutCompletionCooldownUntil) {
+  if (performance.now() < layoutCompletionCooldownUntil) {
     redrawPending = true
     if (redrawDebounceTimer) {
       clearTimeout(redrawDebounceTimer)
     }
-    const remaining = Math.max(0, layoutCompletionCooldownUntil - Date.now())
+    const remaining = Math.max(0, layoutCompletionCooldownUntil - performance.now())
     // Add the existing 150ms debounce ON TOP of the cooldown remainder so
     // we don't fire mid-cooldown and so subsequent watchers coalesce.
     redrawDebounceTimer = setTimeout(() => {
@@ -3344,7 +3348,7 @@ function tryIncrementalAppendFastPath(art: ParsedArtifact): boolean {
   const core = cy
   if (redrawGateDepth > 0) return false
   if (activeElesLayout) return false
-  if (Date.now() < layoutCompletionCooldownUntil) return false
+  if (performance.now() < layoutCompletionCooldownUntil) return false
 
   const elements = toCytoElements(art, {
     enableAggregatedEdges: lenses.aggregatedEdges,
