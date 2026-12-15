@@ -617,7 +617,24 @@ Verdict: GO WITH CONDITIONS
   match the rule today. 10 of them are among 0068's 54, so after 0068 the rule hides this one
   item.
 
-**Outcome (2026-12-15, re-measured at batch-3/public f6e76fa2e):** the code digest moved again,
+**Outcome (2026-12-15, re-measured after merging b3/fable-round into batch-3/public, 2b98d1a04):**
+the merge (#2778) moved the code digest to
+`077555c8db8a86bfd3334bc6244fc033544d01a932b3306da8fa85d11095fa48` through 0068's import closure;
+the module itself is unchanged. Re-measured by Public as the merge's step:
+
+- **Where:** a temporary detached checkout of 2b98d1a04: `git status --porcelain` printed 0 lines
+  before and after, the import path was its own `src`, and it was removed after the run.
+- **The copy:** `m0068_m3`, a `CREATE DATABASE … TEMPLATE m0068_measure` copy brought to head by
+  `db upgrade --plane player` from the checkout (`corpus_0035`, `corpus_0036`, `corpus_0037`
+  applied). m0068_measure itself is not written.
+- **The gate:** the same command and reply snapshot as below, on `m0068_m3` (19:46:18Z; EXIT 0):
+  class `full`, `rows_changed` 54. Against the 16:21:24Z report, 4 of 23 keys differ: `clone`,
+  `code` (2b98d1a04, dirty false), `code_digest` and `measured_at`. `plan_sha256` (`1b28d432…`),
+  `rows_changed`, the class and verify are equal.
+- `upgrade/outcomes/0068_summaries_from_stored_replies.json`, outcome
+  04f1096430619ea2542c3aaa07966bff4d46001ad20b17599cc9505fe1efc8aa. It replaces outcome 649f1285.
+
+**Outcome, superseded (2026-12-15, re-measured at batch-3/public f6e76fa2e):** the code digest moved again,
 to `04dcedaa0eb8e0ef9f54d83474bc6d67bf5867ab217a35af4866169f96d80008`, through commits in 0068's
 import closure since da450b07c (`m0068_summaries_from_stored_replies.py` itself is unchanged since
 then); batch-3/public's test-unit called the outcome stale (`test_change_gate.py`). Re-measured by
