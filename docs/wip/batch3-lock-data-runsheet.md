@@ -383,9 +383,40 @@ on port 32769, 5,592,561,343 bytes.
   cleared 0; unchanged 80; receipts 20.
 - **The nightly writer** reads the same file (pipeline-llm Dockerfile:19), so it keeps what 0071
   sets until 9b.
-- **9b, after 0071** (DB-plan 9b): replace the host file and the `/app/output` copy with Common
-  `config/news/publishers.yaml` at b304ec21 (sha256 `9719f820…`), then record the new sha. How
-  each copy is replaced, and an undo: NOT STATED (routed, ruling 4).
+- **9b, after 0071** (DB-plan 9b): replace prod's registry with Common
+  `config/news/publishers.yaml` at b304ec21 (sha256 `9719f820…`), then record the new sha.
+  Written by Public 2026-12-15 from the repos; **the box was not read** (infra's ssh was refused,
+  2026-12-15), so the box checks below come first.
+  - **It changes no data.** Prod's copy (`publishers.prod-20261211.yaml`, sha256 `4173d9aa…aef2`)
+    and b304ec21's differ in one comment line (line 18, Hacker News). Both load as 20 publishers
+    and `load_registry` returns equal registries (`reg_eq.py`, Public's scratch, 2026-12-15). So
+    0071's rows stay right, and no reader's result changes, including the api's per-process caches
+    (`db/corpus_writer.py:731-739`, `kg/io.py:80-84`); no restart is needed for it.
+  - **One file, two names.** The images read `PODCAST_PUBLISHERS_FILE=/app/output/publishers.yaml`
+    (Common `docker/api/Dockerfile:22`, `docker/pipeline-llm/Dockerfile:19`). `/app/output` is
+    `corpus_data`: in the control project a bind of `${PODCAST_CORPUS_HOST_PATH}` (infra
+    `prod.yml:348-357`), `/srv/podcast-scraper/corpus` (0071 record), mounted read-write by
+    pipeline-llm and corpus-cutover. The player and operator public projects mount the external
+    volume `${PODCAST_CORPUS_VOLUME:-compose_corpus_data}` read-only (`player-public.yml:652-654`,
+    `operator-public.yml:166-168`). No compose step or deploy workflow writes the file (infra,
+    `git grep`, 2026-12-15). So "the host file and the `/app/output` copy" are the same file, if
+    that external volume is the control project's bind: **not checked** (box only).
+  - **Box checks, read-only, first** (the operator's ssh; infra has the script): `stat` and
+    `sha256sum` of `/srv/podcast-scraper/corpus/publishers.yaml` (expect `4173d9aa…aef2`);
+    `docker volume inspect` of the public projects' corpus volume (expect a bind of that folder);
+    the `/app/output` mounts of the running api and pipeline containers. A second file, another
+    sha or another volume: stop.
+  - **Save:** `cp -p publishers.yaml publishers.yaml.pre-9b` beside it, and record both sha256s.
+    No backup is taken before a deploy (infra); the nightly corpus snapshot is a daily copy, not
+    this step's.
+  - **Replace:** copy b304ec21's file to the box, check its sha256 starts `9719f820`, then
+    `cat` it over the old file (the inode, owner and mode stay). Who may write the file (`deploy`,
+    root, or uid 1000, which the entrypoint chowns `/app/output` to): **not checked**; `stat`
+    above answers it.
+  - **Verify:** the file's sha256 starts `9719f820`; the api's news list names the same publishers
+    as before (the registries are equal, so any difference is a stop).
+  - **Undo:** `cat publishers.yaml.pre-9b > publishers.yaml`; the sha256 is `4173d9aa…aef2` again.
+    Nothing else to undo: no row changes.
 
 ### 3.4 `0072_published_names_completed` (Public, 2.8.22)
 
@@ -777,7 +808,7 @@ command (ruling 6); the census figures (ruling 7); the clones' dump (§0.3); bat
 
 Open:
 
-1. **0071**: closed by Public's runbook (29eeeee6b), now in §3.3. How 9b replaces the two copies stays open (item 3).
+1. **0071**: closed by Public's runbook (29eeeee6b), now in §3.3. 9b is in §3.3 (2026-12-15): one file, no data change; its box checks are still to run.
 2. **Infra** (routed, ruling 5): what the parallel deploy does while the control plane cannot
    start before `db-migrate` (§0.2).
 3. **Owners** (routed, ruling 9): the projection build before 0070; the derived steps of §4;
