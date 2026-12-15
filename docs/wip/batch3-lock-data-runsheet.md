@@ -627,11 +627,30 @@ on port 32769, 5,592,561,343 bytes.
   build (Common 314b7897). There is no flag. At the lock that is §4 step 2's `enrich`, before
   the first nightly (§6.1).
 - **First** (record §4): the O2 table and the undo proof repeated at the lock; the measurement on
-  the fresh dump with 0068-0077 applied in order; an independent reviewer's verdict (not done).
-- **Expected, on c0069_r1 / c0069_base:** 58 members moved; themes 3,420 → 4,397; storylines
-  118 → 118. Not prod's. **With W4** (record §2d, c_mv_b): 70 members moved: 57 of the 58,
-  12 W4 moves (al-Malki's among them, the 58th with a new canonical) and Ali's apart. Themes
-  and storylines were not re-measured with W4.
+  the fresh dump with 0068-0077 applied in order; an independent reviewer's verdict (given
+  2026-12-15: SOUND WITH CONDITIONS, §5 item 8).
+- **Expected at the lock: 68 members moved** (pending Common #165 merge, which lands W4 titles
+  Revision 2; until it does, batch-3/common makes 70). 68 is W4's 70 with Revision 2: Sen Jack
+  Reed and Maj Gen al-Maliki no longer joined and al-Malki to turki-al-maliki dropped, three out;
+  al-Malki to maj-gen-turki-al-maliki restored, one in (the independent review of 2026-12-15,
+  database's scratchpad `review/0069_reviewer.md`, condition 1).
+  - **59, or any figure other than 68, is a stop.** 59 is what the build makes without the feeds
+    spec (§6.1, clones A′ and the rehearsal).
+  - Earlier figures, superseded as the lock's expectation: 58 on c0069_r1 / c0069_base (no W4);
+    70 with W4 Revision 1 (record §2d, c_mv_b: 57 of the 58, 12 W4 moves and Ali's apart).
+  - Themes 3,420 → 4,397 and storylines 118 → 118 were measured on c0069_r1 without W4 and are
+    not re-measured with W4 or Revision 2.
+- **Spot checks on prod after §4 step 2** (the review's condition 7; pending Common #165 merge).
+  Each can fail; any failure is a stop:
+  - `person:sen-jack-reed` keeps its own canonical;
+  - `person:maj-gen-turki-al-malki` → `person:maj-gen-turki-al-maliki`, and `turki-al-maliki` is
+    not merged into it;
+  - no `sen-`, `maj-` or `col-` canonical beyond the 11;
+  - `person:prime-minister-narendra-modi` → `narendra-modi`; `chancellor-merz` →
+    `friedrich-merz`;
+  - `person:trump` and `melania-trump` apart; `king` and `stephen-king` apart (the 25 aparts);
+  - the published `identity_builds` row's `inputs->>'config_hosts_feeds'` above 0;
+  - moved count 68, or stop.
 - **Undo** (record §2b; drilled 2026-12-13, below). Redeploy the previous release: the Common
   API image (`ghcr.io/chipi/<Common API image>@sha256:bc41b4ad20e3523d9e56b3a56a11feaf7538a960af732ae46e0ed1ff8b9b44cc`)
   (Common main fc4ac74, `closelistening.public-ref` 9c5d66e) as `CL_IMAGE_COMMON_API`. Then at
@@ -734,9 +753,9 @@ Approved by database, 2026-12-12. In this order, after 0080 (the chain's last mi
    - **It also runs an identity build and then a projections build** (the rehearsal, §6). The
      projections build records the final corpus revision; until it runs, the published build is
      behind the corpus from 0072 on.
-   - **The identity build makes 0069's moves, 70 with W4** (§3.13; record §2d, and the table
-     "The 58 moves the build makes with them" for the 58 before W4) at the lock instead of at
-     the first nightly. The chain adds none (§6.1).
+   - **The identity build makes 0069's moves, 68 at the lock** (pending Common #165 merge; 70
+     with W4 Revision 1, 58 before W4; §3.13) at the lock instead of at the first nightly. The
+     chain adds none (§6.1). 59 means the feeds spec was missing: stop.
      0069's record step 4, the re-measure on the fresh dump at the lock, checks them.
    - Not run on prod data beyond the rehearsal, so the count of items it enriches on prod is not
      predicted.
@@ -767,8 +786,13 @@ Open:
 7. **Census figures:** DB-plan 9c's "1,277 voices" and "708 insights" came from database's own
    census on m0068_measure, not from a record. Database is replacing them in its list (ruling
    7). This sheet quotes the records only.
-8. **Gates:** no outcome, gate report or §8 GO exists for 0070-0077; 0069 has no reviewer
-   verdict.
+8. **Gates:** no outcome, gate report or §8 GO exists for 0070-0077. 0069 now has its
+   independent verdict (2026-12-15, a fresh reader launched by database): **SOUND WITH
+   CONDITIONS**. The conditions are with Ingestion: land W4 Revision 2 (Common #165) and restate
+   70 as 68; one dated prediction block with the lock's integers before the fresh-dump run (the
+   undo drill's 70 and 99,897 clusters re-drilled or marked superseded); a command and owner for
+   the moved members' index rows after §4 step 2; themes, storylines and the person_web backlog
+   re-measured or stated as not; the operator's go seeing the 68 table; the spot checks in §3.13.
 
 ## 6. The dress rehearsal (2026-12-12, ingestion)
 
