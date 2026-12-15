@@ -12,6 +12,13 @@ anything else (the row token moved) empties the corpus tables, but the job and l
 imports again. ``import_corpus`` refuses a changed item rather than
 updating it, so it is never asked to.
 
+A corpus checked in under a ``tests/fixtures/`` directory (this repo's, or Common's or Player's) is
+stamped once a session and trusted after: re-walking the tree on every catalog token read took 607
+of 629 profiled seconds of one Player test (2026-12-15). So **a test must not write into a fixture
+corpus**; it copies the corpus to ``tmp_path`` first. The runtime outputs below (an index build, the
+jobs queue) are not counted. At the end of the session each fixture root is stamped again, and one
+that moved fails the session, naming the root: the rows tests read after the write were stale.
+
 A read that names no root (the catalog token, then a rows query) checks the root of the request
 it is read in: the app's ``output_dir``, or the root the request's own reads last named. Outside a
 request it checks the root imported last.
@@ -107,6 +114,30 @@ def _stamp(root: Path) -> int:
     return hash(tuple(files))
 
 
+#: Each checked-in fixture root's stamp, taken on its first read this session (module docstring).
+_FIXTURE_STAMPS: dict[str, int] = {}
+
+
+def _session_stamp(root: Path) -> int:
+    """:func:`_stamp` of ``root``, walked once a session for a fixture corpus."""
+    key = str(Path(root).resolve())
+    if "/tests/fixtures/" not in f"{key}/":
+        return _stamp(Path(root))
+    if key not in _FIXTURE_STAMPS:
+        _FIXTURE_STAMPS[key] = _stamp(Path(root))
+    return _FIXTURE_STAMPS[key]
+
+
+def _check_fixture_roots() -> None:
+    """Fail when a fixture root's files moved since its first read: tests read stale rows after."""
+    moved = sorted(key for key, stamp in _FIXTURE_STAMPS.items() if _stamp(Path(key)) != stamp)
+    if moved:
+        raise AssertionError(
+            "a test wrote into a fixture corpus, so the rows read after it were stale (copy it to "
+            "tmp_path first; tests/_corpus_rows.py): " + ", ".join(moved)
+        )
+
+
 def _empty_corpus_tables(conn: Connection) -> None:
     from podcast_scraper.db.schema import corpus_metadata, corpus_revision
 
@@ -153,7 +184,7 @@ def corpus_rows_patch() -> Iterator[None]:
         with _ENSURE:
             connect()
             key = str(Path(root).resolve())
-            stamp = _stamp(Path(root))
+            stamp = _session_stamp(Path(root))
             if (key, stamp, token()) == (loaded["root"], loaded["stamp"], loaded["token"]):
                 return
             with writer[0].begin() as conn:
@@ -255,6 +286,7 @@ def corpus_rows_patch() -> Iterator[None]:
     _REAL.clear()
     for engine in writer:
         engine.dispose()
+    _check_fixture_roots()
 
 
 @contextmanager

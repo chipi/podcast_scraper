@@ -6,10 +6,12 @@ read and its catalog read, and the subject's node was missing (main 4de5cc75c an
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
 
+import tests._corpus_rows as harness
 from tests._corpus_rows import _stamp
 
 pytestmark = [pytest.mark.integration]
@@ -73,3 +75,54 @@ def test_an_edit_to_what_the_import_reads_moves_the_stamp(tmp_path: Path, edited
     before = _stamp(root)
     (root / edited).write_text('{"changed": true}', encoding="utf-8")
     assert _stamp(root) != before
+
+
+# A checked-in fixture corpus is stamped once a session (2026-12-15): Player's capability audit
+# made 2,863 catalog token reads in one measure(), and re-walking the corpus tree on each took 607
+# of its 629 profiled seconds. A tmp_path corpus is still walked on every read.
+
+
+def _walks(monkeypatch: pytest.MonkeyPatch) -> list:
+    walked: list = []
+    real = harness._stamp
+
+    def counted(root: Path) -> int:
+        walked.append(Path(root))
+        return real(root)
+
+    monkeypatch.setattr(harness, "_stamp", counted)
+    monkeypatch.setattr(harness, "_FIXTURE_STAMPS", {})
+    return walked
+
+
+def test_a_second_read_of_an_unchanged_fixture_root_does_not_walk_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    walked = _walks(monkeypatch)
+    root = _corpus(tmp_path / "tests" / "fixtures" / "corpus")
+    first = harness._session_stamp(root)
+    assert harness._session_stamp(root) == first
+    assert len(walked) == 1
+
+
+def test_a_corpus_outside_the_fixtures_is_walked_on_every_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    walked = _walks(monkeypatch)
+    root = _corpus(tmp_path / "corpus")
+    harness._session_stamp(root)
+    (root / "feeds" / "f" / "e.metadata.json").write_text('{"changed": true}', encoding="utf-8")
+    harness._session_stamp(root)
+    assert len(walked) == 2
+
+
+def test_a_write_into_a_fixture_root_fails_the_session_naming_the_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _walks(monkeypatch)
+    root = _corpus(tmp_path / "tests" / "fixtures" / "corpus")
+    harness._session_stamp(root)
+    harness._check_fixture_roots()
+    (root / "feeds" / "f" / "e.metadata.json").write_text('{"changed": true}', encoding="utf-8")
+    with pytest.raises(AssertionError, match=re.escape(str(root.resolve()))):
+        harness._check_fixture_roots()
