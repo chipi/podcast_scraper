@@ -132,7 +132,7 @@ def test_the_commit_hook_passes_a_stamp_read_from_the_clock(tmp_path: Path) -> N
     assert out.returncode == 0, out.stderr
 
 
-def test_a_range_check_reads_each_commits_author_time(tmp_path: Path) -> None:
+def test_a_range_check_refuses_a_stamp_later_than_the_ranges_last_commit(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     base = _git(root, "rev-parse", "HEAD").strip()
     rec = root / "docs/wip/changes/0099_x.md"
@@ -147,6 +147,34 @@ def test_a_range_check_reads_each_commits_author_time(tmp_path: Path) -> None:
     out = _hook(root, "--range", f"{base}..HEAD")
     assert out.returncode == 1
     assert "2026-12-14T15:30Z" in out.stderr and "2026-12-14T11:06Z" not in out.stderr
+
+
+def test_a_range_check_refuses_a_zoneless_stamp_the_range_leaves(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    base = _git(root, "rev-parse", "HEAD").strip()
+    rec = root / "docs/wip/changes/0099_x.md"
+    rec.write_text("Dated: 2026-12-14T17:00\n", encoding="utf-8")
+    _git(root, "add", str(rec))
+    _git(root, "commit", "-q", "-m", "zoneless", env={"GIT_AUTHOR_DATE": "2026-12-14T18:00:00Z"})
+    out = _hook(root, "--range", f"{base}..HEAD")
+    assert out.returncode == 1 and "zone" in out.stderr and "0099_x.md" in out.stderr
+
+
+def test_a_range_check_passes_a_stamp_a_later_commit_in_it_corrected(tmp_path: Path) -> None:
+    # A merged branch's history is immutable: a stamp it wrote wrong and then fixed is not what
+    # lands, so judging each commit kept batch-3/public's gate red over a line no file holds
+    # (ba6406897's 0080 record, fixed by a63823bf1; 2026-12-15).
+    root = _repo(tmp_path)
+    base = _git(root, "rev-parse", "HEAD").strip()
+    rec = root / "docs/wip/changes/0099_x.md"
+    rec.write_text("Dated: 2026-12-14T17:00\n", encoding="utf-8")
+    _git(root, "add", str(rec))
+    _git(root, "commit", "-q", "-m", "zoneless", env={"GIT_AUTHOR_DATE": "2026-12-14T18:00:00Z"})
+    rec.write_text("Dated: 2026-12-14T16:00Z\n", encoding="utf-8")
+    _git(root, "add", str(rec))
+    _git(root, "commit", "-q", "-m", "fixed", env={"GIT_AUTHOR_DATE": "2026-12-14T18:05:00Z"})
+    out = _hook(root, "--range", f"{base}..HEAD")
+    assert out.returncode == 0, out.stderr
 
 
 def test_the_hook_module_loads_on_the_standard_library_alone() -> None:

@@ -11,8 +11,8 @@ Two modes, one rule (``podcast_scraper.quality.change_gate.check_edit``):
 - ``--staged``: the git pre-commit hook. Checks the staged files, whatever wrote them (a script run
   from elsewhere names no guarded path in its command line, so the commit is where it is caught),
   and every ``Dated:`` stamp the staged records add: zoned, and no later than now.
-- ``--range A..B``: every ``Dated:`` stamp each commit in the range adds, against that commit's
-  author time (``change_gate.stamp_problems``).
+- ``--range A..B``: every ``Dated:`` stamp the range adds, read as one diff from A to B (what
+  lands, not each commit's history), against B's author time (``change_gate.stamp_problems``).
 
 Stdlib only. A call that writes no guarded file is never touched. A gate that errors on a call
 that does write one DENIES it (fails closed): a guard that silently stops guarding is the failure
@@ -221,22 +221,22 @@ def _stamp_problems(root: Path, gate, diff_args: list, at) -> list:
 
 
 def _range_problems(root: Path, span: str) -> list:
-    """Each commit in ``span``: the stamps it adds, against its own author time."""
+    """The stamps ``span`` adds as one diff (what lands), against its last commit's author time.
+
+    Not each commit on its own: a merged branch's history is immutable, so a stamp it wrote wrong
+    and corrected later kept the gate red over a line no file holds (ba6406897's 0080 record,
+    corrected by a63823bf1; 2026-12-15)."""
     gate = _gate(root)
-    log = subprocess.run(
-        ["git", "log", "--reverse", "--format=%H %aI", span],
+    start, end = span.split("..", 1)
+    when = subprocess.run(
+        ["git", "log", "-1", "--format=%aI", end or "HEAD"],
         cwd=root,
         capture_output=True,
         text=True,
         check=True,
-    ).stdout.split("\n")
-    problems = []
-    for entry in filter(None, log):
-        sha, when = entry.split(" ", 1)
-        at = gate.as_utc(datetime.fromisoformat(when))
-        found = _stamp_problems(root, gate, [f"{sha}~1", sha], at)
-        problems += [f"{sha[:10]} {p}" for p in found]
-    return problems
+    ).stdout.strip()
+    at = gate.as_utc(datetime.fromisoformat(when))
+    return _stamp_problems(root, gate, [start, end or "HEAD"], at)
 
 
 def main() -> int:
