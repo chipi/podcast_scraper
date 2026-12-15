@@ -262,6 +262,28 @@ measurement on the fresh dump are not done here; the lock's rehearsal runs the c
 
 _TODO_
 
+## Derived surfaces
+
+Added 2026-12-15 (the lock run-sheet's §5 item 5: this record had no such section). From §3, §4
+and the code at batch-3/public; no clone run was made for this section.
+
+| Surface | What 0073 changes there | Refreshed by |
+| --- | --- | --- |
+| Served segment and graph views (`server/segments_view.py`, `server/kg_view.py` read `speaker_label`) | the rule's labels and types (94,939 raw, 91,277 adfree rows) and the 7 listed voices | nothing: they read the rows at request time |
+| `item_sidecars` `speaker_diagnostics` | 835 files, 1,019 voices | 0073 writes them itself |
+| `search_chunks` rows | 2893's 30 chunks' `speakers`, and offsets past a rewritten prefix | 0073 writes them itself |
+| Search vectors (the index fingerprint hashes each row's id and text only, `search/two_tier_indexer.py:263-281`) | the rule moves no text, so no item's fingerprint; the listed voices rewrite 45 raw, 45 adfree and 45 cleaned turn prefixes in items 35, 1148, 2863, 2893 and 3481, so those 5 items' adfree text and fingerprints change | the incremental index (lock run-sheet §4 step 1), which re-embeds every chunk of those 5 items; how many chunks that is was not counted |
+| Enrichment inputs (`enrichment/staleness.py:98-119`, the GI and KG docs built from rows) | the 7 listed items: insights, `evidence.speaker_id` (28 rows) and `insight_attribution` (15). The rule's label-only rows: `enrichment/rows_inputs.py` reads no `speaker_label` or `voice_type`, so from the code those items' fingerprints do not move; not measured | §4 step 2's `enrich --only` run, by fingerprint |
+| Projections (`topic_speakers`, `person_rankings`, `entity_item_counts`, `entity_weeks`) | `person_roles` (Chris Odinet guest, Chris Orenay to mentioned), `item_entities` (2 `contributes_to`), `item_nodes` (1) | the projections build inside §4 step 2 |
+| Identity (`identity_*`, `entities.canonical_id`) | 1 entity minted, "Chris Odinet", its own canonical | the identity build inside §4 step 2 |
+| `canonical_insights.speaker_count` | the insights of the 7 listed items whose speaker moves | the first nightly groupings build (no per-item run) |
+| Caches keyed on `content_items.updated_at` | 7 items stamped | the next read |
+
+Not settled here: the 43 bodies left out of step with their segments (lock run-sheet §3.5, the
+0076 record §6), where 0073 relabels one of two voices that shared a name without adding the turn
+break. Whether that shows in the transcript view, search snippets or evidence offsets is with
+Public and is not checked in this record.
+
 ## Cross-change: 0072 and 0073
 
 0072 leaves an unnamed voice's `speaker_label` NULL (the shape 0049 left on prod); 0073's rule then

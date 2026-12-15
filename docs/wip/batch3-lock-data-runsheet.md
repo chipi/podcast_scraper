@@ -813,9 +813,9 @@ Open:
    start before `db-migrate` (§0.2).
 3. **Owners** (routed, ruling 9): the projection build before 0070; the derived steps of §4;
    0069's derived steps; how 9b replaces the two copies.
-4. **0072:** its "Not covered" says "§6 checks both" (the index re-embed and `speaker_count`);
-   §6 has no such check, and there is no §7.
-5. **0073:** no derived-surface section. Its 43 out-of-step bodies are with Public (§3.5).
+4. **0072:** corrected 2026-12-15: its "Not covered" said "§6 checks both" (the index re-embed and `speaker_count`);
+   §6 had no such check. The record now says neither is checked there, where each runs, and that database's re-embed condition is still to be shown.
+5. **0073:** its derived-surface section was added 2026-12-15 (record, "Derived surfaces"). Its 43 out-of-step bodies are still with Public (§3.5).
 6. **0076's record** says "last in batch 3's registry"; 0077 comes after it.
 7. **Census figures:** DB-plan 9c's "1,277 voices" and "708 insights" came from database's own
    census on m0068_measure, not from a record. Database is replacing them in its list (ruling

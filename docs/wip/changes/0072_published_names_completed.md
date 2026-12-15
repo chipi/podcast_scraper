@@ -321,7 +321,12 @@ so the chain ends consistent; 0072 is left as it is (database, 2026-12-12).
   only prefixes.
 - **Stale until the next build:** the 46 items' transcript vectors and the 2 rewritten quotes'
   vectors (next incremental index build), and `canonical_insights.speaker_count` (next nightly
-  groupings build). §6 checks both.
+  groupings build). Neither is checked in this record. This line said "§6 checks both"; §6 is the
+  build and holds no such check (corrected 2026-12-15, the lock run-sheet's §5 item 4). Where
+  each is run: the incremental index is the lock run-sheet's §4 step 1, right after 0080; the
+  groupings build is the first nightly. Database's §5 condition (the index build re-embeds
+  exactly the 1,457 chunks of the 39 items and the 2 quotes, and nothing else) has no stored run
+  here: it is still to be shown.
 - **Named voices without a person link** corpus-wide (73,372 raw segments in 573 items with a name,
   no type and no `speaker_id`, `census_rows.out`) are the GI writer's rule, not a defect; noted
   because the plan once called them a finding. An earlier figure here (78,566 in 640) came from a
