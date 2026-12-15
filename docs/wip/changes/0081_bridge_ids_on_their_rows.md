@@ -175,9 +175,10 @@ The rule:
     - rewriting `gi_id` would empty that record.
   - Database ruled to keep `gi_id`, 2026-12-15 (after step 5).
   - Every other key stays as it is.
-- **Stamp:** the migration calls `stamp_item` on each item whose bridge it rewrites
+- **Stamp:** the migration stamps each item whose bridge it rewrites, as `stamp_item` would
   (`db/corpus_writer.py:500`: every writer of what an item serves stamps it, and readers key
   per-item caches on `updated_at`). The stamp is a receipted `content_items` update.
+  (Corrected by Revision 1 below: through `ctx.rows`, not by calling `stamp_item`.)
 - **Receipt:** the sidecar's whole old row; and the item's old `updated_at`.
 - **Undo:** from the receipts. Before restoring, it checks that each current body equals the
   receipt's after-image and refuses if one differs.
@@ -251,6 +252,48 @@ Step-8 spot checks (each one can fail):
   apply. A different id (`topic:k-rt-s` against `topic:k-rt-sorunu`) or a third row stops the apply
   and reopens this section. A third row is refused by apply anyway (rule, "Refused"). A different
   id fails verify's constants.
+
+### Revision 1, after step 8 (verify's constants; the stamp's wording)
+
+Dated: 2026-12-15T23:09Z
+
+The step-8 reader (database's launch, 2026-12-15T23:07Z) found two places where the text above
+says what the code at 1a4881200 does not:
+
+- **Verify's constants.** The text says verify checks constants. The code read them from the same
+  list file apply reads (`m0081:241`), so a wrong list passed both.
+  - The revision: verify reads a module constant, `EXPECTED`. It holds the two items' natural ids
+    and their `(old id, new id)` pairs, written in the module, not read from the list file.
+    - The items are named by natural id: an `item_id` is the dump's (2559 and 2565 on c_mv_b).
+  - Apply still reads the list file and still refuses a selection that is not the list.
+  - A test pins `EXPECTED` equal to the shipped list. Another fails verify when the list names
+    more than the constants.
+- **The stamp.** The "Stamp" line above says the migration calls `stamp_item`. It does not, and the
+  revision keeps it that way. It writes the same update (`updated_at = now()`) through `ctx.rows`,
+  as 0072, 0073 and 0080 stamp.
+  - `stamp_item` (`db/corpus_writer.py:500-509`) runs its own UPDATE on the connection, with no
+    receipt. Calling it would leave 2 receipts, not 4, and undo could not restore the two items'
+    `updated_at`.
+  - Database chose "calls stamp_item". This revision does not do that, for the reason above. The
+    choice goes back to database with it.
+  - The "Stamp" line above is superseded by this.
+- **The required test** (step 8, database's choice 2): an apply that also rewrites
+  `fuzzy_merges[*].gi_id` fails verify, and nothing lands.
+  - Verify already refuses any change outside `identities` (`_off`: "a key other than identities
+    changed"), so this test cannot be red against the code it tests. Its red is shown against a
+    mutant of verify without that check (§6, Revision 1).
+- **The earlier red** (§6): the ImportError was module-wide, so all 19 tests were red for one
+  reason (no module), not each for its own.
+
+Predicted for the revision (integers):
+
+| Number | At 1a4881200 | After the revision |
+| --- | --- | --- |
+| rows apply writes on c_mv_b's state | 4 (`item_sidecars` 2, `content_items` 2) | 4, the same rows and bodies (apply's code unchanged) |
+| tests in the 0081 file | 19 passed | 22 passed (3 added: constants vs list, rewritten `gi_id`, `EXPECTED` = shipped list) |
+| the constants test before the code change | — | 1 failed: "DID NOT RAISE VerifyFailed" |
+| verify on c_mv_81's applied run, re-read with the revised code | ok | ok: "2 bridge(s) as listed, each its before-image with one entry moved; 2 item(s) stamped; json_entity_ids passes" |
+| verify with `EXPECTED` naming one of the two items, on the same run | (reads the list) | fails, naming the constants |
 
 ## 5. Acceptance
 

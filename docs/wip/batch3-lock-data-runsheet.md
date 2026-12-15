@@ -670,9 +670,16 @@ on port 32769, 5,592,561,343 bytes.
 
 ### 3.12a `0081_bridge_ids_on_their_rows` (Public, 2.8.31; proposed 2026-12-15)
 
-- **Record:** `docs/wip/changes/0081_bridge_ids_on_their_rows.md`, §1-§5 (database's request,
-  2026-12-15). Step 5: ACCEPT WITH CONDITIONS, folded in; prediction restated 2026-12-15T22:18Z.
-  Steps 6 to 8 are not done; it joins the lock on the operator's go, like the rest.
+- **Record:** `docs/wip/changes/0081_bridge_ids_on_their_rows.md`, §1-§8 (database's request,
+  2026-12-15).
+  - Step 5: ACCEPT WITH CONDITIONS, folded in; prediction restated 2026-12-15T22:18Z.
+  - Step 7: measured on `c_mv_81` (c_mv_b with 0078 to 0080), equal to §4.
+  - Step 8: ACCEPT WITH CONDITIONS (2026-12-15T23:07Z); Revision 1 (verify's constants) in
+    progress.
+  - It joins the lock on the operator's go, like the rest.
+- **Module:** `upgrade/migrations/m0081_bridge_ids_on_their_rows.py`, list
+  `upgrade/lists/0081_bridge_ids_on_their_rows.json` (sha256 70a386a8…72f1 at step 7). Not
+  registered until the lock.
 - **Why:** step 10's `check-corpus` refuses on `json_entity_ids`. Prod's 12-15 dump (infra's drill,
   run 49633010863) and c_mv_b both fail it on 2 bridge sidecars: an `identities[]` entry whose `id`
   is an old mint with no `entities` row, while its alias is today's mint and the row.
@@ -685,11 +692,32 @@ on port 32769, 5,592,561,343 bytes.
   matching alias row, a label or canonical mismatch, a collision in the body).
 - **Verify:** `json_entity_ids` passes, the two items and id pairs equal the record's constants, and
   each rewritten body differs from its receipt only in the rewritten entries' `id` and `aliases`.
-- **Before the apply:** the record's `orphan_ids5.sql` (§4, check (g)) on the dump. A different id
-  or a third row stops here.
+- **Step 10, before the apply, on the dump** (step 8's conditions 2 and 3; record §4 (g)). Each
+  of these stops the apply on any difference, and the record's §4 reopens:
+  - `orphan_ids5.sql`, `orphan_ids7.sql` and `orphan_ids8.sql` (beside the record):
+    - exactly 2 entries with no row, the two ids in the module's `EXPECTED`;
+    - this settles `topic:k-rt-s` (infra's message) against `topic:k-rt-sorunu` (c_mv_b): a
+      different id, a third entry, or an alias row that is not its own canonical or has another
+      label all stop here, and apply would refuse whole anyway;
+  - the list's sha256 equals the gate's (70a386a8…72f1);
+  - the dry run's `plan_sha256` and per-item `inputs_sha256` equal the gate report's
+    (`0081_bridge_ids_on_their_rows.gate.json`, plan c1c4cc52…5506). They differ if either body
+    changed since 12-11;
+  - items 2559 and 2565 (by natural id) are still served = 0. Served, the identity build's digest
+    and 0069's build would move.
+- **Step 10, after the apply:**
+  - `orphan_ids5.sql` returns 0 rows;
+  - `json_entity_ids` is 0 and every other `check-corpus` count equals its value before the apply;
+  - the md5 of every sidecar but the two bridges (the measure's `sidecars_other`) equals its value
+    before.
 - **Expected:** 4 receipts (`item_sidecars` 2, `content_items` 2).
 - **Undo:** from the receipts (the old bodies and `updated_at`), after checking each body is still
   the after-image.
+- **At the lock** (step 8's condition 4):
+  - pin a Common that holds 0080's `turns_document_from_rows` hook (Common `review/fixes`
+    d8bcc0e at step 7, or its merge into `batch-3/common`): 0080 refuses without it;
+  - register 0078 to 0081 in one PR (§2), then run `verify_all` (every applied migration's
+    verify) on the lock clone and cite it here.
 - **Owner:** Public.
 
 ### 3.13 0069 through the first nightly (not a migration)
