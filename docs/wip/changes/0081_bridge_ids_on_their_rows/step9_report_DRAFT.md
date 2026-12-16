@@ -12,14 +12,24 @@ CORPUS_CHANGE_METHOD.md §5.
 
 1. **No gating scoreboard number was measured.** The gate says "no row scoreboard registered:
    gated on the plan only". §5 rejects a row with no measured value, so the S-rows below do not
-   pass the template as written. The prediction is that none moves: the scoreboard reads the
-   served corpus, and both items are served = 0. That is a prediction, not a measurement. Your
-   call: accept plan-only gating for this change, or require a row scoreboard first.
-2. **§8 Verdict is `_TODO_` in the record.** Step 8's reader (database's launch,
-   2026-12-15T23:07Z) found two places where the text and the code disagreed. Revision 1 fixed
-   both, and its acceptance is in §5. Database accepted step 8, but the reader's §4a block
-   (GO / NO-GO / INCOMPLETE) is not in this record.
-3. **No `make ci-fast` log is attached.** Step 8 requires one before landing.
+   pass the template as written. Your call: accept plan-only gating for this change, or require
+   a row scoreboard first.
+   - **Why plan-only gating is sound here** (database, 2026-12-16): both items are served = 0,
+     and every scoreboard number reads the served corpus. So no served scoreboard number can move
+     from these two rows. The identity build reads served > 0 bridges only, and its input digest
+     was measured equal.
+   - **What keeps that true on prod:** step 10 checks on the 12-15 dump (or the lock's dump) that
+     items 2559 and 2565 are still served = 0 (step 8's condition 3). If either is served there,
+     the reasoning above fails and the apply stops.
+2. **§8 is now filled** (2026-12-16), from the two readers' reports, which are kept verbatim beside
+   the record (`review_step8.txt`, `review_rev1_step5.txt`). Step 8 (original build): ACCEPT
+   WITH CONDITIONS. Its condition 1 is met by Revision 1. Conditions 2 to 4 are step-10 and
+   lock-time checks, not yet run. Revision 1: ACCEPT WITH CONDITIONS, all four met. Database's
+   closing check on 716e73736 (black OK, `EXPECTED` present) was re-run by Public on 2026-12-16
+   and holds.
+3. **`make ci-fast` has not been run.** Step 8 requires it before landing. It runs a broad pytest
+   tier, and Public's sessions run only changed-file and named-file gates on the X3. Where it
+   runs is your call.
 
 ## The table
 
@@ -109,7 +119,10 @@ after-state as the first apply. Undo refuses when a rewritten body changed after
 
 **READ:** no voice, name, role or insight changes, so there are no per-voice excerpts. Step 5's
 reader: ACCEPT WITH CONDITIONS, nine conditions, each folded in (§5). Revision 1's reader: ACCEPT
-WITH CONDITIONS (2026-12-15T23:15:16Z). Step 8's block: not in the record (gap 2).
+WITH CONDITIONS (2026-12-15T23:15:16Z), its four conditions met. Step 8's reader (2026-12-15T23:07Z):
+ACCEPT WITH CONDITIONS. It found every row of §7 equal to §4, and red-first weak. Its condition 1
+is met by Revision 1; conditions 2 to 4 are step-10 and lock-time checks (record §8,
+`review_step8.txt`).
 
 ## NOT COVERED / NOT VERIFIED
 
@@ -121,7 +134,8 @@ WITH CONDITIONS (2026-12-15T23:15:16Z). Step 8's block: not in the record (gap 2
   served = 0.
 - **`verify_all`:** not run. 0078 to 0081 are not registered, so the registry's verify does not
   reach them. Registration is planned for the lock (run sheet §2: 0081 at `to_version` 2.8.31).
-- **§8 block and ci-fast log:** not in the record (gaps 2 and 3).
+- **ci-fast:** not run (gap 3). Step 8's conditions 2 to 4 are not yet run: they belong to step 10
+  and the lock.
 - **Common:** step 7 ran 0080 on Common `review/fixes` (d8bcc0e) and 0081 on `batch-3/common`
   117c662. The lock runs on whatever Common it pins.
 - **File mode:** whether either item's bridge file exists on a disk a file-mode reader walks is

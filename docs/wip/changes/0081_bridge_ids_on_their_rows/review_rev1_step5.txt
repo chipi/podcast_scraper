@@ -1,0 +1,16 @@
+0081 Revision 1 step 5, 2026-12-15T23:15:16Z, fresh reader (sonnet), launched by database. Read: origin/batch-3/public (07405d08a) 0081 record §4-§6 and Revision 1, m0081 module + list, gate.json, measure_0081.out, run sheet §3.12a, corpus_writer.stamp_item, m0072/73/80 stamp lines. Ran: git fetch/log/show/ls-tree/worktree list only.
+Dated: 2026-12-15T23:15:16Z
+VERDICT: ACCEPT WITH CONDITIONS (as a prediction and a decision; the code it predicts is not in git, so independence and the tests are unverified).
+Findings:
+- Dating: OK. Module/test last commit is 1a4881200 (2026-12-15T22:33Z); step-7 measure commit b06bf0726 23:04Z; Revision 1 "Dated 23:09Z" in commit 07405d08a (23:11Z), docs only (2 files). No code commit follows the revision: prediction precedes any code change. Not verifiable: the 22:51Z measure instant (no timestamp in measure_0081.out/json; only commit times); no local worktree holds the revision code (wt-b3walk is 07405d08a, no EXPECTED in the module).
+- EXPECTED independence: not checkable (grep EXPECTED in module at origin: 0 hits). As described (natural ids + pairs in module, verify no longer reads the list) a wrong list file fails verify, if verify stops calling parse_list and _differences. Limit: both constants and list come from the same c_mv_b read by the same author, so it guards drift/typos, not a wrong measurement; step 10's orphan_ids5/7/8 check is what covers the dump.
+- stamp_item: declining is correct. corpus_writer.py:500-509 is a bare conn.execute(update ... updated_at=now()), no receipt. m0072 (:1070), m0073 (:299), m0080 (:779, :896) all write updated_at=func.now() through the rows layer; 0073/0080 inside the body update, 0072 as its own values dict. Claim true, with 0073/0080 stamping the sidecar row itself rather than content_items. Receipts 4 and undo of updated_at depend on this.
+- gi_id test red via mutant: acceptable, since _off refuses "a key other than identities changed" so no red against real code exists. Condition: the mutant (verify with that check removed) and its red output must be recorded in §6.
+- Breakage: apply/writes unchanged, receipts 4 and undo unaffected as predicted.
+Conditions:
+1. gate.json carries code_digest 64de5eef...; changing the module changes it. Regenerate gate.json (and the plan hash if it covers code) after the code change, and update run sheet §3.12a/step 10 ("plan_sha256 ... equal the gate report's"). Revision 1 predicts neither.
+2. When code lands: show EXPECTED has no reference to the list file in verify (grep), the pin test (EXPECTED == shipped list) red first, and the 22-passed count with output.
+3. Record the stamp divergence as database's open choice (Revision 1 already says so); step 8's "apply calls stamp_item" stays superseded in §4 line 181.
+4. Prediction row "constants test before code: 1 failed DID NOT RAISE" covers 1 of 3 new tests; state the other two's red (pin test: ImportError/AttributeError) or say they have none.
+Checked consistent: step-10 text uses EXPECTED; receipts 4 matches measure_0081.out; list sha 70a386a8 matches.
+Not covered: the revision code and tests (absent from origin), a run of anything, the 22:51Z instant, 0072's updated_at target table.

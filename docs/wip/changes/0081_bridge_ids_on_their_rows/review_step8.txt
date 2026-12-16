@@ -1,0 +1,31 @@
+0081 step 8, 2026-12-15T23:07Z, fresh reader (sonnet), launched by database. Read: record 0081 (origin/batch-3/public b06bf0726, all of §1-§7 and Not covered), step-5 review, m0081 module and list, its 19-test file, gate.json, measure_0081.out, measure_0081.py, run-sheet §3.12a, corpus_writer.stamp_item, git log dates and the §4 diff 4d8dce1d7..b06bf0726. Ran: git fetch/show/log/diff, date; no SQL, no tests (I did not re-run the 19 tests).
+
+VERDICT: ACCEPT WITH CONDITIONS
+
+(1) The 9 step-5 conditions (module m = m0081_...py, T = test file)
+- C1 gi_id: kept by ruling; m:142-151 rewrites only id/aliases; m:321-324 asserts every non-identities key equal; m:343-347 asserts the old id only once in the entry's aliases plus fuzzy gi_id; T:258,266. MET. Gap: no test where apply also rewrites gi_id (only the alias-drop mutation, T:453).
+- C2 collisions: m:93-101,135-136 (id or alias of any other entry); T:342-350 three cases. MET.
+- C3 topic: only: m:118-120, m:127-128; T:339-341 (person:). MET.
+- C4 listed -> raise, write nothing: m:194-198 raises before any write; T:354-379 (8 cases, each asserts sidecars, stamps and 0 receipts unchanged); selection != list m:207-212, T:382-400. MET. Measure: negative control refused naming both, nothing written (measure_0081.out).
+- C5 readers: §3/§7 cite rows_inputs:69, graph.py:182, merge_rule, corpus_identity:316, Studio via rows_artifacts. MET in prose; bridge_digest equal before/after measured.
+- C6 exact order: m:149-150,m:339-341; T:279-312 (re-sort, alias order, old id last), position 23/24 in measure. MET.
+- C7 verify independence: PARTLY. Own code (m:236-348, no use of decide/rewritten), receipts-based before-image, run-id scoped, json_entity_ids, test T:453 mutation. But: (a) constants are NOT constants: verify reads the same list file as apply (m:241, m:183), so a wrong list passes both (record §4 and run-sheet say "constants"); mitigated by T:475 and the printed list sha; (b) the aggregate hash of the other 6,869 bodies is not in verify, only in the measure (md5 sidecars_other equal); (c) verify does not recompute the set by the rule, it checks the list's pairs. Idempotence: second apply refused (T:414-428, measure), undo guarded (T:431-450), apply-undo-apply drilled (measure).
+- C8 stamp: 4 receipts asserted (T:272, measure). But the module does not call stamp_item (record §4 says it does): m:222 writes updated_at directly through ctx.rows. Same effect today (stamp_item is one UPDATE, corpus_writer.py:500-509); prose is wrong or the code should call it.
+- C9 spot checks (a)-(f): all in measure_0081.out (entries cell for cell, digest d9206d1b equal, negative control, check set 2->0 with 363 kept, orphans 0, apply-undo-apply). MET. (e) "the SQL file itself, 0 rows" has headers only in .out (grep-filtered); the measure's own ORPHANS count is 0.
+
+(2) Prediction vs measure: every row of the §7 table equals §4, cell for cell (2/2, 4 receipts {2,2}, 2->0, 363 kept, positions 23/24, fuzzy equal, second apply refused). Not shown in .out: "occurrences of the old id 2 each" (verify asserts it, passed) and "collisions 0" (refused 0 only). Dating: prediction 22:18Z (23:18+01); restating commit 4d8dce1d7 22:20:48Z; code 1a4881200 22:33:30Z; measure b06bf0726 23:04Z. Prediction precedes code. §4 prose was edited after (gi_id ruling, 1a4881200 or b06bf0726); the diff shows no number or table cell changed.
+
+(3) Red-first: weak. Record claims red "ImportError ... m0081" for a test file "written before the module", but tests and module are in one commit (1a4881200); no red output saved. Whole-module ImportError is red for all 19 tests for one reason. T:453 is a self-checking mutation test. I could not verify the order.
+
+(4) Not covered by §7: all three acceptable for step 8. 0080 needing Common d8bcc0e: 0081 ran on batch-3/common 117c662, and the 0080 hook is the lock's pin issue. No scoreboard: served = 0, gating_metrics empty, the gate says so. verify_all: 0078-0081 unregistered. All three become conditions of the lock/step 10 below.
+
+CONDITIONS
+1. Fix prose or code: record §4/run-sheet say "constants" and "calls stamp_item"; code uses the list file and a direct updated_at write. Either add EXPECTED constants to verify and call stamp_item, or reword (record, run-sheet §3.12a). Before step 9.
+2. Step 10: run orphan_ids5/7/8 on the 12-15 dump before apply: exactly 2 entries, ids equal the list (infra's message says topic:k-rt-s; any third entry, different id, or alias row not own-canonical/label-different makes apply refuse whole). Compare the apply's list sha 70a386a8..., dry-run plan_sha256 c1c4cc52..., per-item inputs_sha256 to the gate (they fail if either body changed since 12-11).
+3. Step 10: items 2559/2565 still served = 0 on the dump (if served > 0 the identity digest and 0069's build move); after apply orphan_ids5 = 0, json_entity_ids 0, other checks equal before, sidecars_other md5 equal.
+4. At the lock: pin a Common that holds 0080's hook (review/fixes d8bcc0e or its merge); after registering 0078-0081 run verify_all on the lock clone and cite it.
+5. Optional, cheap: a test that a rewritten gi_id fails verify; commit red output next time.
+
+CHECKED CONSISTENT: to_version 2.8.31; test count 19 (1+1+1+8+3+1+1+1+1+1+... as listed); gate/measure/record numbers; sidecars md5 and entities md5 equal; plan, list sha identical in gate.json and measure_0081.out.
+
+NOT COVERED: I did not run SQL, tests or the gate; the framework's undo_migration guard (rows.py:1286) read only through its test; the Studio and file-mode claims in §7; whether 0079 or 0080's receipts equal their own records.

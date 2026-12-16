@@ -522,7 +522,44 @@ Before and after, against §4:
 
 ## 8. Verdict
 
-_TODO_
+Filled 2026-12-16 from the two readers' reports, kept verbatim beside this record (copied from
+database's scratchpad, `review/`, which is not a durable home): `review_step8.txt` (sha256
+1ac59f3d…) and `review_rev1_step5.txt` (sha256 f3831053…).
+
+- **Step 8, the original build** (2026-12-15T23:07Z, fresh reader (sonnet), launched by database;
+  read origin/batch-3/public b06bf0726, ran no SQL and no tests): **ACCEPT WITH CONDITIONS.**
+  - Prediction against measure: every row of §7's table equals §4, cell for cell. The prediction
+    (22:18Z) precedes the code (1a4881200, 22:33:30Z).
+  - Of the nine step-5 conditions, seven met. C7 (verify's independence) partly: verify read the
+    same list file as apply, so its "constants" were not constants. C8: the module wrote the stamp
+    through `ctx.rows`, where §4 said `stamp_item`.
+  - Red-first: weak. Tests and module were in one commit, and the red was module-wide.
+  - Its conditions, and where each went:
+    1. Fix the constants and the stamp wording, before step 9: Revision 1 (§4), its acceptance
+       (§5) and its build (§6): `EXPECTED` in the module, verify reading it, the stamp through
+       `ctx.rows` as database decided.
+    2. Step 10: `orphan_ids5/7/8.sql` on the 12-15 dump before the apply, and the list sha, plan
+       sha and per-item `inputs_sha256` compared with the gate: run-sheet §3.12a, not yet run.
+    3. Step 10: items 2559 and 2565 still served = 0 on the dump, and after the apply
+       `orphan_ids5` 0, `json_entity_ids` 0, the other checks equal and the other sidecars' md5
+       equal: not yet run.
+    4. At the lock: a Common pin that holds 0080's hook, and `verify_all` after 0078 to 0081 are
+       registered: not yet run.
+    5. Optional: a test that a rewritten `gi_id` fails verify: added in Revision 1, its red shown
+       against a mutant (`mutant_gi_id.out`).
+- **Revision 1** (2026-12-15T23:15:16Z, fresh reader (sonnet), launched by database; read
+  07405d08a, ran git only): **ACCEPT WITH CONDITIONS**, as a prediction and a decision. Its four
+  conditions are met in §6's "Build of Revision 1": `code_digest` regenerated (64de5eef… to
+  c7d122ef…, `plan_sha256` unchanged); the grep showing verify reads no list file; the pin test
+  red first; "22 passed"; the stamp decision recorded; each new test's red stated, the `gi_id`
+  one against a mutant.
+- **Database's closing check on 716e73736** (Revision 1's code): `black --check` OK, and `EXPECTED`
+  is present in the module. Re-read 2026-12-16 by Public: the module is unchanged from 716e73736 to
+  87607db4c (`git diff --stat` empty). Its 716e73736 text under the repo's config gives
+  "1 file would be left unchanged". `EXPECTED: Listed` is defined at line 47, the class default at
+  :193, and verify reads `self.expected` at :260.
+- **Not done:** `make ci-fast` on the committed tree, which step 8 requires before landing. It has
+  not been run (see Not covered).
 
 ## 9. Operator review
 
@@ -557,6 +594,10 @@ _TODO_
   source of bridges is not traced.
 - The search index and the views: a grep of Public and Common found no reader of bridge
   sidecars there. The grep is not exhaustive.
+- `make ci-fast` (step 8, before landing): not run. It runs `test-fast` (the unit tier plus the
+  critical integration and e2e tiers), and Public's sessions run only changed-file and named-file
+  gates on the X3. Where it runs is the operator's call. CI on every batch-3/public push since
+  716e73736 is the nearest evidence, and it is not the same target.
 - The registry position: 0081, `to_version` 2.8.31, after 0080, in the batch 3 order (run-sheet §2).
   None of batch 3's changes writes a bridge sidecar, so nothing before it changes its population.
   0069's identity build after it does not read served = 0 bridges.
