@@ -865,12 +865,10 @@ Approved by database, 2026-12-12. In this order, after 0080 (the chain's last mi
      there keeps the stored row and logs a WARNING. Public 69478e9cc (a host voice's note or merge
      applies only in its show) and 2cada9292 (a host demoted on the shows the viewer may see) take
      effect on prod through this row.
-   - **Estimated time on prod: about 10 to 15 minutes** (§6.2). After the chain, 236 served podcast
-     items change their index fingerprint and 853 texts have no stored vector. A nightly walks
-     every item and took 580-896 s for 3,400-3,700 new texts (12-10 to 12-12).
-     - That count is the chain to 0078. 0080 adds to it: on c_mv_b with 0080 applied, its 58
-       items have 2,077 texts with no stored vector, against 18 before 0080 (0080 record §7). I
-       did not measure the walk with 0079 and 0080 applied, so the estimate does not cover them.
+   - **Estimated time on prod: about 10 to 15 minutes** (§6.2). After the whole chain (0068,
+     0070-0080), 287 served podcast items change their index fingerprint and 2,912 texts have no
+     stored vector (§6.2, measured 2026-12-16). A nightly walks every item and took 580-896 s for
+     3,400-3,700 new texts (12-10 to 12-12).
    - It covers 0068 (36 docs), 0072 (1,457 chunks, 2 quotes), 0074 (363 orphan quote embeddings
      swept, 331 re-embedded) and 0077 (item 481). One full walk skips unchanged items by
      fingerprint (0077 record §10).
@@ -1088,6 +1086,23 @@ on a TEMPLATE copy of m0068_measure at corpus_0035, with the batch-3 heads. Each
   - control, no chain: 5 items changed, 5 texts to embed (batch-3 code alone); 769,819 rows
     against the 769,937 vector keys prod's 12-11 nightly reported;
   - after the chain: **236 items changed, 46,889 rows in them, 853 texts to embed**.
+  - **After the whole chain, 0078 to 0080 included** (Public, lock-prep c, 2026-12-16): **287
+    podcast items changed, 2,912 texts to embed.**
+    - Where: a TEMPLATE copy of c_mv_b with 0078 (331 receipts), 0079 (19,816) and 0080 (87,919)
+      applied, each verify ok. Public 0b01d11b9 and Common review/fixes d8bcc0e (0080 needs its
+      hook), with Common's extensions loaded.
+    - How: the same functions over every served item (`item_docs_from_rows` at 300/50 tokens,
+      `_episode_fingerprint`, `item_lookups`), in a read-only transaction. The run's output is
+      `docs/wip/lockprep-c-index-2026-12-16.log`.
+    - The method checks itself: on c_mv_b (the chain to 0077) the same script gives 236 podcast
+      items and 853 texts, the line above exactly.
+    - So 0078 to 0080 add 51 items and 2,059 texts. 0080's record counted 2,077 texts in its 58
+      items, 18 of them pending before it (0080 record §7).
+    - News items show 2,769 items with no stored fingerprint and 61,832 texts on both copies,
+      identical before and after. This count does not measure the news index (see "Not covered"
+      below).
+    - Without Common's extensions every podcast item reads as changed (3,839), as its stages add
+      to each item's documents: the count needs them loaded.
 - **Prod's own nightly index runs** (VictoriaLogs, read-only). Each runs from the container's last
   line before the index (`pipeline_rw engine ready`) to its summary line:
 
@@ -1098,7 +1113,8 @@ on a TEMPLATE copy of m0068_measure at corpus_0035, with the batch-3 heads. Each
   | 12-12 | 580 s | 20 | about 3,686 (3,681 + 5) | 3,862 |
 
 - **Estimate: about 10 to 15 minutes.** Every run walks every item, and nightlies that embedded
-  4 times the chain's 853 texts took under 10 minutes.
+  3,400-3,700 texts, more than the whole chain's 2,912, took under 10 minutes.
+  - Not covered: the X3 did not run the index itself; the estimate rests on prod's own nightlies.
   - Not covered: news items, whose index is not in this walk (`_served_items` reads podcast
     items only).
   - Not covered: the walk start is my reading of the log, not a logged event.

@@ -1,0 +1,43 @@
+[long-job] start 2026-12-16T18:48:04Z in /work/closelistening/wt-b3walk: bash /home/marko/.cache/ptg/m/c_chain.sh
+public 0b01d11b9, load 20.01
+common d8bcc0e
+CREATE DATABASE
+copy made (try 1)
+== prep (schema head, 0078, 0079, 0080)
+extensions: ['mcp', 'intelligence', 'stages']
+schema: ['corpus_0036_operations_readers', 'corpus_0037_segments_commercial']
+0078_news_items_source_title ok receipts 331 verify True 331 item(s) hold their source's title, other keys unchanged; 1 source(s) merge to their own title 0s
+0079_operations_rows_from_files ok receipts 19816 verify True 19816 row(s) written around 0 live row(s), the live rows unchanged; 1733 run(s)' failed rows match their summaries; the readers read 1 parked, 2 refusal(s), 5616 manifest(s) and 80 source(s)' events as the files and the live rows hold them 22s
+0080_host_names_guarded ok receipts 87919 verify True 81 voice(s) in 58 item(s) as listed; the remaining duplicate name(s) ['Michael Barbaro'] as expected 123s
+prep exit 0, wall 147 s
+== index workload after the chain (0068, 0070-0080), Common loaded
+extensions: ['mcp', 'intelligence', 'stages']
+items 6611
+items_no_stored_fingerprint 2769
+items_stale 3056
+rows 831197
+texts_without_vector 64744
+news_article: items_stale 2769
+news_article: texts_without_vector 61832
+podcast_episode: items_stale 287
+podcast_episode: texts_without_vector 2912
+read in 159.1 s
+== the same count on c_mv_b (the chain to 0077), against run sheet §6.2's 236 and 853
+extensions: ['mcp', 'intelligence', 'stages']
+items 6611
+items_no_stored_fingerprint 2769
+items_stale 3005
+rows 831194
+texts_without_vector 62685
+news_article: items_stale 2769
+news_article: texts_without_vector 61832
+podcast_episode: items_stale 236
+podcast_episode: texts_without_vector 853
+read in 176.1 s
+== cleanup
+DROP DATABASE
+copy dropped
+common worktree removed
+DONE
+[long-job] end 2026-12-16T18:56:15Z
+EXIT=0
