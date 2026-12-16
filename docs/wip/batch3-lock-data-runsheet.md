@@ -392,6 +392,10 @@ on port 32769, 5,592,561,343 bytes.
   - On c0070_dry (type rows removed from a build): inserted 101,652; entities 97,592. That is not
     prod's number.
 - **Derived:** none beyond the build.
+- **Cost (the rehearsal, §6's table):** 48.5 s for the build before 0070 (build 10), and 52.5 s
+  for the next one (build 11, then §4.2). Memory: not measured. Not measured on prod, nor on
+  today's code. A re-time on the current code with memory runs when the X3's load allows, as an
+  addition.
 - **Owner:** the projection build's owner is routed by database (ruling 9).
 
 ### 3.3 `0071_source_publishers` (Public, 2.8.21), then 9b (publishers.yaml)
@@ -898,6 +902,10 @@ Approved by database, 2026-12-12. In this order, after 0080 (the chain's last mi
      0069's record step 4, the re-measure on the fresh dump at the lock, checks them.
    - Not run on prod data beyond the rehearsal, so the count of items it enriches on prod is not
      predicted.
+   - **Cost (the rehearsal, §6's table):** 389.9 s in all: the enrichers 187.5 s, the identity
+     build 150.6 s, the projections build 51 s. Memory: not measured. The rehearsal's chain ended
+     at 0077, so 0078 to 0080 are not in it; 0080 changes the input fingerprints of 58 items
+     (0080 record §7), which this step enriches again.
 
 A separate projections build between the two steps was step 4.2 in drafts up to 09084a78d.
 Database dropped it on 2026-12-12 because step 2 runs one itself. §6 keeps the old numbers:
