@@ -872,6 +872,14 @@ Approved by database, 2026-12-12. In this order, after 0080 (the chain's last mi
    - It covers 0068 (36 docs), 0072 (1,457 chunks, 2 quotes), 0074 (363 orphan quote embeddings
      swept, 331 re-embedded) and 0077 (item 481). One full walk skips unchanged items by
      fingerprint (0077 record §10).
+   - **Lock-time check, 0072's condition** (database, 2026-12-16): the index re-embeds exactly
+     0072's 1,457 chunks and 2 quotes, nothing else of its items.
+     - Not shown before the lock: a copy with only 0068 and 0070-0072 applied is not at hand
+       (c_mv_b carries 0073 to 0077), and the whole chain's count (§6.2) does not split by
+       migration.
+     - At the lock: read the index step's own per-item counts for 0072's items, and compare them
+       with 0072's receipts (its `search_chunks` and quote rows). Any other re-embedded row of
+       those items is listed with its cause, or the step stops.
    - `--output-dir /app/output` is the corpus mount (§0.1). The records give `DIR`.
    - **`check-corpus` is not run between 0074 and this step:** its `natural_id_refs` check fails
      until the index sweeps the orphans (0074 record §10).
