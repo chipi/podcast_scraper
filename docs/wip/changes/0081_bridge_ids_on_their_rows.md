@@ -558,8 +558,34 @@ database's scratchpad, `review/`, which is not a durable home): `review_step8.tx
   87607db4c (`git diff --stat` empty). Its 716e73736 text under the repo's config gives
   "1 file would be left unchanged". `EXPECTED: Listed` is defined at line 47, the class default at
   :193, and verify reads `self.expected` at :260.
-- **Not done:** `make ci-fast` on the committed tree, which step 8 requires before landing. It has
-  not been run (see Not covered).
+- **`make ci-fast`, step 8's evidence before landing:** not run on the X3. Public's and database's
+  sessions run only changed-file and named-file gates there. Each of its targets is mapped instead
+  to the GitHub Actions run on 716e73736, "Python application" run 49673034303, success: 15 jobs
+  success, 2 skipped (`test-e2e-fast`, `test-integration-fast`). 0081's module, list and test file,
+  and all of `src/podcast_scraper/upgrade/` and `tests/integration/upgrade/`, are unchanged from
+  716e73736 to 6de4306e8 (`git diff --quiet`).
+
+  | ci-fast target | CI job on 716e73736 | Verdict |
+  | --- | --- | --- |
+  | `format-check`, `lint`, `lint-markdown`, `type`, `check-test-policy` | `lint` (the same make targets) | success |
+  | `security-fast` (bandit) | `security-quality` (`make security`: bandit and audit) | success |
+  | `complexity`, `deadcode`, `docstrings`, `spelling` | `security-quality` (`make quality` is these four) | success |
+  | `quality-metrics-ci` (KG enforce) | `test-unit`, its step "KG quality metrics on CI fixtures" | success |
+  | `test-fast`, unit tier (`tests/unit/`, not integration or e2e) | `test-unit` (all of `tests/unit/` and `tests/guardrails/`) | success |
+  | `test-fast`, integration tier (`critical_path` or app and not ml_models) | `test-integration` (every `integration` test) | success |
+  | `profile-drift-check` (an `integration`, `critical_path` test file) | `test-integration` | success |
+  | `test-fast`, e2e tier (`critical_path`, not nightly, not ml_models, `E2E_TEST_MODE=fast`) | `test-e2e` (every e2e not nightly, in `multi_episode` mode) | success |
+  | `docs` | `docs` (`make docs`) | success |
+  | `build` | `build` (`make build`) | success |
+  | `check-doc-structure` | none (no workflow runs it) | run on the X3 instead, below |
+  | `llms-txt-check` | none on this branch (`docs.yml` runs it on `main` only) | run on the X3 instead, below |
+
+  - The two with no CI job are read-only doc checks, not tests. Run by Public on 6de4306e8:
+    `check-doc-structure` "Documentation structure OK (10 required READMEs, 580 markdown files
+    linked correctly)", EXIT=0; `llms-txt-check` "llms.txt up to date", "doc indexes complete",
+    EXIT=0. The logs are beside this record: `check_doc_structure.out`, `llms_txt_check.out`.
+  - CI's e2e runs in `multi_episode` mode, not ci-fast's `fast`. It is a superset by marker; the
+    `fast`-mode feed itself is not run.
 
 ## 9. Operator review
 
@@ -594,10 +620,10 @@ _TODO_
   source of bridges is not traced.
 - The search index and the views: a grep of Public and Common found no reader of bridge
   sidecars there. The grep is not exhaustive.
-- `make ci-fast` (step 8, before landing): not run. It runs `test-fast` (the unit tier plus the
-  critical integration and e2e tiers), and Public's sessions run only changed-file and named-file
-  gates on the X3. Where it runs is the operator's call. CI on every batch-3/public push since
-  716e73736 is the nearest evidence, and it is not the same target.
+- `make ci-fast` (step 8, before landing): not run as one target. Its targets are mapped to
+  716e73736's CI run, and its two doc checks with no CI job were run on 6de4306e8 (§8). Not run
+  anywhere: e2e in ci-fast's `fast` mode (CI runs `multi_episode`), and `cleanup-processes`, which
+  checks nothing.
 - The registry position: 0081, `to_version` 2.8.31, after 0080, in the batch 3 order (run-sheet §2).
   None of batch 3's changes writes a bridge sidecar, so nothing before it changes its population.
   0069's identity build after it does not read served = 0 bridges.

@@ -27,9 +27,11 @@ CORPUS_CHANGE_METHOD.md §5.
    lock-time checks, not yet run. Revision 1: ACCEPT WITH CONDITIONS, all four met. Database's
    closing check on 716e73736 (black OK, `EXPECTED` present) was re-run by Public on 2026-12-16
    and holds.
-3. **`make ci-fast` has not been run.** Step 8 requires it before landing. It runs a broad pytest
-   tier, and Public's sessions run only changed-file and named-file gates on the X3. Where it
-   runs is your call.
+3. **`make ci-fast` was not run as one target.** Its targets are mapped to the green CI run on
+   716e73736 (record §8: "Python application" run 49673034303, every job success, 2 skipped).
+   0081's code and tests are unchanged since then. The two targets with no CI job on this branch
+   (`check-doc-structure`, `llms-txt-check`) were run on 6de4306e8, both EXIT=0. Not run anywhere:
+   e2e in ci-fast's `fast` mode (CI's `test-e2e` runs `multi_episode`, a superset by marker).
 
 ## The table
 
@@ -134,7 +136,7 @@ is met by Revision 1; conditions 2 to 4 are step-10 and lock-time checks (record
   served = 0.
 - **`verify_all`:** not run. 0078 to 0081 are not registered, so the registry's verify does not
   reach them. Registration is planned for the lock (run sheet §2: 0081 at `to_version` 2.8.31).
-- **ci-fast:** not run (gap 3). Step 8's conditions 2 to 4 are not yet run: they belong to step 10
+- **ci-fast:** mapped to CI, not run as one target; `fast`-mode e2e not run (gap 3). Step 8's conditions 2 to 4 are not yet run: they belong to step 10
   and the lock.
 - **Common:** step 7 ran 0080 on Common `review/fixes` (d8bcc0e) and 0081 on `batch-3/common`
   117c662. The lock runs on whatever Common it pins.
