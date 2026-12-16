@@ -343,11 +343,14 @@ describe('NodeDetail', () => {
         properties: { text: 'Kept as said.', translation: { translated: false, source_language: 'es' } },
       },
     ])
-    const marker = mountDetail({ viewArtifact: art, nodeId: 'quote:es' }).find(
-      '[data-testid="node-detail-translated-from"]',
-    )
+    const translated = mountDetail({ viewArtifact: art, nodeId: 'quote:es' })
+    const marker = translated.find('[data-testid="node-detail-translated-from"]')
     expect(marker.text()).toBe('Translated from Spanish')
     expect(marker.attributes('data-lang')).toBe('es')
+    // The marker says it; the raw `translation` object is not listed again as a property row
+    // (the production build showed `Translation {"translated":true,…}`, 2026-12-16).
+    expect(translated.text()).not.toContain('Translation')
+    expect(translated.text()).not.toContain('source_language')
     for (const id of ['quote:en', 'quote:kept']) {
       const w = mountDetail({ viewArtifact: art, nodeId: id })
       expect(w.find('[data-testid="node-detail-full-quote"]').exists()).toBe(true)

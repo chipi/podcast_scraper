@@ -86,6 +86,9 @@ const HIDDEN_PROPS = new Set([
   // Person role is surfaced as the Host/Guest/Mentioned badge in the person
   // view; the raw "Role: mentioned" property row is redundant.
   "role",
+  // A translated quote's `translation` is the "Translated from …" marker under the quote; the
+  // raw object row repeated it as JSON.
+  "translation",
 ])
 
 const PERSON_ENTITY_SEMANTIC_SEARCH_MAX_CHARS = 240
