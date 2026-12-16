@@ -247,11 +247,12 @@ on port 32769, 5,592,561,343 bytes.
 ## 2. Order, registration and outcomes
 
 1. **Registry order** (DB-plan 9a, 9c; RFC-139 line 440): 0068, 0070, 0071, 0072, 0073, 0074,
-   0075, 0076, 0077, 0078, 0079, 0080. `to_version` runs 2.8.18, 2.8.20-2.8.30; 2.8.19 is unused.
-   0078 joined on 2026-12-12 (batch 3 item 25, database's ruling); 0079 (2.8.29, item 46's
-   backfill) and 0080 (2.8.30, the host names) on 2026-12-13. 0079 also comes after Common's
-   m0062, which writes manifest files directly (0079 record, header).
-2. **One release, one PR at the lock** (ruling 1). All twelve ship in the batch 3 release and
+   0075, 0076, 0077, 0078, 0079, 0080, 0081. `to_version` runs 2.8.18, 2.8.20-2.8.31; 2.8.19 is
+   unused. 0078 joined on 2026-12-12 (batch 3 item 25, database's ruling); 0079 (2.8.29, item
+   46's backfill) and 0080 (2.8.30, the host names) on 2026-12-13; 0081 (2.8.31, §3.12a) on
+   2026-12-15. 0079 also comes after Common's m0062, which writes manifest files directly (0079
+   record, header).
+2. **One release, one PR at the lock** (ruling 1). All thirteen ship in the batch 3 release and
    register in one PR at the lock, in this order, so nothing crosses releases.
    - A Public migration registers in `upgrade/registry.py`, a Common one in
      `stages/extension.py`; both join one sorted list (`registry.get_migrations`).
@@ -260,6 +261,38 @@ on port 32769, 5,592,561,343 bytes.
    - Today only 0068 is registered (Public `upgrade/registry.py:126`). 0076 was registered in
      Common from 4382d2b2 until b7ce3650; with Common installed it would have been first
      pending right after 0068.
+   - **The registration plan** (database's ruling, 2026-12-16; nothing done yet):
+     - **The order, with Common sorted in.** `get_migrations` joins Public's list with each
+       extension's `corpus_migrations()`, refuses a number used twice and sorts by id. With
+       Common installed it gives the list in item 1, Common's 0074 between 0073 and 0075 and its
+       0076 between 0075 and 0077. Public registers ten: 0070, 0071, 0072, 0073, 0075, 0077,
+       0078, 0079, 0080, 0081. Common registers 0074 and 0076.
+     - **0069 is not a migration.** It is the identity build over every source type, run by the
+       first nightly (§3.13). It registers nowhere. The `to_version` gaps in Public's list are
+       2.8.19 (0069's number, unused), 2.8.24 (Common's 0074) and 2.8.26 (Common's 0076).
+     - **Common does not register 0074 or 0076 yet.** `_MOVED_MIGRATIONS` in Common's
+       `stages/extension.py` ends at m0066 on batch-3/common (ce6fc6e) and on review/fixes
+       (d8bcc0e); both modules exist, unlisted (checked 2026-12-16). Registering them is
+       Ingestion's, among its Common-side lock items on review/fixes.
+     - **The registry edit is a gated 0068 revision, done at the lock.** The corpus change gate
+       counts `upgrade/registry.py` in 0068's change: an edit on 2026-12-16 was refused, "record
+       0068_summaries_from_stored_replies.md: step 4: the change was measured at
+       2026-12-15T19:46+00:00; a revision needs a new prediction dated after it". So at the lock:
+       a dated prediction in 0068's record, then a reviewer's acceptance, then the edit. It is
+       not done before the lock, because every outcome is rebuilt there and an earlier edit would
+       go stale.
+     - **The order test**, Public's, in the same change:
+       - a fake extension (`use_extensions`) gives stand-ins with ids 0074 and 0076 at 2.8.24 and
+         2.8.26. The merged ids from 0068 on must equal item 1's list, and each `to_version`
+         must increase strictly;
+       - with no extension, Public's own ten must be in order, with the gaps above.
+       - Public's tests cannot load the real Common: ADR-170's guard bars a Public file from
+         naming it, and Public's CI has no Common. The same test with the real Common belongs
+         in Common's repo.
+     - **The landing test runs only after the outcomes are rebuilt** (item 3).
+       `test_every_registered_migration_under_the_regime_is_allowed_to_land` checks every
+       registered migration's record and outcome, so it is red for any entry whose outcome is
+       stale or whose record is not through step 8 until then.
 3. **Outcomes, at the lock** (ruling 2). The lock's measurement runs on a fresh prod dump, on one
    clone, in registry order. Each outcome is built there, its `applied_before` chaining to the
    last.
