@@ -85,7 +85,7 @@ speaker"; no `item_entities`, `item_nodes`, `person_roles` or entity embeddings)
 | Surface | Reaches? | Where |
 | --- | --- | --- |
 | A quote's speaker (insight cards, quote search hits) | Yes, as "Unidentified speaker" | `intents._quotes_of` (`db/intents.py:1102-1131`) packs the canonical's id and shown label, no placeholder test; only a raw label is blanked (`:1612-1615`) |
-| Insight attribution | Yes: 16 shown insights of the 3 episodes (visible, grounded) | `graph.first_speaker` / `_named_quotes` (`db/graph.py:424-481`): named unless the label is raw; deliberate ("The two differ on purpose", `db/intents.py:1607-1610`) |
+| Insight attribution | Yes: 16 insights of the 3 episodes, all visible and grounded (the full shown rule not checked) | `graph.first_speaker` / `_named_quotes` (`db/graph.py:424-481`): named unless the label is raw; deliberate ("The two differ on purpose", `db/intents.py:1607-1610`) |
 | Speaker filters (explore "spoken by") | Only if a caller passes its id | `db/intents_explore.py:98-140`, no placeholder test |
 | `person_rankings`, `topic_speakers` | No; 0 rows | `db/projections.py:457`, `:609` leave out `placeholder` |
 | People and entity lists (Player) | No | Player `server/entities_rows.py:34-39` drops `placeholder` |
