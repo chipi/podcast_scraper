@@ -62,7 +62,7 @@ COPY src/ ./src/
 
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip \
-    && pip install torch --index-url https://download.pytorch.org/whl/cpu \
+    && pip install 'torch<2.16' --index-url https://download.pytorch.org/whl/cpu \
     && pip install \
          "fastapi>=0.141.1,<0.142.0" \
          "uvicorn[standard]>=0.48.0,<1.0.0" \
@@ -70,7 +70,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
          "apscheduler>=3.11.2,<4.0.0" \
          "mcp>=1.2.0,<2.0.0" \
          ".[search,sentry]" "numpy>=1.24.0" \
-    && pip install --force-reinstall --no-deps torch --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --force-reinstall --no-deps 'torch<2.16' --index-url https://download.pytorch.org/whl/cpu \
     && pip install --no-deps . \
     && python -c "from podcast_scraper.server.app import create_app; print('create_app import ok')" \
     && python -c "import mcp.server.fastmcp; print('mcp sdk import ok')"
