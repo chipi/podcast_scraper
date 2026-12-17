@@ -93,7 +93,7 @@ speaker"; no `item_entities`, `item_nodes`, `person_roles` or entity embeddings)
 | Graph view | No for the KG view | `server/kg_view.py:125` drops a scoped placeholder id; `db/graph.py:1970-2032` (`_induced`) has no test |
 | Entity search | No | no `kg_entity` embedding names them |
 
-Corpus-wide, 1,620 shown insights are attributed to placeholder persons
+Corpus-wide, 1,620 visible insights (the full shown rule not applied) are attributed to placeholder persons
 (1,972 placeholder entities), so this is the product's designed behaviour for an episode-scoped
 voice, not something only these 33 do. What today's writer would change for them: no person, the
 voice typed `unknown`, the insight not attributed.
