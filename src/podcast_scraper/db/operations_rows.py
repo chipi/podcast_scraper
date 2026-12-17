@@ -152,8 +152,14 @@ def record_incident(
 ) -> str:
     """One ``corpus_incidents`` row of an incident, ``record`` being the JSONL line. The feed's
     URL names the run with ``run_key``. ``may_raise`` false: a failed row is logged, never raised,
-    for a batch recording one feed's failure, which must go on to the next feed."""
-    label = str(record.get("episode_id") or record.get("feed_url") or record.get("scope"))
+    for a batch recording one feed's failure, which must go on to the next feed. A failed row's
+    log names the feed and the incident's kind, so the incident is not lost from the log either
+    (batch 3 item 46)."""
+    where = " ".join(
+        str(record[k]) for k in ("feed_url", "episode_id") if record.get(k) not in (None, "")
+    )
+    kind = ", ".join(str(record.get(k) or "-") for k in ("scope", "category", "stage"))
+    label = f"{where or '-'} ({kind})"
 
     def body(conn: Connection) -> str:
         conn.execute(
