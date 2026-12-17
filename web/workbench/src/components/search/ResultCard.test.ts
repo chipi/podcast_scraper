@@ -49,6 +49,16 @@ describe('ResultCard', () => {
     expect(w.text()).toContain('0.5000')
   })
 
+  it('marks a hit from a show in review "In review" (RFC-138 §6.1, an admin\'s answer)', () => {
+    const badge = (metadata: Record<string, unknown>) =>
+      mountCard({ hit: hitOf({ metadata: { doc_type: 'insight', ...metadata } }) }).find(
+        '[data-testid="in-review-badge"]',
+      )
+    expect(badge({ audience: 'review' }).text()).toBe('In review')
+    expect(badge({ audience: 'public' }).exists()).toBe(false)
+    expect(badge({}).exists()).toBe(false)
+  })
+
   it('shows "(no text)" placeholder when text is empty', () => {
     const w = mountCard({ hit: hitOf({ metadata: {}, text: '' }) })
     expect(w.text()).toContain('(no text)')

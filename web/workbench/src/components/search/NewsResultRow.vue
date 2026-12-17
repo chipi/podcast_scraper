@@ -11,9 +11,11 @@ import { useShellStore } from '../../stores/shell'
 import { formatRelativeShort } from '../../utils/relativeTime'
 import { primaryLanguage } from '../../utils/language'
 import { newsOrigin } from '../../utils/newsOrigin'
+import InReviewBadge from '../shared/InReviewBadge.vue'
 import LanguageBadge from '../shared/LanguageBadge.vue'
 
-const props = defineProps<{ item: NewsItem }>()
+/** ``audience``: the hit's ``metadata.audience``, an admin's answer only (RFC-138 §6.1). */
+const props = defineProps<{ item: NewsItem; audience?: string | null }>()
 const emit = defineEmits<{ open: [item: NewsItem] }>()
 const shell = useShellStore()
 const metaId = `news-meta-${useId()}`
@@ -85,6 +87,7 @@ function openPublisher(): void {
           data-testid="search-result-news-editorial"
         >{{ editorial }}</span>
         <LanguageBadge v-if="showLanguage" :lang="item.language" />
+        <InReviewBadge :audience="audience" />
       </span>
     </div>
     <button

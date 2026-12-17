@@ -124,3 +124,52 @@ def test_compute_feed_signals_reads_as_the_viewer_it_is_given(rows: Path) -> Non
         admin = compute_feed_signals(rows, generate_feed_id(_FEED), viewer=Viewer.ADMIN)
         public = compute_feed_signals(rows, generate_feed_id(_FEED), viewer=Viewer.PUBLIC)
     assert (admin.episode_count, public.episode_count) == (1, 0)
+
+
+def _signed_in_lists(
+    root: Path, db_url: str, monkeypatch: pytest.MonkeyPatch, who: str, grant: str | None
+) -> tuple[list[str], list[str]]:
+    """The episode ids and feed ids ``GET /api/corpus/episodes`` and ``/api/corpus/feeds`` give a
+    user signed in on the public operator surface, where the corpus routes are gated to creator and
+    up (``require_viewer_access``)."""
+    from podcast_scraper.server.app_access import AccessPolicy
+    from podcast_scraper.server.app_oauth import MockOAuthProvider
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.delenv("PODCAST_SERVE_APP_ONLY", raising=False)
+    monkeypatch.setenv("PODCAST_SERVE_OPERATOR_PUBLIC", "1")
+    # The rows fixture reset the engines, so app state (the signed-in users) is pointed back here.
+    monkeypatch.setenv("PODCAST_DATABASE_URL", db_url)
+    app = create_app(root, static_dir=False)
+    app.state.session_secret = "test-secret"
+    app.state.app_data_dir = root / "appdata"
+    app.state.access_policy = AccessPolicy("open", frozenset(), frozenset())
+    app.state.oauth_provider = MockOAuthProvider()
+    app.state.admin_emails = frozenset({"boss@e2e.local"})
+    client = TestClient(app)
+    params = {"as": who} if grant is None else {"as": who, "grant": grant}
+    client.get("/api/app/auth/login", params=params, follow_redirects=True)
+    with corpus_rows_settled(), perf_cache.fresh():
+        episodes = client.get("/api/corpus/episodes", params={"path": str(root)})
+        feeds = client.get("/api/corpus/feeds", params={"path": str(root)})
+    assert (episodes.status_code, feeds.status_code) == (200, 200), (episodes.text, feeds.text)
+    return (
+        [item["episode_id"] for item in episodes.json()["items"]],
+        [f["feed_id"] for f in feeds.json()["feeds"]],
+    )
+
+
+def test_a_creator_on_the_public_operator_surface_lists_no_show_in_review(
+    rows: Path, url: str, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """RFC-138 §6.1 (e): the Workbench's corpus routes admit a creator, who reads as the public."""
+    assert _signed_in_lists(rows, url, monkeypatch, "maker", "creator") == ([], [])
+
+
+def test_an_admin_on_the_public_operator_surface_lists_the_show_in_review(
+    rows: Path, url: str, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    assert _signed_in_lists(rows, url, monkeypatch, "boss", None) == (
+        [_EPISODE],
+        [generate_feed_id(_FEED)],
+    )

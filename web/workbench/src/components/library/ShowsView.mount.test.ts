@@ -154,4 +154,20 @@ describe('ShowsView — language badge (V2-C.1)', () => {
     await flushPromises()
     expect(w.findAll('[data-testid="language-badge"]')).toHaveLength(0)
   })
+
+  it('marks a show in review "In review" (RFC-138 §6.1, an admin\'s answer)', async () => {
+    stubFeeds([
+      { feed_id: 'held', display_title: 'Held', episode_count: 3, audience: 'review' },
+      { feed_id: 'live', display_title: 'Live', episode_count: 2, audience: 'public' },
+      { feed_id: 'anon', display_title: 'Anon', episode_count: 1 },
+    ])
+    withCorpus()
+    const w = mount(ShowsView)
+    await flushPromises()
+    const badgeOf = (id: string) =>
+      w.find(`[data-testid="shows-card-${id}"] [data-testid="in-review-badge"]`)
+    expect(badgeOf('held').text()).toBe('In review')
+    expect(badgeOf('live').exists()).toBe(false)
+    expect(badgeOf('anon').exists()).toBe(false)
+  })
 })

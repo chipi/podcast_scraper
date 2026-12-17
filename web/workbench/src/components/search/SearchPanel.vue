@@ -646,6 +646,7 @@ const advancedFeedCombinedTitle = computed(() =>
           <NewsResultRow
             v-else-if="row.content_type === 'news_article' && row.news_item"
             :item="row.news_item"
+            :audience="typeof row.metadata?.audience === 'string' ? row.metadata.audience : null"
             @open="onOpenNewsItem"
           />
           <ResultCard

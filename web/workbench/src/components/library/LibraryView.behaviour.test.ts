@@ -119,6 +119,15 @@ describe('LibraryView — the episode list', () => {
     expect(originals[0].text()).toContain('Original show name: El Hilo')
   })
 
+  it('marks an episode of a show in review "In review" (RFC-138 §6.1, an admin\'s answer)', async () => {
+    serve([ep(1, { audience: 'review' }), ep(2, { audience: 'public' }), ep(3)])
+    const w = await mountLibrary()
+    const badge = (i: number) => rows(w)[i].find('[data-testid="in-review-badge"]')
+    expect(badge(0).text()).toBe('In review')
+    expect(badge(1).exists()).toBe(false)
+    expect(badge(2).exists()).toBe(false)
+  })
+
   it('selects the first row on load, and a click or Enter selects another', async () => {
     serve([ep(1), ep(2), ep(3)])
     const w = await mountLibrary()
