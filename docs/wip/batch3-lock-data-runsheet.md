@@ -309,6 +309,17 @@ on port 32769, 5,592,561,343 bytes.
      b15dc619c, ad075b6e6, a8d04af7c, cd94b38ea, 944c7ba06, 3cdf250fc, 33c520917 each changed
      it. 0078 does not (630e2b5eb60b with and without it). The rebuild at the lock is the cure,
      not a fixed digest. DB-plan A.1 covers the rebuild.
+   - **Commits held to land just before the outcome rebuild** (database's ruling, 2026-12-17):
+     a change inside 0068's import closure lands right before the rebuild, so 0068 is not
+     re-measured for it alone.
+     - `item46-incident-label` (4674bae7c, pushed with no PR): a failed incident row's log names
+       the feed and the incident's kind, batch 3 item 46's condition for the four per-feed
+       handlers that keep `row_may_raise=False`. Why held: `db/operations_rows.py` is in 0068's
+       import closure (580 modules, `outcome_hook.module_closure`), so it moves 0068's
+       `code_digest`, and the landing test reads 0068's outcome as stale ("measured on code
+       digest 077555c8db8a, the tree's is 80e1179a885b"). Its test, red first:
+       `tests/unit/podcast_scraper/utils/test_corpus_incidents.py`, 4 passed on the branch. Item
+       46 stays open until it lands.
 4. **0075**: the operator ruled on C1 and C2 on 2026-12-12 (its record §5; §3.7 below), so its
    prod apply no longer waits on them (ruling 2 had held the apply, not the measurement).
 5. **0069** is measured on the same chain with all ten applied, 0077 and 0078 included (its record §4,
