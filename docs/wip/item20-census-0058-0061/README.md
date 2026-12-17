@@ -4,6 +4,17 @@ Database's request, 2026-12-17: does the problem each withdrawn change would hav
 on rows, and does the lock chain fix it? Read-only; nothing was built. Database rules afterwards:
 rebuild under the method, or not needed.
 
+## Rulings (database, 2026-12-17)
+
+- **0061: not needed.** The 4 `person_web` rows reach no surface: the person card is `None` for
+  a person in no episode or article (`server/relational_view.py:793-794`).
+- **0058: not needed.** The 33 MLST quotes show "Unidentified speaker", as the product
+  deliberately shows an episode-scoped voice (`db/intents.py:1607-1610`), and 1,620 other
+  visible insights look the same. Rebuilding these 33 alone would make them differ from the rest
+  for no gain a listener sees. Whether "Unidentified speaker" should show at all is a separate
+  product question that nobody has raised.
+- The run sheet does not name item 20, so the rulings are recorded here only.
+
 ## The two databases
 
 - **The dump side: `m0068_measure`** (127.0.0.1:32784), prod's 2026-12-11 dump. It is not
