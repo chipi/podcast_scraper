@@ -1,0 +1,34 @@
+== m0068_measure
+what | n | removed_or_renamed_by_a_receipt | example
+a. orphan quote embeddings | 0 | 0 | 
+(1 row)
+what | migration | how | quotes
+(0 rows)
+what | natural_id | label | type
+b. enrichment_outputs:person_web | person:alexander-altmann | Alexander Altmann | person
+b. enrichment_outputs:person_web | person:city-hall | City Hall | person
+b. enrichment_outputs:person_web | person:fanny-braun | Fanny Braun | person
+b. enrichment_outputs:person_web | person:negin-farsad | Negin Farsad | person
+b. enrichment_outputs:person_web | person:owen-zidar | Owen Zidar | person
+(5 rows)
+what | natural_id | label | type | item_rows_any
+b. projections | person:anant-nageswaram | V. Ananta Nagiswaram | person | 0
+(1 row)
+== c_mv_b
+what | n | removed_or_renamed_by_a_receipt | example
+a. orphan quote embeddings | 363 | 363 | quote:0185eaabf8e09907
+(1 row)
+what | migration | how | quotes
+a. by migration | 0072_published_names_completed | natural_id changed | 147
+a. by migration | 0074_quotes_inside_one_turn | natural_id changed | 363
+(2 rows)
+what | natural_id | label | type
+b. enrichment_outputs:person_web | person:alexander-altmann | Alexander Altmann | person
+b. enrichment_outputs:person_web | person:city-hall | City Hall | person
+b. enrichment_outputs:person_web | person:fanny-braun | Fanny Braun | person
+b. enrichment_outputs:person_web | person:negin-farsad | Negin Farsad | person
+b. enrichment_outputs:person_web | person:owen-zidar | Owen Zidar | person
+(5 rows)
+what | natural_id | label | type | item_rows_any
+b. projections | person:anant-nageswaram | V. Ananta Nagiswaram | person | 0
+(1 row)

@@ -1,0 +1,6 @@
+SET
+migration | target_table | item | receipts
+0074_quotes_inside_one_turn | evidence | 1_2766053 | 3
+0074_quotes_inside_one_turn | evidence | 4388d737-726c-412f-8545-13c2c66188ca | 8
+0074_quotes_inside_one_turn | evidence | 4791b7dd-b149-47de-9adf-b12621a29677 | 3
+(3 rows)

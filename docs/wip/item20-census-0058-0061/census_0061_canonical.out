@@ -1,0 +1,18 @@
+== m0068_measure
+natural_id | is_own_canonical | placeholder | members | served_members | unserved_item_rows
+person:alexander-altmann | t | f | 0 | 0 | 0
+person:anant-nageswaram | t | f | 1 | 1 | 0
+person:city-hall | t | f | 0 | 0 | 0
+person:fanny-braun | t | f | 0 | 0 | 0
+person:negin-farsad | t | f | 0 | 0 | 0
+person:owen-zidar | t | f | 0 | 0 | 0
+(6 rows)
+== c_mv_b
+natural_id | is_own_canonical | placeholder | members | served_members | unserved_item_rows
+person:alexander-altmann | t | f | 0 | 0 | 0
+person:anant-nageswaram | t | f | 1 | 1 | 0
+person:city-hall | t | f | 0 | 0 | 0
+person:fanny-braun | t | f | 0 | 0 | 0
+person:negin-farsad | t | f | 0 | 0 | 0
+person:owen-zidar | t | f | 0 | 0 | 0
+(6 rows)
