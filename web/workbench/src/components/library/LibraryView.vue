@@ -15,6 +15,7 @@ import { fetchCorpusEpisodes, fetchCorpusFeeds, type AudienceFilter, type Corpus
 import { corpusGraphBaselineLoaderKey } from '../../corpusGraphBaseline'
 import LibraryFilterBar from './LibraryFilterBar.vue'
 import HelpTip from '../shared/HelpTip.vue'
+import InReviewBadge from '../shared/InReviewBadge.vue'
 import OriginalText from '../shared/OriginalText.vue'
 import PodcastCover from '../shared/PodcastCover.vue'
 import { useArtifactsStore } from '../../stores/artifacts'
@@ -873,6 +874,7 @@ onBeforeUnmount(() => {
                       <span class="min-w-0 flex-1 truncate font-medium text-surface-foreground">{{
                         e.episode_title
                       }}</span>
+                      <InReviewBadge :audience="e.audience" />
                     </div>
                     <div
                       class="flex min-w-0 max-w-[min(100%,14rem)] shrink-0 items-baseline justify-end gap-2 text-[10px] text-muted"

@@ -31,6 +31,16 @@ function item(over: Partial<NewsItem> = {}): NewsItem {
 }
 
 describe('NewsResultRow (UXS-019)', () => {
+  it('marks an article from a source in review "In review" (RFC-138 §6.1, an admin\'s answer)', () => {
+    const badge = (audience?: 'public' | 'review' | null) =>
+      mount(NewsResultRow, { props: { item: item(), audience } }).find(
+        '[data-testid="in-review-badge"]',
+      )
+    expect(badge('review').text()).toBe('In review')
+    expect(badge('public').exists()).toBe(false)
+    expect(badge(undefined).exists()).toBe(false)
+  })
+
   it('shows the publisher, byline, title, summary and a link out', () => {
     const w = mount(NewsResultRow, { props: { item: item() } })
     expect(w.get('[data-testid="search-result-news-meta"]').text()).toContain('Daily Example')

@@ -4,6 +4,7 @@ import { resultCardBadges, resultCardSections } from '../../extensions'
 import type { SearchHit } from '../../api/searchApi'
 import { corpusGraphBaselineLoaderKey } from '../../corpusGraphBaseline'
 import SearchResultRowIcon from './SearchResultRowIcon.vue'
+import InReviewBadge from '../shared/InReviewBadge.vue'
 import { useArtifactsStore } from '../../stores/artifacts'
 import { useGraphExplorerStore } from '../../stores/graphExplorer'
 import { truncate } from '../../utils/formatting'
@@ -252,6 +253,9 @@ function onRowKeydown(ev: KeyboardEvent): void {
         :title="SEARCH_HIT_SCORE_TOOLTIP"
         :aria-label="`Similarity ${hit.score.toFixed(4)}. ${SEARCH_HIT_SCORE_TOOLTIP}`"
       >{{ hit.score.toFixed(4) }}</span>
+      <InReviewBadge
+        :audience="typeof hit.metadata?.audience === 'string' ? hit.metadata.audience : null"
+      />
       <div
         v-if="showRightChips"
         class="ml-auto flex shrink-0 items-center gap-1"
