@@ -2,14 +2,14 @@
 -- §1: enrichment outputs, insight clusters, search index rows; and the projections). Published
 -- builds only (each table's build_id parent: enrichment_builds, cluster_builds, projection_builds).
 -- An item is served when content_items.served = 1. An entity is served when a served item names it
--- (item_entities, insight_mentions, insight_attribution, or a quote's speaker_id). An insight or a
+-- (item_entities, item_nodes, insight_mentions, insight_attribution, or a quote's speaker_id). An insight or a
 -- quote is served when its item is. Per output: rows naming an unserved id ("unserved"), rows
 -- naming an id with no row ("no_row"), all rows ("total"). Read-only: one read-only transaction,
 -- the served-entity set a psql variable each query interpolates.
 \timing on
 begin transaction read only;
 
-\set se '(select distinct entity_id from ( select ie.entity_id from corpus.item_entities ie join corpus.content_items c using (item_id) where c.served = 1 union all select m.entity_id from corpus.insight_mentions m join corpus.content_items c using (item_id) where c.served = 1 union all select a.person_id from corpus.insight_attribution a join corpus.content_items c using (item_id) where c.served = 1 union all select e.speaker_id from corpus.evidence e join corpus.content_items c using (item_id) where c.served = 1 and e.speaker_id is not null ) x)'
+\set se '(select distinct entity_id from ( select ie.entity_id from corpus.item_entities ie join corpus.content_items c using (item_id) where c.served = 1 union all select n.entity_id from corpus.item_nodes n join corpus.content_items c using (item_id) where c.served = 1 union all select m.entity_id from corpus.insight_mentions m join corpus.content_items c using (item_id) where c.served = 1 union all select a.person_id from corpus.insight_attribution a join corpus.content_items c using (item_id) where c.served = 1 union all select e.speaker_id from corpus.evidence e join corpus.content_items c using (item_id) where c.served = 1 and e.speaker_id is not null ) x)'
 /* The set above, laid out:
     select distinct entity_id from (
         select ie.entity_id from corpus.item_entities ie

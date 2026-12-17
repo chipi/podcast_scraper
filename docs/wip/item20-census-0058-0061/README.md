@@ -44,14 +44,15 @@ and all counts are equal.
 
 ## 0061: derived outputs naming ids not served
 
-Served: an item with `served = 1`; an entity a served item names (`item_entities`,
+Served: an item with `served = 1`; an entity a served item names (`item_entities`, `item_nodes`,
 `insight_mentions`, `insight_attribution`, a quote's `speaker_id`); an insight or quote on a served
-item. Published builds only. `census_0061.sql` → `census_0061.out`; the details in
+item. (The first version, 1779c6444, left out `item_nodes` and counted 5 `person_web` rows;
+`person:negin-farsad` is a KG node of served episode `9b1bf597…`.) Published builds only. `census_0061.sql` → `census_0061.out`; the details in
 `census_0061_detail.out` and `census_0061_canonical.out`.
 
 | Output | Dump | Chain |
 | --- | --- | --- |
-| enrichment outputs, 10 enrichers (item and entity) | 5 rows, all `person_web` | the same 5 |
+| enrichment outputs, 10 enrichers (item and entity) | 4 rows, all `person_web` | the same 4 |
 | `entity_pairs` (guest co-appearance, topic co-occurrence) | 0 of 14,791 | 0 of 14,791 |
 | insight and topic clusters (`cluster_members`, `canonical_insight_members`) | 0 of 23,752 | 0 of 23,752 |
 | `search_chunks`, `index_fingerprints` | 0 | 0 |
@@ -59,10 +60,10 @@ item. Published builds only. `census_0061.sql` → `census_0061.out`; the detail
 | projections: `entity_item_counts`, `entity_weeks`, `entity_type_counts` | 1 entity (`entity_type_counts` absent) | the same 1, in all three |
 | projections: `person_rankings`, `topic_speakers`, `topic_relations` | 0 | 0 |
 
-- **The 5 `person_web` rows** are about `person:alexander-altmann`, `person:city-hall`,
-  `person:fanny-braun`, `person:negin-farsad` and `person:owen-zidar`. Each is its own canonical
-  with no item row at all, served or not. The chain does not change them. The run sheet leaves
-  `person_web`'s rerun at the lock to the operator (0074 record §10).
+- **The 4 `person_web` rows** are about `person:alexander-altmann`, `person:city-hall`,
+  `person:fanny-braun` and `person:owen-zidar`. Each is its own canonical with no item row at
+  all, served or not. The chain does not change them. The run sheet leaves `person_web`'s rerun
+  at the lock to the operator (0074 record §10).
 - **The 1 projection entity is not a problem:** `person:anant-nageswaram` has no item row itself,
   but it is the canonical of one entity a served item names (an identity merge).
 - **The 363 quote embeddings are the chain's own, and already planned for:** 0074 changed 363
@@ -72,6 +73,41 @@ item. Published builds only. `census_0061.sql` → `census_0061.out`; the detail
 - 0061 §1's file-side figures (105 org_web, 23,393 topic pairs, 5,425 insight-cluster members) do
   not appear on rows: the importer dropped every row whose id had no row (0061 §1, "The rows
   already drop every such row").
+
+## Reach: does either reach a person (database's trace, 2026-12-17)
+
+Read from code at batch-3/public a00137492 and Player origin/batch-3/player 17b588f6, and from rows on
+`c_mv_b`. Nothing was rendered or requested through a running server.
+
+**The 33 quotes' placeholder persons** (`entities.placeholder = true`, label "Unidentified
+speaker"; no `item_entities`, `item_nodes`, `person_roles` or entity embeddings):
+
+| Surface | Reaches? | Where |
+| --- | --- | --- |
+| A quote's speaker (insight cards, quote search hits) | Yes, as "Unidentified speaker" | `intents._quotes_of` (`db/intents.py:1102-1131`) packs the canonical's id and shown label, no placeholder test; only a raw label is blanked (`:1612-1615`) |
+| Insight attribution | Yes: 16 shown insights of the 3 episodes (visible, grounded) | `graph.first_speaker` / `_named_quotes` (`db/graph.py:424-481`): named unless the label is raw; deliberate ("The two differ on purpose", `db/intents.py:1607-1610`) |
+| Speaker filters (explore "spoken by") | Only if a caller passes its id | `db/intents_explore.py:98-140`, no placeholder test |
+| `person_rankings`, `topic_speakers` | No; 0 rows | `db/projections.py:457`, `:609` leave out `placeholder` |
+| People and entity lists (Player) | No | Player `server/entities_rows.py:34-39` drops `placeholder` |
+| Person card, share card | Not traced to the row level | `server/relational_view.py:722-794`: no card when the person appears in no episode via `_person_episodes`; whether a quote speaker counts there was not read |
+| Graph view | No for the KG view | `server/kg_view.py:125` drops a scoped placeholder id; `db/graph.py:1970-2032` (`_induced`) has no test |
+| Entity search | No | no `kg_entity` embedding names them |
+
+Corpus-wide, 1,620 shown insights are attributed to placeholder persons
+(1,972 placeholder entities), so this is the product's designed behaviour for an episode-scoped
+voice, not something only these 33 do. What today's writer would change for them: no person, the
+voice typed `unknown`, the insight not attributed.
+
+**The 4 `person_web` persons:** no surface found that returns them.
+
+- Their bio and photo are read only through the person card (`relational_view._person_web`,
+  `:168-205`, called from `build_person_card`, `:824`), and the card is `None` for a person who
+  appears in no episode or article (`:793-794`). The share card is built from the same card
+  (`og/build.py:334`).
+- The photo map (`hosted_photo_urls`, `:111-155`) only adds avatars to people already listed
+  (`with_photos`, `:158-165`).
+- `/corpus/entity-signals` does not return `person_web` (`server/corpus_signals.py:41`).
+- They have no KG node, no item row and no embedding, so no list, graph or search names them.
 
 ## Not covered
 

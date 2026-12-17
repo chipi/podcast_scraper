@@ -1,4 +1,4 @@
-== m0068_measure
+== m0068_measure (PGOPTIONS -c statement_timeout=900000 -c work_mem=256MB -c max_parallel_workers_per_gather=0)
 what | n | removed_or_renamed_by_a_receipt | example
 a. orphan quote embeddings | 0 | 0 | 
 (1 row)
@@ -8,13 +8,12 @@ what | natural_id | label | type
 b. enrichment_outputs:person_web | person:alexander-altmann | Alexander Altmann | person
 b. enrichment_outputs:person_web | person:city-hall | City Hall | person
 b. enrichment_outputs:person_web | person:fanny-braun | Fanny Braun | person
-b. enrichment_outputs:person_web | person:negin-farsad | Negin Farsad | person
 b. enrichment_outputs:person_web | person:owen-zidar | Owen Zidar | person
-(5 rows)
+(4 rows)
 what | natural_id | label | type | item_rows_any
 b. projections | person:anant-nageswaram | V. Ananta Nagiswaram | person | 0
 (1 row)
-== c_mv_b
+== c_mv_b (PGOPTIONS -c statement_timeout=900000 -c work_mem=256MB -c max_parallel_workers_per_gather=0)
 what | n | removed_or_renamed_by_a_receipt | example
 a. orphan quote embeddings | 363 | 363 | quote:0185eaabf8e09907
 (1 row)
@@ -26,9 +25,8 @@ what | natural_id | label | type
 b. enrichment_outputs:person_web | person:alexander-altmann | Alexander Altmann | person
 b. enrichment_outputs:person_web | person:city-hall | City Hall | person
 b. enrichment_outputs:person_web | person:fanny-braun | Fanny Braun | person
-b. enrichment_outputs:person_web | person:negin-farsad | Negin Farsad | person
 b. enrichment_outputs:person_web | person:owen-zidar | Owen Zidar | person
-(5 rows)
+(4 rows)
 what | natural_id | label | type | item_rows_any
 b. projections | person:anant-nageswaram | V. Ananta Nagiswaram | person | 0
 (1 row)
