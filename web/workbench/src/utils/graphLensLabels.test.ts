@@ -66,7 +66,8 @@ describe('graphLensWidenedNote', () => {
     expect(graphLensWidenedNote(utcYmdDaysAgo(7), utcYmdDaysAgo(30))).toBe(
       'No episodes in the last 7 days; showing the last 30 days',
     )
-    expect(graphLensWidenedNote('2026-12-10', '')).toBe('No episodes since 2026-12-10; showing all time')
+    // A date no preset can equal: 2026-12-10 read as "last 7 days" on 2026-12-17 and failed.
+    expect(graphLensWidenedNote('2020-01-15', '')).toBe('No episodes since 2020-01-15; showing all time')
   })
 })
 
