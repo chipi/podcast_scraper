@@ -76,6 +76,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, distinct_o
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.content_types import PODCAST_ONLY
+from podcast_scraper.db.fk_free import fk_free
 from podcast_scraper.db.graph import (  # noqa: F401 - Common imports the two rules from here
     _display_name,
     _served,
@@ -268,8 +269,8 @@ def articles_by_natural_ids(
 
 
 def _chunks_statement(keys: list[str]) -> Any:
-    sc, s = search_chunks.alias("sc"), segments.alias("s")
-    e, k = entities.alias("e"), entities.alias("k")
+    sc, s = fk_free(search_chunks).alias("sc"), fk_free(segments).alias("s")
+    e, k = fk_free(entities).alias("e"), fk_free(entities).alias("k")
     first, last = s.c.seq == sc.c.start_seq, s.c.seq == sc.c.end_seq
     # Python slices count code points and so does Postgres's substr on text: the same cut.
     piece = case(
@@ -448,7 +449,11 @@ def quotes_by_natural_ids(
     keys = _keys(natural_ids, "natural ids")
     if not keys:
         return []
-    ev, spk, canon = evidence.alias("ev"), entities.alias("spk"), entities.alias("canon")
+    ev, spk, canon = (
+        fk_free(evidence).alias("ev"),
+        fk_free(entities).alias("spk"),
+        fk_free(entities).alias("canon"),
+    )
     statement = (
         select(
             *[expr.label(name) for name, expr in _quote_fields(ev, canon)],
@@ -494,14 +499,14 @@ def transcript_lifts(
     if not keys:
         return {}
     sc, ev, s, i = (
-        search_chunks.alias("sc"),
-        evidence.alias("ev"),
-        insight_support.alias("s"),
-        insights.alias("i"),
+        fk_free(search_chunks).alias("sc"),
+        fk_free(evidence).alias("ev"),
+        fk_free(insight_support).alias("s"),
+        fk_free(insights).alias("i"),
     )
     lo = _later((sc.c.start_seq, sc.c.start_offset), (ev.c.start_seq, ev.c.start_offset))
     hi = _earlier((sc.c.end_seq, sc.c.end_offset), (ev.c.end_seq, ev.c.end_offset))
-    seg = segments.alias("seg")
+    seg = fk_free(segments).alias("seg")
     between = (
         select(func.coalesce(func.sum(func.char_length(seg.c.text)), 0))
         .where(
@@ -514,8 +519,12 @@ def transcript_lifts(
         .scalar_subquery()
     )
     overlap = (between - lo[1] + hi[1]).label("overlap")
-    sp, k = entities.alias("sp"), entities.alias("k")
-    m, tm, tk = insight_mentions.alias("m"), entities.alias("tm"), entities.alias("tk")
+    sp, k = fk_free(entities).alias("sp"), fk_free(entities).alias("k")
+    m, tm, tk = (
+        fk_free(insight_mentions).alias("m"),
+        fk_free(entities).alias("tm"),
+        fk_free(entities).alias("tk"),
+    )
     topic = (
         select(tk.c.natural_id.label("topic_id"), _shown_label_of(tk).label("topic_name"))
         .select_from(
@@ -742,7 +751,7 @@ def catalog_items_of(
 
 
 def _catalog_rows() -> Any:
-    episode_art, feed_art = assets.alias("episode_art"), assets.alias("feed_art")
+    episode_art, feed_art = fk_free(assets).alias("episode_art"), fk_free(assets).alias("feed_art")
     return (
         select(
             *_ITEM,
@@ -786,7 +795,7 @@ def entity_id_map(conn: Connection, types: Collection[str]) -> dict[str, str]:
     wanted = sorted(set(types))
     if not wanted:
         return {}
-    canonical = entities.alias("canonical")
+    canonical = fk_free(entities).alias("canonical")
     statement = (
         select(entities.c.natural_id, canonical.c.natural_id.label("canonical_natural_id"))
         .join(canonical, canonical.c.entity_id == entities.c.canonical_id)
@@ -881,7 +890,7 @@ def shown_label(conn: Connection, entity_ids: Collection[int]) -> dict[int, str]
     keys = _keys(sorted(set(entity_ids)), "entity ids")
     if not keys:
         return {}
-    canon = entities.alias("canon")
+    canon = fk_free(entities).alias("canon")
     statement = (
         select(entities.c.entity_id, _shown_label_of(canon))
         .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
@@ -897,7 +906,7 @@ def shown_labels_by_type(conn: Connection, types: Collection[str]) -> dict[str, 
     wanted = sorted(set(types))
     if not wanted:
         return {}
-    canon = entities.alias("canon")
+    canon = fk_free(entities).alias("canon")
     statement = (
         select(entities.c.natural_id, _shown_label_of(canon))
         .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
@@ -918,14 +927,18 @@ def shown_labels_of(
     keys = _keys(sorted(set(natural_ids)), "natural ids")
     if not keys:
         return {}
-    canon = entities.alias("canon")
+    canon = fk_free(entities).alias("canon")
     statement = (
         select(entities.c.natural_id, _shown_label_of(canon))
         .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
         .where(entities.c.natural_id.in_(keys))
     )
     if not viewer.sees_review:
-        member, ie, pr = entities.alias("lm"), item_entities.alias("lie"), person_roles.alias("lpr")
+        member, ie, pr = (
+            fk_free(entities).alias("lm"),
+            fk_free(item_entities).alias("lie"),
+            fk_free(person_roles).alias("lpr"),
+        )
         statement = statement.where(
             or_(
                 exists().where(
@@ -950,7 +963,7 @@ def canonical_ids_of(conn: Connection, natural_ids: Collection[str]) -> dict[str
     keys = _keys(sorted(set(natural_ids)), "natural ids")
     if not keys:
         return {}
-    canon = entities.alias("canon")
+    canon = fk_free(entities).alias("canon")
     statement = (
         select(entities.c.natural_id, canon.c.natural_id)
         .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
@@ -985,7 +998,7 @@ def item_entities_of(
         person_roles.c.item_id, person_roles.c.role, person_roles.c.person_id.label("entity_id")
     ).where(person_roles.c.item_id.in_(keys), person_roles.c.role.in_(PERSON_ITEM_ROLES))
     taken = union_all(carried, hosted).subquery("taken")
-    canon = entities.alias("canon")
+    canon = fk_free(entities).alias("canon")
     label = _shown_label_of(canon)
     conditions = [] if roles is None else [taken.c.role.in_(sorted(roles))]
     statement = (
@@ -1103,8 +1116,8 @@ def _quotes_of(
     with its speaker (the canonical's id and :func:`shown_label`'s label), correlated to ``i``;
     ``fields`` limits the quote fields (:func:`_quote_fields`) packed; ``rule`` is the quotes'
     (:func:`~podcast_scraper.db.graph.quote_shown` unless given)."""
-    ev, sup = evidence.alias("ev"), insight_support.alias("sup")
-    spk, canon = entities.alias("spk"), entities.alias("canon")
+    ev, sup = fk_free(evidence).alias("ev"), fk_free(insight_support).alias("sup")
+    spk, canon = fk_free(entities).alias("spk"), fk_free(entities).alias("canon")
     quote = func.jsonb_build_object(
         *[
             part
@@ -1138,7 +1151,11 @@ def _mentions_of(i: Any) -> Any:
     ``type`` and ``label`` are the written entity's own (``entities``): the GI file's edges name
     the entity the extractor wrote. ``canonical_id`` and ``shown_label`` are its group's, for a
     reader that shows the entity (:func:`shown_label`)."""
-    m, w, k = insight_mentions.alias("m"), entities.alias("w"), entities.alias("k")
+    m, w, k = (
+        fk_free(insight_mentions).alias("m"),
+        fk_free(entities).alias("w"),
+        fk_free(entities).alias("k"),
+    )
     mention = func.jsonb_build_object(
         "kind",
         m.c.kind,
@@ -1228,7 +1245,7 @@ def item_insights(
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
-    i = insights.alias("i")
+    i = fk_free(insights).alias("i")
     insight_rule, quote_rule = (
         (insight_shown, quote_shown) if shown_only else (insight_current, quote_current)
     )
@@ -1273,15 +1290,15 @@ def item_clip_insights(
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
-    i = insights.alias("i")
+    i = fk_free(insights).alias("i")
     found = (
         select(*[i.c[name] for name in CLIP_INSIGHT_COLUMNS], i.c.rank)
         .where(i.c.item_id.in_(keys), insight_shown(i, viewer=viewer))
         .cte("found")
     )
     ids = select(found.c.insight_id)
-    ev, sup = evidence.alias("ev"), insight_support.alias("sup")
-    spk, canon = entities.alias("spk"), entities.alias("canon")
+    ev, sup = fk_free(evidence).alias("ev"), fk_free(insight_support).alias("sup")
+    spk, canon = fk_free(entities).alias("spk"), fk_free(entities).alias("canon")
     quote = func.jsonb_build_object(
         *[
             part
@@ -1308,7 +1325,7 @@ def item_clip_insights(
         .group_by(sup.c.insight_id)
         .subquery("by_quotes")
     )
-    m, w = insight_mentions.alias("m"), entities.alias("w")
+    m, w = fk_free(insight_mentions).alias("m"), fk_free(entities).alias("w")
     mention = func.jsonb_build_object(
         "kind", m.c.kind, "natural_id", w.c.natural_id, "type", w.c.type, "label", w.c.label
     )
@@ -1354,7 +1371,7 @@ def shown_insights_among(
     keys = _keys([str(n) for n in natural_ids], "insight ids")
     if not keys:
         return []
-    i = insights.alias("i")
+    i = fk_free(insights).alias("i")
     statement = (
         select(*_insight_columns(i, viewer=viewer))
         .where(i.c.natural_id.in_(keys), insight_shown(i, viewer=viewer))
@@ -1395,9 +1412,15 @@ def canonical_of(
     in no canonical (a singleton) is absent; its payload carries null and 0. One statement per
     :data:`MAX_KEYS` insights."""
     keys = list(dict.fromkeys(str(n) for n in natural_ids))
-    m, o = canonical_insight_members.alias("m"), canonical_insight_members.alias("o")
-    asking, other, ci = insights.alias("a"), insights.alias("oi"), content_items.alias("ci")
-    k = canonical_insight_ids.alias("k")
+    m, o = fk_free(canonical_insight_members).alias("m"), fk_free(canonical_insight_members).alias(
+        "o"
+    )
+    asking, other, ci = (
+        fk_free(insights).alias("a"),
+        fk_free(insights).alias("oi"),
+        fk_free(content_items).alias("ci"),
+    )
+    k = fk_free(canonical_insight_ids).alias("k")
     elsewhere = and_(other.c.item_id != asking.c.item_id, _served(ci, viewer))
     statement = (
         select(
@@ -1455,7 +1478,11 @@ def canonical_members(
     if natural_id is None:
         return None
     published = _published_cluster_build()
-    c, k, rep = canonical_insights.alias("c"), canonical_insight_ids.alias("k"), insights.alias("r")
+    c, k, rep = (
+        fk_free(canonical_insights).alias("c"),
+        fk_free(canonical_insight_ids).alias("k"),
+        fk_free(insights).alias("r"),
+    )
     head = (
         conn.execute(
             select(
@@ -1482,7 +1509,11 @@ def canonical_members(
     )
     if head is None:
         return None
-    m, i, ci = canonical_insight_members.alias("m"), insights.alias("i"), content_items.alias("ci")
+    m, i, ci = (
+        fk_free(canonical_insight_members).alias("m"),
+        fk_free(insights).alias("i"),
+        fk_free(content_items).alias("ci"),
+    )
     statement = (
         select(
             *_insight_columns(i, viewer=viewer),
@@ -1534,14 +1565,18 @@ def canonical_successors(conn: Connection, canonical_id: str, *, viewer: Viewer)
         .where(h.c.build_id == published, h.c.old_id == natural_id)
         .cte("chain", recursive=True)
     )
-    step = h.alias("step")
+    step = fk_free(h).alias("step")
     chain = chain.union(
         select(step.c.new_id, chain.c.depth + 1)
         .select_from(step.join(chain, step.c.old_id == chain.c.id))
         .where(step.c.build_id == published, chain.c.depth < CANONICAL_CHAIN)
     )
-    c, k = canonical_insights.alias("c"), canonical_insight_ids.alias("k")
-    m, i, ci = canonical_insight_members.alias("m"), insights.alias("i"), content_items.alias("ci")
+    c, k = fk_free(canonical_insights).alias("c"), fk_free(canonical_insight_ids).alias("k")
+    m, i, ci = (
+        fk_free(canonical_insight_members).alias("m"),
+        fk_free(insights).alias("i"),
+        fk_free(content_items).alias("ci"),
+    )
     seen = exists().where(
         m.c.build_id == published,
         m.c.canonical_insight_id == c.c.canonical_insight_id,
@@ -1653,7 +1688,11 @@ def top_persons(conn: Connection, limit: int = 20) -> dict[str, Any]:
         .where(projection_builds.c.state == "published")
         .scalar_subquery()
     )
-    pr, person, topic = person_rankings.alias("pr"), entities.alias("p"), entities.alias("t")
+    pr, person, topic = (
+        fk_free(person_rankings).alias("pr"),
+        fk_free(entities).alias("p"),
+        fk_free(entities).alias("t"),
+    )
     listed = (
         func.unnest(pr.c.top_topic_ids)
         .table_valued("topic_id", with_ordinality="n")
@@ -1733,7 +1772,7 @@ def served_variants_of(
     :func:`variant_for` ``(purpose, variants, language)``, as :func:`served_variant` does for one
     item and :func:`item_segments` for many; Player's highlights re-anchor batches the same way
     (database's review R9)."""
-    d, newer = documents.alias("d"), documents.alias("newer")
+    d, newer = fk_free(documents).alias("d"), fk_free(documents).alias("newer")
     statement = (
         select(d.c.item_id, content_items.c.language, d.c.variant, d.c.document_id)
         .join(content_items, content_items.c.item_id == d.c.item_id)
@@ -1793,8 +1832,12 @@ def item_segments(
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
-    d, newer, s = documents.alias("d"), documents.alias("newer"), segments.alias("s")
-    e, k = entities.alias("e"), entities.alias("k")
+    d, newer, s = (
+        fk_free(documents).alias("d"),
+        fk_free(documents).alias("newer"),
+        fk_free(segments).alias("s"),
+    )
+    e, k = fk_free(entities).alias("e"), fk_free(entities).alias("k")
     if variant is not None:
         which = [
             d.c.item_id.in_(keys),
@@ -1850,7 +1893,7 @@ def audio_sync_inputs(conn: Connection, item_ids: Sequence[int]) -> list[dict[st
     keys = _keys(item_ids, "item ids")
     if not keys:
         return []
-    c, asr = content_items, item_sidecars.alias("asr")
+    c, asr = content_items, fk_free(item_sidecars).alias("asr")
     duration = case(
         (asr.c.body.has_key("provenance"), asr.c.body["provenance"]["source_audio_duration_s"]),
         else_=asr.c.body["source_audio_duration_s"],
@@ -2105,7 +2148,7 @@ def entity_enrichments(
     ``None``, one row per canonical that has an output in its group, ``natural_id`` the
     canonical's, chosen the same way. An entity whose group has no output is left out. One
     statement."""
-    asked, member = entities.alias("asked"), entities.alias("member")
+    asked, member = fk_free(entities).alias("asked"), fk_free(entities).alias("member")
     o = enrichment_outputs
     base = _published_outputs("entity").where(o.c.enricher_id == enricher_id)
     if natural_ids is None:
@@ -2151,8 +2194,8 @@ def written_pairs(
     file-shaped envelope (``enrichment_envelopes``) reads this; a surface reads
     :func:`entity_pairs_of`. With ``natural_ids``, only the pairs that touch the canonical group
     of one of them. One statement."""
-    a, b = entities.alias("a"), entities.alias("b")
-    ca, cb = entities.alias("ca"), entities.alias("cb")
+    a, b = fk_free(entities).alias("a"), fk_free(entities).alias("b")
+    ca, cb = fk_free(entities).alias("ca"), fk_free(entities).alias("cb")
     statement = (
         select(
             a.c.natural_id.label("a"),
@@ -2274,9 +2317,11 @@ def _clusters(
     if shown and kind == "super_theme":
         return []  # P3: not served until redesigned
     build = _published_build()
-    own, parent = cluster_ids.alias("own"), cluster_ids.alias("parent")
-    anchor, anchor_canon = entities.alias("anchor"), entities.alias("anchor_canon")
-    child = clusters.alias("child")
+    own, parent = fk_free(cluster_ids).alias("own"), fk_free(cluster_ids).alias("parent")
+    anchor, anchor_canon = fk_free(entities).alias("anchor"), fk_free(entities).alias(
+        "anchor_canon"
+    )
+    child = fk_free(clusters).alias("child")
     children = (
         select(func.count())
         .where(child.c.build_id == clusters.c.build_id, child.c.parent_id == clusters.c.cluster_id)
@@ -2329,7 +2374,7 @@ def _clusters(
     if not found:
         return []
     by_id = {row.pop("cluster_id"): row for row in found}
-    canon = entities.alias("canon")
+    canon = fk_free(entities).alias("canon")
     members = select(
         cluster_members.c.cluster_id,
         entities.c.natural_id.label("topic_id"),
@@ -2461,7 +2506,7 @@ def _reach(
     The id lists are array parameters: some 4,500 expanded literals took 60-100 ms to compile and
     send for the themes on g66 (database's review R2.3)."""
     every = Viewer.ADMIN
-    e, canon = entities.alias("e"), entities.alias("canon")
+    e, canon = fk_free(entities).alias("e"), fk_free(entities).alias("canon")
     news_topic = canon.c.natural_id == any_(literal(sorted(news_topics), ARRAY(Text)))
     reached = (
         select(
@@ -2748,7 +2793,7 @@ def related_topics(
         .scalar_subquery()
     )
     seed = select(entities.c.canonical_id).where(entities.c.natural_id == topic_id)
-    other = entities.alias("other")
+    other = fk_free(entities).alias("other")
     where = [
         topic_relations.c.build_id == built,
         topic_relations.c.kind == SHARES_INSIGHT,
@@ -2781,7 +2826,11 @@ def person_group_members(
     keys = _keys(canonical_ids, "canonical ids")
     if not keys:
         return []
-    seed, canon, member = entities.alias("seed"), entities.alias("canon"), entities.alias("member")
+    seed, canon, member = (
+        fk_free(entities).alias("seed"),
+        fk_free(entities).alias("canon"),
+        fk_free(entities).alias("member"),
+    )
     counted = (
         select(func.count(distinct(item_entities.c.item_id)))
         .where(
@@ -2819,7 +2868,7 @@ def canonical_item_counts(
     ``item_entities`` rows (any role) name it or a member of its group, only of these
     ``content_types`` when given. A canonical no served item names is absent. What the MCP entity
     resolver ranks two canonicals sharing a name by (plan row 49). One statement."""
-    member, canon = entities.alias("member"), entities.alias("canon")
+    member, canon = fk_free(entities).alias("member"), fk_free(entities).alias("canon")
     conditions = [canon.c.type == entity_type, _shown(item_entities.c.item_id, viewer)]
     if content_types is not None:
         conditions.append(item_entities.c.content_type.in_(sorted(set(content_types))))
@@ -2840,8 +2889,12 @@ def _about_set(keys: list[str]) -> Any:
     """The ``(topic_id, insight_id)`` pairs of the insights ABOUT these topics (written ids): each
     resolves to its canonical, whose members' ABOUT mentions all count, once per canonical topic
     and insight."""
-    m = insight_mentions.alias("m")
-    seed, member, canon = entities.alias("seed"), entities.alias("member"), entities.alias("canon")
+    m = fk_free(insight_mentions).alias("m")
+    seed, member, canon = (
+        fk_free(entities).alias("seed"),
+        fk_free(entities).alias("member"),
+        fk_free(entities).alias("canon"),
+    )
     return (
         select(canon.c.natural_id.label("topic_id"), m.c.insight_id.label("insight_id"))
         .distinct()
@@ -2864,8 +2917,8 @@ def _about_asked(keys: list[str]) -> Any:
     """Per insight ABOUT these topics (written ids), ``about``: the asked ids whose canonical it
     is about, sorted by code point. The insights are :func:`_about_set`'s: an ABOUT mention's
     entity resolves to its canonical, and every asked id of that canonical names it."""
-    m = insight_mentions.alias("m")
-    member, seed = entities.alias("member"), entities.alias("seed")
+    m = fk_free(insight_mentions).alias("m")
+    member, seed = fk_free(entities).alias("member"), fk_free(entities).alias("seed")
     pairs = (
         select(seed.c.natural_id.label("key"), m.c.insight_id.label("insight_id"))
         .distinct()
@@ -2891,7 +2944,7 @@ def _about_asked(keys: list[str]) -> Any:
 
 def _canonical_of(natural_id: str) -> Any:
     """The canonical entity id of a written id, as a scalar subquery: null for an unknown id."""
-    seed = entities.alias("seed")
+    seed = fk_free(entities).alias("seed")
     return select(seed.c.canonical_id).where(seed.c.natural_id == natural_id).scalar_subquery()
 
 
@@ -2940,7 +2993,7 @@ def topic_insights(
     keys = _keys(topic_ids, "topic ids")
     if not keys:
         return []
-    i = insights.alias("i")
+    i = fk_free(insights).alias("i")
     about = _about_set(keys)
     where = [insight_shown(i, viewer=viewer)]
     if speaker is not None:
@@ -2999,7 +3052,7 @@ def topic_perspective_takes(
     keys = _keys(topic_ids, "topic ids")
     if not keys:
         return []
-    i = insights.alias("i")
+    i = fk_free(insights).alias("i")
     about = _about_asked(keys)
     where = [insight_shown(i, viewer=viewer)]
     if insight_types is not None:
@@ -3045,7 +3098,7 @@ def insights_by_natural_id(
     keys = _keys(natural_ids, "insight ids")
     if not keys:
         return []
-    i = insights.alias("i")
+    i = fk_free(insights).alias("i")
     statement = (
         select(*[c for c in _insight_columns(i, viewer=viewer) if c.name != "mentions"])
         .where(i.c.natural_id.in_(keys), insight_shown(i, viewer=viewer))
@@ -3084,7 +3137,7 @@ def topic_perspective_leaders(conn: Connection, limit: int = 12) -> list[dict[st
         .where(projection_builds.c.state == "published")
         .scalar_subquery()
     )
-    topic = entities.alias("topic")
+    topic = fk_free(entities).alias("topic")
     speakers = func.count(topic_speakers.c.person_id)
     attributed = func.sum(topic_speakers.c.insights)
     statement = (
@@ -3115,8 +3168,12 @@ def person_topics(
     :func:`topic_insights`). One statement."""
     if not 1 <= limit <= MAX_PAGE:
         raise ValueError(f"limit {limit} is not between 1 and {MAX_PAGE}")
-    a, i, m = insight_attribution.alias("a"), insights.alias("i"), insight_mentions.alias("m")
-    member, canon = entities.alias("member"), entities.alias("canon")
+    a, i, m = (
+        fk_free(insight_attribution).alias("a"),
+        fk_free(insights).alias("i"),
+        fk_free(insight_mentions).alias("m"),
+    )
+    member, canon = fk_free(entities).alias("member"), fk_free(entities).alias("canon")
     engaged = func.count(distinct(i.c.insight_id))
     statement = (
         select(
@@ -3160,7 +3217,7 @@ def topic_arc(
     is none of the three, counts neutral with compound 0. An unknown topic has no weeks. One
     statement."""
     keys = _keys([topic_id], "topic ids")
-    i = insights.alias("i")
+    i = fk_free(insights).alias("i")
     about = _about_set(keys)
     where = [insight_shown(i, viewer=viewer), content_items.c.published_at.is_not(None)]
     if insight_types is not None:
@@ -3168,7 +3225,7 @@ def topic_arc(
         if not wanted:
             return []
         where.append(i.c.insight_type.in_(wanted))
-    o, b = enrichment_outputs.alias("o"), enrichment_builds.alias("b")
+    o, b = fk_free(enrichment_outputs).alias("o"), fk_free(enrichment_builds).alias("b")
     entry = (
         select(
             func.jsonb_path_query_first(
@@ -3251,11 +3308,15 @@ def person_brief(conn: Connection, person_id: str, *, viewer: Viewer) -> dict[st
       order.
 
     Two statements."""
-    i, seed, canonical = insights.alias("i"), entities.alias("seed"), entities.alias("canon")
+    i, seed, canonical = (
+        fk_free(insights).alias("i"),
+        fk_free(entities).alias("seed"),
+        fk_free(entities).alias("canon"),
+    )
     topic, member, about = (
-        entities.alias("topic"),
-        entities.alias("member"),
-        insight_mentions.alias("m"),
+        fk_free(entities).alias("topic"),
+        fk_free(entities).alias("member"),
+        fk_free(insight_mentions).alias("m"),
     )
     named = (
         select(topic.c.natural_id.label("natural_id"), _shown_label_of(topic).label("label"))
@@ -3292,9 +3353,9 @@ def person_brief(conn: Connection, person_id: str, *, viewer: Viewer) -> dict[st
     # them, so the rule runs on these alone: over every shown insight it ran 157,860 times for
     # one person's 46 (2.3 s, rehearsal loop 2, 2026-12-03).
     support, said, speaker = (
-        insight_support.alias("cs"),
-        evidence.alias("ce"),
-        entities.alias("csp"),
+        fk_free(insight_support).alias("cs"),
+        fk_free(evidence).alias("ce"),
+        fk_free(entities).alias("csp"),
     )
     quoted = (
         select(support.c.insight_id)
@@ -3332,7 +3393,11 @@ def person_brief(conn: Connection, person_id: str, *, viewer: Viewer) -> dict[st
     canonical_id = found[0]["canonical"] if found else None
     spoken_rows = [row for row in found if row["insight_id"] is not None]
 
-    ev, spk, canon = evidence.alias("ev"), entities.alias("spk"), entities.alias("canon")
+    ev, spk, canon = (
+        fk_free(evidence).alias("ev"),
+        fk_free(entities).alias("spk"),
+        fk_free(entities).alias("canon"),
+    )
     quotes = (
         select(
             *[expr.label(name) for name, expr in _quote_fields(ev, canon)],
@@ -3418,7 +3483,11 @@ def item_identity_partition(
     if not keys:
         return {}
     kinds = sorted(KG_NODE_TYPES)
-    n, w, c = item_nodes.alias("n"), entities.alias("w"), entities.alias("c")
+    n, w, c = (
+        fk_free(item_nodes).alias("n"),
+        fk_free(entities).alias("w"),
+        fk_free(entities).alias("c"),
+    )
     kg = (
         select(n.c.item_id, c.c.entity_id, c.c.type)
         .distinct()
@@ -3429,16 +3498,16 @@ def item_identity_partition(
         .subquery("kg")
     )
     i, m, mw, mc = (
-        insights.alias("i"),
-        insight_mentions.alias("m"),
-        entities.alias("mw"),
-        entities.alias("mc"),
+        fk_free(insights).alias("i"),
+        fk_free(insight_mentions).alias("m"),
+        fk_free(entities).alias("mw"),
+        fk_free(entities).alias("mc"),
     )
     sup, ev, sw, sc = (
-        insight_support.alias("sup"),
-        evidence.alias("ev"),
-        entities.alias("sw"),
-        entities.alias("sc"),
+        fk_free(insight_support).alias("sup"),
+        fk_free(evidence).alias("ev"),
+        fk_free(entities).alias("sw"),
+        fk_free(entities).alias("sc"),
     )
     mentioned = (
         select(i.c.item_id, mc.c.entity_id, mc.c.type)
@@ -3594,7 +3663,7 @@ def trending(
     newest_day = newest.astimezone(timezone.utc).date()
     newest_week = newest_day - timedelta(days=newest_day.weekday())
 
-    member = entities.alias("member")
+    member = fk_free(entities).alias("member")
     statement = (
         select(
             member.c.canonical_id,
@@ -3895,7 +3964,7 @@ def _themes_of_canonical() -> Any:
     """``(canonical_id, natural_id, position)`` of each published theme with two or more members
     that has a member whose canonical is ``canonical_id``: the cluster side of
     :func:`item_topic_pills` and :func:`items_with_cluster_topic`."""
-    member = entities.alias("member")
+    member = fk_free(entities).alias("member")
     return (
         select(
             member.c.canonical_id.label("canonical_id"),
@@ -3944,8 +4013,8 @@ def item_topic_pills(
     keys = _keys(item_ids, "item ids")
     if not keys:
         return {}
-    written = entities.alias("written")
-    canon = entities.alias("canon")
+    written = fk_free(entities).alias("written")
+    canon = fk_free(entities).alias("canon")
     grouped = (
         select(
             item_entities.c.item_id,
@@ -4021,7 +4090,7 @@ def items_with_cluster_topic(conn: Connection, *, viewer: Viewer) -> set[int]:
     library's "clustered episodes only"): an EXISTS over the same theme join, so the filter and the
     pills agree on every item, whatever the cap; the pills' theme ids, the public's. One
     statement, after :func:`clusters_named_for_unseen`'s."""
-    written = entities.alias("written")
+    written = fk_free(entities).alias("written")
     themes = _themes_of_canonical().subquery()
     unnamed = sorted(clusters_named_for_unseen(conn, viewer=Viewer.PUBLIC))
     statement = (
@@ -4049,7 +4118,7 @@ def topic_group_labels(conn: Connection) -> dict[str, list[str]]:
     included), sorted: a topic scope matched against a topic finds it by any of its group's
     spellings (search's topic filter served from rows; database, 2026-11-30: a topic is its
     canonical group). One statement."""
-    member = entities.alias("member")
+    member = fk_free(entities).alias("member")
     statement = (
         select(entities.c.natural_id, member.c.label)
         .join(member, member.c.canonical_id == entities.c.canonical_id)
@@ -4100,7 +4169,7 @@ def entity_assets(
     wanted = sorted(set(natural_ids))
     if not wanted:
         return {}
-    asked, member = entities.alias("asked"), entities.alias("member")
+    asked, member = fk_free(entities).alias("asked"), fk_free(entities).alias("member")
     rows = conn.execute(
         select(asked.c.natural_id, *_ASSET)
         .ext(distinct_on(asked.c.natural_id))
@@ -4154,7 +4223,7 @@ def _speaker_canonicals(conn: Connection, key: str) -> set[str]:
     """The written ids of the person canonicals whose group (the canonical and every id joined to
     it, ``entity_id_map``'s members) has an id containing ``key``, lowercased: the people a speaker
     scope finds."""
-    canon, member = entities.alias("canon"), entities.alias("member")
+    canon, member = fk_free(entities).alias("canon"), fk_free(entities).alias("member")
     in_group = (
         select(literal(1))
         .where(
@@ -4173,7 +4242,7 @@ def _speaker_canonicals(conn: Connection, key: str) -> set[str]:
 def _topics_matching(key: str, column: str = "entity_id") -> Any:
     """The topics (``column`` of ``entities``) whose id, label or canonical group's label contains
     ``key``, all compared as ``topic_key``s: a group by its members' labels."""
-    w, g = entities.alias("w"), entities.alias("g")
+    w, g = fk_free(entities).alias("w"), fk_free(entities).alias("g")
     groups = select(g.c.canonical_id).where(
         g.c.type == "topic", _topic_key_contains(g.c.label, key)
     )
@@ -4190,7 +4259,7 @@ def _topics_matching(key: str, column: str = "entity_id") -> Any:
 def _about_topic_matching(i: Any, key: str) -> Any:
     """Whether insight ``i`` is ABOUT a topic :func:`_topics_matching` finds. The matching topics
     are found once, over the entities, then joined to the mentions."""
-    m = insight_mentions.alias("m")
+    m = fk_free(insight_mentions).alias("m")
     return (
         select(literal(1))
         .where(
@@ -4208,7 +4277,7 @@ def topic_scope_canonicals(conn: Connection, topic_key: str) -> list[str]:
     rows a topic scope can match, since the index names a topic by its canonical (plan row 22,
     M1), and the same topics :func:`insight_scope_matches` finds insights ABOUT. One
     statement."""
-    canon = entities.alias("canon")
+    canon = fk_free(entities).alias("canon")
     statement = (
         select(canon.c.natural_id)
         .where(canon.c.entity_id.in_(_topics_matching(topic_key, "canonical_id")))
@@ -4223,7 +4292,7 @@ def _spoken_by_any(i: Any, canonicals: Collection[str]) -> Any:
     and ``db check-corpus`` (``attribution_is_first_speaker``) holds it for every shown insight: the
     people's insights are an index range, where :func:`first_speaker` per insight read every served
     insight's quotes (2.5 s for one person on the prod snapshot)."""
-    a, canon = insight_attribution.alias("a"), entities.alias("canon")
+    a, canon = fk_free(insight_attribution).alias("a"), fk_free(entities).alias("canon")
     return i.c.insight_id.in_(
         select(a.c.insight_id)
         .join(canon, canon.c.entity_id == a.c.person_id)
@@ -4281,7 +4350,7 @@ def insight_scope_matches(
     if speaker_key is None and topic_key is None:
         return set()
     canonicals: set[str] = set()
-    i, c = insights.alias("i"), content_items.alias("c")
+    i, c = fk_free(insights).alias("i"), fk_free(content_items).alias("c")
     where = []
     if speaker_key is not None:
         canonicals = _speaker_canonicals(conn, speaker_key)
@@ -4348,9 +4417,9 @@ def shown_quote_speakers(conn: Connection, *, viewer: Viewer) -> dict[str, str]:
     with none. These are the Person nodes ``gi_artifacts_from_rows`` gives a ``SPOKEN_BY`` edge
     (a raw diarization label is no speaker, :func:`_attribute`), read without the GI: the corpus
     graph's host facts ask only who speaks. One statement."""
-    i, c = insights.alias("i"), content_items.alias("c")
-    ev, sup = evidence.alias("ev"), insight_support.alias("sup")
-    spk, canon = entities.alias("spk"), entities.alias("canon")
+    i, c = fk_free(insights).alias("i"), fk_free(content_items).alias("c")
+    ev, sup = fk_free(evidence).alias("ev"), fk_free(insight_support).alias("sup")
+    spk, canon = fk_free(entities).alias("spk"), fk_free(entities).alias("canon")
     statement = (
         select(canon.c.natural_id, _shown_label_of(canon))
         .distinct()
@@ -4382,9 +4451,9 @@ def speaker_sources(conn: Connection) -> dict[str, frozenset[int]]:
     per viewer from it, a show in review counting only for a viewer who sees it. One statement."""
     from podcast_scraper.db.viewer import Viewer
 
-    i, c = insights.alias("i"), content_items.alias("c")
-    ev, sup = evidence.alias("ev"), insight_support.alias("sup")
-    spk, canon = entities.alias("spk"), entities.alias("canon")
+    i, c = fk_free(insights).alias("i"), fk_free(content_items).alias("c")
+    ev, sup = fk_free(evidence).alias("ev"), fk_free(insight_support).alias("sup")
+    spk, canon = fk_free(entities).alias("spk"), fk_free(entities).alias("canon")
     statement = (
         select(canon.c.natural_id, _shown_label_of(canon), c.c.source_id)
         .distinct()
@@ -4413,7 +4482,7 @@ def speaker_sources(conn: Connection) -> dict[str, frozenset[int]]:
 
 def visible_sources(conn: Connection, *, viewer: Viewer) -> frozenset[int]:
     """The sources (shows) with a served item ``viewer`` may see."""
-    c = content_items.alias("c")
+    c = fk_free(content_items).alias("c")
     statement = (
         select(c.c.source_id).distinct().where(_served(c, viewer), c.c.source_id.is_not(None))
     )
@@ -4534,7 +4603,7 @@ def undecided_canonicals(conn: Connection) -> set[str]:
     an undecided display: no ``display_evidence`` (``{}``, the identity writer's marker), which
     :func:`shown_label` ignores the ``display_name`` of. Every scope; none with no published build.
     One statement."""
-    cluster, canon = identity_clusters.alias("cluster"), entities.alias("canon")
+    cluster, canon = fk_free(identity_clusters).alias("cluster"), fk_free(entities).alias("canon")
     published = (
         select(identity_builds.c.build_id)
         .where(identity_builds.c.state == "published")

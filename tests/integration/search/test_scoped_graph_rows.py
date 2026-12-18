@@ -272,3 +272,22 @@ def test_a_persons_co_speakers_answer_as_the_whole_graph(rows: Path) -> None:
             assert rq.co_speakers(two, person, k=k) == rq.co_speakers(whole, person, k=k), person
         asked += bool(rq.co_speakers(whole, person))
     assert asked > 5
+
+
+def test_visible_sources_are_the_shows_with_an_item_the_viewer_may_see(rows: Path) -> None:
+    from sqlalchemy import select
+
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.schema import content_items as ci
+
+    def shows(*where: Any) -> frozenset[int]:
+        statement = select(ci.c.source_id).distinct().where(ci.c.served == 1, *where)
+        return frozenset(int(s) for s in conn.execute(statement).scalars() if s is not None)
+
+    with read_connection(corpus_ro_engine()) as conn:
+        admin = intents.visible_sources(conn, viewer=Viewer.ADMIN)
+        public = intents.visible_sources(conn, viewer=Viewer.PUBLIC)
+        assert admin == shows()
+        assert public == shows(ci.c.audience == "public")
+    assert public and public <= admin
