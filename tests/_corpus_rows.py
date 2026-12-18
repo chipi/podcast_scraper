@@ -347,15 +347,19 @@ def corpus_rows_settled() -> Iterator[None]:
 def corpus_rows_fixture() -> Iterator[None]:
     """Register as a function-scoped autouse fixture after the database fixture."""
     from podcast_scraper import perf_cache
+    from podcast_scraper.server import news_access
 
     # The token moves on every import (the corpus revision is never reset), so a former test's
     # entry for the same root no longer reads as current; clearing still keeps its rows from being
-    # held by this test when the token is not read (a held or stale_ok read).
+    # held by this test when the token is not read (a held or stale_ok read). The news tokens'
+    # holds would carry a former test's token for up to TOKEN_HOLD_S.
     for namespace in _NAMESPACES:
         perf_cache.clear(namespace)
+    news_access._HOLDS.clear()
     yield
     for namespace in _NAMESPACES:
         perf_cache.clear(namespace)
+    news_access._HOLDS.clear()
 
 
 def every_hit_has_a_row(monkeypatch: pytest.MonkeyPatch) -> None:

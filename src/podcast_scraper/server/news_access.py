@@ -14,16 +14,35 @@ Who sees what (RFC-138 §3): served from rows, the cache holds every served item
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.news_items import item_kg, kg_nodes, served_items, served_items_from_rows
 from podcast_scraper.publishers import load_registry, registry_path
+from podcast_scraper.server import catalog_cache
+from podcast_scraper.server.catalog_cache import _TokenHold
 
 _NS = "news_served_items"
 _TOKEN_BITS = (1 << 52) - 1
+_HOLDS: Dict[Tuple[str, str, str], Any] = {}
+_HOLDS_LOCK = threading.Lock()
+
+
+def _held(root: Path, read: Callable[[Path], float]) -> float:
+    """``read(root)``, reused for ``catalog_cache.TOKEN_HOLD_S`` as the catalog token is
+    (``catalog_cache._TokenHold``: across threads outside ``perf_cache.fresh()``, per outermost
+    block inside one). Read on every call, the news token globbed every news run's folder per
+    request (6.7% of the api's CPU under 32 clients) and the rows token stat'ed the registry file
+    (Player's sampler, 2026-12-18). Keyed by the registry's path as well, which the tokens hash."""
+    key = (str(root), read.__name__, str(registry_path()))
+    with _HOLDS_LOCK:
+        hold = _HOLDS.get(key)
+        if hold is None:
+            hold = _HOLDS[key] = _TokenHold(lambda: read(root), catalog_cache.TOKEN_HOLD_S)
+    return float(hold())
 
 
 def _news_token(root: Path) -> float:
@@ -70,7 +89,7 @@ def _rows_token(root: Path) -> float:
 
 
 def _token(root: Path) -> float:
-    return _rows_token(root) if _from_rows() else _news_token(root)
+    return _held(root, _rows_token if _from_rows() else _news_token)
 
 
 def _logo_route(org_id: str) -> str:
@@ -100,7 +119,7 @@ def _served_rows(root: Path) -> Dict[str, Any]:
         return {"items": items, "ids": {r["natural_id"]: int(r["item_id"]) for r in rows}}
 
     found: Dict[str, Any] = perf_cache.get_or_compute(
-        _NS + "_rows", str(root), _rows_token(root), _read
+        _NS + "_rows", str(root), _held(root, _rows_token), _read
     )
     return found
 
@@ -117,7 +136,7 @@ def cached_served_items(root: Path, *, viewer: Viewer) -> List[Dict[str, Any]]:
     items: List[Dict[str, Any]] = perf_cache.get_or_compute(
         _NS,
         str(root),
-        _news_token(root),
+        _held(root, _news_token),
         lambda: served_items(root, load_registry()),
     )
     return items

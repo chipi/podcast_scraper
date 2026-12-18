@@ -6,12 +6,31 @@ path traversal attacks and ensure cache paths are within designated directories.
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
 from pathlib import Path
 from typing import Optional
 
 logger = logging.getLogger(__name__)
+
+
+@functools.lru_cache(maxsize=64)
+def _realpath_once(absolute: str) -> str:
+    return os.path.realpath(absolute)
+
+
+def resolved_root(root: "str | Path") -> str:
+    """``realpath`` of a corpus ROOT, once per process per absolute root.
+
+    A root is fixed for the process, and resolving it on every call was ~10% of the api's CPU
+    under load (``realpath`` walks every component with an ``lstat``; Player's sampler,
+    2026-12-18). A relative root depends on the working directory and is resolved each time.
+    Never for a candidate path under the root: that resolution is the traversal check itself."""
+    raw = os.fspath(root)
+    if not os.path.isabs(raw):
+        return os.path.realpath(raw)
+    return _realpath_once(raw)
 
 
 def normpath_if_under_root(child: str, root: str) -> Optional[str]:
@@ -180,7 +199,7 @@ def resolves_under_root(candidate: "str | Path", root: "str | Path") -> bool:
     2026-07-17 — corpus_binary / corpus_text_file symlink-escape gap).
     """
     real = os.path.realpath(str(candidate))
-    root_real = os.path.realpath(str(root))
+    root_real = resolved_root(root)
     return real == root_real or real.startswith(root_real + os.sep)
 
 
@@ -190,7 +209,7 @@ def safe_relpath_under_corpus_root(root: Path, relative: str) -> Optional[str]:
     Rejects absolute paths, empty paths, and ``..`` segments. Recognised by CodeQL
     ``py/path-injection`` when the returned string is passed to ``open`` / ``os.path.*``.
     """
-    root_s = os.path.normpath(str(root.resolve()))
+    root_s = os.path.normpath(resolved_root(root))
     rel = relative.strip().replace("\\", "/").lstrip("/")
     if not rel:
         return None
@@ -206,6 +225,6 @@ def safe_fixed_file_under_root(root: Path, filename: str) -> Optional[str]:
     fn = filename.strip()
     if not fn or "/" in fn or "\\" in fn or ".." in fn:
         return None
-    root_s = os.path.normpath(str(root.resolve()))
+    root_s = os.path.normpath(resolved_root(root))
     joined = os.path.normpath(os.path.join(root_s, fn))
     return normpath_if_under_root(joined, root_s)
