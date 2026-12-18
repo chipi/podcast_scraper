@@ -137,6 +137,9 @@ export default defineConfig({
           process.env.PODCAST_TEST_DATABASE_URL ||
           '',
         PODCAST_DEV_OBS_ENV: '0',
+        // Served from rows, as every prod compose file and deploy sets it: without it the readers
+        // took file paths prod never runs (2026-12-18).
+        PODCAST_CORPUS_SERVED_FROM_ROWS: '1',
         // The fixture's invented news publishers (UXS-019; the shipped registry names real ones).
         PODCAST_PUBLISHERS_FILE: path.join(
           repoRoot,
