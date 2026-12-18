@@ -778,6 +778,18 @@ on port 32769, 5,592,561,343 bytes.
     d8bcc0e at step 7, or its merge into `batch-3/common`): 0080 refuses without it;
   - register 0078 to 0081 in one PR (§2), then run `verify_all` (every applied migration's
     verify) on the lock clone and cite it here.
+  - **The gate is regenerated after the held commits land** (database's ruling, 2026-12-18).
+    Both held commits (§2 item 3) are inside 0081's import closure (582 modules), so they move
+    its `code_digest`: c7d122ef… on cecaeb86e, 100973c3… with both merged, and a mismatch with
+    either alone. Regenerated on 2026-12-18 to show the step is mechanical: cecaeb86e with both
+    held commits merged, on a fresh TEMPLATE copy of c_mv_b brought to schema head with 0078,
+    0079 and 0080 (`prep_0081.py`, Common batch-3/common unregistered), the gate on the pending
+    state. Equal to the accepted gate: `plan_sha256` c1c4cc52…5506; both per-item
+    `inputs_sha256` (1572e461…, 699c1ae2…) and `written_sha256`; the whole plan;
+    `computed_class` full; `rows_changed_by_table` `item_sidecars` 2, `content_items` 2;
+    verify ok. Only `code_digest` differs. Scripts and the regenerated gate:
+    `~/.cache/ptg/m/0081/` (`run_regen81.sh`, `regen_gate81.py`, `regen/gate_regen.json`); the
+    copy was dropped. So at the lock: land the held commits, regenerate the gate, then step 10.
 - **Owner:** Public.
 
 ### 3.13 0069 through the first nightly (not a migration)
