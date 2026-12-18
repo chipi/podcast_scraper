@@ -164,10 +164,12 @@ def test_after_the_harness_re_imports_a_slug_resolves_to_the_new_rows(tmp_path: 
     assert after.item_id != before.item_id
 
 
-def test_the_token_is_read_once_in_its_hold_and_once_per_fresh_block(monkeypatch) -> None:
+def test_the_token_is_read_once_per_request_and_once_per_fresh_block(monkeypatch) -> None:
     """A request that reads the catalog several times pays one token query (the Player's
-    round-trip budgets). Inside ``fresh()`` (the operator's current reads and every cache build) a
-    held token from outside, or from an earlier block, is never reused: each outermost block reads
+    round-trip budgets); the next request reads it again, and so does every call outside both
+    (rights and audience get no window, database 2026-12-18). Inside ``fresh()`` (the operator's
+    current reads and every cache build) a token from outside, or from an earlier block, is never
+    reused: each outermost block reads
     it once, and its nested builds reuse that read within the hold (database's review R3)."""
     reads = [0]
 
@@ -179,7 +181,8 @@ def test_the_token_is_read_once_in_its_hold_and_once_per_fresh_block(monkeypatch
     monkeypatch.setattr(catalog_cache.time, "monotonic", lambda: clock[0])
     hold = catalog_cache._TokenHold(read, 2.0)
 
-    assert [hold(), hold(), hold()] == [1.0, 1.0, 1.0]
+    with catalog_cache.request_scope():
+        assert [hold(), hold(), hold()] == [1.0, 1.0, 1.0]
     assert reads[0] == 1
     with perf_cache.fresh():
         assert hold() == 2.0
@@ -191,10 +194,13 @@ def test_the_token_is_read_once_in_its_hold_and_once_per_fresh_block(monkeypatch
     with perf_cache.fresh():
         assert hold() == 4.0
         assert hold() == 4.0
-    clock[0] += 1.9
-    assert hold() == 4.0
-    clock[0] += 0.2
-    assert hold() == 5.0
+    assert [hold(), hold()] == [5.0, 6.0]
+    with catalog_cache.request_scope():
+        assert [hold(), hold()] == [7.0, 7.0]
+        clock[0] += 2.1
+        assert hold() == 8.0
+    with catalog_cache.request_scope():
+        assert hold() == 9.0
 
 
 def test_a_fresh_block_on_another_thread_reads_its_own_token(monkeypatch) -> None:
@@ -228,7 +234,7 @@ def test_a_settled_block_reads_the_token_once_and_serves_the_cached_catalog(
     tmp_path: Path, monkeypatch
 ) -> None:
     """``corpus_rows_settled``: the API's own functions, so a measured request pays no token query
-    the API would not (the Player's round-trip budgets)."""
+    the API would not (the Player's round-trip budgets): one per request."""
     from tests._corpus_rows import corpus_rows_settled
 
     _write_episode(tmp_path, stem="0001", feed_id="f1", episode_id="e1")
@@ -241,10 +247,10 @@ def test_a_settled_block_reads_the_token_once_and_serves_the_cached_catalog(
         return real()
 
     monkeypatch.setattr(catalog_cache, "_read_token", _counting)
-    with corpus_rows_settled():
+    with corpus_rows_settled(), catalog_cache.request_scope():
         for _ in range(3):
             assert len(catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)) == 1
-    assert reads[0] == 1, "a settled block read the token more than once"
+    assert reads[0] == 1, "a settled request read the token more than once"
 
 
 def test_two_threads_reading_two_corpora_import_one_at_a_time(tmp_path: Path, monkeypatch) -> None:

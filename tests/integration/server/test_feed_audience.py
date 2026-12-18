@@ -237,3 +237,22 @@ def test_a_refused_projections_build_is_a_warning_naming_the_feed(
         r.levelname == "WARNING" and _FEED in r.getMessage() and "lease_refused" in r.getMessage()
         for r in caplog.records
     )
+
+
+def test_an_unpublished_show_is_gone_from_the_very_next_public_read(rows: Path) -> None:
+    """No hold between an unpublish and the next public read (database, 2026-12-18): the read is
+    the API's own (``corpus_rows_settled``), outside ``fresh`` as a request's is, and the token it
+    read before the write is not reused after it."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    assert _put(rows, "public").status_code == 200
+    with corpus_rows_settled():
+
+        def public() -> list[str]:
+            return [
+                r.episode_id or "" for r in catalog_cache.cached_catalog(rows, viewer=Viewer.PUBLIC)
+            ]
+
+        assert public() == ["aud-route-e1"]
+        assert _put(rows, "review").status_code == 200
+        assert public() == []

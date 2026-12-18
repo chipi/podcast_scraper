@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
@@ -312,14 +312,10 @@ def test_an_older_runs_kg_is_refused_once_a_newer_run_withholds_the_item(
 
 
 def test_a_rights_change_on_one_item_shows_without_a_restart(
-    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, tmp_path: Path
 ) -> None:
     """The writer replaces a metadata file by renaming a new one into place; the news caches see
-    it without an ingest or a restart (review 2026-11-19: they keyed only on the corpus summary),
-    once the news token's hold (``catalog_cache.TOKEN_HOLD_S``, 2 s in the api) has passed."""
-    from podcast_scraper.server import catalog_cache
-
-    monkeypatch.setattr(catalog_cache, "TOKEN_HOLD_S", 0.2)
+    it without an ingest or a restart (review 2026-11-19: they keyed only on the corpus summary)."""
     root = tmp_path / "corpus"
     meta = next((root / "sources" / "news_article").rglob("risk-desks.metadata.json"))
 
@@ -334,7 +330,6 @@ def test_a_rights_change_on_one_item_shows_without_a_restart(
     old = meta.parent.stat().st_mtime
     os.replace(tmp, meta)
     os.utime(meta.parent, (old + 5, old + 5))  # the rename's own time can equal the read's
-    time.sleep(0.3)
     assert "Risk desks learn to sit still" not in titles()
 
 
@@ -404,3 +399,40 @@ def test_counts_stay_under_the_publisher_with_a_via_line(via_client: TestClient)
     body = via_client.get("/api/corpus/news/publishers").json()
     assert sum(p["items"] for p in body["publishers"]) + body["unattributed"] == 4
     assert body["via"] == [{**_AGGREGATOR, "items": 1}]
+
+
+def test_on_rows_a_revoked_item_is_gone_from_the_very_next_request(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, url: str  # noqa: F811
+) -> None:
+    """Rights are a legal matter (database, 2026-12-18): a row write that revokes an item reaches
+    the next request, with no token hold between them. ``corpus_rows_settled`` runs the API's own
+    catalog token, so the only thing between the write and the read is what the API holds."""
+    from sqlalchemy import create_engine, func, update
+
+    from podcast_scraper.db.schema import content_items
+    from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS, normalize_url
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+
+    def titles() -> list:
+        return [i["title"] for i in client.get("/api/corpus/news/items").json()["items"]]
+
+    assert _RISK in titles()
+    with corpus_rows_settled():
+        assert _RISK in titles()
+        engine = create_engine(normalize_url(url))
+        with engine.begin() as conn:
+            revoked = conn.execute(
+                update(content_items)
+                .where(content_items.c.title == _RISK)
+                .values(
+                    type_attrs=content_items.c.type_attrs.op("||")(
+                        func.jsonb_build_object("serveable", "none")
+                    ),
+                    updated_at=func.now(),
+                )
+            ).rowcount
+        engine.dispose()
+        assert revoked == 1
+        assert _RISK not in titles()

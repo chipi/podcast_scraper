@@ -191,8 +191,8 @@ def test_a_scoped_build_is_seven_statements_however_many_items(
         statements.append(statement)
 
     counted = []
-    with corpus_rows_settled():
-        # The token, read once per hold (catalog_cache.TOKEN_HOLD_S), before the counted builds.
+    with corpus_rows_settled(), catalog_cache.request_scope():
+        # The token, read once per request, before the counted builds.
         catalog_cache.catalog_token()
         for topic in (one, many):
             event.listen(Engine, "before_cursor_execute", count)

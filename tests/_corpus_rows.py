@@ -329,14 +329,11 @@ def corpus_rows_patch() -> Iterator[None]:
 
 @contextmanager
 def corpus_rows_settled() -> Iterator[None]:
-    """While open, the catalog runs the API's own functions: no import and no change check, and
-    the token's hold starts empty, so a request reads the token once as a cold API would. The
-    corpus must already be imported (a read before the block)."""
-    from podcast_scraper.server import catalog_cache
-
+    """While open, the catalog runs the API's own functions: no import and no change check, so a
+    request reads the token once, as the API does (``catalog_cache.request_scope``). The corpus
+    must already be imported (a read before the block)."""
     if not _REAL:
         raise RuntimeError("corpus_rows_settled needs corpus_rows_patch active")
-    catalog_cache._held_token._held = None
     _SETTLED[0] += 1
     try:
         yield
@@ -352,7 +349,7 @@ def corpus_rows_fixture() -> Iterator[None]:
     # The token moves on every import (the corpus revision is never reset), so a former test's
     # entry for the same root no longer reads as current; clearing still keeps its rows from being
     # held by this test when the token is not read (a held or stale_ok read). The news tokens'
-    # holds would carry a former test's token for up to TOKEN_HOLD_S.
+    # holds are dropped too, so no block memo of a former test's token is reused.
     for namespace in _NAMESPACES:
         perf_cache.clear(namespace)
     news_access._HOLDS.clear()
