@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import time
 from pathlib import Path
 
 import pytest
@@ -311,10 +312,14 @@ def test_an_older_runs_kg_is_refused_once_a_newer_run_withholds_the_item(
 
 
 def test_a_rights_change_on_one_item_shows_without_a_restart(
-    client: TestClient, tmp_path: Path
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The writer replaces a metadata file by renaming a new one into place; the news caches see
-    it without an ingest or a restart (review 2026-11-19: they keyed only on the corpus summary)."""
+    it without an ingest or a restart (review 2026-11-19: they keyed only on the corpus summary),
+    once the news token's hold (``catalog_cache.TOKEN_HOLD_S``, 2 s in the api) has passed."""
+    from podcast_scraper.server import catalog_cache
+
+    monkeypatch.setattr(catalog_cache, "TOKEN_HOLD_S", 0.2)
     root = tmp_path / "corpus"
     meta = next((root / "sources" / "news_article").rglob("risk-desks.metadata.json"))
 
@@ -329,6 +334,7 @@ def test_a_rights_change_on_one_item_shows_without_a_restart(
     old = meta.parent.stat().st_mtime
     os.replace(tmp, meta)
     os.utime(meta.parent, (old + 5, old + 5))  # the rename's own time can equal the read's
+    time.sleep(0.3)
     assert "Risk desks learn to sit still" not in titles()
 
 
