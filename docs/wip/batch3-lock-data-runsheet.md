@@ -196,6 +196,68 @@ on port 32769, 5,592,561,343 bytes.
 - The chain clones (c0073_dry and its copies) are at corpus_0034, not at head. The lock's clone
   is brought to head before the chain (§2).
 
+### 0.4 The write freeze, from the first `upgrade run` through §4 step 2 (added 2026-12-18)
+
+**Why.** Three callers build outside this run sheet. In the window they can do two kinds of
+harm:
+
+- An identity or cluster build there ends the receipts undo early (§1, the design boundary). So
+  does the nightly's own row writes: whole-row `content_items` receipts refuse once a row has
+  changed.
+- A write between §3.2's projections build and 0070 makes 0070 refuse (§3.2).
+
+The callers:
+
+1. **The nightly ingest.** It is the operator API's in-process cron (`server/scheduler.py`), a
+   `scheduled_jobs` entry of kind `pipeline`, at 00:00 UTC (chipi/infra
+   `docs/operations/SCHEDULED_JOBS.md`, "The nightly chain"). Its batch finalize runs
+   `stage_hooks.corpus_indexed`, which ends in `projections.after_batch()`
+   (`stage_hooks.py:381-393`), after Common's cluster hooks.
+2. **The follow-up enrichment.** A job of kind `enrichment`, queued by the nightly. It refreshes
+   identity (`enrichment/cli.py:455`), then calls `projections.after_batch()` (`:464`).
+3. **`PUT /api/feeds/audience`.** A show's publish or unpublish. It runs `projections.after_batch()`
+   after its response (`server/routes/feed_audience.py:112-117`). Admin only.
+
+Until this step, nothing stopped them. §0.2 lets the nightly and enrich run through step 0 only
+(:113-125). §1's projections rebuild makes a projections build in the window harmless to an undo.
+It does nothing for the identity and cluster builds or the row writes above.
+
+**The freeze, before §3.1:**
+
+1. In the operator's Configuration tab (`GET`/`PUT /api/operator-config`,
+   `server/routes/operator_config.py:122`, `:200`), set `enabled: false` on every
+   `scheduled_jobs` entry of kind `pipeline` or `enrichment`. The PUT reloads the scheduler
+   (`server/scheduler.py:1-6`). A disabled job is not scheduled (`:364-369`). Its state is
+   dropped, and a missed slot is only reported as `pipeline_run.skipped`, never fired
+   (`:478-484`), so re-enabling it fires nothing until its next slot.
+2. Wait until `GET /api/jobs` (`server/routes/jobs.py:496`) shows no job running or queued. A
+   nightly already running finishes first; the freeze starts when it has.
+3. No show is published or unpublished until §4 step 2 ends. This is the operator's hold; no code
+   enforces it.
+4. After §4 step 2, set the entries back to `enabled: true`.
+
+**The check that it holds:**
+
+- **Before §3.1:**
+  - `GET /api/scheduled-jobs` (`server/routes/scheduled_jobs.py:38-75`) lists every `pipeline` and
+    `enrichment` job with `enabled: false` and `next_run_at` null, and `scheduler_running`
+    either way.
+  - `GET /api/jobs` lists none running or queued.
+- **Before each undo, and at the start of §4 step 2,** as `corpus_ro`. `T0` is the start of the
+  lock's first apply:
+  `select min(started_at) from corpus.migration_runs where natural_id = '0068_summaries_from_stored_replies' and kind = 'apply'`.
+  - `select count(*) from corpus.identity_builds where built_at > :t0` must be 0.
+  - The same for `corpus.cluster_builds` must be 0.
+  - Every `corpus.projection_builds` row with `built_at > :t0` must be §3.2's build (note its id
+    there) or one an undo built (`migration_runs.result->'projections'->>'built'` on its `undo`
+    run). Any other row means a build got in.
+  - `GET /api/jobs` again: none running or queued since T0.
+- **What the check cannot see.** The projections keep two builds, and every undo deletes them
+  all, so a build that got in can be gone by the time this runs. The jobs list and the identity
+  and cluster checks are the evidence for the nightly and enrich. For the audience route, the
+  only evidence is the operator's hold. Whether `scheduler_running` reflects a reload on prod has
+  not been checked.
+
 ## 1. Mechanics every rows migration shares
 
 - **Command.** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database [--dry-run]
@@ -227,8 +289,22 @@ on port 32769, 5,592,561,343 bytes.
   [--yes]` (`cli_handlers.py:140-145`, `653-669`).
   - It restores the receipts of the migration's last run, all or nothing. It refuses if any row
     has changed since (RFC-135 §4).
-  - It touches nothing outside the receipts: no search rows, projections, enrichment outputs or
-    files.
+  - Outside the receipts it touches only the projections. It touches no search rows, enrichment
+    outputs or files.
+    - When a projections build exists, the undo deletes every build first (the projection tables
+      cascade), restores the receipts, then builds and publishes one new build, all in its own
+      transaction. This is `rows.undo_migration` and `_drop_projection_builds` (change record
+      `undo_rebuilds_projections`, 2026-12-18).
+    - Why: a build made after an apply counts the rows it inserted. On a copy of `c_mv_b`, 0073's
+      undo failed on `entity_type_counts_entity_fkey` (entity 589444, which 0073 inserted and
+      build 11 counted).
+    - Readers see the previous build until the commit.
+    - The time: one projections build per undo.
+  - **The design boundary: identity and cluster builds** (database, 2026-12-18). They also
+    reference `entities`, and the undo neither drops nor rebuilds them. The receipts undo ends at
+    §4 step 2, the first identity build of the lock (below). After that, the rollback is the
+    backup restore. §0.4's freeze keeps every other identity, cluster and projections build out of
+    the window before it.
   - Undo runs in reverse order. That an undo of an earlier migration is refused after a later
     one rewrote the same rows is inferred from the all-or-nothing rule, not tested on these
     chains.
@@ -240,7 +316,8 @@ on port 32769, 5,592,561,343 bytes.
     on, the chain's undo is the pre-lock pg_dump (§3.13's rollback for 0069). Found by the fable
     review of 2026-12-14; not measured on a clone.
 - **Derived surfaces are manual.** `AFTER_COMMIT_SURFACES` and `IN_TRANSACTION_SURFACES` are
-  empty (`rows.py:67,70`), so no migration here refreshes anything itself.
+  empty (`rows.py:67,70`), so no migration here refreshes anything itself. The one exception is
+  the undo's projections rebuild (above), which is the runner's, not a surface's.
 - **Each apply bumps `corpus_revision`.** The published projection build is then behind the
   corpus (`projections.inputs_now`, `db/projections.py:634`).
 
