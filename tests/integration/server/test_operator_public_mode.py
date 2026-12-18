@@ -89,6 +89,9 @@ def test_operator_public_gates_read_routes_unauthed_401(tmp_path, monkeypatch) -
 
     monkeypatch.delenv("PODCAST_SERVE_APP_ONLY", raising=False)
     monkeypatch.setenv("PODCAST_SERVE_OPERATOR_PUBLIC", "1")
+    # Rows, so the listener posture's files guard (files_listener_guard) stays out of a test of
+    # what the posture mounts and gates.
+    monkeypatch.setenv("PODCAST_CORPUS_SERVED_FROM_ROWS", "1")
     client = TestClient(create_app(output_dir=Path(str(tmp_path))))
 
     for path in ("/api/search", "/api/artifacts"):

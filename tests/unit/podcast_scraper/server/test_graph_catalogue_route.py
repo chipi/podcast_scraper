@@ -55,6 +55,9 @@ def test_the_player_serves_no_graph_api_and_health_says_so(
 ) -> None:
     monkeypatch.setenv("APP_DATA_DIR", str(tmp_path / "appdata"))
     monkeypatch.setenv("PODCAST_SERVE_APP_ONLY", "1")
+    # Rows, so the listener posture's files guard (files_listener_guard) stays out of a test of
+    # what the posture mounts and gates.
+    monkeypatch.setenv("PODCAST_CORPUS_SERVED_FROM_ROWS", "1")
     monkeypatch.setattr(health, "_corpus_revision", lambda: 7)
     client = TestClient(create_app(output_dir=tmp_path))
     assert client.get("/api/graph/catalogue").status_code == 404

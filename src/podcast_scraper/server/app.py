@@ -26,6 +26,7 @@ from podcast_scraper.server.app_csrf import CrossSiteWriteGuard
 from podcast_scraper.server.app_oauth import providers_from_env
 from podcast_scraper.server.app_operator_guard import OperatorWriteGuard
 from podcast_scraper.server.app_user_seed import seed_from_env
+from podcast_scraper.server.files_listener_guard import FilesListenerGuard
 from podcast_scraper.server.pathutil import CorpusPathRequestError
 from podcast_scraper.server.pipeline_job_registry import JobRegistryBusy, JobStoreNotConfigured
 from podcast_scraper.server.routes import (
@@ -866,6 +867,9 @@ def create_app(
 
     _install_cors(app)
 
+    # Added first so it runs last: a forged or unauthorised request is refused before this asks
+    # who the caller is. See files_listener_guard for the rule.
+    app.add_middleware(FilesListenerGuard)
     # Operator write-path authz (optional API key) + audit trail (#1071). Inert unless
     # APP_OPERATOR_API_KEY is set; consumer /api/app routes are never gated here.
     app.add_middleware(OperatorWriteGuard)
