@@ -376,3 +376,80 @@ def test_the_card_cache_drops_the_least_recently_used_card_past_its_byte_budget(
     render_cache.cached_render(b, _render)
     assert renders == ["a", "b", "c", "b"]
     assert render_cache.cached_render(OgCardModel(kicker="E", title="x" * 3), _render) == b"x" * 30
+
+
+def test_the_episode_card_is_served_at_its_jpg_path_and_its_old_png_path(
+    client: TestClient, ids: dict[str, str]
+) -> None:
+    # og:image names the true extension; the .png path stays for links shared before.
+    for ext in ("jpg", "png"):
+        r = client.get(f"/og/episode/{ids['episode']}.{ext}")
+        assert r.status_code == 200, (ext, r.text)
+        assert r.headers["content-type"] == "image/jpeg", ext
+        assert r.content[:3] == b"\xff\xd8\xff", ext
+
+
+@pytest.mark.parametrize(
+    "route,kind,ext,image_type",
+    [
+        ("episode", "episode", "jpg", "image/jpeg"),
+        ("topic", "topic", "png", "image/png"),
+        ("podcast", "show", "png", "image/png"),
+    ],
+)
+def test_the_share_page_names_the_card_with_its_true_extension_and_type(
+    client: TestClient, ids: dict[str, str], route: str, kind: str, ext: str, image_type: str
+) -> None:
+    body = client.get(f"/og/page/{route}/{ids[kind]}").text
+    assert f'property="og:image" content="http://testserver/og/{kind}/' in body
+    image = body.split('property="og:image" content="', 1)[1].split('"', 1)[0]
+    assert image.endswith(f".{ext}"), image
+    assert f'property="og:image:type" content="{image_type}"' in body
+    served = client.get(image.replace("http://testserver", ""))
+    assert served.status_code == 200 and served.headers["content-type"] == image_type
+
+
+def test_the_app_document_names_the_episode_card_as_a_jpeg(
+    client: TestClient, ids: dict[str, str]
+) -> None:
+    body = client.get(f"/episode/{ids['episode']}").text
+    assert "/og/episode/" in body and ".jpg" in body
+    assert 'property="og:image:type" content="image/jpeg"' in body
+
+
+#: Each app's link-preview fetcher, as its documentation or its requests name it.
+_PREVIEW_AGENTS = {
+    "whatsapp": "WhatsApp/2.23.20.0",
+    "imessage": "facebookexternalhit/1.1 Facebot Twitterbot/1.0",
+    "slack": "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+    "x": "Twitterbot/1.0",
+    "facebook": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+}
+
+#: WhatsApp's documented bar, the strictest of the apps': "This image should be under 600KB in
+#: size" (developers.facebook.com/documentation/business-messaging/whatsapp/link-previews/).
+_PREVIEW_IMAGE_LIMIT = 600_000
+
+
+@pytest.mark.parametrize("agent", sorted(_PREVIEW_AGENTS))
+def test_each_preview_fetcher_gets_the_tags_and_a_card_it_accepts(
+    client: TestClient, ids: dict[str, str], agent: str
+) -> None:
+    headers = {"User-Agent": _PREVIEW_AGENTS[agent]}
+    page = client.get(f"/og/page/episode/{ids['episode']}", headers=headers)
+    assert page.status_code == 200, page.text
+    tags = {
+        prop: page.text.split(f'property="{prop}" content="', 1)[1].split('"', 1)[0]
+        for prop in ("og:image", "og:image:type", "og:image:width", "og:image:height")
+    }
+    assert tags["og:image"].endswith(".jpg") and tags["og:image:type"] == "image/jpeg"
+    card = client.get(tags["og:image"].replace("http://testserver", ""), headers=headers)
+    assert card.status_code == 200
+    assert card.headers["content-type"] == tags["og:image:type"]
+    assert len(card.content) < _PREVIEW_IMAGE_LIMIT
+    from io import BytesIO
+
+    from PIL import Image
+
+    size = Image.open(BytesIO(card.content)).size
+    assert size == (int(tags["og:image:width"]), int(tags["og:image:height"]))

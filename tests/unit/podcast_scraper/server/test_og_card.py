@@ -8,7 +8,14 @@ from typing import Any, Callable
 
 import pytest
 
-from podcast_scraper.server.og.card import accent_for_kind, OgCardModel, render_card
+from podcast_scraper.server.og.card import (
+    accent_for_kind,
+    card_extension,
+    card_media_type,
+    OgCardModel,
+    render_card,
+    render_card_png,
+)
 
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 _JPEG_MAGIC = b"\xff\xd8\xff"
@@ -378,3 +385,27 @@ def test_a_card_without_a_backdrop_stays_a_png() -> None:
     assert render_card(_episode_card(None))[:8] == _PNG_MAGIC
     framed = OgCardModel(kicker="Show", title="My Show", artwork=_png_bytes(300))
     assert render_card(framed)[:8] == _PNG_MAGIC
+
+
+def test_a_backdrop_card_without_art_is_a_jpeg_too() -> None:
+    # The format follows the kind, so the URL can name it: an episode with no art is still a JPEG.
+    no_art = OgCardModel(kicker="EPISODE", title="An episode without art", background=True)
+    assert render_card(no_art)[:3] == _JPEG_MAGIC
+
+
+def test_render_card_png_is_always_a_png() -> None:
+    # The player's highlight card serves it as image/png (its card.png route).
+    backdrop = _episode_card((_FIXTURE_ART / "p01.webp").read_bytes())
+    assert render_card_png(backdrop)[:8] == _PNG_MAGIC
+
+
+def test_card_media_type_reads_the_bytes() -> None:
+    assert card_media_type(render_card(_episode_card(None))) == "image/png"
+    assert card_media_type(render_card(_episode_card(b"not an image"))) == "image/jpeg"
+
+
+def test_card_extension_names_what_each_kind_renders() -> None:
+    from podcast_scraper.server.og.build import OG_KINDS
+
+    assert card_extension("episode") == "jpg"
+    assert {k for k in OG_KINDS if card_extension(k) == "jpg"} == {"episode"}

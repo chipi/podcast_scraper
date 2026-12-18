@@ -48,6 +48,10 @@ _W = 1080
 _H = 1440
 _PAD = 96
 _ART_BIG = 600  # the framed artwork square in the body (show / person / org)
+# An episode card over its art. WhatsApp documents "under 600KB" for a preview image, the strictest
+# of the apps' limits; at q90 the largest of 2,280 walk cards was 636,458 bytes, at q85 508,687
+# (PSNR against q100: 37.6 dB at q90, 35.3 dB at q85; 2026-12-18).
+_JPEG_QUALITY = 85
 _TREND_TILE_H = 452  # the KPI trend tile (big score + area sparkline) when the trend is the hero
 
 _FONT_DIR = Path(__file__).parent / "fonts"
@@ -319,10 +323,48 @@ def _draw_trend_tile(
 
 
 def render_card(model: OgCardModel) -> bytes:
-    """Render the model to a portrait card (1080×1440): a JPEG over a full-bleed art backdrop,
-    else a PNG. Raises if Pillow is unavailable."""
+    """Render the model to a portrait card (1080×1440): a JPEG for a backdrop card (an episode,
+    with its art or without), else a PNG. Raises if Pillow is unavailable."""
+    return _encode(_draw_card(model), jpeg=model.background)
+
+
+def render_card_png(model: OgCardModel) -> bytes:
+    """The same card, always a PNG: for a caller that serves it as ``image/png`` (the player's
+    highlight card). Raises if Pillow is unavailable."""
+    return _encode(_draw_card(model), jpeg=False)
+
+
+#: The OG kinds whose card is a backdrop card, so a JPEG; every other kind's card is a PNG.
+JPEG_KINDS = frozenset({"episode"})
+
+
+def card_extension(kind: str) -> str:
+    """``jpg`` or ``png``: the extension of ``kind``'s card URL, as ``render_card`` encodes it."""
+    return "jpg" if kind in JPEG_KINDS else "png"
+
+
+def card_media_type(card: bytes) -> str:
+    """``image/jpeg`` or ``image/png``, read from the card's first bytes."""
+    return "image/jpeg" if card[:3] == b"\xff\xd8\xff" else "image/png"
+
+
+def _encode(img: Image.Image, *, jpeg: bool) -> bytes:
     from io import BytesIO
 
+    buf = BytesIO()
+    if jpeg:
+        # The backdrop is the show's art, a photo or a scan that is already lossy: as PNG the card
+        # ran to 3 MB (median 0.95 MB over 2,280 episodes, walk finding 9, 2026-12-12). Full-
+        # resolution chroma keeps the coloured text and accent edges clean.
+        img.save(buf, format="JPEG", quality=_JPEG_QUALITY, subsampling=0)
+    else:
+        # No optimize: on an episode's full-bleed photo it cost 1.9 of a 2.0 s render for a file
+        # about 5% smaller (walk finding 9, 2026-12-11).
+        img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _draw_card(model: OgCardModel) -> Image.Image:
     from PIL import Image, ImageDraw
 
     accent = model.accent or _DEFAULT_ACCENT
@@ -462,14 +504,4 @@ def render_card(model: OgCardModel) -> bytes:
         cw = draw.textlength(model.credit, font=credit_font)
         draw.text((_W - _PAD - cw, wy + 3), model.credit, font=credit_font, fill=_MUTED)
 
-    buf = BytesIO()
-    if model.artwork and model.background:
-        # The backdrop is the show's art, a photo or a scan that is already lossy: as PNG the card
-        # ran to 3 MB (median 0.95 MB over 2,280 episodes, walk finding 9, 2026-12-12). q90 with
-        # full-resolution chroma keeps the coloured text and accent edges clean.
-        img.save(buf, format="JPEG", quality=90, subsampling=0)
-    else:
-        # No optimize: on an episode's full-bleed photo it cost 1.9 of a 2.0 s render for a file
-        # about 5% smaller (walk finding 9, 2026-12-11).
-        img.save(buf, format="PNG")
-    return buf.getvalue()
+    return img
