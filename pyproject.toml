@@ -174,7 +174,10 @@ ml = [
   # Keep scripts/spacy_model_wheels_requirements.txt in sync (make download-spacy-wheels).
   "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
   "en-core-web-trf @ https://github.com/explosion/spacy-models/releases/download/en_core_web_trf-3.8.0/en_core_web_trf-3.8.0-py3-none-any.whl",
-  "torch>=2.11.0,<3.0.0",
+  # <2.16: curated_transformers models/output.py:9 uses @torch.jit.script at import, which torch
+  # 2.16.0 (2026-12-17) no longer has, so spacy.load fails through spacy_curated_transformers.
+  # Lift the cap when curated-transformers supports torch 2.16.
+  "torch>=2.11.0,<2.16",
   # numpy 2: spaCy 3.8 + thinc 8.3 (above) support it — the migration the previous
   # numpy<2 pin (#899) was waiting for — and pyannote.audio 4.x REQUIRES numpy 2.
   # The old thinc 8.2 ABI crash is gone with thinc 8.3.
@@ -227,7 +230,10 @@ llm = [
 # pipeline (cloud_balanced on the pipeline-llm image). No spaCy / Whisper / Pegasus /
 # those stay in [ml]. Image size delta on top of [llm]: ~700 MB → ~1.5 GB.
 search = [
-  "torch>=2.11.0,<3.0.0",
+  # <2.16: curated_transformers models/output.py:9 uses @torch.jit.script at import, which torch
+  # 2.16.0 (2026-12-17) no longer has, so spacy.load fails through spacy_curated_transformers.
+  # Lift the cap when curated-transformers supports torch 2.16.
+  "torch>=2.11.0,<2.16",
   # Kept aligned with [ml] pin (#382): transformers v5 + sentence-transformers 5.6+.
   # Native-wheel drift caps mirror [ml] (2026-07-17 teardown SIGSEGV; see note there).
   "transformers>=5.0.0,<5.14",

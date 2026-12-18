@@ -94,7 +94,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
         # Install the CPU torch first (optimization: smaller than CUDA version, ~150MB vs 4GB+).
         # torchaudio + torchcodec (pyannote's audio stack) left with the diarization stage (E04);
         # an image that installs that stage brings them, CPU builds included.
-        pip install torch --index-url https://download.pytorch.org/whl/cpu && \
+        pip install 'torch<2.16' --index-url https://download.pytorch.org/whl/cpu && \
         # Install core + ML deps, plus [search] (lancedb): the pipeline image runs corpus
         # upgrade/migrations which build the LanceDB index, and lancedb is search-only (#1019).
         # Opt in the o11y extensions this deployed image uses: [sentry] error reporting +
@@ -104,14 +104,14 @@ RUN --mount=type=cache,target=/root/.cache/pip \
         pip install '.[ml,search,sentry,langfuse,news]' && \
         pip uninstall -y podcast-scraper && \
         # `.[ml]` may pull a CUDA-linked torch from PyPI; force it back to the CPU build.
-        pip install --force-reinstall --no-deps torch --index-url https://download.pytorch.org/whl/cpu; \
+        pip install --force-reinstall --no-deps 'torch<2.16' --index-url https://download.pytorch.org/whl/cpu; \
     elif [ "$INSTALL_EXTRAS" = "llm" ]; then \
         # cloud-API pipeline image. Includes [search] (lancedb + sentence-transformers + torch CPU)
         # so cloud_balanced can build its LanceDB vector index without [ml]'s spaCy/Whisper/Pegasus.
-        pip install torch --index-url https://download.pytorch.org/whl/cpu && \
+        pip install 'torch<2.16' --index-url https://download.pytorch.org/whl/cpu && \
         pip install '.[llm,search,sentry,langfuse,news]' && \
         pip uninstall -y podcast-scraper && \
-        pip install --force-reinstall --no-deps torch --index-url https://download.pytorch.org/whl/cpu; \
+        pip install --force-reinstall --no-deps 'torch<2.16' --index-url https://download.pytorch.org/whl/cpu; \
     else \
         # Install core dependencies only (minimal)
         pip install . && \
