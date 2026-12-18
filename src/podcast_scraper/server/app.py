@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from podcast_scraper import __version__, read_hooks
 from podcast_scraper.db.intents import ScopeTooBroad
 from podcast_scraper.extensions import load_extensions, run_app_configured, run_server_started
-from podcast_scraper.server import app_access_store, app_review_signin, app_roles
+from podcast_scraper.server import app_access_store, app_review_signin, app_roles, catalog_cache
 from podcast_scraper.server.app_access import policy_from_env
 from podcast_scraper.server.app_csrf import CrossSiteWriteGuard
 from podcast_scraper.server.app_oauth import providers_from_env
@@ -881,6 +881,10 @@ def create_app(
     _install_access_logging(app)
 
     _install_metrics(app)
+
+    # Outermost, so every middleware and handler of a request shares its catalog token, and the
+    # next request reads a new one (rights and audience get no window).
+    app.add_middleware(catalog_cache.RequestScope)
 
     # #1163 / ADR-116: app-only public serve mode. When ``PODCAST_SERVE_APP_ONLY``
     # is set, mount ONLY health + the consumer ``/api/app/*`` plane — none of the

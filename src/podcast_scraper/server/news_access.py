@@ -32,11 +32,12 @@ _HOLDS_LOCK = threading.Lock()
 
 
 def _held(root: Path, read: Callable[[Path], float]) -> float:
-    """``read(root)``, reused for ``catalog_cache.TOKEN_HOLD_S`` as the catalog token is
-    (``catalog_cache._TokenHold``: across threads outside ``perf_cache.fresh()``, per outermost
-    block inside one). Read on every call, the news token globbed every news run's folder per
-    request (6.7% of the api's CPU under 32 clients) and the rows token stat'ed the registry file
-    (Player's sampler, 2026-12-18). Keyed by the registry's path as well, which the tokens hash."""
+    """``read(root)``, reused as the catalog token is (``catalog_cache._TokenHold``: within one
+    request or one ``perf_cache.fresh()`` block, never across requests, so a rights change is
+    served from the very next request). Read on every call, the news token globbed every news
+    run's folder several times a request (6.7% of the api's CPU under 32 clients) and the rows
+    token stat'ed the registry file (Player's sampler, 2026-12-18). Keyed by the registry's path
+    as well, which the tokens hash."""
     key = (str(root), read.__name__, str(registry_path()))
     with _HOLDS_LOCK:
         hold = _HOLDS.get(key)

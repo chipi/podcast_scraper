@@ -375,9 +375,9 @@ def corpus_mtime(root: Path | str) -> float:
 
     Served from rows there are no such files, and this token would never move: it is the
     catalog's row token instead (item rows written, or a row migration's revision bump). It is a
-    hash, not a time, so a caller compares it for equality only. Outside :func:`fresh` it is
-    reused for ``catalog_cache.TOKEN_HOLD_S`` (2 s), so a write reaches these caches that much
-    later; with the database down the read raises, as every rows reader does."""
+    hash, not a time, so a caller compares it for equality only. It is reused within one request
+    or :func:`fresh` block only, so a write reaches these caches from the next request; with the
+    database down the read raises, as every rows reader does."""
     from podcast_scraper.db.settings import corpus_served_from_rows
 
     if corpus_served_from_rows():

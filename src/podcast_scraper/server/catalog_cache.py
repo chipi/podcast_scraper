@@ -11,12 +11,14 @@ Every writer of an item row sets ``updated_at``, and a row migration bumps the r
 token moves with every change the catalog shows. The corpus revision alone would not: only corpus
 migrations bump it, not an ingest.
 
-A read token is reused for :data:`TOKEN_HOLD_S` outside :func:`perf_cache.fresh`, so a request
-that reads the catalog several times pays one token query, not one a read (the Player's
-round-trip budgets, 2026-11-27). A change then reaches the catalog that much later. Inside
-``fresh()``, as :func:`current_catalog` and every cache build read, it is read once per outermost
-block per thread and reused there for the same time: whatever the block reads after it is at
-least as new.
+A read token is reused within one request (:func:`request_scope`, which the app opens around
+every HTTP request), so a request that reads the catalog several times pays one token query, not
+one a read (the Player's round-trip budgets, 2026-11-27). It is never reused across requests:
+an unpublished show or a revoked news item is gone from the very next request (database,
+2026-12-18: rights and audience get no window). Inside ``fresh()``, as :func:`current_catalog`
+and every cache build read, it is read once per outermost block per thread and reused there:
+whatever the block reads after it is at least as new. Outside both, it is read on every call.
+Either reuse ends after :data:`TOKEN_HOLD_S`, so a long request or block reads it again.
 
 The file era had two shapes, the cumulative scan over every run and the last run's. Rows hold one
 item per episode, the import's and the writer's newest run, so both names return the same rows; the
@@ -36,8 +38,10 @@ from __future__ import annotations
 
 import threading
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Dict, Iterator, Optional, Tuple
 
 from sqlalchemy import func, select
 
@@ -56,7 +60,7 @@ _CATALOG_NS = "app_catalog_rows"
 CATALOG_LAST_RUN_NS = _CATALOG_NS
 _NOT_PUBLIC_NS = "app_catalog_not_public"
 _TOKEN_BITS = (1 << 52) - 1
-#: Seconds a read row token is reused outside ``perf_cache.fresh()``.
+#: The most seconds a read row token is reused within one request or one ``fresh()`` block.
 TOKEN_HOLD_S = 2.0
 
 
@@ -86,35 +90,66 @@ def token_of(conn: Any) -> float:
     return float(hash((count, newest, rev)) & _TOKEN_BITS)
 
 
+_REQUEST_HOLDS: ContextVar[Optional[Dict[int, Tuple[float, float]]]] = ContextVar(
+    "catalog_request_holds", default=None
+)
+
+
+@contextmanager
+def request_scope() -> Iterator[None]:
+    """One request: each :class:`_TokenHold` read inside it is reused until it ends. The app
+    opens one around every HTTP request; threads the request starts copy its context, so they
+    share it."""
+    reset = _REQUEST_HOLDS.set({})
+    try:
+        yield
+    finally:
+        _REQUEST_HOLDS.reset(reset)
+
+
+class RequestScope:
+    """ASGI middleware: :func:`request_scope` around each HTTP request."""
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        with request_scope():
+            await self.app(scope, receive, send)
+
+
 class _TokenHold:
-    """A token reader that reuses its last answer for ``seconds``: outside ``perf_cache.fresh()``
-    across threads, inside one within the same outermost block on the same thread. A cold
+    """A token reader that reuses its answer for at most ``seconds``, within one request
+    (:func:`request_scope`) or, inside ``perf_cache.fresh()``, within the same outermost block on
+    the same thread; outside both it reads on every call. Never across requests. A cold
     reel-topics call read the token 212 times, nearly all inside builds (database's review R3,
     2026-12-03)."""
 
     def __init__(self, read: Callable[[], float], seconds: float) -> None:
         self._read = read
         self._seconds = seconds
-        self._held: Optional[tuple[float, float]] = None
-        self._lock = threading.Lock()
         self._in_block = threading.local()
 
     def __call__(self) -> float:
         block = perf_cache.fresh_block()
+        holds = None if block else _REQUEST_HOLDS.get()
         if block:
             mine = getattr(self._in_block, "held", None)
             if mine is not None and mine[0] == block and time.monotonic() - mine[1] < self._seconds:
                 return float(mine[2])
-        else:
-            with self._lock:
-                if self._held is not None and time.monotonic() - self._held[0] < self._seconds:
-                    return self._held[1]
+        elif holds is not None:
+            held = holds.get(id(self))
+            if held is not None and time.monotonic() - held[0] < self._seconds:
+                return held[1]
         token = self._read()
         now = time.monotonic()
-        with self._lock:
-            self._held = (now, token)
         if block:
             self._in_block.held = (block, now, token)
+        elif holds is not None:
+            holds[id(self)] = (now, token)
         return token
 
 
@@ -123,7 +158,7 @@ _held_token = _TokenHold(lambda: _read_token(), TOKEN_HOLD_S)
 
 def catalog_token() -> float:
     """The catalog's cache token: it changes whenever an item row is written or a row migration
-    runs; reused for :data:`TOKEN_HOLD_S` (:class:`_TokenHold`)."""
+    runs; reused within one request or ``fresh()`` block only (:class:`_TokenHold`)."""
     return _held_token()
 
 

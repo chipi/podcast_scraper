@@ -93,17 +93,31 @@ def test_a_symlink_out_of_the_root_is_still_refused(tmp_path: Path, realpaths: l
     assert path_validation.resolves_under_root(root / "escape.json", root) is False
 
 
-def test_the_news_token_globs_once_per_hold(
+def test_the_news_token_globs_once_per_request(
     tmp_path: Path, globs: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     root = _news_corpus(tmp_path)
-    tokens = {news_access._token(root) for _ in range(5)}
-    assert len(tokens) == 1
-    assert globs == ["*/*/metadata"]
+    for _ in range(2):
+        with catalog_cache.request_scope():
+            tokens = {news_access._token(root) for _ in range(5)}
+        assert len(tokens) == 1
+    assert globs == ["*/*/metadata", "*/*/metadata"]
 
 
-def test_served_from_rows_the_rows_token_is_read_once_per_hold(
+def test_outside_a_request_the_news_token_is_read_on_every_call(
+    tmp_path: Path, globs: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No hold across requests (database, 2026-12-18): a rights change is served from the next
+    request, so a call outside any request (a job, a CLI) holds nothing either."""
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    root = _news_corpus(tmp_path)
+    news_access._token(root)
+    news_access._token(root)
+    assert globs == ["*/*/metadata", "*/*/metadata"]
+
+
+def test_served_from_rows_the_rows_token_is_read_once_per_request(
     tmp_path: Path, globs: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
@@ -114,8 +128,9 @@ def test_served_from_rows_the_rows_token_is_read_once_per_hold(
         return 1.0
 
     monkeypatch.setattr(news_access, "_rows_token", _rows_token)
-    for _ in range(5):
-        news_access._token(tmp_path)
+    with catalog_cache.request_scope():
+        for _ in range(5):
+            news_access._token(tmp_path)
     assert reads == [tmp_path]
 
 
