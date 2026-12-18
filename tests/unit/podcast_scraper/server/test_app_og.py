@@ -116,6 +116,44 @@ def test_spa_origin_sanitises_a_crafted_host_header() -> None:
     assert origin == "https://evil.example"
 
 
+def test_a_configured_public_origin_wins_over_the_host_header(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The share card's URL is the deployment's public origin, not what the request's Host says:
+    behind nginx ``$host`` drops the port (the batch 3 walk read ``http://127.0.0.1/og/...`` through
+    port 8091), and a crafted Host would otherwise name the card a crawler fetches and the edge
+    caches (database, 2026-12-18)."""
+    from podcast_scraper.server.spa import ENV_PUBLIC_ORIGIN, SpaStaticFiles
+
+    monkeypatch.setenv(ENV_PUBLIC_ORIGIN, "https://closelistening.app/")
+    for host in (b"127.0.0.1", b"evil.example"):
+        scope = {"scheme": "http", "headers": [(b"host", host), (b"x-forwarded-proto", b"http")]}
+        assert SpaStaticFiles._origin(scope) == "https://closelistening.app"
+
+
+def test_the_injected_card_and_page_urls_use_the_configured_origin(
+    client: TestClient, ids: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from podcast_scraper.server.spa import ENV_PUBLIC_ORIGIN
+
+    monkeypatch.setenv(ENV_PUBLIC_ORIGIN, "http://127.0.0.1:8091")
+    body = client.get(f"/topic/{ids['topic']}", headers={"host": "127.0.0.1"}).text
+    assert 'property="og:image" content="http://127.0.0.1:8091/og/topic/' in body
+    assert 'property="og:url" content="http://127.0.0.1:8091/topic/' in body
+
+
+def test_the_bots_share_page_uses_the_configured_origin(
+    client: TestClient, ids: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page nginx sends link-preview bots to (``/og/page/...``), which the walk read through
+    the player's nginx, where ``$host`` had dropped the port."""
+    from podcast_scraper.server.spa import ENV_PUBLIC_ORIGIN
+
+    monkeypatch.setenv(ENV_PUBLIC_ORIGIN, "http://127.0.0.1:8091")
+    body = client.get(f"/og/page/topic/{ids['topic']}", headers={"host": "127.0.0.1"}).text
+    assert 'property="og:image" content="http://127.0.0.1:8091/og/topic/' in body
+
+
 def test_og_route_404_for_unknown_entity(client: TestClient) -> None:
     assert client.get("/og/topic/topic:does-not-exist.png").status_code == 404
 

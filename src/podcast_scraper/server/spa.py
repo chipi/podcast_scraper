@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import html
 import json
+import os
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -32,6 +33,10 @@ from podcast_scraper.server.files_listener_guard import refuses_listeners
 # Paths that must hard-404 rather than fall back to the SPA shell — a mistyped API/internal/OG path
 # returning 200 HTML would mask the error at the client's JSON parse.
 _NON_SPA_PREFIXES = ("/api/", "/internal/", "/og/")
+
+#: The deployment's public origin (``https://closelistening.app``): when set, the injected card and
+#: page URLs use it and never the request's Host header.
+ENV_PUBLIC_ORIGIN = "PODCAST_PUBLIC_ORIGIN"
 
 # SPA document route prefix → OG card kind. Organization is intentionally absent — it has no
 # standalone page in the player (overlay-only), so there is no org link to unfurl.
@@ -155,6 +160,10 @@ class SpaStaticFiles(StaticFiles):
 
     @staticmethod
     def _origin(scope: Any) -> str:
+        configured = os.environ.get(ENV_PUBLIC_ORIGIN, "").strip().rstrip("/")
+        if configured:
+            return configured
+        # Unset (a dev or test serve): the request's own host, as the browser asked for it.
         headers = {k.lower(): v for k, v in scope.get("headers", [])}
         host = headers.get(b"host", b"").decode() or "closelistening.app"
         proto = headers.get(b"x-forwarded-proto", b"").decode() or scope.get("scheme", "https")
