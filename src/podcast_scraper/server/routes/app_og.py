@@ -18,7 +18,7 @@ from fastapi.responses import HTMLResponse
 
 from podcast_scraper.server.corpus_access import corpus_root_or_503
 from podcast_scraper.server.og.build import build_og_model, OG_KINDS
-from podcast_scraper.server.og.card import render_card_png
+from podcast_scraper.server.og.card import render_card
 from podcast_scraper.server.og.render_cache import cached_render
 
 router = APIRouter(tags=["og"])
@@ -26,7 +26,10 @@ router = APIRouter(tags=["og"])
 
 @router.get("/og/{kind}/{ident}.png")
 async def og_card_image(request: Request, kind: str, ident: str) -> Response:
-    """Render ``(kind, ident)`` to a PNG card. 404 when the entity can't be resolved."""
+    """Render ``(kind, ident)`` to a card. 404 when the entity can't be resolved.
+
+    The path keeps ``.png`` (the edge routes on it, and shared links carry it); an episode card
+    over its art is a JPEG, and the Content-Type says which."""
     if kind not in OG_KINDS:
         raise HTTPException(status_code=404, detail="Unknown card kind.")
     root = corpus_root_or_503(request)
@@ -35,12 +38,12 @@ async def og_card_image(request: Request, kind: str, ident: str) -> Response:
     if model is None:
         raise HTTPException(status_code=404, detail="Nothing to render for this entity.")
     try:
-        png = await asyncio.to_thread(cached_render, model, render_card_png)
+        card = await asyncio.to_thread(cached_render, model, render_card)
     except Exception as exc:  # noqa: BLE001 - Pillow missing / font load failure → degrade, not 500
         raise HTTPException(status_code=503, detail="Card renderer unavailable.") from exc
     return Response(
-        content=png,
-        media_type="image/png",
+        content=card,
+        media_type="image/jpeg" if card[:3] == b"\xff\xd8\xff" else "image/png",
         headers={
             # Cards are cheap to regenerate and change only when the corpus does — an hour of
             # edge/CDN caching keeps unfurl bots off the render path without pinning stale cards.

@@ -318,8 +318,9 @@ def _draw_trend_tile(
         _spark(draw, x, spark_top, w, spark_h, series, accent, width=4)
 
 
-def render_card_png(model: OgCardModel) -> bytes:
-    """Render the model to a portrait PNG (1080×1440). Raises if Pillow is unavailable."""
+def render_card(model: OgCardModel) -> bytes:
+    """Render the model to a portrait card (1080×1440): a JPEG over a full-bleed art backdrop,
+    else a PNG. Raises if Pillow is unavailable."""
     from io import BytesIO
 
     from PIL import Image, ImageDraw
@@ -462,7 +463,13 @@ def render_card_png(model: OgCardModel) -> bytes:
         draw.text((_W - _PAD - cw, wy + 3), model.credit, font=credit_font, fill=_MUTED)
 
     buf = BytesIO()
-    # No optimize: on an episode's full-bleed photo it cost 1.9 of a 2.0 s render for a file about
-    # 5% smaller (walk finding 9, 2026-12-11).
-    img.save(buf, format="PNG")
+    if model.artwork and model.background:
+        # The backdrop is the show's art, a photo or a scan that is already lossy: as PNG the card
+        # ran to 3 MB (median 0.95 MB over 2,280 episodes, walk finding 9, 2026-12-12). q90 with
+        # full-resolution chroma keeps the coloured text and accent edges clean.
+        img.save(buf, format="JPEG", quality=90, subsampling=0)
+    else:
+        # No optimize: on an episode's full-bleed photo it cost 1.9 of a 2.0 s render for a file
+        # about 5% smaller (walk finding 9, 2026-12-11).
+        img.save(buf, format="PNG")
     return buf.getvalue()

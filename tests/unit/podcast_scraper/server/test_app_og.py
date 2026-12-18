@@ -99,7 +99,7 @@ def test_og_route_503_when_renderer_unavailable(
     def _boom(_model: object) -> bytes:
         raise RuntimeError("no pillow")
 
-    monkeypatch.setattr(og_route, "render_card_png", _boom)
+    monkeypatch.setattr(og_route, "render_card", _boom)
     assert client.get(f"/og/topic/{ids['topic']}.png").status_code == 503
 
 
@@ -243,7 +243,7 @@ def test_share_page_404s_an_unknown_entity_or_route(client: TestClient) -> None:
     assert client.get("/og/page/library/x").status_code == 404
 
 
-@pytest.mark.parametrize("kind", ["topic", "person", "show", "episode"])
+@pytest.mark.parametrize("kind", ["topic", "person", "show"])
 def test_og_route_renders_a_png_per_kind(
     client: TestClient, ids: dict[str, str], kind: str
 ) -> None:
@@ -251,6 +251,17 @@ def test_og_route_renders_a_png_per_kind(
     assert r.status_code == 200, r.text
     assert r.headers["content-type"] == "image/png"
     assert r.content[:8] == _PNG_MAGIC
+
+
+def test_og_route_serves_an_episode_card_over_its_art_as_a_jpeg(
+    client: TestClient, ids: dict[str, str]
+) -> None:
+    # Walk finding 9: the episode card is its show's art, full bleed; the path keeps .png (the
+    # edge routes on it) and the Content-Type names the JPEG.
+    r = client.get(f"/og/episode/{ids['episode']}.png")
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "image/jpeg"
+    assert r.content[:3] == b"\xff\xd8\xff"
 
 
 @pytest.mark.parametrize("kind", ["topic"])
@@ -300,13 +311,13 @@ def _count_renders(monkeypatch: pytest.MonkeyPatch) -> list[object]:
     import podcast_scraper.server.routes.app_og as og_route
 
     calls: list[object] = []
-    real = og_route.render_card_png
+    real = og_route.render_card
 
     def _counting(model: object) -> bytes:
         calls.append(model)
         return real(model)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(og_route, "render_card_png", _counting)
+    monkeypatch.setattr(og_route, "render_card", _counting)
     return calls
 
 
