@@ -27,6 +27,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import HTMLResponse, Response
 from starlette.staticfiles import StaticFiles
 
+from podcast_scraper.server.files_listener_guard import refuses_listeners
+
 # Paths that must hard-404 rather than fall back to the SPA shell — a mistyped API/internal/OG path
 # returning 200 HTML would mask the error at the client's JSON parse.
 _NON_SPA_PREFIXES = ("/api/", "/internal/", "/og/")
@@ -118,7 +120,7 @@ class SpaStaticFiles(StaticFiles):
             return index
         kind, ident = target
         root = self._corpus_root(scope)
-        if root is None:
+        if root is None or refuses_listeners(scope.get("app")):
             return index
         from podcast_scraper.server.og.build import build_og_meta
 

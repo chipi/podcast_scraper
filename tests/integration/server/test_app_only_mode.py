@@ -75,6 +75,9 @@ def test_app_only_serves_app_but_404s_operator_routes(tmp_path, monkeypatch) -> 
     from fastapi.testclient import TestClient
 
     monkeypatch.setenv("PODCAST_SERVE_APP_ONLY", "1")
+    # Rows, so the listener posture's files guard (files_listener_guard) stays out of a test of
+    # what the posture mounts and gates.
+    monkeypatch.setenv("PODCAST_CORPUS_SERVED_FROM_ROWS", "1")
     client = TestClient(create_app(output_dir=Path(str(tmp_path))))
 
     # Operator/read + operator-grade routes must be absent (404), not merely unauth'd.
