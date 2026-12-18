@@ -21,6 +21,7 @@ from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
+from podcast_scraper.utils.path_validation import resolved_root
 
 _SLUG_INDEX_NS = "app_slug_index"
 
@@ -46,7 +47,7 @@ def _slug_index(corpus_root: Path) -> dict[str, CatalogEpisodeRow]:
     """
     index: dict[str, CatalogEpisodeRow] = perf_cache.get_or_compute(
         _SLUG_INDEX_NS,
-        str(Path(corpus_root).resolve()),
+        resolved_root(corpus_root),
         catalog_cache.catalog_token(),
         # Every served row, each with its audience: resolve_slug decides per viewer.
         lambda: {

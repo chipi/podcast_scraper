@@ -43,6 +43,7 @@ from podcast_scraper.server.corpus_access import load_json_artifact
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 from podcast_scraper.server.kg_view import entities_from_kg
 from podcast_scraper.server.schemas import AppEntity, AppEntityRef, AppTopic
+from podcast_scraper.utils.path_validation import resolved_root
 
 _INDEX_NS = "app_kg_entity_index"
 _Kind = Literal["person", "topic", "organization"]
@@ -568,7 +569,7 @@ def get_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
     ingest or publish) and viewer class; shared read-only."""
     index: KgEntityIndex = perf_cache.get_or_compute(
         _INDEX_NS,
-        f"{Path(root).resolve()}|{viewer.value}",
+        f"{resolved_root(root)}|{viewer.value}",
         perf_cache.corpus_mtime(root),
         lambda: build_kg_index(root, viewer=viewer),
         stale_ok=True,

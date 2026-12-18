@@ -4,7 +4,9 @@ Cross-device sync for the UI's opinion-state that has lived in ``localStorage`` 
 lens flags, theme choice, panel collapse state, corpus path, etc.):
 
 - One ``user_preferences`` row per user in the process's plane schema; it goes with the account.
-- Read-modify-writes take the row lock, so concurrent tab writes stay safe.
+- Concurrent tab writes stay safe: a plain patch is one upsert, merged in the database; a patch
+  with ops writes only if the row is still what it read, and takes the row lock after repeated
+  misses.
 - Payload is a single free-form JSON object — the client owns the shape, so new preference keys
   don't require a server release. The server never interprets the payload; it just round-trips it.
 
@@ -19,8 +21,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy import case, func, literal, select, Text, update
+from sqlalchemy.dialects.postgresql import ARRAY, insert as pg_insert, JSONB
 
 from podcast_scraper.db import read_connection, read_with_retry, rw_engine
 from podcast_scraper.db.schema import user_preferences
@@ -136,13 +138,28 @@ def patch_preferences(
     Keys whose value is ``None`` are DELETED from the stored payload — the client uses
     that to reset a specific preference to its local default without touching others.
     Any other value type (bool, string, number, nested object, array) is stored as-is.
-    ``ops`` (item-level edits, ``apply_ops``) run after the merge under the same row lock, so two
-    devices editing one list keep both changes.
-    """
+    ``ops`` (item-level edits, ``apply_ops``) run after the merge on the payload as read, and the
+    result is written only if the row is still that payload, so two devices editing one list keep
+    both changes.
+
+    The row lock lasts one statement. Held across Python between statements, every waiting patch
+    queued behind a thread waiting for the GIL: 40 concurrent first patches under CPU load took up
+    to 3.9 s (database's review, 2026-12-18)."""
     if not isinstance(updates, dict):
         raise ValueError("preferences patch must be an object")
+    if not ops:
+        with rw_engine().begin() as conn:
+            return _merge_in_one_statement(conn, user_id, updates)
+    for _ in range(_SWAP_TRIES):
+        with rw_engine().begin() as conn:
+            current = conn.execute(
+                select(user_preferences.c.payload).where(user_preferences.c.user_id == user_id)
+            ).scalar()
+            merged = apply_ops(_merged(current, updates), ops)
+            if _swap(conn, user_id, current, merged):
+                return merged
+    # Contended past the tries: the row lock guarantees progress.
     with rw_engine().begin() as conn:
-        # A row to lock even on the first write, so two first patches cannot both read "empty".
         conn.execute(
             pg_insert(user_preferences)
             .values(user_id=user_id, payload={})
@@ -153,13 +170,64 @@ def patch_preferences(
             .where(user_preferences.c.user_id == user_id)
             .with_for_update()
         ).scalar()
-        merged: dict[str, Any] = dict(current) if isinstance(current, dict) else {}
-        for key, value in updates.items():
-            if value is None:
-                merged.pop(key, None)
-            else:
-                merged[key] = value
-        if ops:
-            merged = apply_ops(merged, ops)
+        merged = apply_ops(_merged(current, updates), ops)
         _store(conn, user_id, merged)
     return merged
+
+
+#: Compare-and-swap attempts for a patch with ops before it takes the row lock.
+_SWAP_TRIES = 3
+
+
+def _merged(current: Any, updates: dict[str, Any]) -> dict[str, Any]:
+    merged: dict[str, Any] = dict(current) if isinstance(current, dict) else {}
+    for key, value in updates.items():
+        if value is None:
+            merged.pop(key, None)
+        else:
+            merged[key] = value
+    return merged
+
+
+def _merge_in_one_statement(conn: Any, user_id: str, updates: dict[str, Any]) -> dict[str, Any]:
+    """The shallow merge as one upsert: ``||`` sets the keys, ``- text[]`` deletes the ``None``
+    ones; a stored payload that is not an object starts over empty, as :func:`_merged` does."""
+    sets = {k: v for k, v in updates.items() if v is not None}
+    removed = [k for k, v in updates.items() if v is None]
+    payload = user_preferences.c.payload
+    base = case((func.jsonb_typeof(payload) == "object", payload), else_=literal({}, JSONB))
+    new = base.op("||", return_type=JSONB)(literal(sets, JSONB)).op("-", return_type=JSONB)(
+        literal(removed, ARRAY(Text))
+    )
+    stored = conn.execute(
+        pg_insert(user_preferences)
+        .values(user_id=user_id, payload=sets)
+        .on_conflict_do_update(
+            index_elements=[user_preferences.c.user_id],
+            set_={"payload": new, "updated_at": func.now()},
+        )
+        .returning(user_preferences.c.payload)
+    ).scalar()
+    return stored if isinstance(stored, dict) else {}
+
+
+def _swap(conn: Any, user_id: str, current: Any, merged: dict[str, Any]) -> bool:
+    """Write ``merged`` only if the row is still ``current`` (no row: only if none appeared)."""
+    if current is None:
+        written = conn.execute(
+            pg_insert(user_preferences)
+            .values(user_id=user_id, payload=merged)
+            .on_conflict_do_nothing(index_elements=[user_preferences.c.user_id])
+            .returning(user_preferences.c.user_id)
+        ).scalar()
+    else:
+        written = conn.execute(
+            update(user_preferences)
+            .where(
+                user_preferences.c.user_id == user_id,
+                user_preferences.c.payload == literal(current, JSONB),
+            )
+            .values(payload=merged, updated_at=func.now())
+            .returning(user_preferences.c.user_id)
+        ).scalar()
+    return written is not None

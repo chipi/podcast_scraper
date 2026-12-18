@@ -45,6 +45,7 @@ from podcast_scraper import perf_cache
 from podcast_scraper.content_types import PODCAST_EPISODE
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
+from podcast_scraper.utils.path_validation import resolved_root
 
 #: The content type the catalog holds: an item reader, which lists one type (RFC-139 §7 rows 1 and
 #: 1a). The entity readers read its items through the catalog's rows and every other registered
@@ -60,7 +61,7 @@ TOKEN_HOLD_S = 2.0
 
 
 def _key(root: Path) -> str:
-    return str(Path(root).resolve())
+    return resolved_root(root)
 
 
 def _read_token() -> float:

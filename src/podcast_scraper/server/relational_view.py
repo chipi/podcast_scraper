@@ -72,6 +72,7 @@ from podcast_scraper.server.schemas import (
     NewsItem,
 )
 from podcast_scraper.server.slugs import slug_for_row
+from podcast_scraper.utils.path_validation import resolved_root
 
 _DEFAULT_TOP_K = 12
 
@@ -117,7 +118,7 @@ def hosted_photo_urls(root: Path) -> dict[str, str]:
     source. Best-effort: an absent/malformed artifact → ``{}``."""
     return dict(
         perf_cache.get_or_compute(
-            _PHOTO_NS, str(Path(root).resolve()), _photo_token(root), lambda: _hosted_photos(root)
+            _PHOTO_NS, resolved_root(root), _photo_token(root), lambda: _hosted_photos(root)
         )
     )
 

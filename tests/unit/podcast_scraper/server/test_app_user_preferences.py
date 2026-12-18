@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import pytest
+from sqlalchemy import event
 
 from podcast_scraper.server import app_user_preferences
 from tests._database import register_user
@@ -217,3 +221,119 @@ def test_two_devices_adding_to_one_list_at_once_keep_both(tmp_path: Path) -> Non
         )
     stored = app_user_preferences.get_preferences(tmp_path, USER)["recents"]
     assert sorted(stored) == sorted(terms)
+
+
+@contextmanager
+def _statements() -> Iterator[list[str]]:
+    """Every statement the rw engine runs on this thread while open."""
+    from podcast_scraper.db import rw_engine
+
+    seen: list[str] = []
+    me = threading.get_ident()
+
+    def record(conn: Any, cursor: Any, statement: str, *_: Any) -> None:
+        if threading.get_ident() == me:
+            seen.append(statement)
+
+    engine = rw_engine()
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        yield seen
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+
+def test_a_plain_patch_holds_the_row_lock_for_one_statement(tmp_path: Path) -> None:
+    """Locked across Python between statements, every waiting patch queued behind a thread
+    waiting for the GIL (40 first patches under CPU load: up to 3.9 s, 2026-12-18)."""
+    app_user_preferences.patch_preferences(tmp_path, USER, {"a": 1, "b": 2})
+    with _statements() as seen:
+        stored = app_user_preferences.patch_preferences(tmp_path, USER, {"a": None, "c": 3})
+    assert len(seen) == 1
+    assert stored == {"b": 2, "c": 3}
+    assert app_user_preferences.get_preferences(tmp_path, USER) == {"b": 2, "c": 3}
+
+
+def test_a_first_plain_patch_is_one_statement_too(tmp_path: Path) -> None:
+    with _statements() as seen:
+        stored = app_user_preferences.patch_preferences(tmp_path, USER, {"a": 1, "gone": None})
+    assert len(seen) == 1
+    assert stored == {"a": 1}
+
+
+def test_a_stored_payload_that_is_not_an_object_starts_over(tmp_path: Path) -> None:
+    from sqlalchemy import update
+
+    from podcast_scraper.db import rw_engine
+    from podcast_scraper.db.schema import user_preferences
+
+    app_user_preferences.patch_preferences(tmp_path, USER, {"a": 1})
+    with rw_engine().begin() as conn:
+        conn.execute(
+            update(user_preferences)
+            .where(user_preferences.c.user_id == USER)
+            .values(payload=["not", "an", "object"])
+        )
+    assert app_user_preferences.patch_preferences(tmp_path, USER, {"b": 2}) == {"b": 2}
+
+
+def test_an_uncontended_patch_with_ops_takes_no_row_lock(tmp_path: Path) -> None:
+    app_user_preferences.patch_preferences(tmp_path, USER, {"a": 1})
+    with _statements() as seen:
+        stored = app_user_preferences.patch_preferences(
+            tmp_path, USER, {}, [_op(op="push_front", key="recents", value="x")]
+        )
+    assert stored == {"a": 1, "recents": ["x"]}
+    assert not [s for s in seen if "FOR UPDATE" in s.upper()]
+
+
+def test_past_the_swap_tries_the_row_lock_keeps_both_devices(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(app_user_preferences, "_SWAP_TRIES", 0)
+    terms = [f"term-{i}" for i in range(8)]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(
+            pool.map(
+                lambda t: app_user_preferences.patch_preferences(
+                    tmp_path, USER, {}, [_op(op="push_front", key="recents", value=t, max=20)]
+                ),
+                terms,
+            )
+        )
+    stored = app_user_preferences.get_preferences(tmp_path, USER)["recents"]
+    assert sorted(stored) == sorted(terms)
+
+
+def test_first_patches_at_the_thread_limit_under_cpu_load_answer_inside_the_pool_timeout(
+    tmp_path: Path,
+) -> None:
+    """40 (anyio's thread limit) first patches for one user while CPU-bound threads hold the GIL:
+    each answers inside half the pool timeout, and every key lands. Measured 2026-12-18 on a
+    loaded 14-core machine: up to 3.9 s before the one-statement merge, up to 2.2 s after."""
+    from podcast_scraper.db import engines
+
+    budget = engines.current_settings().pool_timeout_s / 2  # type: ignore[union-attr]
+    stop = threading.Event()
+
+    def burn() -> None:
+        while not stop.is_set():
+            sum(range(20_000))
+
+    burners = [threading.Thread(target=burn, daemon=True) for _ in range(3)]
+    for b in burners:
+        b.start()
+
+    def one(key: str) -> float:
+        t0 = time.monotonic()
+        app_user_preferences.patch_preferences(tmp_path, USER, {key: True})
+        return time.monotonic() - t0
+
+    keys = [f"k{i}" for i in range(40)]
+    try:
+        with ThreadPoolExecutor(max_workers=len(keys)) as pool:
+            times = list(pool.map(one, keys))
+    finally:
+        stop.set()
+    assert max(times) < budget
+    assert app_user_preferences.get_preferences(tmp_path, USER) == {k: True for k in keys}
