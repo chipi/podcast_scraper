@@ -54,6 +54,7 @@ from podcast_scraper.db.schema import (
     CORPUS_SCHEMA,
     migration_receipts,
     migration_runs,
+    projection_builds,
 )
 from podcast_scraper.obs.events import emit_event
 
@@ -797,6 +798,30 @@ def bump_corpus_revision(conn: Connection) -> bool:
     return True
 
 
+#: The tables that cascade from a projections build.
+_PROJECTION_TABLES = frozenset(
+    t.name
+    for t in corpus_metadata.tables.values()
+    if any(fk.column.table is projection_builds for fk in t.foreign_keys)
+)
+
+
+def _drop_projection_builds(conn: Connection, receipts: Sequence[Any]) -> list[int]:
+    """Delete every projections build (each projection table cascades from its build); the ids.
+
+    The projections are derived and hold no receipts, but they name the rows an undo deletes (an
+    entity an apply inserted, counted by a build after it: 0073 on c_mv_b, 2026-12-18), so the
+    undo drops them first and builds them again in its own transaction. Not when the run's own
+    receipts are projection rows (0070's type rows): that undo restores the build as it was."""
+    if any(r.target_table in _PROJECTION_TABLES for r in receipts):
+        return []
+    name = f"{CORPUS_SCHEMA}.projection_builds"
+    if conn.execute(select(func.to_regclass(name))).scalar() is None:
+        return []
+    gone = conn.execute(delete(projection_builds).returning(projection_builds.c.build_id))
+    return sorted(int(r[0]) for r in gone)
+
+
 def _ledger_row(conn: Connection, natural_id: str) -> Optional[Any]:
     return conn.execute(
         select(corpus_migrations)
@@ -1307,6 +1332,7 @@ def undo_migration(engine: Engine, natural_id: str, *, dry_run: bool = False) ->
                     .where(migration_receipts.c.run_id == row.last_run_id)
                     .order_by(migration_receipts.c.seq.desc())
                 ).all()
+                dropped = _drop_projection_builds(conn, receipts)
                 refused: list[str] = []
                 restored = 0
                 kept: list[str] = []
@@ -1360,6 +1386,12 @@ def undo_migration(engine: Engine, natural_id: str, *, dry_run: bool = False) ->
                     "undid_run": row.last_run_id,
                     "corpus_revision_bumped": bump_corpus_revision(conn) if restored else False,
                 }
+                if dropped:
+                    from podcast_scraper.db import projections
+
+                    # After the revision bump: the build records it among its inputs.
+                    built = projections.build_in(conn)
+                    result["projections"] = {"dropped": dropped, "built": built.build_id}
                 leases.heartbeat(conn, holder, held)
                 if dry_run:
                     tx.rollback()
