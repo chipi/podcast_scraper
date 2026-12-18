@@ -320,6 +320,15 @@ on port 32769, 5,592,561,343 bytes.
        digest 077555c8db8a, the tree's is 80e1179a885b"). Its test, red first:
        `tests/unit/podcast_scraper/utils/test_corpus_incidents.py`, 4 passed on the branch. Item
        46 stays open until it lands.
+     - `perf/og-episode-jpeg` (8515256b9, pushed with no PR): an episode's OG card over its art is
+       a JPEG (q90, full chroma) instead of a PNG, walk finding 9. The largest card goes from
+       2,973,484 to 577,276 bytes, no blur. Why held: `server/og/card.py`, `server/og/__init__.py`
+       and `server/routes/app_og.py` are in 0068's import closure, so the landing test reads 0068's
+       outcome as stale ("measured on code digest 077555c8db8a, the tree's is 998cad974631").
+       Its tests: `tests/unit/podcast_scraper/server/test_og_card.py` and `test_app_og.py`, 52
+       passed on the branch. Player's Share menu names the file `.png` and types it `image/png`
+       whatever it fetched (`web/src/composables/shareCard.ts:17`, `:22`); it should take the
+       type from the response.
 4. **0075**: the operator ruled on C1 and C2 on 2026-12-12 (its record §5; §3.7 below), so its
    prod apply no longer waits on them (ruling 2 had held the apply, not the measurement).
 5. **0069** is measured on the same chain with all ten applied, 0077 and 0078 included (its record §4,
