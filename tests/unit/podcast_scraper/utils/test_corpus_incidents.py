@@ -75,8 +75,8 @@ def test_a_batch_feeds_failed_incident_row_is_logged_with_its_feed_and_not_raise
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Batch 3 item 46: a multi-feed batch's per-feed handler (row_may_raise=False) goes on to the
-    next feed when the incident's row is not written; the failure is an ERROR naming the feed, and
-    the incident is still in the JSONL."""
+    next feed when the incident's row is not written; the failure is an ERROR naming the feed and
+    the incident's kind (database's ruling, 2026-12-17), and the incident is still in the JSONL."""
     _rows_fail(monkeypatch)
     log_path = tmp_path / "corpus_incidents.jsonl"
     url = "https://example.com/feed-that-failed.xml"
@@ -92,7 +92,10 @@ def test_a_batch_feeds_failed_incident_row_is_logged_with_its_feed_and_not_raise
             row_may_raise=False,
         )
     errors = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
-    assert any("corpus_incidents row not written" in m and url in m for m in errors), errors
+    assert any(
+        "corpus_incidents row not written" in m and url in m and "(feed, hard, pipeline)" in m
+        for m in errors
+    ), errors
     [line] = log_path.read_text(encoding="utf-8").splitlines()
     assert json.loads(line)["feed_url"] == url
 
