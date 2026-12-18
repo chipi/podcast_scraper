@@ -131,8 +131,10 @@ class SpaStaticFiles(StaticFiles):
         if meta is None:
             return index
         origin = self._origin(scope)
-        image = f"{origin}/og/{kind}/{quote(ident, safe='')}.png"
-        return self._inject(index, meta.title, meta.description, image, f"{origin}{req_path}")
+        from podcast_scraper.server.og.card import card_extension
+
+        image = f"{origin}/og/{kind}/{quote(ident, safe='')}.{card_extension(kind)}"
+        return self._inject(index, meta.title, meta.description, image, f"{origin}{req_path}", kind)
 
     @staticmethod
     def _entity_target(req_path: str) -> tuple[str, str] | None:
@@ -161,7 +163,12 @@ class SpaStaticFiles(StaticFiles):
         return f"{proto}://{host}"
 
     @staticmethod
-    def _inject(index: str, title: str, description: str, image: str, page_url: str) -> str:
+    def _inject(
+        index: str, title: str, description: str, image: str, page_url: str, kind: str
+    ) -> str:
+        from podcast_scraper.server.og.card import card_extension
+
+        image_type = "image/jpeg" if card_extension(kind) == "jpg" else "image/png"
         t = html.escape(title, quote=True)
         d = html.escape(description, quote=True)
         i = html.escape(image, quote=True)
@@ -171,6 +178,7 @@ class SpaStaticFiles(StaticFiles):
             f'<meta property="og:title" content="{t}">'
             f'<meta property="og:description" content="{d}">'
             f'<meta property="og:image" content="{i}">'
+            f'<meta property="og:image:type" content="{image_type}">'
             f'<meta property="og:image:width" content="1080">'
             f'<meta property="og:image:height" content="1440">'
             f'<meta property="og:url" content="{u}">'
