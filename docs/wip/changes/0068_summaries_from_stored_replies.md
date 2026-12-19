@@ -318,6 +318,47 @@ measured record guards its paths):
   them) and the new `test_cli_corpus_dir_reaches_the_migration_as_an_option`; 0068's own test
   file unchanged, passing.
 
+### Revision 4: `registry.py` registers batch 3's Public rows migrations
+
+Dated: 2026-12-19T10:06Z
+
+Batch 3's lock registers its migrations in one change (lock run sheet §2 item 2, database's ruling
+2026-12-16). `upgrade/registry.py` is a path this record guards, so the edit is a revision of 0068.
+It is made first on `rehearsal/batch-3-lock`, the lock's own procedure run once early on rhx
+(database, 2026-12-19); that branch's code becomes the lock's PR.
+
+- **The change.** Ten imports and ten entries after `SummariesFromStoredRepliesMigration()`, in
+  id order: 0070, 0071, 0072, 0073, 0075, 0077, 0078, 0079, 0080, 0081 (the modules on
+  `rc/batch-3-public` 0d568c048). One comment names the gaps. No other line of `registry.py`.
+  0082 and 0083 are not in it: 0083 (#2790) is not on rc, and 0082 (#2786) waits on the ad rule's
+  review. They register together in a later revision.
+- **The order, integers.** With no extension, the row migrations from 0068 on are 11 ids, in this
+  order, each `to_version` strictly above the last: 0068 2.8.18, 0070 2.8.20, 0071 2.8.21,
+  0072 2.8.22, 0073 2.8.23, 0075 2.8.25, 0077 2.8.27, 0078 2.8.28, 0079 2.8.29, 0080 2.8.30,
+  0081 2.8.31. With an extension adding stand-ins 0074 (2.8.24) and 0076 (2.8.26), the list is 13
+  ids, the run sheet's §2 item 1 order, versions still strictly increasing. Both are asserted in
+  a new test, to be written with the edit, `tests/unit/upgrade/test_batch3_registry_order.py` (2
+  tests). 0080's class is `m0080_host_names_guarded.HostNamesGuardedMigration`;
+  `m0080_cleaned_check.py` holds no migration and is not imported. The real Common is
+  not loaded there (ADR-170); on `rehearsal/batch-3-common` 289f0eb8 the same 13 ids are checked
+  by `upgrade list` in the chain's image.
+- **The runner takes the order from it.** `_cmd_run_rows` applies `pending[0]` of
+  `_row_migrations()`, which filters `get_migrations()`, sorted by id across Public and every
+  extension (`cli_handlers.py:530-534`, `:600-603`; `registry.py:174-179`). No runner change.
+- **0068 does not move.** `m0068` names no registry (`grep -c registry` gives 0); its plan, inputs
+  and outcome hashes read no registered list. Its code digest moves with any edit in its import
+  closure; the outcome is rebuilt at the lock regardless (§2 item 3).
+- **What moves elsewhere.** `test_registry_consistency.py` stays green (unique, sorted, named,
+  non-decreasing). The landing test,
+  `test_every_registered_migration_under_the_regime_is_allowed_to_land`, goes from 1 failing id
+  (0068, stale) to 11 (0068 and the ten, none with a shipped outcome). It stays red until each
+  outcome is rebuilt on the chain; that is the known state the run sheet names (§2 item 2, last
+  bullet), not a new failure.
+- **Must not move.** No migration module, no outcome file, no other registry entry.
+  `test_pinned_fixture_upgrade.py:87` skips `kind == "rows"` migrations, so the ten never reach
+  it. `test_extension_corpus_migrations.py:34-40` compares against `registry._MIGRATIONS`, so it
+  follows the list by construction. Both stay green.
+
 ## 5. Acceptance
 
 Dated: 2026-12-11T07:37
@@ -352,6 +393,29 @@ A fresh reader (sonnet reviewer, `Review budget: minutes 4`), given revision 3 a
 `corpus_dir`; the search-index test keeps its exact-dict assertion and becomes hermetic. Its nit,
 not taken: flag-over-env precedence is argparse's own and is untested. It did not open
 `runner.py` or `prepare_regime`'s body and ran no tests.
+
+### Revision 4's acceptance
+
+Dated: 2026-12-19T10:08Z
+
+A fresh reader (sonnet reviewer, `Review budget: 6 minutes`), given revision 4, the registry, the
+runner, the ten modules and the landing check: "RESULT: accept".
+- It confirmed each id and `to_version` against its module, with line numbers.
+- It confirmed the runner claim (`cli_handlers.py:530-534`, `:600-603`; `registry.py:174-179`).
+- It confirmed the landing count: 11, all ten records are class full with no shipped outcome
+  (`change_gate.py:361-390`); only 0081 has a gate report.
+- Its two notes were added to revision 4, never removed from it: `m0080_cleaned_check.py` holds no
+  class, and `test_pinned_fixture_upgrade.py:87` and `test_extension_corpus_migrations.py:34-40`
+  are unaffected.
+- Its step-8 spot checks:
+  - the `registry.py` diff is only the ten imports, ten entries and the comment;
+  - `git diff --stat` touches no migration module or outcome;
+  - `test_registry_consistency.py`, `test_batch3_registry_order.py` and
+    `test_extension_corpus_migrations.py` are green;
+  - the landing test lists exactly 11 ids;
+  - `upgrade list` shows the row migrations in order.
+- It read only the first 80 lines of `test_registry_consistency.py`, and did not re-derive 0068's
+  staleness.
 
 ## 6. Build
 

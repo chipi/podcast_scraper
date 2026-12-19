@@ -29,6 +29,18 @@ from .migrations.m0051_kg_3_0 import KgThreeMigration
 from .migrations.m0055_seed_embeddings_from_lance import SeedEmbeddingsFromLanceMigration
 from .migrations.m0063_podcasting_tags import PodcastingTagsMigration
 from .migrations.m0068_summaries_from_stored_replies import SummariesFromStoredRepliesMigration
+from .migrations.m0070_entity_type_counts import EntityTypeCountsMigration
+from .migrations.m0071_source_publishers import SourcePublishersMigration
+from .migrations.m0072_published_names_completed import PublishedNamesCompletedMigration
+from .migrations.m0073_voice_records_agree import VoiceRecordsAgreeMigration
+from .migrations.m0075_insight_voice_flags import InsightVoiceFlagsMigration
+from .migrations.m0077_summaries_from_unparsed_replies import (
+    SummariesFromUnparsedRepliesMigration,
+)
+from .migrations.m0078_news_items_source_title import NewsItemsSourceTitleMigration
+from .migrations.m0079_operations_rows_from_files import OperationsRowsFromFilesMigration
+from .migrations.m0080_host_names_guarded import HostNamesGuardedMigration
+from .migrations.m0081_bridge_ids_on_their_rows import BridgeIdsOnTheirRowsMigration
 
 # Source of truth, declared in intended apply order. 0001 migrates from FAISS when
 # present; 0002 builds natively only when 0001 left no index — together they
@@ -124,6 +136,20 @@ _MIGRATIONS: List[Migration] = [
     # reply-snapshot --replies FILE --out DIR``, then ``upgrade run --database
     # --reply-snapshot DIR``.
     SummariesFromStoredRepliesMigration(),
+    # Batch 3's lock registers these with 0068 (docs/wip/batch3-lock-data-runsheet.md §2; 0068's
+    # record, revision 4). 0069 is no migration (the first nightly's identity build) and 0074 and
+    # 0076 are an installed extension's, sorted in by id: 2.8.19, 2.8.24 and 2.8.26 stay unused
+    # here.
+    EntityTypeCountsMigration(),
+    SourcePublishersMigration(),
+    PublishedNamesCompletedMigration(),
+    VoiceRecordsAgreeMigration(),
+    InsightVoiceFlagsMigration(),
+    SummariesFromUnparsedRepliesMigration(),
+    NewsItemsSourceTitleMigration(),
+    OperationsRowsFromFilesMigration(),
+    HostNamesGuardedMigration(),
+    BridgeIdsOnTheirRowsMigration(),
 ]
 
 
