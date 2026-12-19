@@ -16,7 +16,7 @@ from typing import cast, Iterator, Optional
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper import config
@@ -279,3 +279,31 @@ def test_a_file_written_without_the_helper_never_reaches_the_rows(
     _sync(meta, tmp_path, "relabel_only")
 
     assert _served(conn, "raw") == _digest("old\n")
+
+
+@pytest.mark.parametrize("stage", ["relabel_only", "summarize", "retranscript_only", "adfree"])
+def test_a_cleaned_document_a_rows_migration_deleted_does_not_come_back_from_its_file(
+    pipeline_db: None,
+    conn: Connection,
+    rows: None,
+    tmp_path: Path,
+    stage: str,
+) -> None:
+    """Corpus change 0084's shape: the cleaned document is deleted from the rows while its raw,
+    ad-free and cleaned files on disk stay byte-equal to what the rows held (6 of its 36 items on
+    the rehearsal snapshot), so a sync's changed-file guard has nothing to refuse. A run that wrote
+    none of them must not write the cleaned document back."""
+    files = {".txt": "Raw words.\n", ".adfree.txt": "Ad-free words.\n", ".cleaned.txt": "Clean.\n"}
+    meta, _ = _stored(conn, tmp_path, files)
+    item_id = _row(conn, "content_items", ITEM)["item_id"]
+    cleaned = served_document(conn, item_id, TRANSCRIPT, "cleaned")
+    assert cleaned is not None
+    conn.execute(text("DELETE FROM corpus.segments WHERE document_id = :d"), {"d": cleaned[0]})
+    conn.execute(text("DELETE FROM corpus.documents WHERE document_id = :d"), {"d": cleaned[0]})
+    conn.commit()
+
+    _sync(meta, tmp_path, stage)
+
+    assert _served(conn, "cleaned") is None
+    assert _served(conn, "raw") == _digest("Raw words.\n")
+    assert _served(conn, "adfree") == _digest("Ad-free words.\n")

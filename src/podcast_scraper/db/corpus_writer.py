@@ -1024,17 +1024,18 @@ def _transcripts_of_this_run(
     keeping: set[str],
 ) -> list[TranscriptFile]:
     """The transcript files an existing item's rows may take: those this run wrote, and those
-    whose body the served document already holds or whose variant has none yet. A rows migration
-    changes the rows and leaves the files (0082 cuts ads from rows only), so an older file would
-    undo it; a document kept so puts :data:`TRANSCRIPT` in ``keeping``."""
+    whose body the served document already holds. A rows migration changes the rows and leaves the
+    files (0082 cuts ads from rows only; 0084 deletes a variant's document), so an older file would
+    undo it, a variant with no document included; a document kept so puts :data:`TRANSCRIPT` in
+    ``keeping``."""
     out: list[TranscriptFile] = []
     for file in files:
-        newest = served_document(conn, item_id, TRANSCRIPT, file.variant)
-        if file.path in written or newest is None:
+        if file.path in written:
             out.append(file)
             continue
+        newest = served_document(conn, item_id, TRANSCRIPT, file.variant)
         digest = hashlib.sha256(read_body(file.path).encode("utf-8")).hexdigest()
-        if newest[2] == digest:
+        if newest is not None and newest[2] == digest:
             out.append(file)
         else:
             keeping.add(TRANSCRIPT)
