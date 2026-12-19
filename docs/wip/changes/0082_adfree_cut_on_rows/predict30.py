@@ -203,6 +203,11 @@ def count_segments(
         t["kept_segments_text_changed"] += changed
         t["segments_updated"] += renumbered or changed
         t["segments_kept_in_place"] += not (renumbered or changed)
+        # A new seq is a new primary key, which an update may not change: the row is deleted and
+        # inserted at its new seq (database's ruling (A)); a text-only change is an update.
+        t["segment_writes_reinserted_delete"] += renumbered
+        t["segment_writes_reinserted_insert"] += renumbered
+        t["segment_writes_updated_in_place"] += changed and not renumbered
     t["segments_before"] += len(cut.texts)
     t["segments_deleted"] += len(cut.dropped)
     voices: Dict[Optional[str], List[int]] = defaultdict(list)
