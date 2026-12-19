@@ -284,6 +284,90 @@ Built 2026-12-11:
   on the way are in §4's revision note (a code fault in cleaned (C), fixed; the roster rule and
   count, revised).
 
+## 7. Measure
+
+**Batch 3's lock rehearsal on rhx (2026-12-19).** rhx is a restore of prod's 2026-12-18 dump,
+brought to corpus_0037, with 0068, 0070 and 0071 applied in registry order, and 9b's registry in
+place.
+
+- The gate report, `0072_published_names_completed.gate.json`, was measured 11:17:47Z at
+  `rehearsal/batch-3-lock` 83f202c5e on a clean tree, in a transaction rolled back on rhx itself.
+  - `rows_changed` 24,803; verify ok, "52 voice(s) in 46 item(s) hold the list's state".
+  - `applied_before`: 0055, 0063, 0066, 0068, 0070, 0071.
+- Against §4, every count the run reports is equal:
+  - voices written / as listed / respelled: 52 / 543 / 15; episodes 46;
+  - segments changed 19,577 (9,740 raw + 9,740 adfree + 97 cleaned); text rewritten 862
+    (431 + 431);
+  - cleaned prefixes aligned / by label / left: 41 / 56 / 690; documents 88 (39 + 39 + 10);
+  - evidence offsets moved 2,924, speaker changed 1,218, text rewritten 2;
+  - insights changed 508; attribution removed / changed / added 445 / 132 / 14;
+  - KG persons added 4, roles set 5, demoted 5, `contributes_to` added 8; diagnostics voices 52;
+  - roster: on the new name 5 + 4 (name entries without voices), voices removed 24, entries
+    dropped 3;
+  - search_chunks offsets moved 38, speakers changed 537.
+- Receipts by table: `segments` 19,577, `evidence` 3,231, `insight_attribution` 723,
+  `search_chunks` 544, `insights` 508, `documents` 88, `content_items` 46, `item_sidecars` 46,
+  `person_roles` 24, `item_entities` 12, `item_nodes` 4. The run sheet's §3.4 expectation (voices
+  52, episodes 46, receipts 24,803, documents 39 / 39 / 10) is equal.
+- **§4 rows the run does not report,** so "equal" above does not cover them: insights
+  first-quoted on a listed voice 619; `routing_tag` 493 / 15; the per-column segment splits
+  8,164 / 1,577; evidence reach 73 / 70; quotes that do not slice 0 (verify's slice check covers
+  it in the transaction); S12 after; chunks spanning a rewritten segment 378; the 1,457 chunks
+  and 2 quotes the index re-embeds; the whole scoreboard (S1, S2, S3, S6/S7, S1n, S1c,
+  population: the gate has no rows scoreboard, "gated on the plan only"). They are checked by the
+  step-8 spot checks where §4 lists one, the 1,457 and 2 at the lock (run sheet §4 step 1), and
+  the rest not at all on rhx.
+- **`person_roles` 24,** which §4 did not predict as rows: a role change is a delete and an
+  insert (`m0072_published_names_completed.py:972-978`), a demotion the same (`:1029-1033`), and
+  a person added gets one insert. 4 added (4) + 5 roles set (10) + 5 demoted (10) = 24, if none of
+  the 5 demoted already held `mentioned`; the gate does not split it further.
+
+## 8. Verdict
+
+A fresh reader (sonnet reviewer, launched by Public, 3 minutes, 77k tokens) read this record,
+the gate report of §7, the registry, run sheet §3.4 and §4, and the method's step 8.
+
+- Its findings:
+  - every count the gate reports equals §4; receipts by table sum to 24,803;
+  - `applied_before` is consistent with the registry order (0066 is Common's);
+  - `44 passed` on the unit tests; every refusal path has a test, the first two at the verdict
+    loader, not as a whole-run "writes nothing";
+  - database's §5 condition (the index re-embeds exactly 1,457 chunks and 2 quotes) is not shown
+    anywhere, and had no owner or query;
+  - run sheet §3.4 was stale on the headings and the index's place;
+  - the gate does not fingerprint the verdicts TSV (`verdicts_sha256` null).
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** Run sheet §3.4's two stale lines fixed (met: this commit).
+- **C2** An owner, a query and a stop rule for §5's index condition at the lock (met: run sheet
+  §4 step 1, "Owner and query"; the query is not yet run on any copy, see Not covered).
+- **C3** §7 lists the §4 rows the gate does not report and explains `person_roles` 24 (met:
+  §7).
+- **C4** The integration tests run at 83f202c5e (met: `58 passed, 1 warning in 4.37s`, the 14
+  integration and 44 unit tests, against a local Postgres 18 test database, 2026-12-19).
+
+**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+0072_published_names_completed` on the gate report of §7.
+`upgrade/outcomes/0072_published_names_completed.json`, outcome 4fd96f4f230f4369ca072c7de84ab3570ef6bd64f62c2dea0abe1048699b3021. It is rebuilt at the
+lock from the gate on the fresh prod dump.
+
+## 9. Operator review
+
+Not started.
+
+## 10. Before apply / deploy
+
+Run sheet §3.4.
+
+## 11. After apply / deploy
+
+Not started.
+
+## 12. Retrospective
+
+Not started.
+
 ## Cross-change: 0072 and 0073
 
 0072 leaves an unnamed voice's `speaker_label` NULL (the shape 0049 left on prod); 0073's rule then
@@ -339,3 +423,8 @@ so the chain ends consistent; 0072 is left as it is (database, 2026-12-12).
   are restated over rows by `scoreboard_rows.sql`, which is not the committed command.
 - **The GI and KG files on disk** keep the old names; a later file re-import of these 46 episodes
   would revert them. Rows are the corpus.
+- **§5's index condition at the lock** (run sheet §4 step 1): the query counts new `embeddings`
+  rows by `created_at`; whether a re-embedded text keeps an older `created_at` is not verified,
+  and the query does not see those items' other kinds. Not run on any copy.
+- **The gate does not fingerprint the verdicts TSV** (`verdicts_sha256` null); only the list's
+  sha256 is in the run's message.

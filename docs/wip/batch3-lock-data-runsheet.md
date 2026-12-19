@@ -587,7 +587,8 @@ It does nothing for the identity and cluster builds or the row writes above.
 
 ### 3.4 `0072_published_names_completed` (Public, 2.8.22)
 
-- **Record:** §1-§6, "Cross-change" and "Not covered"; there are no §7-§12 headings.
+- **Record:** §1-§8 filled (§7, the rhx rehearsal's gate; §8, the step-8 verdict of
+  2026-12-19), §9-§12 not started.
 - **Command:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database [--dry-run]`.
 - **Refuses whole on:**
   - an entry with no verdict, or an applying `undecidable`;
@@ -600,7 +601,7 @@ It does nothing for the identity and cluster builds or the row writes above.
 - **Expected, on m0068_measure** (dry run on m0072_dry): voices 52; episodes 46; receipts
   24,803; documents corrected 39 / 39 / 10.
 - **Derived:** the index (1,457 chunks, 2 quotes) and the projections build, both once after
-  0077 (§4). `canonical_insights.speaker_count` stays stale until the next nightly groupings
+  0080 (§4 steps 1 and 2; this line said 0077 until 2026-12-19, before 0080 joined the chain). `canonical_insights.speaker_count` stays stale until the next nightly groupings
   build. Database's condition, that the index re-embeds exactly those 1,457 chunks, is not
   shown on a clone.
 
@@ -1005,6 +1006,20 @@ Approved by database, 2026-12-12. In this order, after 0080 (the chain's last mi
      - At the lock: read the index step's own per-item counts for 0072's items, and compare them
        with 0072's receipts (its `search_chunks` and quote rows). Any other re-embedded row of
        those items is listed with its cause, or the step stops.
+     - **Owner and query** (0072 step 8, C2, 2026-12-19): Public reads and compares; prod runs
+       the index; database drives. The index logs no per-item embed count, so the read is the
+       `embeddings` rows the step wrote: note the UTC time before step 1 starts, then, read-only,
+       `select kind, count(*) from corpus.embeddings where created_at >= '<start>' and (object_id
+       like 'chunk:%' and split_part(object_id, '__', 2) like any (<0072's 46 natural ids> || ':%')
+       or object_id in ('quote:13c42443d0a8b53a', 'quote:2c4452f5dcbdef53')) group by kind` (the 46 ids are 0072's
+       `content_items` receipts; the two quotes are evidence 135868 and 208972, read on rhx).
+       Expected: `transcript` 1,457, `quote` 2.
+     - **Stop rule:** any other count is
+       listed with its cause before §4 step 2; with no cause, the chain stops there.
+     - Not verified: whether the store keeps `created_at` on a text it already held (an upsert
+       on `text_hash` could leave the old time and under-count). The query has not been run on
+       a copy with the index step done, and it does not see those items' other kinds (insights,
+       summaries), which the condition's "nothing else" also covers.
    - `--output-dir /app/output` is the corpus mount (§0.1). The records give `DIR`.
    - **`check-corpus` is not run between 0074 and this step:** its `natural_id_refs` check fails
      until the index sweeps the orphans (0074 record §10).
