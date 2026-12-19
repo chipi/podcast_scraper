@@ -33,7 +33,7 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db.importers.corpus_documents import served_document, TRANSCRIPT
 from podcast_scraper.db.intents import MAX_KEYS, shown_speakers
 from podcast_scraper.db.schema import segments
-from podcast_scraper.document_cut import show_turn_label, turn_text
+from podcast_scraper.document_cut import show_turns, turn_text
 
 _ENTRY_COLUMNS = (
     segments.c.text,
@@ -132,19 +132,14 @@ def _shown(conn: Connection, rows: Sequence[Any]) -> Dict[int, str]:
 
 def shown_body(conn: Connection, item_id: int, document_id: int) -> str:
     """The document's segments joined in ``seq`` order, as :func:`joined_body` joins them, with
-    each line-start ``<stored label>:`` of a segment whose speaker has a decided display that
-    differs written ``<display>:`` (:func:`show_turn_label`). For a reader that uses no offsets (the
-    plain tab); the stored body, whose offsets quote highlights are measured on and which the
-    writers check a document against, is :func:`joined_body`."""
+    each line-start ``<stored label>:`` of a segment written as its speaker is shown, and a turn
+    prefix where a segment's speaker is not the name last printed (:func:`show_turns`). For a
+    reader that uses no offsets (the plain tab); the stored body, whose offsets quote highlights
+    are measured on and which the writers check a document against, is :func:`joined_body`."""
     rows = conn.execute(
         select(segments.c.text, segments.c.speaker_label, segments.c.speaker_id)
         .where(and_(segments.c.item_id == item_id, segments.c.document_id == document_id))
         .order_by(segments.c.seq)
     ).all()
     shown = shown_speakers(conn, {r[2] for r in rows if r[2] is not None})
-    out: List[str] = []
-    at_line_start = True
-    for text, label, speaker_id in rows:
-        out.append(show_turn_label(text, label, shown.get(speaker_id), at_line_start=at_line_start))
-        at_line_start = text.endswith("\n") if text else at_line_start
-    return "".join(out)
+    return "".join(show_turns([(text, label, shown.get(sid)) for text, label, sid in rows]))

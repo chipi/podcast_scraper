@@ -151,7 +151,7 @@ from podcast_scraper.db.schema import (
     topic_speakers,
 )
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.document_cut import show_turn_label
+from podcast_scraper.document_cut import show_turns
 from podcast_scraper.graph_id_utils import is_raw_speaker_label
 
 #: The most keys one by-key call takes (AP-01: rails, favourites and world sets reach hundreds).
@@ -370,9 +370,7 @@ def chunks_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[
         row["speakers"] = list(dict.fromkeys(row["speakers"] or []))
         row["speaker_names"] = row["speaker_names"] or {}
         pieces, labels, displays = row.pop("pieces"), row.pop("labels"), row.pop("displays")
-        if pieces is not None and any(
-            d is not None and label != d for label, d in zip(labels, displays)
-        ):
+        if pieces is not None:
             row["text"] = _shown_slice(pieces, labels, displays, whole=row["start_offset"] == 0)
     return rows
 
@@ -384,16 +382,11 @@ def _shown_slice(
     *,
     whole: bool,
 ) -> str:
-    """A chunk's text from its segments' pieces, each line-start label of its own segment written
-    as its speaker's decided display (:func:`show_turn_label`). The first piece starts a line
-    only when the chunk starts at its segment's start (``whole``); a later one when the piece
-    before it ended a line."""
-    out: list[str] = []
-    at_line_start = whole
-    for piece, label, shown in zip(pieces, labels, displays):
-        out.append(show_turn_label(piece, label, shown, at_line_start=at_line_start))
-        at_line_start = piece.endswith("\n")
-    return "".join(out)
+    """A chunk's text from its segments' pieces, each written as its speaker is shown
+    (:func:`show_turns`: line-start labels respelled, a turn prefix where the voice changes). The
+    first piece starts a line only when the chunk starts at its segment's start (``whole``); a
+    later one when the piece before it ended a line."""
+    return "".join(show_turns(list(zip(pieces, labels, displays)), at_line_start=whole))
 
 
 def english_passages(
@@ -432,8 +425,14 @@ def english_passages(
         )
         .subquery("w")
     )
+    speaker = entities.alias("ss")
+    display = (
+        select(_display_name(speaker.c.canonical_id))
+        .where(speaker.c.entity_id == segments.c.speaker_id)
+        .scalar_subquery()
+    )
     statement = (
-        select(w.c.nid, segments.c.text)
+        select(w.c.nid, segments.c.text, segments.c.speaker_label, display)
         .select_from(
             w.join(
                 documents,
@@ -448,10 +447,10 @@ def english_passages(
         .where(segments.c.start_ms < w.c.e, segments.c.end_ms > w.c.s)
         .order_by(w.c.nid, segments.c.seq)
     )
-    parts: dict[str, list[str]] = {}
-    for nid, piece in conn.execute(statement).all():
-        parts.setdefault(nid, []).append(piece or "")
-    out = {nid: "".join(p).strip() for nid, p in parts.items()}
+    parts: dict[str, list[tuple[str, Optional[str], Optional[str]]]] = {}
+    for nid, piece, label, shown in conn.execute(statement).all():
+        parts.setdefault(nid, []).append((piece or "", label, shown))
+    out = {nid: "".join(show_turns(p)).strip() for nid, p in parts.items()}
     return {nid: t for nid, t in out.items() if t}
 
 

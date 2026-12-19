@@ -121,7 +121,7 @@ BODY = (
     "Bob: Undecided.\n"
     "Liam: Plain. He said swyx: no.\nswyx: another speaker's line\n"
     "Narrator: no speaker id.\n"
-    "He quoted Yushan: and left\n"
+    "Yushan Li: He quoted Yushan: and left\n"
 )
 
 
