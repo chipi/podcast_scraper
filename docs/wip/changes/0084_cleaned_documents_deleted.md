@@ -1345,6 +1345,51 @@ is prod's lock re-measure.
 drill (i): 2,292, six cleaned documents back; 0084 still reads `applied`). It is a throwaway; the
 apply, undo and re-apply evidence is from before the drills.
 
+### Revision 3 re-measured on `rhx_clone_m0084b` (steps 1 to 5; steps 6 to 10 not run)
+
+Measured 2026-12-19, 20:14Z to 20:25Z, code `91c8a289f` (record `10b219f12`), on the fresh clone
+(rhx after 0081 and 0082). Outputs: `~/.cache/ptg/m/0084/rhx/b/` (one log per step, the snap JSONs
+`measure_0084_snap<label>.json`, the gate report `0084_cleaned_documents_deleted.gate.json`).
+Before each step that opened a migrator connection, `pg_stat_activity` showed 0 migrator sessions
+(`migfree.sh`, read as `corpus_ro`). "Predicted" is §4 revision 3 to 7 and the acceptance's
+conditions; every number is a delta from the clone's own start values unless it says absolute.
+
+| Step | Predicted | Measured | |
+| --- | --- | --- | --- |
+| 1 start values | `corpus_revision` 2,239; head `corpus_0037_segments_commercial`; no sync of the 6 | revision 2,239; head `corpus_0037_segments_commercial`; `schema_history` 37 rows; ledger last `0082_adfree_cut_on_rows`, `0081_bridge_ids_on_their_rows`, `0080_host_names_guarded`, all `applied`; `documents_retired` absent; the 6 items' `updated_at` all 2026-12-19 12:20:59.050625+00; ad maps 1 each (6), word timings 0, 0, 1, 0, 0, 1 (2), documents 3 each, segments 975, 682, 2,324, 843, 931, 1,537; cleaned transcript documents 3,960 and segments 478,617 corpus-wide (`step1_start.log`) | equal |
+| 2 `db upgrade --plane player` | head `corpus_0038_documents_retired`; `schema_history` +1; `corpus_revision` +0 | head 0038; 38 rows (+1); revision 2,239 (+0); `shared`, plane and `identity` "applied: nothing"; `schema_history` 15 ms for corpus_0038 (corpus_0037 took 1,053 ms on its own run); the command 2 s end to end; PEAK 0 in 9 samples (the DB window is shorter than the 0.2 s sample) (`step2_upgrade.log`, `step2_snap_after_upgrade.log`) | equal |
+| 2 readiness | not predicted | `corpus_ro_engine()` refuses to start before the head: `DatabaseNotReady: schema 'corpus' is at revision corpus_0037_segments_commercial, behind head corpus_0038_documents_retired` (`spot_a_before.log`'s first attempt, overwritten by the run after the upgrade) | observed |
+| 3 gate (`rows.gate_report`, rolled back) | class full; `rows_changed_by_table` {documents 36, documents_retired 36, segments 3,731}; verify ok | class full; {segments 3,731, documents 36, documents_retired 36}; verify "36 listed item(s) have no cleaned transcript document, keep their raw and adfree ones, 36 document and 3731 segment receipt(s), 36 series retired"; the clone's state unchanged after it (True); 28 s; PEAK 1 (`step3_gate.log`) | equal |
+| 3 dry run | 3,803 receipts, 36 items, `corpus_revision` +0 | run 81, `dry_run`, ok, 3,803 receipts, 36 items; PEAK 1; the revision read 2,240 after the apply, so the dry run moved 0 | equal |
+| 3 apply | receipts 3,803 (segments 3,731, documents 36, documents_retired 36); markers 36; revision +1; per item segments + 2 | run 82, `apply`, ok, 3,803 receipts, 36 items, verify ok; by table {segments 3,731, documents_retired 36, documents 36}; markers 36; revision 2,239 to 2,240 (+1); per item segments + 2 in 36 of 36 (`6e09d5ae` 5, `aebd96be` 185); each item's receipts in the order segments, document, marker (36 of 36); the 36 marker receipts' before-image JSON null (36 of 36); PEAK 1 (`step3_apply.log`, `step3_receipts.log`) | equal |
+| 3 what moved | cleaned documents and segments of the 36 only | cleaned transcript documents 3,960 to 3,924 (-36), segments 478,617 to 474,886 (-3,731), `documents` 19,547 to 19,511; of 18 digests 13 equal and 5 differ: `documents_cleaned_of_36` and `segments_cleaned_of_36` to `0:0`, `receipts_0084` 0 to 3,803, `revision`, `status`; the 6 items: documents 3 to 2, segments down by 131, 98, 128, 63, 91 and 147 (658), their `content_items` columns, `updated_at`, ad maps and word timings equal (`six_start_vs_reapply.log`) | equal |
+| 4 undo (dry run, then run) | markers 0; revision +1; digests equal to before | run 84 dry, run 85 `undo`, 3,803 receipts, 36 items; markers 0; revision 2,240 to 2,241 (+1); 15 of 18 digests equal to the start's, the 3 that differ are `receipts_0084`, `revision` and `status` (`undone`); restored rows against the receipts' before-images by sha256: segments 3,731 of 3,731, documents 36 of 36 | equal |
+| 4 re-apply | markers 36; revision +1 | run 86, ok, 3,803 receipts; markers 36; revision 2,241 to 2,242 (+1); state equal to the first apply's but `receipts_0084` 3,803 to 7,606 (cumulative over two applies) and the revision | equal |
+| 5 `check-corpus` | 36 checks; 1 FAIL, `natural_id_refs` 363; the failing set equal before and after | 36 checks, 35 PASS, 1 FAIL: `natural_id_refs` **377**, exit 1, with rhx's registry; the same 377 after the upgrade, the apply, the undo and the re-apply (36 of 36 equal in each comparison); `cleaned_documents_stay_deleted` 0 and `retired_series_have_no_document` 0 in each | MISSED (absolute 363 vs 377, delta 0 holds) |
+| 5 example registry | refuses | `db check-corpus` without `PODCAST_PUBLISHERS_FILE` prints the `news_publisher_ids` refusal and exits 1 | equal |
+| (a) served names | the 2 cleaned names 404 for the 36, the other four byte-identical, the unlisted 2 unchanged | before: `.cleaned.txt` 36 of 36 answer, `.cleaned.segments.json` 0 of 36; after: 0 of 72; `.txt`, `.adfree.txt`, `.segments.json`, `.adfree.segments.json` 144 of 144 same body; the 2 unlisted: `.cleaned.txt` 2 of 2 same body | equal |
+| (d), (f), (j) | the hash equal after the undo and after the second apply; the check set equal; receipts in seq order | as the rows above | equal |
+
+MISSED: `natural_id_refs` is 377 on this clone, not 363. The delta, 0 across the apply, undo and
+re-apply, is what §4 predicted. I did not trace the 14 extra refs, so I do not know what they are;
+the §7 clone was a different snapshot (rhx after 0081), and that is a difference, not a cause I
+have measured.
+
+PEAK per run (the sampler reads `pg_stat_activity` as `corpus_ro` every 0.2 s; a heartbeat
+connection shorter than that can be missed, and `run_migration` holds two): upgrade 0, snap 1,
+gate 1, dry run 1, apply 1, undo dry run 1, undo 1, re-apply 1, receipts 0 and 1, spot (a) 2 and 2,
+`db check-corpus` 4 (with rhx's registry) and 3 (the refused run): the sessions are named
+`podcast-pipeline`, which is the CLI's own name; I did not verify that the extra ones are
+parallel workers of one session (the migrator's limit is 2, `pg_roles`), and the twin's work on
+rhx was running in parallel, so I cannot say they were all mine.
+
+Not run: steps 6 to 10. `CREATE DATABASE rhx_clone_m0084b_iso TEMPLATE rhx_clone_m0084b` as the
+migrator: `ERROR:  permission denied to create database` (`b/step6_create_copy.log`). The copy,
+which the isolating row and the pre-existing-marker control need, has to be made by Infra. Not
+measured for that reason: the isolating row, the pre-existing-marker control, drills (i) and (l),
+and spot checks (b), (c), (g), (i), (k) and (l). The clone at the end: 0084 `applied` (run 86),
+`corpus_revision` 2,242, 36 markers, no sync of any of the 6 items, 0 migrator sessions of mine.
+
 ## 8. Verdict
 
 _TODO_
