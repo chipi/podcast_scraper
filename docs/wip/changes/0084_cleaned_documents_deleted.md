@@ -1020,6 +1020,36 @@ one check-corpus check. 0083's step is judged by 0083's own record
 search_chunks 240, content_items 8, 5,114 receipts, per item 733, 435, 1,490, 287, 1,263, 349,
 406, 151; `corpus_revision` +1.
 
+### Revision 10: check-corpus' failing set per chain step (database's ruling, 2026-12-19)
+
+Dated: 2026-12-19T22:16Z
+
+Written after the merged-tree measure in §7 ("Revision 9, measured on the merged tree") and before
+the chain. Where it differs from revision 8's check-corpus paragraph and from condition 2 of the
+acceptance of revisions 8 and 9, this one holds. No 0084 count, refusal shape or receipt total
+changes.
+
+**The MISS it answers.** On the lock's code, `rhx_clone_m0084b` fails two checks, not one:
+`natural_id_refs` 377 and `gi_labelled_segments_unnamed_for_a_shared_canonical` 3, the same after
+0084's undo and after its re-apply. Revision 8 predicted `natural_id_refs` alone. The 3 are the
+twin repair's check reading the three known twins: items 2780 ("Yushan"), 3581 ("Amanda
+Aronczyk") and 3609 ("Jeff Guo"). Their ids were one canonical before the identity step, so the
+pipeline repair does not select them; 0083 names them (database, citing the twin record's
+Revisions 8 and 10). The twin record does not predict a check-corpus count in those words: the
+3 and the 0 below are database's reading of it, not a number that record states.
+
+**Predicted failing set of check-corpus (37 checks) at each step of the chain on rhx
+`closelistening`:**
+
+1. Before 0083: {`natural_id_refs` 377, `gi_labelled_segments_unnamed_for_a_shared_canonical` 3}.
+2. After 0083: {`natural_id_refs` 377}. The twin check goes to 0: 0083 names the three twins'
+   segments.
+3. After 0084: {`natural_id_refs` 377}. `cleaned_documents_stay_deleted` and
+   `retired_series_have_no_document` are 0.
+
+Each is a stop gate: a failing set other than the one stated stops the chain before the next step,
+and reopens this §4.
+
 ## 5. Acceptance
 
 A fresh reader (2026-12-19, read-only on c_rc_walk and the snapshot files) read revision 1 of §1 to
