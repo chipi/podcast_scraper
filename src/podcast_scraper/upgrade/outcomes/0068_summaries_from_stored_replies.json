@@ -4,9 +4,9 @@
   "0063_podcasting_tags",
   "0066_topic_ids_one_per_label"
  ],
- "code_digest": "4937406f2ae5ac3513c466959d9c6d41b1439f0bb8bab9e4e577392020b951db",
+ "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
  "code_dirty": false,
- "code_sha": "188ca3b000773f91e04c2c570397b7e59847a13a",
+ "code_sha": "4a0c6e080af0cdfa2f21a653948c8e29b2d933e4",
  "computed_class": "full",
  "conditions": [
   "- **C1** 0068's 15 database-backed tests pass before the lock PR merges (met 2026-12-19:",
@@ -452,7 +452,7 @@
  "plan_sha256": "1b28d43274282309f15f6a997b040e58bffbc2ff7011c051d6a58884efa809b7",
  "scoreboard_after": {},
  "scoreboard_before": {},
- "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037 (lock rehearsal)",
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
  "verdict": "GO WITH CONDITIONS",
  "verdicts_sha256": null
 }

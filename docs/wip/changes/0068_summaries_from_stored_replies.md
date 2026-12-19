@@ -762,7 +762,15 @@ Verdict: GO WITH CONDITIONS
 - **C3** The reply snapshot is re-made at the real lock and the outcome hook's plan diff read
   there (record condition 1).
 
-**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+**Outcome (2026-12-19, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, the encrypted file's sha256 `2661f7e2…`, brought to
+corpus_0038 and nothing applied after 0066), from the lock at 4a0c6e080 (clean tree), with the rhx
+reply snapshot, 23:11:12Z, rolled back: class `full`, `rows_changed` 54, `plan_sha256`
+`1b28d432…`, all equal to §7; `code_digest` `ac154a04…`. `upgrade/outcomes/0068_summaries_from_stored_replies.json`,
+outcome c62c8a671a0d55478653a5504a6ad750b84a706e6cbe53c8d84895c1081ec7e5. It replaces outcome
+b2a2ecfe.
+
+**Outcome, superseded (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
 0068_summaries_from_stored_replies` on the rhx gate report above.
 `upgrade/outcomes/0068_summaries_from_stored_replies.json`, outcome
 b2a2ecfe22744e1d0a9ff3ece11503ecb0d16e6a15a4f2eef7b25f52f8ef1bb4. It replaces outcome 04f10964.
