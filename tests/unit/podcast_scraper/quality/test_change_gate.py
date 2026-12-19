@@ -750,3 +750,27 @@ def test_the_hook_fails_a_diff_that_changes_content_code_with_no_record(tmp_path
     _git(root, "commit", "-qm", "its record")
     green = subprocess.run([*hook, str(root), "--diff", "HEAD~2"], capture_output=True, text=True)
     assert green.returncode == 0, green.stderr
+
+
+def test_a_push_is_judged_over_every_commit_it_brings(tmp_path: Path) -> None:
+    """CI diffs a push from the branch's tip before it (``github.event.before``), not from the last
+    commit's parent: an unrecorded change in the first of two pushed commits still fails."""
+    root = _repo(tmp_path)
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "the tip before the push")
+    before = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    (root / MIG).parent.mkdir(parents=True)
+    (root / MIG).write_text("x = 1\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "pushed 1: an unrecorded change")
+    (root / "README.md").write_text("a later commit\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "pushed 2: nothing guarded")
+    hook = [sys.executable, str(REPO / "scripts/hooks/corpus_change_gate_hook.py"), "--root"]
+    push = subprocess.run([*hook, str(root), "--diff", before], capture_output=True, text=True)
+    assert push.returncode == 1 and f"{MIG} is content code" in push.stderr
+    last_only = subprocess.run([*hook, str(root), "--diff", "HEAD^1"], capture_output=True)
+    assert last_only.returncode == 0  # what a last-commit diff would have let through
