@@ -196,6 +196,35 @@ def test_a_build_is_published_as_graph_build_id_and_keeps_the_one_before(
     assert stored == third.stats
 
 
+def test_a_build_analyzes_the_tables_it_wrote_before_it_publishes(
+    conn: Connection,  # noqa: F811
+) -> None:
+    # Autoanalyze has not seen the new build's rows when a reader first queries them (the planner
+    # then estimates one row and nests loops: 15 minutes for 0070's verify on prod, 0.13 s with
+    # statistics), so the build analyzes in its own transaction. A manual ANALYZE sets
+    # last_analyze; autoanalyze sets only last_autoanalyze.
+    Corpus(conn)
+    started = conn.execute(text("SELECT clock_timestamp()")).scalar_one()
+    built = projections.build_in(conn)
+    # The transaction's own ANALYZE is in this session's pending stats until flushed.
+    conn.execute(text("SELECT pg_stat_force_next_flush()"))
+    conn.execute(text("SELECT pg_stat_clear_snapshot()"))
+    written = [name for name in built.stats if name not in ("builds_deleted", "analyzed")]
+    assert len(written) == 7
+    analyzed: dict[str, Any] = dict(
+        conn.execute(
+            text(
+                "SELECT relname, last_analyze FROM pg_stat_user_tables "
+                "WHERE schemaname = 'corpus' AND relname = ANY(:names)"
+            ),
+            {"names": written},
+        ).all()
+    )
+    stale = sorted(n for n in written if analyzed.get(n) is None or analyzed[n] < started)
+    assert not stale, f"not analyzed by the build: {stale}"
+    assert built.stats["analyzed"] == 7
+
+
 def test_after_batch_builds_on_the_pipeline_engine_and_is_refused_while_another_build_runs(
     pipeline_db: None, url: str, conn: Connection  # noqa: F811
 ) -> None:
