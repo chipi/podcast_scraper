@@ -29,6 +29,8 @@ PUBLIC = [
     ("0080_host_names_guarded", "2.8.30"),
     ("0081_bridge_ids_on_their_rows", "2.8.31"),
     ("0082_adfree_cut_on_rows", "2.8.32"),
+    ("0083_segment_speakers_by_stored_label", "2.8.33"),
+    ("0084_cleaned_documents_deleted", "2.8.34"),
 ]
 COMMON = [("0074_quotes_inside_one_turn", "2.8.24"), ("0076_turns_from_rows", "2.8.26")]
 
