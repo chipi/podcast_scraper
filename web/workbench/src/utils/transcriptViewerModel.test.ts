@@ -202,3 +202,87 @@ describe('highlight runs with turn breaks', () => {
     expect(broken.map((r) => r.text).join('')).toBe(applyTurnBreaks(BODY_74, turnBreaks(BODY_74, ENTRIES_74)))
   })
 })
+
+describe('a prefix shown as its speaker is shown (label_in_text), highlights on the stored body', () => {
+  const shownRuns = (
+    body: string,
+    entries: Parameters<typeof turnBreaks>[1],
+    runs: Parameters<typeof runsWithTurnBreaks>[0],
+  ) => runsWithTurnBreaks(runs, turnBreaks(body, entries))
+  const text = (runs: { text: string }[]) => runs.map((r) => r.text).join('')
+
+  it('parses label_in_text beside the shown speaker_label', () => {
+    const got = parseTranscriptSegmentsJson([
+      { start: 0, end: 1, text: 'Hi.', speaker_label: 'Tatiana', label_in_text: 'Tatiana Teixeira' },
+      { start: 1, end: 2, text: 'Yo.', speaker_label: 'Liam' },
+    ])!
+    expect(got[0]).toMatchObject({ speakerLabel: 'Tatiana', labelInText: 'Tatiana Teixeira' })
+    expect(got[1].labelInText).toBeUndefined()
+  })
+
+  it('splitTranscriptAroundHighlight: the quote in a later turn stays on its words, the prefix reads Tatiana:', () => {
+    const body = 'Tatiana Teixeira: Hello there friends.\nLiam: The quoted words are here.\n'
+    const entries = [
+      { text: 'Hello there friends.', speakerLabel: 'Tatiana', labelInText: 'Tatiana Teixeira' },
+      { text: 'The quoted words are here.', speakerLabel: 'Liam' },
+    ]
+    const start = body.indexOf('quoted words')
+    const parts = splitTranscriptAroundHighlight(body, start, start + 'quoted words'.length)!
+    const runs = shownRuns(body, entries, [
+      { type: 'text', text: parts.before },
+      { type: 'mark', text: parts.highlight },
+      { type: 'text', text: parts.after },
+    ])
+    expect(runs.filter((r) => r.type === 'mark').map((r) => r.text)).toEqual(['quoted words'])
+    expect(text(runs)).toBe('Tatiana: Hello there friends.\nLiam: The quoted words are here.\n')
+  })
+
+  it('buildTranscriptHighlightSegments: two ranges after a prefix that gets longer', () => {
+    const body = 'Galeotti: Alpha beta gamma.\nLiam: Delta epsilon zeta. Eta theta iota.\n'
+    const entries = [
+      { text: 'Alpha beta gamma.', speakerLabel: 'Mark Galeotti', labelInText: 'Galeotti' },
+      { text: 'Delta epsilon zeta. Eta theta iota.', speakerLabel: 'Liam' },
+    ]
+    const one = body.indexOf('Delta epsilon')
+    const two = body.indexOf('theta iota')
+    const runs = shownRuns(
+      body,
+      entries,
+      buildTranscriptHighlightSegments(body, [
+        { charStart: one, charEnd: one + 'Delta epsilon'.length },
+        { charStart: two, charEnd: two + 'theta iota'.length },
+      ])!,
+    )
+    expect(runs.filter((r) => r.type === 'mark').map((r) => r.text)).toEqual([
+      'Delta epsilon',
+      'theta iota',
+    ])
+    expect(text(runs).startsWith('Mark Galeotti: Alpha beta gamma.\n')).toBe(true)
+  })
+
+  it('a mark that covers the prefix keeps its words and the shown name replaces the stored one', () => {
+    const body = 'Galeotti: Alpha beta.\n'
+    const entries = [{ text: 'Alpha beta.', speakerLabel: 'Mark Galeotti', labelInText: 'Galeotti' }]
+    const runs = shownRuns(body, entries, [{ type: 'mark', text: body }])
+    expect(text(runs)).toBe('Mark Galeotti: Alpha beta.\n')
+  })
+
+  it('does not insert a prefix the body holds, in either spelling, and a turn break still goes in', () => {
+    const body = 'Tatiana Teixeira: One two.\nThree four.\n'
+    const entries = [
+      { text: 'One two.', speakerLabel: 'Tatiana', labelInText: 'Tatiana Teixeira' },
+      { text: 'Three four.', speakerLabel: 'Liam' },
+    ]
+    const ops = turnBreaks(body, entries)
+    expect(ops.map((o) => o.text)).toEqual(['Tatiana', '\nLiam: '])
+    const shown = applyTurnBreaks(body, ops)
+    expect(shown).toBe('Tatiana: One two.\n\nLiam: Three four.\n')
+    expect(shown.match(/Tatiana:/g)).toHaveLength(1)
+    // Shown equals stored (no label_in_text): the prefix in the body is the one, nothing added.
+    const same = [
+      { text: 'One two.', speakerLabel: 'Tatiana Teixeira' },
+      { text: 'Three four.', speakerLabel: 'Tatiana Teixeira' },
+    ]
+    expect(turnBreaks(body, same)).toEqual([])
+  })
+})
