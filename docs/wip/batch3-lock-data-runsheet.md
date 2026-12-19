@@ -727,8 +727,11 @@ It does nothing for the identity and cluster builds or the row writes above.
 - **Expected, on c_mv_b (0068-0077 applied) and its copy c_mv_78:** selected 331, written 331,
   served 306, sources 1; receipts 331; revision +1. A refusal naming ids "listed, not selected"
   or "selected, not listed" means prod's set moved: stop and report.
+- **At the apply** (0078 step 8, C3, 2026-12-19): its message names the list's `sha256
+  d3fdabe55fb15b4d3d8ae895a91a2d651939210e42a6248b5f3b6f1dc5be5547`; any other sha, or a refusal
+  naming "listed, not selected" or "selected, not listed", stops the chain.
 - **Derived:** none. The catalog cache rebuilds on the revision; the index is unchanged (0
-  fingerprints, record §7).
+  fingerprints, record §7), measured on c_mv_78 only, not on rhx (0078 step 8, C4).
 - **Owner:** ingestion.
 
 ### 3.11 `0079_operations_rows_from_files` (Public, 2.8.29)

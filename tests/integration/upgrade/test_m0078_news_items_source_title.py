@@ -261,6 +261,73 @@ def test_a_second_apply_is_refused_and_undo_then_apply_writes_the_same(
     assert _attrs(engine) == applied
 
 
+def _applied(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> Tuple[m.NewsItemsSourceTitleMigration, Dict[int, str]]:
+    ids = _seed(engine, SEEDS)
+    migration = m.NewsItemsSourceTitleMigration()
+    migration.list_file = _list(tmp_path, _wrong(ids))
+    run_migration(migrator, migration, options={})
+    return migration, ids
+
+
+def _set_attrs(engine: Engine, natural_id: str, **changes: Any) -> None:
+    with engine.begin() as c:
+        attrs = dict(
+            c.execute(
+                select(content_items.c.source_attrs).where(content_items.c.natural_id == natural_id)
+            ).scalar_one()
+        )
+        attrs.update(changes)
+        c.execute(
+            content_items.update()
+            .where(content_items.c.natural_id == natural_id)
+            .values(source_attrs=attrs)
+        )
+
+
+def _verify(engine: Engine, migration: m.NewsItemsSourceTitleMigration) -> Tuple[bool, str]:
+    with engine.connect() as c:
+        return migration.verify_rows(c)
+
+
+def test_verify_fails_naming_a_written_item_no_longer_as_written(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    migration, ids = _applied(engine, migrator, tmp_path)
+    assert _verify(engine, migration)[0] is True
+    _set_attrs(engine, ids[2], language="de")
+    ok, message = _verify(engine, migration)
+    assert ok is False
+    assert message.startswith("1 item(s) not as written")
+
+
+def test_verify_fails_counting_an_unlisted_news_item_that_states_another_title(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    migration, ids = _applied(engine, migrator, tmp_path)
+    _set_attrs(engine, ids[5], title="meduza.io")
+    ok, message = _verify(engine, migration)
+    assert ok is False
+    assert message == "1 news item(s) still state a title not their source's"
+
+
+def test_verify_fails_naming_a_source_whose_newest_served_item_merges_another_title(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    migration, ids = _applied(engine, migrator, tmp_path)
+    with engine.begin() as c:
+        c.execute(
+            content_items.update()
+            .where(content_items.c.natural_id == ids[4])
+            .values(content_type="podcast_episode", published_at=func.now())
+        )
+    _set_attrs(engine, ids[4], title="Another Title")
+    ok, message = _verify(engine, migration)
+    assert ok is False
+    assert message.endswith("its items merge to 'Another Title', not 'Hacker News'")
+
+
 def test_the_shipped_list_is_well_formed() -> None:
     entries = m.load_list()
     assert len(entries) == 331

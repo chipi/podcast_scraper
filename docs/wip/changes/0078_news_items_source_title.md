@@ -207,14 +207,66 @@ Step-8 spot checks (`i25_spot.py c_mv_b c_mv_78`), each as predicted:
 
 Not measured: the receipts of 2 ids read directly (the spot script stopped at the catalog check
 before it; the undo restoring all 331 to the before digest covers them); the gate report
-(`scripts/measure/corpus_change_gate.py`), which runs at the lock; the outcome hook's plan
-comparison. Builder's call: the change does what section 4 predicts and nothing else, but its only
+(`scripts/measure/corpus_change_gate.py`), which runs at the lock (superseded 2026-12-19: rhx's,
+below); the outcome hook's plan comparison (still not run: it runs at the apply). Builder's call: the change does what section 4 predicts and nothing else, but its only
 effect is the latent one (section 2); whether that is worth a migration in batch 3 is database's
 call, asked 2026-12-12.
 
+**Batch 3's lock rehearsal on rhx (2026-12-19).** rhx is a restore of prod's 2026-12-18 dump,
+brought to corpus_0037, with 0068 and 0070-0077 applied in registry order.
+
+- The gate report, `0078_news_items_source_title.gate.json`, was measured 13:05:55Z at
+  `rehearsal/batch-3-lock` f9989f797 on a clean tree, in a transaction rolled back on rhx itself:
+  selected 331, written 331, served 306, sources 1; `rows_changed` 331, all `content_items`; verify
+  ok, "331 item(s) hold their source's title, other keys unchanged; 1 source(s) merge to their own
+  title"; `applied_before` 0055, 0063, 0066, 0068, 0070-0077.
+- The list check passed: prod's 2026-12-18 selection is exactly the shipped list (sha256
+  d3fdabe5…), so no item moved in the week since the 2026-12-11 copy.
+- Every number equals the table above and run sheet §3.10.
+- The lock's references: `plan_sha256`
+  2f33878c0a1c88b8d1bc41023096c34756ceaddfe3bf5ae8385c4e4789fe0874, `code_digest`
+  2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174.
+- Not measured on rhx: the index (0 fingerprints is c_mv_78's, above) and the undo.
+
 ## 8. Verdict
 
-_TODO_
+A fresh reader (sonnet reviewer, launched by Public, 4 minutes, 2026-12-19) read this record, the
+gate report of §7 and its per-key map, the migration, its list and tests, the registry, run sheet
+§3.10 and §4, and the method's step 8.
+
+- Its findings:
+  - every gate count equals §4, §7's c_mv_78 table and §3.10;
+  - the list's `sha256sum` is d3fdabe5…, equal to §6, §7 and the gate's message; the module
+    hashes the bytes it parses and refuses any selected/listed difference before a write;
+  - `applied_before` equals the registry order with Common's 0066, 0074 and 0076;
+  - `8 passed, 1 warning in 1.99s`; refusal, dry run, second apply and undo are tested;
+  - all 331 plan `inputs_sha256` recompute from the per-key map ("mismatch 0");
+  - no test drove `verify_rows` to False;
+  - "index unchanged" rests on c_mv_78 only.
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** A test per `verify_rows` failure branch (met:
+  `test_verify_fails_naming_a_written_item_no_longer_as_written`,
+  `test_verify_fails_counting_an_unlisted_news_item_that_states_another_title`,
+  `test_verify_fails_naming_a_source_whose_newest_served_item_merges_another_title`;
+  `11 passed, 1 warning in 2.09s` with the test DB). Not shown failing against a mutant: the change
+  gate refuses an edit of the measured module. The third branch is reached only by a served item of
+  the source that is not a news article, which the second check does not count.
+- **C2** §7's stale "not measured" line dated, and the gate's `plan_sha256` and `code_digest`
+  recorded (met: this commit).
+- **C3** At the lock the apply's message names `sha256 d3fdabe5…5547`, and any "listed, not
+  selected" or "selected, not listed" refusal stops the chain (run sheet §3.10, this commit).
+- **C4** "Index unchanged" is labelled as measured on c_mv_78 only (run sheet §3.10, this commit).
+
+The checks log for the committed tree: changed-file gates (`make gates-changed`) and the module's
+tests, quoted in the commit; the whole-repo `make ci-fast` is left to CI (the X3 rule).
+
+**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+0078_news_items_source_title` on the gate report of §7.
+`upgrade/outcomes/0078_news_items_source_title.json`, outcome
+7cd7c6ff67953c8cef60772e0faf60c2cb7ad501eb3e5978a81e3429dfe005dd. It is rebuilt at the lock from the
+gate on the fresh prod dump.
 
 ## 9. Operator review
 
@@ -234,8 +286,9 @@ _TODO_
 
 ## Not covered
 
-- Prod's own state at the lock: measured on the 2026-12-11 copy only. The list check stops the run
-  if the lock's set differs.
+- Prod's own state at the lock: measured on the 2026-12-11 copy, and gated on rhx (the 2026-12-18
+  dump, 2026-12-19), not on prod at the apply. The list check stops the run if the lock's set
+  differs.
 - Whether prod's publisher registry names source 98: the 2026-12-11 items' `Hacker News` says it
   does, but the registry file was not read.
 - The walk's own database (`attentionshoppers.net`) is not prod and is not fixed by this record.
