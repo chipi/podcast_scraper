@@ -255,6 +255,13 @@ def main() -> int:
         help="with --database-url: the copy of the stored summary replies a migration on rows "
         "rebuilds summaries from (0068; made by `upgrade reply-snapshot`)",
     )
+    ap.add_argument(
+        "--corpus-dir",
+        type=Path,
+        default=None,
+        help="with --database-url: the copy of the corpus files a migration on rows reads its "
+        "history from (0079; `upgrade run --corpus-dir`)",
+    )
     ap.add_argument("--out", required=True, type=Path, help="gate report JSON")
     ap.add_argument("--snapshot", required=True, help="the snapshot id the clone was made from")
     args = ap.parse_args()
@@ -270,6 +277,8 @@ def main() -> int:
             options["feed_snapshot"] = str(args.feed_snapshot)
         if args.reply_snapshot:
             options["reply_snapshot"] = str(args.reply_snapshot)
+        if args.corpus_dir:
+            options["corpus_dir"] = str(args.corpus_dir)
         return rows_gate(migration, args.database_url, args.snapshot, args.out, options)
     if args.clone is None or args.work is None:
         print("--clone and --work are required (or --database-url for rows)", file=sys.stderr)
