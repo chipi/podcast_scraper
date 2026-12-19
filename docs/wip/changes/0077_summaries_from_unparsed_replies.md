@@ -380,7 +380,16 @@ Verdict: GO WITH CONDITIONS
   module's tests, quoted in the commit; the whole-repo `make ci-fast` is not run on this machine
   (the X3 rule: changed-file gates only) and is left to CI.
 
-**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+**Outcome (2026-12-19, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, encrypted file sha256 `2661f7e2…`, at corpus_0038,
+0068 and 0070-0076 applied, 0074 and 0076 from Common) from the lock at 05cd25ef6 (clean tree),
+with rhx's 0077 reply snapshot, 23:52:13Z, rolled back: class `full`, `rows_changed` 6,
+`plan_sha256` `01230105…` and verify, every key equal to §7's report but the code, digest, time,
+clone and snapshot; `code_digest` `ac154a04…`.
+`upgrade/outcomes/0077_summaries_from_unparsed_replies.json`, outcome
+518fccfee8767bbc08009a73851cfd9950037c6249a3326c73f2d94f90793fe9. It replaces outcome ebe96289.
+
+**Outcome, superseded (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
 0077_summaries_from_unparsed_replies` on the gate report of §7.
 `upgrade/outcomes/0077_summaries_from_unparsed_replies.json`, outcome
 ebe962893b1fae42af5cb84ac2742793552f0e6c7e099928626def755071abb6. It is rebuilt at the lock from

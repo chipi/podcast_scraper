@@ -12,9 +12,9 @@
   "0075_insight_voice_flags",
   "0076_turns_from_rows"
  ],
- "code_digest": "2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174",
+ "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
  "code_dirty": false,
- "code_sha": "7e29b2494ab437270911608694ae3dd72a8a51db",
+ "code_sha": "05cd25ef69eeaf9b4798cd5ff6cec196af25a054",
  "computed_class": "full",
  "conditions": [
   "- **C1** \u00a77's \"not measured\" sentence and the first \"Not covered\" bullet contradicted the rhx gate",
@@ -77,7 +77,7 @@
  "plan_sha256": "0123010572fcc90b4180ff6e2bf757b698731809523df1b021caf7e28dd9c8ea",
  "scoreboard_after": {},
  "scoreboard_before": {},
- "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 and 0070-0076 applied, publishers.yaml 9719f820 after 9b (lock rehearsal)",
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
  "verdict": "GO WITH CONDITIONS",
  "verdicts_sha256": null
 }
