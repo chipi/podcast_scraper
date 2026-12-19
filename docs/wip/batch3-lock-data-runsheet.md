@@ -288,6 +288,14 @@ on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is stil
   [--yes] [--reply-snapshot DIR] [--accept-plan-diff FILE]` (`upgrade/cli_handlers.py:70-120`).
 - **Role.** The migrator: `PODCAST_DATABASE_MIGRATOR_URL` (`db/settings.py:23`;
   `migrator_engine`, `db/engines.py:115-141`), a secret of `corpus-cutover`.
+- **Both migrator connections, and nothing else as migrator.** The role's limit is 2 (prod
+  parity). A run holds 1 (`migrator_engine`, `pool_size=1, max_overflow=0`) for the lease, the
+  run record and the transaction. Its lease keep-alive opens a second, its own NullPool engine,
+  for each 60 s beat (`leases.kept_alive`, `db/leases.py:198-237`). With any other migrator
+  session open the beats fail. That is logged and retried 60 s later, not fatal: rhx 2026-12-19,
+  0082's dry run (run 75), two refused beats, result `ok`. If beats fail for more than the
+  10-minute TTL, the run's in-transaction final beat raises `LeaseLost` and nothing commits
+  (`upgrade/rows.py:1139`). So before each run, `pg_stat_activity` shows no `migrator` session.
 - **One migration per run.** `run --database` applies only the first pending registered rows
   migration (`cli_handlers.py:600-604`). Without a TTY it refuses unless given `--yes`
   (`_confirm_rows`, `cli_handlers.py:537-543`). `--reply-snapshot` goes to whichever migration
