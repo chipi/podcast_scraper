@@ -468,7 +468,46 @@ on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is stil
      shows almost every code commit moves it, because its closure is wide: f00762903,
      b15dc619c, ad075b6e6, a8d04af7c, cd94b38ea, 944c7ba06, 3cdf250fc, 33c520917 each changed
      it. 0078 does not (630e2b5eb60b with and without it). The rebuild at the lock is the cure,
-     not a fixed digest. DB-plan A.1 covers the rebuild.
+     not a fixed digest.
+   - This line used to say "DB-plan A.1 covers the rebuild". No such text exists: database
+     searched every `.md` under `/work/closelistening`, the lock worktree, its memory and its
+     transcript on 2026-12-19, and found A.1 only cited, in this sheet and two others. Database's
+     ruling of 2026-12-19 replaces it:
+     1. **State:** one copy, `rhx_clone_rebuild`. Infra restores it from the prod dump of
+        2026-12-18 that rhx `closelistening` came from, after confirming the file and its sha256.
+        Its ledger must show none of 0068-0084 applied; if it shows any, stop and tell database.
+     2. **Order:** the combined registry's order (Public's with Common's STAGES extension, as prod
+        runs it), one at a time: 0068, 0070-0073, 0074 (Common), 0075, 0076 (Common), 0077-0084,
+        16 migrations (printed 2026-12-19 with Public at a38f74ab8 and Common at f3a98052). Common's
+        landing check at f3a98052 finds 0074 and 0076 stale. Both are gated and rebuilt like
+        Public's, and the rebuild is done when both landing tests are green. For each one:
+        - the gate, rolled back, then `build_outcome.py` from that gate report;
+        - the gate's integers against the record's §7; any difference is a MISS and stops the
+          rebuild before the next migration;
+        - then apply and verify.
+        Each migration is gated on exactly the state its predecessors leave.
+     3. **Who:** Public runs it. Infra restores the copy, and drops it on the operator's go.
+     4. **Migrator:** one session at a time, so 1 of the 2 slots stays free. Nothing else uses
+        migrator on the copy or writes to it.
+     5. **Records:** each new outcome's sha256 goes into its record's §8, with one line naming the
+        copy, the lock commit and the gate time. The rebuild commit is the lock's last code
+        commit. The landing test is green only when all 18 findings at a38f74ab8 are gone:
+        - 12 stale outcomes;
+        - 4 records whose §8 does not name the sha (0079-0082);
+        - 0083 with no committed gate report;
+        - 0084 with no `Verdict:` line in §8.
+     6. **Common's half** (database, 2026-12-19). Common's digests change with Public's tree.
+        At f3a98052, 0074's reads e12707d6080b with Public at the lock and 02c71dbed135 at
+        PUBLIC_REF 0d568c0. So Common's outcomes are measured with Public at the lock's final code
+        commit, and Common's PUBLIC_REF is re-pinned to that commit in the same Common commit as
+        the outcomes. The re-pin moves from the chain's end to here. The last commits, in order:
+        - Public's rebuild commit (the lock's last code commit);
+        - then Common's outcomes plus the re-pin (the rehearsal's last code commit).
+        Any later code change in either repo reopens both.
+     7. **The digest gap:** Common's landing test sorts the closure by relative path (known gap
+        14); the hook sorts by absolute path. At 0074's apply on the copy, check that the lock's
+        hook accepts Common's outcome. If it refuses, the rebuild stops there and goes to database.
+        No second outcome is built some other way.
    - **Commits held to land just before the outcome rebuild** (database's ruling, 2026-12-17):
      a change inside 0068's import closure lands right before the rebuild, so 0068 is not
      re-measured for it alone.
@@ -512,7 +551,9 @@ on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is stil
 
 ### 3.1 `0068_summaries_from_stored_replies` (Public, 2.8.18)
 
-- **Record:** §10 (runbook), §7, §8 (GO WITH CONDITIONS). DB-plan A.1 and C.8.
+- **Record:** §10 (runbook), §7, §8 (GO WITH CONDITIONS). The outcome rebuild: §2 (database's ruling of 2026-12-19, which replaces
+  the cited "DB-plan A.1"; no text by that name exists). DB-plan C.8 is cited too, and was not
+  checked.
 - **First:** step 0; 0068's outcome rebuilt at the lock (§2); prod's applied set exactly 0055,
   0063, 0066 (the outcome's `applied_before`); the reply snapshot re-made just before the apply
   (condition 1).
