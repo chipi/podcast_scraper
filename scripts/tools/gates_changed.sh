@@ -186,6 +186,15 @@ fi
 if [ -n "$docs" ]; then
   gate docs make --no-print-directory docs
 fi
+# CI's `make spelling` reads src/ and docs/ with .codespellrc; a name it rejected passed every
+# other local gate (public #2783, 2026-12-19). Same scope, same skips, changed files only.
+spell=$(pick '^(src|docs)/' | grep -vE '\.(pyc|patch|json|xml|lock|mp3|whl)$' || true)
+if [ -n "$spell" ]; then
+  CODESPELL=.venv/bin/codespell
+  [ -x "$CODESPELL" ] || CODESPELL=codespell
+  # shellcheck disable=SC2086
+  gate codespell "$CODESPELL" $spell
+fi
 if [ -n "$viewer" ]; then
   rel=$(printf '%s\n' "$viewer" | sed 's#^web/workbench/##')
   # shellcheck disable=SC2086
@@ -206,5 +215,5 @@ if [ ${#failed[@]} -gt 0 ]; then
   echo "GATES: FAIL"
   exit 1
 fi
-[ "$ran" -gt 0 ] || echo "no gate applies to these files (none of: py, md, docs, web src, workflows)"
+[ "$ran" -gt 0 ] || echo "no gate applies to these files (none of: py, md, docs, src or docs spelling, web src, workflows)"
 echo "GATES: PASS"
