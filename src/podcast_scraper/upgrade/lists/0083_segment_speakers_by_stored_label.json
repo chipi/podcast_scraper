@@ -1,0 +1,56 @@
+{
+ "migration": "0083_segment_speakers_by_stored_label",
+ "measured_on": "c_rc_walk",
+ "entries": [
+  {
+   "item": "cbd19afe-4f0a-4c12-82b4-dd79afd8d5a5",
+   "label": "David Tizzard",
+   "entity": "person:david-tizzard",
+   "basis": "stored_label"
+  },
+  {
+   "item": "0f5fa6cc-9139-43f1-98fc-34b28f9e12c2",
+   "label": "João Jaroszynski Silva",
+   "entity": "person:joao-jaroszynski-silva",
+   "basis": "stored_label"
+  },
+  {
+   "item": "ad9a591b-bcaa-40e6-8a1c-353e1bbb0704",
+   "label": "Tatiana Teixeira",
+   "entity": "person:tatiana-teixeira",
+   "basis": "hand_confirmed"
+  },
+  {
+   "item": "https://iono.fm/e/1732633",
+   "label": "Dr Carla Mitchell",
+   "entity": "person:carla-mitchell",
+   "basis": "hand_confirmed",
+   "operator_accepted": "3513's 276 segments are named Carla Mitchell, seq 174 of documents 10537 and 10539 (the interviewer's closing thanks, labelled `Dr Carla Mitchell`) among them, as a known wrong attribution the label already carries."
+  },
+  {
+   "item": "01a1c6f7-44d3-7eaf-95ea-cb9de51baff2",
+   "label": "swyx",
+   "entity": "person:unresolved-swyx-01a1c6f7-44d3-7eaf-95ea-cb9de51baff2",
+   "basis": "hand_confirmed",
+   "operator_accepted": "3684's 1,204 `swyx` segments are named swyx; a co-host's short back-channel turns under that label cannot be told apart from text."
+  },
+  {
+   "item": "1_2766140",
+   "label": "Yushan",
+   "entity": "person:yushan",
+   "basis": "canonical_twin"
+  },
+  {
+   "item": "43627a93-796f-4805-89ae-76c7bed4997d",
+   "label": "Amanda Aronczyk",
+   "entity": "person:amanda-aronchik",
+   "basis": "canonical_twin"
+  },
+  {
+   "item": "84e80865-2556-470a-9f62-d1106c5aede6",
+   "label": "Jeff Guo",
+   "entity": "person:jeff-guo",
+   "basis": "canonical_twin"
+  }
+ ]
+}
