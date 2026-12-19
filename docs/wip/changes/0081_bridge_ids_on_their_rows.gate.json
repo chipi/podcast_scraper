@@ -22,12 +22,18 @@
     "refused": 0
   },
   "apply_message": "2 bridge entr(ies) in 2 item(s) put on their row, as listed in 0081_bridge_ids_on_their_rows.json sha256 70a386a80f77f185eef7c9787ddef8f95a5374e57932e75deb682c3aad3372f1",
-  "code_digest": "c7d122efc4d873e0a7aad89551ca885a1414162eb203bc6b3246287e1ea341b2",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/closelistening",
+  "code": {
+    "dirty": false,
+    "sha": "a55d7a82f342d68e70fd4903aaed26d51df7ff16"
+  },
+  "code_digest": "23d5efcd5d883b5edd4d30b640484c0f72c4125af633590164914f0739498a4d",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
+  "measured_at": "2026-12-19T14:12:10Z",
   "migration": "0081_bridge_ids_on_their_rows",
   "plan": [
     {
@@ -57,7 +63,7 @@
   },
   "scoreboard_after": {},
   "scoreboard_before": {},
-  "snapshot": "c_mv_b (prod 2026-12-11) with 0068, 0070-0080 applied",
+  "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 and 0070-0080 applied, publishers.yaml 9719f820 after 9b; feeds/ operations files from snapshot-prod-20261218-143259 (lock rehearsal)",
   "verdicts_sha256": null,
   "verify": {
     "message": "2 bridge(s) as listed, each its before-image with one entry moved; 2 item(s) stamped; json_entity_ids passes",

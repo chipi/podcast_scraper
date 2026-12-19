@@ -587,6 +587,40 @@ database's scratchpad, `review/`, which is not a durable home): `review_step8.tx
   - CI's e2e runs in `multi_episode` mode, not ci-fast's `fast`. It is a superset by marker; the
     `fast`-mode feed itself is not run.
 
+**Batch 3's lock rehearsal on rhx (2026-12-19): step 8's conditions 2 and 3, before the apply.**
+rhx is a restore of prod's 2026-12-18 dump, brought to corpus_0037, with 0068 and 0070-0080
+applied in registry order. Read-only:
+
+- `orphan_ids5.sql`: exactly 2 entries with no row, `topic:k-rt-sorunu` (2559) and
+  `topic:merasimi-rifat-te` (2565), each with one alias that is its own row (`topic:kurt-sorunu`
+  61572, `topic:merasimi-tesrifat` 376366, same label); 8,177 bridge sidecars in all (6,871 on
+  c_mv_b). `orphan_ids7.sql` and `orphan_ids8.sql`: the same two entries and fuzzy merges as the
+  record's, nothing else naming either old id.
+- Items 2559 and 2565 are served = 0.
+- The gate report, `0081_bridge_ids_on_their_rows.gate.json`, measured at `rehearsal/batch-3-lock`
+  a55d7a82f (clean tree, the turns hook through Common's `entry_point_shims`), in a transaction
+  rolled back on rhx: `plan_sha256` c1c4cc52, `inputs_sha256` 1572e461 and 699c1ae2, both
+  `written_sha256`, `rows_changed_by_table` `item_sidecars` 2 and `content_items` 2, verify ok,
+  all equal to the accepted gate. Only `code_digest` moved (23d5efcd, after #2791, the turn-prefix
+  fix and the held commits), as run sheet §3.12a says it would.
+- `db check-corpus` before: every check PASS but `json_entity_ids` 2 (the two entries) and
+  `natural_id_refs` 363 (0074's orphan quote embeddings, which the index sweeps, run sheet §4);
+  the md5 of the other 23,808 sidecars 03b449b0….
+
+**The verdict line** (added 2026-12-19 for the outcome builder, which reads the last `Verdict:`
+line; it restates the readers' ACCEPT WITH CONDITIONS above, it is not a new read):
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** The constants and the stamp wording (met: Revision 1, §4-§6).
+- **C2** Before the apply, the orphan SQLs, the list, plan and input hashes against the gate (met
+  on rhx, above; at the lock again on the fresh dump).
+- **C3** After the apply, `orphan_ids5` 0, `json_entity_ids` 0, the other checks and sidecars
+  unchanged (on rhx: §11 after the apply).
+- **C4** A Common holding 0080's hook pinned, and `verify_all` after 0078-0081 registered (the
+  lock; the rehearsal's Common is fcd1131a).
+- **C5** A test that a rewritten `gi_id` fails verify (met: Revision 1, `mutant_gi_id.out`).
+
 ## 9. Operator review
 
 _TODO_
