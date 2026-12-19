@@ -416,6 +416,12 @@ on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is stil
      corpus_0034 (§0.3).
    - Any code change inside a migration's import closure after its outcome is built stales that
      outcome.
+   - **The rebuild runs after the last registration** (database, 2026-12-19).
+     `upgrade/registry.py` is inside every migration's closure, through the parent package's
+     `TYPE_CHECKING` import (`upgrade/__init__.py:30`), which `outcome_hook._imports` counts. So
+     a registry edit stales every shipped outcome: registering 0082 staled 0079 to 0081's. 0083
+     and 0084 register together, and only then are the outcomes rebuilt. The digest rule is
+     left as is.
    - 0068's shipped outcome is stale: `code_digest` 50e5f019. The tree's digest was
      ef5d7ecc5b40 per 0077 record §7. At batch-3/public fc671b67a it is d7f2fff06baa:
      `test_every_registered_migration_under_the_regime_is_allowed_to_land`, the one failure of
