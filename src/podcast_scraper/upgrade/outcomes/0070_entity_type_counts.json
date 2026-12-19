@@ -1,0 +1,27 @@
+{
+ "applied_before": [
+  "0055_seed_embeddings_from_lance",
+  "0063_podcasting_tags",
+  "0066_topic_ids_one_per_label",
+  "0068_summaries_from_stored_replies"
+ ],
+ "code_digest": "2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174",
+ "code_dirty": false,
+ "code_sha": "8401d35b4bf9853b8a1afd12d5f3b0f16f5b2849",
+ "computed_class": "light",
+ "conditions": [
+  "- **C1** An ANALYZE between the build and 0070 in run sheet \u00a73.2 (met 2026-12-19: the build's own",
+  "- **C2** The build analyzes its tables itself (met: #2793, 7e7d4a4e1).",
+  "- **C3** An undo test with the build's own rows beside the inserted ones (met:",
+  "- **C4** This record filled, the gate report committed, the outcome built, and \u00a710 and \u00a73.2 on the"
+ ],
+ "episode_deltas": {},
+ "migration": "0070_entity_type_counts",
+ "plan": [],
+ "plan_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+ "scoreboard_after": {},
+ "scoreboard_before": {},
+ "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 applied, projection build 24 (lock rehearsal)",
+ "verdict": "GO WITH CONDITIONS",
+ "verdicts_sha256": null
+}

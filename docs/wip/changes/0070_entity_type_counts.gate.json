@@ -1,0 +1,44 @@
+{
+  "applied_before": [
+    "0055_seed_embeddings_from_lance",
+    "0063_podcasting_tags",
+    "0066_topic_ids_one_per_label",
+    "0068_summaries_from_stored_replies"
+  ],
+  "apply_counts": {
+    "entities": 112440,
+    "inserted": 0,
+    "rows_news_article": 55483,
+    "rows_podcast_episode": 61938,
+    "unchanged": 117421
+  },
+  "apply_message": "build 24: 0 per-type row(s) inserted, 117421 already there, for 112440 entities",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/closelistening",
+  "code": {
+    "dirty": false,
+    "sha": "8401d35b4bf9853b8a1afd12d5f3b0f16f5b2849"
+  },
+  "code_digest": "2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174",
+  "computed_class": "light",
+  "episode_deltas": {},
+  "gating_metrics": [],
+  "gating_moves": {},
+  "kind": "rows",
+  "measured_at": "2026-12-19T11:04:28Z",
+  "migration": "0070_entity_type_counts",
+  "plan": [],
+  "plan_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "rows_changed": 0,
+  "rows_changed_by_table": {},
+  "scoreboard_after": {},
+  "scoreboard_before": {},
+  "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 applied, projection build 24 (lock rehearsal)",
+  "verdicts_sha256": null,
+  "verify": {
+    "message": "build 24: 112419 entity(ies) with items and 117421 type row(s); every entity's types sum to its counts row",
+    "ok": true
+  },
+  "why": [
+    "no row scoreboard registered: gated on the plan only"
+  ]
+}

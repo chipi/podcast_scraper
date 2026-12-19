@@ -138,6 +138,26 @@ def test_undo_removes_what_the_apply_inserted(engine: Engine, migrator: Engine) 
     assert _rows(engine) == set()
 
 
+def test_undo_beside_the_builds_own_rows_removes_only_the_inserted_one(
+    engine: Engine, migrator: Engine
+) -> None:
+    """On prod the build writes the type rows itself, so an undo must leave those and take only
+    what 0070 inserted (step 8 reviewer, 2026-12-19: the undo test above cannot fail that way)."""
+    build_id, want = _seed(engine, typed=True)
+    gone = sorted(want)[0]
+    with engine.begin() as c:
+        c.execute(
+            delete(entity_type_counts).where(
+                entity_type_counts.c.entity_id == gone[0],
+                entity_type_counts.c.content_type == gone[1],
+            )
+        )
+    assert _run(migrator).receipts == 1
+    undone = undo_migration(migrator, m.MIGRATION_ID)
+    assert undone.receipts == 1
+    assert _rows(engine, build_id) == want - {gone}
+
+
 def test_a_second_apply_is_refused_and_writes_nothing(engine: Engine, migrator: Engine) -> None:
     _, want = _seed(engine)
     _run(migrator)

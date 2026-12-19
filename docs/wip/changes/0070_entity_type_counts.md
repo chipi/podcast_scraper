@@ -183,11 +183,60 @@ Not started.
 
 ## 7. Measure
 
-Not started.
+**Batch 3's lock rehearsal on rhx (2026-12-19).** rhx is a restore of prod's 2026-12-18 dump,
+brought to corpus_0037, with 0068 applied. Projection build 24 was published by `db
+build-projections` right before.
+
+- The gate report, `0070_entity_type_counts.gate.json`, was measured 11:04:28Z at
+  `rehearsal/batch-3-lock` 8401d35b4 on a clean tree, in a transaction rolled back on rhx itself.
+  - Class `light`, `rows_changed` 0.
+  - inserted 0, unchanged 117,421 (podcast_episode 61,938, news_article 55,483), entities
+    112,440.
+  - Verify ok: "build 24: 112419 entity(ies) with items and 117421 type row(s)".
+  - `applied_before`: 0055, 0063, 0066, 0068.
+- This measures §10's expectation, inserted 0 on prod's data. §4's 101,652 inserts were the
+  stripped build on c0070_dry, not prod's number.
+- **A stall on the first attempt.** A first gate, started seconds after build 24 published, ran
+  0070's verify query 15 minutes on CPU and was cancelled. The query alone then took 0.13 s, and
+  the re-run gate 6 s.
+  - The believed cause: no planner statistics for the new `build_id` before autoanalyze ran
+    (10:26:21 and 10:26:23Z). It was not proven, because the cancelled session's plan cannot be
+    read.
+  - The fix is in the build: #2793 ANALYZEs its seven tables before it publishes (red first). The
+    run sheet's §3.2 checks `analyzed 7`.
+  - The gate above ran on that code.
 
 ## 8. Verdict
 
-Not started.
+A fresh reader (sonnet reviewer, launched by Public, about 2 minutes and 66k tokens; launched
+without a budget line) read this record, the module, its tests, the gate report of 10:42Z on
+7ff3f2642 (the same integers as the 11:04Z report above) and run sheet §3.2.
+
+- Its findings:
+  - the gate equals §10 and §3.2;
+  - a record class `full` against a measured `light` passes landing, because `full` is the
+    stricter side;
+  - `applied_before` is right;
+  - `14 passed` on the module's tests;
+  - the refusal "build the projections first" is tested;
+  - the undo was tested only where every row was inserted.
+- It judged the stale-statistics risk real at the lock.
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** An ANALYZE between the build and 0070 in run sheet §3.2 (met 2026-12-19: the build's own
+  analyze, with the run sheet's check of `analyzed 7`, and a manual ANALYZE for older code).
+- **C2** The build analyzes its tables itself (met: #2793, 7e7d4a4e1).
+- **C3** An undo test with the build's own rows beside the inserted ones (met:
+  `test_undo_beside_the_builds_own_rows_removes_only_the_inserted_one`; `15 passed`).
+- **C4** This record filled, the gate report committed, the outcome built, and §10 and §3.2 on the
+  measured numbers (this commit).
+
+**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+0070_entity_type_counts` on the gate report of §7.
+`upgrade/outcomes/0070_entity_type_counts.json`, outcome
+ce81fd602c0bffd004538b329d034de9bbdf43801acfc2a7b43c9ee2fe991e45. It is rebuilt at the lock from
+the gate on the fresh prod dump.
 
 ## 9. Operator review
 
@@ -208,8 +257,8 @@ Not started.
     prod's number.
   - Its verify still proves the invariant on prod's published build. 0070 stays in the chain as
     that guarantee.
-  - This expectation is inferred from code and test; it was not measured on a clone in prod's
-    order.
+  - Measured on rhx (prod's 2026-12-18 data, prod's order, §7): inserted 0, unchanged 117,421,
+    entities 112,440, verify ok. The lock re-gates on the fresh dump.
 
 The rest: not started.
 
@@ -223,4 +272,8 @@ Not started.
 
 ## Not covered
 
-Not started.
+- On prod's data the insert path writes nothing. It is covered by the tests and by c0070_dry's
+  dry run (§6) only.
+- The refusal is tested for a moved corpus revision. A moved identity or cluster build id, which
+  `inputs_now` also compares, is not tested.
+- The stall's cause (stale statistics) is believed, not proven.
