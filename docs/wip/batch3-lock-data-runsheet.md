@@ -742,29 +742,36 @@ It does nothing for the identity and cluster builds or the row writes above.
   now read: `corpus_incidents`, `parked_items`, `run_item_outcomes`, `processing_manifests`,
   `source_events`. A live row is never changed; history is added around it (record §4, revision
   1).
-- **Order:** after 0078 and after Common's m0062 (record, header). Whether m0062 has run on prod
-  by then is **NOT STATED** here.
+- **Order:** after 0078. The record's header also names Common's m0062: it is withdrawn and was
+  never applied on prod (its record, `status: withdrawn`; 0079 step 8 on rhx, C3, 2026-12-19).
 - **Run steps** (Public's three, record §10):
   1. **The corpus directory, mounted, as `--corpus-dir`.** The run reads the files:
      `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database --corpus-dir /app/output
      --dry-run`, then the same with `--yes` and without `--dry-run`. `/app/output` is the corpus
      mount (§0.1). Without `--corpus-dir` (or `$CORPUS_DIR` / `$OUTPUT_DIR`) the run refuses
      (`upgrade/cli_handlers.py:179-182`).
-  2. **The scheduler guard: no pipeline batch during 0079.** Check the scheduler's next start
-     first. A running batch's incident window would count history incidents. A live write during
-     the apply fails the verify's count check and rolls it back: run it again once the job is
-     done.
+  2. **No pipeline batch during 0079: the §0.4 freeze** (0079 step 8 on rhx, C5, 2026-12-19;
+     this replaces "check the scheduler's next start"). A running batch's incident window would
+     count history incidents. A live write during the apply fails the verify's count check and
+     rolls it back: run it again once the job is done.
   3. **Undo only before the pipeline restarts.**
      `upgrade undo --migration 0079_operations_rows_from_files`, before the pipeline's next run or
      not at all. After it, undo deletes, with the history, any live update made since to a
-     history parked entry or manifest.
+     history parked entry or manifest. Since 2ec3990b5 an undo also deletes every
+     `projection_builds` row and builds one new build in its transaction.
+  4. **The dry run against the gate first** (C6): its counts equal the rhx gate's below, or each
+     difference is prod's newer files. Any `live_rows_before` above 0, or any
+     `*_at_or_after_cutoff` above 0, stops the apply until the cutoff paths are read: rhx measured
+     them at 0, and only the fixture tests cover them.
 - **Verify:** each table's rows equal the rows before plus the rows written; every live row
   byte-equal; the failed-against-summary check over the runs written; the readers read the keys
   written (record §4, revision 1).
 - **Expected:** not predicted for prod; prod's files are counted at the lock, on the operator's go
   (record §1). On the rehearsal files against a copy of m0068_measure: 19,816 receipts (512
   incidents, 1 parked, 5,867 outcomes, 5,616 manifests, 7,820 events), 19,813 with five live rows
-  seeded (record §7).
+  seeded (record §7). On rhx with prod's 2026-12-18 files (record §7, the gate at 8dc49f9b3):
+  26,910 rows (538 incidents, 2 parked, 9,081 manifests, 7,916 outcomes, 9,373 events) around 0
+  live rows; 2,633 outcomes with no run, 2,592 of them news.
 - **Derived:** the record names none. The readers read the tables directly (record §1).
 - **Also ships with it:** `recent_source_events` ranks a show's runs by their newest event's time,
   then id (record §10). That change goes live with the image, before 0079 runs.

@@ -322,6 +322,54 @@ of `m0068_measure` at corpus_0036; dropped after.
 - As predicted in revision 1: the colliding keys skipped (3 fewer), the live rows unchanged, all
   older history written.
 
+### Batch 3's lock rehearsal on rhx (2026-12-19)
+
+rhx is a restore of prod's 2026-12-18 dump, brought to corpus_0037, with 0068 and 0070-0078
+applied in registry order. Its corpus holds the files this migration reads, laid by Infra from
+`snapshot-prod-20261218-143259` (prod's 2026-12-18 files): exactly the twelve patterns it opens or
+globs, 37,654 files, 113,969,382 bytes, none missing (Infra's count; 10,718 `index.json` read here,
+10,238 under `feeds/` and 480 under `sources/`). Nothing else of prod's corpus is there.
+
+- The gate report, `0079_operations_rows_from_files.gate.json`, was measured 13:38:21Z at
+  `rehearsal/batch-3-lock` 8dc49f9b3 (after #2791 and the turn-prefix fix merged; code digest
+  23d5efcd), clean tree, `--corpus-dir /work/infra/rhx/corpus` (the option added to the gate in
+  that commit), in a transaction rolled back on rhx itself.
+- Written: `corpus_incidents` 538, `parked_items` 2, `processing_manifests` 9,081,
+  `run_item_outcomes` 7,916, `source_events` 9,373; 26,910 rows, around 0 live rows (the five
+  tables hold no live row on prod's 2026-12-18 dump).
+- Not written: 45 manifests left behind; 2,633 outcomes with no run; 41,730 skipped entries; 3
+  refusals unmatched; every cutoff and live-row count 0. The counter
+  `not_written_incident_run_id_null` (2) names incidents written with a NULL `run_id`: they are
+  inside the 538 (453 root lines plus 85 run-level lines, the reviewer's count).
+- Verify ok: "26910 row(s) written around 0 live row(s), the live rows unchanged; 2152 run(s)'
+  failed rows match their summaries; the readers read 2 parked, 2 refusal(s), 9081 manifest(s) and
+  80 source(s)' events as the files and the live rows hold them".
+- There is no prod prediction to compare with (§1: prod's files are counted at the lock). Against
+  the rehearsal files, the differences follow from prod's files (the step-8 reviewer's counts on
+  the laid files, 2026-12-19):
+  - incidents 538 against 512: the root file holds 453 lines against 427; the 85 run-level lines
+    are unchanged;
+  - parked 2 against 1: one new counting entry (`item:news_article:a022d5ed…`, one `NotFetched`
+    failure, `parked_at` null, below `park_after_failures` 2);
+  - manifests 9,081: 9,126 files less the same 45 doubled pairs;
+  - events 9,373: the lines of 8,953 `show_events` files;
+  - refusals: 5 files against 4; 2 match an episode's metadata and are written, 3 do not (a
+    refused episode normally has no metadata) and stay files.
+- **The 2,633 outcomes with no run, and a correction to §1-§2.** The record says no news run has
+  an `ingestion_runs` row. That is false on prod's dump: 181 runs have no `source_id`, 180 of them
+  with a natural id `<key>:podcast:sha256…`, the source part derived from a news feed URL, whose
+  `sources` row does not exist. Resolved as the migration resolves them (`run_keys`, the index's
+  `feed_url`, `ops.resolve_run_id`; read-only, `m79_news_runs.py` in the scratchpad):
+  - of the 4,293 news outcomes, 1,701 attach by an exact natural id to one of those runs, every
+    one a run with no source, and 2,592 find no run; all 346 news index files state a
+    `feed_url`, so none reaches the key-only fallback;
+  - 2,592 news outcomes, and by difference 41 from `feeds/`, make the 2,633.
+- `rows_changed` is 26,910 with 24,566 plan rows; every sidecar entry is `{}`, so the plan's
+  `inputs_sha256` are one hash and the outcome hook's plan comparison tests the plan's keys and
+  counts, not per-key inputs.
+- Common's m0062 (the order note in the header): its record is `status: withdrawn`, never applied
+  on prod, and 0076 replaced it. It writes no manifest at the lock, so the 9,081 stand.
+
 ## 8. Verdict
 
 The prediction holds on every count, the verify's second source agrees for all 1,733 runs, and
@@ -367,6 +415,41 @@ VERDICT: GO WITH CONDITIONS  code, tests and measure agree with revision 1; fix 
 Conditions met: (c) the pre-revision verify bullets (section 4), test list (section 6) and section
 10's first bullet are marked superseded; (a) restated in sections 8 and 10; (d) stated in revision
 1's rule; finding 4, the "no `feeds/`" refusal, now has a test. Not re-reviewed after these edits.
+
+### Step 8 on prod's files (batch 3's lock rehearsal, 2026-12-19)
+
+The record had a GO; every count moved against the rehearsal files, with no prod prediction to
+hold them to, so a fresh reader (sonnet reviewer, launched by Public, 5 minutes) read this record,
+the rhx gate of §7 and its sidecar, the migration and its tests, the gate option in 8dc49f9b3, run
+sheet §3.11 and the method's step 8, and counted the laid files read-only.
+
+- Its findings:
+  - every difference from the 2026-12-12 tables follows from prod's files (§7's list is its);
+  - `not_written_outcome_no_run` 2,633 was too low for "no news run has a row" (§7 now resolves
+    it: 1,701 news outcomes attach exactly to news runs with no source);
+  - undo changed after the 2026-12-12 undo measure (2ec3990b5: an undo now rebuilds the
+    projections), and no undo was measured on this code;
+  - m0062's status was not in the evidence;
+  - the NULL-run incidents were labelled "not written";
+  - `82 passed, 5 warnings in 11.13s` on the module's and the readers' tests;
+  - all 24,566 plan `inputs_sha256` recompute, though each hashes `{}`;
+  - run sheet §3.11's scheduler step predates the §0.4 freeze.
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** The news runs counted and §1-§2's sentence corrected (met: §7, this commit).
+- **C2** One undo of 0079 on rhx at this code, its receipts and projections build recorded, then a
+  second apply (met at the rhx apply, recorded in §11 after it).
+- **C3** m0062's status stated (met: §7, withdrawn, never applied, writes no manifest).
+- **C4** The NULL-run wording and "not explained one by one" fixed (met: §7, this commit).
+- **C5** Run sheet §3.11: step 2 points at the §0.4 freeze, step 3 notes the projections rebuild
+  on undo, "Expected" gives the rhx gate (met: this commit).
+- **C6** At the lock the dry run is compared with the gate's counts first; a live-row count, or any
+  `*_at_or_after_cutoff`, above 0 needs the cutoff paths read before the apply (run sheet §3.11,
+  this commit).
+
+The checks log for the committed tree: changed-file gates (`make gates-changed`) and the module's
+tests, quoted in the commit; the whole-repo `make ci-fast` is left to CI (the X3 rule).
 
 ## 9. Operator review
 
