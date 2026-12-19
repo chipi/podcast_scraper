@@ -144,6 +144,7 @@ The predictor checks itself against 0030's own plan:
 | `search_chunks` updated (350 + 3,486) | 3,836 |
 | `podcast_ad_maps` rewritten | 150 |
 | `item_sidecars` `turns` / `context` / `bridge` rewritten | 0 / 22 / 27 |
+| `context` rows rewritten by removing that item's own removed entity names (case-insensitive exact) from its people fields and `companies`; nothing added, no other field moves (matching all 26 names on every item would give 64, the wrong rule) | 22 |
 | `item_sidecars` of those kinds in the 150, not rewritten | 149 / 128 / 123 (of 149 / 150 / 150) |
 | `item_nodes` / `item_entities` deleted (entities found only in the cut text: 30 Organization, 7 Object, 2 Person; each one `mentions` edge) | 39 / 39 |
 | `content_items.updated_at` stamped (readers key caches on it, as 0072) | 150 |
@@ -217,6 +218,12 @@ All 11 are now in §4, each with an integer from `predict30.py`:
 10. Standing: a second apply writes 0, the undo restores 123,687 rows and refuses 0, and 0030's
     verify reads 150 of 150.
 11. `rows_changed_by_table`: 123,687, by table (123,779 before the correction above).
+
+Revised §4 re-read by a fresh agent (sonnet, read-only), 2026-12-19T00:05Z, minutes 3:
+`ACCEPTANCE: rows to add (1)`, the context rule, now in §4. It confirmed the sums, the 0 of 149
+`turns` rows naming an ad-free transcript, and the 22 `context` rows on `c_rc_walk`. Not checked:
+that 0030's file rebuild of the digest only removes names (a capped list could also add or
+reorder). On rows 0082 only removes.
 
 Step-8 spot checks, from the review:
 
