@@ -383,7 +383,15 @@ Verdict: GO WITH CONDITIONS
     transcript download, snippets) is not checked here. Reported to database; no fix is in this
     record.
 
-**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+**Outcome (2026-12-19, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, encrypted file sha256 `2661f7e2…`, at corpus_0038,
+0068 and 0070-0072 applied) from the lock at a3b2f5998 (clean tree), 23:29:26Z, rolled back:
+class `full`, `rows_changed` 203,281, `plan_sha256` `52909f23…` and verify, every key equal to
+§7's report but the code, digest, time, clone and snapshot; `code_digest` `ac154a04…`.
+`upgrade/outcomes/0073_voice_records_agree.json`, outcome
+6d2cc09e397570c6864c2416832df5a4e85f2e3f7e8ed4435186eedd8c39c20e. It replaces outcome 192a923b.
+
+**Outcome, superseded (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
 0073_voice_records_agree` on the gate report of §7. `upgrade/outcomes/0073_voice_records_agree.json`,
 outcome 192a923bfb0570fbf1221ea5888abea1160a1f24cd52bf6ae1a8c49f6a782f8f. It is rebuilt at the lock from the gate on the fresh prod dump.
 

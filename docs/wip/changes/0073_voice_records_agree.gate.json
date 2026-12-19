@@ -48,18 +48,18 @@
     "voices_written": 0
   },
   "apply_message": "7 listed voice(s); 190651 segment label(s) set to the voice id, 10375 typed unknown; 1062 diagnostics voice(s) in 872 file(s) agreed; list 0073_voice_records_agree.json sha256 0915b96fb2bf60d19b68eee44d8a79c0012d77820e3fa2adcc26479344bb47c5",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/closelistening",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild?application_name=public-rhxgate",
   "code": {
     "dirty": false,
-    "sha": "08edd17c087d95c37f44f30a44f38259c3d20490"
+    "sha": "a3b2f59980a71030fc8c6baef08e75163a681a89"
   },
-  "code_digest": "2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174",
+  "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-19T11:31:26Z",
+  "measured_at": "2026-12-19T23:29:26Z",
   "migration": "0073_voice_records_agree",
   "plan": [
     {
@@ -8918,7 +8918,7 @@
   },
   "scoreboard_after": {},
   "scoreboard_before": {},
-  "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068, 0070, 0071 and 0072 applied, publishers.yaml 9719f820 after 9b (lock rehearsal)",
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
   "verdicts_sha256": null,
   "verify": {
     "message": "the rule holds on every served episode; 7 listed voice(s) as listed",

@@ -8,13 +8,13 @@
   "0071_source_publishers",
   "0072_published_names_completed"
  ],
- "code_digest": "2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174",
+ "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
  "code_dirty": false,
- "code_sha": "08edd17c087d95c37f44f30a44f38259c3d20490",
+ "code_sha": "a3b2f59980a71030fc8c6baef08e75163a681a89",
  "computed_class": "full",
  "conditions": [
   "- **C1** The 43 voices and 37 files split (met in part, \u00a77: the 37 files are 37 of 0072's",
-  "- **C2** Undo and a second apply recorded on rhx (RUNS_C2).",
+  "- **C2** Undo and a second apply recorded on rhx (met 2026-12-19, image",
   "- **C3** 0073's index items in run sheet \u00a74 step 1 and compared with 0072's 46 (met: \u00a77 and the",
   "- **C4** An owner and a date for the 43 out-of-step bodies (met: Public reads them on rhx right"
  ],
@@ -8862,7 +8862,7 @@
  "plan_sha256": "52909f234c4cbdde3093667ccd8a1cdc9918b84a7d8bdf9dc915a18eda559b3c",
  "scoreboard_after": {},
  "scoreboard_before": {},
- "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068, 0070, 0071 and 0072 applied, publishers.yaml 9719f820 after 9b (lock rehearsal)",
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
  "verdict": "GO WITH CONDITIONS",
  "verdicts_sha256": null
 }
