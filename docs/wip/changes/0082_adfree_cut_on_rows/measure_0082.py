@@ -28,6 +28,7 @@ import shim  # noqa: E402
 
 print("extensions:", shim.load(sys.argv[3]), flush=True)
 
+from psycopg import sql  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.engine import Connection, Engine  # noqa: E402
 
@@ -55,18 +56,18 @@ TABLES = (
 )
 #: Per table, the ORDER BY that makes its md5 stable.
 ORDER = {
-    "segments": "item_id, document_id, seq",
-    "documents": "document_id",
-    "evidence": "evidence_id",
-    "search_chunks": "chunk_id",
-    "podcast_ad_maps": "item_id, document_id",
-    "item_nodes": "item_id, entity_id",
-    "item_entities": "item_id, entity_id, role",
-    "item_sidecars": "item_id, kind",
-    "content_items": "item_id",
-    "insights": "insight_id",
-    "insight_support": "insight_id, evidence_id",
-    "entities": "entity_id",
+    "segments": ("item_id", "document_id", "seq"),
+    "documents": ("document_id",),
+    "evidence": ("evidence_id",),
+    "search_chunks": ("chunk_id",),
+    "podcast_ad_maps": ("item_id", "document_id"),
+    "item_nodes": ("item_id", "entity_id"),
+    "item_entities": ("item_id", "entity_id", "role"),
+    "item_sidecars": ("item_id", "kind"),
+    "content_items": ("item_id",),
+    "insights": ("insight_id",),
+    "insight_support": ("insight_id", "evidence_id"),
+    "entities": ("entity_id",),
 }
 
 
@@ -81,24 +82,29 @@ def _items(conn: Connection) -> List[int]:
 
 
 def _md5(conn: Connection, table: str, ids: List[int], inside: bool) -> str:
-    if table == "entities":
-        where, params = "true", {}
-    elif table == "insight_support":
-        op = "" if inside else "NOT "
-        where = (
-            f"{op}(insight_id IN (SELECT insight_id FROM corpus.insights WHERE item_id = ANY(:i)))"
-        )
-        params = {"i": ids}
-    else:
-        op = "" if inside else "NOT "
-        where, params = f"{op}(item_id = ANY(:i))", {"i": ids}
     if table == "entities" and not inside:
         return "-"
-    sql = (
-        f"SELECT md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' ORDER BY {ORDER[table]}), ''))"
-        f" FROM corpus.{table} t WHERE {where}"
+    if table == "entities":
+        where = sql.SQL("true")
+    elif table == "insight_support":
+        where = sql.SQL(
+            "insight_id IN (SELECT insight_id FROM corpus.insights WHERE item_id = ANY(:i))"
+        )
+    else:
+        where = sql.SQL("item_id = ANY(:i)")
+    if not inside:
+        where = sql.SQL("NOT ({})").format(where)
+    statement = sql.SQL(
+        "SELECT md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' ORDER BY {}), ''))"
+        " FROM {} t WHERE {}"
+    ).format(
+        sql.SQL(", ").join(map(sql.Identifier, ORDER[table])),
+        sql.Identifier("corpus", table),
+        where,
     )
-    return str(conn.execute(text(sql), params).scalar_one())
+    raw = conn.connection.driver_connection
+    params = {} if table == "entities" else {"i": ids}
+    return str(conn.execute(text(statement.as_string(raw)), params).scalar_one())
 
 
 def state(engine: Engine) -> Dict[str, Any]:
