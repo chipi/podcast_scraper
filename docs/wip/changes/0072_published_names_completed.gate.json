@@ -41,18 +41,18 @@
     "voices_written": 52
   },
   "apply_message": "52 voice(s) in 46 episode(s) given 0049's reviewed names; 543 already as listed, 15 the ledger's respelling; list 0072_published_names_completed.json sha256 98f570a1861b80b5bdb254212ba8bbd628d245a38bc61fb0aa4e8ec694995954",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/closelistening",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild?application_name=public-rhxgate",
   "code": {
     "dirty": false,
-    "sha": "83f202c5e53e951a9de1845c03cb1b8acf0098fe"
+    "sha": "75d17111d1ff5fbd1e7749bc2e54e91c2176fbf7"
   },
-  "code_digest": "2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174",
+  "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-19T11:17:47Z",
+  "measured_at": "2026-12-19T23:24:04Z",
   "migration": "0072_published_names_completed",
   "plan": [
     {
@@ -756,7 +756,7 @@
   },
   "scoreboard_after": {},
   "scoreboard_before": {},
-  "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068, 0070 and 0071 applied, publishers.yaml 9719f820 after 9b (lock rehearsal)",
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
   "verdicts_sha256": null,
   "verify": {
     "message": "52 voice(s) in 46 item(s) hold the list's state",

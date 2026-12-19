@@ -377,7 +377,15 @@ Verdict: GO WITH CONDITIONS
 - **C4** The integration tests run at 83f202c5e (met: `58 passed, 1 warning in 4.37s`, the 14
   integration and 44 unit tests, against a local Postgres 18 test database, 2026-12-19).
 
-**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+**Outcome (2026-12-19, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, encrypted file sha256 `2661f7e2…`, at corpus_0038,
+0068, 0070 and 0071 applied) from the lock at 75d17111d (clean tree), 23:24:04Z, rolled back:
+class `full`, `rows_changed` 24,803, `plan_sha256` `466ec418…` and verify, every key equal to §7's
+report but the code, digest, time, clone and snapshot; `code_digest` `ac154a04…`.
+`upgrade/outcomes/0072_published_names_completed.json`, outcome
+ad91e5c82234f279581c29071d3da49706d40a8aab6716dbef62616e13dc04cb. It replaces outcome 4fd96f4f.
+
+**Outcome, superseded (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
 0072_published_names_completed` on the gate report of §7.
 `upgrade/outcomes/0072_published_names_completed.json`, outcome 4fd96f4f230f4369ca072c7de84ab3570ef6bd64f62c2dea0abe1048699b3021. It is rebuilt at the
 lock from the gate on the fresh prod dump.
