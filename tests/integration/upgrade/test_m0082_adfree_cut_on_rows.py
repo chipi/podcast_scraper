@@ -1200,3 +1200,56 @@ def test_an_insight_that_loses_all_support_but_is_not_reviewed_refuses(
     with engine.begin() as c:
         _insight(c, w, "unreviewed", 3, [ids["ad2"]])
     _refused(engine, migrator, _reviewed_migration(w), "not the reviewed ones")
+
+
+def test_verify_fails_when_a_clusters_count_is_not_its_members(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The write leaves the count two too high: the receipts still match, the count is not the
+    cluster's members, and verify says so."""
+    w, _ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    real = m._ItemCut._write_reviewed
+
+    def two_too_high(self: Any, plan: Any) -> None:
+        plan.old_count = {k: v + 2 for k, v in plan.old_count.items()}
+        real(self, plan)
+
+    monkeypatch.setattr(m._ItemCut, "_write_reviewed", two_too_high)
+    before = _snapshot(engine)
+    with pytest.raises(VerifyFailed, match=r"cluster \d+/\d+: count 3"):
+        _run(migrator, _reviewed_migration(w))
+    assert _snapshot(engine) == before
+
+
+@pytest.mark.parametrize("table, key", [("insights", "insight_id"), ("evidence", "evidence_id")])
+def test_verify_fails_when_a_deleted_row_is_put_back(
+    engine: Engine,
+    migrator: Engine,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    table: str,
+    key: str,
+) -> None:
+    """A deleted insight or evidence row reappears after the write (outside the receipts): verify
+    reads the receipts' deleted keys against the rows and fails."""
+    w, ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    real = m._ItemCut._write_reviewed
+    target = ids["ad"] if table == "insights" else ids["ad1"]
+
+    def put_back(self: Any, plan: Any) -> None:
+        schema_table = corpus_metadata.tables[f"corpus.{table}"]
+        saved = (
+            self.conn.execute(select(schema_table).where(schema_table.c[key] == target))
+            .mappings()
+            .one()
+        )
+        real(self, plan)
+        self.conn.execute(insert(schema_table).values(**dict(saved)))
+
+    monkeypatch.setattr(m._ItemCut, "_write_reviewed", put_back)
+    before = _snapshot(engine)
+    with pytest.raises(VerifyFailed, match=f"a deleted {table} row is back"):
+        _run(migrator, _reviewed_migration(w))
+    assert _snapshot(engine) == before

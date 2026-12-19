@@ -418,14 +418,13 @@ class AdfreeCutOnRowsMigration(RowMigration):
             ),
         ):
             gone = [
-                int(b[column])
-                for b in conn.execute(
-                    select(migration_receipts.c.before).where(
-                        *here,
-                        migration_receipts.c.target_table == table,
-                        migration_receipts.c.after.is_(None),
+                int(before[column])
+                for before, after in conn.execute(
+                    select(migration_receipts.c.before, migration_receipts.c.after).where(
+                        *here, migration_receipts.c.target_table == table
                     )
-                ).scalars()
+                )
+                if after is None
             ]
             if gone and conn.execute(query, {"g": gone}).scalar_one():
                 bad.append(f"a deleted {table} row is back")
