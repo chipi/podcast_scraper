@@ -450,6 +450,15 @@ on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is stil
      a registry edit stales every shipped outcome: registering 0082 staled 0079 to 0081's. 0083
      and 0084 register together, and only then are the outcomes rebuilt. The digest rule is
      left as is.
+   - **The rebuild is the lock's last code commit** (database, 2026-12-19). On the lock every
+     migration's closure reaches the whole registry: all twelve registered outcomes read the same
+     tree digest, af6c5e6ef0c6 at 6430559ac. So any later change to a migration or a shared
+     module, a review fix included, stales every outcome again and needs another rebuild.
+   - **The rebuild writes each new outcome's sha256 into that record's §8.** The landing test
+     also fails "step 8 does not name the outcome's sha256" for 0079, 0080, 0081 and 0082. That
+     was red on the lock before 0084 merged (read at 2a5c391c1), so it is the lock's defect, open
+     on the batch-3 list until the rebuild cures it. The landing test is green only when both
+     kinds of finding are gone.
    - 0068's shipped outcome is stale: `code_digest` 50e5f019. The tree's digest was
      ef5d7ecc5b40 per 0077 record §7. At batch-3/public fc671b67a it is d7f2fff06baa:
      `test_every_registered_migration_under_the_regime_is_allowed_to_land`, the one failure of
