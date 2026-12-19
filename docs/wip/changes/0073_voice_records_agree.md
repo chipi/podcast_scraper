@@ -338,6 +338,21 @@ Verdict: GO WITH CONDITIONS
 - **C4** An owner and a date for the 43 out-of-step bodies (met: Public reads them on rhx right
   after 0076 applies in this rehearsal, 2026-12-19: the served transcript view and segment
   labels of each; run sheet §3.5).
+  - **Read on rhx, 2026-12-19, after 0076 (run 48), read-only SQL over the 43 items** (0076's
+    `from_body_spans` list):
+    - every segment that opens with a printed name (`Name:`) carries that name as its label:
+      1,826 in raw and 1,826 in adfree, 0 differ;
+    - 6,712 segments in raw and 6,712 in adfree open with no printed name and sit under a printed
+      name that is not their own label, in all 43 items. These are the second voice's lines that
+      0073 relabelled without a turn break: the stored text shows them under the first voice's
+      name;
+    - corpus-wide the same shape is in 96 of 3,958 served items (raw: 14,293 segments); the
+      other 53 items predate 0073 and are not this record's.
+  - What a reader sees: a reader of segment rows (`server/segments_view.py` reads
+    `speaker_label` and `speaker_id`) shows each segment's own voice; a reader of the joined text
+    shows those lines under the other name. Which served surfaces read the joined text (the
+    transcript download, snippets) is not checked here. Reported to database; no fix is in this
+    record.
 
 **Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
 0073_voice_records_agree` on the gate report of §7. `upgrade/outcomes/0073_voice_records_agree.json`,
