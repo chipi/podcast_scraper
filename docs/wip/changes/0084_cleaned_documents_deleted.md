@@ -1493,29 +1493,47 @@ sampler (the rows above are counted from the log, not from a PEAK line).
 
 ## 8. Verdict
 
-The step-8 reviewer's verdict reached me through the coordinator's message, not as a file; what is
-quoted is that message's words.
+The step-8 reviewer's text reached me through the coordinator's message, not as a file; it is
+quoted verbatim.
 
-**Verdict: "GO WITH CONDITIONS".**
+> VERDICT: GO WITH CONDITIONS (1 commit the gate report; 2 clear the 0068 digest and get gates
+> green; 3 measure after 0083; 4 correct the record's stale statements and the corpus_0037 control
+> gap)
 
-1. The gate report committed (the coordinator's wording: "Commit the gate report as
-   `docs/wip/changes/0084_cleaned_documents_deleted.gate.json`, with its inputs file if peers
-   commit one"). Done: the file is `docs/wip/changes/0084_cleaned_documents_deleted.gate.json`,
-   copied byte for byte from `~/.cache/ptg/m/0084/rhx/b/`. Its `code_digest` is
-   `60d9c83de5171568d16a1da9ce005cd2aea20d2174e38cade4a12ffed00a8535`, measured at `91c8a289f`;
-   computed again over the tree at this commit's parent by `outcome_hook.migration_digest` on
-   `CleanedDocumentsDeletedMigration()` (the function the outcome hook uses), it prints
-   `60d9c83de5171568d16a1da9ce005cd2aea20d2174e38cade4a12ffed00a8535`: equal. No peer commits a
-   separate inputs file (0081's directory holds `measure_0081.json`, `.out`, `prep_0081.py` and
-   `rev1_0081.out`, as this record's directory holds its scripts), so none is added.
-2. "0068 digest, gates green": not mine to do here. Condition 2 is the lock's outcome rebuild
-   (the coordinator's wording); until then the one red gate is
+Its conditions, and what was done for each:
+
+1. > Commit the gate report for the final code digest.
+
+   Done: `docs/wip/changes/0084_cleaned_documents_deleted.gate.json`, byte for byte from
+   `~/.cache/ptg/m/0084/rhx/b/`. Its `code_digest` is
+   `60d9c83de5171568d16a1da9ce005cd2aea20d2174e38cade4a12ffed00a8535`, measured at `91c8a289f`; the
+   tree's digest, computed with `outcome_hook.migration_digest` on
+   `CleanedDocumentsDeletedMigration()` (the outcome hook's function), prints the same value: equal.
+   No peer commits a separate inputs file (0081's directory holds its measure files and scripts, as
+   this record's does), so none is added.
+2. > Re-measure 0068's outcome at the lock and get the local gates green.
+
+   Not done here: it is the lock's outcome rebuild. Until then the one red gate is
    `test_every_registered_migration_under_the_regime_is_allowed_to_land` (0068's stale digest),
    named in each commit message of this branch.
-3. "measure 0084 after 0083": database's to rule (the coordinator's wording). Not done: 0083 is
-   not merged and no clone here has it.
+3. > Run 0084 once, with 0082 and then 0083 applied, on a clone. The measured clone has 0082 but
+   > not 0083, and the 0083 lists only overlap 0 of 36 by name.
 
-The review's corrections are in §7 ("Corrections from the step-8 review") and in "Not covered".
+   Not done: database's to rule. 0083 is not merged and no clone has it.
+4. > Fix the stale Not-covered lines, and state the dry-run revision readings as inferred.
+
+   Done: §"Not covered" now says what ran (steps 3 to 10 of §7's re-measure) and what did not; the
+   dry run's and the undo dry run's +0 are marked "inferred, not read" in §7. The corpus_0037
+   control was not run on a database (unit test only), as §7 and "Not covered" say.
+
+Its non-condition notes:
+
+- The red tests fail at the table (27 `KeyError: 'corpus.documents_retired'`, 11
+  `UndefinedTable`), not at the refusal assertions.
+- The undo's pre-check does not cover `documents_supersedes_key`; that does not matter for 0084's
+  series-root rows.
+- `cleaned_documents_stay_deleted` overlaps `retired_series_have_no_document` and imports
+  `upgrade.migrations` from `db`.
 
 ## 9. Operator review
 
